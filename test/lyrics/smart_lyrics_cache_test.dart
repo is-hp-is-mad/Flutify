@@ -169,6 +169,13 @@ void main() {
               return _spotifyLineSynced;
             },
             amllTtml: amll,
+            sourceOrder: () => const [
+              LyricsSource.amllTtml,
+              LyricsSource.spotify,
+              LyricsSource.qqMusic,
+              LyricsSource.netease,
+              LyricsSource.lrclib,
+            ],
             preferRichLyrics: () => true,
             fallbackEnabled: () => true,
             translationEnabled: () => false,
@@ -326,6 +333,13 @@ void main() {
             fallback: lrclib,
             qqTranslation: qq,
             translation: netease,
+            sourceOrder: () => const [
+              LyricsSource.amllTtml,
+              LyricsSource.spotify,
+              LyricsSource.qqMusic,
+              LyricsSource.netease,
+              LyricsSource.lrclib,
+            ],
             preferRichLyrics: () => true,
             fallbackEnabled: () => true,
             translationEnabled: () => false,
@@ -424,6 +438,13 @@ void main() {
               throw StateError('503');
             },
             amllTtml: amll,
+            sourceOrder: () => const [
+              LyricsSource.amllTtml,
+              LyricsSource.spotify,
+              LyricsSource.qqMusic,
+              LyricsSource.netease,
+              LyricsSource.lrclib,
+            ],
             fallbackEnabled: () => true,
             preferRichLyrics: () => true,
           ),
@@ -862,6 +883,130 @@ void main() {
         const LyricsQuery(trackId: 'track-a', title: 'Lemon (Remastered)'),
       );
       expect(await sourceCache.read(customSourceKey), isNull);
+    },
+  );
+
+  test(
+    'toggling richLyricsEnabled false -> true -> false separates configSignature, skips AMLL/rich upgrade when OFF, strips fallback syllable fields, and upgrades when ON',
+    () async {
+      var clock = DateTime.utc(2026, 11, 1);
+      var richEnabled = false;
+      var amllCalls = 0;
+      var officialCalls = 0;
+      final sharedLock = CacheLock();
+      final amllCache = LyricsDiskCache(tempDir, lock: sharedLock);
+      final smartCache = SmartLyricsCache(
+        tempDir,
+        lock: sharedLock,
+        now: () => clock,
+        sourceCaches: [amllCache],
+      );
+      final amll = AmllTtmlLyricsSource(
+        MockClient((_) async {
+          amllCalls++;
+          return http.Response('<tt/>', 200);
+        }),
+        cache: amllCache,
+        parser: (_) => _richSyllableLyrics,
+      );
+      final resolver = LyricsResolver(
+        (id) async {
+          officialCalls++;
+          if (id == _queryB.trackId) {
+            // Simulate a fallback/source returning SYLLABLE_SYNCED while rich mode is OFF.
+            return _richSyllableLyrics;
+          }
+          return _spotifyLineSynced;
+        },
+        amllTtml: amll,
+        richLyricsEnabled: () => richEnabled,
+        preferRichLyrics: () => richEnabled,
+        pronunciationEnabled: () => richEnabled,
+        fallbackEnabled: () => true,
+        translationEnabled: () => false,
+        // Even if AMLL is ranked first, richLyricsEnabled == false must skip it!
+        sourceOrder: () => const [
+          LyricsSource.amllTtml,
+          LyricsSource.spotify,
+          LyricsSource.qqMusic,
+          LyricsSource.netease,
+          LyricsSource.lrclib,
+        ],
+      );
+      final provider = SpotifyProvider(
+        makeApi(),
+        storage.library,
+        now: () => clock,
+        smartLyricsCache: smartCache,
+        lyricsCacheTtlDays: () => 30,
+        lyrics: resolver,
+      );
+      addTearDown(provider.dispose);
+      await provider.smartCacheReady;
+
+      // 1. richLyricsEnabled == false: skips AMLL, separates configSignature, excludes AMLL cache key.
+      final classicSig = resolver.configSignature;
+      expect(
+        resolver.sourceCacheKeys(_queryA),
+        isNot(contains(AmllTtmlLyricsSource.cacheKey(_queryA))),
+      );
+      final classic = await provider.fetchLyrics(_queryA);
+      expect(classic.provider, LyricsProvider.spotify);
+      expect(classic.syncType, 'LINE_SYNCED');
+      expect(classic.isSyllableSynced, isFalse);
+      expect(amllCalls, 0);
+      expect(officialCalls, 1);
+
+      // Fallback SYLLABLE_SYNCED source is cleanly stripped to pure LINE_SYNCED when OFF.
+      final stripped = await provider.fetchLyrics(_queryB);
+      expect(stripped.syncType, 'LINE_SYNCED');
+      expect(stripped.isSyllableSynced, isFalse);
+      expect(stripped.songwriters, isEmpty);
+      final strippedLine = stripped.lines.single;
+      expect(strippedLine.endTimeMs, isNull);
+      expect(strippedLine.wordTimings, isEmpty);
+      expect(strippedLine.backgroundWords, isEmpty);
+      expect(strippedLine.backgroundText, isEmpty);
+      expect(strippedLine.pronunciation, isEmpty);
+      expect(strippedLine.agentId, isNull);
+      expect(strippedLine.alignment, LyricAlignment.full);
+      expect(strippedLine.translation, '如果这一切都是梦境');
+
+      // 2. Toggle richLyricsEnabled -> true + invalidateResolvedLyrics():
+      //    configSignature changes, bypasses classic disk cache, upgrades via AMLL!
+      richEnabled = true;
+      final richSig = resolver.configSignature;
+      expect(richSig, isNot(classicSig));
+      expect(
+        resolver.sourceCacheKeys(_queryA),
+        contains(AmllTtmlLyricsSource.cacheKey(_queryA)),
+      );
+      final genBeforeOn = provider.lyricsGeneration;
+      provider.invalidateResolvedLyrics();
+      expect(provider.lyricsGeneration, genBeforeOn + 1);
+      expect(provider.cachedLyrics(_queryA.trackId), isNull);
+
+      final upgraded = await provider.fetchLyrics(_queryA);
+      expect(upgraded.provider, LyricsProvider.amllTtml);
+      expect(upgraded.syncType, 'SYLLABLE_SYNCED');
+      expect(upgraded.isSyllableSynced, isTrue);
+      expect(upgraded.lines.single.wordTimings, hasLength(3));
+      expect(amllCalls, 1);
+
+      // 3. Toggle richLyricsEnabled -> false + invalidateResolvedLyrics():
+      //    configSignature flips back, bypasses rich disk cache, returns classic LINE_SYNCED without AMLL!
+      richEnabled = false;
+      expect(resolver.configSignature, classicSig);
+      final genBeforeOff = provider.lyricsGeneration;
+      provider.invalidateResolvedLyrics();
+      expect(provider.lyricsGeneration, genBeforeOff + 1);
+
+      final backToClassic = await provider.fetchLyrics(_queryA);
+      expect(backToClassic.provider, LyricsProvider.spotify);
+      expect(backToClassic.syncType, 'LINE_SYNCED');
+      expect(backToClassic.isSyllableSynced, isFalse);
+      expect(amllCalls, 1, reason: 'AMLL must not be queried after toggling OFF');
+      expect(officialCalls, 3);
     },
   );
 }

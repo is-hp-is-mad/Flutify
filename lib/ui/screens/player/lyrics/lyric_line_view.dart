@@ -228,7 +228,7 @@ class _LyricLineViewState extends State<LyricLineView>
             ((targetBg == 1.0 && _bgExpand.status == AnimationStatus.reverse) ||
                 (targetBg == 0.0 &&
                     _bgExpand.status == AnimationStatus.forward)))) {
-      if (instant) {
+      if (instant || !_hasBg) {
         _bgExpand.value = targetBg;
         widget.onBackgroundReflow?.call();
       } else {

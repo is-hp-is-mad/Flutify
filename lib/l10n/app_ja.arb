@@ -1245,6 +1245,8 @@
   "creditsFailed": "クレジットを読み込めませんでした。もう一度お試しください。",
   "lyricsShowTranslation": "翻訳",
   "lyricsShowPronunciation": "発音",
+  "lyricsRichFeatureTitle": "Apple Music 逐語・逐句リッチ歌詞",
+  "lyricsRichFeatureSubtitle": "必要に応じて単語ごとのスイープ演出、スプリング浮上、デュエット配置、コーラス、マルチソースリッチ歌詞を有効にします。オフ時はクラシック歌詞を使用します",
   "lyricsKaraokeTitle": "単語ごとのカラオケとリッチモーション",
   "lyricsKaraokeSubtitle": "単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します",
   "lyricsPreferRichTitle": "単語同期リッチ歌詞を優先",

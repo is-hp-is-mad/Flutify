@@ -1607,6 +1607,8 @@
   "creditsFailed": "无法加载制作人员信息，请重试",
   "lyricsShowTranslation": "译文",
   "lyricsShowPronunciation": "发音",
+  "lyricsRichFeatureTitle": "Apple Music 逐句 / 逐字歌词",
+  "lyricsRichFeatureSubtitle": "按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词",
   "lyricsKaraokeTitle": "逐字卡拉 OK 与富动效",
   "lyricsKaraokeSubtitle": "开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示",
   "lyricsPreferRichTitle": "优先获取逐字富歌词",

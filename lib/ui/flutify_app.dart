@@ -332,12 +332,16 @@ class FlutifyApp extends StatelessWidget {
                 spotifyApiService.getLyrics,
                 amllTtml: amllLyrics,
                 fallback: lyricsFallback,
+                richLyricsEnabled: () => preferences.prefs.richLyricsEnabled,
                 fallbackEnabled: () => preferences.prefs.lyricsFallback,
-                preferRichLyrics: () => preferences.prefs.lyricsPreferRich,
+                preferRichLyrics: () =>
+                    preferences.prefs.richLyricsEnabled &&
+                    preferences.prefs.lyricsPreferRich,
                 translation: lyricsTranslation,
                 qqTranslation: qqLyricsTranslation,
                 translationEnabled: () => preferences.prefs.lyricsBilingual,
                 pronunciationEnabled: () =>
+                    preferences.prefs.richLyricsEnabled &&
                     preferences.prefs.lyricsAutoPronunciation,
                 sourceOrder: () => preferences.prefs.lyricsSourceOrder,
               ),
@@ -362,6 +366,7 @@ class FlutifyApp extends StatelessWidget {
               playback.addListener(recordLocalPlayback);
               recordLocalPlayback();
             }
+            var richEnabled = preferences.prefs.richLyricsEnabled;
             var bilingual = preferences.prefs.lyricsBilingual;
             var preferRich = preferences.prefs.lyricsPreferRich;
             var autoPronunciation = preferences.prefs.lyricsAutoPronunciation;
@@ -371,17 +376,23 @@ class FlutifyApp extends StatelessWidget {
             var cacheTtlDays = preferences.prefs.lyricsCacheTtlDays;
             preferences.addListener(() {
               final next = preferences.prefs;
+              final richChanged = next.richLyricsEnabled != richEnabled;
               final orderChanged = !listEquals(
                 next.lyricsSourceOrder,
                 sourceOrder,
               );
               final bilingualTurnedOn = next.lyricsBilingual && !bilingual;
-              final preferRichChanged = next.lyricsPreferRich != preferRich;
+              final preferRichChanged =
+                  next.richLyricsEnabled && next.lyricsPreferRich != preferRich;
               final pronTurnedOn =
-                  next.lyricsAutoPronunciation && !autoPronunciation;
-              final mirrorChanged = next.amllMirrorUrl != amllMirror;
+                  next.richLyricsEnabled &&
+                  next.lyricsAutoPronunciation &&
+                  !autoPronunciation;
+              final mirrorChanged =
+                  next.richLyricsEnabled && next.amllMirrorUrl != amllMirror;
               final fallbackChanged = next.lyricsFallback != fallback;
               final ttlChanged = next.lyricsCacheTtlDays != cacheTtlDays;
+              richEnabled = next.richLyricsEnabled;
               bilingual = next.lyricsBilingual;
               preferRich = next.lyricsPreferRich;
               autoPronunciation = next.lyricsAutoPronunciation;
@@ -389,7 +400,8 @@ class FlutifyApp extends StatelessWidget {
               fallback = next.lyricsFallback;
               sourceOrder = next.lyricsSourceOrder;
               cacheTtlDays = next.lyricsCacheTtlDays;
-              if (bilingualTurnedOn ||
+              if (richChanged ||
+                  bilingualTurnedOn ||
                   preferRichChanged ||
                   pronTurnedOn ||
                   mirrorChanged ||

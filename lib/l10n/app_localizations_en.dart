@@ -2913,6 +2913,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsShowPronunciation => 'Pronunciation';
 
   @override
+  String get lyricsRichFeatureTitle => 'Apple Music rich & progressive lyrics';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      'Opt in to progressive syllable sweep, spring lift, duet alignment, background vocals, and multi-source rich lyrics; turn off for classic lyrics';
+
+  @override
   String get lyricsKaraokeTitle => 'Word-by-word karaoke & rich motion';
 
   @override

@@ -1529,6 +1529,8 @@
   "creditsFailed": "無法載入製作人員資訊，請重試",
   "lyricsShowTranslation": "譯文",
   "lyricsShowPronunciation": "發音",
+  "lyricsRichFeatureTitle": "Apple Music 逐句 / 逐字歌詞",
+  "lyricsRichFeatureSubtitle": "按需開啟逐句推進掃光、彈簧上浮、對唱排布、伴唱與多源富歌詞；關閉時使用經典歌詞",
   "lyricsKaraokeTitle": "逐字卡拉 OK 與富動效",
   "lyricsKaraokeSubtitle": "開啟逐字羽化掃光、彈簧上浮、對唱左右聲部與伴唱展開動效；關閉後以逐行模式顯示",
   "lyricsPreferRichTitle": "優先取得逐字富歌詞",

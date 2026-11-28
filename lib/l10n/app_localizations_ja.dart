@@ -2749,6 +2749,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsShowPronunciation => '発音';
 
   @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐語・逐句リッチ歌詞';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '必要に応じて単語ごとのスイープ演出、スプリング浮上、デュエット配置、コーラス、マルチソースリッチ歌詞を有効にします。オフ時はクラシック歌詞を使用します';
+
+  @override
   String get lyricsKaraokeTitle => '単語ごとのカラオケとリッチモーション';
 
   @override

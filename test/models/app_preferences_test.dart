@@ -26,6 +26,7 @@ void main() {
       lyricsExcludedLanguages: ['ja', 'fr'],
       canvasEnabled: false,
       lyricsBilingual: true,
+      richLyricsEnabled: true,
       lyricsKaraoke: false,
       lyricsPreferRich: false,
       lyricsAutoPronunciation: true,
@@ -127,27 +128,47 @@ void main() {
   });
 
   test('rich lyrics preferences defaults, round-trip, and sanitisation', () {
+    expect(AppPreferences.defaults.richLyricsEnabled, isFalse);
     expect(AppPreferences.defaults.lyricsKaraoke, isTrue);
     expect(AppPreferences.defaults.lyricsPreferRich, isTrue);
     expect(AppPreferences.defaults.lyricsAutoPronunciation, isFalse);
     expect(AppPreferences.defaults.amllMirrorUrl, '');
+    expect(AppPreferences.defaults.lyricsSourceOrder, [
+      LyricsSource.spotify,
+      LyricsSource.amllTtml,
+      LyricsSource.qqMusic,
+      LyricsSource.netease,
+      LyricsSource.lrclib,
+    ]);
 
-    final legacy = AppPreferences.fromJson({});
+    // Existing saved JSON from older versions (without richLyricsEnabled) stays OFF by default.
+    final legacy = AppPreferences.fromJson({
+      'lyricsKaraoke': true,
+      'lyricsPreferRich': true,
+    });
+    expect(legacy.richLyricsEnabled, isFalse);
     expect(legacy.lyricsKaraoke, isTrue);
     expect(legacy.lyricsPreferRich, isTrue);
     expect(legacy.lyricsAutoPronunciation, isFalse);
     expect(legacy.amllMirrorUrl, '');
 
     final bad = AppPreferences.fromJson({
+      'richLyricsEnabled': 'yes',
       'lyricsKaraoke': 'no',
       'lyricsPreferRich': 0,
       'lyricsAutoPronunciation': 'yes',
       'amllMirrorUrl': 42,
     });
+    expect(bad.richLyricsEnabled, isFalse);
     expect(bad.lyricsKaraoke, isTrue);
     expect(bad.lyricsPreferRich, isTrue);
     expect(bad.lyricsAutoPronunciation, isFalse);
     expect(bad.amllMirrorUrl, '');
+
+    final enabled = AppPreferences.defaults.copyWith(richLyricsEnabled: true);
+    expect(enabled.richLyricsEnabled, isTrue);
+    expect(enabled == AppPreferences.defaults, isFalse);
+    expect(AppPreferences.decode(enabled.encode()), enabled);
 
     final trimmed = AppPreferences.fromJson({
       'amllMirrorUrl': '  https://mirror.example.com/amll  ',

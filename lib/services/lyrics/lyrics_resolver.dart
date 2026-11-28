@@ -54,19 +54,23 @@ class LyricsResolver {
   }
 
   /// 当前解析配置签名：任一影响解析结果的设置变更都会改变签名，使旧解析缓存自动失效。
-  String get configSignature => [
-    'v1',
-    _sourceOrder().map((s) => s.name).join(','),
-    _fallbackEnabled() ? '1' : '0',
-    _translationEnabled() ? '1' : '0',
-    _preferRichLyrics() ? '1' : '0',
-    _pronunciationEnabled() ? '1' : '0',
-    amllTtml?.effectiveMirrorUrl ?? '',
-  ].join('|');
+  String get configSignature {
+    final rich = _richLyricsEnabled();
+    return [
+      'v1',
+      rich ? '1' : '0',
+      _sourceOrder().map((s) => s.name).join(','),
+      _fallbackEnabled() ? '1' : '0',
+      _translationEnabled() ? '1' : '0',
+      (rich && _preferRichLyrics()) ? '1' : '0',
+      (rich && _pronunciationEnabled()) ? '1' : '0',
+      rich ? (amllTtml?.effectiveMirrorUrl ?? '') : '',
+    ].join('|');
+  }
 
   /// 该曲目在所有外部歌词来源磁盘缓存中的对应键，供智能缓存过期时联动清理。
   List<String> sourceCacheKeys(LyricsQuery query) => [
-    AmllTtmlLyricsSource.cacheKey(query),
+    if (_richLyricsEnabled()) AmllTtmlLyricsSource.cacheKey(query),
     LrclibLyricsSource.cacheKey(query),
     QqTranslationSource.cacheKey(query),
     NeteaseTranslationSource.cacheKey(query),
@@ -87,17 +91,22 @@ class LyricsResolver {
     return result;
   }
 
+  /// 是否启用 Apple Music 逐句 / 逐字富歌词总开关（App 中绑定到 `prefs.richLyricsEnabled`，
+  /// 默认关闭；独立单测构造时默认 true 以保持单测最小契约）。
+  final bool Function() _richLyricsEnabled;
+
   /// 设置里是否开启了补全；为 false 时行为与只用官方歌词相同。
   final bool Function() _fallbackEnabled;
 
-  /// 是否优先查找逐字富同步歌词（App 中绑定到 `prefs.lyricsPreferRich`，默认 true；
+  /// 是否优先查找逐字富同步歌词（App 中绑定到 `prefs.richLyricsEnabled && prefs.lyricsPreferRich`；
   /// 独立构造时默认 false 以保持旧单测的最小请求契约）。
   final bool Function() _preferRichLyrics;
 
   /// 是否在加载原文时预取双语歌词；主动翻译由 translate 单独处理。
   final bool Function() _translationEnabled;
 
-  /// 是否主动向外部来源查询并附挂行级发音 / 罗马音（绑定到 `prefs.lyricsAutoPronunciation`）。
+  /// 是否主动向外部来源查询并附挂行级发音 / 罗马音（绑定到
+  /// `prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation`）。
   final bool Function() _pronunciationEnabled;
 
   /// 歌词来源优先级，每次查询时读取（解析途中改顺序以改后为准）。
@@ -107,6 +116,7 @@ class LyricsResolver {
     this._official, {
     this.amllTtml,
     this.fallback,
+    bool Function()? richLyricsEnabled,
     bool Function()? fallbackEnabled,
     bool Function()? preferRichLyrics,
     this.translation,
@@ -114,7 +124,8 @@ class LyricsResolver {
     bool Function()? translationEnabled,
     bool Function()? pronunciationEnabled,
     List<LyricsSource> Function()? sourceOrder,
-  }) : _fallbackEnabled = fallbackEnabled ?? (() => true),
+  }) : _richLyricsEnabled = richLyricsEnabled ?? (() => true),
+       _fallbackEnabled = fallbackEnabled ?? (() => true),
        _preferRichLyrics = preferRichLyrics ?? (() => false),
        _translationEnabled = translationEnabled ?? (() => true),
        _pronunciationEnabled = pronunciationEnabled ?? (() => false),
@@ -255,7 +266,8 @@ class LyricsResolver {
     }
 
     final order = _sourceOrder();
-    final wantRich = _preferRichLyrics() && _fallbackEnabled();
+    final richEnabled = _richLyricsEnabled();
+    final wantRich = richEnabled && _preferRichLyrics() && _fallbackEnabled();
     SpotifyLyrics? bestLineFallback;
     var preliminaryEmitted = false;
 
@@ -292,6 +304,9 @@ class LyricsResolver {
         await loadOfficial();
         final lyrics = official;
         if (lyrics != null && lyrics.isSynced) {
+          if (!richEnabled) {
+            return ResolvedLyrics(_stripRichFields(lyrics));
+          }
           if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
           if (!hasRemainingRichSource(i)) {
             return ResolvedLyrics(
@@ -304,7 +319,7 @@ class LyricsResolver {
         }
       } else if (id == LyricsSource.amllTtml) {
         final amll = amllTtml;
-        if (amll == null || !_fallbackEnabled()) continue;
+        if (!richEnabled || amll == null || !_fallbackEnabled()) continue;
         try {
           final found = await amll.findLyrics(query);
           final lyrics = found.lyrics;
@@ -331,6 +346,9 @@ class LyricsResolver {
           final found = await fallback.find(query);
           final lyrics = found.lyrics;
           if (lyrics != null && lyrics.isSynced) {
+            if (!richEnabled) {
+              return ResolvedLyrics(_stripRichFields(lyrics));
+            }
             if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
             bestLineFallback ??= lyrics;
             if (!hasRemainingRichSource(i)) {
@@ -361,6 +379,9 @@ class LyricsResolver {
           );
           final lyrics = found.lyrics;
           if (lyrics != null && lyrics.isSynced) {
+            if (!richEnabled) {
+              return ResolvedLyrics(_stripRichFields(lyrics));
+            }
             if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
             bestLineFallback ??= lyrics;
             if (!hasRemainingRichSource(i)) {
@@ -380,15 +401,60 @@ class LyricsResolver {
     }
 
     if (bestLineFallback != null) {
-      return ResolvedLyrics(bestLineFallback, cacheable: cacheable);
+      return ResolvedLyrics(
+        richEnabled ? bestLineFallback : _stripRichFields(bestLineFallback),
+        cacheable: cacheable,
+      );
     }
 
     // 顺序里缺了 Spotify（不应出现）也要给出官方结果或错误
     if (!officialLoaded) await loadOfficial();
     if (error != null) Error.throwWithStackTrace(error!, stack!);
+    final result = official ?? const SpotifyLyrics(lines: []);
     return ResolvedLyrics(
-      official ?? const SpotifyLyrics(lines: []),
+      richEnabled ? result : _stripRichFields(result),
       cacheable: cacheable,
+    );
+  }
+
+  /// 经典模式下剥离富歌词字段（逐字时间轴、伴唱、对唱声部、发音与词曲署名），
+  /// 将 `SYLLABLE_SYNCED` 降级为干净的 `LINE_SYNCED` 供经典视图与缓存使用。
+  static SpotifyLyrics _stripRichFields(SpotifyLyrics lyrics) {
+    final nextSyncType = lyrics.syncType == 'SYLLABLE_SYNCED'
+        ? 'LINE_SYNCED'
+        : lyrics.syncType;
+    final needsStrip =
+        nextSyncType != lyrics.syncType ||
+        lyrics.songwriters.isNotEmpty ||
+        lyrics.lines.any(
+          (l) =>
+              l.endTimeMs != null ||
+              l.wordTimings.isNotEmpty ||
+              l.backgroundWords.isNotEmpty ||
+              l.backgroundText.isNotEmpty ||
+              l.backgroundTranslation.isNotEmpty ||
+              l.backgroundPronunciation.isNotEmpty ||
+              l.pronunciation.isNotEmpty ||
+              l.agentId != null ||
+              l.alignment != LyricAlignment.full,
+        );
+    if (!needsStrip) return lyrics;
+    return SpotifyLyrics(
+      syncType: nextSyncType,
+      language: lyrics.language,
+      provider: lyrics.provider,
+      translationProvider: lyrics.translationProvider,
+      alternatives: lyrics.alternatives,
+      songwriters: const [],
+      lines: [
+        for (final l in lyrics.lines)
+          LyricLine(
+            startTimeMs: l.startTimeMs,
+            words: l.words,
+            translation: l.translation,
+            syllables: l.syllables,
+          ),
+      ],
     );
   }
 
@@ -494,6 +560,7 @@ class LyricsResolver {
     LyricsQuery query,
     ResolvedLyrics resolved,
   ) async {
+    if (!_richLyricsEnabled()) return null;
     final lyrics = resolved.lyrics;
     final lines = lyrics.lines;
     if (!lyrics.isSynced || lines.isEmpty || _hasPronunciation(lyrics)) {

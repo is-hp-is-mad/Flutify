@@ -213,13 +213,13 @@ class LyricsTranslationController extends ChangeNotifier {
     final effectiveAutoPron =
         autoPronunciation ??
         _manualAutoPronunciation ??
-        prefs.lyricsAutoPronunciation;
+        (prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation);
     final translationSettingsKey =
         '${prefs.lyricsAutoTranslate}|${prefs.lyricsExcludeInterfaceLanguage}|'
         '${prefs.lyricsExcludedLanguages.join(',')}|${prefs.lyricsFallback}|${prefs.lyricsBilingual}|'
         '${prefs.lyricsSourceOrder.map((s) => s.name).join(',')}';
     final settingsKey =
-        '$translationSettingsKey|${prefs.lyricsAutoPronunciation}|$effectiveAutoPron';
+        '$translationSettingsKey|${prefs.richLyricsEnabled}|${prefs.lyricsAutoPronunciation}|$effectiveAutoPron';
     if (identical(lyrics, _lyrics) &&
         target == _target &&
         trackKey == _trackKey &&
@@ -243,8 +243,11 @@ class LyricsTranslationController extends ChangeNotifier {
     if (changedSong) {
       _cancelled = false;
       _pronunciationUserOverride = false;
-    } else if (autoPronChanged) {
-      // 用户在设置页明确切换「自动显示发音」时立即响应，随后本曲手动关闭仍优先。
+    } else if (autoPronChanged ||
+        (!prefs.richLyricsEnabled &&
+            autoPronunciation == null &&
+            _manualAutoPronunciation == null)) {
+      // 用户在设置页明确切换「自动显示发音」或关闭富歌词总开关时立即响应，随后本曲手动关闭仍优先。
       _pronunciationUserOverride = false;
     }
     if (!_pronunciationUserOverride) {

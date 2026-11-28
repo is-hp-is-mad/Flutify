@@ -171,8 +171,8 @@ void main() {
       );
       expect(prefs.lyricsSourceOrder, [
         LyricsSource.lrclib,
-        LyricsSource.amllTtml,
         LyricsSource.spotify,
+        LyricsSource.amllTtml,
         LyricsSource.qqMusic,
         LyricsSource.netease,
       ]);

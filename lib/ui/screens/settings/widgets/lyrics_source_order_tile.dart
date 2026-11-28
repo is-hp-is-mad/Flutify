@@ -11,14 +11,25 @@ class LyricsSourceOrderTile extends StatelessWidget {
 
   /// 「补全歌词」关闭时 LRCLIB 不参与查询，行内置灰并说明原因。
   final bool lrclibEnabled;
+
+  /// 关闭 Apple Music 逐句 / 逐字富歌词时隐藏 AMLL TTML，但在拖拽其他来源时保留其原槽位。
+  final bool showAmllTtml;
   final ValueChanged<List<LyricsSource>> onChanged;
 
   const LyricsSourceOrderTile({
     super.key,
     required this.order,
     required this.lrclibEnabled,
+    this.showAmllTtml = true,
     required this.onChanged,
   });
+
+  List<LyricsSource> get _visibleOrder => showAmllTtml
+      ? order
+      : [
+          for (final source in order)
+            if (source != LyricsSource.amllTtml) source,
+        ];
 
   static String _name(BuildContext context, LyricsSource source) {
     final l10n = context.l10n;
@@ -42,11 +53,29 @@ class LyricsSourceOrderTile extends StatelessWidget {
     };
   }
 
-  /// onReorderItem 已按「先移除旧项」修正过 newIndex，这里直接插入。
+  /// onReorderItem 已按「先移除旧项」修正过 newIndex，这里直接插入；
+  /// 当 AMLL TTML 被隐藏时保留其在完整顺序中的原槽位，重新开启后不丢顺序。
   void _move(int oldIndex, int newIndex) {
     if (oldIndex == newIndex) return;
-    final next = [...order];
-    next.insert(newIndex, next.removeAt(oldIndex));
+    final visible = _visibleOrder;
+    final nextVisible = [...visible];
+    nextVisible.insert(newIndex, nextVisible.removeAt(oldIndex));
+    if (showAmllTtml) {
+      onChanged(List.unmodifiable(nextVisible));
+      return;
+    }
+    final next = <LyricsSource>[];
+    var vi = 0;
+    for (final source in order) {
+      if (source == LyricsSource.amllTtml) {
+        next.add(source);
+      } else {
+        next.add(nextVisible[vi++]);
+      }
+    }
+    while (vi < nextVisible.length) {
+      next.add(nextVisible[vi++]);
+    }
     onChanged(List.unmodifiable(next));
   }
 
@@ -54,6 +83,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final visible = _visibleOrder;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
       child: Column(
@@ -85,7 +115,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: false,
-            itemCount: order.length,
+            itemCount: visible.length,
             onReorderItem: _move,
             proxyDecorator: (child, index, animation) => Material(
               color: theme.colorScheme.surfaceContainerHighest,
@@ -94,7 +124,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
               child: child,
             ),
             itemBuilder: (context, index) {
-              final source = order[index];
+              final source = visible[index];
               final off = source == LyricsSource.lrclib && !lrclibEnabled;
               final color = off
                   ? theme.colorScheme.onSurface.withValues(alpha: 0.45)

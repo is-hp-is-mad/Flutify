@@ -2712,6 +2712,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsShowPronunciation => '发音';
 
   @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌词';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词';
+
+  @override
   String get lyricsKaraokeTitle => '逐字卡拉 OK 与富动效';
 
   @override
@@ -5478,6 +5485,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lyricsShowPronunciation => '發音';
+
+  @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌詞';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '按需開啟逐句推進掃光、彈簧上浮、對唱排布、伴唱與多源富歌詞；關閉時使用經典歌詞';
 
   @override
   String get lyricsKaraokeTitle => '逐字卡拉 OK 與富動效';

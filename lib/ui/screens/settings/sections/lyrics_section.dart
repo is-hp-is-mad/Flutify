@@ -45,27 +45,36 @@ class LyricsSection extends StatelessWidget {
       title: l10n.settingsLyricsSection,
       children: [
         SettingsSwitchTile(
-          title: l10n.lyricsKaraokeTitle,
-          subtitle: l10n.lyricsKaraokeSubtitle,
-          value: prefs.lyricsKaraoke,
+          title: l10n.lyricsRichFeatureTitle,
+          subtitle: l10n.lyricsRichFeatureSubtitle,
+          value: prefs.richLyricsEnabled,
           onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
+              provider.update(provider.prefs.copyWith(richLyricsEnabled: v)),
         ),
-        SettingsSwitchTile(
-          title: l10n.lyricsPreferRichTitle,
-          subtitle: l10n.lyricsPreferRichSubtitle,
-          value: prefs.lyricsPreferRich,
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsPreferRich: v)),
-        ),
-        SettingsSwitchTile(
-          title: l10n.lyricsAutoPronunciationTitle,
-          subtitle: l10n.lyricsAutoPronunciationSubtitle,
-          value: prefs.lyricsAutoPronunciation,
-          onChanged: (v) => provider.update(
-            provider.prefs.copyWith(lyricsAutoPronunciation: v),
+        if (prefs.richLyricsEnabled) ...[
+          SettingsSwitchTile(
+            title: l10n.lyricsKaraokeTitle,
+            subtitle: l10n.lyricsKaraokeSubtitle,
+            value: prefs.lyricsKaraoke,
+            onChanged: (v) =>
+                provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
           ),
-        ),
+          SettingsSwitchTile(
+            title: l10n.lyricsPreferRichTitle,
+            subtitle: l10n.lyricsPreferRichSubtitle,
+            value: prefs.lyricsPreferRich,
+            onChanged: (v) =>
+                provider.update(provider.prefs.copyWith(lyricsPreferRich: v)),
+          ),
+          SettingsSwitchTile(
+            title: l10n.lyricsAutoPronunciationTitle,
+            subtitle: l10n.lyricsAutoPronunciationSubtitle,
+            value: prefs.lyricsAutoPronunciation,
+            onChanged: (v) => provider.update(
+              provider.prefs.copyWith(lyricsAutoPronunciation: v),
+            ),
+          ),
+        ],
         SettingsSwitchTile(
           title: l10n.settingsLyricsAutoTranslate,
           subtitle: l10n.settingsLyricsAutoTranslateSubtitle,
@@ -135,18 +144,20 @@ class LyricsSection extends StatelessWidget {
         LyricsSourceOrderTile(
           order: prefs.lyricsSourceOrder,
           lrclibEnabled: prefs.lyricsFallback,
+          showAmllTtml: prefs.richLyricsEnabled,
           onChanged: (order) => provider.update(
             provider.prefs.copyWith(lyricsSourceOrder: order),
           ),
         ),
-        SettingsTile(
-          title: l10n.lyricsAmllMirrorTitle,
-          subtitle: prefs.amllMirrorUrl.isEmpty
-              ? l10n.lyricsAmllMirrorHint
-              : prefs.amllMirrorUrl,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _editAmllMirror(context, provider),
-        ),
+        if (prefs.richLyricsEnabled)
+          SettingsTile(
+            title: l10n.lyricsAmllMirrorTitle,
+            subtitle: prefs.amllMirrorUrl.isEmpty
+                ? l10n.lyricsAmllMirrorHint
+                : prefs.amllMirrorUrl,
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _editAmllMirror(context, provider),
+          ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsBilingual,
           subtitle: l10n.settingsLyricsBilingualSubtitle,

@@ -4991,6 +4991,18 @@ abstract class AppLocalizations {
   /// **'发音'**
   String get lyricsShowPronunciation;
 
+  /// No description provided for @lyricsRichFeatureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Apple Music 逐句 / 逐字歌词'**
+  String get lyricsRichFeatureTitle;
+
+  /// No description provided for @lyricsRichFeatureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词'**
+  String get lyricsRichFeatureSubtitle;
+
   /// No description provided for @lyricsKaraokeTitle.
   ///
   /// In zh, this message translates to:

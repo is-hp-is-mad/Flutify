@@ -120,16 +120,20 @@ class AppPreferences {
   /// 默认关闭；开启后预取网易云译文。主动翻译 / 自动翻译仍可独立查询，会发送曲名与歌手。
   final bool lyricsBilingual;
 
-  /// 逐字卡拉 OK 扫光与富同步动效（关闭时所有歌词按逐行模式渲染）。
+  /// Apple Music 逐句 / 逐字富歌词总开关（默认关闭，按需开启）；关闭时使用经典歌词。
+  final bool richLyricsEnabled;
+
+  /// 逐字卡拉 OK 扫光与富同步动效（仅在 [richLyricsEnabled] 开启时生效）。
   final bool lyricsKaraoke;
 
-  /// 优先获取逐字富歌词：首个命中仅为逐行歌词时，继续查询 AMLL / QQ / 网易云 / LRCLIB 逐字源。
+  /// 优先获取逐字富歌词（仅在 [richLyricsEnabled] 开启时生效）：
+  /// 首个命中仅为逐行歌词时，继续查询 AMLL / QQ / 网易云 / LRCLIB 逐字源。
   final bool lyricsPreferRich;
 
-  /// 自动显示歌词发音 / 罗马音（歌词含发音轨或支持外部补齐时默认展开）。
+  /// 自动显示歌词发音 / 罗马音（仅在 [richLyricsEnabled] 开启时生效）。
   final bool lyricsAutoPronunciation;
 
-  /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源）。
+  /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源；仅在 [richLyricsEnabled] 开启时生效）。
   final String amllMirrorUrl;
 
   /// 智能歌词缓存的闲置保留天数（默认 30 天；0 表示永不过期）。
@@ -205,6 +209,7 @@ class AppPreferences {
     this.lyricsExcludeInterfaceLanguage = true,
     this.lyricsAutoTranslate = true,
     this.lyricsBilingual = false,
+    this.richLyricsEnabled = false,
     this.lyricsKaraoke = true,
     this.lyricsPreferRich = true,
     this.lyricsAutoPronunciation = false,
@@ -277,6 +282,7 @@ class AppPreferences {
     bool? lyricsExcludeInterfaceLanguage,
     bool? lyricsAutoTranslate,
     bool? lyricsBilingual,
+    bool? richLyricsEnabled,
     bool? lyricsKaraoke,
     bool? lyricsPreferRich,
     bool? lyricsAutoPronunciation,
@@ -344,6 +350,7 @@ class AppPreferences {
           lyricsExcludeInterfaceLanguage ?? this.lyricsExcludeInterfaceLanguage,
       lyricsAutoTranslate: lyricsAutoTranslate ?? this.lyricsAutoTranslate,
       lyricsBilingual: lyricsBilingual ?? this.lyricsBilingual,
+      richLyricsEnabled: richLyricsEnabled ?? this.richLyricsEnabled,
       lyricsKaraoke: lyricsKaraoke ?? this.lyricsKaraoke,
       lyricsPreferRich: lyricsPreferRich ?? this.lyricsPreferRich,
       lyricsAutoPronunciation:
@@ -409,6 +416,7 @@ class AppPreferences {
     'lyricsExcludeInterfaceLanguage': lyricsExcludeInterfaceLanguage,
     'lyricsAutoTranslate': lyricsAutoTranslate,
     'lyricsBilingual': lyricsBilingual,
+    'richLyricsEnabled': richLyricsEnabled,
     'lyricsKaraoke': lyricsKaraoke,
     'lyricsPreferRich': lyricsPreferRich,
     'lyricsAutoPronunciation': lyricsAutoPronunciation,
@@ -540,6 +548,7 @@ class AppPreferences {
         d.lyricsAutoTranslate,
       ),
       lyricsBilingual: flag(json['lyricsBilingual'], d.lyricsBilingual),
+      richLyricsEnabled: flag(json['richLyricsEnabled'], d.richLyricsEnabled),
       lyricsKaraoke: flag(json['lyricsKaraoke'], d.lyricsKaraoke),
       lyricsPreferRich: flag(json['lyricsPreferRich'], d.lyricsPreferRich),
       lyricsAutoPronunciation: flag(
@@ -656,6 +665,7 @@ class AppPreferences {
       other.lyricsExcludeInterfaceLanguage == lyricsExcludeInterfaceLanguage &&
       other.lyricsAutoTranslate == lyricsAutoTranslate &&
       other.lyricsBilingual == lyricsBilingual &&
+      other.richLyricsEnabled == richLyricsEnabled &&
       other.lyricsKaraoke == lyricsKaraoke &&
       other.lyricsPreferRich == lyricsPreferRich &&
       other.lyricsAutoPronunciation == lyricsAutoPronunciation &&
@@ -709,6 +719,7 @@ class AppPreferences {
     lyricsExcludeInterfaceLanguage,
     lyricsAutoTranslate,
     lyricsBilingual,
+    richLyricsEnabled,
     lyricsKaraoke,
     lyricsPreferRich,
     lyricsAutoPronunciation,

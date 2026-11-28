@@ -60,8 +60,11 @@ class LyricsView extends StatefulWidget {
   final bool remote;
   final bool appleMusicStyle;
 
-  /// 是否启用逐字卡拉 OK 渲染（默认开启；歌词行具备 `wordTimings` 时生效）。
+  /// 是否启用逐字卡拉 OK 渲染（默认开启；需同时开启富歌词且歌词行具备 `wordTimings` 时生效）。
   final bool karaokeEnabled;
+
+  /// 覆写富歌词总开关（默认 null，跟随 `PreferencesProvider.prefs.richLyricsEnabled`）。
+  final bool? richLyricsOverride;
 
   /// Apple 样式下的歌词字号 / 左右留白（全屏场景 30 / 32；右栏歌词卡用更小的值）。
   final double appleFontSize;
@@ -81,6 +84,7 @@ class LyricsView extends StatefulWidget {
     this.lineCursor = SystemMouseCursors.click,
     this.appleMusicStyle = false,
     this.karaokeEnabled = true,
+    this.richLyricsOverride,
     this.appleFontSize = 30,
     this.applePadding = 32,
   });
@@ -162,6 +166,7 @@ class _LyricsViewState extends State<LyricsView>
   List<int> _lineMoveDurationMs = const [];
   List<int> _lineTriggerMs = const [];
   bool _timingsSyllableMode = false;
+  bool _timingsRichMode = false;
 
   /// 歌词是否携带有效的双端 `endTimeMs` 区间。
   bool _hasEndTimings = false;
@@ -204,7 +209,15 @@ class _LyricsViewState extends State<LyricsView>
 
   bool get _interactionActive => _appActive && _tickerEnabled;
 
+  /// 当前视图是否启用 Apple Music 7.0 逐句 / 逐字富歌词（可被 [LyricsView.richLyricsOverride] 覆写）。
+  bool get _richLyricsEnabled =>
+      widget.richLyricsOverride ?? _style.richLyricsEnabled;
+
+  /// 是否启用基于双端 `endTimeMs` 的多行重叠聚焦与真实无声间隙检测。
+  bool get _useEndTimings => _richLyricsEnabled && _hasEndTimings;
+
   bool get _isSyllableMode =>
+      _richLyricsEnabled &&
       widget.appleMusicStyle &&
       widget.karaokeEnabled &&
       _style.lyricsKaraoke &&
@@ -221,10 +234,18 @@ class _LyricsViewState extends State<LyricsView>
   Iterable<int> get _allRowIds sync* {
     yield -1;
     for (var i = 0; i < _lineKeys.length; i++) {
-      if (_preGapKeys.containsKey(i)) yield -(i + 2);
+      if (_richLyricsEnabled && _preGapKeys.containsKey(i)) yield -(i + 2);
       yield i;
     }
     yield _lineKeys.length;
+  }
+
+  void _recomputeRowOrder() {
+    _rowOrder = {};
+    var ord = 0;
+    for (final id in _allRowIds) {
+      _rowOrder[id] = ord++;
+    }
   }
 
   double _moveOffset(int rowId) {
@@ -261,12 +282,67 @@ class _LyricsViewState extends State<LyricsView>
   int get _reportedRawMs => _position.value.inMilliseconds + _remoteLeadMs;
 
   int get _extrapolatedRawMs {
-    if (!_isPlaying || !_interactionActive) return _reportedRawMs;
+    if (!_richLyricsEnabled || !_isPlaying || !_interactionActive) {
+      return _reportedRawMs;
+    }
     final wallMs = _anchorMs + _anchorStopwatch.elapsedMilliseconds;
     return math.max(wallMs, _timerFloorMs);
   }
 
   int get _rawMs => _extrapolatedRawMs;
+
+  int _classicAppleLeadMs(int raw) {
+    final next = _indexFor(raw + 750);
+    if (next > 0 && !_blank[next] && _blank[next - 1]) {
+      var head = next - 1;
+      while (head > 0 && _blank[head - 1]) {
+        head--;
+      }
+      return AppleMusicMotion.leadMs(
+        silentGapMs:
+            _lyrics!.lines[next].startTimeMs - _lyrics!.lines[head].startTimeMs,
+      );
+    }
+    return AppleMusicMotion.leadMs();
+  }
+
+  int _computeActiveIndex(int raw) {
+    if (_richLyricsEnabled && widget.appleMusicStyle) {
+      return _activeIndexFor(raw);
+    }
+    final lead = widget.appleMusicStyle ? _classicAppleLeadMs(raw) : _leadMs;
+    return _indexFor(raw + lead);
+  }
+
+  void _syncRichModeState() {
+    _timingsRichMode = _richLyricsEnabled;
+    if (_lyrics == null) {
+      _timingsSyllableMode = _isSyllableMode;
+      return;
+    }
+    _recomputeRowOrder();
+    _recomputeLineTriggers();
+    final reported = _reportedRawMs;
+    _anchorMs = reported;
+    _timerFloorMs = reported;
+    _driftHoldMs = 0;
+    if (_richLyricsEnabled && _isPlaying && _interactionActive) {
+      _anchorStopwatch
+        ..reset()
+        ..start();
+    } else {
+      _anchorStopwatch.stop();
+      _deadlineTimer?.cancel();
+      _deadlineTimer = null;
+    }
+    if (!_richLyricsEnabled) {
+      _moveDurationMs = 750;
+    }
+    final raw = _rawMs;
+    _activeIndex = _computeActiveIndex(raw);
+    _activeIndices = _computeActiveIndices(raw, _currentGapAt(raw));
+    _scheduleNextDeadline();
+  }
 
   static int? _effectiveEndFor(LyricLine line) {
     var end = line.endTimeMs ?? line.startTimeMs;
@@ -359,6 +435,9 @@ class _LyricsViewState extends State<LyricsView>
   @override
   void initState() {
     super.initState();
+    _style =
+        context.read<PreferencesProvider?>()?.prefs ?? AppPreferences.defaults;
+    _timingsRichMode = _richLyricsEnabled;
     _appActive =
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -479,11 +558,8 @@ class _LyricsViewState extends State<LyricsView>
       }
     }
 
-    _rowOrder = {};
-    var ord = 0;
-    for (final id in _allRowIds) {
-      _rowOrder[id] = ord++;
-    }
+    _timingsRichMode = _richLyricsEnabled;
+    _recomputeRowOrder();
 
     _hasIntro =
         lines.isNotEmpty &&
@@ -496,7 +572,7 @@ class _LyricsViewState extends State<LyricsView>
     _anchorMs = _reportedRawMs;
     _timerFloorMs = _anchorMs;
     _driftHoldMs = 0;
-    if (_isPlaying && _interactionActive) {
+    if (_richLyricsEnabled && _isPlaying && _interactionActive) {
       _anchorStopwatch
         ..reset()
         ..start();
@@ -504,9 +580,7 @@ class _LyricsViewState extends State<LyricsView>
       _anchorStopwatch.stop();
     }
     final raw = _rawMs;
-    _activeIndex = widget.appleMusicStyle
-        ? _activeIndexFor(raw)
-        : _indexFor(raw + _leadMs);
+    _activeIndex = _computeActiveIndex(raw);
     _activeIndices = _computeActiveIndices(raw, _currentGapAt(raw));
     _scheduleNextDeadline();
     WidgetsBinding.instance.addPostFrameCallback(
@@ -619,7 +693,7 @@ class _LyricsViewState extends State<LyricsView>
       if (position is ScrollPositionWithSingleContext) position.goIdle();
       return;
     }
-    if (_isPlaying) {
+    if (_richLyricsEnabled && _isPlaying) {
       final reported = _reportedRawMs;
       _anchorMs = reported;
       _timerFloorMs = reported;
@@ -657,14 +731,17 @@ class _LyricsViewState extends State<LyricsView>
       _lyrics = null;
       _load();
     } else {
-      if (oldWidget.appleMusicStyle != widget.appleMusicStyle ||
+      if (oldWidget.richLyricsOverride != widget.richLyricsOverride) {
+        _syncRichModeState();
+      } else if (oldWidget.appleMusicStyle != widget.appleMusicStyle ||
           oldWidget.karaokeEnabled != widget.karaokeEnabled) {
         if (_lyrics != null) {
           _recomputeLineTriggers();
           _scheduleNextDeadline();
         }
       }
-      if (oldWidget.karaokeEnabled != widget.karaokeEnabled ||
+      if (oldWidget.richLyricsOverride != widget.richLyricsOverride ||
+          oldWidget.karaokeEnabled != widget.karaokeEnabled ||
           oldWidget.appleFontSize != widget.appleFontSize ||
           oldWidget.applePadding != widget.applePadding ||
           oldWidget.topInset != widget.topInset ||
@@ -708,7 +785,7 @@ class _LyricsViewState extends State<LyricsView>
         head == 0 ? 0 : lines[head].startTimeMs,
         _gapEnd[index]!,
       );
-    } else if (widget.appleMusicStyle && _hasEndTimings) {
+    } else if (widget.appleMusicStyle && _useEndTimings) {
       // Check if we are inside a true endTimeMs-based silent hole (>= 7000ms)
       // where NO vocal line is active at rawMs.
       final anyVocalAtRaw = _hasAnyVocalAt(raw);
@@ -790,7 +867,7 @@ class _LyricsViewState extends State<LyricsView>
       return const {};
     }
     final lines = _lyrics!.lines;
-    if (!widget.appleMusicStyle || !_hasEndTimings) {
+    if (!widget.appleMusicStyle || !_useEndTimings) {
       final focus = _legacyFocusEntryFor(rawMs, gap);
       if (focus >= 0 && focus < lines.length && !_blank[focus]) {
         return {focus};
@@ -885,7 +962,7 @@ class _LyricsViewState extends State<LyricsView>
       return gap.rowId;
     }
     final active = activeSet ?? _activeIndices;
-    if (widget.appleMusicStyle && _hasEndTimings && active.isNotEmpty) {
+    if (widget.appleMusicStyle && _useEndTimings && active.isNotEmpty) {
       return active.reduce(math.max);
     }
     return _legacyFocusEntryFor(rawMs, null);
@@ -931,7 +1008,7 @@ class _LyricsViewState extends State<LyricsView>
     _anchorMs = reported;
     _timerFloorMs = reported;
     _driftHoldMs = 0;
-    if (_isPlaying && _interactionActive) {
+    if (_richLyricsEnabled && _isPlaying && _interactionActive) {
       _anchorStopwatch
         ..reset()
         ..start();
@@ -988,7 +1065,13 @@ class _LyricsViewState extends State<LyricsView>
   void _scheduleNextDeadline() {
     _deadlineTimer?.cancel();
     _deadlineTimer = null;
-    if (!mounted || !_isSynced || !_isPlaying || !_interactionActive) return;
+    if (!_richLyricsEnabled ||
+        !mounted ||
+        !_isSynced ||
+        !_isPlaying ||
+        !_interactionActive) {
+      return;
+    }
     final nowMs = _rawMs;
     final nextMs = _nextTransitionDeadlineMs(nowMs);
     if (nextMs == null) return;
@@ -1001,7 +1084,13 @@ class _LyricsViewState extends State<LyricsView>
 
   void _onDeadline(int targetRawMs) {
     _deadlineTimer = null;
-    if (!mounted || !_isSynced || !_isPlaying || !_interactionActive) return;
+    if (!_richLyricsEnabled ||
+        !mounted ||
+        !_isSynced ||
+        !_isPlaying ||
+        !_interactionActive) {
+      return;
+    }
     _timerFloorMs = math.max(_timerFloorMs, targetRawMs);
     _driftHoldMs = 0;
     _syncPlaybackState();
@@ -1009,7 +1098,7 @@ class _LyricsViewState extends State<LyricsView>
 
   void _onPosition() {
     final reported = _reportedRawMs;
-    if (_isPlaying && _interactionActive) {
+    if (_richLyricsEnabled && _isPlaying && _interactionActive) {
       final current = _extrapolatedRawMs;
       final drift = reported - current;
       if (drift < -220 || drift > 220) {
@@ -1048,9 +1137,7 @@ class _LyricsViewState extends State<LyricsView>
   void _syncPlaybackState() {
     if (!_isSynced) return;
     final raw = _rawMs;
-    final index = widget.appleMusicStyle
-        ? _activeIndexFor(raw)
-        : _indexFor(raw + _leadMs);
+    final index = _computeActiveIndex(raw);
     final oldIndex = _activeIndex;
     _activeIndex = index;
     final gap = _currentGapAt(raw);
@@ -1071,7 +1158,8 @@ class _LyricsViewState extends State<LyricsView>
         ? _captureRows()
         : null;
     if (widget.appleMusicStyle && focusChanged) {
-      _moveDurationMs = (focus >= 0 && focus < _lineMoveDurationMs.length)
+      _moveDurationMs =
+          _richLyricsEnabled && focus >= 0 && focus < _lineMoveDurationMs.length
           ? _lineMoveDurationMs[focus]
           : 750;
     }
@@ -1307,7 +1395,7 @@ class _LyricsViewState extends State<LyricsView>
       _anchorMs = targetRaw;
       _timerFloorMs = targetRaw;
       _driftHoldMs = 0;
-      if (_isPlaying && _interactionActive) {
+      if (_richLyricsEnabled && _isPlaying && _interactionActive) {
         _anchorStopwatch
           ..reset()
           ..start();
@@ -1362,13 +1450,16 @@ class _LyricsViewState extends State<LyricsView>
         style.lyricsAlign != _style.lyricsAlign ||
         style.lyricsFocusPosition != _style.lyricsFocusPosition ||
         style.lyricsBilingual != _style.lyricsBilingual ||
+        style.richLyricsEnabled != _style.richLyricsEnabled ||
         style.lyricsKaraoke != _style.lyricsKaraoke) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _scrollToActive(animate: false),
       );
     }
     _style = style;
-    if (_lyrics != null && _isSyllableMode != _timingsSyllableMode) {
+    if (_richLyricsEnabled != _timingsRichMode) {
+      _syncRichModeState();
+    } else if (_lyrics != null && _isSyllableMode != _timingsSyllableMode) {
       _recomputeLineTriggers();
       _scheduleNextDeadline();
     }
@@ -1466,10 +1557,12 @@ class _LyricsViewState extends State<LyricsView>
         ? 0
         : rank[focus.clamp(0, math.max(0, lines.length - 1))];
 
+    final rich = _richLyricsEnabled;
     final showPron =
+        rich &&
         _translationIsCurrent &&
         (_translation.showPronunciation || _pronunciationReveal.value > 0);
-    final pronProg = _translationIsCurrent
+    final pronProg = rich && _translationIsCurrent
         ? _pronunciationReveal.value.clamp(0.0, 1.0)
         : 0.0;
     final remoteLead = widget.remote ? _style.remoteLyricsLeadMs : 0;
@@ -1501,6 +1594,7 @@ class _LyricsViewState extends State<LyricsView>
             // up flowing artwork hues, while falling back cleanly on bright/white
             // covers (> 0.55 luminance) or powerSaving mode.
             final useAdditive =
+                rich &&
                 widget.appleMusicStyle &&
                 !powerSaving &&
                 (bgLuminance == null || bgLuminance <= 0.55);
@@ -1567,13 +1661,13 @@ class _LyricsViewState extends State<LyricsView>
                                     : null,
                                 fontSize,
                                 centered,
-                                alignEnd: _nextVocalIsEndAligned(0),
+                                alignEnd: rich && _nextVocalIsEndAligned(0),
                                 isPlaying: isPlaying,
                               ),
                             ),
                           ),
                         for (var i = 0; i < lyrics.lines.length; i++) ...[
-                          if (_isSynced && _preGapKeys.containsKey(i))
+                          if (rich && _isSynced && _preGapKeys.containsKey(i))
                             KeyedSubtree(
                               key: _preGapKeys[i],
                               child: _movingRow(
@@ -1606,7 +1700,8 @@ class _LyricsViewState extends State<LyricsView>
                                       : null,
                                   fontSize,
                                   centered,
-                                  alignEnd: _nextVocalIsEndAligned(i + 1),
+                                  alignEnd:
+                                      rich && _nextVocalIsEndAligned(i + 1),
                                   isPlaying: isPlaying,
                                 ),
                               ),
@@ -1620,12 +1715,12 @@ class _LyricsViewState extends State<LyricsView>
                               isPlaying: isPlaying,
                               useRepaintBoundary: !(useAdditive && maskEnabled),
                               isActive: _isSynced
-                                  ? (_hasEndTimings
+                                  ? (_useEndTimings
                                         ? activeSet.contains(i)
                                         : rank[i] == focusRank)
                                   : true,
                               distance: _isSynced
-                                  ? (_hasEndTimings
+                                  ? (_useEndTimings
                                         ? (activeSet.contains(i)
                                               ? 0
                                               : (rank[i] - focusRank == 0
@@ -1686,10 +1781,12 @@ class _LyricsViewState extends State<LyricsView>
     required double pronunciationProgress,
     required int remoteLeadMs,
   }) {
+    final rich = _richLyricsEnabled;
     final translationText = _translationIsCurrent
         ? _visibleTranslations?.elementAtOrNull(i)
         : null;
     final useKaraoke =
+        rich &&
         widget.appleMusicStyle &&
         widget.karaokeEnabled &&
         _style.lyricsKaraoke &&
@@ -1721,21 +1818,23 @@ class _LyricsViewState extends State<LyricsView>
             text: line.words,
             translation: translationText,
             translationProgress: _translationReveal.value,
-            pronunciation: showPronunciation ? line.pronunciation : null,
-            pronunciationProgress: pronunciationProgress,
-            backgroundText: line.hasBackgroundVocals
+            pronunciation: rich && showPronunciation
+                ? line.pronunciation
+                : null,
+            pronunciationProgress: rich ? pronunciationProgress : 0,
+            backgroundText: rich && line.hasBackgroundVocals
                 ? (line.backgroundText.trim().isNotEmpty
                       ? line.backgroundText
                       : line.backgroundWords.map((w) => w.text).join())
                 : null,
-            backgroundTranslation: line.backgroundTranslation,
-            backgroundPronunciation: line.backgroundPronunciation,
+            backgroundTranslation: rich ? line.backgroundTranslation : null,
+            backgroundPronunciation: rich ? line.backgroundPronunciation : null,
             fontSize: fontSize,
             centered: centered,
-            alignment: line.alignment,
+            alignment: rich ? line.alignment : LyricAlignment.full,
             distance: distance,
             focusAll: !_isSynced || _browsing,
-            isBrowsing: _browsing,
+            isBrowsing: rich && _browsing,
             unsynced: !_isSynced,
             cursor: widget.lineCursor,
             onTap: _isSynced ? () => _seekToLine(line) : null,
@@ -1768,7 +1867,7 @@ class _LyricsViewState extends State<LyricsView>
       fontSize: fontSize,
       centered: centered,
     );
-    if (songwriters.isEmpty) return sourceWidget;
+    if (!_richLyricsEnabled || songwriters.isEmpty) return sourceWidget;
     final prefix = _songwritersPrefix(context);
     return Column(
       crossAxisAlignment: centered

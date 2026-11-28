@@ -9,10 +9,10 @@ enum LyricsSource {
   netease,
   lrclib;
 
-  /// 默认优先级：AMLL TTML（原生逐字）→ Spotify → QQ 音乐 → 网易云音乐 → LRCLIB。
+  /// 默认优先级：Spotify → AMLL TTML（原生逐字）→ QQ 音乐 → 网易云音乐 → LRCLIB。
   static const List<LyricsSource> defaultOrder = [
-    amllTtml,
     spotify,
+    amllTtml,
     qqMusic,
     netease,
     lrclib,

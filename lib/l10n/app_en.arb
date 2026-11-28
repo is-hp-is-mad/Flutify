@@ -1252,6 +1252,8 @@
   "creditsFailed": "Couldn't load the credits. Please try again.",
   "lyricsShowTranslation": "Translation",
   "lyricsShowPronunciation": "Pronunciation",
+  "lyricsRichFeatureTitle": "Apple Music rich & progressive lyrics",
+  "lyricsRichFeatureSubtitle": "Opt in to progressive syllable sweep, spring lift, duet alignment, background vocals, and multi-source rich lyrics; turn off for classic lyrics",
   "lyricsKaraokeTitle": "Word-by-word karaoke & rich motion",
   "lyricsKaraokeSubtitle": "Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display",
   "lyricsPreferRichTitle": "Prefer word-by-word rich lyrics",

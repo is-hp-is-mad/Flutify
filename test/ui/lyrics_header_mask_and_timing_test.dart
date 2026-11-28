@@ -136,6 +136,7 @@ void main() {
             storage.library,
           );
           final prefs = PreferencesProvider(storage.preferences);
+          prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
           addTearDown(playback.dispose);
           addTearDown(spotify.dispose);
           addTearDown(prefs.dispose);
@@ -372,6 +373,7 @@ void main() {
         );
         final library = LibraryProvider(storage.library);
         final prefs = PreferencesProvider(storage.preferences);
+        prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
         addTearDown(playback.dispose);
         addTearDown(spotify.dispose);
         addTearDown(library.dispose);
@@ -453,6 +455,7 @@ void main() {
         );
         final library = LibraryProvider(storage.library);
         final prefs = PreferencesProvider(storage.preferences);
+        prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
         addTearDown(playback.dispose);
         addTearDown(spotify.dispose);
         addTearDown(library.dispose);
@@ -526,6 +529,7 @@ void main() {
         storage.library,
       );
       final prefs = PreferencesProvider(storage.preferences);
+      prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
       addTearDown(playback.dispose);
       addTearDown(spotify.dispose);
       addTearDown(prefs.dispose);

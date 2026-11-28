@@ -1141,6 +1141,13 @@ void main() {
           translation: netease,
           preferRichLyrics: () => true,
           translationEnabled: () => true,
+          sourceOrder: () => const [
+            LyricsSource.amllTtml,
+            LyricsSource.spotify,
+            LyricsSource.qqMusic,
+            LyricsSource.netease,
+            LyricsSource.lrclib,
+          ],
         ),
       );
       addTearDown(provider.dispose);

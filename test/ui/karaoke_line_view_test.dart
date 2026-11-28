@@ -274,7 +274,10 @@ void main() {
       );
       final preferences = PreferencesProvider(storage.preferences);
       preferences.update(
-        preferences.prefs.copyWith(lyricsAutoTranslate: autoTranslate),
+        preferences.prefs.copyWith(
+          richLyricsEnabled: true,
+          lyricsAutoTranslate: autoTranslate,
+        ),
       );
       final translation = LyricsTranslationController();
       final spotify = SpotifyProvider(
@@ -828,6 +831,7 @@ void main() {
                     name: 'Power Saving',
                   ),
                   appleMusicStyle: true,
+                  richLyricsOverride: true,
                 ),
               ),
             ),
@@ -922,6 +926,7 @@ void main() {
                       name: 'Dynamic Compositing',
                     ),
                     appleMusicStyle: true,
+                    richLyricsOverride: true,
                   ),
                 ),
               ),

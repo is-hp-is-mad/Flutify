@@ -96,6 +96,7 @@ void main() {
         // fast LINE_SYNCED preliminary frame followed by background SYLLABLE_SYNCED upgrade.
         preferences.update(
           preferences.prefs.copyWith(
+            richLyricsEnabled: true,
             lyricsSourceOrder: const [
               LyricsSource.spotify,
               LyricsSource.amllTtml,
@@ -127,10 +128,15 @@ void main() {
         final resolver = LyricsResolver(
           api.getLyrics,
           amllTtml: amll,
-          preferRichLyrics: () => preferences.prefs.lyricsPreferRich,
+          richLyricsEnabled: () => preferences.prefs.richLyricsEnabled,
+          preferRichLyrics: () =>
+              preferences.prefs.richLyricsEnabled &&
+              preferences.prefs.lyricsPreferRich,
           sourceOrder: () => preferences.prefs.lyricsSourceOrder,
           translationEnabled: () => preferences.prefs.lyricsBilingual,
-          pronunciationEnabled: () => preferences.prefs.lyricsAutoPronunciation,
+          pronunciationEnabled: () =>
+              preferences.prefs.richLyricsEnabled &&
+              preferences.prefs.lyricsAutoPronunciation,
         );
         final spotify = SpotifyProvider(api, storage.library, lyrics: resolver);
         final playback = PlaybackProvider(
@@ -233,6 +239,7 @@ void main() {
         final preferences = PreferencesProvider(storage.preferences);
         preferences.update(
           preferences.prefs.copyWith(
+            richLyricsEnabled: true,
             lyricsAutoTranslate: false,
             lyricsAutoPronunciation: false,
             lyricsKaraoke: true,
@@ -431,6 +438,222 @@ void main() {
         expect(translation.showTranslation, isTrue);
         expect(translation.showPronunciation, isTrue);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'LyricsView renders classic LyricLineView when richLyricsEnabled is false and switches live to KaraokeLineView when turned ON',
+      (tester) async {
+        tester.view.physicalSize = const Size(420, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        SharedPreferences.setMockInitialValues({});
+        final storage = await StorageService.init();
+        final preferences = PreferencesProvider(storage.preferences);
+        // Default richLyricsEnabled must be false.
+        expect(preferences.prefs.richLyricsEnabled, isFalse);
+        preferences.update(
+          preferences.prefs.copyWith(
+            lyricsAutoTranslate: false,
+            lyricsAutoPronunciation: true,
+          ),
+        );
+
+        const richDuet = SpotifyLyrics(
+          syncType: 'SYLLABLE_SYNCED',
+          language: 'ja',
+          provider: LyricsProvider.amllTtml,
+          songwriters: ['Kenshi Yonezu'],
+          lines: [
+            LyricLine(
+              startTimeMs: 0,
+              endTimeMs: 6000,
+              words: '夢ならば',
+              translation: '如果只是一场梦',
+              pronunciation: 'yume naraba',
+              agentId: 'v1',
+              alignment: LyricAlignment.start,
+              wordTimings: [
+                LyricWord(
+                  startTimeMs: 0,
+                  endTimeMs: 2500,
+                  text: '夢',
+                  pronunciation: 'yume',
+                ),
+                LyricWord(
+                  startTimeMs: 2500,
+                  endTimeMs: 6000,
+                  text: 'ならば',
+                  pronunciation: 'naraba',
+                ),
+              ],
+              backgroundText: '(echo vocal)',
+              backgroundWords: [
+                LyricWord(startTimeMs: 3000, endTimeMs: 5500, text: '(echo vocal)'),
+              ],
+            ),
+            LyricLine(
+              startTimeMs: 3000,
+              endTimeMs: 8000,
+              words: 'どれほどよかった',
+              translation: '那该有多好',
+              pronunciation: 'dorehodo yokatta',
+              agentId: 'v2',
+              alignment: LyricAlignment.end,
+              wordTimings: [
+                LyricWord(
+                  startTimeMs: 3000,
+                  endTimeMs: 8000,
+                  text: 'どれほどよかった',
+                  pronunciation: 'dorehodo yokatta',
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final api = FakeSpotifyApiService(
+          storage.auth,
+          lyricsById: const {'opt-in-live': richDuet},
+        );
+        final spotify = SpotifyProvider(api, storage.library);
+        final playback = PlaybackProvider(
+          FakeAudioPlayerService(),
+          storage.playback,
+          audioLoader: FakeTrackAudioSource(),
+        );
+        final translation = LyricsTranslationController(
+          lookup: spotify.fetchLyricsTranslation,
+        );
+        final track = _track('opt-in-live', 'Opt-in Live');
+        // Overlap region (4000ms is inside line 0 [0..6000] AND line 1 [3000..8000]).
+        playback.positionNotifier.value = const Duration(milliseconds: 4000);
+
+        addTearDown(() {
+          translation.dispose();
+          playback.dispose();
+          spotify.dispose();
+          preferences.dispose();
+        });
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: preferences),
+              ChangeNotifierProvider.value(value: spotify),
+              ChangeNotifierProvider.value(value: playback),
+              ChangeNotifierProvider.value(value: translation),
+            ],
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                backgroundColor: Colors.black,
+                body: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: LyricsView(
+                        track: track,
+                        appleMusicStyle: true,
+                        topInset: 96,
+                      ),
+                    ),
+                    const Positioned(
+                      left: 16,
+                      bottom: 24,
+                      child: LyricsTranslationButton.player(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Classic mode (richLyricsEnabled == false):
+        //    - Uses LyricLineView (never KaraokeLineView)
+        //    - Strips duet 85% width constraint, x-bg vocals, pronunciation, songwriters
+        //    - Keeps LyricsEdgeMask.topClip == 96
+        //    - Uses classic single-line timing (only line 1 has distance == 0 at 4000ms)
+        expect(find.byType(KaraokeLineView), findsNothing);
+        expect(find.byType(LyricLineView), findsNWidgets(2));
+        expect(find.byType(FractionallySizedBox), findsNothing);
+        expect(find.text('(echo vocal)'), findsNothing);
+        expect(find.text('yume naraba'), findsNothing);
+        expect(find.textContaining('Kenshi Yonezu'), findsNothing);
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).topClip,
+          96.0,
+        );
+        final classicLines = tester
+            .widgetList<LyricLineView>(find.byType(LyricLineView))
+            .toList();
+        expect(classicLines[0].alignment, LyricAlignment.full);
+        expect(classicLines[1].alignment, LyricAlignment.full);
+        expect(classicLines[0].distance, isNot(0));
+        expect(classicLines[1].distance, 0);
+
+        // LyricsTranslationButton acts as classic single translation toggle (no dual popover!).
+        expect(translation.showTranslation, isFalse);
+        await tester.tap(find.byType(LyricsTranslationButton));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('lyrics-aux-translation-row')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('lyrics-aux-pronunciation-row')),
+          findsNothing,
+        );
+        expect(translation.showTranslation, isTrue);
+        // Tap again cancels translation directly.
+        await tester.tap(find.byType(LyricsTranslationButton));
+        await tester.pumpAndSettle();
+        expect(translation.showTranslation, isFalse);
+
+        // 2. Live enable richLyricsEnabled -> true:
+        //    - Immediately switches to KaraokeLineView with duet 85%, overlap active, songwriters,
+        //      auto-pronunciation, and dual Translation / Pronunciation popover!
+        preferences.update(preferences.prefs.copyWith(richLyricsEnabled: true));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KaraokeLineView), findsNWidgets(2));
+        expect(find.byType(LyricLineView), findsNothing);
+        expect(find.byType(FractionallySizedBox), findsNWidgets(2));
+        expect(find.textContaining('Kenshi Yonezu'), findsOneWidget);
+        final richLines = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(richLines[0].isActive, isTrue);
+        expect(richLines[1].isActive, isTrue);
+        expect(translation.showPronunciation, isTrue);
+
+        await tester.tap(find.byType(LyricsTranslationButton));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('lyrics-aux-translation-row')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('lyrics-aux-pronunciation-row')),
+          findsOneWidget,
+        );
+
+        // 3. Live disable richLyricsEnabled -> false:
+        //    - Closes dual popover and returns cleanly to classic LyricLineView!
+        preferences.update(preferences.prefs.copyWith(richLyricsEnabled: false));
+        await tester.pumpAndSettle();
+        expect(find.byType(KaraokeLineView), findsNothing);
+        expect(find.byType(LyricLineView), findsNWidgets(2));
+        expect(
+          find.byKey(const ValueKey('lyrics-aux-translation-row')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
       },
     );
   });

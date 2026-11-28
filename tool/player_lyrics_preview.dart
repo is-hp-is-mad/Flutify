@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/album.dart';
+import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/image.dart';
 import 'package:flutify_app/models/lyrics.dart';
@@ -495,7 +496,8 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: playback),
         ChangeNotifierProvider.value(value: spotify),
         ChangeNotifierProvider(
-          create: (_) => PreferencesProvider(storage.preferences),
+          create: (_) => PreferencesProvider(storage.preferences)
+            ..update(AppPreferences.defaults.copyWith(richLyricsEnabled: true)),
         ),
         ChangeNotifierProvider(create: (_) => LibraryProvider(storage.library)),
       ],

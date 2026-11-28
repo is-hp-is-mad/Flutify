@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../services/lyrics/lyrics_translation.dart';
 import '../../../widgets/liquid_glass.dart';
@@ -149,12 +150,22 @@ class _LyricsTranslationButtonState extends State<LyricsTranslationButton> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<LyricsTranslationController>();
+    final richEnabled = context.select<PreferencesProvider?, bool>(
+      (p) => p?.prefs.richLyricsEnabled ?? false,
+    );
+    if (!richEnabled && _menuEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeMenu();
+      });
+    }
     final l10n = context.l10n;
-    final hasPron = controller.pronunciationAvailable;
+    final hasPron = richEnabled && controller.pronunciationAvailable;
     final canTrans = controller.canTranslate;
     final showMenu = hasPron && canTrans;
     final onlyPron = hasPron && !canTrans;
-    final active = controller.anyAuxiliaryActive;
+    final active = richEnabled
+        ? controller.anyAuxiliaryActive
+        : (controller.lines != null || controller.busy);
     final labels = _auxLabels(context);
 
     final String label;
@@ -251,13 +262,23 @@ class _LyricsTranslationToggleState extends State<LyricsTranslationToggle> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<LyricsTranslationController>();
+    final richEnabled = context.select<PreferencesProvider?, bool>(
+      (p) => p?.prefs.richLyricsEnabled ?? false,
+    );
+    if (!richEnabled && _menuEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeMenu();
+      });
+    }
     final l10n = context.l10n;
     final primary = Theme.of(context).colorScheme.primary;
-    final hasPron = controller.pronunciationAvailable;
+    final hasPron = richEnabled && controller.pronunciationAvailable;
     final canTrans = controller.canTranslate;
     final showMenu = hasPron && canTrans;
     final onlyPron = hasPron && !canTrans;
-    final active = controller.anyAuxiliaryActive;
+    final active = richEnabled
+        ? controller.anyAuxiliaryActive
+        : (controller.lines != null || controller.busy);
     final labels = _auxLabels(context);
 
     final String label;
