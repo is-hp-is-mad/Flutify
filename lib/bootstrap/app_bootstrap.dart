@@ -44,6 +44,7 @@ import '../services/lyrics/netease_client.dart';
 import '../services/lyrics/netease_translation_source.dart';
 import '../services/lyrics/qq_music_client.dart';
 import '../services/lyrics/qq_translation_source.dart';
+import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/media_controls/multi_media_controls.dart';
 import '../services/media_controls/system_media_controls.dart';
 import '../services/network/network_proxy.dart';
@@ -311,6 +312,17 @@ Future<Widget> initializeFlutifyApp(
       lock: audioCacheLocation.lock,
     ),
   );
+  final smartLyricsCache = SmartLyricsCache(
+    audioCacheLocation.lyricsDirectory,
+    directoryProvider: () => audioCacheLocation.lyricsDirectory,
+    lock: audioCacheLocation.lock,
+    sourceCaches: [
+      amllLyrics.cache!,
+      lyricsFallback.cache!,
+      qqLyricsTranslation.cache!,
+      lyricsTranslation.cache!,
+    ],
+  );
 
   final emeTrackSource = EmeTrackAudioSource(
     client: SessionHttpClient(storageService.auth, http.Client()),
@@ -367,6 +379,7 @@ Future<Widget> initializeFlutifyApp(
     lyricsFallback: lyricsFallback,
     lyricsTranslation: lyricsTranslation,
     qqLyricsTranslation: qqLyricsTranslation,
+    smartLyricsCache: smartLyricsCache,
     taskbarLyrics: taskbarLyrics,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,

@@ -1262,5 +1262,32 @@
   "lyricsAmllMirrorHint": "Default source (raw.githubusercontent.com)",
   "lyricsAmllMirrorSubtitle": "Leave empty for the default GitHub source, or enter a custom mirror prefix (such as jsDelivr)",
   "lyricsAmllMirrorInvalid": "Enter a valid http:// or https:// URL, or leave empty to reset to default",
-  "lyricsAmllMirrorReset": "Reset to default"
+  "lyricsAmllMirrorReset": "Reset to default",
+  "settingsLyricsCacheTtl": "Smart lyrics cache retention",
+  "settingsLyricsCacheTtlSubtitle": "Cache lyrics for every song by default; delete songs not played within this period",
+  "settingsLyricsCacheTtlSubtitleWithCount": "Cache lyrics per song and prune unplayed entries · {count} cached",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days}d",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "Never",
+  "settingsClearLyricsCacheCount": "{count} cached songs — lyrics will be fetched again after clearing",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

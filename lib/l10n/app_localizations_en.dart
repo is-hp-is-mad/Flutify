@@ -2950,4 +2950,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsAmllMirrorReset => 'Reset to default';
+
+  @override
+  String get settingsLyricsCacheTtl => 'Smart lyrics cache retention';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle =>
+      'Cache lyrics for every song by default; delete songs not played within this period';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return 'Cache lyrics per song and prune unplayed entries · $count cached';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '${days}d';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => 'Never';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '$count cached songs — lyrics will be fetched again after clearing';
+  }
 }

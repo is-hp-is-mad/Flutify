@@ -132,6 +132,10 @@ class AppPreferences {
   /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源）。
   final String amllMirrorUrl;
 
+  /// 智能歌词缓存的闲置保留天数（默认 30 天；0 表示永不过期）。
+  /// 超过该天数未播放的歌曲会自动清理其已解析缓存与外部来源缓存。
+  final int lyricsCacheTtlDays;
+
   /// Windows：把当前歌词嵌入任务栏（天气小组件右侧）。
   final bool taskbarLyrics;
   final TaskbarLyricsColor taskbarLyricsColor;
@@ -205,6 +209,7 @@ class AppPreferences {
     this.lyricsPreferRich = true,
     this.lyricsAutoPronunciation = false,
     this.amllMirrorUrl = '',
+    this.lyricsCacheTtlDays = defaultLyricsCacheTtlDays,
     this.taskbarLyrics = false,
     this.taskbarLyricsColor = TaskbarLyricsColor.auto,
     this.taskbarLyricsCustomColor = defaultTaskbarLyricsCustomColor,
@@ -234,6 +239,9 @@ class AppPreferences {
   static const int maxBackupIntervalMinutes = 1440;
   static const int defaultBackupIntervalMinutes = 60;
   static const List<int> backupIntervalOptions = [20, 60, 120, 720, 1440];
+  static const int defaultLyricsCacheTtlDays = 30;
+  static const int maxLyricsCacheTtlDays = 365;
+  static const List<int> lyricsCacheTtlOptions = [7, 14, 30, 90, 0];
 
   AppPreferences copyWith({
     AppLanguage? language,
@@ -273,6 +281,7 @@ class AppPreferences {
     bool? lyricsPreferRich,
     bool? lyricsAutoPronunciation,
     String? amllMirrorUrl,
+    int? lyricsCacheTtlDays,
     bool? taskbarLyrics,
     TaskbarLyricsColor? taskbarLyricsColor,
     int? taskbarLyricsCustomColor,
@@ -342,6 +351,11 @@ class AppPreferences {
       amllMirrorUrl: amllMirrorUrl != null
           ? amllMirrorUrl.trim()
           : this.amllMirrorUrl,
+      lyricsCacheTtlDays: lyricsCacheTtlDays != null
+          ? (lyricsCacheTtlDays <= 0
+                ? 0
+                : lyricsCacheTtlDays.clamp(1, maxLyricsCacheTtlDays))
+          : this.lyricsCacheTtlDays,
       taskbarLyrics: taskbarLyrics ?? this.taskbarLyrics,
       taskbarLyricsColor: taskbarLyricsColor ?? this.taskbarLyricsColor,
       taskbarLyricsCustomColor:
@@ -399,6 +413,7 @@ class AppPreferences {
     'lyricsPreferRich': lyricsPreferRich,
     'lyricsAutoPronunciation': lyricsAutoPronunciation,
     'amllMirrorUrl': amllMirrorUrl,
+    'lyricsCacheTtlDays': lyricsCacheTtlDays,
     'taskbarLyrics': taskbarLyrics,
     'taskbarLyricsColor': taskbarLyricsColor.name,
     'taskbarLyricsCustomColor': taskbarLyricsCustomColor,
@@ -427,6 +442,7 @@ class AppPreferences {
     final opacity = json['taskbarLyricsOpacity'];
     final fontScale = json['taskbarLyricsFontScale'];
     final backupInterval = json['backupIntervalMinutes'];
+    final lyricsCacheTtl = json['lyricsCacheTtlDays'];
     return AppPreferences(
       language: pick(AppLanguage.values, json['language'], d.language),
       lyricsScale: number(
@@ -533,6 +549,13 @@ class AppPreferences {
       amllMirrorUrl: json['amllMirrorUrl'] is String
           ? (json['amllMirrorUrl'] as String).trim()
           : d.amllMirrorUrl,
+      lyricsCacheTtlDays: lyricsCacheTtl is int
+          ? (lyricsCacheTtl == 0
+                ? 0
+                : lyricsCacheTtl > 0
+                ? lyricsCacheTtl.clamp(1, maxLyricsCacheTtlDays)
+                : d.lyricsCacheTtlDays)
+          : d.lyricsCacheTtlDays,
       taskbarLyrics: flag(json['taskbarLyrics'], d.taskbarLyrics),
       taskbarLyricsColor: pick(
         TaskbarLyricsColor.values,
@@ -637,6 +660,7 @@ class AppPreferences {
       other.lyricsPreferRich == lyricsPreferRich &&
       other.lyricsAutoPronunciation == lyricsAutoPronunciation &&
       other.amllMirrorUrl == amllMirrorUrl &&
+      other.lyricsCacheTtlDays == lyricsCacheTtlDays &&
       other.taskbarLyrics == taskbarLyrics &&
       other.taskbarLyricsColor == taskbarLyricsColor &&
       other.taskbarLyricsCustomColor == taskbarLyricsCustomColor &&
@@ -689,6 +713,7 @@ class AppPreferences {
     lyricsPreferRich,
     lyricsAutoPronunciation,
     amllMirrorUrl,
+    lyricsCacheTtlDays,
     taskbarLyrics,
     taskbarLyricsColor,
     taskbarLyricsCustomColor,

@@ -30,6 +30,7 @@ void main() {
       lyricsPreferRich: false,
       lyricsAutoPronunciation: true,
       amllMirrorUrl: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+      lyricsCacheTtlDays: 14,
       taskbarLyrics: true,
       taskbarLyricsColor: TaskbarLyricsColor.custom,
       taskbarLyricsCustomColor: 0xFF336699,
@@ -157,6 +158,29 @@ void main() {
           .copyWith(amllMirrorUrl: '  https://a.test  ')
           .amllMirrorUrl,
       'https://a.test',
+    );
+  });
+
+  test('lyricsCacheTtlDays defaults, round-trip, never(0), and sanitisation', () {
+    expect(
+      AppPreferences.defaults.lyricsCacheTtlDays,
+      AppPreferences.defaultLyricsCacheTtlDays,
+    );
+    expect(AppPreferences.defaultLyricsCacheTtlDays, 30);
+    expect(AppPreferences.fromJson({}).lyricsCacheTtlDays, 30);
+    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': 0}).lyricsCacheTtlDays, 0);
+    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': 7}).lyricsCacheTtlDays, 7);
+    expect(
+      AppPreferences.fromJson({'lyricsCacheTtlDays': 9999}).lyricsCacheTtlDays,
+      AppPreferences.maxLyricsCacheTtlDays,
+    );
+    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': -5}).lyricsCacheTtlDays, 30);
+    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': '30'}).lyricsCacheTtlDays, 30);
+    expect(AppPreferences.defaults.copyWith(lyricsCacheTtlDays: 0).lyricsCacheTtlDays, 0);
+    expect(AppPreferences.defaults.copyWith(lyricsCacheTtlDays: -3).lyricsCacheTtlDays, 0);
+    expect(
+      AppPreferences.defaults.copyWith(lyricsCacheTtlDays: 500).lyricsCacheTtlDays,
+      AppPreferences.maxLyricsCacheTtlDays,
     );
   });
 }

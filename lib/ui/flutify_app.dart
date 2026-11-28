@@ -50,6 +50,7 @@ import '../services/lyrics/lrclib_lyrics_source.dart';
 import '../services/lyrics/lyrics_resolver.dart';
 import '../services/lyrics/netease_translation_source.dart';
 import '../services/lyrics/qq_translation_source.dart';
+import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/media_controls/connect_media_source.dart';
 import '../services/media_controls/media_controls_sync.dart';
 import '../services/media_controls/system_media_controls.dart';
@@ -117,6 +118,9 @@ class FlutifyApp extends StatelessWidget {
   /// QQ 歌词译文，优先于网易云；为空时不查询 QQ（测试默认）。
   final QqTranslationSource? qqLyricsTranslation;
 
+  /// 智能持久化歌词缓存（按播放活跃度自动淘汰闲置曲目）；为空时仅用内存缓存（测试默认）。
+  final SmartLyricsCache? smartLyricsCache;
+
   /// 任务栏歌词（Windows）；已包含在 [mediaControls] 里，这里供界面层绑定设置与歌词来源。
   final TaskbarLyricsControls? taskbarLyrics;
 
@@ -150,6 +154,7 @@ class FlutifyApp extends StatelessWidget {
     this.lyricsFallback,
     this.lyricsTranslation,
     this.qqLyricsTranslation,
+    this.smartLyricsCache,
     this.taskbarLyrics,
     this.lyricBridge,
     this.widgetBridge,
@@ -314,11 +319,15 @@ class FlutifyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (ctx) {
             final preferences = ctx.read<PreferencesProvider>();
+            final playback = ctx.read<PlaybackProvider>();
             amllLyrics?.mirrorUrlProvider = () =>
                 preferences.prefs.amllMirrorUrl;
+            final smartCache = smartLyricsCache;
             final spotify = SpotifyProvider(
               spotifyApiService,
               storageService.library,
+              smartLyricsCache: smartCache,
+              lyricsCacheTtlDays: () => preferences.prefs.lyricsCacheTtlDays,
               lyrics: LyricsResolver(
                 spotifyApiService.getLyrics,
                 amllTtml: amllLyrics,
@@ -333,12 +342,33 @@ class FlutifyApp extends StatelessWidget {
                 sourceOrder: () => preferences.prefs.lyricsSourceOrder,
               ),
             );
+            if (smartCache != null) {
+              DesktopWindow.addBeforeCloseHook(smartCache.flush);
+              audioCacheLocation?.addListener(
+                () => unawaited(smartCache.initialize()),
+              );
+              String? lastPlayedLocalId;
+              void recordLocalPlayback() {
+                final track = playback.currentTrack;
+                if (!playback.isPlaying || track == null || track.id.isEmpty) {
+                  if (!playback.isPlaying) lastPlayedLocalId = null;
+                  return;
+                }
+                if (track.id == lastPlayedLocalId) return;
+                lastPlayedLocalId = track.id;
+                spotify.recordTrackPlayed(track.id);
+              }
+
+              playback.addListener(recordLocalPlayback);
+              recordLocalPlayback();
+            }
             var bilingual = preferences.prefs.lyricsBilingual;
             var preferRich = preferences.prefs.lyricsPreferRich;
             var autoPronunciation = preferences.prefs.lyricsAutoPronunciation;
             var amllMirror = preferences.prefs.amllMirrorUrl;
             var fallback = preferences.prefs.lyricsFallback;
             var sourceOrder = preferences.prefs.lyricsSourceOrder;
+            var cacheTtlDays = preferences.prefs.lyricsCacheTtlDays;
             preferences.addListener(() {
               final next = preferences.prefs;
               final orderChanged = !listEquals(
@@ -351,12 +381,14 @@ class FlutifyApp extends StatelessWidget {
                   next.lyricsAutoPronunciation && !autoPronunciation;
               final mirrorChanged = next.amllMirrorUrl != amllMirror;
               final fallbackChanged = next.lyricsFallback != fallback;
+              final ttlChanged = next.lyricsCacheTtlDays != cacheTtlDays;
               bilingual = next.lyricsBilingual;
               preferRich = next.lyricsPreferRich;
               autoPronunciation = next.lyricsAutoPronunciation;
               amllMirror = next.amllMirrorUrl;
               fallback = next.lyricsFallback;
               sourceOrder = next.lyricsSourceOrder;
+              cacheTtlDays = next.lyricsCacheTtlDays;
               if (bilingualTurnedOn ||
                   preferRichChanged ||
                   pronTurnedOn ||
@@ -364,6 +396,9 @@ class FlutifyApp extends StatelessWidget {
                   fallbackChanged ||
                   orderChanged) {
                 spotify.invalidateResolvedLyrics();
+              }
+              if (ttlChanged) {
+                unawaited(spotify.sweepExpiredLyricsCache());
               }
             });
             return spotify;
@@ -408,6 +443,24 @@ class FlutifyApp extends StatelessWidget {
             playback.addListener(() {
               if (playback.isPlaying) connect.localPlaybackStarted();
             });
+            if (smartLyricsCache != null) {
+              String? lastRemoteTrackId;
+              connect.addListener(() {
+                final track = connect.displayTrack;
+                if (!connect.hasRemoteSession ||
+                    !connect.player.isAudible ||
+                    track == null ||
+                    track.id.isEmpty) {
+                  if (!connect.hasRemoteSession || !connect.player.isAudible) {
+                    lastRemoteTrackId = null;
+                  }
+                  return;
+                }
+                if (track.id == lastRemoteTrackId) return;
+                lastRemoteTrackId = track.id;
+                ctx.read<SpotifyProvider>().recordTrackPlayed(track.id);
+              });
+            }
             PlaybackReceiverHost? receiverHost;
             playback.remotePlay = (context, tracks, start) async {
               final remote = connect.controlsRemote(

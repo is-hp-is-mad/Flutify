@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../providers/spotify_provider.dart';
 import '../../../../services/lyrics/amll_ttml_source.dart';
 import '../../../../services/lyrics/lyrics_language.dart';
 import '../../../widgets/app_button.dart';
@@ -31,6 +32,14 @@ class LyricsSection extends StatelessWidget {
     final immersiveScreen = context.select<PreferencesProvider, bool>(
       (p) => p.immersiveScreen,
     );
+    int? cachedLyricsCount;
+    try {
+      cachedLyricsCount = context.select<SpotifyProvider, int>(
+        (p) => p.cachedLyricsCount,
+      );
+    } on ProviderNotFoundException {
+      cachedLyricsCount = null;
+    }
 
     return SettingsSection(
       title: l10n.settingsLyricsSection,
@@ -145,6 +154,22 @@ class LyricsSection extends StatelessWidget {
           onChanged: (v) =>
               provider.update(provider.prefs.copyWith(lyricsBilingual: v)),
         ),
+        SettingsTile(
+          title: l10n.settingsLyricsCacheTtl,
+          subtitle: cachedLyricsCount == null
+              ? l10n.settingsLyricsCacheTtlSubtitle
+              : l10n.settingsLyricsCacheTtlSubtitleWithCount(cachedLyricsCount),
+          below: SettingsSegmented<int>(
+            values: AppPreferences.lyricsCacheTtlOptions,
+            labelOf: (days) => days == 0
+                ? l10n.settingsLyricsCacheTtlNever
+                : l10n.settingsLyricsCacheTtlDays(days),
+            selected: _nearestTtlOption(prefs.lyricsCacheTtlDays),
+            onChanged: (days) => provider.update(
+              provider.prefs.copyWith(lyricsCacheTtlDays: days),
+            ),
+          ),
+        ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsImmersiveScreen,
           subtitle: l10n.settingsLyricsImmersiveScreenSubtitle,
@@ -152,6 +177,14 @@ class LyricsSection extends StatelessWidget {
           onChanged: provider.setImmersiveScreen,
         ),
       ],
+    );
+  }
+
+  static int _nearestTtlOption(int days) {
+    if (days <= 0) return 0;
+    const finite = [7, 14, 30, 90];
+    return finite.reduce(
+      (a, b) => (a - days).abs() <= (b - days).abs() ? a : b,
     );
   }
 

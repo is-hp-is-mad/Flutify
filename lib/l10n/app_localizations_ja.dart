@@ -2785,4 +2785,29 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lyricsAmllMirrorReset => '既定に戻す';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌詞スマートキャッシュの保持期間';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle =>
+      'すべての曲の歌詞を自動でキャッシュし、この期間再生されない曲は自動削除します';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '曲ごとに歌詞をキャッシュし未再生の曲を自動削除 · $count曲キャッシュ済み';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days日';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '無期限';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '$count曲の歌詞をキャッシュ中 — 削除後に再取得します';
+  }
 }

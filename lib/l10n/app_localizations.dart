@@ -5056,6 +5056,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'恢复默认'**
   String get lyricsAmllMirrorReset;
+
+  /// No description provided for @settingsLyricsCacheTtl.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词智能缓存期限'**
+  String get settingsLyricsCacheTtl;
+
+  /// No description provided for @settingsLyricsCacheTtlSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认缓存每首歌的歌词，超过设定时间未播放将自动删除'**
+  String get settingsLyricsCacheTtlSubtitle;
+
+  /// No description provided for @settingsLyricsCacheTtlSubtitleWithCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 {count} 首'**
+  String settingsLyricsCacheTtlSubtitleWithCount(int count);
+
+  /// No description provided for @settingsLyricsCacheTtlDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天'**
+  String settingsLyricsCacheTtlDays(int days);
+
+  /// No description provided for @settingsLyricsCacheTtlNever.
+  ///
+  /// In zh, this message translates to:
+  /// **'永不'**
+  String get settingsLyricsCacheTtlNever;
+
+  /// No description provided for @settingsClearLyricsCacheCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已缓存 {count} 首歌词，清除后将重新获取'**
+  String settingsClearLyricsCacheCount(int count);
 }
 
 class _AppLocalizationsDelegate

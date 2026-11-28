@@ -1539,5 +1539,32 @@
   "lyricsAmllMirrorHint": "預設來源（raw.githubusercontent.com）",
   "lyricsAmllMirrorSubtitle": "留空使用預設 GitHub 來源；可填寫自訂鏡像前綴（如 jsDelivr）以加速連線",
   "lyricsAmllMirrorInvalid": "請輸入有效的 http:// 或 https:// 網址，留空可恢復預設來源",
-  "lyricsAmllMirrorReset": "恢復預設"
+  "lyricsAmllMirrorReset": "恢復預設",
+  "settingsLyricsCacheTtl": "歌詞智慧快取期限",
+  "settingsLyricsCacheTtlSubtitle": "預設快取每首歌的歌詞，超過設定時間未播放將自動刪除",
+  "settingsLyricsCacheTtlSubtitleWithCount": "預設快取每首歌的歌詞，逾時未播放自動刪除 · 已快取 {count} 首",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days} 天",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "永不",
+  "settingsClearLyricsCacheCount": "已快取 {count} 首歌詞，清除後將重新取得",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -13,6 +13,7 @@ import 'package:flutify_app/services/lyrics/netease_client.dart';
 import 'package:flutify_app/services/lyrics/netease_translation_source.dart';
 import 'package:flutify_app/services/lyrics/qq_music_client.dart';
 import 'package:flutify_app/services/lyrics/qq_translation_source.dart';
+import 'package:flutify_app/services/lyrics/smart_lyrics_cache.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -440,6 +441,68 @@ void main() {
       pending[1].complete(fresh);
       expect(await after, same(fresh));
       expect(slow.cachedLyrics(query.trackId), same(fresh));
+    });
+  });
+
+  group('SmartLyricsCache 持久化与自动过期', () {
+    late Directory dir;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('flutify_provider_smart_');
+    });
+
+    tearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    test('重启后直接从磁盘恢复歌词（0 网络请求），缩短 TTL 立即清理闲置歌曲', () async {
+      var clock = DateTime.utc(2026, 11, 1);
+      var ttlDays = 30;
+      var colorCalls = 0;
+
+      SpotifyProvider makeProvider() {
+        final api = SpotifyApiService(
+          storage.auth,
+          MockClient((req) async {
+            if (req.url.path.contains('/color-lyrics/')) colorCalls++;
+            return handle(req);
+          }),
+        );
+        return SpotifyProvider(
+          api,
+          storage.library,
+          now: () => clock,
+          smartLyricsCache: SmartLyricsCache(dir, now: () => clock),
+          lyricsCacheTtlDays: () => ttlDays,
+        );
+      }
+
+      final q1 = LyricsQuery.fromTrack(SampleCatalog.track1);
+      final q2 = LyricsQuery.fromTrack(SampleCatalog.track2);
+
+      final p1 = makeProvider();
+      await p1.smartCacheReady;
+      await p1.fetchLyrics(q1);
+      await p1.fetchLyrics(q2);
+      expect(colorCalls, 2);
+      expect(p1.cachedLyricsCount, 2);
+      p1.dispose();
+
+      // Day 10: replay track1 only, updating its lastPlayedAt.
+      clock = clock.add(const Duration(days: 10));
+      final p2 = makeProvider();
+      await p2.smartCacheReady;
+      final replayed = await p2.fetchLyrics(q1);
+      expect(replayed.lines.map((l) => l.words), ['first line', 'second line']);
+      expect(colorCalls, 2, reason: '冷启动命中智能磁盘缓存，0 网络请求');
+
+      // Day 12: shorten TTL from 30d -> 7d: track2 (12d idle) is deleted, track1 (2d idle) stays.
+      clock = clock.add(const Duration(days: 2));
+      ttlDays = 7;
+      final sweep = await p2.sweepExpiredLyricsCache();
+      expect(sweep.evictedTrackIds, {q2.trackId});
+      expect(p2.cachedLyricsCount, 1);
+      p2.dispose();
     });
   });
 }

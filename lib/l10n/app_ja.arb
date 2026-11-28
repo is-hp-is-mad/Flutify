@@ -1255,5 +1255,32 @@
   "lyricsAmllMirrorHint": "既定のソース（raw.githubusercontent.com）",
   "lyricsAmllMirrorSubtitle": "空欄の場合は既定の GitHub ソースを使用します。カスタムミラーのプレフィックス（jsDelivr など）も設定できます",
   "lyricsAmllMirrorInvalid": "有効な http:// または https:// の URL を入力するか、空欄にして既定に戻してください",
-  "lyricsAmllMirrorReset": "既定に戻す"
+  "lyricsAmllMirrorReset": "既定に戻す",
+  "settingsLyricsCacheTtl": "歌詞スマートキャッシュの保持期間",
+  "settingsLyricsCacheTtlSubtitle": "すべての曲の歌詞を自動でキャッシュし、この期間再生されない曲は自動削除します",
+  "settingsLyricsCacheTtlSubtitleWithCount": "曲ごとに歌詞をキャッシュし未再生の曲を自動削除 · {count}曲キャッシュ済み",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days}日",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "無期限",
+  "settingsClearLyricsCacheCount": "{count}曲の歌詞をキャッシュ中 — 削除後に再取得します",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -58,6 +58,9 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
   /// 运行期绑定偏好读取器（例如在 `FlutifyApp` 里接入 `prefs.amllMirrorUrl`）。
   set mirrorUrlProvider(String Function() provider) => _mirrorUrl = provider;
 
+  /// 当前生效的 AMLL 基础前缀（用于计算智能歌词缓存配置签名）。
+  String get effectiveMirrorUrl => effectiveBaseUrl(_mirrorUrl());
+
   static String cacheKey(LyricsQuery query) => 'amll|v1|${query.trackId.trim()}';
 
   /// 校验用户输入的 AMLL 镜像地址：空串表示恢复默认源，非空须为合法 http(s) 地址。

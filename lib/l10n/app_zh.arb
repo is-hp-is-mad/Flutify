@@ -1617,5 +1617,32 @@
   "lyricsAmllMirrorHint": "默认源（raw.githubusercontent.com）",
   "lyricsAmllMirrorSubtitle": "留空使用默认 GitHub 源；可填写自定义镜像前缀（如 jsDelivr）以加速访问",
   "lyricsAmllMirrorInvalid": "请输入有效的 http:// 或 https:// 地址，留空可恢复默认源",
-  "lyricsAmllMirrorReset": "恢复默认"
+  "lyricsAmllMirrorReset": "恢复默认",
+  "settingsLyricsCacheTtl": "歌词智能缓存期限",
+  "settingsLyricsCacheTtlSubtitle": "默认缓存每首歌的歌词，超过设定时间未播放将自动删除",
+  "settingsLyricsCacheTtlSubtitleWithCount": "默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 {count} 首",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days} 天",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "永不",
+  "settingsClearLyricsCacheCount": "已缓存 {count} 首歌词，清除后将重新获取",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

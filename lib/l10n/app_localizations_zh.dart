@@ -2746,6 +2746,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lyricsAmllMirrorReset => '恢复默认';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌词智能缓存期限';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle => '默认缓存每首歌的歌词，超过设定时间未播放将自动删除';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 $count 首';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '永不';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '已缓存 $count 首歌词，清除后将重新获取';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5491,4 +5515,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lyricsAmllMirrorReset => '恢復預設';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌詞智慧快取期限';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle => '預設快取每首歌的歌詞，超過設定時間未播放將自動刪除';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '預設快取每首歌的歌詞，逾時未播放自動刪除 · 已快取 $count 首';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '永不';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '已快取 $count 首歌詞，清除後將重新取得';
+  }
 }

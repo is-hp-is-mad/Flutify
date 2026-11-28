@@ -4,8 +4,11 @@ import '../../models/lyrics_source.dart';
 import 'amll_ttml_source.dart';
 import 'community_lyrics.dart';
 import 'lrclib_lyrics_source.dart';
+import 'lyrics_disk_cache.dart';
 import 'lyrics_language.dart';
 import 'lyrics_translation.dart';
+import 'netease_translation_source.dart';
+import 'qq_translation_source.dart';
 import 'translation_source.dart';
 import 'zh_script.dart';
 
@@ -48,6 +51,40 @@ class LyricsResolver {
   Iterable<TranslationSource> get translationSources sync* {
     if (qqTranslation != null) yield qqTranslation!;
     if (translation != null) yield translation!;
+  }
+
+  /// 当前解析配置签名：任一影响解析结果的设置变更都会改变签名，使旧解析缓存自动失效。
+  String get configSignature => [
+    'v1',
+    _sourceOrder().map((s) => s.name).join(','),
+    _fallbackEnabled() ? '1' : '0',
+    _translationEnabled() ? '1' : '0',
+    _preferRichLyrics() ? '1' : '0',
+    _pronunciationEnabled() ? '1' : '0',
+    amllTtml?.effectiveMirrorUrl ?? '',
+  ].join('|');
+
+  /// 该曲目在所有外部歌词来源磁盘缓存中的对应键，供智能缓存过期时联动清理。
+  List<String> sourceCacheKeys(LyricsQuery query) => [
+    AmllTtmlLyricsSource.cacheKey(query),
+    LrclibLyricsSource.cacheKey(query),
+    QqTranslationSource.cacheKey(query),
+    NeteaseTranslationSource.cacheKey(query),
+  ];
+
+  /// 当前解析器关联的全部去重外部来源磁盘缓存实例。
+  List<LyricsDiskCache> get sourceDiskCaches {
+    final result = <LyricsDiskCache>[];
+    void add(LyricsDiskCache? cache) {
+      if (cache != null && !result.contains(cache)) result.add(cache);
+    }
+
+    add(amllTtml?.cache);
+    add(fallback?.cache);
+    for (final source in translationSources) {
+      add(source.cache);
+    }
+    return result;
   }
 
   /// 设置里是否开启了补全；为 false 时行为与只用官方歌词相同。
