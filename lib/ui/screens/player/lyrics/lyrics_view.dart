@@ -559,6 +559,12 @@ class _LyricsViewState extends State<LyricsView>
     if (oldWidget.track.uri != widget.track.uri) {
       _lyrics = null;
       _load();
+    } else if (oldWidget.karaokeEnabled != widget.karaokeEnabled ||
+        oldWidget.appleFontSize != widget.appleFontSize ||
+        oldWidget.applePadding != widget.applePadding) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToActive(animate: false),
+      );
     }
   }
 

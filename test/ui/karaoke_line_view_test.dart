@@ -18,6 +18,7 @@ import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view_parts.dart';
+import 'package:flutify_app/ui/widgets/liquid_artwork_background.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -837,6 +838,130 @@ void main() {
           tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
           isFalse,
         );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'live luminance & powerSaving flips update compositing bits without crashing',
+      (tester) async {
+        const simple = SpotifyLyrics(
+          syncType: 'SYLLABLE_SYNCED',
+          language: 'en',
+          lines: [
+            LyricLine(
+              startTimeMs: 0,
+              endTimeMs: 4000,
+              words: 'Dynamic backdrop compositing',
+              wordTimings: [
+                LyricWord(startTimeMs: 0, endTimeMs: 1200, text: 'Dynamic'),
+                LyricWord(
+                  startTimeMs: 1200,
+                  endTimeMs: 1300,
+                  text: ' ',
+                  isWhitespace: true,
+                ),
+                LyricWord(startTimeMs: 1300, endTimeMs: 2600, text: 'backdrop'),
+                LyricWord(
+                  startTimeMs: 2600,
+                  endTimeMs: 2700,
+                  text: ' ',
+                  isWhitespace: true,
+                ),
+                LyricWord(
+                  startTimeMs: 2700,
+                  endTimeMs: 4000,
+                  text: 'compositing',
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final prevLuminance = LiquidArtworkBackground.luminance.value;
+        addTearDown(
+          () => LiquidArtworkBackground.luminance.value = prevLuminance,
+        );
+        LiquidArtworkBackground.luminance.value = 0.2;
+
+        SharedPreferences.setMockInitialValues({});
+        final storage = await StorageService.init();
+        final playback = PlaybackProvider(
+          FakeAudioPlayerService(),
+          storage.playback,
+          audioLoader: FakeTrackAudioSource(),
+        );
+        final spotify = SpotifyProvider(
+          FakeSpotifyApiService(storage.auth, lyricsById: {'dyn-1': simple}),
+          storage.library,
+        );
+        final powerSaving = ValueNotifier<bool>(false);
+        addTearDown(playback.dispose);
+        addTearDown(spotify.dispose);
+        addTearDown(powerSaving.dispose);
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: playback),
+              ChangeNotifierProvider.value(value: spotify),
+            ],
+            child: ValueListenableBuilder<bool>(
+              valueListenable: powerSaving,
+              builder: (_, ps, _) => MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                theme: ThemeData.dark().copyWith(
+                  extensions: [FlutifyTokens.fallback.copyWith(powerSaving: ps)],
+                ),
+                home: const Scaffold(
+                  body: LyricsView(
+                    track: SpotifyTrack(
+                      id: 'dyn-1',
+                      uri: 'spotify:track:dyn-1',
+                      name: 'Dynamic Compositing',
+                    ),
+                    appleMusicStyle: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
+          isTrue,
+        );
+
+        // Flip luminance dark -> bright -> dark on live mounted LyricsView.
+        LiquidArtworkBackground.luminance.value = 0.8;
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
+          isFalse,
+        );
+        LiquidArtworkBackground.luminance.value = 0.2;
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
+          isTrue,
+        );
+
+        // Flip powerSaving false -> true -> false on live mounted LyricsView.
+        powerSaving.value = true;
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
+          isFalse,
+        );
+        powerSaving.value = false;
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<LyricsEdgeMask>(find.byType(LyricsEdgeMask)).additive,
+          isTrue,
+        );
+
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

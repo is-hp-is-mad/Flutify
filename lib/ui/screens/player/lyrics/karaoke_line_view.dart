@@ -523,8 +523,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 rubyStyle: bgRubyStyle,
                 textAlign: textAlign,
                 showRuby:
-                    widget.showPronunciation &&
-                    widget.pronunciationProgress > 0.01,
+                    widget.showPronunciation ||
+                    widget.pronunciationProgress > 0.0,
                 rubyProgress: widget.pronunciationProgress,
                 useSweepLayer: _needsSweepLayer,
                 isActive: widget.isActive,
@@ -596,9 +596,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
           rubyStyle: rubyStyle,
           textAlign: textAlign,
           showRuby:
-              widget.showPronunciation &&
               hasWordRuby &&
-              widget.pronunciationProgress > 0.01,
+              (widget.showPronunciation || widget.pronunciationProgress > 0.0),
           rubyProgress: widget.pronunciationProgress,
           useSweepLayer: _needsSweepLayer,
           isActive: widget.isActive,
@@ -1082,7 +1081,7 @@ class _PlacedWord {
   final bool isNoLift;
   final bool isEmphasisEligible;
   final int springIndex;
-  final double slotWidth;
+  double slotWidth;
   final double mainWidth;
   final double mainHeight;
   final double rubyWidth;
@@ -1128,6 +1127,10 @@ class _VisualRun {
 }
 
 class _RenderKaraokeWrap extends RenderBox {
+  /// Generous paint overhang covering `-2dp` spring lift, `1.14x` baseline
+  /// scale, `5dp` (`3σ = 15dp`) blur bloom, and outward edge-letter kerning.
+  static const double _glowMargin = 32.0;
+
   _RenderKaraokeWrap({
     required this._words,
     required this._textStyle,
@@ -1527,23 +1530,61 @@ class _RenderKaraokeWrap extends RenderBox {
         ? constraints.maxWidth
         : 10000.0;
 
+    final rubyProg = _rubyProgress.clamp(0.0, 1.0);
+    final baseFont = _textStyle.fontSize ?? 30.0;
+    final minRubyGap = (baseFont * 0.22 * rubyProg).clamp(0.0, 8.0);
+    final isLeftAligned =
+        _textAlign == TextAlign.left ||
+        (!_lineIsRtl &&
+            (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
+
+    // Smoothly interpolate horizontal ruby slot expansion with rubyProgress so
+    // toggling pronunciation never snaps horizontally when showRuby flips.
+    for (final token in _tokens) {
+      if (token.hasRuby) {
+        token.slotWidth = ui.lerpDouble(
+          token.mainWidth,
+          math.max(token.mainWidth, token.rubyWidth),
+          rubyProg,
+        )!;
+      } else {
+        token.slotWidth = token.mainWidth;
+      }
+    }
+
     _runs.clear();
     var current = _VisualRun();
     var cursorX = 0.0;
 
-    final rubyGapH = ((_textStyle.fontSize ?? 30.0) * 0.22).clamp(4.0, 9.0);
     for (var i = 0; i < _tokens.length; i++) {
       final token = _tokens[i];
       // Collapse leading whitespace on a fresh wrapped run.
       if (current.items.isEmpty && token.isWhitespace) {
         continue;
       }
-      // Add clean horizontal separation strictly BETWEEN adjacent ruby-annotated
-      // words so the leading edge of each run stays flush with the line margin.
-      final prevHasRuby =
-          current.items.isNotEmpty && current.items.last.hasRuby;
-      final interRubyGap =
-          (prevHasRuby && token.hasRuby && !token.isWhitespace) ? rubyGapH : 0.0;
+      // Only add horizontal spacing between adjacent ruby words when their
+      // natural kanji-width clearance would let adjacent rubies crowd/touch.
+      var interRubyGap = 0.0;
+      if (current.items.isNotEmpty &&
+          current.items.last.hasRuby &&
+          token.hasRuby &&
+          !token.isWhitespace &&
+          minRubyGap > 0) {
+        final prev = current.items.last;
+        final prevIsFlushLeft =
+            isLeftAligned &&
+            current.items.length == 1 &&
+            prev.rubyWidth > prev.mainWidth;
+        final prevTrailingClear = prevIsFlushLeft
+            ? math.max(0.0, prev.slotWidth - prev.rubyWidth)
+            : math.max(0.0, (prev.slotWidth - prev.rubyWidth) * 0.5);
+        final currLeadingClear = math.max(
+          0.0,
+          (token.slotWidth - token.rubyWidth) * 0.5,
+        );
+        final naturalClear = prevTrailingClear + currLeadingClear;
+        interRubyGap = math.max(0.0, minRubyGap - naturalClear);
+      }
       // Wrap to a new visual run if adding a non-whitespace token overflows.
       if (!token.isWhitespace &&
           current.items.isNotEmpty &&
@@ -1565,7 +1606,6 @@ class _RenderKaraokeWrap extends RenderBox {
       _runs.add(current);
     }
 
-    final baseFont = _textStyle.fontSize ?? 30.0;
     final rubyGap = (baseFont * 0.08).clamp(2.0, 4.0);
     final normalRunSpacing = baseFont * 0.14;
     final rubyRunSpacing = baseFont * 0.26;
@@ -1574,7 +1614,9 @@ class _RenderKaraokeWrap extends RenderBox {
     for (var i = 0; i < _runs.length; i++) {
       final run = _runs[i];
       if (i > 0) {
-        y += _runs[i - 1].hasRuby ? rubyRunSpacing : normalRunSpacing;
+        y += _runs[i - 1].hasRuby
+            ? ui.lerpDouble(normalRunSpacing, rubyRunSpacing, rubyProg)!
+            : normalRunSpacing;
       }
       var maxMainH = 0.0;
       var maxRubyH = 0.0;
@@ -1585,8 +1627,9 @@ class _RenderKaraokeWrap extends RenderBox {
       run.mainTop = y;
       run.mainBottom = y + maxMainH;
       if (run.hasRuby) {
-        final scaledRubyH = (rubyGap + maxRubyH) * _rubyProgress.clamp(0.0, 1.0);
-        run.rubyTop = run.mainBottom + rubyGap;
+        final scaledGap = rubyGap * rubyProg;
+        final scaledRubyH = (rubyGap + maxRubyH) * rubyProg;
+        run.rubyTop = run.mainBottom + scaledGap;
         run.rubyBottom = run.mainBottom + scaledRubyH;
         y = run.rubyBottom;
       } else {
@@ -1604,6 +1647,10 @@ class _RenderKaraokeWrap extends RenderBox {
 
   void _finalizeRun(_VisualRun run, double maxWidth) {
     // Trim trailing pure-whitespace widths from alignment measurement.
+    var firstNonWs = 0;
+    while (firstNonWs < run.items.length && run.items[firstNonWs].isWhitespace) {
+      firstNonWs++;
+    }
     var lastNonWs = run.items.length - 1;
     while (lastNonWs >= 0 && run.items[lastNonWs].isWhitespace) {
       lastNonWs--;
@@ -1633,19 +1680,52 @@ class _RenderKaraokeWrap extends RenderBox {
             : 0.0;
     }
 
+    final flushLeftFirst =
+        _textAlign == TextAlign.left ||
+        (!_lineIsRtl &&
+            (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
+    final flushRightLast =
+        _textAlign == TextAlign.right ||
+        (!_lineIsRtl && _textAlign == TextAlign.end) ||
+        (_lineIsRtl && _textAlign == TextAlign.start);
+
     if (_lineIsRtl) {
       // Mirror slot order inside RTL lines so reading progresses right-to-left.
-      for (final item in run.items) {
+      for (var i = 0; i < run.items.length; i++) {
+        final item = run.items[i];
         final mirroredX = contentWidth - (item.slotX + item.slotWidth);
         item.slotX = alignDx + mirroredX;
-        item.mainX = item.slotX + (item.slotWidth - item.mainWidth) * 0.5;
-        item.rubyX = item.slotX + (item.slotWidth - item.rubyWidth) * 0.5;
+        if (flushRightLast &&
+            i == firstNonWs &&
+            item.hasRuby &&
+            item.rubyWidth > item.mainWidth) {
+          item.mainX = item.slotX + item.slotWidth - item.mainWidth;
+          item.rubyX = item.slotX + item.slotWidth - item.rubyWidth;
+        } else {
+          item.mainX = item.slotX + (item.slotWidth - item.mainWidth) * 0.5;
+          item.rubyX = item.slotX + (item.slotWidth - item.rubyWidth) * 0.5;
+        }
       }
     } else {
-      for (final item in run.items) {
+      for (var i = 0; i < run.items.length; i++) {
+        final item = run.items[i];
         item.slotX += alignDx;
-        item.mainX = item.slotX + (item.slotWidth - item.mainWidth) * 0.5;
-        item.rubyX = item.slotX + (item.slotWidth - item.rubyWidth) * 0.5;
+        if (flushLeftFirst &&
+            i == firstNonWs &&
+            item.hasRuby &&
+            item.rubyWidth > item.mainWidth) {
+          item.mainX = item.slotX;
+          item.rubyX = item.slotX;
+        } else if (flushRightLast &&
+            i == lastNonWs &&
+            item.hasRuby &&
+            item.rubyWidth > item.mainWidth) {
+          item.mainX = item.slotX + item.slotWidth - item.mainWidth;
+          item.rubyX = item.slotX + item.slotWidth - item.rubyWidth;
+        } else {
+          item.mainX = item.slotX + (item.slotWidth - item.mainWidth) * 0.5;
+          item.rubyX = item.slotX + (item.slotWidth - item.rubyWidth) * 0.5;
+        }
       }
     }
   }
@@ -1843,6 +1923,18 @@ class _RenderKaraokeWrap extends RenderBox {
     if (_runs.isEmpty || size.isEmpty) return;
     final canvas = context.canvas;
 
+    // O(1) offscreen row cull so 120Hz active ticks skip painting offscreen
+    // rows when additive BlendMode.plus disables per-row RepaintBoundary.
+    final clipBounds = canvas.getLocalClipBounds();
+    if (!clipBounds.inflate(_glowMargin).overlaps(offset & size)) {
+      if (!_useSweepLayer && _physics.hasActiveMotion) {
+        _physics.snapToRest();
+      }
+      return;
+    }
+
+    final rubyProg = _rubyProgress.clamp(0.0, 1.0);
+
     // Fast path: inactive / browsing / unsynced lines paint directly with ZERO
     // offscreen saveLayer and cached TextPainters!
     if (!_useSweepLayer) {
@@ -1851,6 +1943,10 @@ class _RenderKaraokeWrap extends RenderBox {
       final clockSec = _clockSecGetter();
       var anyMoving = false;
       for (final run in _runs) {
+        final paintRubyInRun =
+            run.hasRuby &&
+            rubyProg > 0.01 &&
+            run.rubyBottom > run.mainBottom + 0.5;
         for (final item in run.items) {
           final liftY = _physics.sampleLift(
             item.springIndex,
@@ -1865,7 +1961,16 @@ class _RenderKaraokeWrap extends RenderBox {
               Offset(offset.dx + item.mainX, offset.dy + run.mainTop + liftY),
             );
           }
-          if (item.rubyFlatPainter != null && _rubyProgress > 0.01) {
+          if (paintRubyInRun && item.rubyFlatPainter != null) {
+            canvas.save();
+            canvas.clipRect(
+              Rect.fromLTRB(
+                offset.dx - _glowMargin,
+                offset.dy + run.mainBottom,
+                offset.dx + size.width + _glowMargin,
+                offset.dy + run.rubyBottom + 2,
+              ),
+            );
             item.rubyFlatPainter!.paint(
               canvas,
               Offset(
@@ -1873,6 +1978,7 @@ class _RenderKaraokeWrap extends RenderBox {
                 offset.dy + run.rubyTop + liftY * 0.5,
               ),
             );
+            canvas.restore();
           }
         }
       }
@@ -1887,15 +1993,19 @@ class _RenderKaraokeWrap extends RenderBox {
     var anyMoving = false;
 
     final layerBounds = Rect.fromLTRB(
-      offset.dx - 12,
-      offset.dy - 10,
-      offset.dx + size.width + 12,
-      offset.dy + size.height + 10,
+      offset.dx - _glowMargin,
+      offset.dy - _glowMargin,
+      offset.dx + size.width + _glowMargin,
+      offset.dy + size.height + _glowMargin,
     );
     canvas.saveLayer(layerBounds, Paint());
 
     // Pass 1: draw crisp #FFFFFFFF words with spring lift & optional emphasis.
     for (final run in _runs) {
+      final paintRubyInRun =
+          run.hasRuby &&
+          rubyProg > 0.01 &&
+          run.rubyBottom > run.mainBottom + 0.5;
       for (final item in run.items) {
         if (item.isWhitespace) continue;
         final shouldLiftWord =
@@ -1945,7 +2055,16 @@ class _RenderKaraokeWrap extends RenderBox {
           );
         }
 
-        if (item.hasRuby && _rubyProgress > 0.01) {
+        if (paintRubyInRun && item.hasRuby) {
+          canvas.save();
+          canvas.clipRect(
+            Rect.fromLTRB(
+              offset.dx - _glowMargin,
+              offset.dy + run.mainBottom,
+              offset.dx + size.width + _glowMargin,
+              offset.dy + run.rubyBottom + 2,
+            ),
+          );
           item.rubyWhitePainter!.paint(
             canvas,
             Offset(
@@ -1953,6 +2072,7 @@ class _RenderKaraokeWrap extends RenderBox {
               offset.dy + run.rubyTop + wordLiftY * 0.5,
             ),
           );
+          canvas.restore();
         }
       }
     }
@@ -1967,10 +2087,10 @@ class _RenderKaraokeWrap extends RenderBox {
     final peakColor = Colors.white.withValues(alpha: _peakAlpha);
     final unsungColor = Colors.white.withValues(alpha: _unsungAlpha);
     final rubyPeakColor = Colors.white.withValues(
-      alpha: _peakAlpha * 0.9 * _rubyProgress.clamp(0.0, 1.0),
+      alpha: _peakAlpha * 0.9 * rubyProg,
     );
     final rubyUnsungColor = Colors.white.withValues(
-      alpha: _unsungAlpha * 0.9 * _rubyProgress.clamp(0.0, 1.0),
+      alpha: _unsungAlpha * 0.9 * rubyProg,
     );
 
     void paintSweepStrip({
@@ -1980,10 +2100,11 @@ class _RenderKaraokeWrap extends RenderBox {
       required Color hi,
       required Color lo,
     }) {
+      if (stripBottom <= stripTop) return;
       final stripRect = Rect.fromLTRB(
-        offset.dx - 12,
+        offset.dx - _glowMargin,
         offset.dy + stripTop,
-        offset.dx + size.width + 12,
+        offset.dx + size.width + _glowMargin,
         offset.dy + stripBottom,
       );
       final List<Color> colors;
@@ -2027,10 +2148,10 @@ class _RenderKaraokeWrap extends RenderBox {
     for (var i = 0; i < _runs.length; i++) {
       final run = _runs[i];
       final stripTop = i == 0
-          ? run.mainTop - 10
+          ? run.mainTop - _glowMargin
           : (_runs[i - 1].bottom + run.top) * 0.5;
       final stripBottom = i == _runs.length - 1
-          ? run.bottom + 10
+          ? run.bottom + _glowMargin
           : (run.bottom + _runs[i + 1].top) * 0.5;
       final mainPos = _computeRunSweepPos(
         run,
@@ -2039,8 +2160,11 @@ class _RenderKaraokeWrap extends RenderBox {
         feather: feather,
         isRubyPass: false,
       );
-      if (run.hasRuby) {
-        final splitY = (run.mainBottom + run.rubyTop) * 0.5;
+      if (run.hasRuby && rubyProg > 0.01 && run.rubyBottom > run.mainBottom + 0.5) {
+        final splitY = ((run.mainBottom + run.rubyTop) * 0.5).clamp(
+          stripTop,
+          stripBottom,
+        );
         paintSweepStrip(
           stripTop: stripTop,
           stripBottom: splitY,

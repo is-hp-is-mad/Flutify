@@ -459,73 +459,80 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                     listenable: widget.controller,
                     builder: (context, _) {
                       final c = widget.controller;
+                      final tokens = context.tokens;
                       final radius = BorderRadius.circular(18);
-                      return Material(
-                        type: MaterialType.transparency,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: radius,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.34),
-                                blurRadius: 24,
-                                blurStyle: BlurStyle.outer,
-                                offset: const Offset(0, 6),
+                      final hasHyperShadow =
+                          tokens.hyperMaterial && !tokens.powerSaving;
+                      final glassMenu = LiquidGlass(
+                        borderRadius: radius,
+                        blur: 28,
+                        tint: 0.10,
+                        child: ColoredBox(
+                          color: const Color(0xB818181E),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _PopoverToggleRow(
+                                key: const ValueKey(
+                                  'lyrics-aux-translation-row',
+                                ),
+                                icon: Icons.translate_rounded,
+                                label: widget.translationLabel,
+                                subtitle: c.failed
+                                    ? widget.failedLabel
+                                    : c.unavailable
+                                    ? widget.unavailableLabel
+                                    : null,
+                                checked: c.showTranslation,
+                                loading: c.busy,
+                                onTap: () {
+                                  if (c.showTranslation || c.busy) {
+                                    c.cancel();
+                                  } else {
+                                    c.translate();
+                                  }
+                                },
+                              ),
+                              Divider(
+                                height: 0.6,
+                                thickness: 0.6,
+                                indent: 14,
+                                endIndent: 14,
+                                color: Colors.white.withValues(alpha: 0.14),
+                              ),
+                              _PopoverToggleRow(
+                                key: const ValueKey(
+                                  'lyrics-aux-pronunciation-row',
+                                ),
+                                icon: Icons.abc_rounded,
+                                label: widget.pronunciationLabel,
+                                checked: c.showPronunciation,
+                                loading: false,
+                                onTap: c.togglePronunciation,
                               ),
                             ],
                           ),
-                          child: LiquidGlass(
-                            borderRadius: radius,
-                            blur: 28,
-                            tint: 0.10,
-                            child: ColoredBox(
-                              color: const Color(0xB818181E),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _PopoverToggleRow(
-                                    key: const ValueKey(
-                                      'lyrics-aux-translation-row',
-                                    ),
-                                    icon: Icons.translate_rounded,
-                                    label: widget.translationLabel,
-                                    subtitle: c.failed
-                                        ? widget.failedLabel
-                                        : c.unavailable
-                                        ? widget.unavailableLabel
-                                        : null,
-                                    checked: c.showTranslation,
-                                    loading: c.busy,
-                                    onTap: () {
-                                      if (c.showTranslation || c.busy) {
-                                        c.cancel();
-                                      } else {
-                                        c.translate();
-                                      }
-                                    },
-                                  ),
-                                  Divider(
-                                    height: 0.6,
-                                    thickness: 0.6,
-                                    indent: 14,
-                                    endIndent: 14,
-                                    color: Colors.white.withValues(alpha: 0.14),
-                                  ),
-                                  _PopoverToggleRow(
-                                    key: const ValueKey(
-                                      'lyrics-aux-pronunciation-row',
-                                    ),
-                                    icon: Icons.abc_rounded,
-                                    label: widget.pronunciationLabel,
-                                    checked: c.showPronunciation,
-                                    loading: false,
-                                    onTap: c.togglePronunciation,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
                         ),
+                      );
+                      return Material(
+                        type: MaterialType.transparency,
+                        child: hasHyperShadow
+                            ? glassMenu
+                            : DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: radius,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.28,
+                                      ),
+                                      blurRadius: 20,
+                                      blurStyle: BlurStyle.outer,
+                                    ),
+                                  ],
+                                ),
+                                child: glassMenu,
+                              ),
                       );
                     },
                   ),

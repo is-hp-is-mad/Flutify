@@ -153,6 +153,7 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
   set enabled(bool value) {
     if (_enabled == value) return;
     _enabled = value;
+    markNeedsCompositingBitsUpdate();
     markNeedsPaint();
   }
 
@@ -168,6 +169,7 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
   set additive(bool value) {
     if (_additive == value) return;
     _additive = value;
+    markNeedsCompositingBitsUpdate();
     markNeedsPaint();
   }
 
