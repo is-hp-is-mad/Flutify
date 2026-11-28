@@ -1,28 +1,54 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/debug_toggles.dart';
 import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../models/lyrics.dart';
 import 'apple_music_motion.dart';
 
-/// 单行歌词（Apple Music iOS 风格）。
+/// 单行歌词（Apple Music 7.0 `S0` 逐行模式与经典模糊模式）。
 ///
-/// 视觉规则由 [distance]（与当前行的行距，负数为已唱过）决定：
-/// - 当前行：纯白、不模糊、原始大小；
-/// - 其余行：透明度逐行降低，模糊半径逐行增大（上限 [_maxBlur]），略微缩小；
-/// - [focusAll] 为 true（用户正在手动浏览 / 非同步歌词）时全部清晰，方便阅读。
-///
-/// 所有参数通过 TweenAnimationBuilder 平滑过渡，行切换时呈现"对焦"动画。
-class LyricLineView extends StatelessWidget {
+/// Apple Music 7.0 模式下：
+/// - 激活 / 失活的 Scale 与 Alpha 完全解耦（严格对齐 `S0.V` + `BR`）；
+/// - 浏览态（[isBrowsing]）将非焦点行抬升至 `0.45` 透明度与 `0.98` 缩放，
+///   当前行保持 `0.94` + `1.0`；仅非同步歌词（[unsynced]）才全行 `0.94` + `1.0`；
+/// - 支持对唱左右声部（`85%` 最大宽度，右声部右对齐及右下角缩放枢轴）；
+/// - 支持发音轨、背景伴唱折叠展开（`height = 0` → `500ms` 展开）与无跳变译文轨；
+/// - 配备 `16dp` 圆角 `#14FFFFFF` 按压涟漪与桌面轻悬停高光。
+class LyricLineView extends StatefulWidget {
   final String text;
 
   /// 译文（双语歌词）：非空时以小字显示在原文下方。
   final String? translation;
   final double translationProgress;
+
+  /// 发音 / 罗马音（Apple Music 7.0）：非空时紧贴主歌词下方，随主行同步高亮。
+  final String? pronunciation;
+  final double pronunciationProgress;
+
+  /// 伴唱纯文本（`x-bg` 逐行回退）：非当前行折叠高度为 `0`，激活时 `500ms` 平滑展开。
+  final String? backgroundText;
+  final String? backgroundTranslation;
+  final String? backgroundPronunciation;
+
   final int distance;
+
+  /// 兼容旧调用与测试：手动浏览或非同步歌词时为 true。
   final bool focusAll;
+
+  /// 用户正在手动拖动浏览（Apple 样式下非焦点行使用 `0.45` 透明度 + `0.98` 缩放）。
+  final bool isBrowsing;
+
+  /// 非同步纯文本歌词（全行 `0.94` + `1.0`）。
+  final bool unsynced;
+
+  /// 对唱声部对齐方式。
+  final LyricAlignment alignment;
+
   final VoidCallback? onTap;
+  final VoidCallback? onBackgroundReflow;
 
   /// 可跳转时显示的鼠标指针；沉浸式歌词传 [MouseCursor.defer]，交给外层控制隐藏光标。
   final MouseCursor cursor;
@@ -40,95 +66,356 @@ class LyricLineView extends StatelessWidget {
     required this.text,
     this.translation,
     this.translationProgress = 1,
+    this.pronunciation,
+    this.pronunciationProgress = 1,
+    this.backgroundText,
+    this.backgroundTranslation,
+    this.backgroundPronunciation,
     required this.distance,
     this.focusAll = false,
+    this.isBrowsing = false,
+    this.unsynced = false,
+    this.alignment = LyricAlignment.full,
     this.onTap,
+    this.onBackgroundReflow,
     this.cursor = MouseCursor.defer,
     this.fontSize = 30,
     this.centered = false,
     this.appleMusicStyle = false,
   });
 
+  @override
+  State<LyricLineView> createState() => _LyricLineViewState();
+}
+
+class _LyricLineViewState extends State<LyricLineView>
+    with TickerProviderStateMixin {
   static const double _maxBlur = 3.5;
-  static const Duration _duration = Duration(milliseconds: 520);
+  static const Duration _legacyDuration = Duration(milliseconds: 520);
+
+  late final AnimationController _focusAnim = AnimationController(
+    vsync: this,
+    duration: AppleMusicMotion.activateDuration,
+    value: 1,
+  );
+  late final AnimationController _browseAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 0,
+  );
+  late final AnimationController _bgExpand = AnimationController(
+    vsync: this,
+    duration: AppleMusicMotion.bgExpandDuration,
+    value: 0,
+  )..addListener(_onBgTick);
+  late final AnimationController _pressAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 140),
+    reverseDuration: const Duration(milliseconds: 220),
+    value: 0,
+  );
+
+  bool _reduceMotion = false;
+  bool _lineMotionOff = false;
+  bool _hovered = false;
+
+  bool _isActivating = false;
+  double _scaleFrom = AppleMusicMotion.inactiveScale;
+  double _scaleTo = AppleMusicMotion.inactiveScale;
+  double _alphaFrom = AppleMusicMotion.inactiveAlpha;
+  double _alphaTo = AppleMusicMotion.inactiveAlpha;
+
+  bool get _isActive => widget.distance == 0;
+
+  bool get _isAllFullFocus =>
+      widget.unsynced || (widget.focusAll && !widget.isBrowsing);
+
+  bool get _hasBg => (widget.backgroundText?.trim().isNotEmpty ?? false);
+
+  bool get _shouldExpandBg =>
+      _hasBg && (_isActive || widget.isBrowsing || _isAllFullFocus);
+
+  double get _inactiveAlphaTarget => widget.isBrowsing
+      ? AppleMusicMotion.browsingInactiveAlpha
+      : AppleMusicMotion.inactiveAlpha;
+
+  @override
+  void initState() {
+    super.initState();
+    final fullFocus = _isActive || _isAllFullFocus;
+    _isActivating = fullFocus;
+    _scaleFrom = _scaleTo = fullFocus
+        ? AppleMusicMotion.activeScale
+        : AppleMusicMotion.inactiveScale;
+    _alphaFrom = _alphaTo = fullFocus
+        ? AppleMusicMotion.activeAlpha
+        : _inactiveAlphaTarget;
+    _browseAnim.value = widget.isBrowsing ? 1.0 : 0.0;
+    _bgExpand.value = _shouldExpandBg ? 1.0 : 0.0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = context.reduceMotion;
+    _lineMotionOff = DebugToggles.of(
+      context,
+    ).isOff(DebugToggle.lyricsLineMotion);
+    if (_reduceMotion || _lineMotionOff) {
+      _focusAnim.value = 1;
+      _browseAnim.value = widget.isBrowsing ? 1.0 : 0.0;
+      _bgExpand.value = _shouldExpandBg ? 1.0 : 0.0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LyricLineView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.appleMusicStyle) return;
+    final instant = _reduceMotion || _lineMotionOff;
+    final oldFullFocus =
+        oldWidget.distance == 0 ||
+        oldWidget.unsynced ||
+        (oldWidget.focusAll && !oldWidget.isBrowsing);
+    final newFullFocus = _isActive || _isAllFullFocus;
+
+    if (oldFullFocus != newFullFocus) {
+      final curScale = oldFullFocus
+          ? AppleMusicMotion.activeScale
+          : _appleScale;
+      final curAlpha = oldFullFocus
+          ? AppleMusicMotion.activeAlpha
+          : _appleAlpha;
+      _scaleFrom = curScale;
+      _alphaFrom = curAlpha;
+      if (newFullFocus) {
+        _isActivating = true;
+        _scaleTo = AppleMusicMotion.activeScale;
+        _alphaTo = AppleMusicMotion.activeAlpha;
+        _focusAnim.duration = AppleMusicMotion.activateDuration;
+      } else {
+        _isActivating = false;
+        _scaleTo = AppleMusicMotion.inactiveScale;
+        _alphaTo = _inactiveAlphaTarget;
+        _focusAnim.duration = AppleMusicMotion.deactivateDuration;
+      }
+      if (instant) {
+        _focusAnim.value = 1.0;
+      } else {
+        _focusAnim.forward(from: 0.0);
+      }
+    }
+
+    if (oldWidget.isBrowsing != widget.isBrowsing) {
+      final targetBrowse = widget.isBrowsing ? 1.0 : 0.0;
+      if (!newFullFocus) {
+        _alphaTo = _inactiveAlphaTarget;
+      }
+      if (instant) {
+        _browseAnim.value = targetBrowse;
+      } else {
+        _browseAnim.animateTo(
+          targetBrowse,
+          duration: const Duration(milliseconds: 260),
+          curve: AppleMusicMotion.focusCurve,
+        );
+      }
+    }
+
+    final targetBg = _shouldExpandBg ? 1.0 : 0.0;
+    if ((_bgExpand.value - targetBg).abs() > 0.001 ||
+        (_bgExpand.isAnimating &&
+            ((targetBg == 1.0 && _bgExpand.status == AnimationStatus.reverse) ||
+                (targetBg == 0.0 &&
+                    _bgExpand.status == AnimationStatus.forward)))) {
+      if (instant) {
+        _bgExpand.value = targetBg;
+        widget.onBackgroundReflow?.call();
+      } else {
+        _bgExpand.animateTo(
+          targetBg,
+          duration: AppleMusicMotion.bgExpandDuration,
+          curve: AppleMusicMotion.moveCurve,
+        );
+      }
+    }
+  }
+
+  void _onBgTick() {
+    if (!mounted) return;
+    widget.onBackgroundReflow?.call();
+    setState(() {});
+  }
+
+  double get _appleScale {
+    if (_isAllFullFocus) return AppleMusicMotion.activeScale;
+    final durMs = (_focusAnim.duration?.inMilliseconds ?? 650).toDouble();
+    final elapsedMs = _focusAnim.value * durMs;
+    final t = _isActivating
+        ? AppleMusicMotion.activateScaleProgress(elapsedMs)
+        : AppleMusicMotion.deactivateScaleProgress(elapsedMs);
+    return lerpDouble(_scaleFrom, _scaleTo, t)!;
+  }
+
+  double get _appleAlpha {
+    if (_isAllFullFocus) return AppleMusicMotion.activeAlpha;
+    final inactiveTarget = lerpDouble(
+      AppleMusicMotion.inactiveAlpha,
+      AppleMusicMotion.browsingInactiveAlpha,
+      AppleMusicMotion.focusCurve.transform(_browseAnim.value),
+    )!;
+    if (_focusAnim.value >= 1.0) {
+      return _isActivating ? _alphaTo : inactiveTarget;
+    }
+    final durMs = (_focusAnim.duration?.inMilliseconds ?? 650).toDouble();
+    final elapsedMs = _focusAnim.value * durMs;
+    final t = _isActivating
+        ? AppleMusicMotion.activateAlphaProgress(elapsedMs)
+        : AppleMusicMotion.deactivateAlphaProgress(elapsedMs);
+    final to = _isActivating ? _alphaTo : inactiveTarget;
+    return lerpDouble(_alphaFrom, to, t)!;
+  }
+
+  @override
+  void dispose() {
+    _focusAnim.dispose();
+    _browseAnim.dispose();
+    _bgExpand.dispose();
+    _pressAnim.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final d = distance.abs();
-    final isActive = distance == 0;
+    if (widget.appleMusicStyle) return _buildAppleLine(context);
+    return _buildLegacyLine(context);
+  }
 
-    // 相邻句 1.0、隔一句 2.0 …… 上限 3.5：近处可辨认，远处退为氛围
-    // 省电模式不做逐行模糊：每个模糊行都是一块独立的离屏层，可见的十几行同时滚动时开销可观
-    final blur =
-        appleMusicStyle || focusAll || isActive || context.tokens.powerSaving
+  Widget _buildAppleLine(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final isEndAligned =
+        !widget.centered && widget.alignment == LyricAlignment.end;
+    final isDuetConstrained =
+        !widget.centered &&
+        (widget.alignment == LyricAlignment.start ||
+            widget.alignment == LyricAlignment.end);
+    final scalePivot = widget.centered
+        ? Alignment.center
+        : isEndAligned
+        ? (rtl ? Alignment.bottomLeft : Alignment.bottomRight)
+        : (rtl ? Alignment.bottomRight : Alignment.bottomLeft);
+
+    return MouseRegion(
+      cursor: widget.onTap == null ? MouseCursor.defer : widget.cursor,
+      onEnter: widget.onTap == null
+          ? null
+          : (_) => setState(() => _hovered = true),
+      onExit: widget.onTap == null
+          ? null
+          : (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: widget.onTap == null ? null : (_) => _pressAnim.forward(),
+        onTapUp: widget.onTap == null ? null : (_) => _pressAnim.reverse(),
+        onTapCancel: widget.onTap == null ? null : () => _pressAnim.reverse(),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 30),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_focusAnim, _browseAnim, _pressAnim]),
+            builder: (context, _) {
+              final scale = _appleScale;
+              final opacity = _appleAlpha;
+              Widget body = _AppleLineText(
+                text: widget.text,
+                pronunciation: widget.pronunciation,
+                pronunciationProgress: widget.pronunciationProgress,
+                translation: widget.translation,
+                translationProgress: widget.translationProgress,
+                backgroundText: widget.backgroundText,
+                backgroundPronunciation: widget.backgroundPronunciation,
+                backgroundTranslation: widget.backgroundTranslation,
+                bgExpandProgress: _bgExpand.value,
+                opacity: opacity,
+                fontSize: widget.fontSize,
+                centered: widget.centered,
+                isEndAligned: isEndAligned,
+              );
+              if (isDuetConstrained) {
+                body = Align(
+                  alignment: isEndAligned
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: AppleMusicMotion.duetMaxWidthFactor,
+                    child: body,
+                  ),
+                );
+              } else {
+                body = SizedBox(width: double.infinity, child: body);
+              }
+              return CustomPaint(
+                painter: _LineRipplePainter(
+                  pressProgress: _pressAnim.value,
+                  hovered: _hovered,
+                ),
+                child: Transform.scale(
+                  scale: scale,
+                  alignment: scalePivot,
+                  child: body,
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLegacyLine(BuildContext context) {
+    final d = widget.distance.abs();
+    final isActive = _isActive;
+    final blur = widget.focusAll || isActive || context.tokens.powerSaving
         ? 0.0
         : d.toDouble().clamp(0.0, _maxBlur);
-    final opacity = appleMusicStyle
-        ? (focusAll || isActive ? .94 : .18)
-        : focusAll
+    final opacity = widget.focusAll
         ? (isActive ? 1.0 : 0.62)
         : isActive
         ? 1.0
         : (0.52 - d * 0.06).clamp(0.2, 0.46);
-    final scale = isActive || (appleMusicStyle && focusAll)
-        ? 1.0
-        : appleMusicStyle
-        ? .98
-        : .965;
-    final duration = appleMusicStyle
-        ? Duration(milliseconds: isActive ? 500 : 600)
-        : _duration;
+    final scale = isActive ? 1.0 : .965;
 
     return MouseRegion(
-      cursor: onTap == null ? MouseCursor.defer : cursor,
+      cursor: widget.onTap == null ? MouseCursor.defer : widget.cursor,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Padding(
-          padding: appleMusicStyle
-              ? const EdgeInsets.only(top: 2, bottom: 30)
-              : EdgeInsets.symmetric(vertical: fontSize * 0.4),
+          padding: EdgeInsets.symmetric(vertical: widget.fontSize * 0.4),
           child: TweenAnimationBuilder<_LineVisual>(
             tween: _LineVisualTween(end: _LineVisual(blur, opacity, scale)),
             duration: DebugToggles.of(context).isOff(DebugToggle.lyricsLineMotion)
                 ? Duration.zero
-                : context.motion(duration),
-            curve: appleMusicStyle
-                ? Interval(
-                    250 / duration.inMilliseconds,
-                    1,
-                    curve: AppleMusicMotion.focusCurve,
-                  )
-                : const Cubic(0.22, 1.0, 0.36, 1.0),
+                : context.motion(_legacyDuration),
+            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
             builder: (context, v, _) {
-              // 透明度直接写进文字颜色，省去 Opacity 的离屏图层
-              Widget result = _LineText(
-                text: text,
-                translation: translation,
-                translationProgress: translationProgress,
-                opacity: v.opacity,
-                fontSize: fontSize,
-                centered: centered,
+              final result = ImageFiltered(
+                enabled: v.blur > 0.05,
+                imageFilter: ImageFilter.blur(sigmaX: v.blur, sigmaY: v.blur),
+                child: _LegacyLineText(
+                  text: widget.text,
+                  translation: widget.translation,
+                  translationProgress: widget.translationProgress,
+                  opacity: v.opacity,
+                  fontSize: widget.fontSize,
+                  centered: widget.centered,
+                ),
               );
-              // ImageFiltered 始终留在树里，sigma 过小时只关掉 enabled（同样不产生离屏层）。
-              // 之前按阈值增删这一层，每次对焦动画收尾都会让整行文字卸载重建、
-              // 并在「离屏渲染 ↔ 直接绘制」之间跳变一帧，肉眼就是歌词闪一下。
-              if (!appleMusicStyle) {
-                result = ImageFiltered(
-                  enabled: v.blur > 0.05,
-                  imageFilter: ImageFilter.blur(sigmaX: v.blur, sigmaY: v.blur),
-                  child: result,
-                );
-              }
               return RepaintBoundary(
                 child: Transform.scale(
                   scale: v.scale,
-                  alignment: centered
+                  alignment: widget.centered
                       ? Alignment.center
-                      : appleMusicStyle
-                      ? (Directionality.of(context) == TextDirection.rtl
-                            ? Alignment.bottomRight
-                            : Alignment.bottomLeft)
                       : Alignment.centerLeft,
                   child: result,
                 ),
@@ -141,9 +428,241 @@ class LyricLineView extends StatelessWidget {
   }
 }
 
-/// 歌词文字；空行（间奏）显示三个圆点。译文（[translation] 非空且不是间奏时）
-/// 以约六成字号附在原文下方，随原文一起模糊 / 淡出。
-class _LineText extends StatelessWidget {
+class _LineRipplePainter extends CustomPainter {
+  final double pressProgress;
+  final bool hovered;
+
+  const _LineRipplePainter({
+    required this.pressProgress,
+    required this.hovered,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final alpha = math.max(
+      pressProgress * (0x14 / 255.0),
+      hovered ? 0.04 : 0.0,
+    );
+    if (alpha <= 0.001 || size.isEmpty) return;
+    final rect = Rect.fromLTRB(-12, -6, size.width + 12, size.height + 8);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(16)),
+      Paint()..color = Colors.white.withValues(alpha: alpha),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LineRipplePainter oldDelegate) =>
+      oldDelegate.pressProgress != pressProgress ||
+      oldDelegate.hovered != hovered;
+}
+
+/// Apple Music 7.0 逐行排版：主歌词（Bold 无上跳偏移）+ 发音轨 + 伴唱折叠轨 + 译文轨。
+class _AppleLineText extends StatelessWidget {
+  final String text;
+  final String? pronunciation;
+  final double pronunciationProgress;
+  final String? translation;
+  final double translationProgress;
+  final String? backgroundText;
+  final String? backgroundPronunciation;
+  final String? backgroundTranslation;
+  final double bgExpandProgress;
+  final double opacity;
+  final double fontSize;
+  final bool centered;
+  final bool isEndAligned;
+
+  const _AppleLineText({
+    required this.text,
+    this.pronunciation,
+    required this.pronunciationProgress,
+    this.translation,
+    required this.translationProgress,
+    this.backgroundText,
+    this.backgroundPronunciation,
+    this.backgroundTranslation,
+    required this.bgExpandProgress,
+    required this.opacity,
+    required this.fontSize,
+    required this.centered,
+    required this.isEndAligned,
+  });
+
+  static const Color _translationTint = Color(0xFFE6ECF5);
+
+  @override
+  Widget build(BuildContext context) {
+    final isInterlude = text.trim().isEmpty || text.trim() == '♪';
+    final pron = isInterlude ? null : pronunciation?.trim();
+    final pronProg = pron == null || pron.isEmpty
+        ? 0.0
+        : pronunciationProgress.clamp(0.0, 1.0);
+    final trans = isInterlude ? null : translation?.trim();
+    final transProg = trans == null || trans.isEmpty
+        ? 0.0
+        : translationProgress.clamp(0.0, 1.0);
+    final bg = isInterlude ? null : backgroundText?.trim();
+    final showBg = bg != null && bg.isNotEmpty && bgExpandProgress > 0.0;
+
+    final textAlign = centered
+        ? TextAlign.center
+        : isEndAligned
+        ? TextAlign.end
+        : TextAlign.start;
+    final crossAxis = centered
+        ? CrossAxisAlignment.center
+        : isEndAligned
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start;
+    final alignDir = centered
+        ? Alignment.topCenter
+        : isEndAligned
+        ? AlignmentDirectional.topEnd
+        : AlignmentDirectional.topStart;
+
+    final focusRatio =
+        ((opacity - AppleMusicMotion.inactiveAlpha) /
+                (AppleMusicMotion.activeAlpha -
+                    AppleMusicMotion.inactiveAlpha))
+            .clamp(0.0, 1.0);
+    final bgAlpha = lerpDouble(
+      AppleMusicMotion.inactiveAlpha,
+      AppleMusicMotion.bgVocalActiveAlpha,
+      focusRatio,
+    )!;
+
+    return Column(
+      crossAxisAlignment: crossAxis,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          isInterlude ? '•  •  •' : text,
+          textAlign: textAlign,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: opacity),
+            letterSpacing: fontSize >= 28 ? -0.35 : -0.2,
+            height: 1.24,
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+        ),
+        if (pronProg > 0)
+          Align(
+            alignment: alignDir,
+            heightFactor: pronProg,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                pron!,
+                textAlign: textAlign,
+                style: TextStyle(
+                  fontSize: fontSize * 0.59,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(
+                    alpha: opacity * 0.88 * pronProg,
+                  ),
+                  letterSpacing: 0.0,
+                  height: 1.24,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+              ),
+            ),
+          ),
+        if (showBg)
+          ClipRect(
+            child: Align(
+              alignment: alignDir,
+              heightFactor: bgExpandProgress.clamp(0.0, 1.0),
+              child: Padding(
+                padding: EdgeInsets.only(top: fontSize * 0.65),
+                child: Column(
+                  crossAxisAlignment: crossAxis,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      bg,
+                      textAlign: textAlign,
+                      style: TextStyle(
+                        fontSize: fontSize * 0.65,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: bgAlpha),
+                        letterSpacing: -0.15,
+                        height: 1.25,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                    ),
+                    if (pronProg > 0 &&
+                        (backgroundPronunciation?.trim().isNotEmpty ?? false))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          backgroundPronunciation!.trim(),
+                          textAlign: textAlign,
+                          style: TextStyle(
+                            fontSize: fontSize * 0.42,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(
+                              alpha: bgAlpha * 0.85 * pronProg,
+                            ),
+                            height: 1.2,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
+                        ),
+                      ),
+                    if (transProg > 0 &&
+                        (backgroundTranslation?.trim().isNotEmpty ?? false))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          backgroundTranslation!.trim(),
+                          textAlign: textAlign,
+                          style: TextStyle(
+                            fontSize: fontSize * 0.42,
+                            fontWeight: FontWeight.w600,
+                            color: _translationTint.withValues(
+                              alpha: bgAlpha * 0.72 * transProg,
+                            ),
+                            height: 1.2,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (transProg > 0)
+          Align(
+            alignment: alignDir,
+            heightFactor: transProg,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                trans!,
+                textAlign: textAlign,
+                style: TextStyle(
+                  fontSize: fontSize * 0.59,
+                  fontWeight: FontWeight.w600,
+                  color: _translationTint.withValues(
+                    alpha: lerpDouble(0.28, 0.62, focusRatio)! * transProg,
+                  ),
+                  letterSpacing: -0.1,
+                  height: 1.26,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 经典模式（`appleMusicStyle: false`）歌词文字，完整保留既有双语位移动画与测试契约。
+class _LegacyLineText extends StatelessWidget {
   final String text;
   final String? translation;
   final double translationProgress;
@@ -151,7 +670,7 @@ class _LineText extends StatelessWidget {
   final double fontSize;
   final bool centered;
 
-  const _LineText({
+  const _LegacyLineText({
     required this.text,
     this.translation,
     required this.translationProgress,
@@ -186,7 +705,6 @@ class _LineText extends StatelessWidget {
                 fontSize: fontSize,
                 fontWeight: FontWeight.w600,
                 color: Colors.white.withValues(alpha: opacity),
-                // 中文歌词：字距只轻微收紧，行高放宽并上下均分，多行时汉字不挤、不裁切
                 letterSpacing: -0.2,
                 height: 1.3,
                 leadingDistribution: TextLeadingDistribution.even,
@@ -206,7 +724,6 @@ class _LineText extends StatelessWidget {
                       style: TextStyle(
                         fontSize: fontSize * 0.56,
                         fontWeight: FontWeight.w600,
-                        // 译文偏灰：冷灰色 + 更低透明度，与纯白原文拉开层次
                         color: _translationGray.withValues(
                           alpha: opacity * 0.62 * progress,
                         ),
@@ -225,7 +742,7 @@ class _LineText extends StatelessWidget {
   }
 }
 
-/// 动画插值所需的三元组。
+/// 动画插值所需的三元组（经典模式）。
 @immutable
 class _LineVisual {
   final double blur;
@@ -234,7 +751,6 @@ class _LineVisual {
 
   const _LineVisual(this.blur, this.opacity, this.scale);
 
-  // 已经到达模糊/透明度上限的远处歌词无需每次切行重启动画。
   @override
   bool operator ==(Object other) =>
       other is _LineVisual &&

@@ -66,7 +66,7 @@ class LyricsSourceLabel extends StatelessWidget {
           alignment: align,
           children: <Widget>[
             ...previousChildren,
-            if (currentChild != null) currentChild,
+            ?currentChild,
           ],
         ),
         child: key.value.isEmpty

@@ -1,15 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../widgets/skeleton.dart';
 
 /// 一段无人声片段：[entry] 为显示呼吸点的行（-1 为第一句之前的前奏）。
+///
+/// 当 [beforeLine] 为 true 时，表示该间隙由 `endTimeMs` 真实区间空隙触发，
+/// 呼吸点插在索引为 [entry] 的下一句正文之前（不依赖歌词文本中的空行占位）。
 @immutable
 class LyricsGap {
   final int entry;
   final int startMs;
   final int endMs;
+  final bool beforeLine;
 
-  const LyricsGap(this.entry, this.startMs, this.endMs);
+  const LyricsGap(
+    this.entry,
+    this.startMs,
+    this.endMs, {
+    this.beforeLine = false,
+  });
+
+  /// 稳定的行级唯一标识，区分 `beforeLine` 动态间隙与空行占位。
+  int get rowId => beforeLine ? -(entry + 2) : entry;
 }
 
 class LyricsReflowScrollController extends ScrollController {
@@ -91,25 +104,113 @@ class LyricsLoadingLines extends StatelessWidget {
   }
 }
 
-/// 歌词区上下边缘渐隐用的 dstIn 遮罩；[enabled] 为 false 时不套任何图层（仅诊断用）。
-class LyricsEdgeMask extends StatelessWidget {
+/// 歌词区上下边缘渐隐用的单层离屏合成遮罩；可选启用 [additive]（`BlendMode.plus`，
+/// 复刻 Apple Music 7.0 `AlphaGradientFrameLayout` 的 `PorterDuff.Mode.ADD` 提亮混合），
+/// 与 `dstIn` 边缘遮罩共享同一块 `saveLayer`，零额外离屏层开销。
+///
+/// [enabled] 为 false 时不套任何图层（仅诊断 / 省电降级用）。
+class LyricsEdgeMask extends SingleChildRenderObjectWidget {
   const LyricsEdgeMask({
     super.key,
     required this.enabled,
     required this.shaderCallback,
-    required this.child,
+    this.additive = false,
+    required super.child,
   });
 
   final bool enabled;
   final ShaderCallback shaderCallback;
-  final Widget child;
+  final bool additive;
 
   @override
-  Widget build(BuildContext context) => enabled
-      ? ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: shaderCallback,
-          child: child,
-        )
-      : child;
+  RenderObject createRenderObject(BuildContext context) => _RenderLyricsEdgeMask(
+    enabled: enabled,
+    shaderCallback: shaderCallback,
+    additive: additive,
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    (renderObject as _RenderLyricsEdgeMask)
+      ..enabled = enabled
+      ..shaderCallback = shaderCallback
+      ..additive = additive;
+  }
+}
+
+class _RenderLyricsEdgeMask extends RenderProxyBox {
+  _RenderLyricsEdgeMask({
+    required this._enabled,
+    required this._shaderCallback,
+    required this._additive,
+  });
+
+  bool _enabled;
+  bool get enabled => _enabled;
+  set enabled(bool value) {
+    if (_enabled == value) return;
+    _enabled = value;
+    markNeedsPaint();
+  }
+
+  ShaderCallback _shaderCallback;
+  ShaderCallback get shaderCallback => _shaderCallback;
+  set shaderCallback(ShaderCallback value) {
+    _shaderCallback = value;
+    markNeedsPaint();
+  }
+
+  bool _additive;
+  bool get additive => _additive;
+  set additive(bool value) {
+    if (_additive == value) return;
+    _additive = value;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _enabled && !_additive && child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (!_enabled || size.isEmpty) {
+      layer = null;
+      context.paintChild(child!, offset);
+      return;
+    }
+    if (_additive && !child!.needsCompositing) {
+      layer = null;
+      final bounds = offset & size;
+      final canvas = context.canvas;
+      // Single offscreen layer combining Apple Music 7.0 PorterDuff.Mode.ADD
+      // (BlendMode.plus) with vertical dstIn edge feathering.
+      canvas.save();
+      canvas.clipRect(bounds);
+      canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.plus);
+      context.paintChild(child!, offset);
+      final maskPaint = Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = _shaderCallback(Offset.zero & size);
+      canvas.save();
+      canvas.translate(offset.dx, offset.dy);
+      canvas.drawRect(Offset.zero & size, maskPaint);
+      canvas.restore();
+      canvas.restore();
+      canvas.restore();
+      return;
+    }
+    // Compositing-safe ShaderMaskLayer path (handles RepaintBoundary /
+    // ImageFiltered descendants, bright covers, and powerSaving mode).
+    final maskLayer = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    maskLayer
+      ..shader = _shaderCallback(Offset.zero & size)
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    layer = maskLayer;
+    context.pushLayer(maskLayer, super.paint, offset);
+  }
 }
