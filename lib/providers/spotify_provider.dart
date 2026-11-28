@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState;
 
 import '../models/app_preferences.dart';
 import '../models/artist.dart';
@@ -85,6 +87,9 @@ class SpotifyProvider extends ChangeNotifier {
   /// dispose 之后异步回调不得再 notifyListeners。
   bool _disposed = false;
 
+  /// 移动端切后台 / 即将被系统回收时立刻刷盘挂起的 `lastPlayedAt` 索引变更。
+  AppLifecycleListener? _lifecycle;
+
   /// [lyrics] 为空时只用 Spotify 官方歌词（测试默认）；App 里注入带 LRCLIB 补全的合并器。
   /// [smartLyricsCache] 非空时启用默认持久歌词缓存与闲置自动淘汰。
   SpotifyProvider(
@@ -104,8 +109,31 @@ class SpotifyProvider extends ChangeNotifier {
     if (_smartLyricsCache != null) {
       _smartLyricsCache.attachSourceCaches(_lyrics.sourceDiskCaches);
       _smartCacheInit = _initSmartLyricsCache();
+      try {
+        _lifecycle = AppLifecycleListener(
+          onInactive: _flushLyricsOnBackground,
+          onHide: _flushLyricsOnBackground,
+          onPause: _flushLyricsOnBackground,
+          onDetach: _flushLyricsOnBackground,
+          onStateChange: (state) {
+            if (state == AppLifecycleState.inactive ||
+                state == AppLifecycleState.hidden ||
+                state == AppLifecycleState.paused ||
+                state == AppLifecycleState.detached) {
+              _flushLyricsOnBackground();
+            }
+          },
+        );
+      } catch (_) {
+        // 纯 Dart 单元测试未初始化 WidgetsBinding 时跳过生命周期监听
+      }
     }
     loadInitialData();
+  }
+
+  void _flushLyricsOnBackground() {
+    if (_disposed) return;
+    unawaited(_smartLyricsCache?.flush());
   }
 
   SpotifyUser get user => _user;
@@ -556,7 +584,11 @@ class SpotifyProvider extends ChangeNotifier {
     _ephemeralLyrics.remove(query.trackId);
     _lyricsInFlight.clear();
     _lyricsGeneration++;
-    await _smartLyricsCache?.remove(query.trackId);
+    await _smartLyricsCache?.remove(
+      query.trackId,
+      evictSourceCaches: true,
+      extraSourceCaches: _lyrics.sourceDiskCaches,
+    );
     await _lyrics.forget(query);
     final lyrics = fetchLyrics(query);
     if (!_disposed) notifyListeners();
@@ -847,6 +879,8 @@ class SpotifyProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _searchTimer?.cancel();
     _smartLyricsCache?.cancelPendingFlush();
     unawaited(_lyricsCached.close());

@@ -770,4 +770,98 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test(
+    'AppLifecycleState.paused immediately flushes pending lastPlayedAt touches on mobile backgrounding',
+    () async {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(
+        () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+      );
+
+      var clock = DateTime.utc(2026, 11, 1, 10);
+      final smartCache = SmartLyricsCache(
+        tempDir,
+        now: () => clock,
+        // Long debounce guarantees the timer alone cannot fire before lifecycle pause.
+        flushDebounce: const Duration(minutes: 10),
+      );
+      await smartCache.write(
+        _queryA,
+        _richSyllableLyrics,
+        configSignature: 'sig',
+      );
+      final spotify = SpotifyProvider(
+        makeApi(),
+        storage.library,
+        now: () => clock,
+        smartLyricsCache: smartCache,
+        lyricsCacheTtlDays: () => 30,
+      );
+      addTearDown(() {
+        spotify.dispose();
+        smartCache.cancelPendingFlush();
+      });
+      await spotify.smartCacheReady;
+
+      // Advance 15 days and record playback without manual flush.
+      clock = clock.add(const Duration(days: 15));
+      final expectedMs = clock.millisecondsSinceEpoch;
+      spotify.recordTrackPlayed(_queryA.trackId);
+
+      // Simulate Android/iOS backgrounding before debounce timer fires.
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      // Serialize behind any in-flight flush on smartCache.lock to wait deterministically.
+      await smartCache.lock.run(() async {});
+
+      // Cold-read disk index in a brand new instance to verify durability!
+      final reloaded = SmartLyricsCache(tempDir, now: () => clock);
+      await reloaded.initialize();
+      expect(reloaded.entrySync(_queryA.trackId)?.lastPlayedAtMs, expectedMs);
+      reloaded.cancelPendingFlush();
+    },
+  );
+
+  test(
+    'refetchLyrics evicts recorded sourceKeys from SmartLyricsCache even when query metadata changes',
+    () async {
+      final sharedLock = CacheLock();
+      final sourceCache = LyricsDiskCache(tempDir, lock: sharedLock);
+      final smartCache = SmartLyricsCache(
+        tempDir,
+        lock: sharedLock,
+        sourceCaches: [sourceCache],
+      );
+      const customSourceKey = 'custom|v1|legacy-track-a';
+      await sourceCache.write(customSourceKey, '[00:01.00]stale source');
+      await smartCache.write(
+        _queryA,
+        _spotifyLineSynced,
+        configSignature: 'v1|amllTtml,spotify,qqMusic,netease,lrclib|1|0|0|0|',
+        sourceKeys: const [customSourceKey],
+      );
+      expect(await sourceCache.read(customSourceKey), isNotNull);
+
+      final provider = SpotifyProvider(
+        makeApi(),
+        storage.library,
+        smartLyricsCache: smartCache,
+        lyrics: LyricsResolver(
+          (_) async => _spotifyLineSynced,
+          fallback: LrclibLyricsSource(
+            LrclibClient(MockClient((_) async => http.Response('[]', 200))),
+            cache: sourceCache,
+          ),
+        ),
+      );
+      addTearDown(provider.dispose);
+      await provider.smartCacheReady;
+
+      await provider.refetchLyrics(
+        const LyricsQuery(trackId: 'track-a', title: 'Lemon (Remastered)'),
+      );
+      expect(await sourceCache.read(customSourceKey), isNull);
+    },
+  );
 }

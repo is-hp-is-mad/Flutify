@@ -344,6 +344,7 @@ Future<Widget> initializeFlutifyApp(
   audioCacheLocation.audioInUse = emeTrackSource.isCacheFileInUse;
   audioCacheLocation.prepareLegacyArtwork = () =>
       ArtworkCache.prepareLegacy(audioCacheLocation.legacyArtworkDirectory!);
+  audioCacheLocation.prepareLyricsMigration = smartLyricsCache.flushUnlocked;
   reportStage('Migrating old cache');
   await audioCacheLocation.resumeMigrations();
   emeTrackSource.maxCacheBytes =

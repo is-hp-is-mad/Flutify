@@ -207,8 +207,12 @@ class SmartLyricsCache {
 
   File get _indexFile => _fileForName(indexFileName);
 
-  /// 异步加载磁盘索引（幂等；若缓存目录通过 [directoryProvider] 迁移会自动重载）。
-  Future<void> initialize() => lock.run(() async {
+  /// 异步加载磁盘索引（幂等；若缓存目录通过 [directoryProvider] 迁移或 [forceReload] 为 true 时自动重载）。
+  Future<void> initialize({bool forceReload = false}) => lock.run(() async {
+    if (forceReload) {
+      _loaded = false;
+      _loadedDirectoryPath = null;
+    }
     await _ensureLoadedUnlocked();
     if (_dirty) {
       await _writeIndexUnlocked();
@@ -389,10 +393,18 @@ class SmartLyricsCache {
     final expectedGen = generation;
     return lock.run(() async {
       if (expectedGen != generation) return;
-      await _ensureLoadedUnlocked();
-      if (!_dirty) return;
-      await _writeIndexUnlocked();
+      await flushUnlocked();
     });
+  }
+
+  /// 调用方已持有同一 [lock] 时的内部刷盘入口（供 [CacheLocation] 迁移目录前安全落盘，避免重入死锁）。
+  Future<void> flushUnlocked() async {
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    if (!_dirty && _pendingTouches.isEmpty) return;
+    await _ensureLoadedUnlocked();
+    if (!_dirty) return;
+    await _writeIndexUnlocked();
   }
 
   /// 取消尚未触发的防抖刷盘计时器（`dispose` 时防止测试残留未完成计时器）。

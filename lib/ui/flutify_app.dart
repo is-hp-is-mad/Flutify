@@ -345,7 +345,7 @@ class FlutifyApp extends StatelessWidget {
             if (smartCache != null) {
               DesktopWindow.addBeforeCloseHook(smartCache.flush);
               audioCacheLocation?.addListener(
-                () => unawaited(smartCache.initialize()),
+                () => unawaited(smartCache.initialize(forceReload: true)),
               );
               String? lastPlayedLocalId;
               void recordLocalPlayback() {
