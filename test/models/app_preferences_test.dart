@@ -26,6 +26,10 @@ void main() {
       lyricsExcludedLanguages: ['ja', 'fr'],
       canvasEnabled: false,
       lyricsBilingual: true,
+      lyricsKaraoke: false,
+      lyricsPreferRich: false,
+      lyricsAutoPronunciation: true,
+      amllMirrorUrl: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
       taskbarLyrics: true,
       taskbarLyricsColor: TaskbarLyricsColor.custom,
       taskbarLyricsCustomColor: 0xFF336699,
@@ -119,5 +123,40 @@ void main() {
     final prefs = AppPreferences.defaults.copyWith(lyricsScale: 0.9);
     expect(prefs.lyricsScale, 0.9);
     expect(prefs.copyWith(lyricsScale: 1.0), AppPreferences.defaults);
+  });
+
+  test('rich lyrics preferences defaults, round-trip, and sanitisation', () {
+    expect(AppPreferences.defaults.lyricsKaraoke, isTrue);
+    expect(AppPreferences.defaults.lyricsPreferRich, isTrue);
+    expect(AppPreferences.defaults.lyricsAutoPronunciation, isFalse);
+    expect(AppPreferences.defaults.amllMirrorUrl, '');
+
+    final legacy = AppPreferences.fromJson({});
+    expect(legacy.lyricsKaraoke, isTrue);
+    expect(legacy.lyricsPreferRich, isTrue);
+    expect(legacy.lyricsAutoPronunciation, isFalse);
+    expect(legacy.amllMirrorUrl, '');
+
+    final bad = AppPreferences.fromJson({
+      'lyricsKaraoke': 'no',
+      'lyricsPreferRich': 0,
+      'lyricsAutoPronunciation': 'yes',
+      'amllMirrorUrl': 42,
+    });
+    expect(bad.lyricsKaraoke, isTrue);
+    expect(bad.lyricsPreferRich, isTrue);
+    expect(bad.lyricsAutoPronunciation, isFalse);
+    expect(bad.amllMirrorUrl, '');
+
+    final trimmed = AppPreferences.fromJson({
+      'amllMirrorUrl': '  https://mirror.example.com/amll  ',
+    });
+    expect(trimmed.amllMirrorUrl, 'https://mirror.example.com/amll');
+    expect(
+      AppPreferences.defaults
+          .copyWith(amllMirrorUrl: '  https://a.test  ')
+          .amllMirrorUrl,
+      'https://a.test',
+    );
   });
 }

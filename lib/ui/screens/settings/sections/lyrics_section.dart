@@ -4,16 +4,18 @@ import 'package:provider/provider.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../services/lyrics/amll_ttml_source.dart';
 import '../../../../services/lyrics/lyrics_language.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_modal.dart';
+import '../../../widgets/flutify_dialog.dart';
 import '../widgets/lyrics_source_order_tile.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
-import '../../../widgets/flutify_dialog.dart';
-import '../../../widgets/app_modal.dart';
-import '../../../widgets/app_button.dart';
 
-/// 歌词：字号、对齐、当前行位置、模糊强度、来源补全、译词预取与全屏偏好。
+/// 歌词：卡拉 OK 动效、字号、对齐、当前行位置、富歌词优先、来源排序、AMLL 镜像、
+/// 译文 / 发音偏好与全屏设置。
 ///
 /// 对所有歌词视图生效（右栏、手机歌词面板、全屏播放器、沉浸式歌词，含远程模式）。
 class LyricsSection extends StatelessWidget {
@@ -33,6 +35,28 @@ class LyricsSection extends StatelessWidget {
     return SettingsSection(
       title: l10n.settingsLyricsSection,
       children: [
+        SettingsSwitchTile(
+          title: l10n.lyricsKaraokeTitle,
+          subtitle: l10n.lyricsKaraokeSubtitle,
+          value: prefs.lyricsKaraoke,
+          onChanged: (v) =>
+              provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
+        ),
+        SettingsSwitchTile(
+          title: l10n.lyricsPreferRichTitle,
+          subtitle: l10n.lyricsPreferRichSubtitle,
+          value: prefs.lyricsPreferRich,
+          onChanged: (v) =>
+              provider.update(provider.prefs.copyWith(lyricsPreferRich: v)),
+        ),
+        SettingsSwitchTile(
+          title: l10n.lyricsAutoPronunciationTitle,
+          subtitle: l10n.lyricsAutoPronunciationSubtitle,
+          value: prefs.lyricsAutoPronunciation,
+          onChanged: (v) => provider.update(
+            provider.prefs.copyWith(lyricsAutoPronunciation: v),
+          ),
+        ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsAutoTranslate,
           subtitle: l10n.settingsLyricsAutoTranslateSubtitle,
@@ -106,6 +130,14 @@ class LyricsSection extends StatelessWidget {
             provider.prefs.copyWith(lyricsSourceOrder: order),
           ),
         ),
+        SettingsTile(
+          title: l10n.lyricsAmllMirrorTitle,
+          subtitle: prefs.amllMirrorUrl.isEmpty
+              ? l10n.lyricsAmllMirrorHint
+              : prefs.amllMirrorUrl,
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _editAmllMirror(context, provider),
+        ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsBilingual,
           subtitle: l10n.settingsLyricsBilingualSubtitle,
@@ -123,6 +155,19 @@ class LyricsSection extends StatelessWidget {
     );
   }
 
+  Future<void> _editAmllMirror(
+    BuildContext context,
+    PreferencesProvider provider,
+  ) async {
+    final result = await showAppDialog<String>(
+      context: context,
+      builder: (_) => _AmllMirrorDialog(initialUrl: provider.prefs.amllMirrorUrl),
+    );
+    if (context.mounted && result != null) {
+      provider.update(provider.prefs.copyWith(amllMirrorUrl: result.trim()));
+    }
+  }
+
   Future<void> _editLanguages(
     BuildContext context,
     PreferencesProvider provider,
@@ -134,25 +179,29 @@ class LyricsSection extends StatelessWidget {
       context: context,
       builder: (context) => FlutifyDialog(
         title: l10n.settingsLyricsExcluded,
-        content: Material(type: MaterialType.transparency, child: Form(
-          key: form,
-          child: TextFormField(
-            initialValue: input,
-            onChanged: (value) => input = value,
-            autofocus: true,
-            decoration: InputDecoration(
-              helperText: l10n.settingsLyricsExcludedHint,
-              helperMaxLines: 3,
+        content: Material(
+          type: MaterialType.transparency,
+          child: Form(
+            key: form,
+            child: TextFormField(
+              initialValue: input,
+              onChanged: (value) => input = value,
+              autofocus: true,
+              decoration: InputDecoration(
+                helperText: l10n.settingsLyricsExcludedHint,
+                helperMaxLines: 3,
+              ),
+              validator: (value) =>
+                  _languages(value ?? '').every(
+                    (code) => RegExp(
+                      r'^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$',
+                    ).hasMatch(code),
+                  )
+                  ? null
+                  : l10n.settingsLyricsExcludedInvalid,
             ),
-            validator: (value) =>
-                _languages(value ?? '').every(
-                  (code) =>
-                      RegExp(r'^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$').hasMatch(code),
-                )
-                ? null
-                : l10n.settingsLyricsExcludedInvalid,
           ),
-        )),
+        ),
         actions: [
           AppButton.text(
             onPressed: () => Navigator.pop(context),
@@ -160,19 +209,22 @@ class LyricsSection extends StatelessWidget {
           ),
           AppButton.filled(
             onPressed: () {
-              if (form.currentState!.validate())
+              if (form.currentState!.validate()) {
                 Navigator.pop(context, _languages(input));
+              }
             },
             child: Text(MaterialLocalizations.of(context).saveButtonLabel),
           ),
-        ]),
+        ],
+      ),
     );
-    if (context.mounted && result != null)
+    if (context.mounted && result != null) {
       provider.update(
         provider.prefs.copyWith(
           lyricsExcludedLanguages: List.unmodifiable(result),
         ),
       );
+    }
   }
 
   List<String> _languages(String value) => value
@@ -187,4 +239,92 @@ class LyricsSection extends StatelessWidget {
       )
       .toSet()
       .toList();
+}
+
+class _AmllMirrorDialog extends StatefulWidget {
+  final String initialUrl;
+
+  const _AmllMirrorDialog({required this.initialUrl});
+
+  @override
+  State<_AmllMirrorDialog> createState() => _AmllMirrorDialogState();
+}
+
+class _AmllMirrorDialogState extends State<_AmllMirrorDialog> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialUrl,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_form.currentState!.validate()) {
+      Navigator.pop(context, _controller.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FlutifyDialog(
+      title: l10n.lyricsAmllMirrorTitle,
+      content: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 420,
+          child: Form(
+            key: _form,
+            child: TextFormField(
+              key: const ValueKey('amll-mirror-url-field'),
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              onFieldSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                hintText: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+                helperText: l10n.lyricsAmllMirrorSubtitle,
+                helperMaxLines: 3,
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _controller,
+                  builder: (context, value, _) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: l10n.lyricsAmllMirrorReset,
+                          onPressed: _controller.clear,
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                        ),
+                ),
+              ),
+              validator: (value) => AmllTtmlLyricsSource.isValidMirrorUrl(
+                value ?? '',
+              )
+                  ? null
+                  : l10n.lyricsAmllMirrorInvalid,
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        if (widget.initialUrl.isNotEmpty)
+          AppButton.text(
+            onPressed: () => Navigator.pop(context, ''),
+            child: Text(l10n.lyricsAmllMirrorReset),
+          ),
+        AppButton.text(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        AppButton.filled(
+          onPressed: _save,
+          child: Text(MaterialLocalizations.of(context).saveButtonLabel),
+        ),
+      ],
+    );
+  }
 }

@@ -370,7 +370,7 @@
   "settingsLyricsSourceRoleAmllTtml": "ワード同期歌詞・訳詞・発音",
   "settingsLyricsSourceRoleSpotify": "原文、内蔵の訳詞",
   "settingsLyricsSourceRoleLrclib": "原文と訳詞",
-  "settingsLyricsSourceRoleCommunity": "原文と中国語訳詞",
+  "settingsLyricsSourceRoleCommunity": "単語同期歌詞・中国語訳詞・発音",
   "settingsLyricsSourceDisabled": "「見つからない歌詞を補完」でオフ",
   "settingsLyricsSourceDrag": "ドラッグで並べ替え",
   "settingsTaskbarLyricsSection": "タスクバー歌詞",
@@ -1242,5 +1242,18 @@
       }
     }
   },
-  "creditsFailed": "クレジットを読み込めませんでした。もう一度お試しください。"
+  "creditsFailed": "クレジットを読み込めませんでした。もう一度お試しください。",
+  "lyricsShowTranslation": "翻訳",
+  "lyricsShowPronunciation": "発音",
+  "lyricsKaraokeTitle": "単語ごとのカラオケとリッチモーション",
+  "lyricsKaraokeSubtitle": "単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します",
+  "lyricsPreferRichTitle": "単語同期リッチ歌詞を優先",
+  "lyricsPreferRichSubtitle": "最初のソースが行同期歌詞のみの場合、AMLL・QQ Music・NetEase・LRCLIB から単語同期歌詞を探してシームレスにアップグレードします",
+  "lyricsAutoPronunciationTitle": "発音・ローマ字を自動表示",
+  "lyricsAutoPronunciationSubtitle": "ローマ字やピンインなどの発音トラックがある場合に自動表示し、不足時は QQ Music や NetEase から補完します",
+  "lyricsAmllMirrorTitle": "AMLL TTML ミラー URL",
+  "lyricsAmllMirrorHint": "既定のソース（raw.githubusercontent.com）",
+  "lyricsAmllMirrorSubtitle": "空欄の場合は既定の GitHub ソースを使用します。カスタムミラーのプレフィックス（jsDelivr など）も設定できます",
+  "lyricsAmllMirrorInvalid": "有効な http:// または https:// の URL を入力するか、空欄にして既定に戻してください",
+  "lyricsAmllMirrorReset": "既定に戻す"
 }

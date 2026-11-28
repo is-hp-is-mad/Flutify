@@ -36,6 +36,7 @@ import '../services/eme/native_drm_audio_engine.dart';
 import '../services/eme/native_drm_player.dart';
 import '../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
+import '../services/lyrics/amll_ttml_source.dart';
 import '../services/lyrics/lrclib_client.dart';
 import '../services/lyrics/lrclib_lyrics_source.dart';
 import '../services/lyrics/lyrics_disk_cache.dart';
@@ -277,6 +278,15 @@ Future<Widget> initializeFlutifyApp(
       ? baseControls
       : MultiMediaControls([?baseControls, taskbarLyrics]);
 
+  final amllLyrics = AmllTtmlLyricsSource(
+    http.Client(),
+    useRustBackend: true,
+    cache: LyricsDiskCache(
+      audioCacheLocation.lyricsDirectory,
+      directoryProvider: () => audioCacheLocation.lyricsDirectory,
+      lock: audioCacheLocation.lock,
+    ),
+  );
   final lyricsFallback = LrclibLyricsSource(
     LrclibClient(http.Client(), useRustBackend: true),
     cache: LyricsDiskCache(
@@ -353,6 +363,7 @@ Future<Widget> initializeFlutifyApp(
     mediaControls: mediaControls,
     networkProxy: NetworkProxy.instance,
     audioCacheLocation: audioCacheLocation,
+    amllLyrics: amllLyrics,
     lyricsFallback: lyricsFallback,
     lyricsTranslation: lyricsTranslation,
     qqLyricsTranslation: qqLyricsTranslation,

@@ -53,23 +53,47 @@ class NeteaseSong {
   }
 }
 
-/// 一首歌的原文与译文歌词（LRC 文本；没有对应字段时为空串）。
+/// 一首歌的原文、逐字 YRC、译文与罗马音歌词（没有对应字段时为空串）。
 class NeteaseLyricBundle {
   final String lrc;
   final String tlyric;
+  final String romalrc;
+  final String yrc;
+  final String ytlrc;
+  final String yromalrc;
 
-  const NeteaseLyricBundle({this.lrc = '', this.tlyric = ''});
+  const NeteaseLyricBundle({
+    this.lrc = '',
+    this.tlyric = '',
+    this.romalrc = '',
+    this.yrc = '',
+    this.ytlrc = '',
+    this.yromalrc = '',
+  });
 
   /// 序列化成缓存用的单行 JSON。
-  String encode() => jsonEncode({'lrc': lrc, 'tlyric': tlyric});
+  String encode() => jsonEncode({
+    'lrc': lrc,
+    'tlyric': tlyric,
+    if (romalrc.isNotEmpty) 'romalrc': romalrc,
+    if (yrc.isNotEmpty) 'yrc': yrc,
+    if (ytlrc.isNotEmpty) 'ytlrc': ytlrc,
+    if (yromalrc.isNotEmpty) 'yromalrc': yromalrc,
+  });
 
   static NeteaseLyricBundle? decode(String raw) {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return null;
+      String field(String key) =>
+          json[key] is String ? json[key] as String : '';
       return NeteaseLyricBundle(
-        lrc: json['lrc'] is String ? json['lrc'] as String : '',
-        tlyric: json['tlyric'] is String ? json['tlyric'] as String : '',
+        lrc: field('lrc'),
+        tlyric: field('tlyric'),
+        romalrc: field('romalrc'),
+        yrc: field('yrc'),
+        ytlrc: field('ytlrc'),
+        yromalrc: field('yromalrc'),
       );
     } catch (_) {
       return null;
@@ -190,12 +214,14 @@ class NeteaseClient {
     });
   }
 
-  /// 取一首歌的原文 / 译文歌词；查不到返回空 bundle。
+  /// 取一首歌的逐字 YRC / 原文 / 译文 / 罗马音歌词；查不到返回空 bundle。
   Future<NeteaseResponse<NeteaseLyricBundle>> lyric(int songId) async {
     return _retry(() async {
       final res = await _sendRequest(
         method: 'GET',
-        url: Uri.parse('$_base/api/song/lyric?id=$songId&lv=1&tv=1'),
+        url: Uri.parse(
+          '$_base/api/song/lyric/v1?id=$songId&cp=false&lv=0&kv=0&tv=0&rv=0&yv=0&ytv=0&yrv=0',
+        ),
         headers: _headers,
       );
       if (res.statusCode != 200) return _http(res);
@@ -211,7 +237,14 @@ class NeteaseClient {
         }
 
         return NeteaseResponse(
-          NeteaseLyricBundle(lrc: text('lrc'), tlyric: text('tlyric')),
+          NeteaseLyricBundle(
+            lrc: text('lrc'),
+            tlyric: text('tlyric'),
+            romalrc: text('romalrc'),
+            yrc: text('yrc'),
+            ytlrc: text('ytlrc'),
+            yromalrc: text('yromalrc'),
+          ),
         );
       } on FormatException {
         return const NeteaseResponse(NeteaseLyricBundle());

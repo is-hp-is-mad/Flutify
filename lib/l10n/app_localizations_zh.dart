@@ -1236,7 +1236,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLyricsSourceRoleLrclib => '原文与译文';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文与中文译词';
+  String get settingsLyricsSourceRoleCommunity => '逐字歌词、中文译词与发音';
 
   @override
   String get settingsLyricsSourceDisabled => '已在「补全歌词」中关闭';
@@ -2704,6 +2704,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creditsFailed => '无法加载制作人员信息，请重试';
+
+  @override
+  String get lyricsShowTranslation => '译文';
+
+  @override
+  String get lyricsShowPronunciation => '发音';
+
+  @override
+  String get lyricsKaraokeTitle => '逐字卡拉 OK 与富动效';
+
+  @override
+  String get lyricsKaraokeSubtitle => '开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示';
+
+  @override
+  String get lyricsPreferRichTitle => '优先获取逐字富歌词';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '当首个来源仅返回普通逐行歌词时，自动继续向 AMLL、QQ 音乐、网易云与 LRCLIB 查询逐字歌词并平滑升级';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '自动显示发音与罗马音';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      '当歌词包含罗马音、拼音等发音轨时默认显示，并在缺少发音时尝试从 QQ 音乐或网易云补齐';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML 镜像地址';
+
+  @override
+  String get lyricsAmllMirrorHint => '默认源（raw.githubusercontent.com）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '留空使用默认 GitHub 源；可填写自定义镜像前缀（如 jsDelivr）以加速访问';
+
+  @override
+  String get lyricsAmllMirrorInvalid => '请输入有效的 http:// 或 https:// 地址，留空可恢复默认源';
+
+  @override
+  String get lyricsAmllMirrorReset => '恢复默认';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3938,7 +3980,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsLyricsSourceRoleLrclib => '原文與譯文';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文與中文譯詞';
+  String get settingsLyricsSourceRoleCommunity => '逐字歌詞、中文譯詞與發音';
 
   @override
   String get settingsLyricsSourceDisabled => '已在「補全歌詞」中關閉';
@@ -5406,4 +5448,47 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creditsFailed => '無法載入製作人員資訊，請重試';
+
+  @override
+  String get lyricsShowTranslation => '譯文';
+
+  @override
+  String get lyricsShowPronunciation => '發音';
+
+  @override
+  String get lyricsKaraokeTitle => '逐字卡拉 OK 與富動效';
+
+  @override
+  String get lyricsKaraokeSubtitle => '開啟逐字羽化掃光、彈簧上浮、對唱左右聲部與伴唱展開動效；關閉後以逐行模式顯示';
+
+  @override
+  String get lyricsPreferRichTitle => '優先取得逐字富歌詞';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '當首個來源僅傳回一般逐行歌詞時，自動繼續向 AMLL、QQ 音樂、網易雲與 LRCLIB 查詢逐字歌詞並平滑升級';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '自動顯示發音與羅馬音';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      '當歌詞包含羅馬音、拼音等發音軌時預設顯示，並在缺少發音時嘗試從 QQ 音樂或網易雲補齊';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML 鏡像位址';
+
+  @override
+  String get lyricsAmllMirrorHint => '預設來源（raw.githubusercontent.com）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '留空使用預設 GitHub 來源；可填寫自訂鏡像前綴（如 jsDelivr）以加速連線';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      '請輸入有效的 http:// 或 https:// 網址，留空可恢復預設來源';
+
+  @override
+  String get lyricsAmllMirrorReset => '恢復預設';
 }

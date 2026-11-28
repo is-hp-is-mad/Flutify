@@ -373,12 +373,14 @@ class SpotifyProvider extends ChangeNotifier {
   /// 歌词缓存被清空 / 作废，或某首歌被要求重新获取时递增；歌词视图据此重新加载。
   int get lyricsGeneration => _lyricsGeneration;
 
-  /// 清空歌词缓存（含 LRCLIB 补全的本地缓存）：已打开的歌词视图随之重新请求。
+  /// 清空歌词缓存（含 AMLL / LRCLIB / QQ / 网易云本地缓存）：已打开的歌词视图随之重新请求。
   Future<CacheResult> clearLyricsCache({
     Future<CacheResult> Function()? clearDisk,
   }) async {
+    _lyricsEpoch++;
     _lyricsCache.clear();
     _lyricsInFlight.clear();
+    _lyrics.amllTtml?.clearNegativeCache();
     _lyrics.fallback?.clearCandidates();
     _lyricsGeneration++;
     final cache = _lyrics.fallback?.cache;
@@ -386,6 +388,10 @@ class SpotifyProvider extends ChangeNotifier {
         ? await cache.clear(clearFiles: clearDisk)
         : await clearDisk?.call() ?? CacheResult();
     final cleared = {?cache};
+    final amllCache = _lyrics.amllTtml?.cache;
+    if (amllCache != null && cleared.add(amllCache)) {
+      result.add(await amllCache.clear());
+    }
     for (final source in _lyrics.translationSources) {
       final translationCache = source.cache;
       if (translationCache != null && cleared.add(translationCache)) {
@@ -397,7 +403,7 @@ class SpotifyProvider extends ChangeNotifier {
   }
 
   /// 作废内存里已解析的歌词（含进行中的请求），LRCLIB / QQ / 网易云的本地缓存保留：
-  /// 开启「双语歌词」时调用——关闭期间解析的歌词没查过译文，已打开的歌词视图随之重新解析。
+  /// 开启「双语歌词」或变更富歌词策略时调用——已打开的歌词视图随之重新解析。
   void invalidateResolvedLyrics() {
     _lyricsEpoch++;
     _lyricsCache.clear();
@@ -408,6 +414,7 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 重新获取一首歌的歌词：丢掉内存与本地缓存后重新查（补全歌词选错语言 / 版本时用）。
   Future<SpotifyLyrics> refetchLyrics(LyricsQuery query) async {
+    _lyricsEpoch++;
     _lyricsCache.remove(query.trackId);
     _lyricsInFlight.clear();
     _lyricsGeneration++;
@@ -417,45 +424,93 @@ class SpotifyProvider extends ChangeNotifier {
     return lyrics;
   }
 
-  /// 获取歌词（Spotify 官方优先，没有逐行同步歌词时按设置用 LRCLIB 补全，见 [LyricsResolver]）：
+  void _storeLyricsCache(String trackId, SpotifyLyrics lyrics) {
+    // 先删再写：命中的歌排到最新；只留最近 40 首，连续播放很久也不会无限增长
+    _lyricsCache.remove(trackId);
+    _lyricsCache[trackId] = lyrics;
+    while (_lyricsCache.length > 40) {
+      _lyricsCache.remove(_lyricsCache.keys.first);
+    }
+  }
+
+  /// 获取歌词（按 [LyricsResolver] 顺序合并官方与富同步源）：
   /// 命中缓存直接返回，并发请求合并为同一个 Future。
+  ///
+  /// 开启「优先富同步歌词」且先命中快速逐行歌词时，立即返回首帧逐行歌词并写入缓存，
+  /// 后台继续向富同步源升级；升级命中后更新缓存、递增 [lyricsGeneration] 并通知视图平滑切换。
   Future<SpotifyLyrics> fetchLyrics(LyricsQuery query) {
-    final generation = _lyricsGeneration;
     final trackId = query.trackId;
     final cached = _lyricsCache[trackId];
     if (cached != null) return Future.value(cached);
 
-    // whenComplete 回调必须是块体：箭头函数会返回 remove() 取出的 Future 本身，
-    // whenComplete 会等待该 Future，形成自我等待的死锁。
-    //
-    // 只缓存确定的结果（含「这首歌没有歌词」）；网络 / 鉴权错误不缓存，下次打开歌词页会重试，
-    // 本次对 UI 返回空歌词（显示「暂无歌词」）。
-    //
-    // 请求期间内存歌词被作废（[invalidateResolvedLyrics]）：结果照常返回给这次的调用方，但可能缺译文，
-    // 不写缓存，也不能把作废之后同一首歌新发出的请求从 _lyricsInFlight 里移除。
+    final existing = _lyricsInFlight[trackId];
+    if (existing != null) return existing;
+
     final epoch = _lyricsEpoch;
-    return _lyricsInFlight[trackId] ??= _lyrics
-        .resolve(query)
-        .then((resolved) {
-          if (resolved.cacheable &&
-              !_disposed &&
-              generation == _lyricsGeneration &&
-              epoch == _lyricsEpoch) {
-            // 先删再写：命中的歌排到最新；只留最近 40 首，连续播放很久也不会无限增长
-            _lyricsCache.remove(trackId);
-            _lyricsCache[trackId] = resolved.lyrics;
-            while (_lyricsCache.length > 40) {
-              _lyricsCache.remove(_lyricsCache.keys.first);
+    final firstResult = Completer<SpotifyLyrics>();
+    SpotifyLyrics? preliminary;
+    _lyricsInFlight[trackId] = firstResult.future;
+
+    unawaited(
+      _lyrics
+          .resolve(
+            query,
+            onPreliminary: (fast) {
+              if (_disposed ||
+                  epoch != _lyricsEpoch ||
+                  firstResult.isCompleted) {
+                return;
+              }
+              preliminary = fast;
+              _storeLyricsCache(trackId, fast);
+              _lyricsCached.add(trackId);
+              firstResult.complete(fast);
+            },
+          )
+          .then((resolved) {
+            if (_disposed || epoch != _lyricsEpoch) {
+              if (!firstResult.isCompleted) {
+                firstResult.complete(resolved.lyrics);
+              }
+              return;
             }
-            if (!_disposed) _lyricsCached.add(trackId);
-          }
-          return resolved.lyrics;
-        })
-        .catchError((Object _) => const SpotifyLyrics(lines: []))
-        .whenComplete(() {
-          if (generation == _lyricsGeneration && epoch == _lyricsEpoch)
-            _lyricsInFlight.remove(trackId);
-        });
+            if (preliminary == null) {
+              if (resolved.cacheable) {
+                _storeLyricsCache(trackId, resolved.lyrics);
+                _lyricsCached.add(trackId);
+              }
+              if (!firstResult.isCompleted) {
+                firstResult.complete(resolved.lyrics);
+              }
+              return;
+            }
+            // 已先发出快速逐行首帧：后台富同步升级完成后更新缓存并通知 UI 刷新
+            if (resolved.cacheable) {
+              _storeLyricsCache(trackId, resolved.lyrics);
+              if (!identical(resolved.lyrics, preliminary)) {
+                _lyricsCached.add(trackId);
+                _lyricsGeneration++;
+                notifyListeners();
+              }
+            } else if (identical(_lyricsCache[trackId], preliminary)) {
+              // 后台富源遇网络错误：移出缓存以便下次重开时重试，当前页面不受影响
+              _lyricsCache.remove(trackId);
+            }
+          })
+          .catchError((Object _) {
+            if (!firstResult.isCompleted) {
+              firstResult.complete(const SpotifyLyrics(lines: []));
+            }
+          })
+          .whenComplete(() {
+            if (epoch == _lyricsEpoch &&
+                identical(_lyricsInFlight[trackId], firstResult.future)) {
+              _lyricsInFlight.remove(trackId);
+            }
+          }),
+    );
+
+    return firstResult.future;
   }
 
   // ---------------------------------------------------------------------------

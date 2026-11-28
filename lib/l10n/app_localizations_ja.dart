@@ -1236,7 +1236,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsLyricsSourceRoleLrclib => '原文と訳詞';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文と中国語訳詞';
+  String get settingsLyricsSourceRoleCommunity => '単語同期歌詞・中国語訳詞・発音';
 
   @override
   String get settingsLyricsSourceDisabled => '「見つからない歌詞を補完」でオフ';
@@ -2741,4 +2741,48 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get creditsFailed => 'クレジットを読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get lyricsShowTranslation => '翻訳';
+
+  @override
+  String get lyricsShowPronunciation => '発音';
+
+  @override
+  String get lyricsKaraokeTitle => '単語ごとのカラオケとリッチモーション';
+
+  @override
+  String get lyricsKaraokeSubtitle =>
+      '単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します';
+
+  @override
+  String get lyricsPreferRichTitle => '単語同期リッチ歌詞を優先';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '最初のソースが行同期歌詞のみの場合、AMLL・QQ Music・NetEase・LRCLIB から単語同期歌詞を探してシームレスにアップグレードします';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '発音・ローマ字を自動表示';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      'ローマ字やピンインなどの発音トラックがある場合に自動表示し、不足時は QQ Music や NetEase から補完します';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML ミラー URL';
+
+  @override
+  String get lyricsAmllMirrorHint => '既定のソース（raw.githubusercontent.com）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '空欄の場合は既定の GitHub ソースを使用します。カスタムミラーのプレフィックス（jsDelivr など）も設定できます';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      '有効な http:// または https:// の URL を入力するか、空欄にして既定に戻してください';
+
+  @override
+  String get lyricsAmllMirrorReset => '既定に戻す';
 }

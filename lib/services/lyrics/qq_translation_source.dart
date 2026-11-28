@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import '../../core/rust_core.dart';
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
+import '../../src/rust/api/lyrics.dart' as rust;
 import 'artist_match.dart';
 import 'community_lyrics.dart';
 import 'lrc_parser.dart';
@@ -9,27 +11,83 @@ import 'lyrics_disk_cache.dart';
 import 'lyrics_language.dart';
 import 'netease_translation_source.dart';
 import 'qq_music_client.dart';
+import 'rich_lyrics_mapper.dart';
 import 'translation_source.dart';
 
-/// Anonymous Chinese translations only; never replaces the original lyrics.
-/// Quick search is followed by a detail check because its candidates lack
-/// duration and song type. Source LRC text must also match the original lines.
-class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
+typedef QrcDecoder =
+    rust.RichLyricsDto? Function(
+      String lyricHex,
+      String? transHexOrText,
+      String? romaHexOrText,
+    );
+
+/// QQ 音乐富歌词与中文译词 / 罗马音来源。
+///
+/// 优先请求加密 QRC + 译文 + 逐词罗马音（`GetPlayLyricInfo` `crypt:1, qrc:1, roma:1`），
+/// 经 Rust `decryptAndParseQrc` 解密解析为 `SYLLABLE_SYNCED`；缺失或无法解密时平滑回退到
+/// `crypt:0` 明文 Base64 LRC。严格执行歌手 + 曲名 + `±5s` 时长与文本锚定门禁防串歌。
+class QqTranslationSource
+    implements TranslationSource, OriginalLyricsSource, PronunciationSource {
   final QqMusicClient _client;
   @override
   final LyricsDiskCache? cache;
+  final QrcDecoder? qrcDecoder;
 
-  QqTranslationSource(this._client, {this.cache});
+  /// 最近一次加载的会话内包体，仅用于 [cachedPronunciation] 零额外请求复用；
+  /// 缓存清空（generation 变化）或 [forget] 时立即失效。
+  final Map<String, ({int? generation, QqMusicLyrics bundle})> _recentBundles =
+      {};
+
+  QqTranslationSource(
+    this._client, {
+    this.cache,
+    this.qrcDecoder,
+  });
 
   @override
   LyricsProvider get provider => LyricsProvider.qqMusic;
 
   static String cacheKey(LyricsQuery query) =>
-      'qqmusic|v2|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
+      'qqmusic|v3|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
 
   @override
-  Future<void> forget(LyricsQuery query) async =>
-      cache?.remove(cacheKey(query));
+  Future<void> forget(LyricsQuery query) async {
+    final key = cacheKey(query);
+    _recentBundles.remove(key);
+    await cache?.remove(key);
+  }
+
+  rust.RichLyricsDto? _decodeQrc(QqMusicLyrics bundle) {
+    if (!bundle.hasQrc) return null;
+    final trans = bundle.transHex.isEmpty ? null : bundle.transHex;
+    final roma = bundle.romaHex.isEmpty ? null : bundle.romaHex;
+    final custom = qrcDecoder;
+    if (custom != null) {
+      try {
+        return custom(bundle.qrcHex, trans, roma);
+      } catch (_) {
+        return null;
+      }
+    }
+    if (!RustCore.ready) return null;
+    try {
+      return rust.decryptAndParseQrc(
+        lyricHex: bundle.qrcHex,
+        transHexOrText: trans,
+        romaHexOrText: roma,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _rememberRecent(String key, int? generation, QqMusicLyrics bundle) {
+    _recentBundles.remove(key);
+    _recentBundles[key] = (generation: generation, bundle: bundle);
+    while (_recentBundles.length > 8) {
+      _recentBundles.remove(_recentBundles.keys.first);
+    }
+  }
 
   @override
   Future<TranslationSourceLookup> find(
@@ -47,14 +105,33 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
     if (bundle == null) {
       return TranslationSourceLookup(null, networkError: loaded.networkError);
     }
-    if (bundle.tlyric.isEmpty || !_hasTextAnchors(bundle.lrc, originals)) {
+
+    List<LyricLine> refLines;
+    List<LyricLine> transLines;
+    if (bundle.hasQrc) {
+      final dto = _decodeQrc(bundle);
+      if (dto == null) return const TranslationSourceLookup(null);
+      final mapped = [for (final l in dto.lines) RichLyricsMapper.mapLine(l)];
+      refLines = mapped;
+      transLines = [
+        for (final l in mapped)
+          if (l.translation.trim().isNotEmpty)
+            LyricLine(startTimeMs: l.startTimeMs, words: l.translation),
+      ];
+    } else {
+      if (bundle.tlyric.isEmpty) return const TranslationSourceLookup(null);
+      refLines = LrcParser.parse(bundle.lrc);
+      transLines = LrcParser.parse(bundle.tlyric);
+    }
+
+    if (transLines.isEmpty || !_hasTextAnchorsFromLines(refLines, originals)) {
       return const TranslationSourceLookup(null);
     }
     // The existing alignment handles offsets, repeated choruses, and duplicate
     // timestamps. QQ adds a text-overlap gate so timing alone cannot match a song.
-    final lines = NeteaseTranslationSource.align(
-      bundle.lrc,
-      bundle.tlyric,
+    final lines = NeteaseTranslationSource.alignParsed(
+      refLines,
+      transLines,
       originals,
     );
     if (lines == null ||
@@ -67,6 +144,67 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
     return TranslationSourceLookup(lines);
   }
 
+  List<String>? _extractPronunciation(
+    QqMusicLyrics bundle,
+    List<LyricLine> originals,
+  ) {
+    if (originals.isEmpty) return null;
+    List<LyricLine> refLines;
+    List<LyricLine> pronLines;
+    if (bundle.hasQrc) {
+      final dto = _decodeQrc(bundle);
+      if (dto == null) return null;
+      final mapped = [for (final l in dto.lines) RichLyricsMapper.mapLine(l)];
+      refLines = mapped;
+      pronLines = [
+        for (final l in mapped)
+          if (l.pronunciation.trim().isNotEmpty)
+            LyricLine(startTimeMs: l.startTimeMs, words: l.pronunciation),
+      ];
+    } else {
+      if (bundle.roma.trim().isEmpty) return null;
+      refLines = LrcParser.parse(bundle.lrc);
+      pronLines = LrcParser.parse(bundle.roma);
+    }
+    if (pronLines.isEmpty || !_hasTextAnchorsFromLines(refLines, originals)) {
+      return null;
+    }
+    return NeteaseTranslationSource.alignAuxiliary(
+      refLines,
+      pronLines,
+      originals,
+    );
+  }
+
+  @override
+  List<String>? cachedPronunciation(
+    LyricsQuery query,
+    List<LyricLine> originals,
+  ) {
+    final key = cacheKey(query);
+    final hit = _recentBundles[key];
+    if (hit == null || hit.generation != cache?.generation) return null;
+    return _extractPronunciation(hit.bundle, originals);
+  }
+
+  @override
+  Future<PronunciationSourceLookup> findPronunciation(
+    LyricsQuery query,
+    List<LyricLine> originals,
+  ) async {
+    if (originals.isEmpty ||
+        query.title.trim().isEmpty ||
+        query.artist.trim().isEmpty) {
+      return const PronunciationSourceLookup(null);
+    }
+    final loaded = await _loadBundle(query);
+    final bundle = loaded.bundle;
+    if (bundle == null) {
+      return PronunciationSourceLookup(null, networkError: loaded.networkError);
+    }
+    return PronunciationSourceLookup(_extractPronunciation(bundle, originals));
+  }
+
   /// 读缓存，未命中则搜歌取词并写缓存；[bundle] 为 null 表示没有可用结果。
   Future<({QqMusicLyrics? bundle, bool networkError})> _loadBundle(
     LyricsQuery query,
@@ -75,7 +213,10 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
     final key = cacheKey(query);
     final raw = await cache?.read(key);
     final cached = raw == null ? null : QqMusicLyrics.decode(raw);
-    if (cached != null) return (bundle: cached, networkError: false);
+    if (cached != null) {
+      _rememberRecent(key, cache?.generation, cached);
+      return (bundle: cached, networkError: false);
+    }
     final result = await _findBundle(query);
     if (result.networkError || result.value == null) {
       return (bundle: null, networkError: result.networkError);
@@ -85,10 +226,13 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
       result.value!.encode(),
       expectedGeneration: generation,
     );
+    if (generation == cache?.generation) {
+      _rememberRecent(key, cache?.generation, result.value!);
+    }
     return (bundle: result.value!, networkError: false);
   }
 
-  /// QQ 音乐自带的原文（带译文）：与译文查询共用同一份缓存。
+  /// QQ 音乐自带的原文（含 QRC 逐字、译文与逐词罗马音）：与译文查询共用同一份缓存。
   @override
   Future<SourceLyricsLookup> findLyrics(LyricsQuery query) async {
     if (query.title.trim().isEmpty || query.artist.trim().isEmpty) {
@@ -99,10 +243,31 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
     if (bundle == null) {
       return SourceLyricsLookup(null, networkError: loaded.networkError);
     }
+    if (bundle.hasQrc) {
+      final dto = _decodeQrc(bundle);
+      if (dto != null) {
+        final rich = RichLyricsMapper.fromDto(
+          dto,
+          provider: provider,
+          stripEarlyCredits: true,
+          minNonEmptyLines: CommunityLyrics.minLines,
+        );
+        if (rich != null) return SourceLyricsLookup(rich);
+      }
+    }
+    if (bundle.lrc.trim().isEmpty) {
+      return const SourceLyricsLookup(null);
+    }
     return SourceLyricsLookup(
-      CommunityLyrics.build(bundle.lrc, bundle.tlyric, provider),
+      CommunityLyrics.build(
+        bundle.lrc,
+        bundle.tlyric,
+        provider,
+        roma: bundle.roma,
+      ),
     );
   }
+
   Future<QqMusicResult<QqMusicLyrics>> _findBundle(LyricsQuery query) async {
     final title = NeteaseTranslationSource.baseTitle(query.title);
     QqMusicSong? candidate;
@@ -133,7 +298,16 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
             (song.durationMs - query.durationMs).abs() > 5000)) {
       return const QqMusicResult(QqMusicLyrics());
     }
-    return _client.lyric(song.id, songType: song.songType);
+    final rich = await _client.lyricRich(song.id, songType: song.songType);
+    if (rich.networkError || rich.value == null) {
+      return rich;
+    }
+    final bundle = rich.value!;
+    if (bundle.hasQrc && _decodeQrc(bundle) == null) {
+      // QRC 密文存在但当前无法解密（损坏或 Rust 未就绪）：回退到明文 Base64 LRC
+      return _client.lyric(song.id, songType: song.songType);
+    }
+    return rich;
   }
 
   static int _rank(QqMusicSong song, LyricsQuery query) {
@@ -155,12 +329,15 @@ class QqTranslationSource implements TranslationSource, OriginalLyricsSource {
           NeteaseTranslationSource.baseTitle(query.title).toLowerCase() &&
       ArtistMatcher.compare(query.artist, song.artists) != ArtistMatch.mismatch;
 
-  static bool _hasTextAnchors(String lrc, List<LyricLine> originals) {
+  static bool _hasTextAnchorsFromLines(
+    List<LyricLine> refLines,
+    List<LyricLine> originals,
+  ) {
     String normalize(String text) => text.toLowerCase().replaceAll(
       RegExp(r'[^\p{L}\p{N}]', unicode: true),
       '',
     );
-    final reference = LrcParser.parse(lrc)
+    final reference = refLines
         .map((line) => normalize(line.words))
         .where((text) => text.isNotEmpty)
         .toSet();

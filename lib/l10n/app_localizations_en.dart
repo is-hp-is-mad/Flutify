@@ -1294,7 +1294,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsSourceRoleCommunity =>
-      'Original lyrics and Chinese translation';
+      'Word-by-word lyrics, Chinese translation & pronunciation';
 
   @override
   String get settingsLyricsSourceDisabled =>
@@ -2905,4 +2905,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditsFailed => 'Couldn\'t load the credits. Please try again.';
+
+  @override
+  String get lyricsShowTranslation => 'Translation';
+
+  @override
+  String get lyricsShowPronunciation => 'Pronunciation';
+
+  @override
+  String get lyricsKaraokeTitle => 'Word-by-word karaoke & rich motion';
+
+  @override
+  String get lyricsKaraokeSubtitle =>
+      'Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display';
+
+  @override
+  String get lyricsPreferRichTitle => 'Prefer word-by-word rich lyrics';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      'When the first source only has line-synced lyrics, keep checking AMLL, QQ Music, NetEase, and LRCLIB for syllable timings and upgrade seamlessly';
+
+  @override
+  String get lyricsAutoPronunciationTitle => 'Show pronunciation automatically';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      'Automatically display romaji or pinyin when available, and fetch missing pronunciation from QQ Music or NetEase';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML mirror URL';
+
+  @override
+  String get lyricsAmllMirrorHint =>
+      'Default source (raw.githubusercontent.com)';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      'Leave empty for the default GitHub source, or enter a custom mirror prefix (such as jsDelivr)';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      'Enter a valid http:// or https:// URL, or leave empty to reset to default';
+
+  @override
+  String get lyricsAmllMirrorReset => 'Reset to default';
 }

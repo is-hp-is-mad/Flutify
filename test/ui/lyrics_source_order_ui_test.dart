@@ -128,4 +128,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已在「补全歌词」中关闭'), findsNothing);
   });
+
+  testWidgets('rich lyrics switches and AMLL mirror URL dialog persist cleanly', (
+    tester,
+  ) async {
+    final prefs = await settingsHost(tester);
+
+    expect(prefs.prefs.lyricsKaraoke, isTrue);
+    expect(prefs.prefs.lyricsPreferRich, isTrue);
+    expect(prefs.prefs.lyricsAutoPronunciation, isFalse);
+
+    await tester.tap(find.text('逐字卡拉 OK 与富动效'));
+    await tester.pumpAndSettle();
+    expect(prefs.prefs.lyricsKaraoke, isFalse);
+
+    await tester.tap(find.text('优先获取逐字富歌词'));
+    await tester.pumpAndSettle();
+    expect(prefs.prefs.lyricsPreferRich, isFalse);
+
+    await tester.tap(find.text('自动显示发音与罗马音'));
+    await tester.pumpAndSettle();
+    expect(prefs.prefs.lyricsAutoPronunciation, isTrue);
+
+    final mirrorTile = find.text('AMLL TTML 镜像地址');
+    await tester.ensureVisible(mirrorTile);
+    await tester.pumpAndSettle();
+    await tester.tap(mirrorTile);
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const ValueKey('amll-mirror-url-field'));
+    await tester.enterText(field, 'file:///bad');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('http://'), findsOneWidget);
+    expect(prefs.prefs.amllMirrorUrl, '');
+
+    await tester.enterText(
+      field,
+      'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(
+      prefs.prefs.amllMirrorUrl,
+      'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+    );
+  });
 }

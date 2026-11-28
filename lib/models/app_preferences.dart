@@ -120,6 +120,18 @@ class AppPreferences {
   /// 默认关闭；开启后预取网易云译文。主动翻译 / 自动翻译仍可独立查询，会发送曲名与歌手。
   final bool lyricsBilingual;
 
+  /// 逐字卡拉 OK 扫光与富同步动效（关闭时所有歌词按逐行模式渲染）。
+  final bool lyricsKaraoke;
+
+  /// 优先获取逐字富歌词：首个命中仅为逐行歌词时，继续查询 AMLL / QQ / 网易云 / LRCLIB 逐字源。
+  final bool lyricsPreferRich;
+
+  /// 自动显示歌词发音 / 罗马音（歌词含发音轨或支持外部补齐时默认展开）。
+  final bool lyricsAutoPronunciation;
+
+  /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源）。
+  final String amllMirrorUrl;
+
   /// Windows：把当前歌词嵌入任务栏（天气小组件右侧）。
   final bool taskbarLyrics;
   final TaskbarLyricsColor taskbarLyricsColor;
@@ -189,6 +201,10 @@ class AppPreferences {
     this.lyricsExcludeInterfaceLanguage = true,
     this.lyricsAutoTranslate = true,
     this.lyricsBilingual = false,
+    this.lyricsKaraoke = true,
+    this.lyricsPreferRich = true,
+    this.lyricsAutoPronunciation = false,
+    this.amllMirrorUrl = '',
     this.taskbarLyrics = false,
     this.taskbarLyricsColor = TaskbarLyricsColor.auto,
     this.taskbarLyricsCustomColor = defaultTaskbarLyricsCustomColor,
@@ -253,6 +269,10 @@ class AppPreferences {
     bool? lyricsExcludeInterfaceLanguage,
     bool? lyricsAutoTranslate,
     bool? lyricsBilingual,
+    bool? lyricsKaraoke,
+    bool? lyricsPreferRich,
+    bool? lyricsAutoPronunciation,
+    String? amllMirrorUrl,
     bool? taskbarLyrics,
     TaskbarLyricsColor? taskbarLyricsColor,
     int? taskbarLyricsCustomColor,
@@ -315,6 +335,13 @@ class AppPreferences {
           lyricsExcludeInterfaceLanguage ?? this.lyricsExcludeInterfaceLanguage,
       lyricsAutoTranslate: lyricsAutoTranslate ?? this.lyricsAutoTranslate,
       lyricsBilingual: lyricsBilingual ?? this.lyricsBilingual,
+      lyricsKaraoke: lyricsKaraoke ?? this.lyricsKaraoke,
+      lyricsPreferRich: lyricsPreferRich ?? this.lyricsPreferRich,
+      lyricsAutoPronunciation:
+          lyricsAutoPronunciation ?? this.lyricsAutoPronunciation,
+      amllMirrorUrl: amllMirrorUrl != null
+          ? amllMirrorUrl.trim()
+          : this.amllMirrorUrl,
       taskbarLyrics: taskbarLyrics ?? this.taskbarLyrics,
       taskbarLyricsColor: taskbarLyricsColor ?? this.taskbarLyricsColor,
       taskbarLyricsCustomColor:
@@ -368,6 +395,10 @@ class AppPreferences {
     'lyricsExcludeInterfaceLanguage': lyricsExcludeInterfaceLanguage,
     'lyricsAutoTranslate': lyricsAutoTranslate,
     'lyricsBilingual': lyricsBilingual,
+    'lyricsKaraoke': lyricsKaraoke,
+    'lyricsPreferRich': lyricsPreferRich,
+    'lyricsAutoPronunciation': lyricsAutoPronunciation,
+    'amllMirrorUrl': amllMirrorUrl,
     'taskbarLyrics': taskbarLyrics,
     'taskbarLyricsColor': taskbarLyricsColor.name,
     'taskbarLyricsCustomColor': taskbarLyricsCustomColor,
@@ -493,6 +524,15 @@ class AppPreferences {
         d.lyricsAutoTranslate,
       ),
       lyricsBilingual: flag(json['lyricsBilingual'], d.lyricsBilingual),
+      lyricsKaraoke: flag(json['lyricsKaraoke'], d.lyricsKaraoke),
+      lyricsPreferRich: flag(json['lyricsPreferRich'], d.lyricsPreferRich),
+      lyricsAutoPronunciation: flag(
+        json['lyricsAutoPronunciation'],
+        d.lyricsAutoPronunciation,
+      ),
+      amllMirrorUrl: json['amllMirrorUrl'] is String
+          ? (json['amllMirrorUrl'] as String).trim()
+          : d.amllMirrorUrl,
       taskbarLyrics: flag(json['taskbarLyrics'], d.taskbarLyrics),
       taskbarLyricsColor: pick(
         TaskbarLyricsColor.values,
@@ -593,6 +633,10 @@ class AppPreferences {
       other.lyricsExcludeInterfaceLanguage == lyricsExcludeInterfaceLanguage &&
       other.lyricsAutoTranslate == lyricsAutoTranslate &&
       other.lyricsBilingual == lyricsBilingual &&
+      other.lyricsKaraoke == lyricsKaraoke &&
+      other.lyricsPreferRich == lyricsPreferRich &&
+      other.lyricsAutoPronunciation == lyricsAutoPronunciation &&
+      other.amllMirrorUrl == amllMirrorUrl &&
       other.taskbarLyrics == taskbarLyrics &&
       other.taskbarLyricsColor == taskbarLyricsColor &&
       other.taskbarLyricsCustomColor == taskbarLyricsCustomColor &&
@@ -641,6 +685,10 @@ class AppPreferences {
     lyricsExcludeInterfaceLanguage,
     lyricsAutoTranslate,
     lyricsBilingual,
+    lyricsKaraoke,
+    lyricsPreferRich,
+    lyricsAutoPronunciation,
+    amllMirrorUrl,
     taskbarLyrics,
     taskbarLyricsColor,
     taskbarLyricsCustomColor,

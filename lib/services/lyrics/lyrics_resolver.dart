@@ -1,6 +1,7 @@
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
 import '../../models/lyrics_source.dart';
+import 'amll_ttml_source.dart';
 import 'community_lyrics.dart';
 import 'lrclib_lyrics_source.dart';
 import 'lyrics_language.dart';
@@ -16,31 +17,32 @@ class ResolvedLyrics {
   const ResolvedLyrics(this.lyrics, {this.cacheable = true});
 }
 
-/// 歌词来源合并：默认 Spotify 官方优先，没有逐行同步歌词时用 LRCLIB 补全；
-/// 之后可选挂译文源（QQ 优先、网易云兜底，只取译文、不动原文）。
-/// 先后顺序由设置里的「歌词来源优先级」（[LyricsSource]）决定，下表为默认顺序。
+/// 歌词来源合并：按用户在设置中配置的优先级（[LyricsSource]）查找原文、逐字富歌词、
+/// 中文译词与行级发音（罗马音 / 拼音）。
 ///
-/// | Spotify 结果 | 处理 |
-/// |---|---|
-/// | 逐行同步（LINE_SYNCED） | 直接用，不查 LRCLIB |
-/// | 只有纯文本（UNSYNCED） | LRCLIB 找到同步歌词就替换，否则保留纯文本 |
-/// | 没有歌词（404） | LRCLIB 找到就用，否则为空 |
-/// | 请求失败 | LRCLIB 找到就用，否则抛出原错误（调用方显示「暂无歌词」且不缓存） |
+/// 当 [preferRichLyrics] 与 [fallbackEnabled] 同时开启时，采用**质量感知（Quality-Aware）**策略：
+/// - 首个返回 `SYLLABLE_SYNCED` 的富歌词源立即采用；
+/// - 若排在前面的来源（例如 Spotify 官方）仅返回 `LINE_SYNCED`，将其保留为 `bestLineFallback`
+///   并立即通过 `onPreliminary` 回调给上层做快速首帧展示，同时继续顺延查询剩余富歌词源
+///   （`amllTtml` / `qqMusic` / `netease` / `lrclib`）；
+/// - 命中 `SYLLABLE_SYNCED` 即升级返回；若均无逐字数据则回退到 `bestLineFallback`
+///   （若查询富源时遇到网络错误，标记 `cacheable: false` 以便下次重试）。
 ///
-/// 「双语歌词」决定加载原文时是否预取中文译文；翻译按钮 / 自动翻译通过 translate 独立查询。
-/// 查询会把曲名与歌手发给实际查询的来源。预取开关变化时由调用方重新解析
-///（见 SpotifyProvider.invalidateResolvedLyrics）。查不到译文时保持单语；
-/// 查询遇网络错误时把结果标记为不可缓存，下次打开歌词会重新尝试（原文本身已有缓存，重试很便宜）。
+/// 附挂外部译文与发音时，完整保留原文的全部富同步字段（区间终点、逐词时间轴、伴唱、
+/// 对唱声部与词曲署名）。
 class LyricsResolver {
   final Future<SpotifyLyrics> Function(String trackId) _official;
+
+  /// AMLL TTML DB 逐字富歌词来源；为 null 时跳过。
+  final AmllTtmlLyricsSource? amllTtml;
 
   /// LRCLIB 补全来源；为 null 时只用官方歌词。
   final LrclibLyricsSource? fallback;
 
-  /// 网易云译文来源；为 null 时不查网易云（兼容原有构造参数）。
+  /// 网易云译文 / YRC 富歌词来源；为 null 时不查网易云（兼容原有构造参数）。
   final TranslationSource? translation;
 
-  /// QQ 中文译文优先来源；为空时保持原有来源链。
+  /// QQ 中文译文 / QRC 富歌词来源；为空时保持原有来源链。
   final TranslationSource? qqTranslation;
 
   Iterable<TranslationSource> get translationSources sync* {
@@ -51,22 +53,34 @@ class LyricsResolver {
   /// 设置里是否开启了补全；为 false 时行为与只用官方歌词相同。
   final bool Function() _fallbackEnabled;
 
+  /// 是否优先查找逐字富同步歌词（App 中绑定到 `prefs.lyricsPreferRich`，默认 true；
+  /// 独立构造时默认 false 以保持旧单测的最小请求契约）。
+  final bool Function() _preferRichLyrics;
+
   /// 是否在加载原文时预取双语歌词；主动翻译由 translate 单独处理。
   final bool Function() _translationEnabled;
+
+  /// 是否主动向外部来源查询并附挂行级发音 / 罗马音（绑定到 `prefs.lyricsAutoPronunciation`）。
+  final bool Function() _pronunciationEnabled;
 
   /// 歌词来源优先级，每次查询时读取（解析途中改顺序以改后为准）。
   final List<LyricsSource> Function() _sourceOrder;
 
   LyricsResolver(
     this._official, {
+    this.amllTtml,
     this.fallback,
     bool Function()? fallbackEnabled,
+    bool Function()? preferRichLyrics,
     this.translation,
     this.qqTranslation,
     bool Function()? translationEnabled,
+    bool Function()? pronunciationEnabled,
     List<LyricsSource> Function()? sourceOrder,
   }) : _fallbackEnabled = fallbackEnabled ?? (() => true),
+       _preferRichLyrics = preferRichLyrics ?? (() => false),
        _translationEnabled = translationEnabled ?? (() => true),
+       _pronunciationEnabled = pronunciationEnabled ?? (() => false),
        _sourceOrder = sourceOrder ?? (() => LyricsSource.defaultOrder);
 
   /// 翻译按钮或自动翻译明确发起的查询，不依赖「预加载双语歌词」开关。
@@ -161,21 +175,37 @@ class LyricsResolver {
     return (translation: best, networkError: networkError);
   }
 
-  Future<ResolvedLyrics> resolve(LyricsQuery query) async {
-    var resolved = await _resolveOriginal(query);
+  /// 解析最终歌词。若传入 [onPreliminary]，在开启「优先富同步歌词」且先拿到逐行歌词
+  /// 后继续查富源前，会先将快速逐行结果回调给调用方用于无延迟首帧渲染。
+  Future<ResolvedLyrics> resolve(
+    LyricsQuery query, {
+    void Function(SpotifyLyrics preliminary)? onPreliminary,
+  }) async {
+    var resolved = await _resolveOriginal(query, onPreliminary: onPreliminary);
     final translated = await _attachTranslation(query, resolved);
-    return translated ?? resolved;
+    final translationQueried = translated != null;
+    if (translated != null) resolved = translated;
+    final withPronunciation = await _attachPronunciation(
+      query,
+      resolved,
+      translationQueried: translationQueried,
+    );
+    return withPronunciation ?? resolved;
   }
 
   /// 删除各路本地缓存（「重新获取歌词」），并作废来源内的进行中缓存写入。
   Future<void> forget(LyricsQuery query) async {
+    await amllTtml?.forget(query);
     await fallback?.forget(query);
     for (final source in translationSources) {
       await source.forget(query);
     }
   }
 
-  Future<ResolvedLyrics> _resolveOriginal(LyricsQuery query) async {
+  Future<ResolvedLyrics> _resolveOriginal(
+    LyricsQuery query, {
+    void Function(SpotifyLyrics preliminary)? onPreliminary,
+  }) async {
     SpotifyLyrics? official;
     Object? error;
     StackTrace? stack;
@@ -192,22 +222,100 @@ class LyricsResolver {
       }
     }
 
-    // 四个来源都能给出原文：按优先级依次查，第一个给出逐行同步歌词的即采用，
-    // 排在前面的来源命中后不再请求后面的。QQ 音乐 / 网易云 / LRCLIB 受「补全歌词」控制。
-    for (final id in _sourceOrder()) {
+    final order = _sourceOrder();
+    final wantRich = _preferRichLyrics() && _fallbackEnabled();
+    SpotifyLyrics? bestLineFallback;
+    var preliminaryEmitted = false;
+
+    bool hasRemainingRichSource(int afterIndex) {
+      if (!wantRich) return false;
+      for (var j = afterIndex + 1; j < order.length; j++) {
+        switch (order[j]) {
+          case LyricsSource.amllTtml:
+            if (amllTtml != null) return true;
+          case LyricsSource.qqMusic:
+            if (qqTranslation is OriginalLyricsSource) return true;
+          case LyricsSource.netease:
+            if (translation is OriginalLyricsSource) return true;
+          case LyricsSource.lrclib:
+            if (fallback != null) return true;
+          case LyricsSource.spotify:
+            break;
+        }
+      }
+      return false;
+    }
+
+    void emitPreliminary(SpotifyLyrics lyrics) {
+      if (preliminaryEmitted) return;
+      preliminaryEmitted = true;
+      onPreliminary?.call(lyrics);
+    }
+
+    for (var i = 0; i < order.length; i++) {
+      final id = order[i];
       if (id == LyricsSource.spotify) {
+        // 已有逐行保底时不再为求富同步而回头请求 Spotify（Spotify 仅提供逐行歌词）
+        if (bestLineFallback != null) continue;
         await loadOfficial();
         final lyrics = official;
-        if (lyrics != null && lyrics.isSynced) return ResolvedLyrics(lyrics);
+        if (lyrics != null && lyrics.isSynced) {
+          if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+          if (!hasRemainingRichSource(i)) {
+            return ResolvedLyrics(
+              lyrics,
+              cacheable: wantRich ? cacheable : true,
+            );
+          }
+          bestLineFallback = lyrics;
+          emitPreliminary(lyrics);
+        }
+      } else if (id == LyricsSource.amllTtml) {
+        final amll = amllTtml;
+        if (amll == null || !_fallbackEnabled()) continue;
+        try {
+          final found = await amll.findLyrics(query);
+          final lyrics = found.lyrics;
+          if (lyrics != null && lyrics.isSynced) {
+            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+            bestLineFallback ??= lyrics;
+            if (!hasRemainingRichSource(i)) {
+              return ResolvedLyrics(
+                bestLineFallback,
+                cacheable: wantRich ? cacheable : true,
+              );
+            }
+            emitPreliminary(bestLineFallback);
+          } else if (found.networkError) {
+            cacheable = false;
+          }
+        } catch (_) {
+          cacheable = false;
+        }
       } else if (id == LyricsSource.lrclib) {
         final fallback = this.fallback;
         if (fallback == null || !_fallbackEnabled()) continue;
-        final found = await fallback.find(query);
-        final lyrics = found.lyrics;
-        if (lyrics != null) return ResolvedLyrics(lyrics);
-        if (found.networkError) cacheable = false;
+        try {
+          final found = await fallback.find(query);
+          final lyrics = found.lyrics;
+          if (lyrics != null && lyrics.isSynced) {
+            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+            bestLineFallback ??= lyrics;
+            if (!hasRemainingRichSource(i)) {
+              return ResolvedLyrics(
+                bestLineFallback,
+                cacheable: wantRich ? cacheable : true,
+              );
+            }
+            emitPreliminary(bestLineFallback);
+          } else if (found.networkError) {
+            cacheable = false;
+          }
+        } catch (_) {
+          cacheable = false;
+        }
       } else {
-        // QQ 音乐 / 网易云也自带原文与译文，同样受「补全歌词」控制
+        // QQ 音乐 / 网易云也自带逐字与逐行原文、译文与发音，同样受「补全歌词」控制
         if (!_fallbackEnabled()) continue;
         final source = switch (id) {
           LyricsSource.qqMusic => qqTranslation,
@@ -216,15 +324,33 @@ class LyricsResolver {
         };
         if (source is! OriginalLyricsSource) continue;
         try {
-          final found = await (source as OriginalLyricsSource).findLyrics(query);
+          final found = await (source as OriginalLyricsSource).findLyrics(
+            query,
+          );
           final lyrics = found.lyrics;
-          if (lyrics != null && lyrics.isSynced) return ResolvedLyrics(lyrics);
-          if (found.networkError) cacheable = false;
+          if (lyrics != null && lyrics.isSynced) {
+            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+            bestLineFallback ??= lyrics;
+            if (!hasRemainingRichSource(i)) {
+              return ResolvedLyrics(
+                bestLineFallback,
+                cacheable: wantRich ? cacheable : true,
+              );
+            }
+            emitPreliminary(bestLineFallback);
+          } else if (found.networkError) {
+            cacheable = false;
+          }
         } catch (_) {
           cacheable = false;
         }
       }
     }
+
+    if (bestLineFallback != null) {
+      return ResolvedLyrics(bestLineFallback, cacheable: cacheable);
+    }
+
     // 顺序里缺了 Spotify（不应出现）也要给出官方结果或错误
     if (!officialLoaded) await loadOfficial();
     if (error != null) Error.throwWithStackTrace(error!, stack!);
@@ -287,7 +413,8 @@ class LyricsResolver {
           ? null
           : ResolvedLyrics(lyrics, cacheable: cacheable);
     }
-    // 按下标对齐（译文源保证与 lines 等长）：同一时间戳的两句原文各拿各的译文
+    // 按下标对齐（译文源保证与 lines 等长）：同一时间戳的两句原文各拿各的译文，
+    // 完整保留行终点、逐词时间轴、伴唱、发音、声部与词曲作者署名。
     return ResolvedLyrics(
       SpotifyLyrics(
         syncType: lyrics.syncType,
@@ -303,5 +430,99 @@ class LyricsResolver {
       ),
       cacheable: cacheable,
     );
+  }
+
+  static bool _hasPronunciation(SpotifyLyrics lyrics) => lyrics.lines.any(
+    (l) =>
+        l.pronunciation.trim().isNotEmpty ||
+        l.wordTimings.any((w) => w.pronunciation.trim().isNotEmpty),
+  );
+
+  static SpotifyLyrics _copyWithPronunciation(
+    SpotifyLyrics lyrics,
+    List<String> pronunciations,
+  ) => SpotifyLyrics(
+    syncType: lyrics.syncType,
+    language: lyrics.language,
+    provider: lyrics.provider,
+    translationProvider: lyrics.translationProvider,
+    alternatives: lyrics.alternatives,
+    songwriters: lyrics.songwriters,
+    lines: [
+      for (final (i, l) in lyrics.lines.indexed)
+        l.copyWith(pronunciation: pronunciations[i]),
+    ],
+  );
+
+  /// 附挂外部行级发音 / 罗马音（当原文尚未包含发音时）。
+  ///
+  /// 1. 若本次解析已顺带命中过 QQ/网易云缓存包体（如刚补挂了译文），直接零网络开销复用其中的发音；
+  /// 2. 若开启了 [pronunciationEnabled]，则按来源优先级主动查询 [PronunciationSource]。
+  Future<ResolvedLyrics?> _attachPronunciation(
+    LyricsQuery query,
+    ResolvedLyrics resolved, {
+    required bool translationQueried,
+  }) async {
+    final lyrics = resolved.lyrics;
+    final lines = lyrics.lines;
+    if (!lyrics.isSynced || lines.isEmpty || _hasPronunciation(lyrics)) {
+      return null;
+    }
+
+    if (translationQueried) {
+      for (final id in _sourceOrder()) {
+        final source = switch (id) {
+          LyricsSource.qqMusic => qqTranslation,
+          LyricsSource.netease => translation,
+          _ => null,
+        };
+        if (source is! PronunciationSource) continue;
+        final cached = (source as PronunciationSource).cachedPronunciation(
+          query,
+          lines,
+        );
+        if (cached != null &&
+            cached.length == lines.length &&
+            cached.any((p) => p.trim().isNotEmpty)) {
+          return ResolvedLyrics(
+            _copyWithPronunciation(lyrics, cached),
+            cacheable: resolved.cacheable,
+          );
+        }
+      }
+    }
+
+    if (!_pronunciationEnabled()) return null;
+    var cacheable = resolved.cacheable;
+    for (final id in _sourceOrder()) {
+      final source = switch (id) {
+        LyricsSource.qqMusic => qqTranslation,
+        LyricsSource.netease => translation,
+        _ => null,
+      };
+      if (source is! PronunciationSource) continue;
+      try {
+        final found = await (source as PronunciationSource).findPronunciation(
+          query,
+          lines,
+        );
+        if (found.networkError) cacheable = false;
+        final pronLines = found.lines;
+        if (pronLines != null &&
+            pronLines.length == lines.length &&
+            pronLines.any((p) => p.trim().isNotEmpty)) {
+          return ResolvedLyrics(
+            _copyWithPronunciation(lyrics, pronLines),
+            cacheable: cacheable,
+          );
+        }
+      } catch (_) {
+        cacheable = false;
+      }
+    }
+
+    return cacheable == resolved.cacheable
+        ? null
+        : ResolvedLyrics(lyrics, cacheable: cacheable);
   }
 }

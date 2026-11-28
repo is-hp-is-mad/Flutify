@@ -45,6 +45,7 @@ import '../services/connect/receiver/playback_receiver_host.dart';
 import '../services/eme/eme_player.dart';
 import '../services/updates/update_resume.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
+import '../services/lyrics/amll_ttml_source.dart';
 import '../services/lyrics/lrclib_lyrics_source.dart';
 import '../services/lyrics/lyrics_resolver.dart';
 import '../services/lyrics/netease_translation_source.dart';
@@ -104,6 +105,9 @@ class FlutifyApp extends StatelessWidget {
   final NetworkProxy? networkProxy;
   final CacheLocation? audioCacheLocation;
 
+  /// AMLL TTML 逐字富歌词库；为空时跳过 AMLL（测试默认）。
+  final AmllTtmlLyricsSource? amllLyrics;
+
   /// LRCLIB 歌词补全；为空时只用 Spotify 官方歌词（测试默认）。
   final LrclibLyricsSource? lyricsFallback;
 
@@ -142,6 +146,7 @@ class FlutifyApp extends StatelessWidget {
     this.mediaControls,
     this.networkProxy,
     this.audioCacheLocation,
+    this.amllLyrics,
     this.lyricsFallback,
     this.lyricsTranslation,
     this.qqLyricsTranslation,
@@ -309,30 +314,57 @@ class FlutifyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (ctx) {
             final preferences = ctx.read<PreferencesProvider>();
+            amllLyrics?.mirrorUrlProvider = () =>
+                preferences.prefs.amllMirrorUrl;
             final spotify = SpotifyProvider(
               spotifyApiService,
               storageService.library,
               lyrics: LyricsResolver(
                 spotifyApiService.getLyrics,
+                amllTtml: amllLyrics,
                 fallback: lyricsFallback,
                 fallbackEnabled: () => preferences.prefs.lyricsFallback,
+                preferRichLyrics: () => preferences.prefs.lyricsPreferRich,
                 translation: lyricsTranslation,
                 qqTranslation: qqLyricsTranslation,
                 translationEnabled: () => preferences.prefs.lyricsBilingual,
+                pronunciationEnabled: () =>
+                    preferences.prefs.lyricsAutoPronunciation,
                 sourceOrder: () => preferences.prefs.lyricsSourceOrder,
               ),
             );
             var bilingual = preferences.prefs.lyricsBilingual;
+            var preferRich = preferences.prefs.lyricsPreferRich;
+            var autoPronunciation = preferences.prefs.lyricsAutoPronunciation;
+            var amllMirror = preferences.prefs.amllMirrorUrl;
+            var fallback = preferences.prefs.lyricsFallback;
             var sourceOrder = preferences.prefs.lyricsSourceOrder;
             preferences.addListener(() {
-              final enabled = preferences.prefs.lyricsBilingual;
-              final order = preferences.prefs.lyricsSourceOrder;
-              final orderChanged = !listEquals(order, sourceOrder);
-              sourceOrder = order;
-              if (enabled == bilingual && !orderChanged) return;
-              final turnedOn = enabled && !bilingual;
-              bilingual = enabled;
-              if (turnedOn || orderChanged) spotify.invalidateResolvedLyrics();
+              final next = preferences.prefs;
+              final orderChanged = !listEquals(
+                next.lyricsSourceOrder,
+                sourceOrder,
+              );
+              final bilingualTurnedOn = next.lyricsBilingual && !bilingual;
+              final preferRichChanged = next.lyricsPreferRich != preferRich;
+              final pronTurnedOn =
+                  next.lyricsAutoPronunciation && !autoPronunciation;
+              final mirrorChanged = next.amllMirrorUrl != amllMirror;
+              final fallbackChanged = next.lyricsFallback != fallback;
+              bilingual = next.lyricsBilingual;
+              preferRich = next.lyricsPreferRich;
+              autoPronunciation = next.lyricsAutoPronunciation;
+              amllMirror = next.amllMirrorUrl;
+              fallback = next.lyricsFallback;
+              sourceOrder = next.lyricsSourceOrder;
+              if (bilingualTurnedOn ||
+                  preferRichChanged ||
+                  pronTurnedOn ||
+                  mirrorChanged ||
+                  fallbackChanged ||
+                  orderChanged) {
+                spotify.invalidateResolvedLyrics();
+              }
             });
             return spotify;
           },

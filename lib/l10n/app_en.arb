@@ -422,7 +422,7 @@
   "settingsLyricsSourceRoleAmllTtml": "Word-by-word lyrics, translation & pronunciation",
   "settingsLyricsSourceRoleSpotify": "Original lyrics, built-in translation",
   "settingsLyricsSourceRoleLrclib": "Original lyrics and translation",
-  "settingsLyricsSourceRoleCommunity": "Original lyrics and Chinese translation",
+  "settingsLyricsSourceRoleCommunity": "Word-by-word lyrics, Chinese translation & pronunciation",
   "settingsLyricsSourceDisabled": "Turned off in Fill in missing lyrics",
   "settingsLyricsSourceDrag": "Drag to reorder",
   "settingsLyricsBilingual": "Community lyric translations",
@@ -1249,5 +1249,18 @@
       }
     }
   },
-  "creditsFailed": "Couldn't load the credits. Please try again."
+  "creditsFailed": "Couldn't load the credits. Please try again.",
+  "lyricsShowTranslation": "Translation",
+  "lyricsShowPronunciation": "Pronunciation",
+  "lyricsKaraokeTitle": "Word-by-word karaoke & rich motion",
+  "lyricsKaraokeSubtitle": "Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display",
+  "lyricsPreferRichTitle": "Prefer word-by-word rich lyrics",
+  "lyricsPreferRichSubtitle": "When the first source only has line-synced lyrics, keep checking AMLL, QQ Music, NetEase, and LRCLIB for syllable timings and upgrade seamlessly",
+  "lyricsAutoPronunciationTitle": "Show pronunciation automatically",
+  "lyricsAutoPronunciationSubtitle": "Automatically display romaji or pinyin when available, and fetch missing pronunciation from QQ Music or NetEase",
+  "lyricsAmllMirrorTitle": "AMLL TTML mirror URL",
+  "lyricsAmllMirrorHint": "Default source (raw.githubusercontent.com)",
+  "lyricsAmllMirrorSubtitle": "Leave empty for the default GitHub source, or enter a custom mirror prefix (such as jsDelivr)",
+  "lyricsAmllMirrorInvalid": "Enter a valid http:// or https:// URL, or leave empty to reset to default",
+  "lyricsAmllMirrorReset": "Reset to default"
 }

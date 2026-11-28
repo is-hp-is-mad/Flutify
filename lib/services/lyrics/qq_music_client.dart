@@ -65,10 +65,30 @@ class QqMusicSong {
 class QqMusicLyrics {
   final String lrc;
   final String tlyric;
+  final String roma;
+  final String qrcHex;
+  final String transHex;
+  final String romaHex;
 
-  const QqMusicLyrics({this.lrc = '', this.tlyric = ''});
+  const QqMusicLyrics({
+    this.lrc = '',
+    this.tlyric = '',
+    this.roma = '',
+    this.qrcHex = '',
+    this.transHex = '',
+    this.romaHex = '',
+  });
 
-  String encode() => jsonEncode({'lrc': lrc, 'tlyric': tlyric});
+  bool get hasQrc => qrcHex.isNotEmpty;
+
+  String encode() => jsonEncode({
+    'lrc': lrc,
+    'tlyric': tlyric,
+    if (roma.isNotEmpty) 'roma': roma,
+    if (qrcHex.isNotEmpty) 'qrcHex': qrcHex,
+    if (transHex.isNotEmpty) 'transHex': transHex,
+    if (romaHex.isNotEmpty) 'romaHex': romaHex,
+  });
 
   static QqMusicLyrics? decode(String raw) {
     try {
@@ -76,7 +96,15 @@ class QqMusicLyrics {
       if (json is! Map || json['lrc'] is! String || json['tlyric'] is! String) {
         return null;
       }
-      return QqMusicLyrics(lrc: json['lrc'], tlyric: json['tlyric']);
+      String opt(String key) => json[key] is String ? json[key] as String : '';
+      return QqMusicLyrics(
+        lrc: json['lrc'] as String,
+        tlyric: json['tlyric'] as String,
+        roma: opt('roma'),
+        qrcHex: opt('qrcHex'),
+        transHex: opt('transHex'),
+        romaHex: opt('romaHex'),
+      );
     } catch (_) {
       return null;
     }
@@ -140,6 +168,79 @@ class QqMusicClient {
       return const QqMusicResult(null, networkError: true);
     }
     return QqMusicResult(song);
+  }
+
+  static final RegExp _hexOnly = RegExp(r'^[0-9A-Fa-f]+$');
+
+  static bool _looksLikeQrcHex(String raw) {
+    final t = raw.trim();
+    return t.length >= 16 && t.length % 16 == 0 && _hexOnly.hasMatch(t);
+  }
+
+  /// 获取加密 QRC 逐字歌词 + 译文 + 罗马音；若该曲无 QRC（返回空串）则平滑回退到
+  /// [lyric]（`crypt: 0` 明文 Base64 LRC）。
+  Future<QqMusicResult<QqMusicLyrics>> lyricRich(
+    int songId, {
+    int songType = 0,
+  }) async {
+    final data = await _rpc(
+      'music.musichallSong.PlayLyricInfo',
+      'GetPlayLyricInfo',
+      {
+        'songId': songId,
+        'type': songType,
+        'crypt': 1,
+        'qrc': 1,
+        'qrc_t': 0,
+        'lrc_t': 0,
+        'trans': 1,
+        'trans_t': 0,
+        'roma': 1,
+        'roma_t': 0,
+      },
+    );
+    if (data == null) return const QqMusicResult(null, networkError: true);
+    final rawLyric = data['lyric'];
+    final rawTrans = data['trans'];
+    final rawRoma = data['roma'];
+    if (rawLyric is! String ||
+        (rawTrans != null && rawTrans is! String) ||
+        (rawRoma != null && rawRoma is! String)) {
+      return const QqMusicResult(null, networkError: true);
+    }
+    final lyricStr = rawLyric.trim();
+    final transStr = (rawTrans as String? ?? '').trim();
+    final romaStr = (rawRoma as String? ?? '').trim();
+
+    // 无加密 QRC 时平滑回退到明文 Base64 LRC（crypt: 0）
+    if (lyricStr.isEmpty) {
+      return lyric(songId, songType: songType);
+    }
+
+    if (_looksLikeQrcHex(lyricStr)) {
+      return QqMusicResult(
+        QqMusicLyrics(
+          qrcHex: lyricStr,
+          transHex: transStr,
+          romaHex: romaStr,
+        ),
+      );
+    }
+
+    // 兼容部分歌曲或服务端直接下发 Base64 LRC 的响应，无需再发第二次 RPC
+    try {
+      String decodeBase64(String value) =>
+          value.isEmpty ? '' : utf8.decode(base64Decode(value));
+      return QqMusicResult(
+        QqMusicLyrics(
+          lrc: decodeBase64(lyricStr),
+          tlyric: decodeBase64(transStr),
+          roma: decodeBase64(romaStr),
+        ),
+      );
+    } catch (_) {
+      return const QqMusicResult(null, networkError: true);
+    }
   }
 
   Future<QqMusicResult<QqMusicLyrics>> lyric(

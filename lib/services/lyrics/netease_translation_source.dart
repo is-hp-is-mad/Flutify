@@ -5,8 +5,10 @@ import 'community_lyrics.dart';
 import 'lrc_parser.dart';
 import 'lyric_script.dart';
 import 'lyrics_disk_cache.dart';
+import 'lyrics_language.dart';
 import 'lyrics_title.dart';
 import 'netease_client.dart';
+import 'rich_lyrics_mapper.dart';
 import 'translation_merge.dart';
 import 'translation_source.dart';
 
@@ -14,10 +16,11 @@ import 'translation_source.dart';
 /// [networkError] 表示没找到可能只是网络问题，调用方不缓存本次结果。
 typedef NeteaseTranslationLookup = TranslationSourceLookup;
 
-/// 从网易云音乐补译文（社区翻译 `tlyric`，带时间轴）：只取译文，原文仍以 Spotify / LRCLIB 为准。
+/// 从网易云音乐获取逐字 YRC / 逐行 LRC 原文、社区译文与罗马音发音。
 ///
-/// 流程：缓存命中直接对齐 → 否则「曲名 + 主唱」搜索 →（无结果就只按曲名）→ 按曲名一致
-///（去掉版本后缀后比，见 [baseTitle]）、歌手对上、时长接近挑歌 → 取 `lrc` / `tlyric` → 对齐到现有原文行。
+/// 流程：缓存命中直接解析/对齐 → 否则「曲名 + 主唱」搜索 →（无结果就只按曲名）→ 按曲名一致
+///（去掉版本后缀后比，见 [baseTitle]）、歌手对上、时长接近挑歌 → 取 `/api/song/lyric/v1`
+///（`yrc` / `ytlrc` / `yromalrc` / `lrc` / `tlyric` / `romalrc`）→ 解析或对齐到现有原文行。
 ///
 /// 对齐（网易云译文的时间轴对应它自己的原文，与 Spotify 的不一定重合）：
 /// 1. 文本锚定：译文行先按时间贴到网易云原文行，再按歌词文字贴回我们的原文行；
@@ -27,16 +30,20 @@ typedef NeteaseTranslationLookup = TranslationSourceLookup;
 /// 2. 时间近邻兜底：没锚上的译文按（偏移校正后）±1.5 秒就近贴到还没译文的原文行；
 /// 3. 原文匹配率低于 [_minCoverage] 视为歌配错了，全盘放弃；原样外语不冒充中文译文。
 class NeteaseTranslationSource
-    implements TranslationSource, OriginalLyricsSource {
+    implements TranslationSource, OriginalLyricsSource, PronunciationSource {
   @override
   LyricsProvider get provider => LyricsProvider.netease;
 
   final NeteaseClient _client;
 
-  /// 本地缓存（可空：测试或不需要持久化时），存的是网易云的 `lrc` / `tlyric` 原文。
+  /// 本地缓存（可空：测试或不需要持久化时），存的是网易云的 `lrc` / `tlyric` / `yrc` 等原文。
   @override
   final LyricsDiskCache? cache;
   final Future<void> Function(Duration) _sleep;
+
+  /// 最近一次加载的会话内包体，仅用于 [cachedPronunciation] 零额外请求复用。
+  final Map<String, ({int? generation, NeteaseLyricBundle bundle})>
+  _recentBundles = {};
 
   NeteaseTranslationSource(
     this._client, {
@@ -52,15 +59,26 @@ class NeteaseTranslationSource
       lyricLang(TranslationMerge.originalText(originals)) != LyricLang.zh;
 
   /// 缓存键：优先用 Spotify 曲目 ID（同一首歌多次搜歌结果不变，对齐在读取时重算）。
-  /// v3：兼容无括号 feat.十明 等署名，淘汰旧匹配规则留下的空缓存。
+  /// v4：升级至 `/api/song/lyric/v1`（含逐字 YRC、`ytlrc`、`yromalrc`、`romalrc`）。
   static String cacheKey(LyricsQuery q) => q.trackId.isNotEmpty
-      ? 'netease|v3|${q.trackId}'
-      : 'netease|v3|${q.title} ${q.artist}';
+      ? 'netease|v4|${q.trackId}'
+      : 'netease|v4|${q.title} ${q.artist}';
 
   /// 删除这首歌的本地译文缓存（「重新获取歌词」）。
   @override
-  Future<void> forget(LyricsQuery cacheKeyHint) async =>
-      cache?.remove(cacheKey(cacheKeyHint));
+  Future<void> forget(LyricsQuery cacheKeyHint) async {
+    final key = cacheKey(cacheKeyHint);
+    _recentBundles.remove(key);
+    await cache?.remove(key);
+  }
+
+  void _rememberRecent(String key, int? generation, NeteaseLyricBundle bundle) {
+    _recentBundles.remove(key);
+    _recentBundles[key] = (generation: generation, bundle: bundle);
+    while (_recentBundles.length > 8) {
+      _recentBundles.remove(_recentBundles.keys.first);
+    }
+  }
 
   /// 为 [originals] 查译文；返回的译文行与 [originals] 按下标一一对应（见 [NeteaseTranslationLookup.lines]）。
   @override
@@ -77,10 +95,77 @@ class NeteaseTranslationSource
       return NeteaseTranslationLookup(null, networkError: loaded.networkError);
     }
 
-    if (bundle.tlyric.trim().isEmpty)
-      return const NeteaseTranslationLookup(null);
-    final aligned = align(bundle.lrc, bundle.tlyric, originals);
-    return NeteaseTranslationLookup(aligned);
+    final tlyric = bundle.tlyric.trim().isNotEmpty
+        ? bundle.tlyric
+        : bundle.ytlrc;
+    if (tlyric.trim().isEmpty) return const NeteaseTranslationLookup(null);
+    if (bundle.lrc.trim().isNotEmpty) {
+      return NeteaseTranslationLookup(align(bundle.lrc, tlyric, originals));
+    }
+    if (bundle.yrc.trim().isNotEmpty) {
+      final parsedYrc = RichLyricsMapper.parseYrc(
+        bundle.yrc,
+        provider: provider,
+        stripEarlyCredits: false,
+      );
+      if (parsedYrc != null) {
+        return NeteaseTranslationLookup(
+          alignParsed(parsedYrc.lines, LrcParser.parse(tlyric), originals),
+        );
+      }
+    }
+    return const NeteaseTranslationLookup(null);
+  }
+
+  List<String>? _extractPronunciation(
+    NeteaseLyricBundle bundle,
+    List<LyricLine> originals,
+  ) {
+    if (originals.isEmpty) return null;
+    final roma = bundle.romalrc.trim().isNotEmpty
+        ? bundle.romalrc
+        : bundle.yromalrc;
+    if (roma.trim().isEmpty) return null;
+    List<LyricLine> refLines = bundle.lrc.trim().isNotEmpty
+        ? LrcParser.parse(bundle.lrc)
+        : const [];
+    if (refLines.isEmpty && bundle.yrc.trim().isNotEmpty) {
+      refLines =
+          RichLyricsMapper.parseYrc(
+            bundle.yrc,
+            provider: provider,
+            stripEarlyCredits: false,
+          )?.lines ??
+          const [];
+    }
+    return alignAuxiliary(refLines, LrcParser.parse(roma), originals);
+  }
+
+  @override
+  List<String>? cachedPronunciation(
+    LyricsQuery query,
+    List<LyricLine> originals,
+  ) {
+    final key = cacheKey(query);
+    final hit = _recentBundles[key];
+    if (hit == null || hit.generation != cache?.generation) return null;
+    return _extractPronunciation(hit.bundle, originals);
+  }
+
+  @override
+  Future<PronunciationSourceLookup> findPronunciation(
+    LyricsQuery query,
+    List<LyricLine> originals,
+  ) async {
+    if (originals.isEmpty || query.title.trim().isEmpty) {
+      return const PronunciationSourceLookup(null);
+    }
+    final loaded = await _loadBundle(query);
+    final bundle = loaded.bundle;
+    if (bundle == null) {
+      return PronunciationSourceLookup(null, networkError: loaded.networkError);
+    }
+    return PronunciationSourceLookup(_extractPronunciation(bundle, originals));
   }
 
   /// 读缓存，未命中则搜歌取词并写缓存；[bundle] 为 null 表示没有可用结果。
@@ -92,7 +177,10 @@ class NeteaseTranslationSource
     final hit = await cache?.read(key);
     if (hit != null) {
       final cached = NeteaseLyricBundle.decode(hit);
-      if (cached != null) return (bundle: cached, networkError: false);
+      if (cached != null) {
+        _rememberRecent(key, cache?.generation, cached);
+        return (bundle: cached, networkError: false);
+      }
     }
     final song = await _findSong(query);
     if (song.value == null) {
@@ -116,10 +204,14 @@ class NeteaseTranslationSource
       lyric.value!.encode(),
       expectedGeneration: cacheGeneration,
     );
+    if (cacheGeneration == cache?.generation) {
+      _rememberRecent(key, cache?.generation, lyric.value!);
+    }
     return (bundle: lyric.value!, networkError: false);
   }
 
-  /// 网易云自带的原文（带译文）：与译文查询共用同一份缓存。
+  /// 网易云自带的原文（优先解析逐字 YRC + `ytlrc` + `yromalrc`，无 YRC 时回退至 LRC）：
+  /// 与译文查询共用同一份缓存。
   @override
   Future<SourceLyricsLookup> findLyrics(LyricsQuery query) async {
     if (query.title.trim().isEmpty) return const SourceLyricsLookup(null);
@@ -128,9 +220,83 @@ class NeteaseTranslationSource
     if (bundle == null) {
       return SourceLyricsLookup(null, networkError: loaded.networkError);
     }
+    if (bundle.yrc.trim().isNotEmpty) {
+      final rich = _buildFromYrc(bundle);
+      if (rich != null) return SourceLyricsLookup(rich);
+    }
     return SourceLyricsLookup(
-      CommunityLyrics.build(bundle.lrc, bundle.tlyric, provider),
+      CommunityLyrics.build(
+        bundle.lrc,
+        bundle.tlyric,
+        provider,
+        roma: bundle.romalrc,
+      ),
     );
+  }
+
+  SpotifyLyrics? _buildFromYrc(NeteaseLyricBundle bundle) {
+    final romaLrc = bundle.yromalrc.trim().isNotEmpty
+        ? bundle.yromalrc
+        : (bundle.romalrc.trim().isNotEmpty ? bundle.romalrc : null);
+    final transLrc = bundle.ytlrc.trim().isNotEmpty
+        ? bundle.ytlrc
+        : (bundle.tlyric.trim().isNotEmpty ? bundle.tlyric : null);
+
+    // 先不带译文解析一次确认原文语言，避免中文歌把无关文本挂进译文槽
+    final base = RichLyricsMapper.parseYrc(
+      bundle.yrc,
+      romaLrc: romaLrc,
+      provider: provider,
+      stripEarlyCredits: true,
+      minNonEmptyLines: CommunityLyrics.minLines,
+    );
+    if (base == null) return null;
+
+    final lang = lyricLang(TranslationMerge.originalText(base.lines));
+    if (transLrc == null || lang == LyricLang.zh) {
+      return base;
+    }
+
+    final withTrans = RichLyricsMapper.parseYrc(
+      bundle.yrc,
+      translationLrc: transLrc,
+      romaLrc: romaLrc,
+      provider: provider,
+      stripEarlyCredits: true,
+      minNonEmptyLines: CommunityLyrics.minLines,
+    );
+    if (withTrans != null &&
+        withTrans.lines.any((l) => l.translation.trim().isNotEmpty) &&
+        LyricsLanguage.of(
+          'und',
+          withTrans.lines.map((l) => l.translation).join('\n'),
+        ).startsWith('zh')) {
+      return withTrans;
+    }
+
+    // 若 `tlyric` 与 `yrc` 存在超过 500ms 的整体偏移，用文本锚定对齐补挂译文（保留全部逐字字段）
+    if (bundle.lrc.trim().isNotEmpty && bundle.tlyric.trim().isNotEmpty) {
+      final aligned = align(bundle.lrc, bundle.tlyric, base.lines);
+      if (aligned != null &&
+          LyricsLanguage.of(
+            'und',
+            aligned.map((l) => l.words).join('\n'),
+          ).startsWith('zh')) {
+        return SpotifyLyrics(
+          syncType: base.syncType,
+          language: base.language,
+          provider: base.provider,
+          translationProvider: provider,
+          alternatives: base.alternatives,
+          songwriters: base.songwriters,
+          lines: [
+            for (final (i, l) in base.lines.indexed)
+              l.copyWith(translation: aligned[i].words),
+          ],
+        );
+      }
+    }
+    return base;
   }
   /// 挑歌：曲名完全一致（网易云歌名通常不带版本后缀），多位艺人逐一比对，
   /// 两边都有时长时要求相差 ≤ 5 秒。
@@ -218,11 +384,17 @@ class NeteaseTranslationSource
     String lrc,
     String tlyric,
     List<LyricLine> originals,
+  ) => alignParsed(LrcParser.parse(lrc), LrcParser.parse(tlyric), originals);
+
+  /// 使用已解析的参考原文行与译文行对齐到 [originals]（供 QRC / YRC 与 LRC 共用）。
+  static List<LyricLine>? alignParsed(
+    List<LyricLine> refLines,
+    List<LyricLine> rawTransLines,
+    List<LyricLine> originals,
   ) {
-    final refLines = LrcParser.parse(lrc);
-    final transLines = LrcParser.parse(
-      tlyric,
-    ).where((l) => l.words.trim().isNotEmpty).toList();
+    final transLines = rawTransLines
+        .where((l) => l.words.trim().isNotEmpty && l.words.trim() != '//')
+        .toList();
     // 非空原文行及其在 originals 里的下标
     final originalIdx = [
       for (final (i, l) in originals.indexed)
@@ -337,6 +509,112 @@ class NeteaseTranslationSource
       for (final (i, l) in originals.indexed)
         LyricLine(startTimeMs: l.startTimeMs, words: byOriginal[i] ?? ''),
     ];
+  }
+
+  /// 将行级发音 / 罗马音对齐到 [originals]（支持文本锚定 + 偏移校正时间近邻，不限制汉字文种）。
+  ///
+  /// 返回与 [originals] 等长的字符串列表；覆盖不足或全部与原文相同时返回 null。
+  static List<String>? alignAuxiliary(
+    List<LyricLine> refLines,
+    List<LyricLine> rawAuxLines,
+    List<LyricLine> originals,
+  ) {
+    final auxLines = rawAuxLines
+        .where((l) => l.words.trim().isNotEmpty && l.words.trim() != '//')
+        .toList();
+    final originalIdx = [
+      for (final (i, l) in originals.indexed)
+        if (_normalize(l.words).isNotEmpty) i,
+    ];
+    final originalLines = [for (final i in originalIdx) originals[i]];
+    if (auxLines.isEmpty || originalLines.isEmpty) return null;
+
+    final attached = <int, String>{};
+    final usedOriginals = <int>{};
+    final usedAux = <int>{};
+
+    final byText = <String, List<int>>{};
+    for (var i = 0; i < originalLines.length; i++) {
+      final norm = _normalize(originalLines[i].words);
+      if (norm.isNotEmpty) {
+        byText.putIfAbsent(norm, () => []).add(i);
+      }
+    }
+
+    final refTexts = [
+      for (final aux in auxLines)
+        {
+          for (final r in refLines)
+            if ((r.startTimeMs / 500).round() ==
+                    (aux.startTimeMs / 500).round() &&
+                r.words.trim().isNotEmpty)
+              _normalize(r.words),
+        },
+    ];
+
+    final deltas = <int>[
+      for (final (ai, aux) in auxLines.indexed)
+        for (final text in refTexts[ai])
+          if (byText[text]?.length == 1)
+            originalLines[byText[text]!.single].startTimeMs - aux.startTimeMs,
+    ]..sort();
+    final offset = deltas.isEmpty ? 0 : deltas[deltas.length ~/ 2];
+
+    for (final (ai, aux) in auxLines.indexed) {
+      final expected = aux.startTimeMs + offset;
+      for (final text in refTexts[ai]) {
+        int? best;
+        for (final idx in byText[text] ?? const []) {
+          if (usedOriginals.contains(idx)) continue;
+          if (best == null ||
+              (originalLines[idx].startTimeMs - expected).abs() <
+                  (originalLines[best].startTimeMs - expected).abs()) {
+            best = idx;
+          }
+        }
+        if (best == null) continue;
+        usedAux.add(ai);
+        usedOriginals.add(best);
+        attached[best] = aux.words.trim();
+        break;
+      }
+    }
+
+    for (final (ai, aux) in auxLines.indexed) {
+      if (usedAux.contains(ai)) continue;
+      var best = -1, bestDelta = 1501;
+      for (var i = 0; i < originalLines.length; i++) {
+        if (usedOriginals.contains(i)) continue;
+        final delta =
+            (originalLines[i].startTimeMs - aux.startTimeMs - offset).abs();
+        if (delta < bestDelta) {
+          bestDelta = delta;
+          best = i;
+        }
+      }
+      if (best >= 0) {
+        usedOriginals.add(best);
+        usedAux.add(ai);
+        attached[best] = aux.words.trim();
+      }
+    }
+
+    if (usedOriginals.length < originalLines.length * _minCoverage) {
+      return null;
+    }
+    final hasDistinct = attached.entries.any(
+      (e) =>
+          e.value.isNotEmpty &&
+          _normalize(e.value) != _normalize(originalLines[e.key].words),
+    );
+    if (!hasDistinct) return null;
+
+    final byOriginal = {
+      for (final e in attached.entries) originalIdx[e.key]: e.value,
+    };
+    return List<String>.unmodifiable([
+      for (var i = 0; i < originals.length; i++) byOriginal[i] ?? '',
+    ]);
   }
 
   static final _letters = RegExp(r'[\p{L}\p{N}]', unicode: true);
