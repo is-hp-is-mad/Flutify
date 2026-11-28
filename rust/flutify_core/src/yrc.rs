@@ -120,6 +120,23 @@ pub fn parse_yrc(
         }
 
         let mut word_timings: Vec<RichLyricWord> = Vec::new();
+        // 保留首个 `(start,dur,0)` 标签之前的未计时前缀文本（如演唱者标注 `女: `）
+        if let Some(&(first_tag_start, _, first_w_start, _)) = tags.first() {
+            if first_tag_start > 0 {
+                let leading = rest[..first_tag_start].trim_start();
+                if !leading.trim().is_empty() {
+                    let prefix_start = line_start.max(0);
+                    let prefix_end = first_w_start.max(prefix_start);
+                    word_timings.push(RichLyricWord {
+                        start_time_ms: prefix_start,
+                        end_time_ms: prefix_end,
+                        text: leading.to_string(),
+                        pronunciation: String::new(),
+                        is_whitespace: false,
+                    });
+                }
+            }
+        }
         for (idx, &(_, tag_end, w_start, w_dur)) in tags.iter().enumerate() {
             let next_start = tags.get(idx + 1).map_or(rest.len(), |t| t.0);
             let word_text = &rest[tag_end..next_start];
@@ -271,5 +288,21 @@ mod tests {
         let res = parse_yrc(weird, None, None);
         assert_eq!(res.lines.len(), 1);
         assert_eq!(res.lines[0].words, "🌟(unclosed");
+    }
+
+    #[test]
+    fn preserves_untimed_leading_prefix_before_first_word_tag() {
+        let yrc = "[1000,2000]女: (1200,500,0)Hello (1700,800,0)world";
+        let res = parse_yrc(yrc, None, None);
+        assert_eq!(res.sync_type, "SYLLABLE_SYNCED");
+        assert_eq!(res.lines.len(), 1);
+        let l = &res.lines[0];
+        assert_eq!(l.words, "女: Hello world");
+        assert_eq!(l.word_timings.len(), 3);
+        assert_eq!(l.word_timings[0].text, "女: ");
+        assert_eq!(l.word_timings[0].start_time_ms, 1000);
+        assert_eq!(l.word_timings[0].end_time_ms, 1200);
+        assert_eq!(l.word_timings[1].text, "Hello ");
+        assert_eq!(l.word_timings[2].text, "world");
     }
 }

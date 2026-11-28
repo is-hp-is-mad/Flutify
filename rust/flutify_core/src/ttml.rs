@@ -254,19 +254,49 @@ fn finalize_tokens(tokens: Vec<RawToken>) -> (String, Vec<RichLyricWord>) {
     (full.trim().to_string(), words)
 }
 
-/// 剥离伴唱文本首尾成对括号 `(...)` 或 `（...）`。
+/// 判断非空文本是否被一对完整的最外层平衡括号 `open ... close` 包裹。
+///
+/// 要求从首字符之后到末字符之前的任意位置括号深度始终 `> 0`，从而避免将
+/// `"(ooh) (yeah)"` 误剥为破坏平衡的 `"ooh) (yeah"`。
+fn has_wrapping_parens(t: &str, open: char, close: char) -> bool {
+    let mut iter = t.chars().peekable();
+    if iter.next() != Some(open) {
+        return false;
+    }
+    let mut depth: i32 = 1;
+    let mut saw_any = false;
+    while let Some(ch) = iter.next() {
+        saw_any = true;
+        let is_last = iter.peek().is_none();
+        if ch == open {
+            depth += 1;
+        } else if ch == close {
+            depth -= 1;
+        }
+        if is_last {
+            return ch == close && depth == 0;
+        }
+        if depth <= 0 {
+            return false;
+        }
+    }
+    saw_any && depth == 0
+}
+
+/// 剥离伴唱文本首尾成对平衡括号 `(...)` 或 `（...）`。
 fn strip_outer_parens(s: &str) -> String {
     let t = s.trim();
-    if let Some(inner) = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        return inner.trim().to_string();
-    }
-    if let Some(inner) = t.strip_prefix('（').and_then(|x| x.strip_suffix('）')) {
-        return inner.trim().to_string();
+    for (open, close) in [('(', ')'), ('（', '）')] {
+        if has_wrapping_parens(t, open, close) {
+            if let Some(inner) = t.strip_prefix(open).and_then(|x| x.strip_suffix(close)) {
+                return inner.trim().to_string();
+            }
+        }
     }
     t.to_string()
 }
 
-/// 剥离伴唱 `word_timings` 首尾成对括号（支持独立括号 token 或附着在首尾词上的括号）。
+/// 剥离伴唱 `word_timings` 首尾成对平衡括号（支持独立括号 token 或附着在首尾词上的括号）。
 fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
     // 先清理首尾纯空白 token
     while words.first().is_some_and(|w| w.is_whitespace) {
@@ -279,13 +309,14 @@ fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
         return;
     }
 
-    let first_ch = words.first().and_then(|w| w.text.trim_start().chars().next());
-    let last_ch = words.last().and_then(|w| w.text.trim_end().chars().last());
-    let pair = match (first_ch, last_ch) {
-        (Some('('), Some(')')) => Some(('(', ')')),
-        (Some('（'), Some('）')) => Some(('（', '）')),
-        _ => None,
-    };
+    let mut combined = String::new();
+    for w in words.iter() {
+        combined.push_str(&w.text);
+    }
+    let trimmed_all = combined.trim();
+    let pair = [('(', ')'), ('（', '）')]
+        .into_iter()
+        .find(|&(open, close)| has_wrapping_parens(trimmed_all, open, close));
     let Some((open, close)) = pair else {
         return;
     };
@@ -1089,5 +1120,46 @@ mod tests {
         assert_eq!(parsed.sync_type, "UNSYNCED");
         assert_eq!(parsed.lines[0].alignment, RichLyricAlignment::End);
         assert_eq!(parsed.lines[1].alignment, RichLyricAlignment::Start);
+    }
+
+    #[test]
+    fn preserves_multi_group_bg_parens_and_strips_nested_outer_parens() {
+        let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml"
+            xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+            xmlns:itunes="http://music.apple.com/lyric-ttml-internal"
+            itunes:timing="Word">
+          <body><div>
+            <p begin="00:01.000" end="00:04.000">
+              <span begin="00:01.000" end="00:02.000">Main</span>
+              <span ttm:role="x-bg"><span begin="00:02.000" end="00:03.000">(ooh)</span> <span begin="00:03.000" end="00:04.000">(yeah)</span></span>
+            </p>
+            <p begin="00:05.000" end="00:07.000">
+              <span begin="00:05.000" end="00:06.000">Untimed</span>
+              <span ttm:role="x-bg">(ooh) (yeah)</span>
+            </p>
+            <p begin="00:08.000" end="00:10.000">
+              <span begin="00:08.000" end="00:09.000">Nested</span>
+              <span ttm:role="x-bg">(<span begin="00:09.000" end="00:09.500">ooh</span> <span begin="00:09.500" end="00:10.000">(yeah)</span>)</span>
+            </p>
+          </div></body>
+        </tt>"#;
+
+        let parsed = parse_ttml(xml).unwrap();
+        assert_eq!(parsed.lines.len(), 3);
+
+        // 多组括号 `(ooh) (yeah)` 不能被误剥成 `ooh) (yeah`
+        assert_eq!(parsed.lines[0].background_text, "(ooh) (yeah)");
+        assert_eq!(parsed.lines[0].background_words.len(), 3);
+        assert_eq!(parsed.lines[0].background_words[0].text, "(ooh)");
+        assert!(parsed.lines[0].background_words[1].is_whitespace);
+        assert_eq!(parsed.lines[0].background_words[2].text, "(yeah)");
+
+        assert_eq!(parsed.lines[1].background_text, "(ooh) (yeah)");
+
+        // 真正包裹整段的外层括号（即使内部含嵌套括号）仍正常剥离
+        assert_eq!(parsed.lines[2].background_text, "ooh (yeah)");
+        assert_eq!(parsed.lines[2].background_words.len(), 3);
+        assert_eq!(parsed.lines[2].background_words[0].text, "ooh");
+        assert_eq!(parsed.lines[2].background_words[2].text, "(yeah)");
     }
 }

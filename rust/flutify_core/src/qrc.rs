@@ -490,15 +490,26 @@ pub fn extract_qrc_xml_content(xml: &str) -> Option<String> {
         return Some(c);
     }
 
-    // 兜底：处理 `LyricContent="..."` 内部含未转义双引号的 QQ 脏 XML
+    // 兜底：处理 `LyricContent="..."` 内部含未转义双引号的 QQ 脏 XML；
+    // 先把搜索范围截断在后续 `<Lyric_` / `</LyricInfo` / `</QrcInfos` 之前，避免跨标签吞并 `<Lyric_2>`。
     let marker = "LyricContent=\"";
     let start = trimmed.find(marker)? + marker.len();
     let tail = &trimmed[start..];
-    let end = tail
+    let bounded_end = [
+        tail.find("<Lyric_"),
+        tail.find("</LyricInfo"),
+        tail.find("</QrcInfos"),
+    ]
+    .into_iter()
+    .flatten()
+    .min()
+    .unwrap_or(tail.len());
+    let bounded = &tail[..bounded_end];
+    let end = bounded
         .rfind("\"/>")
-        .or_else(|| tail.rfind("\" />"))
-        .or_else(|| tail.rfind("\">"))?;
-    Some(unescape_xml_entities(&tail[..end]))
+        .or_else(|| bounded.rfind("\" />"))
+        .or_else(|| bounded.rfind("\">"))?;
+    Some(unescape_xml_entities(&bounded[..end]))
 }
 
 /// 解析 ASCII 十进制非负整数前缀，返回 `(结束位置, 数值)`。
@@ -609,6 +620,22 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
                 }
             }
             cursor += 1;
+        }
+
+        // 保留最后一个 `(start,dur)` 标签之后的未计时尾缀文本（如行尾闭括号 `)`）
+        if !words_vec.is_empty() && last_end < rest.len() {
+            let trailing = &rest[last_end..];
+            if !trailing.trim().is_empty() {
+                let prev_end = words_vec.last().map_or(line_start, |w| w.end_time_ms);
+                let line_end = line_start.saturating_add(line_dur).max(prev_end);
+                words_vec.push(RichLyricWord {
+                    start_time_ms: prev_end,
+                    end_time_ms: line_end,
+                    text: trailing.to_string(),
+                    pronunciation: String::new(),
+                    is_whitespace: false,
+                });
+            }
         }
 
         let full_text = if !words_vec.is_empty() {
@@ -879,5 +906,24 @@ mod tests {
         assert_eq!(parsed.lines.len(), 2);
         assert_eq!(parsed.lines[0].start_time_ms, 1000);
         assert_eq!(parsed.lines[0].words, "First line");
+    }
+
+    #[test]
+    fn preserves_trailing_untimed_text_and_bounds_dirty_multi_lyric_xml() {
+        let dirty_multi = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
+            <QrcInfos><LyricInfo>\
+            <Lyric_1 LyricType=\"1\" LyricContent=\"[0,2000]((0,100)ooh \"yeah\"(100,1900))\"/>\
+            <Lyric_2 LyricType=\"2\" LyricContent=\"[0,2000]second(0,2000)\"/>\
+            </LyricInfo></QrcInfos>";
+        let hex = encrypt_for_test(dirty_multi.as_bytes());
+        let parsed = decrypt_and_parse_qrc(&hex, None, None).unwrap();
+        assert_eq!(parsed.lines.len(), 1);
+        assert_eq!(parsed.lines[0].words, "(ooh \"yeah\")");
+        assert_eq!(parsed.lines[0].word_timings.len(), 3);
+        assert_eq!(parsed.lines[0].word_timings[0].text, "(");
+        assert_eq!(parsed.lines[0].word_timings[1].text, "ooh \"yeah\"");
+        assert_eq!(parsed.lines[0].word_timings[2].text, ")");
+        assert_eq!(parsed.lines[0].word_timings[2].start_time_ms, 2000);
+        assert_eq!(parsed.lines[0].word_timings[2].end_time_ms, 2000);
     }
 }
