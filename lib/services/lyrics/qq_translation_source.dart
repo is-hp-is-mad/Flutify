@@ -61,24 +61,41 @@ class QqTranslationSource
     if (!bundle.hasQrc) return null;
     final trans = bundle.transHex.isEmpty ? null : bundle.transHex;
     final roma = bundle.romaHex.isEmpty ? null : bundle.romaHex;
-    final custom = qrcDecoder;
-    if (custom != null) {
+
+    rust.RichLyricsDto? invoke(String? t, String? r) {
+      final custom = qrcDecoder;
+      if (custom != null) {
+        try {
+          return custom(bundle.qrcHex, t, r);
+        } catch (_) {
+          return null;
+        }
+      }
+      if (!RustCore.ready) return null;
       try {
-        return custom(bundle.qrcHex, trans, roma);
+        return rust.decryptAndParseQrc(
+          lyricHex: bundle.qrcHex,
+          transHexOrText: t,
+          romaHexOrText: r,
+        );
       } catch (_) {
         return null;
       }
     }
-    if (!RustCore.ready) return null;
-    try {
-      return rust.decryptAndParseQrc(
-        lyricHex: bundle.qrcHex,
-        transHexOrText: trans,
-        romaHexOrText: roma,
-      );
-    } catch (_) {
-      return null;
+
+    final full = invoke(trans, roma);
+    if (full != null) return full;
+    if (trans != null || roma != null) {
+      // 隔离损坏的 trans/roma 辅助轨：优先保留健康的辅助轨，最差仅解密主 QRC，避免丢弃有效逐字原文
+      if (trans != null && roma != null) {
+        final withTrans = invoke(trans, null);
+        if (withTrans != null) return withTrans;
+        final withRoma = invoke(null, roma);
+        if (withRoma != null) return withRoma;
+      }
+      return invoke(null, null);
     }
+    return null;
   }
 
   void _rememberRecent(String key, int? generation, QqMusicLyrics bundle) {

@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutify_app/core/rust_core.dart';
+import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
+import 'package:flutify_app/services/lyric_bridge/lyric_bridge_channel.dart';
+import 'package:flutify_app/services/lyric_bridge/lyric_metadata_controls.dart';
 import 'package:flutify_app/services/lyrics/amll_ttml_source.dart';
 import 'package:flutify_app/services/lyrics/lrc_parser.dart';
 import 'package:flutify_app/services/lyrics/lrclib_client.dart';
@@ -17,8 +21,11 @@ import 'package:flutify_app/services/lyrics/netease_client.dart';
 import 'package:flutify_app/services/lyrics/netease_translation_source.dart';
 import 'package:flutify_app/services/lyrics/qq_music_client.dart';
 import 'package:flutify_app/services/lyrics/qq_translation_source.dart';
+import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/services/taskbar_lyrics/taskbar_lyrics_channel.dart';
+import 'package:flutify_app/services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import 'package:flutify_app/src/rust/api/lyrics.dart' as rust;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
@@ -900,4 +907,477 @@ void main() {
     expect(q.trackId, 't1');
     expect(q.durationMs, 255000);
   });
+
+  group('Audit fixes: Taskbar/Car progressive sync, uncacheable upgrade, free romaji & QRC aux isolation', () {
+    test('TaskbarLyricsControls & LyricMetadataControls receive progressive bilingual & QRC upgrades without redundant pushes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      final richGate = Completer<void>();
+
+      final qq = QqTranslationSource(
+        QqMusicClient(
+          MockClient((req) async {
+            if (req.method == 'GET') {
+              await richGate.future;
+              return _json({
+                'code': 0,
+                'data': {
+                  'song': {
+                    'itemlist': [
+                      {
+                        'id': '213086592',
+                        'name': 'Lemon',
+                        'singer': 'Kenshi Yonezu',
+                      },
+                    ],
+                  },
+                },
+              });
+            }
+            final method = jsonDecode(req.body)['request']['method'];
+            if (method == 'get_song_detail_yqq') {
+              return _qqRpc({
+                'track_info': {
+                  'id': 213086592,
+                  'title': 'Lemon',
+                  'type': 0,
+                  'interval': 255,
+                  'singer': [
+                    {'name': 'Kenshi Yonezu'},
+                  ],
+                },
+              });
+            }
+            return _qqRpc({
+              'lyric': _fakeQrcHex,
+              'trans': _fakeTransHex,
+              'roma': _fakeRomaHex,
+            });
+          }),
+        ),
+        qrcDecoder: (_, _, _) => _sampleQrcDto(),
+      );
+
+      final provider = SpotifyProvider(
+        SpotifyApiService(storage.auth, MockClient((_) async => _json({}))),
+        storage.library,
+        lyrics: LyricsResolver(
+          (_) async => _spotifyLineSynced,
+          amllTtml: AmllTtmlLyricsSource(
+            MockClient((_) async => http.Response('Not Found', 404)),
+          ),
+          qqTranslation: qq,
+          preferRichLyrics: () => true,
+          translationEnabled: () => true,
+        ),
+      );
+      addTearDown(provider.dispose);
+
+      final taskbarPlatform = _FakeTaskbarPlatform();
+      final taskbar = TaskbarLyricsControls(
+        taskbarPlatform,
+        client: MockClient((_) async => http.Response('', 404)),
+      )..lyricsLoader = provider.fetchLyrics;
+      addTearDown(taskbar.dispose);
+
+      final carInner = _FakeCarInner();
+      final carBridge = _FakeCarBridge();
+      final car = LyricMetadataControls(
+        carInner,
+        carBridge,
+        now: () => DateTime(2026),
+      )..lyricsLoader = provider.fetchLyrics;
+      addTearDown(() {
+        car.dispose();
+        carBridge.devicesController.close();
+      });
+
+      final taskbarSub = provider.lyricsCached.listen(taskbar.lyricsCached);
+      final carSub = provider.lyricsCached.listen(car.lyricsCached);
+      addTearDown(() async {
+        await taskbarSub.cancel();
+        await carSub.cancel();
+      });
+
+      const track = MediaTrackInfo(
+        id: 'lemon-track',
+        title: 'Lemon',
+        artist: 'Kenshi Yonezu',
+        album: 'Lemon',
+        artUrl: '',
+        duration: Duration(milliseconds: 255000),
+      );
+
+      await pumpEventQueue();
+      taskbar.configure(
+        enabled: true,
+        style: const TaskbarLyricsStyle(),
+        bilingual: true,
+        locale: 'zh-Hans',
+      );
+      car.configure(
+        mode: BluetoothLyricsMode.car,
+        withTranslation: true,
+        extraDevices: const [],
+        flymeStatusBar: false,
+      );
+      carBridge.devicesController.add(const [
+        BluetoothAudioDevice(address: 'AA', name: 'Car', isCar: true),
+      ]);
+
+      await taskbar.setTrack(track);
+      await car.setTrack(track);
+      await car.setPlayback(
+        const MediaPlaybackInfo(
+          playing: true,
+          buffering: false,
+          position: Duration(seconds: 2),
+          canNext: true,
+          canPrevious: true,
+        ),
+      );
+      await pumpEventQueue();
+
+      // Phase 1: preliminary Spotify LINE_SYNCED (untranslated) delivered immediately.
+      expect(taskbarPlatform.lyrics?.first.words, '夢ならばどれほどよかったでしょう');
+      expect(taskbarPlatform.lyrics?.first.translation, isEmpty);
+      expect(carInner.tracks.last?.title, '夢ならばどれほどよかったでしょう');
+
+      // Phase 2: background rich QRC + Chinese translation resolves and pushes to BOTH controls.
+      final pushesBefore = taskbarPlatform.lyricsPushes;
+      final carTracksBefore = carInner.tracks.length;
+      richGate.complete();
+      await pumpEventQueue();
+
+      expect(
+        taskbarPlatform.lyrics?.first.translation,
+        '如果这一切都是梦境该有多好',
+      );
+      expect(taskbarPlatform.lyrics?.first.hasWordTimings, isTrue);
+      expect(taskbarPlatform.lyricsPushes, pushesBefore + 1);
+      expect(
+        carInner.tracks.last?.title,
+        '夢ならばどれほどよかったでしょう / 如果这一切都是梦境该有多好',
+      );
+      expect(carInner.tracks.length, greaterThan(carTracksBefore));
+
+      // Phase 3: duplicate lyricsCached notification for identical lines does not re-push.
+      final pushesAfter = taskbarPlatform.lyricsPushes;
+      final carTracksAfter = carInner.tracks.length;
+      taskbar.lyricsCached(track.id);
+      car.lyricsCached(track.id);
+      await pumpEventQueue();
+      expect(taskbarPlatform.lyricsPushes, pushesAfter);
+      expect(carInner.tracks.length, carTracksAfter);
+    });
+
+    test('post-preliminary translation still delivers when cacheable is false and retries after TTL expires', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      var now = DateTime.utc(2026, 11, 28, 12);
+      var amllCalls = 0;
+      var amllFail = true;
+      final neteaseGate = Completer<void>();
+
+      final amll = AmllTtmlLyricsSource(
+        MockClient((_) async {
+          amllCalls++;
+          if (amllFail) return http.Response('', 503);
+          return http.Response('<tt/>', 200);
+        }),
+        parser: (_) => _richAmllLyrics,
+      );
+      final netease = NeteaseTranslationSource(
+        NeteaseClient(
+          MockClient((req) async {
+            if (!neteaseGate.isCompleted) await neteaseGate.future;
+            if (req.url.path.contains('search')) {
+              return _json({
+                'code': 200,
+                'result': {
+                  'songs': [
+                    {
+                      'id': 536622304,
+                      'name': 'Lemon',
+                      'artists': [
+                        {'name': 'Kenshi Yonezu'},
+                      ],
+                      'duration': 255000,
+                    },
+                  ],
+                },
+              });
+            }
+            return _json({
+              'code': 200,
+              'lrc': {
+                'lyric':
+                    '[00:01.50]夢ならばどれほどよかったでしょう\n'
+                    '[00:07.00]未だにあなたのことを夢にみる\n'
+                    '[00:13.00]忘れた物を取りに帰るように\n'
+                    '[00:19.00]古びた思い出の埃を払う',
+              },
+              'tlyric': {
+                'lyric':
+                    '[00:01.50]如果这一切都是梦境该有多好\n'
+                    '[00:07.00]至今仍会在梦中与你相见\n'
+                    '[00:13.00]仿佛回去取回遗忘之物般\n'
+                    '[00:19.00]拂去陈旧回忆上的尘埃',
+              },
+            });
+          }),
+          sleep: (_) async {},
+        ),
+        sleep: (_) async {},
+      );
+
+      final provider = SpotifyProvider(
+        SpotifyApiService(storage.auth, MockClient((_) async => _json({}))),
+        storage.library,
+        now: () => now,
+        lyrics: LyricsResolver(
+          (_) async => _spotifyLineSynced,
+          amllTtml: amll,
+          translation: netease,
+          preferRichLyrics: () => true,
+          translationEnabled: () => true,
+        ),
+      );
+      addTearDown(provider.dispose);
+
+      final genBefore = provider.lyricsGeneration;
+      // AMLL 503s -> Spotify emits untranslated preliminary while NetEase is pending.
+      final first = await provider.fetchLyrics(_query);
+      expect(first.provider, LyricsProvider.spotify);
+      expect(first.lines.first.translation, isEmpty);
+      expect(amllCalls, 1);
+
+      final upgraded = Completer<void>();
+      void onNotify() {
+        if (provider.lyricsGeneration > genBefore && !upgraded.isCompleted) {
+          upgraded.complete();
+        }
+      }
+
+      provider.addListener(onNotify);
+      neteaseGate.complete();
+      await upgraded.future;
+      provider.removeListener(onNotify);
+
+      // Active listeners immediately read the translated lyrics without triggering a refetch loop!
+      final delivered = provider.cachedLyrics(_query.trackId);
+      expect(delivered, isNotNull);
+      expect(delivered!.lines.first.translation, '如果这一切都是梦境该有多好');
+      expect(provider.cachedLyricsCount, 0, reason: 'uncacheable result must not pin persistent cache');
+      expect(await provider.fetchLyrics(_query), same(delivered));
+      expect(amllCalls, 1);
+
+      // Once ephemeral TTL expires, re-opening retries AMLL and upgrades to SYLLABLE_SYNCED.
+      now = now.add(const Duration(seconds: 2));
+      expect(provider.cachedLyrics(_query.trackId), isNull);
+      amllFail = false;
+      final retried = await provider.fetchLyrics(_query);
+      expect(amllCalls, 2);
+      expect(retried.provider, LyricsProvider.amllTtml);
+      expect(retried.isSyllableSynced, isTrue);
+    });
+
+    test('free in-memory cachedPronunciation attaches romalrc even when tlyric is empty and autoPronunciation is off', () async {
+      var httpCalls = 0;
+      final netease = NeteaseTranslationSource(
+        NeteaseClient(
+          MockClient((req) async {
+            httpCalls++;
+            if (req.url.path.contains('search')) {
+              return _json({
+                'code': 200,
+                'result': {
+                  'songs': [
+                    {
+                      'id': 536622304,
+                      'name': 'Lemon',
+                      'artists': [
+                        {'name': 'Kenshi Yonezu'},
+                      ],
+                      'duration': 255000,
+                    },
+                  ],
+                },
+              });
+            }
+            return _json({
+              'code': 200,
+              'lrc': {
+                'lyric':
+                    '[00:01.50]夢ならばどれほどよかったでしょう\n'
+                    '[00:07.00]未だにあなたのことを夢にみる\n'
+                    '[00:13.00]忘れた物を取りに帰るように\n'
+                    '[00:19.00]古びた思い出の埃を払う',
+              },
+              'tlyric': {'lyric': ''},
+              'romalrc': {
+                'lyric':
+                    '[00:01.50]yu me na ra ba\n'
+                    '[00:07.00]i ma da ni\n'
+                    '[00:13.00]wa su re ta\n'
+                    '[00:19.00]fu ru bi ta',
+              },
+            });
+          }),
+          sleep: (_) async {},
+        ),
+        sleep: (_) async {},
+      );
+
+      final resolver = LyricsResolver(
+        (_) async => _spotifyLineSynced,
+        translation: netease,
+        translationEnabled: () => true,
+        pronunciationEnabled: () => false,
+      );
+
+      final resolved = await resolver.resolve(_query);
+      // Only 2 HTTP calls (search + lyric/v1 for translation check), ZERO extra requests for romaji.
+      expect(httpCalls, 2);
+      expect(resolved.lyrics.lines.first.translation, isEmpty);
+      expect(resolved.lyrics.lines.first.pronunciation, 'yu me na ra ba');
+      expect(resolved.lyrics.lines.last.pronunciation, 'fu ru bi ta');
+    });
+
+    test('QqTranslationSource isolates corrupt trans/roma payloads and salvages main QRC word timings', () async {
+      final attempts = <(String?, String?)>[];
+      var cryptCalls = <int>[];
+      final source = QqTranslationSource(
+        QqMusicClient(
+          MockClient((req) async {
+            if (req.method == 'GET') {
+              return _json({
+                'code': 0,
+                'data': {
+                  'song': {
+                    'itemlist': [
+                      {
+                        'id': '213086592',
+                        'name': 'Lemon',
+                        'singer': 'Kenshi Yonezu',
+                      },
+                    ],
+                  },
+                },
+              });
+            }
+            final method = jsonDecode(req.body)['request']['method'];
+            if (method == 'get_song_detail_yqq') {
+              return _qqRpc({
+                'track_info': {
+                  'id': 213086592,
+                  'title': 'Lemon',
+                  'type': 0,
+                  'interval': 255,
+                  'singer': [
+                    {'name': 'Kenshi Yonezu'},
+                  ],
+                },
+              });
+            }
+            cryptCalls.add(jsonDecode(req.body)['request']['param']['crypt'] as int);
+            return _qqRpc({
+              'lyric': _fakeQrcHex,
+              'trans': _fakeTransHex,
+              'roma': _fakeRomaHex,
+            });
+          }),
+        ),
+        qrcDecoder: (lyricHex, trans, roma) {
+          attempts.add((trans, roma));
+          // Simulate corrupt trans and roma throwing, while main QRC alone succeeds.
+          if (trans != null || roma != null) {
+            throw StateError('corrupt aux payload');
+          }
+          return _sampleQrcDto();
+        },
+      );
+
+      final found = await source.findLyrics(_query);
+      expect(found.lyrics?.isSyllableSynced, isTrue);
+      expect(cryptCalls, [1], reason: 'should salvage main QRC without falling back to crypt:0');
+      expect(attempts, contains((null, null)));
+    });
+  });
+}
+
+class _FakeTaskbarPlatform implements TaskbarLyricsPlatform {
+  final controller = StreamController<TaskbarLyricsEvent>.broadcast();
+  List<LyricLine>? lyrics;
+  int lyricsPushes = 0;
+
+  @override
+  Stream<TaskbarLyricsEvent> get events => controller.stream;
+
+  @override
+  Future<void> setEnabled(bool enabled) async {}
+
+  @override
+  Future<void> setStyle(TaskbarLyricsStyle style) async {}
+
+  @override
+  Future<void> setTrack(({String title, String artist})? track) async {}
+
+  @override
+  Future<void> setArt(Uint8List? bytes) async {}
+
+  @override
+  Future<void> setLyrics(List<LyricLine>? lines) async {
+    lyrics = lines;
+    if (lines != null) lyricsPushes++;
+  }
+
+  @override
+  Future<void> setPlayback({
+    required bool playing,
+    required Duration position,
+    bool muteButton = false,
+    bool muted = false,
+  }) async {}
+}
+
+class _FakeCarInner implements SystemMediaControls {
+  final tracks = <MediaTrackInfo?>[];
+
+  @override
+  Stream<MediaControlEvent> get events => const Stream.empty();
+
+  @override
+  bool get needsPeriodicTimeline => false;
+
+  @override
+  Future<void> setTrack(MediaTrackInfo? track) async => tracks.add(track);
+
+  @override
+  Future<void> setPlayback(MediaPlaybackInfo info) async {}
+
+  @override
+  void dispose() {}
+}
+
+class _FakeCarBridge implements LyricBridgePlatform {
+  final devicesController = StreamController<List<BluetoothAudioDevice>>();
+
+  @override
+  Future<bool> isFlyme() async => false;
+
+  @override
+  Future<void> setTicker(String? text) async {}
+
+  @override
+  Future<bool> hasBluetoothPermission() async => true;
+
+  @override
+  Future<void> requestBluetoothPermission() async {}
+
+  @override
+  Future<List<BluetoothAudioDevice>> connectedDevices() async => const [];
+
+  @override
+  Stream<List<BluetoothAudioDevice>> get devices => devicesController.stream;
 }

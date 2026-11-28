@@ -59,7 +59,15 @@ class SpotifyProvider extends ChangeNotifier {
 
   // Lyrics（按曲目 ID 缓存，避免重复打开歌词页时重复请求）
   final LyricsResolver _lyrics;
+  final DateTime Function() _now;
   final Map<String, SpotifyLyrics> _lyricsCache = {};
+
+  /// 短时不可缓存升级结果：当首帧已发出 `preliminary`、后台升级/译文完成但某富源曾遇网络错误
+  /// (`cacheable: false`) 时，让当前活跃视图 / 任务栏 / 车机立即拿到升级结果而不陷入死循环；
+  /// 过期后自动失效，下次打开仍可重试失败的富歌词源。
+  static const Duration _ephemeralUpgradeTtl = Duration(seconds: 1);
+  final Map<String, ({SpotifyLyrics lyrics, DateTime expiresAt})>
+  _ephemeralLyrics = {};
   final Map<String, Future<SpotifyLyrics>> _lyricsInFlight = {};
   int _lyricsGeneration = 0;
 
@@ -71,8 +79,13 @@ class SpotifyProvider extends ChangeNotifier {
   bool _disposed = false;
 
   /// [lyrics] 为空时只用 Spotify 官方歌词（测试默认）；App 里注入带 LRCLIB 补全的合并器。
-  SpotifyProvider(this._api, this._storage, {LyricsResolver? lyrics})
-    : _lyrics = lyrics ?? LyricsResolver(_api.getLyrics) {
+  SpotifyProvider(
+    this._api,
+    this._storage, {
+    LyricsResolver? lyrics,
+    DateTime Function()? now,
+  }) : _lyrics = lyrics ?? LyricsResolver(_api.getLyrics),
+       _now = now ?? DateTime.now {
     _recentSearches = _storage.recentSearches;
     loadInitialData();
   }
@@ -356,7 +369,16 @@ class SpotifyProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // Lyrics
   // ---------------------------------------------------------------------------
-  SpotifyLyrics? cachedLyrics(String trackId) => _lyricsCache[trackId];
+  SpotifyLyrics? _liveEphemeral(String trackId) {
+    final entry = _ephemeralLyrics[trackId];
+    if (entry == null) return null;
+    if (_now().isBefore(entry.expiresAt)) return entry.lyrics;
+    _ephemeralLyrics.remove(trackId);
+    return null;
+  }
+
+  SpotifyLyrics? cachedLyrics(String trackId) =>
+      _lyricsCache[trackId] ?? _liveEphemeral(trackId);
 
   Future<LyricsTranslation?> fetchLyricsTranslation(
     LyricsQuery query,
@@ -379,6 +401,7 @@ class SpotifyProvider extends ChangeNotifier {
   }) async {
     _lyricsEpoch++;
     _lyricsCache.clear();
+    _ephemeralLyrics.clear();
     _lyricsInFlight.clear();
     _lyrics.amllTtml?.clearNegativeCache();
     _lyrics.fallback?.clearCandidates();
@@ -407,6 +430,7 @@ class SpotifyProvider extends ChangeNotifier {
   void invalidateResolvedLyrics() {
     _lyricsEpoch++;
     _lyricsCache.clear();
+    _ephemeralLyrics.clear();
     _lyricsInFlight.clear();
     _lyricsGeneration++;
     if (!_disposed) notifyListeners();
@@ -416,6 +440,7 @@ class SpotifyProvider extends ChangeNotifier {
   Future<SpotifyLyrics> refetchLyrics(LyricsQuery query) async {
     _lyricsEpoch++;
     _lyricsCache.remove(query.trackId);
+    _ephemeralLyrics.remove(query.trackId);
     _lyricsInFlight.clear();
     _lyricsGeneration++;
     await _lyrics.forget(query);
@@ -425,11 +450,23 @@ class SpotifyProvider extends ChangeNotifier {
   }
 
   void _storeLyricsCache(String trackId, SpotifyLyrics lyrics) {
+    _ephemeralLyrics.remove(trackId);
     // 先删再写：命中的歌排到最新；只留最近 40 首，连续播放很久也不会无限增长
     _lyricsCache.remove(trackId);
     _lyricsCache[trackId] = lyrics;
     while (_lyricsCache.length > 40) {
       _lyricsCache.remove(_lyricsCache.keys.first);
+    }
+  }
+
+  void _storeEphemeralLyrics(String trackId, SpotifyLyrics lyrics) {
+    _ephemeralLyrics.remove(trackId);
+    _ephemeralLyrics[trackId] = (
+      lyrics: lyrics,
+      expiresAt: _now().add(_ephemeralUpgradeTtl),
+    );
+    while (_ephemeralLyrics.length > 16) {
+      _ephemeralLyrics.remove(_ephemeralLyrics.keys.first);
     }
   }
 
@@ -440,7 +477,7 @@ class SpotifyProvider extends ChangeNotifier {
   /// 后台继续向富同步源升级；升级命中后更新缓存、递增 [lyricsGeneration] 并通知视图平滑切换。
   Future<SpotifyLyrics> fetchLyrics(LyricsQuery query) {
     final trackId = query.trackId;
-    final cached = _lyricsCache[trackId];
+    final cached = cachedLyrics(trackId);
     if (cached != null) return Future.value(cached);
 
     final existing = _lyricsInFlight[trackId];
@@ -484,7 +521,7 @@ class SpotifyProvider extends ChangeNotifier {
               }
               return;
             }
-            // 已先发出快速逐行首帧：后台富同步升级完成后更新缓存并通知 UI 刷新
+            // 已先发出快速逐行首帧：后台富同步 / 译文升级完成后通知视图、任务栏与车机
             if (resolved.cacheable) {
               _storeLyricsCache(trackId, resolved.lyrics);
               if (!identical(resolved.lyrics, preliminary)) {
@@ -492,9 +529,18 @@ class SpotifyProvider extends ChangeNotifier {
                 _lyricsGeneration++;
                 notifyListeners();
               }
-            } else if (identical(_lyricsCache[trackId], preliminary)) {
-              // 后台富源遇网络错误：移出缓存以便下次重开时重试，当前页面不受影响
-              _lyricsCache.remove(trackId);
+            } else {
+              if (identical(_lyricsCache[trackId], preliminary)) {
+                // 后台某富源遇网络错误：移出持久缓存以便下次重开时重试
+                _lyricsCache.remove(trackId);
+              }
+              if (!identical(resolved.lyrics, preliminary)) {
+                // 仍交付本轮拿到的升级 / 译文给活跃视图、任务栏与车机，不丢弃且不陷入重试死循环
+                _storeEphemeralLyrics(trackId, resolved.lyrics);
+                _lyricsCached.add(trackId);
+                _lyricsGeneration++;
+                notifyListeners();
+              }
             }
           })
           .catchError((Object _) {

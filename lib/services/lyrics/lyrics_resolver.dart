@@ -183,13 +183,8 @@ class LyricsResolver {
   }) async {
     var resolved = await _resolveOriginal(query, onPreliminary: onPreliminary);
     final translated = await _attachTranslation(query, resolved);
-    final translationQueried = translated != null;
     if (translated != null) resolved = translated;
-    final withPronunciation = await _attachPronunciation(
-      query,
-      resolved,
-      translationQueried: translationQueried,
-    );
+    final withPronunciation = await _attachPronunciation(query, resolved);
     return withPronunciation ?? resolved;
   }
 
@@ -456,39 +451,36 @@ class LyricsResolver {
 
   /// 附挂外部行级发音 / 罗马音（当原文尚未包含发音时）。
   ///
-  /// 1. 若本次解析已顺带命中过 QQ/网易云缓存包体（如刚补挂了译文），直接零网络开销复用其中的发音；
-  /// 2. 若开启了 [pronunciationEnabled]，则按来源优先级主动查询 [PronunciationSource]。
+  /// 1. 先检查内存中刚命中的 QQ/网易云会话包体（零 I/O、零网络请求），即使该包体不含译文也能免费复用其罗马音；
+  /// 2. 若开启了 [pronunciationEnabled]，再按来源优先级主动查询 [PronunciationSource]。
   Future<ResolvedLyrics?> _attachPronunciation(
     LyricsQuery query,
-    ResolvedLyrics resolved, {
-    required bool translationQueried,
-  }) async {
+    ResolvedLyrics resolved,
+  ) async {
     final lyrics = resolved.lyrics;
     final lines = lyrics.lines;
     if (!lyrics.isSynced || lines.isEmpty || _hasPronunciation(lyrics)) {
       return null;
     }
 
-    if (translationQueried) {
-      for (final id in _sourceOrder()) {
-        final source = switch (id) {
-          LyricsSource.qqMusic => qqTranslation,
-          LyricsSource.netease => translation,
-          _ => null,
-        };
-        if (source is! PronunciationSource) continue;
-        final cached = (source as PronunciationSource).cachedPronunciation(
-          query,
-          lines,
+    for (final id in _sourceOrder()) {
+      final source = switch (id) {
+        LyricsSource.qqMusic => qqTranslation,
+        LyricsSource.netease => translation,
+        _ => null,
+      };
+      if (source is! PronunciationSource) continue;
+      final cached = (source as PronunciationSource).cachedPronunciation(
+        query,
+        lines,
+      );
+      if (cached != null &&
+          cached.length == lines.length &&
+          cached.any((p) => p.trim().isNotEmpty)) {
+        return ResolvedLyrics(
+          _copyWithPronunciation(lyrics, cached),
+          cacheable: resolved.cacheable,
         );
-        if (cached != null &&
-            cached.length == lines.length &&
-            cached.any((p) => p.trim().isNotEmpty)) {
-          return ResolvedLyrics(
-            _copyWithPronunciation(lyrics, cached),
-            cacheable: resolved.cacheable,
-          );
-        }
       }
     }
 

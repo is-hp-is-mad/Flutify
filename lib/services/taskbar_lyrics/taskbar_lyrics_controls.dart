@@ -354,9 +354,10 @@ class TaskbarLyricsControls implements SystemMediaControls {
     if (lyrics.isSynced) {
       _hasLyrics = true;
       _retryTimer?.cancel();
+      if (identical(_lastLines, lyrics.lines)) return;
       _lastLines = lyrics.lines;
       await _platform.setLyrics(_linesForPlatform(lyrics.lines));
-    } else {
+    } else if (reload || !_hasLyrics) {
       await _platform.setLyrics(null);
       _scheduleRetry(track, generation);
     }
@@ -395,15 +396,16 @@ class TaskbarLyricsControls implements SystemMediaControls {
     _lastLines = null;
   }
 
-  /// App 内（歌词页、右栏）取到了某首歌的歌词：若正是任务栏上这首、且任务栏还没有歌词，立即补上。
+  /// App 内（歌词页、右栏或后台富歌词升级）取到了某首歌的歌词：若正是任务栏上这首，
+  /// 立即同步（内容未变化时由 [_pushLyrics] 跳过重复下发）。
   void lyricsCached(String trackId) {
     final track = _track;
     if (!_enabled ||
         _watchFeedOverride != null ||
-        _hasLyrics ||
         track == null ||
-        track.id != trackId)
+        track.id != trackId) {
       return;
+    }
     unawaited(_pushLyrics(track, _generation));
   }
 
