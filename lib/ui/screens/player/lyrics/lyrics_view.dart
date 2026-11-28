@@ -824,14 +824,18 @@ class _LyricsViewState extends State<LyricsView>
       }
     }
 
-    // Apple Music 7.0 (`PlayerLyricsViewFragment.f:441`):
-    // `if (!arrayList.isEmpty() || nextDeadline >= 7000)` — during short
-    // `< 7000ms` inter-line breaths (no instrumental dots), keep the just-sung
-    // line gracefully lit in the focus slot until the next line enters its
-    // lookahead window instead of snapping dark prematurely.
-    if (active.isEmpty && gap == null) {
+    // Apple Music 7.0 (`PlayerLyricsViewFragment.f:441` + `C4011x.java:1779`
+    // `g1.E` / `S0.java:636`):
+    // - On `< 7000ms` inter-line breaths (`gap == null`), keep the most
+    //   recently started line gracefully lit until the next line enters its
+    //   lookahead window rather than snapping dark prematurely.
+    // - When a sustained outer line outlives an inner overlapping line, also
+    //   hold `lastStarted` whenever `lastStarted > max(active)` so focus never
+    //   jumps backward when the active set shrinks to a subset.
+    if (gap == null) {
       final lastStarted = _lastStartedVocalIndex(rawMs);
-      if (lastStarted >= 0) {
+      if (lastStarted >= 0 &&
+          (active.isEmpty || lastStarted > active.reduce(math.max))) {
         final end = _effectiveEndMs[lastStarted];
         final nextIdx = _nextVocalIndex(lastStarted + 1);
         final isLongTailAfterLastLine =
@@ -1303,9 +1307,21 @@ class _LyricsViewState extends State<LyricsView>
       _anchorMs = targetRaw;
       _timerFloorMs = targetRaw;
       _driftHoldMs = 0;
+      if (_isPlaying && _interactionActive) {
+        _anchorStopwatch
+          ..reset()
+          ..start();
+      } else {
+        _anchorStopwatch
+          ..stop()
+          ..reset();
+      }
     }
     _seek(Duration(milliseconds: line.startTimeMs));
     if (_browsing) setState(() => _browsing = false);
+    if (!widget.remote && _isSynced) {
+      _syncPlaybackState();
+    }
     if (widget.appleMusicStyle) {
       _pendingAnchor = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive());

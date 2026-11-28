@@ -811,5 +811,156 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+
+    testWidgets(
+      'tapping a lyric line resets stopwatch and reschedules deadline without overshooting',
+      (tester) async {
+        // Line 0: 0..800ms, Line 1: 800..2200ms (lead = 480ms -> trigger = 320ms).
+        // If _seekToLine did not reset _anchorStopwatch after >320ms of real
+        // elapsed time without a positionNotifier tick, tapping Line 0 would
+        // overshoot straight into Line 1.
+        final lyrics = _syllableLyrics([
+          (start: 0, end: 800, text: 'Tap back to first line'),
+          (start: 800, end: 2200, text: 'Second line after short lead'),
+          (start: 2200, end: 4000, text: 'Third line'),
+        ]);
+        final (audio, playback) = await pumpKaraokeLyrics(
+          tester,
+          lyrics,
+          id: 'tap-stopwatch-reset',
+        );
+
+        playback.positionNotifier.value = Duration.zero;
+        audio.stateController.add(PlayerState(true, ProcessingState.ready));
+        await tester.pump();
+
+        // Advance both real wall-clock (>= 400ms > 320ms trigger) and fake
+        // async clock (1000ms) with ZERO positionNotifier ticks so Line 1 is
+        // active and _anchorStopwatch has accumulated > 400ms.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 420)),
+        );
+        await tester.pump(const Duration(milliseconds: 1000));
+        await tester.pump();
+
+        var rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(rows[0].isActive, isFalse);
+        expect(rows[1].isActive, isTrue);
+
+        // Tap Line 0 via its GestureDetector / onTap callback (simulating user
+        // tapping line 0 back to 0ms while positionNotifier is still 0ms).
+        tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .first
+            .onTap!();
+        await tester.pump();
+
+        rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(
+          rows[0].isActive,
+          isTrue,
+          reason: 'Tapped line 0 must immediately reactivate at 0ms',
+        );
+        expect(
+          rows[1].isActive,
+          isFalse,
+          reason:
+              'Stopwatch must reset on tap so _extrapolatedRawMs does not overshoot into line 1',
+        );
+
+        // Rescheduled deadline timer must trigger Line 1 again at 320ms.
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(
+          rows[1].isActive,
+          isTrue,
+          reason: '_seekToLine must reschedule the next deadline immediately',
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'nested overlapping lines keep inner line lit and never scroll backward when inner line ends',
+      (tester) async {
+        // Sustained outer line 0 (0..10000ms) wraps inner line 1 (2000..4000ms)
+        // followed by line 2 (5500..8000ms, 1500ms < 7000ms breath; trigger 4750ms).
+        final lyrics = _syllableLyrics([
+          (start: 0, end: 10000, text: 'Sustained outer vocal line zero'),
+          (start: 2000, end: 4000, text: 'Inner overlapping vocal line one'),
+          (start: 5500, end: 8000, text: 'Following vocal line two'),
+        ]);
+        final (_, playback) = await pumpKaraokeLyrics(
+          tester,
+          lyrics,
+          id: 'nested-overlap-1',
+        );
+
+        final line0Finder = find.byType(KaraokeLineView).at(0);
+        final line1Finder = find.byType(KaraokeLineView).at(1);
+        final line2Finder = find.byType(KaraokeLineView).at(2);
+        final focusAnchorY = tester.getTopLeft(line0Finder).dy;
+
+        // At t = 2500ms: both line 0 & line 1 active, focus scrolled to line 1.
+        playback.positionNotifier.value = const Duration(milliseconds: 2500);
+        await tester.pumpAndSettle();
+        var rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(rows[0].isActive, isTrue);
+        expect(rows[1].isActive, isTrue);
+        expect(rows[2].isActive, isFalse);
+        expect(tester.getTopLeft(line1Finder).dy, closeTo(focusAnchorY, 3.0));
+
+        // At t = 4200ms (after line 1 ended at 4000ms, before line 2 trigger at
+        // 4750ms, while line 0 is still active until 10000ms):
+        // Line 1 must stay held lit and focus must NOT jump backward to line 0.
+        playback.positionNotifier.value = const Duration(milliseconds: 4200);
+        await tester.pumpAndSettle();
+        rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(rows[0].isActive, isTrue);
+        expect(
+          rows[1].isActive,
+          isTrue,
+          reason:
+              'Inner line 1 must stay held across <7000ms breath even while outer line 0 continues',
+        );
+        expect(rows[2].isActive, isFalse);
+        expect(
+          tester.getTopLeft(line1Finder).dy,
+          closeTo(focusAnchorY, 3.0),
+          reason:
+              'Scroll focus must stay monotonically on line 1 (never jump back to line 0)',
+        );
+
+        // At t = 4850ms (past line 2's 4750ms trigger): line 1 deactivates and
+        // scroll advances monotonically 1 -> 2.
+        playback.positionNotifier.value = const Duration(milliseconds: 4850);
+        await tester.pumpAndSettle();
+        rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(rows[0].isActive, isTrue);
+        expect(rows[1].isActive, isFalse);
+        expect(rows[2].isActive, isTrue);
+        expect(
+          tester.getTopLeft(line2Finder).dy,
+          closeTo(focusAnchorY, 3.0),
+          reason: 'Focus must advance directly from line 1 to line 2',
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   });
 }
