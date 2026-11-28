@@ -108,25 +108,31 @@ class LyricsLoadingLines extends StatelessWidget {
 /// 复刻 Apple Music 7.0 `AlphaGradientFrameLayout` 的 `PorterDuff.Mode.ADD` 提亮混合），
 /// 与 `dstIn` 边缘遮罩共享同一块 `saveLayer`，零额外离屏层开销。
 ///
-/// [enabled] 为 false 时不套任何图层（仅诊断 / 省电降级用）。
+/// [topClip] 指定顶部标题/控件排除区高度：所有绘制路径（含 `ShaderMaskLayer` 回落
+/// 与省电降级路径）均硬裁剪到 `[topClip, height]`，杜绝滚动后的歌词穿透顶部标题块。
+///
+/// [enabled] 为 false 时不套边缘渐隐（仅诊断 / 省电降级用）。
 class LyricsEdgeMask extends SingleChildRenderObjectWidget {
   const LyricsEdgeMask({
     super.key,
     required this.enabled,
     required this.shaderCallback,
     this.additive = false,
+    this.topClip = 0.0,
     required super.child,
   });
 
   final bool enabled;
   final ShaderCallback shaderCallback;
   final bool additive;
+  final double topClip;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderLyricsEdgeMask(
     enabled: enabled,
     shaderCallback: shaderCallback,
     additive: additive,
+    topClip: topClip,
   );
 
   @override
@@ -137,7 +143,8 @@ class LyricsEdgeMask extends SingleChildRenderObjectWidget {
     (renderObject as _RenderLyricsEdgeMask)
       ..enabled = enabled
       ..shaderCallback = shaderCallback
-      ..additive = additive;
+      ..additive = additive
+      ..topClip = topClip;
   }
 }
 
@@ -146,7 +153,11 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
     required this._enabled,
     required this._shaderCallback,
     required this._additive,
+    required this._topClip,
   });
+
+  final LayerHandle<ShaderMaskLayer> _maskLayer =
+      LayerHandle<ShaderMaskLayer>();
 
   bool _enabled;
   bool get enabled => _enabled;
@@ -173,46 +184,96 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  double _topClip;
+  double get topClip => _topClip;
+  set topClip(double value) {
+    if (_topClip == value) return;
+    final hadClip = _topClip > 0.0;
+    _topClip = value;
+    if (hadClip != (_topClip > 0.0)) {
+      markNeedsCompositingBitsUpdate();
+    }
+    markNeedsPaint();
+  }
+
   @override
   bool get alwaysNeedsCompositing => _enabled && !_additive && child != null;
 
   @override
+  void dispose() {
+    _maskLayer.layer = null;
+    super.dispose();
+  }
+
+  @override
   void paint(PaintingContext context, Offset offset) {
     if (child == null) return;
-    if (!_enabled || size.isEmpty) {
+    if (size.isEmpty) {
       layer = null;
-      context.paintChild(child!, offset);
+      _maskLayer.layer = null;
+      return;
+    }
+    final clipTop = _topClip.clamp(0.0, size.height);
+    final clipRect = Rect.fromLTRB(0.0, clipTop, size.width, size.height);
+    if (clipRect.isEmpty) {
+      layer = null;
+      _maskLayer.layer = null;
+      return;
+    }
+    if (!_enabled) {
+      _maskLayer.layer = null;
+      if (clipTop > 0.0) {
+        layer = context.pushClipRect(
+          needsCompositing,
+          offset,
+          clipRect,
+          super.paint,
+          oldLayer: layer is ClipRectLayer ? layer as ClipRectLayer : null,
+        );
+      } else {
+        layer = null;
+        context.paintChild(child!, offset);
+      }
       return;
     }
     if (_additive && !child!.needsCompositing) {
       layer = null;
-      final bounds = offset & size;
+      _maskLayer.layer = null;
+      final clipBounds = clipRect.shift(offset);
       final canvas = context.canvas;
       // Single offscreen layer combining Apple Music 7.0 PorterDuff.Mode.ADD
-      // (BlendMode.plus) with vertical dstIn edge feathering.
+      // (BlendMode.plus) with vertical dstIn edge feathering strictly below
+      // any top header exclusion zone.
       canvas.save();
-      canvas.clipRect(bounds);
-      canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.plus);
+      canvas.clipRect(clipBounds);
+      canvas.saveLayer(clipBounds, Paint()..blendMode = BlendMode.plus);
       context.paintChild(child!, offset);
       final maskPaint = Paint()
         ..blendMode = BlendMode.dstIn
         ..shader = _shaderCallback(Offset.zero & size);
       canvas.save();
       canvas.translate(offset.dx, offset.dy);
-      canvas.drawRect(Offset.zero & size, maskPaint);
+      canvas.drawRect(clipRect, maskPaint);
       canvas.restore();
       canvas.restore();
       canvas.restore();
       return;
     }
-    // Compositing-safe ShaderMaskLayer path (handles RepaintBoundary /
-    // ImageFiltered descendants, bright covers, and powerSaving mode).
-    final maskLayer = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
-    maskLayer
+    // Compositing-safe path: always clip strictly to [clipRect] around the
+    // ShaderMaskLayer so scrolled-off lyrics never bleed above the viewport or
+    // into [0, topClip] when SingleChildScrollView uses Clip.none.
+    final maskLayer = (_maskLayer.layer ??= ShaderMaskLayer())
       ..shader = _shaderCallback(Offset.zero & size)
       ..maskRect = offset & size
       ..blendMode = BlendMode.dstIn;
-    layer = maskLayer;
-    context.pushLayer(maskLayer, super.paint, offset);
+    layer = context.pushClipRect(
+      true,
+      offset,
+      clipRect,
+      (innerContext, innerOffset) {
+        innerContext.pushLayer(maskLayer, super.paint, innerOffset);
+      },
+      oldLayer: layer is ClipRectLayer ? layer as ClipRectLayer : null,
+    );
   }
 }

@@ -30,6 +30,11 @@ class KaraokeLineView extends StatefulWidget {
   final LyricLine line;
   final ValueListenable<Duration> position;
   final int leadMs;
+
+  /// Optional shared high-resolution playback clock (in track ms + leadMs)
+  /// owned by [LyricsView] so newly activated lines start in exact 0ms
+  /// lockstep with line scroll deadlines between periodic position ticks.
+  final int Function()? clockMs;
   final bool isPlaying;
   final bool isActive;
   final bool isBrowsing;
@@ -49,6 +54,7 @@ class KaraokeLineView extends StatefulWidget {
     required this.line,
     required this.position,
     this.leadMs = 0,
+    this.clockMs,
     required this.isPlaying,
     required this.isActive,
     this.isBrowsing = false,
@@ -112,7 +118,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
 
   // Smooth extrapolated clock for 60/120Hz karaoke sweep.
   int _anchorMs = 0;
-  Duration _sinceAnchor = Duration.zero;
+  int _sinceAnchorUs = 0;
+  int _leadHoldUs = 0;
   Duration _lastTickElapsed = Duration.zero;
   double _clockSec = 0;
 
@@ -123,7 +130,9 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   int get _rawPositionMs =>
       widget.position.value.inMilliseconds + widget.leadMs;
 
-  int get _nowMs => _anchorMs + _sinceAnchor.inMilliseconds;
+  int get _syncedPositionMs => widget.clockMs?.call() ?? _rawPositionMs;
+
+  int get _nowMs => _anchorMs + ((_sinceAnchorUs + _leadHoldUs) ~/ 1000);
 
   int get _effectiveEndMs {
     var end = widget.line.endTimeMs ?? widget.line.startTimeMs;
@@ -139,7 +148,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   @override
   void initState() {
     super.initState();
-    _anchorMs = _rawPositionMs;
+    _anchorMs = _syncedPositionMs;
     _isActivating = widget.isActive;
     final initScale = widget.isActive || widget.unsynced
         ? AppleMusicMotion.activeScale
@@ -181,21 +190,28 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     if (oldWidget.position != widget.position) {
       oldWidget.position.removeListener(_onPosition);
       widget.position.addListener(_onPosition);
-      _anchorMs = _rawPositionMs;
-      _sinceAnchor = Duration.zero;
+      _anchorMs = _syncedPositionMs;
+      _sinceAnchorUs = 0;
+      _leadHoldUs = 0;
     }
     if (oldWidget.line != widget.line) {
       _mainPhysics.reset();
       _bgPhysics.reset();
     }
     if (oldWidget.isPlaying != widget.isPlaying) {
-      _anchorMs = widget.isPlaying ? _rawPositionMs : _nowMs;
-      _sinceAnchor = Duration.zero;
+      _anchorMs = widget.isPlaying ? _syncedPositionMs : _nowMs;
+      _sinceAnchorUs = 0;
+      _leadHoldUs = 0;
     }
 
     final instant = _reduceMotion || _lineMotionOff;
     if (oldWidget.isActive != widget.isActive ||
         oldWidget.unsynced != widget.unsynced) {
+      if (widget.isActive && widget.isPlaying && widget.clockMs != null) {
+        _anchorMs = widget.clockMs!();
+        _sinceAnchorUs = 0;
+        _leadHoldUs = 0;
+      }
       final curScale = oldWidget.unsynced
           ? AppleMusicMotion.activeScale
           : _currentScale;
@@ -340,22 +356,31 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     if (widget.isPlaying) {
       final extrapolated = _nowMs;
       final drift = posMs - extrapolated;
-      // Avoid tiny backward jitter when periodic ~200ms position ticks arrive
-      // slightly behind smooth 120Hz frame extrapolation; snap on seek.
+      // Snap on seek (> 220ms). For small negative drift where frame
+      // extrapolation ran slightly ahead of audio, absorb the lead smoothly at
+      // 0.5x rate instead of ignoring it forever (which caused highlights to
+      // finish early) or visibly snapping backward.
       if (drift < -220 || drift > 220) {
         _anchorMs = posMs;
-        _sinceAnchor = Duration.zero;
+        _sinceAnchorUs = 0;
+        _leadHoldUs = 0;
         if (drift < -220) {
           _mainPhysics.snapToRest();
           _bgPhysics.snapToRest();
         }
-      } else if (drift > 0) {
+      } else if (drift >= 0) {
         _anchorMs = posMs;
-        _sinceAnchor = Duration.zero;
+        _sinceAnchorUs = 0;
+        _leadHoldUs = 0;
+      } else {
+        _anchorMs = posMs;
+        _sinceAnchorUs = 0;
+        _leadHoldUs = math.min(-drift * 1000, 120000);
       }
     } else {
       _anchorMs = posMs;
-      _sinceAnchor = Duration.zero;
+      _sinceAnchorUs = 0;
+      _leadHoldUs = 0;
     }
     _syncTicker();
     _paintEpoch.value++;
@@ -364,10 +389,14 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   void _onTick(Duration elapsed) {
     final delta = elapsed - _lastTickElapsed;
     _lastTickElapsed = elapsed;
-    final dtSec = delta.inMicroseconds / 1e6;
+    final deltaUs = delta.inMicroseconds;
+    final dtSec = deltaUs / 1e6;
     _clockSec += dtSec;
     if (widget.isPlaying) {
-      _sinceAnchor += delta;
+      _sinceAnchorUs += deltaUs;
+      if (_leadHoldUs > 0) {
+        _leadHoldUs = math.max(0, _leadHoldUs - (deltaUs >> 1));
+      }
     }
     _paintEpoch.value++;
     if (!_needsTicker) {

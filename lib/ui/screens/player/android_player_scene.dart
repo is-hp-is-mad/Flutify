@@ -389,15 +389,17 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             if (hasLyrics)
                               slot(
                                 PlayerSceneSlot.lyrics,
-                                ExcludeFocus(
-                                  excluding: !lyricsInteractive,
-                                  child: ExcludeSemantics(
+                                ClipRect(
+                                  child: ExcludeFocus(
                                     excluding: !lyricsInteractive,
-                                    child: IgnorePointer(
-                                      ignoring: !lyricsInteractive,
-                                      child: Opacity(
-                                        opacity: lyricsProgress,
-                                        child: widget.lyrics,
+                                    child: ExcludeSemantics(
+                                      excluding: !lyricsInteractive,
+                                      child: IgnorePointer(
+                                        ignoring: !lyricsInteractive,
+                                        child: Opacity(
+                                          opacity: lyricsProgress,
+                                          child: widget.lyrics,
+                                        ),
                                       ),
                                     ),
                                   ),
