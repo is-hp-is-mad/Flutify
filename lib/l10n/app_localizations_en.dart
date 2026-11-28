@@ -718,6 +718,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFromNetease => 'Lyrics from NetEase Music';
 
   @override
+  String get lyricsFromAmllTtml => 'Lyrics from AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => 'Lyrics from Spotify';
 
   @override
@@ -1226,6 +1229,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => 'Translations from QQ Music';
 
   @override
+  String get lyricsTranslationFromAmllTtml => 'Translations from AMLL TTML';
+
+  @override
   String get settingsLyricsSize => 'Lyrics size';
 
   @override
@@ -1260,6 +1266,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag the handle to reorder; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1270,6 +1279,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsSourceLrclib => 'LRCLIB';
+
+  @override
+  String get settingsLyricsSourceRoleAmllTtml =>
+      'Word-by-word lyrics, translation & pronunciation';
 
   @override
   String get settingsLyricsSourceRoleSpotify =>

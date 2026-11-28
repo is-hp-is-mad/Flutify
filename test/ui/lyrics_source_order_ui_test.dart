@@ -35,6 +35,7 @@ void main() {
   List<String> shownOrder(WidgetTester tester) {
     // 行内第一个 Text 是序号，第二个是来源名称，按纵向位置排序即当前显示顺序。
     final names = {
+      'AMLL TTML': LyricsSource.amllTtml,
       'Spotify': LyricsSource.spotify,
       'QQ 音乐': LyricsSource.qqMusic,
       '网易云音乐': LyricsSource.netease,
@@ -61,7 +62,13 @@ void main() {
     await settingsHost(tester);
     await tester.ensureVisible(find.byType(LyricsSourceOrderTile));
     await tester.pumpAndSettle();
-    expect(shownOrder(tester), ['Spotify', 'QQ 音乐', '网易云音乐', 'LRCLIB']);
+    expect(shownOrder(tester), [
+      'AMLL TTML',
+      'Spotify',
+      'QQ 音乐',
+      '网易云音乐',
+      'LRCLIB',
+    ]);
   });
 
   testWidgets('dragging a handle reorders sources and persists the order', (
@@ -72,9 +79,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final handles = find.byIcon(Icons.drag_handle_rounded);
-    expect(handles, findsNWidgets(4));
+    expect(handles, findsNWidgets(5));
     // 把最后一项（LRCLIB）拖到最前面
     final gesture = await tester.startGesture(tester.getCenter(handles.last));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, -80));
     await tester.pump(const Duration(milliseconds: 50));
     await gesture.moveBy(const Offset(0, -80));
     await tester.pump(const Duration(milliseconds: 50));
@@ -87,11 +96,18 @@ void main() {
 
     expect(prefs.prefs.lyricsSourceOrder, [
       LyricsSource.lrclib,
+      LyricsSource.amllTtml,
       LyricsSource.spotify,
       LyricsSource.qqMusic,
       LyricsSource.netease,
     ]);
-    expect(shownOrder(tester), ['LRCLIB', 'Spotify', 'QQ 音乐', '网易云音乐']);
+    expect(shownOrder(tester), [
+      'LRCLIB',
+      'AMLL TTML',
+      'Spotify',
+      'QQ 音乐',
+      '网易云音乐',
+    ]);
 
     final restored = PreferencesProvider((await StorageService.init()).preferences);
     addTearDown(restored.dispose);

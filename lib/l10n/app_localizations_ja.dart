@@ -683,6 +683,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsFromNetease => '歌詞の提供：NetEase Music';
 
   @override
+  String get lyricsFromAmllTtml => '歌詞の提供：AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌詞の提供：Spotify';
 
   @override
@@ -1173,6 +1176,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => '訳詞提供：QQ Music';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '訳詞提供：AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌詞の文字サイズ';
 
   @override
@@ -1206,6 +1212,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '右側のハンドルをドラッグして順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1216,6 +1225,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsLyricsSourceLrclib => 'LRCLIB';
+
+  @override
+  String get settingsLyricsSourceRoleAmllTtml => 'ワード同期歌詞・訳詞・発音';
 
   @override
   String get settingsLyricsSourceRoleSpotify => '原文、内蔵の訳詞';

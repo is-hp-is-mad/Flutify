@@ -6,6 +6,38 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `map_alignment`, `map_line`, `map_rich_lyrics`, `map_word`
+
+/// 解析 Apple Music / `amll-ttml-db` TTML 富歌词。
+RichLyricsDto parseTtmlLyrics({required String xml}) =>
+    RustLib.instance.api.crateApiLyricsParseTtmlLyrics(xml: xml);
+
+/// 解密并解析 QQ 音乐 QRC 富歌词（以及可选的 `trans` 译文与 `roma` 逐词罗马音）。
+RichLyricsDto decryptAndParseQrc({
+  required String lyricHex,
+  String? transHexOrText,
+  String? romaHexOrText,
+}) => RustLib.instance.api.crateApiLyricsDecryptAndParseQrc(
+  lyricHex: lyricHex,
+  transHexOrText: transHexOrText,
+  romaHexOrText: romaHexOrText,
+);
+
+/// 解析网易云 YRC 逐字歌词，并可选对齐 `translation_lrc`（`ytlrc`/`tlyric`）与 `roma_lrc`（`yromalrc`/`romalrc`）。
+RichLyricsDto parseYrcLyrics({
+  required String yrcText,
+  String? translationLrc,
+  String? romaLrc,
+}) => RustLib.instance.api.crateApiLyricsParseYrcLyrics(
+  yrcText: yrcText,
+  translationLrc: translationLrc,
+  romaLrc: romaLrc,
+);
+
+/// 解析增强型 LRC（支持行内 `<mm:ss.xx>` 逐词标签，无词标签时退化为 `LINE_SYNCED`）。
+RichLyricsDto parseEnhancedLrc({required String lrcText}) =>
+    RustLib.instance.api.crateApiLyricsParseEnhancedLrc(lrcText: lrcText);
+
 /// 解析 LRC 文本，语义与 Dart 版 `LrcParser.parse` 一致。
 List<LrcLine> parseLrc({required String lrc}) =>
     RustLib.instance.api.crateApiLyricsParseLrc(lrc: lrc);
@@ -114,4 +146,139 @@ class LrcLine {
           runtimeType == other.runtimeType &&
           startTimeMs == other.startTimeMs &&
           words == other.words;
+}
+
+/// 对唱声部对齐方式 DTO（对应 Dart `LyricAlignment`）。
+enum RichLyricAlignmentDto { start, end, full }
+
+/// 单行富同步歌词 DTO（含区间终点、逐词时间片、伴唱、译文、发音与对唱声部）。
+class RichLyricLineDto {
+  final PlatformInt64 startTimeMs;
+  final PlatformInt64? endTimeMs;
+  final String words;
+  final String translation;
+  final String pronunciation;
+  final List<RichLyricWordDto> wordTimings;
+  final List<RichLyricWordDto> backgroundWords;
+  final String backgroundText;
+  final String backgroundTranslation;
+  final String backgroundPronunciation;
+  final String? agentId;
+  final RichLyricAlignmentDto alignment;
+
+  const RichLyricLineDto({
+    required this.startTimeMs,
+    this.endTimeMs,
+    required this.words,
+    required this.translation,
+    required this.pronunciation,
+    required this.wordTimings,
+    required this.backgroundWords,
+    required this.backgroundText,
+    required this.backgroundTranslation,
+    required this.backgroundPronunciation,
+    this.agentId,
+    required this.alignment,
+  });
+
+  @override
+  int get hashCode =>
+      startTimeMs.hashCode ^
+      endTimeMs.hashCode ^
+      words.hashCode ^
+      translation.hashCode ^
+      pronunciation.hashCode ^
+      wordTimings.hashCode ^
+      backgroundWords.hashCode ^
+      backgroundText.hashCode ^
+      backgroundTranslation.hashCode ^
+      backgroundPronunciation.hashCode ^
+      agentId.hashCode ^
+      alignment.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RichLyricLineDto &&
+          runtimeType == other.runtimeType &&
+          startTimeMs == other.startTimeMs &&
+          endTimeMs == other.endTimeMs &&
+          words == other.words &&
+          translation == other.translation &&
+          pronunciation == other.pronunciation &&
+          wordTimings == other.wordTimings &&
+          backgroundWords == other.backgroundWords &&
+          backgroundText == other.backgroundText &&
+          backgroundTranslation == other.backgroundTranslation &&
+          backgroundPronunciation == other.backgroundPronunciation &&
+          agentId == other.agentId &&
+          alignment == other.alignment;
+}
+
+/// 单个逐字/逐音节时间片 DTO。
+class RichLyricWordDto {
+  final PlatformInt64 startTimeMs;
+  final PlatformInt64 endTimeMs;
+  final String text;
+  final String pronunciation;
+  final bool isWhitespace;
+
+  const RichLyricWordDto({
+    required this.startTimeMs,
+    required this.endTimeMs,
+    required this.text,
+    required this.pronunciation,
+    required this.isWhitespace,
+  });
+
+  @override
+  int get hashCode =>
+      startTimeMs.hashCode ^
+      endTimeMs.hashCode ^
+      text.hashCode ^
+      pronunciation.hashCode ^
+      isWhitespace.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RichLyricWordDto &&
+          runtimeType == other.runtimeType &&
+          startTimeMs == other.startTimeMs &&
+          endTimeMs == other.endTimeMs &&
+          text == other.text &&
+          pronunciation == other.pronunciation &&
+          isWhitespace == other.isWhitespace;
+}
+
+/// 整首富同步歌词解析 DTO。
+class RichLyricsDto {
+  final String syncType;
+  final String language;
+  final List<RichLyricLineDto> lines;
+  final List<String> songwriters;
+
+  const RichLyricsDto({
+    required this.syncType,
+    required this.language,
+    required this.lines,
+    required this.songwriters,
+  });
+
+  @override
+  int get hashCode =>
+      syncType.hashCode ^
+      language.hashCode ^
+      lines.hashCode ^
+      songwriters.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RichLyricsDto &&
+          runtimeType == other.runtimeType &&
+          syncType == other.syncType &&
+          language == other.language &&
+          lines == other.lines &&
+          songwriters == other.songwriters;
 }

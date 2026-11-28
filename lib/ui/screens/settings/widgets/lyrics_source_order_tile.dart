@@ -23,6 +23,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
   static String _name(BuildContext context, LyricsSource source) {
     final l10n = context.l10n;
     return switch (source) {
+      LyricsSource.amllTtml => l10n.settingsLyricsSourceAmllTtml,
       LyricsSource.spotify => l10n.settingsLyricsSourceSpotify,
       LyricsSource.qqMusic => l10n.settingsLyricsSourceQqMusic,
       LyricsSource.netease => l10n.settingsLyricsSourceNetease,
@@ -33,9 +34,11 @@ class LyricsSourceOrderTile extends StatelessWidget {
   static String _role(BuildContext context, LyricsSource source) {
     final l10n = context.l10n;
     return switch (source) {
+      LyricsSource.amllTtml => l10n.settingsLyricsSourceRoleAmllTtml,
       LyricsSource.spotify => l10n.settingsLyricsSourceRoleSpotify,
       LyricsSource.lrclib => l10n.settingsLyricsSourceRoleLrclib,
-      _ => l10n.settingsLyricsSourceRoleCommunity,
+      LyricsSource.qqMusic ||
+      LyricsSource.netease => l10n.settingsLyricsSourceRoleCommunity,
     };
   }
 

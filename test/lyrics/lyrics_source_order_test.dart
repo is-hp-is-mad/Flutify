@@ -34,6 +34,7 @@ const lrclibSynced = SpotifyLyrics(
 
 const lrclibFirst = [
   LyricsSource.lrclib,
+  LyricsSource.amllTtml,
   LyricsSource.spotify,
   LyricsSource.qqMusic,
   LyricsSource.netease,
@@ -122,6 +123,7 @@ void main() {
           LyricsSource.lrclib,
           LyricsSource.netease,
           LyricsSource.spotify,
+          LyricsSource.amllTtml,
           LyricsSource.qqMusic,
         ],
       );
@@ -169,6 +171,7 @@ void main() {
       );
       expect(prefs.lyricsSourceOrder, [
         LyricsSource.lrclib,
+        LyricsSource.amllTtml,
         LyricsSource.spotify,
         LyricsSource.qqMusic,
         LyricsSource.netease,

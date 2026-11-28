@@ -690,6 +690,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsFromNetease => '歌词来自网易云音乐';
 
   @override
+  String get lyricsFromAmllTtml => '歌词来自 AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌词来自 Spotify';
 
   @override
@@ -1173,6 +1176,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => '译词来自 QQ 音乐';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '译词来自 AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌词字号';
 
   @override
@@ -1206,6 +1212,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '拖动右侧手柄调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1216,6 +1225,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLyricsSourceLrclib => 'LRCLIB';
+
+  @override
+  String get settingsLyricsSourceRoleAmllTtml => '逐字歌词、译文与发音';
 
   @override
   String get settingsLyricsSourceRoleSpotify => '原文，自带译文';
@@ -3380,6 +3392,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsFromNetease => '歌詞來自網易雲音樂';
 
   @override
+  String get lyricsFromAmllTtml => '歌詞來自 AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌詞來自 Spotify';
 
   @override
@@ -3863,6 +3878,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsTranslationFromQqMusic => '譯詞來自 QQ 音樂';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '譯詞來自 AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌詞字號';
 
   @override
@@ -3896,6 +3914,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '拖曳右側把手調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -3906,6 +3927,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsLyricsSourceLrclib => 'LRCLIB';
+
+  @override
+  String get settingsLyricsSourceRoleAmllTtml => '逐字歌詞、譯文與發音';
 
   @override
   String get settingsLyricsSourceRoleSpotify => '原文，內建譯文';

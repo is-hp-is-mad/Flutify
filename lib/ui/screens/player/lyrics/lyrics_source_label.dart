@@ -32,6 +32,7 @@ class LyricsSourceLabel extends StatelessWidget {
       LyricsProvider.lrclib => l10n.lyricsFromLrclib,
       LyricsProvider.qqMusic => l10n.lyricsFromQqMusic,
       LyricsProvider.netease => l10n.lyricsFromNetease,
+      LyricsProvider.amllTtml => l10n.lyricsFromAmllTtml,
       _ => null,
     };
   }
@@ -45,6 +46,7 @@ class LyricsSourceLabel extends StatelessWidget {
     return switch (provider) {
       LyricsProvider.qqMusic => l10n.lyricsTranslationFromQqMusic,
       LyricsProvider.netease => l10n.lyricsTranslationFromNetease,
+      LyricsProvider.amllTtml => l10n.lyricsTranslationFromAmllTtml,
       LyricsProvider.spotify => l10n.lyricsFromSpotify,
       _ => null,
     };

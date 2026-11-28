@@ -1331,6 +1331,12 @@ abstract class AppLocalizations {
   /// **'歌词来自网易云音乐'**
   String get lyricsFromNetease;
 
+  /// No description provided for @lyricsFromAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词来自 AMLL TTML'**
+  String get lyricsFromAmllTtml;
+
   /// No description provided for @lyricsFromSpotify.
   ///
   /// In zh, this message translates to:
@@ -2231,6 +2237,12 @@ abstract class AppLocalizations {
   /// **'译词来自 QQ 音乐'**
   String get lyricsTranslationFromQqMusic;
 
+  /// No description provided for @lyricsTranslationFromAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'译词来自 AMLL TTML'**
+  String get lyricsTranslationFromAmllTtml;
+
   /// No description provided for @settingsLyricsSize.
   ///
   /// In zh, this message translates to:
@@ -2291,6 +2303,12 @@ abstract class AppLocalizations {
   /// **'拖动右侧手柄调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。'**
   String get settingsLyricsSourceOrderSubtitle;
 
+  /// No description provided for @settingsLyricsSourceAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'AMLL TTML'**
+  String get settingsLyricsSourceAmllTtml;
+
   /// No description provided for @settingsLyricsSourceSpotify.
   ///
   /// In zh, this message translates to:
@@ -2314,6 +2332,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'LRCLIB'**
   String get settingsLyricsSourceLrclib;
+
+  /// No description provided for @settingsLyricsSourceRoleAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐字歌词、译文与发音'**
+  String get settingsLyricsSourceRoleAmllTtml;
 
   /// No description provided for @settingsLyricsSourceRoleSpotify.
   ///

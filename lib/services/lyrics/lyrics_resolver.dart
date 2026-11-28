@@ -209,7 +209,11 @@ class LyricsResolver {
       } else {
         // QQ 音乐 / 网易云也自带原文与译文，同样受「补全歌词」控制
         if (!_fallbackEnabled()) continue;
-        final source = id == LyricsSource.qqMusic ? qqTranslation : translation;
+        final source = switch (id) {
+          LyricsSource.qqMusic => qqTranslation,
+          LyricsSource.netease => translation,
+          _ => null,
+        };
         if (source is! OriginalLyricsSource) continue;
         try {
           final found = await (source as OriginalLyricsSource).findLyrics(query);
@@ -291,14 +295,10 @@ class LyricsResolver {
         provider: lyrics.provider,
         translationProvider: selected.provider,
         alternatives: lyrics.alternatives,
+        songwriters: lyrics.songwriters,
         lines: [
           for (final (i, l) in lines.indexed)
-            LyricLine(
-              startTimeMs: l.startTimeMs,
-              words: l.words,
-              translation: selected.lines[i],
-              syllables: l.syllables,
-            ),
+            l.copyWith(translation: selected.lines[i]),
         ],
       ),
       cacheable: cacheable,
