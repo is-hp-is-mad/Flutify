@@ -58,6 +58,7 @@ class LyricsTranslationController extends ChangeNotifier {
   String _target = '';
   String _trackKey = '';
   String _settingsKey = '';
+  String _translationSettingsKey = '';
   int _revision = 0;
   bool _disposed = false;
   bool _cancelled = false;
@@ -67,6 +68,7 @@ class LyricsTranslationController extends ChangeNotifier {
   LyricsTranslation? _translation;
 
   bool _autoPronunciation = false;
+  bool? _manualAutoPronunciation;
   bool _showPronunciation = false;
   bool _pronunciationUserOverride = false;
 
@@ -96,6 +98,7 @@ class LyricsTranslationController extends ChangeNotifier {
   /// 是否在加载到带发音轨的歌词时自动开启发音显示。
   bool get autoPronunciation => _autoPronunciation;
   set autoPronunciation(bool value) {
+    _manualAutoPronunciation = value;
     if (_autoPronunciation == value) return;
     _autoPronunciation = value;
     if (!_pronunciationUserOverride && pronunciationAvailable) {
@@ -207,11 +210,16 @@ class LyricsTranslationController extends ChangeNotifier {
     final trackKey = query == null
         ? ''
         : '${query.trackId}|${query.title}|${query.artist}';
-    final effectiveAutoPron = autoPronunciation ?? _autoPronunciation;
-    final settingsKey =
+    final effectiveAutoPron =
+        autoPronunciation ??
+        _manualAutoPronunciation ??
+        prefs.lyricsAutoPronunciation;
+    final translationSettingsKey =
         '${prefs.lyricsAutoTranslate}|${prefs.lyricsExcludeInterfaceLanguage}|'
         '${prefs.lyricsExcludedLanguages.join(',')}|${prefs.lyricsFallback}|${prefs.lyricsBilingual}|'
-        '${prefs.lyricsSourceOrder.map((s) => s.name).join(',')}|$effectiveAutoPron';
+        '${prefs.lyricsSourceOrder.map((s) => s.name).join(',')}';
+    final settingsKey =
+        '$translationSettingsKey|${prefs.lyricsAutoPronunciation}|$effectiveAutoPron';
     if (identical(lyrics, _lyrics) &&
         target == _target &&
         trackKey == _trackKey &&
@@ -219,19 +227,24 @@ class LyricsTranslationController extends ChangeNotifier {
       return;
     }
     final changedSong = trackKey != _trackKey;
+    final autoPronChanged = effectiveAutoPron != _autoPronunciation;
     final changedContent =
         changedSong ||
         !identical(lyrics, _lyrics) ||
         target != _target ||
-        settingsKey != _settingsKey;
+        translationSettingsKey != _translationSettingsKey;
     _lyrics = lyrics;
     _query = query;
     _target = target;
     _trackKey = trackKey;
     _settingsKey = settingsKey;
+    _translationSettingsKey = translationSettingsKey;
     _autoPronunciation = effectiveAutoPron;
     if (changedSong) {
       _cancelled = false;
+      _pronunciationUserOverride = false;
+    } else if (autoPronChanged) {
+      // 用户在设置页明确切换「自动显示发音」时立即响应，随后本曲手动关闭仍优先。
       _pronunciationUserOverride = false;
     }
     if (!_pronunciationUserOverride) {
@@ -245,7 +258,12 @@ class LyricsTranslationController extends ChangeNotifier {
       _translation = null;
     }
     notifyListeners();
-    if (lyrics == null || _cancelled || !prefs.lyricsAutoTranslate) return;
+    if (!changedContent ||
+        lyrics == null ||
+        _cancelled ||
+        !prefs.lyricsAutoTranslate) {
+      return;
+    }
     final source = LyricsLanguage.of(
       lyrics.language,
       lyrics.lines.map((l) => l.words).join('\n'),

@@ -31,33 +31,41 @@ class LyricsTranslationScope extends StatelessWidget {
 ({String translation, String pronunciation, String menuTooltip}) _auxLabels(
   BuildContext context,
 ) {
-  final locale = Localizations.localeOf(context);
-  final lang = locale.languageCode.toLowerCase();
-  final script = locale.scriptCode?.toLowerCase();
-  final country = locale.countryCode?.toUpperCase();
+  final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+  final locale = Localizations.maybeLocaleOf(context);
+  final lang = (locale?.languageCode ?? 'en').toLowerCase();
+  final script = locale?.scriptCode?.toLowerCase();
+  final country = locale?.countryCode?.toUpperCase();
+  final ({String translation, String pronunciation, String menuTooltip})
+  fallback;
   if (lang == 'zh') {
     final trad =
         script == 'hant' ||
         country == 'TW' ||
         country == 'HK' ||
         country == 'MO';
-    return (
+    fallback = (
       translation: trad ? '譯文' : '译文',
       pronunciation: trad ? '發音' : '发音',
       menuTooltip: trad ? '譯文與發音' : '译文与发音',
     );
-  }
-  if (lang == 'ja') {
-    return (
+  } else if (lang == 'ja') {
+    fallback = (
       translation: '翻訳',
       pronunciation: '発音',
       menuTooltip: '翻訳と発音',
     );
+  } else {
+    fallback = (
+      translation: 'Translation',
+      pronunciation: 'Pronunciation',
+      menuTooltip: 'Translation & Pronunciation',
+    );
   }
   return (
-    translation: 'Translation',
-    pronunciation: 'Pronunciation',
-    menuTooltip: 'Translation & Pronunciation',
+    translation: l10n?.lyricsShowTranslation ?? fallback.translation,
+    pronunciation: l10n?.lyricsShowPronunciation ?? fallback.pronunciation,
+    menuTooltip: fallback.menuTooltip,
   );
 }
 

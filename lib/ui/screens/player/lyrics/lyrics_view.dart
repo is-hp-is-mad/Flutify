@@ -189,6 +189,7 @@ class _LyricsViewState extends State<LyricsView>
   bool get _isSyllableMode =>
       widget.appleMusicStyle &&
       widget.karaokeEnabled &&
+      _style.lyricsKaraoke &&
       (_lyrics?.isSyllableSynced ?? false);
 
   GlobalKey? _rowKey(int rowId) {
@@ -1040,7 +1041,8 @@ class _LyricsViewState extends State<LyricsView>
     if (style.lyricsScale != _style.lyricsScale ||
         style.lyricsAlign != _style.lyricsAlign ||
         style.lyricsFocusPosition != _style.lyricsFocusPosition ||
-        style.lyricsBilingual != _style.lyricsBilingual) {
+        style.lyricsBilingual != _style.lyricsBilingual ||
+        style.lyricsKaraoke != _style.lyricsKaraoke) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _scrollToActive(animate: false),
       );
@@ -1066,7 +1068,13 @@ class _LyricsViewState extends State<LyricsView>
       (s) => s.lyricsGeneration,
     );
     if (generation != _generation) {
-      _lyrics = null;
+      // 渐进升级命中缓存时保留当前歌词直至 post-frame 平滑切换，避免闪现加载骨架。
+      final upgraded = context.read<SpotifyProvider>().cachedLyrics(
+        widget.track.id,
+      );
+      if (upgraded == null) {
+        _lyrics = null;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(_load);
       });
@@ -1367,6 +1375,7 @@ class _LyricsViewState extends State<LyricsView>
     final useKaraoke =
         widget.appleMusicStyle &&
         widget.karaokeEnabled &&
+        _style.lyricsKaraoke &&
         _isSynced &&
         line.hasWordTimings;
 
