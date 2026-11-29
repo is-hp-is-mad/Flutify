@@ -694,6 +694,9 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
         // Android（Impeller）：切换歌词 / 队列、卡片收放、上面盖着菜单等弹出层时，
         // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
         paused: _android && (_motion.isAnimating || !(ModalRoute.isCurrentOf(context) ?? true)),
+        // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
+        // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
+        minCaptureInterval: _android ? const Duration(milliseconds: 42) : Duration.zero,
         child: foreground,
       );
     }

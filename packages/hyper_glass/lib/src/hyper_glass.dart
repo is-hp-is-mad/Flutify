@@ -36,6 +36,7 @@ class HyperGlassScene extends StatefulWidget {
     this.animate = true,
     this.paused = false,
     this.captureScale = 1,
+    this.minCaptureInterval = Duration.zero,
   });
 
   final Widget background;
@@ -59,6 +60,26 @@ class HyperGlassScene extends StatefulWidget {
   /// captures 1/16 of the pixels per frame for the same look. Only filters drawn on the Skia fused glass
   /// path can honour it; anything else captures at full resolution.
   final double captureScale;
+
+  /// Shortest time between two backdrop captures while [animate] (Flutify).
+  ///
+  /// Every capture throws away and re-derives each glass filter's textures; on Impeller that is a chain of
+  /// full-resolution offscreen passes per filter, at the display's refresh rate (up to 120 Hz). A background
+  /// that itself only changes at, say, 24 fps gains nothing from that. With a non-zero interval the scene
+  /// captures at most that often and no longer drives a frame every vsync with its own ticker; a change to
+  /// [paused] and the first capture still happen at once.
+  final Duration minCaptureInterval;
+
+  /// How long the next capture has to wait for [minCaptureInterval].
+  @visibleForTesting
+  static Duration captureDelay({
+    required Duration interval,
+    required Duration? sinceLastCapture,
+    required bool paused,
+  }) {
+    if (paused || sinceLastCapture == null || sinceLastCapture >= interval) return Duration.zero;
+    return interval - sinceLastCapture;
+  }
 
   /// Whether [context] is inside a [HyperGlassScene] (where [HyperGlass] / [HyperBlendBlur] can be used).
   static bool isIn(BuildContext context) => context.getInheritedWidgetOfExactType<_SceneScope>() != null;
@@ -102,10 +123,17 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       _scheduleSnapshot();
     }
     _ticker = createTicker((_) => _scheduleSnapshot());
-    if (_ticking) _ticker!.start();
+    if (_ticking && _everyFrame) _ticker!.start();
   }
 
   bool get _ticking => widget.animate && !widget.paused;
+
+  /// Whether captures follow every frame (the ticker) rather than [HyperGlassScene.minCaptureInterval].
+  bool get _everyFrame => widget.minCaptureInterval <= Duration.zero;
+
+  /// Time since the last capture started; null before the first.
+  Stopwatch? _sinceCapture;
+  Timer? _throttle;
 
   /// While [HyperGlassScene.paused]: whether the one full-size capture has landed.
   bool _frozen = false;
@@ -132,8 +160,8 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void didUpdateWidget(HyperGlassScene old) {
     super.didUpdateWidget(old);
-    if (_ticking && !_ticker!.isActive) _ticker!.start();
-    if (!_ticking && _ticker!.isActive) _ticker!.stop();
+    if (_ticking && _everyFrame && !_ticker!.isActive) _ticker!.start();
+    if (!(_ticking && _everyFrame) && _ticker!.isActive) _ticker!.stop();
     if (!widget.paused) _frozen = false;
     _scheduleSnapshot();
   }
@@ -169,6 +197,23 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (widget.paused && _frozen) return;
     _dirty = true;
     if (_pending) return;
+    if (_throttle != null) {
+      if (!widget.paused) return;
+      _throttle!.cancel(); // pausing captures the whole background at once
+      _throttle = null;
+    }
+    final wait = HyperGlassScene.captureDelay(
+      interval: widget.minCaptureInterval,
+      sinceLastCapture: _backdrop == null ? null : _sinceCapture?.elapsed,
+      paused: widget.paused,
+    );
+    if (wait > Duration.zero) {
+      _throttle = Timer(wait, () {
+        _throttle = null;
+        if (mounted) _scheduleSnapshot();
+      });
+      return;
+    }
     _pending = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pending = false;
@@ -235,6 +280,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       return;
     }
     _backdrop = layer.toImageSync(region, pixelRatio: _viewDpr * scale);
+    _sinceCapture = Stopwatch()..start();
     _region = region;
     _dpr = _viewDpr;
     _scale = scale;
@@ -271,6 +317,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     }
     _dirty = false;
     _inFlight = true;
+    _sinceCapture = Stopwatch()..start();
     final full = widget.paused;
     layer
         .toImage(snapped, pixelRatio: dpr * scale)
@@ -363,6 +410,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void dispose() {
     _releaseFirstFrame();
+    _throttle?.cancel();
     _ticker?.dispose();
     _clearRefract();
     _backdrop?.dispose();
