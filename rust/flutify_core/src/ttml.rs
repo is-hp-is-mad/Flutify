@@ -426,15 +426,13 @@ fn parse_bg_span(bg_node: Node<'_, '_>) -> (String, Vec<RichLyricWord>, String, 
                     bg_translation = strip_outer_parens(&normalize_xml_text(&raw));
                 }
             }
-            Some("x-roman") => {
-                if bg_pronunciation.is_empty() {
-                    let mut toks = Vec::new();
-                    collect_span_tokens(child, &[], &mut toks);
-                    let (txt, mut words) = finalize_tokens(toks);
-                    strip_outer_parens_from_words(&mut words);
-                    bg_pronunciation = strip_outer_parens(&txt);
-                    bg_pron_words = words;
-                }
+            Some("x-roman") if bg_pronunciation.is_empty() => {
+                let mut toks = Vec::new();
+                collect_span_tokens(child, &[], &mut toks);
+                let (txt, mut words) = finalize_tokens(toks);
+                strip_outer_parens_from_words(&mut words);
+                bg_pronunciation = strip_outer_parens(&txt);
+                bg_pron_words = words;
             }
             _ => {}
         }
@@ -679,7 +677,7 @@ fn resolve_duet_alignments(
             line.alignment = RichLyricAlignment::Full;
         }
     } else {
-        for (line, (_, align)) in lines.iter_mut().zip(resolved.into_iter()) {
+        for (line, (_, align)) in lines.iter_mut().zip(resolved) {
             line.alignment = align;
         }
     }
@@ -806,14 +804,12 @@ pub fn parse_ttml(xml: &str) -> Result<RichLyrics, String> {
                         }
                     }
                 }
-                Some("x-roman") => {
-                    if pronunciation.is_empty() {
-                        let mut toks = Vec::new();
-                        collect_span_tokens(child, &[], &mut toks);
-                        let (txt, words) = finalize_tokens(toks);
-                        pronunciation = txt;
-                        inline_pron_words = words;
-                    }
+                Some("x-roman") if pronunciation.is_empty() => {
+                    let mut toks = Vec::new();
+                    collect_span_tokens(child, &[], &mut toks);
+                    let (txt, words) = finalize_tokens(toks);
+                    pronunciation = txt;
+                    inline_pron_words = words;
                 }
                 _ => {}
             }

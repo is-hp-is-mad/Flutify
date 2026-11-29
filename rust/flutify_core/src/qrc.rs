@@ -292,7 +292,7 @@ fn decode_hex_strict(hex: &str) -> Result<Vec<u8>, String> {
         return Err("qrc: odd hex length".to_string());
     }
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
+    for pair in bytes.as_chunks::<2>().0 {
         let hi = hex_nibble(pair[0]).ok_or_else(|| "qrc: invalid hex character".to_string())?;
         let lo = hex_nibble(pair[1]).ok_or_else(|| "qrc: invalid hex character".to_string())?;
         out.push((hi << 4) | lo);
@@ -310,10 +310,8 @@ pub fn decrypt_qrc_bytes(encrypted: &[u8]) -> Result<String, String> {
     }
     let schedules = triple_des_schedules(QRC_3DES_KEY, true);
     let mut decrypted = Vec::with_capacity(encrypted.len());
-    for chunk in encrypted.chunks_exact(8) {
-        let mut block = [0u8; 8];
-        block.copy_from_slice(chunk);
-        decrypted.extend_from_slice(&triple_des_crypt_block(&block, &schedules));
+    for block in encrypted.as_chunks::<8>().0 {
+        decrypted.extend_from_slice(&triple_des_crypt_block(block, &schedules));
     }
 
     let decoder = ZlibDecoder::new(decrypted.as_slice());
@@ -812,10 +810,8 @@ mod tests {
         }
         let schedules = triple_des_schedules(QRC_3DES_KEY, false);
         let mut out = String::with_capacity(compressed.len() * 2);
-        for chunk in compressed.chunks_exact(8) {
-            let mut block = [0u8; 8];
-            block.copy_from_slice(chunk);
-            let enc = triple_des_crypt_block(&block, &schedules);
+        for block in compressed.as_chunks::<8>().0 {
+            let enc = triple_des_crypt_block(block, &schedules);
             for byte in enc {
                 out.push_str(&format!("{byte:02X}"));
             }

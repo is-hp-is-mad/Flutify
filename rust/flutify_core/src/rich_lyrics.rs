@@ -248,7 +248,7 @@ pub fn align_word_pronunciations(target_words: &mut [RichLyricWord], pron_words:
         }
     }
 
-    for (tw, parts) in target_words.iter_mut().zip(buckets.into_iter()) {
+    for (tw, parts) in target_words.iter_mut().zip(buckets) {
         if !parts.is_empty() {
             tw.pronunciation = parts.join(" ");
         }
