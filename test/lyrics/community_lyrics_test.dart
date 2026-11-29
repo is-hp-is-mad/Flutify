@@ -138,4 +138,17 @@ void main() {
       expect(qq.originalCalls, 0);
     });
   });
+
+  test('English production credits with "by" are recognised', () {
+    for (final line in [
+      'Lyrics by：Ed Sheeran/Steve Mac',
+      'Composed by：Ed Sheeran',
+      'Produced by: Steve Mac',
+      'Mix：Naoki Itai',
+      '編曲：Ayase',
+    ]) {
+      expect(CommunityLyrics.isCreditLine(line), isTrue, reason: line);
+    }
+    expect(CommunityLyrics.isCreditLine('Lyrics of my heart'), isFalse);
+  });
 }

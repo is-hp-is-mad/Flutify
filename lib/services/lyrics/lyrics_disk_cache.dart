@@ -49,6 +49,25 @@ class LyricsDiskCache {
     } catch (_) {}
   });
 
+  /// 按键批量淘汰过期缓存文件（不递增 [generation]，避免打断其他曲目的并发写入）。
+  Future<int> evictKeys(Iterable<String> keys) =>
+      lock.run(() => evictKeysUnlocked(keys));
+
+  /// 调用方已持有同一 [lock] 时的内部淘汰入口，避免在非可重入 [CacheLock] 上嵌套死锁。
+  Future<int> evictKeysUnlocked(Iterable<String> keys) async {
+    var deleted = 0;
+    for (final key in keys) {
+      try {
+        final file = _file(key);
+        if (await file.exists()) {
+          await file.delete();
+          deleted++;
+        }
+      } catch (_) {}
+    }
+    return deleted;
+  }
+
   /// 已缓存的歌词份数。
   Future<int> count() async {
     try {

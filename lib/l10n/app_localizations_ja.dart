@@ -687,6 +687,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsFromNetease => '歌詞の提供：NetEase Music';
 
   @override
+  String get lyricsFromAmllTtml => '歌詞の提供：AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌詞の提供：Spotify';
 
   @override
@@ -1177,6 +1180,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => '訳詞提供：QQ Music';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '訳詞提供：AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌詞の文字サイズ';
 
   @override
@@ -1210,6 +1216,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '右側のハンドルをドラッグして順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1222,13 +1231,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsLyricsSourceLrclib => 'LRCLIB';
 
   @override
+  String get settingsLyricsSourceRoleAmllTtml => 'ワード同期歌詞・訳詞・発音';
+
+  @override
   String get settingsLyricsSourceRoleSpotify => '原文、内蔵の訳詞';
 
   @override
   String get settingsLyricsSourceRoleLrclib => '原文と訳詞';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文と中国語訳詞';
+  String get settingsLyricsSourceRoleCommunity => '単語同期歌詞・中国語訳詞・発音';
 
   @override
   String get settingsLyricsSourceDisabled => '「見つからない歌詞を補完」でオフ';
@@ -2733,4 +2745,80 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get creditsFailed => 'クレジットを読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get lyricsShowTranslation => '翻訳';
+
+  @override
+  String get lyricsShowPronunciation => '発音';
+
+  @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐語・逐句リッチ歌詞';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '必要に応じて単語ごとのスイープ演出、スプリング浮上、デュエット配置、コーラス、マルチソースリッチ歌詞を有効にします。オフ時はクラシック歌詞を使用します';
+
+  @override
+  String get lyricsKaraokeTitle => '単語ごとのカラオケとリッチモーション';
+
+  @override
+  String get lyricsKaraokeSubtitle =>
+      '単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します';
+
+  @override
+  String get lyricsPreferRichTitle => '単語同期リッチ歌詞を優先';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '最初のソースが行同期歌詞のみの場合、AMLL・QQ Music・NetEase・LRCLIB から単語同期歌詞を探してシームレスにアップグレードします';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '発音・ローマ字を自動表示';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      'ローマ字やピンインなどの発音トラックがある場合に自動表示し、不足時は QQ Music や NetEase から補完します';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML ミラー URL';
+
+  @override
+  String get lyricsAmllMirrorHint => '既定のソース（AMLL 公式ミラー）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '空欄の場合は AMLL 作者提供のミラーを使用し、失敗時は GitHub に切り替えます。他のミラーのプレフィックスや trackId プレースホルダー付きのテンプレート URL も設定できます';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      '有効な http:// または https:// の URL を入力するか、空欄にして既定に戻してください';
+
+  @override
+  String get lyricsAmllMirrorReset => '既定に戻す';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌詞スマートキャッシュの保持期間';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle =>
+      'すべての曲の歌詞を自動でキャッシュし、この期間再生されない曲は自動削除します';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '曲ごとに歌詞をキャッシュし未再生の曲を自動削除 · $count曲キャッシュ済み';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days日';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '無期限';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '$count曲の歌詞をキャッシュ中 — 削除後に再取得します';
+  }
 }

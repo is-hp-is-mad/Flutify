@@ -8,6 +8,8 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart'
 import 'package:path/path.dart' as p;
 
 import '../../core/file_digest.dart';
+import '../lyrics/smart_lyrics_cache.dart'
+    show SmartLyricsCache, SmartLyricsIndexEntry;
 import '../storage/cache_prefs_store.dart';
 import 'cache_directory_access.dart';
 
@@ -61,6 +63,9 @@ class CacheLocation extends ChangeNotifier {
   Future<CacheResult> Function(Future<CacheResult> Function())?
   artworkMaintenance;
   Future<void> Function()? prepareLegacyArtwork;
+
+  /// 迁移歌词缓存目录前刷新挂起的智能缓存索引（在已持有 [lock] 时调用，避免重入死锁）。
+  Future<void> Function()? prepareLyricsMigration;
   bool _legacyArtworkPrepared = false;
   Timer? _pendingTimer;
   bool _disposed = false;
@@ -276,6 +281,12 @@ class CacheLocation extends ChangeNotifier {
           await CacheDirectoryAccess.remember(choice.customPath.trim());
         }
         if (p.equals(old, target)) return _migrate(category);
+        if (category == CacheCategory.lyrics &&
+            prepareLyricsMigration != null) {
+          try {
+            await prepareLyricsMigration!();
+          } catch (_) {}
+        }
         final previous = selection(category);
         final previousOld = {...?_old[category]};
         (_old[category] ??= {}).add(old);
@@ -330,15 +341,21 @@ class CacheLocation extends ChangeNotifier {
           continue;
         }
       }
-      result.add(
-        category == CacheCategory.artwork
-            ? await transferArtwork(source, directory(category))
-            : await transferDirectory(
-                source,
-                directory(category),
-                protected: category == CacheCategory.audio ? audioInUse : null,
-              ),
-      );
+      result.add(switch (category) {
+        CacheCategory.artwork => await transferArtwork(
+          source,
+          directory(category),
+        ),
+        CacheCategory.lyrics => await transferLyrics(
+          source,
+          directory(category),
+        ),
+        CacheCategory.audio => await transferDirectory(
+          source,
+          directory(category),
+          protected: audioInUse,
+        ),
+      });
       if (!await Directory(source).exists()) sources.remove(source);
     }
     await _save();
@@ -529,6 +546,240 @@ class CacheLocation extends ChangeNotifier {
       await (await File(
         p.join(staging.path, 'index'),
       ).writeAsString(jsonEncode(data), flush: true)).rename(file.path);
+    } finally {
+      final temp = File(p.join(staging.path, 'index'));
+      if (await temp.exists()) await temp.delete();
+      await staging.delete();
+    }
+  }
+
+  /// 迁移歌词缓存目录：合并两端的 `smart_lyrics_index.json`（保留较新载荷并取 `max(lastPlayedAtMs)`），
+  /// 对同名 `resolved_*.json` 与 `.lrc` 冲突按较新版本原子替换或保留目标，确保回迁已存在目录时 0 失败且不残留旧目录。
+  static Future<CacheResult> transferLyrics(
+    String source,
+    String target,
+  ) async {
+    final result = CacheResult();
+    if (p.equals(source, target) || !await Directory(source).exists()) {
+      return result;
+    }
+    const indexName = SmartLyricsCache.indexFileName;
+    final sourceIndex = File(p.join(source, indexName));
+    final targetIndex = File(p.join(target, indexName));
+    try {
+      await _checkAncestors(source);
+      await prepare(target);
+      await _checkAncestors(sourceIndex.path);
+      await _checkAncestors(targetIndex.path);
+      if (await FileSystemEntity.type(sourceIndex.path, followLinks: false) ==
+              FileSystemEntityType.link ||
+          await FileSystemEntity.type(targetIndex.path, followLinks: false) ==
+              FileSystemEntityType.link) {
+        throw FileSystemException(
+          'Lyrics index cannot be a symbolic link',
+          sourceIndex.path,
+        );
+      }
+
+      final sourceEntries = await readLyricsIndex(sourceIndex);
+      final targetEntries = await readLyricsIndex(targetIndex);
+      final sourceByFile = {
+        for (final entry in sourceEntries.values) entry.fileName: entry,
+      };
+      final targetByFile = {
+        for (final entry in targetEntries.values) entry.fileName: entry,
+      };
+      final dir = Directory(source);
+
+      await for (final entry in dir.list(followLinks: false)) {
+        final name = p.basename(entry.path);
+        if (name == indexName) continue;
+        if (entry is! File) {
+          result.failed++;
+          continue;
+        }
+        final dest = File(p.join(target, name));
+        Directory? temp;
+        try {
+          final size = await entry.length();
+          final digest = await sha256OfFile(entry);
+          if (await FileSystemEntity.type(dest.path, followLinks: false) ==
+              FileSystemEntityType.link) {
+            throw FileSystemException('Destination is a link', dest.path);
+          }
+          var shouldCopy = !await dest.exists();
+          if (!shouldCopy) {
+            final same =
+                await dest.length() == size &&
+                await sha256OfFile(dest) == digest;
+            if (!same) {
+              shouldCopy = await _isNewerLyricsCacheFile(
+                sourceFile: entry,
+                targetFile: dest,
+                fileName: name,
+                sourceEntry: sourceByFile[name],
+                targetEntry: targetByFile[name],
+              );
+            }
+          }
+          if (shouldCopy) {
+            temp = await Directory(target).createTemp('.migrate-');
+            final copy = await entry.copy(p.join(temp.path, 'data'));
+            if (await copy.length() != size ||
+                await sha256OfFile(copy) != digest) {
+              throw FileSystemException(
+                'Cache copy verification failed',
+                entry.path,
+              );
+            }
+            await copy.rename(dest.path);
+          }
+          entry.deleteSync();
+          result.bytes += size;
+          result.files++;
+        } on FileSystemException {
+          result.failed++;
+        } finally {
+          if (temp != null) {
+            final data = File(p.join(temp.path, 'data'));
+            if (await data.exists()) await data.delete();
+            await temp.delete();
+          }
+        }
+      }
+
+      final merged = Map<String, SmartLyricsIndexEntry>.from(targetEntries);
+      final retained = <String, SmartLyricsIndexEntry>{};
+      for (final item in sourceEntries.values) {
+        final name = item.fileName;
+        if (p.basename(name) != name || name == '.' || name == '..') {
+          retained[item.trackId] = item;
+          result.failed++;
+          continue;
+        }
+        if (await File(p.join(source, name)).exists()) {
+          retained[item.trackId] = item;
+        } else if (await File(p.join(target, name)).exists()) {
+          final existing = merged[item.trackId];
+          if (existing == null) {
+            merged[item.trackId] = item;
+          } else {
+            final sourceNewer =
+                item.createdAtMs > existing.createdAtMs ||
+                (item.createdAtMs == existing.createdAtMs &&
+                    item.lastPlayedAtMs > existing.lastPlayedAtMs);
+            final winner = sourceNewer ? item : existing;
+            final maxLastPlayed = item.lastPlayedAtMs > existing.lastPlayedAtMs
+                ? item.lastPlayedAtMs
+                : existing.lastPlayedAtMs;
+            final mergedKeys = List<String>.unmodifiable({
+              ...existing.sourceKeys,
+              ...item.sourceKeys,
+            });
+            merged[item.trackId] = winner.copyWith(
+              lastPlayedAtMs: maxLastPlayed,
+              sourceKeys: mergedKeys,
+            );
+          }
+        }
+      }
+
+      if (sourceEntries.isNotEmpty) {
+        await writeLyricsIndex(targetIndex, merged);
+      }
+      if (await sourceIndex.exists()) {
+        if (retained.isEmpty) {
+          final bytes = await sourceIndex.length();
+          await sourceIndex.delete();
+          result.bytes += bytes;
+          result.files++;
+        } else {
+          await writeLyricsIndex(sourceIndex, retained);
+        }
+      }
+      if (await dir.exists() && await dir.list(followLinks: false).isEmpty) {
+        await dir.delete();
+      }
+    } catch (_) {
+      result.failed++;
+    }
+    return result;
+  }
+
+  static Future<bool> _isNewerLyricsCacheFile({
+    required File sourceFile,
+    required File targetFile,
+    required String fileName,
+    SmartLyricsIndexEntry? sourceEntry,
+    SmartLyricsIndexEntry? targetEntry,
+  }) async {
+    if (fileName.startsWith('resolved_') && fileName.endsWith('.json')) {
+      final srcMeta =
+          sourceEntry != null
+              ? (sourceEntry.createdAtMs, sourceEntry.lastPlayedAtMs)
+              : await _readResolvedTimestamps(sourceFile);
+      final dstMeta =
+          targetEntry != null
+              ? (targetEntry.createdAtMs, targetEntry.lastPlayedAtMs)
+              : await _readResolvedTimestamps(targetFile);
+      if (srcMeta != null && dstMeta != null) {
+        if (srcMeta.$1 != dstMeta.$1) return srcMeta.$1 > dstMeta.$1;
+        return srcMeta.$2 > dstMeta.$2;
+      }
+    }
+    return sourceFile.lastModifiedSync().isAfter(targetFile.lastModifiedSync());
+  }
+
+  static Future<(int, int)?> _readResolvedTimestamps(File file) async {
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return null;
+      final created = decoded['createdAtMs'];
+      final played = decoded['lastPlayedAtMs'];
+      if (created is int && played is int) return (created, played);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Map<String, SmartLyricsIndexEntry>> readLyricsIndex(
+    File file,
+  ) async {
+    if (!await file.exists()) return {};
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map ||
+          decoded['schemaVersion'] != SmartLyricsCache.schemaVersion) {
+        return {};
+      }
+      final rawEntries = decoded['entries'];
+      if (rawEntries is! Map) return {};
+      final result = <String, SmartLyricsIndexEntry>{};
+      for (final raw in rawEntries.values) {
+        final entry = SmartLyricsIndexEntry.fromJson(raw);
+        if (entry != null) result[entry.trackId] = entry;
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> writeLyricsIndex(
+    File file,
+    Map<String, SmartLyricsIndexEntry> entries,
+  ) async {
+    await prepare(file.parent.path);
+    final payload = jsonEncode({
+      'schemaVersion': SmartLyricsCache.schemaVersion,
+      'entries': {for (final e in entries.entries) e.key: e.value.toJson()},
+    });
+    final staging = await file.parent.createTemp('.lyrics-index-');
+    try {
+      await (await File(
+        p.join(staging.path, 'index'),
+      ).writeAsString(payload, flush: true)).rename(file.path);
     } finally {
       final temp = File(p.join(staging.path, 'index'));
       if (await temp.exists()) await temp.delete();

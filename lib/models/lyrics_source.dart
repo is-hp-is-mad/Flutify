@@ -1,20 +1,33 @@
 /// 歌词来源，可在设置里拖拽调整优先级（越靠前越优先）。
 ///
-/// 四个来源都可以给出原文（可带译文），按先后顺序查找；中文译词按同样的顺序补全，
+/// 五个来源都可以给出原文（可带译文 / 发音），按先后顺序查找；中文译词按同样的顺序补全，
 /// Spotify 自带的完整译文始终保留。
 enum LyricsSource {
+  amllTtml,
   spotify,
   qqMusic,
   netease,
   lrclib;
 
-  /// 与排序功能出现之前的固定来源链一致：原文 Spotify → LRCLIB，译文 QQ → 网易云 → LRCLIB。
+  /// 默认优先级：Spotify → AMLL TTML（原生逐字）→ QQ 音乐 → 网易云音乐 → LRCLIB。
   static const List<LyricsSource> defaultOrder = [
     spotify,
+    amllTtml,
     qqMusic,
     netease,
     lrclib,
   ];
+
+  /// 加入 AMLL 之前保存的顺序里没有它，读取时被补在末尾、排到 QQ / 网易云之后，
+  /// 逐字歌词几乎总被 QQ 抢先。升级时一次性把它挪回默认位置（紧跟 Spotify）。
+  static List<LyricsSource> withAmllAfterSpotify(List<LyricsSource> order) {
+    final rest = [
+      for (final s in order)
+        if (s != amllTtml) s,
+    ];
+    final at = rest.indexOf(spotify);
+    return List.unmodifiable(rest..insert(at < 0 ? 0 : at + 1, amllTtml));
+  }
 
   /// 解析持久化的顺序：忽略未知与重复项，缺失的来源按默认顺序补在末尾。
   static List<LyricsSource> parseOrder(Object? raw) {

@@ -694,6 +694,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsFromNetease => '歌词来自网易云音乐';
 
   @override
+  String get lyricsFromAmllTtml => '歌词来自 AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌词来自 Spotify';
 
   @override
@@ -1177,6 +1180,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => '译词来自 QQ 音乐';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '译词来自 AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌词字号';
 
   @override
@@ -1210,6 +1216,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '拖动右侧手柄调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1222,13 +1231,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLyricsSourceLrclib => 'LRCLIB';
 
   @override
+  String get settingsLyricsSourceRoleAmllTtml => '逐字歌词、译文与发音';
+
+  @override
   String get settingsLyricsSourceRoleSpotify => '原文，自带译文';
 
   @override
   String get settingsLyricsSourceRoleLrclib => '原文与译文';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文与中文译词';
+  String get settingsLyricsSourceRoleCommunity => '逐字歌词、中文译词与发音';
 
   @override
   String get settingsLyricsSourceDisabled => '已在「补全歌词」中关闭';
@@ -2696,6 +2708,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creditsFailed => '无法加载制作人员信息，请重试';
+
+  @override
+  String get lyricsShowTranslation => '译文';
+
+  @override
+  String get lyricsShowPronunciation => '发音';
+
+  @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌词';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词';
+
+  @override
+  String get lyricsKaraokeTitle => '逐字卡拉 OK 与富动效';
+
+  @override
+  String get lyricsKaraokeSubtitle => '开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示';
+
+  @override
+  String get lyricsPreferRichTitle => '优先获取逐字富歌词';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '当首个来源仅返回普通逐行歌词时，自动继续向 AMLL、QQ 音乐、网易云与 LRCLIB 查询逐字歌词并平滑升级';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '自动显示发音与罗马音';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      '当歌词包含罗马音、拼音等发音轨时默认显示，并在缺少发音时尝试从 QQ 音乐或网易云补齐';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML 镜像地址';
+
+  @override
+  String get lyricsAmllMirrorHint => '默认源（AMLL 官方镜像）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '留空使用 AMLL 作者提供的镜像，失败时改用 GitHub；也可填写其他镜像前缀或带 trackId 占位符的模板地址';
+
+  @override
+  String get lyricsAmllMirrorInvalid => '请输入有效的 http:// 或 https:// 地址，留空可恢复默认源';
+
+  @override
+  String get lyricsAmllMirrorReset => '恢复默认';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌词智能缓存期限';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle => '默认缓存每首歌的歌词，超过设定时间未播放将自动删除';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 $count 首';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '永不';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '已缓存 $count 首歌词，清除后将重新获取';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3388,6 +3473,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsFromNetease => '歌詞來自網易雲音樂';
 
   @override
+  String get lyricsFromAmllTtml => '歌詞來自 AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => '歌詞來自 Spotify';
 
   @override
@@ -3871,6 +3959,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsTranslationFromQqMusic => '譯詞來自 QQ 音樂';
 
   @override
+  String get lyricsTranslationFromAmllTtml => '譯詞來自 AMLL TTML';
+
+  @override
   String get settingsLyricsSize => '歌詞字號';
 
   @override
@@ -3904,6 +3995,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '拖曳右側把手調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -3916,13 +4010,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsLyricsSourceLrclib => 'LRCLIB';
 
   @override
+  String get settingsLyricsSourceRoleAmllTtml => '逐字歌詞、譯文與發音';
+
+  @override
   String get settingsLyricsSourceRoleSpotify => '原文，內建譯文';
 
   @override
   String get settingsLyricsSourceRoleLrclib => '原文與譯文';
 
   @override
-  String get settingsLyricsSourceRoleCommunity => '原文與中文譯詞';
+  String get settingsLyricsSourceRoleCommunity => '逐字歌詞、中文譯詞與發音';
 
   @override
   String get settingsLyricsSourceDisabled => '已在「補全歌詞」中關閉';
@@ -5390,4 +5487,78 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creditsFailed => '無法載入製作人員資訊，請重試';
+
+  @override
+  String get lyricsShowTranslation => '譯文';
+
+  @override
+  String get lyricsShowPronunciation => '發音';
+
+  @override
+  String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌詞';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      '按需開啟逐句推進掃光、彈簧上浮、對唱排布、伴唱與多源富歌詞；關閉時使用經典歌詞';
+
+  @override
+  String get lyricsKaraokeTitle => '逐字卡拉 OK 與富動效';
+
+  @override
+  String get lyricsKaraokeSubtitle => '開啟逐字羽化掃光、彈簧上浮、對唱左右聲部與伴唱展開動效；關閉後以逐行模式顯示';
+
+  @override
+  String get lyricsPreferRichTitle => '優先取得逐字富歌詞';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      '當首個來源僅傳回一般逐行歌詞時，自動繼續向 AMLL、QQ 音樂、網易雲與 LRCLIB 查詢逐字歌詞並平滑升級';
+
+  @override
+  String get lyricsAutoPronunciationTitle => '自動顯示發音與羅馬音';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      '當歌詞包含羅馬音、拼音等發音軌時預設顯示，並在缺少發音時嘗試從 QQ 音樂或網易雲補齊';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML 鏡像位址';
+
+  @override
+  String get lyricsAmllMirrorHint => '預設來源（AMLL 官方鏡像）';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      '留空使用 AMLL 作者提供的鏡像，失敗時改用 GitHub；也可填寫其他鏡像前綴或帶 trackId 佔位符的範本網址';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      '請輸入有效的 http:// 或 https:// 網址，留空可恢復預設來源';
+
+  @override
+  String get lyricsAmllMirrorReset => '恢復預設';
+
+  @override
+  String get settingsLyricsCacheTtl => '歌詞智慧快取期限';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle => '預設快取每首歌的歌詞，超過設定時間未播放將自動刪除';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return '預設快取每首歌的歌詞，逾時未播放自動刪除 · 已快取 $count 首';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => '永不';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '已快取 $count 首歌詞，清除後將重新取得';
+  }
 }

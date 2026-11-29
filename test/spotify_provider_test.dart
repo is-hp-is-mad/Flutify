@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutify_app/models/lyrics.dart';
+import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
+import 'package:flutify_app/services/lyrics/amll_ttml_source.dart';
 import 'package:flutify_app/services/lyrics/lrclib_client.dart';
 import 'package:flutify_app/services/lyrics/lrclib_lyrics_source.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
@@ -13,6 +15,7 @@ import 'package:flutify_app/services/lyrics/netease_client.dart';
 import 'package:flutify_app/services/lyrics/netease_translation_source.dart';
 import 'package:flutify_app/services/lyrics/qq_music_client.dart';
 import 'package:flutify_app/services/lyrics/qq_translation_source.dart';
+import 'package:flutify_app/services/lyrics/smart_lyrics_cache.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -440,6 +443,124 @@ void main() {
       pending[1].complete(fresh);
       expect(await after, same(fresh));
       expect(slow.cachedLyrics(query.trackId), same(fresh));
+    });
+  });
+
+  group('SmartLyricsCache 持久化与自动过期', () {
+    late Directory dir;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('flutify_provider_smart_');
+    });
+
+    tearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    test('重启后直接从磁盘恢复歌词（0 网络请求），缩短 TTL 立即清理闲置歌曲', () async {
+      var clock = DateTime.utc(2026, 11, 1);
+      var ttlDays = 30;
+      var colorCalls = 0;
+
+      SpotifyProvider makeProvider() {
+        final api = SpotifyApiService(
+          storage.auth,
+          MockClient((req) async {
+            if (req.url.path.contains('/color-lyrics/')) colorCalls++;
+            return handle(req);
+          }),
+        );
+        return SpotifyProvider(
+          api,
+          storage.library,
+          now: () => clock,
+          smartLyricsCache: SmartLyricsCache(dir, now: () => clock),
+          lyricsCacheTtlDays: () => ttlDays,
+        );
+      }
+
+      final q1 = LyricsQuery.fromTrack(SampleCatalog.track1);
+      final q2 = LyricsQuery.fromTrack(SampleCatalog.track2);
+
+      final p1 = makeProvider();
+      await p1.smartCacheReady;
+      await p1.fetchLyrics(q1);
+      await p1.fetchLyrics(q2);
+      expect(colorCalls, 2);
+      expect(p1.cachedLyricsCount, 2);
+      p1.dispose();
+
+      // Day 10: replay track1 only, updating its lastPlayedAt.
+      clock = clock.add(const Duration(days: 10));
+      final p2 = makeProvider();
+      await p2.smartCacheReady;
+      final replayed = await p2.fetchLyrics(q1);
+      expect(replayed.lines.map((l) => l.words), ['first line', 'second line']);
+      expect(colorCalls, 2, reason: '冷启动命中智能磁盘缓存，0 网络请求');
+
+      // Day 12: shorten TTL from 30d -> 7d: track2 (12d idle) is deleted, track1 (2d idle) stays.
+      clock = clock.add(const Duration(days: 2));
+      ttlDays = 7;
+      final sweep = await p2.sweepExpiredLyricsCache();
+      expect(sweep.evictedTrackIds, {q2.trackId});
+      expect(p2.cachedLyricsCount, 1);
+      p2.dispose();
+    });
+  });
+
+  group('逐行首帧等待逐字升级', () {
+    const ttml =
+        '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word" xmlns:itunes="http://music.apple.com/lyric-ttml-internal"><body><div>'
+        '<p begin="00:01.000" end="00:02.000"><span begin="00:01.000" end="00:01.500">first</span> <span begin="00:01.500" end="00:02.000">line</span><span ttm:role="x-translation">第一句</span></p>'
+        '<p begin="00:02.000" end="00:03.000"><span begin="00:02.000" end="00:03.000">second</span><span ttm:role="x-translation">第二句</span></p>'
+        '</div></body></tt>';
+    const query = LyricsQuery(trackId: 'graceTrack', title: 'Song');
+    const line = SpotifyLyrics(
+      lines: [LyricLine(startTimeMs: 1000, words: 'first line')],
+    );
+
+    SpotifyProvider makeProvider(Future<http.Response> Function() amll) {
+      final provider = SpotifyProvider(
+        SpotifyApiService(storage.auth, MockClient((req) async => handle(req))),
+        storage.library,
+        lyricsPreliminaryGrace: const Duration(milliseconds: 200),
+        lyrics: LyricsResolver(
+          (_) async => line,
+          amllTtml: AmllTtmlLyricsSource(MockClient((_) => amll())),
+          preferRichLyrics: () => true,
+          sourceOrder: () => const [
+            LyricsSource.spotify,
+            LyricsSource.amllTtml,
+          ],
+        ),
+      );
+      addTearDown(provider.dispose);
+      return provider;
+    }
+
+    test('逐字富歌词在等待时间内到达：直接显示带译文的富歌词，不先出逐行', () async {
+      final provider = makeProvider(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return http.Response.bytes(utf8.encode(ttml), 200);
+      });
+      final first = await provider.fetchLyrics(query);
+      expect(first.provider, LyricsProvider.amllTtml);
+      expect(first.isSyllableSynced, isTrue);
+      expect(first.lines.first.translation, '第一句');
+    });
+
+    test('逐字富歌词迟迟不到：超过等待时间先显示逐行，到达后再升级', () async {
+      final gate = Completer<http.Response>();
+      final provider = makeProvider(() => gate.future);
+      final generation = provider.lyricsGeneration;
+      expect(await provider.fetchLyrics(query), same(line));
+      gate.complete(http.Response.bytes(utf8.encode(ttml), 200));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(provider.lyricsGeneration, generation + 1);
+      expect(
+        provider.cachedLyrics(query.trackId)?.provider,
+        LyricsProvider.amllTtml,
+      );
     });
   });
 }

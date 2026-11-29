@@ -417,6 +417,7 @@
 
   "lyricsFromQqMusic": "歌词来自 QQ 音乐",
   "lyricsFromNetease": "歌词来自网易云音乐",
+  "lyricsFromAmllTtml": "歌词来自 AMLL TTML",
   "lyricsFromSpotify": "歌词来自 Spotify",
   "lyricsImmersive": "沉浸式歌词",
   "lyricsExpand": "放大歌词",
@@ -647,6 +648,7 @@
   "settingsLyricsFocusPositionSubtitle": "调整当前歌词在可见歌词区域中的高度，数值越大越靠下。",
   "lyricsTranslationFromNetease": "译词来自网易云音乐社区",
   "lyricsTranslationFromQqMusic": "译词来自 QQ 音乐",
+  "lyricsTranslationFromAmllTtml": "译词来自 AMLL TTML",
   "settingsLyricsSize": "歌词字号",
   "settingsLyricsAlign": "对齐方式",
   "settingsLyricsAlignLeft": "左对齐",
@@ -657,13 +659,15 @@
   "settingsLyricsFallbackSubtitle": "Spotify 没有逐行同步歌词时，从 LRCLIB 开放歌词库补全，并按原唱语言挑选",
   "settingsLyricsSourceOrder": "歌词来源优先级",
   "settingsLyricsSourceOrderSubtitle": "拖动右侧手柄调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。",
+  "settingsLyricsSourceAmllTtml": "AMLL TTML",
   "settingsLyricsSourceSpotify": "Spotify",
   "settingsLyricsSourceQqMusic": "QQ 音乐",
   "settingsLyricsSourceNetease": "网易云音乐",
   "settingsLyricsSourceLrclib": "LRCLIB",
+  "settingsLyricsSourceRoleAmllTtml": "逐字歌词、译文与发音",
   "settingsLyricsSourceRoleSpotify": "原文，自带译文",
   "settingsLyricsSourceRoleLrclib": "原文与译文",
-  "settingsLyricsSourceRoleCommunity": "原文与中文译词",
+  "settingsLyricsSourceRoleCommunity": "逐字歌词、中文译词与发音",
   "settingsLyricsSourceDisabled": "已在「补全歌词」中关闭",
   "settingsLyricsSourceDrag": "拖动即可重新排序",
   "settingsLyricsBilingual": "社区歌词翻译",
@@ -1601,5 +1605,47 @@
       }
     }
   },
-  "creditsFailed": "无法加载制作人员信息，请重试"
+  "creditsFailed": "无法加载制作人员信息，请重试",
+  "lyricsShowTranslation": "译文",
+  "lyricsShowPronunciation": "发音",
+  "lyricsRichFeatureTitle": "Apple Music 逐句 / 逐字歌词",
+  "lyricsRichFeatureSubtitle": "按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词",
+  "lyricsKaraokeTitle": "逐字卡拉 OK 与富动效",
+  "lyricsKaraokeSubtitle": "开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示",
+  "lyricsPreferRichTitle": "优先获取逐字富歌词",
+  "lyricsPreferRichSubtitle": "当首个来源仅返回普通逐行歌词时，自动继续向 AMLL、QQ 音乐、网易云与 LRCLIB 查询逐字歌词并平滑升级",
+  "lyricsAutoPronunciationTitle": "自动显示发音与罗马音",
+  "lyricsAutoPronunciationSubtitle": "当歌词包含罗马音、拼音等发音轨时默认显示，并在缺少发音时尝试从 QQ 音乐或网易云补齐",
+  "lyricsAmllMirrorTitle": "AMLL TTML 镜像地址",
+  "lyricsAmllMirrorHint": "默认源（AMLL 官方镜像）",
+  "lyricsAmllMirrorSubtitle": "留空使用 AMLL 作者提供的镜像，失败时改用 GitHub；也可填写其他镜像前缀或带 trackId 占位符的模板地址",
+  "lyricsAmllMirrorInvalid": "请输入有效的 http:// 或 https:// 地址，留空可恢复默认源",
+  "lyricsAmllMirrorReset": "恢复默认",
+  "settingsLyricsCacheTtl": "歌词智能缓存期限",
+  "settingsLyricsCacheTtlSubtitle": "默认缓存每首歌的歌词，超过设定时间未播放将自动删除",
+  "settingsLyricsCacheTtlSubtitleWithCount": "默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 {count} 首",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days} 天",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "永不",
+  "settingsClearLyricsCacheCount": "已缓存 {count} 首歌词，清除后将重新获取",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

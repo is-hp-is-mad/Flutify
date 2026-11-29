@@ -49,7 +49,9 @@ class PrivacySection extends StatelessWidget {
         ),
         _ActionTile(
           title: l10n.settingsClearLyricsCache,
-          subtitle: l10n.settingsClearLyricsCacheSubtitle,
+          subtitle: lyricsCount == 0
+              ? l10n.settingsClearLyricsCacheSubtitle
+              : l10n.settingsClearLyricsCacheCount(lyricsCount),
           icon: Icons.lyrics_outlined,
           onTap: lyricsCount == 0
               ? null

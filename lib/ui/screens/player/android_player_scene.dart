@@ -11,6 +11,13 @@ import '../../widgets/liquid_glass.dart';
 import 'player_lyrics_layout.dart';
 import 'player_lyrics_motion.dart';
 
+/// Explicit interaction from a scene descendant that pointer tracking misses,
+/// such as keyboard activation or a menu in the root overlay. The nearest
+/// [AndroidPlayerScene] reveals its controls and restarts the idle fold.
+class PlayerSceneActivityNotification extends Notification {
+  const PlayerSceneActivityNotification();
+}
+
 /// Shared player composition for every platform. Each slot keeps its identity as its bounds move;
 /// playback and translation remain owned by the existing player widgets.
 class AndroidPlayerScene extends StatefulWidget {
@@ -301,7 +308,16 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   );
 
   @override
-  Widget build(BuildContext context) => Listener(
+  Widget build(BuildContext context) =>
+      NotificationListener<PlayerSceneActivityNotification>(
+        onNotification: (_) {
+          _motion.activity();
+          return true;
+        },
+        child: _scene(context),
+      );
+
+  Widget _scene(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
     onPointerDown: (event) => _motion.pointerDown(event.pointer),
     onPointerMove: (event) => _motion.pointerMove(event.pointer, event.delta),
@@ -389,15 +405,17 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             if (hasLyrics)
                               slot(
                                 PlayerSceneSlot.lyrics,
-                                ExcludeFocus(
-                                  excluding: !lyricsInteractive,
-                                  child: ExcludeSemantics(
+                                ClipRect(
+                                  child: ExcludeFocus(
                                     excluding: !lyricsInteractive,
-                                    child: IgnorePointer(
-                                      ignoring: !lyricsInteractive,
-                                      child: Opacity(
-                                        opacity: lyricsProgress,
-                                        child: widget.lyrics,
+                                    child: ExcludeSemantics(
+                                      excluding: !lyricsInteractive,
+                                      child: IgnorePointer(
+                                        ignoring: !lyricsInteractive,
+                                        child: Opacity(
+                                          opacity: lyricsProgress,
+                                          child: widget.lyrics,
+                                        ),
                                       ),
                                     ),
                                   ),

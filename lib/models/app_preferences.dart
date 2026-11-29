@@ -108,6 +108,9 @@ class AppPreferences {
 
   /// 歌词来源优先级，始终包含 [LyricsSource.values] 里的每一项各一次。
   final List<LyricsSource> lyricsSourceOrder;
+
+  /// 保存的 [lyricsSourceOrder] 格式版本；低于它的旧设置读取时把 AMLL 挪回 Spotify 之后。
+  static const int lyricsSourceOrderVersion = 2;
   final bool canvasEnabled;
 
   /// 艺人页优先播放 Apple Music 动态视频，否则保留 Spotify 原图（向 Apple 发送艺人名）。
@@ -128,6 +131,26 @@ class AppPreferences {
   /// 双语歌词：在原文下方显示翻译（LRCLIB 对照版拆出的译文，或网易云社区翻译）。
   /// 默认关闭；开启后预取网易云译文。主动翻译 / 自动翻译仍可独立查询，会发送曲名与歌手。
   final bool lyricsBilingual;
+
+  /// Apple Music 逐句 / 逐字富歌词总开关（默认关闭，按需开启）；关闭时使用经典歌词。
+  final bool richLyricsEnabled;
+
+  /// 逐字卡拉 OK 扫光与富同步动效（仅在 [richLyricsEnabled] 开启时生效）。
+  final bool lyricsKaraoke;
+
+  /// 优先获取逐字富歌词（仅在 [richLyricsEnabled] 开启时生效）：
+  /// 首个命中仅为逐行歌词时，继续查询 AMLL / QQ / 网易云 / LRCLIB 逐字源。
+  final bool lyricsPreferRich;
+
+  /// 自动显示歌词发音 / 罗马音（仅在 [richLyricsEnabled] 开启时生效）。
+  final bool lyricsAutoPronunciation;
+
+  /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源；仅在 [richLyricsEnabled] 开启时生效）。
+  final String amllMirrorUrl;
+
+  /// 智能歌词缓存的闲置保留天数（默认 30 天；0 表示永不过期）。
+  /// 超过该天数未播放的歌曲会自动清理其已解析缓存与外部来源缓存。
+  final int lyricsCacheTtlDays;
 
   /// Windows：把当前歌词嵌入任务栏（天气小组件右侧）。
   final bool taskbarLyrics;
@@ -200,6 +223,12 @@ class AppPreferences {
     this.lyricsExcludeInterfaceLanguage = true,
     this.lyricsAutoTranslate = true,
     this.lyricsBilingual = false,
+    this.richLyricsEnabled = false,
+    this.lyricsKaraoke = true,
+    this.lyricsPreferRich = true,
+    this.lyricsAutoPronunciation = false,
+    this.amllMirrorUrl = '',
+    this.lyricsCacheTtlDays = defaultLyricsCacheTtlDays,
     this.taskbarLyrics = false,
     this.taskbarLyricsColor = TaskbarLyricsColor.auto,
     this.taskbarLyricsCustomColor = defaultTaskbarLyricsCustomColor,
@@ -229,6 +258,9 @@ class AppPreferences {
   static const int maxBackupIntervalMinutes = 1440;
   static const int defaultBackupIntervalMinutes = 60;
   static const List<int> backupIntervalOptions = [20, 60, 120, 720, 1440];
+  static const int defaultLyricsCacheTtlDays = 30;
+  static const int maxLyricsCacheTtlDays = 365;
+  static const List<int> lyricsCacheTtlOptions = [7, 14, 30, 90, 0];
 
   AppPreferences copyWith({
     AppLanguage? language,
@@ -266,6 +298,12 @@ class AppPreferences {
     bool? lyricsExcludeInterfaceLanguage,
     bool? lyricsAutoTranslate,
     bool? lyricsBilingual,
+    bool? richLyricsEnabled,
+    bool? lyricsKaraoke,
+    bool? lyricsPreferRich,
+    bool? lyricsAutoPronunciation,
+    String? amllMirrorUrl,
+    int? lyricsCacheTtlDays,
     bool? taskbarLyrics,
     TaskbarLyricsColor? taskbarLyricsColor,
     int? taskbarLyricsCustomColor,
@@ -332,6 +370,19 @@ class AppPreferences {
           lyricsExcludeInterfaceLanguage ?? this.lyricsExcludeInterfaceLanguage,
       lyricsAutoTranslate: lyricsAutoTranslate ?? this.lyricsAutoTranslate,
       lyricsBilingual: lyricsBilingual ?? this.lyricsBilingual,
+      richLyricsEnabled: richLyricsEnabled ?? this.richLyricsEnabled,
+      lyricsKaraoke: lyricsKaraoke ?? this.lyricsKaraoke,
+      lyricsPreferRich: lyricsPreferRich ?? this.lyricsPreferRich,
+      lyricsAutoPronunciation:
+          lyricsAutoPronunciation ?? this.lyricsAutoPronunciation,
+      amllMirrorUrl: amllMirrorUrl != null
+          ? amllMirrorUrl.trim()
+          : this.amllMirrorUrl,
+      lyricsCacheTtlDays: lyricsCacheTtlDays != null
+          ? (lyricsCacheTtlDays <= 0
+                ? 0
+                : lyricsCacheTtlDays.clamp(1, maxLyricsCacheTtlDays))
+          : this.lyricsCacheTtlDays,
       taskbarLyrics: taskbarLyrics ?? this.taskbarLyrics,
       taskbarLyricsColor: taskbarLyricsColor ?? this.taskbarLyricsColor,
       taskbarLyricsCustomColor:
@@ -378,6 +429,7 @@ class AppPreferences {
     'backupIntervalMinutes': backupIntervalMinutes,
     'lyricsFallback': lyricsFallback,
     'lyricsSourceOrder': [for (final s in lyricsSourceOrder) s.name],
+    'lyricsSourceOrderVersion': lyricsSourceOrderVersion,
     'canvasEnabled': canvasEnabled,
     'appleMusicArtistMedia': appleMusicArtistMedia,
     'swipeToPlayNext': swipeToPlayNext,
@@ -387,6 +439,12 @@ class AppPreferences {
     'lyricsExcludeInterfaceLanguage': lyricsExcludeInterfaceLanguage,
     'lyricsAutoTranslate': lyricsAutoTranslate,
     'lyricsBilingual': lyricsBilingual,
+    'richLyricsEnabled': richLyricsEnabled,
+    'lyricsKaraoke': lyricsKaraoke,
+    'lyricsPreferRich': lyricsPreferRich,
+    'lyricsAutoPronunciation': lyricsAutoPronunciation,
+    'amllMirrorUrl': amllMirrorUrl,
+    'lyricsCacheTtlDays': lyricsCacheTtlDays,
     'taskbarLyrics': taskbarLyrics,
     'taskbarLyricsColor': taskbarLyricsColor.name,
     'taskbarLyricsCustomColor': taskbarLyricsCustomColor,
@@ -416,6 +474,7 @@ class AppPreferences {
     final fontScale = json['taskbarLyricsFontScale'];
     final backupInterval = json['backupIntervalMinutes'];
     final trackSorts = json['playlistTrackSorts'];
+    final lyricsCacheTtl = json['lyricsCacheTtlDays'];
     return AppPreferences(
       language: pick(AppLanguage.values, json['language'], d.language),
       lyricsScale: number(
@@ -490,7 +549,13 @@ class AppPreferences {
             )
           : d.backupIntervalMinutes,
       lyricsFallback: flag(json['lyricsFallback'], d.lyricsFallback),
-      lyricsSourceOrder: LyricsSource.parseOrder(json['lyricsSourceOrder']),
+      lyricsSourceOrder: switch (json['lyricsSourceOrderVersion']) {
+        final int v when v >= lyricsSourceOrderVersion =>
+          LyricsSource.parseOrder(json['lyricsSourceOrder']),
+        _ => LyricsSource.withAmllAfterSpotify(
+          LyricsSource.parseOrder(json['lyricsSourceOrder']),
+        ),
+      },
       canvasEnabled: flag(json['canvasEnabled'], d.canvasEnabled),
       appleMusicArtistMedia: flag(
         json['appleMusicArtistMedia'],
@@ -524,6 +589,23 @@ class AppPreferences {
         d.lyricsAutoTranslate,
       ),
       lyricsBilingual: flag(json['lyricsBilingual'], d.lyricsBilingual),
+      richLyricsEnabled: flag(json['richLyricsEnabled'], d.richLyricsEnabled),
+      lyricsKaraoke: flag(json['lyricsKaraoke'], d.lyricsKaraoke),
+      lyricsPreferRich: flag(json['lyricsPreferRich'], d.lyricsPreferRich),
+      lyricsAutoPronunciation: flag(
+        json['lyricsAutoPronunciation'],
+        d.lyricsAutoPronunciation,
+      ),
+      amllMirrorUrl: json['amllMirrorUrl'] is String
+          ? (json['amllMirrorUrl'] as String).trim()
+          : d.amllMirrorUrl,
+      lyricsCacheTtlDays: lyricsCacheTtl is int
+          ? (lyricsCacheTtl == 0
+                ? 0
+                : lyricsCacheTtl > 0
+                ? lyricsCacheTtl.clamp(1, maxLyricsCacheTtlDays)
+                : d.lyricsCacheTtlDays)
+          : d.lyricsCacheTtlDays,
       taskbarLyrics: flag(json['taskbarLyrics'], d.taskbarLyrics),
       taskbarLyricsColor: pick(
         TaskbarLyricsColor.values,
@@ -633,6 +715,12 @@ class AppPreferences {
       other.lyricsExcludeInterfaceLanguage == lyricsExcludeInterfaceLanguage &&
       other.lyricsAutoTranslate == lyricsAutoTranslate &&
       other.lyricsBilingual == lyricsBilingual &&
+      other.richLyricsEnabled == richLyricsEnabled &&
+      other.lyricsKaraoke == lyricsKaraoke &&
+      other.lyricsPreferRich == lyricsPreferRich &&
+      other.lyricsAutoPronunciation == lyricsAutoPronunciation &&
+      other.amllMirrorUrl == amllMirrorUrl &&
+      other.lyricsCacheTtlDays == lyricsCacheTtlDays &&
       other.taskbarLyrics == taskbarLyrics &&
       other.taskbarLyricsColor == taskbarLyricsColor &&
       other.taskbarLyricsCustomColor == taskbarLyricsCustomColor &&
@@ -685,6 +773,12 @@ class AppPreferences {
     lyricsExcludeInterfaceLanguage,
     lyricsAutoTranslate,
     lyricsBilingual,
+    richLyricsEnabled,
+    lyricsKaraoke,
+    lyricsPreferRich,
+    lyricsAutoPronunciation,
+    amllMirrorUrl,
+    lyricsCacheTtlDays,
     taskbarLyrics,
     taskbarLyricsColor,
     taskbarLyricsCustomColor,
