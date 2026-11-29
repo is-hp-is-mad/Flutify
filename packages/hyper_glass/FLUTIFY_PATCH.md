@@ -26,7 +26,7 @@
 4. `HyperGlass` / `HyperBlendBlur` 的 Stack 用 `StackFit.passthrough`（上游是 `expand`）：`LiquidGlass` 包的是自适应内容，`expand` 会把它们撑满。
 5. `_captureInPaint`：上游在 `scale < 1` 时跳过同步截取；有了 `captureScale` 后改成「只有全是混色表面才跳过」，玻璃表面在第一帧就画完整。首帧保活的 3 秒定时器可取消（否则 widget 测试报定时器未触发）。
 5.1 `HyperGlassScene.paused`：为 true 时整屏截一次背景后停止重新截取（重建也不截），所有玻璃沿用这一张；恢复为 false 后照常截取。Android 播放页在切换歌词 / 队列、卡片收放和上面盖着弹出层时打开它：Impeller 下 `captureScale` 不生效，每帧全分辨率截图并重算每种玻璃的折射纹理是掉帧的主要来源。
-5.3 `_reach` / `refractFor`：Impeller 上先对表面周围做 LM 模糊再折射，模糊本身还要多读约 3 sigma（半径 500 约 56 logical px），截取与裁剪的余量按材质算（反射偏移 + 3 sigma，至少 `_margin`），不再固定 80；裁剪超出背景的部分用镜像补齐，不读纹理外。修复 Android 上玻璃四边一圈错位折射（设置页预览、播放页玻璃按钮）。Skia 融合路径不变。
+5.4 `HyperGlassScene.minCaptureInterval`：`animate` 时两次截取之间的最短间隔，默认 0（每帧，与上游一致）。非 0 时不再用 ticker 每个 vsync 驱动一帧，改由定时器按间隔截取；`paused` 的整屏截取和第一次截取不等待。Android 播放页设为 42ms，与流动背景的出帧间隔一致：Impeller 下每次截取都要重算每种玻璃的整套离屏 pass，120Hz 屏幕上每秒 120 次，是播放页越用越烫、越卡的主要来源。
 5.2 上游如带有 `native_rom.dart`（小米原生 / 小米移植两种 Android PlatformView 渲染）不再移植：2026-11-27 起 Android 与其他平台一样只用 Flutter 管线。
 
 ### `lib/src/view_shadow.dart`
@@ -55,6 +55,7 @@
 ### shader
 
 15. `mi_glass_v13_f16.frag` / `mi_lm_upsample_tint.frag`：本移植里恒定的开关改成编译期常量（HDR、遮罩贴图、图标光、旋转、色彩空间为 0，着色开关为 1），Skia 在交给 ANGLE 前就能删掉分支；uniform 仍声明，布局不变。`uHit` 上游用浮点、没有分支，不动。因此 `GlassFx.rotation` 和 `iconRect` 在这里不生效，要用时先恢复对应的 `#define`。
+15.1 `mi_glass_v13_f16.frag` 末尾在 `_198_uUseMaskTex__f > 1.5` 时读一次 `uMaskTex`（Dart 恒传 0，不会进分支）。改动 15 之后 `uMaskTex` 只出现在死代码里，impellerc 把它删掉，而 Impeller 按剩下的采样器依次绑定，后面每个都早一位：折射纹理被当成 SDF、SDF 被当成折射纹理，Android 上玻璃大面积透明、左右两边各一条暗黄竖条（设置页预览、播放页按钮）。Skia 按声明顺序绑定，不受影响。同步上游时如果改了这几个采样器，重跑 `test/hyper_glass_impeller_test.dart`（`flutter test --enable-impeller`）。
 
 ## 不移植的部分
 

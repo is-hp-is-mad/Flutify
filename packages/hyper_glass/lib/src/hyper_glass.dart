@@ -36,6 +36,7 @@ class HyperGlassScene extends StatefulWidget {
     this.animate = true,
     this.paused = false,
     this.captureScale = 1,
+    this.minCaptureInterval = Duration.zero,
   });
 
   final Widget background;
@@ -59,6 +60,26 @@ class HyperGlassScene extends StatefulWidget {
   /// captures 1/16 of the pixels per frame for the same look. Only filters drawn on the Skia fused glass
   /// path can honour it; anything else captures at full resolution.
   final double captureScale;
+
+  /// Shortest time between two backdrop captures while [animate] (Flutify).
+  ///
+  /// Every capture throws away and re-derives each glass filter's textures; on Impeller that is a chain of
+  /// full-resolution offscreen passes per filter, at the display's refresh rate (up to 120 Hz). A background
+  /// that itself only changes at, say, 24 fps gains nothing from that. With a non-zero interval the scene
+  /// captures at most that often and no longer drives a frame every vsync with its own ticker; a change to
+  /// [paused] and the first capture still happen at once.
+  final Duration minCaptureInterval;
+
+  /// How long the next capture has to wait for [minCaptureInterval].
+  @visibleForTesting
+  static Duration captureDelay({
+    required Duration interval,
+    required Duration? sinceLastCapture,
+    required bool paused,
+  }) {
+    if (paused || sinceLastCapture == null || sinceLastCapture >= interval) return Duration.zero;
+    return interval - sinceLastCapture;
+  }
 
   /// Whether [context] is inside a [HyperGlassScene] (where [HyperGlass] / [HyperBlendBlur] can be used).
   static bool isIn(BuildContext context) => context.getInheritedWidgetOfExactType<_SceneScope>() != null;
@@ -102,10 +123,17 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       _scheduleSnapshot();
     }
     _ticker = createTicker((_) => _scheduleSnapshot());
-    if (_ticking) _ticker!.start();
+    if (_ticking && _everyFrame) _ticker!.start();
   }
 
   bool get _ticking => widget.animate && !widget.paused;
+
+  /// Whether captures follow every frame (the ticker) rather than [HyperGlassScene.minCaptureInterval].
+  bool get _everyFrame => widget.minCaptureInterval <= Duration.zero;
+
+  /// Time since the last capture started; null before the first.
+  Stopwatch? _sinceCapture;
+  Timer? _throttle;
 
   /// While [HyperGlassScene.paused]: whether the one full-size capture has landed.
   bool _frozen = false;
@@ -132,8 +160,8 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void didUpdateWidget(HyperGlassScene old) {
     super.didUpdateWidget(old);
-    if (_ticking && !_ticker!.isActive) _ticker!.start();
-    if (!_ticking && _ticker!.isActive) _ticker!.stop();
+    if (_ticking && _everyFrame && !_ticker!.isActive) _ticker!.start();
+    if (!(_ticking && _everyFrame) && _ticker!.isActive) _ticker!.stop();
     if (!widget.paused) _frozen = false;
     _scheduleSnapshot();
   }
@@ -161,32 +189,6 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   /// Logical px around each surface that refraction (reflectOffsetPx 110 physical) and blur may sample.
   static const _margin = 80.0;
 
-  /// How far (logical px) around its surfaces this scene's backdrop must reach (Flutify).
-  ///
-  /// Skia draws glass with the fused shader straight from the backdrop, and [_margin] covers it. Impeller first
-  /// LM-blurs the area around the surfaces ([refractFor]) and then refracts that blurred texture up to
-  /// reflectOffsetPx away: the blur itself reads about 3 sigma further (500 LM radius -> ~56 logical px), so the
-  /// two together reach ~93 logical px past the edge for the common materials, more than [_margin]. With less,
-  /// the ring next to every edge refracts blur run off the end of the texture (the broken edges seen on Android
-  /// in the player's glass buttons and the settings preview).
-  double get _reach {
-    if (!ui.ImageFilter.isShaderFilterSupported) return _margin;
-    var reach = _margin;
-    for (final s in _surfaces) {
-      final m = s.material;
-      if (m is GlassFilter) reach = math.max(reach, _reachOf(m, _viewDpr));
-    }
-    return reach;
-  }
-
-  static double _reachOf(GlassFilter g, double dpr) {
-    final scaled = g.blurScaled(dpr / 3);
-    final radius = math.max(scaled.refractBlur, scaled.baseBlur); // LM radius in physical px
-    final blur = 3 * radius * 0.25 * 0.45 / dpr; // 3 sigma, logical px (sigma = radius * 0.25 * 0.45)
-    final reflect = g.reflectOffsetPx / 3; // physical at lengthScale dpr / 3
-    return (reflect + blur) * 1.15 + 8;
-  }
-
   bool _pending = false;
   bool _inFlight = false;
   bool _dirty = false;
@@ -195,6 +197,23 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (widget.paused && _frozen) return;
     _dirty = true;
     if (_pending) return;
+    if (_throttle != null) {
+      if (!widget.paused) return;
+      _throttle!.cancel(); // pausing captures the whole background at once
+      _throttle = null;
+    }
+    final wait = HyperGlassScene.captureDelay(
+      interval: widget.minCaptureInterval,
+      sinceLastCapture: _backdrop == null ? null : _sinceCapture?.elapsed,
+      paused: widget.paused,
+    );
+    if (wait > Duration.zero) {
+      _throttle = Timer(wait, () {
+        _throttle = null;
+        if (mounted) _scheduleSnapshot();
+      });
+      return;
+    }
     _pending = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pending = false;
@@ -231,7 +250,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       final r = MatrixUtils.transformRect(g.getTransformTo(ro), Offset.zero & g.size);
       region = region == null ? r : region.expandToInclude(r);
     }
-    region = region?.inflate(_reach).intersect(Offset.zero & ro.size);
+    region = region?.inflate(_margin).intersect(Offset.zero & ro.size);
     if (region == null || region.isEmpty) return null;
     // Snap outwards to whole logical px, but never past the boundary: its size is usually fractional
     // (e.g. 1265.33), and rounding up would add a transparent last column / row that glass touching
@@ -261,6 +280,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       return;
     }
     _backdrop = layer.toImageSync(region, pixelRatio: _viewDpr * scale);
+    _sinceCapture = Stopwatch()..start();
     _region = region;
     _dpr = _viewDpr;
     _scale = scale;
@@ -297,6 +317,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     }
     _dirty = false;
     _inFlight = true;
+    _sinceCapture = Stopwatch()..start();
     final full = widget.paused;
     layer
         .toImage(snapped, pixelRatio: dpr * scale)
@@ -363,28 +384,16 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       if (!identical(s.material, g) || !s.attached || !s.hasSize) continue;
       area = area.expandToInclude(((s.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr) & (s.size * _dpr));
     }
-    // Not clipped to the backdrop: where the surfaces sit near its edge (the screen edge, the end of a preview's
-    // bleed) the missing part is filled by mirroring the backdrop, so the blur and the refraction always read a
-    // continuous picture instead of whatever the sampler returns past the end of the texture.
-    final near = area.inflate(_reach * _dpr);
+    final image = Offset.zero & Size(b.width.toDouble(), b.height.toDouble());
+    final near = area.inflate(_margin * _dpr).intersect(image);
     final crop = Rect.fromLTRB(
       near.left.floorToDouble(),
       near.top.floorToDouble(),
       near.right.ceilToDouble(),
       near.bottom.ceilToDouble(),
-    );
+    ).intersect(image);
     final rec = ui.PictureRecorder();
-    Canvas(rec).drawRect(
-      Offset.zero & crop.size,
-      Paint()
-        ..blendMode = BlendMode.src
-        ..shader = ui.ImageShader(
-          b,
-          ui.TileMode.mirror,
-          ui.TileMode.mirror,
-          Matrix4.translationValues(-crop.left, -crop.top, 0).storage,
-        ),
-    );
+    Canvas(rec).drawImageRect(b, crop, Offset.zero & crop.size, Paint()..blendMode = BlendMode.src);
     final pic = rec.endRecording();
     final cut = pic.toImageSync(crop.width.toInt(), crop.height.toInt());
     pic.dispose();
@@ -401,6 +410,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void dispose() {
     _releaseFirstFrame();
+    _throttle?.cancel();
     _ticker?.dispose();
     _clearRefract();
     _backdrop?.dispose();

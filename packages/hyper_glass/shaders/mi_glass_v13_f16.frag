@@ -407,6 +407,9 @@ void main()
     }
     highp vec4 _1391 = vec4(_3469);
     highp vec4 _3470 = _1391;
+    // Flutify: uMaskTex is only read under _198_uIconMove, a constant 0 here, so impellerc drops it and Impeller
+    // binds every later sampler one slot early (the backdrop as the SDF). This uniform branch keeps it.
+    if (_198_uUseMaskTex__f > 1.5) _3470 = texture(uMaskTex, vec2(0.5));
     fragColor = vec4(_3470.xyz * _3470.w, _3470.w);
 }
 
