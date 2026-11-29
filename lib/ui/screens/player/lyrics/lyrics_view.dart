@@ -165,6 +165,10 @@ class _LyricsViewState extends State<LyricsView>
   /// 每行预计算的 Apple Music 7.0 级联位移时长及精确触发时刻。
   List<int> _lineMoveDurationMs = const [];
   List<int> _lineTriggerMs = const [];
+
+  /// 每行退出激活集合的时刻：前后两句不重叠时为下一句的触发时刻（不晚于本行结束），
+  /// 真正重叠的两句（对唱、叠唱）仍为本行有效结束时间；没有结束时间时为 null。
+  List<int?> _lineExitMs = const [];
   bool _timingsSyllableMode = false;
   bool _timingsRichMode = false;
 
@@ -360,6 +364,7 @@ class _LyricsViewState extends State<LyricsView>
     if (lines == null || lines.isEmpty) {
       _lineMoveDurationMs = const [];
       _lineTriggerMs = const [];
+      _lineExitMs = const [];
       _timingsSyllableMode = _isSyllableMode;
       return;
     }
@@ -429,7 +434,31 @@ class _LyricsViewState extends State<LyricsView>
     }
     _lineMoveDurationMs = moves;
     _lineTriggerMs = triggers;
+    _lineExitMs = _lineExitsFor(lines, triggers);
     _timingsSyllableMode = syllable;
+  }
+
+  /// 前后两句重叠不超过这么久仍按先后唱处理（时间轴取整、`<p end>` 与下一句开头相接）。
+  static const int _handoffOverlapToleranceMs = 150;
+
+  /// 下一句进入提前量、焦点滚过去时，前一句就退出激活：剩下没扫完的字由
+  /// [AppleMusicMotion.exitCatchUpMs] 内的收尾快扫补齐，而不是照实时速度在焦点上方
+  /// 慢慢扫完（唱得快的两句，提前量里前一句还剩 300–500ms，滚到上面了高光还没走完）。
+  /// 两句真正重叠时（对唱、叠唱）前一句仍唱到自己的结束时间。
+  List<int?> _lineExitsFor(List<LyricLine> lines, List<int> triggers) {
+    final exits = List<int?>.filled(lines.length, null);
+    for (var i = 0; i < lines.length; i++) {
+      final end = _blank[i] ? null : _effectiveEndMs.elementAtOrNull(i);
+      if (end == null) continue;
+      final next = _nextVocalIndex(i + 1);
+      final sequential =
+          next >= 0 &&
+          lines[next].startTimeMs >= end - _handoffOverlapToleranceMs;
+      exits[i] = sequential && triggers[next] > triggers[i]
+          ? math.min(end, triggers[next])
+          : end;
+    }
+    return exits;
   }
 
   @override
@@ -891,9 +920,9 @@ class _LyricsViewState extends State<LyricsView>
         }
         continue;
       }
-      final end = _effectiveEndMs[i];
-      if (end != null) {
-        if (rawMs < end) {
+      final exit = _lineExitMs.elementAtOrNull(i);
+      if (exit != null) {
+        if (rawMs < exit) {
           active.add(i);
         }
       } else if (i == _activeIndex) {
@@ -1042,7 +1071,7 @@ class _LyricsViewState extends State<LyricsView>
         if (_activeIndices.contains(i)) {
           final end = _effectiveEndMs[i];
           if (end != null) {
-            consider(end);
+            consider(_lineExitMs.elementAtOrNull(i) ?? end);
             if (_nextVocalIndex(i + 1) < 0) {
               consider(end + AppleMusicMotion.minimumGapMs);
             }

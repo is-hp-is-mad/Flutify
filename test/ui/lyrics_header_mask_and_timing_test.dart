@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutify_app/core/theme/flutify_tokens.dart';
@@ -615,9 +616,10 @@ void main() {
         );
         expect(
           rows[0].isActive,
-          isTrue,
+          isFalse,
           reason:
-              'Line 1 stays lit while finishing its final syllables until 1600ms',
+              'Back-to-back line 1 hands focus to line 2 at its 1120ms lookahead '
+              'and catches up its last syllables while scrolling away',
         );
         expect(
           scrollable.position.pixels,
@@ -626,13 +628,149 @@ void main() {
               'Scroll must already advance to line 2 before its -100ms word highlight at 1500ms',
         );
 
-        // Advance past line 1 endTimeMs (1600ms -> t = 1700ms): line 1 deactivates cleanly.
+        // Past line 1 endTimeMs (1600ms -> t = 1700ms): still handed off.
         await tester.pump(const Duration(milliseconds: 500));
         rows = tester
             .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
             .toList();
         expect(rows[0].isActive, isFalse);
         expect(rows[1].isActive, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'back-to-back line finishes its highlight while scrolling away, not after',
+      (tester) async {
+        // Fast singing: line 1's only word runs to 1600ms where line 2 starts,
+        // so line 2 takes focus at its 1120ms lookahead with 480ms of line 1
+        // still unsung. Line 1 must be fully lit within the 250ms exit
+        // catch-up instead of sweeping in real time above the focus slot.
+        final lyrics = SpotifyLyrics(
+          syncType: 'SYLLABLE_SYNCED',
+          language: 'en',
+          lines: [
+            for (final (start, end) in [(0, 1600), (1600, 3200), (3200, 4800)])
+              LyricLine(
+                startTimeMs: start,
+                endTimeMs: end,
+                words: 'AAAAAA',
+                wordTimings: [
+                  LyricWord(startTimeMs: start, endTimeMs: end, text: 'AAAAAA'),
+                ],
+              ),
+          ],
+        );
+        tester.view.physicalSize = const Size(390, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const track = SpotifyTrack(
+          id: 'handoff-track',
+          uri: 'spotify:track:handoff-track',
+          name: 'Handoff Track',
+          durationMs: 120000,
+        );
+        SharedPreferences.setMockInitialValues({});
+        final storage = await StorageService.init();
+        final audio = FakeAudioPlayerService();
+        final playback = PlaybackProvider(
+          audio,
+          storage.playback,
+          audioLoader: FakeTrackAudioSource(),
+        );
+        final spotify = SpotifyProvider(
+          FakeSpotifyApiService(storage.auth, lyricsById: {track.id: lyrics}),
+          storage.library,
+        );
+        final prefs = PreferencesProvider(storage.preferences);
+        prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
+        addTearDown(playback.dispose);
+        addTearDown(spotify.dispose);
+        addTearDown(prefs.dispose);
+        final boundaryKey = GlobalKey();
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: playback),
+              ChangeNotifierProvider.value(value: spotify),
+              ChangeNotifierProvider.value(value: prefs),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: ThemeData.dark().copyWith(
+                extensions: [FlutifyTokens.fallback],
+              ),
+              home: Center(
+                child: RepaintBoundary(
+                  key: boundaryKey,
+                  child: const SizedBox(
+                    width: 390,
+                    height: 800,
+                    child: LyricsView(track: track, appleMusicStyle: true),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        playback.positionNotifier.value = Duration.zero;
+        audio.stateController.add(PlayerState(true, ProcessingState.ready));
+        await tester.pump();
+        // 1120ms handoff + 260ms (past the 250ms catch-up), in frames.
+        for (var t = 0; t < 1380; t += 20) {
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+
+        final rows = tester
+            .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
+            .toList();
+        expect(rows[0].isActive, isFalse);
+        expect(rows[1].isActive, isTrue);
+
+        // Compare the left and right ends of line 1's glyphs: any top-edge
+        // fade scales both equally, an unfinished sweep leaves the right dim.
+        final row = tester.getRect(find.byType(KaraokeLineView).at(0));
+        final origin = tester.getTopLeft(find.byKey(boundaryKey));
+        final band = row.shift(-origin);
+        final boundary =
+            boundaryKey.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await tester.runAsync(
+          () => boundary.toImage(pixelRatio: 1.0),
+        );
+        final data = await tester.runAsync(
+          () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+        );
+        final width = image!.width;
+        image.dispose();
+        final bytes = data!.buffer.asUint8List();
+        int columnAlpha(int x) {
+          var a = 0;
+          for (var y = band.top.floor(); y < band.bottom.ceil(); y++) {
+            a = math.max(a, bytes[(y * width + x) * 4 + 3]);
+          }
+          return a;
+        }
+
+        final columns = [
+          for (var x = band.left.floor(); x < band.right.ceil(); x++)
+            if (columnAlpha(x) > 20) x,
+        ];
+        expect(columns, isNotEmpty);
+        final left = columnAlpha(columns.first + 2);
+        final right = columnAlpha(columns.last - 2);
+        expect(
+          right,
+          greaterThan(left * 0.9),
+          reason:
+              'Line 1 must be fully lit (left $left vs right $right) once it '
+              'has handed focus to line 2',
+        );
 
         await tester.pumpWidget(const SizedBox.shrink());
       },
