@@ -339,4 +339,29 @@ class GlassFx {
 
   /// uDynamicLightDirection, the moving light inside [iconRect].
   final List<double>? dynamicLight;
+
+  // Value equality (Flutify): a surface reuses its last rendered glass when nothing it draws from changed.
+  @override
+  bool operator ==(Object other) =>
+      other is GlassFx &&
+      other.hit == hit &&
+      other.rotation == rotation &&
+      other.iconRect == iconRect &&
+      other.iconStrength == iconStrength &&
+      other.iconMode == iconMode &&
+      other.iconRadius == iconRadius &&
+      _sameList(other.dynamicLight, dynamicLight);
+
+  @override
+  int get hashCode =>
+      Object.hash(hit, rotation, iconRect, iconStrength, iconMode, iconRadius, Object.hashAll(dynamicLight ?? const []));
+}
+
+bool _sameList(List<double>? a, List<double>? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null || a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

@@ -27,6 +27,9 @@
 5. `_captureInPaint`：上游在 `scale < 1` 时跳过同步截取；有了 `captureScale` 后改成「只有全是混色表面才跳过」，玻璃表面在第一帧就画完整。首帧保活的 3 秒定时器可取消（否则 widget 测试报定时器未触发）。
 5.1 `HyperGlassScene.paused`：为 true 时整屏截一次背景后停止重新截取（重建也不截），所有玻璃沿用这一张；恢复为 false 后照常截取。Android 播放页在切换歌词 / 队列、卡片收放和上面盖着弹出层时打开它：Impeller 下 `captureScale` 不生效，每帧全分辨率截图并重算每种玻璃的折射纹理是掉帧的主要来源。
 5.4 `HyperGlassScene.minCaptureInterval`：`animate` 时两次截取之间的最短间隔，默认 0（每帧，与上游一致）。非 0 时不再用 ticker 每个 vsync 驱动一帧，改由定时器按间隔截取；`paused` 的整屏截取和第一次截取不等待。Android 播放页设为 42ms，与流动背景的出帧间隔一致：Impeller 下每次截取都要重算每种玻璃的整套离屏 pass，120Hz 屏幕上每秒 120 次，是播放页越用越烫、越卡的主要来源。
+5.5 `animate` 从 true 变 false 时只停止截取，不补截、不重算，已经排队或在途的那次截取也作废。Android 播放页在上面盖着弹出层（⋯ 菜单等）时用它代替 `paused`：`paused` 会先截一张整屏、再重算每种玻璃的折射纹理，点「⋯」的头一帧就卡；弹出层下面的玻璃不动，当前这张截图本来就够。
+5.6 `paused` 冻结后，`refractFor` 的折射纹理直接覆盖整张冻结截图。过渡中玻璃每帧都在移动，只覆盖当前位置加 80px 的裁剪很快就出界，出界就要重跑整条折射链，从歌词页返回这类过渡几乎每帧一次；冻结期间一张整屏纹理就够，恢复截取时随新截图清掉。
+5.7 `_RenderGlass.paint`（Impeller）记下上次渲染时用到的全部输入（滤镜、折射纹理、位置、尺寸、圆角、不透明度、`GlassFx`、遮罩），都没变就直接再画上次的结果，不再排一次离屏渲染；Bloom 描边和按压光按尺寸、圆角、不透明度和按压参数同样复用。玻璃和按钮内容、点按水波纹、歌词等在同一图层里，旁边任何东西重绘都会让每块玻璃跟着重绘，原来每帧每块玻璃 2 次离屏渲染。`GlassFx`、`BloomStroke`、`PressLight` 为此加了值相等。`HyperGlassRenderer.debugPassCount` 记离屏渲染次数，给 `test/hyper_glass_repaint_cost_test.dart` 用。
 5.2 上游如带有 `native_rom.dart`（小米原生 / 小米移植两种 Android PlatformView 渲染）不再移植：2026-11-27 起 Android 与其他平台一样只用 Flutter 管线。
 
 ### `lib/src/view_shadow.dart`

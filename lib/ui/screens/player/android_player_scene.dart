@@ -709,9 +709,12 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
       return HyperGlassScene(
         background: background,
         captureScale: 0.25,
-        // Android（Impeller）：切换歌词 / 队列、卡片收放、上面盖着菜单等弹出层时，
+        // Android（Impeller）：上面盖着菜单等弹出层时只停止截图，沿用当前这张；
+        // 不再像过渡那样补一张整屏截图、重算每种玻璃的折射纹理，否则点「⋯」的第一帧就卡一下
+        animate: !_android || (ModalRoute.isCurrentOf(context) ?? true),
+        // Android（Impeller）：切换歌词 / 队列、卡片收放时，
         // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
-        paused: _android && (_motion.isAnimating || !(ModalRoute.isCurrentOf(context) ?? true)),
+        paused: _android && _motion.isAnimating,
         // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
         // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
         minCaptureInterval: _android ? const Duration(milliseconds: 42) : Duration.zero,
