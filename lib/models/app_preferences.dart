@@ -99,6 +99,9 @@ class AppPreferences {
 
   /// 歌词来源优先级，始终包含 [LyricsSource.values] 里的每一项各一次。
   final List<LyricsSource> lyricsSourceOrder;
+
+  /// 保存的 [lyricsSourceOrder] 格式版本；低于它的旧设置读取时把 AMLL 挪回 Spotify 之后。
+  static const int lyricsSourceOrderVersion = 2;
   final bool canvasEnabled;
 
   /// 艺人页优先播放 Apple Music 动态视频，否则保留 Spotify 原图（向 Apple 发送艺人名）。
@@ -407,6 +410,7 @@ class AppPreferences {
     'backupIntervalMinutes': backupIntervalMinutes,
     'lyricsFallback': lyricsFallback,
     'lyricsSourceOrder': [for (final s in lyricsSourceOrder) s.name],
+    'lyricsSourceOrderVersion': lyricsSourceOrderVersion,
     'canvasEnabled': canvasEnabled,
     'appleMusicArtistMedia': appleMusicArtistMedia,
     'swipeToPlayNext': swipeToPlayNext,
@@ -514,7 +518,13 @@ class AppPreferences {
             )
           : d.backupIntervalMinutes,
       lyricsFallback: flag(json['lyricsFallback'], d.lyricsFallback),
-      lyricsSourceOrder: LyricsSource.parseOrder(json['lyricsSourceOrder']),
+      lyricsSourceOrder: switch (json['lyricsSourceOrderVersion']) {
+        final int v when v >= lyricsSourceOrderVersion =>
+          LyricsSource.parseOrder(json['lyricsSourceOrder']),
+        _ => LyricsSource.withAmllAfterSpotify(
+          LyricsSource.parseOrder(json['lyricsSourceOrder']),
+        ),
+      },
       canvasEnabled: flag(json['canvasEnabled'], d.canvasEnabled),
       appleMusicArtistMedia: flag(
         json['appleMusicArtistMedia'],

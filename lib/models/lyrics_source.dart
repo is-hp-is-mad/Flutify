@@ -18,6 +18,17 @@ enum LyricsSource {
     lrclib,
   ];
 
+  /// 加入 AMLL 之前保存的顺序里没有它，读取时被补在末尾、排到 QQ / 网易云之后，
+  /// 逐字歌词几乎总被 QQ 抢先。升级时一次性把它挪回默认位置（紧跟 Spotify）。
+  static List<LyricsSource> withAmllAfterSpotify(List<LyricsSource> order) {
+    final rest = [
+      for (final s in order)
+        if (s != amllTtml) s,
+    ];
+    final at = rest.indexOf(spotify);
+    return List.unmodifiable(rest..insert(at < 0 ? 0 : at + 1, amllTtml));
+  }
+
   /// 解析持久化的顺序：忽略未知与重复项，缺失的来源按默认顺序补在末尾。
   static List<LyricsSource> parseOrder(Object? raw) {
     final seen = <LyricsSource>{};

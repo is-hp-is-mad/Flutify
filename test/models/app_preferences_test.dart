@@ -127,6 +127,52 @@ void main() {
     expect(prefs.copyWith(lyricsScale: 1.0), AppPreferences.defaults);
   });
 
+  test('AMLL appended after QQ by older settings moves back once, then stays put', () {
+    const migrated = [
+      LyricsSource.spotify,
+      LyricsSource.amllTtml,
+      LyricsSource.qqMusic,
+      LyricsSource.netease,
+      LyricsSource.lrclib,
+    ];
+    // Saved before AMLL existed, or re-saved with AMLL appended at the end.
+    for (final saved in [
+      ['spotify', 'qqMusic', 'netease', 'lrclib'],
+      ['spotify', 'qqMusic', 'netease', 'lrclib', 'amllTtml'],
+    ]) {
+      final prefs = AppPreferences.fromJson({'lyricsSourceOrder': saved});
+      expect(prefs.lyricsSourceOrder, migrated);
+    }
+    // A user's own order around AMLL is otherwise kept.
+    expect(
+      AppPreferences.fromJson({
+        'lyricsSourceOrder': ['netease', 'spotify', 'lrclib', 'qqMusic'],
+      }).lyricsSourceOrder,
+      [
+        LyricsSource.netease,
+        LyricsSource.spotify,
+        LyricsSource.amllTtml,
+        LyricsSource.lrclib,
+        LyricsSource.qqMusic,
+      ],
+    );
+
+    // After migration the saved order is authoritative, even with AMLL last.
+    final chosen = AppPreferences.defaults.copyWith(
+      lyricsSourceOrder: const [
+        LyricsSource.spotify,
+        LyricsSource.qqMusic,
+        LyricsSource.netease,
+        LyricsSource.lrclib,
+        LyricsSource.amllTtml,
+      ],
+    );
+    expect(
+      AppPreferences.fromJson(chosen.toJson()).lyricsSourceOrder,
+      chosen.lyricsSourceOrder,
+    );
+  });
+
   test('rich lyrics preferences defaults, round-trip, and sanitisation', () {
     expect(AppPreferences.defaults.richLyricsEnabled, isFalse);
     expect(AppPreferences.defaults.lyricsKaraoke, isTrue);
