@@ -10,6 +10,7 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../services/lyrics/lyrics_translation.dart';
 import '../../../widgets/liquid_glass.dart';
+import '../android_player_scene.dart';
 import 'glass_icon_button.dart';
 
 /// A lyrics surface and its toolbar share one lookup, translation, and
@@ -70,6 +71,19 @@ class LyricsTranslationScope extends StatelessWidget {
   );
 }
 
+/// Keyboard activation and taps on the root-overlay popover bypass the player
+/// scene's pointer tracking, so these controls restart its card fold timer.
+mixin _PlayerSceneWake<T extends StatefulWidget> on State<T> {
+  void _wakeScene() {
+    if (mounted) const PlayerSceneActivityNotification().dispatch(context);
+  }
+
+  VoidCallback _waking(VoidCallback action) => () {
+    _wakeScene();
+    action();
+  };
+}
+
 class LyricsTranslationButton extends StatefulWidget {
   /// Mobile player / lyrics sheet chip: a 40 visible circle with a standard
   /// 24 glyph (matching shuffle/repeat), inside a 48 touch target.
@@ -104,7 +118,8 @@ class LyricsTranslationButton extends StatefulWidget {
       _LyricsTranslationButtonState();
 }
 
-class _LyricsTranslationButtonState extends State<LyricsTranslationButton> {
+class _LyricsTranslationButtonState extends State<LyricsTranslationButton>
+    with _PlayerSceneWake {
   OverlayEntry? _menuEntry;
 
   void _closeMenu() {
@@ -134,6 +149,7 @@ class _LyricsTranslationButtonState extends State<LyricsTranslationButton> {
         pronunciationLabel: labels.pronunciation,
         failedLabel: l10n.lyricsTranslationFailed,
         unavailableLabel: l10n.lyricsTranslationUnavailable,
+        onSelect: _wakeScene,
         onDismiss: _closeMenu,
       ),
     );
@@ -195,13 +211,15 @@ class _LyricsTranslationButtonState extends State<LyricsTranslationButton> {
       selected: active,
       onPressed: !controller.available
           ? null
-          : showMenu
-          ? () => _toggleMenu(controller)
-          : onlyPron
-          ? controller.togglePronunciation
-          : active
-          ? controller.cancel
-          : controller.translate,
+          : _waking(
+              showMenu
+                  ? () => _toggleMenu(controller)
+                  : onlyPron
+                  ? controller.togglePronunciation
+                  : active
+                  ? controller.cancel
+                  : controller.translate,
+            ),
     );
   }
 }
@@ -216,7 +234,8 @@ class LyricsTranslationToggle extends StatefulWidget {
       _LyricsTranslationToggleState();
 }
 
-class _LyricsTranslationToggleState extends State<LyricsTranslationToggle> {
+class _LyricsTranslationToggleState extends State<LyricsTranslationToggle>
+    with _PlayerSceneWake {
   OverlayEntry? _menuEntry;
 
   void _closeMenu() {
@@ -246,6 +265,7 @@ class _LyricsTranslationToggleState extends State<LyricsTranslationToggle> {
         pronunciationLabel: labels.pronunciation,
         failedLabel: l10n.lyricsTranslationFailed,
         unavailableLabel: l10n.lyricsTranslationUnavailable,
+        onSelect: _wakeScene,
         onDismiss: _closeMenu,
       ),
     );
@@ -303,13 +323,15 @@ class _LyricsTranslationToggleState extends State<LyricsTranslationToggle> {
       isSelected: active,
       onPressed: !controller.available
           ? null
-          : showMenu
-          ? () => _toggleMenu(controller)
-          : onlyPron
-          ? controller.togglePronunciation
-          : active
-          ? controller.cancel
-          : controller.translate,
+          : _waking(
+              showMenu
+                  ? () => _toggleMenu(controller)
+                  : onlyPron
+                  ? controller.togglePronunciation
+                  : active
+                  ? controller.cancel
+                  : controller.translate,
+            ),
       icon: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
@@ -349,6 +371,9 @@ class _LyricsAuxiliaryPopover extends StatefulWidget {
   final String pronunciationLabel;
   final String failedLabel;
   final String unavailableLabel;
+
+  /// Called before a row toggles translation or pronunciation.
+  final VoidCallback onSelect;
   final VoidCallback onDismiss;
 
   const _LyricsAuxiliaryPopover({
@@ -358,6 +383,7 @@ class _LyricsAuxiliaryPopover extends StatefulWidget {
     required this.pronunciationLabel,
     required this.failedLabel,
     required this.unavailableLabel,
+    required this.onSelect,
     required this.onDismiss,
   });
 
@@ -515,6 +541,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                                 checked: c.showTranslation,
                                 loading: c.busy,
                                 onTap: () {
+                                  widget.onSelect();
                                   if (c.showTranslation || c.busy) {
                                     c.cancel();
                                   } else {
@@ -537,7 +564,10 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                                 label: widget.pronunciationLabel,
                                 checked: c.showPronunciation,
                                 loading: false,
-                                onTap: c.togglePronunciation,
+                                onTap: () {
+                                  widget.onSelect();
+                                  c.togglePronunciation();
+                                },
                               ),
                             ],
                           ),
