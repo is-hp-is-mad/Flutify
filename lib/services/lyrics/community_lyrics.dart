@@ -14,7 +14,36 @@ class SourceLyricsLookup {
   final SpotifyLyrics? lyrics;
   final bool networkError;
 
-  const SourceLyricsLookup(this.lyrics, {this.networkError = false});
+  /// 该来源匹配到的平台曲目，供 AMLL TTML DB 按平台 ID 补查；没有时为 null。
+  final PlatformTrackId? platformId;
+
+  const SourceLyricsLookup(
+    this.lyrics, {
+    this.networkError = false,
+    this.platformId,
+  });
+}
+
+/// 来源匹配到的音乐平台曲目 ID。AMLL TTML DB 也按 QQ 音乐 songmid、网易云歌曲 ID
+/// 收录精校逐字歌词；同一首歌在 Spotify 上常有多个版本 ID（单曲 / 专辑），按 Spotify ID
+/// 查不到时可以用它补查。
+class PlatformTrackId {
+  /// AMLL TTML DB 的平台名：`qq`（QQ 音乐 songmid）或 `ncm`（网易云歌曲 ID）。
+  final String platform;
+  final String id;
+
+  const PlatformTrackId.qq(this.id) : platform = 'qq';
+  const PlatformTrackId.netease(this.id) : platform = 'ncm';
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlatformTrackId && other.platform == platform && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(platform, id);
+
+  @override
+  String toString() => '$platform:$id';
 }
 
 /// 既能给译文、也能给原文（带译文 / 发音 / 逐字）的来源。

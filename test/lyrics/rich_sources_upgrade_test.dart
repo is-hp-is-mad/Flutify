@@ -320,7 +320,7 @@ void main() {
         'qqmusic|v2|${_query.trackId}',
         const QqMusicLyrics(lrc: '[00:01.00]old plain').encode(),
       );
-      expect(QqTranslationSource.cacheKey(_query), 'qqmusic|v4|${_query.trackId}');
+      expect(QqTranslationSource.cacheKey(_query), 'qqmusic|v5|${_query.trackId}');
 
       var rpcCalls = 0;
       final source = QqTranslationSource(
@@ -495,7 +495,7 @@ void main() {
     test('NeteaseTranslationSource parses YRC into SYLLABLE_SYNCED, upgrades v3->v4 cache, and falls back to LRC when yrc empty', () async {
       expect(
         NeteaseTranslationSource.cacheKey(_query),
-        'netease|v4|${_query.trackId}',
+        'netease|v5|${_query.trackId}',
       );
       await cache.write(
         'netease|v3|${_query.trackId}',
@@ -1178,14 +1178,15 @@ void main() {
       expect(delivered!.lines.first.translation, '如果这一切都是梦境该有多好');
       expect(provider.cachedLyricsCount, 0, reason: 'uncacheable result must not pin persistent cache');
       expect(await provider.fetchLyrics(_query), same(delivered));
-      expect(amllCalls, 2);
+      // NetEase 匹配到的歌曲 ID 也去 AMLL 补查一次（镜像与 GitHub 同样 503）
+      expect(amllCalls, 4);
 
       // Once ephemeral TTL expires, re-opening retries AMLL and upgrades to SYLLABLE_SYNCED.
       now = now.add(const Duration(seconds: 2));
       expect(provider.cachedLyrics(_query.trackId), isNull);
       amllFail = false;
       final retried = await provider.fetchLyrics(_query);
-      expect(amllCalls, 3);
+      expect(amllCalls, 5);
       expect(retried.provider, LyricsProvider.amllTtml);
       expect(retried.isSyllableSynced, isTrue);
     });

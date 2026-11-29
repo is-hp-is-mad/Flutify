@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
+import 'package:flutify_app/services/lyrics/community_lyrics.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
 import 'package:flutify_app/services/lyrics/lyrics_resolver.dart';
 import 'package:flutify_app/services/lyrics/lyrics_translation.dart';
@@ -234,6 +235,24 @@ void main() {
         expect(await cache.count(), 0);
       },
     );
+
+    test('原文结果带出网易云歌曲 ID，供 AMLL 按 ID 补查（缓存命中也带）', () async {
+      final cache = LyricsDiskCache(dir);
+      final log = <String>[];
+      final src = source(mysteryOfLove, cache: cache, log: log);
+      final found = await src.findLyrics(query);
+      expect(found.lyrics, isNotNull);
+      expect(found.platformId, const PlatformTrackId.netease('516358164'));
+
+      log.clear();
+      final cached = await source(
+        mysteryOfLove,
+        cache: cache,
+        log: log,
+      ).findLyrics(query);
+      expect(log, isEmpty);
+      expect(cached.platformId, const PlatformTrackId.netease('516358164'));
+    });
 
     test('缓存命中后第二次不再联网（对齐在读取时重算）', () async {
       final log = <String>[];

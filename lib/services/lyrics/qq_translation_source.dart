@@ -47,8 +47,9 @@ class QqTranslationSource
   @override
   LyricsProvider get provider => LyricsProvider.qqMusic;
 
+  /// v5：缓存里带上 QQ songmid，供 AMLL TTML DB 按 QQ 曲目补查。
   static String cacheKey(LyricsQuery query) =>
-      'qqmusic|v4|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
+      'qqmusic|v5|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
 
   @override
   Future<void> forget(LyricsQuery query) async {
@@ -260,6 +261,9 @@ class QqTranslationSource
     if (bundle == null) {
       return SourceLyricsLookup(null, networkError: loaded.networkError);
     }
+    final platformId = bundle.mid.isEmpty
+        ? null
+        : PlatformTrackId.qq(bundle.mid);
     if (bundle.hasQrc) {
       final dto = _decodeQrc(bundle);
       if (dto != null) {
@@ -272,6 +276,7 @@ class QqTranslationSource
         if (rich != null) {
           return SourceLyricsLookup(
             CommunityLyrics.stripTitleLine(rich, query),
+            platformId: platformId,
           );
         }
       }
@@ -289,6 +294,7 @@ class QqTranslationSource
         ),
         query,
       ),
+      platformId: platformId,
     );
   }
 
@@ -324,16 +330,16 @@ class QqTranslationSource
             (song.durationMs - query.durationMs).abs() > 5000)) {
       return const QqMusicResult(QqMusicLyrics());
     }
-    final rich = await _client.lyricRich(song.id, songType: song.songType);
-    if (rich.networkError || rich.value == null) {
-      return rich;
-    }
-    final bundle = rich.value!;
-    if (bundle.hasQrc && _decodeQrc(bundle) == null) {
+    final mid = song.mid.isNotEmpty ? song.mid : candidate.mid;
+    var rich = await _client.lyricRich(song.id, songType: song.songType);
+    if (rich.value case final bundle?
+        when bundle.hasQrc && _decodeQrc(bundle) == null) {
       // QRC 密文存在但当前无法解密（损坏或 Rust 未就绪）：回退到明文 Base64 LRC
-      return _client.lyric(song.id, songType: song.songType);
+      rich = await _client.lyric(song.id, songType: song.songType);
     }
-    return rich;
+    final bundle = rich.value;
+    if (rich.networkError || bundle == null || mid.isEmpty) return rich;
+    return QqMusicResult(bundle.withMid(mid));
   }
 
   static int _rank(QqMusicSong song, LyricsQuery query) {

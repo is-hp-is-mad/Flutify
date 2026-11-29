@@ -62,6 +62,9 @@ class NeteaseLyricBundle {
   final String ytlrc;
   final String yromalrc;
 
+  /// 这份歌词所属网易云歌曲的 ID（未知时为空串）。
+  final String songId;
+
   const NeteaseLyricBundle({
     this.lrc = '',
     this.tlyric = '',
@@ -69,7 +72,18 @@ class NeteaseLyricBundle {
     this.yrc = '',
     this.ytlrc = '',
     this.yromalrc = '',
+    this.songId = '',
   });
+
+  NeteaseLyricBundle withSongId(String songId) => NeteaseLyricBundle(
+    lrc: lrc,
+    tlyric: tlyric,
+    romalrc: romalrc,
+    yrc: yrc,
+    ytlrc: ytlrc,
+    yromalrc: yromalrc,
+    songId: songId,
+  );
 
   /// 序列化成缓存用的单行 JSON。
   String encode() => jsonEncode({
@@ -79,6 +93,7 @@ class NeteaseLyricBundle {
     if (yrc.isNotEmpty) 'yrc': yrc,
     if (ytlrc.isNotEmpty) 'ytlrc': ytlrc,
     if (yromalrc.isNotEmpty) 'yromalrc': yromalrc,
+    if (songId.isNotEmpty) 'id': songId,
   });
 
   static NeteaseLyricBundle? decode(String raw) {
@@ -94,6 +109,7 @@ class NeteaseLyricBundle {
         yrc: field('yrc'),
         ytlrc: field('ytlrc'),
         yromalrc: field('yromalrc'),
+        songId: field('id'),
       );
     } catch (_) {
       return null;

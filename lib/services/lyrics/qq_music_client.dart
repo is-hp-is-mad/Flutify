@@ -12,6 +12,9 @@ import '../rust_backend_bridge.dart';
 
 class QqMusicSong {
   final int id;
+
+  /// QQ 音乐 songmid（AMLL TTML DB 用它收录 QQ 曲目）；接口没给时为空串。
+  final String mid;
   final String title;
   final String artists;
   final int durationMs;
@@ -19,6 +22,7 @@ class QqMusicSong {
 
   const QqMusicSong({
     required this.id,
+    this.mid = '',
     required this.title,
     required this.artists,
     this.durationMs = 0,
@@ -52,8 +56,10 @@ class QqMusicSong {
         (interval is! int || interval <= 0 || type is! int || type < 0)) {
       return null;
     }
+    final mid = value['mid'] ?? value['songmid'];
     return QqMusicSong(
       id: id,
+      mid: mid is String ? mid.trim() : '',
       title: title,
       artists: artists,
       durationMs: interval is int ? interval * 1000 : 0,
@@ -70,6 +76,9 @@ class QqMusicLyrics {
   final String transHex;
   final String romaHex;
 
+  /// 这份歌词所属 QQ 曲目的 songmid（未知时为空串）。
+  final String mid;
+
   const QqMusicLyrics({
     this.lrc = '',
     this.tlyric = '',
@@ -77,9 +86,20 @@ class QqMusicLyrics {
     this.qrcHex = '',
     this.transHex = '',
     this.romaHex = '',
+    this.mid = '',
   });
 
   bool get hasQrc => qrcHex.isNotEmpty;
+
+  QqMusicLyrics withMid(String mid) => QqMusicLyrics(
+    lrc: lrc,
+    tlyric: tlyric,
+    roma: roma,
+    qrcHex: qrcHex,
+    transHex: transHex,
+    romaHex: romaHex,
+    mid: mid,
+  );
 
   String encode() => jsonEncode({
     'lrc': lrc,
@@ -88,6 +108,7 @@ class QqMusicLyrics {
     if (qrcHex.isNotEmpty) 'qrcHex': qrcHex,
     if (transHex.isNotEmpty) 'transHex': transHex,
     if (romaHex.isNotEmpty) 'romaHex': romaHex,
+    if (mid.isNotEmpty) 'mid': mid,
   });
 
   static QqMusicLyrics? decode(String raw) {
@@ -104,6 +125,7 @@ class QqMusicLyrics {
         qrcHex: opt('qrcHex'),
         transHex: opt('transHex'),
         romaHex: opt('romaHex'),
+        mid: opt('mid'),
       );
     } catch (_) {
       return null;

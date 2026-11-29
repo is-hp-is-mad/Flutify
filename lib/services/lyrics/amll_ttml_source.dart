@@ -19,13 +19,14 @@ import 'rich_lyrics_mapper.dart';
 /// 默认经 AMLL 作者在仓库 README 中提供的镜像 `https://amll-ttml-db.stevexmh.net/spotify/{trackId}` 拉取
 ///（`raw.githubusercontent.com` 在中国大陆常被阻断；jsDelivr 因仓库超过 50 MB 返回 403），
 /// 默认镜像网络失败时退回 GitHub 原始仓库；支持在设置中配置自定义镜像前缀或 `{trackId}` 模板地址。
+/// Spotify ID 没有收录时，还可以按 QQ 音乐 / 网易云匹配到的曲目 ID 补查（[findByPlatformId]）。
 ///
 /// - 命中结果按 `'amll|v1|{trackId}'` 写入本地 [LyricsDiskCache]；
 /// - HTTP 404 记入会话级内存负缓存（按镜像前缀 + trackId 分桶），避免重复请求缺失曲目；
 /// - 超时 / 5xx / 429 / 断网 / 超体积上限一律不写负缓存，返回 `networkError: true` 以便后续重试。
 class AmllTtmlLyricsSource implements OriginalLyricsSource {
-  static const String defaultBaseUrl =
-      'https://amll-ttml-db.stevexmh.net/spotify/{trackId}';
+  static const String _defaultMirrorRoot = 'https://amll-ttml-db.stevexmh.net';
+  static const String defaultBaseUrl = '$_defaultMirrorRoot/spotify/{trackId}';
   static const String githubBaseUrl =
       'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main';
   static const Duration timeout = Duration(seconds: 5);
@@ -104,6 +105,28 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     return uri;
   }
 
+  /// 按平台曲目 ID 构造 TTML 请求 URL：默认镜像为 `…/qq/{id}`、`…/ncm/{id}`，
+  /// GitHub 布局的前缀镜像为 `{base}/qq-lyrics/{id}.ttml`、`{base}/ncm-lyrics/{id}.ttml`。
+  /// 自定义 `{trackId}` 模板只描述 Spotify ID，返回 null；非法 ID 同样返回 null。
+  static Uri? buildPlatformUri(PlatformTrackId ref, {String mirrorUrl = ''}) {
+    final id = ref.id.trim();
+    if (id.isEmpty || !_safeTrackId.hasMatch(id)) return null;
+    final base = effectiveBaseUrl(mirrorUrl);
+    final encodedId = Uri.encodeComponent(id);
+    if (base != defaultBaseUrl && base.contains('{trackId}')) return null;
+    final uri = Uri.tryParse(
+      base == defaultBaseUrl
+          ? '$_defaultMirrorRoot/${ref.platform}/$encodedId'
+          : '$base/${ref.platform}-lyrics/$encodedId.ttml',
+    );
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri;
+  }
+
   /// 清除本会话内的 404 负缓存（清歌词缓存时调用）。
   void clearNegativeCache() => _notFound.clear();
 
@@ -119,12 +142,49 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
   @override
   Future<SourceLyricsLookup> findLyrics(LyricsQuery query) async {
     final id = query.trackId.trim();
-    final url = buildTrackUri(id, mirrorUrl: _mirrorUrl());
+    final mirror = _mirrorUrl();
+    final url = buildTrackUri(id, mirrorUrl: mirror);
     if (url == null) return const SourceLyricsLookup(null);
+    return _lookup(
+      url,
+      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl
+          ? buildTrackUri(id, mirrorUrl: githubBaseUrl)
+          : null,
+      cacheKey: cacheKey(query),
+      negKey: '${effectiveBaseUrl(mirror)}|$id',
+    );
+  }
 
-    final key = cacheKey(query);
+  /// Spotify ID 没有收录时，按 QQ 音乐 / 网易云匹配到的曲目 [ref] 补查；命中按 [query] 的
+  /// Spotify 曲目缓存，下次 [findLyrics] 直接读盘。
+  Future<SourceLyricsLookup> findByPlatformId(
+    LyricsQuery query,
+    PlatformTrackId ref,
+  ) async {
+    final mirror = _mirrorUrl();
+    final url = buildPlatformUri(ref, mirrorUrl: mirror);
+    if (url == null) return const SourceLyricsLookup(null);
+    final trackId = query.trackId.trim();
+    return _lookup(
+      url,
+      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl
+          ? buildPlatformUri(ref, mirrorUrl: githubBaseUrl)
+          : null,
+      cacheKey: trackId.isNotEmpty && _safeTrackId.hasMatch(trackId)
+          ? cacheKey(query)
+          : null,
+      negKey: '${effectiveBaseUrl(mirror)}|$ref',
+    );
+  }
+
+  Future<SourceLyricsLookup> _lookup(
+    Uri url, {
+    required Uri? fallback,
+    required String? cacheKey,
+    required String negKey,
+  }) async {
     final generation = cache?.generation;
-    final cachedXml = await cache?.read(key);
+    final cachedXml = cacheKey == null ? null : await cache?.read(cacheKey);
     if (cachedXml != null) {
       final parsed = _parseXml(cachedXml);
       if (parsed != null && parsed.isSynced) {
@@ -132,15 +192,13 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
       }
     }
 
-    final negKey = '${effectiveBaseUrl(_mirrorUrl())}|$id';
     if (_notFound.contains(negKey)) {
       return const SourceLyricsLookup(null);
     }
 
     var fetched = await _fetchXml(url);
-    if (fetched.networkError &&
-        effectiveBaseUrl(_mirrorUrl()) == defaultBaseUrl) {
-      fetched = await _fetchXml(buildTrackUri(id, mirrorUrl: githubBaseUrl)!);
+    if (fetched.networkError && fallback != null) {
+      fetched = await _fetchXml(fallback);
     }
     if (fetched.notFound) {
       _rememberNotFound(negKey);
@@ -154,7 +212,13 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     if (parsed == null || !parsed.isSynced) {
       return const SourceLyricsLookup(null);
     }
-    await cache?.write(key, fetched.xml!, expectedGeneration: generation);
+    if (cacheKey != null) {
+      await cache?.write(
+        cacheKey,
+        fetched.xml!,
+        expectedGeneration: generation,
+      );
+    }
     return SourceLyricsLookup(parsed);
   }
 

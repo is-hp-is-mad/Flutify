@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
 import 'package:flutify_app/services/lyrics/amll_ttml_source.dart';
+import 'package:flutify_app/services/lyrics/community_lyrics.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -97,6 +98,45 @@ void main() {
           mirrorUrl: 'file:///etc/passwd',
         ).toString(),
         'https://amll-ttml-db.stevexmh.net/spotify/abc123',
+      );
+    });
+
+    test('builds AMLL URLs from QQ / NetEase track IDs', () {
+      const qq = PlatformTrackId.qq('000akynZ2Rbro5');
+      const ncm = PlatformTrackId.netease('536622304');
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(qq).toString(),
+        'https://amll-ttml-db.stevexmh.net/qq/000akynZ2Rbro5',
+      );
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(ncm).toString(),
+        'https://amll-ttml-db.stevexmh.net/ncm/536622304',
+      );
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(
+          ncm,
+          mirrorUrl: AmllTtmlLyricsSource.githubBaseUrl,
+        ).toString(),
+        'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/ncm-lyrics/536622304.ttml',
+      );
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(
+          qq,
+          mirrorUrl: 'https://mirror.example.com/db/',
+        ).toString(),
+        'https://mirror.example.com/db/qq-lyrics/000akynZ2Rbro5.ttml',
+      );
+      // A custom {trackId} template only describes Spotify IDs.
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(
+          qq,
+          mirrorUrl: 'https://mirror.example.com/custom/{trackId}.ttml',
+        ),
+        isNull,
+      );
+      expect(
+        AmllTtmlLyricsSource.buildPlatformUri(const PlatformTrackId.qq('../x')),
+        isNull,
       );
     });
 
@@ -206,6 +246,51 @@ void main() {
       expect(miss.networkError, isTrue);
       expect(urls, hasLength(1));
     });
+
+    test(
+      'platform-ID lookups fall back to GitHub, cache under the Spotify track and negative-cache 404s',
+      () async {
+        final urls = <String>[];
+        var mirrorDown = true;
+        final source = AmllTtmlLyricsSource(
+          MockClient((req) async {
+            urls.add(req.url.toString());
+            if (req.url.path.endsWith('/missing') ||
+                req.url.path.endsWith('/missing.ttml')) {
+              return http.Response('', 404);
+            }
+            if (req.url.host == 'amll-ttml-db.stevexmh.net' && mirrorDown) {
+              return http.Response('', 503);
+            }
+            return http.Response.bytes(utf8.encode(_sampleTtml), 200);
+          }),
+          cache: cache,
+        );
+
+        final hit = await source.findByPlatformId(
+          _query,
+          const PlatformTrackId.qq('000akynZ2Rbro5'),
+        );
+        expect(hit.lyrics?.isSyllableSynced, isTrue);
+        expect(urls, [
+          'https://amll-ttml-db.stevexmh.net/qq/000akynZ2Rbro5',
+          'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/qq-lyrics/000akynZ2Rbro5.ttml',
+        ]);
+
+        // Stored under the Spotify track, so the next plain lookup is offline.
+        urls.clear();
+        final cached = await source.findLyrics(_query);
+        expect(cached.lyrics?.isSyllableSynced, isTrue);
+        expect(urls, isEmpty);
+
+        mirrorDown = false;
+        const other = LyricsQuery(trackId: 'otherTrack', title: 'Other');
+        const missing = PlatformTrackId.netease('missing');
+        expect((await source.findByPlatformId(other, missing)).lyrics, isNull);
+        expect((await source.findByPlatformId(other, missing)).lyrics, isNull);
+        expect(urls, ['https://amll-ttml-db.stevexmh.net/ncm/missing']);
+      },
+    );
 
     test('negative-caches 404 misses per mirror base and allows mirror switch', () async {
       final urls = <String>[];

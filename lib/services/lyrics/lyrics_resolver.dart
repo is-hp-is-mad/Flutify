@@ -57,7 +57,7 @@ class LyricsResolver {
   String get configSignature {
     final rich = _richLyricsEnabled();
     return [
-      'v2',
+      'v3',
       rich ? '1' : '0',
       _sourceOrder().map((s) => s.name).join(','),
       _fallbackEnabled() ? '1' : '0',
@@ -341,12 +341,34 @@ class LyricsResolver {
         cacheable = false;
         continue;
       }
-      final lyrics = found.lyrics;
+      var lyrics = found.lyrics;
+      // QQ 音乐 / 网易云的逐字时间轴常比实际演唱晚 100–200ms；排在它们前面的 AMLL 若按
+      // 同一首歌的平台 ID 收录了精校逐字，就用 AMLL（Spotify ID 常是单曲 / 专辑的另一个版本）。
+      var retryAmll = false;
+      final platformId = found.platformId;
+      if (richEnabled &&
+          platformId != null &&
+          lyrics != null &&
+          lyrics.isSynced &&
+          _amllRanksBefore(order, i)) {
+        final byId = await _amllByPlatformId(query, platformId);
+        final amll = byId.lyrics;
+        if (amll != null &&
+            amll.isSynced &&
+            (amll.isSyllableSynced || !lyrics.isSyllableSynced)) {
+          lyrics = amll;
+        } else {
+          retryAmll = byId.networkError;
+        }
+      }
       if (lyrics != null && lyrics.isSynced) {
         if (!richEnabled) {
           return ResolvedLyrics(_stripRichFields(lyrics));
         }
-        if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+        if (lyrics.isSyllableSynced) {
+          return ResolvedLyrics(lyrics, cacheable: !retryAmll);
+        }
+        if (retryAmll) cacheable = false;
         bestLineFallback ??= lyrics;
         if (!hasRemainingRichSource(i)) {
           return ResolvedLyrics(
@@ -377,6 +399,26 @@ class LyricsResolver {
     );
   }
 
+  bool _amllRanksBefore(List<LyricsSource> order, int index) {
+    final amll = order.indexOf(LyricsSource.amllTtml);
+    return amllTtml != null && amll >= 0 && amll < index;
+  }
+
+  Future<SourceLyricsLookup> _amllByPlatformId(
+    LyricsQuery query,
+    PlatformTrackId platformId,
+  ) async {
+    final amll = amllTtml;
+    if (amll == null || !_fallbackEnabled()) {
+      return const SourceLyricsLookup(null);
+    }
+    try {
+      return await amll.findByPlatformId(query, platformId);
+    } catch (_) {
+      return const SourceLyricsLookup(null, networkError: true);
+    }
+  }
+
   /// 查询单个非 Spotify 来源的原文；来源未配置或被设置关闭时返回 null，抛错记为 [_SourceResult.failed]。
   /// 开关在发起查询时读取。
   Future<_SourceResult?> _lookupSource(
@@ -405,7 +447,11 @@ class LyricsResolver {
           final found = await (source as OriginalLyricsSource).findLyrics(
             query,
           );
-          return _SourceResult(found.lyrics, networkError: found.networkError);
+          return _SourceResult(
+            found.lyrics,
+            networkError: found.networkError,
+            platformId: found.platformId,
+          );
         case LyricsSource.spotify:
           return null;
       }
@@ -624,10 +670,12 @@ class _SourceResult {
   final SpotifyLyrics? lyrics;
   final bool networkError;
   final bool failed;
+  final PlatformTrackId? platformId;
 
   const _SourceResult(
     this.lyrics, {
     this.networkError = false,
     this.failed = false,
+    this.platformId,
   });
 }

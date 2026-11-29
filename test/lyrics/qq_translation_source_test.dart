@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
+import 'package:flutify_app/services/lyrics/community_lyrics.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
 import 'package:flutify_app/services/lyrics/qq_music_client.dart';
 import 'package:flutify_app/services/lyrics/qq_translation_source.dart';
@@ -89,6 +90,7 @@ void main() {
             return rpc({
               'track_info': {
                 'id': id,
+                'mid': 'mid$id',
                 'title':
                     detailTitle ??
                     searchSongs?.firstWhere(
@@ -156,6 +158,19 @@ void main() {
     reference = '$lrc\n[00:11.00]Fold the paper into light';
     expect((await source.find(query, originals)).lines, isNotNull);
     expect((await source.findLyrics(query)).lyrics, isNotNull);
+  });
+
+  test('reports the matched QQ songmid so AMLL can be queried by it', () async {
+    reference = '$lrc\n[00:11.00]Fold the paper into light';
+    final found = await source.findLyrics(query);
+    expect(found.lyrics, isNotNull);
+    expect(found.platformId, const PlatformTrackId.qq('mid42'));
+
+    // The cached bundle keeps the songmid without another search.
+    calls.clear();
+    final cached = await source.findLyrics(query);
+    expect(calls, isEmpty);
+    expect(cached.platformId, const PlatformTrackId.qq('mid42'));
   });
 
   test('a leading "title - artist" line is not shown as a lyric', () async {

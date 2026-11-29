@@ -465,7 +465,7 @@ void main() {
         const LyricsQuery(trackId: 't1', title: 'One'),
         makeLyrics('v2-newer'),
         configSignature: 'sig',
-        sourceKeys: const ['amll|v1|t1', 'qqmusic|v4|t1'],
+        sourceKeys: const ['amll|v1|t1', 'qqmusic|v5|t1'],
       );
       await smart.write(
         const LyricsQuery(trackId: 't2', title: 'Two'),
@@ -518,7 +518,7 @@ void main() {
       expect(smart.entrySync('t1')?.lastPlayedAtMs, day12Ms);
       expect(
         smart.entrySync('t1')?.sourceKeys,
-        containsAll(['amll|v1|t1', 'qqmusic|v4|t1']),
+        containsAll(['amll|v1|t1', 'qqmusic|v5|t1']),
       );
       expect(
         (await smart.read(

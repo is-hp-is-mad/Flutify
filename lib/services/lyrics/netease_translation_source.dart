@@ -60,9 +60,10 @@ class NeteaseTranslationSource
 
   /// 缓存键：优先用 Spotify 曲目 ID（同一首歌多次搜歌结果不变，对齐在读取时重算）。
   /// v4：升级至 `/api/song/lyric/v1`（含逐字 YRC、`ytlrc`、`yromalrc`、`romalrc`）。
+  /// v5：缓存里带上网易云歌曲 ID，供 AMLL TTML DB 按网易云曲目补查。
   static String cacheKey(LyricsQuery q) => q.trackId.isNotEmpty
-      ? 'netease|v4|${q.trackId}'
-      : 'netease|v4|${q.title} ${q.artist}';
+      ? 'netease|v5|${q.trackId}'
+      : 'netease|v5|${q.title} ${q.artist}';
 
   /// 删除这首歌的本地译文缓存（「重新获取歌词」）。
   @override
@@ -198,16 +199,17 @@ class NeteaseTranslationSource
     if (lyric.value == null) {
       return (bundle: null, networkError: lyric.networkError);
     }
+    final bundle = lyric.value!.withSongId('${song.value!.id}');
     // 「这首网易云歌没有译文」也是确定结果，一并缓存（重新获取歌词可强制刷新）
     await cache?.write(
       key,
-      lyric.value!.encode(),
+      bundle.encode(),
       expectedGeneration: cacheGeneration,
     );
     if (cacheGeneration == cache?.generation) {
-      _rememberRecent(key, cache?.generation, lyric.value!);
+      _rememberRecent(key, cache?.generation, bundle);
     }
-    return (bundle: lyric.value!, networkError: false);
+    return (bundle: bundle, networkError: false);
   }
 
   /// 网易云自带的原文（优先解析逐字 YRC + `ytlrc` + `yromalrc`，无 YRC 时回退至 LRC）：
@@ -220,10 +222,16 @@ class NeteaseTranslationSource
     if (bundle == null) {
       return SourceLyricsLookup(null, networkError: loaded.networkError);
     }
+    final platformId = bundle.songId.isEmpty
+        ? null
+        : PlatformTrackId.netease(bundle.songId);
     if (bundle.yrc.trim().isNotEmpty) {
       final rich = _buildFromYrc(bundle);
       if (rich != null) {
-        return SourceLyricsLookup(CommunityLyrics.stripTitleLine(rich, query));
+        return SourceLyricsLookup(
+          CommunityLyrics.stripTitleLine(rich, query),
+          platformId: platformId,
+        );
       }
     }
     return SourceLyricsLookup(
@@ -236,6 +244,7 @@ class NeteaseTranslationSource
         ),
         query,
       ),
+      platformId: platformId,
     );
   }
 

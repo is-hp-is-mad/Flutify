@@ -117,4 +117,108 @@ void main() {
     expect((await pending).lyrics.provider, LyricsProvider.netease);
     expect(netease.calls, 1);
   });
+
+  group('AMLL 按 QQ / 网易云曲目 ID 补查', () {
+    late List<String> amllUrls;
+    late Map<String, http.Response Function()> amllRoutes;
+
+    LyricsResolver resolverWith({List<LyricsSource>? order}) => LyricsResolver(
+      (_) async => _line,
+      amllTtml: AmllTtmlLyricsSource(
+        MockClient((req) async {
+          amllUrls.add(req.url.path);
+          return amllRoutes[req.url.path]?.call() ?? http.Response('', 404);
+        }),
+      ),
+      qqTranslation: qq,
+      translation: netease,
+      preferRichLyrics: () => true,
+      translationEnabled: () => false,
+      sourceOrder: () => order ?? LyricsSource.defaultOrder,
+    );
+
+    setUp(() {
+      amllUrls = [];
+      amllRoutes = {};
+    });
+
+    test('Spotify ID 没有收录时，用 QQ 匹配到的 songmid 取 AMLL 精校逐字', () async {
+      amllRoutes['/qq/mid1'] = () => http.Response(_ttml, 200);
+      qq.result.complete(
+        SourceLyricsLookup(
+          _rich(LyricsProvider.qqMusic),
+          platformId: const PlatformTrackId.qq('mid1'),
+        ),
+      );
+      final resolved = await resolverWith().resolve(_query);
+      expect(resolved.lyrics.provider, LyricsProvider.amllTtml);
+      expect(resolved.cacheable, isTrue);
+      expect(amllUrls, ['/spotify/track1', '/qq/mid1']);
+      expect(netease.calls, 0);
+    });
+
+    test('网易云逐字同样按歌曲 ID 补查', () async {
+      amllRoutes['/ncm/42'] = () => http.Response(_ttml, 200);
+      qq.result.complete(const SourceLyricsLookup(null));
+      netease.result.complete(
+        SourceLyricsLookup(
+          _rich(LyricsProvider.netease),
+          platformId: const PlatformTrackId.netease('42'),
+        ),
+      );
+      final resolved = await resolverWith().resolve(_query);
+      expect(resolved.lyrics.provider, LyricsProvider.amllTtml);
+      expect(amllUrls, ['/spotify/track1', '/ncm/42']);
+    });
+
+    test('补查没收录时用 QQ 原文', () async {
+      qq.result.complete(
+        SourceLyricsLookup(
+          _rich(LyricsProvider.qqMusic),
+          platformId: const PlatformTrackId.qq('mid1'),
+        ),
+      );
+      final resolved = await resolverWith().resolve(_query);
+      expect(resolved.lyrics.provider, LyricsProvider.qqMusic);
+      expect(resolved.cacheable, isTrue);
+      expect(amllUrls, ['/spotify/track1', '/qq/mid1']);
+    });
+
+    test('补查网络失败时先用 QQ 原文，但不缓存，下次重试', () async {
+      // Mirror and its GitHub fallback both unreachable.
+      amllRoutes['/qq/mid1'] = () => http.Response('', 503);
+      amllRoutes['/amll-dev/amll-ttml-db/main/qq-lyrics/mid1.ttml'] = () =>
+          http.Response('', 503);
+      qq.result.complete(
+        SourceLyricsLookup(
+          _rich(LyricsProvider.qqMusic),
+          platformId: const PlatformTrackId.qq('mid1'),
+        ),
+      );
+      final resolved = await resolverWith().resolve(_query);
+      expect(resolved.lyrics.provider, LyricsProvider.qqMusic);
+      expect(resolved.cacheable, isFalse);
+    });
+
+    test('用户把 AMLL 排在 QQ 之后时不补查', () async {
+      amllRoutes['/qq/mid1'] = () => http.Response(_ttml, 200);
+      qq.result.complete(
+        SourceLyricsLookup(
+          _rich(LyricsProvider.qqMusic),
+          platformId: const PlatformTrackId.qq('mid1'),
+        ),
+      );
+      final resolved = await resolverWith(
+        order: const [
+          LyricsSource.spotify,
+          LyricsSource.qqMusic,
+          LyricsSource.amllTtml,
+          LyricsSource.netease,
+          LyricsSource.lrclib,
+        ],
+      ).resolve(_query);
+      expect(resolved.lyrics.provider, LyricsProvider.qqMusic);
+      expect(amllUrls, isNot(contains('/qq/mid1')));
+    });
+  });
 }
