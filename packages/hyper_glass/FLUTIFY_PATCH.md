@@ -54,6 +54,7 @@
 ### shader
 
 15. `mi_glass_v13_f16.frag` / `mi_lm_upsample_tint.frag`：本移植里恒定的开关改成编译期常量（HDR、遮罩贴图、图标光、旋转、色彩空间为 0，着色开关为 1），Skia 在交给 ANGLE 前就能删掉分支；uniform 仍声明，布局不变。`uHit` 上游用浮点、没有分支，不动。因此 `GlassFx.rotation` 和 `iconRect` 在这里不生效，要用时先恢复对应的 `#define`。
+15.1 `mi_glass_v13_f16.frag` 末尾在 `_198_uUseMaskTex__f > 1.5` 时读一次 `uMaskTex`（Dart 恒传 0，不会进分支）。改动 15 之后 `uMaskTex` 只出现在死代码里，impellerc 把它删掉，而 Impeller 按剩下的采样器依次绑定，后面每个都早一位：折射纹理被当成 SDF、SDF 被当成折射纹理，Android 上玻璃大面积透明、左右两边各一条暗黄竖条（设置页预览、播放页按钮）。Skia 按声明顺序绑定，不受影响。同步上游时如果改了这几个采样器，重跑 `test/hyper_glass_impeller_test.dart`（`flutter test --enable-impeller`）。
 
 ## 不移植的部分
 
