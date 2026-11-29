@@ -2742,11 +2742,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsAmllMirrorTitle => 'AMLL TTML 镜像地址';
 
   @override
-  String get lyricsAmllMirrorHint => '默认源（raw.githubusercontent.com）';
+  String get lyricsAmllMirrorHint => '默认源（AMLL 官方镜像）';
 
   @override
   String get lyricsAmllMirrorSubtitle =>
-      '留空使用默认 GitHub 源；可填写自定义镜像前缀（如 jsDelivr）以加速访问';
+      '留空使用 AMLL 作者提供的镜像，失败时改用 GitHub；也可填写其他镜像前缀或带 trackId 占位符的模板地址';
 
   @override
   String get lyricsAmllMirrorInvalid => '请输入有效的 http:// 或 https:// 地址，留空可恢复默认源';
@@ -5517,11 +5517,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsAmllMirrorTitle => 'AMLL TTML 鏡像位址';
 
   @override
-  String get lyricsAmllMirrorHint => '預設來源（raw.githubusercontent.com）';
+  String get lyricsAmllMirrorHint => '預設來源（AMLL 官方鏡像）';
 
   @override
   String get lyricsAmllMirrorSubtitle =>
-      '留空使用預設 GitHub 來源；可填寫自訂鏡像前綴（如 jsDelivr）以加速連線';
+      '留空使用 AMLL 作者提供的鏡像，失敗時改用 GitHub；也可填寫其他鏡像前綴或帶 trackId 佔位符的範本網址';
 
   @override
   String get lyricsAmllMirrorInvalid =>

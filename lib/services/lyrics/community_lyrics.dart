@@ -1,5 +1,6 @@
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
+import 'artist_match.dart';
 import 'lrc_parser.dart';
 import 'lyric_script.dart';
 import 'lyrics_language.dart';
@@ -26,6 +27,39 @@ class CommunityLyrics {
   CommunityLyrics._();
 
   static bool isCreditLine(String words) => RichLyricsMapper.isCreditLine(words);
+
+  static final RegExp _titleLine = RegExp(r'^(.+?)\s+[-–—]\s+(.+)$');
+  static final RegExp _nonWord = RegExp(r'[^\p{L}\p{N}]', unicode: true);
+
+  /// QQ 音乐 / 网易云常把「曲名 - 歌手」当作开头第一句（如「Lemon - 米津玄師 (よねづ けんし)」），
+  /// 与 Apple Music 一样不显示：开头 30 秒内第一句非空行的曲名或歌手对得上就去掉。
+  static SpotifyLyrics? stripTitleLine(
+    SpotifyLyrics? lyrics,
+    LyricsQuery query,
+  ) {
+    if (lyrics == null) return null;
+    final i = lyrics.lines.indexWhere((l) => l.words.trim().isNotEmpty);
+    if (i < 0 || lyrics.lines[i].startTimeMs > 30000) return lyrics;
+    final m = _titleLine.firstMatch(lyrics.lines[i].words.trim());
+    if (m == null) return lyrics;
+    String norm(String s) => NeteaseTranslationSource.baseTitle(
+      s,
+    ).toLowerCase().replaceAll(_nonWord, '');
+    final title = norm(m.group(1)!);
+    if ((title.isEmpty || title != norm(query.title)) &&
+        ArtistMatcher.compare(query.artist, m.group(2)!) != ArtistMatch.match) {
+      return lyrics;
+    }
+    return SpotifyLyrics(
+      syncType: lyrics.syncType,
+      language: lyrics.language,
+      provider: lyrics.provider,
+      translationProvider: lyrics.translationProvider,
+      alternatives: lyrics.alternatives,
+      songwriters: lyrics.songwriters,
+      lines: List.unmodifiable([...lyrics.lines]..removeAt(i)),
+    );
+  }
 
   /// 至少要有这么多非空行才当作歌词（过滤「纯音乐，请欣赏」之类）。
   static const int minLines = 4;

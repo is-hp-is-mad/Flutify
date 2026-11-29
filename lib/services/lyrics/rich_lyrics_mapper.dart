@@ -14,7 +14,7 @@ class RichLyricsMapper {
   static const int maxTtmlBytes = 4 * 1024 * 1024;
 
   static final RegExp creditPattern = RegExp(
-    r'^\s*(作词|作曲|编曲|制作人?|词|曲|填词|谱曲|词曲|作詞|詞|詞曲|混音|母带|录音|监制|和声|Lyrics?|Lyricist|Composer|Arranger|Producer|Written by|Songwriters?|Words(?: by)?|Music(?: by)?)\s*[:：]',
+    r'^\s*(作词|作曲|编曲|編曲|制作人?|词|曲|填词|谱曲|词曲|作詞|詞|詞曲|混音|母带|录音|监制|和声|Lyrics?(?: by)?|Lyricist|Composer|Composed(?: by)?|Arranger|Producer|Produced(?: by)?|Written by|Songwriters?|Words(?: by)?|Music(?: by)?|Mix(?:ing|ed)?(?: by)?|Master(?:ing|ed)?(?: by)?|Record(?:ing|ed)?(?: by)?|Arrange(?:d|ment)?(?: by)?|Programming)\s*[:：]',
     caseSensitive: false,
   );
 

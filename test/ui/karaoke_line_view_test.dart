@@ -1027,4 +1027,20 @@ void main() {
       expect(controller.showPronunciation, isFalse);
     });
   });
+
+  test('CJK 逐字与拉丁文同样超前扫光：行尾字在唱完时已全亮', () {
+    const feather = 0.1;
+    expect(
+      karaokeOverhangFraction(charCount: 1, isLastInRun: true, feather: feather),
+      feather,
+    );
+    expect(
+      karaokeOverhangFraction(charCount: 1, isLastInRun: false, feather: feather),
+      feather * 0.5,
+    );
+    expect(
+      karaokeOverhangFraction(charCount: 6, isLastInRun: false, feather: feather),
+      feather * 0.25,
+    );
+  });
 }

@@ -2944,12 +2944,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsAmllMirrorTitle => 'AMLL TTML mirror URL';
 
   @override
-  String get lyricsAmllMirrorHint =>
-      'Default source (raw.githubusercontent.com)';
+  String get lyricsAmllMirrorHint => 'Default source (official AMLL mirror)';
 
   @override
   String get lyricsAmllMirrorSubtitle =>
-      'Leave empty for the default GitHub source, or enter a custom mirror prefix (such as jsDelivr)';
+      'Leave empty for the mirror provided by the AMLL author, falling back to GitHub; or enter another mirror prefix or a template URL with a trackId placeholder';
 
   @override
   String get lyricsAmllMirrorInvalid =>

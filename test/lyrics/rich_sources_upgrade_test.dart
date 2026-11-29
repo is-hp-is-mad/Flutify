@@ -320,7 +320,7 @@ void main() {
         'qqmusic|v2|${_query.trackId}',
         const QqMusicLyrics(lrc: '[00:01.00]old plain').encode(),
       );
-      expect(QqTranslationSource.cacheKey(_query), 'qqmusic|v3|${_query.trackId}');
+      expect(QqTranslationSource.cacheKey(_query), 'qqmusic|v4|${_query.trackId}');
 
       var rpcCalls = 0;
       final source = QqTranslationSource(
@@ -1157,7 +1157,8 @@ void main() {
       final first = await provider.fetchLyrics(_query);
       expect(first.provider, LyricsProvider.spotify);
       expect(first.lines.first.translation, isEmpty);
-      expect(amllCalls, 1);
+      // 默认镜像 503 后再退回 GitHub 试一次
+      expect(amllCalls, 2);
 
       final upgraded = Completer<void>();
       void onNotify() {
@@ -1177,14 +1178,14 @@ void main() {
       expect(delivered!.lines.first.translation, '如果这一切都是梦境该有多好');
       expect(provider.cachedLyricsCount, 0, reason: 'uncacheable result must not pin persistent cache');
       expect(await provider.fetchLyrics(_query), same(delivered));
-      expect(amllCalls, 1);
+      expect(amllCalls, 2);
 
       // Once ephemeral TTL expires, re-opening retries AMLL and upgrades to SYLLABLE_SYNCED.
       now = now.add(const Duration(seconds: 2));
       expect(provider.cachedLyrics(_query.trackId), isNull);
       amllFail = false;
       final retried = await provider.fetchLyrics(_query);
-      expect(amllCalls, 2);
+      expect(amllCalls, 3);
       expect(retried.provider, LyricsProvider.amllTtml);
       expect(retried.isSyllableSynced, isTrue);
     });

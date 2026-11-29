@@ -222,14 +222,19 @@ class NeteaseTranslationSource
     }
     if (bundle.yrc.trim().isNotEmpty) {
       final rich = _buildFromYrc(bundle);
-      if (rich != null) return SourceLyricsLookup(rich);
+      if (rich != null) {
+        return SourceLyricsLookup(CommunityLyrics.stripTitleLine(rich, query));
+      }
     }
     return SourceLyricsLookup(
-      CommunityLyrics.build(
-        bundle.lrc,
-        bundle.tlyric,
-        provider,
-        roma: bundle.romalrc,
+      CommunityLyrics.stripTitleLine(
+        CommunityLyrics.build(
+          bundle.lrc,
+          bundle.tlyric,
+          provider,
+          roma: bundle.romalrc,
+        ),
+        query,
       ),
     );
   }

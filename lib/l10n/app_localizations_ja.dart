@@ -2780,11 +2780,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsAmllMirrorTitle => 'AMLL TTML ミラー URL';
 
   @override
-  String get lyricsAmllMirrorHint => '既定のソース（raw.githubusercontent.com）';
+  String get lyricsAmllMirrorHint => '既定のソース（AMLL 公式ミラー）';
 
   @override
   String get lyricsAmllMirrorSubtitle =>
-      '空欄の場合は既定の GitHub ソースを使用します。カスタムミラーのプレフィックス（jsDelivr など）も設定できます';
+      '空欄の場合は AMLL 作者提供のミラーを使用し、失敗時は GitHub に切り替えます。他のミラーのプレフィックスや trackId プレースホルダー付きのテンプレート URL も設定できます';
 
   @override
   String get lyricsAmllMirrorInvalid =>

@@ -469,7 +469,8 @@ void main() {
       await p2.smartCacheReady;
       final recovered = await p2.fetchLyrics(_queryA);
       expect(recovered.isSyllableSynced, isTrue);
-      expect(amllCalls, 2);
+      // 默认镜像 503 后再退回 GitHub 试一次
+      expect(amllCalls, 3);
       p2.dispose();
 
       // Case 2: Confirmed empty (AMLL 404 + Spotify 404, cacheable: true) -> cached for 3 days.

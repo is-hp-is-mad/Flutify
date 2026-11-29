@@ -1002,10 +1002,27 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
 }
 
 /// Unicode script classification matching Apple Music 7.0 `C4011x` static sets:
-/// - `f47085j0`: CJK Unified Ideographs, Hiragana, Katakana (no mid-run overhang)
+/// - `f47085j0`: CJK Unified Ideographs, Hiragana, Katakana
 /// - `f47086k0`: CJK + Hiragana + Katakana + Hangul + Thai + Arabic + Devanagari
 ///   (staggered per-char lift; excluded from Latin sustained-word glow)
 /// - `f47087l0`: Arabic + Devanagari (connected shaping scripts; skip lift)
+/// 扫光前沿越过词尾的提前量（按行宽归一化的 [feather] 比例）。
+///
+/// 30dp 羽化区是渐变：前沿正好停在词尾时，词的最后 30dp 还没全亮。QQ 音乐 / 网易云的
+/// 日文、中文是一字一个时间轴，字宽约等于羽化宽度；CJK 若不加提前量，每个字要等下一个字
+/// 唱完才全亮，行尾最后一个字还要再等 [AppleMusicMotion.endRunClearanceMs] 的收尾清扫，
+/// 下一句滚上来时上一句高光还没走完。因此 CJK 与拉丁文用同一规则。
+@visibleForTesting
+double karaokeOverhangFraction({
+  required int charCount,
+  required bool isLastInRun,
+  required double feather,
+}) {
+  if (isLastInRun) return feather;
+  if (charCount <= 2) return feather * 0.5;
+  return feather * 0.25;
+}
+
 abstract final class _KaraokeScripts {
   static bool isCjkKanaCodeUnit(int c) =>
       (c >= 0x4E00 && c <= 0x9FFF) ||
@@ -1032,13 +1049,6 @@ abstract final class _KaraokeScripts {
       (c >= 0x0590 && c <= 0x08FF) ||
       (c >= 0xFB1D && c <= 0xFDFF) ||
       (c >= 0xFE70 && c <= 0xFEFF);
-
-  static bool hasCjkKana(String s) {
-    for (final c in s.runes) {
-      if (isCjkKanaCodeUnit(c)) return true;
-    }
-    return false;
-  }
 
   static bool hasSplitLiftScript(String s) {
     for (final c in s.runes) {
@@ -1105,7 +1115,6 @@ class _PlacedWord {
   final TextPainter? rubyWhitePainter;
   final TextPainter? rubyFlatPainter;
   final List<_CharGlyph> chars;
-  final bool isCjkKana;
   final bool isSplitLift;
   final bool isNoLift;
   final bool isEmphasisEligible;
@@ -1126,7 +1135,6 @@ class _PlacedWord {
     required this.rubyWhitePainter,
     required this.rubyFlatPainter,
     required this.chars,
-    required this.isCjkKana,
     required this.isSplitLift,
     required this.isNoLift,
     required this.isEmphasisEligible,
@@ -1432,7 +1440,6 @@ class _RenderKaraokeWrap extends RenderBox {
         );
       }
 
-      final isCjkKana = _KaraokeScripts.hasCjkKana(w.text);
       final isNoLift = _KaraokeScripts.hasNoLiftScript(w.text);
       final isSplitLift = !isNoLift && _KaraokeScripts.hasSplitLiftScript(w.text);
       final trimmed = w.text.trim();
@@ -1503,7 +1510,6 @@ class _RenderKaraokeWrap extends RenderBox {
           rubyWhitePainter: rubyPainter,
           rubyFlatPainter: rubyFlatPainter,
           chars: charGlyphs,
-          isCjkKana: isCjkKana,
           isSplitLift: isSplitLift,
           isNoLift: isNoLift,
           isEmphasisEligible: isEmphasisEligible,
@@ -1761,23 +1767,6 @@ class _RenderKaraokeWrap extends RenderBox {
 
   /// Compute Apple Music 7.0 (`C4011x.d0`) feather overhang fraction for a word
   /// inside its visual run.
-  double _overhangFraction(
-    _PlacedWord item, {
-    required bool isLastInRun,
-    required double feather,
-    required bool isRubyPass,
-  }) {
-    final shorterThanRuby =
-        !isRubyPass && item.hasRuby && item.mainWidth < item.rubyWidth;
-    if (item.isCjkKana && !shorterThanRuby) {
-      return 0.0;
-    }
-    if (isLastInRun) return feather;
-    final len = item.word.text.trim().characters.length;
-    if (len <= 2) return feather * 0.5;
-    return feather * 0.25;
-  }
-
   /// Compute normalized horizontal sweep front `pos` (`0.0 .. 1.0 + feather`)
   /// for [run] at effective word time [tMs].
   double _computeRunSweepPos(
@@ -1811,11 +1800,10 @@ class _RenderKaraokeWrap extends RenderBox {
           ? (runWidth - (itemLeft + itemWidth)) / runWidth
           : itemLeft / runWidth;
       final widthFrac = itemWidth / runWidth;
-      final d0 = _overhangFraction(
-        item,
+      final d0 = karaokeOverhangFraction(
+        charCount: item.word.text.trim().characters.length,
         isLastInRun: isLast,
         feather: feather,
-        isRubyPass: isRubyPass,
       );
       final targetEnd = startFrac + widthFrac + d0;
 

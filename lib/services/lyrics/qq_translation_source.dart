@@ -48,7 +48,7 @@ class QqTranslationSource
   LyricsProvider get provider => LyricsProvider.qqMusic;
 
   static String cacheKey(LyricsQuery query) =>
-      'qqmusic|v3|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
+      'qqmusic|v4|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
 
   @override
   Future<void> forget(LyricsQuery query) async {
@@ -269,18 +269,25 @@ class QqTranslationSource
           stripEarlyCredits: true,
           minNonEmptyLines: CommunityLyrics.minLines,
         );
-        if (rich != null) return SourceLyricsLookup(rich);
+        if (rich != null) {
+          return SourceLyricsLookup(
+            CommunityLyrics.stripTitleLine(rich, query),
+          );
+        }
       }
     }
     if (bundle.lrc.trim().isEmpty) {
       return const SourceLyricsLookup(null);
     }
     return SourceLyricsLookup(
-      CommunityLyrics.build(
-        bundle.lrc,
-        bundle.tlyric,
-        provider,
-        roma: bundle.roma,
+      CommunityLyrics.stripTitleLine(
+        CommunityLyrics.build(
+          bundle.lrc,
+          bundle.tlyric,
+          provider,
+          roma: bundle.roma,
+        ),
+        query,
       ),
     );
   }
@@ -310,7 +317,9 @@ class QqTranslationSource
       return const QqMusicResult(null, networkError: true);
     }
     final song = detail.value!;
-    if (!_matches(song, query) ||
+    // 详情接口会给日韩等外语歌名附上中文译名（「アイドル (偶像)」），曲名已在搜索结果上比对过
+    if (ArtistMatcher.compare(query.artist, song.artists) ==
+            ArtistMatch.mismatch ||
         (query.durationMs > 0 &&
             (song.durationMs - query.durationMs).abs() > 5000)) {
       return const QqMusicResult(QqMusicLyrics());

@@ -16,14 +16,17 @@ import 'lyrics_disk_cache.dart';
 import 'rich_lyrics_mapper.dart';
 
 /// 从开源 `AMLL TTML DB` 按 Spotify 曲目 ID 直查精校逐字 TTML 富歌词：
-/// 默认拉取 `https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/{trackId}.ttml`，
-/// 支持在设置中配置自定义镜像前缀或 `{trackId}` 模板地址。
+/// 默认经 AMLL 作者在仓库 README 中提供的镜像 `https://amll-ttml-db.stevexmh.net/spotify/{trackId}` 拉取
+///（`raw.githubusercontent.com` 在中国大陆常被阻断；jsDelivr 因仓库超过 50 MB 返回 403），
+/// 默认镜像网络失败时退回 GitHub 原始仓库；支持在设置中配置自定义镜像前缀或 `{trackId}` 模板地址。
 ///
 /// - 命中结果按 `'amll|v1|{trackId}'` 写入本地 [LyricsDiskCache]；
 /// - HTTP 404 记入会话级内存负缓存（按镜像前缀 + trackId 分桶），避免重复请求缺失曲目；
 /// - 超时 / 5xx / 429 / 断网 / 超体积上限一律不写负缓存，返回 `networkError: true` 以便后续重试。
 class AmllTtmlLyricsSource implements OriginalLyricsSource {
   static const String defaultBaseUrl =
+      'https://amll-ttml-db.stevexmh.net/spotify/{trackId}';
+  static const String githubBaseUrl =
       'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main';
   static const Duration timeout = Duration(seconds: 5);
   static const int maxResponseBytes = 2 * 1024 * 1024;
@@ -74,7 +77,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
         uri.host.isNotEmpty;
   }
 
-  /// 规范化基础前缀；自定义地址无效时安全回退到默认 GitHub 源。
+  /// 规范化基础前缀；自定义地址无效时安全回退到默认镜像。
   static String effectiveBaseUrl(String rawMirrorUrl) {
     final trimmed = rawMirrorUrl.trim();
     if (trimmed.isEmpty || !isValidMirrorUrl(trimmed)) {
@@ -134,7 +137,11 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
       return const SourceLyricsLookup(null);
     }
 
-    final fetched = await _fetchXml(url);
+    var fetched = await _fetchXml(url);
+    if (fetched.networkError &&
+        effectiveBaseUrl(_mirrorUrl()) == defaultBaseUrl) {
+      fetched = await _fetchXml(buildTrackUri(id, mirrorUrl: githubBaseUrl)!);
+    }
     if (fetched.notFound) {
       _rememberNotFound(negKey);
       return const SourceLyricsLookup(null);

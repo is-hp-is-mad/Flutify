@@ -114,7 +114,7 @@ void main() {
         final amllGate = Completer<http.Response>();
         final amll = AmllTtmlLyricsSource(
           MockClient((req) {
-            if (req.url.path.endsWith('/rich-prog.ttml')) {
+            if (req.url.path.endsWith('/rich-prog')) {
               return amllGate.future;
             }
             return Future.value(http.Response('', 404));

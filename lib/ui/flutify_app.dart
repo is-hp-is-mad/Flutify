@@ -328,6 +328,7 @@ class FlutifyApp extends StatelessWidget {
               storageService.library,
               smartLyricsCache: smartCache,
               lyricsCacheTtlDays: () => preferences.prefs.lyricsCacheTtlDays,
+              lyricsPreliminaryGrace: const Duration(milliseconds: 1500),
               lyrics: LyricsResolver(
                 spotifyApiService.getLyrics,
                 amllTtml: amllLyrics,

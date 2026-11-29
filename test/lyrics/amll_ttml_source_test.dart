@@ -61,17 +61,17 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   group('AmllTtmlLyricsSource URL & mirror validation', () {
-    test('builds default raw.githubusercontent.com URL and validates mirrors', () {
+    test('builds default AMLL mirror URL and validates mirrors', () {
       expect(
         AmllTtmlLyricsSource.buildTrackUri('abc123').toString(),
-        'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/abc123.ttml',
+        'https://amll-ttml-db.stevexmh.net/spotify/abc123',
       );
       expect(
         AmllTtmlLyricsSource.buildTrackUri(
           'abc123',
-          mirrorUrl: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/',
+          mirrorUrl: 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/',
         ).toString(),
-        'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main/spotify-lyrics/abc123.ttml',
+        'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/abc123.ttml',
       );
       expect(
         AmllTtmlLyricsSource.buildTrackUri(
@@ -96,7 +96,7 @@ void main() {
           'abc123',
           mirrorUrl: 'file:///etc/passwd',
         ).toString(),
-        'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/abc123.ttml',
+        'https://amll-ttml-db.stevexmh.net/spotify/abc123',
       );
     });
 
@@ -178,6 +178,35 @@ void main() {
       expect(requested, hasLength(2));
     });
 
+    test('default mirror failure falls back to GitHub; custom mirrors do not', () async {
+      final urls = <String>[];
+      var mirror = '';
+      final source = AmllTtmlLyricsSource(
+        MockClient((req) async {
+          urls.add(req.url.toString());
+          return req.url.host == 'raw.githubusercontent.com'
+              ? http.Response.bytes(utf8.encode(_sampleTtml), 200)
+              : http.Response('Package size exceeded', 403);
+        }),
+        mirrorUrl: () => mirror,
+      );
+
+      final hit = await source.findLyrics(_query);
+      expect(hit.lyrics?.isSyllableSynced, isTrue);
+      expect(urls, [
+        'https://amll-ttml-db.stevexmh.net/spotify/${_query.trackId}',
+        'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main/spotify-lyrics/${_query.trackId}.ttml',
+      ]);
+
+      urls.clear();
+      mirror = 'https://mirror.example.com/db';
+      final miss = await source.findLyrics(
+        const LyricsQuery(trackId: 'otherTrack', title: 'Other'),
+      );
+      expect(miss.networkError, isTrue);
+      expect(urls, hasLength(1));
+    });
+
     test('negative-caches 404 misses per mirror base and allows mirror switch', () async {
       final urls = <String>[];
       var mirror = '';
@@ -204,12 +233,12 @@ void main() {
       expect(urls, hasLength(1));
 
       // Switching mirror URL re-queries against the new mirror.
-      mirror = 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main';
+      mirror = 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main';
       status = 200;
       final hit = await source.findLyrics(_query);
       expect(hit.lyrics?.isSyllableSynced, isTrue);
       expect(urls, hasLength(2));
-      expect(urls.last, startsWith('https://cdn.jsdelivr.net/'));
+      expect(urls.last, startsWith('https://raw.githubusercontent.com/'));
 
       // clearNegativeCache allows default source to be queried again.
       mirror = '';

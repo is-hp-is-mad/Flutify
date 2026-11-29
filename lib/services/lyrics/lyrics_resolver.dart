@@ -57,7 +57,7 @@ class LyricsResolver {
   String get configSignature {
     final rich = _richLyricsEnabled();
     return [
-      'v1',
+      'v2',
       rich ? '1' : '0',
       _sourceOrder().map((s) => s.name).join(','),
       _fallbackEnabled() ? '1' : '0',
@@ -296,6 +296,21 @@ class LyricsResolver {
       onPreliminary?.call(lyrics);
     }
 
+    // 求逐字时并发查询：排最前的富源与 Spotify 同时发出，AMLL 与其后一个富源同时发出
+    // （AMLL 走海外 CDN，最慢）；结果仍严格按优先级逐个采用，排前面的来源未返回前不会越级。
+    final pending = <int, Future<_SourceResult?>>{};
+    Future<_SourceResult?> lookup(int index) =>
+        pending.putIfAbsent(index, () => _lookupSource(order[index], query));
+    void prefetchNextRich(int afterIndex) {
+      for (var j = afterIndex + 1; j < order.length; j++) {
+        if (order[j] == LyricsSource.spotify) continue;
+        lookup(j);
+        if (order[j] != LyricsSource.amllTtml) return;
+      }
+    }
+
+    if (wantRich) prefetchNextRich(-1);
+
     for (var i = 0; i < order.length; i++) {
       final id = order[i];
       if (id == LyricsSource.spotify) {
@@ -317,86 +332,31 @@ class LyricsResolver {
           bestLineFallback = lyrics;
           emitPreliminary(lyrics);
         }
-      } else if (id == LyricsSource.amllTtml) {
-        final amll = amllTtml;
-        if (!richEnabled || amll == null || !_fallbackEnabled()) continue;
-        try {
-          final found = await amll.findLyrics(query);
-          final lyrics = found.lyrics;
-          if (lyrics != null && lyrics.isSynced) {
-            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
-            bestLineFallback ??= lyrics;
-            if (!hasRemainingRichSource(i)) {
-              return ResolvedLyrics(
-                bestLineFallback,
-                cacheable: wantRich ? cacheable : true,
-              );
-            }
-            emitPreliminary(bestLineFallback);
-          } else if (found.networkError) {
-            cacheable = false;
-          }
-        } catch (_) {
-          cacheable = false;
+        continue;
+      }
+      if (wantRich && id == LyricsSource.amllTtml) prefetchNextRich(i);
+      final found = await lookup(i);
+      if (found == null) continue;
+      if (found.failed) {
+        cacheable = false;
+        continue;
+      }
+      final lyrics = found.lyrics;
+      if (lyrics != null && lyrics.isSynced) {
+        if (!richEnabled) {
+          return ResolvedLyrics(_stripRichFields(lyrics));
         }
-      } else if (id == LyricsSource.lrclib) {
-        final fallback = this.fallback;
-        if (fallback == null || !_fallbackEnabled()) continue;
-        try {
-          final found = await fallback.find(query);
-          final lyrics = found.lyrics;
-          if (lyrics != null && lyrics.isSynced) {
-            if (!richEnabled) {
-              return ResolvedLyrics(_stripRichFields(lyrics));
-            }
-            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
-            bestLineFallback ??= lyrics;
-            if (!hasRemainingRichSource(i)) {
-              return ResolvedLyrics(
-                bestLineFallback,
-                cacheable: wantRich ? cacheable : true,
-              );
-            }
-            emitPreliminary(bestLineFallback);
-          } else if (found.networkError) {
-            cacheable = false;
-          }
-        } catch (_) {
-          cacheable = false;
-        }
-      } else {
-        // QQ 音乐 / 网易云也自带逐字与逐行原文、译文与发音，同样受「补全歌词」控制
-        if (!_fallbackEnabled()) continue;
-        final source = switch (id) {
-          LyricsSource.qqMusic => qqTranslation,
-          LyricsSource.netease => translation,
-          _ => null,
-        };
-        if (source is! OriginalLyricsSource) continue;
-        try {
-          final found = await (source as OriginalLyricsSource).findLyrics(
-            query,
+        if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
+        bestLineFallback ??= lyrics;
+        if (!hasRemainingRichSource(i)) {
+          return ResolvedLyrics(
+            bestLineFallback,
+            cacheable: wantRich ? cacheable : true,
           );
-          final lyrics = found.lyrics;
-          if (lyrics != null && lyrics.isSynced) {
-            if (!richEnabled) {
-              return ResolvedLyrics(_stripRichFields(lyrics));
-            }
-            if (lyrics.isSyllableSynced) return ResolvedLyrics(lyrics);
-            bestLineFallback ??= lyrics;
-            if (!hasRemainingRichSource(i)) {
-              return ResolvedLyrics(
-                bestLineFallback,
-                cacheable: wantRich ? cacheable : true,
-              );
-            }
-            emitPreliminary(bestLineFallback);
-          } else if (found.networkError) {
-            cacheable = false;
-          }
-        } catch (_) {
-          cacheable = false;
         }
+        emitPreliminary(bestLineFallback);
+      } else if (found.networkError) {
+        cacheable = false;
       }
     }
 
@@ -415,6 +375,43 @@ class LyricsResolver {
       richEnabled ? result : _stripRichFields(result),
       cacheable: cacheable,
     );
+  }
+
+  /// 查询单个非 Spotify 来源的原文；来源未配置或被设置关闭时返回 null，抛错记为 [_SourceResult.failed]。
+  /// 开关在发起查询时读取。
+  Future<_SourceResult?> _lookupSource(
+    LyricsSource id,
+    LyricsQuery query,
+  ) async {
+    if (!_fallbackEnabled()) return null;
+    try {
+      switch (id) {
+        case LyricsSource.amllTtml:
+          final amll = amllTtml;
+          if (!_richLyricsEnabled() || amll == null) return null;
+          final found = await amll.findLyrics(query);
+          return _SourceResult(found.lyrics, networkError: found.networkError);
+        case LyricsSource.lrclib:
+          final fallback = this.fallback;
+          if (fallback == null) return null;
+          final found = await fallback.find(query);
+          return _SourceResult(found.lyrics, networkError: found.networkError);
+        case LyricsSource.qqMusic || LyricsSource.netease:
+          // QQ 音乐 / 网易云也自带逐字与逐行原文、译文与发音，同样受「补全歌词」控制
+          final source = id == LyricsSource.qqMusic
+              ? qqTranslation
+              : translation;
+          if (source is! OriginalLyricsSource) return null;
+          final found = await (source as OriginalLyricsSource).findLyrics(
+            query,
+          );
+          return _SourceResult(found.lyrics, networkError: found.networkError);
+        case LyricsSource.spotify:
+          return null;
+      }
+    } catch (_) {
+      return const _SourceResult(null, failed: true);
+    }
   }
 
   /// 经典模式下剥离富歌词字段（逐字时间轴、伴唱、对唱声部、发音与词曲署名），
@@ -621,4 +618,16 @@ class LyricsResolver {
         ? null
         : ResolvedLyrics(lyrics, cacheable: cacheable);
   }
+}
+
+class _SourceResult {
+  final SpotifyLyrics? lyrics;
+  final bool networkError;
+  final bool failed;
+
+  const _SourceResult(
+    this.lyrics, {
+    this.networkError = false,
+    this.failed = false,
+  });
 }

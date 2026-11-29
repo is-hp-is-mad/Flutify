@@ -331,7 +331,7 @@ class _AmllMirrorDialogState extends State<_AmllMirrorDialog> {
               autocorrect: false,
               onFieldSubmitted: (_) => _save(),
               decoration: InputDecoration(
-                hintText: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+                hintText: 'https://amll-ttml-db.gbclstudio.cn',
                 helperText: l10n.lyricsAmllMirrorSubtitle,
                 helperMaxLines: 3,
                 suffixIcon: ValueListenableBuilder<TextEditingValue>(

@@ -66,6 +66,10 @@ class SpotifyProvider extends ChangeNotifier {
   final SmartLyricsCache? _smartLyricsCache;
   final int Function() _lyricsCacheTtlDays;
   final DateTime Function() _now;
+
+  /// 先拿到逐行歌词、仍在后台找逐字富歌词时，最多等这么久再先显示逐行：
+  /// 富歌词（多半带译文）在此之前到达就一次显示，不再先出原文、后补译文与逐字。
+  final Duration _lyricsPreliminaryGrace;
   final Map<String, SpotifyLyrics> _lyricsCache = {};
   Future<void> _smartCacheInit = Future.value();
   static const Duration _periodicSweepInterval = Duration(hours: 6);
@@ -99,7 +103,9 @@ class SpotifyProvider extends ChangeNotifier {
     SmartLyricsCache? smartLyricsCache,
     int Function()? lyricsCacheTtlDays,
     DateTime Function()? now,
+    Duration lyricsPreliminaryGrace = Duration.zero,
   }) : _lyrics = lyrics ?? LyricsResolver(_api.getLyrics),
+       _lyricsPreliminaryGrace = lyricsPreliminaryGrace,
        _smartLyricsCache = smartLyricsCache,
        _lyricsCacheTtlDays =
            lyricsCacheTtlDays ??
@@ -661,6 +667,22 @@ class SpotifyProvider extends ChangeNotifier {
     final trackId = query.trackId;
     final smart = _smartLyricsCache;
     SpotifyLyrics? preliminary;
+    SpotifyLyrics? pendingPreliminary;
+    Timer? preliminaryTimer;
+
+    void deliverPreliminary() {
+      final fast = pendingPreliminary;
+      if (fast == null ||
+          _disposed ||
+          epoch != _lyricsEpoch ||
+          firstResult.isCompleted) {
+        return;
+      }
+      preliminary = fast;
+      _storeLyricsCache(trackId, fast);
+      _lyricsCached.add(trackId);
+      firstResult.complete(fast);
+    }
 
     try {
       final signature = _lyrics.configSignature;
@@ -693,15 +715,18 @@ class SpotifyProvider extends ChangeNotifier {
       final resolved = await _lyrics.resolve(
         query,
         onPreliminary: (fast) {
-          if (_disposed || epoch != _lyricsEpoch || firstResult.isCompleted) {
-            return;
+          pendingPreliminary = fast;
+          if (_lyricsPreliminaryGrace <= Duration.zero) {
+            deliverPreliminary();
+          } else {
+            preliminaryTimer = Timer(
+              _lyricsPreliminaryGrace,
+              deliverPreliminary,
+            );
           }
-          preliminary = fast;
-          _storeLyricsCache(trackId, fast);
-          _lyricsCached.add(trackId);
-          firstResult.complete(fast);
         },
       );
+      preliminaryTimer?.cancel();
 
       if (_disposed || epoch != _lyricsEpoch) {
         if (!firstResult.isCompleted) {
@@ -766,6 +791,8 @@ class SpotifyProvider extends ChangeNotifier {
         }
       }
     } catch (_) {
+      preliminaryTimer?.cancel();
+      deliverPreliminary();
       if (!firstResult.isCompleted) {
         firstResult.complete(const SpotifyLyrics(lines: []));
       }
