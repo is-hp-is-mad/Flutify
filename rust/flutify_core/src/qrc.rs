@@ -288,7 +288,7 @@ fn decode_hex_strict(hex: &str) -> Result<Vec<u8>, String> {
         return Err("qrc: hex payload exceeds maximum allowed size".to_string());
     }
     let bytes = trimmed.as_bytes();
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return Err("qrc: odd hex length".to_string());
     }
     let mut out = Vec::with_capacity(bytes.len() / 2);
@@ -305,7 +305,7 @@ pub fn decrypt_qrc_bytes(encrypted: &[u8]) -> Result<String, String> {
     if encrypted.is_empty() {
         return Err("qrc: empty encrypted bytes".to_string());
     }
-    if encrypted.len() % 8 != 0 {
+    if !encrypted.len().is_multiple_of(8) {
         return Err("qrc: encrypted length is not a multiple of 8 bytes".to_string());
     }
     let schedules = triple_des_schedules(QRC_3DES_KEY, true);
@@ -342,7 +342,7 @@ pub fn decrypt_qrc_hex(hex: &str) -> Result<String, String> {
 
 fn looks_like_qrc_hex(s: &str) -> bool {
     let t = s.trim();
-    t.len() >= 16 && t.len() % 16 == 0 && t.bytes().all(|b| b.is_ascii_hexdigit())
+    t.len() >= 16 && t.len().is_multiple_of(16) && t.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// 转义 XML 文本中裸露的 `&`（不破坏已有实体 `&amp;` / `&#123;` / `&#x1A;`）。

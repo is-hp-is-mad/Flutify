@@ -67,28 +67,28 @@ pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
     // 1. 偏移量单位后缀：`ms` / `s` / `m` / `h`
     if let Some(num) = s.strip_suffix("ms") {
         let v: f64 = num.trim().parse().ok()?;
-        if !v.is_finite() || v < 0.0 || v > 86_400_000.0 * 7.0 {
+        if !v.is_finite() || !(0.0..=86_400_000.0 * 7.0).contains(&v) {
             return None;
         }
         return Some(v.round() as i64);
     }
     if let Some(num) = s.strip_suffix('s') {
         let v: f64 = num.trim().parse().ok()?;
-        if !v.is_finite() || v < 0.0 || v > 86_400.0 * 7.0 {
+        if !v.is_finite() || !(0.0..=86_400.0 * 7.0).contains(&v) {
             return None;
         }
         return Some((v * 1000.0).round() as i64);
     }
     if let Some(num) = s.strip_suffix('m') {
         let v: f64 = num.trim().parse().ok()?;
-        if !v.is_finite() || v < 0.0 || v > 1440.0 * 7.0 {
+        if !v.is_finite() || !(0.0..=1440.0 * 7.0).contains(&v) {
             return None;
         }
         return Some((v * 60_000.0).round() as i64);
     }
     if let Some(num) = s.strip_suffix('h') {
         let v: f64 = num.trim().parse().ok()?;
-        if !v.is_finite() || v < 0.0 || v > 24.0 * 7.0 {
+        if !v.is_finite() || !(0.0..=24.0 * 7.0).contains(&v) {
             return None;
         }
         return Some((v * 3_600_000.0).round() as i64);
@@ -125,7 +125,7 @@ pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
     } else {
         // 3. 裸秒数（如 Apple Music TTML 中偶见的 `begin="12.345"`）
         let secs: f64 = s.parse().ok()?;
-        if !secs.is_finite() || secs < 0.0 || secs > 86_400.0 * 7.0 {
+        if !secs.is_finite() || !(0.0..=86_400.0 * 7.0).contains(&secs) {
             return None;
         }
         Some((secs * 1000.0).round() as i64)
