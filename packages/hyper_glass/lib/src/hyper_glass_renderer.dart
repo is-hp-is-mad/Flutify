@@ -30,6 +30,20 @@ class PressLight {
   /// Diameter in logical px.
   final double size;
   final double fall, strength, peak, ring1, ring2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PressLight &&
+      other.color == color &&
+      other.size == size &&
+      other.fall == fall &&
+      other.strength == strength &&
+      other.peak == peak &&
+      other.ring1 == ring1 &&
+      other.ring2 == ring2;
+
+  @override
+  int get hashCode => Object.hash(color, size, fall, strength, peak, ring1, ring2);
 }
 
 /// Parameters of libhwui's bloom stroke; the defaults are `BloomStrokeToken.Glass_Stroke_Middle_Light`.
@@ -62,6 +76,30 @@ class BloomStroke {
   final bool strokeFade;
   final ui.Color color, lightColor1, lightColor2;
   final List<double> lightDir1, lightDir2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BloomStroke &&
+      other.width == width &&
+      other.innerBlur == innerBlur &&
+      other.strokeFade == strokeFade &&
+      other.color == color &&
+      other.lightColor1 == lightColor1 &&
+      other.lightColor2 == lightColor2 &&
+      _same(other.lightDir1, lightDir1) &&
+      _same(other.lightDir2, lightDir2);
+
+  @override
+  int get hashCode => Object.hash(width, innerBlur, strokeFade, color, lightColor1, lightColor2, Object.hashAll(lightDir1), Object.hashAll(lightDir2));
+
+  static bool _same(List<double> a, List<double> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 typedef RefractTexture = ({ui.Image rgb, ui.Image? a});
@@ -290,8 +328,12 @@ class HyperGlassRenderer {
     _gen0Images.clear();
   }
 
+  /// Offscreen passes (toImageSync) rendered so far (Flutify), for tests that check how much GPU work a frame queues.
+  static int debugPassCount = 0;
+
   // One fresh FragmentShader per pass: toImageSync rasterizes later, so uniforms must not be shared.
   static ui.Image _pass(ui.FragmentShader s, int w, int h) {
+    debugPassCount++;
     s.setFloat(0, w.toDouble());
     s.setFloat(1, h.toDouble());
     final rec = ui.PictureRecorder();
@@ -756,6 +798,7 @@ class HyperGlassRenderer {
     );
     c.restore();
     final pic = rec.endRecording();
+    debugPassCount++;
     final img = pic.toImageSync(w, h);
     pic.dispose();
     return img;

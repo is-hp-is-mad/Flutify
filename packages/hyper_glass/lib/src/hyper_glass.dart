@@ -163,6 +163,14 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (_ticking && _everyFrame && !_ticker!.isActive) _ticker!.start();
     if (!(_ticking && _everyFrame) && _ticker!.isActive) _ticker!.stop();
     if (!widget.paused) _frozen = false;
+    // Turning [animate] off (Flutify) only stops capturing: the current capture still covers every surface
+    // where it stands, so a popup opening over the scene costs no capture and no texture rebuild.
+    if (old.animate && !widget.animate && old.paused == widget.paused) {
+      _throttle?.cancel();
+      _throttle = null;
+      _stopGen++; // and a capture already on its way is not swapped in either
+      return;
+    }
     _scheduleSnapshot();
   }
 
@@ -191,6 +199,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
 
   bool _pending = false;
   bool _inFlight = false;
+  int _stopGen = 0;
   bool _dirty = false;
 
   void _scheduleSnapshot() {
@@ -215,8 +224,10 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       return;
     }
     _pending = true;
+    final gen = _stopGen;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pending = false;
+      if (gen != _stopGen) return;
       if (!_capturedInPaint || _dirty) _snapshot();
     });
     SchedulerBinding.instance.ensureVisualUpdate();
@@ -319,12 +330,13 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     _inFlight = true;
     _sinceCapture = Stopwatch()..start();
     final full = widget.paused;
+    final gen = _stopGen;
     layer
         .toImage(snapped, pixelRatio: dpr * scale)
         .then(
           (img) {
             _inFlight = false;
-            if (!mounted) {
+            if (!mounted || gen != _stopGen) {
               img.dispose();
               return;
             }
@@ -385,7 +397,10 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       area = area.expandToInclude(((s.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr) & (s.size * _dpr));
     }
     final image = Offset.zero & Size(b.width.toDouble(), b.height.toDouble());
-    final near = area.inflate(_margin * _dpr).intersect(image);
+    // Frozen (Flutify): surfaces move every frame of the transition, and a crop that only covers where they are
+    // now is outgrown and rebuilt (the whole refract chain) frame after frame. One texture over the whole frozen
+    // capture serves the transition; capturing again afterwards clears it.
+    final near = _frozen ? image : area.inflate(_margin * _dpr).intersect(image);
     final crop = Rect.fromLTRB(
       near.left.floorToDouble(),
       near.top.floorToDouble(),
@@ -395,6 +410,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     final rec = ui.PictureRecorder();
     Canvas(rec).drawImageRect(b, crop, Offset.zero & crop.size, Paint()..blendMode = BlendMode.src);
     final pic = rec.endRecording();
+    HyperGlassRenderer.debugPassCount++;
     final cut = pic.toImageSync(crop.width.toInt(), crop.height.toInt());
     pic.dispose();
     final tex = r.refractTexture(cut, g.blurScaled(_dpr / 3));
@@ -673,14 +689,8 @@ class _RenderGlass extends RenderBox {
     HyperGlassRenderer.deferDispose(shader: _lastShader, image: _lastImage);
     _lastShader = null;
     _lastImage = null;
-    for (final s in _overlayShaders) {
-      HyperGlassRenderer.deferDispose(shader: s);
-    }
-    _overlayShaders.clear();
-    for (final img in _overlayImages) {
-      HyperGlassRenderer.deferDispose(image: img);
-    }
-    _overlayImages.clear();
+    _lastKey = null;
+    _clearOverlays();
     _scene._frame.removeListener(markNeedsPaint);
     _scene._surfaces.remove(this);
     super.detach();
@@ -771,17 +781,27 @@ class _RenderGlass extends RenderBox {
       _paintOverlays(canvas, r, offset, dpr, w, h, k);
       return;
     }
-    final ui.Image img;
+    // Impeller: every surface is an offscreen pass of its own. Anything else repainting in the same layer (an ink
+    // splash, a button fading, lyrics scrolling, a popup's source button) repaints the surface too; when nothing it
+    // is drawn from changed, the last pass is drawn again instead of queuing a new one (Flutify).
+    final Object key;
+    final ui.Image Function() render;
     if (m is GlassFilter) {
       final e = _scene.refractFor(m, surface)!;
-      img = r.drawGlass(m, e.tex, origin - e.crop.topLeft, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
+      final at = origin - e.crop.topLeft;
+      key = (m, e.tex.rgb, e.tex.a, at, w, h, radius * dpr, opacity, fx, dpr, mask);
+      render = () => r.drawGlass(m, e.tex, at, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
     } else {
       m as BlendMaterial;
       // backdrop extent in output (physical) pixels, whatever resolution it was captured at
       final extent = _scene._region.size * dpr;
-      img = r.drawBlend(
+      final blurred = _scene.blurredFor(m.sigma)!;
+      final mid = gradientBlur ? _scene.blurredFor(m.sigma * 0.25) : null;
+      final sharp = gradientBlur ? backdrop : null;
+      key = (m, blurred, mid, sharp, extent, origin, w, h, radius * dpr, opacity, gradientBlur, overlayMask);
+      render = () => r.drawBlend(
         m,
-        _scene.blurredFor(m.sigma)!,
+        blurred,
         extent,
         origin,
         w,
@@ -790,9 +810,15 @@ class _RenderGlass extends RenderBox {
         opacity: opacity,
         gradientBlur: gradientBlur,
         overlayMask: overlayMask,
-        midBlurred: gradientBlur ? _scene.blurredFor(m.sigma * 0.25) : null,
-        sharpBackdrop: gradientBlur ? backdrop : null,
+        midBlurred: mid,
+        sharpBackdrop: sharp,
       );
+    }
+    var img = _lastImage;
+    if (img == null || _lastKey != key) {
+      HyperGlassRenderer.deferDispose(image: _lastImage);
+      img = _lastImage = render();
+      _lastKey = key;
     }
     canvas.drawImageRect(
       img,
@@ -800,8 +826,6 @@ class _RenderGlass extends RenderBox {
       offset & size,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    HyperGlassRenderer.deferDispose(image: _lastImage);
-    _lastImage = img;
     _paintOverlays(canvas, r, offset, dpr, w, h, k);
   }
 
@@ -809,6 +833,49 @@ class _RenderGlass extends RenderBox {
   ///
   /// [k] is the scale above this surface (see [paint]): shader pixels are screen pixels, so local lengths are scaled by it.
   void _paintOverlays(Canvas canvas, HyperGlassRenderer r, Offset offset, double dpr, int w, int h, double k) {
+    final fw = w.toDouble(), fh = h.toDouble();
+    final rad = math.min(radius * k * dpr, math.min(fw, fh) / 2);
+    final pressing = press != null && pressOpacity > 0.001;
+    // The overlays are drawn at the surface's origin and depend only on these, not on where it stands (Flutify).
+    final key = (bloom, pressing ? press : null, pressing ? pressAt * k * dpr : null, pressing ? pressOpacity * opacity : null, fw, fh, rad, dpr, opacity);
+    if (_overlayKey != key || _overlayImages.length != _overlayModes.length) {
+      _clearOverlays();
+      _overlayKey = key;
+      final layers = [
+        if (bloom != null) (r.bloomShader(bloom!, fw, fh, rad, dpr, opacity), BlendMode.plus),
+        if (pressing) (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
+      ];
+      for (final (shader, mode) in layers) {
+        final rect = Rect.fromLTWH(0, 0, fw, fh);
+        // FlutterFragCoord is in device space; render overlay at the origin first to keep coordinates aligned
+        final rec = ui.PictureRecorder();
+        Canvas(rec).drawRect(
+          rect,
+          Paint()
+            ..shader = shader
+            ..blendMode = BlendMode.src,
+        );
+        final pic = rec.endRecording();
+        HyperGlassRenderer.debugPassCount++;
+        final img = pic.toImageSync(w, h);
+        pic.dispose();
+        _overlayImages.add(img);
+        _overlayShaders.add(shader);
+        _overlayModes.add(mode);
+      }
+    }
+    if (_overlayImages.isEmpty) return;
+    canvas
+      ..save()
+      ..translate(offset.dx, offset.dy)
+      ..scale(size.width / w, size.height / h);
+    for (var i = 0; i < _overlayImages.length; i++) {
+      canvas.drawImage(_overlayImages[i], Offset.zero, Paint()..blendMode = _overlayModes[i]);
+    }
+    canvas.restore();
+  }
+
+  void _clearOverlays() {
     for (final s in _overlayShaders) {
       HyperGlassRenderer.deferDispose(shader: s);
     }
@@ -817,38 +884,13 @@ class _RenderGlass extends RenderBox {
       HyperGlassRenderer.deferDispose(image: img);
     }
     _overlayImages.clear();
-    final fw = w.toDouble(), fh = h.toDouble();
-    final rad = math.min(radius * k * dpr, math.min(fw, fh) / 2);
-    final layers = [
-      if (bloom != null) (r.bloomShader(bloom!, fw, fh, rad, dpr, opacity), BlendMode.plus),
-      if (press != null && pressOpacity > 0.001)
-        (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
-    ];
-    if (layers.isEmpty) return;
-    canvas
-      ..save()
-      ..translate(offset.dx, offset.dy)
-      ..scale(size.width / w, size.height / h);
-    for (final (shader, mode) in layers) {
-      final rect = Rect.fromLTWH(0, 0, fw, fh);
-      // FlutterFragCoord is in device space; render overlay at the origin first to keep coordinates aligned
-      final rec = ui.PictureRecorder();
-      Canvas(rec).drawRect(
-        rect,
-        Paint()
-          ..shader = shader
-          ..blendMode = BlendMode.src,
-      );
-      final pic = rec.endRecording();
-      final img = pic.toImageSync(w, h);
-      pic.dispose();
-      canvas.drawImage(img, Offset.zero, Paint()..blendMode = mode);
-      _overlayImages.add(img);
-      _overlayShaders.add(shader);
-    }
-    canvas.restore();
+    _overlayModes.clear();
+    _overlayKey = null;
   }
 
+  final _overlayModes = <BlendMode>[];
+  Object? _overlayKey;
+  Object? _lastKey;
   final _overlayShaders = <ui.FragmentShader>[];
   final _overlayImages = <ui.Image>[];
   ui.FragmentShader? _lastShader;
