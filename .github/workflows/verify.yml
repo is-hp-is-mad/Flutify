@@ -101,4 +101,4 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
       - run: flutter test
       # Android 用 Impeller：采样器绑定、uniform 布局与 Skia 不同，玻璃着色器单独在 Impeller 上再跑一遍
-      - run: flutter test --enable-impeller test/hyper_glass_impeller_test.dart test/hyper_glass_repaint_cost_test.dart
+      - run: flutter test --enable-impeller test/hyper_glass_impeller_test.dart test/hyper_glass_repaint_cost_test.dart test/ui/android_player_frame_cost_test.dart

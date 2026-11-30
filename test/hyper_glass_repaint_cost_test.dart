@@ -1,10 +1,15 @@
 // 柔光玻璃每帧排进 GPU 的离屏渲染次数。Verify 里也以 `flutter test --enable-impeller` 跑：
 // Android 走 Impeller，每块玻璃每次绘制都是一次离屏渲染，桌面的 Skia 走融合 shader。
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
 const _bloom = BloomStroke();
+
+/// Skia 把玻璃直接画在画布上，没有离屏渲染可数；这几条只在 Impeller 下有意义。
+final _skia = !ui.ImageFilter.isShaderFilterSupported;
 const _surfaces = 3;
 
 /// 每帧都重绘的旁邻组件（点按水波纹、按钮淡入淡出、歌词滚动都是这样），和玻璃在同一图层里。
@@ -40,6 +45,7 @@ Widget _scene({
   required bool animate,
   bool paused = false,
   double dx = 0,
+  double scale = 1,
   bool ticking = false,
   Duration interval = Duration.zero,
 }) => Directionality(
@@ -55,7 +61,10 @@ Widget _scene({
           Positioned(
             left: 40 + dx,
             top: 60 + 140.0 * i,
-            child: const HyperGlass(borderRadius: 24, bloom: _bloom, child: SizedBox(width: 220, height: 96)),
+            child: Transform.scale(
+              scale: scale,
+              child: const HyperGlass(borderRadius: 24, bloom: _bloom, child: SizedBox(width: 220, height: 96)),
+            ),
           ),
         if (ticking) const Positioned(right: 20, top: 20, child: _Ticking()),
       ],
@@ -84,20 +93,60 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('过渡中玻璃移动时，折射纹理只在开头算一次', (tester) async {
+  testWidgets('过渡中玻璃移动时，折射纹理只在开头算一次，玻璃本身也不再每帧重画', skip: _skia, (tester) async {
     await tester.runAsync(HyperGlassRenderer.shared);
     await tester.pumpWidget(_scene(animate: true, paused: true));
     // 暂停时补的那张整屏截图
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(milliseconds: 16));
+    // 120Hz：每帧 8ms
+    const frame = Duration(milliseconds: 8);
     final n = await _passes(tester, () async {
       for (var i = 1; i <= 30; i++) {
-        await tester.pumpWidget(_scene(animate: true, paused: true, dx: i * 6.0));
+        await tester.pumpWidget(_scene(animate: true, paused: true, dx: i * 6.0), duration: frame);
       }
     });
-    debugPrint('[cost] 移动 30 帧：$n 次离屏渲染（玻璃本身 ${30 * _surfaces} 次）');
-    // 每帧每块玻璃一次是移动本身要的；描边不随位置变，折射纹理不再反复重算
-    expect(n, lessThanOrEqualTo(30 * _surfaces + 12));
+    debugPrint('[cost] 120Hz 移动 30 帧：$n 次离屏渲染（原来每帧每块玻璃一次，共 ${30 * _surfaces} 次）');
+    // 冻结的背景是大模糊过的截图：玻璃每 50ms 按当前位置重画一次，中间几帧沿用上一张画到新位置；
+    // 描边不随位置变，折射纹理不再反复重算
+    expect(n, greaterThan(0));
+    expect(n, lessThanOrEqualTo(6 * _surfaces));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('过渡中玻璃缩放时，几帧内的小幅缩放沿用上一张，过了 50ms 或差得多就重画', skip: _skia, (tester) async {
+    await tester.runAsync(HyperGlassRenderer.shared);
+    Widget scaled(double s) => _scene(animate: true, paused: true, scale: s);
+    await tester.pumpWidget(scaled(1));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(milliseconds: 16));
+    const frame = Duration(milliseconds: 8);
+    final slow = await _passes(tester, () async {
+      for (var i = 1; i <= 5; i++) {
+        await tester.pumpWidget(scaled(1 - i * 0.005), duration: frame);
+      }
+    });
+    // 40ms 内缩了 2.5%：至多开头按新尺寸重画一次（玻璃 + 描边），之后几帧都沿用
+    expect(slow, lessThanOrEqualTo(2 * _surfaces));
+    final jump = await _passes(tester, () => tester.pumpWidget(scaled(0.8), duration: frame));
+    // 一下缩了两成：每块玻璃都按新尺寸重画（玻璃 + 描边）
+    expect(jump, greaterThanOrEqualTo(2 * _surfaces));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('过渡结束后玻璃按落点重新画准', skip: _skia, (tester) async {
+    await tester.runAsync(HyperGlassRenderer.shared);
+    await tester.pumpWidget(_scene(animate: true, paused: true));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pumpWidget(_scene(animate: true, paused: true, dx: 6), duration: const Duration(milliseconds: 8));
+    // 过渡结束：不再冻结，下一次截图落地后每块玻璃都按当前位置重画
+    final n = await _passes(tester, () async {
+      await tester.pumpWidget(_scene(animate: true, dx: 6), duration: const Duration(milliseconds: 8));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump(const Duration(milliseconds: 16));
+    });
+    expect(n, greaterThanOrEqualTo(_surfaces));
     await tester.pumpWidget(const SizedBox());
   });
 

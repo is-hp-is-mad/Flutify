@@ -690,6 +690,7 @@ class _RenderGlass extends RenderBox {
     _lastShader = null;
     _lastImage = null;
     _lastKey = null;
+    _lastLook = null;
     _clearOverlays();
     _scene._frame.removeListener(markNeedsPaint);
     _scene._surfaces.remove(this);
@@ -778,19 +779,21 @@ class _RenderGlass extends RenderBox {
       canvas.restore();
       HyperGlassRenderer.deferDispose(shader: _lastShader); // kept until the next paint so the recorded frame can still use it
       _lastShader = shader;
-      _paintOverlays(canvas, r, offset, dpr, w, h, k);
+      _paintOverlays(canvas, r, offset, dpr, w, h, k, SchedulerBinding.instance.currentFrameTimeStamp);
       return;
     }
     // Impeller: every surface is an offscreen pass of its own. Anything else repainting in the same layer (an ink
     // splash, a button fading, lyrics scrolling, a popup's source button) repaints the surface too; when nothing it
     // is drawn from changed, the last pass is drawn again instead of queuing a new one (Flutify).
-    final Object key;
+    final Object key, look;
     final ui.Image Function() render;
     if (m is GlassFilter) {
       final e = _scene.refractFor(m, surface)!;
       final at = origin - e.crop.topLeft;
-      key = (m, e.tex.rgb, e.tex.a, at, w, h, radius * dpr, opacity, fx, dpr, mask);
-      render = () => r.drawGlass(m, e.tex, at, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
+      look = (m, e.tex.rgb, e.tex.a, opacity, fx, dpr, mask);
+      key = (look, at, w, h, radius * dpr);
+      render = () =>
+          r.drawGlass(m, e.tex, at, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
     } else {
       m as BlendMaterial;
       // backdrop extent in output (physical) pixels, whatever resolution it was captured at
@@ -798,7 +801,8 @@ class _RenderGlass extends RenderBox {
       final blurred = _scene.blurredFor(m.sigma)!;
       final mid = gradientBlur ? _scene.blurredFor(m.sigma * 0.25) : null;
       final sharp = gradientBlur ? backdrop : null;
-      key = (m, blurred, mid, sharp, extent, origin, w, h, radius * dpr, opacity, gradientBlur, overlayMask);
+      look = (m, blurred, mid, sharp, extent, opacity, gradientBlur, overlayMask);
+      key = (look, origin, w, h, radius * dpr);
       render = () => r.drawBlend(
         m,
         blurred,
@@ -815,35 +819,90 @@ class _RenderGlass extends RenderBox {
       );
     }
     var img = _lastImage;
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
     if (img == null || _lastKey != key) {
-      HyperGlassRenderer.deferDispose(image: _lastImage);
-      img = _lastImage = render();
-      _lastKey = key;
+      // Frozen (Flutify): during a transition every surface moves and scales frame after frame, and each new
+      // position or size was one more full-resolution pass per surface per frame (7 to 9 a frame on the player).
+      // The backdrop under a moving card is the blurred, frozen capture, so the glass rendered a few frames ago
+      // looks the same when drawn where the card is now; it is refreshed every [_frozenRefresh], at once when
+      // what it is drawn from changes, and exactly again as soon as the scene captures after the transition.
+      final reuse =
+          img != null &&
+          _scene._frozen &&
+          _lastLook == look &&
+          now - _lastRenderedAt < _frozenRefresh &&
+          _near(w, _lastW) &&
+          _near(h, _lastH);
+      if (!reuse) {
+        HyperGlassRenderer.deferDispose(image: _lastImage);
+        img = _lastImage = render();
+        _lastKey = key;
+        _lastLook = look;
+        _lastW = w;
+        _lastH = h;
+        _lastRenderedAt = now;
+      }
     }
     canvas.drawImageRect(
       img,
-      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Rect.fromLTWH(0, 0, _lastW.toDouble(), _lastH.toDouble()),
       offset & size,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    _paintOverlays(canvas, r, offset, dpr, w, h, k);
+    _paintOverlays(canvas, r, offset, dpr, w, h, k, now);
   }
+
+  /// How long a frozen surface may keep drawing glass rendered for where it stood before (see [paint]).
+  static const _frozenRefresh = Duration(milliseconds: 50);
+
+  /// A rendered surface or overlay is stretched to the current size only while that is a few percent off.
+  static bool _near(int now, int rendered) => rendered > 0 && (now / rendered - 1).abs() <= 0.06;
 
   /// Bloom stroke and press light, both drawn over the finished surface in physical-pixel local units.
   ///
   /// [k] is the scale above this surface (see [paint]): shader pixels are screen pixels, so local lengths are scaled by it.
-  void _paintOverlays(Canvas canvas, HyperGlassRenderer r, Offset offset, double dpr, int w, int h, double k) {
+  void _paintOverlays(
+    Canvas canvas,
+    HyperGlassRenderer r,
+    Offset offset,
+    double dpr,
+    int w,
+    int h,
+    double k,
+    Duration now,
+  ) {
     final fw = w.toDouble(), fh = h.toDouble();
     final rad = math.min(radius * k * dpr, math.min(fw, fh) / 2);
     final pressing = press != null && pressOpacity > 0.001;
     // The overlays are drawn at the surface's origin and depend only on these, not on where it stands (Flutify).
-    final key = (bloom, pressing ? press : null, pressing ? pressAt * k * dpr : null, pressing ? pressOpacity * opacity : null, fw, fh, rad, dpr, opacity);
-    if (_overlayKey != key || _overlayImages.length != _overlayModes.length) {
+    final look = (
+      bloom,
+      pressing ? press : null,
+      pressing ? pressAt * k * dpr : null,
+      pressing ? pressOpacity * opacity : null,
+      dpr,
+      opacity,
+    );
+    final key = (look, fw, fh, rad);
+    // Frozen: a surface that only changes size in a transition keeps its overlays for a few frames, stretched.
+    final reuse =
+        _scene._frozen &&
+        _overlayLook == look &&
+        _overlayImages.length == _overlayModes.length &&
+        now - _overlayRenderedAt < _frozenRefresh &&
+        _near(w, _overlayW) &&
+        _near(h, _overlayH);
+    if (!reuse && (_overlayKey != key || _overlayImages.length != _overlayModes.length)) {
       _clearOverlays();
       _overlayKey = key;
+      _overlayLook = look;
+      _overlayW = w;
+      _overlayH = h;
+      _overlayRenderedAt = now;
       final layers = [
         if (bloom != null) (r.bloomShader(bloom!, fw, fh, rad, dpr, opacity), BlendMode.plus),
-        if (pressing) (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
+        if (pressing)
+          (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
       ];
       for (final (shader, mode) in layers) {
         final rect = Rect.fromLTWH(0, 0, fw, fh);
@@ -868,7 +927,7 @@ class _RenderGlass extends RenderBox {
     canvas
       ..save()
       ..translate(offset.dx, offset.dy)
-      ..scale(size.width / w, size.height / h);
+      ..scale(size.width / _overlayW, size.height / _overlayH);
     for (var i = 0; i < _overlayImages.length; i++) {
       canvas.drawImage(_overlayImages[i], Offset.zero, Paint()..blendMode = _overlayModes[i]);
     }
@@ -886,11 +945,16 @@ class _RenderGlass extends RenderBox {
     _overlayImages.clear();
     _overlayModes.clear();
     _overlayKey = null;
+    _overlayLook = null;
   }
 
   final _overlayModes = <BlendMode>[];
-  Object? _overlayKey;
-  Object? _lastKey;
+  Object? _overlayKey, _overlayLook;
+  int _overlayW = 0, _overlayH = 0;
+  Duration _overlayRenderedAt = Duration.zero;
+  Object? _lastKey, _lastLook;
+  int _lastW = 0, _lastH = 0;
+  Duration _lastRenderedAt = Duration.zero;
   final _overlayShaders = <ui.FragmentShader>[];
   final _overlayImages = <ui.Image>[];
   ui.FragmentShader? _lastShader;
