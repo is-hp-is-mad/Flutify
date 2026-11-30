@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
@@ -502,7 +503,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         scale: look.scale,
         child: sized,
       );
-      if (sigma > 0.3 && !widget.route.reduceMotion) {
+      // Android（Impeller）：内容模糊在展开的大半段里每帧都是一次菜单大小的离屏层加一次高斯模糊，
+      // 叠在外壳的背景模糊之上，「⋯」展开时掉帧；手机上内容只淡入、缩放，不再模糊
+      if (sigma > 0.3 &&
+          !widget.route.reduceMotion &&
+          defaultTargetPlatform != TargetPlatform.android) {
         child = ImageFiltered(
           imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: child,

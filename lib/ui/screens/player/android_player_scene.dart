@@ -688,23 +688,48 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     if (tokens.hyperMaterial && !tokens.powerSaving) {
       // 背景是已做 σ70 大模糊的流动封面，没有细节：按 1/4 分辨率截取（像素量 1/16），
       // 玻璃折射看起来一样，每帧的截图与采样开销大幅下降
-      return HyperGlassScene(
-        background: background,
-        captureScale: 0.25,
-        // Android（Impeller）：上面盖着菜单等弹出层时只停止截图，沿用当前这张；
-        // 不再像过渡那样补一张整屏截图、重算每种玻璃的折射纹理，否则点「⋯」的第一帧就卡一下
-        animate: !_android || (ModalRoute.isCurrentOf(context) ?? true),
+      return _PlayerGlassScene(
+        android: _android,
         // Android（Impeller）：切换歌词 / 队列、卡片收放时，
         // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
         paused: _android && _motion.isAnimating,
-        // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
-        // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
-        minCaptureInterval: _android ? const Duration(milliseconds: 42) : Duration.zero,
+        background: background,
         child: foreground,
       );
     }
     return Stack(fit: StackFit.expand, children: [background, foreground]);
   }
+}
+
+/// 播放页的柔光玻璃场景。「上面是否盖着弹出层」只在这一层读取：
+/// 点「⋯」弹出菜单、菜单收回时，只有它自己重建，[background] 和 [child] 是同一实例，
+/// 整个播放页（标题、控制区、封面、歌词）不再跟着在菜单的第一帧重建一遍。
+class _PlayerGlassScene extends StatelessWidget {
+  const _PlayerGlassScene({
+    required this.android,
+    required this.paused,
+    required this.background,
+    required this.child,
+  });
+
+  final bool android;
+  final bool paused;
+  final Widget background;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HyperGlassScene(
+    background: background,
+    captureScale: 0.25,
+    // Android（Impeller）：上面盖着菜单等弹出层时只停止截图，沿用当前这张；
+    // 不再像过渡那样补一张整屏截图、重算每种玻璃的折射纹理，否则点「⋯」的第一帧就卡一下
+    animate: !android || (ModalRoute.isCurrentOf(context) ?? true),
+    paused: paused,
+    // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
+    // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
+    minCaptureInterval: android ? const Duration(milliseconds: 42) : Duration.zero,
+    child: child,
+  );
 }
 
 /// Frosted frame around the gathered metadata.
