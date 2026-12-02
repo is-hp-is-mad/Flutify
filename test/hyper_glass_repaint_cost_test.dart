@@ -44,6 +44,8 @@ class _Dot extends CustomPainter {
 Widget _scene({
   required bool animate,
   bool paused = false,
+  double captureScale = 1,
+  GlassFilter filter = const GlassFilter(),
   double dx = 0,
   double scale = 1,
   bool ticking = false,
@@ -54,6 +56,7 @@ Widget _scene({
     animate: animate,
     paused: paused,
     minCaptureInterval: interval,
+    captureScale: captureScale,
     background: const ColoredBox(color: Color(0xFF2060E0)),
     child: Stack(
       children: [
@@ -63,7 +66,12 @@ Widget _scene({
             top: 60 + 140.0 * i,
             child: Transform.scale(
               scale: scale,
-              child: const HyperGlass(borderRadius: 24, bloom: _bloom, child: SizedBox(width: 220, height: 96)),
+              child: HyperGlass(
+                filter: filter,
+                borderRadius: 24,
+                bloom: _bloom,
+                child: const SizedBox(width: 220, height: 96),
+              ),
             ),
           ),
         if (ticking) const Positioned(right: 20, top: 20, child: _Ticking()),
@@ -167,5 +175,45 @@ void main() {
     debugPrint('[cost] 弹出菜单那一下：$n 次离屏渲染');
     expect(n, 0);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  /// 稳定截图若干次（每帧都让截图落地），返回每次截图平均的离屏渲染次数和写入的像素。
+  Future<(double, double)> perCapture(WidgetTester tester, Widget scene) async {
+    await tester.runAsync(HyperGlassRenderer.shared);
+    await tester.pumpWidget(scene);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    }
+    final p0 = HyperGlassRenderer.debugPassCount, x0 = HyperGlassRenderer.debugPassPixels;
+    final c0 = HyperGlassRenderer.debugCaptureCount;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    }
+    final captures = HyperGlassRenderer.debugCaptureCount - c0;
+    expect(captures, greaterThan(0));
+    final passes = (HyperGlassRenderer.debugPassCount - p0) / captures;
+    final pixels = (HyperGlassRenderer.debugPassPixels - x0) / captures;
+    await tester.pumpWidget(const SizedBox());
+    return (passes, pixels);
+  }
+
+  testWidgets('默认玻璃（播放页）每次截图只画每块玻璃一次，不跑折射链', skip: _skia, (tester) async {
+    final (passes, _) = await perCapture(tester, _scene(animate: true));
+    debugPrint('[cost] 默认玻璃每次截图：$passes 次离屏渲染');
+    // Skia 一直把这种玻璃直接画在画布上；Impeller 每块一次离屏渲染，不再每次截图先算 5 张以上全尺寸折射纹理
+    expect(passes, _surfaces);
+  });
+
+  testWidgets('Impeller 也按 captureScale 降低截图分辨率，折射链跟着变小', skip: _skia, (tester) async {
+    final (_, full) = await perCapture(tester, _scene(animate: true, filter: GlassTokens.commonLargeRegular));
+    final (_, half) = await perCapture(
+      tester,
+      _scene(animate: true, filter: GlassTokens.commonLargeRegular, captureScale: 0.5),
+    );
+    debugPrint('[cost] 折射链每次截图：全分辨率 ${(full / 1e6).toStringAsFixed(2)} Mpx，半分辨率 ${(half / 1e6).toStringAsFixed(2)} Mpx');
+    // 玻璃本身仍按屏幕分辨率画，截图和折射链缩到四分之一
+    expect(half, lessThan(full * 0.45));
   });
 }

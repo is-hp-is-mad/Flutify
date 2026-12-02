@@ -238,9 +238,13 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   bool get _frostedOnly => _surfaces.every((g) => g.material is BlendMaterial && !g.gradientBlur);
 
   double get _captureScale {
-    if (_frostedOnly) return _blendCaptureScale;
+    if (_frostedOnly) return math.min(_blendCaptureScale, widget.captureScale);
     final r = _renderer;
-    if (r == null || ui.ImageFilter.isShaderFilterSupported) return 1;
+    if (r == null) return 1;
+    // Impeller (Flutify): the refract chain runs at the capture's resolution (see [refractFor]), so a scene that asks
+    // for a lower one gets it here too. At full resolution every capture was five or more screen-sized passes per
+    // filter, 120 times a second, which no phone GPU keeps up with.
+    if (ui.ImageFilter.isShaderFilterSupported) return widget.captureScale;
     final fused = _surfaces.every((g) {
       final m = g.material;
       return m is! GlassFilter || r.canFuse(m);
@@ -291,6 +295,8 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       return;
     }
     _backdrop = layer.toImageSync(region, pixelRatio: _viewDpr * scale);
+    HyperGlassRenderer.debugCaptureCount++;
+    HyperGlassRenderer.debugPassPixels += (region.width * _viewDpr * scale).round() * (region.height * _viewDpr * scale).round();
     _sinceCapture = Stopwatch()..start();
     _region = region;
     _dpr = _viewDpr;
@@ -329,6 +335,8 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     _dirty = false;
     _inFlight = true;
     _sinceCapture = Stopwatch()..start();
+    HyperGlassRenderer.debugCaptureCount++;
+    HyperGlassRenderer.debugPassPixels += (snapped.width * dpr * scale).round() * (snapped.height * dpr * scale).round();
     final full = widget.paused;
     final gen = _stopGen;
     layer
@@ -380,27 +388,30 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   /// The pre-tinted refract texture for [g], computed once per snapshot and shared by all cards.
   ///
   /// Only the area of the surfaces using [g] is processed, plus the margin they may sample: a screen-sized texture
-  /// per filter is what made a page of many materials hold half a gigabyte. [surface] is the caller's rect in
-  /// backdrop pixels.
-  _Refract? refractFor(GlassFilter g, Rect surface) {
+  /// per filter is what made a page of many materials hold half a gigabyte. [physical] is the caller's rect in
+  /// physical pixels from the captured region's top-left; the texture and its crop are in backdrop pixels, which
+  /// are [_scale] physical pixels each (Flutify), and its blurs are scaled to match.
+  _Refract? refractFor(GlassFilter g, Rect physical) {
     final b = _backdrop, r = _renderer;
     final boundary = _boundary.currentContext?.findRenderObject();
     if (b == null || r == null || boundary is! RenderBox) return null;
+    final s = _scale;
+    final surface = Rect.fromLTRB(physical.left * s, physical.top * s, physical.right * s, physical.bottom * s);
     final known = _refract[g];
     if (known != null) {
       if (known.crop.expandToInclude(surface) == known.crop) return known;
       _dropRefract(known); // a surface moved out of it without a new capture
     }
     var area = surface;
-    for (final s in _surfaces) {
-      if (!identical(s.material, g) || !s.attached || !s.hasSize) continue;
-      area = area.expandToInclude(((s.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr) & (s.size * _dpr));
+    for (final o in _surfaces) {
+      if (!identical(o.material, g) || !o.attached || !o.hasSize) continue;
+      area = area.expandToInclude(((o.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr * s) & (o.size * _dpr * s));
     }
     final image = Offset.zero & Size(b.width.toDouble(), b.height.toDouble());
     // Frozen (Flutify): surfaces move every frame of the transition, and a crop that only covers where they are
     // now is outgrown and rebuilt (the whole refract chain) frame after frame. One texture over the whole frozen
     // capture serves the transition; capturing again afterwards clears it.
-    final near = _frozen ? image : area.inflate(_margin * _dpr).intersect(image);
+    final near = _frozen ? image : area.inflate(_margin * _dpr * s).intersect(image);
     final crop = Rect.fromLTRB(
       near.left.floorToDouble(),
       near.top.floorToDouble(),
@@ -411,9 +422,11 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     Canvas(rec).drawImageRect(b, crop, Offset.zero & crop.size, Paint()..blendMode = BlendMode.src);
     final pic = rec.endRecording();
     HyperGlassRenderer.debugPassCount++;
+    HyperGlassRenderer.debugPassPixels += crop.width.toInt() * crop.height.toInt();
     final cut = pic.toImageSync(crop.width.toInt(), crop.height.toInt());
     pic.dispose();
-    final tex = r.refractTexture(cut, g.blurScaled(_dpr / 3));
+    final k = g.blurScaled(_dpr / 3);
+    final tex = r.refractTexture(cut, s == 1 ? k : k.copyWith(baseBlur: k.baseBlur * s, refractBlur: k.refractBlur * s));
     HyperGlassRenderer.deferDispose(image: cut); // still alive in the pictures that read it
     return _refract[g] = (tex: tex, crop: crop);
   }
@@ -743,7 +756,7 @@ class _RenderGlass extends RenderBox {
               return r.glassShader(
                 m,
                 e.tex,
-                origin - e.crop.topLeft,
+                origin - e.crop.topLeft / _scene._scale,
                 w,
                 h,
                 radius * dpr,
@@ -751,6 +764,7 @@ class _RenderGlass extends RenderBox {
                 fx: fx,
                 lengthScale: dpr / 3,
                 mask: mask,
+                backdropScale: _scene._scale,
               );
             }();
       } else {
@@ -787,13 +801,44 @@ class _RenderGlass extends RenderBox {
     // is drawn from changed, the last pass is drawn again instead of queuing a new one (Flutify).
     final Object key, look;
     final ui.Image Function() render;
-    if (m is GlassFilter) {
+    if (m is GlassFilter && r.canFuse(m)) {
+      // A filter whose blurs fit in the glass shader (the default one, on the player) reads the plain capture in
+      // its own pass, as Skia does on the canvas: no refract chain per capture at all (Flutify).
+      final scale = _scene._scale;
+      look = (m, backdrop, scale, opacity, fx, dpr, mask);
+      key = (look, origin, w, h, radius * dpr);
+      render = () => r.drawFusedGlass(
+        m,
+        backdrop,
+        origin,
+        w,
+        h,
+        radius * dpr,
+        opacity: opacity,
+        fx: fx,
+        lengthScale: dpr / 3,
+        mask: mask,
+        backdropScale: scale,
+      )!;
+    } else if (m is GlassFilter) {
       final e = _scene.refractFor(m, surface)!;
-      final at = origin - e.crop.topLeft;
+      final scale = _scene._scale;
+      final at = origin - e.crop.topLeft / scale; // physical px, like origin
       look = (m, e.tex.rgb, e.tex.a, opacity, fx, dpr, mask);
       key = (look, at, w, h, radius * dpr);
-      render = () =>
-          r.drawGlass(m, e.tex, at, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
+      render = () => r.drawGlass(
+        m,
+        e.tex,
+        at,
+        w,
+        h,
+        radius * dpr,
+        opacity: opacity,
+        fx: fx,
+        lengthScale: dpr / 3,
+        mask: mask,
+        backdropScale: scale,
+      );
     } else {
       m as BlendMaterial;
       // backdrop extent in output (physical) pixels, whatever resolution it was captured at
@@ -916,6 +961,7 @@ class _RenderGlass extends RenderBox {
         );
         final pic = rec.endRecording();
         HyperGlassRenderer.debugPassCount++;
+        HyperGlassRenderer.debugPassPixels += w * h;
         final img = pic.toImageSync(w, h);
         pic.dispose();
         _overlayImages.add(img);

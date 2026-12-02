@@ -20,7 +20,7 @@
 
 ### `lib/src/hyper_glass.dart`
 
-1. `HyperGlassScene.captureScale`：玻璃场景的截取分辨率，给没有细节的背景用（播放页 0.25）。只有 Skia 融合路径的滤镜生效，其他情况退回 1。`fusedGlassShader` 的 `backdropScale` 与之配套。
+1. `HyperGlassScene.captureScale`：玻璃场景的截取分辨率，给没有细节的背景用（播放页 0.25，设置页预览 0.5）。Skia 只在滤镜可融合时生效，其他情况退回 1；Impeller 一律生效（见 5.9）。`fusedGlassShader` / `drawGlass` / `glassShader` 的 `backdropScale` 与之配套。
 2. `HyperGlassScene.isIn(context)`：`LiquidGlass` 据此选择柔光玻璃或混色模糊。
 3. 场景不拥有渲染器：用 `HyperGlassRenderer.shared()`，`dispose` 时不释放（SDF 缓存全进程共用，进出场景不重建）。shader 加载失败只打日志。
 4. `HyperGlass` / `HyperBlendBlur` 的 Stack 用 `StackFit.passthrough`（上游是 `expand`）：`LiquidGlass` 包的是自适应内容，`expand` 会把它们撑满。
@@ -31,6 +31,8 @@
 5.6 `paused` 冻结后，`refractFor` 的折射纹理直接覆盖整张冻结截图。过渡中玻璃每帧都在移动，只覆盖当前位置加 80px 的裁剪很快就出界，出界就要重跑整条折射链，从歌词页返回这类过渡几乎每帧一次；冻结期间一张整屏纹理就够，恢复截取时随新截图清掉。
 5.7 `_RenderGlass.paint`（Impeller）记下上次渲染时用到的全部输入（滤镜、折射纹理、位置、尺寸、圆角、不透明度、`GlassFx`、遮罩），都没变就直接再画上次的结果，不再排一次离屏渲染；Bloom 描边和按压光按尺寸、圆角、不透明度和按压参数同样复用。玻璃和按钮内容、点按水波纹、歌词等在同一图层里，旁边任何东西重绘都会让每块玻璃跟着重绘，原来每帧每块玻璃 2 次离屏渲染。`GlassFx`、`BloomStroke`、`PressLight` 为此加了值相等。`HyperGlassRenderer.debugPassCount` 记离屏渲染次数，给 `test/hyper_glass_repaint_cost_test.dart` 用。
 5.8 `_RenderGlass.paint`（Impeller）：场景冻结（`paused` 且整屏截图已落地，即播放页切歌词 / 队列、卡片收放的过渡里）时，只是位置变了、尺寸差在 6% 以内的玻璃，50ms 内沿用上一张结果画到当前位置（尺寸差按拉伸画），Bloom 描边和按压光同理；滤镜、折射纹理、不透明度、`GlassFx` 或遮罩变了照常重画，过渡结束后的第一次截图落地也会按落点重画。冻结的背景是大模糊过的截图，几帧前的玻璃画在新位置看不出差别；原来每块移动中的玻璃每帧一次离屏渲染（播放页 120Hz 歌词页返回 80 帧 585 次 → 111 次）。
+5.9 Impeller（Android）：截图按 `captureScale` 降分辨率，`refractFor` 的裁剪和折射链都在截图分辨率上跑（模糊半径同比缩小），玻璃仍按屏幕分辨率画，`drawGlass` 用 `backdropScale` 换算坐标；可融合的滤镜（默认玻璃，播放页按钮）改用 `drawFusedGlass`：每块玻璃一次离屏渲染直接读截图，不再跑折射链，与 Skia 画在画布上的是同一个 shader。原来 Impeller 每次截图都是全分辨率，再算 5 张以上全尺寸折射纹理：播放页一秒约 346 Mpx，现在约 4.5 Mpx；设置页预览每帧 11 Mpx → 0.8 Mpx。半分辨率折射链与全分辨率的平均差约 2/255，融合 shader 与折射链约 0.7/255（`test/hyper_glass_impeller_test.dart`）。`debugPassPixels` / `debugCaptureCount` 记写入像素和截图次数。
+5.10 Impeller：`ViewShadow` 和 `paintBloom`（场景外的 `HyperBlendSurface` 用）记住上次离屏渲染的结果，尺寸、圆角、不透明度等没变就直接再画。浮动底栏里的内容每次变化都会让整块表面重绘，原来每次都要重新离屏渲染阴影和描边。
 5.2 上游如带有 `native_rom.dart`（小米原生 / 小米移植两种 Android PlatformView 渲染）不再移植：2026-11-27 起 Android 与其他平台一样只用 Flutter 管线。
 
 ### `lib/src/view_shadow.dart`

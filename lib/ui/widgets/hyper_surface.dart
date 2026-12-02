@@ -221,22 +221,26 @@ class HyperAppBarBackground extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Column(
-              children: [
-                for (final radius in activeBandRadii)
-                  Expanded(
-                    child: ClipRect(
-                      child: BackdropFilter.grouped(
-                        filter: ImageFilter.blur(
-                          sigmaX: HyperBlendSurface.blurSigma(radius),
-                          sigmaY: HyperBlendSurface.blurSigma(radius),
-                          tileMode: TileMode.mirror,
+            // 几条模糊互不重叠、中间也不画别的，共用一份背景：Impeller（Android）上每个独立的
+            // BackdropFilter 都要中断一次渲染、把整屏画面拷出来，8 条就是每帧 8 次；成组后只拷一次。
+            BackdropGroup(
+              child: Column(
+                children: [
+                  for (final radius in activeBandRadii)
+                    Expanded(
+                      child: ClipRect(
+                        child: BackdropFilter.grouped(
+                          filter: ImageFilter.blur(
+                            sigmaX: HyperBlendSurface.blurSigma(radius),
+                            sigmaY: HyperBlendSurface.blurSigma(radius),
+                            tileMode: TileMode.mirror,
+                          ),
+                          child: const SizedBox.expand(),
                         ),
-                        child: const SizedBox.expand(),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             DecoratedBox(
               decoration: BoxDecoration(
