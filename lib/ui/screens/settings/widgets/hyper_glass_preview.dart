@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 import 'package:hyper_glass/hyper_ui.dart'
@@ -136,6 +137,12 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
                   maxHeight: size.height + 2 * HyperGlassPreview.bleed,
                   child: HyperGlassScene(
                   animate: _drift.isAnimating || _menu.active || _pressed,
+                  // 光斑是柔边渐变，半分辨率截取看不出差别；Android 上折射链在截图分辨率上跑，
+                  // 全分辨率每帧要写约 1200 万像素。漂移很慢，Android 与播放页一样约 24 次 / 秒重截。
+                  captureScale: 0.5,
+                  minCaptureInterval: defaultTargetPlatform == TargetPlatform.android
+                      ? const Duration(milliseconds: 42)
+                      : Duration.zero,
                   background: background,
                   child: Padding(
                   padding: const EdgeInsets.all(HyperGlassPreview.bleed),

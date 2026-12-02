@@ -71,25 +71,7 @@ class _RenderViewShadow extends RenderProxyBox {
       // past this the gaussian is under the smoothstep's 0.1 edge
       final reach = blur * 3;
       final area = (Offset.zero & size).inflate(reach);
-      final s = program.fragmentShader();
-      var i = 0;
-      void f(double v) => s.setFloat(i++, v);
-      f(reach + size.width / 2);
-      f(reach + size.height / 2);
-      f(ShadowToken.color.r);
-      f(ShadowToken.color.g);
-      f(ShadowToken.color.b);
-      f(ShadowToken.color.a);
-      f(0);
-      f(token.offsetY / 3);
-      f(blur);
-      f(radius);
-      f(ShadowToken.dispersion);
-      f(size.width / 2);
-      f(size.height / 2);
-      f(opacity);
       final canvas = context.canvas;
-      final paint = Paint()..shader = s;
       if (hollow) {
         canvas
           ..save()
@@ -101,27 +83,59 @@ class _RenderViewShadow extends RenderProxyBox {
           );
       }
       if (ui.ImageFilter.isShaderFilterSupported) {
-        // Impeller's FlutterFragCoord is in device space, so it is rendered at the origin first
-        final rec = ui.PictureRecorder();
-        Canvas(rec).drawRect(Offset.zero & area.size, paint);
-        final pic = rec.endRecording();
-        final img = pic.toImageSync(area.width.ceil(), area.height.ceil());
-        pic.dispose();
+        // Impeller's FlutterFragCoord is in device space, so it is rendered at the origin first. The shadow only
+        // depends on these, so it is rendered again only when one changes, not each time the surface repaints
+        // (a floating bar repaints with whatever is inside it) (Flutify).
+        final key = (token.offsetY, token.radius, radius, opacity, size);
+        var img = _image;
+        if (img == null || _key != key) {
+          final rec = ui.PictureRecorder();
+          Canvas(rec).drawRect(Offset.zero & area.size, Paint()..shader = _shaderFor(program, reach, blur));
+          final pic = rec.endRecording();
+          HyperGlassRenderer.debugPassCount++;
+          HyperGlassRenderer.debugPassPixels += area.width.ceil() * area.height.ceil();
+          img = pic.toImageSync(area.width.ceil(), area.height.ceil());
+          pic.dispose();
+          HyperGlassRenderer.deferDispose(image: _image);
+          _image = img;
+          _key = key;
+        }
         canvas.drawImage(img, offset + area.topLeft, Paint());
-        HyperGlassRenderer.deferDispose(image: _image);
-        _image = img;
       } else {
         canvas
           ..save()
           ..translate(offset.dx + area.left, offset.dy + area.top)
-          ..drawRect(Offset.zero & area.size, paint)
+          ..drawRect(Offset.zero & area.size, Paint()..shader = _shaderFor(program, reach, blur))
           ..restore();
       }
       if (hollow) canvas.restore();
-      HyperGlassRenderer.deferDispose(shader: _shader);
-      _shader = s; // the recorded frame still reads it
     }
     super.paint(context, offset);
+  }
+
+  Object? _key;
+
+  ui.FragmentShader _shaderFor(ui.FragmentProgram program, double reach, double blur) {
+    final s = program.fragmentShader();
+    var i = 0;
+    void f(double v) => s.setFloat(i++, v);
+    f(reach + size.width / 2);
+    f(reach + size.height / 2);
+    f(ShadowToken.color.r);
+    f(ShadowToken.color.g);
+    f(ShadowToken.color.b);
+    f(ShadowToken.color.a);
+    f(0);
+    f(token.offsetY / 3);
+    f(blur);
+    f(radius);
+    f(ShadowToken.dispersion);
+    f(size.width / 2);
+    f(size.height / 2);
+    f(opacity);
+    HyperGlassRenderer.deferDispose(shader: _shader);
+    _shader = s; // the recorded frame still reads it
+    return s;
   }
 
   @override
@@ -129,6 +143,7 @@ class _RenderViewShadow extends RenderProxyBox {
     HyperGlassRenderer.deferDispose(shader: _shader, image: _image);
     _shader = null;
     _image = null;
+    _key = null;
     super.dispose();
   }
 }
