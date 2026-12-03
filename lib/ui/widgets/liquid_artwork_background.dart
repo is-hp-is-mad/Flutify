@@ -102,6 +102,11 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   void didUpdateWidget(LiquidArtworkBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.imageUrl != oldWidget.imageUrl) _resolveImage();
+    // 压暗层变了，发布出去的亮度也要跟着换（菜单材质、歌词叠加模式依赖它）
+    final artwork = _artwork;
+    if (widget.dark != oldWidget.dark && artwork != null) {
+      _measure(artwork.image);
+    }
     _syncAnimation();
   }
 
