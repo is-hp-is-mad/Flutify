@@ -216,4 +216,10 @@ void main() {
     // 玻璃本身仍按屏幕分辨率画，截图和折射链缩到四分之一
     expect(half, lessThan(full * 0.45));
   });
+
+  testWidgets('折射玻璃截图最低半分辨率：再低小圆钮的边缘会一块一块的', skip: _skia, (tester) async {
+    final (_, half) = await perCapture(tester, _scene(animate: true, captureScale: 0.5));
+    final (_, quarter) = await perCapture(tester, _scene(animate: true, captureScale: 0.25));
+    expect(quarter, half);
+  });
 }

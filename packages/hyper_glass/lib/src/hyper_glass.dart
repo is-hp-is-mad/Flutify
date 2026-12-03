@@ -257,13 +257,18 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     // Impeller (Flutify): the refract chain runs at the capture's resolution (see [refractFor]), so a scene that asks
     // for a lower one gets it here too. At full resolution every capture was five or more screen-sized passes per
     // filter, 120 times a second, which no phone GPU keeps up with.
-    if (ui.ImageFilter.isShaderFilterSupported) return widget.captureScale;
+    // Refracting glass reads its capture nearly unblurred along the rim; below half resolution each texel covers
+    // four or more screen pixels there and the rim of a small chip turns blocky and noisy (Flutify).
+    final scale = math.max(widget.captureScale, _minGlassCaptureScale);
+    if (ui.ImageFilter.isShaderFilterSupported) return scale;
     final fused = _surfaces.every((g) {
       final m = g.material;
       return m is! GlassFilter || r.canFuse(m);
     });
-    return fused ? widget.captureScale : 1;
+    return fused ? scale : 1;
   }
+
+  static const _minGlassCaptureScale = 0.5;
 
   /// Only the area under glass surfaces (plus room for refraction / reflection offsets) is captured and processed.
   Rect? _captureRegion(RenderRepaintBoundary ro) {
