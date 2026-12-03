@@ -722,9 +722,12 @@ class HyperGlassRenderer {
       s.setFloat(_Gl.hdr_info_enable_hdr__f, 0);
       _fillTintAt(s, g, _glTint);
       s.setFloat(_Gl.upsample_info_noise_coeff, 0.0045); // 0x3b9374bc, as in the upsample pass
-      s.setImageSampler(_Gl.sampler_uRefractTex, backdrop!);
-      s.setImageSampler(_Gl.sampler_fl_refractA, backdrop);
-      s.setImageSampler(_Gl.sampler_fl_backdrop, backdrop);
+      // A backdrop captured below screen resolution spans several output pixels per texel: read it bilinearly,
+      // or the refracted rim (which samples it nearly unblurred) shows each texel as a block (Flutify).
+      final q = backdropScale < 1 ? ui.FilterQuality.low : ui.FilterQuality.none;
+      s.setImageSampler(_Gl.sampler_uRefractTex, backdrop!, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_refractA, backdrop, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_backdrop, backdrop, filterQuality: q);
     }
     return s;
   }
