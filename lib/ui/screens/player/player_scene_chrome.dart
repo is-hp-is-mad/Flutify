@@ -8,6 +8,7 @@ import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
+import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
 import '../../navigation/app_routes.dart';
 import '../../widgets/connect/remote_progress.dart';
@@ -214,17 +215,19 @@ class PlayerSceneTopBar extends StatelessWidget {
           ?pin,
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(
-            child: Builder(
-              // 独立 context：桌面对话框中菜单锚定在按钮下方
-              builder: (buttonContext) => IconButton(
-                icon: const Icon(Icons.more_vert_rounded, size: 22),
-                color: Colors.white,
-                tooltip: context.l10n.commonMoreOptions,
-                onPressed: () => TrackMenu.show(
-                  buttonContext,
-                  track,
-                  onConnect: onConnect,
-                  morph: true,
+            child: PlayerMenuTheme(
+              child: Builder(
+                // 独立 context：桌面对话框中菜单锚定在按钮下方
+                builder: (buttonContext) => IconButton(
+                  icon: const Icon(Icons.more_vert_rounded, size: 22),
+                  color: Colors.white,
+                  tooltip: context.l10n.commonMoreOptions,
+                  onPressed: () => TrackMenu.show(
+                    buttonContext,
+                    track,
+                    onConnect: onConnect,
+                    morph: true,
+                  ),
                 ),
               ),
             ),
@@ -647,6 +650,26 @@ class PlayerSceneMiniBar extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 播放页整页按深色主题绘制（歌名、按钮固定白色），但 ⋯ 菜单与专辑页一样跟应用深浅走。
+///
+/// 包在 ⋯ 按钮外面：菜单从按钮的 context 捕获主题，浅色模式下就是白底黑字。
+/// Apple Music 7.0 播放页的操作面板同样随夜间模式（`background_color_layer1`、`label_color`）。
+class PlayerMenuTheme extends StatelessWidget {
+  const PlayerMenuTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final appearance = context.watch<AppearanceProvider?>();
+    if (appearance == null) return child;
+    return Theme(
+      data: appearance.theme(AppearanceProvider.brightnessOf(context)),
+      child: child,
     );
   }
 }
