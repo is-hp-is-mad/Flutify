@@ -172,6 +172,9 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     final active =
         _foreground &&
         TickerMode.valuesOf(context).enabled &&
+        // 播放页上盖着分享面板、「⋯」菜单这类弹层时先停住：背景每 42 ms 出一帧，
+        // 每一帧都要让盖在上面的弹层把整块背景重新模糊一遍，弹出动画就跟着掉帧
+        (ModalRoute.isCurrentOf(context) ?? true) &&
         !reducedMotion &&
         !PerfFlags.staticBackground &&
         !DebugToggles.of(context).isOff(DebugToggle.flowingBackground) &&

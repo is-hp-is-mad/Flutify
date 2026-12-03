@@ -78,6 +78,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('盖上弹层时背景停住，弹层收起后接着流动', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+    bool active() =>
+        calls.lastWhere((c) => c.method == 'configure').arguments['active']
+            as bool;
+    expect(active(), true);
+
+    final context = tester.element(find.byType(AppleMusicBackground));
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => const SizedBox(height: 200),
+    );
+    await tester.pumpAndSettle();
+    expect(active(), false);
+
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    expect(active(), true);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('late native creation after unmount releases its texture', (
     tester,
   ) async {

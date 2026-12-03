@@ -817,7 +817,13 @@ class HyperGlassRenderer {
         if (_bloomCache.length >= 12) deferDispose(image: _bloomCache.remove(_bloomCache.keys.first));
       }
       _bloomCache[key] = img; // most recently used last
-      canvas.drawImage(img, ui.Offset.zero, ui.Paint()..blendMode = ui.BlendMode.plus);
+      canvas.drawImage(
+        img,
+        ui.Offset.zero,
+        ui.Paint()
+          ..blendMode = ui.BlendMode.plus
+          ..filterQuality = ui.FilterQuality.low, // drawn back at size / w, see HyperGlass overlays
+      );
     } else {
       canvas.drawRect(
         rect,

@@ -988,7 +988,16 @@ class _RenderGlass extends RenderBox {
       ..translate(offset.dx, offset.dy)
       ..scale(size.width / _overlayW, size.height / _overlayH);
     for (var i = 0; i < _overlayImages.length; i++) {
-      canvas.drawImage(_overlayImages[i], Offset.zero, Paint()..blendMode = _overlayModes[i]);
+      // Bilinear (Flutify): the stroke is rendered at the rounded pixel size and drawn back into [size] (and stretched
+      // a few percent while a moved surface reuses it). Nearest sampling drops or doubles a pixel column there, which
+      // shows on a thin ring as jagged edges on small round chips (the lyrics translate button).
+      canvas.drawImage(
+        _overlayImages[i],
+        Offset.zero,
+        Paint()
+          ..blendMode = _overlayModes[i]
+          ..filterQuality = FilterQuality.low,
+      );
     }
     canvas.restore();
   }
