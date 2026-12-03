@@ -35,6 +35,18 @@ class EmbedWebView extends StatefulWidget {
           Platform.isMacOS) &&
       !Platform.environment.containsKey('FLUTTER_TEST');
 
+  /// 嵌入页 WebView 的设置。安卓上默认走混合合成：WebView 在界面里时整个 Flutter 画面都改由主线程合成，
+  /// 分享面板的背景模糊、拖动和滚动每帧都慢，所以改画进纹理，与其余界面一起合成。
+  static InAppWebViewSettings settings() => InAppWebViewSettings(
+    transparentBackground: true,
+    disableContextMenu: true,
+    supportZoom: false,
+    useShouldOverrideUrlLoading: true,
+    mediaPlaybackRequiresUserGesture: true,
+    userAgent: SpotifyAuthConstants.webUserAgent,
+    useHybridComposition: false,
+  );
+
   @override
   State<EmbedWebView> createState() => _EmbedWebViewState();
 }
@@ -157,14 +169,7 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                         key: ValueKey(attempt),
                         webViewEnvironment: EmePlayer.cachedEnvironment,
                         initialUrlRequest: URLRequest(url: WebUri(_url)),
-                        initialSettings: InAppWebViewSettings(
-                          transparentBackground: true,
-                          disableContextMenu: true,
-                          supportZoom: false,
-                          useShouldOverrideUrlLoading: true,
-                          mediaPlaybackRequiresUserGesture: true,
-                          userAgent: SpotifyAuthConstants.webUserAgent,
-                        ),
+                        initialSettings: EmbedWebView.settings(),
                         onLoadStop: (_, _) {
                           if (!mounted || attempt != _attempt) return;
                           _timeout?.cancel();
