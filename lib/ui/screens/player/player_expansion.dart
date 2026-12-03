@@ -704,7 +704,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     // 完全展开贴满整屏且圆角归零时，旁路 ClipPath 抗锯齿路径裁剪；同时不用 RepaintBoundary
     // 包裹含 BackdropGroup 的整屏播放页，避免高分屏非整数逻辑像素下离屏光栅化导致封面与文字发虚。
     final settled = bounds == (Offset.zero & size) && radius <= 0.001;
-    final surface = ClipPath(
+    // 圆角矩形裁剪：Impeller 有现成的圆角矩形裁剪，路径裁剪每帧形状一变就要重新细分路径
+    final surface = ClipRRect(
       key: const ValueKey('player-expansion-surface'),
       clipBehavior: settled ? Clip.none : Clip.antiAlias,
       clipper: _PlayerSurfaceClipper(bounds, BorderRadius.circular(radius)),
@@ -761,7 +762,12 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
           IgnorePointer(
             key: const ValueKey('player-expansion-shadow'),
             child: CustomPaint(
-              painter: _CardShadowPainter(bounds, radius, shadow),
+              painter: _CardShadowPainter(
+                bounds,
+                radius,
+                shadow,
+                hollow: tint < 1,
+              ),
             ),
           ),
         if (material != null && tint < 1)
@@ -808,14 +814,14 @@ class _ArtworkFlightDelegate extends SingleChildLayoutDelegate {
       rect != oldDelegate.rect;
 }
 
-class _PlayerSurfaceClipper extends CustomClipper<Path> {
+class _PlayerSurfaceClipper extends CustomClipper<RRect> {
   const _PlayerSurfaceClipper(this.bounds, this.radius);
 
   final Rect bounds;
   final BorderRadius radius;
 
   @override
-  Path getClip(Size size) => Path()..addRRect(radius.toRRect(bounds));
+  RRect getClip(Size size) => radius.toRRect(bounds);
 
   @override
   bool shouldReclip(_PlayerSurfaceClipper oldClipper) =>
@@ -824,23 +830,33 @@ class _PlayerSurfaceClipper extends CustomClipper<Path> {
 
 /// 悬浮卡片投在底层页面上的阴影。只画卡片之外的部分：卡片本身可能还是半透明的玻璃。
 class _CardShadowPainter extends CustomPainter {
-  const _CardShadowPainter(this.bounds, this.radius, this.opacity);
+  const _CardShadowPainter(
+    this.bounds,
+    this.radius,
+    this.opacity, {
+    required this.hollow,
+  });
 
   final Rect bounds;
   final double radius;
   final double opacity;
 
+  /// 卡片还是半透明玻璃时挖掉卡片下面的那块；卡片不透明时盖得住，不再每帧做一次路径裁剪。
+  final bool hollow;
+
   @override
   void paint(Canvas canvas, Size size) {
     final card = RRect.fromRectAndRadius(bounds, Radius.circular(radius));
-    canvas
-      ..save()
-      ..clipPath(
+    canvas.save();
+    if (hollow) {
+      canvas.clipPath(
         Path()
           ..fillType = PathFillType.evenOdd
           ..addRect(Offset.zero & size)
           ..addRRect(card),
-      )
+      );
+    }
+    canvas
       ..drawRRect(
         card.shift(const Offset(0, 8)),
         Paint()
@@ -854,7 +870,8 @@ class _CardShadowPainter extends CustomPainter {
   bool shouldRepaint(_CardShadowPainter oldDelegate) =>
       bounds != oldDelegate.bounds ||
       radius != oldDelegate.radius ||
-      opacity != oldDelegate.opacity;
+      opacity != oldDelegate.opacity ||
+      hollow != oldDelegate.hollow;
 }
 
 /// 播放页里随形变段显现的一块内容。内容本身已随外壳平移、缩放，这里只补一点错位上浮与淡入。

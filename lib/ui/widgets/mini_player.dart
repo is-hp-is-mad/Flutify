@@ -252,33 +252,40 @@ class _MiniPlayerRow extends StatelessWidget {
               const SizedBox(width: 12),
 
               // 歌名 / 艺人（或当前 Connect 设备）
+              // 胶囊高度固定，系统字体调大时两行字会撑出胶囊；这里字号最多放大到 1.15 倍
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  child: Column(
-                    key: ValueKey(track.id),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      MarqueeText(
-                        key: PlayerExpansionSource.titleKey(context, track.id),
-                        text: track.name,
-                        edgeFadeInset: 4,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: foreground,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: Column(
+                      key: ValueKey(track.id),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MarqueeText(
+                          key: PlayerExpansionSource.titleKey(
+                            context,
+                            track.id,
+                          ),
+                          text: track.name,
+                          edgeFadeInset: 4,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: foreground,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        track.artistNames,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondary,
+                        const SizedBox(height: 2),
+                        Text(
+                          track.artistNames,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: secondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

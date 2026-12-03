@@ -535,10 +535,10 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
 
     Rect surface() {
-      final clip = tester.widget<ClipPath>(
+      final clip = tester.widget<ClipRRect>(
         find.byKey(const ValueKey('player-expansion-surface')),
       );
-      return clip.clipper!.getClip(const Size(390, 844)).getBounds();
+      return clip.clipper!.getClip(const Size(390, 844)).outerRect;
     }
 
     expect(surface(), origin);
@@ -612,10 +612,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
-    final clip = tester.widget<ClipPath>(
+    final clip = tester.widget<ClipRRect>(
       find.byKey(const ValueKey('player-expansion-surface')),
     );
-    final closing = clip.clipper!.getClip(const Size(390, 844)).getBounds();
+    final closing = clip.clipper!.getClip(const Size(390, 844)).outerRect;
     expect(closing.top, inExclusiveRange(0, origin.top));
     expect(closing.bottom, inExclusiveRange(origin.bottom, 844));
     await settle(tester);
@@ -777,11 +777,11 @@ void main() {
     await tester.pump();
     expect(find.byType(FullPlayerSheet), findsOneWidget);
     expect(find.byKey(const ValueKey('player-artwork-flight')), findsNothing);
-    final clip = tester.widget<ClipPath>(
+    final clip = tester.widget<ClipRRect>(
       find.byKey(const ValueKey('player-expansion-surface')),
     );
     expect(
-      clip.clipper!.getClip(const Size(390, 844)).getBounds(),
+      clip.clipper!.getClip(const Size(390, 844)).outerRect,
       const Rect.fromLTWH(0, 0, 390, 844),
     );
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
@@ -806,12 +806,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 24));
     Rect surface() => tester
-        .widget<ClipPath>(
+        .widget<ClipRRect>(
           find.byKey(const ValueKey('player-expansion-surface')),
         )
         .clipper!
         .getClip(const Size(390, 844))
-        .getBounds();
+        .outerRect;
     final before = surface();
     final compact = find.byKey(const ValueKey('player-expansion-compact'));
     final compactBefore = tester.getRect(compact);
