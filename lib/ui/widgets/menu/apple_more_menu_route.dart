@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 
 /// 「⋯」更多菜单：Apple Music 上下文菜单式的「源按钮 → 玻璃团块 → 菜单」形变
 /// （分析与依据见 docs/apple-music-player-and-more-motion-analysis-and-plan.md §4、§7.5–7.7）。
@@ -44,6 +45,7 @@ class AppleMoreMenu {
     Map<T, AppleSubmenu<T>> submenus = const {},
     double width = 250,
   }) {
+    FrameStats.watch('「⋯」菜单');
     final navigator = Navigator.of(context, rootNavigator: true);
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
     final box = context.findRenderObject();

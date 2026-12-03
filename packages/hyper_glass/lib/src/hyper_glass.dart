@@ -37,6 +37,7 @@ class HyperGlassScene extends StatefulWidget {
     this.paused = false,
     this.captureScale = 1,
     this.minCaptureInterval = Duration.zero,
+    this.smoothBackground = false,
   });
 
   final Widget background;
@@ -69,6 +70,15 @@ class HyperGlassScene extends StatefulWidget {
   /// captures at most that often and no longer drives a frame every vsync with its own ticker; a change to
   /// [paused] and the first capture still happen at once.
   final Duration minCaptureInterval;
+
+  /// The background has no detail (a heavily blurred cover, say), so glass rendered a few frames ago looks the
+  /// same drawn a little further along (Flutify).
+  ///
+  /// On Impeller every new position or size of a surface is one more offscreen pass; a page transition that moves
+  /// or fades in the content above the scene re-rendered every surface every frame. With this set, a surface that
+  /// only moved, or changed size by a few percent, keeps drawing its last pass for up to 50 ms, as when the scene
+  /// is frozen; a new capture, or any other change to what it is drawn from, still renders it again at once.
+  final bool smoothBackground;
 
   /// How long the next capture has to wait for [minCaptureInterval].
   @visibleForTesting
@@ -127,6 +137,9 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   }
 
   bool get _ticking => widget.animate && !widget.paused;
+
+  /// Whether a surface that only moved may keep drawing its last pass for a few frames (see [_RenderGlass.paint]).
+  bool get _reusesMoved => _frozen || widget.smoothBackground;
 
   /// Whether captures follow every frame (the ticker) rather than [HyperGlassScene.minCaptureInterval].
   bool get _everyFrame => widget.minCaptureInterval <= Duration.zero;
@@ -873,7 +886,7 @@ class _RenderGlass extends RenderBox {
       // what it is drawn from changes, and exactly again as soon as the scene captures after the transition.
       final reuse =
           img != null &&
-          _scene._frozen &&
+          _scene._reusesMoved &&
           _lastLook == look &&
           now - _lastRenderedAt < _frozenRefresh &&
           _near(w, _lastW) &&
@@ -931,7 +944,7 @@ class _RenderGlass extends RenderBox {
     final key = (look, fw, fh, rad);
     // Frozen: a surface that only changes size in a transition keeps its overlays for a few frames, stretched.
     final reuse =
-        _scene._frozen &&
+        _scene._reusesMoved &&
         _overlayLook == look &&
         _overlayImages.length == _overlayModes.length &&
         now - _overlayRenderedAt < _frozenRefresh &&

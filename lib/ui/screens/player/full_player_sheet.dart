@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 import '../../../core/theme/md3e_theme.dart';
 import '../../../core/theme/system_bars.dart';
 import '../../../l10n/l10n.dart';
@@ -72,6 +73,7 @@ class FullPlayerSheet extends StatefulWidget {
       );
     }
     // 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
+    FrameStats.watch('打开播放页');
     final navigator = Navigator.of(context, rootNavigator: true);
     final origin = PlayerExpansionSource.capture(context);
     final reduceMotion = context.reduceMotion;
@@ -83,7 +85,10 @@ class FullPlayerSheet extends StatefulWidget {
       reduceMotion: reduceMotion,
       interactiveOpen: interactive && !reduceMotion,
       settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
-      opaque: false,
+      // 完全展开、静止时整屏都是播放页：路由不透明，下面的主界面不再每帧跟着画
+      // （Impeller 没有遮挡剔除，被盖住的顶栏模糊、悬浮底栏玻璃每帧照样各读一次背景）。
+      // 展开、收回、拖动途中 TransitionRoute 自己把它当作透明，主界面和迷你条照常露出来
+      opaque: true,
       fullscreenDialog: true,
       barrierColor: Colors.black26,
       transitionDuration: reduceMotion

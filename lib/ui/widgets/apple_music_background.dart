@@ -204,14 +204,18 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
                 });
               }
             }
-            return ColoredBox(
-              color: Colors.black,
-              child: _texture == null
-                  ? const SizedBox.expand()
-                  : Texture(
-                      textureId: _texture!,
-                      filterQuality: FilterQuality.low,
-                    ),
+            // 原生端每帧先铺黑底，纹理本身不透明：不再在下面垫一层黑色。
+            // 只剩一个纹理层时，点胶囊展开播放页那段背景淡入可以直接按透明度画纹理，
+            // 不用每帧先把整屏画进一张离屏图再淡入
+            if (_texture == null) {
+              return const ColoredBox(
+                color: Colors.black,
+                child: SizedBox.expand(),
+              );
+            }
+            return Texture(
+              textureId: _texture!,
+              filterQuality: FilterQuality.low,
             );
           },
         ),
