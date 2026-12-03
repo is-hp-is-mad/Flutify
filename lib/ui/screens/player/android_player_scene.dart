@@ -746,6 +746,9 @@ class _PlayerGlassScene extends StatelessWidget {
     // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
     // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
     minCaptureInterval: android ? const Duration(milliseconds: 42) : Duration.zero,
+    // 背景是大模糊的流动封面：点胶囊展开播放页时内容逐帧上移、淡入，
+    // 玻璃不再每帧各重画一次，沿用几帧前的结果，新截图落地再按当前位置重画
+    smoothBackground: android,
     child: child,
   );
 }

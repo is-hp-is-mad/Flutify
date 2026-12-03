@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
@@ -177,8 +178,11 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
   Widget _scaled(Widget child, {double gain = 0.14}) =>
       PlayerSceneExpandScale(scale: _expandN, gain: gain, child: child);
 
-  void _toggle(PlayerView view) =>
-      setState(() => _view = _view == view ? PlayerView.artwork : view);
+  void _toggle(PlayerView view) {
+    final next = _view == view ? PlayerView.artwork : view;
+    FrameStats.watch('播放页切到 ${next.name}');
+    setState(() => _view = next);
+  }
 
   Future<void> _showDestinations(BuildContext context) async {
     if (_destinationsOpen) return;

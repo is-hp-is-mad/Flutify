@@ -33,6 +33,7 @@
 5.8 `_RenderGlass.paint`（Impeller）：场景冻结（`paused` 且整屏截图已落地，即播放页切歌词 / 队列、卡片收放的过渡里）时，只是位置变了、尺寸差在 6% 以内的玻璃，50ms 内沿用上一张结果画到当前位置（尺寸差按拉伸画），Bloom 描边和按压光同理；滤镜、折射纹理、不透明度、`GlassFx` 或遮罩变了照常重画，过渡结束后的第一次截图落地也会按落点重画。冻结的背景是大模糊过的截图，几帧前的玻璃画在新位置看不出差别；原来每块移动中的玻璃每帧一次离屏渲染（播放页 120Hz 歌词页返回 80 帧 585 次 → 111 次）。
 5.9 Impeller（Android）：截图按 `captureScale` 降分辨率，`refractFor` 的裁剪和折射链都在截图分辨率上跑（模糊半径同比缩小），玻璃仍按屏幕分辨率画，`drawGlass` 用 `backdropScale` 换算坐标；可融合的滤镜（默认玻璃，播放页按钮）改用 `drawFusedGlass`：每块玻璃一次离屏渲染直接读截图，不再跑折射链，与 Skia 画在画布上的是同一个 shader。原来 Impeller 每次截图都是全分辨率，再算 5 张以上全尺寸折射纹理：播放页一秒约 346 Mpx，现在约 4.5 Mpx；设置页预览每帧 11 Mpx → 0.8 Mpx。半分辨率折射链与全分辨率的平均差约 2/255，融合 shader 与折射链约 0.7/255（`test/hyper_glass_impeller_test.dart`）。`debugPassPixels` / `debugCaptureCount` 记写入像素和截图次数。
 5.10 Impeller：`ViewShadow` 和 `paintBloom`（场景外的 `HyperBlendSurface` 用）记住上次离屏渲染的结果，尺寸、圆角、不透明度等没变就直接再画。浮动底栏里的内容每次变化都会让整块表面重绘，原来每次都要重新离屏渲染阴影和描边。
+5.11 `HyperGlassScene.smoothBackground`：背景没有细节（大模糊的流动封面）时，只是位置变了、尺寸差在 6% 以内的玻璃，50ms 内沿用上一张结果画到当前位置，与 5.8 冻结时一样，但照常截图，新截图落地就按当前位置重画。Android 播放页打开它：点底部胶囊展开播放页时内容逐帧上移、淡入，原来后半段每帧 6 块玻璃各一次离屏渲染（120Hz 下 80 帧 360 次 → 约 90 次）。
 5.2 上游如带有 `native_rom.dart`（小米原生 / 小米移植两种 Android PlatformView 渲染）不再移植：2026-11-27 起 Android 与其他平台一样只用 Flutter 管线。
 
 ### `lib/src/view_shadow.dart`
