@@ -1,5 +1,6 @@
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/share_target.dart';
+import 'package:flutify_app/ui/widgets/share/embed_web_view.dart';
 import 'package:flutify_app/ui/widgets/share/share_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -144,5 +145,9 @@ void main() {
     await tester.pump();
     expect(clipboard, code);
     await tester.pumpAndSettle(const Duration(seconds: 2));
+  });
+
+  test('嵌入页 WebView 不走混合合成：否则它在面板里时整个画面改由主线程合成，滑动掉帧', () {
+    expect(EmbedWebView.settings().useHybridComposition, isFalse);
   });
 }
