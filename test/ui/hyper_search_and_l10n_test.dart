@@ -1,3 +1,4 @@
+import 'package:flutify_app/core/theme/hyper_back_chevron.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutify_app/core/theme/flutify_tokens.dart';
@@ -90,8 +91,8 @@ void main() {
     });
   });
 
-  group('HyperBackButton and HyperCircleIcon use straight arrow', () {
-    testWidgets('HyperBackButton uses Icons.arrow_back_rounded', (tester) async {
+  group('柔光玻璃返回键是细线「<」，没有箭杆', () {
+    testWidgets('HyperBackButton 画细线「<」', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -99,20 +100,30 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back_ios_new), findsNothing);
+      expect(find.byType(HyperBackChevron), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
     });
 
-    testWidgets('HyperCircleIcon uses passed rounded icon without iOS conversion', (tester) async {
+    testWidgets('HyperCircleIcon.back 在圆形玻璃底上画细线「<」', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: HyperCircleIcon(Icons.arrow_back_rounded),
+            body: HyperCircleIcon.back(),
           ),
         ),
       );
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back_ios_new), findsNothing);
+      expect(find.byType(HyperBackChevron), findsOneWidget);
+    });
+
+    testWidgets('其他图标照常', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: HyperCircleIcon(Icons.close_rounded),
+          ),
+        ),
+      );
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     });
   });
 

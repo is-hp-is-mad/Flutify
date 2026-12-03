@@ -23,6 +23,7 @@ import '../../../widgets/motion_video.dart';
 import '../../../widgets/player_controls.dart';
 import '../../../widgets/share/share_sheet.dart';
 import 'artist_info_sheet.dart';
+import '../../../../core/theme/hyper_back_chevron.dart';
 
 /// Apple Music 7.0（`la.C5429v0` / `la.I0` / `la.J0`）式艺人页顶部头图（Sliver）：
 ///
@@ -443,11 +444,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                       height: 44,
                     ),
                     padding: EdgeInsets.zero,
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 19,
-                      color: topIconColor,
-                    ),
+                    icon: HyperBackChevron(size: 22, color: topIconColor),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ),

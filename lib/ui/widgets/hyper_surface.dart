@@ -9,6 +9,7 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy;
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
 import '../../core/theme/flutify_tokens.dart';
+import '../../core/theme/hyper_back_chevron.dart';
 import '../shell/desktop/desktop_window.dart';
 import 'hyper_icons.dart';
 
@@ -273,9 +274,12 @@ class HyperAppBarBackground extends StatelessWidget {
 
 /// 页面左上角的圆形玻璃按钮（miuix 的 FloatingBar 返回键：40dp、浮动控件材质）。
 class HyperCircleIcon extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
 
-  const HyperCircleIcon(this.icon, {super.key});
+  const HyperCircleIcon(IconData this.icon, {super.key});
+
+  /// 圆形玻璃底上的细线返回「<」（HyperOS 设置页左上角的样子）。
+  const HyperCircleIcon.back({super.key}) : icon = null;
 
   static const double size = 40;
 
@@ -297,11 +301,13 @@ class HyperCircleIcon extends StatelessWidget {
         bloom: HyperBlendSurface.barBloom(context),
         shadow: true,
         child: Center(
-          child: Icon(
-            icon,
-            size: 22,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+          child: icon == null
+              ? HyperBackChevron(size: 22, color: Theme.of(context).colorScheme.onSurface)
+              : Icon(
+                  icon,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
         ),
       ),
     );
@@ -309,7 +315,7 @@ class HyperCircleIcon extends StatelessWidget {
 }
 
 
-/// HyperOS 规范的返回按钮：未发生滚动时为纯净纤细箭头（19dp），一旦向下滑动列表触发顶栏模糊，
+/// HyperOS 规范的返回按钮：未发生滚动时只有一个细线「<」，一旦向下滑动列表触发顶栏模糊，
 /// 背后平滑淡入并弹性缩放浮现出一个细节性的柔光玻璃圆形突出底座（HyperBlendSurface）。
 class HyperBackButton extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -357,7 +363,7 @@ class HyperBackButton extends StatelessWidget {
               ],
             ),
             child: Center(
-              child: Icon(Icons.arrow_back_rounded, color: fg, size: 19),
+              child: HyperBackChevron(color: fg, size: 22),
             ),
           ),
         ),

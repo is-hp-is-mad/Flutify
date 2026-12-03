@@ -4,6 +4,7 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
 import '../../models/appearance.dart';
 import 'flutify_tokens.dart';
+import 'hyper_back_chevron.dart';
 import 'md3e_colors.dart';
 import 'md3e_shapes.dart';
 import 'md3e_typography.dart';
@@ -101,8 +102,7 @@ class MD3ETheme {
       dividerColor: Hy.divider(dark),
       // 所有默认的返回 / 关闭键都换成左上角的圆形玻璃按钮
       actionIconTheme: ActionIconThemeData(
-        backButtonIconBuilder: (_) =>
-            const Icon(Icons.arrow_back_rounded, size: 19),
+        backButtonIconBuilder: (_) => const HyperBackChevron(size: 22),
         closeButtonIconBuilder: (_) =>
             const Icon(Icons.close_rounded, size: 22),
       ),
