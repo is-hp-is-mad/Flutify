@@ -110,17 +110,39 @@ class HyperBlendSurface extends StatelessWidget {
       ? BloomTokens.strokeMiddleDark
       : BloomTokens.strokeMiddleLight;
 
+  /// 是否只画材质自带的纯色退化（省电模式、关闭背景模糊）。
+  static bool solidOnly(BuildContext context) =>
+      context.tokens.powerSaving ||
+      PerfFlags.noBackdrop ||
+      DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
+
+  /// 只画 [layers] 的混合色（不做背景模糊，不画描边），按 [opacity] 缩放每层的透明度。
+  ///
+  /// 背景本身已经大模糊过时，看起来和完整表面几乎一样，却不需要离屏层：
+  /// 安卓播放页控制卡片一边移动缩放一边淡入淡出时用它代替完整表面。
+  static void paintLayers(
+    Canvas canvas,
+    Rect rect,
+    List<BlendLayer> layers, {
+    double opacity = 1,
+  }) {
+    for (final l in layers) {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..color = l.color.withValues(alpha: l.color.a * opacity)
+          ..blendMode = _BlendLayersPainter._mode(l.mode),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final solid = ClipRRect(
       borderRadius: borderRadius,
       child: ColoredBox(color: material.fallback, child: child),
     );
-    if (context.tokens.powerSaving ||
-        PerfFlags.noBackdrop ||
-        DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
-      return solid;
-    }
+    if (solidOnly(context)) return solid;
     final radius = borderRadius.topLeft.x;
     final layered = CustomPaint(
       painter: _BlendLayersPainter(
@@ -399,15 +421,7 @@ class _BlendLayersPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    for (final l in layers) {
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..color = l.color
-          ..blendMode = _mode(l.mode),
-      );
-    }
+    HyperBlendSurface.paintLayers(canvas, Offset.zero & size, layers);
     final b = bloom;
     if (b != null) {
       HyperGlassRenderer.ready?.paintBloom(canvas, size, b, radius, dpr);
