@@ -1607,6 +1607,46 @@
   "creditsFailed": "无法加载制作人员信息，请重试",
   "lyricsShowTranslation": "译文",
   "lyricsShowPronunciation": "发音",
+  "lyricsOptions": "歌词选项",
+  "@lyricsOptions": {
+    "description": "歌词辅助按钮（译文 / 发音 / 歌词来源菜单）的提示"
+  },
+  "lyricsSource": "歌词来源",
+  "@lyricsSource": {
+    "description": "歌词菜单里切换本曲歌词来源的入口与列表标题"
+  },
+  "lyricsSourceAuto": "自动",
+  "@lyricsSourceAuto": {
+    "description": "歌词来源：不指定，按设置里的优先级自动选"
+  },
+  "lyricsSourceAutoSubtitle": "按设置中的来源优先级",
+  "@lyricsSourceAutoSubtitle": {
+    "description": "「自动」选项的说明"
+  },
+  "lyricsSourceSyllable": "逐字",
+  "@lyricsSourceSyllable": {
+    "description": "该来源的歌词带逐字时间轴"
+  },
+  "lyricsSourceLine": "逐行",
+  "@lyricsSourceLine": {
+    "description": "该来源的歌词只有逐行时间轴"
+  },
+  "lyricsSourceUnsynced": "不随播放滚动",
+  "@lyricsSourceUnsynced": {
+    "description": "该来源只有纯文本歌词"
+  },
+  "lyricsSourceNone": "没有这首歌的歌词",
+  "@lyricsSourceNone": {
+    "description": "该来源找不到这首歌的歌词"
+  },
+  "lyricsSourceFailed": "查找失败",
+  "@lyricsSourceFailed": {
+    "description": "试查该来源时网络出错"
+  },
+  "lyricsSourceInUse": "正在使用",
+  "@lyricsSourceInUse": {
+    "description": "当前显示的歌词来自该来源"
+  },
   "lyricsRichFeatureTitle": "Apple Music 逐句 / 逐字歌词",
   "lyricsRichFeatureSubtitle": "按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词",
   "lyricsKaraokeTitle": "逐字卡拉 OK 与富动效",

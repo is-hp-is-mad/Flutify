@@ -4991,6 +4991,66 @@ abstract class AppLocalizations {
   /// **'发音'**
   String get lyricsShowPronunciation;
 
+  /// 歌词辅助按钮（译文 / 发音 / 歌词来源菜单）的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词选项'**
+  String get lyricsOptions;
+
+  /// 歌词菜单里切换本曲歌词来源的入口与列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词来源'**
+  String get lyricsSource;
+
+  /// 歌词来源：不指定，按设置里的优先级自动选
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get lyricsSourceAuto;
+
+  /// 「自动」选项的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'按设置中的来源优先级'**
+  String get lyricsSourceAutoSubtitle;
+
+  /// 该来源的歌词带逐字时间轴
+  ///
+  /// In zh, this message translates to:
+  /// **'逐字'**
+  String get lyricsSourceSyllable;
+
+  /// 该来源的歌词只有逐行时间轴
+  ///
+  /// In zh, this message translates to:
+  /// **'逐行'**
+  String get lyricsSourceLine;
+
+  /// 该来源只有纯文本歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'不随播放滚动'**
+  String get lyricsSourceUnsynced;
+
+  /// 该来源找不到这首歌的歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'没有这首歌的歌词'**
+  String get lyricsSourceNone;
+
+  /// 试查该来源时网络出错
+  ///
+  /// In zh, this message translates to:
+  /// **'查找失败'**
+  String get lyricsSourceFailed;
+
+  /// 当前显示的歌词来自该来源
+  ///
+  /// In zh, this message translates to:
+  /// **'正在使用'**
+  String get lyricsSourceInUse;
+
   /// No description provided for @lyricsRichFeatureTitle.
   ///
   /// In zh, this message translates to:

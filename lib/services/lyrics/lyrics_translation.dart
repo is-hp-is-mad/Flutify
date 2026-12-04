@@ -83,6 +83,15 @@ class LyricsTranslationController extends ChangeNotifier {
   bool get fromQqMusic => source == LyricsProvider.qqMusic;
   bool get fromAmllTtml => source == LyricsProvider.amllTtml;
   bool get available => _lyrics != null && _lyrics!.lines.isNotEmpty;
+
+  /// 当前歌曲的歌词已加载完（可能是确定没有歌词）。
+  bool get loaded => _lyrics != null;
+
+  /// 当前歌曲（供「歌词来源」切换使用）。
+  LyricsQuery? get query => _query;
+
+  /// 当前显示的原文实际来自哪个来源；尚未加载时为 null。
+  LyricsProvider? get lyricsProvider => _lyrics?.provider;
   bool get unavailable =>
       _attempted && !failed && !busy && _translation == null;
 
