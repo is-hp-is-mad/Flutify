@@ -268,8 +268,25 @@ class PlaybackProvider extends ChangeNotifier
 
   /// 播放页顶栏展示的来源：当前曲目来自「添加到队列」时为 [PlaybackContext.queue]，
   /// 队列放完回到上下文后自动恢复为 [playbackContext]。
-  PlaybackContext get displayContext =>
-      _playingFromQueue ? PlaybackContext.queue : _context;
+  ///
+  /// 当前曲目不在上下文的当前位置时（例如还原的会话里它是从队列来的），不再声称「正在播放歌单 X」，
+  /// 改为如实显示这首歌本身。
+  PlaybackContext get displayContext {
+    if (_playingFromQueue) return PlaybackContext.queue;
+    final current = _currentTrack;
+    if (current == null || _context.isNone || _isAtContextPosition(current)) {
+      return _context;
+    }
+    return PlaybackContext.track(current.name, uri: current.uri);
+  }
+
+  bool _isAtContextPosition(SpotifyTrack track) {
+    if (_order.isEmpty || _orderPos >= _order.length) return false;
+    final atPos = _contextTracks[_order[_orderPos]];
+    return identical(atPos, track) ||
+        (track.uri.isNotEmpty && atPos.uri == track.uri) ||
+        (track.id.isNotEmpty && atPos.id == track.id);
+  }
 
   /// 当前曲目是从用户队列里取出来播放的。
   bool _playingFromQueue = false;
@@ -1647,6 +1664,7 @@ class PlaybackProvider extends ChangeNotifier
     _currentTrack = session.current;
     _duration = Duration(milliseconds: session.current.durationMs);
     _context = session.context;
+    _playingFromQueue = session.currentFromQueue;
     _shuffle = session.shuffle;
     // 设置里指定了默认循环方式时以它为准，否则沿用上次会话
     _repeatMode = _defaultRepeatMode ?? session.repeatMode;
@@ -1686,6 +1704,7 @@ class PlaybackProvider extends ChangeNotifier
         for (final e in _userQueue.take(PlaybackSession.maxUserQueue)) e.track,
       ],
       context: _context,
+      currentFromQueue: _playingFromQueue,
       position: positionNotifier.value,
       shuffle: _shuffle,
       repeatMode: _repeatMode,

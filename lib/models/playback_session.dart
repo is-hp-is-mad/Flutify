@@ -28,6 +28,9 @@ class PlaybackSession {
 
   final List<SpotifyTrack> userQueue;
   final PlaybackContext context;
+
+  /// [current] 是从用户队列取出来播放的（顶栏显示「正在播放队列」）。
+  final bool currentFromQueue;
   final Duration position;
   final bool shuffle;
   final SpotifyRepeatMode repeatMode;
@@ -38,6 +41,7 @@ class PlaybackSession {
     required this.current,
     this.userQueue = const [],
     this.context = PlaybackContext.none,
+    this.currentFromQueue = false,
     this.position = Duration.zero,
     this.shuffle = false,
     this.repeatMode = SpotifyRepeatMode.off,
@@ -50,6 +54,7 @@ class PlaybackSession {
     'current': current.toJson(),
     'queue': [for (final t in userQueue) t.toJson()],
     'context': {'type': context.type, 'name': context.name, 'uri': context.uri},
+    if (currentFromQueue) 'current_from_queue': true,
     'position_ms': position.inMilliseconds,
     'shuffle': shuffle,
     'repeat': repeatMode.name,
@@ -83,6 +88,7 @@ class PlaybackSession {
                 uri: ctx['uri'] as String? ?? '',
               )
             : PlaybackContext.none,
+        currentFromQueue: json['current_from_queue'] == true,
         position: Duration(milliseconds: ((json['position_ms'] as num?)?.toInt() ?? 0).clamp(0, 1 << 31)),
         shuffle: json['shuffle'] == true,
         repeatMode: SpotifyRepeatMode.values.firstWhere(

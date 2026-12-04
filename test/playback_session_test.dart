@@ -40,6 +40,43 @@ void main() {
 
   Future<void> settle() => Future<void>.delayed(Duration.zero);
 
+  test('从队列插播的歌重启后顶栏仍是「队列」，不冒充搜索结果', () async {
+    const search = PlaybackContext.search('this is the one');
+    final store = MemoryPlaybackSessionStore();
+    final first = create(store);
+    await first.playTrack(a, contextQueue: [a, b, c], context: search);
+    first.playNext(x);
+    await first.nextTrack();
+    expect(first.currentTrack?.id, x.id);
+    expect(first.displayContext.kind, PlaybackContextKind.queue);
+    await settle();
+    first.dispose();
+
+    final restored = create(store);
+    expect(restored.currentTrack?.id, x.id);
+    expect(restored.playbackContext, search, reason: '真实上下文仍保留，队列放完后回到搜索结果');
+    expect(restored.displayContext.kind, PlaybackContextKind.queue);
+    restored.dispose();
+  });
+
+  test('旧会话没有队列标记：当前曲目不在上下文当前位置时显示歌曲本身', () async {
+    const search = PlaybackContext.search('this is the one');
+    final store = MemoryPlaybackSessionStore();
+    store.write(
+      PlaybackSession(
+        tracks: const [a, b, c],
+        index: 0,
+        current: x,
+        context: search,
+      ),
+    );
+    final restored = create(store);
+    expect(restored.currentTrack?.id, x.id);
+    expect(restored.displayContext.kind, PlaybackContextKind.track);
+    expect(restored.displayContext.name, x.name);
+    restored.dispose();
+  });
+
   test('播放、排队、随机 / 循环后重启：曲目、队列、进度、来源都还原', () async {
     final store = MemoryPlaybackSessionStore();
     final first = create(store);
