@@ -191,6 +191,8 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
         expandControlsOnArtworkTap: widget.expandControlsOnArtworkTap,
         expandOut: _expandN,
         pinned: widget.pinned,
+        // 竖屏：卡片展开时长按钉住、再点一下取消（替代原先右上角的图钉）
+        onPinnedChanged: widget.onPinnedChanged,
         initiallyExpanded: widget.initiallyExpanded,
         idleMini: widget.miniWhenIdle
             ? PlayerSceneMiniBar(
@@ -227,14 +229,6 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                 playbackContext: widget.playbackContext!,
                 onConnect: () =>
                     PlayerSceneView.toggleDevices(context, _devicesOpen),
-                pin: !widget.controlsOnLeft &&
-                        widget.onPinnedChanged != null &&
-                        _view != PlayerView.artwork
-                    ? PlayerScenePinButton(
-                        pinned: widget.pinned,
-                        onChanged: widget.onPinnedChanged!,
-                      )
-                    : null,
               ),
             ),
         titleBuilder: (context, progress) => PlayerExpansionReveal(
