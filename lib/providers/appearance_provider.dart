@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/accent_colors.dart';
 import '../core/theme/md3e_theme.dart';
@@ -40,6 +41,21 @@ class AppearanceProvider extends ChangeNotifier {
   Color get accent => _settings.dynamicAccent && _artworkAccent != null ? _artworkAccent! : _settings.accent;
 
   ThemeData theme(Brightness brightness) => MD3ETheme.build(brightness, _settings, accent);
+
+  /// 应用实际的明暗（「跟随系统」时取系统明暗），不受页面局部 [Theme] 覆盖影响。
+  ///
+  /// 播放页整页按深色主题绘制（前景固定白色），但流动背景的压暗层跟应用明暗走，
+  /// 与 Apple Music 7.0 的 `lyrics_bg_layer_*_scrim`（values / values-night）一致。
+  /// 没有 [AppearanceProvider]（测试、自检）时退回当前 [Theme]。
+  static Brightness brightnessOf(BuildContext context) {
+    final mode = context.select<AppearanceProvider?, ThemeMode?>((a) => a?.settings.themeMode);
+    return switch (mode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+      null => Theme.of(context).brightness,
+    };
+  }
 
   void update(AppearanceSettings settings) {
     if (settings == _settings) return;

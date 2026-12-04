@@ -27,6 +27,7 @@ void main() {
     bool reduced = false,
     bool powerSaving = false,
     bool disableAnimations = false,
+    bool dark = true,
   }) => MaterialApp(
     theme: ThemeData(
       extensions: [FlutifyTokens.fallback.copyWith(powerSaving: powerSaving)],
@@ -38,7 +39,11 @@ void main() {
         ).copyWith(disableAnimations: disableAnimations),
         child: TickerMode(
           enabled: enabled,
-          child: AppleMusicBackground(imageUrl: '', reducedEffects: reduced),
+          child: AppleMusicBackground(
+            imageUrl: '',
+            reducedEffects: reduced,
+            dark: dark,
+          ),
         ),
       ),
     ),
@@ -98,6 +103,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(active(), true);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('light scrim is forwarded to the existing native texture', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+    expect(
+      calls.lastWhere((c) => c.method == 'configure').arguments['dark'],
+      true,
+    );
+    await tester.pumpWidget(host(dark: false));
+    await tester.pumpAndSettle();
+    expect(
+      calls.lastWhere((c) => c.method == 'configure').arguments['dark'],
+      false,
+    );
+    expect(calls.where((c) => c.method == 'create').length, 1);
   });
 
   testWidgets('late native creation after unmount releases its texture', (

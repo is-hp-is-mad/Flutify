@@ -22,6 +22,26 @@ class GlassMenuScope extends InheritedTheme {
   bool updateShouldNotify(GlassMenuScope oldWidget) => false;
 }
 
+/// 该子树里弹出的菜单按所在 [Theme] 的深浅绘制：不再沿用 [GlassMenuScope] 的强制深色玻璃，
+/// 柔光玻璃菜单也不再按流动背景的亮度翻转。
+///
+/// 播放页的 ⋯ 按钮（PlayerMenuTheme）用它让菜单与专辑页一样跟应用深浅走；
+/// 作为 [InheritedTheme] 会被菜单路由捕获，从菜单里再弹出的二级菜单同样生效。
+class MenuFollowsThemeScope extends InheritedTheme {
+  const MenuFollowsThemeScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MenuFollowsThemeScope>() !=
+      null;
+
+  @override
+  Widget wrap(BuildContext context, Widget child) =>
+      MenuFollowsThemeScope(child: child);
+
+  @override
+  bool updateShouldNotify(MenuFollowsThemeScope oldWidget) => false;
+}
+
 /// 桌面端弹出菜单（曲目菜单、睡眠定时器、右栏 ⋯ 菜单共用），观感对齐 Spotify 桌面端：
 /// 图标 + 文字 + 右侧快捷键提示 / 二级菜单箭头。
 class DesktopMenu {
@@ -100,6 +120,8 @@ class DesktopMenu {
 
   /// 柔光玻璃菜单的主题：播放页里按流动背景的实际亮度选深 / 浅，其余地方用应用主题。
   static ThemeData _menuTheme(BuildContext context) {
+    // 播放页 ⋯ 菜单：所在 Theme 已经是应用深浅的主题，直接用
+    if (MenuFollowsThemeScope.of(context)) return Theme.of(context);
     final app = Theme.of(overlayContext(context));
     if (!GlassMenuScope.of(context)) return app;
     final lum = LiquidArtworkBackground.luminance.value;
@@ -268,6 +290,14 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
       ),
     );
     final theme = Theme.of(context);
+    // 跟随主题的菜单（播放页 ⋯）在浅色下用浅色玻璃，底色与形变菜单（AppleMoreMenu）相同
+    if (MenuFollowsThemeScope.of(context) &&
+        theme.brightness == Brightness.light) {
+      return LiquidGlass(
+        borderRadius: BorderRadius.circular(20),
+        child: ColoredBox(color: const Color(0xCCF7F7F8), child: items),
+      );
+    }
     final dark = ColorScheme.fromSeed(
       seedColor: theme.colorScheme.primary,
       brightness: Brightness.dark,
