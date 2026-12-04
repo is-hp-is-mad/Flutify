@@ -122,6 +122,67 @@ void main() {
     expect(fired, isEmpty);
   });
 
+  testWidgets('a quick fling triggers before the full-swipe point', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness());
+    await tester.fling(find.text('Song'), const Offset(-120, 0), 6000);
+    await tester.pumpAndSettle();
+    expect(fired, ['library']);
+  });
+
+  Widget list() => MaterialApp(
+    home: Scaffold(
+      body: ListView(
+        children: [
+          for (var i = 0; i < 40; i++)
+            TrackSwipeActions(
+              trailing: TrackSwipeAction(
+                icon: Icons.add_rounded,
+                iconColor: Colors.red,
+                circleColor: Colors.grey,
+                semanticLabel: 'library',
+                onTriggered: () => fired.add('library $i'),
+              ),
+              child: ListTile(title: Text('Row $i')),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('steep diagonal drags scroll the list instead of swiping', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list());
+    final rest = tester.getTopLeft(find.text('Row 2')).dx;
+    // 约 45°，超过 30° 的角度阈值
+    await tester.drag(find.text('Row 2'), const Offset(-300, -300));
+    await tester.pumpAndSettle();
+    expect(fired, isEmpty);
+    expect(find.byIcon(Icons.add_rounded), findsNothing);
+    final row = find.text('Row 2');
+    if (row.evaluate().isNotEmpty) {
+      expect(tester.getTopLeft(row).dx, rest);
+    }
+  });
+
+  testWidgets('scrolling the list closes an open row', (tester) async {
+    await tester.pumpWidget(list());
+    await tester.timedDrag(
+      find.text('Row 1'),
+      const Offset(-70, 0),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+
+    await tester.drag(find.text('Row 4'), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add_rounded), findsNothing);
+    expect(fired, isEmpty);
+  });
+
   testWidgets('plain tap reaches the row', (tester) async {
     await tester.pumpWidget(harness());
     await tester.tap(find.text('Song'));

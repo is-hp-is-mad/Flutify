@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -124,10 +127,12 @@ class TrackSwipeGestures extends StatelessWidget {
   }
 }
 
-/// 曲目行左右滑动出的操作（手势参照 Apple Music，外观为 Spotify 风格）。
+/// 曲目行左右滑动出的操作（手势参照 Apple Music 7.0 `SwipeActionsConfig`，外观为 Spotify 风格）。
 ///
-/// 行跟手滑开，露出边缘的圆形按钮：滑过一半宽度松手直接执行；只滑开一段则停在按钮宽度，
-/// 再点圆形按钮执行，点行本身或往回滑收起。执行后行弹回原位。
+/// 行跟手滑开，露出边缘的圆形按钮：滑过「按钮宽度 + 剩余宽度 20%」或快速甩出时整行滑出并执行；
+/// 只滑开一段则按位置（30%）和松手速度停在按钮宽度或收回，再点圆形按钮执行，点行本身、
+/// 往回滑或滚动列表收起。执行后行弹回原位。
+/// 与水平方向夹角 30° 以内的拖动才算滑动，斜着滚列表不会误触。
 /// 同一时间只有一行处于滑开状态：开始滑另一行时，之前滑开的那行自动收起。
 /// [leading] 在行左侧（向右滑露出），[trailing] 在行右侧（向左滑露出），都可为 null。
 class TrackSwipeActions extends StatefulWidget {
@@ -171,21 +176,52 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     with SingleTickerProviderStateMixin {
   static const double _circle = 44;
 
-  /// 停留展开时露出的宽度（圆形按钮 + 两侧留白）。
-  static const double _revealExtent = 76;
+  // 以下比例取自 Apple Music 7.0 的 SwipeActionsConfig 默认值。
+  /// 停留展开宽度占行宽的比例（AM actionWidthFraction）。
+  static const double _revealFraction = 0.25;
 
-  late final AnimationController _settle = AnimationController.unbounded(
-    vsync: this,
-  )..addListener(() => setState(() => _dx = _settle.value));
+  /// 整行滑出的触发点：停留宽度之外再滑过剩余宽度的这一比例（AM fullSwipeRatio）。
+  static const double _fullSwipeRatio = 0.2;
+
+  /// 松手时滑开超过停留宽度的这一比例就停在展开（AM snapThresholdFraction）。
+  static const double _snapFraction = 0.3;
+
+  /// 松手速度超过「停留宽度/秒」时按甩动方向多走一档（AM snapVelocityThreshold）。
+  static const double _snapVelocity = 1;
+
+  /// 甩出执行：速度超过「行宽 × 6 /秒」且已滑开停留宽度的 30%（AM fullSwipeVelocityThreshold）。
+  static const double _fullSwipeVelocity = 6;
+  static const double _fullSwipeMinDrag = 0.3;
+
+  /// 与水平方向夹角小于这个角度的拖动才算滑动（AM angleThresholdDegrees）。
+  static const double _angleDegrees = 30;
+
+  /// 临界阻尼弹簧：展开 / 滑出刚度 400，收回刚度 1500（AM animationStiffness / closeAnimationStiffness）。
+  static final _openSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 400,
+  );
+  static final _closeSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 1500,
+  );
+
+  late final AnimationController _settle;
 
   double _dx = 0;
   double _width = 1;
   bool _armed = false;
+  bool _dragging = false;
+  ScrollPosition? _scroll;
 
   /// 当前滑开（或正在滑动）的那一行。
   static _TrackSwipeActionsState? _openRow;
 
-  double get _triggerExtent => (_width * 0.5).clamp(_revealExtent + 24, 400);
+  /// 停留展开时露出的宽度（圆形按钮 + 两侧留白），随行宽缩放。
+  double get _revealExtent => (_width * _revealFraction).clamp(76.0, 112.0);
+
+  double get _triggerExtent =>
+      _revealExtent + (_width - _revealExtent) * _fullSwipeRatio;
 
   TrackSwipeAction? get _active => _dx > 0
       ? widget.leading
@@ -194,10 +230,36 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
       : null;
 
   @override
+  void initState() {
+    super.initState();
+    // 不能懒创建：从未滑过的行在列表回收时会在 dispose 里才去找 TickerMode 祖先而断言
+    _settle = AnimationController.unbounded(vsync: this)
+      ..addListener(() => setState(() => _dx = _settle.value));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 和 AM 的 CloseSwipeActionsOnScroll 一样：列表一滚动就收起滑开的行
+    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (scroll != _scroll) {
+      _scroll?.isScrollingNotifier.removeListener(_onScroll);
+      _scroll = scroll?..isScrollingNotifier.addListener(_onScroll);
+    }
+  }
+
+  @override
   void dispose() {
     if (_openRow == this) _openRow = null;
+    _scroll?.isScrollingNotifier.removeListener(_onScroll);
     _settle.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scroll?.isScrollingNotifier.value == true && !_dragging && _dx != 0) {
+      _animateTo(0);
+    }
   }
 
   void _onStart(DragStartDetails _) {
@@ -206,19 +268,15 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
       previous._animateTo(0);
     }
     _openRow = this;
+    _dragging = true;
   }
 
   void _onUpdate(DragUpdateDetails d) {
     _settle.stop();
-    var next = _dx + d.primaryDelta!;
+    var next = (_dx + d.primaryDelta!).clamp(-_width, _width);
     if (widget.leading == null && next > 0) next = 0;
     if (widget.trailing == null && next < 0) next = 0;
-    // 越过触发点后阻尼，提示已经可以松手
-    final limit = _triggerExtent;
-    if (next.abs() > limit) {
-      next = next.sign * (limit + (next.abs() - limit) * 0.35);
-    }
-    final armed = next.abs() >= limit;
+    final armed = next.abs() >= _triggerExtent;
     if (armed != _armed) HapticFeedback.mediumImpact();
     setState(() {
       _dx = next;
@@ -227,43 +285,62 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   }
 
   void _onEnd(DragEndDetails d) {
+    _dragging = false;
     final v = d.primaryVelocity ?? 0;
     final action = _active;
-    if (action == null) return _animateTo(0);
-    final flung = v.abs() > 1200 && v.sign == _dx.sign;
-    if (_armed || flung) {
-      _fire(action);
-    } else if (_dx.abs() >= _revealExtent / 2) {
-      _animateTo(_dx.sign * _revealExtent);
-    } else {
-      _animateTo(0);
+    if (action == null) {
+      _animateTo(0, velocity: v);
+      return;
     }
+    final reveal = _revealExtent;
+    final extent = _dx.abs();
+    final flung =
+        v.abs() > _fullSwipeVelocity * _width &&
+        v.sign == _dx.sign &&
+        extent > reveal * _fullSwipeMinDrag;
+    if (_armed || flung) return _fire(action, velocity: v);
+    // AM 的停靠规则：滑过 30% 算一档，松手够快再按甩动方向多走一档（往回甩就收起）
+    var step = (extent / reveal + 1 - _snapFraction).floor();
+    if (v.abs() > _snapVelocity * reveal) step += (v.sign * _dx.sign).round();
+    _animateTo(step.clamp(0, 1) * _dx.sign * reveal, velocity: v);
   }
 
-  void _fire(TrackSwipeAction action) {
-    _armed = false;
-    action.onTriggered();
+  void _onCancel() {
+    _dragging = false;
     _animateTo(0);
   }
 
-  void _animateTo(double target) {
+  /// 执行后整行先滑出到行宽，再快速收回原位。
+  void _fire(TrackSwipeAction action, {double velocity = 0}) {
+    final side = _dx == 0 ? 1.0 : _dx.sign;
+    action.onTriggered();
+    _armed = true;
+    _animateTo(side * _width, velocity: velocity).whenComplete(() {
+      if (!mounted) return;
+      _armed = false;
+      _animateTo(0);
+    });
+  }
+
+  TickerFuture _animateTo(double target, {double velocity = 0}) {
     if (target == 0 && _openRow == this) _openRow = null;
+    if (target == 0) _armed = false;
     _settle.value = _dx;
-    _settle
-        .animateWith(
-          SpringSimulation(
-            const SpringDescription(mass: 1, stiffness: 420, damping: 36),
-            _dx,
-            target,
-            0,
-          ),
-        )
-        // 弹簧停在容差内而非精确值：收尾对齐，回到 0 时才能卸掉背景、恢复点按
-        .whenCompleteOrCancel(() {
-          if (mounted && !_settle.isAnimating && (_dx - target).abs() < 1) {
-            setState(() => _dx = target);
-          }
-        });
+    final future = _settle.animateWith(
+      SpringSimulation(
+        target == 0 ? _closeSpring : _openSpring,
+        _dx,
+        target,
+        velocity,
+      ),
+    );
+    // 弹簧停在容差内而非精确值：收尾对齐，回到 0 时才能卸掉背景、恢复点按
+    future.whenCompleteOrCancel(() {
+      if (mounted && !_settle.isAnimating && (_dx - target).abs() < 1) {
+        setState(() => _dx = target);
+      }
+    });
+    return future;
   }
 
   @override
@@ -273,12 +350,24 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     return LayoutBuilder(
       builder: (context, constraints) {
         _width = constraints.maxWidth;
-        return GestureDetector(
+        return RawGestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: _onStart,
-          onHorizontalDragUpdate: _onUpdate,
-          onHorizontalDragEnd: _onEnd,
-          onHorizontalDragCancel: () => _animateTo(0),
+          gestures: {
+            _AngledHorizontalDragRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  _AngledHorizontalDragRecognizer
+                >(
+                  () => _AngledHorizontalDragRecognizer(
+                    maxAngle: _angleDegrees * math.pi / 180,
+                    debugOwner: this,
+                  ),
+                  (r) => r
+                    ..onStart = _onStart
+                    ..onUpdate = _onUpdate
+                    ..onEnd = _onEnd
+                    ..onCancel = _onCancel,
+                ),
+          },
           child: Stack(
             children: [
               if (action != null)
@@ -377,4 +466,35 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
       ),
     );
   }
+}
+
+/// 只接受与水平方向夹角小于 [maxAngle] 的拖动；更斜的拖动留给纵向列表滚动。
+class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
+  _AngledHorizontalDragRecognizer({required this.maxAngle, super.debugOwner});
+
+  final double maxAngle;
+  Offset _moved = Offset.zero;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _moved = Offset.zero;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _moved += event.delta;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      super.hasSufficientGlobalDistanceToAccept(
+        pointerDeviceKind,
+        deviceTouchSlop,
+      ) &&
+      math.atan2(_moved.dy.abs(), _moved.dx.abs()) < maxAngle;
 }
