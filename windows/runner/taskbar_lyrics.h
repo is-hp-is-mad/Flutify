@@ -18,7 +18,9 @@ class TaskbarLyricsWindow;
 //   Dart → 原生：setEnabled(bool)、
 //               setStyle({mode, custom, accentOnDark, accentOnLight, opacity, labels{open, refetch, disable}})、
 //               setTrack({title, artist} | null)、setArt(Uint8List | null)、
-//               setLyrics({times: Int32List 毫秒, texts: [String]} | null)、setPlayback({playing, positionMs})
+//               setLyrics({times: Int32List 毫秒, texts: [String], texts2: [String],
+//                          wordIndex?: Int32List, wordData?: Int32List 逐字时间轴} | null)、
+//               setPlayback({playing, positionMs})
 //   原生 → Dart：event("previous" | "toggle" | "next" | "open" | "refetch" | "disable")
 //
 // 关闭时不创建任何窗口与线程；开启后由 TaskbarLyricsWindow 在独立线程上驱动任务栏窗口。

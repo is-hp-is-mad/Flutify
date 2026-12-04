@@ -1,6 +1,9 @@
 #include "taskbar_lyrics_painter.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 using Gdiplus::Color;
 using Gdiplus::Font;
@@ -23,6 +26,13 @@ constexpr float kMinScale = 0.72f;
 // 歌词字号（点，乘以任务栏缩放）：当前句 / 下一句。
 constexpr double kBigPt = 10.5;
 constexpr double kSmallPt = 7.7;
+
+// 逐字扫光：当前句未唱部分的不透明度（0 ~ 255，已唱部分为整行原本的亮度）。
+// 与下一句的亮度（DrawFilmLine 里的 140）一致，切句上滚时从下一句槽位滑上来不会跳变。
+constexpr int kUnsungAlpha = 140;
+
+// GDI+ 一次 MeasureCharacterRanges 最多测 32 个区间。
+constexpr int kMaxMeasureRanges = 32;
 
 std::wstring FontPath(const wchar_t* file) {
   wchar_t exe[MAX_PATH];
@@ -64,11 +74,18 @@ GraphicsPath* RoundRect(GraphicsPath* path, const RectF& r, float radius) {
   return path;
 }
 
+// 从右往左书写的文字（希伯来 / 阿拉伯）：逐字扫光从右往左推进。
+bool IsRtl(const std::wstring& text) {
+  return Contains(text, 0x0590, 0x08FF) || Contains(text, 0xFB1D, 0xFDFF) || Contains(text, 0xFE70, 0xFEFF);
+}
+
 // 长句折两行：优先在正中附近的空格处断开，没有空格（中日文）就从正中断。
-void SplitTwo(const std::wstring& source, std::wstring* a, std::wstring* b) {
+// [a_offset] / [b_offset]：两半在 [source] 里的起点（逐字扫光据此把词分到两排）。
+void SplitTwo(const std::wstring& source, std::wstring* a, std::wstring* b, size_t* a_offset, size_t* b_offset) {
   const size_t first = source.find_first_not_of(L' ');
   const size_t last = source.find_last_not_of(L' ');
   const std::wstring s = first == std::wstring::npos ? L"" : source.substr(first, last - first + 1);
+  const size_t base = first == std::wstring::npos ? 0 : first;
   const size_t mid = s.size() / 2;
   size_t best = std::wstring::npos;
   for (size_t off = 0; off < s.size() / 2; off++) {
@@ -84,7 +101,13 @@ void SplitTwo(const std::wstring& source, std::wstring* a, std::wstring* b) {
   if (best == std::wstring::npos) best = mid;
   *a = s.substr(0, best);
   *b = s.substr(best);
-  while (!b->empty() && b->front() == L' ') b->erase(b->begin());
+  size_t skipped = 0;
+  while (!b->empty() && b->front() == L' ') {
+    b->erase(b->begin());
+    skipped++;
+  }
+  *a_offset = base;
+  *b_offset = base + best + skipped;
 }
 
 }  // namespace
@@ -106,6 +129,7 @@ TaskbarLyricsPainter::TaskbarLyricsPainter() {
 TaskbarLyricsPainter::~TaskbarLyricsPainter() {
   // 测宽缓存以 Font* 地址为键，与字体缓存同进同退
   widths_.clear();
+  ranges_.clear();
   fonts_.clear();
   system_families_.clear();
   bold_family_.reset();
@@ -182,8 +206,9 @@ void TaskbarLyricsPainter::DrawText(const Canvas& canvas, const std::wstring& te
 // 每轮绘制开始、尚未取得任何 Font* 时调用：字体与测宽缓存一起淘汰。
 // 测宽缓存以 Font* 地址为键，字体释放后地址可能被新字体复用，必须同时清空，否则会命中过期宽度。
 void TaskbarLyricsPainter::TrimCaches() {
-  if (fonts_.size() > 96 || widths_.size() > 512) {
+  if (fonts_.size() > 96 || widths_.size() > 512 || ranges_.size() > 64) {
     widths_.clear();
+    ranges_.clear();
     fonts_.clear();
   }
 }
@@ -202,8 +227,10 @@ bool TaskbarLyricsPainter::WrapNeeded(const Canvas& canvas, const std::wstring& 
 
 void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring& previous,
                                        const std::wstring& current, const std::wstring& next,
-                                       const std::wstring& current_translation, float progress) {
+                                       const std::wstring& current_translation, float progress,
+                                       const Karaoke& karaoke) {
   TrimCaches();
+  const bool sweep = karaoke.words && !karaoke.words->empty();
   const double big_pt = kBigPt * canvas.scale * canvas.font_scale;
   const double small_pt = kSmallPt * canvas.scale * canvas.font_scale;
   const float pad = static_cast<float>(8 * canvas.scale);
@@ -227,7 +254,12 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
       original_pt -= 0.5;
       translation_pt = (std::max)(floor_pt, translation_pt - 0.25);
     }
-    DrawText(canvas, current, ofont, RectF(pad, 0, avail, top_h), 255);
+    if (sweep) {
+      DrawKaraoke(canvas, {{current, 0, ofont, ofont, RectF(pad, 0, avail, top_h), 1.0f}}, karaoke, 255,
+                  kUnsungAlpha);
+    } else {
+      DrawText(canvas, current, ofont, RectF(pad, 0, avail, top_h), 255);
+    }
     DrawText(canvas, current_translation, tfont, RectF(pad, top_h, avail, canvas.height - top_h), 185);
     return;
   }
@@ -235,7 +267,8 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   if (WrapNeeded(canvas, current)) {
     // 折两行：均分成两半铺满整高，无上滚；字号逐级缩小到两半都放得下
     std::wstring a, b;
-    SplitTwo(current, &a, &b);
+    size_t a_offset = 0, b_offset = 0;
+    SplitTwo(current, &a, &b, &a_offset, &b_offset);
     double fit = big_pt;
     Font* font = FontFor(current, fit, true);
     while (fit > small_pt &&
@@ -244,6 +277,13 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
       font = FontFor(current, fit, true);
     }
     const float half = canvas.height / 2.0f;
+    if (sweep) {
+      DrawKaraoke(canvas,
+                  {{a, static_cast<int>(a_offset), font, font, RectF(pad, 0, avail, half), 1.0f},
+                   {b, static_cast<int>(b_offset), font, font, RectF(pad, half, avail, canvas.height - half), 1.0f}},
+                  karaoke, 255, kUnsungAlpha);
+      return;
+    }
     DrawText(canvas, a, font, RectF(pad, 0, avail, half), 255);
     DrawText(canvas, b, font, RectF(pad, half, avail, canvas.height - half), 255);
     return;
@@ -256,13 +296,14 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   const float slot = canvas.height * 0.60f;
   const float offset = slot * progress;
   DrawFilmLine(canvas, previous, 0 - offset, slot, big_pt, small_pt, 1.0);
-  DrawFilmLine(canvas, current, slot - offset, slot, big_pt, small_pt, scale);
+  DrawFilmLine(canvas, current, slot - offset, slot, big_pt, small_pt, scale, sweep ? &karaoke : nullptr);
   DrawFilmLine(canvas, next, 2 * slot - offset, slot, big_pt, small_pt, 1.0);
 }
 
 // 按纵向位置决定字号与透明度：靠上 = 当前句（大 / 亮），靠下 = 下一句（小 / 暗）。
 void TaskbarLyricsPainter::DrawFilmLine(const Canvas& canvas, const std::wstring& text, float top, float slot,
-                                        double big_pt, double small_pt, double width_scale) {
+                                        double big_pt, double small_pt, double width_scale,
+                                        const Karaoke* karaoke) {
   if (text.empty()) return;
   const float t = top / slot;  // 0 = 当前槽，1 = 下一句槽
   int alpha;
@@ -279,12 +320,158 @@ void TaskbarLyricsPainter::DrawFilmLine(const Canvas& canvas, const std::wstring
   }
   if (alpha <= 3) return;
   alpha = (std::clamp)(alpha, 0, 255);
-  Font* font = FontFor(text, pt * (t <= 0.001f ? width_scale : 1.0), true);
+  const double draw_pt = pt * (t <= 0.001f ? width_scale : 1.0);
+  Font* font = FontFor(text, draw_pt, true);
   const float pad = static_cast<float>(8 * canvas.scale);
+  const RectF rect(pad, top, canvas.width - pad * 2, slot);
+  if (karaoke) {
+    // 词位置按静止在当前槽位时的字号排版（换句时测一次）；切句上滚途中字号在变，按字号比例缩放位置，
+    // 不逐帧重排。未唱部分不亮于下一句的亮度，从下一句槽位滑上来时亮度连续
+    const double rest_pt = big_pt * width_scale;
+    Font* rest = FontFor(text, rest_pt, true);
+    const float x_scale = rest == font || rest_pt <= 0 ? 1.0f : static_cast<float>(draw_pt / rest_pt);
+    DrawKaraoke(canvas, {{text, 0, rest, font, rect, x_scale}}, *karaoke, alpha, (std::min)(alpha, kUnsungAlpha));
+    return;
+  }
   Graphics* g = canvas.graphics;
   g->SetClip(RectF(0, 0, static_cast<float>(canvas.width), static_cast<float>(canvas.height)));
-  DrawText(canvas, text, font, RectF(pad, top, canvas.width - pad * 2, slot), alpha);
+  DrawText(canvas, text, font, rect, alpha);
   g->ResetClip();
+}
+
+const std::vector<std::pair<float, float>>& TaskbarLyricsPainter::MeasureRanges(
+    Graphics* g, const std::wstring& text, Font* font, const RectF& layout,
+    const std::vector<std::pair<int, int>>& ranges) {
+  std::wstring key = std::to_wstring(reinterpret_cast<uintptr_t>(font)) + L"|" +
+                     std::to_wstring(std::lround(layout.Width)) + L"|" +
+                     std::to_wstring(std::lround(layout.Height)) + L"|";
+  for (const auto& range : ranges) {
+    key += std::to_wstring(range.first) + L"," + std::to_wstring(range.second) + L";";
+  }
+  key += L"|" + text;
+  auto it = ranges_.find(key);
+  if (it != ranges_.end()) return it->second;
+
+  std::vector<std::pair<float, float>> bounds(ranges.size(), std::make_pair(0.0f, 0.0f));
+  // 与 DrawText 同一套排版参数（不折行、省略号裁切），测得的位置与实际绘制一致
+  Gdiplus::StringFormat format(text_format_.get());
+  const RectF box(0, 0, layout.Width, layout.Height);
+  for (size_t at = 0; at < ranges.size(); at += static_cast<size_t>(kMaxMeasureRanges)) {
+    const INT count = static_cast<INT>((std::min)(ranges.size() - at, static_cast<size_t>(kMaxMeasureRanges)));
+    Gdiplus::CharacterRange chars[kMaxMeasureRanges];
+    for (INT k = 0; k < count; k++) {
+      const auto& range = ranges[at + static_cast<size_t>(k)];
+      chars[k] = Gdiplus::CharacterRange(range.first, range.second - range.first);
+    }
+    if (format.SetMeasurableCharacterRanges(count, chars) != Gdiplus::Ok) continue;
+    Gdiplus::Region regions[kMaxMeasureRanges];
+    if (g->MeasureCharacterRanges(text.c_str(), static_cast<INT>(text.size()), font, box, &format, count, regions) !=
+        Gdiplus::Ok) {
+      continue;
+    }
+    for (INT k = 0; k < count; k++) {
+      RectF bound;
+      if (regions[k].GetBounds(&bound, g) == Gdiplus::Ok && bound.Width > 0) {
+        bounds[at + static_cast<size_t>(k)] = std::make_pair(bound.X, bound.X + bound.Width);
+      }
+    }
+  }
+  return ranges_[key] = std::move(bounds);
+}
+
+// 逐字扫光：先算出每排已唱的横向区间，已唱区间内用 [sung_alpha] 画、其余用 [unsung_alpha] 画。
+// 两遍绘制的裁剪区互补（已唱 / 其余），交界处不会叠画加粗。
+// 每排总是测整句所有词的位置（与进度无关，缓存键不随进度变化），每帧只重算裁剪区。
+void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<KaraokeRow>& rows,
+                                       const Karaoke& karaoke, int sung_alpha, int unsung_alpha) {
+  Graphics* g = canvas.graphics;
+  const auto& words = *karaoke.words;
+  const int current_word = (std::min)(karaoke.index, static_cast<int>(words.size()) - 1);
+  const float fraction = (std::clamp)(karaoke.fraction, 0.0f, 1.0f);
+
+  // 每个词落在各排里的片段（折行时一个中日文词可能被拆到两排），按词序、排序排列
+  struct Piece {
+    size_t row;
+    int word;
+    float left;
+    float right;
+  };
+  std::vector<Piece> pieces;
+  for (size_t r = 0; r < rows.size(); r++) {
+    const KaraokeRow& row = rows[r];
+    const int row_end = row.offset + static_cast<int>(row.text.size());
+    std::vector<std::pair<int, int>> ranges;
+    std::vector<int> owners;
+    for (size_t w = 0; w < words.size(); w++) {
+      const int begin = (std::max)(words[w].begin, row.offset);
+      const int end = (std::min)(words[w].end, row_end);
+      if (end <= begin) continue;
+      ranges.emplace_back(begin - row.offset, end - row.offset);
+      owners.push_back(static_cast<int>(w));
+    }
+    if (ranges.empty()) continue;
+    const auto& bounds = MeasureRanges(g, row.text, row.measure_font, row.rect, ranges);
+    for (size_t k = 0; k < ranges.size(); k++) {
+      if (owners[k] > current_word) break;  // 还没唱到
+      if (bounds[k].second <= bounds[k].first) continue;  // 被省略号裁掉
+      pieces.push_back({r, owners[k], bounds[k].first * row.x_scale, bounds[k].second * row.x_scale});
+    }
+  }
+  std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.word < b.word; });
+
+  // 正在唱的词：按进度从它的第一个片段扫到最后一个片段
+  float partial_width = 0;
+  for (const Piece& piece : pieces) {
+    if (piece.word == current_word) partial_width += piece.right - piece.left;
+  }
+  float partial_left = partial_width * fraction;
+
+  std::vector<std::vector<std::pair<float, float>>> lit(rows.size());
+  std::vector<const Piece*> previous(rows.size(), nullptr);
+  for (const Piece& piece : pieces) {
+    float left = piece.left;
+    float right = piece.right;
+    if (piece.word == current_word) {
+      const float covered = (std::min)(right - left, partial_left);
+      partial_left -= covered;
+      if (covered <= 0) continue;
+      if (IsRtl(rows[piece.row].text)) {
+        left = right - covered;
+      } else {
+        right = left + covered;
+      }
+    }
+    auto& spans = lit[piece.row];
+    spans.emplace_back(left, right);
+    // 同一排相邻两个已唱的词之间的空白 / 标点也点亮（与 App 内扫光一致：扫到下一个词开头时跨过间隙）
+    if (const Piece* before = previous[piece.row]) {
+      const float gap_left = (std::min)(before->right, piece.right);
+      const float gap_right = (std::max)(before->left, piece.left);
+      if (gap_right > gap_left) spans.emplace_back(gap_left, gap_right);
+    }
+    previous[piece.row] = &piece;
+  }
+
+  const RectF full(0, 0, static_cast<float>(canvas.width), static_cast<float>(canvas.height));
+  for (size_t r = 0; r < rows.size(); r++) {
+    const KaraokeRow& row = rows[r];
+    if (lit[r].empty()) {
+      DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
+      continue;
+    }
+    // 裁剪区纵向取整个画布：每排单独绘制，只按横向裁开，不会切到字形的上下伸出部分
+    Gdiplus::Region region;
+    region.MakeEmpty();
+    for (const auto& span : lit[r]) {
+      region.Union(RectF(row.rect.X + span.first, 0, span.second - span.first, static_cast<float>(canvas.height)));
+    }
+    g->SetClip(&region, Gdiplus::CombineModeReplace);
+    DrawText(canvas, row.text, row.draw_font, row.rect, sung_alpha);
+    g->SetClip(full, Gdiplus::CombineModeReplace);
+    g->ExcludeClip(&region);
+    DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
+    g->ResetClip();
+  }
 }
 
 TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Canvas& canvas,
