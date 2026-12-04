@@ -17,6 +17,7 @@ import '../../widgets/cover_image.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/marquee_text.dart';
 import '../../widgets/menu/apple_more_menu_route.dart';
+import '../../widgets/menu/desktop_menu.dart';
 import '../../widgets/playback_scrubber.dart';
 import '../../widgets/player_controls.dart';
 import '../../widgets/text_metrics.dart';
@@ -657,6 +658,8 @@ class PlayerSceneMiniBar extends StatelessWidget {
 /// 播放页整页按深色主题绘制（歌名、按钮固定白色），但 ⋯ 菜单与专辑页一样跟应用深浅走。
 ///
 /// 包在 ⋯ 按钮外面：菜单从按钮的 context 捕获主题，浅色模式下就是白底黑字。
+/// 桌面宽度上 ⋯ 走 [DesktopMenu]，[MenuFollowsThemeScope] 让它的玻璃菜单 / 柔光玻璃菜单
+/// 同样按这里的主题取深浅，而不是强制深色或按封面亮度翻转。
 /// Apple Music 7.0 播放页的操作面板同样随夜间模式（`background_color_layer1`、`label_color`）。
 class PlayerMenuTheme extends StatelessWidget {
   const PlayerMenuTheme({super.key, required this.child});
@@ -669,7 +672,7 @@ class PlayerMenuTheme extends StatelessWidget {
     if (appearance == null) return child;
     return Theme(
       data: appearance.theme(AppearanceProvider.brightnessOf(context)),
-      child: child,
+      child: MenuFollowsThemeScope(child: child),
     );
   }
 }

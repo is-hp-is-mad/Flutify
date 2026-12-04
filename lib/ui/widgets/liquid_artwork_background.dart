@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -39,6 +40,10 @@ class LiquidArtworkBackground extends StatefulWidget {
   /// 当前流动背景的平均亮度（0~1，已计入压暗层）；尚无封面时为 null。
   /// 柔光玻璃模式下播放页的菜单据此选深色或浅色材质。
   static final ValueNotifier<double?> luminance = ValueNotifier<double?>(null);
+
+  /// 测试用：替换读取封面像素的实现（默认 [ui.Image.toByteData]），以便控制异步完成的先后。
+  @visibleForTesting
+  static Future<ByteData?> Function(ui.Image image)? debugReadPixels;
 
   @override
   State<LiquidArtworkBackground> createState() =>
@@ -168,12 +173,22 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _fade.forward(from: 0);
   }
 
+  /// 每次发起采样加一；读像素是异步的，只有最新一次采样的结果才发布，
+  /// 避免换封面和切深浅同时发生时，较早的一次后返回而覆盖新亮度。
+  int _measureGeneration = 0;
+
   /// 采样封面（128px 解码图，隔点取样）的平均亮度，乘上压暗层后发布到 [LiquidArtworkBackground.luminance]。
   Future<void> _measure(ui.Image image) async {
+    final generation = ++_measureGeneration;
     final clone = image.clone();
     try {
-      final data = await clone.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (data == null || !mounted) return;
+      final read = LiquidArtworkBackground.debugReadPixels;
+      final data = await (read != null
+          ? read(clone)
+          : clone.toByteData(format: ui.ImageByteFormat.rawRgba));
+      if (data == null || !mounted || generation != _measureGeneration) {
+        return;
+      }
       var sum = 0.0;
       var n = 0;
       for (var i = 0; i + 3 < data.lengthInBytes; i += 4 * 7) {
