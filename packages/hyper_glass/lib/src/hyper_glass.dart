@@ -166,6 +166,13 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (shown) {
       _scheduleSnapshot();
     } else {
+      // Hidden (Flutify): with [HyperGlassScene.minCaptureInterval] captures run off a timer, not the ticker, so
+      // TickerMode would not stop them; a covered settings page kept capturing and asking for frames every 42 ms.
+      // Nothing captures while hidden; whatever was asked for is taken once it is shown again.
+      _throttle?.cancel();
+      _throttle = null;
+      _onScreenCheck?.cancel();
+      _onScreenCheck = null;
       _clearRefract();
     }
   }
@@ -218,6 +225,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   void _scheduleSnapshot() {
     if (widget.paused && _frozen) return;
     _dirty = true;
+    if (!_shown) return; // taken when shown again, see [didChangeDependencies]
     if (_pending) return;
     if (_throttle != null) {
       if (!widget.paused) return;
@@ -332,6 +340,11 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     // render targets, so without this a GPU that falls behind queues new texture chains every frame
     // and memory grows by gigabytes. When the GPU is slow the glass simply refreshes less often.
     if (_inFlight || !mounted || _renderer == null) return;
+    if (!_shown) {
+      _dirty = true;
+      _releaseFirstFrame();
+      return;
+    }
     final ro = _boundary.currentContext?.findRenderObject();
     if (ro is! RenderRepaintBoundary || !ro.hasSize || ro.size.isEmpty) return;
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -348,6 +361,14 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     final layer = ro.layer as OffsetLayer?;
     if (layer == null) {
       _releaseFirstFrame(); // an offstage page captures in its first paint
+      return;
+    }
+    if (!layer.attached) {
+      // Not on screen though its tickers run (Flutify): a page an IndexedStack hides, or one drawn from a snapshot
+      // (a page frozen under a popup, a route transition). Capturing it would only re-read the last frame it showed.
+      _dirty = true;
+      _releaseFirstFrame();
+      _waitOnScreen();
       return;
     }
     _dirty = false;
@@ -383,6 +404,24 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
           },
         );
   }
+
+  /// Polls, without asking for frames, until the background is on screen again, then captures what was asked for
+  /// meanwhile (Flutify). A page hidden by TickerMode instead resumes from [didChangeDependencies].
+  Timer? _onScreenCheck;
+
+  void _waitOnScreen() {
+    if (_onScreenCheck != null) return;
+    _onScreenCheck = Timer.periodic(_onScreenPoll, (t) {
+      // ignore: invalid_use_of_protected_member
+      final layer = (_boundary.currentContext?.findRenderObject() as RenderRepaintBoundary?)?.layer;
+      if (mounted && _shown && !(layer?.attached ?? false)) return;
+      t.cancel();
+      _onScreenCheck = null;
+      if (mounted && _shown) _scheduleSnapshot();
+    });
+  }
+
+  static const _onScreenPoll = Duration(milliseconds: 100);
 
   void _clearRefract() {
     _refract.values.forEach(_dropRefract);
@@ -458,6 +497,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   void dispose() {
     _releaseFirstFrame();
     _throttle?.cancel();
+    _onScreenCheck?.cancel();
     _ticker?.dispose();
     _clearRefract();
     _backdrop?.dispose();
