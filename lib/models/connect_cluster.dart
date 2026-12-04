@@ -6,6 +6,8 @@
 /// 64 位整数（时间戳、进度、时长）在 JSON 里是字符串，统一用 [_int] 解析。
 library;
 
+import 'playback_context.dart';
+
 /// Connect 设备类型（服务端 `device_type` 枚举名）。
 enum ConnectDeviceType {
   computer,
@@ -99,6 +101,16 @@ class ConnectPlayerState {
   /// 封面（https；服务端给的是 `spotify:image:{hex}`，已转换）。
   final String imageUrl;
   final String contextUri;
+
+  /// 服务端下发的上下文展示名（`context_metadata.context_description`，通常是歌单 / 专辑名）。
+  final String contextDescription;
+
+  /// 当前曲目在上下文里的来源（`track.provider`）：`context` / `queue` / `autoplay` / `mft-lens/…`。
+  final String trackProvider;
+
+  /// 起播页面（`play_origin.view_uri` / `feature_identifier`），用于认出从搜索页起播。
+  final String viewUri;
+  final String featureIdentifier;
   final bool isPlaying;
   final bool isPaused;
 
@@ -119,6 +131,10 @@ class ConnectPlayerState {
     this.artistUri = '',
     this.imageUrl = '',
     this.contextUri = '',
+    this.contextDescription = '',
+    this.trackProvider = '',
+    this.viewUri = '',
+    this.featureIdentifier = '',
     this.isPlaying = false,
     this.isPaused = false,
     this.positionMs = 0,
@@ -133,6 +149,20 @@ class ConnectPlayerState {
   static const ConnectPlayerState idle = ConnectPlayerState();
 
   bool get hasTrack => trackUri.isNotEmpty;
+
+  /// 当前曲目是「添加到队列」插进来的。
+  bool get isFromQueue => trackProvider == 'queue';
+
+  /// 播放器所在的上下文（不看队列插播），规则见 [PlaybackContext.fromPlayer]。
+  PlaybackContext get sourceContext => PlaybackContext.fromPlayer(
+    contextUri: contextUri,
+    contextDescription: contextDescription,
+    provider: trackProvider,
+    viewUri: viewUri,
+    featureIdentifier: featureIdentifier,
+    trackTitle: title,
+    albumTitle: albumTitle,
+  );
 
   /// 正在出声（播放中且未暂停）。
   bool get isAudible => isPlaying && !isPaused;
@@ -152,6 +182,8 @@ class ConnectPlayerState {
     final track = (json['track'] as Map?)?.cast<String, dynamic>() ?? const {};
     final meta = (track['metadata'] as Map?)?.cast<String, dynamic>() ?? const {};
     final options = (json['options'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final contextMeta = (json['context_metadata'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final origin = (json['play_origin'] as Map?)?.cast<String, dynamic>() ?? const {};
     return ConnectPlayerState(
       trackUri: track['uri'] as String? ?? '',
       title: meta['title'] as String? ?? '',
@@ -164,6 +196,10 @@ class ConnectPlayerState {
             meta['image_url'] as String?,
       ),
       contextUri: json['context_uri'] as String? ?? '',
+      contextDescription: contextMeta['context_description'] as String? ?? '',
+      trackProvider: track['provider'] as String? ?? '',
+      viewUri: origin['view_uri'] as String? ?? '',
+      featureIdentifier: origin['feature_identifier'] as String? ?? '',
       isPlaying: json['is_playing'] as bool? ?? false,
       isPaused: json['is_paused'] as bool? ?? false,
       positionMs: _int(json['position_as_of_timestamp']),

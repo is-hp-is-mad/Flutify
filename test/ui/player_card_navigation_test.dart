@@ -150,6 +150,11 @@ Future<void> _unmount(WidgetTester tester) async {
   debugDefaultTargetPlatformOverride = null;
 }
 
+/// 歌名的跑马灯（顶栏来源说明没有名字时也是一个 MarqueeText）。
+final _titleMarquee = find.byWidgetPredicate(
+  (w) => w is MarqueeText && w.text == _track.name,
+);
+
 void main() {
   testWidgets(
     'details controls keep their original style and morph into the card',
@@ -349,7 +354,7 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await _open(tester, lyrics: false);
-        final title = _inPlayer(find.byType(MarqueeText));
+        final title = _inPlayer(_titleMarquee);
         final artist = _inPlayer(find.text(_track.artistNames));
         final titleElement = tester.element(title);
         final artistElement = tester.element(artist);
@@ -450,7 +455,7 @@ void main() {
     'only lyrics card song title shrinks to 0.65 and artist stays readable',
     (tester) async {
       await _open(tester, lyrics: false);
-      final title = _inPlayer(find.byType(MarqueeText));
+      final title = _inPlayer(_titleMarquee);
       final artworkSize = tester.widget<MarqueeText>(title).style!.fontSize!;
       final artistSize = tester
           .widget<Text>(_inPlayer(find.text(_track.artistNames)))

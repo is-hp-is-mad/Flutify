@@ -169,7 +169,9 @@ class MediaControlsSync {
     final bridge = widget;
     if (bridge == null) return;
     final remote = _remote;
-    final contextName = remote ? '' : playback.playbackContext.name;
+    // 与播放页顶栏一致：队列插播 / 续播 / 散装来源没有「来自 xx」，不再显示原歌单名
+    final display = playback.displayContext;
+    final contextName = remote || display.followsTrack ? '' : display.name;
     final next = remote
         ? const <MediaTrackInfo>[]
         : [

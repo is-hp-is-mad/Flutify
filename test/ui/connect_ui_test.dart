@@ -18,6 +18,7 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/player/device_picker_sheet.dart';
 import 'package:flutify_app/ui/screens/player/immersive_lyrics_screen.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
+import 'package:flutify_app/ui/screens/player/player_scene_chrome.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
 import 'package:flutify_app/ui/widgets/connect/remote_mini_player.dart';
 import 'package:flutify_app/ui/widgets/connect/remote_player_bar.dart';
@@ -153,6 +154,8 @@ ConnectCluster syntheticCluster({
   bool withActive = true,
   bool withOthers = true,
   int volumeSteps = 64,
+  String contextUri = '',
+  String contextDescription = '',
 }) {
   final speaker = ConnectDevice(
     id: 'synthetic-speaker',
@@ -180,6 +183,8 @@ ConnectCluster syntheticCluster({
             positionMs: 30000,
             timestampMs: 1000000,
             durationMs: 200000,
+            contextUri: contextUri,
+            contextDescription: contextDescription,
           )
         : ConnectPlayerState.idle,
   );
@@ -881,6 +886,46 @@ void main() {
         );
         await tester.pump();
         expect(service.commands, ['resume:synthetic-speaker']);
+        await unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'full player header shows the remote context instead of the device name',
+      (tester) async {
+        await pumpHost(
+          tester,
+          const Size(390, 844),
+          const MiniPlayer(),
+          cluster: syntheticCluster(
+            contextUri: 'spotify:playlist:synthetic',
+            contextDescription: 'Synthetic Remote Playlist',
+          ),
+        );
+        await tester.tap(find.byType(RemoteMiniPlayer));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 650));
+
+        final header = find.byType(PlayerContextHeader);
+        expect(header, findsOneWidget);
+        expect(
+          find.descendant(of: header, matching: find.text(zh.playingFromPlaylist)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: header,
+            matching: find.text('Synthetic Remote Playlist'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: header,
+            matching: find.textContaining('Synthetic Living Room'),
+          ),
+          findsNothing,
+        );
         await unmount(tester);
       },
     );

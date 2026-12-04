@@ -93,6 +93,7 @@ abstract interface class TaskbarLyricsPlatform {
   Future<void> setArt(Uint8List? bytes);
 
   /// 逐行同步歌词；null / 空表示没有，窗口显示控制条。
+  /// 行里带 [LyricLine.wordTimings] 时原生端按逐字时间轴画扫光（是否保留由 [TaskbarLyricsControls] 决定）。
   Future<void> setLyrics(List<LyricLine>? lines);
 
   Future<void> setPlayback({
@@ -144,14 +145,7 @@ class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
   @override
   Future<void> setLyrics(List<LyricLine>? lines) => _invoke(
     'setLyrics',
-    lines == null || lines.isEmpty
-        ? null
-        : {
-            'times': Int32List.fromList([for (final l in lines) l.startTimeMs]),
-            'texts': [for (final l in lines) l.words],
-            // 译文（双语歌词），原生端在当前句下方画一行小字；恒为与 texts 等长的数组（可全为空串）
-            'texts2': [for (final l in lines) l.translation],
-          },
+    lines == null || lines.isEmpty ? null : encodeTaskbarLyrics(lines),
   );
 
   @override
@@ -176,4 +170,58 @@ class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
       // 忽略
     }
   }
+}
+
+/// 每个逐字词在 `wordData` 里占的 int 个数：开始毫秒、结束毫秒、文字起点、文字终点。
+const int taskbarLyricsWordStride = 4;
+
+/// `setLyrics` 的参数编码（拆出来便于测试）。
+///
+/// 逐行部分与原来一致：`times`（Int32List 毫秒）、`texts`（原文）、`texts2`（译文，恒与 texts 等长）。
+/// 有逐字时间轴的行额外带两段扁平数组，没有任何逐字行时这两个键都不出现（原生端走逐行显示）：
+/// - `wordIndex`：Int32List，长度 = 行数 + 1；第 i 行的词是 `[wordIndex[i], wordIndex[i + 1])`；
+/// - `wordData`：Int32List，每词 [taskbarLyricsWordStride] 个 int：开始 / 结束毫秒、
+///   在 `texts[i]` 里的 UTF-16 起止下标（左闭右开，与原生 std::wstring 下标一致）。
+/// 纯空白 / 空文本的词不下发（原生只按词的位置裁剪高亮，词间空格自然被扫过）；
+/// 某个词在整行原文里找不到时整行退回逐行（不下发该行的词），宁可不扫光也不扫错位置。
+@visibleForTesting
+Map<String, Object> encodeTaskbarLyrics(List<LyricLine> lines) {
+  final index = Int32List(lines.length + 1);
+  final data = <int>[];
+  for (var i = 0; i < lines.length; i++) {
+    data.addAll(_encodeWords(lines[i]));
+    index[i + 1] = data.length ~/ taskbarLyricsWordStride;
+  }
+  return {
+    'times': Int32List.fromList([for (final l in lines) l.startTimeMs]),
+    'texts': [for (final l in lines) l.words],
+    // 译文（双语歌词），原生端在当前句下方画一行小字；恒为与 texts 等长的数组（可全为空串）
+    'texts2': [for (final l in lines) l.translation],
+    if (data.isNotEmpty) ...{
+      'wordIndex': index,
+      'wordData': Int32List.fromList(data),
+    },
+  };
+}
+
+/// 一行的逐字词：按顺序在整行原文里定位每个词（跳过词间空白），任一词定位失败返回空。
+List<int> _encodeWords(LyricLine line) {
+  if (line.wordTimings.isEmpty) return const [];
+  final text = line.words;
+  final out = <int>[];
+  var cursor = 0;
+  for (final word in line.wordTimings) {
+    final piece = word.text.trim();
+    if (word.isWhitespace || piece.isEmpty) continue;
+    final at = text.indexOf(piece, cursor);
+    if (at < 0) return const [];
+    cursor = at + piece.length;
+    final start = word.startTimeMs;
+    out
+      ..add(start)
+      ..add(word.endTimeMs < start ? start : word.endTimeMs)
+      ..add(at)
+      ..add(cursor);
+  }
+  return out;
 }

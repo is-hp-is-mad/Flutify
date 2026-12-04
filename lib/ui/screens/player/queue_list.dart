@@ -73,7 +73,9 @@ class QueueList extends StatelessWidget {
 
         if (upNext.isNotEmpty) ...[
           _SectionHeader(
-            title: ctx.isNone ? l10n.queueNextUp : l10n.queueNextFrom(ctx.name),
+            title: ctx.name.isEmpty
+                ? l10n.queueNextUp
+                : l10n.queueNextFrom(ctx.name),
             padding: horizontalPadding,
           ),
           SliverReorderableList(

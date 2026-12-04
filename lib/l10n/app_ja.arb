@@ -145,6 +145,12 @@
   "playingFromArtist": "アーティストから再生中",
   "playingFromSearch": "検索結果から再生中",
   "playingFromLibrary": "マイライブラリから再生中",
+  "playingSong": "曲を再生中",
+  "playingFromPodcast": "ポッドキャストから再生中",
+  "playingFromRadio": "ラジオから再生中",
+  "playingFromQueue": "キューから再生中",
+  "playingFromFeed": "ディスカバリーから再生中",
+  "playingAutoplay": "あなたへのおすすめ",
   "nowPlaying": "再生中",
   "openNowPlaying": "再生画面を開く",
   "playerNothingPlayingTitle": "再生していません",
@@ -199,6 +205,7 @@
 
   "lyricsFromQqMusic": "歌詞の提供：QQ Music",
   "lyricsFromNetease": "歌詞の提供：NetEase Music",
+  "lyricsFromAmllTtml": "歌詞の提供：AMLL TTML",
   "lyricsFromSpotify": "歌詞の提供：Spotify",
   "lyricsImmersive": "歌詞に集中",
   "lyricsExpand": "歌詞を展開",
@@ -347,6 +354,7 @@
   "settingsLyricsFocusPositionSubtitle": "表示領域内で現在の歌詞行の位置を調整します。値を大きくすると下に移動します。",
   "lyricsTranslationFromNetease": "訳詞提供：NetEase Music コミュニティ",
   "lyricsTranslationFromQqMusic": "訳詞提供：QQ Music",
+  "lyricsTranslationFromAmllTtml": "訳詞提供：AMLL TTML",
   "settingsLyricsSize": "歌詞の文字サイズ",
   "settingsLyricsAlign": "配置",
   "settingsLyricsAlignLeft": "左揃え",
@@ -357,13 +365,15 @@
   "settingsLyricsFallbackSubtitle": "Spotify に同期歌詞がない場合、公開ライブラリ LRCLIB から曲の原語の歌詞を取得します",
   "settingsLyricsSourceOrder": "歌詞ソースの優先順位",
   "settingsLyricsSourceOrderSubtitle": "右側のハンドルをドラッグして順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。",
+  "settingsLyricsSourceAmllTtml": "AMLL TTML",
   "settingsLyricsSourceSpotify": "Spotify",
   "settingsLyricsSourceQqMusic": "QQ Music",
   "settingsLyricsSourceNetease": "NetEase Music",
   "settingsLyricsSourceLrclib": "LRCLIB",
+  "settingsLyricsSourceRoleAmllTtml": "ワード同期歌詞・訳詞・発音",
   "settingsLyricsSourceRoleSpotify": "原文、内蔵の訳詞",
   "settingsLyricsSourceRoleLrclib": "原文と訳詞",
-  "settingsLyricsSourceRoleCommunity": "原文と中国語訳詞",
+  "settingsLyricsSourceRoleCommunity": "単語同期歌詞・中国語訳詞・発音",
   "settingsLyricsSourceDisabled": "「見つからない歌詞を補完」でオフ",
   "settingsLyricsSourceDrag": "ドラッグで並べ替え",
   "settingsTaskbarLyricsSection": "タスクバー歌詞",
@@ -1235,5 +1245,47 @@
       }
     }
   },
-  "creditsFailed": "クレジットを読み込めませんでした。もう一度お試しください。"
+  "creditsFailed": "クレジットを読み込めませんでした。もう一度お試しください。",
+  "lyricsShowTranslation": "翻訳",
+  "lyricsShowPronunciation": "発音",
+  "lyricsRichFeatureTitle": "Apple Music 逐語・逐句リッチ歌詞",
+  "lyricsRichFeatureSubtitle": "必要に応じて単語ごとのスイープ演出、スプリング浮上、デュエット配置、コーラス、マルチソースリッチ歌詞を有効にします。オフ時はクラシック歌詞を使用します",
+  "lyricsKaraokeTitle": "単語ごとのカラオケとリッチモーション",
+  "lyricsKaraokeSubtitle": "単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します",
+  "lyricsPreferRichTitle": "単語同期リッチ歌詞を優先",
+  "lyricsPreferRichSubtitle": "最初のソースが行同期歌詞のみの場合、AMLL・QQ Music・NetEase・LRCLIB から単語同期歌詞を探してシームレスにアップグレードします",
+  "lyricsAutoPronunciationTitle": "発音・ローマ字を自動表示",
+  "lyricsAutoPronunciationSubtitle": "ローマ字やピンインなどの発音トラックがある場合に自動表示し、不足時は QQ Music や NetEase から補完します",
+  "lyricsAmllMirrorTitle": "AMLL TTML ミラー URL",
+  "lyricsAmllMirrorHint": "既定：サードパーティのミラー amll-ttml-db.stevexmh.net（失敗時は GitHub）",
+  "lyricsAmllMirrorSubtitle": "空欄の場合、曲の ID はサードパーティのミラー amll-ttml-db.stevexmh.net（AMLL リポジトリの README に記載、中国本土から接続しやすい）に送信され、失敗時は GitHub のリポジトリに切り替えます。他のミラーのプレフィックスや trackId プレースホルダー付きのテンプレート URL も設定できます",
+  "lyricsAmllMirrorInvalid": "有効な http:// または https:// の URL を入力するか、空欄にして既定に戻してください",
+  "lyricsAmllMirrorReset": "既定に戻す",
+  "settingsLyricsCacheTtl": "歌詞スマートキャッシュの保持期間",
+  "settingsLyricsCacheTtlSubtitle": "すべての曲の歌詞を自動でキャッシュし、この期間再生されない曲は自動削除します",
+  "settingsLyricsCacheTtlSubtitleWithCount": "曲ごとに歌詞をキャッシュし未再生の曲を自動削除 · {count}曲キャッシュ済み",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days}日",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "無期限",
+  "settingsClearLyricsCacheCount": "{count}曲の歌詞をキャッシュ中 — 削除後に再取得します",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -114,26 +114,45 @@ class LrclibLyricsSource {
     final key = cacheKey(query);
     final hit = await cache?.read(key);
     if (hit != null) {
-      final lines = _withTranslation(LrcParser.parse(hit));
-      if (lines.isNotEmpty)
+      final parsed = LrcParser.parseEnhanced(hit);
+      if (parsed.lines.isNotEmpty) {
+        final lines = parsed.isSyllableSynced
+            ? parsed.lines
+            : _withTranslation(parsed.lines);
         return LrclibLookup(
-          _lyrics(lines, lyricLang(TranslationMerge.originalText(lines))),
+          _lyrics(
+            lines,
+            lyricLang(TranslationMerge.originalText(lines)),
+            isSyllableSynced: parsed.isSyllableSynced,
+          ),
         );
+      }
     }
 
     final response = await _candidates(query);
     final selection = LrclibSelector.select(response.candidates, query);
-    if (selection == null)
+    if (selection == null) {
       return LrclibLookup(null, networkError: response.networkError);
-    final lines = LrcParser.parse(selection.synced);
-    if (lines.isEmpty)
+    }
+    final parsed = LrcParser.parseEnhanced(selection.synced);
+    if (parsed.lines.isEmpty) {
       return LrclibLookup(null, networkError: response.networkError);
+    }
     await cache?.write(
       key,
       selection.synced,
       expectedGeneration: cacheGeneration,
     );
-    return LrclibLookup(_lyrics(_withTranslation(lines), selection.lang));
+    final lines = parsed.isSyllableSynced
+        ? parsed.lines
+        : _withTranslation(parsed.lines);
+    return LrclibLookup(
+      _lyrics(
+        lines,
+        selection.lang,
+        isSyllableSynced: parsed.isSyllableSynced,
+      ),
+    );
   }
 
   Future<LrclibResponse> _collect(LyricsQuery query) async {
@@ -185,18 +204,22 @@ class LrclibLyricsSource {
     return LrclibResponse(candidates, networkError: networkError);
   }
 
-  static SpotifyLyrics _lyrics(List<LyricLine> lines, LyricLang lang) =>
-      SpotifyLyrics(
-        lines: lines,
-        language: switch (lang) {
-          LyricLang.zh => 'zh',
-          LyricLang.ja => 'ja',
-          LyricLang.ko => 'ko',
-          // Latin script alone does not identify English (French, German, …).
-          _ => 'und',
-        },
-        provider: LyricsProvider.lrclib,
-      );
+  static SpotifyLyrics _lyrics(
+    List<LyricLine> lines,
+    LyricLang lang, {
+    bool isSyllableSynced = false,
+  }) => SpotifyLyrics(
+    syncType: isSyllableSynced ? 'SYLLABLE_SYNCED' : 'LINE_SYNCED',
+    lines: lines,
+    language: switch (lang) {
+      LyricLang.zh => 'zh',
+      LyricLang.ja => 'ja',
+      LyricLang.ko => 'ko',
+      // Latin script alone does not identify English (French, German, …).
+      _ => 'und',
+    },
+    provider: LyricsProvider.lrclib,
+  );
 
   static List<LyricLine> _withTranslation(List<LyricLine> lines) =>
       TranslationMerge.tryMerge(lines) ?? lines;

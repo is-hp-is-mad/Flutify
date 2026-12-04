@@ -31,8 +31,11 @@ class BreathingDots extends StatefulWidget {
   /// 单个圆点直径。
   final double dotSize;
 
-  /// 歌词居中对齐时以中心缩放，否则以左端缩放（与歌词行一致）。
+  /// 歌词居中对齐时以中心缩放，否则以起点端缩放（与歌词行一致）。
   final bool centered;
+
+  /// 下一句为对唱右声部（`LyricAlignment.end`）时呼吸点靠尾端对齐并从尾端缩放。
+  final bool alignEnd;
   final bool appleMusicStyle;
 
   const BreathingDots({
@@ -44,6 +47,7 @@ class BreathingDots extends StatefulWidget {
     required this.dotSize,
     this.leadMs = 0,
     this.centered = false,
+    this.alignEnd = false,
     this.appleMusicStyle = false,
   });
 
@@ -189,7 +193,11 @@ class _BreathingDotsState extends State<BreathingDots>
       height: d * 1.4,
       child: Transform.scale(
         scale: scale,
-        alignment: widget.centered ? Alignment.center : Alignment.centerLeft,
+        alignment: widget.centered
+            ? Alignment.center
+            : widget.alignEnd
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -221,6 +229,7 @@ class _BreathingDotsState extends State<BreathingDots>
       reduceMotion: reduceMotion,
     );
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    final alignRight = widget.alignEnd ? !rtl : rtl;
     return Semantics(
       label: '•••',
       child: SizedBox(
@@ -229,7 +238,7 @@ class _BreathingDotsState extends State<BreathingDots>
           scale: frame.scale,
           alignment: widget.centered
               ? Alignment.center
-              : rtl
+              : alignRight
               ? Alignment.centerRight
               : Alignment.centerLeft,
           child: Row(

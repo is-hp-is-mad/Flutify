@@ -45,10 +45,12 @@ import '../services/connect/receiver/playback_receiver_host.dart';
 import '../services/eme/eme_player.dart';
 import '../services/updates/update_resume.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
+import '../services/lyrics/amll_ttml_source.dart';
 import '../services/lyrics/lrclib_lyrics_source.dart';
 import '../services/lyrics/lyrics_resolver.dart';
 import '../services/lyrics/netease_translation_source.dart';
 import '../services/lyrics/qq_translation_source.dart';
+import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/media_controls/connect_media_source.dart';
 import '../services/media_controls/media_controls_sync.dart';
 import '../services/media_controls/system_media_controls.dart';
@@ -105,6 +107,9 @@ class FlutifyApp extends StatelessWidget {
   final NetworkProxy? networkProxy;
   final CacheLocation? audioCacheLocation;
 
+  /// AMLL TTML 逐字富歌词库；为空时跳过 AMLL（测试默认）。
+  final AmllTtmlLyricsSource? amllLyrics;
+
   /// LRCLIB 歌词补全；为空时只用 Spotify 官方歌词（测试默认）。
   final LrclibLyricsSource? lyricsFallback;
 
@@ -113,6 +118,9 @@ class FlutifyApp extends StatelessWidget {
 
   /// QQ 歌词译文，优先于网易云；为空时不查询 QQ（测试默认）。
   final QqTranslationSource? qqLyricsTranslation;
+
+  /// 智能持久化歌词缓存（按播放活跃度自动淘汰闲置曲目）；为空时仅用内存缓存（测试默认）。
+  final SmartLyricsCache? smartLyricsCache;
 
   /// 任务栏歌词（Windows）；已包含在 [mediaControls] 里，这里供界面层绑定设置与歌词来源。
   final TaskbarLyricsControls? taskbarLyrics;
@@ -143,9 +151,11 @@ class FlutifyApp extends StatelessWidget {
     this.mediaControls,
     this.networkProxy,
     this.audioCacheLocation,
+    this.amllLyrics,
     this.lyricsFallback,
     this.lyricsTranslation,
     this.qqLyricsTranslation,
+    this.smartLyricsCache,
     this.taskbarLyrics,
     this.lyricBridge,
     this.widgetBridge,
@@ -232,8 +242,8 @@ class FlutifyApp extends StatelessWidget {
               final full = await spotifyApiService.getPlaylist(radio.id);
               return (
                 tracks: full.tracks,
-                context: PlaybackContext.playlist(
-                  full.name.isNotEmpty ? full.name : seed.name,
+                context: PlaybackContext.radio(
+                  seed.name,
                   uri: full.uri.isNotEmpty
                       ? full.uri
                       : 'spotify:playlist:${radio.id}',
@@ -310,30 +320,100 @@ class FlutifyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (ctx) {
             final preferences = ctx.read<PreferencesProvider>();
+            final playback = ctx.read<PlaybackProvider>();
+            amllLyrics?.mirrorUrlProvider = () =>
+                preferences.prefs.amllMirrorUrl;
+            final smartCache = smartLyricsCache;
             final spotify = SpotifyProvider(
               spotifyApiService,
               storageService.library,
+              smartLyricsCache: smartCache,
+              lyricsCacheTtlDays: () => preferences.prefs.lyricsCacheTtlDays,
+              lyricsPreliminaryGrace: const Duration(milliseconds: 1500),
               lyrics: LyricsResolver(
                 spotifyApiService.getLyrics,
+                amllTtml: amllLyrics,
                 fallback: lyricsFallback,
+                richLyricsEnabled: () => preferences.prefs.richLyricsEnabled,
                 fallbackEnabled: () => preferences.prefs.lyricsFallback,
+                preferRichLyrics: () =>
+                    preferences.prefs.richLyricsEnabled &&
+                    preferences.prefs.lyricsPreferRich,
                 translation: lyricsTranslation,
                 qqTranslation: qqLyricsTranslation,
                 translationEnabled: () => preferences.prefs.lyricsBilingual,
+                pronunciationEnabled: () =>
+                    preferences.prefs.richLyricsEnabled &&
+                    preferences.prefs.lyricsAutoPronunciation,
                 sourceOrder: () => preferences.prefs.lyricsSourceOrder,
               ),
             );
+            if (smartCache != null) {
+              DesktopWindow.addBeforeCloseHook(smartCache.flush);
+              audioCacheLocation?.addListener(
+                () => unawaited(smartCache.initialize(forceReload: true)),
+              );
+              String? lastPlayedLocalId;
+              void recordLocalPlayback() {
+                final track = playback.currentTrack;
+                if (!playback.isPlaying || track == null || track.id.isEmpty) {
+                  if (!playback.isPlaying) lastPlayedLocalId = null;
+                  return;
+                }
+                if (track.id == lastPlayedLocalId) return;
+                lastPlayedLocalId = track.id;
+                spotify.recordTrackPlayed(track.id);
+              }
+
+              playback.addListener(recordLocalPlayback);
+              recordLocalPlayback();
+            }
+            var richEnabled = preferences.prefs.richLyricsEnabled;
             var bilingual = preferences.prefs.lyricsBilingual;
+            var preferRich = preferences.prefs.lyricsPreferRich;
+            var autoPronunciation = preferences.prefs.lyricsAutoPronunciation;
+            var amllMirror = preferences.prefs.amllMirrorUrl;
+            var fallback = preferences.prefs.lyricsFallback;
             var sourceOrder = preferences.prefs.lyricsSourceOrder;
+            var cacheTtlDays = preferences.prefs.lyricsCacheTtlDays;
             preferences.addListener(() {
-              final enabled = preferences.prefs.lyricsBilingual;
-              final order = preferences.prefs.lyricsSourceOrder;
-              final orderChanged = !listEquals(order, sourceOrder);
-              sourceOrder = order;
-              if (enabled == bilingual && !orderChanged) return;
-              final turnedOn = enabled && !bilingual;
-              bilingual = enabled;
-              if (turnedOn || orderChanged) spotify.invalidateResolvedLyrics();
+              final next = preferences.prefs;
+              final richChanged = next.richLyricsEnabled != richEnabled;
+              final orderChanged = !listEquals(
+                next.lyricsSourceOrder,
+                sourceOrder,
+              );
+              final bilingualTurnedOn = next.lyricsBilingual && !bilingual;
+              final preferRichChanged =
+                  next.richLyricsEnabled && next.lyricsPreferRich != preferRich;
+              final pronTurnedOn =
+                  next.richLyricsEnabled &&
+                  next.lyricsAutoPronunciation &&
+                  !autoPronunciation;
+              final mirrorChanged =
+                  next.richLyricsEnabled && next.amllMirrorUrl != amllMirror;
+              final fallbackChanged = next.lyricsFallback != fallback;
+              final ttlChanged = next.lyricsCacheTtlDays != cacheTtlDays;
+              richEnabled = next.richLyricsEnabled;
+              bilingual = next.lyricsBilingual;
+              preferRich = next.lyricsPreferRich;
+              autoPronunciation = next.lyricsAutoPronunciation;
+              amllMirror = next.amllMirrorUrl;
+              fallback = next.lyricsFallback;
+              sourceOrder = next.lyricsSourceOrder;
+              cacheTtlDays = next.lyricsCacheTtlDays;
+              if (richChanged ||
+                  bilingualTurnedOn ||
+                  preferRichChanged ||
+                  pronTurnedOn ||
+                  mirrorChanged ||
+                  fallbackChanged ||
+                  orderChanged) {
+                spotify.invalidateResolvedLyrics();
+              }
+              if (ttlChanged) {
+                unawaited(spotify.sweepExpiredLyricsCache());
+              }
             });
             return spotify;
           },
@@ -372,11 +452,30 @@ class FlutifyApp extends StatelessWidget {
                   spotifyApiService.supportsConnect &&
                   ctx.read<PreferencesProvider>().prefs.connectEnabled,
               resolveTrack: spotifyApiService.getTrackByUri,
+              resolveContextName: spotifyApiService.getContextName,
             );
             mediaSync?.override = ConnectMediaSource(connect, playback);
             playback.addListener(() {
               if (playback.isPlaying) connect.localPlaybackStarted();
             });
+            if (smartLyricsCache != null) {
+              String? lastRemoteTrackId;
+              connect.addListener(() {
+                final track = connect.displayTrack;
+                if (!connect.hasRemoteSession ||
+                    !connect.player.isAudible ||
+                    track == null ||
+                    track.id.isEmpty) {
+                  if (!connect.hasRemoteSession || !connect.player.isAudible) {
+                    lastRemoteTrackId = null;
+                  }
+                  return;
+                }
+                if (track.id == lastRemoteTrackId) return;
+                lastRemoteTrackId = track.id;
+                ctx.read<SpotifyProvider>().recordTrackPlayed(track.id);
+              });
+            }
             PlaybackReceiverHost? receiverHost;
             playback.remotePlay = (context, tracks, start) async {
               final remote = connect.controlsRemote(
@@ -513,7 +612,7 @@ PlaybackReceiverHost? _startConnectReceiver(
     if (context.uri.isEmpty &&
         clusterContext.isNotEmpty &&
         receiver.hasTrack(current.uri)) {
-      context = PlaybackContext.fromUri(clusterContext);
+      context = connect.playerContext;
     }
     final request = ConnectPlayRequest.from(
       context: context,
@@ -543,12 +642,37 @@ PlaybackReceiverHost? _startConnectReceiver(
   }
 
   host.handOver = handOver;
-  connect.addListener(() {
+  void adoptClusterContext() {
     if (!receiver.isActive || connect.cluster.activeDeviceId != deviceId) return;
     final current = playback.currentTrack;
-    if (current == null || !receiver.hasTrack(current.uri)) return;
-    playback.adoptReceiverContext(connect.player.contextUri);
+    // 集群快照说的必须正是本机在放的这首：切歌时迟到的旧快照（上一首 + 旧上下文）不能盖掉新上下文
+    if (current == null ||
+        !receiver.hasTrack(current.uri) ||
+        connect.player.trackUri != current.uri) {
+      return;
+    }
+    // 队列插播 / 自动续播以集群里这首的来源为准（本机窗口分不出来）
+    playback.adoptReceiverContext(
+      connect.playerContext,
+      fromQueue: connect.player.isFromQueue,
+    );
+  }
+
+  connect.addListener(adoptClusterContext);
+  // 集群推送可能先于本机切到这首到达（当时被上面的条件挡掉）：本机换曲后再对一次
+  String? lastTrackUri;
+  playback.addListener(() {
+    final uri = playback.currentTrack?.uri;
+    if (uri == lastTrackUri) return;
+    lastTrackUri = uri;
+    adoptClusterContext();
   });
+  playback.receiverContext = (trackUri) =>
+      receiver.isActive &&
+          connect.cluster.activeDeviceId == deviceId &&
+          connect.player.trackUri == trackUri
+      ? connect.playerContext
+      : PlaybackContext.none;
   host.onLocalOptions = ({shuffle, repeatContext, repeatTrack}) =>
       connect.setReceiverOptions(
         shuffle: shuffle,

@@ -11,7 +11,7 @@ void main() {
   test('歌单 / 专辑 / 艺人：交给远程展开上下文，从点的那首开始', () {
     for (final uri in ['spotify:playlist:p1', 'spotify:album:a1', 'spotify:artist:r1']) {
       final r = ConnectPlayRequest.from(
-        context: PlaybackContext(type: 'x', name: 'x', uri: uri),
+        context: PlaybackContext.fromUri(uri, name: 'x'),
         tracks: tracks,
         start: tracks[1],
         username: 'me',

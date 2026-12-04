@@ -286,6 +286,12 @@
   "playingFromArtist": "正在播放藝人",
   "playingFromSearch": "正在播放搜尋結果",
   "playingFromLibrary": "正在播放音樂庫",
+  "playingSong": "正在播放歌曲",
+  "playingFromPodcast": "正在播放 Podcast",
+  "playingFromRadio": "正在播放電台",
+  "playingFromQueue": "正在播放佇列",
+  "playingFromFeed": "正在播放探索動態",
+  "playingAutoplay": "為你推薦",
   "nowPlaying": "現正播放",
   "openNowPlaying": "打開正在播放",
   "playerNothingPlayingTitle": "當前沒有播放內容",
@@ -382,6 +388,7 @@
 
   "lyricsFromQqMusic": "歌詞來自 QQ 音樂",
   "lyricsFromNetease": "歌詞來自網易雲音樂",
+  "lyricsFromAmllTtml": "歌詞來自 AMLL TTML",
   "lyricsFromSpotify": "歌詞來自 Spotify",
   "lyricsImmersive": "沉浸式歌詞",
   "lyricsExpand": "放大歌詞",
@@ -587,6 +594,7 @@
   "settingsLyricsFocusPositionSubtitle": "調整目前歌詞在可見歌詞區域中的高度，數值越大越靠下。",
   "lyricsTranslationFromNetease": "譯詞來自網易雲音樂社群",
   "lyricsTranslationFromQqMusic": "譯詞來自 QQ 音樂",
+  "lyricsTranslationFromAmllTtml": "譯詞來自 AMLL TTML",
   "settingsLyricsSize": "歌詞字號",
   "settingsLyricsAlign": "對齊方式",
   "settingsLyricsAlignLeft": "左對齊",
@@ -597,13 +605,15 @@
   "settingsLyricsFallbackSubtitle": "Spotify 沒有逐行同步歌詞時，從 LRCLIB 開放歌詞庫補全，并按原唱語言挑選",
   "settingsLyricsSourceOrder": "歌詞來源優先順序",
   "settingsLyricsSourceOrderSubtitle": "拖曳右側把手調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。",
+  "settingsLyricsSourceAmllTtml": "AMLL TTML",
   "settingsLyricsSourceSpotify": "Spotify",
   "settingsLyricsSourceQqMusic": "QQ 音樂",
   "settingsLyricsSourceNetease": "網易雲音樂",
   "settingsLyricsSourceLrclib": "LRCLIB",
+  "settingsLyricsSourceRoleAmllTtml": "逐字歌詞、譯文與發音",
   "settingsLyricsSourceRoleSpotify": "原文，內建譯文",
   "settingsLyricsSourceRoleLrclib": "原文與譯文",
-  "settingsLyricsSourceRoleCommunity": "原文與中文譯詞",
+  "settingsLyricsSourceRoleCommunity": "逐字歌詞、中文譯詞與發音",
   "settingsLyricsSourceDisabled": "已在「補全歌詞」中關閉",
   "settingsLyricsSourceDrag": "拖曳即可重新排序",
   "settingsTaskbarLyricsSection": "工作列歌詞",
@@ -1519,5 +1529,47 @@
       }
     }
   },
-  "creditsFailed": "無法載入製作人員資訊，請重試"
+  "creditsFailed": "無法載入製作人員資訊，請重試",
+  "lyricsShowTranslation": "譯文",
+  "lyricsShowPronunciation": "發音",
+  "lyricsRichFeatureTitle": "Apple Music 逐句 / 逐字歌詞",
+  "lyricsRichFeatureSubtitle": "按需開啟逐句推進掃光、彈簧上浮、對唱排布、伴唱與多源富歌詞；關閉時使用經典歌詞",
+  "lyricsKaraokeTitle": "逐字卡拉 OK 與富動效",
+  "lyricsKaraokeSubtitle": "開啟逐字羽化掃光、彈簧上浮、對唱左右聲部與伴唱展開動效；關閉後以逐行模式顯示",
+  "lyricsPreferRichTitle": "優先取得逐字富歌詞",
+  "lyricsPreferRichSubtitle": "當首個來源僅傳回一般逐行歌詞時，自動繼續向 AMLL、QQ 音樂、網易雲與 LRCLIB 查詢逐字歌詞並平滑升級",
+  "lyricsAutoPronunciationTitle": "自動顯示發音與羅馬音",
+  "lyricsAutoPronunciationSubtitle": "當歌詞包含羅馬音、拼音等發音軌時預設顯示，並在缺少發音時嘗試從 QQ 音樂或網易雲補齊",
+  "lyricsAmllMirrorTitle": "AMLL TTML 鏡像位址",
+  "lyricsAmllMirrorHint": "預設：第三方鏡像 amll-ttml-db.stevexmh.net，失敗時改用 GitHub",
+  "lyricsAmllMirrorSubtitle": "留空時曲目 ID 會送往第三方鏡像 amll-ttml-db.stevexmh.net（AMLL 作者在儲存庫說明中提供，中國大陸較易連線），失敗時改用 GitHub 原始儲存庫；也可填寫其他鏡像前綴或帶 trackId 佔位符的範本網址",
+  "lyricsAmllMirrorInvalid": "請輸入有效的 http:// 或 https:// 網址，留空可恢復預設來源",
+  "lyricsAmllMirrorReset": "恢復預設",
+  "settingsLyricsCacheTtl": "歌詞智慧快取期限",
+  "settingsLyricsCacheTtlSubtitle": "預設快取每首歌的歌詞，超過設定時間未播放將自動刪除",
+  "settingsLyricsCacheTtlSubtitleWithCount": "預設快取每首歌的歌詞，逾時未播放自動刪除 · 已快取 {count} 首",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days} 天",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "永不",
+  "settingsClearLyricsCacheCount": "已快取 {count} 首歌詞，清除後將重新取得",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

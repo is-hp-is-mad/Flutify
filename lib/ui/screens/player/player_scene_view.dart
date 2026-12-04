@@ -411,22 +411,32 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
         lyrics: _lyrics(),
         translation: widget.controlsOnLeft
             ? const SizedBox.shrink()
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const LyricsTranslationButton(),
-                  // 桌面对话框里额外提供沉浸式全屏歌词入口。
-                  if (widget.immersiveEntry &&
-                      MediaQuery.sizeOf(context).width >= 800) ...[
-                    const SizedBox(width: 8),
-                    GlassIconButton(
-                      icon: Icons.open_in_full_rounded,
-                      size: 36,
-                      tooltip: context.l10n.lyricsImmersive,
-                      onPressed: () => ImmersiveLyricsScreen.open(context),
-                    ),
+            // The scene aligns this box with the card; nudge it by the touch
+            // ring so the *visible* chip edge lines up instead.
+            : Transform.translate(
+                offset: const Offset(
+                  LyricsTranslationButton.playerTapInset,
+                  LyricsTranslationButton.playerTapInset,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const LyricsTranslationButton.player(),
+                    // 桌面对话框里额外提供沉浸式全屏歌词入口。两颗按钮都带 4
+                    // 透明触控边，可见间距仍为 8。
+                    if (widget.immersiveEntry &&
+                        MediaQuery.sizeOf(context).width >= 800) ...[
+                      GlassIconButton(
+                        icon: Icons.open_in_full_rounded,
+                        size: 36,
+                        tapSize:
+                            36 + 2 * LyricsTranslationButton.playerTapInset,
+                        tooltip: context.l10n.lyricsImmersive,
+                        onPressed: () => ImmersiveLyricsScreen.open(context),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
         queue: const QueueList(horizontalPadding: 16),
       ),

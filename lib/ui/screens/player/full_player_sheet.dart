@@ -440,15 +440,17 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
         : context.select<PlaybackProvider, SpotifyTrack?>(
             (p) => p.currentTrack,
           );
-    final deviceName = remote
-        ? context.select<ConnectProvider?, String?>(
-            (c) => c?.activeDevice?.name,
-          )
-        : null;
+    // 遥控时顶栏显示远程设备上的真实来源（歌单 / 专辑 …），设备名已在底部设备按钮上；
+    // 只有远程上下文未知时才退回显示设备名
     final playbackContext = remote
-        ? PlaybackContext(type: 'device', name: deviceName ?? '')
+        ? context.select<ConnectProvider?, PlaybackContext>((c) {
+            final remoteContext = c?.remoteContext ?? PlaybackContext.none;
+            return remoteContext.isNone
+                ? PlaybackContext.device(c?.activeDevice?.name ?? '')
+                : remoteContext;
+          })
         : context.select<PlaybackProvider, PlaybackContext>(
-            (p) => p.playbackContext,
+            (p) => p.displayContext,
           );
     final colorScheme = Theme.of(context).colorScheme;
     final fullscreen = widget.fullscreen;
