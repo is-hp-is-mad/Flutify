@@ -38,6 +38,12 @@ class QqTranslationSource
   final Map<String, ({int? generation, QqMusicLyrics bundle})> _recentBundles =
       {};
 
+  /// 解密 + 解压 + 解析 QRC 结果，按密文载荷（主 QRC / 译文 / 罗马音）缓存：
+  /// 同一首歌的匹配（[_findBundle]）、原文（[findLyrics]）、译文（[find]）与发音
+  /// 各自要用一次，只在 UI isolate 上同步跑一次 FFI。
+  final Map<(String, String, String), rust.RichLyricsDto?> _decodedQrc = {};
+  static const int _maxDecodedQrc = 8;
+
   QqTranslationSource(
     this._client, {
     this.cache,
@@ -60,6 +66,23 @@ class QqTranslationSource
 
   rust.RichLyricsDto? _decodeQrc(QqMusicLyrics bundle) {
     if (!bundle.hasQrc) return null;
+    final key = (bundle.qrcHex, bundle.transHex, bundle.romaHex);
+    if (_decodedQrc.containsKey(key)) {
+      final hit = _decodedQrc.remove(key);
+      _decodedQrc[key] = hit;
+      return hit;
+    }
+    // Rust 尚未就绪时的失败不缓存，就绪后还能解密
+    if (qrcDecoder == null && !RustCore.ready) return null;
+    final decoded = _decodeQrcUncached(bundle);
+    _decodedQrc[key] = decoded;
+    while (_decodedQrc.length > _maxDecodedQrc) {
+      _decodedQrc.remove(_decodedQrc.keys.first);
+    }
+    return decoded;
+  }
+
+  rust.RichLyricsDto? _decodeQrcUncached(QqMusicLyrics bundle) {
     final trans = bundle.transHex.isEmpty ? null : bundle.transHex;
     final roma = bundle.romaHex.isEmpty ? null : bundle.romaHex;
 

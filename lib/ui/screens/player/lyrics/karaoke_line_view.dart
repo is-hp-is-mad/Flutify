@@ -70,6 +70,11 @@ class KaraokeLineView extends StatefulWidget {
     this.onBackgroundReflow,
   });
 
+  /// 测试用：强调字光晕段落累计重排次数（见 `_RenderKaraokeWrap._glowLevels`）。
+  @visibleForTesting
+  static int get debugGlowLayoutCount =>
+      _RenderKaraokeWrap.debugGlowLayoutCount;
+
   @override
   State<KaraokeLineView> createState() => _KaraokeLineViewState();
 }
@@ -383,7 +388,10 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
       _leadHoldUs = 0;
     }
     _syncTicker();
-    _paintEpoch.value++;
+    // 只有带扫光层的行（激活中 / 刚退出激活的收尾）按播放位置作画；其余行的平铺绘制
+    // 与播放位置无关（弹簧动画由自身 ticker 驱动），位置更新时不必重绘，
+    // 否则每次位置回调都会让屏幕上所有可见行重绘一遍。
+    if (_needsSweepLayer) _paintEpoch.value++;
   }
 
   void _onTick(Duration elapsed) {
@@ -1090,6 +1098,10 @@ class _CharGlyph {
   final String ch;
   final TextPainter whitePainter;
   final TextPainter glowPainter;
+
+  /// [glowPainter] 当前排版对应的光晕档位（-1 表示尚未排版）；档位不变时直接复用，
+  /// 不必每帧重新 `layout()`。
+  int glowLevel = -1;
   final double localX;
   final double width;
   final double baselineY;
@@ -1838,6 +1850,15 @@ class _RenderKaraokeWrap extends RenderBox {
     return basePos;
   }
 
+  /// 光晕强度量化档位数：半径 5dp、最大透明度 0.5 时每档约 0.3dp / 0.03，肉眼看不出台阶。
+  static const int _glowLevels = 16;
+
+  /// 测试用：累计的光晕段落重排次数。
+  static int _debugGlowLayouts = 0;
+
+  @visibleForTesting
+  static int get debugGlowLayoutCount => _debugGlowLayouts;
+
   void _paintEmphasisWord(
     Canvas canvas,
     Offset origin,
@@ -1914,20 +1935,28 @@ class _RenderKaraokeWrap extends RenderBox {
         canvas.translate(-pivotX, -pivotY);
       }
       if (glow > 0.01) {
-        final glowPaint = Paint()
-          ..color = Colors.white.withValues(
-            alpha: AppleMusicMotion.emphasisShadowMaxAlpha * glow,
-          )
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            AppleMusicMotion.emphasisShadowRadiusDp * glow,
-          );
-        ch.glowPainter
-          ..text = TextSpan(
-            text: ch.ch,
-            style: _textStyle.copyWith(color: null, foreground: glowPaint),
-          )
-          ..layout();
+        // 光晕的模糊半径与透明度烘焙在段落里，改一次就得重新排版：按档位量化，
+        // 只在档位变化时重排（单个字的强调过程最多重排约 2×档位数次，而不是每帧一次）。
+        final level = math.max(1, (glow * _glowLevels).round());
+        if (ch.glowLevel != level) {
+          final g = level / _glowLevels;
+          final glowPaint = Paint()
+            ..color = Colors.white.withValues(
+              alpha: AppleMusicMotion.emphasisShadowMaxAlpha * g,
+            )
+            ..maskFilter = MaskFilter.blur(
+              BlurStyle.normal,
+              AppleMusicMotion.emphasisShadowRadiusDp * g,
+            );
+          ch.glowPainter
+            ..text = TextSpan(
+              text: ch.ch,
+              style: _textStyle.copyWith(color: null, foreground: glowPaint),
+            )
+            ..layout();
+          ch.glowLevel = level;
+          _debugGlowLayouts++;
+        }
         ch.glowPainter.paint(canvas, Offset(drawX, drawY));
       }
       ch.whitePainter.paint(canvas, Offset(drawX, drawY));
