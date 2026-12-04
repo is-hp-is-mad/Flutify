@@ -231,8 +231,8 @@ class FlutifyApp extends StatelessWidget {
               final full = await spotifyApiService.getPlaylist(radio.id);
               return (
                 tracks: full.tracks,
-                context: PlaybackContext.playlist(
-                  full.name.isNotEmpty ? full.name : seed.name,
+                context: PlaybackContext.radio(
+                  seed.name,
                   uri: full.uri.isNotEmpty
                       ? full.uri
                       : 'spotify:playlist:${radio.id}',
@@ -371,6 +371,7 @@ class FlutifyApp extends StatelessWidget {
                   spotifyApiService.supportsConnect &&
                   ctx.read<PreferencesProvider>().prefs.connectEnabled,
               resolveTrack: spotifyApiService.getTrackByUri,
+              resolveContextName: spotifyApiService.getContextName,
             );
             mediaSync?.override = ConnectMediaSource(connect, playback);
             playback.addListener(() {
@@ -511,7 +512,7 @@ PlaybackReceiverHost? _startConnectReceiver(
     if (context.uri.isEmpty &&
         clusterContext.isNotEmpty &&
         receiver.hasTrack(current.uri)) {
-      context = PlaybackContext.fromUri(clusterContext);
+      context = connect.playerContext;
     }
     final request = ConnectPlayRequest.from(
       context: context,
@@ -545,8 +546,12 @@ PlaybackReceiverHost? _startConnectReceiver(
     if (!receiver.isActive || connect.cluster.activeDeviceId != deviceId) return;
     final current = playback.currentTrack;
     if (current == null || !receiver.hasTrack(current.uri)) return;
-    playback.adoptReceiverContext(connect.player.contextUri);
+    playback.adoptReceiverContext(connect.playerContext);
   });
+  playback.receiverContext = () =>
+      receiver.isActive && connect.cluster.activeDeviceId == deviceId
+      ? connect.playerContext
+      : PlaybackContext.none;
   host.onLocalOptions = ({shuffle, repeatContext, repeatTrack}) =>
       connect.setReceiverOptions(
         shuffle: shuffle,

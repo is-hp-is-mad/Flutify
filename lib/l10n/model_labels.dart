@@ -15,13 +15,19 @@ extension ModelLabels on AppLocalizations {
       };
 
   /// 全屏播放器顶部的播放来源小标题。
-  String playingFrom(PlaybackContext context) => switch (context.type) {
-        'playlist' => playingFromPlaylist,
-        'album' => playingFromAlbum,
-        'artist' => playingFromArtist,
-        'search' => playingFromSearch,
-        'collection' => playingFromLibrary,
-        _ => nowPlaying,
+  String playingFrom(PlaybackContext context) => switch (context.kind) {
+        PlaybackContextKind.playlist => playingFromPlaylist,
+        PlaybackContextKind.album => playingFromAlbum,
+        PlaybackContextKind.artist => playingFromArtist,
+        PlaybackContextKind.search => playingFromSearch,
+        PlaybackContextKind.collection => playingFromLibrary,
+        PlaybackContextKind.track => playingSong,
+        PlaybackContextKind.radio => playingFromRadio,
+        PlaybackContextKind.autoplay => playingAutoplay,
+        PlaybackContextKind.podcast => playingFromPodcast,
+        PlaybackContextKind.feed => playingFromFeed,
+        PlaybackContextKind.queue => playingFromQueue,
+        PlaybackContextKind.device || PlaybackContextKind.none => nowPlaying,
       };
 
   /// 主页顶部筛选标签文案拦截。

@@ -513,6 +513,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playingFromLibrary => '正在播放音乐库';
 
   @override
+  String get playingSong => '正在播放歌曲';
+
+  @override
+  String get playingFromPodcast => '正在播放播客';
+
+  @override
+  String get playingFromRadio => '正在播放电台';
+
+  @override
+  String get playingFromQueue => '正在播放队列';
+
+  @override
+  String get playingFromFeed => '正在播放发现流';
+
+  @override
+  String get playingAutoplay => '为你推荐';
+
+  @override
   String get nowPlaying => '当前播放';
 
   @override
@@ -3201,6 +3219,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get playingFromLibrary => '正在播放音樂庫';
+
+  @override
+  String get playingSong => '正在播放歌曲';
+
+  @override
+  String get playingFromPodcast => '正在播放 Podcast';
+
+  @override
+  String get playingFromRadio => '正在播放電台';
+
+  @override
+  String get playingFromQueue => '正在播放佇列';
+
+  @override
+  String get playingFromFeed => '正在播放探索動態';
+
+  @override
+  String get playingAutoplay => '為你推薦';
 
   @override
   String get nowPlaying => '現正播放';

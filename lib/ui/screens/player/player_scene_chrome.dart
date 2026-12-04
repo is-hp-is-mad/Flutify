@@ -157,6 +157,65 @@ class PlayerSceneExpandScale extends StatelessWidget {
   );
 }
 
+/// 播放页顶栏中间的来源说明：第一行是类型（「正在播放歌单」），第二行是名字。
+///
+/// 与官方客户端一致：名字为空时只留第一行，此时第一行放不下才滚动；
+/// 有名字时两行都只做尾部省略。行数变化时高度平滑过渡（名字常常是异步补上的）。
+class PlayerContextHeader extends StatelessWidget {
+  final PlaybackContext playbackContext;
+
+  const PlayerContextHeader({super.key, required this.playbackContext});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.playingFrom(playbackContext);
+    final name = playbackContext.name.trim();
+    final labelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
+      color: Colors.white.withAlpha(180),
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (name.isEmpty)
+            MarqueeText(
+              text: label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            Text(
+              label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class PlayerSceneTopBar extends StatelessWidget {
   final SpotifyTrack track;
   final PlaybackContext playbackContext;
@@ -183,34 +242,7 @@ class PlayerSceneTopBar extends StatelessWidget {
             // maybePop：交给播放页路由做可中断的收回（落回迷你条后才出栈）
             onPressed: () => Navigator.maybePop(context),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Text(
-                  context.l10n.playingFrom(playbackContext),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: Colors.white.withAlpha(180),
-                  ),
-                ),
-                if (!playbackContext.isNone) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    playbackContext.name,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
-            ),
-          ),
+          Expanded(child: PlayerContextHeader(playbackContext: playbackContext)),
           ?pin,
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(

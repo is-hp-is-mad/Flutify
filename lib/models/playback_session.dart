@@ -77,8 +77,8 @@ class PlaybackSession {
         current: track,
         userQueue: trackList(json['queue']),
         context: ctx is Map
-            ? PlaybackContext(
-                type: ctx['type'] as String? ?? 'none',
+            ? PlaybackContext.fromType(
+                ctx['type'] as String? ?? 'none',
                 name: ctx['name'] as String? ?? '',
                 uri: ctx['uri'] as String? ?? '',
               )

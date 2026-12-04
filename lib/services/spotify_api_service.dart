@@ -594,6 +594,30 @@ class SpotifyApiService {
     }
   }
 
+  /// 播放上下文（歌单 / 专辑 / 艺人 / 播客）的展示名，供播放页顶栏补名字；取不到时返回空串。
+  ///
+  /// 歌单只取概要（不拉曲目），Connect 远程上下文切换时不会为了一个标题下载整张歌单。
+  Future<String> getContextName(String uri) async {
+    if (!isConfigured) return '';
+    final parts = uri.split(':');
+    if (parts.length < 3 || parts.first != 'spotify') return '';
+    final kind = parts[parts.length - 2];
+    final id = parts.last;
+    try {
+      return switch (kind) {
+        'playlist' when _useDesktop =>
+          (await _desktop.playlistSummary(id))?.name ?? '',
+        'playlist' => (await getPlaylist(id)).name,
+        'album' => (await getAlbum(id)).name,
+        'artist' => (await getArtist(id)).name,
+        'show' => (await getPodcastShow(id)).name,
+        _ => '',
+      };
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// 艺人唱片目录；失败时返回空列表。
   Future<List<SpotifyAlbum>> getArtistAlbums(String id) async {
     if (!isConfigured) return const [];

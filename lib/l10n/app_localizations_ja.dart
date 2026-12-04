@@ -504,6 +504,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playingFromLibrary => 'マイライブラリから再生中';
 
   @override
+  String get playingSong => '曲を再生中';
+
+  @override
+  String get playingFromPodcast => 'ポッドキャストから再生中';
+
+  @override
+  String get playingFromRadio => 'ラジオから再生中';
+
+  @override
+  String get playingFromQueue => 'キューから再生中';
+
+  @override
+  String get playingFromFeed => 'ディスカバリーから再生中';
+
+  @override
+  String get playingAutoplay => 'あなたへのおすすめ';
+
+  @override
   String get nowPlaying => '再生中';
 
   @override

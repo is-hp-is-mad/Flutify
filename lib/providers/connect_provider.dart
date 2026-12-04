@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/album.dart';
 import '../models/connect_cluster.dart';
+import '../models/playback_context.dart';
 import '../models/image.dart';
 import '../models/track.dart';
 import '../services/connect/connect_play_request.dart';
@@ -20,6 +21,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   final ConnectService? _service;
   final bool Function() _available;
   final Future<SpotifyTrack?> Function(String uri) _resolveTrack;
+  final Future<String> Function(String uri)? _resolveContextName;
 
   StreamSubscription<ConnectCluster>? _clusterSub;
   StreamSubscription<ConnectStatus>? _statusSub;
@@ -29,6 +31,9 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   /// 远程曲目补全缓存：URI → 曲目（null 表示补全失败，不重复请求）。
   final Map<String, SpotifyTrack?> _tracks = {};
   final Set<String> _resolving = {};
+
+  /// 上下文名补全缓存：服务端没给 `context_description` 时按 URI 取一次（空串表示取不到）。
+  final Map<String, String> _contextNames = {};
 
   /// 拖动音量时的本地值，避免推送回来前滑块跳回旧值。
   double? _pendingVolume;
@@ -40,6 +45,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     this._service, {
     required this._available,
     required this._resolveTrack,
+    this._resolveContextName,
   }) {
     final service = _service;
     if (service == null) return;
@@ -48,6 +54,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     _status = service.status;
     _remoteInControl = hasRemoteSession && player.isAudible;
     _resolveRemoteTrack(_cluster.player.trackUri);
+    _resolveRemoteContextName();
     _updateDisplayTrack();
     _syncPositionTicker();
     _clusterSub = service.clusters.listen(_onCluster);
@@ -268,9 +275,41 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
       _remoteInControl = true;
     if (_pendingVolume != null && _volumeTimer == null) _pendingVolume = null;
     _resolveRemoteTrack(cluster.player.trackUri);
+    _resolveRemoteContextName();
     _updateDisplayTrack();
     _syncPositionTicker();
     _notify();
+  }
+
+  /// 远程设备正在播放的来源（播放页顶栏用）：队列插播的曲目显示「队列」，
+  /// 服务端没给上下文名时用按 URI 补全的名字。
+  PlaybackContext get remoteContext =>
+      player.isFromQueue ? PlaybackContext.queue : playerContext;
+
+  /// 集群播放器所在的上下文（不看队列插播），名字缺失时用补全结果。
+  /// 本机作为 Connect 播放端时也由它给本地播放状态补上下文。
+  PlaybackContext get playerContext {
+    final context = player.sourceContext;
+    if (context.name.isNotEmpty) return context;
+    return context.withName(_contextNames[context.uri] ?? '');
+  }
+
+  void _resolveRemoteContextName() {
+    final resolve = _resolveContextName;
+    final p = player;
+    final uri = p.contextUri;
+    if (resolve == null ||
+        uri.isEmpty ||
+        p.contextDescription.isNotEmpty ||
+        _contextNames.containsKey(uri)) {
+      return;
+    }
+    _contextNames[uri] = '';
+    resolve(uri).then((name) {
+      if (_disposed || name.isEmpty) return;
+      _contextNames[uri] = name;
+      if (player.contextUri == uri) _notify();
+    }, onError: (_) {});
   }
 
   void _resolveRemoteTrack(String uri) {

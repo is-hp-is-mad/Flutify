@@ -89,6 +89,10 @@ class PlaybackProvider extends ChangeNotifier
   /// 回绕会跳回窗口开头，而不是歌单开头。
   List<SpotifyTrack> Function()? receiverWindow;
 
+  /// 作为 Connect 播放端时，服务端播放器所在的上下文（含 `context_description` 或补全的名字）。
+  /// 服务端窗口与本机列表对不上、本机不知道放的是哪个列表时，用它代替「无上下文」。
+  PlaybackContext Function()? receiverContext;
+
   /// 本机修改随机 / 循环时与服务端同步的钩子：等服务端确认后再在前端应用，彻底消除抖动。
   Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})?
   syncOptionsBeforeApply;
@@ -262,22 +266,44 @@ class PlaybackProvider extends ChangeNotifier
   Stream<PlaybackError> get playbackErrors => _errorController.stream;
   PlaybackContext get playbackContext => _context;
 
+  /// 播放页顶栏展示的来源：当前曲目来自「添加到队列」时为 [PlaybackContext.queue]，
+  /// 队列放完回到上下文后自动恢复为 [playbackContext]。
+  PlaybackContext get displayContext =>
+      _playingFromQueue ? PlaybackContext.queue : _context;
+
+  /// 当前曲目是从用户队列里取出来播放的。
+  bool _playingFromQueue = false;
+
   /// 作为 Connect 播放端时记下服务端的上下文（歌单 / 专辑 / 艺人 / 已点赞的歌曲）。
   ///
   /// 本机队列只是服务端窗口，自己并不知道放的是哪个歌单；不记下来的话，会话保存后
   /// 下次启动交回 Connect 时只能把这十几首当临时列表发出，从此一直在这几首里循环。
-  void adoptReceiverContext(String uri) {
-    const prefixes = ['spotify:playlist:', 'spotify:album:', 'spotify:artist:'];
-    final known = prefixes.any(uri.startsWith) || uri.endsWith(':collection');
-    if (!known || uri == _context.uri) return;
-    debugPrint('[playback] 记下 Connect 上下文 $uri');
-    // 换了上下文时旧名字不再适用；本机原本没有 URI 时名字仍是这份列表的
-    _context = PlaybackContext.fromUri(
-      uri,
-      name: _context.uri.isEmpty ? _context.name : '',
-    );
+  /// 同一个上下文的名字晚到（服务端 `context_description` / 按 URI 补全）时只补名字。
+  void adoptReceiverContext(PlaybackContext context) {
+    final uri = context.uri;
+    if (!_isReceiverContext(uri)) return;
+    if (uri == _context.uri) {
+      if (context.name.isEmpty || context.name == _context.name) return;
+      _context = _context.withName(context.name);
+    } else {
+      debugPrint('[playback] 记下 Connect 上下文 $uri');
+      // 本机原本没有 URI 时名字仍是这份列表的
+      _context = PlaybackContext(
+        kind: context.isNone ? PlaybackContext.kindOfUri(uri) : context.kind,
+        name: context.name.isNotEmpty
+            ? context.name
+            : (_context.uri.isEmpty ? _context.name : ''),
+        uri: uri,
+      );
+    }
     _scheduleSave();
     notifyListeners();
+  }
+
+  /// 远程设备能直接展开、交接回 Connect 时可以按 URI 下发的上下文。
+  static bool _isReceiverContext(String uri) {
+    const prefixes = ['spotify:playlist:', 'spotify:album:', 'spotify:artist:'];
+    return prefixes.any(uri.startsWith) || uri.endsWith(':collection');
   }
   bool get isPlaying => _isPlaying;
 
@@ -678,8 +704,10 @@ class PlaybackProvider extends ChangeNotifier
     bool isRetry = false,
     Duration? startAt,
     bool deferLoad = false,
+    bool fromQueue = false,
   }) async {
     final intent = ++_playIntent;
+    if (!isRetry) _playingFromQueue = fromQueue;
     _isStartingPlayback = !deferLoad;
     if (deferLoad) _isPlaying = false;
     _retry.onStartTrack(isRetry: isRetry);
@@ -1303,9 +1331,14 @@ class PlaybackProvider extends ChangeNotifier
         '${index < 0 ? '（列表中找不到当前曲目）' : ''}',
       );
     }
+    final fallback = receiverContext?.call() ?? PlaybackContext.none;
     return (
       tracks: List.of(window),
-      context: matchesSeed ? seed.context : PlaybackContext.none,
+      context: matchesSeed
+          ? seed.context
+          : (_isReceiverContext(fallback.uri)
+                ? fallback
+                : PlaybackContext.none),
       index: 0,
     );
   }
@@ -1427,7 +1460,11 @@ class PlaybackProvider extends ChangeNotifier
   /// 坏掉的曲目也会被反复重试。
   Future<void> nextTrack({bool isAutoSkip = false}) async {
     if (_userQueue.isNotEmpty) {
-      await _startTrack(_userQueue.removeAt(0).track, isRetry: isAutoSkip);
+      await _startTrack(
+        _userQueue.removeAt(0).track,
+        isRetry: isAutoSkip,
+        fromQueue: true,
+      );
       return;
     }
 
@@ -1483,10 +1520,11 @@ class PlaybackProvider extends ChangeNotifier
         if (t.id != seed.id) t,
     ];
     if (tracks.isEmpty) return false;
+    // 顶栏只写「为你推荐」；电台歌单 URI 仍用于交给 Connect
     await playTrack(
       tracks.first,
       contextQueue: tracks,
-      context: result!.context,
+      context: PlaybackContext.autoplay(uri: result!.context.uri),
     );
     return true;
   }
@@ -1669,6 +1707,7 @@ class PlaybackProvider extends ChangeNotifier
     _isStartingPlayback = false;
     _loadedTrackId = null;
     _currentTrack = null;
+    _playingFromQueue = false;
     _releaseCurrentAudio();
     _nextCycleOrder = null;
     _context = PlaybackContext.none;
@@ -1798,7 +1837,7 @@ class PlaybackProvider extends ChangeNotifier
   Future<void> playFromUserQueue(int index) async {
     if (index < 0 || index >= _userQueue.length) return;
     _userQueue.removeRange(0, index);
-    await _startTrack(_userQueue.removeAt(0).track);
+    await _startTrack(_userQueue.removeAt(0).track, fromQueue: true);
   }
 
   /// 点击 "Next from" 中的曲目：直接跳到该位置。

@@ -229,7 +229,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     context.read<PlaybackProvider?>()?.playTrack(
       track,
       contextQueue: queue,
-      context: PlaybackContext.none,
+      context: const PlaybackContext.feed(),
     );
   }
 

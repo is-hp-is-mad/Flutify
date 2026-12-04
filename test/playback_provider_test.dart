@@ -245,14 +245,62 @@ void main() {
   test('receiver context is remembered, unknown URIs are ignored', () async {
     await playback.playLocal(a, contextQueue: [a, b]);
     expect(playback.playbackContext.uri, isEmpty);
-    playback.adoptReceiverContext('spotify:internal:temp');
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:internal:temp'),
+    );
     expect(playback.playbackContext.uri, isEmpty);
-    playback.adoptReceiverContext('spotify:user:me:collection');
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:user:me:collection'),
+    );
     expect(playback.playbackContext.uri, 'spotify:user:me:collection');
     expect(playback.playbackContext.type, 'collection');
-    playback.adoptReceiverContext('spotify:album:z');
+    playback.adoptReceiverContext(PlaybackContext.fromUri('spotify:album:z'));
     expect(playback.playbackContext.type, 'album');
     expect(playback.playbackContext.name, isEmpty);
+  });
+
+  test('receiver context name arriving later fills in without switching context', () async {
+    await playback.playLocal(a, contextQueue: [a, b]);
+    playback.adoptReceiverContext(PlaybackContext.fromUri('spotify:album:z'));
+    var notified = 0;
+    playback.addListener(() => notified++);
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
+    );
+    expect(playback.playbackContext.name, 'Album Z');
+    expect(notified, 1);
+    // 同名再来一次不通知
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
+    );
+    expect(notified, 1);
+    // 换上下文时直接带上新名字
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:p', name: 'List P'),
+    );
+    expect(playback.playbackContext.type, 'playlist');
+    expect(playback.playbackContext.name, 'List P');
+  });
+
+  test('display context shows the queue while a queued track plays', () async {
+    await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+    playback.addToQueue(x);
+    expect(playback.displayContext, ctx);
+
+    await playback.nextTrack();
+    expect(playback.currentTrack?.id, x.id);
+    expect(playback.displayContext.kind, PlaybackContextKind.queue);
+    expect(playback.playbackContext, ctx, reason: 'the real context is kept');
+
+    await playback.nextTrack();
+    expect(playback.currentTrack?.id, b.id);
+    expect(playback.displayContext, ctx);
+
+    playback.addToQueue(x);
+    await playback.playFromUserQueue(0);
+    expect(playback.displayContext.kind, PlaybackContextKind.queue);
+    await playback.playFromUpNext(0);
+    expect(playback.displayContext, ctx);
   });
 
   test('without a receiver window the queue end still wraps', () async {
@@ -357,6 +405,17 @@ void main() {
       expect(seeds, [c.id]);
       expect(playback.currentTrack?.id, x.id);
       expect(playback.upNext.map((e) => e.track.id), [a.id]);
+    });
+
+    test('续播后顶栏只写「为你推荐」，电台歌单仍用于播放', () async {
+      await playback.playTrack(c, contextQueue: [a, b, c], context: ctx);
+
+      await playback.nextTrack();
+
+      final now = playback.playbackContext;
+      expect(now.kind, PlaybackContextKind.autoplay);
+      expect(now.name, isEmpty);
+      expect(now.uri, radio.uri);
     });
 
     test('关闭后停在最后一首，且设置持久化', () async {

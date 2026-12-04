@@ -10,6 +10,7 @@ import '../../providers/appearance_provider.dart';
 import '../../models/album.dart';
 import '../../models/app_preferences.dart';
 import '../../models/artist.dart';
+import '../../models/playback_context.dart';
 import '../../models/playlist.dart';
 import '../../models/share_target.dart';
 import '../../models/track.dart';
@@ -241,7 +242,10 @@ class _MainShellState extends State<MainShell> {
             .firstOrNull;
         track ??= await spotify.resolveTrackByUri(link.uri);
         if (!mounted || track == null) return;
-        await playback.playTrack(track);
+        await playback.playTrack(
+          track,
+          context: PlaybackContext.track(track.name, uri: track.uri),
+        );
       case ShareKind.album:
         AppRoutes.openAlbum(context, SpotifyAlbum(id: link.id, name: ''));
       case ShareKind.playlist:
