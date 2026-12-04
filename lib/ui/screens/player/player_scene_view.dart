@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
@@ -153,11 +154,35 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     super.dispose();
   }
 
+  Object? _lyricsInputs;
+  Widget? _lyricsView;
+
+  /// 同一首歌、同一组参数时复用同一个歌词组件实例：固定按钮、切视图等让本组件重建时，
+  /// Flutter 见到同一实例就跳过整首歌词的重建。
+  Widget _lyrics() {
+    final inputs = (widget.track, widget.remote, widget.lyricsLineCursor);
+    if (_lyricsView != null && _lyricsInputs == inputs) return _lyricsView!;
+    _lyricsInputs = inputs;
+    return _lyricsView = LyricsKeepAwake(
+      child: LyricsView(
+        appleMusicStyle: true,
+        key: ValueKey((widget.track.id, widget.remote)),
+        track: widget.track,
+        remote: widget.remote,
+        bottomInset: 24,
+        lineCursor: widget.lyricsLineCursor ?? SystemMouseCursors.click,
+      ),
+    );
+  }
+
   Widget _scaled(Widget child, {double gain = 0.14}) =>
       PlayerSceneExpandScale(scale: _expandN, gain: gain, child: child);
 
-  void _toggle(PlayerView view) =>
-      setState(() => _view = _view == view ? PlayerView.artwork : view);
+  void _toggle(PlayerView view) {
+    final next = _view == view ? PlayerView.artwork : view;
+    FrameStats.watch('播放页切到 ${next.name}');
+    setState(() => _view = next);
+  }
 
   Future<void> _showDestinations(BuildContext context) async {
     if (_destinationsOpen) return;
@@ -383,16 +408,7 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
             },
           ),
         ),
-        lyrics: LyricsKeepAwake(
-          child: LyricsView(
-            appleMusicStyle: true,
-            key: ValueKey((track.id, remote)),
-            track: track,
-            remote: remote,
-            bottomInset: 24,
-            lineCursor: widget.lyricsLineCursor ?? SystemMouseCursors.click,
-          ),
-        ),
+        lyrics: _lyrics(),
         translation: widget.controlsOnLeft
             ? const SizedBox.shrink()
             // The scene aligns this box with the card; nudge it by the touch

@@ -26,6 +26,7 @@ import '../detail/album_detail_screen.dart';
 import 'watch_feed_shortcuts.dart';
 import 'widgets/feed_animations.dart';
 import 'widgets/feed_item_card.dart';
+import '../../../core/theme/hyper_back_chevron.dart';
 
 /// 官方竖滑发现流（对齐 Spotify 的 watch feed / discovery feed）。
 ///
@@ -375,10 +376,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                         tooltip: MaterialLocalizations.of(
                           context,
                         ).backButtonTooltip,
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                        ),
+                        icon: const HyperBackChevron(color: Colors.white),
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                       Expanded(

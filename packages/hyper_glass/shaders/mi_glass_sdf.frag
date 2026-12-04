@@ -430,9 +430,14 @@ void main()
     }
     highp vec4 _fl_s = vec4(f16vec4(_3287.xy, float16_t((_3249 < _797) ? _797 : _3249), _753));
     {
-        highp vec2 _fl_t = clamp(_fl_s.zw / (2.0 * _fl_sdf_range) + 0.5, 0.0, 1.0);
-        highp vec2 _fl_hi = floor(_fl_t * 255.0) / 255.0;
-        highp vec2 _fl_lo = fract(_fl_t * 255.0);
+        // Two bytes per distance (Flutify). Each byte is written a quarter step above its value: converting to an
+        // 8-bit channel rounds on some GPUs and truncates on others, and k / 255 * 255 can land just under k, so an
+        // exact value sometimes came back one less. A high byte one off moves the distance by half a pixel, which
+        // showed on Adreno as speckle along the rim of small round chips (the lyrics translate button).
+        highp vec2 _fl_t = clamp(_fl_s.zw / (2.0 * _fl_sdf_range) + 0.5, 0.0, 1.0) * 255.0;
+        highp vec2 _fl_k = min(floor(_fl_t), 254.0);
+        highp vec2 _fl_hi = (_fl_k + 0.25) / 255.0;
+        highp vec2 _fl_lo = (floor((_fl_t - _fl_k) * 255.0) + 0.25) / 255.0;
         outColor = _fl_sdf_pass < 0.5 ? vec4(clamp(_fl_s.xy * 0.5 + 0.5, 0.0, 1.0), _fl_hi.y, 1.0)
                                       : vec4(_fl_hi.x, _fl_lo.x, _fl_lo.y, 1.0);
     }

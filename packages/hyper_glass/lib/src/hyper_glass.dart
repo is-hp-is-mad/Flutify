@@ -11,7 +11,6 @@ import 'package:flutter/widgets.dart';
 import 'blend_material.dart';
 import 'glass_filter.dart';
 import 'hyper_glass_renderer.dart';
-import 'native_rom.dart';
 import 'view_shadow.dart';
 
 /// Caps Skia's GPU resource cache (Skia backend only, e.g. Windows / Linux today; a no-op on Impeller).
@@ -35,7 +34,10 @@ class HyperGlassScene extends StatefulWidget {
     required this.background,
     required this.child,
     this.animate = true,
+    this.paused = false,
     this.captureScale = 1,
+    this.minCaptureInterval = Duration.zero,
+    this.smoothBackground = false,
   });
 
   final Widget background;
@@ -44,12 +46,50 @@ class HyperGlassScene extends StatefulWidget {
   /// Re-snapshot every frame (animated backgrounds). When false, only on rebuild/resize.
   final bool animate;
 
+  /// Freeze the backdrop (Flutify): while true the scene captures the whole background once and then stops
+  /// re-capturing, even on rebuild, so every glass surface keeps refracting that one capture.
+  ///
+  /// For short transitions that move or resize glass every frame (the player switching to lyrics, a popup
+  /// over the scene): re-capturing and re-deriving every filter's textures each frame is what drops frames on
+  /// Impeller, and the background barely changes in a few hundred milliseconds. The full-size capture covers
+  /// wherever the surfaces move meanwhile. Capturing resumes as soon as it turns false.
+  final bool paused;
+
   /// Backdrop capture resolution relative to physical pixels for glass surfaces (Flutify).
   ///
   /// For a background without fine detail (e.g. an already heavily blurred one) a fraction such as 0.25
   /// captures 1/16 of the pixels per frame for the same look. Only filters drawn on the Skia fused glass
   /// path can honour it; anything else captures at full resolution.
   final double captureScale;
+
+  /// Shortest time between two backdrop captures while [animate] (Flutify).
+  ///
+  /// Every capture throws away and re-derives each glass filter's textures; on Impeller that is a chain of
+  /// full-resolution offscreen passes per filter, at the display's refresh rate (up to 120 Hz). A background
+  /// that itself only changes at, say, 24 fps gains nothing from that. With a non-zero interval the scene
+  /// captures at most that often and no longer drives a frame every vsync with its own ticker; a change to
+  /// [paused] and the first capture still happen at once.
+  final Duration minCaptureInterval;
+
+  /// The background has no detail (a heavily blurred cover, say), so glass rendered a few frames ago looks the
+  /// same drawn a little further along (Flutify).
+  ///
+  /// On Impeller every new position or size of a surface is one more offscreen pass; a page transition that moves
+  /// or fades in the content above the scene re-rendered every surface every frame. With this set, a surface that
+  /// only moved, or changed size by a few percent, keeps drawing its last pass for up to 50 ms, as when the scene
+  /// is frozen; a new capture, or any other change to what it is drawn from, still renders it again at once.
+  final bool smoothBackground;
+
+  /// How long the next capture has to wait for [minCaptureInterval].
+  @visibleForTesting
+  static Duration captureDelay({
+    required Duration interval,
+    required Duration? sinceLastCapture,
+    required bool paused,
+  }) {
+    if (paused || sinceLastCapture == null || sinceLastCapture >= interval) return Duration.zero;
+    return interval - sinceLastCapture;
+  }
 
   /// Whether [context] is inside a [HyperGlassScene] (where [HyperGlass] / [HyperBlendBlur] can be used).
   static bool isIn(BuildContext context) => context.getInheritedWidgetOfExactType<_SceneScope>() != null;
@@ -93,8 +133,23 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       _scheduleSnapshot();
     }
     _ticker = createTicker((_) => _scheduleSnapshot());
-    if (widget.animate) _ticker!.start();
+    if (_ticking && _everyFrame) _ticker!.start();
   }
+
+  bool get _ticking => widget.animate && !widget.paused;
+
+  /// Whether a surface that only moved may keep drawing its last pass for a few frames (see [_RenderGlass.paint]).
+  bool get _reusesMoved => _frozen || widget.smoothBackground;
+
+  /// Whether captures follow every frame (the ticker) rather than [HyperGlassScene.minCaptureInterval].
+  bool get _everyFrame => widget.minCaptureInterval <= Duration.zero;
+
+  /// Time since the last capture started; null before the first.
+  Stopwatch? _sinceCapture;
+  Timer? _throttle;
+
+  /// While [HyperGlassScene.paused]: whether the one full-size capture has landed.
+  bool _frozen = false;
 
   bool _shown = true;
   double _viewDpr = 1;
@@ -111,6 +166,13 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (shown) {
       _scheduleSnapshot();
     } else {
+      // Hidden (Flutify): with [HyperGlassScene.minCaptureInterval] captures run off a timer, not the ticker, so
+      // TickerMode would not stop them; a covered settings page kept capturing and asking for frames every 42 ms.
+      // Nothing captures while hidden; whatever was asked for is taken once it is shown again.
+      _throttle?.cancel();
+      _throttle = null;
+      _onScreenCheck?.cancel();
+      _onScreenCheck = null;
       _clearRefract();
     }
   }
@@ -118,8 +180,17 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void didUpdateWidget(HyperGlassScene old) {
     super.didUpdateWidget(old);
-    if (widget.animate && !_ticker!.isActive) _ticker!.start();
-    if (!widget.animate && _ticker!.isActive) _ticker!.stop();
+    if (_ticking && _everyFrame && !_ticker!.isActive) _ticker!.start();
+    if (!(_ticking && _everyFrame) && _ticker!.isActive) _ticker!.stop();
+    if (!widget.paused) _frozen = false;
+    // Turning [animate] off (Flutify) only stops capturing: the current capture still covers every surface
+    // where it stands, so a popup opening over the scene costs no capture and no texture rebuild.
+    if (old.animate && !widget.animate && old.paused == widget.paused) {
+      _throttle?.cancel();
+      _throttle = null;
+      _stopGen++; // and a capture already on its way is not swapped in either
+      return;
+    }
     _scheduleSnapshot();
   }
 
@@ -148,14 +219,36 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
 
   bool _pending = false;
   bool _inFlight = false;
+  int _stopGen = 0;
   bool _dirty = false;
 
   void _scheduleSnapshot() {
+    if (widget.paused && _frozen) return;
     _dirty = true;
+    if (!_shown) return; // taken when shown again, see [didChangeDependencies]
     if (_pending) return;
+    if (_throttle != null) {
+      if (!widget.paused) return;
+      _throttle!.cancel(); // pausing captures the whole background at once
+      _throttle = null;
+    }
+    final wait = HyperGlassScene.captureDelay(
+      interval: widget.minCaptureInterval,
+      sinceLastCapture: _backdrop == null ? null : _sinceCapture?.elapsed,
+      paused: widget.paused,
+    );
+    if (wait > Duration.zero) {
+      _throttle = Timer(wait, () {
+        _throttle = null;
+        if (mounted) _scheduleSnapshot();
+      });
+      return;
+    }
     _pending = true;
+    final gen = _stopGen;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pending = false;
+      if (gen != _stopGen) return;
       if (!_capturedInPaint || _dirty) _snapshot();
     });
     SchedulerBinding.instance.ensureVisualUpdate();
@@ -166,18 +259,32 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   bool get _frostedOnly => _surfaces.every((g) => g.material is BlendMaterial && !g.gradientBlur);
 
   double get _captureScale {
-    if (_frostedOnly) return _blendCaptureScale;
+    if (_frostedOnly) return math.min(_blendCaptureScale, widget.captureScale);
     final r = _renderer;
-    if (r == null || ui.ImageFilter.isShaderFilterSupported) return 1;
+    if (r == null) return 1;
+    // Impeller (Flutify): the refract chain runs at the capture's resolution (see [refractFor]), so a scene that asks
+    // for a lower one gets it here too. At full resolution every capture was five or more screen-sized passes per
+    // filter, 120 times a second, which no phone GPU keeps up with.
+    // Refracting glass reads its capture nearly unblurred along the rim; below half resolution each texel covers
+    // four or more screen pixels there and the rim of a small chip turns blocky and noisy (Flutify).
+    final scale = math.max(widget.captureScale, _minGlassCaptureScale);
+    if (ui.ImageFilter.isShaderFilterSupported) return scale;
     final fused = _surfaces.every((g) {
       final m = g.material;
       return m is! GlassFilter || r.canFuse(m);
     });
-    return fused ? widget.captureScale : 1;
+    return fused ? scale : 1;
   }
+
+  static const _minGlassCaptureScale = 0.5;
 
   /// Only the area under glass surfaces (plus room for refraction / reflection offsets) is captured and processed.
   Rect? _captureRegion(RenderRepaintBoundary ro) {
+    if (widget.paused) {
+      // frozen capture: the whole background, since surfaces may move anywhere before capturing resumes
+      if (!_surfaces.any((g) => g.attached && g.hasSize)) return null;
+      return Offset.zero & Size(ro.size.width.floorToDouble(), ro.size.height.floorToDouble());
+    }
     Rect? region;
     for (final g in _surfaces) {
       if (!g.attached || !g.hasSize) continue;
@@ -214,6 +321,9 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       return;
     }
     _backdrop = layer.toImageSync(region, pixelRatio: _viewDpr * scale);
+    HyperGlassRenderer.debugCaptureCount++;
+    HyperGlassRenderer.debugPassPixels += (region.width * _viewDpr * scale).round() * (region.height * _viewDpr * scale).round();
+    _sinceCapture = Stopwatch()..start();
     _region = region;
     _dpr = _viewDpr;
     _scale = scale;
@@ -230,6 +340,11 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     // render targets, so without this a GPU that falls behind queues new texture chains every frame
     // and memory grows by gigabytes. When the GPU is slow the glass simply refreshes less often.
     if (_inFlight || !mounted || _renderer == null) return;
+    if (!_shown) {
+      _dirty = true;
+      _releaseFirstFrame();
+      return;
+    }
     final ro = _boundary.currentContext?.findRenderObject();
     if (ro is! RenderRepaintBoundary || !ro.hasSize || ro.size.isEmpty) return;
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -248,17 +363,31 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
       _releaseFirstFrame(); // an offstage page captures in its first paint
       return;
     }
+    if (!layer.attached) {
+      // Not on screen though its tickers run (Flutify): a page an IndexedStack hides, or one drawn from a snapshot
+      // (a page frozen under a popup, a route transition). Capturing it would only re-read the last frame it showed.
+      _dirty = true;
+      _releaseFirstFrame();
+      _waitOnScreen();
+      return;
+    }
     _dirty = false;
     _inFlight = true;
+    _sinceCapture = Stopwatch()..start();
+    HyperGlassRenderer.debugCaptureCount++;
+    HyperGlassRenderer.debugPassPixels += (snapped.width * dpr * scale).round() * (snapped.height * dpr * scale).round();
+    final full = widget.paused;
+    final gen = _stopGen;
     layer
         .toImage(snapped, pixelRatio: dpr * scale)
         .then(
           (img) {
             _inFlight = false;
-            if (!mounted) {
+            if (!mounted || gen != _stopGen) {
               img.dispose();
               return;
             }
+            if (full && widget.paused) _frozen = true;
             _backdrop?.dispose();
             _backdrop = img;
             _region = snapped;
@@ -267,7 +396,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
             _clearRefract();
             _frame.value++; // surfaces repaint with the new backdrop
             _releaseFirstFrame();
-            if (widget.animate || _dirty) _scheduleSnapshot();
+            if (_ticking || _dirty) _scheduleSnapshot();
           },
           onError: (Object _) {
             _inFlight = false;
@@ -275,6 +404,24 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
           },
         );
   }
+
+  /// Polls, without asking for frames, until the background is on screen again, then captures what was asked for
+  /// meanwhile (Flutify). A page hidden by TickerMode instead resumes from [didChangeDependencies].
+  Timer? _onScreenCheck;
+
+  void _waitOnScreen() {
+    if (_onScreenCheck != null) return;
+    _onScreenCheck = Timer.periodic(_onScreenPoll, (t) {
+      // ignore: invalid_use_of_protected_member
+      final layer = (_boundary.currentContext?.findRenderObject() as RenderRepaintBoundary?)?.layer;
+      if (mounted && _shown && !(layer?.attached ?? false)) return;
+      t.cancel();
+      _onScreenCheck = null;
+      if (mounted && _shown) _scheduleSnapshot();
+    });
+  }
+
+  static const _onScreenPoll = Duration(milliseconds: 100);
 
   void _clearRefract() {
     _refract.values.forEach(_dropRefract);
@@ -298,24 +445,30 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   /// The pre-tinted refract texture for [g], computed once per snapshot and shared by all cards.
   ///
   /// Only the area of the surfaces using [g] is processed, plus the margin they may sample: a screen-sized texture
-  /// per filter is what made a page of many materials hold half a gigabyte. [surface] is the caller's rect in
-  /// backdrop pixels.
-  _Refract? refractFor(GlassFilter g, Rect surface) {
+  /// per filter is what made a page of many materials hold half a gigabyte. [physical] is the caller's rect in
+  /// physical pixels from the captured region's top-left; the texture and its crop are in backdrop pixels, which
+  /// are [_scale] physical pixels each (Flutify), and its blurs are scaled to match.
+  _Refract? refractFor(GlassFilter g, Rect physical) {
     final b = _backdrop, r = _renderer;
     final boundary = _boundary.currentContext?.findRenderObject();
     if (b == null || r == null || boundary is! RenderBox) return null;
+    final s = _scale;
+    final surface = Rect.fromLTRB(physical.left * s, physical.top * s, physical.right * s, physical.bottom * s);
     final known = _refract[g];
     if (known != null) {
       if (known.crop.expandToInclude(surface) == known.crop) return known;
       _dropRefract(known); // a surface moved out of it without a new capture
     }
     var area = surface;
-    for (final s in _surfaces) {
-      if (!identical(s.material, g) || !s.attached || !s.hasSize) continue;
-      area = area.expandToInclude(((s.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr) & (s.size * _dpr));
+    for (final o in _surfaces) {
+      if (!identical(o.material, g) || !o.attached || !o.hasSize) continue;
+      area = area.expandToInclude(((o.localToGlobal(Offset.zero, ancestor: boundary) - _region.topLeft) * _dpr * s) & (o.size * _dpr * s));
     }
     final image = Offset.zero & Size(b.width.toDouble(), b.height.toDouble());
-    final near = area.inflate(_margin * _dpr).intersect(image);
+    // Frozen (Flutify): surfaces move every frame of the transition, and a crop that only covers where they are
+    // now is outgrown and rebuilt (the whole refract chain) frame after frame. One texture over the whole frozen
+    // capture serves the transition; capturing again afterwards clears it.
+    final near = _frozen ? image : area.inflate(_margin * _dpr * s).intersect(image);
     final crop = Rect.fromLTRB(
       near.left.floorToDouble(),
       near.top.floorToDouble(),
@@ -325,9 +478,12 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     final rec = ui.PictureRecorder();
     Canvas(rec).drawImageRect(b, crop, Offset.zero & crop.size, Paint()..blendMode = BlendMode.src);
     final pic = rec.endRecording();
+    HyperGlassRenderer.debugPassCount++;
+    HyperGlassRenderer.debugPassPixels += crop.width.toInt() * crop.height.toInt();
     final cut = pic.toImageSync(crop.width.toInt(), crop.height.toInt());
     pic.dispose();
-    final tex = r.refractTexture(cut, g.blurScaled(_dpr / 3));
+    final k = g.blurScaled(_dpr / 3);
+    final tex = r.refractTexture(cut, s == 1 ? k : k.copyWith(baseBlur: k.baseBlur * s, refractBlur: k.refractBlur * s));
     HyperGlassRenderer.deferDispose(image: cut); // still alive in the pictures that read it
     return _refract[g] = (tex: tex, crop: crop);
   }
@@ -340,6 +496,8 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   @override
   void dispose() {
     _releaseFirstFrame();
+    _throttle?.cancel();
+    _onScreenCheck?.cancel();
     _ticker?.dispose();
     _clearRefract();
     _backdrop?.dispose();
@@ -426,39 +584,25 @@ class HyperGlass extends StatelessWidget {
     final scene = _SceneScope.of(context);
     // passthrough: the child gets this widget's own constraints (a fixed-size button stays centred,
     // a filling bar keeps filling, a shrink-wrapped menu stays shrink-wrapped).
-    return ListenableBuilder(
-      listenable: hyperRenderController,
-      builder: (context, _) {
-        final useAndroidNative = defaultTargetPlatform == TargetPlatform.android &&
-            hyperRenderController.mode != HyperRenderMode.flutterPort;
-        return Stack(
-          fit: StackFit.passthrough,
-          children: [
-            Positioned.fill(
-              child: useAndroidNative
-                  ? HyperNativeRomSurface(
-                      renderBackend: hyperRenderController.mode.id,
-                      glass: filter,
-                      borderRadius: borderRadius,
-                      bloom: bloom,
-                    )
-                  : _GlassSurface(
-                      scene: scene,
-                      material: filter,
-                      radius: borderRadius,
-                      opacity: opacity,
-                      fx: fx,
-                      bloom: bloom,
-                      press: press,
-                      pressAt: pressAt,
-                      pressOpacity: pressOpacity,
-                      mask: mask,
-                    ),
-            ),
-            if (child != null) child!,
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: _GlassSurface(
+            scene: scene,
+            material: filter,
+            radius: borderRadius,
+            opacity: opacity,
+            fx: fx,
+            bloom: bloom,
+            press: press,
+            pressAt: pressAt,
+            pressOpacity: pressOpacity,
+            mask: mask,
+          ),
+        ),
+        if (child != null) child!,
+      ],
     );
   }
 }
@@ -494,38 +638,22 @@ class HyperBlendBlur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scene = _SceneScope.of(context);
-    return ListenableBuilder(
-      listenable: hyperRenderController,
-      builder: (context, _) {
-        final useAndroidNative = defaultTargetPlatform == TargetPlatform.android &&
-            hyperRenderController.mode != HyperRenderMode.flutterPort;
-        return Stack(
-          fit: StackFit.passthrough, // see HyperGlass.build
-          children: [
-            Positioned.fill(
-              child: useAndroidNative
-                  ? HyperNativeRomSurface(
-                      renderBackend: hyperRenderController.mode.id,
-                      blend: material,
-                      gradientBlur: gradientBlur,
-                      overlayMask: overlayMask,
-                      borderRadius: borderRadius,
-                      bloom: bloom,
-                    )
-                  : _GlassSurface(
-                      scene: scene,
-                      material: material,
-                      radius: borderRadius,
-                      opacity: opacity,
-                      bloom: bloom,
-                      gradientBlur: gradientBlur,
-                      overlayMask: overlayMask,
-                    ),
-            ),
-            if (child != null) child!,
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.passthrough, // see HyperGlass.build
+      children: [
+        Positioned.fill(
+          child: _GlassSurface(
+            scene: scene,
+            material: material,
+            radius: borderRadius,
+            opacity: opacity,
+            bloom: bloom,
+            gradientBlur: gradientBlur,
+            overlayMask: overlayMask,
+          ),
+        ),
+        if (child != null) child!,
+      ],
     );
   }
 }
@@ -632,14 +760,9 @@ class _RenderGlass extends RenderBox {
     HyperGlassRenderer.deferDispose(shader: _lastShader, image: _lastImage);
     _lastShader = null;
     _lastImage = null;
-    for (final s in _overlayShaders) {
-      HyperGlassRenderer.deferDispose(shader: s);
-    }
-    _overlayShaders.clear();
-    for (final img in _overlayImages) {
-      HyperGlassRenderer.deferDispose(image: img);
-    }
-    _overlayImages.clear();
+    _lastKey = null;
+    _lastLook = null;
+    _clearOverlays();
     _scene._frame.removeListener(markNeedsPaint);
     _scene._surfaces.remove(this);
     super.detach();
@@ -691,7 +814,7 @@ class _RenderGlass extends RenderBox {
               return r.glassShader(
                 m,
                 e.tex,
-                origin - e.crop.topLeft,
+                origin - e.crop.topLeft / _scene._scale,
                 w,
                 h,
                 radius * dpr,
@@ -699,6 +822,7 @@ class _RenderGlass extends RenderBox {
                 fx: fx,
                 lengthScale: dpr / 3,
                 mask: mask,
+                backdropScale: _scene._scale,
               );
             }();
       } else {
@@ -719,28 +843,75 @@ class _RenderGlass extends RenderBox {
           sharpBackdrop: gradientBlur ? backdrop : null,
         );
       }
+      // On the pixel grid like the bloom stroke and press light drawn over it (see [_pixelRect], Flutify): drawn at the
+      // laid-out offset the glass sat up to half a physical pixel off its own stroke on Windows / Linux.
+      final dest = _pixelRect(offset, dpr, w, h) ?? offset & size;
       canvas
         ..save()
-        ..translate(offset.dx, offset.dy)
-        ..scale(size.width / w, size.height / h); // local units = physical pixels, as the shader expects
+        ..translate(dest.left, dest.top)
+        ..scale(dest.width / w, dest.height / h); // local units = physical pixels, as the shader expects
       canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
       canvas.restore();
       HyperGlassRenderer.deferDispose(shader: _lastShader); // kept until the next paint so the recorded frame can still use it
       _lastShader = shader;
-      _paintOverlays(canvas, r, offset, dpr, w, h, k);
+      _paintOverlays(canvas, r, offset, dpr, w, h, k, SchedulerBinding.instance.currentFrameTimeStamp);
       return;
     }
-    final ui.Image img;
-    if (m is GlassFilter) {
+    // Impeller: every surface is an offscreen pass of its own. Anything else repainting in the same layer (an ink
+    // splash, a button fading, lyrics scrolling, a popup's source button) repaints the surface too; when nothing it
+    // is drawn from changed, the last pass is drawn again instead of queuing a new one (Flutify).
+    final Object key, look;
+    final ui.Image Function() render;
+    if (m is GlassFilter && r.canFuse(m)) {
+      // A filter whose blurs fit in the glass shader (the default one, on the player) reads the plain capture in
+      // its own pass, as Skia does on the canvas: no refract chain per capture at all (Flutify).
+      final scale = _scene._scale;
+      look = (m, backdrop, scale, opacity, fx, dpr, mask);
+      key = (look, origin, w, h, radius * dpr);
+      render = () => r.drawFusedGlass(
+        m,
+        backdrop,
+        origin,
+        w,
+        h,
+        radius * dpr,
+        opacity: opacity,
+        fx: fx,
+        lengthScale: dpr / 3,
+        mask: mask,
+        backdropScale: scale,
+      )!;
+    } else if (m is GlassFilter) {
       final e = _scene.refractFor(m, surface)!;
-      img = r.drawGlass(m, e.tex, origin - e.crop.topLeft, w, h, radius * dpr, opacity: opacity, fx: fx, lengthScale: dpr / 3, mask: mask);
+      final scale = _scene._scale;
+      final at = origin - e.crop.topLeft / scale; // physical px, like origin
+      look = (m, e.tex.rgb, e.tex.a, opacity, fx, dpr, mask);
+      key = (look, at, w, h, radius * dpr);
+      render = () => r.drawGlass(
+        m,
+        e.tex,
+        at,
+        w,
+        h,
+        radius * dpr,
+        opacity: opacity,
+        fx: fx,
+        lengthScale: dpr / 3,
+        mask: mask,
+        backdropScale: scale,
+      );
     } else {
       m as BlendMaterial;
       // backdrop extent in output (physical) pixels, whatever resolution it was captured at
       final extent = _scene._region.size * dpr;
-      img = r.drawBlend(
+      final blurred = _scene.blurredFor(m.sigma)!;
+      final mid = gradientBlur ? _scene.blurredFor(m.sigma * 0.25) : null;
+      final sharp = gradientBlur ? backdrop : null;
+      look = (m, blurred, mid, sharp, extent, opacity, gradientBlur, overlayMask);
+      key = (look, origin, w, h, radius * dpr);
+      render = () => r.drawBlend(
         m,
-        _scene.blurredFor(m.sigma)!,
+        blurred,
         extent,
         origin,
         w,
@@ -749,25 +920,163 @@ class _RenderGlass extends RenderBox {
         opacity: opacity,
         gradientBlur: gradientBlur,
         overlayMask: overlayMask,
-        midBlurred: gradientBlur ? _scene.blurredFor(m.sigma * 0.25) : null,
-        sharpBackdrop: gradientBlur ? backdrop : null,
+        midBlurred: mid,
+        sharpBackdrop: sharp,
       );
     }
+    var img = _lastImage;
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (img == null || _lastKey != key) {
+      // Frozen (Flutify): during a transition every surface moves and scales frame after frame, and each new
+      // position or size was one more full-resolution pass per surface per frame (7 to 9 a frame on the player).
+      // The backdrop under a moving card is the blurred, frozen capture, so the glass rendered a few frames ago
+      // looks the same when drawn where the card is now; it is refreshed every [_frozenRefresh], at once when
+      // what it is drawn from changes, and exactly again as soon as the scene captures after the transition.
+      final reuse =
+          img != null &&
+          _scene._reusesMoved &&
+          _lastLook == look &&
+          now - _lastRenderedAt < _frozenRefresh &&
+          _near(w, _lastW) &&
+          _near(h, _lastH);
+      if (!reuse) {
+        HyperGlassRenderer.deferDispose(image: _lastImage);
+        img = _lastImage = render();
+        _lastKey = key;
+        _lastLook = look;
+        _lastW = w;
+        _lastH = h;
+        _lastRenderedAt = now;
+      }
+    }
+    // Pixel-snapped (Flutify): the surface rarely starts on a whole screen pixel (a 40 dp chip at x = 233.3 on a
+    // 3x screen, or any position on a 2.75x one). Drawn into [size] as laid out, every texel of the glass straddles
+    // two screen pixels, and where the rounded pixel size differs from size * dpr a column is dropped or doubled
+    // every few pixels: the one-pixel bright rim of a small round chip breaks into dashes and grit (the lyrics
+    // translate button). Shifting it by under half a pixel onto the pixel grid draws it one texel per pixel.
+    final dest = _pixelRect(offset, dpr, _lastW, _lastH) ?? offset & size;
     canvas.drawImageRect(
       img,
-      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      offset & size,
+      Rect.fromLTWH(0, 0, _lastW.toDouble(), _lastH.toDouble()),
+      dest,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    HyperGlassRenderer.deferDispose(image: _lastImage);
-    _lastImage = img;
-    _paintOverlays(canvas, r, offset, dpr, w, h, k);
+    _paintOverlays(canvas, r, offset, dpr, w, h, k, now);
   }
+
+  /// Where an image of [w] x [h] physical pixels lands one texel per screen pixel, with its top left corner on the
+  /// screen pixel nearest to where this surface starts; null under a rotation or skew, or when [w] x [h] is not the
+  /// surface's current size on screen (a moved surface stretching what it rendered a few frames ago).
+  Rect? _pixelRect(Offset offset, double dpr, int w, int h) {
+    final m = getTransformTo(null).storage;
+    if (m[1] != 0 || m[4] != 0 || m[3] != 0 || m[7] != 0 || m[15] != 1) return null;
+    final sx = m[0] * dpr, sy = m[5] * dpr;
+    if (sx <= 0 || sy <= 0 || !sx.isFinite || !sy.isFinite) return null;
+    if ((size.width * sx).round() != w || (size.height * sy).round() != h) return null;
+    final x = m[12] * dpr, y = m[13] * dpr;
+    return Rect.fromLTWH(
+      offset.dx + (x.roundToDouble() - x) / sx,
+      offset.dy + (y.roundToDouble() - y) / sy,
+      w / sx,
+      h / sy,
+    );
+  }
+
+  /// How long a frozen surface may keep drawing glass rendered for where it stood before (see [paint]).
+  static const _frozenRefresh = Duration(milliseconds: 50);
+
+  /// A rendered surface or overlay is stretched to the current size only while that is a few percent off.
+  static bool _near(int now, int rendered) => rendered > 0 && (now / rendered - 1).abs() <= 0.06;
 
   /// Bloom stroke and press light, both drawn over the finished surface in physical-pixel local units.
   ///
   /// [k] is the scale above this surface (see [paint]): shader pixels are screen pixels, so local lengths are scaled by it.
-  void _paintOverlays(Canvas canvas, HyperGlassRenderer r, Offset offset, double dpr, int w, int h, double k) {
+  void _paintOverlays(
+    Canvas canvas,
+    HyperGlassRenderer r,
+    Offset offset,
+    double dpr,
+    int w,
+    int h,
+    double k,
+    Duration now,
+  ) {
+    final fw = w.toDouble(), fh = h.toDouble();
+    final rad = math.min(radius * k * dpr, math.min(fw, fh) / 2);
+    final pressing = press != null && pressOpacity > 0.001;
+    // The overlays are drawn at the surface's origin and depend only on these, not on where it stands (Flutify).
+    final look = (
+      bloom,
+      pressing ? press : null,
+      pressing ? pressAt * k * dpr : null,
+      pressing ? pressOpacity * opacity : null,
+      dpr,
+      opacity,
+    );
+    final key = (look, fw, fh, rad);
+    // Frozen: a surface that only changes size in a transition keeps its overlays for a few frames, stretched.
+    final reuse =
+        _scene._reusesMoved &&
+        _overlayLook == look &&
+        _overlayImages.length == _overlayModes.length &&
+        now - _overlayRenderedAt < _frozenRefresh &&
+        _near(w, _overlayW) &&
+        _near(h, _overlayH);
+    if (!reuse && (_overlayKey != key || _overlayImages.length != _overlayModes.length)) {
+      _clearOverlays();
+      _overlayKey = key;
+      _overlayLook = look;
+      _overlayW = w;
+      _overlayH = h;
+      _overlayRenderedAt = now;
+      final layers = [
+        if (bloom != null) (r.bloomShader(bloom!, fw, fh, rad, dpr, opacity), BlendMode.plus),
+        if (pressing)
+          (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
+      ];
+      for (final (shader, mode) in layers) {
+        final rect = Rect.fromLTWH(0, 0, fw, fh);
+        // FlutterFragCoord is in device space; render overlay at the origin first to keep coordinates aligned
+        final rec = ui.PictureRecorder();
+        Canvas(rec).drawRect(
+          rect,
+          Paint()
+            ..shader = shader
+            ..blendMode = BlendMode.src,
+        );
+        final pic = rec.endRecording();
+        HyperGlassRenderer.debugPassCount++;
+        HyperGlassRenderer.debugPassPixels += w * h;
+        final img = pic.toImageSync(w, h);
+        pic.dispose();
+        _overlayImages.add(img);
+        _overlayShaders.add(shader);
+        _overlayModes.add(mode);
+      }
+    }
+    if (_overlayImages.isEmpty) return;
+    // On the pixel grid like the surface under it (see [paint]): the stroke is a one-pixel ring
+    final dest = _pixelRect(offset, dpr, _overlayW, _overlayH) ?? offset & size;
+    canvas
+      ..save()
+      ..translate(dest.left, dest.top)
+      ..scale(dest.width / _overlayW, dest.height / _overlayH);
+    for (var i = 0; i < _overlayImages.length; i++) {
+      // Bilinear (Flutify): the stroke is rendered at the rounded pixel size and drawn back into [size] (and stretched
+      // a few percent while a moved surface reuses it). Nearest sampling drops or doubles a pixel column there, which
+      // shows on a thin ring as jagged edges on small round chips (the lyrics translate button).
+      canvas.drawImage(
+        _overlayImages[i],
+        Offset.zero,
+        Paint()
+          ..blendMode = _overlayModes[i]
+          ..filterQuality = FilterQuality.low,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _clearOverlays() {
     for (final s in _overlayShaders) {
       HyperGlassRenderer.deferDispose(shader: s);
     }
@@ -776,38 +1085,18 @@ class _RenderGlass extends RenderBox {
       HyperGlassRenderer.deferDispose(image: img);
     }
     _overlayImages.clear();
-    final fw = w.toDouble(), fh = h.toDouble();
-    final rad = math.min(radius * k * dpr, math.min(fw, fh) / 2);
-    final layers = [
-      if (bloom != null) (r.bloomShader(bloom!, fw, fh, rad, dpr, opacity), BlendMode.plus),
-      if (press != null && pressOpacity > 0.001)
-        (r.pressShader(press!, pressAt * k * dpr, fw, fh, rad, dpr, pressOpacity * opacity), BlendMode.srcOver),
-    ];
-    if (layers.isEmpty) return;
-    canvas
-      ..save()
-      ..translate(offset.dx, offset.dy)
-      ..scale(size.width / w, size.height / h);
-    for (final (shader, mode) in layers) {
-      final rect = Rect.fromLTWH(0, 0, fw, fh);
-      // FlutterFragCoord is in device space; render overlay at the origin first to keep coordinates aligned
-      final rec = ui.PictureRecorder();
-      Canvas(rec).drawRect(
-        rect,
-        Paint()
-          ..shader = shader
-          ..blendMode = BlendMode.src,
-      );
-      final pic = rec.endRecording();
-      final img = pic.toImageSync(w, h);
-      pic.dispose();
-      canvas.drawImage(img, Offset.zero, Paint()..blendMode = mode);
-      _overlayImages.add(img);
-      _overlayShaders.add(shader);
-    }
-    canvas.restore();
+    _overlayModes.clear();
+    _overlayKey = null;
+    _overlayLook = null;
   }
 
+  final _overlayModes = <BlendMode>[];
+  Object? _overlayKey, _overlayLook;
+  int _overlayW = 0, _overlayH = 0;
+  Duration _overlayRenderedAt = Duration.zero;
+  Object? _lastKey, _lastLook;
+  int _lastW = 0, _lastH = 0;
+  Duration _lastRenderedAt = Duration.zero;
   final _overlayShaders = <ui.FragmentShader>[];
   final _overlayImages = <ui.Image>[];
   ui.FragmentShader? _lastShader;

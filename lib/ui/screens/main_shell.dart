@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -32,6 +33,7 @@ import '../shell/shell_layout_controller.dart';
 import '../widgets/connect/playback_shortcuts.dart';
 import '../widgets/keyboard_shortcuts.dart';
 import '../widgets/toast/app_toast.dart';
+import '../widgets/freeze_when_covered.dart';
 import '../shell/desktop/desktop_integration.dart';
 import '../shell/desktop/desktop_window.dart';
 import '../../l10n/l10n.dart';
@@ -432,7 +434,12 @@ class _MainShellState extends State<MainShell> {
         );
         return Scaffold(
           extendBody: true,
-          body: pages,
+          // 安卓：盖着播放页、菜单、分享等弹层时页面定格成一张图，弹层的背景模糊不用每帧把整页重画一遍。
+          // 底部导航和迷你播放栏不在里面，照常绘制
+          body: FreezeWhenCovered(
+            enabled: defaultTargetPlatform == TargetPlatform.android,
+            child: pages,
+          ),
           bottomNavigationBar: hidden
               ? null
               : _BackdropTheme(

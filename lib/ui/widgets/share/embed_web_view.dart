@@ -11,6 +11,7 @@ import '../../../models/share_target.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/eme/eme_player.dart';
 import '../flutify_progress.dart';
+import '../route_settled.dart';
 import '../app_button.dart';
 
 /// 系统 WebView 中加载官方嵌入页。不可用时明确提示，iframe 代码仍可复制。
@@ -33,6 +34,18 @@ class EmbedWebView extends StatefulWidget {
           Platform.isIOS ||
           Platform.isMacOS) &&
       !Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// 嵌入页 WebView 的设置。安卓上默认走混合合成：WebView 在界面里时整个 Flutter 画面都改由主线程合成，
+  /// 分享面板的背景模糊、拖动和滚动每帧都慢，所以改画进纹理，与其余界面一起合成。
+  static InAppWebViewSettings settings() => InAppWebViewSettings(
+    transparentBackground: true,
+    disableContextMenu: true,
+    supportZoom: false,
+    useShouldOverrideUrlLoading: true,
+    mediaPlaybackRequiresUserGesture: true,
+    userAgent: SpotifyAuthConstants.webUserAgent,
+    useHybridComposition: false,
+  );
 
   @override
   State<EmbedWebView> createState() => _EmbedWebViewState();
@@ -150,43 +163,39 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                 fit: StackFit.expand,
                 children: [
                   if (_ready)
-                    InAppWebView(
-                      key: ValueKey(attempt),
-                      webViewEnvironment: EmePlayer.cachedEnvironment,
-                      initialUrlRequest: URLRequest(url: WebUri(_url)),
-                      initialSettings: InAppWebViewSettings(
-                        transparentBackground: true,
-                        disableContextMenu: true,
-                        supportZoom: false,
-                        useShouldOverrideUrlLoading: true,
-                        mediaPlaybackRequiresUserGesture: true,
-                        userAgent: SpotifyAuthConstants.webUserAgent,
+                    // 分享面板停稳后再放 WebView，收起前先拿掉，滑动时不掉帧
+                    RouteSettled(
+                      child: InAppWebView(
+                        key: ValueKey(attempt),
+                        webViewEnvironment: EmePlayer.cachedEnvironment,
+                        initialUrlRequest: URLRequest(url: WebUri(_url)),
+                        initialSettings: EmbedWebView.settings(),
+                        onLoadStop: (_, _) {
+                          if (!mounted || attempt != _attempt) return;
+                          _timeout?.cancel();
+                          setState(() => _loaded = true);
+                        },
+                        onReceivedError: (_, request, _) {
+                          if (request.isForMainFrame ?? true) _fail(attempt);
+                        },
+                        onReceivedHttpError: (_, request, response) {
+                          if ((request.isForMainFrame ?? true) &&
+                              (response.statusCode ?? 0) >= 400)
+                            _fail(attempt);
+                        },
+                        shouldOverrideUrlLoading: (_, action) async {
+                          if (action.isForMainFrame == false ||
+                              _isEmbedPage(action.request.url)) {
+                            return NavigationActionPolicy.ALLOW;
+                          }
+                          _openExternally(action.request.url);
+                          return NavigationActionPolicy.CANCEL;
+                        },
+                        onCreateWindow: (_, action) async {
+                          _openExternally(action.request.url);
+                          return false;
+                        },
                       ),
-                      onLoadStop: (_, _) {
-                        if (!mounted || attempt != _attempt) return;
-                        _timeout?.cancel();
-                        setState(() => _loaded = true);
-                      },
-                      onReceivedError: (_, request, _) {
-                        if (request.isForMainFrame ?? true) _fail(attempt);
-                      },
-                      onReceivedHttpError: (_, request, response) {
-                        if ((request.isForMainFrame ?? true) &&
-                            (response.statusCode ?? 0) >= 400)
-                          _fail(attempt);
-                      },
-                      shouldOverrideUrlLoading: (_, action) async {
-                        if (action.isForMainFrame == false ||
-                            _isEmbedPage(action.request.url)) {
-                          return NavigationActionPolicy.ALLOW;
-                        }
-                        _openExternally(action.request.url);
-                        return NavigationActionPolicy.CANCEL;
-                      },
-                      onCreateWindow: (_, action) async {
-                        _openExternally(action.request.url);
-                        return false;
-                      },
                     ),
                   // 保持 WebView 绘制，加载条仅覆盖顶部。
                   if (!_loaded)

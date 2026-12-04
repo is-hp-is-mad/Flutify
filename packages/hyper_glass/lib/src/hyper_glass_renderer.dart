@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 import 'blend_material.dart';
 import 'glass_filter.dart';
@@ -30,6 +31,20 @@ class PressLight {
   /// Diameter in logical px.
   final double size;
   final double fall, strength, peak, ring1, ring2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PressLight &&
+      other.color == color &&
+      other.size == size &&
+      other.fall == fall &&
+      other.strength == strength &&
+      other.peak == peak &&
+      other.ring1 == ring1 &&
+      other.ring2 == ring2;
+
+  @override
+  int get hashCode => Object.hash(color, size, fall, strength, peak, ring1, ring2);
 }
 
 /// Parameters of libhwui's bloom stroke; the defaults are `BloomStrokeToken.Glass_Stroke_Middle_Light`.
@@ -62,6 +77,30 @@ class BloomStroke {
   final bool strokeFade;
   final ui.Color color, lightColor1, lightColor2;
   final List<double> lightDir1, lightDir2;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BloomStroke &&
+      other.width == width &&
+      other.innerBlur == innerBlur &&
+      other.strokeFade == strokeFade &&
+      other.color == color &&
+      other.lightColor1 == lightColor1 &&
+      other.lightColor2 == lightColor2 &&
+      _same(other.lightDir1, lightDir1) &&
+      _same(other.lightDir2, lightDir2);
+
+  @override
+  int get hashCode => Object.hash(width, innerBlur, strokeFade, color, lightColor1, lightColor2, Object.hashAll(lightDir1), Object.hashAll(lightDir2));
+
+  static bool _same(List<double> a, List<double> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 typedef RefractTexture = ({ui.Image rgb, ui.Image? a});
@@ -133,7 +172,10 @@ class HyperGlassRenderer {
   static HyperGlassRenderer? get ready => _ready;
 
   /// Loads (once) and returns the process-wide renderer; never dispose it.
-  static Future<HyperGlassRenderer> shared() => _sharedFuture ??= load().then((r) => _ready = r);
+  static Future<HyperGlassRenderer> shared() => _sharedFuture ??= load().then((r) {
+    WidgetsBinding.instance.addObserver(_CacheTrimmer());
+    return _ready = r;
+  });
 
   /// Timing lines go through [debugPrint] (Flutify mirrors it into its log file).
   static void _log(String message) => debugPrint('[hyper_glass] $message');
@@ -290,8 +332,19 @@ class HyperGlassRenderer {
     _gen0Images.clear();
   }
 
+  /// Offscreen passes (toImageSync) rendered so far (Flutify), for tests that check how much GPU work a frame queues.
+  static int debugPassCount = 0;
+
+  /// Pixels written by those passes, plus backdrop captures (Flutify): the GPU cost tests compare.
+  static int debugPassPixels = 0;
+
+  /// Backdrop captures (layer.toImage / toImageSync of the scene's background) so far (Flutify).
+  static int debugCaptureCount = 0;
+
   // One fresh FragmentShader per pass: toImageSync rasterizes later, so uniforms must not be shared.
   static ui.Image _pass(ui.FragmentShader s, int w, int h) {
+    debugPassCount++;
+    debugPassPixels += w * h;
     s.setFloat(0, w.toDouble());
     s.setFloat(1, h.toDouble());
     final rec = ui.PictureRecorder();
@@ -493,8 +546,9 @@ class HyperGlassRenderer {
     GlassFx fx = const GlassFx(),
     double lengthScale = 1,
     ui.Image? mask,
+    double backdropScale = 1,
   }) => _pass(
-    _glassShader(g, origin, w, h, shapeRadius, opacity, fx, lengthScale, mask, refract: refract),
+    _glassShader(g, origin, w, h, shapeRadius, opacity, fx, lengthScale, mask, refract: refract, backdropScale: backdropScale),
     w,
     h,
   );
@@ -511,7 +565,8 @@ class HyperGlassRenderer {
     GlassFx fx = const GlassFx(),
     double lengthScale = 1,
     ui.Image? mask,
-  }) => _glassShader(g, origin, w, h, shapeRadius, opacity, fx, lengthScale, mask, refract: refract);
+    double backdropScale = 1,
+  }) => _glassShader(g, origin, w, h, shapeRadius, opacity, fx, lengthScale, mask, refract: refract, backdropScale: backdropScale);
 
   final _kernels = <GlassFilter, ({double k0, List<double> k, int radius})?>{};
 
@@ -552,6 +607,37 @@ class HyperGlassRenderer {
       kernel: kernel,
       backdropScale: backdropScale,
     );
+  }
+
+  /// [fusedGlassShader] rendered offscreen into a [w]x[h] image (Impeller, Flutify): one pass per surface straight
+  /// from the plain [backdrop], with no refract texture chain. Null when [g] cannot be fused.
+  ui.Image? drawFusedGlass(
+    GlassFilter g,
+    ui.Image backdrop,
+    ui.Offset origin,
+    int w,
+    int h,
+    double shapeRadius, {
+    double opacity = 1.0,
+    GlassFx fx = const GlassFx(),
+    double lengthScale = 1,
+    ui.Image? mask,
+    double backdropScale = 1,
+  }) {
+    final s = fusedGlassShader(
+      g,
+      backdrop,
+      origin,
+      w,
+      h,
+      shapeRadius,
+      opacity: opacity,
+      fx: fx,
+      lengthScale: lengthScale,
+      mask: mask,
+      backdropScale: backdropScale,
+    );
+    return s == null ? null : _pass(s, w, h);
   }
 
   ui.FragmentShader _glassShader(
@@ -640,9 +726,12 @@ class HyperGlassRenderer {
       s.setFloat(_Gl.hdr_info_enable_hdr__f, 0);
       _fillTintAt(s, g, _glTint);
       s.setFloat(_Gl.upsample_info_noise_coeff, 0.0045); // 0x3b9374bc, as in the upsample pass
-      s.setImageSampler(_Gl.sampler_uRefractTex, backdrop!);
-      s.setImageSampler(_Gl.sampler_fl_refractA, backdrop);
-      s.setImageSampler(_Gl.sampler_fl_backdrop, backdrop);
+      // A backdrop captured below screen resolution spans several output pixels per texel: read it bilinearly,
+      // or the refracted rim (which samples it nearly unblurred) shows each texel as a block (Flutify).
+      final q = backdropScale < 1 ? ui.FilterQuality.low : ui.FilterQuality.none;
+      s.setImageSampler(_Gl.sampler_uRefractTex, backdrop!, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_refractA, backdrop, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_backdrop, backdrop, filterQuality: q);
     }
     return s;
   }
@@ -700,36 +789,116 @@ class HyperGlassRenderer {
     return s;
   }
 
+  /// Rendered bloom strokes, least recently used first (Impeller, Flutify). Bounded both by count and by pixels: a
+  /// dialog or menu stroke is a screen-sized image, and a dozen of them was over 100 MB of GPU memory held for good.
+  final _bloomCache = <Object, ui.Image>{};
+  int _bloomPixels = 0;
+
+  /// Strokes rendered once and not yet asked for again. A surface that changes size or opacity every frame (a
+  /// popup opening, a card being resized) asks for a new stroke each frame; those wait here, a few at most, and
+  /// only one that is asked for again (a surface at rest) moves into [_bloomCache].
+  final _bloomTrial = <Object, ui.Image>{};
+
+  static const _bloomMaxEntries = 12;
+  static const _bloomMaxPixels = 6 << 20; // about 24 MB of RGBA
+  static const _bloomMaxTrial = 3;
+
+  @visibleForTesting
+  int get debugBloomCacheLength => _bloomCache.length;
+
+  @visibleForTesting
+  int get debugBloomTrialLength => _bloomTrial.length;
+
+  @visibleForTesting
+  int get debugBloomPixels => _bloomPixels;
+
+  ui.Image? _takeBloom(Object key) {
+    final cached = _bloomCache.remove(key);
+    if (cached != null) {
+      _bloomCache[key] = cached; // most recently used last
+      return cached;
+    }
+    final tried = _bloomTrial.remove(key);
+    if (tried == null) return null;
+    _bloomCache[key] = tried;
+    _bloomPixels += tried.width * tried.height;
+    while (_bloomCache.length > 1 &&
+        (_bloomCache.length > _bloomMaxEntries || _bloomPixels > _bloomMaxPixels)) {
+      final oldest = _bloomCache.keys.first;
+      final img = _bloomCache.remove(oldest)!;
+      _bloomPixels -= img.width * img.height;
+      deferDispose(image: img);
+    }
+    return tried;
+  }
+
+  void _tryBloom(Object key, ui.Image img) {
+    _bloomTrial[key] = img;
+    while (_bloomTrial.length > _bloomMaxTrial) {
+      deferDispose(image: _bloomTrial.remove(_bloomTrial.keys.first));
+    }
+  }
+
+  /// Drops every cached bloom stroke and SDF (Flutify): on memory pressure and when the app is sent to the
+  /// background. Images a recorded frame may still read are disposed once the raster thread is done with them.
+  void clearCaches() {
+    for (final img in [..._bloomCache.values, ..._bloomTrial.values]) {
+      deferDispose(image: img);
+    }
+    _bloomCache.clear();
+    _bloomTrial.clear();
+    _bloomPixels = 0;
+    for (final i in _sdfCache.values) {
+      deferDispose(image: i.a);
+      deferDispose(image: i.b);
+    }
+    _sdfCache.clear();
+  }
+
   /// The bloom stroke alone over a rounded rect of [size] logical px, for surfaces blurred without a scene.
   /// [radius] is in logical px.
   void paintBloom(ui.Canvas canvas, ui.Size size, BloomStroke b, double radius, double dpr, {double opacity = 1}) {
     final w = (size.width * dpr).round(), h = (size.height * dpr).round();
     if (w < 2 || h < 2) return;
     final fw = w.toDouble(), fh = h.toDouble();
-    final shader = bloomShader(b, fw, fh, math.min(radius * dpr, math.min(fw, fh) / 2), dpr, opacity);
+    final rad = math.min(radius * dpr, math.min(fw, fh) / 2);
     final rect = ui.Rect.fromLTWH(0, 0, fw, fh);
     canvas
       ..save()
       ..scale(size.width / w, size.height / h);
     if (ui.ImageFilter.isShaderFilterSupported) {
-      // Impeller's FlutterFragCoord is in device space, so it is rendered at the origin first
-      final rec = ui.PictureRecorder();
-      ui.Canvas(rec).drawRect(
-        rect,
+      // Impeller's FlutterFragCoord is in device space, so it is rendered at the origin first. A surface outside a
+      // scene repaints with whatever is inside it (a floating bar with its mini player), and the stroke depends only
+      // on these, so the rendered stroke is kept and drawn again (Flutify).
+      final key = (b, w, h, rad, dpr, opacity);
+      var img = _takeBloom(key);
+      if (img == null) {
+        final rec = ui.PictureRecorder();
+        ui.Canvas(rec).drawRect(
+          rect,
+          ui.Paint()
+            ..shader = bloomShader(b, fw, fh, rad, dpr, opacity)
+            ..blendMode = ui.BlendMode.src,
+        );
+        final pic = rec.endRecording();
+        debugPassCount++;
+        debugPassPixels += w * h;
+        img = pic.toImageSync(w, h);
+        pic.dispose();
+        _tryBloom(key, img);
+      }
+      canvas.drawImage(
+        img,
+        ui.Offset.zero,
         ui.Paint()
-          ..shader = shader
-          ..blendMode = ui.BlendMode.src,
+          ..blendMode = ui.BlendMode.plus
+          ..filterQuality = ui.FilterQuality.low, // drawn back at size / w, see HyperGlass overlays
       );
-      final pic = rec.endRecording();
-      final img = pic.toImageSync(w, h);
-      pic.dispose();
-      canvas.drawImage(img, ui.Offset.zero, ui.Paint()..blendMode = ui.BlendMode.plus);
-      img.dispose();
     } else {
       canvas.drawRect(
         rect,
         ui.Paint()
-          ..shader = shader
+          ..shader = bloomShader(b, fw, fh, rad, dpr, opacity)
           ..blendMode = ui.BlendMode.plus,
       );
     }
@@ -756,6 +925,8 @@ class HyperGlassRenderer {
     );
     c.restore();
     final pic = rec.endRecording();
+    debugPassCount++;
+    debugPassPixels += w * h;
     final img = pic.toImageSync(w, h);
     pic.dispose();
     return img;
@@ -848,10 +1019,28 @@ class HyperGlassRenderer {
 
   void dispose() {
     flushDeferred();
+    for (final i in [..._bloomCache.values, ..._bloomTrial.values]) {
+      i.dispose();
+    }
+    _bloomCache.clear();
+    _bloomTrial.clear();
+    _bloomPixels = 0;
     for (final i in _sdfCache.values) {
       i.a.dispose();
       i.b.dispose();
     }
     _sdfCache.clear();
+  }
+}
+
+/// Empties the process-wide renderer's caches when the system runs low on memory or the app goes to the
+/// background (Flutify); whatever is still on screen renders its strokes again on its next paint.
+class _CacheTrimmer with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() => HyperGlassRenderer._ready?.clearCaches();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) HyperGlassRenderer._ready?.clearCaches();
   }
 }

@@ -11,6 +11,7 @@ import '../../../../l10n/l10n.dart';
 import '../../../../models/artist.dart';
 import '../../../../models/artist_overview.dart';
 import '../../../widgets/cover_image.dart';
+import '../../../widgets/freeze_when_covered.dart';
 
 /// 包裹触发艺人信息页的源控件（如头图左侧的 `i` 按钮）：
 /// 弹层以非线性弹簧形变展开时隐去源按钮本身，收回尾段再恢复。
@@ -25,6 +26,25 @@ class ArtistInfoSource extends StatefulWidget {
 
 class _ArtistInfoSourceState extends State<ArtistInfoSource> {
   final ValueNotifier<double> _opacity = ValueNotifier<double>(1.0);
+
+  /// 安卓上弹层盖住页面时页面定格成一张图（[FreezeWhenCovered]），按钮的淡出 / 淡入要重截进去。
+  final _frozen = FreezeOpacityFollower();
+
+  @override
+  void initState() {
+    super.initState();
+    _opacity.addListener(_follow);
+  }
+
+  void _follow() {
+    if (mounted) _frozen.update(context, _opacity.value);
+  }
+
+  @override
+  void dispose() {
+    _opacity.removeListener(_follow);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double>(

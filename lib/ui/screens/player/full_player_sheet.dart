@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 import '../../../core/theme/md3e_theme.dart';
 import '../../../core/theme/system_bars.dart';
 import '../../../l10n/l10n.dart';
@@ -72,6 +73,7 @@ class FullPlayerSheet extends StatefulWidget {
       );
     }
     // 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
+    FrameStats.watch('打开播放页');
     final navigator = Navigator.of(context, rootNavigator: true);
     final origin = PlayerExpansionSource.capture(context);
     final reduceMotion = context.reduceMotion;
@@ -83,7 +85,10 @@ class FullPlayerSheet extends StatefulWidget {
       reduceMotion: reduceMotion,
       interactiveOpen: interactive && !reduceMotion,
       settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
-      opaque: false,
+      // 完全展开、静止时整屏都是播放页：路由不透明，下面的主界面不再每帧跟着画
+      // （Impeller 没有遮挡剔除，被盖住的顶栏模糊、悬浮底栏玻璃每帧照样各读一次背景）。
+      // 展开、收回、拖动途中 TransitionRoute 自己把它当作透明，主界面和迷你条照常露出来
+      opaque: true,
       fullscreenDialog: true,
       barrierColor: Colors.black26,
       transitionDuration: reduceMotion
@@ -480,20 +485,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
     );
     // 全屏时的下拉收回由外壳（PlayerExpansionTransition）接管：
     // 它在路由的 IgnorePointer 之外，收回途中也能重新抓住。
-    return _closeOnEscape(context, _deferPop(context, content));
-  }
-
-  /// 关闭按钮 / 系统返回 / Esc 都经 maybePop 到这里：交给路由做可中断的收回。
-  Widget _deferPop(BuildContext context, Widget child) {
-    final route = ModalRoute.of(context);
-    if (route is! _PlayerPageRoute) return child;
-    return PopScope<void>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) route.dismiss();
-      },
-      child: child,
-    );
+    return _closeOnEscape(context, _DeferPop(child: content));
   }
 
   /// Esc 关闭播放器（桌面键盘）。放在最外层：焦点在内部任意按钮上时按键同样冒泡到这里，
@@ -506,6 +498,30 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
         },
         child: Focus(autofocus: true, skipTraversal: true, child: child),
       );
+}
+
+/// 关闭按钮 / 系统返回 / Esc 都经 maybePop 到这里：交给路由做可中断的收回。
+///
+/// 单独成一个组件：`ModalRoute.of` 会在上面弹出 / 关掉菜单等路由时通知依赖方，放在
+/// [_FullPlayerSheetState] 里会让整个播放场景（含整首歌词）跟着重建一次；这里 [child] 是同一个实例，
+/// 只有这一层重建。
+class _DeferPop extends StatelessWidget {
+  const _DeferPop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route is! _PlayerPageRoute) return child;
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) route.dismiss();
+      },
+      child: child,
+    );
+  }
 }
 
 /// 没有当前曲目时的占位（例如队列被清空后面板仍打开）。

@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
+import '../freeze_when_covered.dart';
 
 /// 「⋯」更多菜单：Apple Music 上下文菜单式的「源按钮 → 玻璃团块 → 菜单」形变
 /// （分析与依据见 docs/apple-music-player-and-more-motion-analysis-and-plan.md §4、§7.5–7.7）。
@@ -43,6 +46,7 @@ class AppleMoreMenu {
     Map<T, AppleSubmenu<T>> submenus = const {},
     double width = 250,
   }) {
+    FrameStats.watch('「⋯」菜单');
     final navigator = Navigator.of(context, rootNavigator: true);
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
     final box = context.findRenderObject();
@@ -100,6 +104,26 @@ class _AppleMoreMenuSourceState extends State<AppleMoreMenuSource> {
   /// 不随 State 销毁：菜单路由可能比按钮活得久（例如点了「删除」后页面先退出），
   /// 之后再写入它也无害。
   final ValueNotifier<double> _opacity = ValueNotifier(1);
+
+  /// 安卓上菜单盖住页面时页面定格成一张图（[FreezeWhenCovered]），按钮的淡出 / 淡入
+  /// 要重截进去，否则定格的图里一直留着按下时的按钮，叠在菜单团块下面。
+  final _frozen = FreezeOpacityFollower();
+
+  @override
+  void initState() {
+    super.initState();
+    _opacity.addListener(_follow);
+  }
+
+  void _follow() {
+    if (mounted) _frozen.update(context, _opacity.value);
+  }
+
+  @override
+  void dispose() {
+    _opacity.removeListener(_follow);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
@@ -502,7 +526,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         scale: look.scale,
         child: sized,
       );
-      if (sigma > 0.3 && !widget.route.reduceMotion) {
+      // Android（Impeller）：内容模糊在展开的大半段里每帧都是一次菜单大小的离屏层加一次高斯模糊，
+      // 叠在外壳的背景模糊之上，「⋯」展开时掉帧；手机上内容只淡入、缩放，不再模糊
+      if (sigma > 0.3 &&
+          !widget.route.reduceMotion &&
+          defaultTargetPlatform != TargetPlatform.android) {
         child = ImageFiltered(
           imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: child,

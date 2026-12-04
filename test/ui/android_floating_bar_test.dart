@@ -264,6 +264,25 @@ void main() {
     );
   });
 
+  shellTest('系统字体调大时胶囊里的歌名和艺人不出胶囊', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpShell(tester);
+    expect(tester.takeException(), isNull);
+
+    final player = rectOf(tester, 'floating-bar-player');
+    final texts = find.descendant(
+      of: find.byKey(const ValueKey('floating-bar-player')),
+      matching: find.byType(RichText),
+    );
+    expect(texts, findsWidgets);
+    for (final e in texts.evaluate()) {
+      final r = tester.getRect(find.byWidget(e.widget).first);
+      expect(r.bottom, lessThanOrEqualTo(player.bottom + 0.5), reason: '$r');
+      expect(r.top, greaterThanOrEqualTo(player.top - 0.5), reason: '$r');
+    }
+  });
+
   shellTest('iOS 保持原来的柔光玻璃底栏', (tester) async {
     await pumpShell(tester, platform: TargetPlatform.iOS);
     expect(find.byType(AndroidFloatingBar), findsNothing);

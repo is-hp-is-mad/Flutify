@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../../core/utils/frame_stats.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/share_target.dart';
 import '../../shell/shell_breakpoints.dart';
@@ -28,6 +29,7 @@ class ShareSheet extends StatelessWidget {
   static const double maxWidth = 520;
 
   static Future<void> show(BuildContext context, ShareTarget target) {
+    FrameStats.watch('分享面板');
     if (ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       final tokens = context.tokens;
       return showAppDialog<void>(

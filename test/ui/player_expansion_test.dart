@@ -32,11 +32,11 @@ void main() {
     return controller;
   }
 
-  Path surfacePath(WidgetTester tester) => tester
-      .widget<ClipPath>(find.byKey(const ValueKey('player-expansion-surface')))
+  RRect surfacePath(WidgetTester tester) => tester
+      .widget<ClipRRect>(find.byKey(const ValueKey('player-expansion-surface')))
       .clipper!
       .getClip(screen);
-  Rect surface(WidgetTester tester) => surfacePath(tester).getBounds();
+  Rect surface(WidgetTester tester) => surfacePath(tester).outerRect;
 
   final compact = find.byKey(const ValueKey('player-expansion-compact'));
   double compactOpacity(WidgetTester tester) =>
@@ -418,7 +418,7 @@ void main() {
 
         // When fully expanded, path clipping and content RepaintBoundary are bypassed
         // so fullscreen BackdropGroup scenes are not rasterized into an offscreen subpass.
-        final expandedClip = tester.widget<ClipPath>(
+        final expandedClip = tester.widget<ClipRRect>(
           find.byKey(const ValueKey('player-expansion-surface')),
         );
         expect(expandedClip.clipBehavior, Clip.none);

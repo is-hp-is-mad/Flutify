@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/liquid_glass.dart';
 import 'player_lyrics_layout.dart';
@@ -127,10 +128,17 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   bool _tickerEnabled = true;
   bool _appActive = true;
   bool _queueMounted = false;
+  bool _lyricsMounted = false;
+
+  static bool get _android => defaultTargetPlatform == TargetPlatform.android;
   bool? _reportedVisible;
   Offset? _lastHover;
   final GlobalKey _miniKey = GlobalKey();
   late final AnimationController _expand;
+
+  /// Android 控制卡片：完整柔光表面（1）与不带模糊的平面材质（0）之间的交叉淡化，见 [_androidCard]。
+  late final AnimationController _cardGlass;
+  bool _reduceMotion = false;
   bool _expanded = false;
   bool _initialExpandDone = false;
   bool get _cardMode => widget.lyricsMode || widget.queueMode;
@@ -141,7 +149,14 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _motion = PlayerLyricsController(vsync: this);
     _expand = AnimationController(vsync: this);
     _expand.addListener(_publishExpand);
+    _lastTransition = _motion.transition.value;
+    _cardGlass = AnimationController(
+      vsync: this,
+      value: _lastTransition >= 1 ? 1 : 0,
+    );
+    _motion.transition.addListener(_syncCardGlass);
     _queueMounted = widget.queueMode;
+    _lyricsMounted = widget.lyricsMode;
     _appActive =
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -163,6 +178,38 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   }
 
   void _externalActivity() => _motion.activity();
+
+  /// 卡片到位（progress == 1）后把平面材质淡成完整表面；一开始收回就先淡回平面材质，
+  /// 收放途中只画平面材质（见 [_androidCard]）。
+  void _syncCardGlass() {
+    if (!_android) return;
+    final value = _motion.transition.value;
+    final last = _lastTransition;
+    _lastTransition = value;
+    final target = value >= 1 ? 1.0 : 0.0;
+    // 直接跳到位（一进来就是歌词页、关闭动效）时卡片也直接到位，不补一段淡入
+    if (_reduceMotion || (value - last).abs() >= 1) {
+      _cardGlass.value = target;
+      return;
+    }
+    if (_cardGlass.value == target) return;
+    final forward = target == 1;
+    final status = _cardGlass.status;
+    if (forward ? status == AnimationStatus.forward : status == AnimationStatus.reverse) {
+      return;
+    }
+    _cardGlass.animateTo(
+      target,
+      duration: forward ? _cardGlassIn : _cardGlassOut,
+      curve: Curves.easeOut,
+    );
+  }
+
+  double _lastTransition = 0;
+
+  static const _cardGlassIn = Duration(milliseconds: 220);
+  // 收回时卡片在动，完整表面每帧都要重画描边和阴影，这段尽量短
+  static const _cardGlassOut = Duration(milliseconds: 120);
 
   void _publishExpand() => widget.expandOut?.value = _expand.value;
 
@@ -196,6 +243,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _reduceMotion = context.reduceMotion;
     _motion.configure(
       reduceMotion: context.reduceMotion,
       accessibleNavigation: MediaQuery.accessibleNavigationOf(context),
@@ -210,6 +258,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   void didUpdateWidget(AndroidPlayerScene oldWidget) {
     super.didUpdateWidget(oldWidget);
     _queueMounted = _queueMounted || widget.queueMode;
+    _lyricsMounted = _lyricsMounted || widget.lyricsMode;
     _motion.setView(lyrics: widget.lyricsMode, queue: widget.queueMode);
     _motion.setInteractionSuspended(widget.interactionSuspended);
     _motion.setPinned(widget.pinned);
@@ -257,6 +306,8 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     widget.activity?.removeListener(_externalActivity);
     _motion.removeListener(_reportChrome);
     _expand.dispose();
+    _motion.transition.removeListener(_syncCardGlass);
+    _cardGlass.dispose();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_releasePointer);
     _motion.dispose();
     super.dispose();
@@ -281,6 +332,58 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
           ignoring: blocked,
           child: Opacity(opacity: fade, child: child),
         ),
+      ),
+    );
+  }
+
+  /// Android 柔光玻璃的控制卡片。
+  ///
+  /// 收放途中（0 < progress < 1）卡片每帧都在移动、缩放：完整表面要在 Opacity 离屏层里叠背景模糊、
+  /// 阴影和 bloom，Impeller 下每帧都得重做，所以这时只画不带模糊的平面材质（同一套混合色，按 progress
+  /// 调透明度）。背景是大模糊过的流动封面，平面材质和完整表面看着几乎一样。
+  ///
+  /// 到位后不再一下子换成完整表面：先把完整表面垫在下面，平面材质在 [_cardGlassIn] 内淡出；
+  /// 开始收回时反过来，完整表面在 [_cardGlassOut] 内淡出，交给平面材质继续淡出。
+  /// 省电、关闭背景模糊时完整表面本来就是纯色，两边都画纯色。
+  Widget _androidCard(BuildContext context, double progress) {
+    final t = progress.clamp(0.0, 1.0);
+    final glass = _cardGlass.value;
+    final full = t * glass, flat = t * (1 - glass);
+    final radius = context.tokens.radius(28);
+    final material = HyperBlendSurface.bar(context);
+    const tint = Color(0x33101216);
+    final solidOnly = HyperBlendSurface.solidOnly(context);
+    return _cardHitRegion(
+      Stack(
+        key: const ValueKey('lyrics-control-card'),
+        fit: StackFit.expand,
+        children: [
+          if (full > 0)
+            Opacity(
+              key: const ValueKey('lyrics-control-card-glass'),
+              opacity: full,
+              child: HyperBlendSurface(
+                material: material,
+                borderRadius: radius,
+                bloom: HyperBlendSurface.barBloom(context),
+                shadow: true,
+                child: const ColoredBox(color: tint),
+              ),
+            ),
+          if (flat > 0)
+            ClipRRect(
+              key: const ValueKey('lyrics-control-card-flat'),
+              borderRadius: radius,
+              child: CustomPaint(
+                painter: _FlatCardPainter(
+                  material: material,
+                  solid: solidOnly,
+                  tint: tint,
+                  opacity: flat,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -327,7 +430,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     child: MouseRegion(
       onHover: _hover,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_motion, _expand]),
+        animation: Listenable.merge([_motion, _expand, _cardGlass]),
         builder: (context, _) {
           final progress = _motion.transition.value;
           final lyricsProgress = _motion.lyricsProgress;
@@ -402,19 +505,30 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             footerHeightReduction: widget.footerHeightReduction,
                           ),
                           children: [
-                            if (hasLyrics)
+                            // Android：歌词第一次打开后常驻（像队列一样 Offstage + TickerMode），
+                            // 再次点「歌词」时不必在过渡第一帧从零构建、排版整首歌词
+                            if (hasLyrics || (_android && _lyricsMounted))
                               slot(
                                 PlayerSceneSlot.lyrics,
-                                ClipRect(
-                                  child: ExcludeFocus(
-                                    excluding: !lyricsInteractive,
-                                    child: ExcludeSemantics(
+                                Offstage(
+                                  offstage: !hasLyrics,
+                                  child: TickerMode(
+                                    enabled: hasLyrics,
+                                    child: ExcludeFocus(
                                       excluding: !lyricsInteractive,
-                                      child: IgnorePointer(
-                                        ignoring: !lyricsInteractive,
-                                        child: Opacity(
-                                          opacity: lyricsProgress,
-                                          child: widget.lyrics,
+                                      child: ExcludeSemantics(
+                                        excluding: !lyricsInteractive,
+                                        child: IgnorePointer(
+                                          ignoring: !lyricsInteractive,
+                                          child: ClipRect(
+                                            child: Opacity(
+                                              key: const ValueKey(
+                                                'player-lyrics-opacity',
+                                              ),
+                                              opacity: lyricsProgress,
+                                              child: widget.lyrics,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -456,23 +570,25 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                 context.tokens.hyperMaterial
                                     ? IgnorePointer(
                                         ignoring: progress == 0,
-                                        child: Opacity(
-                                          opacity: progress,
-                                          child: _cardHitRegion(
-                                            HyperBlendSurface(
-                                              key: const ValueKey(
-                                                'lyrics-control-card',
-                                              ),
-                                              material: HyperBlendSurface.bar(context),
-                                              borderRadius: context.tokens.radius(28),
-                                              bloom: HyperBlendSurface.barBloom(context),
-                                              shadow: true,
-                                              child: const ColoredBox(
-                                                color: Color(0x33101216),
+                                        child: _android
+                                            ? _androidCard(context, progress)
+                                            : Opacity(
+                                              opacity: progress,
+                                              child: _cardHitRegion(
+                                                HyperBlendSurface(
+                                                  key: const ValueKey(
+                                                    'lyrics-control-card',
+                                                  ),
+                                                  material: HyperBlendSurface.bar(context),
+                                                  borderRadius: context.tokens.radius(28),
+                                                  bloom: HyperBlendSurface.barBloom(context),
+                                                  shadow: true,
+                                                  child: const ColoredBox(
+                                                    color: Color(0x33101216),
+                                                  ),
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ),
                                       )
                                     : _FrameReveal(
                                         t: _motion.frame.value,
@@ -666,14 +782,58 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     if (tokens.hyperMaterial && !tokens.powerSaving) {
       // 背景是已做 σ70 大模糊的流动封面，没有细节：按 1/4 分辨率截取（像素量 1/16），
       // 玻璃折射看起来一样，每帧的截图与采样开销大幅下降
-      return HyperGlassScene(
-        background: background,
-        captureScale: 0.25,
-        child: foreground,
+      // 盖着「⋯」菜单、分享面板时整页定格成一张图：弹层的背景模糊每帧不用再把玻璃和歌词重画一遍
+      return FreezeWhenCovered(
+        enabled: _android,
+        child: _PlayerGlassScene(
+          android: _android,
+          // Android（Impeller）：切换歌词 / 队列、卡片收放时，
+          // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
+          paused: _android && _motion.isAnimating,
+          background: background,
+          child: foreground,
+        ),
       );
     }
-    return Stack(fit: StackFit.expand, children: [background, foreground]);
+    return FreezeWhenCovered(
+      enabled: _android,
+      child: Stack(fit: StackFit.expand, children: [background, foreground]),
+    );
   }
+}
+
+/// 播放页的柔光玻璃场景。「上面是否盖着弹出层」只在这一层读取：
+/// 点「⋯」弹出菜单、菜单收回时，只有它自己重建，[background] 和 [child] 是同一实例，
+/// 整个播放页（标题、控制区、封面、歌词）不再跟着在菜单的第一帧重建一遍。
+class _PlayerGlassScene extends StatelessWidget {
+  const _PlayerGlassScene({
+    required this.android,
+    required this.paused,
+    required this.background,
+    required this.child,
+  });
+
+  final bool android;
+  final bool paused;
+  final Widget background;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HyperGlassScene(
+    background: background,
+    captureScale: 0.25,
+    // Android（Impeller）：上面盖着菜单等弹出层时只停止截图，沿用当前这张；
+    // 不再像过渡那样补一张整屏截图、重算每种玻璃的折射纹理，否则点「⋯」的第一帧就卡一下
+    animate: !android || (ModalRoute.isCurrentOf(context) ?? true),
+    paused: paused,
+    // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
+    // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
+    minCaptureInterval: android ? const Duration(milliseconds: 42) : Duration.zero,
+    // 背景是大模糊的流动封面：点胶囊展开播放页时内容逐帧上移、淡入，
+    // 玻璃不再每帧各重画一次，沿用几帧前的结果，新截图落地再按当前位置重画
+    smoothBackground: android,
+    child: child,
+  );
 }
 
 /// Frosted frame around the gathered metadata.
@@ -738,4 +898,39 @@ class _TranslationPop extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// 不带背景模糊的平面卡片材质：[material] 的混合色（或省电时的纯色退化）再叠一层 [tint]，
+/// 整体按 [opacity] 缩放每层透明度，不开离屏层。
+class _FlatCardPainter extends CustomPainter {
+  const _FlatCardPainter({
+    required this.material,
+    required this.solid,
+    required this.tint,
+    required this.opacity,
+  });
+
+  final BlendMaterial material;
+  final bool solid;
+  final Color tint;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    if (solid) {
+      final c = material.fallback;
+      canvas.drawRect(rect, Paint()..color = c.withValues(alpha: c.a * opacity));
+    } else {
+      HyperBlendSurface.paintLayers(canvas, rect, material.layers, opacity: opacity);
+    }
+    canvas.drawRect(rect, Paint()..color = tint.withValues(alpha: tint.a * opacity));
+  }
+
+  @override
+  bool shouldRepaint(_FlatCardPainter old) =>
+      old.material != material ||
+      old.solid != solid ||
+      old.tint != tint ||
+      old.opacity != opacity;
 }
