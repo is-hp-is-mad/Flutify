@@ -843,10 +843,13 @@ class _RenderGlass extends RenderBox {
           sharpBackdrop: gradientBlur ? backdrop : null,
         );
       }
+      // On the pixel grid like the bloom stroke and press light drawn over it (see [_pixelRect], Flutify): drawn at the
+      // laid-out offset the glass sat up to half a physical pixel off its own stroke on Windows / Linux.
+      final dest = _pixelRect(offset, dpr, w, h) ?? offset & size;
       canvas
         ..save()
-        ..translate(offset.dx, offset.dy)
-        ..scale(size.width / w, size.height / h); // local units = physical pixels, as the shader expects
+        ..translate(dest.left, dest.top)
+        ..scale(dest.width / w, dest.height / h); // local units = physical pixels, as the shader expects
       canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..shader = shader);
       canvas.restore();
       HyperGlassRenderer.deferDispose(shader: _lastShader); // kept until the next paint so the recorded frame can still use it

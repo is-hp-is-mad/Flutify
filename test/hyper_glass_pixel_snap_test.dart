@@ -84,4 +84,60 @@ void main() {
       expect(worst, lessThan(6), reason: '挪到像素格上后应与整像素位置画出的一样');
     },
   );
+
+  testWidgets('Skia：玻璃本体和描边一起挪到像素格上，描边不再和玻璃差半个像素', skip: !_skia, (tester) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(HyperGlassRenderer.shared);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: HyperGlassScene(
+          background: const ColoredBox(color: Color(0xFF4A3E48)),
+          child: Stack(
+            children: [
+              // 100.5 * 3 = 301.5、100.4 * 3 = 301.2：落在半个像素上
+              const Positioned(
+                left: 100.5,
+                top: 100.4,
+                child: HyperGlass(
+                  borderRadius: 20,
+                  bloom: BloomStroke(),
+                  child: SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final surface = tester.renderObject(
+      find.descendant(
+        of: find.byType(HyperGlass),
+        matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GlassSurface'),
+      ),
+    );
+    final moves = <Offset>[];
+    // 玻璃按帧时间决定是否沿用上一张，录制要在一帧之内
+    tester.binding.addPostFrameCallback((_) {
+      expect(
+        surface,
+        paints..everything((method, args) {
+          if (method == #translate) moves.add(Offset(args[0] as double, args[1] as double));
+          return true;
+        }),
+      );
+    });
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    // 第一次平移是玻璃本体，第二次是描边
+    expect(moves, hasLength(2));
+    expect(moves[0].dx, moreOrLessEquals(moves[1].dx));
+    expect(moves[0].dy, moreOrLessEquals(moves[1].dy));
+    expect(moves[0].dx, isNot(0), reason: '确实挪到了像素格上');
+  });
 }
