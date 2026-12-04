@@ -21,6 +21,9 @@ abstract interface class LocalPlaybackMediaPort implements Listenable {
   PlaybackError? get playbackError;
   PlaybackContext get playbackContext;
 
+  /// 播放页顶栏展示的来源（队列插播 / 自动续播时与 [playbackContext] 不同）。
+  PlaybackContext get displayContext;
+
   List<SpotifyTrack> upcomingTracks(int limit);
   Future<bool> playUpcoming(int index, String trackId);
   Future<void> togglePlayPause();
@@ -60,6 +63,9 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   });
 
   void updateReceiverQueue(List<SpotifyTrack> tracks);
+
+  /// 本机不再作为 Connect 播放端出声（远程转走 / 清除状态）。
+  void endReceiverSession();
   void setShuffle(bool enabled);
   void setRepeatMode(SpotifyRepeatMode mode);
   Future<void> seekTo(Duration position);

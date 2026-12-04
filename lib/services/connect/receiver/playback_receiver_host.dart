@@ -325,6 +325,7 @@ class PlaybackReceiverHost implements ReceiverHost {
     _handoverRetry = null;
     _handedOverUri = null;
     _handoverAttempts = 0;
+    playback.endReceiverSession();
     return _apply(playback.pause);
   }
 

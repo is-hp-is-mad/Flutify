@@ -67,7 +67,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
     final cover = show?.coverUrl ?? widget.initialCover;
     final episodes = show?.episodes ?? const <PodcastEpisode>[];
     final tracks = [for (final e in episodes) e.toTrack()];
-    final playbackContext = PlaybackContext.collection(
+    final playbackContext = PlaybackContext.podcast(
       title,
       uri: show?.uri ?? 'spotify:show:${widget.showId}',
     );

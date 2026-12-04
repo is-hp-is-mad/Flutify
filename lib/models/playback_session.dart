@@ -28,6 +28,9 @@ class PlaybackSession {
 
   final List<SpotifyTrack> userQueue;
   final PlaybackContext context;
+
+  /// [current] 是从用户队列取出来播放的（顶栏显示「正在播放队列」）。
+  final bool currentFromQueue;
   final Duration position;
   final bool shuffle;
   final SpotifyRepeatMode repeatMode;
@@ -38,6 +41,7 @@ class PlaybackSession {
     required this.current,
     this.userQueue = const [],
     this.context = PlaybackContext.none,
+    this.currentFromQueue = false,
     this.position = Duration.zero,
     this.shuffle = false,
     this.repeatMode = SpotifyRepeatMode.off,
@@ -56,6 +60,7 @@ class PlaybackSession {
       // 排过序的列表：重启后交接给 Connect 时仍带上整个列表，不让远程按歌单原顺序展开
       if (context.reordered) 'reordered': true,
     },
+    if (currentFromQueue) 'current_from_queue': true,
     'position_ms': position.inMilliseconds,
     'shuffle': shuffle,
     'repeat': repeatMode.name,
@@ -83,14 +88,20 @@ class PlaybackSession {
         current: track,
         userQueue: trackList(json['queue']),
         context: ctx is Map
-            ? PlaybackContext(
-                type: ctx['type'] as String? ?? 'none',
+            ? PlaybackContext.fromType(
+                ctx['type'] as String? ?? 'none',
                 name: ctx['name'] as String? ?? '',
                 uri: ctx['uri'] as String? ?? '',
                 reordered: ctx['reordered'] == true,
               )
             : PlaybackContext.none,
-        position: Duration(milliseconds: ((json['position_ms'] as num?)?.toInt() ?? 0).clamp(0, 1 << 31)),
+        currentFromQueue: json['current_from_queue'] == true,
+        position: Duration(
+          milliseconds: ((json['position_ms'] as num?)?.toInt() ?? 0).clamp(
+            0,
+            1 << 31,
+          ),
+        ),
         shuffle: json['shuffle'] == true,
         repeatMode: SpotifyRepeatMode.values.firstWhere(
           (m) => m.name == json['repeat'],

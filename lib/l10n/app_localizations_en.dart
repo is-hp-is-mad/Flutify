@@ -528,6 +528,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playingFromLibrary => 'PLAYING FROM YOUR LIBRARY';
 
   @override
+  String get playingSong => 'PLAYING SONG';
+
+  @override
+  String get playingFromPodcast => 'PLAYING FROM PODCAST';
+
+  @override
+  String get playingFromRadio => 'PLAYING FROM RADIO';
+
+  @override
+  String get playingFromQueue => 'PLAYING FROM QUEUE';
+
+  @override
+  String get playingFromFeed => 'PLAYING FROM DISCOVERY';
+
+  @override
+  String get playingAutoplay => 'RECOMMENDED FOR YOU';
+
+  @override
   String get nowPlaying => 'Now playing';
 
   @override

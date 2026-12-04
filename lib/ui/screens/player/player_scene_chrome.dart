@@ -159,6 +159,79 @@ class PlayerSceneExpandScale extends StatelessWidget {
   );
 }
 
+/// 播放页顶栏中间的来源说明：第一行是类型（「正在播放歌单」），第二行是名字。
+///
+/// 歌单 / 专辑 / 艺人等第二行是来源名；搜索结果、队列、推荐这类散装来源
+/// （[PlaybackContext.followsTrack]）第二行是当前歌名，切歌即更新。
+/// 第二行为空时只留第一行，此时第一行放不下才滚动；行数变化时高度平滑过渡。
+class PlayerContextHeader extends StatelessWidget {
+  final PlaybackContext playbackContext;
+  final SpotifyTrack? track;
+
+  const PlayerContextHeader({
+    super.key,
+    required this.playbackContext,
+    this.track,
+  });
+
+  /// 第二行文字：散装来源跟当前歌曲走，其余用来源名。
+  static String secondLine(PlaybackContext playbackContext, SpotifyTrack? track) {
+    if (playbackContext.followsTrack && track != null && track.name.isNotEmpty) {
+      return track.name;
+    }
+    return playbackContext.name.trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.playingFrom(playbackContext);
+    final name = secondLine(playbackContext, track);
+    final labelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
+      color: Colors.white.withAlpha(180),
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (name.isEmpty)
+            MarqueeText(
+              text: label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            Text(
+              label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class PlayerSceneTopBar extends StatelessWidget {
   final SpotifyTrack track;
   final PlaybackContext playbackContext;
@@ -186,31 +259,9 @@ class PlayerSceneTopBar extends StatelessWidget {
             onPressed: () => Navigator.maybePop(context),
           ),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  context.l10n.playingFrom(playbackContext),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: Colors.white.withAlpha(180),
-                  ),
-                ),
-                if (!playbackContext.isNone) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    playbackContext.name,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
+            child: PlayerContextHeader(
+              playbackContext: playbackContext,
+              track: track,
             ),
           ),
           ?pin,

@@ -1013,6 +1013,42 @@ abstract class AppLocalizations {
   /// **'正在播放音乐库'**
   String get playingFromLibrary;
 
+  /// 全屏播放器顶部：单曲播放（分享链接等），下一行是歌名
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放歌曲'**
+  String get playingSong;
+
+  /// No description provided for @playingFromPodcast.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放播客'**
+  String get playingFromPodcast;
+
+  /// 全屏播放器顶部：歌曲电台，下一行是种子歌曲名
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放电台'**
+  String get playingFromRadio;
+
+  /// 全屏播放器顶部：当前曲目来自「加入播放队列」
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放队列'**
+  String get playingFromQueue;
+
+  /// No description provided for @playingFromFeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放发现流'**
+  String get playingFromFeed;
+
+  /// 全屏播放器顶部：列表播完后自动续播推荐的歌曲
+  ///
+  /// In zh, this message translates to:
+  /// **'为你推荐'**
+  String get playingAutoplay;
+
   /// No description provided for @nowPlaying.
   ///
   /// In zh, this message translates to:
