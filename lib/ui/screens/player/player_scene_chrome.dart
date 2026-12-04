@@ -8,6 +8,7 @@ import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
+import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
 import '../../navigation/app_routes.dart';
 import '../../widgets/connect/remote_progress.dart';
@@ -16,6 +17,7 @@ import '../../widgets/cover_image.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/marquee_text.dart';
 import '../../widgets/menu/apple_more_menu_route.dart';
+import '../../widgets/menu/desktop_menu.dart';
 import '../../widgets/playback_scrubber.dart';
 import '../../widgets/player_controls.dart';
 import '../../widgets/text_metrics.dart';
@@ -157,6 +159,79 @@ class PlayerSceneExpandScale extends StatelessWidget {
   );
 }
 
+/// 播放页顶栏中间的来源说明：第一行是类型（「正在播放歌单」），第二行是名字。
+///
+/// 歌单 / 专辑 / 艺人等第二行是来源名；搜索结果、队列、推荐这类散装来源
+/// （[PlaybackContext.followsTrack]）第二行是当前歌名，切歌即更新。
+/// 第二行为空时只留第一行，此时第一行放不下才滚动；行数变化时高度平滑过渡。
+class PlayerContextHeader extends StatelessWidget {
+  final PlaybackContext playbackContext;
+  final SpotifyTrack? track;
+
+  const PlayerContextHeader({
+    super.key,
+    required this.playbackContext,
+    this.track,
+  });
+
+  /// 第二行文字：散装来源跟当前歌曲走，其余用来源名。
+  static String secondLine(PlaybackContext playbackContext, SpotifyTrack? track) {
+    if (playbackContext.followsTrack && track != null && track.name.isNotEmpty) {
+      return track.name;
+    }
+    return playbackContext.name.trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.playingFrom(playbackContext);
+    final name = secondLine(playbackContext, track);
+    final labelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
+      color: Colors.white.withAlpha(180),
+    );
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (name.isEmpty)
+            MarqueeText(
+              text: label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            Text(
+              label,
+              style: labelStyle,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class PlayerSceneTopBar extends StatelessWidget {
   final SpotifyTrack track;
   final PlaybackContext playbackContext;
@@ -184,47 +259,27 @@ class PlayerSceneTopBar extends StatelessWidget {
             onPressed: () => Navigator.maybePop(context),
           ),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  context.l10n.playingFrom(playbackContext),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: Colors.white.withAlpha(180),
-                  ),
-                ),
-                if (!playbackContext.isNone) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    playbackContext.name,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
+            child: PlayerContextHeader(
+              playbackContext: playbackContext,
+              track: track,
             ),
           ),
           ?pin,
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(
-            child: Builder(
-              // 独立 context：桌面对话框中菜单锚定在按钮下方
-              builder: (buttonContext) => IconButton(
-                icon: const Icon(Icons.more_vert_rounded, size: 22),
-                color: Colors.white,
-                tooltip: context.l10n.commonMoreOptions,
-                onPressed: () => TrackMenu.show(
-                  buttonContext,
-                  track,
-                  onConnect: onConnect,
-                  morph: true,
+            child: PlayerMenuTheme(
+              child: Builder(
+                // 独立 context：桌面对话框中菜单锚定在按钮下方
+                builder: (buttonContext) => IconButton(
+                  icon: const Icon(Icons.more_vert_rounded, size: 22),
+                  color: Colors.white,
+                  tooltip: context.l10n.commonMoreOptions,
+                  onPressed: () => TrackMenu.show(
+                    buttonContext,
+                    track,
+                    onConnect: onConnect,
+                    morph: true,
+                  ),
                 ),
               ),
             ),
@@ -647,6 +702,28 @@ class PlayerSceneMiniBar extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 播放页整页按深色主题绘制（歌名、按钮固定白色），但 ⋯ 菜单与专辑页一样跟应用深浅走。
+///
+/// 包在 ⋯ 按钮外面：菜单从按钮的 context 捕获主题，浅色模式下就是白底黑字。
+/// 桌面宽度上 ⋯ 走 [DesktopMenu]，[MenuFollowsThemeScope] 让它的玻璃菜单 / 柔光玻璃菜单
+/// 同样按这里的主题取深浅，而不是强制深色或按封面亮度翻转。
+/// Apple Music 7.0 播放页的操作面板同样随夜间模式（`background_color_layer1`、`label_color`）。
+class PlayerMenuTheme extends StatelessWidget {
+  const PlayerMenuTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final appearance = context.watch<AppearanceProvider?>();
+    if (appearance == null) return child;
+    return Theme(
+      data: appearance.theme(AppearanceProvider.brightnessOf(context)),
+      child: MenuFollowsThemeScope(child: child),
     );
   }
 }

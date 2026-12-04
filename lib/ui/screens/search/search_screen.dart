@@ -115,7 +115,10 @@ class _SearchScreenState extends State<SearchScreen> {
             .firstOrNull;
         track ??= await spotify.resolveTrackByUri(link.uri);
         if (!mounted || track == null) return;
-        await playback.playTrack(track);
+        await playback.playTrack(
+          track,
+          context: PlaybackContext.track(track.name, uri: track.uri),
+        );
       case ShareKind.album:
         AppRoutes.openAlbum(context, SpotifyAlbum(id: link.id, name: ''));
       case ShareKind.playlist:

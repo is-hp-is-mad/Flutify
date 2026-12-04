@@ -17,10 +17,14 @@ class AppleMusicBackground extends StatefulWidget {
     super.key,
     required this.imageUrl,
     this.reducedEffects = false,
+    this.dark = true,
   });
 
   final String imageUrl;
   final bool reducedEffects;
+
+  /// 压暗层强度：深色 50% 黑 + 5% 白，浅色 30% 黑 + 10% 白（原生端）。
+  final bool dark;
 
   @override
   State<AppleMusicBackground> createState() => _AppleMusicBackgroundState();
@@ -176,7 +180,6 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
         !PerfFlags.staticBackground &&
         !DebugToggles.of(context).isOff(DebugToggle.flowingBackground) &&
         !context.tokens.powerSaving;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return ExcludeSemantics(
       child: IgnorePointer(
         child: LayoutBuilder(
@@ -188,7 +191,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
               'active': active,
               'reducedEffects': widget.reducedEffects,
               'reduceMotion': reducedMotion,
-              'dark': dark,
+              'dark': widget.dark,
             };
             if (!mapEquals(configuration, _configuration)) {
               _configuration = configuration;

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/album.dart';
 import '../models/connect_cluster.dart';
+import '../models/playback_context.dart';
 import '../models/image.dart';
 import '../models/track.dart';
 import '../services/connect/connect_play_request.dart';
@@ -20,6 +21,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   final ConnectService? _service;
   final bool Function() _available;
   final Future<SpotifyTrack?> Function(String uri) _resolveTrack;
+  final Future<String> Function(String uri)? _resolveContextName;
 
   StreamSubscription<ConnectCluster>? _clusterSub;
   StreamSubscription<ConnectStatus>? _statusSub;
@@ -29,6 +31,17 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   /// 远程曲目补全缓存：URI → 曲目（null 表示补全失败，不重复请求）。
   final Map<String, SpotifyTrack?> _tracks = {};
   final Set<String> _resolving = {};
+
+  /// 上下文名补全缓存：服务端没给 `context_description` 时按 URI 取一次，只缓存取到的名字。
+  final Map<String, String> _contextNames = {};
+  final Set<String> _contextNamesResolving = {};
+
+  /// 取名失败（未登录、网络错误、无权限等）的时间：[contextNameRetryDelay] 之后再试，
+  /// 登录态变化（[sessionChanged]）时立即可以重试。
+  final Map<String, DateTime> _contextNameFailedAt = {};
+
+  @visibleForTesting
+  static Duration contextNameRetryDelay = const Duration(seconds: 30);
 
   /// 拖动音量时的本地值，避免推送回来前滑块跳回旧值。
   double? _pendingVolume;
@@ -40,6 +53,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     this._service, {
     required this._available,
     required this._resolveTrack,
+    this._resolveContextName,
   }) {
     final service = _service;
     if (service == null) return;
@@ -48,6 +62,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     _status = service.status;
     _remoteInControl = hasRemoteSession && player.isAudible;
     _resolveRemoteTrack(_cluster.player.trackUri);
+    _resolveRemoteContextName();
     _updateDisplayTrack();
     _syncPositionTicker();
     _clusterSub = service.clusters.listen(_onCluster);
@@ -231,7 +246,10 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Future<void> sessionChanged() async {
     final service = _service;
     if (service == null) return;
+    // 未登录时取名直接返回空串：登录后不必等退避时间
+    _contextNameFailedAt.clear();
     if (available) {
+      _resolveRemoteContextName();
       try {
         await service.start();
       } catch (_) {
@@ -268,9 +286,57 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
       _remoteInControl = true;
     if (_pendingVolume != null && _volumeTimer == null) _pendingVolume = null;
     _resolveRemoteTrack(cluster.player.trackUri);
+    _resolveRemoteContextName();
     _updateDisplayTrack();
     _syncPositionTicker();
     _notify();
+  }
+
+  /// 远程设备正在播放的来源（播放页顶栏用）：队列插播的曲目显示「队列」，
+  /// 服务端没给上下文名时用按 URI 补全的名字。
+  PlaybackContext get remoteContext =>
+      player.isFromQueue ? PlaybackContext.queue : playerContext;
+
+  /// 集群播放器所在的上下文（不看队列插播），名字缺失时用补全结果。
+  /// 本机作为 Connect 播放端时也由它给本地播放状态补上下文。
+  PlaybackContext get playerContext {
+    final context = player.sourceContext;
+    if (context.name.isNotEmpty) return context;
+    return context.withName(_contextNames[context.uri] ?? '');
+  }
+
+  void _resolveRemoteContextName() {
+    final resolve = _resolveContextName;
+    final p = player;
+    final uri = p.contextUri;
+    if (resolve == null ||
+        uri.isEmpty ||
+        p.contextDescription.isNotEmpty ||
+        _contextNames.containsKey(uri) ||
+        _contextNamesResolving.contains(uri)) {
+      return;
+    }
+    final failedAt = _contextNameFailedAt[uri];
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) < contextNameRetryDelay) {
+      return;
+    }
+    _contextNamesResolving.add(uri);
+    void failed() => _contextNameFailedAt[uri] = DateTime.now();
+    resolve(uri).then(
+      (name) {
+        _contextNamesResolving.remove(uri);
+        if (_disposed) return;
+        if (name.isEmpty) return failed();
+        _contextNameFailedAt.remove(uri);
+        _contextNames[uri] = name;
+        if (player.contextUri == uri) _notify();
+      },
+      onError: (_) {
+        _contextNamesResolving.remove(uri);
+        failed();
+      },
+    );
   }
 
   void _resolveRemoteTrack(String uri) {

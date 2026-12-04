@@ -381,6 +381,29 @@ void main() {
       );
     });
 
+    test('待播清单的来源名跟播放页顶栏走：插播的歌不再显示原歌单', () async {
+      const a = SampleCatalog.track1;
+      const b = SampleCatalog.track2;
+      const x = SampleCatalog.track4;
+      await playback.playTrack(
+        a,
+        contextQueue: [a, b],
+        context: const PlaybackContext.playlist('Mix'),
+      );
+      playback.addToQueue(x);
+      await playback.nextTrack();
+      await Future<void>.delayed(Duration.zero);
+      var last =
+          calls.lastWhere((call) => call.method == 'queue').arguments as Map;
+      expect(playback.currentTrack?.id, x.id);
+      expect(last['context'], isEmpty);
+
+      await playback.nextTrack();
+      await Future<void>.delayed(Duration.zero);
+      last = calls.lastWhere((call) => call.method == 'queue').arguments as Map;
+      expect(last['context'], 'Mix');
+    });
+
     test('小组件点按待播清单：校验曲目 id 后跳到那首', () async {
       const a = SampleCatalog.track1;
       const b = SampleCatalog.track2;
