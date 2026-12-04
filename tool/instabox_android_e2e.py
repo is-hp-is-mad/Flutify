@@ -46,8 +46,26 @@ UI_DUMP_DEVICE_PATH = "/data/local/tmp/flutify_ui.xml"
 # `adb wait-for-device` never returns (the run is only killed by the exec timeout) and `adb connect`
 # fails. `adb_heal` restarts the adb server until exactly one entry is listed and it is online, with every
 # wait bounded, so the plain `adb` calls after it address that single device.
+#
+# Restarting the host adb server cannot help when adbd inside the emulator itself is stuck: both entries
+# then stay `offline` however often the server restarts (v0.18.289-selftest failed this way twice).
+# So the later attempts escalate on the box side: attempt 3 restarts adbd inside the Android container,
+# attempt 4 restarts the container and waits for Android to boot again before reconnecting.
+#
+# Every wait is bounded by the step's own deadline: a script sets `ADB_DEADLINE` (epoch seconds, see
+# `adb_budget_sh`) so healing gives up with a clear message before `instabox exec --timeout` kills the
+# step. Restarting the container is opt-in (`ADB_HEAL_CONTAINER_RESTART=1`) and only happens when the
+# deadline still leaves room for a full boot: it is meant for the boot / install steps, never while the
+# app under test is running.
 ADB_HEAL_SH = r"""
 command -v timeout >/dev/null 2>&1 || timeout() { shift; "$@"; }
+ADB_DEADLINE="${ADB_DEADLINE:-0}"
+ADB_HEAL_CONTAINER_RESTART="${ADB_HEAL_CONTAINER_RESTART:-0}"
+# seconds left before this step's deadline (a large number when no deadline is set)
+adb_time_left() {
+  if [ "$ADB_DEADLINE" -eq 0 ]; then echo 100000; return; fi
+  echo $((ADB_DEADLINE - $(date +%s)))
+}
 adb_entries() {
   adb devices 2>/dev/null | grep -vE '^(List of devices|\*)' | grep -E '^[^[:space:]]+[[:space:]]+[a-z]' || true
 }
@@ -63,12 +81,48 @@ adb_drop_duplicate() {
     adb disconnect 127.0.0.1:5555 >/dev/null 2>&1 || true
   fi
 }
+adb_boot_completed() {
+  [ "$(timeout 20 docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]
+}
+adb_kick_device() {
+  case "$1" in
+    3)
+      echo "[adb] restarting adbd inside the Android container" >&2
+      timeout 30 docker exec instabox-android sh -c 'setprop ctl.restart adbd || { stop adbd; start adbd; }' \
+        >/dev/null 2>&1 || true
+      sleep 3
+      ;;
+    4)
+      if [ "$ADB_HEAL_CONTAINER_RESTART" != 1 ]; then
+        echo "[adb] not restarting the Android container in this step" >&2
+        return 0
+      fi
+      if [ "$(adb_time_left)" -lt 300 ]; then
+        echo "[adb] not enough time left in this step to restart the Android container" >&2
+        return 0
+      fi
+      echo "[adb] restarting the Android container and waiting for boot" >&2
+      timeout 120 docker restart instabox-android >/dev/null 2>&1 || true
+      for i in $(seq 1 90); do
+        adb_boot_completed && break
+        [ "$(adb_time_left)" -gt 60 ] || break
+        sleep 2
+      done
+      adb_boot_completed || echo "[adb] Android did not finish booting after container restart" >&2
+      ;;
+  esac
+}
 adb_heal() {
   adb_drop_duplicate
   adb_ready && return 0
   for attempt in 1 2 3 4; do
+    if [ "$(adb_time_left)" -lt 60 ]; then
+      echo "[adb] step deadline reached, giving up on healing adb" >&2
+      break
+    fi
     echo "[adb] device list not usable (attempt $attempt), restarting adb server:" >&2
     adb devices >&2 || true
+    adb_kick_device "$attempt"
     timeout 20 adb kill-server >/dev/null 2>&1 || true
     timeout 20 adb start-server >/dev/null 2>&1 || true
     # give the port scan a moment to find the emulator before connecting explicitly
@@ -82,6 +136,7 @@ adb_heal() {
     for i in $(seq 1 15); do
       adb_drop_duplicate
       adb_ready && return 0
+      [ "$(adb_time_left)" -gt 30 ] || break
       sleep 2
     done
   done
@@ -90,6 +145,17 @@ adb_heal() {
   return 1
 }
 """
+
+# `instabox exec --timeout` refuses more than this, see Runner.exec_box.
+BOX_EXEC_MAX_TIMEOUT = 600
+
+
+def adb_budget_sh(seconds: int, *, allow_container_restart: bool = False) -> str:
+    """Shell lines that bound `adb_heal` to `seconds` from now and opt in to container restarts."""
+    return (
+        f"ADB_DEADLINE=$(( $(date +%s) + {int(seconds)} ))\n"
+        f"ADB_HEAL_CONTAINER_RESTART={1 if allow_container_restart else 0}\n"
+    )
 
 SELFTEST_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)-selftest$")
 
@@ -206,7 +272,7 @@ class Runner:
         check: bool = True,
         timeout: int = 180,
     ) -> subprocess.CompletedProcess[str]:
-        exec_timeout = min(max(int(timeout), 1), 600)
+        exec_timeout = min(max(int(timeout), 1), BOX_EXEC_MAX_TIMEOUT)
         return self.run(
             [
                 "instabox",
@@ -307,7 +373,13 @@ done
 adb_heal
 adb devices
 """
-    runner.exec_box(box_name, ADB_HEAL_SH + boot_cmd, check=True, timeout=420)
+    # adb_heal may restart the container and wait for a second boot; it stops 30s before the exec timeout
+    runner.exec_box(
+        box_name,
+        ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 30, allow_container_restart=True) + boot_cmd,
+        check=True,
+        timeout=BOX_EXEC_MAX_TIMEOUT,
+    )
     return state
 
 
@@ -839,6 +911,11 @@ def push_and_install_apk(runner: Runner, box_name: str, apk_path: Path, remote_n
     install = f"""
 for attempt in 1 2 3; do
   adb_heal || true
+  # leave room for the install itself, otherwise fail with a message instead of being killed
+  if [ "$(adb_time_left)" -lt 150 ]; then
+    echo "[adb] not enough time left in this step for another install attempt" >&2
+    exit 1
+  fi
   if timeout 150 adb install -r {shlex.quote(remote_apk)}; then
     exit 0
   fi
@@ -847,7 +924,12 @@ for attempt in 1 2 3; do
 done
 exit 1
 """
-    runner.exec_box(box_name, ADB_HEAL_SH + install, check=True, timeout=600)
+    runner.exec_box(
+        box_name,
+        ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 20, allow_container_restart=True) + install,
+        check=True,
+        timeout=BOX_EXEC_MAX_TIMEOUT,
+    )
 
 
 def drive_settings_upgrade(
@@ -1185,7 +1267,9 @@ def run_mock_e2e_and_collect(
 ) -> None:
     """Launch Flutify in `--mock --self-test-e2e=auto` and pull screenshots & metrics."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    run_cmd = ADB_HEAL_SH + f"""
+    # Healing only happens before the app is launched and must leave the 300s E2E wait plus the pull:
+    # the container is never restarted here, and healing stops ~360s before the exec timeout.
+    run_cmd = ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 380) + f"""
 set -euo pipefail
 adb_heal
 for attempt in 1 2 3 4 5; do
@@ -1215,7 +1299,7 @@ for attempt in 1 2 3 4 5; do
   sleep 3
 done
 for i in $(seq 1 150); do
-  if adb shell "test -f {DEVICE_E2E_DIR}/DONE" 2>/dev/null; then
+  if timeout 20 adb shell "test -f {DEVICE_E2E_DIR}/DONE" 2>/dev/null; then
     echo "Android E2E completed after $((i * 2))s"
     break
   fi
@@ -1225,7 +1309,7 @@ adb shell "test -f {DEVICE_E2E_DIR}/DONE"
 rm -rf {shlex.quote(BOX_OUT_DIR)}
 adb pull {shlex.quote(DEVICE_E2E_DIR)} {shlex.quote(BOX_OUT_DIR)}
 """
-    runner.exec_box(box_name, run_cmd, check=True, timeout=600)
+    runner.exec_box(box_name, run_cmd, check=True, timeout=BOX_EXEC_MAX_TIMEOUT)
 
     # Preserve any upgrade_result.json created before E2E run.
     upgrade_receipt = out_dir / "upgrade_result.json"
