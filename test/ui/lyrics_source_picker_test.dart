@@ -159,4 +159,72 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('the lyrics menu closes when the track changes', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final preferences = PreferencesProvider(storage.preferences);
+    preferences.update(preferences.prefs.copyWith(lyricsAutoTranslate: false));
+    final api = SpotifyApiService(
+      storage.auth,
+      MockClient((_) async => http.Response('{}', 404)),
+    );
+    final spotify = SpotifyProvider(
+      api,
+      storage.library,
+      lyrics: LyricsResolver((_) async => _official, fallback: _FakeLrclib()),
+    );
+    final translation = LyricsTranslationController();
+    final lyrics = await tester.runAsync(() => spotify.fetchLyrics(_query));
+    translation.configure(lyrics, preferences.prefs, 'zh', query: _query);
+    addTearDown(() {
+      translation.dispose();
+      spotify.dispose();
+      preferences.dispose();
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: preferences),
+          ChangeNotifierProvider.value(value: spotify),
+          ChangeNotifierProvider.value(value: translation),
+        ],
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MediaQuery(
+            data: MediaQueryData(size: Size(800, 600), disableAnimations: true),
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: LyricsTranslationButton.player(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(LyricsTranslationButton),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lyrics-aux-source-row')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lyrics-source-lrclib')), findsOneWidget);
+
+    // 切到下一首：菜单里还是上一首的来源列表，必须关掉，不能再给上一首选来源
+    const next = LyricsQuery(trackId: 'next-song', title: 'Next Song');
+    translation.configure(lyrics, preferences.prefs, 'zh', query: next);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lyrics-source-lrclib')), findsNothing);
+    expect(find.byKey(const ValueKey('lyrics-aux-source-row')), findsNothing);
+    expect(spotify.lyricsSourceFor(_query.trackId), isNull);
+  });
 }

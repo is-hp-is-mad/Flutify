@@ -559,6 +559,8 @@ class FlutifyApp extends StatelessWidget {
                 ctx.read<ConnectProvider>().sessionChanged();
                 if (!auth.isSignedIn) {
                   unawaited(ctx.read<PlaybackProvider>().discardSession());
+                  // 选定的歌词来源按曲目 ID 记录，登出后不留给下一个登录的人
+                  ctx.read<SpotifyProvider>().clearLyricsSourcePins();
                 }
               };
             return auth;

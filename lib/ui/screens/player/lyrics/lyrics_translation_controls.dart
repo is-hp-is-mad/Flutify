@@ -251,9 +251,14 @@ class _AuxMenuState {
 mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
   OverlayEntry? _menuEntry;
 
+  /// 菜单打开时的曲目：菜单里的「歌词来源」绑定的是这首歌，切歌后必须关掉，
+  /// 否则会给上一首歌试查 / 选定来源。
+  String? _menuTrackId;
+
   void _closeMenu() {
     _menuEntry?.remove();
     _menuEntry = null;
+    _menuTrackId = null;
   }
 
   _AuxMenuState _menuState(BuildContext context) {
@@ -274,7 +279,9 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
     final canTrans = controller.canTranslate;
     final showMenu = sources != null || (hasPron && canTrans);
     final onlyPron = !showMenu && hasPron && !canTrans;
-    if (!showMenu && _menuEntry != null) {
+    // 切歌时 OverlayEntry 里还是打开那一刻的曲目与来源列表，直接关掉，下次点开用新曲目
+    final trackChanged = _menuEntry != null && query?.trackId != _menuTrackId;
+    if (_menuEntry != null && (!showMenu || trackChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _closeMenu();
       });
@@ -344,6 +351,7 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
       ),
     );
     _menuEntry = entry;
+    _menuTrackId = controller.query?.trackId;
     overlay.insert(entry);
   }
 

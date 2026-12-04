@@ -92,6 +92,10 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// [invalidateResolvedLyrics] 时递增：在那之前发出、还没返回的请求结果作废，不再写入缓存。
   int _lyricsEpoch = 0;
+
+  /// 单曲作废（切换歌词来源、重新获取）时递增：只作废这首歌进行中的请求，
+  /// 别的曲目（如预取中的下一首）照常完成、照常写缓存。
+  final Map<String, int> _trackLyricsEpochs = {};
   final StreamController<String> _lyricsCached = StreamController.broadcast();
 
   /// 各曲目在歌词页手动选定的歌词来源（持久化，最近选的排在后面）；没有条目即按优先级自动选。
@@ -100,9 +104,6 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 「歌词来源」列表里各来源的试查结果（同一首歌重复打开不重复请求）。
   final Map<String, Future<SourceLyricsLookup>> _lyricsProbes = {};
-
-  /// 每次切换来源递增：连点几个来源时只让最后一次的结果刷新视图。
-  int _lyricsSourceRevision = 0;
 
   /// dispose 之后异步回调不得再 notifyListeners。
   bool _disposed = false;
@@ -503,19 +504,38 @@ class SpotifyProvider extends ChangeNotifier {
         }),
       );
     }
-    final revision = ++_lyricsSourceRevision;
-    _lyricsEpoch++;
-    _lyricsInFlight.clear();
+    // 只作废这首歌进行中的请求；连点几个来源时也只让最后一次的结果刷新视图
+    final epoch = _lyricsEpoch;
+    final trackEpoch = _bumpTrackLyricsEpoch(trackId);
     _ephemeralLyrics.remove(trackId);
     // 不移出内存缓存的话 fetchLyrics 会直接命中旧歌词；视图在代数变化前一直显示旧歌词
     _lyricsCache.remove(trackId);
     final lyrics = await fetchLyrics(query);
-    if (_disposed || revision != _lyricsSourceRevision) return lyrics;
+    if (!_isLyricsRequestCurrent(trackId, epoch, trackEpoch)) return lyrics;
     // 结果不可缓存（某来源网络错误）：仍交给当前视图显示，下次打开重试
     if (cachedLyrics(trackId) == null) _storeEphemeralLyrics(trackId, lyrics);
-    _lyricsGeneration++;
+    _bumpTrackLyricsGeneration(trackId);
     notifyListeners();
     return lyrics;
+  }
+
+  /// 是否有曲目手动选定了歌词来源（设置页「清除歌词缓存」据此决定是否可点）。
+  bool get hasLyricsSourcePins => _lyricsPins.isNotEmpty;
+
+  /// 清除所有曲目选定的歌词来源（登出时调用）：这些曲目回到按优先级自动选择，
+  /// 正在显示的歌词随之重新解析。选定记录里是曲目 ID，换账号后不该留给下一个人。
+  void clearLyricsSourcePins() {
+    if (_lyricsPins.isEmpty) return;
+    final trackIds = _lyricsPins.keys.toList();
+    _lyricsPins.clear();
+    unawaited(_storage.setLyricsSourcePins(const {}));
+    for (final trackId in trackIds) {
+      _bumpTrackLyricsEpoch(trackId);
+      _lyricsCache.remove(trackId);
+      _ephemeralLyrics.remove(trackId);
+      _bumpTrackLyricsGeneration(trackId);
+    }
+    if (!_disposed) notifyListeners();
   }
 
   /// 某首歌的歌词取到并写入缓存时发出曲目 ID（任务栏歌词据此补上之前没取到的歌词）。
@@ -605,8 +625,23 @@ class SpotifyProvider extends ChangeNotifier {
         (_trackLyricsGenerations[trackId] ?? 0) + 1;
   }
 
+  /// 作废 [trackId] 进行中的歌词请求（不影响别的曲目），返回新的单曲纪元。
+  int _bumpTrackLyricsEpoch(String trackId) {
+    final next = (_trackLyricsEpochs[trackId] ?? 0) + 1;
+    _trackLyricsEpochs[trackId] = next;
+    _lyricsInFlight.remove(trackId);
+    return next;
+  }
+
+  /// 发出请求时记下的全局与单曲纪元都没变，结果才可以写缓存、通知视图。
+  bool _isLyricsRequestCurrent(String trackId, int epoch, int trackEpoch) =>
+      !_disposed &&
+      epoch == _lyricsEpoch &&
+      trackEpoch == (_trackLyricsEpochs[trackId] ?? 0);
+
   /// 清空歌词缓存（含智能持久化缓存与 AMLL / LRCLIB / QQ / 网易云本地缓存）：
-  /// 已打开的歌词视图随之重新请求。
+  /// 已打开的歌词视图随之重新请求。各曲目选定的歌词来源一并清除（记录里是曲目 ID，
+  /// 属于用户清理歌词痕迹时期望一起删掉的内容）。
   Future<CacheResult> clearLyricsCache({
     Future<CacheResult> Function()? clearDisk,
   }) async {
@@ -615,6 +650,10 @@ class SpotifyProvider extends ChangeNotifier {
     _ephemeralLyrics.clear();
     _lyricsInFlight.clear();
     _lyricsProbes.clear();
+    if (_lyricsPins.isNotEmpty) {
+      _lyricsPins.clear();
+      unawaited(_storage.setLyricsSourcePins(const {}));
+    }
     _lyrics.amllTtml?.clearNegativeCache();
     _lyrics.fallback?.clearCandidates();
     final smartCache = _smartLyricsCache;
@@ -677,10 +716,10 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 重新获取一首歌的歌词：丢掉内存、智能持久化缓存与来源本地缓存后重新查（选错语言 / 版本时用）。
   Future<SpotifyLyrics> refetchLyrics(LyricsQuery query) async {
-    _lyricsEpoch++;
+    // 只作废这首歌进行中的请求，别的曲目照常
+    _bumpTrackLyricsEpoch(query.trackId);
     _lyricsCache.remove(query.trackId);
     _ephemeralLyrics.remove(query.trackId);
-    _lyricsInFlight.clear();
     _lyricsProbes.removeWhere((key, _) => key.contains('|${query.trackId}|'));
     _bumpTrackLyricsGeneration(query.trackId);
     await _smartLyricsCache?.remove(
@@ -734,6 +773,7 @@ class SpotifyProvider extends ChangeNotifier {
     if (existing != null) return existing;
 
     final epoch = _lyricsEpoch;
+    final trackEpoch = _trackLyricsEpochs[trackId] ?? 0;
     final firstResult = Completer<SpotifyLyrics>();
     _lyricsInFlight[trackId] = firstResult.future;
 
@@ -741,10 +781,10 @@ class SpotifyProvider extends ChangeNotifier {
       _fetchAndCacheLyrics(
         query,
         epoch: epoch,
+        trackEpoch: trackEpoch,
         firstResult: firstResult,
       ).whenComplete(() {
-        if (epoch == _lyricsEpoch &&
-            identical(_lyricsInFlight[trackId], firstResult.future)) {
+        if (identical(_lyricsInFlight[trackId], firstResult.future)) {
           _lyricsInFlight.remove(trackId);
         }
       }),
@@ -763,20 +803,19 @@ class SpotifyProvider extends ChangeNotifier {
   Future<void> _fetchAndCacheLyrics(
     LyricsQuery query, {
     required int epoch,
+    required int trackEpoch,
     required Completer<SpotifyLyrics> firstResult,
   }) async {
     final trackId = query.trackId;
     final smart = _smartLyricsCache;
+    bool stale() => !_isLyricsRequestCurrent(trackId, epoch, trackEpoch);
     SpotifyLyrics? preliminary;
     SpotifyLyrics? pendingPreliminary;
     Timer? preliminaryTimer;
 
     void deliverPreliminary() {
       final fast = pendingPreliminary;
-      if (fast == null ||
-          _disposed ||
-          epoch != _lyricsEpoch ||
-          firstResult.isCompleted) {
+      if (fast == null || stale() || firstResult.isCompleted) {
         return;
       }
       preliminary = fast;
@@ -795,7 +834,7 @@ class SpotifyProvider extends ChangeNotifier {
           ttlDays: _lyricsCacheTtlDays(),
           extraSourceCaches: _lyrics.sourceDiskCaches,
         );
-        if (_disposed || epoch != _lyricsEpoch) {
+        if (stale()) {
           if (!firstResult.isCompleted) {
             firstResult.complete(diskHit ?? const SpotifyLyrics(lines: []));
           }
@@ -831,7 +870,7 @@ class SpotifyProvider extends ChangeNotifier {
       );
       preliminaryTimer?.cancel();
 
-      if (_disposed || epoch != _lyricsEpoch) {
+      if (stale()) {
         if (!firstResult.isCompleted) {
           firstResult.complete(resolved.lyrics);
         }
@@ -862,7 +901,7 @@ class SpotifyProvider extends ChangeNotifier {
         if (resolved.cacheable) {
           _storeLyricsCache(trackId, resolved.lyrics);
           final countChanged = await persistIfAllowed();
-          if (!_disposed && epoch == _lyricsEpoch) {
+          if (!stale()) {
             _lyricsCached.add(trackId);
             if (countChanged) notifyListeners();
           }
@@ -880,7 +919,7 @@ class SpotifyProvider extends ChangeNotifier {
       if (resolved.cacheable) {
         _storeLyricsCache(trackId, resolved.lyrics);
         final countChanged = await persistIfAllowed();
-        if (_disposed || epoch != _lyricsEpoch) return;
+        if (stale()) return;
         if (!identical(resolved.lyrics, preliminary)) {
           _lyricsCached.add(trackId);
           _bumpTrackLyricsGeneration(trackId);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
 import '../../models/lyrics_source.dart';
@@ -112,6 +114,10 @@ class LyricsResolver {
   /// 歌词来源优先级，每次查询时读取（解析途中改顺序以改后为准）。
   final List<LyricsSource> Function() _sourceOrder;
 
+  /// 选定来源超过这段时间还没返回时，同时按优先级自动解析，先把结果作为首帧交给上层，
+  /// 选定来源返回后再替换（例如 AMLL 镜像超时要等 10 秒左右才回退 GitHub）。
+  final Duration pinnedSourceGrace;
+
   LyricsResolver(
     this._official, {
     this.amllTtml,
@@ -124,6 +130,7 @@ class LyricsResolver {
     bool Function()? translationEnabled,
     bool Function()? pronunciationEnabled,
     List<LyricsSource> Function()? sourceOrder,
+    this.pinnedSourceGrace = const Duration(milliseconds: 1500),
   }) : _richLyricsEnabled = richLyricsEnabled ?? (() => true),
        _fallbackEnabled = fallbackEnabled ?? (() => true),
        _preferRichLyrics = preferRichLyrics ?? (() => false),
@@ -269,6 +276,8 @@ class LyricsResolver {
   ///
   /// [preferred] 为用户给这首歌选定的来源：先只查它，有歌词就直接采用（不再向其他来源升级）；
   /// 它没有歌词时按优先级自动选，因网络错误落空时结果不缓存，下次仍先试选定的来源。
+  /// 选定来源超过 [pinnedSourceGrace] 还没返回时，同时开始自动解析，
+  /// 自动结果（或其逐行首帧）先经 [onPreliminary] 交出去，免得长时间只显示加载中。
   Future<ResolvedLyrics> resolve(
     LyricsQuery query, {
     void Function(SpotifyLyrics preliminary)? onPreliminary,
@@ -276,16 +285,46 @@ class LyricsResolver {
   }) async {
     ResolvedLyrics? resolved;
     var pinnedFailed = false;
+    Future<ResolvedLyrics>? auto;
     if (preferred != null) {
-      final pinned = await lookupSource(query, preferred);
-      final lyrics = pinned.lyrics;
-      if (lyrics != null) {
-        resolved = ResolvedLyrics(lyrics);
+      final pinnedFuture = lookupSource(query, preferred);
+      if (onPreliminary != null && !await _settlesWithin(pinnedFuture)) {
+        // 选定来源已采用后，自动解析的结果不再当首帧交出（它会在后台跑完后被丢弃）
+        var pinnedWon = false;
+        var emitted = false;
+        void emit(SpotifyLyrics lyrics) {
+          if (pinnedWon || emitted) return;
+          emitted = true;
+          onPreliminary(lyrics);
+        }
+
+        final started = _resolveOriginal(query, onPreliminary: emit);
+        auto = started;
+        unawaited(
+          started.then((r) {
+            if (r.lyrics.lines.isNotEmpty) emit(r.lyrics);
+          }, onError: (_) {}),
+        );
+        final pinned = await pinnedFuture;
+        final lyrics = pinned.lyrics;
+        if (lyrics != null) {
+          pinnedWon = true;
+          resolved = ResolvedLyrics(lyrics);
+        } else {
+          pinnedFailed = pinned.networkError;
+        }
       } else {
-        pinnedFailed = pinned.networkError;
+        final pinned = await pinnedFuture;
+        final lyrics = pinned.lyrics;
+        if (lyrics != null) {
+          resolved = ResolvedLyrics(lyrics);
+        } else {
+          pinnedFailed = pinned.networkError;
+        }
       }
     }
-    resolved ??= await _resolveOriginal(query, onPreliminary: onPreliminary);
+    resolved ??=
+        await (auto ?? _resolveOriginal(query, onPreliminary: onPreliminary));
     if (pinnedFailed && resolved.cacheable) {
       resolved = ResolvedLyrics(resolved.lyrics, cacheable: false);
     }
@@ -293,6 +332,21 @@ class LyricsResolver {
     if (translated != null) resolved = translated;
     final withPronunciation = await _attachPronunciation(query, resolved);
     return withPronunciation ?? resolved;
+  }
+
+  /// [future] 是否在 [pinnedSourceGrace] 内完成（不论成败）。用可取消的 Timer，
+  /// 提前完成时不留下挂起的计时器。
+  Future<bool> _settlesWithin(Future<Object?> future) {
+    if (pinnedSourceGrace <= Duration.zero) return Future.value(false);
+    final settled = Completer<bool>();
+    final timer = Timer(pinnedSourceGrace, () {
+      if (!settled.isCompleted) settled.complete(false);
+    });
+    future.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+      timer.cancel();
+      if (!settled.isCompleted) settled.complete(true);
+    });
+    return settled.future;
   }
 
   /// 删除各路本地缓存（「重新获取歌词」），并作废来源内的进行中缓存写入。

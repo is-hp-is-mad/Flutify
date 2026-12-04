@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutify_app/models/lyrics.dart';
@@ -43,6 +44,9 @@ class _FakeLrclib extends LrclibLyricsSource {
   bool networkError = false;
   int findCalls = 0;
 
+  /// 非空时查询挂起到它完成（模拟很慢的来源，例如超时的镜像）。
+  Future<void>? gate;
+
   _FakeLrclib({this.original})
     : super(
         LrclibClient(
@@ -53,6 +57,7 @@ class _FakeLrclib extends LrclibLyricsSource {
   @override
   Future<LrclibLookup> find(LyricsQuery query) async {
     findCalls++;
+    await gate;
     return LrclibLookup(
       networkError ? null : original,
       networkError: networkError,
@@ -133,6 +138,71 @@ void main() {
       ]);
     });
 
+    test('a slow pinned source shows the auto result first', () async {
+      final gate = Completer<void>();
+      lrclib.gate = gate.future;
+      final slow = LyricsResolver(
+        (_) async => _official,
+        fallback: lrclib,
+        pinnedSourceGrace: const Duration(milliseconds: 20),
+      );
+      final preliminaries = <SpotifyLyrics>[];
+      final future = slow.resolve(
+        _query,
+        preferred: LyricsSource.lrclib,
+        onPreliminary: preliminaries.add,
+      );
+      for (var i = 0; i < 100 && preliminaries.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      // 选定来源还没返回：先交出自动解析的结果，不让视图一直停在加载中
+      expect(preliminaries.map((l) => l.provider), [LyricsProvider.spotify]);
+      gate.complete();
+      final resolved = await future;
+      expect(resolved.lyrics.provider, LyricsProvider.lrclib);
+      expect(resolved.cacheable, isTrue);
+      expect(preliminaries, hasLength(1));
+    });
+
+    test('a fast pinned source emits no preliminary', () async {
+      final preliminaries = <SpotifyLyrics>[];
+      final resolved = await resolver.resolve(
+        _query,
+        preferred: LyricsSource.lrclib,
+        onPreliminary: preliminaries.add,
+      );
+      expect(resolved.lyrics.provider, LyricsProvider.lrclib);
+      expect(preliminaries, isEmpty);
+      expect(officialCalls, 0);
+    });
+
+    test(
+      'a slow pinned source that fails falls back to the auto result',
+      () async {
+        final gate = Completer<void>();
+        lrclib
+          ..gate = gate.future
+          ..networkError = true;
+        final slow = LyricsResolver(
+          (_) async => _official,
+          fallback: lrclib,
+          pinnedSourceGrace: const Duration(milliseconds: 20),
+        );
+        final preliminaries = <SpotifyLyrics>[];
+        final future = slow.resolve(
+          _query,
+          preferred: LyricsSource.lrclib,
+          onPreliminary: preliminaries.add,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        gate.complete();
+        final resolved = await future;
+        expect(resolved.lyrics.provider, LyricsProvider.spotify);
+        expect(resolved.cacheable, isFalse);
+        expect(preliminaries.single, same(resolved.lyrics));
+      },
+    );
+
     test('lookupSource reports a miss', () async {
       lrclib.original = null;
       final found = await resolver.lookupSource(_query, LyricsSource.lrclib);
@@ -147,7 +217,9 @@ void main() {
     late _FakeLrclib lrclib;
     final providers = <SpotifyProvider>[];
 
-    SpotifyProvider create() {
+    SpotifyProvider create({
+      Future<SpotifyLyrics> Function(String trackId)? official,
+    }) {
       final api = SpotifyApiService(
         storage.auth,
         MockClient((_) async => http.Response('{}', 404)),
@@ -155,7 +227,10 @@ void main() {
       final provider = SpotifyProvider(
         api,
         storage.library,
-        lyrics: LyricsResolver((_) async => _official, fallback: lrclib),
+        lyrics: LyricsResolver(
+          official ?? (_) async => _official,
+          fallback: lrclib,
+        ),
         smartLyricsCache: SmartLyricsCache(dir),
       );
       providers.add(provider);
@@ -184,7 +259,7 @@ void main() {
         (await first.fetchLyrics(_query)).provider,
         LyricsProvider.spotify,
       );
-      final generation = first.lyricsGeneration;
+      final generation = first.lyricsGenerationFor(_query.trackId);
 
       final switched = await first.setLyricsSource(_query, LyricsSource.lrclib);
       expect(switched.provider, LyricsProvider.lrclib);
@@ -192,7 +267,10 @@ void main() {
         first.cachedLyrics(_query.trackId)?.provider,
         LyricsProvider.lrclib,
       );
-      expect(first.lyricsGeneration, greaterThan(generation));
+      expect(
+        first.lyricsGenerationFor(_query.trackId),
+        greaterThan(generation),
+      );
       expect(first.lyricsSourceFor(_query.trackId), LyricsSource.lrclib);
       expect(storage.library.lyricsSourcePins, {_query.trackId: 'lrclib'});
       await first.flushLyricsCache();
@@ -227,6 +305,117 @@ void main() {
       expect(lrclib.findCalls, 1, reason: 'probe results are memoized');
       expect(
         provider.cachedLyrics(_query.trackId)?.provider,
+        LyricsProvider.spotify,
+      );
+    });
+
+    const other = LyricsQuery(
+      trackId: 'next-song',
+      title: 'Next Song',
+      artist: 'Test Artist',
+    );
+
+    for (final refetch in [false, true]) {
+      final action = refetch ? 'refetching' : 'switching the source';
+      test('$action on one track keeps another track\'s request', () async {
+        final gate = Completer<void>();
+        final provider = create(
+          official: (id) async {
+            if (id == other.trackId) await gate.future;
+            return _official;
+          },
+        );
+        await provider.smartCacheReady;
+        await provider.fetchLyrics(_query);
+        // 下一首正在预取
+        final pending = provider.fetchLyrics(other);
+        final otherGeneration = provider.lyricsGenerationFor(other.trackId);
+
+        if (refetch) {
+          await provider.refetchLyrics(_query);
+        } else {
+          await provider.setLyricsSource(_query, LyricsSource.lrclib);
+        }
+        expect(provider.lyricsGenerationFor(other.trackId), otherGeneration);
+
+        gate.complete();
+        final lyrics = await pending;
+        expect(lyrics.lines, isNotEmpty);
+        // 别的曲目的请求没被作废：结果照常进缓存，下次打开不再联网
+        expect(provider.cachedLyrics(other.trackId), same(lyrics));
+      });
+    }
+
+    test('switching twice only applies the last pick', () async {
+      final gate = Completer<void>();
+      lrclib.gate = gate.future;
+      final provider = create();
+      await provider.fetchLyrics(_query);
+      final first = provider.setLyricsSource(_query, LyricsSource.lrclib);
+      final second = provider.setLyricsSource(_query, null);
+      expect((await second).provider, LyricsProvider.spotify);
+      gate.complete();
+      await first;
+      expect(
+        provider.cachedLyrics(_query.trackId)?.provider,
+        LyricsProvider.spotify,
+      );
+      expect(provider.lyricsSourceFor(_query.trackId), isNull);
+    });
+
+    test(
+      'a pinned source network error keeps the result in memory only',
+      () async {
+        lrclib.networkError = true;
+        final provider = create();
+        await provider.smartCacheReady;
+        final shown = await provider.setLyricsSource(
+          _query,
+          LyricsSource.lrclib,
+        );
+        expect(shown.provider, LyricsProvider.spotify);
+        // 不落盘也不进长期内存缓存，只在限时内存里保留，视图重建时不重新联网
+        expect(provider.cachedLyricsCount, 0);
+        expect(provider.cachedLyrics(_query.trackId), same(shown));
+        final calls = lrclib.findCalls;
+        expect(await provider.fetchLyrics(_query), same(shown));
+        expect(lrclib.findCalls, calls);
+      },
+    );
+
+    test('clearing the lyrics cache forgets the picked sources', () async {
+      final provider = create();
+      await provider.setLyricsSource(_query, LyricsSource.lrclib);
+      expect(provider.hasLyricsSourcePins, isTrue);
+      await provider.clearLyricsCache();
+      expect(provider.lyricsSourceFor(_query.trackId), isNull);
+      expect(provider.hasLyricsSourcePins, isFalse);
+      expect(storage.library.lyricsSourcePins, isEmpty);
+      expect(
+        (await provider.fetchLyrics(_query)).provider,
+        LyricsProvider.spotify,
+      );
+    });
+
+    test('signing out resets the picked sources to automatic', () async {
+      final provider = create();
+      await provider.fetchLyrics(other);
+      await provider.setLyricsSource(_query, LyricsSource.lrclib);
+      final pinnedGeneration = provider.lyricsGenerationFor(_query.trackId);
+      final otherGeneration = provider.lyricsGenerationFor(other.trackId);
+      provider.clearLyricsSourcePins();
+      expect(provider.lyricsSourceFor(_query.trackId), isNull);
+      expect(storage.library.lyricsSourcePins, isEmpty);
+      // 选过来源的曲目重新按优先级解析，别的曲目不受影响
+      expect(provider.cachedLyrics(_query.trackId), isNull);
+      expect(
+        provider.lyricsGenerationFor(_query.trackId),
+        greaterThan(pinnedGeneration),
+      );
+      expect(provider.lyricsGenerationFor(other.trackId), otherGeneration);
+      expect(provider.cachedLyrics(other.trackId), isNotNull);
+      expect(
+        (await provider.fetchLyrics(_query)).provider,
         LyricsProvider.spotify,
       );
     });
