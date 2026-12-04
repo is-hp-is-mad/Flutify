@@ -906,13 +906,37 @@ class _RenderGlass extends RenderBox {
         _lastRenderedAt = now;
       }
     }
+    // Pixel-snapped (Flutify): the surface rarely starts on a whole screen pixel (a 40 dp chip at x = 233.3 on a
+    // 3x screen, or any position on a 2.75x one). Drawn into [size] as laid out, every texel of the glass straddles
+    // two screen pixels, and where the rounded pixel size differs from size * dpr a column is dropped or doubled
+    // every few pixels: the one-pixel bright rim of a small round chip breaks into dashes and grit (the lyrics
+    // translate button). Shifting it by under half a pixel onto the pixel grid draws it one texel per pixel.
+    final dest = _pixelRect(offset, dpr, _lastW, _lastH) ?? offset & size;
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, _lastW.toDouble(), _lastH.toDouble()),
-      offset & size,
+      dest,
       Paint()..filterQuality = FilterQuality.medium,
     );
     _paintOverlays(canvas, r, offset, dpr, w, h, k, now);
+  }
+
+  /// Where an image of [w] x [h] physical pixels lands one texel per screen pixel, with its top left corner on the
+  /// screen pixel nearest to where this surface starts; null under a rotation or skew, or when [w] x [h] is not the
+  /// surface's current size on screen (a moved surface stretching what it rendered a few frames ago).
+  Rect? _pixelRect(Offset offset, double dpr, int w, int h) {
+    final m = getTransformTo(null).storage;
+    if (m[1] != 0 || m[4] != 0 || m[3] != 0 || m[7] != 0 || m[15] != 1) return null;
+    final sx = m[0] * dpr, sy = m[5] * dpr;
+    if (sx <= 0 || sy <= 0 || !sx.isFinite || !sy.isFinite) return null;
+    if ((size.width * sx).round() != w || (size.height * sy).round() != h) return null;
+    final x = m[12] * dpr, y = m[13] * dpr;
+    return Rect.fromLTWH(
+      offset.dx + (x.roundToDouble() - x) / sx,
+      offset.dy + (y.roundToDouble() - y) / sy,
+      w / sx,
+      h / sy,
+    );
   }
 
   /// How long a frozen surface may keep drawing glass rendered for where it stood before (see [paint]).
@@ -988,10 +1012,12 @@ class _RenderGlass extends RenderBox {
       }
     }
     if (_overlayImages.isEmpty) return;
+    // On the pixel grid like the surface under it (see [paint]): the stroke is a one-pixel ring
+    final dest = _pixelRect(offset, dpr, _overlayW, _overlayH) ?? offset & size;
     canvas
       ..save()
-      ..translate(offset.dx, offset.dy)
-      ..scale(size.width / _overlayW, size.height / _overlayH);
+      ..translate(dest.left, dest.top)
+      ..scale(dest.width / _overlayW, dest.height / _overlayH);
     for (var i = 0; i < _overlayImages.length; i++) {
       // Bilinear (Flutify): the stroke is rendered at the rounded pixel size and drawn back into [size] (and stretched
       // a few percent while a moved surface reuses it). Nearest sampling drops or doubles a pixel column there, which

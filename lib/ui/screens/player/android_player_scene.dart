@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
+import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/liquid_glass.dart';
 import 'player_lyrics_layout.dart';
@@ -688,16 +689,23 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     if (tokens.hyperMaterial && !tokens.powerSaving) {
       // 背景是已做 σ70 大模糊的流动封面，没有细节：按 1/4 分辨率截取（像素量 1/16），
       // 玻璃折射看起来一样，每帧的截图与采样开销大幅下降
-      return _PlayerGlassScene(
-        android: _android,
-        // Android（Impeller）：切换歌词 / 队列、卡片收放时，
-        // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
-        paused: _android && _motion.isAnimating,
-        background: background,
-        child: foreground,
+      // 盖着「⋯」菜单、分享面板时整页定格成一张图：弹层的背景模糊每帧不用再把玻璃和歌词重画一遍
+      return FreezeWhenCovered(
+        enabled: _android,
+        child: _PlayerGlassScene(
+          android: _android,
+          // Android（Impeller）：切换歌词 / 队列、卡片收放时，
+          // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
+          paused: _android && _motion.isAnimating,
+          background: background,
+          child: foreground,
+        ),
       );
     }
-    return Stack(fit: StackFit.expand, children: [background, foreground]);
+    return FreezeWhenCovered(
+      enabled: _android,
+      child: Stack(fit: StackFit.expand, children: [background, foreground]),
+    );
   }
 }
 
