@@ -2716,6 +2716,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsShowPronunciation => '发音';
 
   @override
+  String get lyricsOptions => '歌词选项';
+
+  @override
+  String get lyricsSource => '歌词来源';
+
+  @override
+  String get lyricsSourceAuto => '自动';
+
+  @override
+  String get lyricsSourceAutoSubtitle => '按设置中的来源优先级';
+
+  @override
+  String get lyricsSourceSyllable => '逐字';
+
+  @override
+  String get lyricsSourceLine => '逐行';
+
+  @override
+  String get lyricsSourceUnsynced => '不随播放滚动';
+
+  @override
+  String get lyricsSourceNone => '没有这首歌的歌词';
+
+  @override
+  String get lyricsSourceFailed => '查找失败';
+
+  @override
+  String get lyricsSourceInUse => '正在使用';
+
+  @override
   String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌词';
 
   @override
@@ -5494,6 +5524,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lyricsShowPronunciation => '發音';
+
+  @override
+  String get lyricsOptions => '歌詞選項';
+
+  @override
+  String get lyricsSource => '歌詞來源';
+
+  @override
+  String get lyricsSourceAuto => '自動';
+
+  @override
+  String get lyricsSourceAutoSubtitle => '依設定中的來源優先順序';
+
+  @override
+  String get lyricsSourceSyllable => '逐字';
+
+  @override
+  String get lyricsSourceLine => '逐行';
+
+  @override
+  String get lyricsSourceUnsynced => '不隨播放捲動';
+
+  @override
+  String get lyricsSourceNone => '沒有這首歌的歌詞';
+
+  @override
+  String get lyricsSourceFailed => '查詢失敗';
+
+  @override
+  String get lyricsSourceInUse => '正在使用';
 
   @override
   String get lyricsRichFeatureTitle => 'Apple Music 逐句 / 逐字歌詞';
