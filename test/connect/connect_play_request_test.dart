@@ -142,11 +142,12 @@ void main() {
     expect(ConnectPlayRequest.from(context: PlaybackContext.none, tracks: [odd], start: odd, username: 'me'), isNull);
   });
 
-  test('超长列表：以起始曲目为首截取', () {
-    final many = [for (var i = 0; i < 800; i++) _t('t$i')];
+  test('超长列表：整份带上，不截断，下标指向点的那首', () {
+    final many = [for (var i = 0; i < 1800; i++) _t('t$i')];
     final r = ConnectPlayRequest.from(context: PlaybackContext.none, tracks: many, start: many[600], username: 'me')!;
-    expect(r.trackUris, hasLength(200));
-    expect(r.trackUris.first, 'spotify:track:t600');
-    expect(r.trackIndex, 0);
+    expect(r.trackUris, hasLength(1800));
+    expect(r.trackUris.first, 'spotify:track:t0');
+    expect(r.trackIndex, 600);
+    expect(r.trackUris[r.trackIndex!], 'spotify:track:t600');
   });
 }

@@ -14,9 +14,6 @@ class ConnectPlayRequest {
 
   const ConnectPlayRequest({this.contextUri = '', this.trackUris = const [], this.trackUri, this.trackIndex});
 
-  /// 临时列表最多带多少首：请求体过大会被服务端拒绝，超出时以起始曲目为首截取。
-  static const maxTrackUris = 500;
-
   /// 本机的「已点赞的歌曲」URI（见 LibraryProvider.likedSongsUri），远程设备只认按用户名的形式。
   static const _likedSongsUri = 'spotify:collection:tracks';
 
@@ -51,12 +48,9 @@ class ConnectPlayRequest {
     var uris = [for (final t in tracks) ?_uriOf(t)];
     if (startUri != null && !uris.contains(startUri)) uris = [startUri, ...uris];
     if (uris.isEmpty) return null;
-    var index = startUri == null ? 0 : uris.indexOf(startUri);
-    if (uris.length > maxTrackUris) {
-      uris = uris.sublist(index, (index + maxTrackUris).clamp(0, uris.length));
-      index = 0;
-    }
-    return ConnectPlayRequest(trackUris: uris, trackUri: startUri, trackIndex: startUri == null ? null : index);
+    // 整份列表都带上，远程才能按排好的顺序播完；服务端嫌大时由 ConnectService.play 退回截取。
+    final index = startUri == null ? null : uris.indexOf(startUri);
+    return ConnectPlayRequest(trackUris: uris, trackUri: startUri, trackIndex: index);
   }
 
   /// 曲目 / 单集的 Spotify URI；本地文件等无法远程播放的返回 null。
