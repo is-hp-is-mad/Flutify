@@ -51,6 +51,47 @@ void main() {
       }
     });
   });
+
+  testWidgets('描边缓存：尺寸动画不进缓存，静止的第二次画就命中，按像素总量淘汰，内存吃紧时清空',
+      skip: !ui.ImageFilter.isShaderFilterSupported, (tester) async {
+    final r = (await tester.runAsync(HyperGlassRenderer.shared))!;
+    r.clearCaches();
+    void paint(double w, double h) {
+      final rec = ui.PictureRecorder();
+      r.paintBloom(Canvas(rec), Size(w, h), const BloomStroke(), 20, 3);
+      rec.endRecording().dispose();
+    }
+
+    // 菜单展开、卡片缩放：每帧一个新尺寸，一张都不进缓存，候选也只留几张
+    for (var i = 0; i < 40; i++) {
+      paint(200.0 + i * 3, 100.0 + i * 2);
+    }
+    expect(r.debugBloomCacheLength, 0);
+    expect(r.debugBloomTrialLength, lessThanOrEqualTo(3));
+
+    // 静止的表面：第一次画进候选，第二次起命中，只画一次
+    final p0 = HyperGlassRenderer.debugPassCount;
+    for (var i = 0; i < 4; i++) {
+      paint(240, 120);
+    }
+    expect(HyperGlassRenderer.debugPassCount - p0, 1);
+    expect(r.debugBloomCacheLength, 1);
+
+    // 大面积的（弹窗、菜单）按像素总量淘汰：每张 1200x900 像素，不再留满 12 张
+    for (var i = 0; i < 10; i++) {
+      paint(400.0 + i, 300);
+      paint(400.0 + i, 300);
+    }
+    expect(r.debugBloomPixels, lessThanOrEqualTo(6 << 20));
+    expect(r.debugBloomCacheLength, lessThan(12));
+
+    tester.binding.handleMemoryPressure();
+    expect(r.debugBloomCacheLength, 0);
+    expect(r.debugBloomTrialLength, 0);
+    expect(r.debugBloomPixels, 0);
+    await tester.pump();
+    await tester.pump();
+  });
 }
 
 /// 有渐变光斑和文字的背景，按 [s] 倍的物理分辨率（1200x900 物理像素）画出。

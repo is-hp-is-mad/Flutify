@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 import 'blend_material.dart';
 import 'glass_filter.dart';
@@ -171,7 +172,10 @@ class HyperGlassRenderer {
   static HyperGlassRenderer? get ready => _ready;
 
   /// Loads (once) and returns the process-wide renderer; never dispose it.
-  static Future<HyperGlassRenderer> shared() => _sharedFuture ??= load().then((r) => _ready = r);
+  static Future<HyperGlassRenderer> shared() => _sharedFuture ??= load().then((r) {
+    WidgetsBinding.instance.addObserver(_CacheTrimmer());
+    return _ready = r;
+  });
 
   /// Timing lines go through [debugPrint] (Flutify mirrors it into its log file).
   static void _log(String message) => debugPrint('[hyper_glass] $message');
@@ -785,7 +789,71 @@ class HyperGlassRenderer {
     return s;
   }
 
+  /// Rendered bloom strokes, least recently used first (Impeller, Flutify). Bounded both by count and by pixels: a
+  /// dialog or menu stroke is a screen-sized image, and a dozen of them was over 100 MB of GPU memory held for good.
   final _bloomCache = <Object, ui.Image>{};
+  int _bloomPixels = 0;
+
+  /// Strokes rendered once and not yet asked for again. A surface that changes size or opacity every frame (a
+  /// popup opening, a card being resized) asks for a new stroke each frame; those wait here, a few at most, and
+  /// only one that is asked for again (a surface at rest) moves into [_bloomCache].
+  final _bloomTrial = <Object, ui.Image>{};
+
+  static const _bloomMaxEntries = 12;
+  static const _bloomMaxPixels = 6 << 20; // about 24 MB of RGBA
+  static const _bloomMaxTrial = 3;
+
+  @visibleForTesting
+  int get debugBloomCacheLength => _bloomCache.length;
+
+  @visibleForTesting
+  int get debugBloomTrialLength => _bloomTrial.length;
+
+  @visibleForTesting
+  int get debugBloomPixels => _bloomPixels;
+
+  ui.Image? _takeBloom(Object key) {
+    final cached = _bloomCache.remove(key);
+    if (cached != null) {
+      _bloomCache[key] = cached; // most recently used last
+      return cached;
+    }
+    final tried = _bloomTrial.remove(key);
+    if (tried == null) return null;
+    _bloomCache[key] = tried;
+    _bloomPixels += tried.width * tried.height;
+    while (_bloomCache.length > 1 &&
+        (_bloomCache.length > _bloomMaxEntries || _bloomPixels > _bloomMaxPixels)) {
+      final oldest = _bloomCache.keys.first;
+      final img = _bloomCache.remove(oldest)!;
+      _bloomPixels -= img.width * img.height;
+      deferDispose(image: img);
+    }
+    return tried;
+  }
+
+  void _tryBloom(Object key, ui.Image img) {
+    _bloomTrial[key] = img;
+    while (_bloomTrial.length > _bloomMaxTrial) {
+      deferDispose(image: _bloomTrial.remove(_bloomTrial.keys.first));
+    }
+  }
+
+  /// Drops every cached bloom stroke and SDF (Flutify): on memory pressure and when the app is sent to the
+  /// background. Images a recorded frame may still read are disposed once the raster thread is done with them.
+  void clearCaches() {
+    for (final img in [..._bloomCache.values, ..._bloomTrial.values]) {
+      deferDispose(image: img);
+    }
+    _bloomCache.clear();
+    _bloomTrial.clear();
+    _bloomPixels = 0;
+    for (final i in _sdfCache.values) {
+      deferDispose(image: i.a);
+      deferDispose(image: i.b);
+    }
+    _sdfCache.clear();
+  }
 
   /// The bloom stroke alone over a rounded rect of [size] logical px, for surfaces blurred without a scene.
   /// [radius] is in logical px.
@@ -803,7 +871,7 @@ class HyperGlassRenderer {
       // scene repaints with whatever is inside it (a floating bar with its mini player), and the stroke depends only
       // on these, so the rendered stroke is kept and drawn again (Flutify).
       final key = (b, w, h, rad, dpr, opacity);
-      var img = _bloomCache.remove(key);
+      var img = _takeBloom(key);
       if (img == null) {
         final rec = ui.PictureRecorder();
         ui.Canvas(rec).drawRect(
@@ -817,9 +885,8 @@ class HyperGlassRenderer {
         debugPassPixels += w * h;
         img = pic.toImageSync(w, h);
         pic.dispose();
-        if (_bloomCache.length >= 12) deferDispose(image: _bloomCache.remove(_bloomCache.keys.first));
+        _tryBloom(key, img);
       }
-      _bloomCache[key] = img; // most recently used last
       canvas.drawImage(
         img,
         ui.Offset.zero,
@@ -952,14 +1019,28 @@ class HyperGlassRenderer {
 
   void dispose() {
     flushDeferred();
-    for (final i in _bloomCache.values) {
+    for (final i in [..._bloomCache.values, ..._bloomTrial.values]) {
       i.dispose();
     }
     _bloomCache.clear();
+    _bloomTrial.clear();
+    _bloomPixels = 0;
     for (final i in _sdfCache.values) {
       i.a.dispose();
       i.b.dispose();
     }
     _sdfCache.clear();
+  }
+}
+
+/// Empties the process-wide renderer's caches when the system runs low on memory or the app goes to the
+/// background (Flutify); whatever is still on screen renders its strokes again on its next paint.
+class _CacheTrimmer with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() => HyperGlassRenderer._ready?.clearCaches();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) HyperGlassRenderer._ready?.clearCaches();
   }
 }
