@@ -203,4 +203,35 @@ void main() {
     await settle(() => playback.currentTrack?.id == 'b3');
     expect(playback.playbackContext.name, 'B');
   });
+
+  test('点 B 后服务端还没确认，别的设备就把本机换回 A：照常采用 A', () async {
+    await tap('A', ['a1', 'a2', 'a3'], 'a1');
+    await tap('B', ['b1', 'b2', 'b3'], 'b1');
+    expect(playback.playbackContext.name, 'B');
+    // 别的设备换回 A（本机没走点歌入口），服务端推来 A 的窗口与集群上下文
+    replace(['a2', 'a3']);
+    await settle(() => playback.currentTrack?.id == 'a2');
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
+    );
+    expect(playback.playbackContext.name, 'A');
+  });
+
+  test('点 B 后远程把播放转走：之后再换回 A 照常采用', () async {
+    await tap('A', ['a1', 'x', 'a3'], 'a1');
+    await tap('B', ['b1', 'x', 'b3'], 'x');
+    expect(playback.playbackContext.name, 'B');
+    // 远程转走（replace_state 不带 state_ref = 停止）
+    server.channels.last.pushJson('hm://track-playback/v1/command', {
+      'type': 'replace_state',
+      'state_machine': machine(['x']),
+    });
+    await settle(() => !receiver.isActive);
+    expect(receiver.isActive, isFalse);
+    // 之后服务端把本机接回来，集群说的是 A（同一首 x）
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
+    );
+    expect(playback.playbackContext.name, 'A');
+  });
 }

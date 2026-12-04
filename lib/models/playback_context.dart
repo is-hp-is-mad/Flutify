@@ -52,6 +52,15 @@ class PlaybackContext {
         .where((k) => k.name == type)
         .firstOrNull;
     if (kind == null) return PlaybackContext.fromUri(uri, name: name);
+    // 旧版本把播客存成 collection（还原后显示「正在播放音乐库」）：按 URI 认回播客
+    if (kind == PlaybackContextKind.collection &&
+        kindOfUri(uri) == PlaybackContextKind.podcast) {
+      return PlaybackContext(
+        kind: PlaybackContextKind.podcast,
+        name: name,
+        uri: uri,
+      );
+    }
     return PlaybackContext(kind: kind, name: name, uri: uri);
   }
 

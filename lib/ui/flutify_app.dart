@@ -542,7 +542,7 @@ PlaybackReceiverHost? _startConnectReceiver(
   }
 
   host.handOver = handOver;
-  connect.addListener(() {
+  void adoptClusterContext() {
     if (!receiver.isActive || connect.cluster.activeDeviceId != deviceId) return;
     final current = playback.currentTrack;
     // 集群快照说的必须正是本机在放的这首：切歌时迟到的旧快照（上一首 + 旧上下文）不能盖掉新上下文
@@ -551,17 +551,28 @@ PlaybackReceiverHost? _startConnectReceiver(
         connect.player.trackUri != current.uri) {
       return;
     }
-    playback.adoptReceiverContext(connect.playerContext);
+    // 队列插播 / 自动续播以集群里这首的来源为准（本机窗口分不出来）
+    playback.adoptReceiverContext(
+      connect.playerContext,
+      fromQueue: connect.player.isFromQueue,
+    );
+  }
+
+  connect.addListener(adoptClusterContext);
+  // 集群推送可能先于本机切到这首到达（当时被上面的条件挡掉）：本机换曲后再对一次
+  String? lastTrackUri;
+  playback.addListener(() {
+    final uri = playback.currentTrack?.uri;
+    if (uri == lastTrackUri) return;
+    lastTrackUri = uri;
+    adoptClusterContext();
   });
-  playback.receiverContext = () {
-    final current = playback.currentTrack;
-    return receiver.isActive &&
-            connect.cluster.activeDeviceId == deviceId &&
-            current != null &&
-            connect.player.trackUri == current.uri
-        ? connect.playerContext
-        : PlaybackContext.none;
-  };
+  playback.receiverContext = (trackUri) =>
+      receiver.isActive &&
+          connect.cluster.activeDeviceId == deviceId &&
+          connect.player.trackUri == trackUri
+      ? connect.playerContext
+      : PlaybackContext.none;
   host.onLocalOptions = ({shuffle, repeatContext, repeatTrack}) =>
       connect.setReceiverOptions(
         shuffle: shuffle,

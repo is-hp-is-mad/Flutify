@@ -222,5 +222,58 @@ void main() {
       expect(connect.remoteContext.kind, PlaybackContextKind.queue);
       expect(connect.playerContext.name, 'Server Name');
     });
+
+    test('取不到名字（未登录 / 失败）不缓存：退避后或登录后重试', () async {
+      final requests = <String>[];
+      var signedIn = false;
+      final connect = ConnectProvider(
+        service,
+        available: () => true,
+        resolveTrack: (_) async => null,
+        resolveContextName: (uri) async {
+          requests.add(uri);
+          return signedIn ? 'Album A' : '';
+        },
+      );
+      addTearDown(connect.dispose);
+      final delay = ConnectProvider.contextNameRetryDelay;
+      addTearDown(() => ConnectProvider.contextNameRetryDelay = delay);
+      service.setStatus(ConnectStatus.online);
+      const player = ConnectPlayerState(
+        trackUri: 'spotify:track:t',
+        contextUri: 'spotify:album:a',
+        isPlaying: true,
+      );
+      service.push(withPlayer(player));
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, ['spotify:album:a']);
+      expect(connect.remoteContext.name, isEmpty);
+
+      // 退避期内的推送不重复请求
+      service.push(withPlayer(player));
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, hasLength(1));
+
+      // 登录后立即重试，取到名字
+      signedIn = true;
+      await connect.sessionChanged();
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, hasLength(2));
+      expect(connect.remoteContext.name, 'Album A');
+
+      // 退避时间过后也会重试（另一个取不到的上下文）
+      signedIn = false;
+      ConnectProvider.contextNameRetryDelay = Duration.zero;
+      const other = ConnectPlayerState(
+        trackUri: 'spotify:track:t',
+        contextUri: 'spotify:album:b',
+        isPlaying: true,
+      );
+      service.push(withPlayer(other));
+      await Future<void>.delayed(Duration.zero);
+      service.push(withPlayer(other));
+      await Future<void>.delayed(Duration.zero);
+      expect(requests.where((u) => u == 'spotify:album:b'), hasLength(2));
+    });
   });
 }

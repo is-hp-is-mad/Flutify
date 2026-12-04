@@ -91,7 +91,10 @@ class PlaybackProvider extends ChangeNotifier
 
   /// 作为 Connect 播放端时，服务端播放器所在的上下文（含 `context_description` 或补全的名字）。
   /// 服务端窗口与本机列表对不上、本机不知道放的是哪个列表时，用它代替「无上下文」。
-  PlaybackContext Function()? receiverContext;
+  ///
+  /// 参数是即将播放的曲目 URI：集群快照说的必须正是这首，否则（快照还停在上一首）返回 none，
+  /// 不把换之前的旧上下文当成新窗口的上下文。
+  PlaybackContext Function(String trackUri)? receiverContext;
 
   /// 本机修改随机 / 循环时与服务端同步的钩子：等服务端确认后再在前端应用，彻底消除抖动。
   Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})?
@@ -271,8 +274,10 @@ class PlaybackProvider extends ChangeNotifier
   ///
   /// 当前曲目不在上下文的当前位置时（例如还原的会话里它是从队列来的），不再声称「正在播放歌单 X」，
   /// 改为如实显示这首歌本身。
+  @override
   PlaybackContext get displayContext {
     if (_playingFromQueue) return PlaybackContext.queue;
+    if (_receiverAutoplay) return PlaybackContext.autoplay(uri: _context.uri);
     final current = _currentTrack;
     if (current == null || _context.isNone || _isAtContextPosition(current)) {
       return _context;
@@ -291,35 +296,72 @@ class PlaybackProvider extends ChangeNotifier
   /// 当前曲目是从用户队列里取出来播放的。
   bool _playingFromQueue = false;
 
+  /// 作为 Connect 播放端时，服务端集群标出当前曲目是自动续播（`autoplay` / 推荐流）注入的。
+  /// 本机列表只是服务端窗口，认不出续播；只影响顶栏展示，不改 [_context]（交接仍按原上下文）。
+  bool _receiverAutoplay = false;
+
   /// 作为 Connect 播放端时记下服务端的上下文（歌单 / 专辑 / 艺人 / 已点赞的歌曲）。
   ///
   /// 本机队列只是服务端窗口，自己并不知道放的是哪个歌单；不记下来的话，会话保存后
   /// 下次启动交回 Connect 时只能把这十几首当临时列表发出，从此一直在这几首里循环。
   /// 同一个上下文的名字晚到（服务端 `context_description` / 按 URI 补全）时只补名字。
-  void adoptReceiverContext(PlaybackContext context) {
+  ///
+  /// [fromQueue] 是集群里当前曲目的来源（`track.provider == queue`）；本机按服务端窗口顺序播放，
+  /// 自己分不出队列插播与自动续播，顶栏的「正在播放队列 / 为你推荐」以集群为准。
+  /// 调用方须保证集群快照说的正是本机当前在放的这首。
+  void adoptReceiverContext(PlaybackContext context, {bool fromQueue = false}) {
     final uri = context.uri;
-    if (!_isReceiverContext(uri)) return;
+    final receivable = _isReceiverContext(uri);
     // 刚按点歌入口换了上下文：服务端集群推送可能还带着换之前的 URI，等它确认新上下文前不采用
     final left = _leftContextUri;
-    if (left != null) {
+    if (left != null && receivable) {
       if (uri == left) return;
       _leftContextUri = null;
     }
-    if (uri == _context.uri) {
-      if (context.name.isEmpty || context.name == _context.name) return;
-      _context = _context.withName(context.name);
-    } else {
+    final autoplay = context.kind == PlaybackContextKind.autoplay;
+    var changed = false;
+    if (fromQueue != _playingFromQueue || autoplay != _receiverAutoplay) {
+      _playingFromQueue = fromQueue;
+      _receiverAutoplay = autoplay;
+      changed = true;
+    }
+    if (receivable && uri == _context.uri) {
+      // 歌曲电台的名字是种子歌名，不让服务端的歌单名盖掉
+      final keepName =
+          _context.kind == PlaybackContextKind.radio &&
+          _context.name.isNotEmpty;
+      if (context.name.isNotEmpty &&
+          context.name != _context.name &&
+          !keepName) {
+        _context = _context.withName(context.name);
+        changed = true;
+      }
+    } else if (receivable) {
       debugPrint('[playback] 记下 Connect 上下文 $uri');
-      // 本机原本没有 URI 时名字仍是这份列表的
+      // 本机原本没有 URI 时名字仍是这份列表的；续播只是展示，保存的是它所在的上下文
       _context = PlaybackContext(
-        kind: context.isNone ? PlaybackContext.kindOfUri(uri) : context.kind,
+        kind: context.isNone || autoplay
+            ? PlaybackContext.kindOfUri(uri)
+            : context.kind,
         name: context.name.isNotEmpty
             ? context.name
             : (_context.uri.isEmpty ? _context.name : ''),
         uri: uri,
       );
+      changed = true;
     }
+    if (!changed) return;
     _scheduleSave();
+    notifyListeners();
+  }
+
+  /// 本机不再是 Connect 播放端（远程把播放转走 / 清除状态）：
+  /// 丢掉只在这次接收期间有意义的状态，之后换回原来的上下文时不会被当成迟到的旧推送。
+  @override
+  void endReceiverSession() {
+    _leftContextUri = null;
+    if (!_receiverAutoplay) return;
+    _receiverAutoplay = false;
     notifyListeners();
   }
 
@@ -730,10 +772,13 @@ class PlaybackProvider extends ChangeNotifier
     bool isRetry = false,
     Duration? startAt,
     bool deferLoad = false,
-    bool fromQueue = false,
+    bool? fromQueue,
   }) async {
     final intent = ++_playIntent;
-    if (!isRetry) _playingFromQueue = fromQueue;
+    // isRetry 既用于原曲重放，也用于不可播放时自动跳到下一首：
+    // 只有原曲重放（没给 fromQueue）才沿用原来的来源，自动跳到别的曲目时按新曲目的来源更新
+    _playingFromQueue = fromQueue ?? (isRetry && _playingFromQueue);
+    _receiverAutoplay = fromQueue == null && isRetry && _receiverAutoplay;
     _isStartingPlayback = !deferLoad;
     if (deferLoad) _isPlaying = false;
     _retry.onStartTrack(isRetry: isRetry);
@@ -1323,6 +1368,10 @@ class PlaybackProvider extends ChangeNotifier
       _receiverQueue = null;
       final left = _context.uri;
       _leftContextUri = left.isNotEmpty && left != seed.context.uri ? left : null;
+    } else {
+      // 不是本机点歌入口发起的（别的设备换歌 / 换上下文）：之前记下的离开的 URI 不再适用，
+      // 否则别的设备把本机换回那个上下文时，集群推送会被当成迟到的旧推送忽略
+      _leftContextUri = null;
     }
     // 从当前位置往后匹配，重复曲目仍按播放位置区分。
     var index = existing.indexWhere(
@@ -1361,7 +1410,8 @@ class PlaybackProvider extends ChangeNotifier
         '${index < 0 ? '（列表中找不到当前曲目）' : ''}',
       );
     }
-    final fallback = receiverContext?.call() ?? PlaybackContext.none;
+    final fallback =
+        receiverContext?.call(window.first.uri) ?? PlaybackContext.none;
     return (
       tracks: List.of(window),
       context: matchesSeed
@@ -1508,7 +1558,11 @@ class PlaybackProvider extends ChangeNotifier
 
     if (_orderPos + 1 < _order.length) {
       _orderPos++;
-      await _startTrack(_contextTracks[_order[_orderPos]], isRetry: isAutoSkip);
+      await _startTrack(
+        _contextTracks[_order[_orderPos]],
+        isRetry: isAutoSkip,
+        fromQueue: false,
+      );
       return;
     }
 
@@ -1516,7 +1570,11 @@ class PlaybackProvider extends ChangeNotifier
       _order = _prepareNextCycle();
       _nextCycleOrder = null;
       _orderPos = 0;
-      await _startTrack(_contextTracks[_order[_orderPos]], isRetry: isAutoSkip);
+      await _startTrack(
+        _contextTracks[_order[_orderPos]],
+        isRetry: isAutoSkip,
+        fromQueue: false,
+      );
       return;
     }
 
@@ -1740,6 +1798,8 @@ class PlaybackProvider extends ChangeNotifier
     _loadedTrackId = null;
     _currentTrack = null;
     _playingFromQueue = false;
+    _receiverAutoplay = false;
+    _leftContextUri = null;
     _releaseCurrentAudio();
     _nextCycleOrder = null;
     _context = PlaybackContext.none;

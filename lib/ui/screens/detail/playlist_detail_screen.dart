@@ -41,10 +41,14 @@ class PlaylistDetailScreen extends StatefulWidget {
   final SpotifyPlaylist playlist;
   final bool initialSelecting;
 
+  /// 「前往歌曲电台」打开的电台歌单：种子曲目。播放时来源记为歌曲电台（顶栏「正在播放电台 · 种子歌名」）。
+  final SpotifyTrack? radioSeed;
+
   const PlaylistDetailScreen({
     super.key,
     required this.playlist,
     this.initialSelecting = false,
+    this.radioSeed,
   });
 
   @override
@@ -183,8 +187,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     final description = isLikedSongs
         ? l10n.likedSongsDescription
         : playlist.description;
+    final radioSeed = widget.radioSeed;
     final playbackContext = isLikedSongs
         ? PlaybackContext.collection(title, uri: LibraryProvider.likedSongsUri)
+        : radioSeed != null
+        ? PlaybackContext.radio(radioSeed.name, uri: playlist.contextUri)
         : PlaybackContext.playlist(playlist.name, uri: playlist.contextUri);
     // 歌曲数取歌单总数（分页接口第一页就给出 totalTracks），不是已加载的条数：长歌单分页加载时
     // 不再把「已加载 300 首」显示成「300 首歌曲」。动态歌单等可能报 0 或偏小，取两者较大值。

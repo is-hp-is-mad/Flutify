@@ -150,6 +150,25 @@ void main() {
     expect(legacy.kind, PlaybackContextKind.album);
   });
 
+  test('旧会话把播客存成 collection：按 show / episode URI 还原为播客', () {
+    final show = PlaybackContext.fromType(
+      'collection',
+      name: 'Show',
+      uri: 'spotify:show:s',
+    );
+    expect(show, const PlaybackContext.podcast('Show', uri: 'spotify:show:s'));
+    expect(
+      PlaybackContext.fromType('collection', uri: 'spotify:episode:e').kind,
+      PlaybackContextKind.podcast,
+    );
+    // 真正的音乐库不受影响
+    expect(
+      PlaybackContext.fromType('collection', uri: 'spotify:user:me:collection')
+          .kind,
+      PlaybackContextKind.collection,
+    );
+  });
+
   test('顶栏文案：每种类型都有专门说法，只有 device / none 退回「当前播放」', () {
     final l10n = AppLocalizationsZh();
     for (final kind in PlaybackContextKind.values) {

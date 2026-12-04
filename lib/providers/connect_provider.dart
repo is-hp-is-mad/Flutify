@@ -32,8 +32,16 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   final Map<String, SpotifyTrack?> _tracks = {};
   final Set<String> _resolving = {};
 
-  /// 上下文名补全缓存：服务端没给 `context_description` 时按 URI 取一次（空串表示取不到）。
+  /// 上下文名补全缓存：服务端没给 `context_description` 时按 URI 取一次，只缓存取到的名字。
   final Map<String, String> _contextNames = {};
+  final Set<String> _contextNamesResolving = {};
+
+  /// 取名失败（未登录、网络错误、无权限等）的时间：[contextNameRetryDelay] 之后再试，
+  /// 登录态变化（[sessionChanged]）时立即可以重试。
+  final Map<String, DateTime> _contextNameFailedAt = {};
+
+  @visibleForTesting
+  static Duration contextNameRetryDelay = const Duration(seconds: 30);
 
   /// 拖动音量时的本地值，避免推送回来前滑块跳回旧值。
   double? _pendingVolume;
@@ -238,7 +246,10 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Future<void> sessionChanged() async {
     final service = _service;
     if (service == null) return;
+    // 未登录时取名直接返回空串：登录后不必等退避时间
+    _contextNameFailedAt.clear();
     if (available) {
+      _resolveRemoteContextName();
       try {
         await service.start();
       } catch (_) {
@@ -301,15 +312,31 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     if (resolve == null ||
         uri.isEmpty ||
         p.contextDescription.isNotEmpty ||
-        _contextNames.containsKey(uri)) {
+        _contextNames.containsKey(uri) ||
+        _contextNamesResolving.contains(uri)) {
       return;
     }
-    _contextNames[uri] = '';
-    resolve(uri).then((name) {
-      if (_disposed || name.isEmpty) return;
-      _contextNames[uri] = name;
-      if (player.contextUri == uri) _notify();
-    }, onError: (_) {});
+    final failedAt = _contextNameFailedAt[uri];
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) < contextNameRetryDelay) {
+      return;
+    }
+    _contextNamesResolving.add(uri);
+    void failed() => _contextNameFailedAt[uri] = DateTime.now();
+    resolve(uri).then(
+      (name) {
+        _contextNamesResolving.remove(uri);
+        if (_disposed) return;
+        if (name.isEmpty) return failed();
+        _contextNameFailedAt.remove(uri);
+        _contextNames[uri] = name;
+        if (player.contextUri == uri) _notify();
+      },
+      onError: (_) {
+        _contextNamesResolving.remove(uri);
+        failed();
+      },
+    );
   }
 
   void _resolveRemoteTrack(String uri) {

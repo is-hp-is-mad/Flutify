@@ -11,6 +11,7 @@ import '../toast/app_toast.dart';
 ///
 /// 与官方桌面端相同：电台本身就是一张由 Spotify 生成的歌单（`spotify:playlist:37i9…`），
 /// 详情页按 id 加载完整曲目与封面。该曲目没有电台或请求失败时弹出提示。
+/// 从这个页面播放时来源记为歌曲电台（`PlaybackContextKind.radio`），顶栏显示「正在播放电台 · 种子歌名」。
 class SongRadio {
   SongRadio._();
 
@@ -20,7 +21,9 @@ class SongRadio {
     final l10n = context.l10n;
     try {
       final radio = await api.getSongRadio(track);
-      if (context.mounted) AppRoutes.openPlaylist(context, radio);
+      if (context.mounted) {
+        AppRoutes.openPlaylist(context, radio, radioSeed: track);
+      }
     } on SpotifyDataException catch (e) {
       final notFound = identical(e, SpotifyDataException.notFound);
       AppToast.showOn(

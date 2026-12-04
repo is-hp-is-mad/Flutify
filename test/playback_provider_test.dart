@@ -303,6 +303,69 @@ void main() {
     expect(playback.displayContext, ctx);
   });
 
+  test('as a Connect receiver the cluster decides queue / autoplay in the header', () async {
+    await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+    // 本机按服务端窗口顺序播放，插播的歌在本机列表里也「在上下文位置上」，只能靠集群标记
+    playback.adoptReceiverContext(ctx, fromQueue: true);
+    expect(playback.displayContext.kind, PlaybackContextKind.queue);
+    expect(playback.playbackContext, ctx);
+
+    playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
+    expect(playback.displayContext.kind, PlaybackContextKind.autoplay);
+    expect(
+      playback.playbackContext,
+      ctx,
+      reason: '续播只是展示，交接回 Connect 仍按原上下文',
+    );
+
+    playback.adoptReceiverContext(ctx);
+    expect(playback.displayContext, ctx);
+
+    // 换到下一首后旧标记不再沿用，等集群再说
+    playback.adoptReceiverContext(ctx, fromQueue: true);
+    await playback.nextTrack();
+    expect(playback.displayContext, ctx);
+
+    // 远程把播放转走后续播标记清掉
+    playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
+    playback.endReceiverSession();
+    expect(playback.displayContext, ctx);
+  });
+
+  test('receiver window from another device ignores a cluster still on the previous track', () async {
+    const ctxA = PlaybackContext.playlist('A', uri: 'spotify:playlist:a');
+    playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
+    // 集群快照：只认它此刻正在说的那首（a 在 A 里）
+    var clusterTrack = a.uri;
+    playback.receiverContext = (trackUri) =>
+        trackUri == clusterTrack ? ctxA : PlaybackContext.none;
+    await playback.playReceiverQueue(
+      [a, b],
+      startAt: Duration.zero,
+      paused: true,
+    );
+    expect(playback.playbackContext, ctxA);
+    playback.setRepeatMode(SpotifyRepeatMode.off);
+
+    // 别的设备把本机换到 B：命令先到，集群还停在 A 的 a
+    await playback.playReceiverQueue(
+      [c, x],
+      startAt: Duration.zero,
+      paused: true,
+    );
+    expect(playback.playbackContext.uri, isNot(ctxA.uri));
+    expect(
+      playback.repeatMode,
+      SpotifyRepeatMode.context,
+      reason: '换了上下文，默认循环方式生效',
+    );
+    clusterTrack = c.uri;
+    playback.adoptReceiverContext(
+      const PlaybackContext.playlist('B', uri: 'spotify:playlist:b'),
+    );
+    expect(playback.playbackContext.name, 'B');
+  });
+
   test('without a receiver window the queue end still wraps', () async {
     await playback.playLocal(a, contextQueue: [a, b]);
     playback.setRepeatMode(SpotifyRepeatMode.context);
@@ -670,6 +733,26 @@ void main() {
       expect(error.messageWithTrack, contains(a.name));
       expect(events.map((e) => e.track.id), [a.id]);
       await sub.cancel();
+    });
+
+    test('自动跳过不可播放的曲目时，顶栏来源跟着新曲目走', () async {
+      // 队列里的歌放不了 → 自动跳回上下文：不再显示「正在播放队列」
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      loader.failures[x.id] = unavailable;
+      playback.addToQueue(x);
+      await playback.nextTrack();
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.currentTrack?.id, b.id);
+      expect(playback.displayContext, ctx);
+
+      // 上下文里的歌放不了 → 自动跳到队列插播的歌：显示「正在播放队列」
+      loader.failures[c.id] = unavailable;
+      playback.addToQueue(x);
+      loader.failures.remove(x.id);
+      await playback.playFromUpNext(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.currentTrack?.id, x.id);
+      expect(playback.displayContext.kind, PlaybackContextKind.queue);
     });
 
     test('最后一首不可播放时不再跳，错误保留', () async {
