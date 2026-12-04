@@ -282,6 +282,12 @@ class PlaybackProvider extends ChangeNotifier
   void adoptReceiverContext(PlaybackContext context) {
     final uri = context.uri;
     if (!_isReceiverContext(uri)) return;
+    // 刚按点歌入口换了上下文：服务端集群推送可能还带着换之前的 URI，等它确认新上下文前不采用
+    final left = _leftContextUri;
+    if (left != null) {
+      if (uri == left) return;
+      _leftContextUri = null;
+    }
     if (uri == _context.uri) {
       if (context.name.isEmpty || context.name == _context.name) return;
       _context = _context.withName(context.name);
@@ -299,6 +305,9 @@ class PlaybackProvider extends ChangeNotifier
     _scheduleSave();
     notifyListeners();
   }
+
+  /// 按点歌入口（[prepareReceiverQueue]）换上下文时离开的那个 URI；集群推送确认新上下文后清除。
+  String? _leftContextUri;
 
   /// 远程设备能直接展开、交接回 Connect 时可以按 URI 下发的上下文。
   static bool _isReceiverContext(String uri) {
@@ -1293,7 +1302,11 @@ class PlaybackProvider extends ChangeNotifier
         ? seed.tracks
         : [for (final i in _order) _contextTracks[i]];
     final context = matchesSeed ? seed.context : _context;
-    if (matchesSeed) _receiverQueue = null;
+    if (matchesSeed) {
+      _receiverQueue = null;
+      final left = _context.uri;
+      _leftContextUri = left.isNotEmpty && left != seed.context.uri ? left : null;
+    }
     // 从当前位置往后匹配，重复曲目仍按播放位置区分。
     var index = existing.indexWhere(
       (t) => t.uri == window.first.uri,

@@ -1,0 +1,206 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutify_app/models/playback_context.dart';
+import 'package:flutify_app/models/track.dart';
+import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/services/connect/dealer_client.dart';
+import 'package:flutify_app/services/connect/receiver/connect_receiver.dart';
+import 'package:flutify_app/services/connect/receiver/playback_receiver_host.dart';
+import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../fakes/fake_audio_player_service.dart';
+import '../fakes/fake_dealer.dart';
+import '../fakes/fake_track_audio_source.dart';
+
+Map<String, Object?> machine(List<String> ids) => {
+  'state_machine_id': ids.join('-'),
+  'tracks': [
+    for (final id in ids)
+      {
+        'metadata': {
+          'uri': 'spotify:track:$id',
+          'name': id,
+          'duration': 180000,
+        },
+      },
+  ],
+  'states': [
+    for (var i = 0; i < ids.length; i++)
+      {
+        'state_id': ids[i],
+        'track': i,
+        'transitions': {
+          if (i + 1 < ids.length) 'advance': {'state_index': i + 1},
+          if (i + 1 < ids.length) 'skip_next': {'state_index': i + 1},
+          if (i > 0) 'skip_prev': {'state_index': i - 1},
+        },
+      },
+  ],
+};
+
+void main() {
+  late PlaybackProvider playback;
+  late PlaybackReceiverHost host;
+  late ConnectReceiver receiver;
+  late DealerClient dealer;
+  late FakeDealerServer server;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    playback = PlaybackProvider(
+      FakeAudioPlayerService(),
+      (await StorageService.init()).playback,
+      audioLoader: FakeTrackAudioSource(),
+    );
+    host = PlaybackReceiverHost(
+      playback,
+      handoverRetryDelay: const Duration(milliseconds: 5),
+    );
+    server = FakeDealerServer();
+    final client = MockClient((r) async {
+      if (r.url.host == 'clienttoken.spotify.com') {
+        return http.Response(
+          jsonEncode({
+            'granted_token': {'token': 't'},
+          }),
+          200,
+        );
+      }
+      if (r.method == 'POST') {
+        return http.Response('{"initial_seq_num":0}', 200);
+      }
+      if (r.method == 'PUT') return http.Response('', 204);
+      return http.Response('{}', 200);
+    });
+    dealer = DealerClient(
+      client: client,
+      headers: () async => {'Authorization': 'Bearer test'},
+      connector: server.connect,
+      initialBackoff: const Duration(milliseconds: 5),
+      maxBackoff: const Duration(milliseconds: 10),
+    );
+    receiver = ConnectReceiver(
+      host: host,
+      deviceName: () => 'Test',
+      client: client,
+      webToken: () async => 'test',
+      deviceId: 'test',
+      dealer: dealer,
+      registerRetryDelay: const Duration(milliseconds: 5),
+    );
+    host.receiver = receiver;
+    final registered = Completer<void>();
+    receiver.onRegistered = () {
+      if (!registered.isCompleted) registered.complete();
+    };
+    await receiver.start();
+    await registered.future;
+  });
+
+  tearDown(() async {
+    await receiver.stop();
+    host.dispose();
+    playback.dispose();
+    await dealer.dispose();
+  });
+
+  void replace(List<String> ids) =>
+      server.channels.last.pushJson('hm://track-playback/v1/command', {
+        'type': 'replace_state',
+        'state_machine': machine(ids),
+        'state_ref': {'state_index': 0, 'paused': false},
+      });
+
+  Future<void> settle(bool Function() ok) async {
+    try {
+      await until(ok, timeout: const Duration(seconds: 2));
+    } catch (_) {}
+  }
+
+  SpotifyTrack t(String id) =>
+      SpotifyTrack(id: id, uri: 'spotify:track:$id', name: id);
+
+  Future<void> tap(String ctxName, List<String> list, String start) async {
+    final ctx = PlaybackContext.playlist(
+      ctxName,
+      uri: 'spotify:playlist:$ctxName',
+    );
+    final tracks = [for (final id in list) t(id)];
+    playback.prepareReceiverQueue(ctx, tracks, t(start));
+    final i = list.indexOf(start);
+    replace(list.sublist(i, (i + 3).clamp(0, list.length)));
+    await settle(
+      () =>
+          playback.currentTrack?.id == start &&
+          playback.playbackContext.name == ctxName,
+    );
+  }
+
+  test('A → 点 B 里的另一首', () async {
+    await tap('A', ['a1', 'a2', 'a3', 'a4'], 'a1');
+    expect(playback.playbackContext.name, 'A');
+    await tap('B', ['b1', 'b2', 'b3', 'b4'], 'b2');
+    expect(playback.playbackContext.name, 'B');
+  });
+
+  test('A → 点 B 里一首 A 也有的歌（当前不是它）', () async {
+    await tap('A', ['a1', 'x', 'a3', 'a4'], 'a1');
+    await tap('B', ['b1', 'x', 'b3'], 'x');
+    expect(playback.playbackContext.name, 'B');
+  });
+
+  test('A → 点 B 里正好是当前在放的那首', () async {
+    await tap('A', ['a1', 'x', 'a3'], 'x');
+    await tap('B', ['b1', 'x', 'b3'], 'x');
+    expect(playback.playbackContext.name, 'B');
+  });
+
+  test('点 B 之后迟到的旧集群推送（context_uri 仍是 A）不把顶栏改回 A', () async {
+    await tap('A', ['a1', 'x', 'a3'], 'a1');
+    await tap('B', ['b1', 'x', 'b3'], 'x');
+    expect(playback.playbackContext.name, 'B');
+    // 模拟 flutify_app 的集群监听：当前曲目在状态机里就采用集群上下文
+    if (receiver.hasTrack(playback.currentTrack!.uri)) {
+      playback.adoptReceiverContext(
+        PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
+      );
+    }
+    expect(playback.playbackContext.name, 'B');
+  });
+
+  test('确认新上下文后，别的设备再换到 C 仍会采用', () async {
+    await tap('A', ['a1', 'x', 'a3'], 'a1');
+    await tap('B', ['b1', 'x', 'b3'], 'x');
+    // 服务端确认 B
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:B'),
+    );
+    // 别的设备换到 C（本机没走点歌入口），服务端推来 C 的窗口与集群上下文
+    replace(['c1', 'c2']);
+    await settle(() => playback.currentTrack?.id == 'c1');
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:C', name: 'C'),
+    );
+    expect(playback.playbackContext.name, 'C');
+    // 之后再换回 A 也照常采用（离开的 URI 已在确认 B 时清掉）
+    playback.adoptReceiverContext(
+      PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
+    );
+    expect(playback.playbackContext.name, 'A');
+  });
+
+  test('B 里接着切下一首 / 自动播完，顶栏不变', () async {
+    await tap('B', ['b1', 'b2', 'b3', 'b4'], 'b1');
+    await playback.nextTrack();
+    await settle(() => playback.currentTrack?.id == 'b2');
+    expect(playback.playbackContext.name, 'B');
+    replace(['b3', 'b4']);
+    await settle(() => playback.currentTrack?.id == 'b3');
+    expect(playback.playbackContext.name, 'B');
+  });
+}

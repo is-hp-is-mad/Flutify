@@ -545,13 +545,23 @@ PlaybackReceiverHost? _startConnectReceiver(
   connect.addListener(() {
     if (!receiver.isActive || connect.cluster.activeDeviceId != deviceId) return;
     final current = playback.currentTrack;
-    if (current == null || !receiver.hasTrack(current.uri)) return;
+    // 集群快照说的必须正是本机在放的这首：切歌时迟到的旧快照（上一首 + 旧上下文）不能盖掉新上下文
+    if (current == null ||
+        !receiver.hasTrack(current.uri) ||
+        connect.player.trackUri != current.uri) {
+      return;
+    }
     playback.adoptReceiverContext(connect.playerContext);
   });
-  playback.receiverContext = () =>
-      receiver.isActive && connect.cluster.activeDeviceId == deviceId
-      ? connect.playerContext
-      : PlaybackContext.none;
+  playback.receiverContext = () {
+    final current = playback.currentTrack;
+    return receiver.isActive &&
+            connect.cluster.activeDeviceId == deviceId &&
+            current != null &&
+            connect.player.trackUri == current.uri
+        ? connect.playerContext
+        : PlaybackContext.none;
+  };
   host.onLocalOptions = ({shuffle, repeatContext, repeatTrack}) =>
       connect.setReceiverOptions(
         shuffle: shuffle,
