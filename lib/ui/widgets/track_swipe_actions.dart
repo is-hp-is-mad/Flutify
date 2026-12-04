@@ -132,7 +132,7 @@ class TrackSwipeGestures extends StatelessWidget {
 /// 行跟手滑开，露出边缘的圆形按钮：滑过「按钮宽度 + 剩余宽度 20%」或快速甩出时整行滑出并执行；
 /// 只滑开一段则按位置（30%）和松手速度停在按钮宽度或收回，再点圆形按钮执行，点行本身、
 /// 往回滑或滚动列表收起。执行后行弹回原位。
-/// 与水平方向夹角 30° 以内的拖动才算滑动，斜着滚列表不会误触。
+/// 与水平方向夹角 30° 以内的拖动（含触控板双指滑动）才算滑动，斜着滚列表不会误触。
 /// 同一时间只有一行处于滑开状态：开始滑另一行时，之前滑开的那行自动收起。
 /// [leading] 在行左侧（向右滑露出），[trailing] 在行右侧（向左滑露出），都可为 null。
 class TrackSwipeActions extends StatefulWidget {
@@ -192,6 +192,11 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   /// 甩出执行：速度超过「行宽 × 6 /秒」且已滑开停留宽度的 30%（AM fullSwipeVelocityThreshold）。
   static const double _fullSwipeVelocity = 6;
   static const double _fullSwipeMinDrag = 0.3;
+
+  /// 甩出速度阈值按行宽计算时，行宽最多按这个宽度算（约为大屏手机的逻辑宽度）。
+  /// 桌面窄窗口 / 平板的行宽可到近 800，「行宽 × 6」接近 4800px/s，
+  /// 鼠标和触控板几乎甩不到；封顶后各种宽度都和手机上一样约 2500px/s 就能甩出。
+  static const double _flingReferenceWidth = 420;
 
   /// 与水平方向夹角小于这个角度的拖动才算滑动（AM angleThresholdDegrees）。
   static const double _angleDegrees = 30;
@@ -295,7 +300,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     final reveal = _revealExtent;
     final extent = _dx.abs();
     final flung =
-        v.abs() > _fullSwipeVelocity * _width &&
+        v.abs() > _fullSwipeVelocity * math.min(_width, _flingReferenceWidth) &&
         v.sign == _dx.sign &&
         extent > reveal * _fullSwipeMinDrag;
     if (_armed || flung) return _fire(action, velocity: v);
@@ -469,10 +474,16 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
 }
 
 /// 只接受与水平方向夹角小于 [maxAngle] 的拖动；更斜的拖动留给纵向列表滚动。
+///
+/// 鼠标拖动不会滚动列表（[ScrollBehavior.dragDevices] 默认不含鼠标），列表不参与竞争，
+/// 行上的点按识别器移出容差后这里是唯一的竞争者，手势竞技场会直接判给它，
+/// 所以斜着拖鼠标也能滑开，不需要对鼠标单独放宽角度。
 class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
   _AngledHorizontalDragRecognizer({required this.maxAngle, super.debugOwner});
 
   final double maxAngle;
+
+  /// 本次手势从按下（或触控板双指开始）以来的累计位移。
   Offset _moved = Offset.zero;
 
   @override
@@ -481,9 +492,20 @@ class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
     super.addAllowedPointer(event);
   }
 
+  // 触控板双指滑动（macOS / Windows 精确式触控板）走 PointerPanZoom 事件，没有 PointerDown
+  @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    _moved = Offset.zero;
+    super.addAllowedPointerPanZoom(event);
+  }
+
   @override
   void handleEvent(PointerEvent event) {
-    if (event is PointerMoveEvent) _moved += event.delta;
+    if (event is PointerMoveEvent) {
+      _moved += event.delta;
+    } else if (event is PointerPanZoomUpdateEvent) {
+      _moved += event.panDelta;
+    }
     super.handleEvent(event);
   }
 

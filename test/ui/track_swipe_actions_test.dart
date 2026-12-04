@@ -1,4 +1,5 @@
 import 'package:flutify_app/ui/widgets/track_swipe_actions.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -187,5 +188,93 @@ void main() {
     await tester.pumpWidget(harness());
     await tester.tap(find.text('Song'));
     expect(fired, ['tap']);
+  });
+
+  testWidgets('trackpad two-finger swipe triggers like a touch swipe', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list());
+    await tester.drag(
+      find.text('Row 2'),
+      const Offset(-500, 0),
+      kind: PointerDeviceKind.trackpad,
+    );
+    await tester.pumpAndSettle();
+    expect(fired, ['library 2']);
+  });
+
+  testWidgets('steep trackpad pans scroll the list instead of swiping', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list());
+    // 先用鼠标横拖一次，确认上一次手势的位移不会残留到触控板手势
+    await tester.drag(
+      find.text('Row 1'),
+      const Offset(-70, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+    await tester.tap(find.text('Row 1'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add_rounded), findsNothing);
+
+    final rest = tester.getTopLeft(find.text('Row 2')).dx;
+    // 约 45°，超过 30° 的角度阈值
+    await tester.drag(
+      find.text('Row 2'),
+      const Offset(-300, -300),
+      kind: PointerDeviceKind.trackpad,
+    );
+    await tester.pumpAndSettle();
+    expect(fired, isEmpty);
+    expect(find.byIcon(Icons.add_rounded), findsNothing);
+    final row = find.text('Row 2');
+    if (row.evaluate().isNotEmpty) {
+      expect(tester.getTopLeft(row).dx, rest);
+    }
+  });
+
+  testWidgets(
+    'steep mouse drags still swipe (lists do not drag with a mouse)',
+    (tester) async {
+      await tester.pumpWidget(list());
+      await tester.drag(
+        find.text('Row 2'),
+        const Offset(-400, -300),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(fired, ['library 2']);
+    },
+  );
+
+  testWidgets('fling threshold on a wide row stays phone-like', (tester) async {
+    // 桌面窄窗口 / 平板的行宽接近 800；3000px/s 在手机上足以甩出，宽行上也应一样
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 780,
+              child: TrackSwipeActions(
+                trailing: TrackSwipeAction(
+                  icon: Icons.add_rounded,
+                  iconColor: Colors.red,
+                  circleColor: Colors.grey,
+                  semanticLabel: 'library',
+                  onTriggered: () => fired.add('library'),
+                ),
+                child: const ListTile(title: Text('Song')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.fling(find.text('Song'), const Offset(-120, 0), 3000);
+    await tester.pumpAndSettle();
+    expect(fired, ['library']);
   });
 }
