@@ -248,15 +248,56 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             for f in bin_dir.iterdir():
                 f.chmod(0o755)
             env = {"PATH": f"{bin_dir}:/usr/bin:/bin"}
-            proc = subprocess.run(
-                ["sh", "-c", ib.ADB_HEAL_SH + "\nadb_heal"],
-                env=env, capture_output=True, text=True, timeout=60,
-            )
+
+            def heal(budget: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    ["sh", "-c", ib.ADB_HEAL_SH + budget + "\nadb_heal"],
+                    env=env, capture_output=True, text=True, timeout=60,
+                )
+
+            # 运行中的步骤不重启容器：只重启 adbd，救不回就失败
+            proc = heal(ib.adb_budget_sh(600))
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            calls = log.read_text()
+            self.assertIn("setprop ctl.restart adbd", calls)
+            self.assertNotIn("docker restart", calls)
+            log.unlink()
+
+            # 剩余时间不够一次开机：也不重启容器
+            proc = heal(ib.adb_budget_sh(200, allow_container_restart=True))
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            self.assertNotIn("docker restart", log.read_text())
+            self.assertIn("not enough time left", proc.stderr)
+            log.unlink()
+
+            # 开机 / 安装步骤时间充足：先重启 adbd，再重启容器
+            proc = heal(ib.adb_budget_sh(600, allow_container_restart=True))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             calls = log.read_text()
             self.assertIn("setprop ctl.restart adbd", calls)
             self.assertIn("docker restart instabox-android", calls)
             self.assertLess(calls.index("setprop ctl.restart adbd"), calls.index("docker restart instabox-android"))
+
+    def test_adb_heal_gives_up_at_the_step_deadline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "adb").write_text(
+                "#!/bin/sh\n"
+                'case "$1" in devices) echo "List of devices attached"; printf "emulator-5554\\toffline\\n" ;; esac\n'
+                "exit 0\n"
+            )
+            (bin_dir / "docker").write_text("#!/bin/sh\nexit 0\n")
+            (bin_dir / "sleep").write_text("#!/bin/sh\nexit 0\n")
+            for f in bin_dir.iterdir():
+                f.chmod(0o755)
+            proc = subprocess.run(
+                ["sh", "-c", ib.ADB_HEAL_SH + ib.adb_budget_sh(30, allow_container_restart=True) + "\nadb_heal"],
+                env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("step deadline reached", proc.stderr)
+            self.assertNotIn("attempt 1", proc.stderr)
 
     def test_push_and_install_heals_adb_and_retries(self) -> None:
         runner = FakeRunner()
@@ -265,6 +306,8 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("adb_heal || true", install)
         self.assertIn("adb install -r /data/home/flutify_stage/x.apk", install)
         self.assertIn("for attempt in 1 2 3", install)
+        self.assertIn("ADB_HEAL_CONTAINER_RESTART=1", install)
+        self.assertIn("not enough time left in this step for another install attempt", install)
 
     def test_apply_inapp_downloaded_apk_if_needed_installs_from_cache(self) -> None:
         def handle(cmd):
@@ -322,6 +365,9 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             # 设备掉线时用有上限的 adb_heal 恢复，不再用离线时永不返回的 wait-for-device
             self.assertIn("adb_heal || true", script)
             self.assertNotIn("wait-for-device", script)
+            # 测试跑起来以后不重启容器，自愈给后面的 E2E 等待留足时间
+            self.assertIn("ADB_HEAL_CONTAINER_RESTART=0", script)
+            self.assertIn(f"+ {ib.BOX_EXEC_MAX_TIMEOUT - 380} ))", script)
 
 
 if __name__ == "__main__":
