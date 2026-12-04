@@ -37,7 +37,22 @@ class PlaybackContext {
   final String name;
   final String uri;
 
-  const PlaybackContext({required this.kind, this.name = '', this.uri = ''});
+  /// 曲目是按用户在歌单页选的排序排过的，与服务端展开 [uri] 得到的原顺序不同。
+  /// Connect 点歌时据此改为带上整个列表（见 `ConnectPlayRequest.from`），远程设备 / 本机播放端才会按这个顺序播。
+  /// 只影响点歌方式，不算换了来源，所以不参与 [operator ==]。
+  final bool reordered;
+
+  const PlaybackContext({
+    required this.kind,
+    this.name = '',
+    this.uri = '',
+    this.reordered = false,
+  });
+
+  /// 复制一份并设置 [reordered]。
+  PlaybackContext withReordered(bool reordered) => reordered == this.reordered
+      ? this
+      : PlaybackContext(kind: kind, name: name, uri: uri, reordered: reordered);
 
   /// 持久化 / 日志用的类型名。
   String get type => kind.name;
@@ -47,11 +62,14 @@ class PlaybackContext {
     String type, {
     String name = '',
     String uri = '',
+    bool reordered = false,
   }) {
     final kind = PlaybackContextKind.values
         .where((k) => k.name == type)
         .firstOrNull;
-    if (kind == null) return PlaybackContext.fromUri(uri, name: name);
+    if (kind == null) {
+      return PlaybackContext.fromUri(uri, name: name).withReordered(reordered);
+    }
     // 旧版本把播客存成 collection（还原后显示「正在播放音乐库」）：按 URI 认回播客
     if (kind == PlaybackContextKind.collection &&
         kindOfUri(uri) == PlaybackContextKind.podcast) {
@@ -59,9 +77,15 @@ class PlaybackContext {
         kind: PlaybackContextKind.podcast,
         name: name,
         uri: uri,
+        reordered: reordered,
       );
     }
-    return PlaybackContext(kind: kind, name: name, uri: uri);
+    return PlaybackContext(
+      kind: kind,
+      name: name,
+      uri: uri,
+      reordered: reordered,
+    );
   }
 
   /// 只知道 URI 时（Connect 服务端的上下文）按 URI 推断类型；认不出时为 [PlaybackContextKind.none]。
@@ -150,36 +174,47 @@ class PlaybackContext {
   static const queue = PlaybackContext(kind: PlaybackContextKind.queue);
 
   const PlaybackContext.playlist(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.playlist;
+    : kind = PlaybackContextKind.playlist,
+      reordered = false;
   const PlaybackContext.album(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.album;
+    : kind = PlaybackContextKind.album,
+      reordered = false;
   const PlaybackContext.artist(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.artist;
+    : kind = PlaybackContextKind.artist,
+      reordered = false;
   const PlaybackContext.search(this.name)
     : kind = PlaybackContextKind.search,
-      uri = 'spotify:search';
+      uri = 'spotify:search',
+      reordered = false;
   const PlaybackContext.collection(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.collection;
+    : kind = PlaybackContextKind.collection,
+      reordered = false;
   const PlaybackContext.podcast(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.podcast;
+    : kind = PlaybackContextKind.podcast,
+      reordered = false;
   const PlaybackContext.track(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.track;
+    : kind = PlaybackContextKind.track,
+      reordered = false;
 
   /// 歌曲电台：[name] 是种子曲目名，[uri] 是电台歌单。
   const PlaybackContext.radio(this.name, {this.uri = ''})
-    : kind = PlaybackContextKind.radio;
+    : kind = PlaybackContextKind.radio,
+      reordered = false;
 
   /// 自动续播：[uri] 是实际播放的电台歌单。
   const PlaybackContext.autoplay({this.uri = ''})
     : kind = PlaybackContextKind.autoplay,
-      name = '';
+      name = '',
+      reordered = false;
   const PlaybackContext.feed()
     : kind = PlaybackContextKind.feed,
       name = '',
-      uri = '';
+      uri = '',
+      reordered = false;
   const PlaybackContext.device(this.name)
     : kind = PlaybackContextKind.device,
-      uri = '';
+      uri = '',
+      reordered = false;
 
   bool get isNone => kind == PlaybackContextKind.none;
 
@@ -197,7 +232,7 @@ class PlaybackContext {
 
   PlaybackContext withName(String name) => name == this.name
       ? this
-      : PlaybackContext(kind: kind, name: name, uri: uri);
+      : PlaybackContext(kind: kind, name: name, uri: uri, reordered: reordered);
 
   @override
   bool operator ==(Object other) =>
