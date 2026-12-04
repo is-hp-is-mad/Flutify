@@ -190,6 +190,9 @@ class ConnectService {
   /// - 有上下文（歌单 / 专辑 / 艺人 / 已点赞的歌曲）时传 [contextUri]，由远程设备自己展开曲目与后续播放；
   /// - 没有可用上下文（搜索结果、单曲、只存在本机的歌单）时传 [trackUris]，以临时列表播放；
   /// - [trackUri] / [trackIndex] 指定从哪一首开始（都不传则从头）。
+  ///
+  /// 临时列表整份发送；只有服务端以请求过大（400 / 413）拒收时，才退回从起始曲目起的
+  /// [fallbackTrackWindow] 首再发一次，顺序不变。
   Future<void> play(
     String deviceId, {
     String contextUri = '',
@@ -203,39 +206,23 @@ class ConnectService {
     bool? shufflingContext,
     bool confirm = false,
   }) => _runPlaybackCommand(
-    () => _command(deviceId, 'play', {
-      'context': contextUri.isNotEmpty
-          ? {
-              'uri': contextUri,
-              'url': 'context://$contextUri',
-              'metadata': <String, Object?>{},
-            }
-          : {
-              'uri': '',
-              'url': '',
-              'metadata': <String, Object?>{},
-              'pages': [
-                {
-                  'tracks': [
-                    for (final uri in trackUris) {'uri': uri},
-                  ],
-                },
-              ],
-            },
-      'play_origin': <String, Object?>{},
-      'options': {
-        'license': 'on-demand',
-        'skip_to': {'track_uri': ?trackUri, 'track_index': ?trackIndex},
-        'seek_to': ?seekToMs,
-        if (paused) 'initially_paused': true,
-        'player_options_override': <String, Object?>{
-          if (repeatingContext != null) 'repeating_context': repeatingContext,
-          if (repeatingTrack != null) 'repeating_track': repeatingTrack,
-          // 不带时服务端沿用账号上次的随机状态：本机关着随机，服务端却可能按随机顺序下发
-          if (shufflingContext != null) 'shuffling_context': shufflingContext,
-        },
-      },
-    }),
+    () => _sendTrackList(
+      trackUris,
+      trackIndex,
+      trackUri,
+      (uris, index) => _playCommand(
+        deviceId,
+        contextUri: contextUri,
+        trackUris: uris,
+        trackUri: trackUri,
+        trackIndex: index,
+        seekToMs: seekToMs,
+        paused: paused,
+        repeatingContext: repeatingContext,
+        repeatingTrack: repeatingTrack,
+        shufflingContext: shufflingContext,
+      ),
+    ),
     (cluster) =>
         cluster.activeDeviceId == deviceId &&
         ((trackUri == null && (contextUri.isNotEmpty || trackUris.isEmpty)) ||
@@ -248,6 +235,74 @@ class ConnectService {
         (paused ? cluster.player.isPaused : cluster.player.isAudible),
     confirm: confirm,
   );
+
+  /// 服务端拒收整份临时列表时退回的曲目数。
+  static const fallbackTrackWindow = 500;
+
+  /// 先发整份列表；被以请求过大拒收（400 / 413）且列表超过 [fallbackTrackWindow] 时，
+  /// 改发从起始曲目起的一段，起始曲目不变。
+  static Future<void> _sendTrackList(
+    List<String> trackUris,
+    int? trackIndex,
+    String? trackUri,
+    Future<void> Function(List<String> uris, int? index) send,
+  ) async {
+    try {
+      await send(trackUris, trackIndex);
+    } on ConnectException catch (e) {
+      final tooLarge = e.statusCode == 400 || e.statusCode == 413;
+      if (!tooLarge || trackUris.length <= fallbackTrackWindow) rethrow;
+      final start = (trackIndex ?? max(0, trackUris.indexOf(trackUri ?? '')))
+          .clamp(0, trackUris.length - 1);
+      final end = (start + fallbackTrackWindow).clamp(0, trackUris.length);
+      await send(trackUris.sublist(start, end), trackIndex == null ? null : 0);
+    }
+  }
+
+  Future<void> _playCommand(
+    String deviceId, {
+    required String contextUri,
+    required List<String> trackUris,
+    required String? trackUri,
+    required int? trackIndex,
+    required int? seekToMs,
+    required bool paused,
+    required bool? repeatingContext,
+    required bool? repeatingTrack,
+    required bool? shufflingContext,
+  }) => _command(deviceId, 'play', {
+    'context': contextUri.isNotEmpty
+        ? {
+            'uri': contextUri,
+            'url': 'context://$contextUri',
+            'metadata': <String, Object?>{},
+          }
+        : {
+            'uri': '',
+            'url': '',
+            'metadata': <String, Object?>{},
+            'pages': [
+              {
+                'tracks': [
+                  for (final uri in trackUris) {'uri': uri},
+                ],
+              },
+            ],
+          },
+    'play_origin': <String, Object?>{},
+    'options': {
+      'license': 'on-demand',
+      'skip_to': {'track_uri': ?trackUri, 'track_index': ?trackIndex},
+      'seek_to': ?seekToMs,
+      if (paused) 'initially_paused': true,
+      'player_options_override': <String, Object?>{
+        if (repeatingContext != null) 'repeating_context': repeatingContext,
+        if (repeatingTrack != null) 'repeating_track': repeatingTrack,
+        // 不带时服务端沿用账号上次的随机状态：本机关着随机，服务端却可能按随机顺序下发
+        if (shufflingContext != null) 'shuffling_context': shufflingContext,
+      },
+    },
+  });
 
   /// 点歌 / 转移按发送顺序执行；只重试仍然是最新意图的请求。
   /// HTTP 成功后等待设备状态，推送遗漏时拉取快照，最多补发一次。
