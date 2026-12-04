@@ -740,6 +740,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFromNetease => 'Lyrics from NetEase Music';
 
   @override
+  String get lyricsFromAmllTtml => 'Lyrics from AMLL TTML';
+
+  @override
   String get lyricsFromSpotify => 'Lyrics from Spotify';
 
   @override
@@ -1248,6 +1251,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslationFromQqMusic => 'Translations from QQ Music';
 
   @override
+  String get lyricsTranslationFromAmllTtml => 'Translations from AMLL TTML';
+
+  @override
   String get settingsLyricsSize => 'Lyrics size';
 
   @override
@@ -1282,6 +1288,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag the handle to reorder; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.';
 
   @override
+  String get settingsLyricsSourceAmllTtml => 'AMLL TTML';
+
+  @override
   String get settingsLyricsSourceSpotify => 'Spotify';
 
   @override
@@ -1294,6 +1303,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLyricsSourceLrclib => 'LRCLIB';
 
   @override
+  String get settingsLyricsSourceRoleAmllTtml =>
+      'Word-by-word lyrics, translation & pronunciation';
+
+  @override
   String get settingsLyricsSourceRoleSpotify =>
       'Original lyrics, built-in translation';
 
@@ -1303,7 +1316,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsSourceRoleCommunity =>
-      'Original lyrics and Chinese translation';
+      'Word-by-word lyrics, Chinese translation & pronunciation';
 
   @override
   String get settingsLyricsSourceDisabled =>
@@ -2914,4 +2927,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditsFailed => 'Couldn\'t load the credits. Please try again.';
+
+  @override
+  String get lyricsShowTranslation => 'Translation';
+
+  @override
+  String get lyricsShowPronunciation => 'Pronunciation';
+
+  @override
+  String get lyricsRichFeatureTitle => 'Apple Music rich & progressive lyrics';
+
+  @override
+  String get lyricsRichFeatureSubtitle =>
+      'Opt in to progressive syllable sweep, spring lift, duet alignment, background vocals, and multi-source rich lyrics; turn off for classic lyrics';
+
+  @override
+  String get lyricsKaraokeTitle => 'Word-by-word karaoke & rich motion';
+
+  @override
+  String get lyricsKaraokeSubtitle =>
+      'Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display';
+
+  @override
+  String get lyricsPreferRichTitle => 'Prefer word-by-word rich lyrics';
+
+  @override
+  String get lyricsPreferRichSubtitle =>
+      'When the first source only has line-synced lyrics, keep checking AMLL, QQ Music, NetEase, and LRCLIB for syllable timings and upgrade seamlessly';
+
+  @override
+  String get lyricsAutoPronunciationTitle => 'Show pronunciation automatically';
+
+  @override
+  String get lyricsAutoPronunciationSubtitle =>
+      'Automatically display romaji or pinyin when available, and fetch missing pronunciation from QQ Music or NetEase';
+
+  @override
+  String get lyricsAmllMirrorTitle => 'AMLL TTML mirror URL';
+
+  @override
+  String get lyricsAmllMirrorHint =>
+      'Default: third-party mirror amll-ttml-db.stevexmh.net, falling back to GitHub';
+
+  @override
+  String get lyricsAmllMirrorSubtitle =>
+      'When empty, track IDs are sent to the third-party mirror amll-ttml-db.stevexmh.net (listed in the AMLL repository README, easier to reach from mainland China), falling back to the GitHub repository if it fails; or enter another mirror prefix or a template URL with a trackId placeholder';
+
+  @override
+  String get lyricsAmllMirrorInvalid =>
+      'Enter a valid http:// or https:// URL, or leave empty to reset to default';
+
+  @override
+  String get lyricsAmllMirrorReset => 'Reset to default';
+
+  @override
+  String get settingsLyricsCacheTtl => 'Smart lyrics cache retention';
+
+  @override
+  String get settingsLyricsCacheTtlSubtitle =>
+      'Cache lyrics for every song by default; delete songs not played within this period';
+
+  @override
+  String settingsLyricsCacheTtlSubtitleWithCount(int count) {
+    return 'Cache lyrics per song and prune unplayed entries · $count cached';
+  }
+
+  @override
+  String settingsLyricsCacheTtlDays(int days) {
+    return '${days}d';
+  }
+
+  @override
+  String get settingsLyricsCacheTtlNever => 'Never';
+
+  @override
+  String settingsClearLyricsCacheCount(int count) {
+    return '$count cached songs — lyrics will be fetched again after clearing';
+  }
 }

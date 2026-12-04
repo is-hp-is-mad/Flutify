@@ -15,10 +15,10 @@ class LrclibCandidate {
   final double duration;
   final bool instrumental;
 
-  /// 解析后的歌词行（纯音乐为空）。
+  /// 解析后的歌词行（纯音乐为空）；支持增强型 LRC `<mm:ss.xx>` 行内词标签。
   late final List<LyricLine> lines = instrumental
       ? const []
-      : LrcParser.parse(synced);
+      : LrcParser.parseEnhanced(synced).lines;
 
   /// 双语对照拆分后的歌词行（译文存进 [LyricLine.translation]）；不是对照结构为 null。
   /// 选词器的语言投票 / 打分与最终展示都以拆分结果为准。

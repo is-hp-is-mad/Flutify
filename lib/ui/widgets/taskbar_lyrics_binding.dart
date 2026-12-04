@@ -13,7 +13,7 @@ import '../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../shell/desktop/desktop_window.dart';
 
 /// 把任务栏歌词接到界面状态上（放在 MaterialApp.builder 里，需要本地化文案）：
-/// - 设置「歌词 → 任务栏歌词」的开关、颜色、不透明度；
+/// - 设置「歌词 → 任务栏歌词」的开关、颜色、不透明度；逐字扫光跟随「富歌词」与「逐字卡拉 OK 扫光」；
 /// - 跟随强调色时取当前主题强调色的深 / 浅两档（随封面取色变化）；
 /// - 歌词来源 = SpotifyProvider（与 App 内歌词共享缓存与 LRCLIB 补全）；App 内取到歌词时同步给任务栏；
 /// - 右键菜单「打开 Flutify」把窗口带到前台，「关闭任务栏歌词」写回设置。
@@ -97,6 +97,8 @@ class _TaskbarLyricsBindingState extends State<TaskbarLyricsBinding> {
     controls.configure(
       enabled: prefs.taskbarLyrics,
       bilingual: prefs.lyricsBilingual,
+      // 与 App 内逐字视图同一开关：富歌词总开关 + 逐字卡拉 OK 扫光
+      karaoke: prefs.richLyricsEnabled && prefs.lyricsKaraoke,
       locale: Localizations.localeOf(context).toLanguageTag(),
       style: TaskbarLyricsStyle(
         mode: prefs.taskbarLyricsColor,

@@ -60,6 +60,7 @@ class TaskbarLyricsSection extends StatelessWidget {
               opacity: prefs.taskbarLyricsOpacity / 100,
               lightTaskbar: lightTaskbar,
               fontScale: prefs.taskbarLyricsFontScale / 100,
+              karaoke: prefs.richLyricsEnabled && prefs.lyricsKaraoke,
             ),
           ),
         ),

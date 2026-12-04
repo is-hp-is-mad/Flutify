@@ -19,6 +19,12 @@ constexpr UINT kWakeMessage = WM_APP + 1;
 constexpr ULONGLONG kAnimMs = 300;
 constexpr int64_t kLeadMs = 300;
 
+// 逐字扫光：词正在唱时的重绘间隔；下一个词在这么久之内开始也提前切到这个帧率，免得词头晚一拍才亮；
+// 扫光进度按这么多级量化进帧签名（进度没变到下一级就不重绘）。扫光用真实进度，不加切行提前量（与 App 内一致）。
+constexpr UINT kKaraokeFrameMs = 33;
+constexpr int64_t kKaraokeWakeMs = 120;
+constexpr float kKaraokeSteps = 120.0f;
+
 // 菜单命令。
 enum MenuCommand : UINT { kMenuOpen = 1, kMenuRefetch, kMenuDisable };
 
@@ -281,7 +287,7 @@ void TaskbarLyricsWindow::Tick() {
   UpdateHover();
   Render();
   const bool animating = !control_active_ && now - anim_start_ < kAnimMs + 60;
-  SetInterval(animating ? 16 : 100);
+  SetInterval(animating ? 16 : (karaoke_running_ ? kKaraokeFrameMs : 100));
 }
 
 void TaskbarLyricsWindow::SyncState() {
@@ -628,6 +634,7 @@ void TaskbarLyricsWindow::Render() {
   const int w = width_, h = height_;
   if (w <= 0 || h <= 0) return;
   const bool control = hover_ || lines_.empty();
+  karaoke_running_ = false;
   if (control != control_active_) {
     control_active_ = control;
     frame_signature_.clear();
@@ -638,6 +645,7 @@ void TaskbarLyricsWindow::Render() {
                                  std::to_wstring(w) + L"x" + std::to_wstring(h);
 
   std::wstring previous, current, next, current_trans;
+  TaskbarLyricsPainter::Karaoke karaoke{nullptr, -1, 0.0f};
   float eased = 1;
   std::wstring signature;
   if (control) {
@@ -671,10 +679,40 @@ void TaskbarLyricsWindow::Render() {
       current = lines_[index].text.empty() ? L"\u266A \u266A \u266A" : lines_[index].text;
       current_trans = lines_[index].translation;
       if (index > 0) previous = lines_[index - 1].text;
+      const auto& words = lines_[index].words;
+      if (!words.empty() && !lines_[index].text.empty()) {
+        // 逐字扫光进度（与 App 内一致）：最后一个已开始的词；它还没唱完时按时间比例推进，
+        // 词与词之间的空档停在上一个词末尾
+        const int64_t now_ms = PositionMs();
+        karaoke.words = &words;
+        bool running = false;
+        for (size_t i = 0; i < words.size(); i++) {
+          const auto& word = words[i];
+          if (now_ms < word.start_ms) {
+            running = word.start_ms - now_ms <= kKaraokeWakeMs;
+            break;
+          }
+          karaoke.index = static_cast<int>(i);
+          if (now_ms < word.end_ms) {
+            karaoke.fraction =
+                static_cast<float>(now_ms - word.start_ms) / static_cast<float>(word.end_ms - word.start_ms);
+            running = true;
+            break;
+          }
+          karaoke.fraction = 1;
+        }
+        karaoke_running_ = running && playing_;
+      }
     }
     if (index + 1 < static_cast<int>(lines_.size())) next = lines_[index + 1].text;
     // 动画期间逐帧推，静止时内容不变就跳过
-    if (p >= 1) signature = L"L|" + current + L"|" + current_trans + L"|" + next + L"|" + style_sig;
+    if (p >= 1) {
+      signature = L"L|" + current + L"|" + current_trans + L"|" + next + L"|" + style_sig;
+      if (karaoke.words) {
+        signature += L"|K" + std::to_wstring(karaoke.index) + L":" +
+                     std::to_wstring(std::lround(karaoke.fraction * kKaraokeSteps));
+      }
+    }
   }
   if (!signature.empty() && signature == frame_signature_) return;
   frame_signature_ = signature;
@@ -693,7 +731,7 @@ void TaskbarLyricsWindow::Render() {
     layout_ = painter_->PaintControl(canvas, title_.empty() ? L"Flutify" : title_, artist_, art_.get(), playing_,
                                      hovered_button_, mute_button_, muted_);
   } else {
-    painter_->PaintLyrics(canvas, previous, current, next, current_trans, eased);
+    painter_->PaintLyrics(canvas, previous, current, next, current_trans, eased, karaoke);
   }
   g.Flush(Gdiplus::FlushIntentionSync);
   Push();

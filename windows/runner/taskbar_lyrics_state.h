@@ -14,11 +14,21 @@
 // 窗口线程每帧加锁比对版本号，只在变化时拷走大块数据（歌词行、封面字节）。
 namespace taskbar_lyrics {
 
+// 逐字时间轴里的一个词：时间 + 在整行原文里的 UTF-16 下标范围 [begin, end)。
+struct Word {
+  int64_t start_ms = 0;
+  int64_t end_ms = 0;
+  int begin = 0;
+  int end = 0;
+};
+
 struct LyricLine {
   int64_t start_ms = 0;
   std::wstring text;
   // 译文（双语歌词）；为空则当前句只画原文一行
   std::wstring translation;
+  // 逐字时间轴（富歌词）；为空则整行一次点亮（逐行歌词）。只在平台线程解析时校验过下标
+  std::vector<Word> words;
 };
 
 // 文字颜色：自动（按任务栏背景明暗取黑 / 白）、白、黑、跟随强调色、自定义。

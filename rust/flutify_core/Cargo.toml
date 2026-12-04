@@ -11,10 +11,12 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 base64 = "0.22"
+flate2 = "1"
 flutter_rust_bridge = "=2.13.0"
 num-bigint = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
 reqwest = { version = "0.12", default-features = false, features = ["http2", "gzip", "deflate", "stream", "socks", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
+roxmltree = "0.20"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
 serde = { version = "1", features = ["derive"] }

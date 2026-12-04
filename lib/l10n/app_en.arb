@@ -252,6 +252,7 @@
 
   "lyricsFromQqMusic": "Lyrics from QQ Music",
   "lyricsFromNetease": "Lyrics from NetEase Music",
+  "lyricsFromAmllTtml": "Lyrics from AMLL TTML",
   "lyricsFromSpotify": "Lyrics from Spotify",
   "lyricsImmersive": "Immersive lyrics",
   "lyricsExpand": "Expand lyrics",
@@ -409,6 +410,7 @@
   "settingsLyricsFocusPositionSubtitle": "Adjust the current line within the visible lyrics area. Higher values move it down.",
   "lyricsTranslationFromNetease": "Translations from the NetEase Music community",
   "lyricsTranslationFromQqMusic": "Translations from QQ Music",
+  "lyricsTranslationFromAmllTtml": "Translations from AMLL TTML",
   "settingsLyricsSize": "Lyrics size",
   "settingsLyricsAlign": "Alignment",
   "settingsLyricsAlignLeft": "Left",
@@ -419,13 +421,15 @@
   "settingsLyricsFallbackSubtitle": "When Spotify has no time-synced lyrics, get them from the open LRCLIB library in the song's original language",
   "settingsLyricsSourceOrder": "Lyrics source priority",
   "settingsLyricsSourceOrderSubtitle": "Drag the handle to reorder; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.",
+  "settingsLyricsSourceAmllTtml": "AMLL TTML",
   "settingsLyricsSourceSpotify": "Spotify",
   "settingsLyricsSourceQqMusic": "QQ Music",
   "settingsLyricsSourceNetease": "NetEase Music",
   "settingsLyricsSourceLrclib": "LRCLIB",
+  "settingsLyricsSourceRoleAmllTtml": "Word-by-word lyrics, translation & pronunciation",
   "settingsLyricsSourceRoleSpotify": "Original lyrics, built-in translation",
   "settingsLyricsSourceRoleLrclib": "Original lyrics and translation",
-  "settingsLyricsSourceRoleCommunity": "Original lyrics and Chinese translation",
+  "settingsLyricsSourceRoleCommunity": "Word-by-word lyrics, Chinese translation & pronunciation",
   "settingsLyricsSourceDisabled": "Turned off in Fill in missing lyrics",
   "settingsLyricsSourceDrag": "Drag to reorder",
   "settingsLyricsBilingual": "Community lyric translations",
@@ -1252,5 +1256,47 @@
       }
     }
   },
-  "creditsFailed": "Couldn't load the credits. Please try again."
+  "creditsFailed": "Couldn't load the credits. Please try again.",
+  "lyricsShowTranslation": "Translation",
+  "lyricsShowPronunciation": "Pronunciation",
+  "lyricsRichFeatureTitle": "Apple Music rich & progressive lyrics",
+  "lyricsRichFeatureSubtitle": "Opt in to progressive syllable sweep, spring lift, duet alignment, background vocals, and multi-source rich lyrics; turn off for classic lyrics",
+  "lyricsKaraokeTitle": "Word-by-word karaoke & rich motion",
+  "lyricsKaraokeSubtitle": "Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display",
+  "lyricsPreferRichTitle": "Prefer word-by-word rich lyrics",
+  "lyricsPreferRichSubtitle": "When the first source only has line-synced lyrics, keep checking AMLL, QQ Music, NetEase, and LRCLIB for syllable timings and upgrade seamlessly",
+  "lyricsAutoPronunciationTitle": "Show pronunciation automatically",
+  "lyricsAutoPronunciationSubtitle": "Automatically display romaji or pinyin when available, and fetch missing pronunciation from QQ Music or NetEase",
+  "lyricsAmllMirrorTitle": "AMLL TTML mirror URL",
+  "lyricsAmllMirrorHint": "Default: third-party mirror amll-ttml-db.stevexmh.net, falling back to GitHub",
+  "lyricsAmllMirrorSubtitle": "When empty, track IDs are sent to the third-party mirror amll-ttml-db.stevexmh.net (listed in the AMLL repository README, easier to reach from mainland China), falling back to the GitHub repository if it fails; or enter another mirror prefix or a template URL with a trackId placeholder",
+  "lyricsAmllMirrorInvalid": "Enter a valid http:// or https:// URL, or leave empty to reset to default",
+  "lyricsAmllMirrorReset": "Reset to default",
+  "settingsLyricsCacheTtl": "Smart lyrics cache retention",
+  "settingsLyricsCacheTtlSubtitle": "Cache lyrics for every song by default; delete songs not played within this period",
+  "settingsLyricsCacheTtlSubtitleWithCount": "Cache lyrics per song and prune unplayed entries · {count} cached",
+  "@settingsLyricsCacheTtlSubtitleWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlDays": "{days}d",
+  "@settingsLyricsCacheTtlDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLyricsCacheTtlNever": "Never",
+  "settingsClearLyricsCacheCount": "{count} cached songs — lyrics will be fetched again after clearing",
+  "@settingsClearLyricsCacheCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

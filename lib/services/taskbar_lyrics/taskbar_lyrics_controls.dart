@@ -20,6 +20,7 @@ import 'taskbar_lyrics_channel.dart';
 ///   纯文本或没有歌词时原生显示控制条（封面 + 歌名 + 按钮）；没取到时按 [retryDelays] 重试，
 ///   App 内先取到时由 [lyricsCached] 立即补上；
 /// - 打开双语歌词时重新取当前曲目的歌词（关闭期间取到的没有网易云译文），关上时剥掉译文重推；
+/// - 富歌词与逐字扫光都开着、且歌词带逐字时间轴时连同逐字时间轴一起推，原生端画逐字扫光；否则剥掉只推逐行；
 /// - 下载封面字节交给原生解码（只保留最近一张）；
 /// - 关闭时不向原生推任何曲目数据，开启时补推当前状态。
 /// 「打开 Flutify」「关闭任务栏歌词」由界面层（TaskbarLyricsBinding）通过回调处理。
@@ -48,8 +49,14 @@ class TaskbarLyricsControls implements SystemMediaControls {
   bool _bilingual = true;
   String _locale = 'zh-Hans';
 
-  /// 最近一次推给原生的歌词行（带译文），关上双语开关时剥掉译文重推，不用重新联网。
+  /// 逐字扫光开关（设置页「富歌词」且「逐字卡拉 OK 扫光」）：关闭时剥掉逐字时间轴，只推逐行。
+  bool _karaoke = false;
+
+  /// 最近一次推给原生的歌词行（带译文与逐字时间轴），切换双语 / 逐字开关时剥掉对应部分重推，不用重新联网。
   List<LyricLine>? _lastLines;
+
+  /// [_lastLines] 是否为逐字同步歌词（[SpotifyLyrics.isSyllableSynced]，与 App 内逐字视图的判定一致）。
+  bool _lastSyllableSynced = false;
 
   // 每换一次曲目递增，丢弃过期的异步结果（歌词 / 封面）
   int _generation = 0;
@@ -93,11 +100,14 @@ class TaskbarLyricsControls implements SystemMediaControls {
     required bool enabled,
     required TaskbarLyricsStyle style,
     bool bilingual = true,
+    bool karaoke = false,
     String locale = 'zh-Hans',
   }) {
     final languageChanged = _locale != locale;
+    final karaokeChanged = _karaoke != karaoke;
     _locale = locale;
-    if (languageChanged &&
+    _karaoke = karaoke;
+    if ((languageChanged || karaokeChanged) &&
         _enabled &&
         _watchFeedOverride == null &&
         _lastLines != null) {
@@ -354,28 +364,37 @@ class TaskbarLyricsControls implements SystemMediaControls {
     if (lyrics.isSynced) {
       _hasLyrics = true;
       _retryTimer?.cancel();
+      if (identical(_lastLines, lyrics.lines)) return;
       _lastLines = lyrics.lines;
+      _lastSyllableSynced = lyrics.isSyllableSynced;
       await _platform.setLyrics(_linesForPlatform(lyrics.lines));
-    } else {
+    } else if (reload || !_hasLyrics) {
       await _platform.setLyrics(null);
       _scheduleRetry(track, generation);
     }
   }
 
-  /// 双语开关关闭时剥掉译文，只推原文。
+  /// 双语开关关闭时剥掉译文，只推原文；逐字扫光关闭或歌词不是逐字同步时剥掉逐字时间轴。
   List<LyricLine> _linesForPlatform(List<LyricLine> lines) {
     final language = LyricsLanguage.of(
       'und',
       lines.map((line) => line.translation).join('\n'),
     );
     final target = LyricsLanguage.normalize(_locale);
-    if (_bilingual &&
-        LyricsLanguage.matches(language, target == 'zh' ? 'zh-Hans' : target)) {
-      return lines;
-    }
+    final keepTranslation =
+        _bilingual &&
+        LyricsLanguage.matches(language, target == 'zh' ? 'zh-Hans' : target);
+    final keepWords = _karaoke && _lastSyllableSynced;
+    if (keepTranslation && keepWords) return lines;
     return [
       for (final l in lines)
-        LyricLine(startTimeMs: l.startTimeMs, words: l.words),
+        LyricLine(
+          startTimeMs: l.startTimeMs,
+          words: l.words,
+          translation: keepTranslation ? l.translation : '',
+          // 背景人声（x-bg）不上任务栏：任务栏只显示主唱整行文字，扫光也只跟主唱
+          wordTimings: keepWords ? l.wordTimings : const [],
+        ),
     ];
   }
 
@@ -393,17 +412,19 @@ class TaskbarLyricsControls implements SystemMediaControls {
     _hasLyrics = false;
     _retries = 0;
     _lastLines = null;
+    _lastSyllableSynced = false;
   }
 
-  /// App 内（歌词页、右栏）取到了某首歌的歌词：若正是任务栏上这首、且任务栏还没有歌词，立即补上。
+  /// App 内（歌词页、右栏或后台富歌词升级）取到了某首歌的歌词：若正是任务栏上这首，
+  /// 立即同步（内容未变化时由 [_pushLyrics] 跳过重复下发）。
   void lyricsCached(String trackId) {
     final track = _track;
     if (!_enabled ||
         _watchFeedOverride != null ||
-        _hasLyrics ||
         track == null ||
-        track.id != trackId)
+        track.id != trackId) {
       return;
+    }
     unawaited(_pushLyrics(track, _generation));
   }
 

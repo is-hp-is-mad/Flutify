@@ -25,7 +25,8 @@
 // 放在 Flutter 主线程上的话 App 一忙任务栏就跟着卡。线程里有两个窗口：
 // - 宿主窗口：隐藏的顶层窗口，承载定时器与右键菜单（菜单需要能前台化的顶层窗口）；
 // - 歌词窗口：分层子窗口（UpdateLayeredWindow 推整帧 ARGB），资源管理器重启后自动重建。
-// 帧率自适应：切句动画期间约 60fps，静止 10fps，内容不变时跳过推帧；没有曲目时隐藏并降到 4fps。
+// 帧率自适应：切句动画期间约 60fps，逐字扫光进行中约 30fps，静止 10fps，内容不变时跳过推帧；
+// 没有曲目时隐藏并降到 4fps。
 class TaskbarLyricsWindow {
  public:
   // [app_window]：Flutter 主窗口，用户操作以 kEventMessage 投递给它；[shared] 生命周期须长于本对象。
@@ -108,6 +109,10 @@ class TaskbarLyricsWindow {
   // ---- 切句动画 ----
   int display_index_ = -2;
   ULONGLONG anim_start_ = 0;
+
+  // ---- 逐字扫光 ----
+  // 当前句正在扫光（播放中且有词正在唱 / 下一个词马上开始）：期间以适中帧率重绘
+  bool karaoke_running_ = false;
 
   // ---- 绘制表面（32bpp 预乘 DIB，尺寸变化时重建）----
   HDC surface_dc_ = nullptr;

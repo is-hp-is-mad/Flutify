@@ -179,6 +179,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
 
   @protected
+  List<RichLyricLineDto> dco_decode_list_rich_lyric_line_dto(dynamic raw);
+
+  @protected
+  List<RichLyricWordDto> dco_decode_list_rich_lyric_word_dto(dynamic raw);
+
+  @protected
   List<RustAlbumDto> dco_decode_list_rust_album_dto(dynamic raw);
 
   @protected
@@ -364,6 +370,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
+
+  @protected
+  RichLyricAlignmentDto dco_decode_rich_lyric_alignment_dto(dynamic raw);
+
+  @protected
+  RichLyricLineDto dco_decode_rich_lyric_line_dto(dynamic raw);
+
+  @protected
+  RichLyricWordDto dco_decode_rich_lyric_word_dto(dynamic raw);
+
+  @protected
+  RichLyricsDto dco_decode_rich_lyrics_dto(dynamic raw);
 
   @protected
   RustAlbumCatalogPageDto dco_decode_rust_album_catalog_page_dto(dynamic raw);
@@ -757,6 +775,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RichLyricLineDto> sse_decode_list_rich_lyric_line_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<RichLyricWordDto> sse_decode_list_rich_lyric_word_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<RustAlbumDto> sse_decode_list_rust_album_dto(
     SseDeserializer deserializer,
   );
@@ -990,6 +1018,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RichLyricAlignmentDto sse_decode_rich_lyric_alignment_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RichLyricLineDto sse_decode_rich_lyric_line_dto(SseDeserializer deserializer);
+
+  @protected
+  RichLyricWordDto sse_decode_rich_lyric_word_dto(SseDeserializer deserializer);
+
+  @protected
+  RichLyricsDto sse_decode_rich_lyrics_dto(SseDeserializer deserializer);
 
   @protected
   RustAlbumCatalogPageDto sse_decode_rust_album_catalog_page_dto(
@@ -1499,6 +1541,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_rich_lyric_line_dto(
+    List<RichLyricLineDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_rich_lyric_word_dto(
+    List<RichLyricWordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_rust_album_dto(
     List<RustAlbumDto> self,
     SseSerializer serializer,
@@ -1779,6 +1833,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     (String, String) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_rich_lyric_alignment_dto(
+    RichLyricAlignmentDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_rich_lyric_line_dto(
+    RichLyricLineDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_rich_lyric_word_dto(
+    RichLyricWordDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_rich_lyrics_dto(RichLyricsDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_album_catalog_page_dto(

@@ -152,9 +152,9 @@ class LyricMetadataControls implements SystemMediaControls {
   /// 歌词加载器就绪（界面层首次绑定）后补取当前曲目的歌词。
   void lyricsSourceReady() => _loadLyrics();
 
-  /// App 内取到某首歌的歌词时调用：当前曲目还没有歌词就立即补上。
+  /// App 内取到某首歌的歌词（含后台富同步 / 双语译文升级）时调用：同步当前曲目最新歌词。
   void lyricsCached(String trackId) {
-    if (_lines == null && _track?.id == trackId) _loadLyrics();
+    if (_track?.id == trackId) _loadLyrics(force: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -212,10 +212,13 @@ class LyricMetadataControls implements SystemMediaControls {
   // 歌词
   // ---------------------------------------------------------------------------
 
-  void _loadLyrics() {
+  void _loadLyrics({bool force = false}) {
     final track = _track;
     final loader = lyricsLoader;
-    if (track == null || loader == null || !_needsLyrics || _lines != null) {
+    if (track == null ||
+        loader == null ||
+        !_needsLyrics ||
+        (!force && _lines != null)) {
       return;
     }
     final generation = _generation;
@@ -234,7 +237,11 @@ class LyricMetadataControls implements SystemMediaControls {
       } catch (_) {
         return;
       }
-      if (generation != _generation || !lyrics.isSynced) return;
+      if (generation != _generation ||
+          !lyrics.isSynced ||
+          identical(_lines, lyrics.lines)) {
+        return;
+      }
       _lines = lyrics.lines;
       _refresh();
     }());

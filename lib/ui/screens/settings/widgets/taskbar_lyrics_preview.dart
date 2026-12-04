@@ -9,6 +9,7 @@ import '../../../../l10n/l10n.dart';
 /// 示例歌词每隔几秒上滚一句，与真实任务栏的切句动画一致；颜色 / 不透明度改动即时反映。
 ///
 /// [lightTaskbar] 决定模拟浅色还是深色任务栏（取应用主题，自动配色也按它取黑 / 白）。
+/// [karaoke] 为真时当前句模拟逐字扫光（已唱部分全亮、未唱部分压暗，从左往右推进）。
 class TaskbarLyricsPreview extends StatefulWidget {
   final Color color;
   final double opacity;
@@ -17,12 +18,16 @@ class TaskbarLyricsPreview extends StatefulWidget {
   /// 字号倍率（1.0 = 默认），与原生任务栏歌词同步缩放。
   final double fontScale;
 
+  /// 逐字扫光（富歌词与逐字卡拉 OK 扫光都开着时，真实任务栏对逐字歌词画扫光）。
+  final bool karaoke;
+
   const TaskbarLyricsPreview({
     super.key,
     required this.color,
     required this.opacity,
     required this.lightTaskbar,
     this.fontScale = 1.0,
+    this.karaoke = false,
   });
 
   @override
@@ -45,6 +50,25 @@ class _TaskbarLyricsPreviewState extends State<TaskbarLyricsPreview> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// 逐字扫光示意：每句从切入起在大部分停留时间内从左扫到右；未唱部分与原生端一样压到约 55% 亮度。
+  Widget _sweep(BuildContext context, Widget text) {
+    if (!widget.karaoke) return text;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_index),
+      tween: Tween(begin: 0, end: 1),
+      duration: context.motion(_interval * 0.8),
+      builder: (context, progress, child) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => LinearGradient(
+          colors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x8CFFFFFF), Color(0x8CFFFFFF)],
+          stops: [0, progress, progress, 1],
+        ).createShader(bounds),
+        child: child,
+      ),
+      child: text,
+    );
   }
 
   @override
@@ -103,11 +127,14 @@ class _TaskbarLyricsPreviewState extends State<TaskbarLyricsPreview> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      current,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink, fontSize: 14 * widget.fontScale, fontWeight: FontWeight.w600, height: 1.2),
+                    _sweep(
+                      context,
+                      Text(
+                        current,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: ink, fontSize: 14 * widget.fontScale, fontWeight: FontWeight.w600, height: 1.2),
+                      ),
                     ),
                     Text(
                       next,

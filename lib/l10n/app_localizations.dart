@@ -1373,6 +1373,12 @@ abstract class AppLocalizations {
   /// **'歌词来自网易云音乐'**
   String get lyricsFromNetease;
 
+  /// No description provided for @lyricsFromAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词来自 AMLL TTML'**
+  String get lyricsFromAmllTtml;
+
   /// No description provided for @lyricsFromSpotify.
   ///
   /// In zh, this message translates to:
@@ -2273,6 +2279,12 @@ abstract class AppLocalizations {
   /// **'译词来自 QQ 音乐'**
   String get lyricsTranslationFromQqMusic;
 
+  /// No description provided for @lyricsTranslationFromAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'译词来自 AMLL TTML'**
+  String get lyricsTranslationFromAmllTtml;
+
   /// No description provided for @settingsLyricsSize.
   ///
   /// In zh, this message translates to:
@@ -2333,6 +2345,12 @@ abstract class AppLocalizations {
   /// **'拖动右侧手柄调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。'**
   String get settingsLyricsSourceOrderSubtitle;
 
+  /// No description provided for @settingsLyricsSourceAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'AMLL TTML'**
+  String get settingsLyricsSourceAmllTtml;
+
   /// No description provided for @settingsLyricsSourceSpotify.
   ///
   /// In zh, this message translates to:
@@ -2357,6 +2375,12 @@ abstract class AppLocalizations {
   /// **'LRCLIB'**
   String get settingsLyricsSourceLrclib;
 
+  /// No description provided for @settingsLyricsSourceRoleAmllTtml.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐字歌词、译文与发音'**
+  String get settingsLyricsSourceRoleAmllTtml;
+
   /// No description provided for @settingsLyricsSourceRoleSpotify.
   ///
   /// In zh, this message translates to:
@@ -2372,7 +2396,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLyricsSourceRoleCommunity.
   ///
   /// In zh, this message translates to:
-  /// **'原文与中文译词'**
+  /// **'逐字歌词、中文译词与发音'**
   String get settingsLyricsSourceRoleCommunity;
 
   /// No description provided for @settingsLyricsSourceDisabled.
@@ -4996,6 +5020,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法加载制作人员信息，请重试'**
   String get creditsFailed;
+
+  /// No description provided for @lyricsShowTranslation.
+  ///
+  /// In zh, this message translates to:
+  /// **'译文'**
+  String get lyricsShowTranslation;
+
+  /// No description provided for @lyricsShowPronunciation.
+  ///
+  /// In zh, this message translates to:
+  /// **'发音'**
+  String get lyricsShowPronunciation;
+
+  /// No description provided for @lyricsRichFeatureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Apple Music 逐句 / 逐字歌词'**
+  String get lyricsRichFeatureTitle;
+
+  /// No description provided for @lyricsRichFeatureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按需开启逐句推进扫光、弹簧上浮、对唱排布、伴唱与多源富歌词；关闭时使用经典歌词'**
+  String get lyricsRichFeatureSubtitle;
+
+  /// No description provided for @lyricsKaraokeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐字卡拉 OK 与富动效'**
+  String get lyricsKaraokeTitle;
+
+  /// No description provided for @lyricsKaraokeSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示'**
+  String get lyricsKaraokeSubtitle;
+
+  /// No description provided for @lyricsPreferRichTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'优先获取逐字富歌词'**
+  String get lyricsPreferRichTitle;
+
+  /// No description provided for @lyricsPreferRichSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'当首个来源仅返回普通逐行歌词时，自动继续向 AMLL、QQ 音乐、网易云与 LRCLIB 查询逐字歌词并平滑升级'**
+  String get lyricsPreferRichSubtitle;
+
+  /// No description provided for @lyricsAutoPronunciationTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动显示发音与罗马音'**
+  String get lyricsAutoPronunciationTitle;
+
+  /// No description provided for @lyricsAutoPronunciationSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'当歌词包含罗马音、拼音等发音轨时默认显示，并在缺少发音时尝试从 QQ 音乐或网易云补齐'**
+  String get lyricsAutoPronunciationSubtitle;
+
+  /// No description provided for @lyricsAmllMirrorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AMLL TTML 镜像地址'**
+  String get lyricsAmllMirrorTitle;
+
+  /// No description provided for @lyricsAmllMirrorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认：第三方镜像 amll-ttml-db.stevexmh.net，失败时改用 GitHub'**
+  String get lyricsAmllMirrorHint;
+
+  /// No description provided for @lyricsAmllMirrorSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空时曲目 ID 发往第三方镜像 amll-ttml-db.stevexmh.net（AMLL 作者在仓库说明中提供，国内更易访问），失败时改用 GitHub 原始仓库；也可填写其他镜像前缀或带 trackId 占位符的模板地址'**
+  String get lyricsAmllMirrorSubtitle;
+
+  /// No description provided for @lyricsAmllMirrorInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的 http:// 或 https:// 地址，留空可恢复默认源'**
+  String get lyricsAmllMirrorInvalid;
+
+  /// No description provided for @lyricsAmllMirrorReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get lyricsAmllMirrorReset;
+
+  /// No description provided for @settingsLyricsCacheTtl.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词智能缓存期限'**
+  String get settingsLyricsCacheTtl;
+
+  /// No description provided for @settingsLyricsCacheTtlSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认缓存每首歌的歌词，超过设定时间未播放将自动删除'**
+  String get settingsLyricsCacheTtlSubtitle;
+
+  /// No description provided for @settingsLyricsCacheTtlSubtitleWithCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认缓存每首歌的歌词，超时未播放自动删除 · 已缓存 {count} 首'**
+  String settingsLyricsCacheTtlSubtitleWithCount(int count);
+
+  /// No description provided for @settingsLyricsCacheTtlDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天'**
+  String settingsLyricsCacheTtlDays(int days);
+
+  /// No description provided for @settingsLyricsCacheTtlNever.
+  ///
+  /// In zh, this message translates to:
+  /// **'永不'**
+  String get settingsLyricsCacheTtlNever;
+
+  /// No description provided for @settingsClearLyricsCacheCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已缓存 {count} 首歌词，清除后将重新获取'**
+  String settingsClearLyricsCacheCount(int count);
 }
 
 class _AppLocalizationsDelegate

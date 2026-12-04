@@ -36,6 +36,7 @@ import '../services/eme/native_drm_audio_engine.dart';
 import '../services/eme/native_drm_player.dart';
 import '../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
+import '../services/lyrics/amll_ttml_source.dart';
 import '../services/lyrics/lrclib_client.dart';
 import '../services/lyrics/lrclib_lyrics_source.dart';
 import '../services/lyrics/lyrics_disk_cache.dart';
@@ -43,6 +44,7 @@ import '../services/lyrics/netease_client.dart';
 import '../services/lyrics/netease_translation_source.dart';
 import '../services/lyrics/qq_music_client.dart';
 import '../services/lyrics/qq_translation_source.dart';
+import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/media_controls/multi_media_controls.dart';
 import '../services/media_controls/system_media_controls.dart';
 import '../services/network/network_proxy.dart';
@@ -277,6 +279,15 @@ Future<Widget> initializeFlutifyApp(
       ? baseControls
       : MultiMediaControls([?baseControls, taskbarLyrics]);
 
+  final amllLyrics = AmllTtmlLyricsSource(
+    http.Client(),
+    useRustBackend: true,
+    cache: LyricsDiskCache(
+      audioCacheLocation.lyricsDirectory,
+      directoryProvider: () => audioCacheLocation.lyricsDirectory,
+      lock: audioCacheLocation.lock,
+    ),
+  );
   final lyricsFallback = LrclibLyricsSource(
     LrclibClient(http.Client(), useRustBackend: true),
     cache: LyricsDiskCache(
@@ -301,6 +312,17 @@ Future<Widget> initializeFlutifyApp(
       lock: audioCacheLocation.lock,
     ),
   );
+  final smartLyricsCache = SmartLyricsCache(
+    audioCacheLocation.lyricsDirectory,
+    directoryProvider: () => audioCacheLocation.lyricsDirectory,
+    lock: audioCacheLocation.lock,
+    sourceCaches: [
+      amllLyrics.cache!,
+      lyricsFallback.cache!,
+      qqLyricsTranslation.cache!,
+      lyricsTranslation.cache!,
+    ],
+  );
 
   final emeTrackSource = EmeTrackAudioSource(
     client: SessionHttpClient(storageService.auth, http.Client()),
@@ -322,6 +344,7 @@ Future<Widget> initializeFlutifyApp(
   audioCacheLocation.audioInUse = emeTrackSource.isCacheFileInUse;
   audioCacheLocation.prepareLegacyArtwork = () =>
       ArtworkCache.prepareLegacy(audioCacheLocation.legacyArtworkDirectory!);
+  audioCacheLocation.prepareLyricsMigration = smartLyricsCache.flushUnlocked;
   reportStage('Migrating old cache');
   await audioCacheLocation.resumeMigrations();
   emeTrackSource.maxCacheBytes =
@@ -353,9 +376,11 @@ Future<Widget> initializeFlutifyApp(
     mediaControls: mediaControls,
     networkProxy: NetworkProxy.instance,
     audioCacheLocation: audioCacheLocation,
+    amllLyrics: amllLyrics,
     lyricsFallback: lyricsFallback,
     lyricsTranslation: lyricsTranslation,
     qqLyricsTranslation: qqLyricsTranslation,
+    smartLyricsCache: smartLyricsCache,
     taskbarLyrics: taskbarLyrics,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
