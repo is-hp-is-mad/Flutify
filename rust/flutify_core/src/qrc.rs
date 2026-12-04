@@ -575,7 +575,7 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
         if trimmed.is_empty() {
             continue;
         }
-        // 解析 [offset:123]
+        // 解析 [offset:123]：按 LRC 惯例，正值表示歌词整体提前（时间轴减去 offset），负值推后
         if let Some(inner) = trimmed.strip_prefix("[offset:").and_then(|s| s.strip_suffix(']')) {
             if let Ok(v) = inner.trim().parse::<i64>() {
                 offset_ms = v.clamp(-600_000, 600_000);
@@ -587,7 +587,7 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
             continue;
         };
 
-        let line_start = raw_line_start.saturating_add(offset_ms).max(0);
+        let line_start = raw_line_start.saturating_sub(offset_ms).max(0);
         let line_dur = raw_line_dur.max(0);
         let rest = &trimmed[rest_start..];
         let b = rest.as_bytes();
@@ -601,7 +601,7 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
                 if let Some((tag_end, w_start_raw, w_dur_raw)) = match_qrc_word_tag(b, cursor) {
                     let word_text = &rest[last_end..cursor];
                     if !word_text.is_empty() {
-                        let w_start = w_start_raw.saturating_add(offset_ms).max(0);
+                        let w_start = w_start_raw.saturating_sub(offset_ms).max(0);
                         let w_end = w_start.saturating_add(w_dur_raw.max(0));
                         let is_ws = word_text.chars().all(|c| c.is_whitespace());
                         words_vec.push(RichLyricWord {
@@ -856,6 +856,25 @@ mod tests {
 
         // 验证 `//` 占位译文不被当成真实译文
         assert!(rich.lines.iter().all(|l| l.translation != "//"));
+    }
+
+    #[test]
+    fn offset_tag_follows_lrc_convention_positive_shifts_earlier() {
+        // LRC `[offset:]`：正值让歌词整体提前显示（减去），负值推后（加上），且不会小于 0
+        let earlier = parse_qrc_content("[offset:500]\n[2000,1000]a(2000,400)b(2400,600)");
+        assert_eq!(earlier.lines[0].start_time_ms, 1500);
+        assert_eq!(earlier.lines[0].end_time_ms, Some(2500));
+        assert_eq!(earlier.lines[0].word_timings[0].start_time_ms, 1500);
+        assert_eq!(earlier.lines[0].word_timings[1].start_time_ms, 1900);
+        assert_eq!(earlier.lines[0].word_timings[1].end_time_ms, 2500);
+
+        let later = parse_qrc_content("[offset:-300]\n[2000,1000]a(2000,1000)");
+        assert_eq!(later.lines[0].start_time_ms, 2300);
+        assert_eq!(later.lines[0].word_timings[0].start_time_ms, 2300);
+
+        let clamped = parse_qrc_content("[offset:5000]\n[2000,1000]a(2000,1000)");
+        assert_eq!(clamped.lines[0].start_time_ms, 0);
+        assert_eq!(clamped.lines[0].word_timings[0].start_time_ms, 0);
     }
 
     #[test]
