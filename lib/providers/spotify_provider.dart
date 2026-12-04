@@ -75,14 +75,19 @@ class SpotifyProvider extends ChangeNotifier {
   static const Duration _periodicSweepInterval = Duration(hours: 6);
   DateTime? _lastSweepAt;
 
-  /// 短时不可缓存升级结果：当首帧已发出 `preliminary`、后台升级/译文完成但某富源曾遇网络错误
-  /// (`cacheable: false`) 时，让当前活跃视图 / 任务栏 / 车机立即拿到升级结果而不陷入死循环；
-  /// 过期后自动失效，下次打开仍可重试失败的富歌词源。
-  static const Duration _ephemeralUpgradeTtl = Duration(seconds: 1);
+  /// 不可缓存结果（某来源遇网络错误，`cacheable: false`）只留在内存、不落盘：
+  /// 在这段时间内视图重建（如安卓切后台再回来）、任务栏 / 车机直接复用，不闪加载骨架、
+  /// 不重复联网；过期后自动失效，下次打开再重试失败的来源。
+  static const Duration _ephemeralLyricsTtl = Duration(minutes: 10);
+  static const int _maxMemoryLyrics = 40;
   final Map<String, ({SpotifyLyrics lyrics, DateTime expiresAt})>
   _ephemeralLyrics = {};
   final Map<String, Future<SpotifyLyrics>> _lyricsInFlight = {};
   int _lyricsGeneration = 0;
+
+  /// 单曲歌词变化（后台升级、重新获取）的代数：只让正在显示该曲目的视图重新加载，
+  /// 别的曲目升级完成不会打断当前视图。见 [lyricsGenerationFor]。
+  final Map<String, int> _trackLyricsGenerations = {};
 
   /// [invalidateResolvedLyrics] 时递增：在那之前发出、还没返回的请求结果作废，不再写入缓存。
   int _lyricsEpoch = 0;
@@ -512,8 +517,18 @@ class SpotifyProvider extends ChangeNotifier {
     return count;
   }
 
-  /// 歌词缓存被清空 / 作废，或某首歌被要求重新获取时递增；歌词视图据此重新加载。
+  /// 歌词缓存整体被清空 / 作废时递增（影响所有曲目）。
   int get lyricsGeneration => _lyricsGeneration;
+
+  /// [trackId] 的歌词代数：整体作废（[lyricsGeneration]）或该曲目后台升级 / 重新获取时变化，
+  /// 其他曲目的升级不影响。两部分都只增不减，和不变即两者都没变。歌词视图据此重新加载。
+  int lyricsGenerationFor(String trackId) =>
+      _lyricsGeneration + (_trackLyricsGenerations[trackId] ?? 0);
+
+  void _bumpTrackLyricsGeneration(String trackId) {
+    _trackLyricsGenerations[trackId] =
+        (_trackLyricsGenerations[trackId] ?? 0) + 1;
+  }
 
   /// 清空歌词缓存（含智能持久化缓存与 AMLL / LRCLIB / QQ / 网易云本地缓存）：
   /// 已打开的歌词视图随之重新请求。
@@ -589,7 +604,7 @@ class SpotifyProvider extends ChangeNotifier {
     _lyricsCache.remove(query.trackId);
     _ephemeralLyrics.remove(query.trackId);
     _lyricsInFlight.clear();
-    _lyricsGeneration++;
+    _bumpTrackLyricsGeneration(query.trackId);
     await _smartLyricsCache?.remove(
       query.trackId,
       evictSourceCaches: true,
@@ -606,18 +621,19 @@ class SpotifyProvider extends ChangeNotifier {
     // 先删再写：命中的歌排到最新；只留最近 40 首，连续播放很久也不会无限增长
     _lyricsCache.remove(trackId);
     _lyricsCache[trackId] = lyrics;
-    while (_lyricsCache.length > 40) {
+    while (_lyricsCache.length > _maxMemoryLyrics) {
       _lyricsCache.remove(_lyricsCache.keys.first);
     }
   }
 
   void _storeEphemeralLyrics(String trackId, SpotifyLyrics lyrics) {
+    _lyricsCache.remove(trackId);
     _ephemeralLyrics.remove(trackId);
     _ephemeralLyrics[trackId] = (
       lyrics: lyrics,
-      expiresAt: _now().add(_ephemeralUpgradeTtl),
+      expiresAt: _now().add(_ephemeralLyricsTtl),
     );
-    while (_ephemeralLyrics.length > 16) {
+    while (_ephemeralLyrics.length > _maxMemoryLyrics) {
       _ephemeralLyrics.remove(_ephemeralLyrics.keys.first);
     }
   }
@@ -737,17 +753,22 @@ class SpotifyProvider extends ChangeNotifier {
 
       Future<bool> persistIfAllowed() async {
         if (smart == null || signature != _lyrics.configSignature) return false;
-        final prevCount = smart.countSync;
-        await smart.write(
-          query,
-          resolved.lyrics,
-          configSignature: signature,
-          sourceKeys: _lyrics.sourceCacheKeys(query),
-          expectedGeneration: smartGen,
-          expectedTrackGeneration: trackGen,
-          extraSourceCaches: _lyrics.sourceDiskCaches,
-        );
-        return smart.countSync != prevCount;
+        // 落盘只是加速下次打开：任何磁盘异常都不能让已解析好的歌词变成「暂无歌词」
+        try {
+          final prevCount = smart.countSync;
+          await smart.write(
+            query,
+            resolved.lyrics,
+            configSignature: signature,
+            sourceKeys: _lyrics.sourceCacheKeys(query),
+            expectedGeneration: smartGen,
+            expectedTrackGeneration: trackGen,
+            extraSourceCaches: _lyrics.sourceDiskCaches,
+          );
+          return smart.countSync != prevCount;
+        } catch (_) {
+          return false;
+        }
       }
 
       if (preliminary == null) {
@@ -758,6 +779,9 @@ class SpotifyProvider extends ChangeNotifier {
             _lyricsCached.add(trackId);
             if (countChanged) notifyListeners();
           }
+        } else {
+          // 不落盘，但在内存里保留一段时间，免得视图重建时重新联网
+          _storeEphemeralLyrics(trackId, resolved.lyrics);
         }
         if (!firstResult.isCompleted) {
           firstResult.complete(resolved.lyrics);
@@ -772,21 +796,18 @@ class SpotifyProvider extends ChangeNotifier {
         if (_disposed || epoch != _lyricsEpoch) return;
         if (!identical(resolved.lyrics, preliminary)) {
           _lyricsCached.add(trackId);
-          _lyricsGeneration++;
+          _bumpTrackLyricsGeneration(trackId);
           notifyListeners();
         } else if (countChanged) {
           notifyListeners();
         }
       } else {
-        if (identical(_lyricsCache[trackId], preliminary)) {
-          // 后台某富源遇网络错误：移出持久缓存以便下次重开时重试
-          _lyricsCache.remove(trackId);
-        }
+        // 后台某富源遇网络错误：不落盘，改存限时内存缓存（覆盖首帧），过期后下次打开再重试；
+        // 本轮拿到的升级 / 译文照常交付给活跃视图、任务栏与车机
+        _storeEphemeralLyrics(trackId, resolved.lyrics);
         if (!identical(resolved.lyrics, preliminary)) {
-          // 仍交付本轮拿到的升级 / 译文给活跃视图、任务栏与车机，不丢弃且不陷入重试死循环
-          _storeEphemeralLyrics(trackId, resolved.lyrics);
           _lyricsCached.add(trackId);
-          _lyricsGeneration++;
+          _bumpTrackLyricsGeneration(trackId);
           notifyListeners();
         }
       }

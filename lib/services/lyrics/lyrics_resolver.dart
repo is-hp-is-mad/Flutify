@@ -255,6 +255,10 @@ class LyricsResolver {
     var officialLoaded = false;
     var cacheable = true;
 
+    /// Spotify 官方歌词请求失败（网络 / 鉴权 / 5xx）。此时由排在后面的来源补上的结果
+    /// 不能落盘：否则闲置 TTL 随每次播放续期，官方歌词就再也不会被重新请求。
+    var officialFailed = false;
+
     Future<void> loadOfficial() async {
       officialLoaded = true;
       try {
@@ -262,6 +266,8 @@ class LyricsResolver {
       } catch (e, s) {
         error = e;
         stack = s;
+        officialFailed = true;
+        cacheable = false;
       }
     }
 
@@ -363,17 +369,24 @@ class LyricsResolver {
       }
       if (lyrics != null && lyrics.isSynced) {
         if (!richEnabled) {
-          return ResolvedLyrics(_stripRichFields(lyrics));
+          return ResolvedLyrics(
+            _stripRichFields(lyrics),
+            cacheable: !officialFailed,
+          );
         }
         if (lyrics.isSyllableSynced) {
-          return ResolvedLyrics(lyrics, cacheable: !retryAmll);
+          // Spotify 少数曲目自带逐字，排在前面时本应优先采用，失败时同样不落盘
+          return ResolvedLyrics(
+            lyrics,
+            cacheable: !retryAmll && !officialFailed,
+          );
         }
         if (retryAmll) cacheable = false;
         bestLineFallback ??= lyrics;
         if (!hasRemainingRichSource(i)) {
           return ResolvedLyrics(
             bestLineFallback,
-            cacheable: wantRich ? cacheable : true,
+            cacheable: (wantRich ? cacheable : true) && !officialFailed,
           );
         }
         emitPreliminary(bestLineFallback);

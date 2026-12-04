@@ -552,11 +552,11 @@ void main() {
     test('逐字富歌词迟迟不到：超过等待时间先显示逐行，到达后再升级', () async {
       final gate = Completer<http.Response>();
       final provider = makeProvider(() => gate.future);
-      final generation = provider.lyricsGeneration;
+      final generation = provider.lyricsGenerationFor(query.trackId);
       expect(await provider.fetchLyrics(query), same(line));
       gate.complete(http.Response.bytes(utf8.encode(ttml), 200));
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(provider.lyricsGeneration, generation + 1);
+      expect(provider.lyricsGenerationFor(query.trackId), generation + 1);
       expect(
         provider.cachedLyrics(query.trackId)?.provider,
         LyricsProvider.amllTtml,

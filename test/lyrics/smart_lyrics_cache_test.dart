@@ -572,10 +572,11 @@ void main() {
       p1.dispose();
 
       Future<void> waitForUpgrade(SpotifyProvider p, int genBefore) {
-        if (p.lyricsGeneration > genBefore) return Future.value();
+        final id = _queryA.trackId;
+        if (p.lyricsGenerationFor(id) > genBefore) return Future.value();
         final done = Completer<void>();
         void listener() {
-          if (p.lyricsGeneration > genBefore && !done.isCompleted) {
+          if (p.lyricsGenerationFor(id) > genBefore && !done.isCompleted) {
             p.removeListener(listener);
             done.complete();
           }
@@ -589,7 +590,7 @@ void main() {
       preferRich = true;
       final p2 = createProvider();
       await p2.smartCacheReady;
-      final p2Gen = p2.lyricsGeneration;
+      final p2Gen = p2.lyricsGenerationFor(_queryA.trackId);
       final upgraded = await p2.fetchLyrics(_queryA);
       // Note: preliminary emits LINE_SYNCED first, then upgrades to SYLLABLE_SYNCED in background.
       expect(upgraded.provider, LyricsProvider.spotify);
@@ -608,9 +609,9 @@ void main() {
       expect(officialCalls, 2);
 
       // refetchLyrics purges RAM + SmartLyricsCache + AMLL disk cache and fetches fresh.
-      final p3GenBeforeRefetch = p3.lyricsGeneration;
+      final p3GenBeforeRefetch = p3.lyricsGenerationFor(_queryA.trackId);
       final refetched = await p3.refetchLyrics(_queryA);
-      // refetchLyrics increments lyricsGeneration once for reset, then once for background upgrade.
+      // refetchLyrics 先为重置、再为后台升级各递增一次该曲目的歌词代数。
       await waitForUpgrade(p3, p3GenBeforeRefetch + 1);
       expect(refetched.provider, LyricsProvider.spotify);
       expect(p3.cachedLyrics(_queryA.trackId)?.provider, LyricsProvider.amllTtml);
@@ -1010,4 +1011,204 @@ void main() {
       expect(officialCalls, 3);
     },
   );
+
+
+  test('智能缓存写盘失败不抛错，也不写入索引', () async {
+    // 缓存目录的位置被一个普通文件占着：创建目录 / 写临时文件都会失败（相当于磁盘满、SD 卡被拔）
+    final blocker = File('${tempDir.path}${Platform.pathSeparator}blocked')
+      ..writeAsStringSync('x');
+    final smart = SmartLyricsCache(Directory(blocker.path));
+    await smart.initialize();
+    await smart.write(
+      _queryA,
+      _spotifyLineSynced,
+      configSignature: 'sig',
+    );
+    expect(smart.countSync, 0);
+    expect(
+      await smart.read(
+        _queryA.trackId,
+        expectedConfigSignature: 'sig',
+        ttlDays: 30,
+      ),
+      isNull,
+    );
+  });
+
+  test('智能缓存写盘失败时仍显示已解析的歌词（含后台逐字升级）', () async {
+    final blocker = File('${tempDir.path}${Platform.pathSeparator}blocked')
+      ..writeAsStringSync('x');
+    final amllGate = Completer<void>();
+    final provider = SpotifyProvider(
+      makeApi(),
+      storage.library,
+      smartLyricsCache: SmartLyricsCache(Directory(blocker.path)),
+      lyrics: LyricsResolver(
+        (id) async => _spotifyLineSynced,
+        amllTtml: AmllTtmlLyricsSource(
+          MockClient((req) async {
+            if (!req.url.path.contains(_queryB.trackId)) {
+              return http.Response('', 404);
+            }
+            await amllGate.future;
+            return http.Response('<tt/>', 200);
+          }),
+          parser: (_) => _richSyllableLyrics,
+        ),
+        sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
+        preferRichLyrics: () => true,
+        translationEnabled: () => false,
+      ),
+    );
+    addTearDown(provider.dispose);
+    await provider.smartCacheReady;
+
+    // 不走首帧：一次解析出结果，落盘失败也照常返回并留在内存
+    final a = await provider.fetchLyrics(_queryA);
+    expect(a.lines.map((l) => l.words), [
+      '夢ならばどれほど',
+      '未だにあなたのことを夢にみる',
+    ]);
+    expect(provider.cachedLyrics(_queryA.trackId), same(a));
+
+    // 先发逐行首帧、后台升级到逐字：落盘失败也要把升级交给视图
+    final genB = provider.lyricsGenerationFor(_queryB.trackId);
+    final first = await provider.fetchLyrics(_queryB);
+    expect(first.isSyllableSynced, isFalse);
+    amllGate.complete();
+    for (var i = 0;
+        i < 100 && provider.lyricsGenerationFor(_queryB.trackId) == genB;
+        i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(provider.lyricsGenerationFor(_queryB.trackId), genB + 1);
+    expect(provider.cachedLyrics(_queryB.trackId)?.isSyllableSynced, isTrue);
+    expect(provider.cachedLyricsCount, 2);
+  });
+
+  test('另一首歌的后台升级只改变那首歌的歌词代数', () async {
+    final amllGate = Completer<void>();
+    final provider = SpotifyProvider(
+      makeApi(),
+      storage.library,
+      lyrics: LyricsResolver(
+        (id) async => _spotifyLineSynced,
+        amllTtml: AmllTtmlLyricsSource(
+          MockClient((req) async {
+            if (!req.url.path.contains(_queryA.trackId)) {
+              return http.Response('', 404);
+            }
+            await amllGate.future;
+            return http.Response('<tt/>', 200);
+          }),
+          parser: (_) => _richSyllableLyrics,
+        ),
+        sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
+        preferRichLyrics: () => true,
+        translationEnabled: () => false,
+      ),
+    );
+    addTearDown(provider.dispose);
+    await provider.fetchLyrics(_queryA);
+    await provider.fetchLyrics(_queryB);
+    final genA = provider.lyricsGenerationFor(_queryA.trackId);
+    final genB = provider.lyricsGenerationFor(_queryB.trackId);
+    final global = provider.lyricsGeneration;
+    amllGate.complete();
+    for (var i = 0;
+        i < 100 && provider.lyricsGenerationFor(_queryA.trackId) == genA;
+        i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(provider.lyricsGenerationFor(_queryA.trackId), genA + 1);
+    expect(provider.lyricsGenerationFor(_queryB.trackId), genB);
+    expect(provider.lyricsGeneration, global);
+
+    // 整体作废仍让所有曲目的代数变化
+    provider.invalidateResolvedLyrics();
+    expect(provider.lyricsGenerationFor(_queryB.trackId), genB + 1);
+  });
+
+  test('Spotify 官方歌词请求失败时，后面来源补上的结果不落盘、只在内存里保留一段时间', () async {
+    var clock = DateTime.utc(2026, 11, 1);
+    var officialCalls = 0;
+    var officialFails = true;
+    final smart = SmartLyricsCache(tempDir, now: () => clock);
+    final provider = SpotifyProvider(
+      makeApi(),
+      storage.library,
+      now: () => clock,
+      smartLyricsCache: smart,
+      lyricsCacheTtlDays: () => 30,
+      lyrics: LyricsResolver(
+        (_) async {
+          officialCalls++;
+          if (officialFails) throw StateError('503');
+          return _spotifyLineSynced;
+        },
+        amllTtml: AmllTtmlLyricsSource(
+          MockClient((_) async => http.Response('<tt/>', 200)),
+          parser: (_) => _richSyllableLyrics,
+        ),
+        // Spotify 排第一、不求逐字：Spotify 正常时本该直接用官方逐行歌词
+        sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
+        preferRichLyrics: () => false,
+        translationEnabled: () => false,
+      ),
+    );
+    addTearDown(provider.dispose);
+    await provider.smartCacheReady;
+
+    final fallback = await provider.fetchLyrics(_queryA);
+    expect(fallback.provider, LyricsProvider.amllTtml);
+    expect(officialCalls, 1);
+    expect(smart.countSync, 0, reason: 'Spotify 出错时补上的结果不能落盘');
+    expect(
+      File(
+        '${tempDir.path}${Platform.pathSeparator}${SmartLyricsCache.resolvedFileName(_queryA.trackId)}',
+      ).existsSync(),
+      isFalse,
+    );
+
+    // 内存保留期内：视图重建、再次打开都不重新联网
+    clock = clock.add(const Duration(minutes: 5));
+    expect(await provider.fetchLyrics(_queryA), same(fallback));
+    expect(officialCalls, 1);
+
+    // 保留期过后重新请求 Spotify，恢复后用官方歌词并落盘
+    clock = clock.add(const Duration(minutes: 6));
+    officialFails = false;
+    final official = await provider.fetchLyrics(_queryA);
+    expect(officialCalls, 2);
+    expect(official.provider, LyricsProvider.spotify);
+    expect(smart.countSync, 1);
+  });
+
+  test('LyricsResolver：Spotify 正常返回时同一结果照常可缓存', () async {
+    final resolver = LyricsResolver(
+      (_) async => const SpotifyLyrics(lines: []),
+      amllTtml: AmllTtmlLyricsSource(
+        MockClient((_) async => http.Response('<tt/>', 200)),
+        parser: (_) => _richSyllableLyrics,
+      ),
+      sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
+      translationEnabled: () => false,
+    );
+    final ok = await resolver.resolve(_queryA);
+    expect(ok.lyrics.provider, LyricsProvider.amllTtml);
+    expect(ok.cacheable, isTrue);
+
+    final failing = LyricsResolver(
+      (_) async => throw StateError('401'),
+      amllTtml: AmllTtmlLyricsSource(
+        MockClient((_) async => http.Response('<tt/>', 200)),
+        parser: (_) => _richSyllableLyrics,
+      ),
+      sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
+      translationEnabled: () => false,
+    );
+    final viaFallback = await failing.resolve(_queryA);
+    expect(viaFallback.lyrics.provider, LyricsProvider.amllTtml);
+    expect(viaFallback.cacheable, isFalse);
+  });
 }

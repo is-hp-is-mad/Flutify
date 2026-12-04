@@ -323,6 +323,7 @@ void main() {
       expect(QqTranslationSource.cacheKey(_query), 'qqmusic|v5|${_query.trackId}');
 
       var rpcCalls = 0;
+      var decodeCalls = 0;
       final source = QqTranslationSource(
         QqMusicClient(
           MockClient((req) async {
@@ -366,6 +367,7 @@ void main() {
         ),
         cache: cache,
         qrcDecoder: (lyricHex, trans, roma) {
+          decodeCalls++;
           expect(lyricHex, _fakeQrcHex);
           expect(trans, _fakeTransHex);
           expect(roma, _fakeRomaHex);
@@ -401,6 +403,8 @@ void main() {
       final trans = await source.find(_query, _spotifyLineSynced.lines);
       expect(trans.lines?.first.words, '如果这一切都是梦境该有多好');
       expect(rpcCalls, 3);
+      // 匹配、原文、发音、译文共用同一次解密结果：同步 FFI 只跑一次
+      expect(decodeCalls, 1);
     });
 
     test('real Rust FFI decryptAndParseQrc parses real Lemon QRC fixture if dylib built', () async {
@@ -863,7 +867,7 @@ void main() {
       final sub = provider.lyricsCached.listen(cachedEvents.add);
       addTearDown(sub.cancel);
 
-      final genBefore = provider.lyricsGeneration;
+      final genBefore = provider.lyricsGenerationFor(_query.trackId);
       // Resolves immediately with Spotify LINE_SYNCED while QQ QRC is still blocked on richGate!
       final initial = await provider.fetchLyrics(_query);
       expect(initial.provider, LyricsProvider.spotify);
@@ -872,7 +876,8 @@ void main() {
 
       final upgraded = Completer<void>();
       void onNotify() {
-        if (provider.lyricsGeneration > genBefore && !upgraded.isCompleted) {
+        if (provider.lyricsGenerationFor(_query.trackId) > genBefore &&
+            !upgraded.isCompleted) {
           upgraded.complete();
         }
       }
@@ -885,7 +890,7 @@ void main() {
       final after = provider.cachedLyrics(_query.trackId)!;
       expect(after.provider, LyricsProvider.qqMusic);
       expect(after.isSyllableSynced, isTrue);
-      expect(provider.lyricsGeneration, genBefore + 1);
+      expect(provider.lyricsGenerationFor(_query.trackId), genBefore + 1);
       expect(cachedEvents, [_query.trackId, _query.trackId]);
 
       // clearLyricsCache clears AMLL cache as well.
@@ -1152,7 +1157,7 @@ void main() {
       );
       addTearDown(provider.dispose);
 
-      final genBefore = provider.lyricsGeneration;
+      final genBefore = provider.lyricsGenerationFor(_query.trackId);
       // AMLL 503s -> Spotify emits untranslated preliminary while NetEase is pending.
       final first = await provider.fetchLyrics(_query);
       expect(first.provider, LyricsProvider.spotify);
@@ -1162,7 +1167,8 @@ void main() {
 
       final upgraded = Completer<void>();
       void onNotify() {
-        if (provider.lyricsGeneration > genBefore && !upgraded.isCompleted) {
+        if (provider.lyricsGenerationFor(_query.trackId) > genBefore &&
+            !upgraded.isCompleted) {
           upgraded.complete();
         }
       }
@@ -1181,8 +1187,13 @@ void main() {
       // NetEase 匹配到的歌曲 ID 也去 AMLL 补查一次（镜像与 GitHub 同样 503）
       expect(amllCalls, 4);
 
+      // 内存保留期内视图重建直接复用（不重新联网）
+      now = now.add(const Duration(minutes: 9));
+      expect(provider.cachedLyrics(_query.trackId), same(delivered));
+      expect(amllCalls, 4);
+
       // Once ephemeral TTL expires, re-opening retries AMLL and upgrades to SYLLABLE_SYNCED.
-      now = now.add(const Duration(seconds: 2));
+      now = now.add(const Duration(minutes: 2));
       expect(provider.cachedLyrics(_query.trackId), isNull);
       amllFail = false;
       final retried = await provider.fetchLyrics(_query);

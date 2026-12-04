@@ -496,13 +496,14 @@ class _LyricsViewState extends State<LyricsView>
     _load();
   }
 
-  /// 已加载的歌词对应的缓存代数（[SpotifyProvider.lyricsGeneration]），变化时重新加载。
+  /// 已加载的歌词对应的缓存代数（[SpotifyProvider.lyricsGenerationFor] 当前曲目），
+  /// 变化时重新加载；别的曲目后台升级完成不会改变它。
   int _generation = 0;
 
   void _load() {
     final revision = ++_loadRevision;
     final spotify = context.read<SpotifyProvider>();
-    _generation = spotify.lyricsGeneration;
+    _generation = spotify.lyricsGenerationFor(widget.track.id);
     final cached = spotify.cachedLyrics(widget.track.id);
     if (cached != null) {
       _setLyrics(cached);
@@ -1509,8 +1510,9 @@ class _LyricsViewState extends State<LyricsView>
       }
     });
 
+    final trackId = widget.track.id;
     final generation = context.select<SpotifyProvider, int>(
-      (s) => s.lyricsGeneration,
+      (s) => s.lyricsGenerationFor(trackId),
     );
     if (generation != _generation) {
       // 渐进升级命中缓存时保留当前歌词直至 post-frame 平滑切换，避免闪现加载骨架。

@@ -288,6 +288,8 @@ class SmartLyricsCache {
 
   /// 持久化已解析歌词（仅在 `resolved.cacheable == true` 时由调用方调用）。
   ///
+  /// 写盘失败（磁盘满、目录不可写、重命名被占用）静默放弃，不抛给调用方。
+  ///
   /// 若 [expectedGeneration] 或 [expectedTrackGeneration] 已过期（并发清库 / 重新获取），
   /// 放弃写入以免旧数据回填。超额时同步按最久未播放淘汰多余条目。
   Future<void> write(
@@ -336,7 +338,14 @@ class SmartLyricsCache {
         if (normalizedKeys.isNotEmpty) 'sourceKeys': normalizedKeys,
         'lyrics': lyrics.toJson(),
       });
-      await _atomicWriteString(_fileForName(fileName), payload);
+      try {
+        await _atomicWriteString(_fileForName(fileName), payload);
+      } catch (_) {
+        // 磁盘写满 / 缓存目录所在 SD 卡被移除 / Windows 杀软占用导致 rename 失败等：
+        // 落盘失败不影响本次播放（与 [LyricsDiskCache.write] 一致静默跳过），索引保持原样，
+        // 下次打开按未命中重新解析。
+        return;
+      }
 
       _index[id] = entry;
       _pendingTouches.remove(id);
