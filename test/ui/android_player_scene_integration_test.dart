@@ -397,4 +397,36 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     },
   );
+
+  testWidgets('long-press pins the expanded card; a tap unpins and folds it', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.tap(find.byTooltip('歌词'));
+    await _frames(tester);
+    final card = find.byKey(const ValueKey('lyrics-control-card'));
+    final expanded = tester.getRect(card);
+    // 右上角不再有图钉按钮
+    expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
+    expect(find.byIcon(Icons.push_pin_rounded), findsNothing);
+
+    // 卡片右上角的空白处（不压在歌名、按钮上）
+    final blank = expanded.topRight + const Offset(-20, 10);
+    await tester.longPressAt(blank);
+    await _frames(tester, 10);
+    final storage = tester.element(card).read<PreferencesStore>();
+    expect(storage.immersivePinned, isTrue);
+    // 钉住后超过静止收起的时间也保持展开，动画落定回原尺寸
+    await _frames(tester, 60);
+    expect(tester.getRect(card), expanded);
+
+    await tester.tapAt(blank);
+    await _frames(tester, 12);
+    expect(storage.immersivePinned, isFalse);
+    expect(tester.getRect(card).height, lessThan(expanded.height));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _frames(tester);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
