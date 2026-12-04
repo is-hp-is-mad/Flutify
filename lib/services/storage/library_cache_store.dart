@@ -14,6 +14,7 @@ class LibraryCacheStore {
   static const String _keyLibraryAccount = 'lib_account';
   static const String _keyLibrarySchema = 'lib_schema';
   static const String _keyRecentSearches = 'sp_recent_searches';
+  static const String _keyLyricsSourcePins = 'lyrics_source_pins_v1';
 
   final KeyValueStore _prefs;
 
@@ -71,4 +72,27 @@ class LibraryCacheStore {
   }
 
   Future<bool> clearRecentSearches() => _prefs.remove(_keyRecentSearches);
+
+  /// 各曲目在歌词页手动选定的歌词来源：曲目 ID → 来源名，按最近选择排在后面。
+  Map<String, String> get lyricsSourcePins {
+    final raw = _prefs.getString(_keyLyricsSourcePins);
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return {
+        for (final e in decoded.entries)
+          if (e.key is String &&
+              (e.key as String).isNotEmpty &&
+              e.value is String)
+            e.key as String: e.value as String,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<bool> setLyricsSourcePins(Map<String, String> pins) => pins.isEmpty
+      ? _prefs.remove(_keyLyricsSourcePins)
+      : _prefs.setString(_keyLyricsSourcePins, jsonEncode(pins));
 }

@@ -16,6 +16,7 @@ import '../models/playlist.dart';
 import '../models/track.dart';
 import '../models/user_profile.dart';
 import '../models/watch_feed.dart';
+import '../services/lyrics/community_lyrics.dart';
 import '../services/lyrics/lyrics_resolver.dart';
 import '../services/lyrics/lyrics_translation.dart';
 import '../services/lyrics/smart_lyrics_cache.dart';
@@ -91,7 +92,18 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// [invalidateResolvedLyrics] 时递增：在那之前发出、还没返回的请求结果作废，不再写入缓存。
   int _lyricsEpoch = 0;
+
+  /// 单曲作废（切换歌词来源、重新获取）时递增：只作废这首歌进行中的请求，
+  /// 别的曲目（如预取中的下一首）照常完成、照常写缓存。
+  final Map<String, int> _trackLyricsEpochs = {};
   final StreamController<String> _lyricsCached = StreamController.broadcast();
+
+  /// 各曲目在歌词页手动选定的歌词来源（持久化，最近选的排在后面）；没有条目即按优先级自动选。
+  final Map<String, LyricsSource> _lyricsPins = {};
+  static const int _maxLyricsPins = 2000;
+
+  /// 「歌词来源」列表里各来源的试查结果（同一首歌重复打开不重复请求）。
+  final Map<String, Future<SourceLyricsLookup>> _lyricsProbes = {};
 
   /// dispose 之后异步回调不得再 notifyListeners。
   bool _disposed = false;
@@ -117,6 +129,10 @@ class SpotifyProvider extends ChangeNotifier {
            (() => AppPreferences.defaultLyricsCacheTtlDays),
        _now = now ?? DateTime.now {
     _recentSearches = _storage.recentSearches;
+    for (final e in _storage.lyricsSourcePins.entries) {
+      final source = LyricsSource.byName(e.value);
+      if (source != null) _lyricsPins[e.key] = source;
+    }
     if (_smartLyricsCache != null) {
       _smartLyricsCache.attachSourceCaches(_lyrics.sourceDiskCaches);
       _smartCacheInit = _initSmartLyricsCache();
@@ -443,6 +459,85 @@ class SpotifyProvider extends ChangeNotifier {
     String target,
   ) => _lyrics.translate(query, lyrics, target);
 
+  /// 歌词页「歌词来源」里可以手动选的来源（按设置里的优先级）。
+  List<LyricsSource> get selectableLyricsSources => _lyrics.selectableSources;
+
+  /// 这首歌手动选定的歌词来源；null 即按设置里的优先级自动选。
+  LyricsSource? lyricsSourceFor(String trackId) => _lyricsPins[trackId];
+
+  /// 只向 [source] 试查这首歌的歌词，供「歌词来源」列表标出各来源有没有、是逐字还是逐行。
+  /// 结果按曲目与来源记在内存里；网络错误不记，下次打开重试。
+  Future<SourceLyricsLookup> probeLyricsSource(
+    LyricsQuery query,
+    LyricsSource source,
+  ) {
+    final key = '${_lyrics.configSignature}|${query.trackId}|${source.name}';
+    final existing = _lyricsProbes[key];
+    if (existing != null) return existing;
+    final future = _lyrics.lookupSource(query, source);
+    _lyricsProbes[key] = future;
+    while (_lyricsProbes.length > 48) {
+      _lyricsProbes.remove(_lyricsProbes.keys.first);
+    }
+    future.then((found) {
+      if (found.networkError) _lyricsProbes.remove(key);
+    }, onError: (_) => _lyricsProbes.remove(key));
+    return future;
+  }
+
+  /// 切换并记住这首歌的歌词来源（[source] 为 null 恢复自动）：重新解析后替换显示中的歌词，
+  /// 下次播放同一首歌仍用这里选的来源。切换期间旧歌词照常显示，不闪加载骨架。
+  Future<SpotifyLyrics> setLyricsSource(
+    LyricsQuery query,
+    LyricsSource? source,
+  ) async {
+    final trackId = query.trackId;
+    if (_lyricsPins[trackId] != source) {
+      _lyricsPins.remove(trackId);
+      if (source != null) _lyricsPins[trackId] = source;
+      while (_lyricsPins.length > _maxLyricsPins) {
+        _lyricsPins.remove(_lyricsPins.keys.first);
+      }
+      unawaited(
+        _storage.setLyricsSourcePins({
+          for (final e in _lyricsPins.entries) e.key: e.value.name,
+        }),
+      );
+    }
+    // 只作废这首歌进行中的请求；连点几个来源时也只让最后一次的结果刷新视图
+    final epoch = _lyricsEpoch;
+    final trackEpoch = _bumpTrackLyricsEpoch(trackId);
+    _ephemeralLyrics.remove(trackId);
+    // 不移出内存缓存的话 fetchLyrics 会直接命中旧歌词；视图在代数变化前一直显示旧歌词
+    _lyricsCache.remove(trackId);
+    final lyrics = await fetchLyrics(query);
+    if (!_isLyricsRequestCurrent(trackId, epoch, trackEpoch)) return lyrics;
+    // 结果不可缓存（某来源网络错误）：仍交给当前视图显示，下次打开重试
+    if (cachedLyrics(trackId) == null) _storeEphemeralLyrics(trackId, lyrics);
+    _bumpTrackLyricsGeneration(trackId);
+    notifyListeners();
+    return lyrics;
+  }
+
+  /// 是否有曲目手动选定了歌词来源（设置页「清除歌词缓存」据此决定是否可点）。
+  bool get hasLyricsSourcePins => _lyricsPins.isNotEmpty;
+
+  /// 清除所有曲目选定的歌词来源（登出时调用）：这些曲目回到按优先级自动选择，
+  /// 正在显示的歌词随之重新解析。选定记录里是曲目 ID，换账号后不该留给下一个人。
+  void clearLyricsSourcePins() {
+    if (_lyricsPins.isEmpty) return;
+    final trackIds = _lyricsPins.keys.toList();
+    _lyricsPins.clear();
+    unawaited(_storage.setLyricsSourcePins(const {}));
+    for (final trackId in trackIds) {
+      _bumpTrackLyricsEpoch(trackId);
+      _lyricsCache.remove(trackId);
+      _ephemeralLyrics.remove(trackId);
+      _bumpTrackLyricsGeneration(trackId);
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   /// 某首歌的歌词取到并写入缓存时发出曲目 ID（任务栏歌词据此补上之前没取到的歌词）。
   Stream<String> get lyricsCached => _lyricsCached.stream;
 
@@ -530,8 +625,23 @@ class SpotifyProvider extends ChangeNotifier {
         (_trackLyricsGenerations[trackId] ?? 0) + 1;
   }
 
+  /// 作废 [trackId] 进行中的歌词请求（不影响别的曲目），返回新的单曲纪元。
+  int _bumpTrackLyricsEpoch(String trackId) {
+    final next = (_trackLyricsEpochs[trackId] ?? 0) + 1;
+    _trackLyricsEpochs[trackId] = next;
+    _lyricsInFlight.remove(trackId);
+    return next;
+  }
+
+  /// 发出请求时记下的全局与单曲纪元都没变，结果才可以写缓存、通知视图。
+  bool _isLyricsRequestCurrent(String trackId, int epoch, int trackEpoch) =>
+      !_disposed &&
+      epoch == _lyricsEpoch &&
+      trackEpoch == (_trackLyricsEpochs[trackId] ?? 0);
+
   /// 清空歌词缓存（含智能持久化缓存与 AMLL / LRCLIB / QQ / 网易云本地缓存）：
-  /// 已打开的歌词视图随之重新请求。
+  /// 已打开的歌词视图随之重新请求。各曲目选定的歌词来源一并清除（记录里是曲目 ID，
+  /// 属于用户清理歌词痕迹时期望一起删掉的内容）。
   Future<CacheResult> clearLyricsCache({
     Future<CacheResult> Function()? clearDisk,
   }) async {
@@ -539,6 +649,11 @@ class SpotifyProvider extends ChangeNotifier {
     _lyricsCache.clear();
     _ephemeralLyrics.clear();
     _lyricsInFlight.clear();
+    _lyricsProbes.clear();
+    if (_lyricsPins.isNotEmpty) {
+      _lyricsPins.clear();
+      unawaited(_storage.setLyricsSourcePins(const {}));
+    }
     _lyrics.amllTtml?.clearNegativeCache();
     _lyrics.fallback?.clearCandidates();
     final smartCache = _smartLyricsCache;
@@ -594,16 +709,18 @@ class SpotifyProvider extends ChangeNotifier {
     _lyricsCache.clear();
     _ephemeralLyrics.clear();
     _lyricsInFlight.clear();
+    _lyricsProbes.clear();
     _lyricsGeneration++;
     if (!_disposed) notifyListeners();
   }
 
   /// 重新获取一首歌的歌词：丢掉内存、智能持久化缓存与来源本地缓存后重新查（选错语言 / 版本时用）。
   Future<SpotifyLyrics> refetchLyrics(LyricsQuery query) async {
-    _lyricsEpoch++;
+    // 只作废这首歌进行中的请求，别的曲目照常
+    _bumpTrackLyricsEpoch(query.trackId);
     _lyricsCache.remove(query.trackId);
     _ephemeralLyrics.remove(query.trackId);
-    _lyricsInFlight.clear();
+    _lyricsProbes.removeWhere((key, _) => key.contains('|${query.trackId}|'));
     _bumpTrackLyricsGeneration(query.trackId);
     await _smartLyricsCache?.remove(
       query.trackId,
@@ -656,6 +773,7 @@ class SpotifyProvider extends ChangeNotifier {
     if (existing != null) return existing;
 
     final epoch = _lyricsEpoch;
+    final trackEpoch = _trackLyricsEpochs[trackId] ?? 0;
     final firstResult = Completer<SpotifyLyrics>();
     _lyricsInFlight[trackId] = firstResult.future;
 
@@ -663,10 +781,10 @@ class SpotifyProvider extends ChangeNotifier {
       _fetchAndCacheLyrics(
         query,
         epoch: epoch,
+        trackEpoch: trackEpoch,
         firstResult: firstResult,
       ).whenComplete(() {
-        if (epoch == _lyricsEpoch &&
-            identical(_lyricsInFlight[trackId], firstResult.future)) {
+        if (identical(_lyricsInFlight[trackId], firstResult.future)) {
           _lyricsInFlight.remove(trackId);
         }
       }),
@@ -675,23 +793,29 @@ class SpotifyProvider extends ChangeNotifier {
     return firstResult.future;
   }
 
+  /// 解析配置签名加上这首歌选定的来源：换来源后旧的持久化结果不再命中。
+  String _signatureFor(String trackId) {
+    final pin = _lyricsPins[trackId];
+    final base = _lyrics.configSignature;
+    return pin == null ? base : '$base|pin:${pin.name}';
+  }
+
   Future<void> _fetchAndCacheLyrics(
     LyricsQuery query, {
     required int epoch,
+    required int trackEpoch,
     required Completer<SpotifyLyrics> firstResult,
   }) async {
     final trackId = query.trackId;
     final smart = _smartLyricsCache;
+    bool stale() => !_isLyricsRequestCurrent(trackId, epoch, trackEpoch);
     SpotifyLyrics? preliminary;
     SpotifyLyrics? pendingPreliminary;
     Timer? preliminaryTimer;
 
     void deliverPreliminary() {
       final fast = pendingPreliminary;
-      if (fast == null ||
-          _disposed ||
-          epoch != _lyricsEpoch ||
-          firstResult.isCompleted) {
+      if (fast == null || stale() || firstResult.isCompleted) {
         return;
       }
       preliminary = fast;
@@ -701,7 +825,8 @@ class SpotifyProvider extends ChangeNotifier {
     }
 
     try {
-      final signature = _lyrics.configSignature;
+      final pin = _lyricsPins[trackId];
+      final signature = _signatureFor(trackId);
       if (smart != null) {
         final diskHit = await smart.read(
           trackId,
@@ -709,7 +834,7 @@ class SpotifyProvider extends ChangeNotifier {
           ttlDays: _lyricsCacheTtlDays(),
           extraSourceCaches: _lyrics.sourceDiskCaches,
         );
-        if (_disposed || epoch != _lyricsEpoch) {
+        if (stale()) {
           if (!firstResult.isCompleted) {
             firstResult.complete(diskHit ?? const SpotifyLyrics(lines: []));
           }
@@ -730,6 +855,7 @@ class SpotifyProvider extends ChangeNotifier {
       final trackGen = smart?.trackGeneration(trackId);
       final resolved = await _lyrics.resolve(
         query,
+        preferred: pin,
         onPreliminary: (fast) {
           pendingPreliminary = fast;
           if (_lyricsPreliminaryGrace <= Duration.zero) {
@@ -744,7 +870,7 @@ class SpotifyProvider extends ChangeNotifier {
       );
       preliminaryTimer?.cancel();
 
-      if (_disposed || epoch != _lyricsEpoch) {
+      if (stale()) {
         if (!firstResult.isCompleted) {
           firstResult.complete(resolved.lyrics);
         }
@@ -752,7 +878,7 @@ class SpotifyProvider extends ChangeNotifier {
       }
 
       Future<bool> persistIfAllowed() async {
-        if (smart == null || signature != _lyrics.configSignature) return false;
+        if (smart == null || signature != _signatureFor(trackId)) return false;
         // 落盘只是加速下次打开：任何磁盘异常都不能让已解析好的歌词变成「暂无歌词」
         try {
           final prevCount = smart.countSync;
@@ -775,7 +901,7 @@ class SpotifyProvider extends ChangeNotifier {
         if (resolved.cacheable) {
           _storeLyricsCache(trackId, resolved.lyrics);
           final countChanged = await persistIfAllowed();
-          if (!_disposed && epoch == _lyricsEpoch) {
+          if (!stale()) {
             _lyricsCached.add(trackId);
             if (countChanged) notifyListeners();
           }
@@ -793,7 +919,7 @@ class SpotifyProvider extends ChangeNotifier {
       if (resolved.cacheable) {
         _storeLyricsCache(trackId, resolved.lyrics);
         final countChanged = await persistIfAllowed();
-        if (_disposed || epoch != _lyricsEpoch) return;
+        if (stale()) return;
         if (!identical(resolved.lyrics, preliminary)) {
           _lyricsCached.add(trackId);
           _bumpTrackLyricsGeneration(trackId);

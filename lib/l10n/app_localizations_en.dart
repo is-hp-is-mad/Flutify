@@ -2935,6 +2935,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsShowPronunciation => 'Pronunciation';
 
   @override
+  String get lyricsOptions => 'Lyrics Options';
+
+  @override
+  String get lyricsSource => 'Lyrics Source';
+
+  @override
+  String get lyricsSourceAuto => 'Automatic';
+
+  @override
+  String get lyricsSourceAutoSubtitle => 'Follows the priority in Settings';
+
+  @override
+  String get lyricsSourceSyllable => 'Word-synced';
+
+  @override
+  String get lyricsSourceLine => 'Line-synced';
+
+  @override
+  String get lyricsSourceUnsynced => 'Not synced';
+
+  @override
+  String get lyricsSourceNone => 'No lyrics for this song';
+
+  @override
+  String get lyricsSourceFailed => 'Couldn’t check';
+
+  @override
+  String get lyricsSourceInUse => 'In use';
+
+  @override
   String get lyricsRichFeatureTitle => 'Apple Music rich & progressive lyrics';
 
   @override

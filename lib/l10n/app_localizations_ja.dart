@@ -2771,6 +2771,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsShowPronunciation => '発音';
 
   @override
+  String get lyricsOptions => '歌詞オプション';
+
+  @override
+  String get lyricsSource => '歌詞のソース';
+
+  @override
+  String get lyricsSourceAuto => '自動';
+
+  @override
+  String get lyricsSourceAutoSubtitle => '設定の優先順位に従う';
+
+  @override
+  String get lyricsSourceSyllable => '単語ごと';
+
+  @override
+  String get lyricsSourceLine => '行ごと';
+
+  @override
+  String get lyricsSourceUnsynced => '同期なし';
+
+  @override
+  String get lyricsSourceNone => 'この曲の歌詞はありません';
+
+  @override
+  String get lyricsSourceFailed => '取得できませんでした';
+
+  @override
+  String get lyricsSourceInUse => '使用中';
+
+  @override
   String get lyricsRichFeatureTitle => 'Apple Music 逐語・逐句リッチ歌詞';
 
   @override

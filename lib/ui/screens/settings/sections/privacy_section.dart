@@ -26,10 +26,14 @@ class PrivacySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final spotify = context.read<SpotifyProvider>();
-    final (searchCount, lyricsCount) = context
-        .select<SpotifyProvider, (int, int)>(
-          (p) => (p.recentSearches.length, p.cachedLyricsCount),
-        );
+    final (
+      searchCount,
+      lyricsCount,
+      hasPins,
+    ) = context.select<SpotifyProvider, (int, int, bool)>(
+      (p) =>
+          (p.recentSearches.length, p.cachedLyricsCount, p.hasLyricsSourcePins),
+    );
 
     return SettingsSection(
       title: l10n.settingsPrivacySection,
@@ -53,7 +57,8 @@ class PrivacySection extends StatelessWidget {
               ? l10n.settingsClearLyricsCacheSubtitle
               : l10n.settingsClearLyricsCacheCount(lyricsCount),
           icon: Icons.lyrics_outlined,
-          onTap: lyricsCount == 0
+          // 只剩选定的歌词来源时也可以清除
+          onTap: lyricsCount == 0 && !hasPins
               ? null
               : () async {
                   try {
