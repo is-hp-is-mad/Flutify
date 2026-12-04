@@ -1019,6 +1019,8 @@ void main() {
         style: const TaskbarLyricsStyle(),
         bilingual: true,
         locale: 'zh-Hans',
+        // 逐字扫光开着才下发逐字时间轴（与 App 内「逐字卡拉 OK」开关一致）
+        karaoke: true,
       );
       car.configure(
         mode: BluetoothLyricsMode.car,
