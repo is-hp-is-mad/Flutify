@@ -1,3 +1,5 @@
+import 'lyrics.dart';
+
 /// 歌词来源，可在设置里拖拽调整优先级（越靠前越优先）。
 ///
 /// 五个来源都可以给出原文（可带译文 / 发音），按先后顺序查找；中文译词按同样的顺序补全，
@@ -27,6 +29,23 @@ enum LyricsSource {
     ];
     final at = rest.indexOf(spotify);
     return List.unmodifiable(rest..insert(at < 0 ? 0 : at + 1, amllTtml));
+  }
+
+  /// 歌词实际来自的来源（[SpotifyLyrics.provider]）对应的可选来源。
+  static LyricsSource of(LyricsProvider provider) => switch (provider) {
+    LyricsProvider.spotify => spotify,
+    LyricsProvider.amllTtml => amllTtml,
+    LyricsProvider.qqMusic => qqMusic,
+    LyricsProvider.netease => netease,
+    LyricsProvider.lrclib => lrclib,
+  };
+
+  /// 按名称解析持久化的单个来源；未知名称返回 null。
+  static LyricsSource? byName(Object? raw) {
+    for (final source in values) {
+      if (source.name == raw) return source;
+    }
+    return null;
   }
 
   /// 解析持久化的顺序：忽略未知与重复项，缺失的来源按默认顺序补在末尾。

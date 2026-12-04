@@ -223,13 +223,72 @@ class LyricsResolver {
     return (translation: best, networkError: networkError);
   }
 
+  /// 歌词页「歌词来源」里可以手动选的来源，按设置里的优先级排列：
+  /// 只列出已接入的来源；AMLL TTML 随富歌词总开关隐藏（与设置页一致）。
+  List<LyricsSource> get selectableSources => [
+    for (final id in _sourceOrder())
+      if (switch (id) {
+        LyricsSource.spotify => true,
+        LyricsSource.amllTtml => _richLyricsEnabled() && amllTtml != null,
+        LyricsSource.qqMusic => qqTranslation is OriginalLyricsSource,
+        LyricsSource.netease => translation is OriginalLyricsSource,
+        LyricsSource.lrclib => fallback != null,
+      })
+        id,
+  ];
+
+  /// 只向 [source] 一个来源查原文（用户在「歌词来源」里明确选择，不受「补全歌词」开关影响），
+  /// 不做跨来源升级与 AMLL 替换；关闭富歌词时剥离富字段。来源未接入时返回空结果。
+  Future<SourceLyricsLookup> lookupSource(
+    LyricsQuery query,
+    LyricsSource source,
+  ) async {
+    SpotifyLyrics? lyrics;
+    var networkError = false;
+    if (source == LyricsSource.spotify) {
+      try {
+        lyrics = await _official(query.trackId);
+      } catch (_) {
+        networkError = true;
+      }
+    } else {
+      final found = await _lookupSource(source, query, explicit: true);
+      lyrics = found?.lyrics;
+      networkError = (found?.networkError ?? false) || (found?.failed ?? false);
+    }
+    if (lyrics == null || lyrics.lines.isEmpty) {
+      return SourceLyricsLookup(null, networkError: networkError);
+    }
+    return SourceLyricsLookup(
+      _richLyricsEnabled() ? lyrics : _stripRichFields(lyrics),
+    );
+  }
+
   /// 解析最终歌词。若传入 [onPreliminary]，在开启「优先富同步歌词」且先拿到逐行歌词
   /// 后继续查富源前，会先将快速逐行结果回调给调用方用于无延迟首帧渲染。
+  ///
+  /// [preferred] 为用户给这首歌选定的来源：先只查它，有歌词就直接采用（不再向其他来源升级）；
+  /// 它没有歌词时按优先级自动选，因网络错误落空时结果不缓存，下次仍先试选定的来源。
   Future<ResolvedLyrics> resolve(
     LyricsQuery query, {
     void Function(SpotifyLyrics preliminary)? onPreliminary,
+    LyricsSource? preferred,
   }) async {
-    var resolved = await _resolveOriginal(query, onPreliminary: onPreliminary);
+    ResolvedLyrics? resolved;
+    var pinnedFailed = false;
+    if (preferred != null) {
+      final pinned = await lookupSource(query, preferred);
+      final lyrics = pinned.lyrics;
+      if (lyrics != null) {
+        resolved = ResolvedLyrics(lyrics);
+      } else {
+        pinnedFailed = pinned.networkError;
+      }
+    }
+    resolved ??= await _resolveOriginal(query, onPreliminary: onPreliminary);
+    if (pinnedFailed && resolved.cacheable) {
+      resolved = ResolvedLyrics(resolved.lyrics, cacheable: false);
+    }
     final translated = await _attachTranslation(query, resolved);
     if (translated != null) resolved = translated;
     final withPronunciation = await _attachPronunciation(query, resolved);
@@ -433,12 +492,13 @@ class LyricsResolver {
   }
 
   /// 查询单个非 Spotify 来源的原文；来源未配置或被设置关闭时返回 null，抛错记为 [_SourceResult.failed]。
-  /// 开关在发起查询时读取。
+  /// 开关在发起查询时读取；[explicit]（用户手动选来源）时不受「补全歌词」开关限制。
   Future<_SourceResult?> _lookupSource(
     LyricsSource id,
-    LyricsQuery query,
-  ) async {
-    if (!_fallbackEnabled()) return null;
+    LyricsQuery query, {
+    bool explicit = false,
+  }) async {
+    if (!explicit && !_fallbackEnabled()) return null;
     try {
       switch (id) {
         case LyricsSource.amllTtml:
