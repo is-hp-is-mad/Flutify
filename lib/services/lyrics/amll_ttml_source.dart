@@ -16,7 +16,7 @@ import 'lyrics_disk_cache.dart';
 import 'rich_lyrics_mapper.dart';
 
 /// 从开源 `AMLL TTML DB` 按 Spotify 曲目 ID 直查精校逐字 TTML 富歌词：
-/// 默认经 AMLL 作者在仓库 README 中提供的镜像 `https://amll-ttml-db.stevexmh.net/spotify/{trackId}` 拉取
+/// 默认经 AMLL 作者在仓库 README 中提供的第三方镜像 `https://amll-ttml-db.stevexmh.net/spotify/{trackId}` 拉取
 ///（`raw.githubusercontent.com` 在中国大陆常被阻断；jsDelivr 因仓库超过 50 MB 返回 403），
 /// 默认镜像网络失败时退回 GitHub 原始仓库；支持在设置中配置自定义镜像前缀或 `{trackId}` 模板地址。
 /// Spotify ID 没有收录时，还可以按 QQ 音乐 / 网易云匹配到的曲目 ID 补查（[findByPlatformId]）。

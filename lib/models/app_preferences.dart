@@ -136,7 +136,9 @@ class AppPreferences {
   /// 自动显示歌词发音 / 罗马音（仅在 [richLyricsEnabled] 开启时生效）。
   final bool lyricsAutoPronunciation;
 
-  /// AMLL TTML 歌词库自定义镜像地址（空串使用默认 GitHub 源；仅在 [richLyricsEnabled] 开启时生效）。
+  /// AMLL TTML 歌词库自定义镜像地址（仅在 [richLyricsEnabled] 开启时生效）。空串使用默认的
+  /// 第三方镜像 `amll-ttml-db.stevexmh.net`（便于国内访问），网络失败时退回 GitHub 原始仓库，
+  /// 见 `AmllTtmlLyricsSource.defaultBaseUrl`。
   final String amllMirrorUrl;
 
   /// 智能歌词缓存的闲置保留天数（默认 30 天；0 表示永不过期）。

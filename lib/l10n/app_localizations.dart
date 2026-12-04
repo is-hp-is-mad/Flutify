@@ -5048,13 +5048,13 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsAmllMirrorHint.
   ///
   /// In zh, this message translates to:
-  /// **'默认源（AMLL 官方镜像）'**
+  /// **'默认：第三方镜像 amll-ttml-db.stevexmh.net，失败时改用 GitHub'**
   String get lyricsAmllMirrorHint;
 
   /// No description provided for @lyricsAmllMirrorSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'留空使用 AMLL 作者提供的镜像，失败时改用 GitHub；也可填写其他镜像前缀或带 trackId 占位符的模板地址'**
+  /// **'留空时曲目 ID 发往第三方镜像 amll-ttml-db.stevexmh.net（AMLL 作者在仓库说明中提供，国内更易访问），失败时改用 GitHub 原始仓库；也可填写其他镜像前缀或带 trackId 占位符的模板地址'**
   String get lyricsAmllMirrorSubtitle;
 
   /// No description provided for @lyricsAmllMirrorInvalid.
