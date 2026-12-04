@@ -174,6 +174,18 @@ class PlaybackContext {
 
   bool get isNone => kind == PlaybackContextKind.none;
 
+  /// 「散装」来源：搜索结果、队列、单曲、发现流、推荐、无来源。它们没有一个能代表整串歌的名字，
+  /// 顶栏第二行改为显示当前歌曲，逐首更新；歌单 / 专辑 / 艺人等仍显示来源名。
+  bool get followsTrack => switch (kind) {
+    PlaybackContextKind.search ||
+    PlaybackContextKind.queue ||
+    PlaybackContextKind.track ||
+    PlaybackContextKind.feed ||
+    PlaybackContextKind.autoplay ||
+    PlaybackContextKind.none => true,
+    _ => false,
+  };
+
   PlaybackContext withName(String name) => name == this.name
       ? this
       : PlaybackContext(kind: kind, name: name, uri: uri);

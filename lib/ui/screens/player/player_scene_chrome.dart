@@ -159,17 +159,31 @@ class PlayerSceneExpandScale extends StatelessWidget {
 
 /// 播放页顶栏中间的来源说明：第一行是类型（「正在播放歌单」），第二行是名字。
 ///
-/// 与官方客户端一致：名字为空时只留第一行，此时第一行放不下才滚动；
-/// 有名字时两行都只做尾部省略。行数变化时高度平滑过渡（名字常常是异步补上的）。
+/// 歌单 / 专辑 / 艺人等第二行是来源名；搜索结果、队列、推荐这类散装来源
+/// （[PlaybackContext.followsTrack]）第二行是当前歌名，切歌即更新。
+/// 第二行为空时只留第一行，此时第一行放不下才滚动；行数变化时高度平滑过渡。
 class PlayerContextHeader extends StatelessWidget {
   final PlaybackContext playbackContext;
+  final SpotifyTrack? track;
 
-  const PlayerContextHeader({super.key, required this.playbackContext});
+  const PlayerContextHeader({
+    super.key,
+    required this.playbackContext,
+    this.track,
+  });
+
+  /// 第二行文字：散装来源跟当前歌曲走，其余用来源名。
+  static String secondLine(PlaybackContext playbackContext, SpotifyTrack? track) {
+    if (playbackContext.followsTrack && track != null && track.name.isNotEmpty) {
+      return track.name;
+    }
+    return playbackContext.name.trim();
+  }
 
   @override
   Widget build(BuildContext context) {
     final label = context.l10n.playingFrom(playbackContext);
-    final name = playbackContext.name.trim();
+    final name = secondLine(playbackContext, track);
     final labelStyle = TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w600,
@@ -242,7 +256,12 @@ class PlayerSceneTopBar extends StatelessWidget {
             // maybePop：交给播放页路由做可中断的收回（落回迷你条后才出栈）
             onPressed: () => Navigator.maybePop(context),
           ),
-          Expanded(child: PlayerContextHeader(playbackContext: playbackContext)),
+          Expanded(
+            child: PlayerContextHeader(
+              playbackContext: playbackContext,
+              track: track,
+            ),
+          ),
           ?pin,
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(

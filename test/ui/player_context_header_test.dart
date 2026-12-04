@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/connect_cluster.dart';
+import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/playback_context.dart';
+import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/connect_provider.dart';
 import 'package:flutify_app/services/connect/connect_service.dart';
 import 'package:flutify_app/ui/screens/player/player_scene_chrome.dart';
@@ -15,23 +17,26 @@ import 'connect_ui_test.dart' show FakeConnectService, syntheticCluster;
 void main() {
   final zh = lookupAppLocalizations(const Locale('zh'));
 
-  Future<void> pumpHeader(WidgetTester tester, PlaybackContext ctx) =>
-      tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            backgroundColor: Colors.black,
-            body: Center(
-              child: SizedBox(
-                width: 120,
-                child: PlayerContextHeader(playbackContext: ctx),
-              ),
-            ),
+  Future<void> pumpHeader(
+    WidgetTester tester,
+    PlaybackContext ctx, {
+    SpotifyTrack? track,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: SizedBox(
+            width: 120,
+            child: PlayerContextHeader(playbackContext: ctx, track: track),
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   group('PlayerContextHeader', () {
     testWidgets('有名字：两行，类型行只做省略', (tester) async {
@@ -69,6 +74,58 @@ void main() {
       final twoLines = tester.getSize(find.byType(PlayerContextHeader)).height;
       expect(twoLines, greaterThan(oneLine));
       expect(find.text('Album A'), findsOneWidget);
+    });
+
+    const love = SpotifyTrack(
+      id: 'love',
+      name: 'This is love',
+      artists: [SpotifyArtist(id: 'z', name: '周興哲')],
+    );
+    const lofi = SpotifyTrack(
+      id: 'lofi',
+      name: 'Lofi Song',
+      artists: [SpotifyArtist(id: 'y', name: 'Someone')],
+    );
+
+    testWidgets('搜索结果：第二行是当前歌曲，不是搜索词', (tester) async {
+      await pumpHeader(
+        tester,
+        const PlaybackContext.search('this is the one'),
+        track: love,
+      );
+      expect(find.text(zh.playingFromSearch), findsOneWidget);
+      expect(find.text('This is love'), findsOneWidget);
+      expect(find.text('this is the one'), findsNothing);
+
+      // 自动切到下一首：第二行跟着变
+      await pumpHeader(
+        tester,
+        const PlaybackContext.search('this is the one'),
+        track: lofi,
+      );
+      expect(find.text('Lofi Song'), findsOneWidget);
+    });
+
+    testWidgets('队列 / 推荐也显示当前歌曲；歌单仍显示歌单名', (tester) async {
+      await pumpHeader(tester, PlaybackContext.queue, track: love);
+      expect(find.text(zh.playingFromQueue), findsOneWidget);
+      expect(find.text('This is love'), findsOneWidget);
+
+      await pumpHeader(
+        tester,
+        const PlaybackContext.autoplay(uri: 'spotify:playlist:radio'),
+        track: love,
+      );
+      expect(find.text(zh.playingAutoplay), findsOneWidget);
+      expect(find.text('This is love'), findsOneWidget);
+
+      await pumpHeader(
+        tester,
+        const PlaybackContext.playlist('Night Run', uri: 'spotify:playlist:n'),
+        track: love,
+      );
+      expect(find.text('Night Run'), findsOneWidget);
+      expect(find.text('This is love'), findsNothing);
     });
 
     testWidgets('自动续播：只有一行「为你推荐」', (tester) async {
