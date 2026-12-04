@@ -615,6 +615,59 @@ void main() {
       expect((adHoc['options'] as Map)['skip_to'], {'track_index': 1});
     });
 
+    test('play：长临时列表整份发送', () async {
+      await h.service.start();
+      h.requests.clear();
+      final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
+
+      await h.service.play('dev-1', trackUris: uris, trackUri: uris[700], trackIndex: 700);
+
+      expect(h.requests, hasLength(1));
+      final command = jsonDecode(h.requests.single.body)['command'] as Map<String, dynamic>;
+      final tracks = ((command['context'] as Map)['pages'] as List).single['tracks'] as List;
+      expect(tracks, hasLength(1200));
+      expect((command['options'] as Map)['skip_to'], {'track_uri': uris[700], 'track_index': 700});
+    });
+
+    test('play：服务端嫌临时列表太大（413）→ 退回从起始曲目起的一段，起始曲目不变', () async {
+      await h.service.start();
+      h.requests.clear();
+      final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
+      var calls = 0;
+      h.command = (request) async => http.Response('', calls++ == 0 ? 413 : 200);
+
+      await h.service.play('dev-1', trackUris: uris, trackUri: uris[900], trackIndex: 900);
+
+      expect(h.requests, hasLength(2));
+      final retry = jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
+      final tracks = ((retry['context'] as Map)['pages'] as List).single['tracks'] as List;
+      expect(tracks, hasLength(300));
+      expect(tracks.first, {'uri': uris[900]});
+      expect(tracks.last, {'uri': uris.last});
+      expect((retry['options'] as Map)['skip_to'], {'track_uri': uris[900], 'track_index': 0});
+    });
+
+    test('play：短列表或非请求过大的错误不重发', () async {
+      await h.service.start();
+      h.requests.clear();
+      h.commandStatus = 400;
+
+      await expectLater(
+        h.service.play('dev-1', trackUris: const ['spotify:track:t1', 'spotify:track:t2'], trackIndex: 1),
+        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', 400)),
+      );
+      expect(h.requests, hasLength(1));
+
+      h.requests.clear();
+      h.commandStatus = 403;
+      final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
+      await expectLater(
+        h.service.play('dev-1', trackUris: uris, trackIndex: 3),
+        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', 403)),
+      );
+      expect(h.requests, hasLength(1));
+    });
+
     test('play：随机 / 循环随命令下发，不沿用服务端旧状态', () async {
       await h.service.start();
       h.requests.clear();
