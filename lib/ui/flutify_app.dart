@@ -70,6 +70,7 @@ import 'shell/desktop/mac_menu_bar.dart';
 import 'shell/desktop/window_frame.dart';
 import 'widgets/automatic_gateway_binding.dart';
 import 'widgets/dynamic_accent_sync.dart';
+import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
 import 'widgets/playback_session_keeper.dart';
@@ -624,10 +625,21 @@ void _onMouseNavigation(PointerDownEvent event) {
   }
 }
 
-class _ThemedApp extends StatelessWidget {
+class _ThemedApp extends StatefulWidget {
   final E2ERunner? e2eRunner;
 
   const _ThemedApp({this.e2eRunner});
+
+  @override
+  State<_ThemedApp> createState() => _ThemedAppState();
+}
+
+class _ThemedAppState extends State<_ThemedApp> {
+  /// 根 Navigator 上弹层退场的观察者：盖着弹层时定格的页面（[FreezeWhenCovered]）
+  /// 只在弹层退场动画期间继续定格，动画一停就恢复实时绘制。
+  final _navigatorObservers = [FreezeWhenCovered.createObserver()];
+
+  E2ERunner? get e2eRunner => widget.e2eRunner;
 
   @override
   Widget build(BuildContext context) {
@@ -655,6 +667,7 @@ class _ThemedApp extends StatelessWidget {
         darkTheme: appearance.theme(Brightness.dark),
         theme: appearance.theme(Brightness.light),
         themeAnimationDuration: Duration.zero,
+        navigatorObservers: _navigatorObservers,
         builder: (context, child) {
           if (AppLocale.resolved(Localizations.localeOf(context))) {
             RustBackendBridge.syncLanguage();

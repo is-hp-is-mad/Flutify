@@ -8,6 +8,7 @@ import 'package:flutter/physics.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/frame_stats.dart';
+import '../freeze_when_covered.dart';
 
 /// 「⋯」更多菜单：Apple Music 上下文菜单式的「源按钮 → 玻璃团块 → 菜单」形变
 /// （分析与依据见 docs/apple-music-player-and-more-motion-analysis-and-plan.md §4、§7.5–7.7）。
@@ -103,6 +104,26 @@ class _AppleMoreMenuSourceState extends State<AppleMoreMenuSource> {
   /// 不随 State 销毁：菜单路由可能比按钮活得久（例如点了「删除」后页面先退出），
   /// 之后再写入它也无害。
   final ValueNotifier<double> _opacity = ValueNotifier(1);
+
+  /// 安卓上菜单盖住页面时页面定格成一张图（[FreezeWhenCovered]），按钮的淡出 / 淡入
+  /// 要重截进去，否则定格的图里一直留着按下时的按钮，叠在菜单团块下面。
+  final _frozen = FreezeOpacityFollower();
+
+  @override
+  void initState() {
+    super.initState();
+    _opacity.addListener(_follow);
+  }
+
+  void _follow() {
+    if (mounted) _frozen.update(context, _opacity.value);
+  }
+
+  @override
+  void dispose() {
+    _opacity.removeListener(_follow);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
