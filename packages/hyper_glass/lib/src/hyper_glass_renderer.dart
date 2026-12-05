@@ -713,11 +713,15 @@ class HyperGlassRenderer {
     s.setImageSampler(_Gl.sampler_uSdfTex, sdf.a);
     s.setImageSampler(_Gl.sampler_uMaskTex, mask ?? sdf.a);
     s.setImageSampler(_Gl.sampler_fl_sdfB, sdf.b);
+    // A backdrop captured below screen resolution spans several output pixels per texel: read it bilinearly,
+    // or the refracted rim (which samples it nearly unblurred) shows each texel as a block (Flutify).
+    final q = backdropScale < 1 ? ui.FilterQuality.low : ui.FilterQuality.none;
     if (kernel == null) {
       s.setFloat(_Gl.fl_fused, 0);
-      s.setImageSampler(_Gl.sampler_uRefractTex, refract!.rgb);
-      s.setImageSampler(_Gl.sampler_fl_refractA, refract.a ?? refract.rgb);
-      s.setImageSampler(_Gl.sampler_fl_backdrop, refract.rgb);
+      // the refract chain runs at the capture's resolution too, so it is read the same way (Flutify)
+      s.setImageSampler(_Gl.sampler_uRefractTex, refract!.rgb, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_refractA, refract.a ?? refract.rgb, filterQuality: q);
+      s.setImageSampler(_Gl.sampler_fl_backdrop, refract.rgb, filterQuality: q);
     } else {
       s.setFloat(_Gl.fl_fused, 1);
       s.setFloat(_Gl.fl_kr, kernel.radius.toDouble());
@@ -726,9 +730,6 @@ class HyperGlassRenderer {
       s.setFloat(_Gl.hdr_info_enable_hdr__f, 0);
       _fillTintAt(s, g, _glTint);
       s.setFloat(_Gl.upsample_info_noise_coeff, 0.0045); // 0x3b9374bc, as in the upsample pass
-      // A backdrop captured below screen resolution spans several output pixels per texel: read it bilinearly,
-      // or the refracted rim (which samples it nearly unblurred) shows each texel as a block (Flutify).
-      final q = backdropScale < 1 ? ui.FilterQuality.low : ui.FilterQuality.none;
       s.setImageSampler(_Gl.sampler_uRefractTex, backdrop!, filterQuality: q);
       s.setImageSampler(_Gl.sampler_fl_refractA, backdrop, filterQuality: q);
       s.setImageSampler(_Gl.sampler_fl_backdrop, backdrop, filterQuality: q);
