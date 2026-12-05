@@ -59,6 +59,8 @@ class PlaybackSession {
       'uri': context.uri,
       // 排过序的列表：重启后交接给 Connect 时仍带上整个列表，不让远程按歌单原顺序展开
       if (context.reordered) 'reordered': true,
+      if (context.sortingCriteria.isNotEmpty)
+        'sorting_criteria': context.sortingCriteria,
     },
     if (currentFromQueue) 'current_from_queue': true,
     'position_ms': position.inMilliseconds,
@@ -93,6 +95,7 @@ class PlaybackSession {
                 name: ctx['name'] as String? ?? '',
                 uri: ctx['uri'] as String? ?? '',
                 reordered: ctx['reordered'] == true,
+                sortingCriteria: ctx['sorting_criteria'] as String? ?? '',
               )
             : PlaybackContext.none,
         currentFromQueue: json['current_from_queue'] == true,

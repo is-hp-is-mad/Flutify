@@ -647,6 +647,74 @@ void main() {
       expect((retry['options'] as Map)['skip_to'], {'track_uri': uris[900], 'track_index': 0});
     });
 
+    test('play：排过序的歌单，上下文带歌单 URI 和 sorting.criteria，列表每行带 original_index', () async {
+      await h.service.start();
+      h.requests.clear();
+
+      await h.service.play(
+        'dev-1',
+        contextUri: 'spotify:playlist:p1',
+        trackUris: const ['spotify:track:c', 'spotify:track:a', 'spotify:track:b'],
+        sortingCriteria: 'title,original_index',
+        originalIndexes: const [2, 0, null],
+        trackUri: 'spotify:track:a',
+        trackIndex: 1,
+      );
+
+      final command = jsonDecode(h.requests.single.body)['command'] as Map<String, dynamic>;
+      expect(command['context'], {
+        'uri': 'spotify:playlist:p1',
+        'url': 'context://spotify:playlist:p1',
+        'metadata': {'sorting.criteria': 'title,original_index'},
+        'pages': [
+          {
+            'tracks': [
+              {
+                'uri': 'spotify:track:c',
+                'metadata': {'original_index': '2'},
+              },
+              {
+                'uri': 'spotify:track:a',
+                'metadata': {'original_index': '0'},
+              },
+              {'uri': 'spotify:track:b'},
+            ],
+          },
+        ],
+      });
+      expect((command['options'] as Map)['skip_to'], {'track_uri': 'spotify:track:a', 'track_index': 1});
+    });
+
+    test('play：排过序的长歌单被嫌太大（413）→ 退回的那段不带歌单 URI，免得播完按原顺序续播', () async {
+      await h.service.start();
+      h.requests.clear();
+      final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
+      var calls = 0;
+      h.command = (request) async => http.Response('', calls++ == 0 ? 413 : 200);
+
+      await h.service.play(
+        'dev-1',
+        contextUri: 'spotify:playlist:p1',
+        trackUris: uris,
+        sortingCriteria: 'title,original_index',
+        originalIndexes: [for (var i = 0; i < 1200; i++) 1199 - i],
+        trackUri: uris[900],
+        trackIndex: 900,
+      );
+
+      expect(h.requests, hasLength(2));
+      final first = jsonDecode(h.requests.first.body)['command'] as Map<String, dynamic>;
+      expect((first['context'] as Map)['uri'], 'spotify:playlist:p1');
+      final retry = jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
+      final context = retry['context'] as Map;
+      expect(context['uri'], '');
+      expect(context['url'], '');
+      expect(context['metadata'], isEmpty);
+      final tracks = (context['pages'] as List).single['tracks'] as List;
+      expect(tracks, hasLength(300));
+      expect(tracks.first, {'uri': uris[900]});
+    });
+
     test('play：短列表或非请求过大的错误不重发', () async {
       await h.service.start();
       h.requests.clear();

@@ -251,6 +251,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       isLikedSongs: isLikedSongs,
       sort: sort,
       radioSeed: widget.radioSeed,
+      tracks: tracks,
     );
     // 歌单还在刷新时（先显示的是本机缓存的旧快照，或只拉到了前几批）不按手头的列表播：
     // 点播放先等刷新结束，再按最新的完整歌单排序后播放（见 _playWhenLoaded）。
@@ -554,21 +555,23 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     required String title,
     required bool isLikedSongs,
     required TrackSort sort,
+    required List<SpotifyTrack> tracks,
     SpotifyTrack? radioSeed,
-  }) =>
-      (isLikedSongs
-              ? PlaybackContext.collection(
-                  title,
-                  uri: LibraryProvider.likedSongsUri,
-                )
-              : radioSeed != null
-              // 歌曲电台：名字是种子曲目
-              ? PlaybackContext.radio(radioSeed.name, uri: playlist.contextUri)
-              : PlaybackContext.playlist(
-                  playlist.name,
-                  uri: playlist.contextUri,
-                ))
-          .withReordered(sort != TrackSort.custom);
+  }) => sort.mark(
+    isLikedSongs
+        ? PlaybackContext.collection(
+            title,
+            uri: LibraryProvider.likedSongsUri,
+          )
+        : radioSeed != null
+        // 歌曲电台：名字是种子曲目
+        ? PlaybackContext.radio(radioSeed.name, uri: playlist.contextUri)
+        : PlaybackContext.playlist(
+            playlist.name,
+            uri: playlist.contextUri,
+          ),
+    tracks,
+  );
 
   /// 歌单还在刷新时点播放（[start] 非空时从这首开始）：先等这次刷新结束，再按最新的完整歌单
   /// 重新排序后播放。手头的列表可能是本机缓存的旧快照或只拉到了前几批，拿它点歌会让播放队列
@@ -610,6 +613,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       isLikedSongs: isLikedSongs,
       sort: sort,
       radioSeed: widget.radioSeed,
+      tracks: tracks,
     );
     final queue = _sortedTracks(tracks, sort);
     if (start == null) {

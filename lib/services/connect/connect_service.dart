@@ -189,14 +189,19 @@ class ConnectService {
   ///
   /// - 有上下文（歌单 / 专辑 / 艺人 / 已点赞的歌曲）时传 [contextUri]，由远程设备自己展开曲目与后续播放；
   /// - 没有可用上下文（搜索结果、单曲、只存在本机的歌单）时传 [trackUris]，以临时列表播放；
+  /// - 用户排过序的歌单两个都传：和官方客户端一样，上下文照常带歌单 URI，排好序的列表放进 `pages`，
+  ///   远程照列表顺序播；[sortingCriteria] 写进 `context.metadata["sorting.criteria"]`，
+  ///   [originalIndexes]（与 [trackUris] 对应）写成每行的 `metadata.original_index`；
   /// - [trackUri] / [trackIndex] 指定从哪一首开始（都不传则从头）。
   ///
-  /// 临时列表整份发送；只有服务端以请求过大（400 / 413）拒收时，才退回从起始曲目起的
-  /// [fallbackTrackWindow] 首再发一次，顺序不变。
+  /// 列表整份发送；只有服务端以请求过大（400 / 413）拒收时，才退回从起始曲目起的
+  /// [fallbackTrackWindow] 首再发一次，顺序不变。这时不再带歌单 URI：一段列表播完后远程会按歌单原顺序续播。
   Future<void> play(
     String deviceId, {
     String contextUri = '',
     List<String> trackUris = const [],
+    String sortingCriteria = '',
+    List<int?> originalIndexes = const [],
     String? trackUri,
     int? trackIndex,
     int? seekToMs,
@@ -210,10 +215,12 @@ class ConnectService {
       trackUris,
       trackIndex,
       trackUri,
-      (uris, index) => _playCommand(
+      (uris, index, window) => _playCommand(
         deviceId,
-        contextUri: contextUri,
+        contextUri: window == null ? contextUri : '',
         trackUris: uris,
+        sortingCriteria: window == null ? sortingCriteria : '',
+        originalIndexes: window == null ? originalIndexes : const [],
         trackUri: trackUri,
         trackIndex: index,
         seekToMs: seekToMs,
@@ -239,23 +246,27 @@ class ConnectService {
   /// 服务端拒收整份临时列表时退回的曲目数。
   static const fallbackTrackWindow = 500;
 
-  /// 先发整份列表；被以请求过大拒收（400 / 413）且列表超过 [fallbackTrackWindow] 时，
-  /// 改发从起始曲目起的一段，起始曲目不变。
+  /// 先发整份列表（[window] 为 null）；被以请求过大拒收（400 / 413）且列表超过 [fallbackTrackWindow] 时，
+  /// 改发从起始曲目起的一段（[window] 是这段在原列表里的起点），起始曲目不变。
   static Future<void> _sendTrackList(
     List<String> trackUris,
     int? trackIndex,
     String? trackUri,
-    Future<void> Function(List<String> uris, int? index) send,
+    Future<void> Function(List<String> uris, int? index, int? window) send,
   ) async {
     try {
-      await send(trackUris, trackIndex);
+      await send(trackUris, trackIndex, null);
     } on ConnectException catch (e) {
       final tooLarge = e.statusCode == 400 || e.statusCode == 413;
       if (!tooLarge || trackUris.length <= fallbackTrackWindow) rethrow;
       final start = (trackIndex ?? max(0, trackUris.indexOf(trackUri ?? '')))
           .clamp(0, trackUris.length - 1);
       final end = (start + fallbackTrackWindow).clamp(0, trackUris.length);
-      await send(trackUris.sublist(start, end), trackIndex == null ? null : 0);
+      await send(
+        trackUris.sublist(start, end),
+        trackIndex == null ? null : 0,
+        start,
+      );
     }
   }
 
@@ -263,6 +274,8 @@ class ConnectService {
     String deviceId, {
     required String contextUri,
     required List<String> trackUris,
+    String sortingCriteria = '',
+    List<int?> originalIndexes = const [],
     required String? trackUri,
     required int? trackIndex,
     required int? seekToMs,
@@ -271,24 +284,28 @@ class ConnectService {
     required bool? repeatingTrack,
     required bool? shufflingContext,
   }) => _command(deviceId, 'play', {
-    'context': contextUri.isNotEmpty
-        ? {
-            'uri': contextUri,
-            'url': 'context://$contextUri',
-            'metadata': <String, Object?>{},
-          }
-        : {
-            'uri': '',
-            'url': '',
-            'metadata': <String, Object?>{},
-            'pages': [
-              {
-                'tracks': [
-                  for (final uri in trackUris) {'uri': uri},
-                ],
-              },
+    'context': {
+      'uri': contextUri,
+      'url': contextUri.isEmpty ? '' : 'context://$contextUri',
+      'metadata': <String, Object?>{
+        if (contextUri.isNotEmpty && sortingCriteria.isNotEmpty)
+          'sorting.criteria': sortingCriteria,
+      },
+      if (contextUri.isEmpty || trackUris.isNotEmpty)
+        'pages': [
+          {
+            'tracks': [
+              for (var i = 0; i < trackUris.length; i++)
+                {
+                  'uri': trackUris[i],
+                  // 官方客户端里是字符串
+                  if (i < originalIndexes.length && originalIndexes[i] != null)
+                    'metadata': {'original_index': '${originalIndexes[i]}'},
+                },
             ],
           },
+        ],
+    },
     'play_origin': <String, Object?>{},
     'options': {
       'license': 'on-demand',

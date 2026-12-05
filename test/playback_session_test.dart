@@ -149,15 +149,17 @@ void main() {
   });
 
   test('排过序的上下文：重启后仍记得「排过序」，交接给 Connect 时不按歌单原顺序展开', () {
-    final sorted = ctx.withReordered(true);
+    final sorted = ctx.withReordered(true, sortingCriteria: 'title,original_index');
     final saved = PlaybackSession(tracks: const [c, a, b], index: 0, current: c, context: sorted);
     final restored = PlaybackSession.fromJson(jsonDecode(jsonEncode(saved.toJson())))!;
     expect(restored.context.uri, sorted.uri);
     expect(restored.context.reordered, isTrue);
+    expect(restored.context.sortingCriteria, 'title,original_index');
 
     // 没排过序的不写这个字段，旧会话文件读回也是 false
     final plain = PlaybackSession(tracks: const [a, b], index: 0, current: a, context: ctx);
     expect((plain.toJson()['context'] as Map).containsKey('reordered'), isFalse);
+    expect((plain.toJson()['context'] as Map).containsKey('sorting_criteria'), isFalse);
     expect(PlaybackSession.fromJson(jsonDecode(jsonEncode(plain.toJson())))!.context.reordered, isFalse);
   });
 
