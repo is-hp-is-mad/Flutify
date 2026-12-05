@@ -1,5 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
+import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
 import 'package:flutify_app/ui/widgets/menu/desktop_menu.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
@@ -16,12 +19,14 @@ void main() {
     required ValueChanged<String?> onResult,
     Alignment alignment = Alignment.topRight,
     bool withSubmenu = false,
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: Scaffold(
           body: SafeArea(
             child: Align(
@@ -92,6 +97,26 @@ void main() {
             .first,
       )
       .opacity;
+
+  ThemeData themed({bool powerSaving = false, bool hyper = false}) => ThemeData(
+    colorScheme: const ColorScheme.light(surface: _surface),
+    extensions: [
+      FlutifyTokens.fallback.copyWith(
+        powerSaving: powerSaving,
+        hyperMaterial: hyper,
+      ),
+    ],
+  );
+
+  Color shellFill(WidgetTester tester) {
+    final box = tester.widget<DecoratedBox>(
+      find.descendant(of: shell, matching: find.byType(DecoratedBox)).first,
+    );
+    return (box.decoration as BoxDecoration).color!;
+  }
+
+  Finder shellBlur() =>
+      find.descendant(of: shell, matching: find.byType(BackdropFilter));
 
   testWidgets('opens as a blob on the button and grows left and down', (
     tester,
@@ -285,4 +310,45 @@ void main() {
     expect(picked, 'delete');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the shell blurs the page and takes its surface colour', (
+    tester,
+  ) async {
+    await pump(tester, onResult: (_) {}, theme: themed());
+    await tester.tap(find.byKey(const ValueKey('more')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BackdropFilter>(shellBlur()).filter,
+      ImageFilter.blur(sigmaX: 9, sigmaY: 9, tileMode: TileMode.mirror),
+    );
+    expect(shellFill(tester), _surface.withValues(alpha: 0.62));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('power saving keeps the colour but drops the blur', (
+    tester,
+  ) async {
+    await pump(tester, onResult: (_) {}, theme: themed(powerSaving: true));
+    await tester.tap(find.byKey(const ValueKey('more')));
+    await tester.pumpAndSettle();
+    expect(shellBlur(), findsNothing);
+    expect(shellFill(tester), _surface.withValues(alpha: 0.94));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the soft-glass shadow stretches while morphing and settles '
+      'exact once the menu is open', (tester) async {
+    await pump(tester, onResult: (_) {}, theme: themed(hyper: true));
+    await tester.tap(find.byKey(const ValueKey('more')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    ViewShadow shadow() => tester.widget<ViewShadow>(find.byType(ViewShadow));
+    expect(shadow().resizing, isTrue);
+    await tester.pumpAndSettle();
+    expect(shadow().resizing, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }
+
+/// 页面表面色（专辑页按封面取色后就是这类深色）。
+const _surface = Color(0xFF2A3D5C);

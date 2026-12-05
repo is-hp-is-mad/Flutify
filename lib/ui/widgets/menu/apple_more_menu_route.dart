@@ -5,10 +5,14 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
+import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 
+import '../../../core/debug_toggles.dart';
+import '../../../core/perf_flags.dart';
 import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/frame_stats.dart';
 import '../freeze_when_covered.dart';
+import '../../shell/desktop/desktop_window.dart';
 
 /// 「⋯」更多菜单：Apple Music 上下文菜单式的「源按钮 → 玻璃团块 → 菜单」形变
 /// （分析与依据见 docs/apple-music-player-and-more-motion-analysis-and-plan.md §4、§7.5–7.7）。
@@ -496,7 +500,6 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     );
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final fill = dark ? const Color(0xC72C2C2E) : const Color(0xCCF7F7F8);
     // 内容从靠近 ⋯ 的那一角长出来
     final alignment = Alignment(
       anchor.center.dx >= menu.center.dx ? 1 : -1,
@@ -570,17 +573,14 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         ),
     ];
 
-    Widget surface = ClipRRect(
+    Widget surface = KeyedSubtree(
       key: const ValueKey('apple-more-menu-shell'),
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-        child: ColoredBox(
-          color: fill,
-          child: IgnorePointer(
-            ignoring: !interactive,
-            child: Stack(clipBehavior: Clip.hardEdge, children: layers),
-          ),
+      child: _glass(
+        context,
+        BorderRadius.circular(radius),
+        IgnorePointer(
+          ignoring: !interactive,
+          child: Stack(clipBehavior: Clip.hardEdge, children: layers),
         ),
       ),
     );
@@ -588,6 +588,36 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       surface = Opacity(opacity: look.blob.clamp(0.0, 1.0), child: surface);
     }
     final shadow = (math.min(look.w, look.h) * look.blob).clamp(0.0, 1.0);
+    final themed = Theme(
+      data: Theme.of(context).copyWith(
+        dividerTheme: DividerThemeData(
+          color: scheme.onSurface.withValues(alpha: 0.12),
+        ),
+      ),
+      child: surface,
+    );
+    // 柔光玻璃与底栏一样用镂空的系统阴影：BoxShadow 是整块模糊圆角矩形，
+    // 会透过半透明玻璃显出来（还会在玻璃里看到一道斜向接缝）
+    if (context.tokens.hyperMaterial) {
+      return Stack(
+        children: [
+          Positioned.fromRect(
+            rect: shell,
+            child: ViewShadow(
+              radius: radius,
+              hollow: true,
+              opacity: shadow,
+              // 形变时外壳每帧变大小和圆角：拉伸上一张阴影图，停下来再画一次准确的，
+              // 不然 Impeller 上每帧都要离屏渲染一次阴影
+              resizing:
+                  widget.route.animation!.status != AnimationStatus.completed ||
+                  _levelT.isAnimating,
+              child: themed,
+            ),
+          ),
+        ],
+      );
+    }
     return Stack(
       children: [
         Positioned.fromRect(
@@ -606,19 +636,57 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
                   ),
               ],
             ),
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                dividerTheme: DividerThemeData(
-                  color: scheme.onSurface.withValues(alpha: 0.12),
-                ),
-              ),
-              child: surface,
-            ),
+            child: themed,
           ),
         ),
       ],
     );
   }
+
+  /// 外壳：重模糊下方画面，再铺一层半透明的页面表面色（参考 Apple Music 的上下文菜单）。
+  /// 不另套深浅色材质：专辑页 / 艺人页的表面色已经随封面和深浅模式变化，
+  /// 菜单直接染成它，就和页面、底栏是同一种颜色。省电模式、关闭背景模糊与全屏切换期间不模糊。
+  /// 阴影由 [_frame] 随形变淡入，这里不再加。
+  Widget _glass(BuildContext context, BorderRadius radius, Widget child) {
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
+    return ClipRRect(
+      borderRadius: radius,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: DesktopWindow.fullscreenTransition,
+        builder: (context, transitioning, _) {
+          final blur =
+              !transitioning &&
+              !tokens.powerSaving &&
+              !PerfFlags.noBackdrop &&
+              !DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
+          final fill = DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: blur ? 0.62 : 0.94),
+              borderRadius: radius,
+              border: Border.all(
+                color: scheme.onSurface.withValues(alpha: 0.10),
+                width: 0.5,
+              ),
+            ),
+            child: child,
+          );
+          if (!blur) return fill;
+          return BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: _blurSigma,
+              sigmaY: _blurSigma,
+              tileMode: TileMode.mirror,
+            ),
+            child: fill,
+          );
+        },
+      ),
+    );
+  }
+
+  /// 比底栏玻璃（柔光玻璃 thin glass ≈ 2.3）重，24 会糊到只剩色块，按真机效果定为 9。
+  static const double _blurSigma = 9;
 
   Widget _content(
     BuildContext context,
