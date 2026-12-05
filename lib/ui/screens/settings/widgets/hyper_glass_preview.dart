@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 import 'package:hyper_glass/hyper_ui.dart'
@@ -54,7 +53,9 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = context.tokens.powerSaving || context.reduceMotion;
+    // 设置页被别的页面或弹窗盖住时光斑停在原处，玻璃也就不用再截图
+    final covered = !(ModalRoute.isCurrentOf(context) ?? true);
+    final still = context.tokens.powerSaving || context.reduceMotion || covered;
     if (still) {
       _drift.stop();
     } else if (!_drift.isAnimating) {
@@ -137,12 +138,11 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
                   maxHeight: size.height + 2 * HyperGlassPreview.bleed,
                   child: HyperGlassScene(
                   animate: _drift.isAnimating || _menu.active || _pressed,
-                  // 光斑是柔边渐变，半分辨率截取看不出差别；Android 上折射链在截图分辨率上跑，
-                  // 全分辨率每帧要写约 1200 万像素。漂移很慢，Android 与播放页一样约 24 次 / 秒重截。
+                  // 光斑是柔边渐变，半分辨率截取看不出差别；折射链在截图分辨率上跑，
+                  // 全分辨率每帧要写约 1200 万像素。漂移很慢，各平台都与播放页一样约 24 次 / 秒重截：
+                  // 桌面原来跟着显示器每帧重截（144 Hz 屏上每秒六百多兆像素），Windows 上一样卡。
                   captureScale: 0.5,
-                  minCaptureInterval: defaultTargetPlatform == TargetPlatform.android
-                      ? const Duration(milliseconds: 42)
-                      : Duration.zero,
+                  minCaptureInterval: const Duration(milliseconds: 42),
                   background: background,
                   child: Padding(
                   padding: const EdgeInsets.all(HyperGlassPreview.bleed),

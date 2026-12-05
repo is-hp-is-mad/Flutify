@@ -58,8 +58,8 @@ class HyperGlassScene extends StatefulWidget {
   /// Backdrop capture resolution relative to physical pixels for glass surfaces (Flutify).
   ///
   /// For a background without fine detail (e.g. an already heavily blurred one) a fraction such as 0.25
-  /// captures 1/16 of the pixels per frame for the same look. Only filters drawn on the Skia fused glass
-  /// path can honour it; anything else captures at full resolution.
+  /// captures 1/16 of the pixels per frame for the same look. Refracting glass captures at no less than half
+  /// resolution, on Skia and Impeller alike; a scene of frosted surfaces only may go lower.
   final double captureScale;
 
   /// Shortest time between two backdrop captures while [animate] (Flutify).
@@ -166,7 +166,12 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
     if (shown) {
       _scheduleSnapshot();
     } else {
+      // Nor does it keep capturing: the interval timer (see [HyperGlassScene.minCaptureInterval]) is not a ticker, and
+      // a page covered by another route went on capturing a background nobody saw (Flutify).
+      _throttle?.cancel();
+      _throttle = null;
       _clearRefract();
+      _releaseFirstFrame();
     }
   }
 
@@ -218,7 +223,7 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
   void _scheduleSnapshot() {
     if (widget.paused && _frozen) return;
     _dirty = true;
-    if (_pending) return;
+    if (_pending || !_shown) return; // shown again, the scene captures at once (see [didChangeDependencies])
     if (_throttle != null) {
       if (!widget.paused) return;
       _throttle!.cancel(); // pausing captures the whole background at once
@@ -252,20 +257,16 @@ class _HyperGlassSceneState extends State<HyperGlassScene> with SingleTickerProv
 
   double get _captureScale {
     if (_frostedOnly) return math.min(_blendCaptureScale, widget.captureScale);
-    final r = _renderer;
-    if (r == null) return 1;
+    if (_renderer == null) return 1;
     // Impeller (Flutify): the refract chain runs at the capture's resolution (see [refractFor]), so a scene that asks
     // for a lower one gets it here too. At full resolution every capture was five or more screen-sized passes per
     // filter, 120 times a second, which no phone GPU keeps up with.
     // Refracting glass reads its capture nearly unblurred along the rim; below half resolution each texel covers
     // four or more screen pixels there and the rim of a small chip turns blocky and noisy (Flutify).
-    final scale = math.max(widget.captureScale, _minGlassCaptureScale);
-    if (ui.ImageFilter.isShaderFilterSupported) return scale;
-    final fused = _surfaces.every((g) {
-      final m = g.material;
-      return m is! GlassFilter || r.canFuse(m);
-    });
-    return fused ? scale : 1;
+    // Skia reads the same scaled refract texture through the same shader (see [refractFor], [_glassShader]), so a
+    // filter that cannot be fused no longer forces a full-resolution capture there either: on Windows the settings
+    // preview's default filter captured at full size and rebuilt its refract chain at that size every frame.
+    return math.max(widget.captureScale, _minGlassCaptureScale);
   }
 
   static const _minGlassCaptureScale = 0.5;
