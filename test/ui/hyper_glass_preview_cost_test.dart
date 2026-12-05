@@ -61,7 +61,8 @@ void main() {
     await _second(tester);
     final (captures, mpx) = await _second(tester);
     debugPrint('[cost] 预览卡 1 秒：$captures 次截图，${mpx.toStringAsFixed(1)} Mpx');
-    expect(captures, inInclusiveRange(20, 26));
+    // 上限才是要守的：原来跟着 144 Hz 每帧截。截图有回压，慢机器（CI 的软件渲染）会少截几次，下限只确认还在动
+    expect(captures, inInclusiveRange(12, 26));
     // 原来 144 次截图、约 643 Mpx
     expect(mpx, lessThan(80));
     await tester.pumpWidget(const SizedBox());
