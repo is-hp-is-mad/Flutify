@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
 import 'package:flutify_app/ui/widgets/menu/desktop_menu.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
@@ -97,9 +98,14 @@ void main() {
       )
       .opacity;
 
-  ThemeData themed({bool powerSaving = false}) => ThemeData(
+  ThemeData themed({bool powerSaving = false, bool hyper = false}) => ThemeData(
     colorScheme: const ColorScheme.light(surface: _surface),
-    extensions: [FlutifyTokens.fallback.copyWith(powerSaving: powerSaving)],
+    extensions: [
+      FlutifyTokens.fallback.copyWith(
+        powerSaving: powerSaving,
+        hyperMaterial: hyper,
+      ),
+    ],
   );
 
   Color shellFill(WidgetTester tester) {
@@ -327,6 +333,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(shellBlur(), findsNothing);
     expect(shellFill(tester), _surface.withValues(alpha: 0.94));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the soft-glass shadow stretches while morphing and settles '
+      'exact once the menu is open', (tester) async {
+    await pump(tester, onResult: (_) {}, theme: themed(hyper: true));
+    await tester.tap(find.byKey(const ValueKey('more')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    ViewShadow shadow() => tester.widget<ViewShadow>(find.byType(ViewShadow));
+    expect(shadow().resizing, isTrue);
+    await tester.pumpAndSettle();
+    expect(shadow().resizing, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
 import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 
+import '../../../core/debug_toggles.dart';
+import '../../../core/perf_flags.dart';
 import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/frame_stats.dart';
 import '../freeze_when_covered.dart';
@@ -605,6 +607,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
               radius: radius,
               hollow: true,
               opacity: shadow,
+              // 形变时外壳每帧变大小和圆角：拉伸上一张阴影图，停下来再画一次准确的，
+              // 不然 Impeller 上每帧都要离屏渲染一次阴影
+              resizing:
+                  widget.route.animation!.status != AnimationStatus.completed ||
+                  _levelT.isAnimating,
               child: themed,
             ),
           ),
@@ -638,7 +645,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
 
   /// 外壳：重模糊下方画面，再铺一层半透明的页面表面色（参考 Apple Music 的上下文菜单）。
   /// 不另套深浅色材质：专辑页 / 艺人页的表面色已经随封面和深浅模式变化，
-  /// 菜单直接染成它，就和页面、底栏是同一种颜色。省电模式与全屏切换期间不模糊。
+  /// 菜单直接染成它，就和页面、底栏是同一种颜色。省电模式、关闭背景模糊与全屏切换期间不模糊。
   /// 阴影由 [_frame] 随形变淡入，这里不再加。
   Widget _glass(BuildContext context, BorderRadius radius, Widget child) {
     final scheme = Theme.of(context).colorScheme;
@@ -648,7 +655,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       child: ValueListenableBuilder<bool>(
         valueListenable: DesktopWindow.fullscreenTransition,
         builder: (context, transitioning, _) {
-          final blur = !transitioning && !tokens.powerSaving;
+          final blur =
+              !transitioning &&
+              !tokens.powerSaving &&
+              !PerfFlags.noBackdrop &&
+              !DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
           final fill = DecoratedBox(
             decoration: BoxDecoration(
               color: scheme.surface.withValues(alpha: blur ? 0.62 : 0.94),
