@@ -1,3 +1,5 @@
+import 'track.dart';
+
 /// 播放来源的类型，决定全屏播放器顶部的说明文案（见 l10n/model_labels.dart）。
 enum PlaybackContextKind {
   playlist,
@@ -42,17 +44,46 @@ class PlaybackContext {
   /// 只影响点歌方式，不算换了来源，所以不参与 [operator ==]。
   final bool reordered;
 
+  /// 排过序时这个排序在官方客户端里的写法（Connect `play` 的 `context.metadata["sorting.criteria"]`，
+  /// 如 `title,original_index`）；对不上官方写法的排序（含拖拽 / 自定义顺序）为空，远程按发过去的列表顺序播。
+  /// 与 [reordered] 一样不参与 [operator ==]。
+  final String sortingCriteria;
+
+  /// 排序前的列表（歌单自己的顺序，与排过序的队列是同一批曲目对象），用来给 Connect 点歌的每一行标
+  /// `original_index`。只在内存里，不持久化；没有时不标。
+  final List<SpotifyTrack>? originalOrder;
+
   const PlaybackContext({
     required this.kind,
     this.name = '',
     this.uri = '',
     this.reordered = false,
+    this.sortingCriteria = '',
+    this.originalOrder,
   });
 
-  /// 复制一份并设置 [reordered]。
-  PlaybackContext withReordered(bool reordered) => reordered == this.reordered
-      ? this
-      : PlaybackContext(kind: kind, name: name, uri: uri, reordered: reordered);
+  /// 复制一份并设置 [reordered]；排过序时可一并带上 [sortingCriteria] 与排序前的 [originalOrder]。
+  PlaybackContext withReordered(
+    bool reordered, {
+    String sortingCriteria = '',
+    List<SpotifyTrack>? originalOrder,
+  }) {
+    final criteria = reordered ? sortingCriteria : '';
+    final original = reordered ? originalOrder : null;
+    if (reordered == this.reordered &&
+        criteria == this.sortingCriteria &&
+        identical(original, this.originalOrder)) {
+      return this;
+    }
+    return PlaybackContext(
+      kind: kind,
+      name: name,
+      uri: uri,
+      reordered: reordered,
+      sortingCriteria: criteria,
+      originalOrder: original,
+    );
+  }
 
   /// 持久化 / 日志用的类型名。
   String get type => kind.name;
@@ -63,12 +94,16 @@ class PlaybackContext {
     String name = '',
     String uri = '',
     bool reordered = false,
+    String sortingCriteria = '',
   }) {
     final kind = PlaybackContextKind.values
         .where((k) => k.name == type)
         .firstOrNull;
     if (kind == null) {
-      return PlaybackContext.fromUri(uri, name: name).withReordered(reordered);
+      return PlaybackContext.fromUri(
+        uri,
+        name: name,
+      ).withReordered(reordered, sortingCriteria: sortingCriteria);
     }
     // 旧版本把播客存成 collection（还原后显示「正在播放音乐库」）：按 URI 认回播客
     if (kind == PlaybackContextKind.collection &&
@@ -78,6 +113,7 @@ class PlaybackContext {
         name: name,
         uri: uri,
         reordered: reordered,
+        sortingCriteria: reordered ? sortingCriteria : '',
       );
     }
     return PlaybackContext(
@@ -85,6 +121,7 @@ class PlaybackContext {
       name: name,
       uri: uri,
       reordered: reordered,
+      sortingCriteria: reordered ? sortingCriteria : '',
     );
   }
 
@@ -175,46 +212,68 @@ class PlaybackContext {
 
   const PlaybackContext.playlist(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.playlist,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.album(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.album,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.artist(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.artist,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.search(this.name)
     : kind = PlaybackContextKind.search,
       uri = 'spotify:search',
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.collection(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.collection,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.podcast(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.podcast,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.track(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.track,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
 
   /// 歌曲电台：[name] 是种子曲目名，[uri] 是电台歌单。
   const PlaybackContext.radio(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.radio,
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
 
   /// 自动续播：[uri] 是实际播放的电台歌单。
   const PlaybackContext.autoplay({this.uri = ''})
     : kind = PlaybackContextKind.autoplay,
       name = '',
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.feed()
     : kind = PlaybackContextKind.feed,
       name = '',
       uri = '',
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
   const PlaybackContext.device(this.name)
     : kind = PlaybackContextKind.device,
       uri = '',
-      reordered = false;
+      reordered = false,
+      sortingCriteria = '',
+      originalOrder = null;
 
   bool get isNone => kind == PlaybackContextKind.none;
 
@@ -232,7 +291,14 @@ class PlaybackContext {
 
   PlaybackContext withName(String name) => name == this.name
       ? this
-      : PlaybackContext(kind: kind, name: name, uri: uri, reordered: reordered);
+      : PlaybackContext(
+          kind: kind,
+          name: name,
+          uri: uri,
+          reordered: reordered,
+          sortingCriteria: sortingCriteria,
+          originalOrder: originalOrder,
+        );
 
   @override
   bool operator ==(Object other) =>

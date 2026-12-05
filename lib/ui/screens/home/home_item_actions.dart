@@ -148,7 +148,7 @@ class HomeItemActions {
           ).availableFor(tracks);
     await playback.playContext(
       sort.apply(tracks),
-      playContext.withReordered(sort != TrackSort.custom),
+      sort.mark(playContext, tracks),
     );
   }
 

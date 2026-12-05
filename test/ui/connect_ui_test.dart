@@ -103,6 +103,8 @@ class FakeConnectService implements ConnectService {
     String deviceId, {
     String contextUri = '',
     List<String> trackUris = const [],
+    String sortingCriteria = '',
+    List<int?> originalIndexes = const [],
     String? trackUri,
     int? trackIndex,
     int? seekToMs,

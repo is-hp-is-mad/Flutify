@@ -1,6 +1,7 @@
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/services/connect/connect_play_request.dart';
+import 'package:flutify_app/ui/widgets/track_table/track_sort.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SpotifyTrack _t(String id, {String? uri}) => SpotifyTrack(id: id, name: id, uri: uri ?? 'spotify:track:$id');
@@ -22,7 +23,7 @@ void main() {
     }
   });
 
-  test('用户排过序的歌单（不随机）：带上整个列表而不是上下文 URI', () {
+  test('用户排过序的歌单（不随机）：和官方一样，歌单 URI 和排好序的整个列表一起带上', () {
     final ctx = const PlaybackContext.playlist(
       'x',
       uri: 'spotify:playlist:p1',
@@ -33,7 +34,7 @@ void main() {
       tracks: tracks,
       username: 'me',
     )!;
-    expect(whole.contextUri, isEmpty);
+    expect(whole.contextUri, 'spotify:playlist:p1');
     expect(whole.trackUris, [
       'spotify:track:a',
       'spotify:track:b',
@@ -41,6 +42,9 @@ void main() {
     ]);
     expect(whole.trackUri, isNull);
     expect(whole.trackIndex, isNull);
+    // 没有排序前的顺序、也没有官方写法：两样都不带
+    expect(whole.sortingCriteria, isEmpty);
+    expect(whole.originalIndexes, isEmpty);
 
     final fromStart = ConnectPlayRequest.from(
       context: ctx,
@@ -48,6 +52,7 @@ void main() {
       start: tracks[1],
       username: 'me',
     )!;
+    expect(fromStart.contextUri, 'spotify:playlist:p1');
     expect(fromStart.trackUris, [
       'spotify:track:a',
       'spotify:track:b',
@@ -57,11 +62,74 @@ void main() {
     expect(fromStart.trackIndex, 1);
   });
 
+  test('按标题排序：带 sorting.criteria，每行的 original_index 是它在歌单原顺序里的位置', () {
+    final original = [_t('c'), _t('a'), _t('b')];
+    const base = PlaybackContext.playlist('x', uri: 'spotify:playlist:p1');
+    for (final (sort, criteria) in [
+      (const TrackSort(TrackSortKey.title), 'title,original_index'),
+      (const TrackSort(TrackSortKey.title, descending: true), 'title DESC,original_index'),
+    ]) {
+      final sorted = sort.apply(original);
+      final r = ConnectPlayRequest.from(
+        context: sort.mark(base, original),
+        tracks: sorted,
+        start: sorted[1],
+        username: 'me',
+      )!;
+      expect(r.contextUri, 'spotify:playlist:p1');
+      expect(r.sortingCriteria, criteria);
+      expect(r.trackUris, [for (final t in sorted) t.uri]);
+      expect(r.originalIndexes, [for (final t in sorted) original.indexOf(t)]);
+      expect(r.trackIndex, 1);
+    }
+  });
+
+  test('按艺人 / 专辑 / 添加日期 / 时长排序：对不上官方写法，不带 criteria，但仍带 original_index', () {
+    final original = [_t('c'), _t('a'), _t('b')];
+    const base = PlaybackContext.playlist('x', uri: 'spotify:playlist:p1');
+    for (final key in [TrackSortKey.artist, TrackSortKey.album, TrackSortKey.addedAt, TrackSortKey.duration]) {
+      final sort = TrackSort(key, descending: true);
+      final r = ConnectPlayRequest.from(
+        context: sort.mark(base, original),
+        tracks: sort.apply(original),
+        username: 'me',
+      )!;
+      expect(r.contextUri, 'spotify:playlist:p1', reason: key.name);
+      expect(r.sortingCriteria, isEmpty, reason: key.name);
+      expect(r.originalIndexes, hasLength(3), reason: key.name);
+    }
+  });
+
+  test('自定义顺序（拖动）：不算排序，交给远程展开上下文，不带 criteria', () {
+    const base = PlaybackContext.playlist('x', uri: 'spotify:playlist:p1');
+    final ctx = TrackSort.custom.mark(base, tracks);
+    expect(ctx.reordered, isFalse);
+    expect(ctx.sortingCriteria, isEmpty);
+    final r = ConnectPlayRequest.from(context: ctx, tracks: tracks, start: tracks[2], username: 'me')!;
+    expect(r.contextUri, 'spotify:playlist:p1');
+    expect(r.trackUris, isEmpty);
+    expect(r.sortingCriteria, isEmpty);
+  });
+
+  test('起始曲目不在列表里时补在最前面，它没有 original_index', () {
+    final original = [_t('b'), _t('a')];
+    const sort = TrackSort(TrackSortKey.title);
+    final r = ConnectPlayRequest.from(
+      context: sort.mark(const PlaybackContext.playlist('x', uri: 'spotify:playlist:p1'), original),
+      tracks: sort.apply(original),
+      start: _t('z'),
+      username: 'me',
+    )!;
+    expect(r.trackUris, ['spotify:track:z', 'spotify:track:a', 'spotify:track:b']);
+    expect(r.originalIndexes, [null, 1, 0]);
+    expect(r.trackIndex, 0);
+  });
+
   test('用户排过序但随机播放：顺序无所谓，仍交给远程展开上下文', () {
     final ctx = const PlaybackContext.playlist(
       'x',
       uri: 'spotify:playlist:p1',
-    ).withReordered(true);
+    ).withReordered(true, sortingCriteria: 'title,original_index');
     final r = ConnectPlayRequest.from(
       context: ctx,
       tracks: tracks,
@@ -70,9 +138,10 @@ void main() {
     )!;
     expect(r.contextUri, 'spotify:playlist:p1');
     expect(r.trackUris, isEmpty);
+    expect(r.sortingCriteria, isEmpty);
   });
 
-  test('用户排过序的已点赞歌曲：不走 collection 上下文，带临时列表', () {
+  test('用户排过序的已点赞歌曲：collection 上下文加排好序的列表；没有用户名时只带列表', () {
     final ctx = const PlaybackContext.collection(
       'Liked',
       uri: 'spotify:collection:tracks',
@@ -82,8 +151,12 @@ void main() {
       tracks: tracks,
       username: 'me',
     )!;
-    expect(r.contextUri, isEmpty);
+    expect(r.contextUri, 'spotify:user:me:collection');
     expect(r.trackUris, hasLength(3));
+
+    final noUser = ConnectPlayRequest.from(context: ctx, tracks: tracks, username: '')!;
+    expect(noUser.contextUri, isEmpty);
+    expect(noUser.trackUris, hasLength(3));
   });
 
   test('从头播放整个上下文：不带 skip_to', () {

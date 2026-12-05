@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 
 /// 曲目列表的排序字段；[custom] 为歌单原始顺序。
@@ -25,7 +26,11 @@ class TrackSort {
   static TrackSort initial(TrackSortKey key) => TrackSort(key, descending: key == TrackSortKey.addedAt);
 
   /// 持久化形式：字段名，降序再加 `:desc`（如 `addedAt:desc`）；自定义顺序不存，返回 null。
-  String? encode() => key == TrackSortKey.custom ? null : descending ? '${key.name}:desc' : key.name;
+  String? encode() => key == TrackSortKey.custom
+      ? null
+      : descending
+      ? '${key.name}:desc'
+      : key.name;
 
   /// [encode] 的逆过程；null、未知字段等坏数据一律回到自定义顺序。
   static TrackSort decode(String? raw) {
@@ -41,6 +46,20 @@ class TrackSort {
     if (descending == initial(tapped).descending) return TrackSort(key, descending: !descending);
     return custom;
   }
+
+  /// 这个排序在官方客户端里的写法（Connect 点歌带给远程的 `sorting.criteria`）。
+  ///
+  /// 只写和本机排出来的顺序完全一致的：按标题（相同标题保持原顺序，正是官方的 `title,original_index`）。
+  /// 官方按艺人 / 专辑排还会再按专辑、碟号、曲号细分，本机没有这些字段，顺序对不上；添加日期、时长没有抓到过官方写法。
+  /// 这些都返回空串，远程照发过去的列表顺序播。
+  String get spotifySortingCriteria => switch (key) {
+    TrackSortKey.title => descending ? 'title DESC,original_index' : 'title,original_index',
+    _ => '',
+  };
+
+  /// 给按本排序播放的上下文打标记：[original] 是排序前的列表（歌单自己的顺序）。
+  PlaybackContext mark(PlaybackContext context, List<SpotifyTrack> original) =>
+      context.withReordered(this != custom, sortingCriteria: spotifySortingCriteria, originalOrder: original);
 
   /// 在 [tracks] 上实际生效的排序：按「添加日期」排但曲目都没有加入时间（自动生成的歌单 / 还没拉到）时退回自定义顺序。
   TrackSort availableFor(List<SpotifyTrack> tracks) =>
