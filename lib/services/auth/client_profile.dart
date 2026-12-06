@@ -44,8 +44,11 @@ enum SpotifyClientProfile {
   };
 
   /// Web 播放器 client-token 请求里的 js_sdk_data（对齐 web-player 前端：未定义的字段不发送）。
-  Map<String, String> jsSdkData(String deviceId) {
-    final platform = SpotifyAuthConstants.jsSdkPlatform;
+  /// [operatingSystem] 为空时按本机平台；Connect 播放端传入它对外声明的平台。
+  Map<String, String> jsSdkData(String deviceId, {String? operatingSystem}) {
+    final platform = operatingSystem == null
+        ? SpotifyAuthConstants.jsSdkPlatform
+        : SpotifyAuthConstants.jsSdkPlatformFor(operatingSystem);
     return {
       'device_brand': 'unknown',
       'device_model': 'unknown',

@@ -21,11 +21,16 @@ import '../../rust_backend_bridge.dart';
 class TrackPlaybackApi {
   static const String webClientId = 'd8a5ed958d274c2e8ee717e6a4b0971d';
   static const String webClientVersion = '1.3.5.31.ga27a71fef885';
-  static String get userAgent => SpotifyAuthConstants.webUserAgent;
+  /// 播放端 dealer 连接与注册接口用的 UA：按播放端对外声明的平台（见 [SpotifyAuthConstants.connectReceiverOs]）。
+  static String get userAgent =>
+      SpotifyAuthConstants.webUserAgentForPlatform(SpotifyAuthConstants.connectReceiverOs);
 
   final http.Client _client;
   final Future<String> Function() _webToken;
   final String deviceId;
+
+  /// 对外声明的平台（`windows` / `macos` / `linux`），决定 UA、client-token 与注册里的设备类型。
+  final String operatingSystem;
   final String _spclientHost;
   final String? Function()? _spclientHostProvider;
   final DateTime Function() _now;
@@ -42,10 +47,12 @@ class TrackPlaybackApi {
     required http.Client client,
     required Future<String> Function() webToken,
     required this.deviceId,
+    String? operatingSystem,
     String spclientHost = 'gae2-spclient.spotify.com',
     String? Function()? spclientHostProvider,
     DateTime Function()? now,
-  }) : _client = client,
+  }) : operatingSystem = operatingSystem ?? SpotifyAuthConstants.connectReceiverOs,
+       _client = client,
        _webToken = webToken,
        _spclientHost = spclientHost,
        _spclientHostProvider = spclientHostProvider,
@@ -62,7 +69,7 @@ class TrackPlaybackApi {
     'Authorization':
         'Bearer ${await _webToken().timeout(const Duration(seconds: 10))}',
     'client-token': await _ensureClientToken(),
-    'User-Agent': userAgent,
+    'User-Agent': SpotifyAuthConstants.webUserAgentForPlatform(operatingSystem),
     'Origin': 'https://open.spotify.com',
     'Referer': 'https://open.spotify.com/',
     'app-platform': 'WebPlayer',
@@ -94,13 +101,13 @@ class TrackPlaybackApi {
           headers: {
             'content-type': 'application/json',
             'accept': 'application/json',
-            'User-Agent': userAgent,
+            'User-Agent': SpotifyAuthConstants.webUserAgentForPlatform(operatingSystem),
           },
           body: jsonEncode({
             'client_data': {
               'client_version': webClientVersion,
               'client_id': webClientId,
-              'js_sdk_data': SpotifyClientProfile.web.jsSdkData(deviceId),
+              'js_sdk_data': SpotifyClientProfile.web.jsSdkData(deviceId, operatingSystem: operatingSystem),
             },
           }),
         )
@@ -195,11 +202,11 @@ class TrackPlaybackApi {
           ],
         },
         'device_id': deviceId,
-        'device_type': SpotifyAuthConstants.jsSdkPlatform.deviceType,
+        'device_type': SpotifyAuthConstants.jsSdkPlatformFor(operatingSystem).deviceType,
         'metadata': {},
         'model': 'web_player',
         'name': name,
-        'platform_identifier': SpotifyAuthConstants.webPlatformIdentifier,
+        'platform_identifier': SpotifyAuthConstants.webPlatformIdentifierFor(operatingSystem),
         'is_group': false,
       },
       'outro_endcontent_snooping': false,
