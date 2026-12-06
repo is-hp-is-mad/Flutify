@@ -60,6 +60,18 @@ class SpotifyAuthConstants {
     _ => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
   };
 
+  /// Connect 播放端（track-playback 注册）对外声明的平台。
+  ///
+  /// Spotify 不支持手机浏览器里的网页播放器出声，以手机网页播放器身份（`smartphone` /
+  /// `…;mobile`）注册的播放端不会出现在其他设备的设备列表里；所以安卓上的播放端
+  /// 统一以桌面网页播放器身份注册（UA、client-token、注册请求三处一致），其他平台照旧按本机。
+  static String get connectReceiverOs => connectReceiverOsFor(_currentOs);
+
+  static String connectReceiverOsFor(String operatingSystem) => switch (operatingSystem) {
+    'macos' || 'linux' || 'windows' => operatingSystem,
+    _ => 'windows',
+  };
+
   /// Web 播放器 `client-token` 请求中的平台字段，与当前 OS 及 UA 保持一致。
   static ({String os, String osVersion, String deviceType}) get jsSdkPlatform =>
       jsSdkPlatformFor(_currentOs);

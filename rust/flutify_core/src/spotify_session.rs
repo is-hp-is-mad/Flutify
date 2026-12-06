@@ -43,6 +43,16 @@ pub fn web_user_agent() -> &'static str {
     }
 }
 
+/// Connect 播放端（track-playback）用的 UA：安卓以桌面网页播放器身份注册（手机网页播放器
+/// 不会出现在其他设备的设备列表里），与 Dart `SpotifyAuthConstants.connectReceiverOs` 对齐。
+pub fn connect_receiver_user_agent() -> &'static str {
+    if cfg!(target_os = "android") {
+        WINDOWS_WEB_USER_AGENT
+    } else {
+        web_user_agent()
+    }
+}
+
 /// 精简非 Chrome UA（用于 `open.spotify.com` 播客 SSR 页面内嵌 `initialState`），按当前平台匹配 OS。
 pub fn podcast_user_agent() -> &'static str {
     if cfg!(target_os = "android") {
@@ -791,6 +801,16 @@ mod tests {
             assert!(ua.contains("Windows NT 10.0"));
             assert_eq!(os, "windows");
             assert_eq!(device_type, "computer");
+        }
+    }
+
+    #[test]
+    fn connect_receiver_user_agent_is_desktop() {
+        let ua = connect_receiver_user_agent();
+        assert!(!ua.contains("Mobile"));
+        assert!(!ua.contains("Android"));
+        if !cfg!(target_os = "android") {
+            assert_eq!(ua, web_user_agent());
         }
     }
 }
