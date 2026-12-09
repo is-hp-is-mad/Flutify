@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
@@ -114,12 +113,20 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
     );
   }
 
+  /// 重新拉起受管理的 Chrome 登录窗口，失败照常显示原因。
+  ///
+  /// 不改用系统默认浏览器打开：那里登录后 App 读不到 `sp_dc`，已登录的浏览器还会
+  /// 直接跳到 open.spotify.com，看起来像没打开登录页（issue #111）。
   Future<void> _reopen() async {
-    try {
-      await LinuxChromeManager.instance.page(_loginUrl, visible: true);
-    } catch (_) {
-      await launchUrl(_loginUrl, mode: LaunchMode.externalApplication);
+    if (_busy && _error == null) {
+      try {
+        await LinuxChromeManager.instance.page(_loginUrl, visible: true);
+        return;
+      } catch (_) {
+        // 共享 Chrome 已经不在了：走完整的启动流程，把错误显示出来。
+      }
     }
+    await _start();
   }
 
   @override
