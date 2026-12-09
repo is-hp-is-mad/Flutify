@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 /// 极简 Chrome DevTools Protocol 客户端（仅用 `dart:io` WebSocket，无第三方依赖）。
@@ -243,6 +244,57 @@ class LinuxChrome {
     return null;
   }
 
+  /// Chrome 启动即退出时的错误信息：带上 stderr 里最能说明原因的一行。
+  @visibleForTesting
+  static String exitMessage(int code, List<String> stderrLines) {
+    final base = 'Chrome exited right after launch (code=$code)';
+    String? reason;
+    for (final line in stderrLines.reversed) {
+      final lower = line.toLowerCase();
+      if (lower.contains('error') || lower.contains('fatal') || lower.contains('not supported')) {
+        reason = line;
+        break;
+      }
+    }
+    reason ??= stderrLines.isEmpty ? null : stderrLines.last;
+    if (reason == null) return base;
+    // 去掉 Chrome 日志前缀 `[pid:tid:时间:ERROR:文件(行)] `，只留说明。
+    final stripped = reason.replaceFirst(RegExp(r'^\[[^\]]*\]\s*'), '');
+    final text = stripped.isEmpty ? reason : stripped;
+    return '$base: ${text.length > 300 ? '${text.substring(0, 300)}…' : text}';
+  }
+
+  /// 是否要加 `--no-sandbox`：以 root（有效 UID 0）运行，或设了 `FLUTIFY_CHROME_NO_SANDBOX=1`。
+  /// Chrome 不允许 root 带沙箱运行，不加会启动即退出。
+  static bool needsNoSandbox({
+    Map<String, String>? environment,
+    String? procStatus,
+  }) {
+    final env = environment ?? Platform.environment;
+    if (env['FLUTIFY_CHROME_NO_SANDBOX'] == '1') return true;
+    String? status = procStatus;
+    if (status == null) {
+      try {
+        status = File('/proc/self/status').readAsStringSync();
+      } catch (_) {
+        return false;
+      }
+    }
+    return effectiveUidFromProcStatus(status) == 0;
+  }
+
+  /// 从 `/proc/self/status` 的 `Uid:` 行取有效 UID（第二列）；取不到时为 null。
+  @visibleForTesting
+  static int? effectiveUidFromProcStatus(String status) {
+    for (final line in const LineSplitter().convert(status)) {
+      if (!line.startsWith('Uid:')) continue;
+      final fields = line.substring(4).trim().split(RegExp(r'\s+'));
+      if (fields.length < 2) return null;
+      return int.tryParse(fields[1]);
+    }
+    return null;
+  }
+
   static String? _which(String name) {
     try {
       final result = Process.runSync('which', [name]);
@@ -263,8 +315,9 @@ class LinuxChrome {
     bool headless = false,
     bool visible = false,
     Uri? initialUrl,
+    String? executable,
   }) async {
-    final exe = findExecutable();
+    final exe = executable ?? findExecutable();
     if (exe == null) {
       throw StateError('Chrome / Chromium not found; Widevine full-track playback is unavailable');
     }
@@ -287,6 +340,8 @@ class LinuxChrome {
       '--disable-renderer-backgrounding',
       '--autoplay-policy=no-user-gesture-required',
       '--disable-features=HardwareMediaKeyHandling,MediaSessionService,CalculateNativeWinOcclusion',
+      // 以 root 运行时 Chrome 拒绝启用沙箱、启动即退出（code=1），登录窗口打不开（issue #111）。
+      if (needsNoSandbox()) '--no-sandbox',
       if (headless) ...[
         '--headless=new',
         url,
@@ -302,9 +357,22 @@ class LinuxChrome {
     ];
     final process = await Process.start(exe, args);
     process.stdout.drain<void>();
-    process.stderr.drain<void>();
+    // 留住最近几行 stderr：Chrome 启动即退出时，原因只写在这里（例如以 root 运行没有 --no-sandbox）。
+    final stderrTail = <String>[];
+    process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter())
+        .listen(
+          (line) {
+            if (line.trim().isEmpty) return;
+            stderrTail.add(line.trim());
+            if (stderrTail.length > 20) stderrTail.removeAt(0);
+          },
+          onError: (Object _) {},
+          cancelOnError: false,
+        );
     try {
-      final endpoint = await _waitDevTools(process, userDataDir);
+      final endpoint = await _waitDevTools(process, userDataDir, stderrTail);
       final browser = await CdpSession.connect(endpoint.wsUrl);
       return LinuxChrome._(process, browser, endpoint.port, userDataDir, headless);
     } catch (_) {
@@ -319,12 +387,17 @@ class LinuxChrome {
   static Future<({int port, Uri wsUrl})> _waitDevTools(
     Process process,
     Directory userDataDir,
+    List<String> stderrTail,
   ) async {
     final deadline = DateTime.now().add(const Duration(seconds: 25));
     while (DateTime.now().isBefore(deadline)) {
       final exited =
           await process.exitCode.timeout(Duration.zero, onTimeout: () => -1);
-      if (exited != -1) throw StateError('Chrome exited right after launch (code=$exited)');
+      if (exited != -1) {
+        // 等 stderr 读完最后几行，再把原因带进错误信息。
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        throw StateError(exitMessage(exited, stderrTail));
+      }
       try {
         final file = File('${userDataDir.path}/DevToolsActivePort');
         if (await file.exists()) {
