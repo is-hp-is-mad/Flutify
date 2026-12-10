@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
 import '../../../models/artist.dart';
 import '../../../models/artist_overview.dart';
+import '../../../models/playlist.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/share_target.dart';
 import '../../../models/track.dart';
@@ -34,6 +35,7 @@ import '../watchfeed/widgets/watch_feed_entity_button.dart';
 import '../watchfeed/widgets/watch_feed_shelf_row.dart';
 import '../../widgets/flutify_progress.dart';
 import '../../widgets/track_tile.dart';
+import '../../widgets/track_actions/artist_radio.dart';
 import 'widgets/artist_hero.dart';
 import 'widgets/artist_info_sheet.dart';
 import 'widgets/collection_widgets.dart';
@@ -215,6 +217,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               scheme: scheme,
                             ),
                             shareTarget: ShareTarget.artist(artist),
+                            onGoToRadio: () =>
+                                ArtistRadio.open(context, artist),
                           ),
                           if (overview.latestRelease != null ||
                               topTracks.isNotEmpty ||
@@ -284,6 +288,24 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                                 albums: overview.singles,
                                 onOpen: () =>
                                     AppRoutes.openArtistAlbums(context, artist),
+                              ),
+                            ),
+                          // 与网页版艺人页同序：作品之后是「演出者：某艺人」，
+                          // 「粉丝也喜欢」之前是「含有此艺人的歌单」
+                          if (overview.featuringPlaylists.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: _PlaylistShelf(
+                                key: const Key('artist-featuring-shelf'),
+                                title: l10n.artistFeaturing(artist.name),
+                                playlists: overview.featuringPlaylists,
+                              ),
+                            ),
+                          if (overview.discoveredOnPlaylists.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: _PlaylistShelf(
+                                key: const Key('artist-discovered-on-shelf'),
+                                title: l10n.artistDiscoveredOn,
+                                playlists: overview.discoveredOnPlaylists,
                               ),
                             ),
                           if (overview.relatedArtists.isNotEmpty)
@@ -1002,6 +1024,49 @@ class _AlbumShelf extends StatelessWidget {
               imageUrl: albums[i].coverUrl,
               onTap: () => AppRoutes.openAlbum(context, albums[i]),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 艺人页的歌单卡架（「演出者：某艺人」「含有此艺人的歌单」），数据来自
+/// queryArtistOverview 的 `relatedContent.featuringV2` / `discoveredOnV2`。
+class _PlaylistShelf extends StatelessWidget {
+  final String title;
+  final List<SpotifyPlaylist> playlists;
+
+  const _PlaylistShelf({
+    super.key,
+    required this.title,
+    required this.playlists,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(title: title),
+        SizedBox(
+          height: ExpressiveCard.heightFor(context, 156),
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: playlists.length,
+            itemBuilder: (context, i) {
+              final playlist = playlists[i];
+              return ExpressiveCard(
+                width: 156,
+                title: playlist.name,
+                subtitle: playlist.description.isNotEmpty
+                    ? playlist.description
+                    : playlist.ownerName,
+                imageUrl: playlist.coverUrl,
+                onTap: () => AppRoutes.openPlaylist(context, playlist),
+              );
+            },
           ),
         ),
       ],

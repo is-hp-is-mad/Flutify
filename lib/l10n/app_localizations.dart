@@ -977,6 +977,36 @@ abstract class AppLocalizations {
   /// **'关于'**
   String get artistAbout;
 
+  /// 艺人页右上角「更多」菜单：打开以该艺人为种子的电台歌单（与网页版 contextmenu.go-to-artist-radio 文案一致）
+  ///
+  /// In zh, this message translates to:
+  /// **'转至艺人电台'**
+  String get artistGoToRadio;
+
+  /// 艺人页分区标题：以该艺人为主打的歌单（网页版 artist-page.featuring），name 为艺人名
+  ///
+  /// In zh, this message translates to:
+  /// **'演出者：{name}'**
+  String artistFeaturing(String name);
+
+  /// 艺人页分区标题：听众通过这些歌单发现该艺人（网页版 artist-page.discovered-on）
+  ///
+  /// In zh, this message translates to:
+  /// **'含有此艺人的歌单'**
+  String get artistDiscoveredOn;
+
+  /// 提示：该艺人没有电台歌单
+  ///
+  /// In zh, this message translates to:
+  /// **'这位艺人暂时没有艺人电台'**
+  String get artistRadioUnavailable;
+
+  /// 提示：取艺人电台失败
+  ///
+  /// In zh, this message translates to:
+  /// **'无法开始艺人电台，请稍后重试'**
+  String get artistRadioFailed;
+
   /// 月听众数，count 为已格式化的紧凑数字（如 1.2 万）
   ///
   /// In zh, this message translates to:

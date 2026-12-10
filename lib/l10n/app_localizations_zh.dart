@@ -283,8 +283,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get likedSongsDescription => '你喜欢的所有歌曲都在这里。';
 
   @override
-  String get playlistPlayingCachedCopy =>
-      '歌单没能刷新，先按本机缓存播放';
+  String get playlistPlayingCachedCopy => '歌单没能刷新，先按本机缓存播放';
 
   @override
   String get likeAdd => '添加到已点赞的歌曲';
@@ -495,6 +494,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get artistAbout => '关于';
+
+  @override
+  String get artistGoToRadio => '转至艺人电台';
+
+  @override
+  String artistFeaturing(String name) {
+    return '演出者：$name';
+  }
+
+  @override
+  String get artistDiscoveredOn => '含有此艺人的歌单';
+
+  @override
+  String get artistRadioUnavailable => '这位艺人暂时没有艺人电台';
+
+  @override
+  String get artistRadioFailed => '无法开始艺人电台，请稍后重试';
 
   @override
   String artistMonthlyListeners(String count) {
@@ -3099,8 +3115,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get likedSongsDescription => '你喜歡的所有歌曲都在這裡。';
 
   @override
-  String get playlistPlayingCachedCopy =>
-      '播放清單無法重新整理，先依本機快取播放';
+  String get playlistPlayingCachedCopy => '播放清單無法重新整理，先依本機快取播放';
 
   @override
   String get likeAdd => '新增到已按讚的歌曲';
@@ -3311,6 +3326,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get artistAbout => '簡介';
+
+  @override
+  String get artistGoToRadio => '前往藝人電台';
+
+  @override
+  String artistFeaturing(String name) {
+    return '演出者 $name';
+  }
+
+  @override
+  String get artistDiscoveredOn => '發掘於以下播放清單';
+
+  @override
+  String get artistRadioUnavailable => '這位藝人暫時沒有藝人電台';
+
+  @override
+  String get artistRadioFailed => '無法開始藝人電台，請稍後再試';
 
   @override
   String artistMonthlyListeners(String count) {

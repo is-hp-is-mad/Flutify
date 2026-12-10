@@ -77,6 +77,16 @@ class PathfinderParsers {
     return m;
   }
 
+  /// 像 `{data: {...}}` 这样只包了一层 data、没带 `*Wrapper` 类型名的条目也拆开
+  /// （艺人页 featuringV2 / discoveredOnV2 的条目、歌单的 ownerV2 都是这种形状）。
+  static Map<String, dynamic>? unwrapData(Object? value) {
+    final m = unwrap(value);
+    if (m == null) return null;
+    final data = m['data'];
+    if (!m.containsKey('uri') && data is Map) return _map(data);
+    return m;
+  }
+
   // ---------------------------------------------------------------------------
   // 实体
   // ---------------------------------------------------------------------------
@@ -159,11 +169,11 @@ class PathfinderParsers {
 
   /// Playlist（home 卡片、搜索结果）。
   static SpotifyPlaylist? playlist(Object? value) {
-    final m = unwrap(value);
+    final m = unwrapData(value);
     final uri = m?['uri'];
     if (m == null || uri is! String || !uri.startsWith('spotify:playlist:')) return null;
     final imageItems = _list(_map(m['images'])?['items']);
-    final owner = unwrap(m['ownerV2']);
+    final owner = unwrapData(m['ownerV2']);
     return SpotifyPlaylist(
       id: idFromUri(uri),
       name: m['name'] as String? ?? '',
@@ -304,7 +314,8 @@ class PathfinderParsers {
     return (artist: parsed, topTracks: topTracks);
   }
 
-  /// queryArtistOverview 里艺人页其余分区：头图、简介、月听众、最新发行、专辑 / 单曲、类似艺人。
+  /// queryArtistOverview 里艺人页其余分区：头图、简介、月听众、最新发行、专辑 / 单曲、类似艺人，
+  /// 以及「演出者：xx」（featuringV2）和「含有此艺人的歌单」（discoveredOnV2）两个歌单分区。
   /// 缺失的字段留空，对应分区不显示。
   static ArtistOverview artistOverview(Map<String, dynamic> data) {
     final union = _map(data['artistUnion']);
@@ -312,6 +323,7 @@ class PathfinderParsers {
     final fallback = parsed == null ? null : [parsed];
     final discography = _map(union?['discography']);
     final stats = _map(union?['stats']);
+    final related = _map(union?['relatedContent']);
     List<SpotifyAlbum> releases(Object? group) => _list(_map(group)?['items'])
         .map((i) {
           final items = _list(_map(_map(i)?['releases'])?['items']);
@@ -326,8 +338,21 @@ class PathfinderParsers {
       latestRelease: album(discography?['latest'], fallbackArtists: fallback),
       albums: releases(discography?['albums']),
       singles: releases(discography?['singles']),
-      relatedArtists: _artists(_map(_map(union?['relatedContent'])?['relatedArtists'])),
+      relatedArtists: _artists(related?['relatedArtists']),
+      featuringPlaylists: _playlists(related?['featuringV2']),
+      discoveredOnPlaylists: _playlists(related?['discoveredOnV2']),
     );
+  }
+
+  /// 艺人页的歌单分区。网页版（xpui-routes-artist）只保留 `__typename == "Playlist"` 的条目，
+  /// 这里 [playlist] 只认 `spotify:playlist:` 的 URI，效果相同。
+  static List<SpotifyPlaylist> _playlists(Object? page) {
+    final seen = <String>{};
+    return _list(_map(page)?['items'])
+        .map(playlist)
+        .whereType<SpotifyPlaylist>()
+        .where((p) => seen.add(p.id))
+        .toList();
   }
 
   /// queryArtistDiscographyAll：每个条目的 releases 取第一个版本。

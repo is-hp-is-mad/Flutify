@@ -38,14 +38,15 @@ class AppRoutes {
   static VoidCallback? navigateBack;
   static VoidCallback? navigateForward;
 
-  /// 歌单页；[radioSeed] 不为空时这是以它为种子的歌曲电台，从这里播放时顶栏显示「正在播放电台」。
+  /// 歌单页；[radioSeedName] 不为空时这是电台歌单（歌曲电台或艺人电台），
+  /// 从这里播放时顶栏显示「正在播放电台 · 种子名」。
   static void openPlaylist(
     BuildContext context,
     SpotifyPlaylist playlist, {
-    SpotifyTrack? radioSeed,
+    String? radioSeedName,
   }) => _push(
     context,
-    PlaylistDetailScreen(playlist: playlist, radioSeed: radioSeed),
+    PlaylistDetailScreen(playlist: playlist, radioSeedName: radioSeedName),
   );
 
   /// 专辑页；[focusTrack] 不为空时进入后滚动到该曲目并短暂高亮。

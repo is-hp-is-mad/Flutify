@@ -642,6 +642,19 @@ class MockSpotifyApiService extends SpotifyApiService {
   }
 
   @override
+  Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async =>
+      SpotifyPlaylist(
+        id: 'mock_radio_${artist.id}',
+        name: '${artist.name} 艺人电台',
+        uri: 'spotify:playlist:mock_radio_${artist.id}',
+        description: '基于 ${artist.name} 生成的 Mock 相似推荐',
+        ownerName: 'Flutify Radio',
+        images: catalog.playlists.last.images,
+        tracks: catalog.coreTracks.take(10).toList(),
+        totalTracks: 10,
+      );
+
+  @override
   Future<SpotifyPlaylist> getSongRadio(SpotifyTrack track) async =>
       SpotifyPlaylist(
         id: 'mock_radio_${track.id}',

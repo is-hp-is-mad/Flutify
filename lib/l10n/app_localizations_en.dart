@@ -508,6 +508,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artistAbout => 'About';
 
   @override
+  String get artistGoToRadio => 'Go to artist radio';
+
+  @override
+  String artistFeaturing(String name) {
+    return 'Featuring $name';
+  }
+
+  @override
+  String get artistDiscoveredOn => 'Discovered on';
+
+  @override
+  String get artistRadioUnavailable =>
+      'No artist radio available for this artist';
+
+  @override
+  String get artistRadioFailed =>
+      'Couldn\'t start the artist radio. Try again later.';
+
+  @override
   String artistMonthlyListeners(String count) {
     return '$count monthly listeners';
   }

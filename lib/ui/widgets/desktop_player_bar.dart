@@ -12,6 +12,7 @@ import '../screens/player/full_player_sheet.dart';
 import '../screens/player/immersive_lyrics_screen.dart';
 import '../screens/player/queue_sheet.dart';
 import '../shell/shell_layout_controller.dart';
+import 'artist_links.dart';
 import 'connect/connect_actions.dart';
 import 'connect/remote_player_bar.dart';
 import 'liquid_glass.dart';
@@ -359,17 +360,13 @@ class _NowPlayingInfo extends StatelessWidget {
                     : () => AppRoutes.openAlbum(context, track.album!),
               ),
               const SizedBox(height: 2),
-              _HoverLink(
-                text: track.artistNames,
+              // 多位艺人时每个名字各自可点、各自悬停下划线（#113）
+              ArtistLinks(
+                artists: track.artists,
+                hoverUnderline: true,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
-                onTap: track.artists.isEmpty
-                    ? null
-                    : () {
-                        final a = track.artists.first;
-                        AppRoutes.openArtist(context, a);
-                      },
               ),
             ],
           ),
