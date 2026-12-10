@@ -273,8 +273,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get likedSongsDescription => 'お気に入りの曲をまとめて楽しもう。';
 
   @override
-  String get playlistPlayingCachedCopy =>
-      'プレイリストを更新できなかったため、保存済みの内容で再生します。';
+  String get playlistPlayingCachedCopy => 'プレイリストを更新できなかったため、保存済みの内容で再生します。';
 
   @override
   String get likeAdd => 'お気に入りの曲に追加';
@@ -486,6 +485,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get artistAbout => '詳細情報';
+
+  @override
+  String get artistGoToRadio => 'アーティストラジオに移動';
+
+  @override
+  String artistFeaturing(String name) {
+    return 'ここでも聴ける $name';
+  }
+
+  @override
+  String get artistDiscoveredOn => 'ここで聴ける';
+
+  @override
+  String get artistRadioUnavailable => 'このアーティストのアーティストラジオはありません';
+
+  @override
+  String get artistRadioFailed => 'アーティストラジオを開始できませんでした。しばらくしてからもう一度お試しください。';
 
   @override
   String artistMonthlyListeners(String count) {

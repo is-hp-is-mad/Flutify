@@ -8,6 +8,7 @@ import 'package:flutify_app/models/album.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/artist_overview.dart';
 import 'package:flutify_app/models/image.dart';
+import 'package:flutify_app/models/playlist.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
@@ -17,6 +18,7 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/navigation/app_routes.dart';
 import 'package:flutify_app/ui/screens/detail/album_detail_screen.dart';
 import 'package:flutify_app/ui/screens/detail/artist_detail_screen.dart';
+import 'package:flutify_app/ui/screens/detail/playlist_detail_screen.dart';
 import 'package:flutify_app/ui/screens/detail/widgets/artist_hero.dart';
 import 'package:flutify_app/ui/widgets/player_controls.dart';
 import 'package:flutify_app/ui/widgets/cover_image.dart';
@@ -66,6 +68,14 @@ class _OverviewApi extends FakeSpotifyApiService {
 
   @override
   Future<ArtistOverview> getArtistOverview(String id) async => overview;
+
+  final radioSeeds = <String>[];
+
+  @override
+  Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async {
+    radioSeeds.add(artist.id);
+    return SpotifyPlaylist(id: 'radio-${artist.id}', name: artist.name);
+  }
 }
 
 class _ArtistMedia extends AppleMusicArtistService {
@@ -555,6 +565,122 @@ void main() {
       final scheme = tester.widget<ArtistHero>(hero).scheme;
       expect(gradient.colors.first.a, 0);
       expect(gradient.colors.last, scheme.backgroundColor);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'featuring and discovered-on playlist shelves sit between the discography and Fans Also Like (#114)',
+    (tester) async {
+      // Tall enough that every section is laid out at once, so their order can be compared.
+      await _pump(
+        tester,
+        size: const Size(390, 3200),
+        configure: (api) {
+          api.topTracks = _tracks(2);
+          api.overview = const ArtistOverview(
+            singles: [
+              SpotifyAlbum(
+                id: 'sg1',
+                name: 'A Single',
+                albumType: 'single',
+                releaseDate: '2025',
+              ),
+            ],
+            featuringPlaylists: [
+              SpotifyPlaylist(
+                id: 'this-is',
+                name: 'This Is Billie Eilish',
+                description: 'The essential tracks, all in one playlist.',
+              ),
+            ],
+            discoveredOnPlaylists: [
+              SpotifyPlaylist(id: 'fan', name: 'Fan Mix', ownerName: 'Clyde'),
+            ],
+            relatedArtists: [SpotifyArtist(id: 'r1', name: 'FINNEAS')],
+          );
+        },
+      );
+
+      final tops = [
+        for (final label in [
+          '单曲和 EP',
+          '演出者：Billie Eilish',
+          '含有此艺人的歌单',
+          '粉丝也喜欢',
+        ])
+          tester.getTopLeft(find.text(label)).dy,
+      ];
+      for (var k = 1; k < tops.length; k++) {
+        expect(tops[k], greaterThan(tops[k - 1]));
+      }
+      expect(find.text('This Is Billie Eilish'), findsOneWidget);
+      expect(
+        find.text('The essential tracks, all in one playlist.'),
+        findsOneWidget,
+      );
+      expect(find.text('Fan Mix'), findsOneWidget);
+      expect(find.text('Clyde'), findsOneWidget);
+
+      await tester.tap(find.text('Fan Mix'));
+      await _settle(tester);
+      final opened = tester.widget<PlaylistDetailScreen>(
+        find.byType(PlaylistDetailScreen),
+      );
+      expect(opened.playlist.id, 'fan');
+      expect(opened.radioSeedName, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('empty playlist sections are hidden', (tester) async {
+    await _pump(
+      tester,
+      configure: (api) {
+        api.topTracks = _tracks(2);
+        api.overview = const ArtistOverview(
+          relatedArtists: [SpotifyArtist(id: 'r1', name: 'FINNEAS')],
+        );
+      },
+    );
+    await tester.scrollUntilVisible(
+      find.text('粉丝也喜欢'),
+      200,
+      scrollable: _scrollable,
+    );
+    expect(find.byKey(const Key('artist-featuring-shelf')), findsNothing);
+    expect(find.byKey(const Key('artist-discovered-on-shelf')), findsNothing);
+  });
+
+  testWidgets(
+    'the more menu in the header opens the artist radio as a radio (#114)',
+    (tester) async {
+      final api = await _pump(
+        tester,
+        configure: (api) => api.topTracks = _tracks(2),
+      );
+
+      final topActions = find.byKey(const Key('artist-top-actions'));
+      final more = find.descendant(
+        of: topActions,
+        matching: find.byKey(const Key('artist-more-button')),
+      );
+      expect(more, findsOneWidget);
+      expect(tester.getRect(topActions).right, closeTo(390 - 16, 1));
+
+      await tester.tap(
+        find.descendant(of: more, matching: find.byType(IconButton)),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('转至艺人电台').last);
+      await _settle(tester);
+
+      expect(api.radioSeeds, [_artist.id]);
+      final radio = tester.widget<PlaylistDetailScreen>(
+        find.byType(PlaylistDetailScreen),
+      );
+      expect(radio.playlist.id, 'radio-${_artist.id}');
+      expect(radio.radioSeedName, 'Billie Eilish');
       expect(tester.takeException(), isNull);
     },
   );

@@ -42,14 +42,15 @@ class PlaylistDetailScreen extends StatefulWidget {
   final SpotifyPlaylist playlist;
   final bool initialSelecting;
 
-  /// 「前往歌曲电台」打开的电台歌单：种子曲目。播放时来源记为歌曲电台（顶栏「正在播放电台 · 种子歌名」）。
-  final SpotifyTrack? radioSeed;
+  /// 「转至歌曲电台」「转至艺人电台」打开的电台歌单：种子曲目或艺人的名字。
+  /// 播放时来源记为电台（顶栏「正在播放电台 · 种子名」）。
+  final String? radioSeedName;
 
   const PlaylistDetailScreen({
     super.key,
     required this.playlist,
     this.initialSelecting = false,
-    this.radioSeed,
+    this.radioSeedName,
   });
 
   @override
@@ -250,7 +251,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       title: title,
       isLikedSongs: isLikedSongs,
       sort: sort,
-      radioSeed: widget.radioSeed,
+      radioSeedName: widget.radioSeedName,
       tracks: tracks,
     );
     // 歌单还在刷新时（先显示的是本机缓存的旧快照，或只拉到了前几批）不按手头的列表播：
@@ -556,16 +557,16 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     required bool isLikedSongs,
     required TrackSort sort,
     required List<SpotifyTrack> tracks,
-    SpotifyTrack? radioSeed,
+    String? radioSeedName,
   }) => sort.mark(
     isLikedSongs
         ? PlaybackContext.collection(
             title,
             uri: LibraryProvider.likedSongsUri,
           )
-        : radioSeed != null
-        // 歌曲电台：名字是种子曲目
-        ? PlaybackContext.radio(radioSeed.name, uri: playlist.contextUri)
+        : radioSeedName != null
+        // 电台：名字是种子曲目或艺人
+        ? PlaybackContext.radio(radioSeedName, uri: playlist.contextUri)
         : PlaybackContext.playlist(
             playlist.name,
             uri: playlist.contextUri,
@@ -612,7 +613,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       title: isLikedSongs ? context.l10n.likedSongs : playlist.name,
       isLikedSongs: isLikedSongs,
       sort: sort,
-      radioSeed: widget.radioSeed,
+      radioSeedName: widget.radioSeedName,
       tracks: tracks,
     );
     final queue = _sortedTracks(tracks, sort);

@@ -557,6 +557,15 @@ class SpotifyApiService {
     return SpotifyPlaylist(id: id, name: track.name);
   }
 
+  /// 以艺人为种子的「艺人电台」歌单（只含 id 与占位名称）。该艺人没有电台时抛 [SpotifyDataException]。
+  Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async {
+    if (!isConfigured || !_useDesktop) throw SpotifyDataException.notSignedIn;
+    final id = await _desktopLoad(
+      () => _desktop.artistRadioPlaylistId(artist.id),
+    );
+    return SpotifyPlaylist(id: id, name: artist.name);
+  }
+
   /// 按 URI 批量取曲目完整信息（歌单备份补全外部账号已收藏曲目用）。
   Future<List<SpotifyTrack>> getTracksByUris(List<String> uris) async {
     if (!isConfigured || !_useDesktop || uris.isEmpty) return const [];

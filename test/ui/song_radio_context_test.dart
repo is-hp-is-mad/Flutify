@@ -91,7 +91,7 @@ void main() {
   ) async {
     final ctx = await playButtonContext(
       tester,
-      const PlaylistDetailScreen(playlist: radio, radioSeed: seed),
+      PlaylistDetailScreen(playlist: radio, radioSeedName: seed.name),
     );
     expect(ctx.kind, PlaybackContextKind.radio);
     expect(ctx.name, 'Lemon');

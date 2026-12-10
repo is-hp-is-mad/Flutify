@@ -963,11 +963,22 @@ class DesktopDataSource {
 
   /// 「转至歌曲电台」：以曲目为种子取电台歌单 id（spclient inspiredby-mix，官方桌面端同一接口）。
   /// 服务端没有为该曲目生成电台时返回 null。
-  Future<String?> songRadioPlaylistId(String trackId) async {
+  Future<String?> songRadioPlaylistId(String trackId) =>
+      seedRadioPlaylistId('spotify:track:$trackId');
+
+  /// 「转至艺人电台」：以艺人为种子取电台歌单 id。
+  /// 网页版艺人页菜单（xpui-routes-artist，文案键 contextmenu.go-to-artist-radio）
+  /// 用的就是同一个 seed_to_playlist 接口，种子换成 `spotify:artist:…`。
+  Future<String?> artistRadioPlaylistId(String artistId) =>
+      seedRadioPlaylistId('spotify:artist:$artistId');
+
+  /// 以任意 URI 为种子取电台歌单：取 `mediaItems` 里第一个歌单 URI 的 id，
+  /// 与网页版 web-player 的电台菜单项（打开 `body.mediaItems[0].uri`）一致。
+  Future<String?> seedRadioPlaylistId(String seedUri) async {
     final res = await _client.get(
       Uri.parse(
         '${SpotifyEndpoints.defaultSpClientBase}/inspiredby-mix/v2/seed_to_playlist/'
-        'spotify:track:$trackId?response-format=json',
+        '$seedUri?response-format=json',
       ),
       headers: await _headers(),
     );

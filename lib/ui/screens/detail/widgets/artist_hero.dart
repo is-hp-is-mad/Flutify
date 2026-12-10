@@ -19,6 +19,8 @@ import '../../../shell/desktop/desktop_window.dart';
 import '../../../shell/shell_breakpoints.dart';
 import '../../../widgets/cover_image.dart';
 import '../../../widgets/hyper_surface.dart';
+import '../../../widgets/menu/desktop_menu.dart';
+import '../../../widgets/menu/mobile_menu.dart';
 import '../../../widgets/motion_video.dart';
 import '../../../widgets/player_controls.dart';
 import '../../../widgets/share/share_sheet.dart';
@@ -27,7 +29,7 @@ import '../../../../core/theme/hyper_back_chevron.dart';
 
 /// Apple Music 7.0（`la.C5429v0` / `la.I0` / `la.J0`）式艺人页顶部头图（Sliver）：
 ///
-/// - 顶部导航浮层：左上圆形毛玻璃返回键 `<`，右上胶囊毛玻璃容器承载「随机播放 + 分享」；
+/// - 顶部导航浮层：左上圆形毛玻璃返回键 `<`，右上胶囊毛玻璃容器承载「随机播放 + 分享 + ⋯ 更多」；
 /// - 头图 / 动态视频铺满宽度（手机 1:1，宽屏 2.28:1），下缘经缓动渐变无缝融进整页背景色；
 /// - 底部居中排布粗体艺人名与三枚圆形操作钮：`[ (i) 艺人信息 48dp ]  [ (▶) 播放 72dp ]  [ (☆/★) 关注 48dp ]`；
 /// - 下拉回弹放大头图，上滑收起为 64dp 着色吸顶标题栏。
@@ -43,6 +45,9 @@ class ArtistHero extends StatelessWidget {
   final ValueChanged<BuildContext> onOpenInfo;
   final ShareTarget shareTarget;
 
+  /// 「⋯」菜单里的「转至艺人电台」；为空时不显示 ⋯ 按钮。
+  final VoidCallback? onGoToRadio;
+
   const ArtistHero({
     super.key,
     required this.name,
@@ -55,6 +60,7 @@ class ArtistHero extends StatelessWidget {
     required this.onOpenInfo,
     required this.shareTarget,
     this.video,
+    this.onGoToRadio,
   });
 
   /// 宽屏头图宽高比（`header_page_h_aspect_ratio`）。
@@ -177,7 +183,10 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
 
     final shareable = hero.shareTarget.isShareable;
     // 右侧胶囊宽度：随机播放 + 分享约 100dp，只有随机播放时约 56dp，给吸顶标题留出安全右边距
-    final rightReserved = shareable ? 116.0 : 72.0;
+    final hasMore = hero.onGoToRadio != null;
+    // 胶囊里每个按钮 46 宽（加 0.6 分隔线），右边距 16，再留出与标题的间距
+    final rightReserved =
+        72.0 + (shareable ? 44.0 : 0.0) + (hasMore ? 44.0 : 0.0);
 
     final layers = LayoutBuilder(
       builder: (context, box) {
@@ -450,7 +459,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
 
-            // 右上角毛玻璃胶囊：随机播放 + 分享（与参考图一致）
+            // 右上角毛玻璃胶囊：随机播放 + 分享 + ⋯ 更多
             Positioned(
               right: 16,
               top: topPadding + 10,
@@ -492,6 +501,22 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                             ShareSheet.show(context, hero.shareTarget),
                       ),
                     ],
+                    if (hasMore) ...[
+                      Container(
+                        width: 0.6,
+                        height: 20,
+                        color: topIconColor.withValues(alpha: 0.16),
+                      ),
+                      SizedBox(
+                        key: const Key('artist-more-button'),
+                        width: 46,
+                        height: 44,
+                        child: _ArtistMoreMenu(
+                          color: topIconColor,
+                          onGoToRadio: hero.onGoToRadio!,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -517,11 +542,39 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
       old.hero.playbackContext.uri != hero.playbackContext.uri ||
       old.hero.following != hero.following ||
       old.hero.shareTarget != hero.shareTarget ||
+      (old.hero.onGoToRadio == null) != (hero.onGoToRadio == null) ||
       old.photoHeight != photoHeight ||
       old.extendBottom != extendBottom ||
       old.topPadding != topPadding ||
       old.showBack != showBack ||
       old.wide != wide;
+}
+
+/// 艺人页右上角「⋯」：与网页版艺人页菜单的「转至艺人电台」对应。
+class _ArtistMoreMenu extends StatelessWidget {
+  final Color color;
+  final VoidCallback onGoToRadio;
+
+  const _ArtistMoreMenu({required this.color, required this.onGoToRadio});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FlutifyPopupMenuButton<String>(
+      icon: Icon(Icons.more_horiz_rounded, size: 22, color: color),
+      tooltip: l10n.commonMoreOptions,
+      morph: true,
+      onSelected: (value) {
+        if (value == 'radio') onGoToRadio();
+      },
+      itemBuilder: (context) => [
+        if (ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width))
+          DesktopMenu.item('radio', Icons.sensors_rounded, l10n.artistGoToRadio)
+        else
+          MobileMenu.item('radio', Icons.sensors_rounded, l10n.artistGoToRadio),
+      ],
+    );
+  }
 }
 
 // -----------------------------------------------------------------------------

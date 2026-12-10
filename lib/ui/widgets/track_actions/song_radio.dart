@@ -22,7 +22,7 @@ class SongRadio {
     try {
       final radio = await api.getSongRadio(track);
       if (context.mounted) {
-        AppRoutes.openPlaylist(context, radio, radioSeed: track);
+        AppRoutes.openPlaylist(context, radio, radioSeedName: track.name);
       }
     } on SpotifyDataException catch (e) {
       final notFound = identical(e, SpotifyDataException.notFound);

@@ -184,6 +184,75 @@ void main() {
     expect(overview.relatedArtists.single.name, 'Related');
   });
 
+  test('queryArtistOverview：「演出者」和「含有此艺人的歌单」两个歌单分区（#114）', () {
+    // 形状按网页版 xpui-routes-artist：relatedContent.featuringV2 / discoveredOnV2 的
+    // items[].data，discoveredOnV2 只留 __typename == "Playlist"。
+    Map<String, dynamic> playlistItem(
+      String id, {
+      String owner = 'Spotify',
+      String typename = 'User',
+    }) => {
+      'data': {
+        '__typename': 'Playlist',
+        'uri': 'spotify:playlist:$id',
+        'name': 'Playlist $id',
+        'description': 'About <b>$id</b>',
+        'images': {
+          'items': [
+            {
+              'sources': [
+                {
+                  'url': 'https://i.scdn.co/image/$id',
+                  'width': 300,
+                  'height': 300,
+                },
+              ],
+            },
+          ],
+        },
+        'ownerV2': {
+          'data': {'__typename': typename, 'name': owner},
+        },
+      },
+    };
+    final overview = PathfinderParsers.artistOverview({
+      'artistUnion': {
+        'uri': 'spotify:artist:a1',
+        'profile': {'name': 'A'},
+        'relatedContent': {
+          'featuringV2': {
+            'items': [playlistItem('this-is'), playlistItem('this-is')],
+          },
+          'discoveredOnV2': {
+            'items': [
+              playlistItem('fan', owner: 'Clyde'),
+              {
+                'data': {'__typename': 'NotFound'},
+              },
+              {
+                'data': {
+                  '__typename': 'Album',
+                  'uri': 'spotify:album:x',
+                  'name': 'Not a playlist',
+                },
+              },
+              playlistItem('mix'),
+            ],
+          },
+        },
+      },
+    });
+
+    expect(overview.featuringPlaylists.map((p) => p.id), ['this-is']);
+    final featuring = overview.featuringPlaylists.single;
+    expect(featuring.name, 'Playlist this-is');
+    expect(featuring.description, 'About this-is');
+    expect(featuring.images.single.url, 'https://i.scdn.co/image/this-is');
+    expect(featuring.ownerName, 'Spotify');
+    expect(overview.discoveredOnPlaylists.map((p) => p.id), ['fan', 'mix']);
+    expect(overview.discoveredOnPlaylists.first.ownerName, 'Clyde');
+  });
+
   test('queryArtistOverview：缺失的分区为空', () {
     final overview = PathfinderParsers.artistOverview({
       'artistUnion': {'uri': 'spotify:artist:a1', 'profile': {'name': 'A'}},
@@ -194,6 +263,8 @@ void main() {
     expect(overview.latestRelease, isNull);
     expect(overview.albums, isEmpty);
     expect(overview.relatedArtists, isEmpty);
+    expect(overview.featuringPlaylists, isEmpty);
+    expect(overview.discoveredOnPlaylists, isEmpty);
   });
 
   test('queryArtistDiscographyAll：取每个条目的首个版本，缺艺人时回填', () {

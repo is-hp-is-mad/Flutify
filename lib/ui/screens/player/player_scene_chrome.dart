@@ -10,7 +10,7 @@ import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
-import '../../navigation/app_routes.dart';
+import '../../widgets/artist_links.dart';
 import '../../widgets/connect/remote_progress.dart';
 import '../../widgets/connect/remote_transport_controls.dart';
 import '../../widgets/cover_image.dart';
@@ -319,14 +319,14 @@ class PlayerSceneTitleRow extends StatelessWidget {
           theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22);
       final baseSize = titleStyle.fontSize ?? 22;
       final titleSize = baseSize * (1 - 0.35 * lyricsProgress);
-      final artist = Text(
-        track.artistNames,
+      // 多位艺人时每个名字各自可点（#113）；外层整块有点击时只显示文字
+      final artist = ArtistLinks(
+        artists: track.artists,
+        enabled: onTap == null,
         style: theme.textTheme.bodyMedium?.copyWith(
           color: Colors.white70,
           fontWeight: FontWeight.w500,
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       );
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -365,17 +365,7 @@ class PlayerSceneTitleRow extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          MouseRegion(
-            cursor: onTap == null && track.artists.isNotEmpty
-                ? SystemMouseCursors.click
-                : MouseCursor.defer,
-            child: GestureDetector(
-              onTap: onTap != null || track.artists.isEmpty
-                  ? null
-                  : () => AppRoutes.openArtist(context, track.artists.first),
-              child: artist,
-            ),
-          ),
+          artist,
         ],
       );
     }

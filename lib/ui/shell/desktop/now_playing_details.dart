@@ -9,6 +9,7 @@ import '../../../providers/playback_provider.dart';
 import '../../../services/spotify_api_service.dart';
 import '../../navigation/app_routes.dart';
 import '../../screens/player/widgets/canvas_artwork.dart';
+import '../../widgets/artist_links.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/player_controls.dart';
 import '../shell_layout_controller.dart';
@@ -96,10 +97,9 @@ class NowPlayingDetails extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    track.artistNames,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  ArtistLinks(
+                    artists: track.artists,
+                    hoverUnderline: true,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
