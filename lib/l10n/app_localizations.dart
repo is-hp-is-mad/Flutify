@@ -5230,6 +5230,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已缓存 {count} 首歌词，清除后将重新获取'**
   String settingsClearLyricsCacheCount(int count);
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过'**
+  String get onboardingSkip;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get onboardingNext;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'上一步'**
+  String get onboardingBack;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'开始使用'**
+  String get onboardingStart;
+
+  /// 入门引导的步骤读屏标签
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {current} 步，共 {total} 步'**
+  String onboardingStepLabel(int current, int total);
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'选个顺眼的外观'**
+  String get onboardingAppearanceTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'主题和材质随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。'**
+  String get onboardingAppearanceBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'Spotify 畅联功能'**
+  String get onboardingConnectTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'打开后，同一帐号的手机、电脑和音箱都能看到 Flutify，可以互相接力播放、遥控。'**
+  String get onboardingConnectBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'本机状态'**
+  String get onboardingConnectStatus;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'已出现在其他设备的设备列表里'**
+  String get onboardingConnectOnline;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加入设备列表，稍等一下'**
+  String get onboardingConnectPending;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时连不上 Spotify，联网后会自动重试'**
+  String get onboardingConnectOffline;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后，本机就会出现在其他设备的设备列表里'**
+  String get onboardingConnectSignedOut;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭，其他设备看不到本机'**
+  String get onboardingConnectOff;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get onboardingPlaybackTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'每次打开用什么循环方式，列表放完要不要接着放相似的歌，都在这里定。'**
+  String get onboardingPlaybackBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词'**
+  String get onboardingLyricsTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。'**
+  String get onboardingLyricsBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备上的功能'**
+  String get onboardingDeviceTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'下面这些只在这台设备上有，用不到就直接下一步。'**
+  String get onboardingDeviceBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'都设好了'**
+  String get onboardingDoneTitle;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'这些随时都能在设置里改。想再走一遍引导，可以在设置的「启动」里点「入门引导」。'**
+  String get onboardingDoneBody;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'入门引导'**
+  String get settingsOnboarding;
+
+  /// 入门引导 / 设置页入口文案
+  ///
+  /// In zh, this message translates to:
+  /// **'重新走一遍首次使用时的设置引导'**
+  String get settingsOnboardingSubtitle;
 }
 
 class _AppLocalizationsDelegate

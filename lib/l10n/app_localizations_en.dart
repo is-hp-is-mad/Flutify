@@ -3056,4 +3056,93 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsClearLyricsCacheCount(int count) {
     return '$count cached songs — lyrics will be fetched again after clearing';
   }
+
+  @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingStart => 'Get started';
+
+  @override
+  String onboardingStepLabel(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get onboardingAppearanceTitle => 'Pick a look you like';
+
+  @override
+  String get onboardingAppearanceBody =>
+      'You can change the theme and material in Settings any time. Soft-light glass is a HyperOS-style frosted glass and is still in beta.';
+
+  @override
+  String get onboardingConnectTitle => 'Spotify Connect';
+
+  @override
+  String get onboardingConnectBody =>
+      'When it is on, your phones, computers and speakers on the same account can see Flutify, hand playback over and control each other.';
+
+  @override
+  String get onboardingConnectStatus => 'This device';
+
+  @override
+  String get onboardingConnectOnline =>
+      'Showing in the device list on your other devices';
+
+  @override
+  String get onboardingConnectPending =>
+      'Joining the device list, hang on a moment';
+
+  @override
+  String get onboardingConnectOffline =>
+      'Can\'t reach Spotify right now. It will retry once you\'re online';
+
+  @override
+  String get onboardingConnectSignedOut =>
+      'Once you log in, this device shows up in the device list on your other devices';
+
+  @override
+  String get onboardingConnectOff =>
+      'Off. Your other devices can\'t see this one';
+
+  @override
+  String get onboardingPlaybackTitle => 'Playback';
+
+  @override
+  String get onboardingPlaybackBody =>
+      'Choose the repeat mode Flutify starts with, and whether similar songs keep playing when a list ends.';
+
+  @override
+  String get onboardingLyricsTitle => 'Lyrics';
+
+  @override
+  String get onboardingLyricsBody =>
+      'Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here.';
+
+  @override
+  String get onboardingDeviceTitle => 'On this device';
+
+  @override
+  String get onboardingDeviceBody =>
+      'These are only available on this device. Skip ahead if you don\'t need them.';
+
+  @override
+  String get onboardingDoneTitle => 'You\'re all set';
+
+  @override
+  String get onboardingDoneBody =>
+      'You can change any of this in Settings. To go through this guide again, open Settings, then Startup, then Getting started.';
+
+  @override
+  String get settingsOnboarding => 'Getting started';
+
+  @override
+  String get settingsOnboardingSubtitle =>
+      'Go through the first-run setup guide again';
 }

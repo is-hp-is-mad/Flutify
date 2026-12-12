@@ -1333,5 +1333,30 @@
         "type": "int"
       }
     }
-  }
+  },
+  "onboardingSkip": "Skip",
+  "onboardingNext": "Next",
+  "onboardingBack": "Back",
+  "onboardingStart": "Get started",
+  "onboardingStepLabel": "Step {current} of {total}",
+  "onboardingAppearanceTitle": "Pick a look you like",
+  "onboardingAppearanceBody": "You can change the theme and material in Settings any time. Soft-light glass is a HyperOS-style frosted glass and is still in beta.",
+  "onboardingConnectTitle": "Spotify Connect",
+  "onboardingConnectBody": "When it is on, your phones, computers and speakers on the same account can see Flutify, hand playback over and control each other.",
+  "onboardingConnectStatus": "This device",
+  "onboardingConnectOnline": "Showing in the device list on your other devices",
+  "onboardingConnectPending": "Joining the device list, hang on a moment",
+  "onboardingConnectOffline": "Can't reach Spotify right now. It will retry once you're online",
+  "onboardingConnectSignedOut": "Once you log in, this device shows up in the device list on your other devices",
+  "onboardingConnectOff": "Off. Your other devices can't see this one",
+  "onboardingPlaybackTitle": "Playback",
+  "onboardingPlaybackBody": "Choose the repeat mode Flutify starts with, and whether similar songs keep playing when a list ends.",
+  "onboardingLyricsTitle": "Lyrics",
+  "onboardingLyricsBody": "Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here.",
+  "onboardingDeviceTitle": "On this device",
+  "onboardingDeviceBody": "These are only available on this device. Skip ahead if you don't need them.",
+  "onboardingDoneTitle": "You're all set",
+  "onboardingDoneBody": "You can change any of this in Settings. To go through this guide again, open Settings, then Startup, then Getting started.",
+  "settingsOnboarding": "Getting started",
+  "settingsOnboardingSubtitle": "Go through the first-run setup guide again"
 }

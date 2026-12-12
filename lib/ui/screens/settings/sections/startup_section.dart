@@ -11,11 +11,12 @@ import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/deep_link/spotify_link_handler.dart';
 import '../../../widgets/toast/app_toast.dart';
+import '../../onboarding/onboarding_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../../../shell/desktop/desktop_integration.dart';
 
-/// 启动：启动时打开的页面；桌面端另有「记住窗口大小和位置」（下次启动生效）。
+/// 启动：启动时打开的页面；桌面端另有「记住窗口大小和位置」（下次启动生效）；末尾是重新打开入门引导的入口。
 class StartupSection extends StatelessWidget {
   const StartupSection({super.key});
 
@@ -61,6 +62,13 @@ class StartupSection extends StatelessWidget {
             onChanged: (v) => provider.update(provider.prefs.copyWith(closeToTray: v)),
           ),
         if (SpotifyLinkHandler.canSetDefault) const _SpotifyLinksTile(),
+        SettingsTile(
+          key: const ValueKey('settings-onboarding'),
+          title: l10n.settingsOnboarding,
+          subtitle: l10n.settingsOnboardingSubtitle,
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => unawaited(OnboardingScreen.open(context)),
+        ),
       ],
     );
   }

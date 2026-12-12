@@ -2849,6 +2849,86 @@ class AppLocalizationsZh extends AppLocalizations {
   String settingsClearLyricsCacheCount(int count) {
     return '已缓存 $count 首歌词，清除后将重新获取';
   }
+
+  @override
+  String get onboardingSkip => '跳过';
+
+  @override
+  String get onboardingNext => '下一步';
+
+  @override
+  String get onboardingBack => '上一步';
+
+  @override
+  String get onboardingStart => '开始使用';
+
+  @override
+  String onboardingStepLabel(int current, int total) {
+    return '第 $current 步，共 $total 步';
+  }
+
+  @override
+  String get onboardingAppearanceTitle => '选个顺眼的外观';
+
+  @override
+  String get onboardingAppearanceBody =>
+      '主题和材质随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。';
+
+  @override
+  String get onboardingConnectTitle => 'Spotify 畅联功能';
+
+  @override
+  String get onboardingConnectBody =>
+      '打开后，同一帐号的手机、电脑和音箱都能看到 Flutify，可以互相接力播放、遥控。';
+
+  @override
+  String get onboardingConnectStatus => '本机状态';
+
+  @override
+  String get onboardingConnectOnline => '已出现在其他设备的设备列表里';
+
+  @override
+  String get onboardingConnectPending => '正在加入设备列表，稍等一下';
+
+  @override
+  String get onboardingConnectOffline => '暂时连不上 Spotify，联网后会自动重试';
+
+  @override
+  String get onboardingConnectSignedOut => '登录后，本机就会出现在其他设备的设备列表里';
+
+  @override
+  String get onboardingConnectOff => '已关闭，其他设备看不到本机';
+
+  @override
+  String get onboardingPlaybackTitle => '播放';
+
+  @override
+  String get onboardingPlaybackBody => '每次打开用什么循环方式，列表放完要不要接着放相似的歌，都在这里定。';
+
+  @override
+  String get onboardingLyricsTitle => '歌词';
+
+  @override
+  String get onboardingLyricsBody =>
+      'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。';
+
+  @override
+  String get onboardingDeviceTitle => '这台设备上的功能';
+
+  @override
+  String get onboardingDeviceBody => '下面这些只在这台设备上有，用不到就直接下一步。';
+
+  @override
+  String get onboardingDoneTitle => '都设好了';
+
+  @override
+  String get onboardingDoneBody => '这些随时都能在设置里改。想再走一遍引导，可以在设置的「启动」里点「入门引导」。';
+
+  @override
+  String get settingsOnboarding => '入门引导';
+
+  @override
+  String get settingsOnboardingSubtitle => '重新走一遍首次使用时的设置引导';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5697,4 +5777,84 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String settingsClearLyricsCacheCount(int count) {
     return '已快取 $count 首歌詞，清除後將重新取得';
   }
+
+  @override
+  String get onboardingSkip => '略過';
+
+  @override
+  String get onboardingNext => '下一步';
+
+  @override
+  String get onboardingBack => '上一步';
+
+  @override
+  String get onboardingStart => '開始使用';
+
+  @override
+  String onboardingStepLabel(int current, int total) {
+    return '第 $current 步，共 $total 步';
+  }
+
+  @override
+  String get onboardingAppearanceTitle => '挑個順眼的外觀';
+
+  @override
+  String get onboardingAppearanceBody =>
+      '主題和材質隨時能在設定裡更換。柔光玻璃是仿 HyperOS 的霧面玻璃效果，仍在測試中。';
+
+  @override
+  String get onboardingConnectTitle => 'Spotify Connect';
+
+  @override
+  String get onboardingConnectBody =>
+      '開啟後，同一帳戶的手機、電腦和喇叭都能看到 Flutify，可以互相接力播放、遙控。';
+
+  @override
+  String get onboardingConnectStatus => '本機狀態';
+
+  @override
+  String get onboardingConnectOnline => '已出現在其他裝置的裝置清單裡';
+
+  @override
+  String get onboardingConnectPending => '正在加入裝置清單，請稍候';
+
+  @override
+  String get onboardingConnectOffline => '暫時連不上 Spotify，連上網路後會自動重試';
+
+  @override
+  String get onboardingConnectSignedOut => '登入後，本機就會出現在其他裝置的裝置清單裡';
+
+  @override
+  String get onboardingConnectOff => '已停用，其他裝置看不到本機';
+
+  @override
+  String get onboardingPlaybackTitle => '播放';
+
+  @override
+  String get onboardingPlaybackBody => '每次開啟時的循環方式、清單播完要不要接著播類似的歌曲，都在這裡決定。';
+
+  @override
+  String get onboardingLyricsTitle => '歌詞';
+
+  @override
+  String get onboardingLyricsBody =>
+      'Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。';
+
+  @override
+  String get onboardingDeviceTitle => '這台裝置上的功能';
+
+  @override
+  String get onboardingDeviceBody => '以下功能只在這台裝置上提供，用不到就直接下一步。';
+
+  @override
+  String get onboardingDoneTitle => '都設定好了';
+
+  @override
+  String get onboardingDoneBody => '這些隨時都能在設定裡更改。想再看一次引導，可以在設定的「啟動」裡點「入門引導」。';
+
+  @override
+  String get settingsOnboarding => '入門引導';
+
+  @override
+  String get settingsOnboardingSubtitle => '重新進行一次首次使用時的設定引導';
 }
