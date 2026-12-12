@@ -22,12 +22,6 @@ class PlayerLyricsGeometry {
   final Map<PlayerSceneSlot, Offset> _positions = {};
   double _footerTop = double.infinity;
   bool _retracting = false;
-  Rect _surface = Rect.zero;
-
-  /// Visible card rect in the scene layout's coordinates.
-  Rect get surface => _surface;
-
-  Offset? positionOf(PlayerSceneSlot slot) => _positions[slot];
 
   Rect bodyClip(PlayerSceneSlot slot, Size size) => _retracting
       ? Rect.fromLTWH(
@@ -231,7 +225,6 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       BoxConstraints.tight(visibleSurface.size),
     );
     _position(PlayerSceneSlot.surface, visibleSurface.topLeft);
-    geometry._surface = visibleSurface;
     final controlsLeft = lerpDouble(detailLeft, cardLeft, progress)!;
     _position(PlayerSceneSlot.footer, Offset(controlsLeft, footerY));
     _position(

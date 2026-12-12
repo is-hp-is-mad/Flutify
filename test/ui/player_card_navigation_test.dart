@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
@@ -281,9 +282,20 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await _frames(tester, 4);
         expect(header.hitTestable(), findsNothing);
-        final label = tester.getRect(deviceText);
-        final gapStart = label.right + 12;
-        final gapEnd = tester.getRect(lyrics).left - 8;
+        // 空白区在设备胶囊和右边第一个按钮之间；图钉在歌词按钮左边，
+        // 它的点按区是图标左右各 24
+        final pill = tester.getRect(
+          find.ancestor(of: device, matching: find.byType(InkWell)).first,
+        );
+        final pin = _inPlayer(find.byIcon(Icons.push_pin_outlined));
+        final firstButtonLeft = pin.evaluate().isEmpty
+            ? tester.getRect(lyrics).left
+            : tester.getCenter(pin).dx - 24;
+        final gapStart = math.max(
+          tester.getRect(deviceText).right + 12,
+          pill.right + 2,
+        );
+        final gapEnd = firstButtonLeft - 2;
         expect(gapEnd, greaterThan(gapStart));
         final point = Offset(
           gapStart + (gapEnd - gapStart) * fraction,
