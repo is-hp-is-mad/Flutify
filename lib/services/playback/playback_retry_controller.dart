@@ -66,10 +66,7 @@ class PlaybackRetryController {
   }
 
   /// 若 [error] 是可重试的网络故障且尚有预算，则按递增秒数退避等待；返回 true 表示应继续重试。
-  Future<bool> waitForRetry(
-    Object error, {
-    required bool Function() isCurrentGeneration,
-  }) async {
+  Future<bool> waitForRetry(Object error, {required bool Function() isCurrentGeneration}) async {
     if (!isConnectionFailure(error) || _budgetExhausted) {
       return false;
     }

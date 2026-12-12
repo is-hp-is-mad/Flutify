@@ -9,26 +9,26 @@ import 'app_localizations.dart';
 extension ModelLabels on AppLocalizations {
   /// 专辑类型：album / single / compilation → 专辑 / 单曲 / 合辑。
   String albumType(SpotifyAlbum album) => switch (album.albumType) {
-        'single' => typeSingle,
-        'compilation' => typeCompilation,
-        _ => typeAlbum,
-      };
+    'single' => typeSingle,
+    'compilation' => typeCompilation,
+    _ => typeAlbum,
+  };
 
   /// 全屏播放器顶部的播放来源小标题。
   String playingFrom(PlaybackContext context) => switch (context.kind) {
-        PlaybackContextKind.playlist => playingFromPlaylist,
-        PlaybackContextKind.album => playingFromAlbum,
-        PlaybackContextKind.artist => playingFromArtist,
-        PlaybackContextKind.search => playingFromSearch,
-        PlaybackContextKind.collection => playingFromLibrary,
-        PlaybackContextKind.track => playingSong,
-        PlaybackContextKind.radio => playingFromRadio,
-        PlaybackContextKind.autoplay => playingAutoplay,
-        PlaybackContextKind.podcast => playingFromPodcast,
-        PlaybackContextKind.feed => playingFromFeed,
-        PlaybackContextKind.queue => playingFromQueue,
-        PlaybackContextKind.device || PlaybackContextKind.none => nowPlaying,
-      };
+    PlaybackContextKind.playlist => playingFromPlaylist,
+    PlaybackContextKind.album => playingFromAlbum,
+    PlaybackContextKind.artist => playingFromArtist,
+    PlaybackContextKind.search => playingFromSearch,
+    PlaybackContextKind.collection => playingFromLibrary,
+    PlaybackContextKind.track => playingSong,
+    PlaybackContextKind.radio => playingFromRadio,
+    PlaybackContextKind.autoplay => playingAutoplay,
+    PlaybackContextKind.podcast => playingFromPodcast,
+    PlaybackContextKind.feed => playingFromFeed,
+    PlaybackContextKind.queue => playingFromQueue,
+    PlaybackContextKind.device || PlaybackContextKind.none => nowPlaying,
+  };
 
   /// 主页顶部筛选标签文案拦截。
   ///
@@ -113,7 +113,12 @@ extension ModelLabels on AppLocalizations {
       if (isJa) return 'ヒップホップ';
       return '嘻哈';
     }
-    if (key == 'edm_dance' || key == 'dance' || key == 'electronic' || nameKey == 'dance' || nameKey == 'electronic' || nameKey == 'dance/electronic') {
+    if (key == 'edm_dance' ||
+        key == 'dance' ||
+        key == 'electronic' ||
+        nameKey == 'dance' ||
+        nameKey == 'electronic' ||
+        nameKey == 'dance/electronic') {
       if (isJa) return 'エレクトロニック';
       if (isZhHant) return '電子';
       return '电音';

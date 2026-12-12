@@ -76,8 +76,7 @@ class AndroidPlayerScene extends StatefulWidget {
   /// controls reflow. Builders must interpolate their heights with progress.
   final double controlsHeightReduction;
   final double footerHeightReduction;
-  final Widget Function(BuildContext context, double size, double progress)
-  artworkBuilder;
+  final Widget Function(BuildContext context, double size, double progress) artworkBuilder;
   final Widget lyrics;
   final Widget translation;
   final Widget queue;
@@ -121,8 +120,7 @@ class AndroidPlayerScene extends StatefulWidget {
   State<AndroidPlayerScene> createState() => _AndroidPlayerSceneState();
 }
 
-class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+class _AndroidPlayerSceneState extends State<AndroidPlayerScene> with TickerProviderStateMixin, WidgetsBindingObserver {
   late final PlayerLyricsController _motion;
   final PlayerLyricsGeometry _geometry = PlayerLyricsGeometry();
   bool _tickerEnabled = true;
@@ -153,10 +151,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _expand = AnimationController(vsync: this);
     _expand.addListener(_publishExpand);
     _lastTransition = _motion.transition.value;
-    _cardGlass = AnimationController(
-      vsync: this,
-      value: _lastTransition >= 1 ? 1 : 0,
-    );
+    _cardGlass = AnimationController(vsync: this, value: _lastTransition >= 1 ? 1 : 0);
     _motion.transition.addListener(_syncCardGlass);
     _queueMounted = widget.queueMode;
     _lyricsMounted = widget.lyricsMode;
@@ -201,11 +196,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     if (forward ? status == AnimationStatus.forward : status == AnimationStatus.reverse) {
       return;
     }
-    _cardGlass.animateTo(
-      target,
-      duration: forward ? _cardGlassIn : _cardGlassOut,
-      curve: Curves.easeOut,
-    );
+    _cardGlass.animateTo(target, duration: forward ? _cardGlassIn : _cardGlassOut, curve: Curves.easeOut);
   }
 
   double _lastTransition = 0;
@@ -267,11 +258,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _motion.setPinned(widget.pinned);
     if (!_cardMode && _expanded) {
       _expanded = false;
-      _expand.animateTo(
-        0,
-        duration: PlayerLyricsMotion.foldDuration,
-        curve: PlayerLyricsMotion.foldCurve,
-      );
+      _expand.animateTo(0, duration: PlayerLyricsMotion.foldDuration, curve: PlayerLyricsMotion.foldCurve);
     }
     if (oldWidget.activity != widget.activity) {
       oldWidget.activity?.removeListener(_externalActivity);
@@ -289,9 +276,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
       TargetPlatform.linux,
       TargetPlatform.macOS,
     }.contains(defaultTargetPlatform);
-    _appActive =
-        state == AppLifecycleState.resumed ||
-        (desktop && state == AppLifecycleState.inactive);
+    _appActive = state == AppLifecycleState.resumed || (desktop && state == AppLifecycleState.inactive);
     _motion.setActive(_appActive && _tickerEnabled);
   }
 
@@ -320,9 +305,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   /// most of the way down immediately; [PlayerLyricsMotion.chipFold] keeps the
   /// chip readable while it rides the card, then settles it away.
   double get _translationPresence =>
-      (_motion.translationReveal.value *
-              PlayerLyricsMotion.chipFold(_motion.chrome.value))
-          .clamp(0.0, 1.0);
+      (_motion.translationReveal.value * PlayerLyricsMotion.chipFold(_motion.chrome.value)).clamp(0.0, 1.0);
 
   Widget _chrome(Widget child, {double factor = 1, double? opacity}) {
     final fade = (opacity ?? _motion.chrome.value * factor).clamp(0.0, 1.0);
@@ -378,12 +361,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
               key: const ValueKey('lyrics-control-card-flat'),
               borderRadius: radius,
               child: CustomPaint(
-                painter: _FlatCardPainter(
-                  material: material,
-                  solid: solidOnly,
-                  tint: tint,
-                  opacity: flat,
-                ),
+                painter: _FlatCardPainter(material: material, solid: solidOnly, tint: tint, opacity: flat),
               ),
             ),
         ],
@@ -414,14 +392,13 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   );
 
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<PlayerSceneActivityNotification>(
-        onNotification: (_) {
-          _motion.activity();
-          return true;
-        },
-        child: _scene(context),
-      );
+  Widget build(BuildContext context) => NotificationListener<PlayerSceneActivityNotification>(
+    onNotification: (_) {
+      _motion.activity();
+      return true;
+    },
+    child: _scene(context),
+  );
 
   Widget _scene(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
@@ -443,8 +420,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
           // a tap on an outgoing row must not play or seek the incoming pane.
           final lyricsInteractive = widget.lyricsMode && lyricsProgress == 1;
           final queueInteractive = widget.queueMode && queueProgress == 1;
-          Widget slot(PlayerSceneSlot id, Widget child) =>
-              LayoutId(id: id, child: child);
+          Widget slot(PlayerSceneSlot id, Widget child) => LayoutId(id: id, child: child);
           final background = Stack(
             fit: StackFit.expand,
             children: [
@@ -467,15 +443,10 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                 builder: (context, box) {
                   // 与 PlayerLyricsLayout 的横屏判定一致：封顶后的宽度 >= 600 且大于高度，
                   // 否则按竖屏限宽（不再依赖整窗的 MediaQuery 方向，避免宽窗口走了竖屏布局却不限宽）
-                  final capped = math.min(
-                    box.maxWidth,
-                    widget.maxLandscapeWidth,
-                  );
+                  final capped = math.min(box.maxWidth, widget.maxLandscapeWidth);
                   final landscape = capped >= 600 && capped > box.maxHeight;
                   // 收起后的迷你栏只用于横屏；竖屏直接整体收起
-                  final idleMini = landscape && widget.controlsOnLeft
-                      ? widget.idleMini
-                      : null;
+                  final idleMini = landscape && widget.controlsOnLeft ? widget.idleMini : null;
                   if (widget.initiallyExpanded &&
                       !_initialExpandDone &&
                       landscape &&
@@ -490,9 +461,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                   }
                   return Center(
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: landscape ? widget.maxLandscapeWidth : 480,
-                      ),
+                      constraints: BoxConstraints(maxWidth: landscape ? widget.maxLandscapeWidth : 480),
                       child: ClipRect(
                         child: CustomMultiChildLayout(
                           delegate: PlayerLyricsLayout(
@@ -503,8 +472,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             queueProgress: queueProgress,
                             controlsOnLeft: widget.controlsOnLeft,
                             expand: _expand.value * _motion.chrome.value,
-                            controlsHeightReduction:
-                                widget.controlsHeightReduction,
+                            controlsHeightReduction: widget.controlsHeightReduction,
                             footerHeightReduction: widget.footerHeightReduction,
                           ),
                           children: [
@@ -525,9 +493,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                           ignoring: !lyricsInteractive,
                                           child: ClipRect(
                                             child: Opacity(
-                                              key: const ValueKey(
-                                                'player-lyrics-opacity',
-                                              ),
+                                              key: const ValueKey('player-lyrics-opacity'),
                                               opacity: lyricsProgress,
                                               child: widget.lyrics,
                                             ),
@@ -541,8 +507,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             slot(
                               PlayerSceneSlot.queue,
                               Offstage(
-                                offstage:
-                                    !widget.queueMode && queueProgress == 0,
+                                offstage: !widget.queueMode && queueProgress == 0,
                                 child: TickerMode(
                                   enabled: widget.queueMode,
                                   child: ExcludeFocus(
@@ -552,13 +517,9 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                       child: IgnorePointer(
                                         ignoring: !queueInteractive,
                                         child: Opacity(
-                                          key: const ValueKey(
-                                            'player-queue-opacity',
-                                          ),
+                                          key: const ValueKey('player-queue-opacity'),
                                           opacity: queueProgress,
-                                          child: _queueMounted
-                                              ? widget.queue
-                                              : const SizedBox.expand(),
+                                          child: _queueMounted ? widget.queue : const SizedBox.expand(),
                                         ),
                                       ),
                                     ),
@@ -568,67 +529,51 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             ),
                             slot(
                               PlayerSceneSlot.surface,
-                                // 柔光玻璃：官方 HyperGlassScene 让卡片玻璃随 progress 渐显，保持原样。
-                                // MD3E：用非线性 _FrameReveal 过渡，避免方框突然出现 / 消失。
-                                context.tokens.hyperMaterial
-                                    ? IgnorePointer(
-                                        ignoring: progress == 0,
-                                        child: _android
-                                            ? _androidCard(context, progress)
-                                            : Opacity(
+                              // 柔光玻璃：官方 HyperGlassScene 让卡片玻璃随 progress 渐显，保持原样。
+                              // MD3E：用非线性 _FrameReveal 过渡，避免方框突然出现 / 消失。
+                              context.tokens.hyperMaterial
+                                  ? IgnorePointer(
+                                      ignoring: progress == 0,
+                                      child: _android
+                                          ? _androidCard(context, progress)
+                                          : Opacity(
                                               opacity: progress,
                                               child: _cardHitRegion(
                                                 HyperBlendSurface(
-                                                  key: const ValueKey(
-                                                    'lyrics-control-card',
-                                                  ),
+                                                  key: const ValueKey('lyrics-control-card'),
                                                   material: HyperBlendSurface.bar(context),
                                                   borderRadius: context.tokens.radius(_cardCorner),
                                                   bloom: HyperBlendSurface.barBloom(context),
                                                   shadow: true,
-                                                  child: const ColoredBox(
-                                                    color: Color(0x33101216),
-                                                  ),
+                                                  child: const ColoredBox(color: Color(0x33101216)),
                                                 ),
                                               ),
                                             ),
-                                      )
-                                    : _FrameReveal(
-                                        t: _motion.frame.value,
-                                        blurSigma: context.tokens.glassSigma,
-                                        borderRadius: context.tokens.radius(_cardCorner),
-                                        child: _cardHitRegion(
-                                          const ColoredBox(
-                                            key: ValueKey('lyrics-control-card'),
-                                            color: Color(0x59101216),
-                                          ),
+                                    )
+                                  : _FrameReveal(
+                                      t: _motion.frame.value,
+                                      blurSigma: context.tokens.glassSigma,
+                                      borderRadius: context.tokens.radius(_cardCorner),
+                                      child: _cardHitRegion(
+                                        const ColoredBox(
+                                          key: ValueKey('lyrics-control-card'),
+                                          color: Color(0x59101216),
                                         ),
                                       ),
+                                    ),
                             ),
                             slot(
                               PlayerSceneSlot.title,
                               _body(
                                 PlayerSceneSlot.title,
-                                _cardHitRegion(
-                                  widget.titleBuilder?.call(
-                                        context,
-                                        progress,
-                                      ) ??
-                                      widget.title!,
-                                ),
+                                _cardHitRegion(widget.titleBuilder?.call(context, progress) ?? widget.title!),
                               ),
                             ),
                             slot(
                               PlayerSceneSlot.controls,
                               _body(
                                 PlayerSceneSlot.controls,
-                                _cardHitRegion(
-                                  widget.controlsBuilder?.call(
-                                        context,
-                                        progress,
-                                      ) ??
-                                      widget.controls!,
-                                ),
+                                _cardHitRegion(widget.controlsBuilder?.call(context, progress) ?? widget.controls!),
                               ),
                             ),
                             slot(
@@ -638,38 +583,23 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                       children: [
                                         _chrome(
                                           _cardHitRegion(
-                                            widget.footerBuilder?.call(
-                                                  context,
-                                                  progress,
-                                                ) ??
-                                                widget.footer!,
+                                            widget.footerBuilder?.call(context, progress) ?? widget.footer!,
                                           ),
                                         ),
                                         // 控制区完全显示时不挂载迷你栏，避免重复的歌名文字
-                                        if (!_motion.controlsVisible ||
-                                            _motion.chrome.value < 1)
+                                        if (!_motion.controlsVisible || _motion.chrome.value < 1)
                                           Positioned.fill(
                                             child: ExcludeFocus(
-                                              excluding:
-                                                  _motion.controlsVisible,
+                                              excluding: _motion.controlsVisible,
                                               child: ExcludeSemantics(
-                                                excluding:
-                                                    _motion.controlsVisible,
+                                                excluding: _motion.controlsVisible,
                                                 child: IgnorePointer(
-                                                  ignoring:
-                                                      _motion.controlsVisible,
+                                                  ignoring: _motion.controlsVisible,
                                                   child: Opacity(
                                                     key: _miniKey,
-                                                    opacity:
-                                                        (1 -
-                                                            _motion
-                                                                .chrome
-                                                                .value) *
-                                                        progress,
+                                                    opacity: (1 - _motion.chrome.value) * progress,
                                                     // The folded pill is exactly the footer rect.
-                                                    child: Center(
-                                                      child: idleMini,
-                                                    ),
+                                                    child: Center(child: idleMini),
                                                   ),
                                                 ),
                                               ),
@@ -679,60 +609,34 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                     )
                                   : widget.hideFooterWhenIdle
                                   ? _chrome(
-                                      _cardHitRegion(
-                                        widget.footerBuilder?.call(
-                                              context,
-                                              progress,
-                                            ) ??
-                                            widget.footer!,
-                                      ),
+                                      _cardHitRegion(widget.footerBuilder?.call(context, progress) ?? widget.footer!),
                                     )
-                                  : _cardHitRegion(
-                                      widget.footerBuilder?.call(
-                                            context,
-                                            progress,
-                                          ) ??
-                                          widget.footer!,
-                                    ),
+                                  : _cardHitRegion(widget.footerBuilder?.call(context, progress) ?? widget.footer!),
                             ),
                             slot(
                               PlayerSceneSlot.artwork,
                               _body(
                                 PlayerSceneSlot.artwork,
                                 Semantics(
-                                  label: _cardMode
-                                      ? MaterialLocalizations.of(
-                                          context,
-                                        ).backButtonTooltip
-                                      : null,
-                                  button:
-                                      _cardMode && widget.onArtworkTap != null,
+                                  label: _cardMode ? MaterialLocalizations.of(context).backButtonTooltip : null,
+                                  button: _cardMode && widget.onArtworkTap != null,
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: _cardMode
-                                        ? (widget.expandControlsOnArtworkTap &&
-                                                  landscape &&
-                                                  widget.controlsOnLeft
+                                        ? (widget.expandControlsOnArtworkTap && landscape && widget.controlsOnLeft
                                               ? _toggleExpand
                                               : widget.onArtworkTap)
                                         : null,
-                                    onVerticalDragUpdate: _cardMode
-                                        ? (_) {}
-                                        : null,
+                                    onVerticalDragUpdate: _cardMode ? (_) {} : null,
                                     child: IgnorePointer(
                                       ignoring:
-                                          (widget.lyricsMode ||
-                                              widget.queueMode) &&
+                                          (widget.lyricsMode || widget.queueMode) &&
                                           !(widget.controlsOnLeft && landscape),
                                       child: ExcludeSemantics(
                                         excluding: _cardMode,
                                         child: LayoutBuilder(
                                           builder: (context, box) =>
-                                              widget.artworkBuilder(
-                                                context,
-                                                box.maxWidth,
-                                                progress,
-                                              ),
+                                              widget.artworkBuilder(context, box.maxWidth, progress),
                                         ),
                                       ),
                                     ),
@@ -749,10 +653,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                   child: IgnorePointer(
                                     ignoring: !lyricsInteractive,
                                     child: _chrome(
-                                      _TranslationPop(
-                                        t: _translationPresence,
-                                        child: widget.translation,
-                                      ),
+                                      _TranslationPop(t: _translationPresence, child: widget.translation),
                                       opacity: _translationPresence,
                                     ),
                                   ),
@@ -776,11 +677,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
 
   /// 材质为「柔光玻璃」时把整个背景（封面流动背景 + 歌词背景）作为 [HyperGlassScene]
   /// 的采样源，其上的 LiquidGlass 控件就会画成真正的柔光玻璃；省电模式不建场景。
-  Widget _withBackground(
-    BuildContext context,
-    Widget background,
-    Widget foreground,
-  ) {
+  Widget _withBackground(BuildContext context, Widget background, Widget foreground) {
     final tokens = context.tokens;
     if (tokens.hyperMaterial && !tokens.powerSaving) {
       // 背景是已做 σ70 大模糊的流动封面，没有细节：按 1/4 分辨率截取（像素量 1/16），
@@ -809,12 +706,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
 /// 点「⋯」弹出菜单、菜单收回时，只有它自己重建，[background] 和 [child] 是同一实例，
 /// 整个播放页（标题、控制区、封面、歌词）不再跟着在菜单的第一帧重建一遍。
 class _PlayerGlassScene extends StatelessWidget {
-  const _PlayerGlassScene({
-    required this.android,
-    required this.paused,
-    required this.background,
-    required this.child,
-  });
+  const _PlayerGlassScene({required this.android, required this.paused, required this.background, required this.child});
 
   final bool android;
   final bool paused;
@@ -845,12 +737,7 @@ class _PlayerGlassScene extends StatelessWidget {
 /// slower to arrive than the shared-element flight. The frame stays readable
 /// while the song info spreads, then dissolves instead of popping off.
 class _FrameReveal extends StatelessWidget {
-  const _FrameReveal({
-    required this.t,
-    required this.blurSigma,
-    required this.borderRadius,
-    required this.child,
-  });
+  const _FrameReveal({required this.t, required this.blurSigma, required this.borderRadius, required this.child});
 
   final double t;
   final double blurSigma;
@@ -869,12 +756,7 @@ class _FrameReveal extends StatelessWidget {
           scale: scale,
           alignment: Alignment.bottomCenter,
           filterQuality: FilterQuality.low,
-          child: LiquidGlass(
-            borderRadius: borderRadius,
-            blur: blurSigma * reveal,
-            backdrop: reveal > 0,
-            child: child,
-          ),
+          child: LiquidGlass(borderRadius: borderRadius, blur: blurSigma * reveal, backdrop: reveal > 0, child: child),
         ),
       ),
     );
@@ -895,23 +777,14 @@ class _TranslationPop extends StatelessWidget {
     if (reveal >= 1) return child;
     // No filterQuality: keep the glyph as vector paths instead of a
     // low-quality raster while it scales.
-    return Transform.scale(
-      scale: 0.86 + 0.14 * reveal,
-      alignment: Alignment.bottomRight,
-      child: child,
-    );
+    return Transform.scale(scale: 0.86 + 0.14 * reveal, alignment: Alignment.bottomRight, child: child);
   }
 }
 
 /// 不带背景模糊的平面卡片材质：[material] 的混合色（或省电时的纯色退化）再叠一层 [tint]，
 /// 整体按 [opacity] 缩放每层透明度，不开离屏层。
 class _FlatCardPainter extends CustomPainter {
-  const _FlatCardPainter({
-    required this.material,
-    required this.solid,
-    required this.tint,
-    required this.opacity,
-  });
+  const _FlatCardPainter({required this.material, required this.solid, required this.tint, required this.opacity});
 
   final BlendMaterial material;
   final bool solid;
@@ -932,8 +805,5 @@ class _FlatCardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FlatCardPainter old) =>
-      old.material != material ||
-      old.solid != solid ||
-      old.tint != tint ||
-      old.opacity != opacity;
+      old.material != material || old.solid != solid || old.tint != tint || old.opacity != opacity;
 }

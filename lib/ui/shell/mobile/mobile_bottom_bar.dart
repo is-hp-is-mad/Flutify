@@ -1,8 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:hyper_glass/hyper_ui.dart'
-    show HyperBottomBar, HyperBottomBarItem;
+import 'package:hyper_glass/hyper_ui.dart' show HyperBottomBar, HyperBottomBarItem;
 
 import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
@@ -24,21 +23,12 @@ class MobileBottomBar extends StatelessWidget {
   /// 页面滚动驱动的收起状态，只有 [AndroidFloatingBar] 用。
   final FloatingBarFold? fold;
 
-  const MobileBottomBar({
-    super.key,
-    required this.selectedIndex,
-    required this.onSelected,
-    this.fold,
-  });
+  const MobileBottomBar({super.key, required this.selectedIndex, required this.onSelected, this.fold});
 
   @override
   Widget build(BuildContext context) {
     if (AndroidFloatingBar.enabled(context)) {
-      return AndroidFloatingBar(
-        selectedIndex: selectedIndex,
-        onSelected: onSelected,
-        fold: fold,
-      );
+      return AndroidFloatingBar(selectedIndex: selectedIndex, onSelected: onSelected, fold: fold);
     }
     final colorScheme = Theme.of(context).colorScheme;
     return Column(
@@ -52,16 +42,10 @@ class MobileBottomBar extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                colorScheme.surface.withAlpha(0),
-                colorScheme.surface.withAlpha(120),
-              ],
+              colors: [colorScheme.surface.withAlpha(0), colorScheme.surface.withAlpha(120)],
             ),
           ),
-          child: _GlassNavigationPill(
-            selectedIndex: selectedIndex,
-            onSelected: onSelected,
-          ),
+          child: _GlassNavigationPill(selectedIndex: selectedIndex, onSelected: onSelected),
         ),
       ],
     );
@@ -73,10 +57,7 @@ class _GlassNavigationPill extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  const _GlassNavigationPill({
-    required this.selectedIndex,
-    required this.onSelected,
-  });
+  const _GlassNavigationPill({required this.selectedIndex, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
@@ -86,12 +67,7 @@ class _GlassNavigationPill extends StatelessWidget {
     final tokens = context.tokens;
     // 底色不透明度随设置页「玻璃不透明度」变化（默认 0.3 → 深色 175 / 浅色 205）；
     // 浅色下需要更高的不透明度，否则白底上的深色内容会让图标难以辨认
-    final alpha =
-        (isDark
-                ? 120 + tokens.glassOpacity * 185
-                : 150 + tokens.glassOpacity * 183)
-            .clamp(0, 250)
-            .round();
+    final alpha = (isDark ? 120 + tokens.glassOpacity * 185 : 150 + tokens.glassOpacity * 183).clamp(0, 250).round();
     final sigma = tokens.glassSigma * 0.8;
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
@@ -110,21 +86,9 @@ class _GlassNavigationPill extends StatelessWidget {
             child: child,
           ),
           items: [
-            HyperBottomBarItem(
-              l10n.navHome,
-              Icons.home_outlined,
-              Icons.home_filled,
-            ),
-            HyperBottomBarItem(
-              l10n.navSearch,
-              Icons.search_rounded,
-              Icons.search_rounded,
-            ),
-            HyperBottomBarItem(
-              l10n.navLibrary,
-              Icons.library_music_outlined,
-              Icons.library_music_rounded,
-            ),
+            HyperBottomBarItem(l10n.navHome, Icons.home_outlined, Icons.home_filled),
+            HyperBottomBarItem(l10n.navSearch, Icons.search_rounded, Icons.search_rounded),
+            HyperBottomBarItem(l10n.navLibrary, Icons.library_music_outlined, Icons.library_music_rounded),
           ],
         ),
       );
@@ -163,11 +127,7 @@ class _GlassNavigationPill extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(isDark ? 70 : 30),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
+            BoxShadow(color: Colors.black.withAlpha(isDark ? 70 : 30), blurRadius: 24, offset: const Offset(0, 8)),
           ],
         ),
         child: ClipRRect(
@@ -180,17 +140,10 @@ class _GlassNavigationPill extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colorScheme.surface.withAlpha(alpha),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withAlpha(110),
-                    width: 0.5,
-                  ),
+                  border: Border.all(color: colorScheme.outlineVariant.withAlpha(110), width: 0.5),
                 ),
                 // 安全区已经留在药丸外，避免 NavigationBar 再在内部垫高底部。
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: nav,
-                ),
+                child: MediaQuery.removePadding(context: context, removeBottom: true, child: nav),
               );
               // 省电模式与 LiquidGlass 一致：不复制、不模糊下方画面。底栏压在每个页面的滚动内容上，
               // 模糊开着时滚动的每一帧都要采样 + 模糊一次，是 Android 上的常驻开销

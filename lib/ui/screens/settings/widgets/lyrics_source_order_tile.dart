@@ -48,8 +48,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
       LyricsSource.amllTtml => l10n.settingsLyricsSourceRoleAmllTtml,
       LyricsSource.spotify => l10n.settingsLyricsSourceRoleSpotify,
       LyricsSource.lrclib => l10n.settingsLyricsSourceRoleLrclib,
-      LyricsSource.qqMusic ||
-      LyricsSource.netease => l10n.settingsLyricsSourceRoleCommunity,
+      LyricsSource.qqMusic || LyricsSource.netease => l10n.settingsLyricsSourceRoleCommunity,
     };
   }
 
@@ -96,16 +95,12 @@ class LyricsSourceOrderTile extends StatelessWidget {
               children: [
                 Text(
                   l10n.settingsLyricsSourceOrder,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   l10n.settingsLyricsSourceOrderSubtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -126,9 +121,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
             itemBuilder: (context, index) {
               final source = visible[index];
               final off = source == LyricsSource.lrclib && !lrclibEnabled;
-              final color = off
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.45)
-                  : theme.colorScheme.onSurface;
+              final color = off ? theme.colorScheme.onSurface.withValues(alpha: 0.45) : theme.colorScheme.onSurface;
               return ConstrainedBox(
                 key: ValueKey(source),
                 constraints: const BoxConstraints(minHeight: 52),
@@ -138,9 +131,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
                       width: 24,
                       child: Text(
                         '${index + 1}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ),
                     Expanded(
@@ -150,18 +141,11 @@ class LyricsSourceOrderTile extends StatelessWidget {
                         children: [
                           Text(
                             _name(context, source),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            off
-                                ? l10n.settingsLyricsSourceDisabled
-                                : _role(context, source),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                            off ? l10n.settingsLyricsSourceDisabled : _role(context, source),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -172,10 +156,7 @@ class LyricsSourceOrderTile extends StatelessWidget {
                         cursor: SystemMouseCursors.grab,
                         child: Tooltip(
                           message: l10n.settingsLyricsSourceDrag,
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Icon(Icons.drag_handle_rounded),
-                          ),
+                          child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded)),
                         ),
                       ),
                     ),

@@ -38,11 +38,7 @@ class UpdateVersion implements Comparable<UpdateVersion> {
     // v0.15 = 0.15.0、v0.16.1 = 0.16.1：两段式与三段式按同一规则比较，
     // 否则 v0.17 会被当成比 v0.16.1 旧
     return UpdateVersion(
-      [
-        int.parse(match[1]!),
-        int.parse(match[2]!),
-        int.parse(match[3] ?? '0'),
-      ],
+      [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3] ?? '0')],
       match[4],
       int.parse(match[5] ?? '0'),
     );
@@ -72,10 +68,7 @@ class UpdateTarget {
   List<String> get suffixes => switch (platform) {
     UpdatePlatform.windowsPortable => ['windows-$architecture.zip'],
     UpdatePlatform.windowsInstaller => ['windows-$architecture-setup.exe'],
-    UpdatePlatform.android => [
-      'android-$architecture.apk',
-      'android-universal.apk',
-    ],
+    UpdatePlatform.android => ['android-$architecture.apk', 'android-universal.apk'],
     UpdatePlatform.unsupported => [],
   };
 }
@@ -90,8 +83,12 @@ class UpdateAsset {
     final name = json['name'];
     final size = json['size'];
     final url = Uri.tryParse(json['browser_download_url'] as String? ?? '');
-    if (name is! String || size is! int || size <= 0 || url == null ||
-        url.scheme != 'https' || url.host != 'github.com' ||
+    if (name is! String ||
+        size is! int ||
+        size <= 0 ||
+        url == null ||
+        url.scheme != 'https' ||
+        url.host != 'github.com' ||
         !url.path.startsWith('/is-hp-is-mad/Flutify/releases/download/') ||
         !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(name)) {
       return null;
@@ -126,8 +123,7 @@ class UpdateRelease {
       version: version,
       assets: [
         for (final item in json['assets'] as List? ?? [])
-          if (item is Map<String, dynamic>)
-            ?UpdateAsset.fromJson(item),
+          if (item is Map<String, dynamic>) ?UpdateAsset.fromJson(item),
       ],
     );
   }

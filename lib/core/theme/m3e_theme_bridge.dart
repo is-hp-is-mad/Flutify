@@ -58,10 +58,7 @@ M3EThemeData m3eThemeFrom(ThemeData theme) {
     success: isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32),
     warning: isDark ? const Color(0xFFFFB74D) : const Color(0xFFEF6C00),
     danger: c.error,
-    surfaceStrong: Color.alphaBlend(
-      c.primary.withValues(alpha: 0.06),
-      c.surface,
-    ),
+    surfaceStrong: Color.alphaBlend(c.primary.withValues(alpha: 0.06), c.surface),
     onSurfaceStrong: c.onSurface,
     outlineStrong: c.outline,
   );

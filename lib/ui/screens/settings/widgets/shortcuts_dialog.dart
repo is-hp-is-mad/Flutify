@@ -22,25 +22,22 @@ import '../../../widgets/app_button.dart';
 class ShortcutsDialog extends StatefulWidget {
   const ShortcutsDialog({super.key});
 
-  static Future<void> show(BuildContext context) => showAppDialog<void>(
-    context: context,
-    builder: (_) => const ShortcutsDialog(),
-  );
+  static Future<void> show(BuildContext context) =>
+      showAppDialog<void>(context: context, builder: (_) => const ShortcutsDialog());
 
-  static String labelOf(AppLocalizations l10n, AppShortcut action) =>
-      switch (action) {
-        AppShortcut.playPause => l10n.shortcutPlayPause,
-        AppShortcut.next => l10n.shortcutNext,
-        AppShortcut.previous => l10n.shortcutPrevious,
-        AppShortcut.volumeUp => l10n.shortcutVolumeUp,
-        AppShortcut.volumeDown => l10n.shortcutVolumeDown,
-        AppShortcut.shuffle => l10n.shortcutShuffle,
-        AppShortcut.repeat => l10n.shortcutRepeat,
-        AppShortcut.search => l10n.shortcutSearch,
-        AppShortcut.back => l10n.shortcutBack,
-        AppShortcut.forward => l10n.shortcutForward,
-        AppShortcut.immersive => l10n.shortcutImmersive,
-      };
+  static String labelOf(AppLocalizations l10n, AppShortcut action) => switch (action) {
+    AppShortcut.playPause => l10n.shortcutPlayPause,
+    AppShortcut.next => l10n.shortcutNext,
+    AppShortcut.previous => l10n.shortcutPrevious,
+    AppShortcut.volumeUp => l10n.shortcutVolumeUp,
+    AppShortcut.volumeDown => l10n.shortcutVolumeDown,
+    AppShortcut.shuffle => l10n.shortcutShuffle,
+    AppShortcut.repeat => l10n.shortcutRepeat,
+    AppShortcut.search => l10n.shortcutSearch,
+    AppShortcut.back => l10n.shortcutBack,
+    AppShortcut.forward => l10n.shortcutForward,
+    AppShortcut.immersive => l10n.shortcutImmersive,
+  };
 
   /// 不能改的按键：全屏歌词里的固定按键与悬停曲目时的字母键。
   static List<(List<String>, String)> fixedEntries(AppLocalizations l10n) => [
@@ -51,24 +48,20 @@ class ShortcutsDialog extends StatefulWidget {
     // 曲目快捷键（TrackHotkeys）：鼠标悬停在曲目行上按键
     for (final action in TrackAction.values)
       if (action.hint != null)
-        (
-          PlatformShortcuts.keyCaps(action.hint!),
-          l10n.shortcutOnHoveredTrack(_trackLabel(l10n, action)),
-        ),
+        (PlatformShortcuts.keyCaps(action.hint!), l10n.shortcutOnHoveredTrack(_trackLabel(l10n, action))),
   ];
 
-  static String _trackLabel(AppLocalizations l10n, TrackAction action) =>
-      switch (action) {
-        TrackAction.addToPlaylist => l10n.trackAddToPlaylist,
-        TrackAction.like => l10n.likeAdd,
-        TrackAction.queue => l10n.trackAddToQueue,
-        TrackAction.sleepTimer => l10n.sleepTimer,
-        TrackAction.artist => l10n.trackGoToArtist(1),
-        TrackAction.album => l10n.trackGoToAlbum,
-        TrackAction.radio => l10n.trackGoToRadio,
-        TrackAction.credits => l10n.trackViewCredits,
-        TrackAction.share => l10n.commonShare,
-      };
+  static String _trackLabel(AppLocalizations l10n, TrackAction action) => switch (action) {
+    TrackAction.addToPlaylist => l10n.trackAddToPlaylist,
+    TrackAction.like => l10n.likeAdd,
+    TrackAction.queue => l10n.trackAddToQueue,
+    TrackAction.sleepTimer => l10n.sleepTimer,
+    TrackAction.artist => l10n.trackGoToArtist(1),
+    TrackAction.album => l10n.trackGoToAlbum,
+    TrackAction.radio => l10n.trackGoToRadio,
+    TrackAction.credits => l10n.trackViewCredits,
+    TrackAction.share => l10n.commonShare,
+  };
 
   @override
   State<ShortcutsDialog> createState() => _ShortcutsDialogState();
@@ -98,9 +91,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) return _stop();
     final settings = AppShortcuts.of(context);
-    if (!global &&
-        (key == LogicalKeyboardKey.backspace ||
-            key == LogicalKeyboardKey.delete)) {
+    if (!global && (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete)) {
       _save(settings.copyWith(local: {...settings.local, action: null}));
       return _stop();
     }
@@ -123,25 +114,14 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
       setState(() => _problem = l10n.shortcutUnsupportedKey);
       return;
     }
-    final owner = AppShortcuts.ownerOf(
-      settings,
-      combo,
-      except: action,
-      global: global,
-    );
+    final owner = AppShortcuts.ownerOf(settings, combo, except: action, global: global);
     if (owner != null) {
-      setState(
-        () => _problem = l10n.shortcutConflict(
-          ShortcutsDialog.labelOf(l10n, owner),
-        ),
-      );
+      setState(() => _problem = l10n.shortcutConflict(ShortcutsDialog.labelOf(l10n, owner)));
       return;
     }
     _save(
       global
-          ? settings.copyWith(
-              global: {...settings.effectiveGlobal, action: combo},
-            )
+          ? settings.copyWith(global: {...settings.effectiveGlobal, action: combo})
           : settings.copyWith(local: {...settings.local, action: combo}),
     );
     _stop();
@@ -163,9 +143,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ),
+          Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
           const SizedBox(width: 16),
           keys,
         ],
@@ -187,13 +165,8 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final settings =
-        context.select<PreferencesProvider?, ShortcutSettings?>(
-          (p) => p?.prefs.shortcuts,
-        ) ??
-        const ShortcutSettings();
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+        context.select<PreferencesProvider?, ShortcutSettings?>((p) => p?.prefs.shortcuts) ?? const ShortcutSettings();
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return FlutifyDialog(
       title: l10n.settingsShortcuts,
       content: Material(
@@ -215,21 +188,14 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
                   Text(l10n.shortcutEditHint, style: muted),
                   if (_problem != null) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      _problem!,
-                      style: muted?.copyWith(color: theme.colorScheme.error),
-                    ),
+                    Text(_problem!, style: muted?.copyWith(color: theme.colorScheme.error)),
                   ],
                   const SizedBox(height: 6),
                   for (final action in AppShortcut.values)
                     _row(
                       context,
                       ShortcutsDialog.labelOf(l10n, action),
-                      _editable(
-                        action,
-                        AppShortcuts.comboOf(settings, action),
-                        false,
-                      ),
+                      _editable(action, AppShortcuts.comboOf(settings, action), false),
                     ),
                   if (DesktopWindow.enabled && GlobalHotkeys.supported) ...[
                     const Divider(height: 24),
@@ -238,8 +204,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
                       l10n.shortcutGlobalSection,
                       AppSwitch(
                         value: settings.globalEnabled,
-                        onChanged: (v) =>
-                            _save(settings.copyWith(globalEnabled: v)),
+                        onChanged: (v) => _save(settings.copyWith(globalEnabled: v)),
                       ),
                     ),
                     Text(l10n.shortcutGlobalHint, style: muted),
@@ -249,18 +214,11 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
                           _row(
                             context,
                             ShortcutsDialog.labelOf(l10n, action),
-                            _editable(
-                              action,
-                              settings.effectiveGlobal[action],
-                              true,
-                            ),
+                            _editable(action, settings.effectiveGlobal[action], true),
                           ),
                   ],
                   const Divider(height: 24),
-                  for (final (keys, label) in ShortcutsDialog.fixedEntries(
-                    l10n,
-                  ))
-                    _row(context, label, _Caps(keys)),
+                  for (final (keys, label) in ShortcutsDialog.fixedEntries(l10n)) _row(context, label, _Caps(keys)),
                 ],
               ),
             ),
@@ -268,14 +226,8 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
         ),
       ),
       actions: [
-        AppButton.text(
-          onPressed: () => _save(const ShortcutSettings()),
-          child: Text(l10n.shortcutResetAll),
-        ),
-        AppButton.filled(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.commonClose),
-        ),
+        AppButton.text(onPressed: () => _save(const ShortcutSettings()), child: Text(l10n.shortcutResetAll)),
+        AppButton.filled(onPressed: () => Navigator.pop(context), child: Text(l10n.commonClose)),
       ],
     );
   }
@@ -287,11 +239,7 @@ class _ComboButton extends StatelessWidget {
   final bool recording;
   final VoidCallback onTap;
 
-  const _ComboButton({
-    required this.caps,
-    required this.recording,
-    required this.onTap,
-  });
+  const _ComboButton({required this.caps, required this.recording, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -304,15 +252,9 @@ class _ComboButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: recording
-            ? Text(
-                l10n.shortcutPressKeys,
-                style: text?.copyWith(color: scheme.primary),
-              )
+            ? Text(l10n.shortcutPressKeys, style: text?.copyWith(color: scheme.primary))
             : caps == null
-            ? Text(
-                l10n.shortcutNone,
-                style: text?.copyWith(color: scheme.onSurfaceVariant),
-              )
+            ? Text(l10n.shortcutNone, style: text?.copyWith(color: scheme.onSurfaceVariant))
             : _Caps(caps!),
       ),
     );
@@ -329,10 +271,7 @@ class _Caps extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < keys.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          _KeyCap(keys[i]),
-        ],
+        for (var i = 0; i < keys.length; i++) ...[if (i > 0) const SizedBox(width: 4), _KeyCap(keys[i])],
       ],
     );
   }
@@ -354,16 +293,12 @@ class _KeyCap extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
         borderRadius: context.tokens.radius(6),
-        border: Border(
-          bottom: BorderSide(color: colorScheme.outlineVariant, width: 1.5),
-        ),
+        border: Border(bottom: BorderSide(color: colorScheme.outlineVariant, width: 1.5)),
       ),
       child: Text(
         label,
         textAlign: TextAlign.center,
-        style: theme.textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }

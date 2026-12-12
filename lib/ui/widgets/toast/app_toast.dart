@@ -93,8 +93,7 @@ class AppToast {
     final hasAction = actionLabel != null && onAction != null;
     // 底部靠右的按钮由 ToastContent 自己渲染：SnackBar.action 一旦非空，
     // 折行时框架会给文字右侧留 40% 宽度的空白，这里绕开它让文字铺满整行。
-    final actionBelow =
-        hasAction && actionPlacement == ToastActionPlacement.bottomEnd;
+    final actionBelow = hasAction && actionPlacement == ToastActionPlacement.bottomEnd;
     messenger.hideCurrentSnackBar();
     if (messenger.context.tokens.hyperMaterial) {
       return messenger.showSnackBar(
@@ -115,8 +114,7 @@ class AppToast {
           elevation: 0,
           padding: EdgeInsets.zero,
           persist: false,
-          duration:
-              duration ?? (hasAction ? durationWithAction : AppToast.duration),
+          duration: duration ?? (hasAction ? durationWithAction : AppToast.duration),
         ),
       );
     }
@@ -130,13 +128,10 @@ class AppToast {
           actionLabel: actionBelow ? actionLabel : null,
           onAction: actionBelow ? onAction : null,
         ),
-        action: hasAction && !actionBelow
-            ? SnackBarAction(label: actionLabel, onPressed: onAction)
-            : null,
+        action: hasAction && !actionBelow ? SnackBarAction(label: actionLabel, onPressed: onAction) : null,
         // 带按钮的提示在新版 Flutter 默认常驻不消失，这里显式设为到时自动收起
         persist: false,
-        duration:
-            duration ?? (hasAction ? durationWithAction : AppToast.duration),
+        duration: duration ?? (hasAction ? durationWithAction : AppToast.duration),
         padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 12, 10),
       ),
     );
@@ -147,9 +142,7 @@ class AppToast {
     if (context.tokens.hyperMaterial) {
       show(context, message);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -169,13 +162,7 @@ class _HyperToast extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  const _HyperToast({
-    required this.message,
-    required this.icon,
-    required this.tone,
-    this.actionLabel,
-    this.onAction,
-  });
+  const _HyperToast({required this.message, required this.icon, required this.tone, this.actionLabel, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -196,10 +183,9 @@ class _HyperToast extends StatelessWidget {
                 message,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w500),
               ),
             ),
             if (actionLabel != null) ...[
@@ -245,18 +231,12 @@ class ToastContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     // 提示底色是反色表面：浅色主题下为深色，强调色需取对应的「深色方案」取值才够亮
-    final darkSurface =
-        ThemeData.estimateBrightnessForColor(colorScheme.inverseSurface) ==
-        Brightness.dark;
+    final darkSurface = ThemeData.estimateBrightnessForColor(colorScheme.inverseSurface) == Brightness.dark;
     final accent = tone == ToastTone.error
         ? (darkSurface ? const Color(0xFFFFB4AB) : colorScheme.error)
         : colorScheme.inversePrimary;
 
-    final text = Text(
-      message,
-      maxLines: maxLines ?? 2,
-      overflow: TextOverflow.ellipsis,
-    );
+    final text = Text(message, maxLines: maxLines ?? 2, overflow: TextOverflow.ellipsis);
     Widget content = LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < _iconMinWidth) return text;

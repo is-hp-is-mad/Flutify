@@ -104,11 +104,7 @@ class WatchFeedAudio {
   /// 是否 5 秒淡入（官方 increase_volume_gradually）。
   final bool fadeIn;
 
-  const WatchFeedAudio({
-    required this.url,
-    this.shouldLoop = true,
-    this.fadeIn = false,
-  });
+  const WatchFeedAudio({required this.url, this.shouldLoop = true, this.fadeIn = false});
 }
 
 /// 艺人行：头像 + 名字 + 粉丝数 + 关注。
@@ -147,12 +143,7 @@ class WatchFeedHashtag {
   final String navigationUri;
   final String seedItemUri;
 
-  const WatchFeedHashtag({
-    required this.id,
-    required this.title,
-    required this.navigationUri,
-    this.seedItemUri = '',
-  });
+  const WatchFeedHashtag({required this.id, required this.title, required this.navigationUri, this.seedItemUri = ''});
 }
 
 /// 曲目行（「播放完整歌曲」）：封面 + 歌名 + 艺人 + 保存按钮。
@@ -231,14 +222,7 @@ class WatchFeedItem {
       id: uri.split(':').last,
       uri: uri,
       name: row?.title ?? '',
-      artists: [
-        if (creator != null)
-          SpotifyArtist(
-            id: creator!.artistId,
-            name: creator!.name,
-            uri: creator!.uri,
-          ),
-      ],
+      artists: [if (creator != null) SpotifyArtist(id: creator!.artistId, name: creator!.name, uri: creator!.uri)],
       album: row == null || row.imageUrl.isEmpty
           ? null
           : SpotifyAlbum(
@@ -258,11 +242,7 @@ class WatchFeedEntityPage {
   /// 下一页起点；null 表示没有更多。
   final int? nextOffset;
 
-  const WatchFeedEntityPage({
-    this.items = const [],
-    this.totalCount = 0,
-    this.nextOffset,
-  });
+  const WatchFeedEntityPage({this.items = const [], this.totalCount = 0, this.nextOffset});
 }
 
 /// 一页 feed（含分页、关联 feed、引导）。

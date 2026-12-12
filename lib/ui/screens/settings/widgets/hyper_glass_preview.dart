@@ -28,12 +28,8 @@ class HyperGlassPreview extends StatefulWidget {
   State<HyperGlassPreview> createState() => _HyperGlassPreviewState();
 }
 
-class _HyperGlassPreviewState extends State<HyperGlassPreview>
-    with TickerProviderStateMixin {
-  late final AnimationController _drift = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 14),
-  );
+class _HyperGlassPreviewState extends State<HyperGlassPreview> with TickerProviderStateMixin {
+  late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 14));
   late final ArcMotion _menu = ArcMotion(this);
   final _buttonKey = GlobalKey();
   final _stackKey = GlobalKey();
@@ -78,8 +74,7 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
     return button.localToGlobal(Offset.zero, ancestor: stack) & button.size;
   }
 
-  void _toggleMenu([bool? open]) =>
-      setState(() => _menu.set(open ?? !_menu.open));
+  void _toggleMenu([bool? open]) => setState(() => _menu.set(open ?? !_menu.open));
 
   @override
   Widget build(BuildContext context) {
@@ -91,11 +86,8 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
       _ => Theme.of(context).brightness == Brightness.dark,
     };
     final hsv = HSVColor.fromColor(tokens.accent);
-    Color shifted(double deg) => hsv
-        .withHue((hsv.hue + deg) % 360)
-        .withSaturation(dark ? 0.75 : 0.62)
-        .withValue(0.95)
-        .toColor();
+    Color shifted(double deg) =>
+        hsv.withHue((hsv.hue + deg) % 360).withSaturation(dark ? 0.75 : 0.62).withValue(0.95).toColor();
     final blobs = [
       (color: tokens.accent, size: 175.0, phase: 0.0),
       (color: shifted(60), size: 155.0, phase: 2.1),
@@ -137,207 +129,168 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
                   minHeight: size.height + 2 * HyperGlassPreview.bleed,
                   maxHeight: size.height + 2 * HyperGlassPreview.bleed,
                   child: HyperGlassScene(
-                  animate: _drift.isAnimating || _menu.active || _pressed,
-                  // 光斑是柔边渐变，半分辨率截取看不出差别；折射链在截图分辨率上跑，
-                  // 全分辨率每帧要写约 1200 万像素。漂移很慢，各平台都与播放页一样约 24 次 / 秒重截：
-                  // 桌面原来跟着显示器每帧重截（144 Hz 屏上每秒六百多兆像素），Windows 上一样卡。
-                  captureScale: 0.5,
-                  minCaptureInterval: const Duration(milliseconds: 42),
-                  background: background,
-                  child: Padding(
-                  padding: const EdgeInsets.all(HyperGlassPreview.bleed),
-                  child: Stack(
-                    key: _stackKey,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: GestureDetector(
-                                onTapDown: (_) =>
-                                    setState(() => _pressed = true),
-                                onTapUp: (_) =>
-                                    setState(() => _pressed = false),
-                                onTapCancel: () =>
-                                    setState(() => _pressed = false),
-                                child: Pressable(
-                                  scale: 0.97,
-                                  onTap: () {},
-                                  child: HyperGlass(
-                                    filter: preset.$2,
-                                    borderRadius: tokens.corner(22),
-                                    bloom: dark
-                                        ? BloomTokens.strokeMiddleDark
-                                        : BloomTokens.strokeMiddleLight,
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        14,
-                                        14,
-                                        14,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.22,
+                    animate: _drift.isAnimating || _menu.active || _pressed,
+                    // 光斑是柔边渐变，半分辨率截取看不出差别；折射链在截图分辨率上跑，
+                    // 全分辨率每帧要写约 1200 万像素。漂移很慢，各平台都与播放页一样约 24 次 / 秒重截：
+                    // 桌面原来跟着显示器每帧重截（144 Hz 屏上每秒六百多兆像素），Windows 上一样卡。
+                    captureScale: 0.5,
+                    minCaptureInterval: const Duration(milliseconds: 42),
+                    background: background,
+                    child: Padding(
+                      padding: const EdgeInsets.all(HyperGlassPreview.bleed),
+                      child: Stack(
+                        key: _stackKey,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTapDown: (_) => setState(() => _pressed = true),
+                                    onTapUp: (_) => setState(() => _pressed = false),
+                                    onTapCancel: () => setState(() => _pressed = false),
+                                    child: Pressable(
+                                      scale: 0.97,
+                                      onTap: () {},
+                                      child: HyperGlass(
+                                        filter: preset.$2,
+                                        borderRadius: tokens.corner(22),
+                                        bloom: dark ? BloomTokens.strokeMiddleDark : BloomTokens.strokeMiddleLight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withValues(alpha: 0.22),
+                                                  borderRadius: BorderRadius.circular(14),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.auto_awesome_rounded,
+                                                  color: Colors.white,
+                                                  size: 24,
+                                                ),
                                               ),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                            child: const Icon(
-                                              Icons.auto_awesome_rounded,
-                                              color: Colors.white,
-                                              size: 24,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  l10n.settingsHyperGlassPreview,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 15,
-                                                    fontWeight:
-                                                        FontWeight.w600,
-                                                  ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Column(
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      l10n.settingsHyperGlassPreview,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 15,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      context.l10n.hyperGlassPreviewHint(preset.$1(context.l10n)),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                                    ),
+                                                  ],
                                                 ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  context.l10n.hyperGlassPreviewHint(preset.$1(context.l10n)),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white70,
-                                                    fontSize: 12,
-                                                  ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              IgnorePointer(
+                                                ignoring: _menu.open,
+                                                child: _BlurButton(
+                                                  key: _buttonKey,
+                                                  dark: dark,
+                                                  label: menuItems[_selected].$2,
+                                                  onTap: () => _toggleMenu(true),
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 8),
-                                          IgnorePointer(
-                                            ignoring: _menu.open,
-                                            child: _BlurButton(
-                                              key: _buttonKey,
-                                              dark: dark,
-                                              label: menuItems[_selected].$2,
-                                              onTap: () => _toggleMenu(true),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                for (final (idx, item) in _presets.indexed)
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                      ),
-                                      child: GestureDetector(
-                                        onTap: () => setState(
-                                          () => _presetIndex = idx,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 7,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: idx == _presetIndex
-                                                ? Colors.white.withValues(
-                                                    alpha: 0.9,
-                                                  )
-                                                : Colors.black.withValues(
-                                                    alpha: 0.34,
-                                                  ),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            item.$1(context.l10n),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: idx == _presetIndex
-                                                  ? Colors.black87
-                                                  : Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    for (final (idx, item) in _presets.indexed)
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                                          child: GestureDetector(
+                                            onTap: () => setState(() => _presetIndex = idx),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(vertical: 7),
+                                              decoration: BoxDecoration(
+                                                color: idx == _presetIndex
+                                                    ? Colors.white.withValues(alpha: 0.9)
+                                                    : Colors.black.withValues(alpha: 0.34),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: Text(
+                                                item.$1(context.l10n),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: idx == _presetIndex ? Colors.black87 : Colors.white,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ),
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                      if (anchor != null)
-                        Positioned.fill(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              brightness: dark
-                                  ? Brightness.dark
-                                  : Brightness.light,
-                            ),
-                            child: HyperTheme(
-                              primary: tokens.accent,
-                              child: ArcMenu(
-                                motion: _menu,
-                                anchor: anchor,
-                                menu: menuRectFor(
-                                  anchor,
-                                  size,
-                                  _menuWidth,
-                                  ArcMenu.heightFor(menuItems.length),
-                                  growUp: false,
-                                ),
-                                onDismiss: () => _toggleMenu(false),
-                                items: [
-                                  for (final (i, (icon, label))
-                                      in menuItems.indexed)
-                                    HyperMenuItem(
-                                      label,
-                                      () {
-                                        setState(() => _selected = i);
-                                        _toggleMenu(false);
-                                      },
-                                      icon: icon,
-                                      selected: i == _selected,
+                          ),
+                          if (anchor != null)
+                            Positioned.fill(
+                              child: Theme(
+                                data: Theme.of(context).copyWith(brightness: dark ? Brightness.dark : Brightness.light),
+                                child: HyperTheme(
+                                  primary: tokens.accent,
+                                  child: ArcMenu(
+                                    motion: _menu,
+                                    anchor: anchor,
+                                    menu: menuRectFor(
+                                      anchor,
+                                      size,
+                                      _menuWidth,
+                                      ArcMenu.heightFor(menuItems.length),
+                                      growUp: false,
                                     ),
-                                ],
+                                    onDismiss: () => _toggleMenu(false),
+                                    items: [
+                                      for (final (i, (icon, label)) in menuItems.indexed)
+                                        HyperMenuItem(
+                                          label,
+                                          () {
+                                            setState(() => _selected = i);
+                                            _toggleMenu(false);
+                                          },
+                                          icon: icon,
+                                          selected: i == _selected,
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
-                  ),
-                ),
                 );
               },
             );
@@ -354,18 +307,11 @@ class _BlurButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _BlurButton({
-    super.key,
-    required this.dark,
-    required this.label,
-    required this.onTap,
-  });
+  const _BlurButton({super.key, required this.dark, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final fg = dark
-        ? Colors.white.withValues(alpha: 0.92)
-        : Colors.black.withValues(alpha: 0.88);
+    final fg = dark ? Colors.white.withValues(alpha: 0.92) : Colors.black.withValues(alpha: 0.88);
     return SizedBox(
       height: 36,
       child: ViewShadow(
@@ -373,9 +319,7 @@ class _BlurButton extends StatelessWidget {
         child: HyperBlendBlur(
           material: Hy.thinGlass(dark),
           borderRadius: 18,
-          bloom: dark
-              ? BloomTokens.strokeMiddleDark
-              : BloomTokens.strokeMiddleLight,
+          bloom: dark ? BloomTokens.strokeMiddleDark : BloomTokens.strokeMiddleLight,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -388,11 +332,7 @@ class _BlurButton extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(width: 2),
                     Icon(Icons.expand_more_rounded, color: fg, size: 17),
@@ -416,12 +356,7 @@ class _BlobPainter extends CustomPainter {
   final double t;
   final double inset;
 
-  const _BlobPainter({
-    required this.base,
-    required this.blobs,
-    required this.t,
-    this.inset = 0,
-  });
+  const _BlobPainter({required this.base, required this.blobs, required this.t, this.inset = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -429,7 +364,8 @@ class _BlobPainter extends CustomPainter {
     final visible = (Offset.zero & size).deflate(inset);
     for (final (i, b) in blobs.indexed) {
       final a = t + b.phase;
-      final center = visible.topLeft +
+      final center =
+          visible.topLeft +
           Offset(
             visible.width * (0.2 + 0.3 * i + 0.18 * math.cos(a)),
             visible.height * (0.5 + 0.32 * math.sin(a * (i.isEven ? 1 : -1))),
@@ -447,6 +383,5 @@ class _BlobPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BlobPainter old) =>
-      old.t != t || old.base != base || old.blobs != blobs || old.inset != inset;
+  bool shouldRepaint(_BlobPainter old) => old.t != t || old.base != base || old.blobs != blobs || old.inset != inset;
 }

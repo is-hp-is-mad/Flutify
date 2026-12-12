@@ -21,9 +21,9 @@ import '../../rust_backend_bridge.dart';
 class TrackPlaybackApi {
   static const String webClientId = 'd8a5ed958d274c2e8ee717e6a4b0971d';
   static const String webClientVersion = '1.3.5.31.ga27a71fef885';
+
   /// 播放端 dealer 连接与注册接口用的 UA：按播放端对外声明的平台（见 [SpotifyAuthConstants.connectReceiverOs]）。
-  static String get userAgent =>
-      SpotifyAuthConstants.webUserAgentForPlatform(SpotifyAuthConstants.connectReceiverOs);
+  static String get userAgent => SpotifyAuthConstants.webUserAgentForPlatform(SpotifyAuthConstants.connectReceiverOs);
 
   final http.Client _client;
   final Future<String> Function() _webToken;
@@ -66,8 +66,7 @@ class TrackPlaybackApi {
   }
 
   Future<Map<String, String>> headers() async => {
-    'Authorization':
-        'Bearer ${await _webToken().timeout(const Duration(seconds: 10))}',
+    'Authorization': 'Bearer ${await _webToken().timeout(const Duration(seconds: 10))}',
     'client-token': await _ensureClientToken(),
     'User-Agent': SpotifyAuthConstants.webUserAgentForPlatform(operatingSystem),
     'Origin': 'https://open.spotify.com',
@@ -116,9 +115,7 @@ class TrackPlaybackApi {
     if (res.statusCode != 200) {
       throw StateError('Requesting the web client token failed: HTTP ${res.statusCode}');
     }
-    final granted =
-        (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['granted_token']
-            as Map?;
+    final granted = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['granted_token'] as Map?;
     final token = granted?['token'];
     if (token is! String || token.isEmpty) {
       throw StateError('Requesting the web client token failed: HTTP ${res.statusCode}');
@@ -134,23 +131,14 @@ class TrackPlaybackApi {
     return _clientToken = token;
   }
 
-  Uri _uri(String path) =>
-      Uri.https(spclientHost, '/track-playback/v1/devices$path');
+  Uri _uri(String path) => Uri.https(spclientHost, '/track-playback/v1/devices$path');
 
-  Future<({int statusCode, Uint8List bodyBytes})> _send(
-    String method,
-    String path,
-    String body,
-  ) async {
+  Future<({int statusCode, Uint8List bodyBytes})> _send(String method, String path, String body) async {
     if (RustCore.ready) {
-      final proxy = await RustBackendBridge.proxyForUrl(
-        'https://$spclientHost',
-      );
+      final proxy = await RustBackendBridge.proxyForUrl('https://$spclientHost');
       if (proxy != null) {
         try {
-          final bearerToken = await _webToken().timeout(
-            const Duration(seconds: 10),
-          );
+          final bearerToken = await _webToken().timeout(const Duration(seconds: 10));
           final clientToken = await _ensureClientToken();
           final raw = await rust.rustTrackPlaybackRequest(
             spclientHost: spclientHost,
@@ -217,11 +205,7 @@ class TrackPlaybackApi {
     final res = await _send('POST', '', payload);
     if (isCurrent != null && !isCurrent()) return;
     _check(res, '注册');
-    _seq =
-        ((jsonDecode(utf8.decode(res.bodyBytes)) as Map)['initial_seq_num']
-                as num?)
-            ?.toInt() ??
-        0;
+    _seq = ((jsonDecode(utf8.decode(res.bodyBytes)) as Map)['initial_seq_num'] as num?)?.toInt() ?? 0;
   }
 
   /// 汇报当前状态；[stateMachineId] 为空表示「无状态」（已停止 / 改在本机播放别的）。
@@ -241,11 +225,7 @@ class TrackPlaybackApi {
       'seq_num': ++_seq,
       'state_ref': stateMachineId == null
           ? null
-          : {
-              'state_machine_id': stateMachineId,
-              'state_id': stateId,
-              'paused': paused,
-            },
+          : {'state_machine_id': stateMachineId, 'state_id': stateId, 'paused': paused},
       'sub_state': {
         'playback_speed': paused ? 0 : 1,
         'position': positionMs,
@@ -279,11 +259,7 @@ class TrackPlaybackApi {
       'seq_nums': [for (var i = 0; i < rejected.length; i++) ++_seq],
       'state_ref': stateMachineId == null
           ? null
-          : {
-              'state_machine_id': stateMachineId,
-              'state_id': stateId,
-              'paused': paused,
-            },
+          : {'state_machine_id': stateMachineId, 'state_id': stateId, 'paused': paused},
       'sub_state': {
         'playback_speed': paused ? 0 : 1,
         'position': positionMs,
@@ -307,11 +283,7 @@ class TrackPlaybackApi {
   }
 
   Future<void> putVolume(int volume) async {
-    final payload = jsonEncode({
-      'seq_num': ++_seq,
-      'command_id': '',
-      'volume': volume,
-    });
+    final payload = jsonEncode({'seq_num': ++_seq, 'command_id': '', 'volume': volume});
     final res = await _send('PUT', '/$deviceId/volume', payload);
     _check(res, '音量');
   }
@@ -331,9 +303,7 @@ class TrackPlaybackApi {
     if (res.statusCode == 401) invalidate();
     if (res.statusCode >= 300) {
       final bodyStr = utf8.decode(res.bodyBytes, allowMalformed: true);
-      throw StateError(
-        'track-playback $what 失败：HTTP ${res.statusCode} $bodyStr',
-      );
+      throw StateError('track-playback $what 失败：HTTP ${res.statusCode} $bodyStr');
     }
   }
 }

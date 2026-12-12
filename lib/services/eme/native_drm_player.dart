@@ -63,10 +63,8 @@ class NativeDrmPlayer {
 
   Future<void> pause() => _safe('pause');
   Future<void> resume() => _safe('resume');
-  Future<void> seek(Duration pos) =>
-      _safe('seek', {'positionMs': pos.inMilliseconds});
-  Future<void> setVolume(double v) =>
-      _safe('setVolume', {'volume': v.clamp(0.0, 1.0)});
+  Future<void> seek(Duration pos) => _safe('seek', {'positionMs': pos.inMilliseconds});
+  Future<void> setVolume(double v) => _safe('setVolume', {'volume': v.clamp(0.0, 1.0)});
   Future<void> stop() => _safe('stop');
 
   Future<void> _safe(String method, [Map<String, dynamic>? args]) async {
@@ -82,9 +80,7 @@ class NativeDrmPlayer {
     if (raw is! Map) return;
     switch (raw['type']) {
       case 'position':
-        _position = Duration(
-          milliseconds: (raw['position'] as num?)?.toInt() ?? 0,
-        );
+        _position = Duration(milliseconds: (raw['position'] as num?)?.toInt() ?? 0);
         final dur = (raw['duration'] as num?)?.toInt() ?? 0;
         if (dur > 0) {
           final d = Duration(milliseconds: dur);

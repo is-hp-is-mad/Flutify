@@ -20,12 +20,7 @@ class RegionCheckSection extends StatefulWidget {
 
 class _RegionCheckSectionState extends State<RegionCheckSection> {
   void _update(PreferencesProvider provider, {bool? enabled, bool? onNetwork}) {
-    provider.update(
-      provider.prefs.copyWith(
-        regionCheckEnabled: enabled,
-        regionCheckOnNetworkChange: onNetwork,
-      ),
-    );
+    provider.update(provider.prefs.copyWith(regionCheckEnabled: enabled, regionCheckOnNetworkChange: onNetwork));
     if (enabled != null) {
       context.read<PlaybackProvider?>()?.regionGate?.reset();
     }
@@ -59,19 +54,12 @@ class _RegionCheckSectionState extends State<RegionCheckSection> {
           title: l10n.regionCheckOnNetworkChange,
           subtitle: l10n.regionCheckOnNetworkChangeHint,
           value: prefs.regionCheckOnNetworkChange,
-          onChanged: enabled
-              ? (value) => _update(provider, onNetwork: value)
-              : (_) {},
+          onChanged: enabled ? (value) => _update(provider, onNetwork: value) : (_) {},
         ),
         SettingsTile(
           title: l10n.regionCheckSkipThisRun,
           subtitle: l10n.regionCheckSkipThisRunHint,
-          trailing: skipped
-              ? Icon(
-                  Icons.check_circle_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : null,
+          trailing: skipped ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
           onTap: enabled && !skipped ? _skipThisRun : null,
         ),
       ],

@@ -25,13 +25,7 @@ class MD3EShapes {
 
   // Expressive Shape Borders
   static const ShapeBorder pillShape = StadiumBorder();
-  static const ShapeBorder cardShape = RoundedRectangleBorder(
-    borderRadius: roundedLarge,
-  );
-  static const ShapeBorder sheetShape = RoundedRectangleBorder(
-    borderRadius: topSheet,
-  );
-  static const ShapeBorder buttonShape = RoundedRectangleBorder(
-    borderRadius: pill,
-  );
+  static const ShapeBorder cardShape = RoundedRectangleBorder(borderRadius: roundedLarge);
+  static const ShapeBorder sheetShape = RoundedRectangleBorder(borderRadius: topSheet);
+  static const ShapeBorder buttonShape = RoundedRectangleBorder(borderRadius: pill);
 }

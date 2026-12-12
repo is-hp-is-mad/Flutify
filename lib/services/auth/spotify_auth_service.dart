@@ -40,8 +40,7 @@ class SpotifyAuthService {
   final SessionTokenSource? _tokens;
 
   /// 可选的自定义用户名解析器（仅测试注入替身；生产默认不再连接 Desktop AP）。
-  final Future<String> Function(String accessToken, String deviceId)?
-  _usernameResolver;
+  final Future<String> Function(String accessToken, String deviceId)? _usernameResolver;
 
   /// 正在进行中的续期请求：并发调用复用同一个 Future，避免重复打令牌端点。
   Future<String>? _refreshInFlight;
@@ -51,12 +50,8 @@ class SpotifyAuthService {
   /// 重新登录或登出时清除。不持久化：重启 App 会再试一次续期。
   final ValueNotifier<bool> sessionExpired = ValueNotifier(false);
 
-  SpotifyAuthService._(
-    this._storage,
-    this._client,
-    this._usernameResolver,
-    this._tokens,
-  ) : _clientTokenService = ClientTokenService(_client),
+  SpotifyAuthService._(this._storage, this._client, this._usernameResolver, this._tokens)
+    : _clientTokenService = ClientTokenService(_client),
       _profiles = AccountProfileService(_client) {
     _storage.sessionInvalidated.addListener(() {
       _refreshInFlight = null;
@@ -68,14 +63,10 @@ class SpotifyAuthService {
   factory SpotifyAuthService(
     AuthSessionStore storage, [
     http.Client? client,
-    Future<String> Function(String accessToken, String deviceId)?
-    usernameResolver,
+    Future<String> Function(String accessToken, String deviceId)? usernameResolver,
     SessionTokenSource? tokens,
   ]) {
-    final http.Client effectiveClient = SessionHttpClient(
-      storage,
-      client ?? http.Client(),
-    );
+    final http.Client effectiveClient = SessionHttpClient(storage, client ?? http.Client());
     return SpotifyAuthService._(
       storage,
       effectiveClient,
@@ -88,9 +79,7 @@ class SpotifyAuthService {
   bool get isLoggedIn => _storage.isLoggedIn;
   ValueListenable<int> get sessionInvalidated => _storage.sessionInvalidated;
   String get username => _storage.username;
-  String get displayName => _storage.displayName.isNotEmpty
-      ? _storage.displayName
-      : _storage.username;
+  String get displayName => _storage.displayName.isNotEmpty ? _storage.displayName : _storage.username;
   String get avatarUrl => _storage.avatarUrl;
 
   /// 业务请求应附带的客户端头（User-Agent / app-platform / spotify-app-version），与令牌所属客户端一致。
@@ -115,8 +104,7 @@ class SpotifyAuthService {
     return id;
   }
 
-  static bool _isFresh(int expiryMs) =>
-      expiryMs > DateTime.now().millisecondsSinceEpoch + _refreshMarginMs;
+  static bool _isFresh(int expiryMs) => expiryMs > DateTime.now().millisecondsSinceEpoch + _refreshMarginMs;
 
   // ---------------------------------------------------------------------------
   // client-token
@@ -142,9 +130,7 @@ class SpotifyAuthService {
     final epoch = _storage.sessionEpoch;
     final deviceId = await _deviceId();
     _storage.checkSession(epoch);
-    final SessionToken granted =
-        await _tokens?.refreshClientToken(_storage) ??
-        await _requestClientTokenDart(deviceId);
+    final SessionToken granted = await _tokens?.refreshClientToken(_storage) ?? await _requestClientTokenDart(deviceId);
     await _storage.writeSession(epoch, [
       () => _storage.setClientToken(granted.token),
       () => _storage.setClientTokenExpiry(granted.expiryMs),
@@ -156,16 +142,12 @@ class SpotifyAuthService {
 
   Future<SessionToken> _requestClientTokenDart(String deviceId) async {
     final granted = await _clientTokenService.request(deviceId);
-    return (
-      token: granted.token,
-      expiryMs: granted.expiryEpochMs(DateTime.now()),
-    );
+    return (token: granted.token, expiryMs: granted.expiryEpochMs(DateTime.now()));
   }
 
   /// 用 `sp_dc` 重新铸造 Web access_token：优先 Rust 会话核心，不处理时走 Dart HTTP。
   Future<SessionToken> _mintWebToken() async =>
-      await _webTokenViaSource() ??
-      await WebTokenService.mintTokenForSpDc(_storage.spDc, client: _client);
+      await _webTokenViaSource() ?? await WebTokenService.mintTokenForSpDc(_storage.spDc, client: _client);
 
   Future<SessionToken?> _webTokenViaSource() {
     final tokens = _tokens;
@@ -213,8 +195,7 @@ class SpotifyAuthService {
   /// 返回有效 access_token；过期时用 `sp_dc` 重新铸造。
   Future<String> ensureAccessToken() {
     _storage.checkSession(_storage.sessionEpoch);
-    if (_storage.accessToken.isNotEmpty &&
-        _isFresh(_storage.accessTokenExpiry)) {
+    if (_storage.accessToken.isNotEmpty && _isFresh(_storage.accessTokenExpiry)) {
       return Future.value(_storage.accessToken);
     }
     return refreshAccessToken();
@@ -288,32 +269,21 @@ class SpotifyAuthService {
     _storage.checkSession(epoch);
     if (webProfile != null) {
       await _storage.writeSession(epoch, [
-        if (webProfile.id.isNotEmpty && _storage.username.isEmpty)
-          () => _storage.setUsername(webProfile.id),
-        if (webProfile.displayName.isNotEmpty)
-          () => _storage.setDisplayName(webProfile.displayName),
-        if (webProfile.avatarUrl.isNotEmpty)
-          () => _storage.setAvatarUrl(webProfile.avatarUrl),
+        if (webProfile.id.isNotEmpty && _storage.username.isEmpty) () => _storage.setUsername(webProfile.id),
+        if (webProfile.displayName.isNotEmpty) () => _storage.setDisplayName(webProfile.displayName),
+        if (webProfile.avatarUrl.isNotEmpty) () => _storage.setAvatarUrl(webProfile.avatarUrl),
       ]);
       if (_storage.username.isNotEmpty) return;
     }
     if (_storage.username.isEmpty) {
       // 旧版本按 `profile/me` 取到的是另一个账号的资料，先清掉，取不到新资料时宁可显示用户名
-      await _storage.writeSession(epoch, [
-        () => _storage.setDisplayName(''),
-        () => _storage.setAvatarUrl(''),
-      ]);
+      await _storage.writeSession(epoch, [() => _storage.setDisplayName(''), () => _storage.setAvatarUrl('')]);
       final resolver = _usernameResolver;
       if (resolver != null) {
         try {
-          final username = await resolver(
-            _storage.accessToken,
-            _storage.deviceId,
-          );
+          final username = await resolver(_storage.accessToken, _storage.deviceId);
           if (username.isNotEmpty) {
-            await _storage.writeSession(epoch, [
-              () => _storage.setUsername(username),
-            ]);
+            await _storage.writeSession(epoch, [() => _storage.setUsername(username)]);
           }
         } catch (_) {
           // 交给 /v1/me 回退（其响应的 id 即用户名）
@@ -333,8 +303,7 @@ class SpotifyAuthService {
     _storage.checkSession(epoch);
     if (profile == null) return;
     await _storage.writeSession(epoch, [
-      if (profile.id.isNotEmpty && _storage.username.isEmpty)
-        () => _storage.setUsername(profile.id),
+      if (profile.id.isNotEmpty && _storage.username.isEmpty) () => _storage.setUsername(profile.id),
       if (profile.email.isNotEmpty) () => _storage.setEmail(profile.email),
       () => _storage.setDisplayName(profile.displayName),
       () => _storage.setAvatarUrl(profile.avatarUrl),
@@ -342,8 +311,7 @@ class SpotifyAuthService {
   }
 
   /// 恢复的会话缺资料时需要补拉：昵称或用户名缺失（如登录时资料接口失败）。
-  bool get needsProfile =>
-      isLoggedIn && (_storage.displayName.isEmpty || _storage.username.isEmpty);
+  bool get needsProfile => isLoggedIn && (_storage.displayName.isEmpty || _storage.username.isEmpty);
 
   /// 补拉资料；失败静默。
   Future<void> ensureProfile() async {
@@ -370,13 +338,10 @@ class SpotifyAuthService {
       try {
         await _client
             .post(
-              Uri.parse(
-                '${SpotifyEndpoints.defaultSpClientBase}/api/logout/v1',
-              ),
+              Uri.parse('${SpotifyEndpoints.defaultSpClientBase}/api/logout/v1'),
               headers: {
                 'Authorization': 'Bearer $token',
-                if (_storage.clientToken.isNotEmpty)
-                  'client-token': _storage.clientToken,
+                if (_storage.clientToken.isNotEmpty) 'client-token': _storage.clientToken,
                 ...clientHeaders,
               },
             )

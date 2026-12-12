@@ -26,10 +26,7 @@ class LoginRegion {
 /// 从 Cloudflare `/cdn-cgi/trace` 的文本里取出 `loc=XX`；取不到返回 null。
 String? parseTraceCountry(String? text) {
   if (text == null) return null;
-  final match = RegExp(
-    r'^loc=([A-Za-z]{2})\s*$',
-    multiLine: true,
-  ).firstMatch(text);
+  final match = RegExp(r'^loc=([A-Za-z]{2})\s*$', multiLine: true).firstMatch(text);
   return match?.group(1)?.toUpperCase();
 }
 
@@ -103,11 +100,7 @@ class LoginRegionCheck {
     return const LoginRegion.unknown();
   }
 
-  static Future<String?> _probe(
-    String url,
-    WebViewEnvironment? environment,
-    Duration timeout,
-  ) async {
+  static Future<String?> _probe(String url, WebViewEnvironment? environment, Duration timeout) async {
     final result = Completer<String?>();
     void finish(String? value) {
       if (!result.isCompleted) result.complete(value);
@@ -119,16 +112,11 @@ class LoginRegionCheck {
         // 与登录页共用同一个环境：同一用户数据目录只允许一个 WebView2 环境实例
         webViewEnvironment: environment,
         initialUrlRequest: URLRequest(url: WebUri(url)),
-        initialSettings: InAppWebViewSettings(
-          cacheEnabled: false,
-          clearCache: true,
-        ),
+        initialSettings: InAppWebViewSettings(cacheEnabled: false, clearCache: true),
         onLoadStop: (controller, _) async {
           if (result.isCompleted) return;
           try {
-            final text = await controller.evaluateJavascript(
-              source: readPageScript,
-            );
+            final text = await controller.evaluateJavascript(source: readPageScript);
             finish(parseTraceCountry(text?.toString()));
           } catch (_) {
             finish(null);

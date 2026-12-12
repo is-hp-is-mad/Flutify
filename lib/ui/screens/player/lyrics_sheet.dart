@@ -29,21 +29,20 @@ class LyricsSheet extends StatelessWidget {
   static const double _headerHeight = 140;
   static const double _controlsHeight = 150;
 
-  static Future<void> show(BuildContext context) =>
-      PlayerModal.show(context, (captureRoute) {
-        return showAppBottomSheet(
-          context: context,
-          useRootNavigator: true,
-          isScrollControlled: true,
-          useSafeArea: true,
-          showDragHandle: false,
-          backgroundColor: Colors.transparent,
-          builder: (sheetContext) {
-            captureRoute(sheetContext);
-            return const LyricsSheet();
-          },
-        );
-      });
+  static Future<void> show(BuildContext context) => PlayerModal.show(context, (captureRoute) {
+    return showAppBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        captureRoute(sheetContext);
+        return const LyricsSheet();
+      },
+    );
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -83,19 +82,9 @@ class LyricsSheet extends StatelessWidget {
                     bottomInset: _controlsHeight + bottomSafe,
                   ),
                 ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: _Header(track: track),
-              ),
+              Positioned(left: 0, right: 0, top: 0, child: _Header(track: track)),
               if (track != null)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 16 + bottomSafe,
-                  child: const LyricsGlassControls(),
-                ),
+                Positioned(left: 16, right: 16, bottom: 16 + bottomSafe, child: const LyricsGlassControls()),
             ],
           ),
         ),
@@ -127,10 +116,7 @@ class _Header extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.white38,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+                  decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(3)),
                 ),
                 if (track != null)
                   // Visible 40 chip: right edge on the card, bottom 6 above it.
@@ -148,11 +134,7 @@ class _Header extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
             child: Row(
               children: [
-                CoverImage(
-                  url: track?.coverUrl ?? '',
-                  size: 44,
-                  borderRadius: tokens.radius(10),
-                ),
+                CoverImage(url: track?.coverUrl ?? '', size: 44, borderRadius: tokens.radius(10)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -161,40 +143,23 @@ class _Header extends StatelessWidget {
                     children: [
                       Text(
                         track?.name ?? context.l10n.lyricsTitle,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         track?.artistNames ?? context.l10n.lyricsNotPlaying,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                if (track != null)
-                  LikeButton(
-                    track: track!,
-                    size: 22,
-                    inactiveColor: Colors.white70,
-                  ),
+                if (track != null) LikeButton(track: track!, size: 22, inactiveColor: Colors.white70),
                 IconButton(
-                  icon: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 28),
                   tooltip: context.l10n.commonClose,
                   onPressed: () => Navigator.pop(context),
                 ),

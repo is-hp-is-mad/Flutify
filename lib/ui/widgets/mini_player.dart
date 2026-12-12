@@ -31,9 +31,7 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     // 正在遥控其他设备时换成远程胶囊
     if (ConnectActions.showRemote(context)) return const RemoteMiniPlayer();
-    final track = context.select<PlaybackProvider, SpotifyTrack?>(
-      (p) => p.currentTrack,
-    );
+    final track = context.select<PlaybackProvider, SpotifyTrack?>((p) => p.currentTrack);
     // T1.2 出现/消失：尺寸收放（AnimatedSize）+ 滑入淡出（AnimatedSwitcher）。
     // Apple 观感：滑入 ~0.5s、几乎无过冲（临界阻尼量级）。
     // Reduce Motion / 动效禁用：零时长动画会在布局期瞬时换子
@@ -41,9 +39,7 @@ class MiniPlayer extends StatelessWidget {
     final appearDuration = context.motion(const Duration(milliseconds: 420));
     final fadeDuration = context.motion(const Duration(milliseconds: 380));
     if (appearDuration <= Duration.zero || fadeDuration <= Duration.zero) {
-      return track == null
-          ? const SizedBox.shrink()
-          : _buildPill(context, track);
+      return track == null ? const SizedBox.shrink() : _buildPill(context, track);
     }
     return AnimatedSize(
       duration: appearDuration,
@@ -56,10 +52,7 @@ class MiniPlayer extends StatelessWidget {
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.4),
-              end: Offset.zero,
-            ).animate(animation),
+            position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(animation),
             child: child,
           ),
         ),
@@ -69,14 +62,8 @@ class MiniPlayer extends StatelessWidget {
           children: [...previousChildren, ?currentChild],
         ),
         child: track == null
-            ? const SizedBox(
-                width: double.infinity,
-                key: ValueKey('mini-player-empty'),
-              )
-            : KeyedSubtree(
-                key: const ValueKey('mini-player-pill'),
-                child: _buildPill(context, track),
-              ),
+            ? const SizedBox(width: double.infinity, key: ValueKey('mini-player-empty'))
+            : KeyedSubtree(key: const ValueKey('mini-player-pill'), child: _buildPill(context, track)),
       ),
     );
   }
@@ -103,18 +90,11 @@ class MiniPlayer extends StatelessWidget {
             // 展开外壳里的两份副本（不含封面，封面单独飞行）：封面色上的白字、玻璃上的原样
             compactChild: MiniPlayerDock.carry(
               context,
-              _MiniPlayerFace(
-                track: track,
-                showArtwork: false,
-                onSurface: false,
-              ),
+              _MiniPlayerFace(track: track, showArtwork: false, onSurface: false),
             ),
             material: MiniPlayerStyle.expansionMaterial(
               context,
-              MiniPlayerDock.carry(
-                context,
-                _MiniPlayerFace(track: track, showArtwork: false),
-              ),
+              MiniPlayerDock.carry(context, _MiniPlayerFace(track: track, showArtwork: false)),
             ),
             child: MiniPlayerSurface(
               background: background,
@@ -130,9 +110,7 @@ class MiniPlayer extends StatelessWidget {
                     child: MiniPlayerSwipe(
                       onSwipe: (next) {
                         final playback = context.read<PlaybackProvider>();
-                        next
-                            ? playback.nextTrack()
-                            : playback.previousTrack(allowRestart: false);
+                        next ? playback.nextTrack() : playback.previousTrack(allowRestart: false);
                       },
                       child: _MiniPlayerFace(track: track),
                     ),
@@ -156,25 +134,14 @@ class _MiniPlayerFace extends StatelessWidget {
   final bool showArtwork;
   final bool onSurface;
 
-  const _MiniPlayerFace({
-    required this.track,
-    this.showArtwork = true,
-    this.onSurface = true,
-  });
+  const _MiniPlayerFace({required this.track, this.showArtwork = true, this.onSurface = true});
 
   @override
   Widget build(BuildContext context) {
-    final foreground = MiniPlayerStyle.foreground(
-      context,
-      onSurface: onSurface,
-    );
+    final foreground = MiniPlayerStyle.foreground(context, onSurface: onSurface);
     return Stack(
       children: [
-        _MiniPlayerRow(
-          track: track,
-          showArtwork: showArtwork,
-          onSurface: onSurface,
-        ),
+        _MiniPlayerRow(track: track, showArtwork: showArtwork, onSurface: onSurface),
         // 细进度线：左右内缩到胶囊直线段内，避开两端圆弧
         Positioned(
           left: 28,
@@ -184,11 +151,7 @@ class _MiniPlayerFace extends StatelessWidget {
             fold: MiniPlayerDock.maybeOf(context),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(1),
-              child: PlaybackProgressLine(
-                height: 2,
-                color: foreground,
-                backgroundColor: foreground.withAlpha(40),
-              ),
+              child: PlaybackProgressLine(height: 2, color: foreground, backgroundColor: foreground.withAlpha(40)),
             ),
           ),
         ),
@@ -202,11 +165,7 @@ class _MiniPlayerRow extends StatelessWidget {
   final bool showArtwork;
   final bool onSurface;
 
-  const _MiniPlayerRow({
-    required this.track,
-    this.showArtwork = true,
-    this.onSurface = true,
-  });
+  const _MiniPlayerRow({required this.track, this.showArtwork = true, this.onSurface = true});
 
   @override
   Widget build(BuildContext context) {
@@ -225,14 +184,8 @@ class _MiniPlayerRow extends StatelessWidget {
         final showDevice = dock == null && width >= 340;
         final showLike = dock != null || width >= 260;
         final artwork = MiniPlayerStyle.artworkSize(context);
-        final foreground = MiniPlayerStyle.foreground(
-          context,
-          onSurface: onSurface,
-        );
-        final secondary = MiniPlayerStyle.secondary(
-          context,
-          onSurface: onSurface,
-        );
+        final foreground = MiniPlayerStyle.foreground(context, onSurface: onSurface);
+        final secondary = MiniPlayerStyle.secondary(context, onSurface: onSurface);
 
         return Padding(
           padding: MiniPlayerStyle.rowPadding(context),
@@ -241,11 +194,7 @@ class _MiniPlayerRow extends StatelessWidget {
               if (showArtwork)
                 PlayerArtworkHero(
                   imageUrl: track.coverUrl,
-                  child: CoverImage(
-                    url: track.coverUrl,
-                    size: artwork,
-                    circular: true,
-                  ),
+                  child: CoverImage(url: track.coverUrl, size: artwork, circular: true),
                 )
               else
                 SizedBox(width: artwork, height: artwork),
@@ -264,23 +213,15 @@ class _MiniPlayerRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         MarqueeText(
-                          key: PlayerExpansionSource.titleKey(
-                            context,
-                            track.id,
-                          ),
+                          key: PlayerExpansionSource.titleKey(context, track.id),
                           text: track.name,
                           edgeFadeInset: 4,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: foreground,
-                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: foreground),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           track.artistNames,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: secondary,
-                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(color: secondary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -295,9 +236,7 @@ class _MiniPlayerRow extends StatelessWidget {
                   tooltip: activeDeviceName ?? context.l10n.deviceConnectTitle,
                   icon: Icon(
                     Icons.devices_rounded,
-                    color: activeDeviceName != null
-                        ? colorScheme.primary
-                        : secondary,
+                    color: activeDeviceName != null ? colorScheme.primary : secondary,
                     size: 20,
                   ),
                   onPressed: () => DevicePickerSheet.show(context),
@@ -307,19 +246,10 @@ class _MiniPlayerRow extends StatelessWidget {
                 MiniPlayerFoldAway(
                   fold: dock,
                   collapse: true,
-                  child: LikeButton(
-                    track: track,
-                    size: 22,
-                    inactiveColor: secondary,
-                  ),
+                  child: LikeButton(track: track, size: 22, inactiveColor: secondary),
                 ),
 
-              PlayPauseButton(
-                size: 40,
-                iconSize: 26,
-                background: Colors.transparent,
-                foreground: foreground,
-              ),
+              PlayPauseButton(size: 40, iconSize: 26, background: Colors.transparent, foreground: foreground),
             ],
           ),
         );

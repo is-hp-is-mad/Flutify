@@ -27,15 +27,14 @@ class StorageService {
   final UpdateStateStore updates;
 
   StorageService._(this.kv)
-      : auth = AuthSessionStore(kv),
-        preferences = PreferencesStore(kv),
-        playback = PlaybackPrefsStore(kv),
-        cache = CachePrefsStore(kv),
-        library = LibraryCacheStore(kv),
-        updates = UpdateStateStore(kv);
+    : auth = AuthSessionStore(kv),
+      preferences = PreferencesStore(kv),
+      playback = PlaybackPrefsStore(kv),
+      cache = CachePrefsStore(kv),
+      library = LibraryCacheStore(kv),
+      updates = UpdateStateStore(kv);
 
-  factory StorageService(SharedPreferences prefs) =>
-      StorageService._(SharedPreferencesStore(prefs));
+  factory StorageService(SharedPreferences prefs) => StorageService._(SharedPreferencesStore(prefs));
 
   /// 创建纯内存隔离存储，用于 Mock / 自测模式（不读写磁盘，也不污染真实登录态与设置）。
   factory StorageService.ephemeral([Map<String, Object>? initial]) {

@@ -95,9 +95,7 @@ class RustBackendBridge {
     durationMs: dto.durationMs,
     explicit: dto.explicit,
     isPlayable: dto.isPlayable,
-    addedAt: dto.addedAtMs == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(dto.addedAtMs!.toInt()),
+    addedAt: dto.addedAtMs == null ? null : DateTime.fromMillisecondsSinceEpoch(dto.addedAtMs!.toInt()),
   );
 
   static SpotifyPlaylist playlistFromDto(rust.RustPlaylistDto dto) {
@@ -105,9 +103,7 @@ class RustBackendBridge {
     final baseImages = [for (final img in dto.images) imageFromDto(img)];
     final images = baseImages.isNotEmpty
         ? baseImages
-        : PlaylistCover.fromAlbumCovers(
-            tracks.take(12).map((t) => t.album?.images ?? const <SpotifyImage>[]),
-          );
+        : PlaylistCover.fromAlbumCovers(tracks.take(12).map((t) => t.album?.images ?? const <SpotifyImage>[]));
     return SpotifyPlaylist(
       id: dto.id,
       name: dto.name,
@@ -120,13 +116,10 @@ class RustBackendBridge {
     );
   }
 
-  static CollectionEntry collectionEntryFromDto(
-    rust.RustCollectionEntryDto dto,
-  ) => CollectionEntry(uri: dto.uri, addedAt: dto.addedAtSec.toInt());
+  static CollectionEntry collectionEntryFromDto(rust.RustCollectionEntryDto dto) =>
+      CollectionEntry(uri: dto.uri, addedAt: dto.addedAtSec.toInt());
 
-  static SpotifyPlaylist playlistSummaryFromDto(
-    rust.RustPlaylistSummaryDto dto,
-  ) => SpotifyPlaylist(
+  static SpotifyPlaylist playlistSummaryFromDto(rust.RustPlaylistSummaryDto dto) => SpotifyPlaylist(
     id: dto.id,
     name: dto.name,
     uri: dto.uri,
@@ -136,44 +129,35 @@ class RustBackendBridge {
     totalTracks: dto.totalTracks,
   );
 
-  static TrackCredits trackCreditsFromDto(rust.RustTrackCreditsDto dto) =>
-      TrackCredits(
-        trackName: dto.trackName,
-        groups: [
-          for (final g in dto.groups)
-            CreditGroup(
-              name: g.name,
-              people: [
-                for (final p in g.people)
-                  CreditPerson(
-                    name: p.name,
-                    roles: List.unmodifiable(p.roles),
-                    artistId: p.artistId,
-                  ),
-              ],
-            ),
-        ],
-        sources: List.unmodifiable(dto.sources),
-      );
+  static TrackCredits trackCreditsFromDto(rust.RustTrackCreditsDto dto) => TrackCredits(
+    trackName: dto.trackName,
+    groups: [
+      for (final g in dto.groups)
+        CreditGroup(
+          name: g.name,
+          people: [
+            for (final p in g.people)
+              CreditPerson(name: p.name, roles: List.unmodifiable(p.roles), artistId: p.artistId),
+          ],
+        ),
+    ],
+    sources: List.unmodifiable(dto.sources),
+  );
 
-  static WatchFeedEntry watchFeedEntryFromDto(rust.RustWatchFeedEntryDto dto) =>
-      WatchFeedEntry(
-        title: dto.title,
-        subtitle: dto.subtitle,
-        overline: dto.overline,
-        feedUri: dto.feedUri,
-        firstItemUri: dto.firstItemUri,
-        thumbnailUrl: dto.thumbnailUrl,
-        videoUrl: dto.videoUrl,
-        coverUrl: dto.coverUrl,
-        accessibilityText: dto.accessibilityText,
-      );
+  static WatchFeedEntry watchFeedEntryFromDto(rust.RustWatchFeedEntryDto dto) => WatchFeedEntry(
+    title: dto.title,
+    subtitle: dto.subtitle,
+    overline: dto.overline,
+    feedUri: dto.feedUri,
+    firstItemUri: dto.firstItemUri,
+    thumbnailUrl: dto.thumbnailUrl,
+    videoUrl: dto.videoUrl,
+    coverUrl: dto.coverUrl,
+    accessibilityText: dto.accessibilityText,
+  );
 
   static WatchFeedShelf watchFeedShelfFromDto(rust.RustWatchFeedShelfDto dto) =>
-      WatchFeedShelf(
-        title: dto.title,
-        entries: [for (final e in dto.entries) watchFeedEntryFromDto(e)],
-      );
+      WatchFeedShelf(title: dto.title, entries: [for (final e in dto.entries) watchFeedEntryFromDto(e)]);
 
   static WatchFeedVisualKind _visualKind(int kind) => switch (kind) {
     0 => WatchFeedVisualKind.canvas,
@@ -182,92 +166,78 @@ class RustBackendBridge {
     _ => WatchFeedVisualKind.gradient,
   };
 
-  static WatchFeedItem watchFeedItemFromDto(rust.RustWatchFeedItemDto dto) =>
-      WatchFeedItem(
-        id: dto.id,
-        uri: dto.uri,
-        visual: WatchFeedVisual(
-          kind: _visualKind(dto.visual.kind),
-          videoUrl: dto.visual.videoUrl,
-          imageUrl: dto.visual.imageUrl,
-          animationUrl: dto.visual.animationUrl,
-          colors: dto.visual.colors,
-        ),
-        audio: dto.audio == null
-            ? null
-            : WatchFeedAudio(
-                url: dto.audio!.url,
-                shouldLoop: dto.audio!.shouldLoop,
-                fadeIn: dto.audio!.fadeIn,
-              ),
-        creator: dto.creator == null
-            ? null
-            : WatchFeedCreator(
-                uri: dto.creator!.uri,
-                name: dto.creator!.name,
-                subtitle: dto.creator!.subtitle,
-                imageUrl: dto.creator!.imageUrl,
-                monthlyListeners: dto.creator!.monthlyListeners?.toInt(),
-                followUri: dto.creator!.followUri,
-                followText: dto.creator!.followText,
-                followingText: dto.creator!.followingText,
-              ),
-        hashtags: [
-          for (final h in dto.hashtags)
-            WatchFeedHashtag(
-              id: h.id,
-              title: h.title,
-              navigationUri: h.navigationUri,
-              seedItemUri: h.seedItemUri,
-            ),
-        ],
-        entityRow: dto.entityRow == null
-            ? null
-            : WatchFeedEntityRow(
-                title: dto.entityRow!.title,
-                subtitle: dto.entityRow!.subtitle,
-                imageUrl: dto.entityRow!.imageUrl,
-                playUri: dto.entityRow!.playUri,
-                accessibilityText: dto.entityRow!.accessibilityText,
-              ),
-        texts: dto.texts,
-        track: dto.track == null ? null : trackFromDto(dto.track!),
-        backgroundColor: dto.backgroundColor?.toInt(),
-        canShare: dto.canShare,
-        hasMenu: dto.hasMenu,
-        canSave: dto.canSave,
-        hasProgressBar: dto.hasProgressBar,
-      );
+  static WatchFeedItem watchFeedItemFromDto(rust.RustWatchFeedItemDto dto) => WatchFeedItem(
+    id: dto.id,
+    uri: dto.uri,
+    visual: WatchFeedVisual(
+      kind: _visualKind(dto.visual.kind),
+      videoUrl: dto.visual.videoUrl,
+      imageUrl: dto.visual.imageUrl,
+      animationUrl: dto.visual.animationUrl,
+      colors: dto.visual.colors,
+    ),
+    audio: dto.audio == null
+        ? null
+        : WatchFeedAudio(url: dto.audio!.url, shouldLoop: dto.audio!.shouldLoop, fadeIn: dto.audio!.fadeIn),
+    creator: dto.creator == null
+        ? null
+        : WatchFeedCreator(
+            uri: dto.creator!.uri,
+            name: dto.creator!.name,
+            subtitle: dto.creator!.subtitle,
+            imageUrl: dto.creator!.imageUrl,
+            monthlyListeners: dto.creator!.monthlyListeners?.toInt(),
+            followUri: dto.creator!.followUri,
+            followText: dto.creator!.followText,
+            followingText: dto.creator!.followingText,
+          ),
+    hashtags: [
+      for (final h in dto.hashtags)
+        WatchFeedHashtag(id: h.id, title: h.title, navigationUri: h.navigationUri, seedItemUri: h.seedItemUri),
+    ],
+    entityRow: dto.entityRow == null
+        ? null
+        : WatchFeedEntityRow(
+            title: dto.entityRow!.title,
+            subtitle: dto.entityRow!.subtitle,
+            imageUrl: dto.entityRow!.imageUrl,
+            playUri: dto.entityRow!.playUri,
+            accessibilityText: dto.entityRow!.accessibilityText,
+          ),
+    texts: dto.texts,
+    track: dto.track == null ? null : trackFromDto(dto.track!),
+    backgroundColor: dto.backgroundColor?.toInt(),
+    canShare: dto.canShare,
+    hasMenu: dto.hasMenu,
+    canSave: dto.canSave,
+    hasProgressBar: dto.hasProgressBar,
+  );
 
-  static WatchFeedPage watchFeedPageFromDto(rust.RustWatchFeedPageDto dto) =>
-      WatchFeedPage(
-        headerTitles: dto.headerTitles,
-        items: [for (final item in dto.items) watchFeedItemFromDto(item)],
-        nextPageToken: dto.nextPageToken,
-        associatedFeedUris: dto.associatedFeedUris,
-        verticalOnboardingText: dto.verticalOnboardingText,
-        associatedOnboardingText: dto.associatedOnboardingText,
-      );
+  static WatchFeedPage watchFeedPageFromDto(rust.RustWatchFeedPageDto dto) => WatchFeedPage(
+    headerTitles: dto.headerTitles,
+    items: [for (final item in dto.items) watchFeedItemFromDto(item)],
+    nextPageToken: dto.nextPageToken,
+    associatedFeedUris: dto.associatedFeedUris,
+    verticalOnboardingText: dto.verticalOnboardingText,
+    associatedOnboardingText: dto.associatedOnboardingText,
+  );
 
-  static WatchFeedEntityPage watchFeedEntityPageFromDto(
-    wf.RustWatchFeedEntityPageDto dto,
-  ) => WatchFeedEntityPage(
+  static WatchFeedEntityPage watchFeedEntityPageFromDto(wf.RustWatchFeedEntityPageDto dto) => WatchFeedEntityPage(
     items: [for (final item in dto.items) watchFeedItemFromDto(item)],
     totalCount: dto.totalCount.toInt(),
     nextOffset: dto.nextOffset?.toInt(),
   );
 
-  static LrclibResponse lrclibResponseFromDto(rust.RustLrclibResponseDto dto) =>
-      LrclibResponse([
-        for (final c in dto.candidates)
-          if (c.syncedLyrics.isNotEmpty || c.instrumental)
-            LrclibCandidate(
-              trackName: c.trackName,
-              artistName: c.artistName,
-              albumName: c.albumName,
-              synced: c.syncedLyrics,
-              duration: c.durationSec,
-              instrumental: c.instrumental,
-            ),
-      ], networkError: dto.networkError);
+  static LrclibResponse lrclibResponseFromDto(rust.RustLrclibResponseDto dto) => LrclibResponse([
+    for (final c in dto.candidates)
+      if (c.syncedLyrics.isNotEmpty || c.instrumental)
+        LrclibCandidate(
+          trackName: c.trackName,
+          artistName: c.artistName,
+          albumName: c.albumName,
+          synced: c.syncedLyrics,
+          duration: c.durationSec,
+          instrumental: c.instrumental,
+        ),
+  ], networkError: dto.networkError);
 }

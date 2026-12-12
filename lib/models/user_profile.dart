@@ -30,9 +30,8 @@ class SpotifyUser {
       email: json['email'] as String? ?? '',
       product: json['product'] as String? ?? 'premium',
       country: json['country'] as String? ?? 'US',
-      images: (json['images'] as List<dynamic>?)
-              ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      images:
+          (json['images'] as List<dynamic>?)?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
     );
   }

@@ -55,11 +55,7 @@ SystemProxySettings systemProxySettingsFromMacOS(Map<dynamic, dynamic> map) {
   final socksEndpoint = endpoint('socksEnabled', 'socksHost', 'socksPort');
   final socks = socksEndpoint == null
       ? null
-      : ProxyEndpoint(
-          socksEndpoint.host,
-          socksEndpoint.port,
-          type: ProxyType.socks5,
-        );
+      : ProxyEndpoint(socksEndpoint.host, socksEndpoint.port, type: ProxyType.socks5);
 
   final bypass = <String>[];
   final exceptions = map['exceptions'];
@@ -70,10 +66,5 @@ SystemProxySettings systemProxySettingsFromMacOS(Map<dynamic, dynamic> map) {
   }
   if (flag('excludeSimpleHostnames')) bypass.add('<local>');
 
-  return SystemProxySettings(
-    http: http,
-    https: https,
-    socks: socks,
-    bypass: bypass,
-  );
+  return SystemProxySettings(http: http, https: https, socks: socks, bypass: bypass);
 }

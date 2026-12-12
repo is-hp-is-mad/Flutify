@@ -23,11 +23,7 @@ class ClientTokenService {
     const profile = SpotifyClientProfile.web;
     final res = await _client.post(
       Uri.parse(SpotifyAuthConstants.clientTokenEndpoint),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'User-Agent': profile.userAgent,
-      },
+      headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'User-Agent': profile.userAgent},
       body: jsonEncode({
         'client_data': {
           'client_version': profile.clientVersion,
@@ -43,7 +39,9 @@ class ClientTokenService {
     final granted = body is Map ? body['granted_token'] : null;
     final token = granted is Map ? granted['token'] : null;
     if (token is! String || token.isEmpty) {
-      throw StateError('Requesting the client token failed: no token returned (${body is Map ? body['response_type'] : 'invalid'})');
+      throw StateError(
+        'Requesting the client token failed: no token returned (${body is Map ? body['response_type'] : 'invalid'})',
+      );
     }
     int seconds(Object? v, int fallback) => v is num ? v.toInt() : fallback;
     final refreshAfter = seconds(granted['refresh_after_seconds'], 1209600);
@@ -61,11 +59,7 @@ class GrantedClientToken {
   final int expiresAfterSeconds;
   final int refreshAfterSeconds;
 
-  GrantedClientToken({
-    required this.token,
-    required this.expiresAfterSeconds,
-    required this.refreshAfterSeconds,
-  });
+  GrantedClientToken({required this.token, required this.expiresAfterSeconds, required this.refreshAfterSeconds});
 
   /// 到期时间戳（毫秒）。
   int expiryEpochMs(DateTime now) => now.add(Duration(seconds: expiresAfterSeconds)).millisecondsSinceEpoch;

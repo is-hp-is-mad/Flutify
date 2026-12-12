@@ -10,35 +10,21 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `query_and_parse`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
-Future<RustHomeFeedDto> rustPfHome({
-  required String hash,
-  required String variablesJson,
-  required String proxy,
-}) => RustLib.instance.api.crateApiPathfinderRustPfHome(
-  hash: hash,
-  variablesJson: variablesJson,
-  proxy: proxy,
-);
+Future<RustHomeFeedDto> rustPfHome({required String hash, required String variablesJson, required String proxy}) =>
+    RustLib.instance.api.crateApiPathfinderRustPfHome(hash: hash, variablesJson: variablesJson, proxy: proxy);
 
 Future<List<RustHomeSectionDto>> rustPfBrowseSections({
   required String hash,
   required String variablesJson,
   required String proxy,
-}) => RustLib.instance.api.crateApiPathfinderRustPfBrowseSections(
-  hash: hash,
-  variablesJson: variablesJson,
-  proxy: proxy,
-);
+}) =>
+    RustLib.instance.api.crateApiPathfinderRustPfBrowseSections(hash: hash, variablesJson: variablesJson, proxy: proxy);
 
 Future<List<RustCategoryDto>> rustPfCategories({
   required String hash,
   required String variablesJson,
   required String proxy,
-}) => RustLib.instance.api.crateApiPathfinderRustPfCategories(
-  hash: hash,
-  variablesJson: variablesJson,
-  proxy: proxy,
-);
+}) => RustLib.instance.api.crateApiPathfinderRustPfCategories(hash: hash, variablesJson: variablesJson, proxy: proxy);
 
 Future<RustSearchPageDto> rustPfSearch({
   required String hash,
@@ -72,11 +58,8 @@ Future<RustArtistOverviewDto?> rustPfArtistOverview({
   required String hash,
   required String variablesJson,
   required String proxy,
-}) => RustLib.instance.api.crateApiPathfinderRustPfArtistOverview(
-  hash: hash,
-  variablesJson: variablesJson,
-  proxy: proxy,
-);
+}) =>
+    RustLib.instance.api.crateApiPathfinderRustPfArtistOverview(hash: hash, variablesJson: variablesJson, proxy: proxy);
 
 /// 唱片目录一页；[fallback_artist] 回填条目缺失的艺人（与 Dart `discographyPage(artist:)` 一致）。
 Future<RustAlbumCatalogPageDto> rustPfDiscography({
@@ -99,11 +82,8 @@ Future<RustLibraryTracksPageDto> rustPfLibraryTracks({
   required String hash,
   required String variablesJson,
   required String proxy,
-}) => RustLib.instance.api.crateApiPathfinderRustPfLibraryTracks(
-  hash: hash,
-  variablesJson: variablesJson,
-  proxy: proxy,
-);
+}) =>
+    RustLib.instance.api.crateApiPathfinderRustPfLibraryTracks(hash: hash, variablesJson: variablesJson, proxy: proxy);
 
 class RustAlbumCatalogPageDto {
   final List<RustAlbumDto> items;
@@ -111,16 +91,10 @@ class RustAlbumCatalogPageDto {
   final int? total;
   final int? nextOffset;
 
-  const RustAlbumCatalogPageDto({
-    required this.items,
-    required this.offset,
-    this.total,
-    this.nextOffset,
-  });
+  const RustAlbumCatalogPageDto({required this.items, required this.offset, this.total, this.nextOffset});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
+  int get hashCode => items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -143,21 +117,10 @@ class RustAlbumQueryDto {
   /// 曲目分页解析失败的原因（`format:` 前缀）；专辑页本身仍可用。
   final String? pageError;
 
-  const RustAlbumQueryDto({
-    this.album,
-    required this.tracks,
-    this.total,
-    this.nextOffset,
-    this.pageError,
-  });
+  const RustAlbumQueryDto({this.album, required this.tracks, this.total, this.nextOffset, this.pageError});
 
   @override
-  int get hashCode =>
-      album.hashCode ^
-      tracks.hashCode ^
-      total.hashCode ^
-      nextOffset.hashCode ^
-      pageError.hashCode;
+  int get hashCode => album.hashCode ^ tracks.hashCode ^ total.hashCode ^ nextOffset.hashCode ^ pageError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,16 +140,10 @@ class RustArtistCatalogPageDto {
   final int? total;
   final int? nextOffset;
 
-  const RustArtistCatalogPageDto({
-    required this.items,
-    required this.offset,
-    this.total,
-    this.nextOffset,
-  });
+  const RustArtistCatalogPageDto({required this.items, required this.offset, this.total, this.nextOffset});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
+  int get hashCode => items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -225,16 +182,10 @@ class RustCategoryDto {
   /// `#rrggbb`；空表示服务端没给（Dart 侧用默认色）。
   final String colorHex;
 
-  const RustCategoryDto({
-    required this.id,
-    required this.name,
-    required this.iconUrl,
-    required this.colorHex,
-  });
+  const RustCategoryDto({required this.id, required this.name, required this.iconUrl, required this.colorHex});
 
   @override
-  int get hashCode =>
-      id.hashCode ^ name.hashCode ^ iconUrl.hashCode ^ colorHex.hashCode;
+  int get hashCode => id.hashCode ^ name.hashCode ^ iconUrl.hashCode ^ colorHex.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -252,11 +203,7 @@ class RustHomeChipDto {
   final String label;
   final List<RustHomeChipDto> subChips;
 
-  const RustHomeChipDto({
-    required this.id,
-    required this.label,
-    required this.subChips,
-  });
+  const RustHomeChipDto({required this.id, required this.label, required this.subChips});
 
   @override
   int get hashCode => id.hashCode ^ label.hashCode ^ subChips.hashCode;
@@ -277,19 +224,10 @@ class RustHomeFeedDto {
   final List<RustHomeItemDto> shortcuts;
   final List<RustHomeSectionDto> sections;
 
-  const RustHomeFeedDto({
-    required this.greeting,
-    required this.chips,
-    required this.shortcuts,
-    required this.sections,
-  });
+  const RustHomeFeedDto({required this.greeting, required this.chips, required this.shortcuts, required this.sections});
 
   @override
-  int get hashCode =>
-      greeting.hashCode ^
-      chips.hashCode ^
-      shortcuts.hashCode ^
-      sections.hashCode;
+  int get hashCode => greeting.hashCode ^ chips.hashCode ^ shortcuts.hashCode ^ sections.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -431,10 +369,7 @@ class RustLibraryTracksPageDto {
   final List<RustLibraryTrackDto> items;
   final int totalCount;
 
-  const RustLibraryTracksPageDto({
-    required this.items,
-    required this.totalCount,
-  });
+  const RustLibraryTracksPageDto({required this.items, required this.totalCount});
 
   @override
   int get hashCode => items.hashCode ^ totalCount.hashCode;
@@ -454,16 +389,10 @@ class RustPlaylistCatalogPageDto {
   final int? total;
   final int? nextOffset;
 
-  const RustPlaylistCatalogPageDto({
-    required this.items,
-    required this.offset,
-    this.total,
-    this.nextOffset,
-  });
+  const RustPlaylistCatalogPageDto({required this.items, required this.offset, this.total, this.nextOffset});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
+  int get hashCode => items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -481,11 +410,7 @@ class RustSearchPageDto {
   final RustArtistCatalogPageDto artists;
   final RustPlaylistCatalogPageDto playlists;
 
-  const RustSearchPageDto({
-    required this.tracks,
-    required this.artists,
-    required this.playlists,
-  });
+  const RustSearchPageDto({required this.tracks, required this.artists, required this.playlists});
 
   @override
   int get hashCode => tracks.hashCode ^ artists.hashCode ^ playlists.hashCode;
@@ -506,16 +431,10 @@ class RustTrackCatalogPageDto {
   final int? total;
   final int? nextOffset;
 
-  const RustTrackCatalogPageDto({
-    required this.items,
-    required this.offset,
-    this.total,
-    this.nextOffset,
-  });
+  const RustTrackCatalogPageDto({required this.items, required this.offset, this.total, this.nextOffset});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
+  int get hashCode => items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
 
   @override
   bool operator ==(Object other) =>

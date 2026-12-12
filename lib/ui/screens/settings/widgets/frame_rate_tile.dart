@@ -17,11 +17,7 @@ class FrameRateTile extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
 
-  const FrameRateTile({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
+  const FrameRateTile({super.key, required this.value, required this.onChanged});
 
   static const List<int> presets = [165, 144, 120, 90, 60];
 
@@ -32,10 +28,7 @@ class FrameRateTile extends StatelessWidget {
   static int get displayHz {
     final displays = PlatformDispatcher.instance.displays;
     final hz = displays.isEmpty ? 0.0 : displays.first.refreshRate;
-    return (hz > 1 ? hz.round() : 60).clamp(
-      AppearanceSettings.minFrameRateLimit,
-      AppearanceSettings.maxFrameRateLimit,
-    );
+    return (hz > 1 ? hz.round() : 60).clamp(AppearanceSettings.minFrameRateLimit, AppearanceSettings.maxFrameRateLimit);
   }
 
   @override
@@ -68,9 +61,7 @@ class FrameRateTile extends StatelessWidget {
           value: sliderValue.toDouble(),
           min: AppearanceSettings.minFrameRateLimit.toDouble(),
           max: AppearanceSettings.maxFrameRateLimit.toDouble(),
-          divisions:
-              AppearanceSettings.maxFrameRateLimit -
-              AppearanceSettings.minFrameRateLimit,
+          divisions: AppearanceSettings.maxFrameRateLimit - AppearanceSettings.minFrameRateLimit,
           labelOf: (v) => l10n.settingsFrameRateValue(v.round()),
           onChanged: (v) => onChanged(v.round()),
         ),

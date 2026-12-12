@@ -33,8 +33,7 @@ class MarqueeText extends StatefulWidget {
   State<MarqueeText> createState() => _MarqueeTextState();
 }
 
-class _MarqueeTextState extends State<MarqueeText>
-    with TickerProviderStateMixin {
+class _MarqueeTextState extends State<MarqueeText> with TickerProviderStateMixin {
   static const _edgeFadeWidth = 24.0 * 0.7;
 
   /// 起步时左侧渐隐带相对文字位移的展开倍速：16.8px 的柔边在文字移动约 4px 内铺满。
@@ -86,11 +85,7 @@ class _MarqueeTextState extends State<MarqueeText>
     final mediaQuery = MediaQuery.of(context);
     final textDirection = Directionality.of(context);
     final textStyle = DefaultTextStyle.of(context).style.merge(widget.style);
-    final contentWidth = _measureText(
-      textDirection,
-      mediaQuery.textScaler,
-      textStyle,
-    );
+    final contentWidth = _measureText(textDirection, mediaQuery.textScaler, textStyle);
 
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
     return LayoutBuilder(
@@ -102,11 +97,7 @@ class _MarqueeTextState extends State<MarqueeText>
             viewportWidth.isFinite &&
             contentWidth > viewportWidth + 0.5;
         final shouldAnimate = overflows && tickerEnabled;
-        _scheduleConfiguration(
-          viewportWidth: viewportWidth,
-          contentWidth: contentWidth,
-          shouldAnimate: shouldAnimate,
-        );
+        _scheduleConfiguration(viewportWidth: viewportWidth, contentWidth: contentWidth, shouldAnimate: shouldAnimate);
 
         // 只要超宽就从首帧直接画静止在 0 处的右缘柔化布局，避免第 1 帧先画省略号 `…`、
         // 第 2 帧 postFrameCallback 再切成 ShaderMask 造成迷你条歌名跳变。
@@ -129,17 +120,9 @@ class _MarqueeTextState extends State<MarqueeText>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _buildUnboundedText(
-                          textDirection,
-                          mediaQuery.textScaler,
-                          textStyle,
-                        ),
+                        _buildUnboundedText(textDirection, mediaQuery.textScaler, textStyle),
                         SizedBox(width: widget.gap),
-                        _buildUnboundedText(
-                          textDirection,
-                          mediaQuery.textScaler,
-                          textStyle,
-                        ),
+                        _buildUnboundedText(textDirection, mediaQuery.textScaler, textStyle),
                       ],
                     ),
                   ),
@@ -160,9 +143,7 @@ class _MarqueeTextState extends State<MarqueeText>
 
   Shader _buildEdgeFadeShader(Rect bounds) {
     if (bounds.width <= 0) {
-      return const LinearGradient(
-        colors: [Colors.black, Colors.black],
-      ).createShader(bounds);
+      return const LinearGradient(colors: [Colors.black, Colors.black]).createShader(bounds);
     }
 
     final fadeWidth = math.min(_edgeFadeWidth, bounds.width / 2);
@@ -180,20 +161,12 @@ class _MarqueeTextState extends State<MarqueeText>
     //   让下一份标题以完全不透明的状态回到起点，与循环开头无缝衔接。
     final leftFadeWidth = math.max(
       0.0,
-      math.min(
-        fadeWidth,
-        math.min(offset * _leadingFadeGrowth, _scrollDistance - offset),
-      ),
+      math.min(fadeWidth, math.min(offset * _leadingFadeGrowth, _scrollDistance - offset)),
     );
     final leftFadeFraction = leftFadeWidth / bounds.width;
     if (leftFadeFraction <= 0) {
       return LinearGradient(
-        colors: const [
-          Colors.black,
-          Colors.black,
-          Colors.transparent,
-          Colors.transparent,
-        ],
+        colors: const [Colors.black, Colors.black, Colors.transparent, Colors.transparent],
         stops: [0, rightFadeStart, rightFadeEnd, 1],
       ).createShader(bounds);
     }
@@ -209,14 +182,7 @@ class _MarqueeTextState extends State<MarqueeText>
         Colors.transparent,
         Colors.transparent,
       ],
-      stops: [
-        0,
-        leftInsetFraction,
-        leftFadeFraction,
-        rightFadeStart,
-        rightFadeEnd,
-        1,
-      ],
+      stops: [0, leftInsetFraction, leftFadeFraction, rightFadeStart, rightFadeEnd, 1],
     ).createShader(bounds);
   }
 
@@ -233,15 +199,12 @@ class _MarqueeTextState extends State<MarqueeText>
   Duration _origin = Duration.zero;
   Timer? _delay;
 
-  Duration get _frameTime =>
-      SchedulerBinding.instance.currentSystemFrameTimeStamp;
+  Duration get _frameTime => SchedulerBinding.instance.currentSystemFrameTimeStamp;
 
   void _syncLap() {
     if (!_shouldAnimate) return;
     final cycle = (widget.startDelay + _scrollDuration).inMicroseconds;
-    final pos = Duration(
-      microseconds: (_frameTime - _origin).inMicroseconds % cycle,
-    );
+    final pos = Duration(microseconds: (_frameTime - _origin).inMicroseconds % cycle);
     if (pos < widget.startDelay) {
       _controller.value = 0;
       _ticker.stop();
@@ -250,18 +213,12 @@ class _MarqueeTextState extends State<MarqueeText>
         if (mounted && _shouldAnimate && !_ticker.isActive) _ticker.start();
       });
     } else {
-      _controller.value =
-          (pos - widget.startDelay).inMicroseconds /
-          _scrollDuration.inMicroseconds;
+      _controller.value = (pos - widget.startDelay).inMicroseconds / _scrollDuration.inMicroseconds;
       if (!_ticker.isActive) _ticker.start();
     }
   }
 
-  double _measureText(
-    TextDirection textDirection,
-    TextScaler textScaler,
-    TextStyle textStyle,
-  ) {
+  double _measureText(TextDirection textDirection, TextScaler textScaler, TextStyle textStyle) {
     final painter = TextPainter(
       text: TextSpan(text: widget.text, style: textStyle),
       textDirection: textDirection,
@@ -284,11 +241,7 @@ class _MarqueeTextState extends State<MarqueeText>
     );
   }
 
-  Widget _buildUnboundedText(
-    TextDirection textDirection,
-    TextScaler textScaler,
-    TextStyle textStyle,
-  ) {
+  Widget _buildUnboundedText(TextDirection textDirection, TextScaler textScaler, TextStyle textStyle) {
     return Text(
       widget.text,
       style: textStyle,
@@ -323,9 +276,7 @@ class _MarqueeTextState extends State<MarqueeText>
     _pendingConfiguration = configuration;
     _configurationScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !_configurationScheduled ||
-          _pendingConfiguration != configuration) {
+      if (!mounted || !_configurationScheduled || _pendingConfiguration != configuration) {
         return;
       }
       _configurationScheduled = false;
@@ -346,10 +297,7 @@ class _MarqueeTextState extends State<MarqueeText>
     if (_shouldAnimate) {
       _scrollDistance = _contentWidth + widget.gap;
       _scrollDuration = Duration(
-        milliseconds: math.max(
-          2200,
-          (_scrollDistance / widget.pixelsPerSecond * 1000).round(),
-        ),
+        milliseconds: math.max(2200, (_scrollDistance / widget.pixelsPerSecond * 1000).round()),
       );
       _controller.duration = _scrollDuration;
       _origin = _frameTime;
@@ -381,9 +329,7 @@ class _MarqueeTextState extends State<MarqueeText>
 
   void _handleAnimationTick() {
     if (!_scrollController.hasClients) return;
-    final target = _scrollOffset
-        .clamp(0.0, _scrollController.position.maxScrollExtent)
-        .toDouble();
+    final target = _scrollOffset.clamp(0.0, _scrollController.position.maxScrollExtent).toDouble();
     if ((_scrollController.offset - target).abs() > 0.1) {
       _scrollController.jumpTo(target);
     }
@@ -405,28 +351,17 @@ class _MarqueeShaderMask extends ShaderMask {
 
   @override
   RenderShaderMask createRenderObject(BuildContext context) =>
-      _RenderMarqueeShaderMask(
-        maskPadding,
-        shaderCallback: shaderCallback,
-        blendMode: blendMode,
-      );
+      _RenderMarqueeShaderMask(maskPadding, shaderCallback: shaderCallback, blendMode: blendMode);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _RenderMarqueeShaderMask renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, covariant _RenderMarqueeShaderMask renderObject) {
     super.updateRenderObject(context, renderObject);
     renderObject.maskPadding = maskPadding;
   }
 }
 
 class _RenderMarqueeShaderMask extends RenderShaderMask {
-  _RenderMarqueeShaderMask(
-    this._maskPadding, {
-    required super.shaderCallback,
-    required super.blendMode,
-  });
+  _RenderMarqueeShaderMask(this._maskPadding, {required super.shaderCallback, required super.blendMode});
 
   double _maskPadding;
 
@@ -447,9 +382,7 @@ class _RenderMarqueeShaderMask extends RenderShaderMask {
     // coordinates so the fades still line up with the unchanged viewport.
     layer ??= ShaderMaskLayer();
     layer!
-      ..shader = shaderCallback(
-        Rect.fromLTWH(_maskPadding, _maskPadding, size.width, size.height),
-      )
+      ..shader = shaderCallback(Rect.fromLTWH(_maskPadding, _maskPadding, size.width, size.height))
       ..maskRect = (offset & size).inflate(_maskPadding)
       ..blendMode = blendMode;
     context.pushLayer(layer!, (context, offset) {
@@ -463,11 +396,7 @@ class _MarqueeConfiguration {
   final double contentWidth;
   final bool shouldAnimate;
 
-  const _MarqueeConfiguration({
-    required this.viewportWidth,
-    required this.contentWidth,
-    required this.shouldAnimate,
-  });
+  const _MarqueeConfiguration({required this.viewportWidth, required this.contentWidth, required this.shouldAnimate});
 
   @override
   bool operator ==(Object other) {
@@ -478,6 +407,5 @@ class _MarqueeConfiguration {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(viewportWidth, contentWidth.round(), shouldAnimate);
+  int get hashCode => Object.hash(viewportWidth, contentWidth.round(), shouldAnimate);
 }

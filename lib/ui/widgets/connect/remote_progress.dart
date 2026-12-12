@@ -54,7 +54,14 @@ class RemoteScrubber extends StatefulWidget {
   final Color? inactiveColor;
   final Color? labelColor;
 
-  const RemoteScrubber({super.key, this.compact = true, this.compactProgress, this.activeColor, this.inactiveColor, this.labelColor});
+  const RemoteScrubber({
+    super.key,
+    this.compact = true,
+    this.compactProgress,
+    this.activeColor,
+    this.inactiveColor,
+    this.labelColor,
+  });
 
   @override
   State<RemoteScrubber> createState() => _RemoteScrubberState();

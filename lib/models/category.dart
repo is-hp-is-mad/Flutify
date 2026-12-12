@@ -6,12 +6,7 @@ class SpotifyCategory {
   final String iconUrl;
   final Color color;
 
-  const SpotifyCategory({
-    required this.id,
-    required this.name,
-    required this.iconUrl,
-    required this.color,
-  });
+  const SpotifyCategory({required this.id, required this.name, required this.iconUrl, required this.color});
 
   factory SpotifyCategory.fromJson(Map<String, dynamic> json, [Color defaultColor = const Color(0xFF1DB954)]) {
     String icon = '';

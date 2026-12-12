@@ -90,23 +90,11 @@ class AboutSection extends StatelessWidget {
       builder: (dialogContext) => FlutifyDialog(
         icon: const Icon(Icons.save_alt_rounded),
         title: l10n.settingsExportLogFormat,
-        content: Material(
-          type: MaterialType.transparency,
-          child: Text(l10n.settingsExportLogSubtitle),
-        ),
+        content: Material(type: MaterialType.transparency, child: Text(l10n.settingsExportLogSubtitle)),
         actions: [
-          AppButton.text(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.commonCancel),
-          ),
-          AppButton.text(
-            onPressed: () => Navigator.pop(dialogContext, 'txt'),
-            child: const Text('.txt'),
-          ),
-          AppButton.filled(
-            onPressed: () => Navigator.pop(dialogContext, 'log'),
-            child: const Text('.log'),
-          ),
+          AppButton.text(onPressed: () => Navigator.pop(dialogContext), child: Text(l10n.commonCancel)),
+          AppButton.text(onPressed: () => Navigator.pop(dialogContext, 'txt'), child: const Text('.txt')),
+          AppButton.filled(onPressed: () => Navigator.pop(dialogContext, 'log'), child: const Text('.log')),
         ],
       ),
     );
@@ -114,8 +102,7 @@ class AboutSection extends StatelessWidget {
 
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
-    final stamp =
-        '${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    final stamp = '${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}${two(now.second)}';
     final fileName = 'flutify-log-$stamp.$ext';
 
     try {
@@ -124,10 +111,7 @@ class AboutSection extends StatelessWidget {
         final location = await getSaveLocation(
           suggestedName: fileName,
           acceptedTypeGroups: [
-            XTypeGroup(
-              label: ext == 'txt' ? 'Text' : 'Log',
-              extensions: [ext],
-            ),
+            XTypeGroup(label: ext == 'txt' ? 'Text' : 'Log', extensions: [ext]),
           ],
         );
         if (location == null) return;
@@ -153,19 +137,11 @@ class AboutSection extends StatelessWidget {
         if (targetPath == null) {
           throw const FileSystemException('No writable export directory');
         }
-        AppToast.showOn(
-          messenger,
-          l10n.settingsExportLogDone(targetPath),
-          tone: ToastTone.success,
-        );
+        AppToast.showOn(messenger, l10n.settingsExportLogDone(targetPath), tone: ToastTone.success);
         return;
       }
       await File(targetPath).writeAsString(text, flush: true);
-      AppToast.showOn(
-        messenger,
-        l10n.settingsExportLogDone(targetPath),
-        tone: ToastTone.success,
-      );
+      AppToast.showOn(messenger, l10n.settingsExportLogDone(targetPath), tone: ToastTone.success);
     } catch (e) {
       debugPrint('[LogExport] 导出日志失败: $e');
       AppToast.showOn(messenger, l10n.settingsExportLogFailed, tone: ToastTone.error);

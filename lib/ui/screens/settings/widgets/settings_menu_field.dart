@@ -10,11 +10,7 @@ class SettingsMenuOption<T> {
   final String label;
   final IconData? icon;
 
-  const SettingsMenuOption({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const SettingsMenuOption({required this.value, required this.label, this.icon});
 }
 
 /// 设置页的单选下拉：Material 3 Expressive 风格；柔光玻璃下改为澎湃 OS 样式。
@@ -76,22 +72,14 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
     final anchor = _hyperAnchor.currentContext;
     if (anchor == null || _open) return;
     setState(() => _open = true);
-    final picked = await showHyperChoiceMenu<T>(
-      anchor,
-      options: widget.options,
-      selected: widget.value,
-    );
+    final picked = await showHyperChoiceMenu<T>(anchor, options: widget.options, selected: widget.value);
     if (!mounted) return;
     setState(() => _open = false);
     if (picked != null) widget.onChanged?.call(picked);
   }
 
-  String get _currentLabel => widget.options
-      .firstWhere(
-        (o) => o.value == widget.value,
-        orElse: () => widget.options.first,
-      )
-      .label;
+  String get _currentLabel =>
+      widget.options.firstWhere((o) => o.value == widget.value, orElse: () => widget.options.first).label;
 
   @override
   Widget build(BuildContext context) {
@@ -126,13 +114,9 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
         onClose: () => setState(() => _open = false),
         style: MenuStyle(
           minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-          maximumSize: WidgetStatePropertyAll(
-            Size(constraints.maxWidth, double.infinity),
-          ),
+          maximumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, double.infinity)),
           backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: radius),
-          ),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: radius)),
           padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
         ),
         menuChildren: [
@@ -140,20 +124,12 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
             MenuItemButton(
               onPressed: enabled ? () => widget.onChanged!(option.value) : null,
               leadingIcon: option.icon == null ? null : Icon(option.icon),
-              trailingIcon: option.value == widget.value
-                  ? const Icon(Icons.check_rounded)
-                  : const SizedBox(width: 24),
+              trailingIcon: option.value == widget.value ? const Icon(Icons.check_rounded) : const SizedBox(width: 24),
               style: MenuItemButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                backgroundColor: option.value == widget.value
-                    ? colors.secondaryContainer
-                    : null,
-                foregroundColor: option.value == widget.value
-                    ? colors.onSecondaryContainer
-                    : colors.onSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: context.tokens.radius(12),
-                ),
+                backgroundColor: option.value == widget.value ? colors.secondaryContainer : null,
+                foregroundColor: option.value == widget.value ? colors.onSecondaryContainer : colors.onSurface,
+                shape: RoundedRectangleBorder(borderRadius: context.tokens.radius(12)),
               ),
               child: Text(option.label),
             ),
@@ -164,10 +140,7 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
           child: FilledButton(
             key: widget.buttonKey,
             focusNode: _focusNode,
-            onPressed: enabled
-                ? () =>
-                      controller.isOpen ? controller.close() : controller.open()
-                : null,
+            onPressed: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
             style:
                 FilledButton.styleFrom(
                   backgroundColor: colors.surfaceContainerHighest,
@@ -185,15 +158,10 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
                 ),
             child: Row(
               children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon),
-                  const SizedBox(width: 12),
-                ],
+                if (widget.icon != null) ...[Icon(widget.icon), const SizedBox(width: 12)],
                 Expanded(child: Text(_currentLabel)),
                 const SizedBox(width: 12),
-                Icon(
-                  _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                ),
+                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
               ],
             ),
           ),
@@ -208,11 +176,7 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
 /// 澎湃 OS 的下拉偏好项点整行都会弹出菜单；[SettingsTile] 在柔光玻璃下遇到下拉时
 /// 用它包住下拉，下拉在 build 时把打开菜单的回调登记到 [SettingsMenuRowLink]。
 class SettingsMenuRowScope extends InheritedWidget {
-  const SettingsMenuRowScope({
-    super.key,
-    required this.link,
-    required super.child,
-  });
+  const SettingsMenuRowScope({super.key, required this.link, required super.child});
 
   final SettingsMenuRowLink link;
 
@@ -220,8 +184,7 @@ class SettingsMenuRowScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<SettingsMenuRowScope>()?.link;
 
   @override
-  bool updateShouldNotify(SettingsMenuRowScope oldWidget) =>
-      oldWidget.link != link;
+  bool updateShouldNotify(SettingsMenuRowScope oldWidget) => oldWidget.link != link;
 }
 
 /// [SettingsMenuRowScope] 里登记的回调；下拉禁用时为空。
@@ -236,9 +199,8 @@ const double _hyperChoiceIconGap = 12;
 const double _hyperChoiceMinWidth = 152;
 const double _hyperChoiceMaxWidth = 280;
 
-TextStyle? _hyperChoiceStyle(BuildContext context) => Theme.of(
-  context,
-).textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
+TextStyle? _hyperChoiceStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
 
 /// 柔光玻璃的单选菜单：竖长、按最长选项收窄，当前项是主题蓝色文字、不打勾。
 ///
@@ -260,58 +222,48 @@ Future<T?> showHyperChoiceMenu<T>(
       maxLines: 1,
     )..layout();
     final iconWidth = option.icon == null ? 0.0 : 20 + _hyperChoiceIconGap;
-    widest = widest > painter.width + iconWidth
-        ? widest
-        : painter.width + iconWidth;
+    widest = widest > painter.width + iconWidth ? widest : painter.width + iconWidth;
     painter.dispose();
   }
-  final width = (widest + _hyperChoicePadding * 2 + 1).clamp(
-    _hyperChoiceMinWidth,
-    _hyperChoiceMaxWidth,
-  );
+  final width = (widest + _hyperChoicePadding * 2 + 1).clamp(_hyperChoiceMinWidth, _hyperChoiceMaxWidth);
   return DesktopMenu.show<T>(anchor, DesktopMenu.anchorOf(anchor), [
-    for (final option in options)
-      _HyperChoiceItem<T>(option: option, selected: option.value == selected),
+    for (final option in options) _HyperChoiceItem<T>(option: option, selected: option.value == selected),
   ], hyperWidth: width);
 }
 
 /// 单选菜单的一项：选中时文字（和图标）用主题蓝色。
 class _HyperChoiceItem<T> extends PopupMenuItem<T> {
-  _HyperChoiceItem({
-    required SettingsMenuOption<T> option,
-    required bool selected,
-  }) : super(
-         value: option.value,
-         height: _hyperChoiceHeight,
-         padding: const EdgeInsets.symmetric(horizontal: _hyperChoicePadding),
-         child: Builder(
-           builder: (context) {
-             final colors = Theme.of(context).colorScheme;
-             final color = selected ? colors.primary : colors.onSurface;
-             return Semantics(
-               selected: selected,
-               child: Row(
-                 children: [
-                   if (option.icon != null) ...[
-                     Icon(option.icon, size: 20, color: color),
-                     const SizedBox(width: _hyperChoiceIconGap),
-                   ],
-                   Expanded(
-                     child: Text(
-                       option.label,
-                       maxLines: 1,
-                       overflow: TextOverflow.ellipsis,
-                       style: _hyperChoiceStyle(
-                         context,
-                       )?.copyWith(color: color),
-                     ),
-                   ),
-                 ],
-               ),
-             );
-           },
-         ),
-       );
+  _HyperChoiceItem({required SettingsMenuOption<T> option, required bool selected})
+    : super(
+        value: option.value,
+        height: _hyperChoiceHeight,
+        padding: const EdgeInsets.symmetric(horizontal: _hyperChoicePadding),
+        child: Builder(
+          builder: (context) {
+            final colors = Theme.of(context).colorScheme;
+            final color = selected ? colors.primary : colors.onSurface;
+            return Semantics(
+              selected: selected,
+              child: Row(
+                children: [
+                  if (option.icon != null) ...[
+                    Icon(option.icon, size: 20, color: color),
+                    const SizedBox(width: _hyperChoiceIconGap),
+                  ],
+                  Expanded(
+                    child: Text(
+                      option.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _hyperChoiceStyle(context)?.copyWith(color: color),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
 }
 
 /// 柔光玻璃下拉的收起状态：灰色当前值 + 上下箭头（⇕），表示可以点开修改。
@@ -347,10 +299,7 @@ class _HyperMenuValue extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 15,
-        color: standalone ? colors.onSurface : muted,
-      ),
+      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 15, color: standalone ? colors.onSurface : muted),
     );
     final arrow = Icon(Icons.unfold_more_rounded, size: 18, color: muted);
 
@@ -358,16 +307,10 @@ class _HyperMenuValue extends StatelessWidget {
         ? Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-              borderRadius: context.tokens.radius(16),
-            ),
+            decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: context.tokens.radius(16)),
             child: Row(
               children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 20, color: colors.onSurface),
-                  const SizedBox(width: 12),
-                ],
+                if (icon != null) ...[Icon(icon, size: 20, color: colors.onSurface), const SizedBox(width: 12)],
                 Expanded(child: value),
                 const SizedBox(width: 8),
                 arrow,

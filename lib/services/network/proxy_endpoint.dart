@@ -25,9 +25,7 @@ class ProxyEndpoint {
     }
     final slash = s.indexOf('/');
     if (slash >= 0) s = s.substring(0, slash);
-    final m = RegExp(
-      r'^(?:\[([^\]]+)\]|([^:\s\[\]]+)):(\d{1,5})$',
-    ).firstMatch(s);
+    final m = RegExp(r'^(?:\[([^\]]+)\]|([^:\s\[\]]+)):(\d{1,5})$').firstMatch(s);
     if (m == null) return null;
     final port = int.parse(m.group(3)!);
     if (port <= 0 || port > 65535) return null;
@@ -40,10 +38,7 @@ class ProxyEndpoint {
 
   @override
   bool operator ==(Object other) =>
-      other is ProxyEndpoint &&
-      other.host == host &&
-      other.port == port &&
-      other.type == type;
+      other is ProxyEndpoint && other.host == host && other.port == port && other.type == type;
 
   @override
   int get hashCode => Object.hash(host, port, type);

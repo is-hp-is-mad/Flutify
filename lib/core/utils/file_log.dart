@@ -75,10 +75,7 @@ void _installGlobalErrorHooks() {
 
   final prevFlutterError = FlutterError.onError;
   FlutterError.onError = (FlutterErrorDetails details) {
-    _appendLogLine(
-      'FlutterError',
-      '${details.exceptionAsString()}\n${details.stack ?? StackTrace.empty}',
-    );
+    _appendLogLine('FlutterError', '${details.exceptionAsString()}\n${details.stack ?? StackTrace.empty}');
     prevFlutterError?.call(details);
   };
 
@@ -93,21 +90,17 @@ void _installGlobalErrorHooks() {
 }
 
 /// 本次运行的日志文件。
-File get logFile =>
-    File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.log');
+File get logFile => File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.log');
 
 /// 上一次运行的日志文件（用于崩溃重启后仍能回溯现场）。
-File get previousLogFile =>
-    File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.prev.log');
+File get previousLogFile => File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.prev.log');
 
 /// 读取日志末尾最多 [maxChars] 个字符（先把缓冲刷到磁盘），供「复制日志」使用；没有日志时返回空串。
 Future<String> readLogTail({int maxChars = 200 * 1024}) async {
   try {
     await _sink?.flush();
     final text = await logFile.readAsString();
-    return text.length <= maxChars
-        ? text
-        : text.substring(text.length - maxChars);
+    return text.length <= maxChars ? text : text.substring(text.length - maxChars);
   } catch (_) {
     return '';
   }

@@ -28,10 +28,7 @@ import 'track_options_sheet.dart';
 /// 曲目操作（菜单项与悬停快捷键共用）。
 enum TrackAction {
   addToPlaylist(SingleActivator(LogicalKeyboardKey.keyP), 'P'),
-  like(
-    SingleActivator(LogicalKeyboardKey.keyB, alt: true, shift: true),
-    'Alt+Shift+B',
-  ),
+  like(SingleActivator(LogicalKeyboardKey.keyB, alt: true, shift: true), 'Alt+Shift+B'),
   queue(SingleActivator(LogicalKeyboardKey.keyQ), 'Q'),
   sleepTimer(null, null),
   artist(SingleActivator(LogicalKeyboardKey.keyA, alt: true), 'Alt+A'),
@@ -69,29 +66,17 @@ class TrackMenu {
     VoidCallback? onConnect,
     bool morph = false,
   }) {
-    if (morph &&
-        !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
+    if (morph && !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       return _showMorph(context, track, onConnect);
     }
     // 柔光玻璃主题下：全尺寸统一使用悬浮果冻菜单（顶部快捷操作 + 分组大号菜单项）
     if (context.tokens.hyperMaterial) {
-      return _showMobile(
-        context,
-        track,
-        position ?? DesktopMenu.anchorOf(context),
-        onConnect,
-      );
+      return _showMobile(context, track, position ?? DesktopMenu.anchorOf(context), onConnect);
     }
-    if (!GlassMenuScope.of(context) &&
-        !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
+    if (!GlassMenuScope.of(context) && !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       return TrackOptionsSheet.show(context, track);
     }
-    return _showDesktop(
-      context,
-      track,
-      position ?? DesktopMenu.anchorOf(context),
-      onConnect,
-    );
+    return _showDesktop(context, track, position ?? DesktopMenu.anchorOf(context), onConnect);
   }
 
   static void _toast(BuildContext context, String message, IconData icon) {
@@ -100,17 +85,9 @@ class TrackMenu {
   }
 
   /// 当前情境下可用的操作（菜单与快捷键共用同一判断）。
-  static bool isAvailable(
-    BuildContext context,
-    SpotifyTrack track,
-    TrackAction action,
-  ) => switch (action) {
-    TrackAction.artist =>
-      track.artists.isNotEmpty && !TrackMenuScope.hidesNavigation(context),
-    TrackAction.album =>
-      track.album != null &&
-          track.album!.id.isNotEmpty &&
-          !TrackMenuScope.hidesNavigation(context),
+  static bool isAvailable(BuildContext context, SpotifyTrack track, TrackAction action) => switch (action) {
+    TrackAction.artist => track.artists.isNotEmpty && !TrackMenuScope.hidesNavigation(context),
+    TrackAction.album => track.album != null && track.album!.id.isNotEmpty && !TrackMenuScope.hidesNavigation(context),
     TrackAction.share => ShareTarget.track(track).isShareable,
     TrackAction.sleepTimer => context.read<SleepTimerProvider?>() != null,
     _ => true,
@@ -128,32 +105,20 @@ class TrackMenu {
     final primary = Theme.of(context).colorScheme.primary;
     const connectId = '\u0000connect';
 
-    PopupMenuItem<Object> item(
-      TrackAction action,
-      IconData icon,
-      String label, {
-      Color? color,
-      bool sub = false,
-    }) => DesktopMenu.item<Object>(
-      action,
-      icon,
-      label,
-      iconColor: color,
-      // 快捷键提示按平台渲染（macOS ⌥⇧B 式紧凑排，其余 Alt+Shift+B）
-      shortcut: action.hint == null
-          ? null
-          : PlatformShortcuts.hintText(action.hint!),
-      submenu: sub,
-    );
+    PopupMenuItem<Object> item(TrackAction action, IconData icon, String label, {Color? color, bool sub = false}) =>
+        DesktopMenu.item<Object>(
+          action,
+          icon,
+          label,
+          iconColor: color,
+          // 快捷键提示按平台渲染（macOS ⌥⇧B 式紧凑排，其余 Alt+Shift+B）
+          shortcut: action.hint == null ? null : PlatformShortcuts.hintText(action.hint!),
+          submenu: sub,
+        );
     bool has(TrackAction a) => isAvailable(context, track, a);
 
     final action = await DesktopMenu.show<Object>(context, position, [
-      item(
-        TrackAction.addToPlaylist,
-        Icons.add_rounded,
-        l10n.trackAddToPlaylist,
-        sub: true,
-      ),
+      item(TrackAction.addToPlaylist, Icons.add_rounded, l10n.trackAddToPlaylist, sub: true),
       item(
         TrackAction.like,
         liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -172,13 +137,8 @@ class TrackMenu {
       DesktopMenu.divider,
       item(TrackAction.radio, Icons.sensors_rounded, l10n.trackGoToRadio),
       if (has(TrackAction.artist))
-        item(
-          TrackAction.artist,
-          Icons.person_outline_rounded,
-          l10n.trackGoToArtist(track.artists.length),
-        ),
-      if (has(TrackAction.album))
-        item(TrackAction.album, Icons.album_outlined, l10n.trackGoToAlbum),
+        item(TrackAction.artist, Icons.person_outline_rounded, l10n.trackGoToArtist(track.artists.length)),
+      if (has(TrackAction.album)) item(TrackAction.album, Icons.album_outlined, l10n.trackGoToAlbum),
       item(TrackAction.credits, Icons.groups_outlined, l10n.trackViewCredits),
       if (has(TrackAction.share)) ...[
         DesktopMenu.divider,
@@ -186,11 +146,7 @@ class TrackMenu {
       ],
       if (onConnect != null) ...[
         DesktopMenu.divider,
-        DesktopMenu.item<Object>(
-          connectId,
-          Icons.cast_connected_rounded,
-          l10n.deviceConnectShort,
-        ),
+        DesktopMenu.item<Object>(connectId, Icons.cast_connected_rounded, l10n.deviceConnectShort),
       ],
     ]);
     if (action == null || !context.mounted) return;
@@ -220,12 +176,7 @@ class TrackMenu {
     var openingSubmenu = false;
     Future<void> openSubmenu(
       BuildContext itemContext,
-      Future<void> Function(
-        BuildContext menuContext,
-        Offset anchor,
-        VoidCallback closeParent,
-      )
-      open,
+      Future<void> Function(BuildContext menuContext, Offset anchor, VoidCallback closeParent) open,
     ) async {
       if (openingSubmenu) return;
       openingSubmenu = true;
@@ -246,13 +197,8 @@ class TrackMenu {
           l10n.trackQuickAdd,
           onTap: (c) => openSubmenu(
             c,
-            (menuCtx, anchor, closeParent) => _addToPlaylist(
-              context,
-              track,
-              anchor,
-              menuContext: menuCtx,
-              onPicked: closeParent,
-            ),
+            (menuCtx, anchor, closeParent) =>
+                _addToPlaylist(context, track, anchor, menuContext: menuCtx, onPicked: closeParent),
           ),
         ),
         MobileMenuAction(
@@ -261,12 +207,7 @@ class TrackMenu {
           liked ? l10n.trackQuickLiked : l10n.trackQuickLike,
           color: liked ? primary : null,
         ),
-        if (has(TrackAction.share))
-          MobileMenuAction(
-            TrackAction.share,
-            Icons.ios_share_rounded,
-            l10n.commonShare,
-          ),
+        if (has(TrackAction.share)) MobileMenuAction(TrackAction.share, Icons.ios_share_rounded, l10n.commonShare),
       ]),
       MobileMenu.divider,
       MobileMenu.item(
@@ -276,27 +217,13 @@ class TrackMenu {
         submenu: true,
         onTap: (c) => openSubmenu(
           c,
-          (menuCtx, anchor, closeParent) => _addToPlaylist(
-            context,
-            track,
-            anchor,
-            menuContext: menuCtx,
-            onPicked: closeParent,
-          ),
+          (menuCtx, anchor, closeParent) =>
+              _addToPlaylist(context, track, anchor, menuContext: menuCtx, onPicked: closeParent),
         ),
       ),
       MobileMenu.divider,
-      MobileMenu.item(
-        TrackAction.queue,
-        Icons.queue_music_rounded,
-        l10n.trackAddToQueue,
-        subtitle: track.name,
-      ),
-      MobileMenu.item(
-        TrackAction.radio,
-        Icons.sensors_rounded,
-        l10n.trackGoToRadio,
-      ),
+      MobileMenu.item(TrackAction.queue, Icons.queue_music_rounded, l10n.trackAddToQueue, subtitle: track.name),
+      MobileMenu.item(TrackAction.radio, Icons.sensors_rounded, l10n.trackGoToRadio),
       if (has(TrackAction.sleepTimer))
         MobileMenu.item(
           TrackAction.sleepTimer,
@@ -311,12 +238,7 @@ class TrackMenu {
         ),
       MobileMenu.divider,
       if (has(TrackAction.album))
-        MobileMenu.item(
-          TrackAction.album,
-          Icons.album_outlined,
-          l10n.trackGoToAlbum,
-          subtitle: track.album!.name,
-        ),
+        MobileMenu.item(TrackAction.album, Icons.album_outlined, l10n.trackGoToAlbum, subtitle: track.album!.name),
       if (has(TrackAction.artist))
         MobileMenu.item(
           TrackAction.artist,
@@ -327,28 +249,15 @@ class TrackMenu {
           onTap: track.artists.length > 1
               ? (c) => openSubmenu(
                   c,
-                  (menuCtx, anchor, closeParent) => _goToArtist(
-                    context,
-                    track,
-                    anchor,
-                    menuContext: menuCtx,
-                    onPicked: closeParent,
-                  ),
+                  (menuCtx, anchor, closeParent) =>
+                      _goToArtist(context, track, anchor, menuContext: menuCtx, onPicked: closeParent),
                 )
               : null,
         ),
-      MobileMenu.item(
-        TrackAction.credits,
-        Icons.info_outline_rounded,
-        l10n.trackViewCredits,
-      ),
+      MobileMenu.item(TrackAction.credits, Icons.info_outline_rounded, l10n.trackViewCredits),
       if (onConnect != null) ...[
         MobileMenu.divider,
-        MobileMenu.item<Object>(
-          connectId,
-          Icons.cast_connected_rounded,
-          l10n.deviceConnectShort,
-        ),
+        MobileMenu.item<Object>(connectId, Icons.cast_connected_rounded, l10n.deviceConnectShort),
       ],
     ]);
     if (action == null || !context.mounted) return;
@@ -361,11 +270,7 @@ class TrackMenu {
   }
 
   /// ⋯ 按钮的形变菜单：版式同移动端柔光玻璃菜单，二级菜单在原位切换。
-  static Future<void> _showMorph(
-    BuildContext context,
-    SpotifyTrack track,
-    VoidCallback? onConnect,
-  ) async {
+  static Future<void> _showMorph(BuildContext context, SpotifyTrack track, VoidCallback? onConnect) async {
     final l10n = context.l10n;
     final library = context.read<LibraryProvider>();
     final liked = library.isLiked(track.id);
@@ -381,43 +286,20 @@ class TrackMenu {
       context,
       [
         MobileMenuActionRow<Object>([
-          MobileMenuAction(
-            TrackAction.addToPlaylist,
-            Icons.add_circle_outline_rounded,
-            l10n.trackQuickAdd,
-          ),
+          MobileMenuAction(TrackAction.addToPlaylist, Icons.add_circle_outline_rounded, l10n.trackQuickAdd),
           MobileMenuAction(
             TrackAction.like,
             liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             liked ? l10n.trackQuickLiked : l10n.trackQuickLike,
             color: liked ? primary : null,
           ),
-          if (has(TrackAction.share))
-            MobileMenuAction(
-              TrackAction.share,
-              Icons.ios_share_rounded,
-              l10n.commonShare,
-            ),
+          if (has(TrackAction.share)) MobileMenuAction(TrackAction.share, Icons.ios_share_rounded, l10n.commonShare),
         ]),
         MobileMenu.divider,
-        MobileMenu.item(
-          TrackAction.addToPlaylist,
-          Icons.playlist_add_rounded,
-          l10n.trackAddToPlaylist,
-          submenu: true,
-        ),
+        MobileMenu.item(TrackAction.addToPlaylist, Icons.playlist_add_rounded, l10n.trackAddToPlaylist, submenu: true),
         MobileMenu.divider,
-        MobileMenu.item(
-          TrackAction.queue,
-          Icons.queue_music_rounded,
-          l10n.trackAddToQueue,
-          subtitle: track.name,
-        ),
-        MobileMenu.item(
-          TrackAction.radio,
-          Icons.sensors_rounded,
-          l10n.trackGoToRadio,
-        ),
+        MobileMenu.item(TrackAction.queue, Icons.queue_music_rounded, l10n.trackAddToQueue, subtitle: track.name),
+        MobileMenu.item(TrackAction.radio, Icons.sensors_rounded, l10n.trackGoToRadio),
         if (has(TrackAction.sleepTimer))
           MobileMenu.item(
             TrackAction.sleepTimer,
@@ -427,12 +309,7 @@ class TrackMenu {
           ),
         MobileMenu.divider,
         if (has(TrackAction.album))
-          MobileMenu.item(
-            TrackAction.album,
-            Icons.album_outlined,
-            l10n.trackGoToAlbum,
-            subtitle: track.album!.name,
-          ),
+          MobileMenu.item(TrackAction.album, Icons.album_outlined, l10n.trackGoToAlbum, subtitle: track.album!.name),
         if (has(TrackAction.artist))
           MobileMenu.item(
             TrackAction.artist,
@@ -441,29 +318,17 @@ class TrackMenu {
             subtitle: track.artistNames,
             submenu: multipleArtists,
           ),
-        MobileMenu.item(
-          TrackAction.credits,
-          Icons.info_outline_rounded,
-          l10n.trackViewCredits,
-        ),
+        MobileMenu.item(TrackAction.credits, Icons.info_outline_rounded, l10n.trackViewCredits),
         if (onConnect != null) ...[
           MobileMenu.divider,
-          MobileMenu.item<Object>(
-            connectId,
-            Icons.cast_connected_rounded,
-            l10n.deviceConnectShort,
-          ),
+          MobileMenu.item<Object>(connectId, Icons.cast_connected_rounded, l10n.deviceConnectShort),
         ],
       ],
       submenus: {
         TrackAction.addToPlaylist: AppleSubmenu(
           title: l10n.trackAddToPlaylist,
           items: () => [
-            MobileMenu.item<Object>(
-              createId,
-              Icons.add_rounded,
-              l10n.trackNewPlaylist,
-            ),
+            MobileMenu.item<Object>(createId, Icons.add_rounded, l10n.trackNewPlaylist),
             if (library.ownPlaylists.isNotEmpty) MobileMenu.divider,
             for (final playlist in library.ownPlaylists)
               if (hyper)
@@ -477,13 +342,9 @@ class TrackMenu {
               else
                 MobileMenu.item<Object>(
                   _PlaylistPick(playlist.id),
-                  playlist.tracks.any((t) => t.id == track.id)
-                      ? Icons.check_circle_rounded
-                      : Icons.queue_music_rounded,
+                  playlist.tracks.any((t) => t.id == track.id) ? Icons.check_circle_rounded : Icons.queue_music_rounded,
                   playlist.name,
-                  iconColor: playlist.tracks.any((t) => t.id == track.id)
-                      ? primary
-                      : null,
+                  iconColor: playlist.tracks.any((t) => t.id == track.id) ? primary : null,
                 ),
           ],
         ),
@@ -492,11 +353,7 @@ class TrackMenu {
             title: l10n.trackGoToArtist(track.artists.length),
             items: () => [
               for (var i = 0; i < track.artists.length; i++)
-                MobileMenu.item<Object>(
-                  _ArtistPick(i),
-                  Icons.person_outline_rounded,
-                  track.artists[i].name,
-                ),
+                MobileMenu.item<Object>(_ArtistPick(i), Icons.person_outline_rounded, track.artists[i].name),
             ],
           ),
       },
@@ -515,12 +372,7 @@ class TrackMenu {
   }
 
   /// 执行操作；[position] 为二级菜单弹出位置（快捷键触发时为鼠标位置）。
-  static Future<void> perform(
-    BuildContext context,
-    SpotifyTrack track,
-    TrackAction action, {
-    Offset? position,
-  }) async {
+  static Future<void> perform(BuildContext context, SpotifyTrack track, TrackAction action, {Offset? position}) async {
     if (!isAvailable(context, track, action)) return;
     final l10n = context.l10n;
     final anchor = position ?? DesktopMenu.anchorOf(context);
@@ -565,35 +417,25 @@ class TrackMenu {
       AppRoutes.openArtist(context, track.artists.first);
       return;
     }
-    final picked = await DesktopMenu.show<int>(
-      menuContext ?? context,
-      position,
-      [
-        for (var i = 0; i < track.artists.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 44,
-            child: Row(
-              children: [
-                CoverImage(
-                  url: track.artists[i].avatarUrl,
-                  size: 28,
-                  circular: true,
-                  placeholderIcon: Icons.person_rounded,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    track.artists[i].name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
+    final picked = await DesktopMenu.show<int>(menuContext ?? context, position, [
+      for (var i = 0; i < track.artists.length; i++)
+        PopupMenuItem<int>(
+          value: i,
+          height: 44,
+          child: Row(
+            children: [
+              CoverImage(
+                url: track.artists[i].avatarUrl,
+                size: 28,
+                circular: true,
+                placeholderIcon: Icons.person_rounded,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(track.artists[i].name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ],
           ),
-      ],
-    );
+        ),
+    ]);
     if (picked == null) return;
     onPicked?.call();
     if (context.mounted) AppRoutes.openArtist(context, track.artists[picked]);
@@ -623,8 +465,7 @@ class TrackMenu {
     final item = mobile ? MobileMenu.item<String> : DesktopMenu.item<String>;
     final id = await DesktopMenu.show<String>(showContext, position, [
       item(createId, Icons.add_rounded, l10n.trackNewPlaylist),
-      if (library.ownPlaylists.isNotEmpty)
-        mobile ? MobileMenu.divider : DesktopMenu.divider,
+      if (library.ownPlaylists.isNotEmpty) mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in library.ownPlaylists)
         if (mobile)
           // 柔光玻璃：已包含这首歌的歌单用蓝字表示，不打勾
@@ -637,16 +478,11 @@ class TrackMenu {
         else
           item(
             playlist.id,
-            playlist.tracks.any((t) => t.id == track.id)
-                ? Icons.check_circle_rounded
-                : Icons.queue_music_rounded,
+            playlist.tracks.any((t) => t.id == track.id) ? Icons.check_circle_rounded : Icons.queue_music_rounded,
             playlist.name,
-            iconColor: playlist.tracks.any((t) => t.id == track.id)
-                ? primary
-                : null,
+            iconColor: playlist.tracks.any((t) => t.id == track.id) ? primary : null,
           ),
-      if (account.isNotEmpty)
-        mobile ? MobileMenu.divider : DesktopMenu.divider,
+      if (account.isNotEmpty) mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in account)
         if (mobile)
           MobileMenu.item<String>(
@@ -658,9 +494,7 @@ class TrackMenu {
         else
           item(
             playlist.uri,
-            playlist.containsTrack
-                ? Icons.check_circle_rounded
-                : Icons.queue_music_rounded,
+            playlist.containsTrack ? Icons.check_circle_rounded : Icons.queue_music_rounded,
             playlist.name,
             iconColor: playlist.containsTrack ? primary : null,
           ),
@@ -678,11 +512,7 @@ class TrackMenu {
   }
 
   /// 把曲目加入 [id] 指向的歌单；[id] 为 null 时先新建歌单。
-  static Future<void> _addPicked(
-    BuildContext context,
-    SpotifyTrack track,
-    String? id,
-  ) async {
+  static Future<void> _addPicked(BuildContext context, SpotifyTrack track, String? id) async {
     final l10n = context.l10n;
     final library = context.read<LibraryProvider>();
     if (id == null) {
@@ -690,11 +520,7 @@ class TrackMenu {
       if (name == null || !context.mounted) return;
       final created = library.createPlaylist(name);
       library.addTrackToPlaylist(created.id, track);
-      _toast(
-        context,
-        l10n.toastAddedTo(created.name),
-        Icons.playlist_add_check_rounded,
-      );
+      _toast(context, l10n.toastAddedTo(created.name), Icons.playlist_add_check_rounded);
       return;
     }
     final playlist = library.findPlaylist(id);
@@ -702,9 +528,7 @@ class TrackMenu {
     final added = library.addTrackToPlaylist(id, track);
     _toast(
       context,
-      added
-          ? l10n.toastAddedTo(playlist.name)
-          : l10n.toastAlreadyIn(playlist.name),
+      added ? l10n.toastAddedTo(playlist.name) : l10n.toastAlreadyIn(playlist.name),
       added ? Icons.playlist_add_check_rounded : Icons.playlist_play_rounded,
     );
   }
@@ -718,27 +542,15 @@ class TrackMenu {
   ) async {
     final l10n = context.l10n;
     if (playlist.containsTrack) {
-      _toast(
-        context,
-        l10n.toastAlreadyIn(playlist.name),
-        Icons.playlist_play_rounded,
-      );
+      _toast(context, l10n.toastAlreadyIn(playlist.name), Icons.playlist_play_rounded);
       return;
     }
     final ok = await library.addTrackToAccountPlaylist(playlist, track);
     if (!context.mounted) return;
     if (ok) {
-      _toast(
-        context,
-        l10n.toastAddedTo(playlist.name),
-        Icons.playlist_add_check_rounded,
-      );
+      _toast(context, l10n.toastAddedTo(playlist.name), Icons.playlist_add_check_rounded);
     } else {
-      AppToast.show(
-        context,
-        l10n.toastAddToPlaylistFailed(playlist.name),
-        tone: ToastTone.warning,
-      );
+      AppToast.show(context, l10n.toastAddToPlaylistFailed(playlist.name), tone: ToastTone.warning);
     }
   }
 }
@@ -763,8 +575,7 @@ class _ArtistPick {
   final int index;
 
   @override
-  bool operator ==(Object other) =>
-      other is _ArtistPick && other.index == index;
+  bool operator ==(Object other) => other is _ArtistPick && other.index == index;
 
   @override
   int get hashCode => index.hashCode;
@@ -775,19 +586,13 @@ class _ArtistPick {
 /// [hideNavigation] 为 true 时不出现「前往专辑」「前往艺人」：专辑页的曲目都属于
 /// 当前专辑，艺人入口就在页头，菜单里再放一次是重复的（Apple Music 专辑页也没有）。
 class TrackMenuScope extends InheritedWidget {
-  const TrackMenuScope({
-    super.key,
-    this.hideNavigation = false,
-    required super.child,
-  });
+  const TrackMenuScope({super.key, this.hideNavigation = false, required super.child});
 
   final bool hideNavigation;
 
   static bool hidesNavigation(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<TrackMenuScope>()?.hideNavigation ??
-      false;
+      context.getInheritedWidgetOfExactType<TrackMenuScope>()?.hideNavigation ?? false;
 
   @override
-  bool updateShouldNotify(TrackMenuScope oldWidget) =>
-      hideNavigation != oldWidget.hideNavigation;
+  bool updateShouldNotify(TrackMenuScope oldWidget) => hideNavigation != oldWidget.hideNavigation;
 }

@@ -46,12 +46,7 @@ class PlaylistDetailScreen extends StatefulWidget {
   /// 播放时来源记为电台（顶栏「正在播放电台 · 种子名」）。
   final String? radioSeedName;
 
-  const PlaylistDetailScreen({
-    super.key,
-    required this.playlist,
-    this.initialSelecting = false,
-    this.radioSeedName,
-  });
+  const PlaylistDetailScreen({super.key, required this.playlist, this.initialSelecting = false, this.radioSeedName});
 
   @override
   State<PlaylistDetailScreen> createState() => _PlaylistDetailScreenState();
@@ -107,9 +102,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     super.initState();
     final p = widget.playlist;
     if (widget.initialSelecting) {
-      _selectedTrackIds.addAll(
-        p.tracks.map((t) => t.id).where((id) => id.isNotEmpty),
-      );
+      _selectedTrackIds.addAll(p.tracks.map((t) => t.id).where((id) => id.isNotEmpty));
     }
     final isLibraryOwned =
         p.id == LibraryProvider.likedSongsId ||
@@ -119,8 +112,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     // 官方编辑歌单每周都在变。拿快照点歌会把旧顺序交给播放队列，与 Connect 服务端按当前歌单
     // 展开的顺序对不上，队列只剩服务端下发的两首。拉取期间先显示快照，拉取失败时继续用快照。
     if (!isLibraryOwned) {
-      final hasSnapshot = p.tracks.isNotEmpty ||
-          (context.read<LibraryProvider>().findPlaylist(p.id)?.tracks.isNotEmpty ?? false);
+      final hasSnapshot =
+          p.tracks.isNotEmpty || (context.read<LibraryProvider>().findPlaylist(p.id)?.tracks.isNotEmpty ?? false);
       _fetch(quiet: hasSnapshot);
     }
   }
@@ -147,8 +140,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             setState(() {
               _fetched = snap;
               _loading = false;
-              _loadingMore =
-                  snap.totalTracks > 0 && snap.tracks.length < snap.totalTracks;
+              _loadingMore = snap.totalTracks > 0 && snap.tracks.length < snap.totalTracks;
             });
           },
           onError: (Object e) {
@@ -156,8 +148,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
               setState(() {
                 // 有本机快照（如对方已设为私密的备份歌单）时继续显示快照，不当作错误
                 final snapshot =
-                    context.read<LibraryProvider>().findPlaylist(widget.playlist.id)?.tracks ??
-                    widget.playlist.tracks;
+                    context.read<LibraryProvider>().findPlaylist(widget.playlist.id)?.tracks ?? widget.playlist.tracks;
                 if (_fetched == null && snapshot.isEmpty) _error = e;
                 _loading = false;
                 _loadingMore = false;
@@ -191,12 +182,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   Widget build(BuildContext context) {
     final library = context.read<LibraryProvider>();
 
-    final libraryVersion = context.select<LibraryProvider, SpotifyPlaylist?>(
-      (l) => l.findPlaylist(widget.playlist.id),
-    );
-    final isSaved = context.select<LibraryProvider, bool>(
-      (l) => l.isPlaylistSaved(widget.playlist.id),
-    );
+    final libraryVersion = context.select<LibraryProvider, SpotifyPlaylist?>((l) => l.findPlaylist(widget.playlist.id));
+    final isSaved = context.select<LibraryProvider, bool>((l) => l.isPlaylistSaved(widget.playlist.id));
     final savedSort = context.select<PreferencesProvider?, String?>(
       (p) => p?.prefs.playlistTrackSorts[widget.playlist.id],
     );
@@ -204,23 +191,19 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     final playlist = _fetched ?? libraryVersion ?? widget.playlist;
     final tracks = playlist.tracks;
     final isLikedSongs = playlist.id == LibraryProvider.likedSongsId;
-    final isBackupLikedSongs =
-        playlist.id.startsWith(BackupAccount.backupLikedPrefix);
+    final isBackupLikedSongs = playlist.id.startsWith(BackupAccount.backupLikedPrefix);
     final backupService = context.watch<PlaylistBackupService?>();
-    final isExternalBackupLikedSongs = isBackupLikedSongs &&
-        (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
+    final isExternalBackupLikedSongs =
+        isBackupLikedSongs && (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
     final isOwn = library.isOwnPlaylist(playlist.id);
     final l10n = context.l10n;
     // 「已点赞的歌曲」由 LibraryProvider 生成，名称与简介按界面语言展示
     final title = isLikedSongs ? l10n.likedSongs : playlist.name;
-    final description = isLikedSongs
-        ? l10n.likedSongsDescription
-        : playlist.description;
+    final description = isLikedSongs ? l10n.likedSongsDescription : playlist.description;
     // 歌曲数取歌单总数（分页接口第一页就给出 totalTracks），不是已加载的条数：长歌单分页加载时
     // 不再把「已加载 300 首」显示成「300 首歌曲」。动态歌单等可能报 0 或偏小，取两者较大值。
     final loadedCount = tracks.length;
-    final totalCount =
-        playlist.totalTracks > loadedCount ? playlist.totalTracks : loadedCount;
+    final totalCount = playlist.totalTracks > loadedCount ? playlist.totalTracks : loadedCount;
     final songs = l10n.songCount(totalCount);
     final String summary;
     if (loadedCount < totalCount) {
@@ -229,20 +212,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     } else {
       // 「12 首歌曲，45 分 12 秒」；时长未知时只显示歌曲数
       final totalMs = tracks.fold<int>(0, (sum, t) => sum + t.durationMs);
-      summary = totalMs > 0
-          ? l10n.countAndDuration(
-              songs,
-              Formatters.formatLongDuration(l10n, totalMs),
-            )
-          : songs;
+      summary = totalMs > 0 ? l10n.countAndDuration(songs, Formatters.formatLongDuration(l10n, totalMs)) : songs;
     }
 
     // 播放按排序后的顺序（与官方一致）；搜索只影响显示。
     // 记的是「添加日期」但这个歌单没有加入时间（自动生成的歌单 / 曲目还没拉到）：按自定义顺序显示，不改记录。
     final hasAddedAt = tracks.any((t) => t.addedAt != null);
-    final sort = (_unsavedSort ?? TrackSort.decode(savedSort)).availableFor(
-      tracks,
-    );
+    final sort = (_unsavedSort ?? TrackSort.decode(savedSort)).availableFor(tracks);
     final sorted = _sortedTracks(tracks, sort);
     final visible = TrackSort.filter(sorted, _query);
     // 排过序时打上标记：Connect 点歌带上整列，远程才按用户排的顺序播（见 ConnectPlayRequest.from）
@@ -257,16 +233,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     // 歌单还在刷新时（先显示的是本机缓存的旧快照，或只拉到了前几批）不按手头的列表播：
     // 点播放先等刷新结束，再按最新的完整歌单排序后播放（见 _playWhenLoaded）。
     // 「已点赞的歌曲」跟着媒体库刷新，等媒体库读完。
-    final likedRefreshing = context.select<LibraryProvider, bool>(
-      (l) => isLikedSongs && l.isLoading,
-    );
+    final likedRefreshing = context.select<LibraryProvider, bool>((l) => isLikedSongs && l.isLoading);
     final waitForRefresh = _refreshing || likedRefreshing || _playPending;
-    final desktop = ShellBreakpoints.isDesktop(
-      MediaQuery.sizeOf(context).width,
-    );
-    final compact = context.select<PreferencesProvider?, bool>(
-      (p) => p?.prefs.compactTrackList ?? false,
-    );
+    final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final compact = context.select<PreferencesProvider?, bool>((p) => p?.prefs.compactTrackList ?? false);
 
     return Scaffold(
       body: LayoutBuilder(
@@ -290,13 +260,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           waitForRefresh: waitForRefresh,
           hasAddedAt: hasAddedAt,
           compact: desktop && compact,
-          columns: desktop
-              ? TrackTableColumns.forWidth(
-                  box.maxWidth,
-                  compact: compact,
-                  hasAddedAt: hasAddedAt,
-                )
-              : null,
+          columns: desktop ? TrackTableColumns.forWidth(box.maxWidth, compact: compact, hasAddedAt: hasAddedAt) : null,
         ),
       ),
     );
@@ -327,23 +291,15 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     final library = context.read<LibraryProvider>();
     return CollectionTintScope(
       imageUrl: (isLikedSongs || isBackupLikedSongs) ? '' : playlist.coverUrl,
-      fallback: (isLikedSongs || isBackupLikedSongs)
-          ? kLikedSongsTint
-          : const Color(0xFF3A3A48),
+      fallback: (isLikedSongs || isBackupLikedSongs) ? kLikedSongsTint : const Color(0xFF3A3A48),
       child: CustomScrollView(
         slivers: [
           CollectionHero(
             typeLabel: l10n.typePlaylist,
             title: title,
             imageUrl: playlist.coverUrl,
-            coverOverride: (isLikedSongs || isBackupLikedSongs)
-                ? const _LikedSongsCover()
-                : null,
-            meta: _PlaylistMeta(
-              description: description,
-              ownerName: playlist.ownerName,
-              summary: summary,
-            ),
+            coverOverride: (isLikedSongs || isBackupLikedSongs) ? const _LikedSongsCover() : null,
+            meta: _PlaylistMeta(description: description, ownerName: playlist.ownerName, summary: summary),
             collapsedAction: ContextPlayButton(
               tracks: sorted,
               playbackContext: playbackContext,
@@ -380,49 +336,32 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                           onSortChanged: _setSort,
                           hasAddedAt: hasAddedAt,
                           compact: compact,
-                          onCompactChanged: columns == null
-                              ? null
-                              : _setCompact,
-                          onSearchOpenChanged: (open) =>
-                              setState(() => _searchOpen = open),
+                          onCompactChanged: columns == null ? null : _setCompact,
+                          onSearchOpenChanged: (open) => setState(() => _searchOpen = open),
                         ),
                   leading: [
                     if (!isLikedSongs && !isBackupLikedSongs && !isOwn)
-                      SaveToggleButton(
-                        saved: isSaved,
-                        onPressed: () => library.togglePlaylistSaved(playlist),
-                      ),
+                      SaveToggleButton(saved: isSaved, onPressed: () => library.togglePlaylistSaved(playlist)),
                     if (!isLikedSongs && tracks.isNotEmpty)
                       IconButton(
                         icon: Icon(
-                          _selecting
-                              ? Icons.check_box_rounded
-                              : Icons.playlist_add_check_rounded,
+                          _selecting ? Icons.check_box_rounded : Icons.playlist_add_check_rounded,
                           size: 26,
-                          color: _selecting
-                              ? Theme.of(context).colorScheme.primary
-                              : null,
+                          color: _selecting ? Theme.of(context).colorScheme.primary : null,
                         ),
                         tooltip: _selecting
                             ? l10n.backupExitMultiSelect
-                            : (isExternalBackupLikedSongs
-                                  ? l10n.backupPickTracksImport
-                                  : l10n.backupPickTracks),
+                            : (isExternalBackupLikedSongs ? l10n.backupPickTracksImport : l10n.backupPickTracks),
                         onPressed: () {
                           setState(() {
                             _selecting = !_selecting;
                             if (_selecting && _selectedTrackIds.isEmpty) {
-                              _selectedTrackIds.addAll(
-                                visible
-                                    .map((t) => t.id)
-                                    .where((id) => id.isNotEmpty),
-                              );
+                              _selectedTrackIds.addAll(visible.map((t) => t.id).where((id) => id.isNotEmpty));
                             }
                           });
                         },
                       ),
-                    if (!isBackupLikedSongs)
-                      ShareButton(target: ShareTarget.playlist(playlist)),
+                    if (!isBackupLikedSongs) ShareButton(target: ShareTarget.playlist(playlist)),
                     if (isOwn)
                       FlutifyPopupMenuButton<String>(
                         icon: const Icon(Icons.more_horiz_rounded, size: 28),
@@ -436,13 +375,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                         },
                         itemBuilder: (context) => [
                           // 手机上的形变菜单用 Apple 式菜单行（删除为红色）；桌面照旧
-                          if (ShellBreakpoints.isDesktop(
-                            MediaQuery.sizeOf(context).width,
-                          ))
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(l10n.playlistDelete),
-                            )
+                          if (ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width))
+                            PopupMenuItem(value: 'delete', child: Text(l10n.playlistDelete))
                           else
                             MobileMenu.item(
                               'delete',
@@ -471,10 +405,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           if (_loading)
             const CollectionPlaceholder(loading: true)
           else if (_error != null)
-            CollectionErrorPlaceholder(
-              signedOut: identical(_error, SpotifyDataException.notSignedIn),
-              onRetry: _fetch,
-            )
+            CollectionErrorPlaceholder(signedOut: identical(_error, SpotifyDataException.notSignedIn), onRetry: _fetch)
           else if (tracks.isEmpty)
             CollectionPlaceholder(
               message: isLikedSongs
@@ -482,9 +413,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   : isOwn
                   ? l10n.playlistOwnEmpty
                   : l10n.playlistEmpty,
-              icon: isLikedSongs
-                  ? Icons.favorite_border_rounded
-                  : Icons.queue_music_rounded,
+              icon: isLikedSongs ? Icons.favorite_border_rounded : Icons.queue_music_rounded,
             )
           else ...[
             if (_loadingMore)
@@ -493,23 +422,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                   child: LinearProgressIndicator(
                     minHeight: 2,
-                    value: playlist.totalTracks > 0
-                        ? (tracks.length / playlist.totalTracks).clamp(0.0, 1.0)
-                        : null,
+                    value: playlist.totalTracks > 0 ? (tracks.length / playlist.totalTracks).clamp(0.0, 1.0) : null,
                   ),
                 ),
               ),
             if (columns != null)
-              TrackTableHeader(
-                columns: columns,
-                sort: sort,
-                onSort: (key) => _setSort(sort.tap(key)),
-              ),
+              TrackTableHeader(columns: columns, sort: sort, onSort: (key) => _setSort(sort.tap(key))),
             if (visible.isEmpty)
-              CollectionPlaceholder(
-                message: l10n.trackSearchNoResults(_query.trim()),
-                icon: Icons.search_off_rounded,
-              )
+              CollectionPlaceholder(message: l10n.trackSearchNoResults(_query.trim()), icon: Icons.search_off_rounded)
             else
               // 定高列表：行高由原型行量出（随字号缩放自适应）。长歌单滚动时不必逐行测量、
               // 也不用估算总长度，滚动条比例稳定，拖动滚动条跳到中段也只布局可见行。
@@ -560,17 +480,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     String? radioSeedName,
   }) => sort.mark(
     isLikedSongs
-        ? PlaybackContext.collection(
-            title,
-            uri: LibraryProvider.likedSongsUri,
-          )
+        ? PlaybackContext.collection(title, uri: LibraryProvider.likedSongsUri)
         : radioSeedName != null
         // 电台：名字是种子曲目或艺人
         ? PlaybackContext.radio(radioSeedName, uri: playlist.contextUri)
-        : PlaybackContext.playlist(
-            playlist.name,
-            uri: playlist.contextUri,
-          ),
+        : PlaybackContext.playlist(playlist.name, uri: playlist.contextUri),
     tracks,
   );
 
@@ -589,25 +503,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     if (!mounted || request != _playRequest) return;
     setState(() => _playPending = false);
 
-    final playlist = _fetched ??
-        library.findPlaylist(widget.playlist.id) ??
-        widget.playlist;
+    final playlist = _fetched ?? library.findPlaylist(widget.playlist.id) ?? widget.playlist;
     final tracks = playlist.tracks;
     if (tracks.isEmpty) return;
     if (_refreshFailed || (isLikedSongs && library.loadError != null)) {
-      AppToast.show(
-        context,
-        context.l10n.playlistPlayingCachedCopy,
-        icon: Icons.cloud_off_rounded,
-      );
+      AppToast.show(context, context.l10n.playlistPlayingCachedCopy, icon: Icons.cloud_off_rounded);
     }
-    final savedSort = context
-        .read<PreferencesProvider?>()
-        ?.prefs
-        .playlistTrackSorts[widget.playlist.id];
-    final sort = (_unsavedSort ?? TrackSort.decode(savedSort)).availableFor(
-      tracks,
-    );
+    final savedSort = context.read<PreferencesProvider?>()?.prefs.playlistTrackSorts[widget.playlist.id];
+    final sort = (_unsavedSort ?? TrackSort.decode(savedSort)).availableFor(tracks);
     final ctx = _contextFor(
       playlist,
       title: isLikedSongs ? context.l10n.likedSongs : playlist.name,
@@ -631,9 +534,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     if (prefs == null || widget.playlist.id.isEmpty) {
       return setState(() => _unsavedSort = sort);
     }
-    prefs.update(
-      prefs.prefs.withPlaylistTrackSort(widget.playlist.id, sort.encode()),
-    );
+    prefs.update(prefs.prefs.withPlaylistTrackSort(widget.playlist.id, sort.encode()));
   }
 
   void _setCompact(bool compact) {
@@ -649,12 +550,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final visibleIds = visible
-        .map((t) => t.id)
-        .where((id) => id.isNotEmpty)
-        .toList();
-    final allSelected =
-        visibleIds.isNotEmpty && visibleIds.every(_selectedTrackIds.contains);
+    final visibleIds = visible.map((t) => t.id).where((id) => id.isNotEmpty).toList();
+    final allSelected = visibleIds.isNotEmpty && visibleIds.every(_selectedTrackIds.contains);
     final selectedTracks = [
       for (final t in visible)
         if (_selectedTrackIds.contains(t.id)) t,
@@ -679,14 +576,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       AppToast.show(
         context,
         isExternalBackupLikedSongs
-            ? context.l10n.backupLikedMerged(
-                context.l10n.songCount(selectedTracks.length),
-                added,
-              )
-            : context.l10n.backupLikedSaved(
-                context.l10n.songCount(selectedTracks.length),
-                added,
-              ),
+            ? context.l10n.backupLikedMerged(context.l10n.songCount(selectedTracks.length), added)
+            : context.l10n.backupLikedSaved(context.l10n.songCount(selectedTracks.length), added),
         icon: Icons.favorite_rounded,
         tone: ToastTone.success,
       );
@@ -704,10 +595,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       library.upsertLocalPlaylist(imported);
       AppToast.show(
         context,
-        context.l10n.backupImportedAsPlaylist(
-          context.l10n.songCount(selectedTracks.length),
-          playlist.name,
-        ),
+        context.l10n.backupImportedAsPlaylist(context.l10n.songCount(selectedTracks.length), playlist.name),
         icon: Icons.playlist_add_check_rounded,
         tone: ToastTone.success,
       );
@@ -725,7 +613,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppButton.icon(style: M3EButtonStyle.text, 
+              AppButton.icon(
+                style: M3EButtonStyle.text,
                 onPressed: () {
                   setState(() {
                     if (allSelected) {
@@ -735,23 +624,15 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                     }
                   });
                 },
-                icon: Icon(
-                  allSelected
-                      ? Icons.check_box_rounded
-                      : Icons.check_box_outline_blank_rounded,
-                  size: 20,
-                ),
-                label: Text(
-                  allSelected ? context.l10n.backupDeselectAll : context.l10n.menuSelectAll,
-                ),
+                icon: Icon(allSelected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 20),
+                label: Text(allSelected ? context.l10n.backupDeselectAll : context.l10n.menuSelectAll),
               ),
               Text(
                 context.l10n.backupSelectedCount(selectedTracks.length, visible.length),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
-              AppButton.icon(style: M3EButtonStyle.filled, 
+              AppButton.icon(
+                style: M3EButtonStyle.filled,
                 onPressed: selectedTracks.isEmpty ? null : likeSelectedTracks,
                 icon: const Icon(Icons.favorite_rounded, size: 18),
                 label: Text(
@@ -761,7 +642,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                 ),
               ),
               if (isExternalBackupLikedSongs)
-                AppButton.icon(style: M3EButtonStyle.outlined, 
+                AppButton.icon(
+                  style: M3EButtonStyle.outlined,
                   onPressed: selectedTracks.isEmpty ? null : importAsPlaylist,
                   icon: const Icon(Icons.library_add_rounded, size: 18),
                   label: Text(context.l10n.backupImportAsPlaylistShort),
@@ -827,8 +709,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         if (!TrackSwipeGestures.active(context)) {
           return _ownPlaylistSwipe(row, track, ownPlaylistId);
         }
-        final swipeToLibrary =
-            context.read<PreferencesProvider?>()?.prefs.swipeToLibrary ?? false;
+        final swipeToLibrary = context.read<PreferencesProvider?>()?.prefs.swipeToLibrary ?? false;
         final scheme = Theme.of(context).colorScheme;
         return TrackSwipeGestures(
           track: track,
@@ -839,9 +720,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   iconColor: scheme.onErrorContainer,
                   circleColor: scheme.errorContainer,
                   semanticLabel: context.l10n.commonRemove,
-                  onTriggered: () => context
-                      .read<LibraryProvider>()
-                      .removeTrackFromPlaylist(ownPlaylistId, track.id),
+                  onTriggered: () => context.read<LibraryProvider>().removeTrackFromPlaylist(ownPlaylistId, track.id),
                 )
               : null,
           child: row,
@@ -850,11 +729,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     );
   }
 
-  Widget _ownPlaylistSwipe(
-    Widget tile,
-    SpotifyTrack track,
-    String? ownPlaylistId,
-  ) {
+  Widget _ownPlaylistSwipe(Widget tile, SpotifyTrack track, String? ownPlaylistId) {
     if (ownPlaylistId == null) return tile;
 
     // 自建歌单支持左滑移除曲目。定高列表里行不能收缩，滑出后立即移除（不做收起动画）
@@ -868,9 +743,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         color: Theme.of(context).colorScheme.errorContainer,
         child: Icon(Icons.delete_rounded, color: Theme.of(context).colorScheme.onErrorContainer),
       ),
-      onDismissed: (_) => context
-          .read<LibraryProvider>()
-          .removeTrackFromPlaylist(ownPlaylistId, track.id),
+      onDismissed: (_) => context.read<LibraryProvider>().removeTrackFromPlaylist(ownPlaylistId, track.id),
       child: tile,
     );
   }
@@ -882,11 +755,7 @@ class _PlaylistMeta extends StatelessWidget {
   final String ownerName;
   final String summary;
 
-  const _PlaylistMeta({
-    required this.description,
-    required this.ownerName,
-    required this.summary,
-  });
+  const _PlaylistMeta({required this.description, required this.ownerName, required this.summary});
 
   @override
   Widget build(BuildContext context) {
@@ -909,11 +778,7 @@ class _PlaylistMeta extends StatelessWidget {
             CircleAvatar(
               radius: 12,
               backgroundColor: context.tokens.accent,
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.tokens.onAccent,
-                size: 14,
-              ),
+              child: Icon(Icons.music_note_rounded, color: context.tokens.onAccent, size: 14),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -948,10 +813,7 @@ class _LikedSongsCover extends StatelessWidget {
     return Container(
       width: 180,
       height: 180,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: kLikedSongsGradient,
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: kLikedSongsGradient),
       child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 72),
     );
   }

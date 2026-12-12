@@ -39,13 +39,11 @@ class SpotifyAlbum {
       albumType: json['album_type'] as String? ?? 'album',
       releaseDate: json['release_date'] as String? ?? '',
       totalTracks: json['total_tracks'] as int? ?? 0,
-      images: (json['images'] as List<dynamic>?)
-              ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      images:
+          (json['images'] as List<dynamic>?)?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
-      artists: (json['artists'] as List<dynamic>?)
-              ?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      artists:
+          (json['artists'] as List<dynamic>?)?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
     );
   }

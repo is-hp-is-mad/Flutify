@@ -61,10 +61,7 @@ class UserAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colorFor(username.isNotEmpty ? username : trimmed),
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: colorFor(username.isNotEmpty ? username : trimmed), shape: BoxShape.circle),
       child: Text(
         trimmed.characters.first.toUpperCase(),
         // 字号随头像缩放，不受用户字号设置影响（否则大字号时溢出圆形）

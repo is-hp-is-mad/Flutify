@@ -6,8 +6,7 @@ import 'package:flutter/widgets.dart';
 class SliverTopClip extends SingleChildRenderObjectWidget {
   final double top;
 
-  const SliverTopClip({super.key, required this.top, required Widget sliver})
-      : super(child: sliver);
+  const SliverTopClip({super.key, required this.top, required Widget sliver}) : super(child: sliver);
 
   @override
   RenderSliverTopClip createRenderObject(BuildContext context) {
@@ -49,13 +48,7 @@ class RenderSliverTopClip extends RenderProxySliver {
 
       final Rect clipRect = Rect.fromLTRB(0.0, clipTopInSliver, width, height);
 
-      layer = context.pushClipRect(
-        needsCompositing,
-        offset,
-        clipRect,
-        super.paint,
-        oldLayer: layer as ClipRectLayer?,
-      );
+      layer = context.pushClipRect(needsCompositing, offset, clipRect, super.paint, oldLayer: layer as ClipRectLayer?);
     }
   }
 }

@@ -124,12 +124,7 @@ class TrackTableHeader extends StatelessWidget {
         final tone = CollectionTint.maybeOf(context);
         final hyper = context.tokens.hyperMaterial;
 
-        final content = TrackTableHeaderContent(
-          columns: columns,
-          sort: sort,
-          onSort: onSort,
-          showBottomBorder: !stuck,
-        );
+        final content = TrackTableHeaderContent(columns: columns, sort: sort, onSort: onSort, showBottomBorder: !stuck);
 
         final Widget bar;
         if (!stuck) {
@@ -164,17 +159,9 @@ class TrackTableHeader extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      effectiveColor.withValues(alpha: 0.65),
-                      effectiveColor.withValues(alpha: 0.18),
-                    ],
+                    colors: [effectiveColor.withValues(alpha: 0.65), effectiveColor.withValues(alpha: 0.18)],
                   ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      width: 0.6,
-                    ),
-                  ),
+                  border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 0.6)),
                 ),
                 child: const SizedBox.expand(),
               ),
@@ -192,10 +179,7 @@ class TrackTableHeader extends StatelessWidget {
         }
 
         return PinnedHeaderSliver(
-          child: SizedBox(
-            height: height,
-            child: bar,
-          ),
+          child: SizedBox(height: height, child: bar),
         );
       },
     );

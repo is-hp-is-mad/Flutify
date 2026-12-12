@@ -13,24 +13,17 @@ abstract final class MiniPlayerStyle {
   /// 与底栏（miuix BottomNavigator）相同：自适应宽度（小屏横向填满留 20dp 边距，大屏最大 480）。
   static const double _hyperMaxWidth = 480;
 
-  static double artworkSize(BuildContext context) =>
-      context.tokens.hyperMaterial ? 36 : 44;
+  static double artworkSize(BuildContext context) => context.tokens.hyperMaterial ? 36 : 44;
 
   static EdgeInsets rowPadding(BuildContext context) =>
-      context.tokens.hyperMaterial
-      ? const EdgeInsets.fromLTRB(8, 5, 6, 5)
-      : const EdgeInsets.fromLTRB(7, 7, 8, 9);
+      context.tokens.hyperMaterial ? const EdgeInsets.fromLTRB(8, 5, 6, 5) : const EdgeInsets.fromLTRB(7, 7, 8, 9);
 
   /// 文字和图标颜色。[onSurface] 为 false 时画在封面色上（展开动画里的那一份）。
   static Color foreground(BuildContext context, {bool onSurface = true}) =>
-      onSurface && context.tokens.hyperMaterial
-      ? Theme.of(context).colorScheme.onSurface
-      : Colors.white;
+      onSurface && context.tokens.hyperMaterial ? Theme.of(context).colorScheme.onSurface : Colors.white;
 
   static Color secondary(BuildContext context, {bool onSurface = true}) =>
-      onSurface && context.tokens.hyperMaterial
-      ? Theme.of(context).colorScheme.onSurfaceVariant
-      : Colors.white70;
+      onSurface && context.tokens.hyperMaterial ? Theme.of(context).colorScheme.onSurfaceVariant : Colors.white70;
 
   /// 胶囊表面的圆角；展开外壳从同一个圆角出发。
   static BorderRadius surfaceRadius(BuildContext context) {
@@ -41,22 +34,17 @@ abstract final class MiniPlayerStyle {
 
   /// 柔光玻璃迷你条交给展开外壳的材质：外壳在 P=0 时原样画出这条迷你条，再长成播放页。
   /// [row] 是迷你条上的内容不含封面的副本。不透明的迷你条没有材质（外壳直接用封面色）。
-  static PlayerPillMaterial? expansionMaterial(
-    BuildContext context,
-    Widget row,
-  ) => context.tokens.hyperMaterial ? (surface: _glass, row: row) : null;
+  static PlayerPillMaterial? expansionMaterial(BuildContext context, Widget row) =>
+      context.tokens.hyperMaterial ? (surface: _glass, row: row) : null;
 
-  static Widget _glass(
-    BuildContext context,
-    BorderRadius radius, [
-    Widget child = const SizedBox.expand(),
-  ]) => HyperBlendSurface(
-    material: HyperBlendSurface.bar(context),
-    borderRadius: radius,
-    bloom: HyperBlendSurface.barBloom(context),
-    shadow: true,
-    child: child,
-  );
+  static Widget _glass(BuildContext context, BorderRadius radius, [Widget child = const SizedBox.expand()]) =>
+      HyperBlendSurface(
+        material: HyperBlendSurface.bar(context),
+        borderRadius: radius,
+        bloom: HyperBlendSurface.barBloom(context),
+        shadow: true,
+        child: child,
+      );
 }
 
 /// 外边距与宽度。
@@ -69,16 +57,10 @@ class MiniPlayerBounds extends StatelessWidget {
   Widget build(BuildContext context) {
     // Android 悬浮栏自己定位和定宽；收起时爱心隐藏后行高仍保持 56dp，避免与外框高度错位
     if (MiniPlayerDock.maybeOf(context) != null) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: child,
-      );
+      return ConstrainedBox(constraints: const BoxConstraints(minHeight: 56), child: child);
     }
     if (!context.tokens.hyperMaterial) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-        child: child,
-      );
+      return Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 8), child: child);
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -126,12 +108,7 @@ class MiniPlayerFoldAway extends StatelessWidget {
   final bool collapse;
   final Widget child;
 
-  const MiniPlayerFoldAway({
-    super.key,
-    required this.fold,
-    this.collapse = false,
-    required this.child,
-  });
+  const MiniPlayerFoldAway({super.key, required this.fold, this.collapse = false, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -146,11 +123,7 @@ class MiniPlayerFoldAway extends StatelessWidget {
         final faded = Opacity(opacity: shown, child: child);
         if (!collapse) return faded;
         return ClipRect(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            widthFactor: shown,
-            child: faded,
-          ),
+          child: Align(alignment: Alignment.centerLeft, widthFactor: shown, child: faded),
         );
       },
     );
@@ -163,22 +136,13 @@ class MiniPlayerSurface extends StatelessWidget {
   final ShapeBorder shape;
   final Widget child;
 
-  const MiniPlayerSurface({
-    super.key,
-    required this.background,
-    required this.shape,
-    required this.child,
-  });
+  const MiniPlayerSurface({super.key, required this.background, required this.shape, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     if (tokens.hyperMaterial) {
-      return MiniPlayerStyle._glass(
-        context,
-        MiniPlayerStyle.surfaceRadius(context),
-        child,
-      );
+      return MiniPlayerStyle._glass(context, MiniPlayerStyle.surfaceRadius(context), child);
     }
     return AnimatedContainer(
       duration: context.motion(const Duration(milliseconds: 400)),
@@ -186,13 +150,7 @@ class MiniPlayerSurface extends StatelessWidget {
       decoration: ShapeDecoration(
         color: background,
         shape: shape,
-        shadows: [
-          BoxShadow(
-            color: Colors.black.withAlpha(90),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        shadows: [BoxShadow(color: Colors.black.withAlpha(90), blurRadius: 20, offset: const Offset(0, 6))],
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -205,18 +163,13 @@ class MiniPlayerSwipe extends StatefulWidget {
   final ValueChanged<bool> onSwipe; // true = 下一首
   final Widget child;
 
-  const MiniPlayerSwipe({
-    super.key,
-    required this.onSwipe,
-    required this.child,
-  });
+  const MiniPlayerSwipe({super.key, required this.onSwipe, required this.child});
 
   @override
   State<MiniPlayerSwipe> createState() => _MiniPlayerSwipeState();
 }
 
-class _MiniPlayerSwipeState extends State<MiniPlayerSwipe>
-    with SingleTickerProviderStateMixin {
+class _MiniPlayerSwipeState extends State<MiniPlayerSwipe> with SingleTickerProviderStateMixin {
   static const double _reach = 72; // 内容最多跟手这么远
   static const double _trigger = 48;
 
@@ -239,11 +192,7 @@ class _MiniPlayerSwipeState extends State<MiniPlayerSwipe>
     final next = _offset.value < -_trigger || v < -300;
     final previous = _offset.value > _trigger || v > 300;
     if (next || previous) widget.onSwipe(next);
-    _offset.animateTo(
-      0,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
+    _offset.animateTo(0, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -259,18 +208,14 @@ class _MiniPlayerSwipeState extends State<MiniPlayerSwipe>
       );
     }
     return GestureDetector(
-      onHorizontalDragUpdate: (d) =>
-          _offset.value = (_offset.value + d.delta.dx).clamp(-_reach, _reach),
+      onHorizontalDragUpdate: (d) => _offset.value = (_offset.value + d.delta.dx).clamp(-_reach, _reach),
       onHorizontalDragEnd: _end,
       child: AnimatedBuilder(
         animation: _offset,
         child: widget.child,
         builder: (context, child) => Opacity(
           opacity: 1 - (_offset.value.abs() / _reach) * 0.4,
-          child: Transform.translate(
-            offset: Offset(_offset.value, 0),
-            child: child,
-          ),
+          child: Transform.translate(offset: Offset(_offset.value, 0), child: child),
         ),
       ),
     );

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySwitch, HyperTheme;
-import 'package:material_3_expressive/material_3_expressive.dart'
-    show M3ESwitch;
+import 'package:material_3_expressive/material_3_expressive.dart' show M3ESwitch;
 
 import '../../core/theme/flutify_tokens.dart';
 

@@ -141,36 +141,33 @@ class _TrackListToolbarState extends State<TrackListToolbar> {
 
     // 输入框本体：桌面 34 高（密集），触屏 44 高（手指点得到）。
     Widget field({required double height}) => SizedBox(
-          height: height,
-          child: CallbackShortcuts(
-            bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeSearch},
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              onChanged: widget.onQueryChanged,
-              style: theme.textTheme.bodyMedium,
-              textAlignVertical: TextAlignVertical.center,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: scheme.onSurface.withAlpha(20),
-                hintText: l10n.trackSearchHint,
-                contentPadding: EdgeInsets.zero,
-                prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  color: muted,
-                  tooltip: l10n.trackSearchClose,
-                  onPressed: _closeSearch,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+      height: height,
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeSearch},
+        child: TextField(
+          controller: _controller,
+          focusNode: _focus,
+          onChanged: widget.onQueryChanged,
+          style: theme.textTheme.bodyMedium,
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: scheme.onSurface.withAlpha(20),
+            hintText: l10n.trackSearchHint,
+            contentPadding: EdgeInsets.zero,
+            prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.close_rounded, size: 18),
+              color: muted,
+              tooltip: l10n.trackSearchClose,
+              onPressed: _closeSearch,
             ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
           ),
-        );
+        ),
+      ),
+    );
 
     // tight 槽位里没有空间放展开 / 收起动画的中途宽度（塞进行里会溢出），直接跳变——
     // 且此时 _open 走上面的整行分支，这里只剩收起态的图标。
@@ -223,7 +220,10 @@ class _TrackListToolbarState extends State<TrackListToolbar> {
         // 点开搜索后改为独占整行，收起后回到「搜索键 + 排序键」并排。
         final tight = constraints.maxWidth < 320;
         if (_open && tight) {
-          return SizedBox(width: double.infinity, child: field(height: _fieldHeight(context)));
+          return SizedBox(
+            width: double.infinity,
+            child: field(height: _fieldHeight(context)),
+          );
         }
         return Row(
           mainAxisSize: MainAxisSize.min,

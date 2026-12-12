@@ -16,10 +16,7 @@ class AppTextScaler extends TextScaler {
   double get textScaleFactor => scale(14) / 14;
 
   @override
-  bool operator ==(Object other) =>
-      other is AppTextScaler &&
-      other.system == system &&
-      other.factor == factor;
+  bool operator ==(Object other) => other is AppTextScaler && other.system == system && other.factor == factor;
 
   @override
   int get hashCode => Object.hash(system, factor);

@@ -30,12 +30,7 @@ class HomeShortcutsGrid extends StatelessWidget {
   /// 悬停条目时回调封面主色（离开时回调 null）；主页顶部渐变按它取色。
   final ValueChanged<Color?>? onHoverTint;
 
-  const HomeShortcutsGrid({
-    super.key,
-    required this.items,
-    required this.desktop,
-    this.onHoverTint,
-  });
+  const HomeShortcutsGrid({super.key, required this.items, required this.desktop, this.onHoverTint});
 
   static const double _wideWidth = 720;
   static const double _largeWidth = 1141;
@@ -233,10 +228,7 @@ class _PlayButton extends StatelessWidget {
         child: Container(
           width: _size,
           height: _size,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
           child: icon,
         ),
       );

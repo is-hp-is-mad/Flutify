@@ -9,25 +9,18 @@ import 'hyper_surface.dart';
 ///
 /// 材质为 MD3E 时与 Flutter 的 [showDialog] / [showModalBottomSheet] 完全一致；
 /// 柔光玻璃时换成 HyperOS 的遮罩、动画和混色模糊表面。调用方不用分支。
-Color _hyperBarrier(BuildContext context) => Colors.black.withValues(
-  alpha: Theme.of(context).brightness == Brightness.dark ? 0.45 : 0.3,
-);
+Color _hyperBarrier(BuildContext context) =>
+    Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.45 : 0.3);
 
 /// 弹窗进场弹簧（PhoneDialogAnim：阻尼比 0.82，响应 0.3 s）。
 class _DialogSpring extends Curve {
   const _DialogSpring();
 
   static const Duration duration = Duration(milliseconds: 420);
-  static final SpringSimulation _spring = SpringSimulation(
-    hyperSpring(0.82, 0.3),
-    0,
-    1,
-    0,
-  );
+  static final SpringSimulation _spring = SpringSimulation(hyperSpring(0.82, 0.3), 0, 1, 0);
 
   @override
-  double transformInternal(double t) =>
-      _spring.x(t * duration.inMilliseconds / 1000);
+  double transformInternal(double t) => _spring.x(t * duration.inMilliseconds / 1000);
 }
 
 /// 进场 420 ms（弹簧）、退场 200 ms（减速 1.5）：路由只有一个时长，退场放在动画的后半段。
@@ -60,24 +53,18 @@ Future<T?> showAppDialog<T>({
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: _hyperBarrier(context),
     transitionDuration: still ? Duration.zero : _DialogSpring.duration,
-    pageBuilder: (_, _, _) =>
-        themes.wrap(SafeArea(child: Builder(builder: builder))),
+    pageBuilder: (_, _, _) => themes.wrap(SafeArea(child: Builder(builder: builder))),
     transitionBuilder: (_, animation, _, child) => AnimatedBuilder(
       animation: animation,
       child: child,
       builder: (_, child) {
         final t = animation.value;
         final v = animation.status == AnimationStatus.reverse
-            ? const Decelerate(
-                1.5,
-              ).transform(((t - _exitStart) / (1 - _exitStart)).clamp(0.0, 1.0))
+            ? const Decelerate(1.5).transform(((t - _exitStart) / (1 - _exitStart)).clamp(0.0, 1.0))
             : const _DialogSpring().transform(t);
         return Opacity(
           opacity: v.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, (1 - v) * 120),
-            child: child,
-          ),
+          child: Transform.translate(offset: Offset(0, (1 - v) * 120), child: child),
         );
       },
     ),
@@ -106,10 +93,7 @@ Future<T?> showAppBottomSheet<T>({
       backgroundColor: backgroundColor,
     );
   }
-  final handle =
-      showDragHandle ??
-      Theme.of(context).bottomSheetTheme.showDragHandle ??
-      false;
+  final handle = showDragHandle ?? Theme.of(context).bottomSheetTheme.showDragHandle ?? false;
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: useRootNavigator,
@@ -119,8 +103,7 @@ Future<T?> showAppBottomSheet<T>({
     backgroundColor: Colors.transparent,
     elevation: 0,
     barrierColor: _hyperBarrier(context),
-    builder: (sheetContext) =>
-        _HyperSheetSurface(handle: handle, child: builder(sheetContext)),
+    builder: (sheetContext) => _HyperSheetSurface(handle: handle, child: builder(sheetContext)),
   );
 }
 
@@ -135,9 +118,7 @@ class _HyperSheetSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     return HyperBlendSurface(
       material: HyperBlendSurface.dialog(context),
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(context.tokens.corner(32)),
-      ),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(context.tokens.corner(32))),
       child: Material(
         type: MaterialType.transparency,
         child: !handle
@@ -150,9 +131,7 @@ class _HyperSheetSurface extends StatelessWidget {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withAlpha(100),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(100),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),

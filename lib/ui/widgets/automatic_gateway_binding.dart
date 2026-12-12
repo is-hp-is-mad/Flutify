@@ -13,19 +13,13 @@ class AutomaticGatewayBinding extends StatefulWidget {
 
   /// 当前位置门控，由 main 创建、和 PlaybackProvider 共用；为空时只做代理那一半。
   final PlaybackRegionGate? regionGate;
-  const AutomaticGatewayBinding({
-    super.key,
-    required this.child,
-    this.regionGate,
-  });
+  const AutomaticGatewayBinding({super.key, required this.child, this.regionGate});
 
   @override
-  State<AutomaticGatewayBinding> createState() =>
-      _AutomaticGatewayBindingState();
+  State<AutomaticGatewayBinding> createState() => _AutomaticGatewayBindingState();
 }
 
-class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
-    with WidgetsBindingObserver {
+class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding> with WidgetsBindingObserver {
   NetworkProxy? _proxy;
   Timer? _timer;
   Timer? _debounce;

@@ -113,12 +113,7 @@ class _MobileSettingsState extends State<_MobileSettings> {
         title: Text(context.l10n.commonSettings),
         backgroundColor: hyper ? Colors.transparent : null,
         flexibleSpace: hyper ? const HyperAppBarBackground() : null,
-        leading: hyper
-            ? HyperBackButton(
-                floating: _floating,
-                onPressed: () => Navigator.maybePop(context),
-              )
-            : null,
+        leading: hyper ? HyperBackButton(floating: _floating, onPressed: () => Navigator.maybePop(context)) : null,
       ),
       body: SafeArea(
         top: false,

@@ -20,11 +20,8 @@ class TranslationFilter {
 
   /// 返回 true 表示这份歌词不要。[title] 为当前曲目名。
   static bool isRejected(LrclibCandidate c, String title) {
-    final nameMatch =
-        c.trackName.trim().toLowerCase() == title.trim().toLowerCase();
-    if (!nameMatch &&
-        hasMarker('${c.trackName} ${c.artistName} ${c.albumName}'))
-      return true;
+    final nameMatch = c.trackName.trim().toLowerCase() == title.trim().toLowerCase();
+    if (!nameMatch && hasMarker('${c.trackName} ${c.artistName} ${c.albumName}')) return true;
     // 双语对照可拆分：原文照常、译文随行展示，不是「翻译版」
     if (c.mergedLines != null) return false;
     final head = c.synced.length > 600 ? c.synced.substring(0, 600) : c.synced;
@@ -35,9 +32,7 @@ class TranslationFilter {
   /// 第 3 条：整首双语混排（不是逐句对照，拆不出译文才走到这）。
   static bool isMixed(List<LyricLine> lines) {
     if (RustCore.ready) {
-      return rust.isMixedScriptLines(
-        lines: [for (final l in lines) l.words],
-      );
+      return rust.isMixedScriptLines(lines: [for (final l in lines) l.words]);
     }
     var n = 0, cjk = 0, lat = 0, cyr = 0;
     for (final l in lines) {

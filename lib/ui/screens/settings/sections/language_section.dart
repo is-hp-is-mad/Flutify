@@ -34,9 +34,7 @@ class _LanguageSectionState extends State<LanguageSection> {
     if (provider.prefs.language == language) return;
     final spotify = context.read<SpotifyProvider>();
     provider.update(provider.prefs.copyWith(language: language));
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => spotify.loadInitialData(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => spotify.loadInitialData());
   }
 
   /// 按钮点击：开合语言菜单。
@@ -64,9 +62,7 @@ class _LanguageSectionState extends State<LanguageSection> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final radius = context.tokens.radius(16);
-    final language = context.select<PreferencesProvider, AppLanguage>(
-      (p) => p.prefs.language,
-    );
+    final language = context.select<PreferencesProvider, AppLanguage>((p) => p.prefs.language);
     String label(AppLanguage value) => switch (value) {
       AppLanguage.system => l10n.settingsLanguageSystem,
       AppLanguage.zh => l10n.settingsLanguageZh,
@@ -81,10 +77,7 @@ class _LanguageSectionState extends State<LanguageSection> {
             buttonKey: const ValueKey('interface-language'),
             semanticLabel: l10n.settingsLanguage,
             value: language,
-            options: [
-              for (final value in AppLanguage.values)
-                SettingsMenuOption(value: value, label: label(value)),
-            ],
+            options: [for (final value in AppLanguage.values) SettingsMenuOption(value: value, label: label(value))],
             onChanged: (value) => _change(context, value),
           )
         : null;
@@ -95,89 +88,71 @@ class _LanguageSectionState extends State<LanguageSection> {
         SettingsTile(
           title: l10n.settingsLanguage,
           subtitle: l10n.settingsLanguageSubtitle,
-          below: hyperField ?? LayoutBuilder(
-            builder: (context, constraints) => MenuAnchor(
-              childFocusNode: _focusNode,
-              crossAxisUnconstrained: false,
-              alignmentOffset: const Offset(0, 4),
-              onOpen: () => setState(() => _open = true),
-              onClose: () => setState(() => _open = false),
-              style: MenuStyle(
-                minimumSize: WidgetStatePropertyAll(
-                  Size(constraints.maxWidth, 0),
-                ),
-                maximumSize: WidgetStatePropertyAll(
-                  Size(constraints.maxWidth, double.infinity),
-                ),
-                backgroundColor: WidgetStatePropertyAll(
-                  colors.surfaceContainer,
-                ),
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(borderRadius: radius),
-                ),
-                padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-              ),
-              menuChildren: [
-                for (final value in AppLanguage.values)
-                  MenuItemButton(
-                    onPressed: () => _change(context, value),
-                    trailingIcon: language == value
-                        ? const Icon(Icons.check_rounded)
-                        : const SizedBox(width: 24),
-                    style: MenuItemButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      backgroundColor: language == value
-                          ? colors.secondaryContainer
-                          : null,
-                      foregroundColor: language == value
-                          ? colors.onSecondaryContainer
-                          : colors.onSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: context.tokens.radius(12),
+          below:
+              hyperField ??
+              LayoutBuilder(
+                builder: (context, constraints) => MenuAnchor(
+                  childFocusNode: _focusNode,
+                  crossAxisUnconstrained: false,
+                  alignmentOffset: const Offset(0, 4),
+                  onOpen: () => setState(() => _open = true),
+                  onClose: () => setState(() => _open = false),
+                  style: MenuStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
+                    maximumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, double.infinity)),
+                    backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
+                    shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: radius)),
+                    padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+                  ),
+                  menuChildren: [
+                    for (final value in AppLanguage.values)
+                      MenuItemButton(
+                        onPressed: () => _change(context, value),
+                        trailingIcon: language == value ? const Icon(Icons.check_rounded) : const SizedBox(width: 24),
+                        style: MenuItemButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          backgroundColor: language == value ? colors.secondaryContainer : null,
+                          foregroundColor: language == value ? colors.onSecondaryContainer : colors.onSurface,
+                          shape: RoundedRectangleBorder(borderRadius: context.tokens.radius(12)),
+                        ),
+                        child: Text(label(value)),
+                      ),
+                  ],
+                  builder: (context, controller, child) => Semantics(
+                    label: l10n.settingsLanguage,
+                    expanded: _open,
+                    child: FilledButton(
+                      key: const ValueKey('interface-language'),
+                      focusNode: _focusNode,
+                      onPressed: () => _toggleMenu(controller),
+                      style:
+                          FilledButton.styleFrom(
+                            backgroundColor: colors.surfaceContainerHighest,
+                            foregroundColor: colors.onSurface,
+                            textStyle: theme.textTheme.bodyLarge,
+                            minimumSize: const Size.fromHeight(56),
+                            padding: const EdgeInsets.all(16),
+                            shape: RoundedRectangleBorder(borderRadius: radius),
+                          ).copyWith(
+                            side: WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.focused)
+                                  ? BorderSide(color: colors.primary, width: 2)
+                                  : BorderSide.none,
+                            ),
+                          ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.language_rounded),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(label(language))),
+                          const SizedBox(width: 12),
+                          Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                        ],
                       ),
                     ),
-                    child: Text(label(value)),
-                  ),
-              ],
-              builder: (context, controller, child) => Semantics(
-                label: l10n.settingsLanguage,
-                expanded: _open,
-                child: FilledButton(
-                  key: const ValueKey('interface-language'),
-                  focusNode: _focusNode,
-                  onPressed: () => _toggleMenu(controller),
-                  style:
-                      FilledButton.styleFrom(
-                        backgroundColor: colors.surfaceContainerHighest,
-                        foregroundColor: colors.onSurface,
-                        textStyle: theme.textTheme.bodyLarge,
-                        minimumSize: const Size.fromHeight(56),
-                        padding: const EdgeInsets.all(16),
-                        shape: RoundedRectangleBorder(borderRadius: radius),
-                      ).copyWith(
-                        side: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.focused)
-                              ? BorderSide(color: colors.primary, width: 2)
-                              : BorderSide.none,
-                        ),
-                      ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.language_rounded),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(label(language))),
-                      const SizedBox(width: 12),
-                      Icon(
-                        _open
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                      ),
-                    ],
                   ),
                 ),
               ),
-            ),
-          ),
         ),
       ],
     );

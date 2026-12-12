@@ -79,19 +79,20 @@ class _TrackCreditsViewState extends State<TrackCreditsView> {
     final ids = <String>{
       for (final group in credits.groups)
         for (final person in group.people)
-          if (person.hasArtistPage && !_avatars.containsKey(person.artistId))
-            person.artistId,
+          if (person.hasArtistPage && !_avatars.containsKey(person.artistId)) person.artistId,
     };
     if (ids.isEmpty || !mounted) return;
     final api = context.read<SpotifyApiService>();
-    Future.wait(ids.map((id) async {
-      try {
-        final artist = await api.getArtist(id);
-        if (artist.avatarUrl.isNotEmpty && mounted) {
-          setState(() => _avatars[id] = artist.avatarUrl);
-        }
-      } catch (_) {}
-    }));
+    Future.wait(
+      ids.map((id) async {
+        try {
+          final artist = await api.getArtist(id);
+          if (artist.avatarUrl.isNotEmpty && mounted) {
+            setState(() => _avatars[id] = artist.avatarUrl);
+          }
+        } catch (_) {}
+      }),
+    );
   }
 
   void _retry() => setState(() {
@@ -234,9 +235,7 @@ class _PersonRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        mouseCursor: onTap == null
-            ? MouseCursor.defer
-            : SystemMouseCursors.click,
+        mouseCursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
@@ -244,12 +243,7 @@ class _PersonRow extends StatelessWidget {
           child: Row(
             children: [
               if (url != null && url.isNotEmpty)
-                CoverImage(
-                  url: url,
-                  size: 40,
-                  circular: true,
-                  placeholderIcon: Icons.person_rounded,
-                )
+                CoverImage(url: url, size: 40, circular: true, placeholderIcon: Icons.person_rounded)
               else
                 CircleAvatar(
                   radius: 20,

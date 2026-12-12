@@ -49,19 +49,11 @@ import 'mock_cover_server.dart';
 class MockOfflineHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.host == 'api.github.com' &&
-        request.url.path.endsWith('/releases')) {
+    if (request.url.host == 'api.github.com' && request.url.path.endsWith('/releases')) {
       final body = utf8.encode('[]');
-      return http.StreamedResponse(
-        Stream.value(body),
-        200,
-        headers: const {'content-type': 'application/json'},
-      );
+      return http.StreamedResponse(Stream.value(body), 200, headers: const {'content-type': 'application/json'});
     }
-    return http.StreamedResponse(
-      Stream.value(utf8.encode('Mock offline HTTP guard')),
-      503,
-    );
+    return http.StreamedResponse(Stream.value(utf8.encode('Mock offline HTTP guard')), 503);
   }
 }
 
@@ -73,15 +65,12 @@ class MockLibrarySource implements LibrarySource {
   late List<SpotifyTrack> likedTracks = List.of(catalog.coreTracks.take(6));
   late List<SpotifyAlbum> albums = List.of(catalog.albums);
   late List<SpotifyArtist> artists = List.of(catalog.artists.take(3));
-  late final Map<String, SpotifyPlaylist> _playlistsByUri = {
-    for (final pl in catalog.playlists) pl.uri: pl,
-  };
+  late final Map<String, SpotifyPlaylist> _playlistsByUri = {for (final pl in catalog.playlists) pl.uri: pl};
   late final Map<String, List<SpotifyTrack>> _playlistTracks = {
     for (final pl in catalog.playlists) pl.uri: List.of(pl.tracks),
   };
 
-  MockLibrarySource(this.catalog, {required bool Function() isSignedIn})
-    : _isSignedIn = isSignedIn;
+  MockLibrarySource(this.catalog, {required bool Function() isSignedIn}) : _isSignedIn = isSignedIn;
 
   @override
   bool get isSignedIn => _isSignedIn();
@@ -90,9 +79,7 @@ class MockLibrarySource implements LibrarySource {
   String get accountId => isSignedIn ? catalog.currentUser.id : '';
 
   SpotifyPlaylist? findPlaylistByIdOrUri(String idOrUri) {
-    final uri = idOrUri.startsWith('spotify:playlist:')
-        ? idOrUri
-        : 'spotify:playlist:$idOrUri';
+    final uri = idOrUri.startsWith('spotify:playlist:') ? idOrUri : 'spotify:playlist:$idOrUri';
     final pl = _playlistsByUri[uri];
     if (pl == null) return null;
     final tracks = _playlistTracks[uri] ?? pl.tracks;
@@ -100,8 +87,7 @@ class MockLibrarySource implements LibrarySource {
   }
 
   @override
-  Future<List<SpotifyTrack>> fetchLikedTracks() async =>
-      isSignedIn ? List.unmodifiable(likedTracks) : const [];
+  Future<List<SpotifyTrack>> fetchLikedTracks() async => isSignedIn ? List.unmodifiable(likedTracks) : const [];
 
   @override
   Future<List<SpotifyPlaylist>> fetchPlaylists() async => isSignedIn
@@ -115,12 +101,10 @@ class MockLibrarySource implements LibrarySource {
       : const [];
 
   @override
-  Future<List<SpotifyAlbum>> fetchAlbums() async =>
-      isSignedIn ? List.unmodifiable(albums) : const [];
+  Future<List<SpotifyAlbum>> fetchAlbums() async => isSignedIn ? List.unmodifiable(albums) : const [];
 
   @override
-  Future<List<SpotifyArtist>> fetchArtists() async =>
-      isSignedIn ? List.unmodifiable(artists) : const [];
+  Future<List<SpotifyArtist>> fetchArtists() async => isSignedIn ? List.unmodifiable(artists) : const [];
 
   @override
   Future<void> setTrackLiked(SpotifyTrack track, bool liked) async {
@@ -169,10 +153,7 @@ class MockLibrarySource implements LibrarySource {
       throw const LibrarySourceException('歌单不存在');
     }
     list.add(track);
-    _playlistsByUri[playlistUri] = pl.copyWith(
-      tracks: List.unmodifiable(list),
-      totalTracks: list.length,
-    );
+    _playlistsByUri[playlistUri] = pl.copyWith(tracks: List.unmodifiable(list), totalTracks: list.length);
   }
 
   @override
@@ -266,11 +247,7 @@ class MockConnectService implements ConnectService {
   Future<void> refresh() async => _emit(_current);
 
   @override
-  Future<void> transfer(
-    String toDeviceId, {
-    bool play = true,
-    bool confirm = false,
-  }) async {
+  Future<void> transfer(String toDeviceId, {bool play = true, bool confirm = false}) async {
     final track = catalog.coreTracks.first;
     _emit(
       ConnectCluster(
@@ -311,9 +288,7 @@ class MockConnectService implements ConnectService {
     bool? shufflingContext,
     bool confirm = false,
   }) async {
-    final targetUri =
-        trackUri ??
-        (trackUris.isNotEmpty ? trackUris[trackIndex ?? 0] : catalog.coreTracks.first.uri);
+    final targetUri = trackUri ?? (trackUris.isNotEmpty ? trackUris[trackIndex ?? 0] : catalog.coreTracks.first.uri);
     final track = catalog.findTrackByIdOrUri(targetUri) ?? catalog.coreTracks.first;
     _emit(
       ConnectCluster(
@@ -399,11 +374,7 @@ class MockConnectService implements ConnectService {
   Future<void> setShuffle(String deviceId, bool value) async {}
 
   @override
-  Future<void> setRepeat(
-    String deviceId, {
-    required bool context,
-    required bool track,
-  }) async {}
+  Future<void> setRepeat(String deviceId, {required bool context, required bool track}) async {}
 
   @override
   Future<void> setVolume(String deviceId, double volume) async {
@@ -467,17 +438,13 @@ class MockSpotifyAuthService implements SpotifyAuthService {
   String get username => _storage.username;
 
   @override
-  String get displayName => _storage.displayName.isNotEmpty
-      ? _storage.displayName
-      : _storage.username;
+  String get displayName => _storage.displayName.isNotEmpty ? _storage.displayName : _storage.username;
 
   @override
   String get avatarUrl => _storage.avatarUrl;
 
   @override
-  Map<String, String> get clientHeaders => isLoggedIn
-      ? const {'user-agent': 'Flutify-Mock/1.0'}
-      : const {};
+  Map<String, String> get clientHeaders => isLoggedIn ? const {'user-agent': 'Flutify-Mock/1.0'} : const {};
 
   @override
   DateTime? get accessTokenExpiry => DateTime.now().add(const Duration(days: 7));
@@ -523,12 +490,9 @@ class MockSpotifyApiService extends SpotifyApiService {
     isSignedIn: () => _mockAuth?.isLoggedIn ?? _mockStorage.isLoggedIn,
   );
   late final MockConnectService _connectService = MockConnectService(catalog);
-  late final _MockCanvasService _canvasService = _MockCanvasService(
-    MockOfflineHttpClient(),
-  );
+  late final _MockCanvasService _canvasService = _MockCanvasService(MockOfflineHttpClient());
 
-  MockSpotifyApiService(this._mockStorage, this.catalog)
-    : super(_mockStorage, MockOfflineHttpClient());
+  MockSpotifyApiService(this._mockStorage, this.catalog) : super(_mockStorage, MockOfflineHttpClient());
 
   @override
   CanvasService get canvas => _canvasService;
@@ -555,12 +519,10 @@ class MockSpotifyApiService extends SpotifyApiService {
   Future<SpotifyUser> getCurrentUser() async => catalog.currentUser;
 
   @override
-  Future<HomeFeed> getHome({String facet = ''}) async =>
-      catalog.buildHome(facet: facet);
+  Future<HomeFeed> getHome({String facet = ''}) async => catalog.buildHome(facet: facet);
 
   @override
-  Future<HomeSection> getHomeSection(String uri, {String facet = ''}) async =>
-      catalog.buildHomeSection(uri);
+  Future<HomeSection> getHomeSection(String uri, {String facet = ''}) async => catalog.buildHomeSection(uri);
 
   @override
   Future<List<SpotifyCategory>> getCategories() async => catalog.categories;
@@ -580,17 +542,12 @@ class MockSpotifyApiService extends SpotifyApiService {
   @override
   Future<SpotifyAlbum> getAlbum(String id) async => catalog.albums.firstWhere(
     (a) => a.id == id || a.uri == id,
-    orElse: () => catalog.jayDiscography.firstWhere(
-      (a) => a.id == id,
-      orElse: () => catalog.albums.first,
-    ),
+    orElse: () => catalog.jayDiscography.firstWhere((a) => a.id == id, orElse: () => catalog.albums.first),
   );
 
   @override
-  Future<SpotifyArtist> getArtist(String id) async => catalog.artists.firstWhere(
-    (a) => a.id == id || a.uri == id,
-    orElse: () => catalog.artists.first,
-  );
+  Future<SpotifyArtist> getArtist(String id) async =>
+      catalog.artists.firstWhere((a) => a.id == id || a.uri == id, orElse: () => catalog.artists.first);
 
   @override
   Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async {
@@ -605,14 +562,8 @@ class MockSpotifyApiService extends SpotifyApiService {
   }
 
   @override
-  Future<CatalogPage<SpotifyTrack>> getAlbumTracksPage(
-    SpotifyAlbum album, {
-    int offset = 0,
-    int limit = 50,
-  }) async {
-    final all = album.id == catalog.albums[2].id
-        ? catalog.deluxeAlbumTracks
-        : await getAlbumTracks(album);
+  Future<CatalogPage<SpotifyTrack>> getAlbumTracksPage(SpotifyAlbum album, {int offset = 0, int limit = 50}) async {
+    final all = album.id == catalog.albums[2].id ? catalog.deluxeAlbumTracks : await getAlbumTracks(album);
     final safeStart = offset.clamp(0, all.length);
     final safeEnd = min(all.length, safeStart + limit);
     final slice = all.sublist(safeStart, safeEnd);
@@ -636,66 +587,52 @@ class MockSpotifyApiService extends SpotifyApiService {
 
   @override
   Future<TrackCredits> getTrackCredits(String trackId) async {
-    final track =
-        catalog.findTrackByIdOrUri(trackId) ?? catalog.coreTracks.first;
+    final track = catalog.findTrackByIdOrUri(trackId) ?? catalog.coreTracks.first;
     return catalog.creditsFor(track);
   }
 
   @override
-  Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async =>
-      SpotifyPlaylist(
-        id: 'mock_radio_${artist.id}',
-        name: '${artist.name} 艺人电台',
-        uri: 'spotify:playlist:mock_radio_${artist.id}',
-        description: '基于 ${artist.name} 生成的 Mock 相似推荐',
-        ownerName: 'Flutify Radio',
-        images: catalog.playlists.last.images,
-        tracks: catalog.coreTracks.take(10).toList(),
-        totalTracks: 10,
-      );
+  Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async => SpotifyPlaylist(
+    id: 'mock_radio_${artist.id}',
+    name: '${artist.name} 艺人电台',
+    uri: 'spotify:playlist:mock_radio_${artist.id}',
+    description: '基于 ${artist.name} 生成的 Mock 相似推荐',
+    ownerName: 'Flutify Radio',
+    images: catalog.playlists.last.images,
+    tracks: catalog.coreTracks.take(10).toList(),
+    totalTracks: 10,
+  );
 
   @override
-  Future<SpotifyPlaylist> getSongRadio(SpotifyTrack track) async =>
-      SpotifyPlaylist(
-        id: 'mock_radio_${track.id}',
-        name: '${track.name} 歌曲电台',
-        uri: 'spotify:playlist:mock_radio_${track.id}',
-        description: '基于 ${track.name} 生成的 Mock 相似推荐',
-        ownerName: 'Flutify Radio',
-        images: catalog.playlists.last.images,
-        tracks: catalog.coreTracks.take(10).toList(),
-        totalTracks: 10,
-      );
+  Future<SpotifyPlaylist> getSongRadio(SpotifyTrack track) async => SpotifyPlaylist(
+    id: 'mock_radio_${track.id}',
+    name: '${track.name} 歌曲电台',
+    uri: 'spotify:playlist:mock_radio_${track.id}',
+    description: '基于 ${track.name} 生成的 Mock 相似推荐',
+    ownerName: 'Flutify Radio',
+    images: catalog.playlists.last.images,
+    tracks: catalog.coreTracks.take(10).toList(),
+    totalTracks: 10,
+  );
 
   @override
   Future<List<SpotifyTrack>> getTracksByUris(List<String> uris) async => [
-    for (final uri in uris)
-      catalog.findTrackByIdOrUri(uri) ?? catalog.coreTracks.first,
+    for (final uri in uris) catalog.findTrackByIdOrUri(uri) ?? catalog.coreTracks.first,
   ];
 
   @override
-  Future<SpotifyTrack> getTrack(String id) async =>
-      catalog.findTrackByIdOrUri(id) ?? catalog.coreTracks.first;
+  Future<SpotifyTrack> getTrack(String id) async => catalog.findTrackByIdOrUri(id) ?? catalog.coreTracks.first;
 
   @override
-  Future<SpotifyTrack?> getTrackByUri(String uri) async =>
-      catalog.findTrackByIdOrUri(uri) ?? catalog.coreTracks.first;
+  Future<SpotifyTrack?> getTrackByUri(String uri) async => catalog.findTrackByIdOrUri(uri) ?? catalog.coreTracks.first;
 
   @override
   Future<List<SpotifyAlbum>> getArtistAlbums(String id) async =>
-      id == catalog.artists[0].id
-      ? catalog.jayDiscography.take(10).toList()
-      : catalog.albums;
+      id == catalog.artists[0].id ? catalog.jayDiscography.take(10).toList() : catalog.albums;
 
   @override
-  Future<CatalogPage<SpotifyAlbum>> getArtistAlbumsPage(
-    String id, {
-    int offset = 0,
-    int limit = 20,
-  }) async {
-    final all = id == catalog.artists[0].id
-        ? catalog.jayDiscography
-        : catalog.albums;
+  Future<CatalogPage<SpotifyAlbum>> getArtistAlbumsPage(String id, {int offset = 0, int limit = 20}) async {
+    final all = id == catalog.artists[0].id ? catalog.jayDiscography : catalog.albums;
     final safeStart = offset.clamp(0, all.length);
     final safeEnd = min(all.length, safeStart + limit);
     final slice = all.sublist(safeStart, safeEnd);
@@ -709,15 +646,8 @@ class MockSpotifyApiService extends SpotifyApiService {
   }
 
   @override
-  Future<ArtistTracksPage> getArtistTracksPage(
-    String artistId, {
-    ArtistTracksCursor? cursor,
-    int limit = 50,
-  }) async {
-    final all = [
-      ...catalog.coreTracks,
-      ...catalog.deluxeAlbumTracks.take(25),
-    ];
+  Future<ArtistTracksPage> getArtistTracksPage(String artistId, {ArtistTracksCursor? cursor, int limit = 50}) async {
+    final all = [...catalog.coreTracks, ...catalog.deluxeAlbumTracks.take(25)];
     final offset = cursor?.trackOffset ?? 0;
     final pageLimit = min(limit, 15);
     final safeStart = offset.clamp(0, all.length);
@@ -725,9 +655,7 @@ class MockSpotifyApiService extends SpotifyApiService {
     final slice = all.sublist(safeStart, safeEnd);
     return ArtistTracksPage(
       items: slice,
-      nextCursor: safeEnd < all.length
-          ? ArtistTracksCursor(artistId: artistId, trackOffset: safeEnd)
-          : null,
+      nextCursor: safeEnd < all.length ? ArtistTracksCursor(artistId: artistId, trackOffset: safeEnd) : null,
     );
   }
 
@@ -736,43 +664,25 @@ class MockSpotifyApiService extends SpotifyApiService {
 
   @override
   Future<PodcastEpisode> getPodcastEpisode(String id) async =>
-      catalog.episodes.firstWhere(
-        (e) => e.id == id || e.uri == id,
-        orElse: () => catalog.episodes.first,
-      );
+      catalog.episodes.firstWhere((e) => e.id == id || e.uri == id, orElse: () => catalog.episodes.first);
 
   @override
   Future<Map<String, List<dynamic>>> search(String query) async {
     final page = await searchPage(query, limit: 10);
-    return {
-      'tracks': page.tracks.items,
-      'artists': page.artists.items,
-      'playlists': page.playlists.items,
-    };
+    return {'tracks': page.tracks.items, 'artists': page.artists.items, 'playlists': page.playlists.items};
   }
 
   @override
-  Future<SearchPage> searchPage(
-    String query, {
-    int offset = 0,
-    int limit = 20,
-    String? type,
-  }) async {
+  Future<SearchPage> searchPage(String query, {int offset = 0, int limit = 20, String? type}) async {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const SearchPage();
 
     final allTracks = [...catalog.coreTracks, ...catalog.deluxeAlbumTracks];
     final matchedTracks = [
       for (final t in allTracks)
-        if (q == 'mock' ||
-            q == '晴' ||
-            t.name.toLowerCase().contains(q) ||
-            t.artistNames.toLowerCase().contains(q))
-          t,
+        if (q == 'mock' || q == '晴' || t.name.toLowerCase().contains(q) || t.artistNames.toLowerCase().contains(q)) t,
     ];
-    final trackSource = matchedTracks.isNotEmpty
-        ? matchedTracks
-        : catalog.coreTracks;
+    final trackSource = matchedTracks.isNotEmpty ? matchedTracks : catalog.coreTracks;
     final matchedArtists = [
       for (final a in catalog.artists)
         if (q == 'mock' || a.name.toLowerCase().contains(q)) a,
@@ -796,9 +706,7 @@ class MockSpotifyApiService extends SpotifyApiService {
     }
 
     return SearchPage(
-      tracks: (type == null || type == 'all' || type == 'tracks')
-          ? slice(trackSource)
-          : const CatalogPage(items: []),
+      tracks: (type == null || type == 'all' || type == 'tracks') ? slice(trackSource) : const CatalogPage(items: []),
       artists: (type == null || type == 'all' || type == 'artists')
           ? slice(matchedArtists)
           : const CatalogPage(items: []),
@@ -813,8 +721,7 @@ class MockSpotifyApiService extends SpotifyApiService {
 
   @override
   Future<SpotifyLyrics> getLyrics(String trackId) async {
-    final track =
-        catalog.findTrackByIdOrUri(trackId) ?? catalog.coreTracks.first;
+    final track = catalog.findTrackByIdOrUri(trackId) ?? catalog.coreTracks.first;
     return catalog.lyricsFor(track);
   }
 }
@@ -824,8 +731,7 @@ class _MockUpdateInstaller implements UpdateInstaller {
   _MockUpdateInstaller(this.root);
 
   @override
-  Future<Directory> downloadDirectory() async =>
-      Directory(p.join(root.path, 'mock_updates'));
+  Future<Directory> downloadDirectory() async => Directory(p.join(root.path, 'mock_updates'));
 
   @override
   Future<bool> install(File package, String checksum) async => false;
@@ -885,9 +791,7 @@ class MockBootstrap {
     final catalog = MockCatalog(server);
     final tempDir = await Directory.systemTemp.createTemp('flutify_mock_');
 
-    final farFutureMs = DateTime.now()
-        .add(const Duration(days: 30))
-        .millisecondsSinceEpoch;
+    final farFutureMs = DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch;
     final storage = StorageService.ephemeral({
       'sp_auth_method': 'desktop',
       'sp_refresh_token': 'mock-refresh-token',
@@ -920,14 +824,8 @@ class MockBootstrap {
     api.attachAuth(auth);
 
     final trackLoader = MockTrackAudioSource(catalog);
-    final sessionStore = FilePlaybackSessionStore(
-      File(p.join(tempDir.path, 'mock_playback_session.json')),
-    );
-    final lyricsResolver = LyricsResolver(
-      api.getLyrics,
-      fallbackEnabled: () => true,
-      translationEnabled: () => true,
-    );
+    final sessionStore = FilePlaybackSessionStore(File(p.join(tempDir.path, 'mock_playback_session.json')));
+    final lyricsResolver = LyricsResolver(api.getLyrics, fallbackEnabled: () => true, translationEnabled: () => true);
     final regionGate = PlaybackRegionGate(enabled: () => false);
     final updateService = UpdateService(
       storage: storage.updates,

@@ -50,6 +50,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   late final TextEditingController _searchController = widget.controller ?? TextEditingController();
   final FocusNode _focusNode = FocusNode();
+
   /// 结果过滤：0 全部 / 1 歌曲 / 2 艺人 / 3 歌单。
   int _searchFilterIndex = 0;
 
@@ -110,35 +111,20 @@ class _SearchScreenState extends State<SearchScreen> {
         final spotify = context.read<SpotifyProvider>();
         final playback = context.read<PlaybackProvider?>();
         if (playback == null) return;
-        SpotifyTrack? track = spotify.searchTracks
-            .where((t) => t.id == link.id)
-            .firstOrNull;
+        SpotifyTrack? track = spotify.searchTracks.where((t) => t.id == link.id).firstOrNull;
         track ??= await spotify.resolveTrackByUri(link.uri);
         if (!mounted || track == null) return;
-        await playback.playTrack(
-          track,
-          context: PlaybackContext.track(track.name, uri: track.uri),
-        );
+        await playback.playTrack(track, context: PlaybackContext.track(track.name, uri: track.uri));
       case ShareKind.album:
         AppRoutes.openAlbum(context, SpotifyAlbum(id: link.id, name: ''));
       case ShareKind.playlist:
         final spotify = context.read<SpotifyProvider>();
-        final existing = spotify.searchPlaylists
-            .where((p) => p.id == link.id)
-            .firstOrNull;
-        AppRoutes.openPlaylist(
-          context,
-          existing ?? SpotifyPlaylist(id: link.id, name: ''),
-        );
+        final existing = spotify.searchPlaylists.where((p) => p.id == link.id).firstOrNull;
+        AppRoutes.openPlaylist(context, existing ?? SpotifyPlaylist(id: link.id, name: ''));
       case ShareKind.artist:
         final spotify = context.read<SpotifyProvider>();
-        final existing = spotify.searchArtists
-            .where((a) => a.id == link.id)
-            .firstOrNull;
-        AppRoutes.openArtist(
-          context,
-          existing ?? SpotifyArtist(id: link.id, name: ''),
-        );
+        final existing = spotify.searchArtists.where((a) => a.id == link.id).firstOrNull;
+        AppRoutes.openArtist(context, existing ?? SpotifyArtist(id: link.id, name: ''));
     }
   }
 
@@ -163,40 +149,37 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             if (isDesktop) const SizedBox(height: 16),
             if (!isDesktop)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.navSearch,
-                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _searchController,
-                    focusNode: _focusNode,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (val) {
-                      context.read<SpotifyProvider>().performSearch(val);
-                      setState(() {});
-                    },
-                    onSubmitted: (_) => _submitSearch(),
-                    decoration: InputDecoration(
-                      hintText: l10n.searchHint,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 24),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close_rounded),
-                              tooltip: l10n.commonClear,
-                              onPressed: () => _setQuery(''),
-                            )
-                          : null,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.navSearch, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _searchController,
+                      focusNode: _focusNode,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (val) {
+                        context.read<SpotifyProvider>().performSearch(val);
+                        setState(() {});
+                      },
+                      onSubmitted: (_) => _submitSearch(),
+                      decoration: InputDecoration(
+                        hintText: l10n.searchHint,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 24),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                tooltip: l10n.commonClear,
+                                onPressed: () => _setQuery(''),
+                              )
+                            : null,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
             if (!isQueryEmpty)
               context.tokens.hyperMaterial
@@ -265,7 +248,10 @@ class _BrowseView extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(l10n.searchRecent, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    child: Text(
+                      l10n.searchRecent,
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
                   AppButton.text(
                     onPressed: () => context.read<SpotifyProvider>().clearRecentSearches(),
@@ -296,17 +282,17 @@ class _BrowseView extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: WatchFeedShelfRow(
-                shelf: discover,
-                fallbackTitle: l10n.watchFeedDiscoverTitle,
-              ),
+              child: WatchFeedShelfRow(shelf: discover, fallbackTitle: l10n.watchFeedDiscoverTitle),
             ),
           ),
 
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Text(l10n.searchBrowseAll, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            child: Text(
+              l10n.searchBrowseAll,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         if (categories.isEmpty)
@@ -325,34 +311,34 @@ class _BrowseView extends StatelessWidget {
             ),
           )
         else
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          sliver: SliverLayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.crossAxisExtent;
-              final columns = width >= 1400 ? 5 : width >= 1000 ? 4 : width >= 640 ? 3 : 2;
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.crossAxisExtent;
+                final columns = width >= 1400
+                    ? 5
+                    : width >= 1000
+                    ? 4
+                    : width >= 640
+                    ? 3
+                    : 2;
 
-              return SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 1.6,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+                return SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    childAspectRatio: 1.6,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
                     final category = categories[index];
-                    return CategoryCard(
-                      category: category,
-                      onTap: () => AppRoutes.openCategory(context, category),
-                    );
-                  },
-                  childCount: categories.length,
-                ),
-              );
-            },
+                    return CategoryCard(category: category, onTap: () => AppRoutes.openCategory(context, category));
+                  }, childCount: categories.length),
+                );
+              },
+            ),
           ),
-        ),
         const ContentBottomSpacer(),
       ],
     );
@@ -376,10 +362,7 @@ class _SearchResults extends StatelessWidget {
       if (spotify.searchRequiresSignIn) {
         return CustomScrollView(
           slivers: [
-            CollectionErrorPlaceholder(
-              signedOut: true,
-              onRetry: spotify.retrySearch,
-            ),
+            CollectionErrorPlaceholder(signedOut: true, onRetry: spotify.retrySearch),
             const ContentBottomSpacer(),
           ],
         );
@@ -400,13 +383,9 @@ class _SearchResults extends StatelessWidget {
     final List<SpotifyTrack> tracks = spotify.searchTracks;
     final List<SpotifyArtist> artists = spotify.searchArtists;
     final List<SpotifyPlaylist> playlists = spotify.searchPlaylists;
-    final hasSongs =
-        tracks.isNotEmpty || spotify.searchHasMore(SearchResultType.tracks);
-    final hasArtists =
-        artists.isNotEmpty || spotify.searchHasMore(SearchResultType.artists);
-    final hasPlaylists =
-        playlists.isNotEmpty ||
-        spotify.searchHasMore(SearchResultType.playlists);
+    final hasSongs = tracks.isNotEmpty || spotify.searchHasMore(SearchResultType.tracks);
+    final hasArtists = artists.isNotEmpty || spotify.searchHasMore(SearchResultType.artists);
+    final hasPlaylists = playlists.isNotEmpty || spotify.searchHasMore(SearchResultType.playlists);
 
     if (!hasSongs && !hasArtists && !hasPlaylists) {
       return Center(
@@ -427,10 +406,7 @@ class _SearchResults extends StatelessWidget {
     final searchContext = PlaybackContext.search(spotify.searchQuery.trim());
 
     // 当前过滤标签下没有结果（其他类型有）时，给出占位而不是一片空白
-    final hasVisible =
-        (showSongs && hasSongs) ||
-        (showArtists && hasArtists) ||
-        (showPlaylists && hasPlaylists);
+    final hasVisible = (showSongs && hasSongs) || (showArtists && hasArtists) || (showPlaylists && hasPlaylists);
     if (!hasVisible) {
       return Center(
         child: Padding(
@@ -461,18 +437,12 @@ class _SearchResults extends StatelessWidget {
                 playbackContext: searchContext,
                 onTap: () {
                   onResultTap();
-                  context.read<PlaybackProvider>().playTrack(
-                    track,
-                    contextQueue: tracks,
-                    context: searchContext,
-                  );
+                  context.read<PlaybackProvider>().playTrack(track, contextQueue: tracks, context: searchContext);
                 },
               );
             },
           ),
-          const SliverToBoxAdapter(
-            child: _SearchPageControl(type: SearchResultType.tracks),
-          ),
+          const SliverToBoxAdapter(child: _SearchPageControl(type: SearchResultType.tracks)),
         ],
         if (showArtists && hasArtists) ...[
           SliverToBoxAdapter(child: _ResultHeader(l10n.filterArtists)),
@@ -488,10 +458,7 @@ class _SearchResults extends StatelessWidget {
                   circular: true,
                   placeholderIcon: Icons.person_rounded,
                 ),
-                title: Text(
-                  artist.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                title: Text(artist.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(l10n.typeArtist),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
@@ -501,9 +468,7 @@ class _SearchResults extends StatelessWidget {
               );
             },
           ),
-          const SliverToBoxAdapter(
-            child: _SearchPageControl(type: SearchResultType.artists),
-          ),
+          const SliverToBoxAdapter(child: _SearchPageControl(type: SearchResultType.artists)),
         ],
         if (showPlaylists && hasPlaylists) ...[
           SliverToBoxAdapter(child: _ResultHeader(l10n.filterPlaylists)),
@@ -513,18 +478,9 @@ class _SearchResults extends StatelessWidget {
               final playlist = playlists[index];
               return ListTile(
                 key: ValueKey('search-playlist-${playlist.id}'),
-                leading: CoverImage(
-                  url: playlist.coverUrl,
-                  size: 48,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                title: Text(
-                  playlist.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  l10n.subtitleJoin(l10n.typePlaylist, playlist.ownerName),
-                ),
+                leading: CoverImage(url: playlist.coverUrl, size: 48, borderRadius: BorderRadius.circular(6)),
+                title: Text(playlist.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(l10n.subtitleJoin(l10n.typePlaylist, playlist.ownerName)),
                 onTap: () {
                   onResultTap();
                   AppRoutes.openPlaylist(context, playlist);
@@ -532,9 +488,7 @@ class _SearchResults extends StatelessWidget {
               );
             },
           ),
-          const SliverToBoxAdapter(
-            child: _SearchPageControl(type: SearchResultType.playlists),
-          ),
+          const SliverToBoxAdapter(child: _SearchPageControl(type: SearchResultType.playlists)),
         ],
         const ContentBottomSpacer(),
       ],
@@ -573,17 +527,12 @@ class _SearchPageControl extends StatelessWidget {
       child: Column(
         children: [
           if (hasError)
-            Text(
-              l10n.searchFailedMessage,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          AppButton.icon(style: M3EButtonStyle.text, 
+            Text(l10n.searchFailedMessage, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          AppButton.icon(
+            style: M3EButtonStyle.text,
             key: ValueKey('search-load-more-${type.name}'),
             onPressed: () => spotify.loadMoreSearch(type),
-            icon: Icon(
-              hasError ? Icons.refresh_rounded : Icons.expand_more_rounded,
-            ),
+            icon: Icon(hasError ? Icons.refresh_rounded : Icons.expand_more_rounded),
             label: Text(hasError ? l10n.commonRetry : l10n.commonLoadMore),
           ),
         ],
@@ -601,10 +550,7 @@ class _ResultHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-      child: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-      ),
+      child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
     );
   }
 }

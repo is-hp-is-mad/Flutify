@@ -99,14 +99,10 @@ class _WaveformPainter extends CustomPainter {
       final factor = active ? 0.3 + 0.7 * (0.5 + 0.5 * math.sin(phase * (1 + i * 0.15))) : 0.25;
       final h = size.height * factor;
       final x = i * (barWidth + gap);
-      canvas.drawRRect(
-        RRect.fromLTRBR(x, size.height - h, x + barWidth, size.height, radius),
-        paint,
-      );
+      canvas.drawRRect(RRect.fromLTRBR(x, size.height - h, x + barWidth, size.height, radius), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_WaveformPainter old) =>
-      old.color != color || old.active != active || old.barCount != barCount;
+  bool shouldRepaint(_WaveformPainter old) => old.color != color || old.active != active || old.barCount != barCount;
 }

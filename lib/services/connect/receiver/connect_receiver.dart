@@ -13,12 +13,7 @@ import 'track_playback_state.dart';
 /// 播放端要驱动的本机播放器（由 [PlaybackReceiverHost] 接到 PlaybackProvider）。
 abstract class ReceiverHost {
   /// 播放 [order]（状态下标，按播放顺序，第一个为当前）对应的曲目，从 [positionMs] 起，[paused] 时停在该处。
-  Future<void> load(
-    TpStateMachine machine,
-    List<int> order, {
-    required int positionMs,
-    required bool paused,
-  });
+  Future<void> load(TpStateMachine machine, List<int> order, {required int positionMs, required bool paused});
 
   /// 当前曲目不变时只同步暂停 / 进度；[positionMs] 为 null（只改了循环 / 随机等）时不动进度。
   Future<void> sync({required int? positionMs, required bool paused});
@@ -123,8 +118,7 @@ class ConnectReceiver {
   }
 
   /// [uri] 是否属于当前状态机：本机改播状态机外的曲目后，服务端的上下文就不再适用。
-  bool hasTrack(String uri) =>
-      _machine?.tracks.any((t) => t.uri == uri) ?? false;
+  bool hasTrack(String uri) => _machine?.tracks.any((t) => t.uri == uri) ?? false;
 
   void invalidateSession() => _api.invalidate();
 
@@ -175,8 +169,7 @@ class ConnectReceiver {
 
   Future<void> _register(String connectionId) {
     if (!_started) return Future.value();
-    if (_registrationId == connectionId && _registration != null)
-      return _registration!;
+    if (_registrationId == connectionId && _registration != null) return _registration!;
     _registerRetry?.cancel();
     _registrationId = connectionId;
     final epoch = ++_registrationEpoch;
@@ -184,18 +177,10 @@ class ConnectReceiver {
   }
 
   Future<void> _doRegister(String connectionId, int epoch) async {
-    bool current() =>
-        _started &&
-        epoch == _registrationEpoch &&
-        _dealer.connectionId == connectionId;
+    bool current() => _started && epoch == _registrationEpoch && _dealer.connectionId == connectionId;
     try {
       final name = deviceName();
-      await _api.register(
-        connectionId: connectionId,
-        name: name,
-        volume: 65535,
-        isCurrent: current,
-      );
+      await _api.register(connectionId: connectionId, name: name, volume: 65535, isCurrent: current);
       if (!current()) return;
       _registered = true;
       _registerAttempts = 0;
@@ -230,8 +215,7 @@ class ConnectReceiver {
         // 否则这条命令是针对过期状态发的（例如服务端发命令时本机刚汇报了别的变化），
         // 拒绝并经 state_conflict 让服务端给出正确的命令，而不是照着过期命令执行。
         // 不带该字段的命令（旧格式）照旧执行，只有明确对不上才拒绝。
-        if (payload.containsKey('prev_state_ref') &&
-            !_isCurrentStateRef(payload['prev_state_ref'])) {
+        if (payload.containsKey('prev_state_ref') && !_isCurrentStateRef(payload['prev_state_ref'])) {
           debugPrint(
             '[Receiver] replace_state 基于过期状态 '
             '${payload['prev_state_ref']}，本机为 $_currentStateRef，拒绝',
@@ -285,10 +269,7 @@ class ConnectReceiver {
     if (machine is! Map || ref is! Map) return null;
     final states = machine['states'];
     final index = ref['state_index'];
-    if (states is! List ||
-        index is! int ||
-        index < 0 ||
-        index >= states.length) {
+    if (states is! List || index is! int || index < 0 || index >= states.length) {
       return null;
     }
     final state = states[index];
@@ -359,11 +340,7 @@ class ConnectReceiver {
     // 广告进度不能成为后续歌曲的起播位置。
     final seekTo = skippedAd ? 0 : cmd.seekTo;
     final position = seekTo ?? 0;
-    _listening.anchor(
-      seekTo ?? host.positionMs,
-      _clock.elapsedMilliseconds,
-      reset: prev != _currentTrackUri,
-    );
+    _listening.anchor(seekTo ?? host.positionMs, _clock.elapsedMilliseconds, reset: prev != _currentTrackUri);
     host.applyOptions(cmd.machine.options);
     try {
       if (prev != null && prev == _currentTrackUri) {
@@ -371,19 +348,11 @@ class ConnectReceiver {
         await host.sync(positionMs: seekTo, paused: _paused);
       } else {
         _report('before_track_load', positionMs: position);
-        await host.load(
-          cmd.machine,
-          cmd.machine.playableChain(_stateIndex),
-          positionMs: position,
-          paused: _paused,
-        );
+        await host.load(cmd.machine, cmd.machine.playableChain(_stateIndex), positionMs: position, paused: _paused);
       }
       if (revision != _revision) return;
       _listening.anchor(seekTo ?? host.positionMs, _clock.elapsedMilliseconds);
-      _report(
-        _paused ? 'pause' : 'started_playing',
-        positionMs: seekTo ?? host.positionMs,
-      );
+      _report(_paused ? 'pause' : 'started_playing', positionMs: seekTo ?? host.positionMs);
     } catch (e) {
       debugPrint('[Receiver] 执行 replace_state 失败：$e');
     }
@@ -407,14 +376,8 @@ class ConnectReceiver {
     if (m == null || cur == null) return;
     if (_currentTrackUri == trackUri) return;
     int? target;
-    for (final (ref, backwards) in [
-      (cur.advance, false),
-      (cur.skipNext, false),
-      (cur.skipPrev, true),
-    ]) {
-      final index = ref == null
-          ? null
-          : m.playableState(ref.stateIndex, backwards: backwards);
+    for (final (ref, backwards) in [(cur.advance, false), (cur.skipNext, false), (cur.skipPrev, true)]) {
+      final index = ref == null ? null : m.playableState(ref.stateIndex, backwards: backwards);
       final s = index == null ? null : m.state(index);
       if (s != null && m.trackOf(s)?.uri == trackUri) {
         target = index;
@@ -433,54 +396,28 @@ class ConnectReceiver {
     _report('started_playing', positionMs: 0, durationMs: durationMs);
   }
 
-  void onLocalPausedChanged(
-    bool paused, {
-    required int positionMs,
-    required int durationMs,
-  }) {
+  void onLocalPausedChanged(bool paused, {required int positionMs, required int durationMs}) {
     if (!isActive || paused == _paused) return;
     _paused = paused;
     _listening.anchor(positionMs, _clock.elapsedMilliseconds);
-    _report(
-      paused ? 'pause' : 'resume',
-      positionMs: positionMs,
-      durationMs: durationMs,
-    );
+    _report(paused ? 'pause' : 'resume', positionMs: positionMs, durationMs: durationMs);
   }
 
   void onLocalSeek(int fromMs, int toMs, {required int durationMs}) {
     if (!isActive) return;
     _listening.anchor(toMs, _clock.elapsedMilliseconds);
-    _report(
-      'seek',
-      positionMs: toMs,
-      durationMs: durationMs,
-      previousPositionMs: fromMs,
-    );
+    _report('seek', positionMs: toMs, durationMs: durationMs, previousPositionMs: fromMs);
   }
 
   void onLocalProgress(int positionMs, {required int durationMs}) {
-    if (!isActive ||
-        !_listening.sample(
-          positionMs,
-          _clock.elapsedMilliseconds,
-          playing: !_paused && host.isAudible,
-        ))
+    if (!isActive || !_listening.sample(positionMs, _clock.elapsedMilliseconds, playing: !_paused && host.isAudible))
       return;
-    _report(
-      'played_threshold_reached',
-      positionMs: positionMs,
-      durationMs: durationMs,
-    );
+    _report('played_threshold_reached', positionMs: positionMs, durationMs: durationMs);
   }
 
   void onLocalVolume(double volume) {
     if (!isActive) return;
-    unawaited(
-      _api
-          .putVolume((volume * 65535).round())
-          .catchError((Object e) => debugPrint('[Receiver] $e')),
-    );
+    unawaited(_api.putVolume((volume * 65535).round()).catchError((Object e) => debugPrint('[Receiver] $e')));
   }
 
   void _clear() {
@@ -491,13 +428,7 @@ class ConnectReceiver {
     _listening.anchor(0, _clock.elapsedMilliseconds, reset: true);
   }
 
-  void _report(
-    String debugSource, {
-    int positionMs = 0,
-    int? durationMs,
-    int? previousPositionMs,
-    bool clear = false,
-  }) {
+  void _report(String debugSource, {int positionMs = 0, int? durationMs, int? previousPositionMs, bool clear = false}) {
     if (!_registered) return;
     final revision = _revision;
     // 串行发送：每条都要引用上一条响应换回来的新状态机，并发会引用已失效的 state_id
@@ -505,8 +436,7 @@ class ConnectReceiver {
       if (revision != _revision || !_registered) return;
       final m = _machine;
       final s = m?.state(_stateIndex);
-      final duration =
-          durationMs ?? (s == null ? 0 : m!.trackOf(s)?.durationMs ?? 0);
+      final duration = durationMs ?? (s == null ? 0 : m!.trackOf(s)?.durationMs ?? 0);
       try {
         final res = await _api.putState(
           debugSource: debugSource,
@@ -516,9 +446,7 @@ class ConnectReceiver {
           positionMs: positionMs,
           durationMs: duration,
           previousPositionMs: previousPositionMs,
-          audio: clear || debugSource == 'before_track_load'
-              ? const AudioPlaybackInfo()
-              : host.audioPlaybackInfo,
+          audio: clear || debugSource == 'before_track_load' ? const AudioPlaybackInfo() : host.audioPlaybackInfo,
         );
         debugPrint(
           '[Receiver] 汇报 $debugSource（${s?.stateId}, paused=$_paused, ${positionMs}ms）'
@@ -540,8 +468,7 @@ class ConnectReceiver {
     if (next == null) return;
     final ref = TpStateRef.fromJson(res['updated_state_ref']);
     final curId = _machine?.state(_stateIndex)?.stateId;
-    final index =
-        ref?.stateIndex ?? next.states.indexWhere((s) => s.stateId == curId);
+    final index = ref?.stateIndex ?? next.states.indexWhere((s) => s.stateId == curId);
     final state = next.state(index);
     if (state == null || next.trackOf(state)?.uri != _currentTrackUri) {
       debugPrint(

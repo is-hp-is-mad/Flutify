@@ -15,24 +15,15 @@ class ProxyAuthFields extends StatefulWidget {
   final String password;
   final void Function(String username, String password) onApply;
 
-  const ProxyAuthFields({
-    super.key,
-    required this.username,
-    required this.password,
-    required this.onApply,
-  });
+  const ProxyAuthFields({super.key, required this.username, required this.password, required this.onApply});
 
   @override
   State<ProxyAuthFields> createState() => _ProxyAuthFieldsState();
 }
 
 class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
-  late final TextEditingController _username = TextEditingController(
-    text: widget.username,
-  );
-  late final TextEditingController _password = TextEditingController(
-    text: widget.password,
-  );
+  late final TextEditingController _username = TextEditingController(text: widget.username);
+  late final TextEditingController _password = TextEditingController(text: widget.password);
   final FocusNode _usernameFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
 
@@ -74,8 +65,7 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
     super.dispose();
   }
 
-  bool _changed(String username, String password) =>
-      username != widget.username || password != widget.password;
+  bool _changed(String username, String password) => username != widget.username || password != widget.password;
 
   /// 焦点离开这一组输入框时提交（在两个框之间切换不算离开）。
   void _onFocusChange() {
@@ -90,8 +80,7 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
     final username = _username.text.trim();
     if (username != _username.text) _username.text = username;
     // 密码不 trim：空格密码本身合法（HTTPS 经自建隧道认证，任意字符都能带上）
-    if (_changed(username, _password.text))
-      widget.onApply(username, _password.text);
+    if (_changed(username, _password.text)) widget.onApply(username, _password.text);
   }
 
   @override
@@ -105,16 +94,11 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
       filled: true,
       fillColor: theme.colorScheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide.none,
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
     );
 
     // 冒号是 Basic 认证里用户名与密码的分隔符，用户名带冒号代理必然认证失败，提前提示
-    final invalidUsername = !NetworkProxy.isValidUsername(
-      _username.text.trim(),
-    );
+    final invalidUsername = !NetworkProxy.isValidUsername(_username.text.trim());
     final incomplete = _username.text.trim().isEmpty != _password.text.isEmpty;
 
     return Column(
@@ -156,9 +140,7 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               l10n.settingsProxyUsernameInvalid,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
             ),
           ),
         if (incomplete)
@@ -167,9 +149,7 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               l10n.settingsProxyAuthIncomplete,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
             ),
           ),
       ],

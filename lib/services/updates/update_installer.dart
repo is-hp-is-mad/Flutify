@@ -14,6 +14,7 @@ import 'windows_update_runner.dart';
 abstract class UpdateInstaller {
   Future<UpdateTarget> target();
   Future<Directory> downloadDirectory();
+
   /// Returns false when Android has opened the unknown-source settings page.
   Future<bool> install(File package, String checksum);
 }
@@ -61,13 +62,15 @@ class PlatformUpdateInstaller implements UpdateInstaller {
     final script = File(p.join(operation.path, 'update.ps1'));
     await script.writeAsString(await rootBundle.loadString('assets/updates/windows_update.ps1'));
     final plan = File(p.join(operation.path, 'plan.json'));
-    await plan.writeAsString(jsonEncode({
-      'target': p.dirname(Platform.resolvedExecutable),
-      'package': package.absolute.path,
-      'checksum': checksum,
-      'processId': pid,
-      'installer': (await target()).platform == UpdatePlatform.windowsInstaller,
-    }));
+    await plan.writeAsString(
+      jsonEncode({
+        'target': p.dirname(Platform.resolvedExecutable),
+        'package': package.absolute.path,
+        'checksum': checksum,
+        'processId': pid,
+        'installer': (await target()).platform == UpdatePlatform.windowsInstaller,
+      }),
+    );
     await launchWindowsUpdateHelper(script: script, plan: plan);
     await closeWindows();
     return true;

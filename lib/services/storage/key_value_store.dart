@@ -26,8 +26,7 @@ class SharedPreferencesStore implements KeyValueStore {
   String? getString(String key) => _inner.getString(key);
 
   @override
-  Future<bool> setString(String key, String value) =>
-      _inner.setString(key, value);
+  Future<bool> setString(String key, String value) => _inner.setString(key, value);
 
   @override
   bool? getBool(String key) => _inner.getBool(key);
@@ -45,15 +44,13 @@ class SharedPreferencesStore implements KeyValueStore {
   double? getDouble(String key) => _inner.getDouble(key);
 
   @override
-  Future<bool> setDouble(String key, double value) =>
-      _inner.setDouble(key, value);
+  Future<bool> setDouble(String key, double value) => _inner.setDouble(key, value);
 
   @override
   List<String>? getStringList(String key) => _inner.getStringList(key);
 
   @override
-  Future<bool> setStringList(String key, List<String> value) =>
-      _inner.setStringList(key, value);
+  Future<bool> setStringList(String key, List<String> value) => _inner.setStringList(key, value);
 
   @override
   bool containsKey(String key) => _inner.containsKey(key);

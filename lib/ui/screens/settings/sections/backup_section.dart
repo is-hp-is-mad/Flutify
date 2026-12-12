@@ -30,8 +30,7 @@ class BackupSection extends StatefulWidget {
   const BackupSection({super.key, this.loginExternalAccount});
 
   /// 可选注入外部账号登录回调（测试用；默认打开独立 WebView 登录页 [BackupAccountLoginScreen]）。
-  final Future<BackupLoginResult?> Function(BuildContext context)?
-      loginExternalAccount;
+  final Future<BackupLoginResult?> Function(BuildContext context)? loginExternalAccount;
 
   @override
   State<BackupSection> createState() => _BackupSectionState();
@@ -47,15 +46,10 @@ class _BackupSectionState extends State<BackupSection> {
     return l10n.backupIntervalMinutes(minutes);
   }
 
-  Future<void> _addAccount(
-    BuildContext context,
-    PlaylistBackupService service,
-  ) async {
+  Future<void> _addAccount(BuildContext context, PlaylistBackupService service) async {
     final login = widget.loginExternalAccount ?? BackupAccountLoginScreen.open;
     final result = await login(context);
-    if (result == null ||
-        (result.spDc.isEmpty && result.accessToken.isEmpty) ||
-        !context.mounted) {
+    if (result == null || (result.spDc.isEmpty && result.accessToken.isEmpty) || !context.mounted) {
       return;
     }
     try {
@@ -96,10 +90,7 @@ class _BackupSectionState extends State<BackupSection> {
     }
   }
 
-  Future<void> _syncToCurrentAccount(
-    BuildContext context,
-    PlaylistBackupService service,
-  ) async {
+  Future<void> _syncToCurrentAccount(BuildContext context, PlaylistBackupService service) async {
     final result = await service.syncToCurrentAccount();
     if (!context.mounted) return;
     AppToast.show(
@@ -142,10 +133,7 @@ class _BackupSectionState extends State<BackupSection> {
     );
   }
 
-  Future<void> _backupNow(
-    BuildContext context,
-    PlaylistBackupService service,
-  ) async {
+  Future<void> _backupNow(BuildContext context, PlaylistBackupService service) async {
     await service.backupAllAccounts();
     if (!context.mounted) return;
     final failure = service.lastFailure;
@@ -154,20 +142,12 @@ class _BackupSectionState extends State<BackupSection> {
         context,
         failure.accountTitle == null
             ? context.l10n.backupFailed(failure.detail)
-            : context.l10n.backupAccountFailed(
-                failure.accountTitle!,
-                failure.detail,
-              ),
+            : context.l10n.backupAccountFailed(failure.accountTitle!, failure.detail),
         icon: Icons.warning_amber_rounded,
         tone: ToastTone.warning,
       );
     } else {
-      AppToast.show(
-        context,
-        context.l10n.backupSavedAll,
-        icon: Icons.save_alt_rounded,
-        tone: ToastTone.success,
-      );
+      AppToast.show(context, context.l10n.backupSavedAll, icon: Icons.save_alt_rounded, tone: ToastTone.success);
     }
   }
 
@@ -178,11 +158,8 @@ class _BackupSectionState extends State<BackupSection> {
   ) async {
     await showAppDialog<void>(
       context: context,
-      builder: (dialogContext) => _TrackImportDialog(
-        playlist: playlist,
-        backupService: service,
-        library: context.read<LibraryProvider>(),
-      ),
+      builder: (dialogContext) =>
+          _TrackImportDialog(playlist: playlist, backupService: service, library: context.read<LibraryProvider>()),
     );
   }
 
@@ -196,11 +173,7 @@ class _BackupSectionState extends State<BackupSection> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    void updatePrefs({
-      bool? backupEnabled,
-      bool? autoCurrent,
-      int? intervalMinutes,
-    }) {
+    void updatePrefs({bool? backupEnabled, bool? autoCurrent, int? intervalMinutes}) {
       final next = prefs.copyWith(
         backupEnabled: backupEnabled,
         backupAutoCurrentAccount: autoCurrent,
@@ -216,8 +189,7 @@ class _BackupSectionState extends State<BackupSection> {
 
     // 当前登录账号自己的备份不显示；切换到别的账号后它作为「以前登录的账号」出现
     final accounts = backupService?.visibleAccounts ?? const <BackupAccount>[];
-    final playlists =
-        backupService?.allBackedUpPlaylists ?? const <SpotifyPlaylist>[];
+    final playlists = backupService?.allBackedUpPlaylists ?? const <SpotifyPlaylist>[];
     final backingUp = backupService?.isBackingUp ?? false;
     final importing = backupService?.isImporting ?? false;
 
@@ -229,15 +201,13 @@ class _BackupSectionState extends State<BackupSection> {
     }
     final validIds = playlists.map((p) => p.id).toSet();
     final selectedCount = _selectedPlaylistIds.intersection(validIds).length;
-    final allSelected =
-        validIds.isNotEmpty && selectedCount == validIds.length;
+    final allSelected = validIds.isNotEmpty && selectedCount == validIds.length;
 
     return SettingsSection(
       title: l10n.backupTitle,
       footer: l10n.backupFooter,
       children: [
-        if (context.watch<LibraryProvider>().unsyncedPlaylists case final unsynced
-            when unsynced.isNotEmpty)
+        if (context.watch<LibraryProvider>().unsyncedPlaylists case final unsynced when unsynced.isNotEmpty)
           SettingsTile(
             title: l10n.backupUnsyncedTitle,
             subtitle: l10n.backupUnsyncedSubtitle(unsynced.length),
@@ -264,79 +234,56 @@ class _BackupSectionState extends State<BackupSection> {
                 // 柔光玻璃：设置页同款澎湃 OS 下拉（右侧「当前值 ⇕」，竖长单选列表）
                 ? SettingsMenuField<int>(
                     semanticLabel: l10n.backupInterval,
-                    value: AppPreferences.backupIntervalOptions.contains(
-                      prefs.backupIntervalMinutes,
-                    )
+                    value: AppPreferences.backupIntervalOptions.contains(prefs.backupIntervalMinutes)
                         ? prefs.backupIntervalMinutes
                         : AppPreferences.defaultBackupIntervalMinutes,
                     options: [
                       for (final minutes in AppPreferences.backupIntervalOptions)
-                        SettingsMenuOption(
-                          value: minutes,
-                          label: _intervalLabel(l10n, minutes),
-                        ),
+                        SettingsMenuOption(value: minutes, label: _intervalLabel(l10n, minutes)),
                     ],
                     onChanged: (value) => updatePrefs(intervalMinutes: value),
                   )
                 : DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: AppPreferences.backupIntervalOptions.contains(
-                  prefs.backupIntervalMinutes,
-                )
-                    ? prefs.backupIntervalMinutes
-                    : AppPreferences.defaultBackupIntervalMinutes,
-                items: [
-                  for (final minutes in AppPreferences.backupIntervalOptions)
-                    DropdownMenuItem<int>(
-                      value: minutes,
-                      child: Text(_intervalLabel(l10n, minutes)),
+                    child: DropdownButton<int>(
+                      value: AppPreferences.backupIntervalOptions.contains(prefs.backupIntervalMinutes)
+                          ? prefs.backupIntervalMinutes
+                          : AppPreferences.defaultBackupIntervalMinutes,
+                      items: [
+                        for (final minutes in AppPreferences.backupIntervalOptions)
+                          DropdownMenuItem<int>(value: minutes, child: Text(_intervalLabel(l10n, minutes))),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) updatePrefs(intervalMinutes: value);
+                      },
                     ),
-                ],
-                onChanged: (value) {
-                  if (value != null) updatePrefs(intervalMinutes: value);
-                },
-              ),
-            ),
+                  ),
           ),
           if (backupService != null) ...[
             SettingsTile(
               title: l10n.backupAddAccount,
               subtitle: l10n.backupAddAccountSubtitle,
               trailing: backingUp
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: FlutifySpinner(size: 20),
-                    )
+                  ? const SizedBox(width: 20, height: 20, child: FlutifySpinner(size: 20))
                   : const Icon(Icons.person_add_alt_1_rounded),
-              onTap: backingUp
-                  ? null
-                  : () => _addAccount(context, backupService),
+              onTap: backingUp ? null : () => _addAccount(context, backupService),
             ),
             SettingsTile(
               title: l10n.backupSyncToAccount,
               subtitle: l10n.backupSyncToAccountSubtitle,
               trailing: const Icon(Icons.sync_rounded),
-              onTap: accounts.isEmpty || backingUp
-                  ? null
-                  : () => _syncToCurrentAccount(context, backupService),
+              onTap: accounts.isEmpty || backingUp ? null : () => _syncToCurrentAccount(context, backupService),
             ),
             SettingsTile(
               title: l10n.backupNow,
               subtitle: l10n.backupNowSubtitle,
               trailing: const Icon(Icons.backup_rounded),
-              onTap: backingUp
-                  ? null
-                  : () => _backupNow(context, backupService),
+              onTap: backingUp ? null : () => _backupNow(context, backupService),
             ),
             for (final account in accounts)
               _BackupAccountTile(
                 account: account,
-                onToggleSync: (v) =>
-                    backupService.setAccountSyncEnabled(account.uniqueId, v),
-                onRemove: account.isCurrentAccount
-                    ? null
-                    : () => backupService.removeAccount(account.uniqueId),
+                onToggleSync: (v) => backupService.setAccountSyncEnabled(account.uniqueId, v),
+                onRemove: account.isCurrentAccount ? null : () => backupService.removeAccount(account.uniqueId),
               ),
             if (playlists.isNotEmpty)
               Padding(
@@ -363,10 +310,7 @@ class _BackupSectionState extends State<BackupSection> {
                           },
                         ),
                         Text(
-                          l10n.backupSelectedHeader(
-                            selectedCount,
-                            playlists.length,
-                          ),
+                          l10n.backupSelectedHeader(selectedCount, playlists.length),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -378,15 +322,8 @@ class _BackupSectionState extends State<BackupSection> {
                       style: M3EButtonStyle.tonal,
                       onPressed: selectedCount == 0 || backingUp || importing
                           ? null
-                          : () => _importSelectedPlaylists(
-                              context,
-                              backupService,
-                              playlists,
-                            ),
-                      icon: const Icon(
-                        Icons.playlist_add_check_rounded,
-                        size: 18,
-                      ),
+                          : () => _importSelectedPlaylists(context, backupService, playlists),
+                      icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
                       label: Text(l10n.backupImportSelected(selectedCount)),
                     ),
                   ],
@@ -407,11 +344,7 @@ class _BackupSectionState extends State<BackupSection> {
                 },
                 onPickTracks: playlist.tracks.isEmpty
                     ? null
-                    : () => _openTrackPickerDialog(
-                        context,
-                        backupService,
-                        playlist,
-                      ),
+                    : () => _openTrackPickerDialog(context, backupService, playlist),
               ),
           ],
         ],
@@ -425,11 +358,7 @@ class _BackupAccountTile extends StatelessWidget {
   final ValueChanged<bool> onToggleSync;
   final VoidCallback? onRemove;
 
-  const _BackupAccountTile({
-    required this.account,
-    required this.onToggleSync,
-    this.onRemove,
-  });
+  const _BackupAccountTile({required this.account, required this.onToggleSync, this.onRemove});
 
   @override
   Widget build(BuildContext context) {
@@ -450,17 +379,11 @@ class _BackupAccountTile extends StatelessWidget {
         children: [
           Tooltip(
             message: l10n.backupIncludeInSync,
-            child: AppSwitch(
-              value: account.syncToLocal,
-              onChanged: onToggleSync,
-            ),
+            child: AppSwitch(value: account.syncToLocal, onChanged: onToggleSync),
           ),
           if (onRemove != null)
             IconButton(
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: colorScheme.error,
-              ),
+              icon: Icon(Icons.delete_outline_rounded, color: colorScheme.error),
               tooltip: l10n.backupRemoveAccount,
               onPressed: onRemove,
             ),
@@ -494,11 +417,8 @@ class _BackedUpPlaylistTile extends StatelessWidget {
     final l10n = context.l10n;
     final isLiked = playlist.id.startsWith(BackupAccount.backupLikedPrefix);
     final backupService = context.read<PlaylistBackupService?>();
-    final isExternalBackupLiked = isLiked &&
-        (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
-    final count = playlist.tracks.isNotEmpty
-        ? playlist.tracks.length
-        : playlist.totalTracks;
+    final isExternalBackupLiked = isLiked && (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
+    final count = playlist.tracks.isNotEmpty ? playlist.tracks.length : playlist.totalTracks;
 
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
@@ -514,15 +434,8 @@ class _BackedUpPlaylistTile extends StatelessWidget {
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(
-                  borderRadius: context.tokens.radius(8),
-                  gradient: kLikedSongsGradient,
-                ),
-                child: const Icon(
-                  Icons.favorite_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
+                decoration: BoxDecoration(borderRadius: context.tokens.radius(8), gradient: kLikedSongsGradient),
+                child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 22),
               )
             else
               CoverImage(
@@ -540,18 +453,14 @@ class _BackedUpPlaylistTile extends StatelessWidget {
                     playlist.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     l10n.subtitleJoin(playlist.ownerName, l10n.songCount(count)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -559,15 +468,10 @@ class _BackedUpPlaylistTile extends StatelessWidget {
             if (onPickTracks != null)
               IconButton(
                 icon: const Icon(Icons.checklist_rounded, size: 22),
-                tooltip: isExternalBackupLiked
-                    ? l10n.backupPickTracksImport
-                    : l10n.backupPickTracks,
+                tooltip: isExternalBackupLiked ? l10n.backupPickTracksImport : l10n.backupPickTracks,
                 onPressed: onPickTracks,
               ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            Icon(Icons.chevron_right_rounded, color: colorScheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -581,11 +485,7 @@ class _TrackImportDialog extends StatefulWidget {
   final PlaylistBackupService backupService;
   final LibraryProvider library;
 
-  const _TrackImportDialog({
-    required this.playlist,
-    required this.backupService,
-    required this.library,
-  });
+  const _TrackImportDialog({required this.playlist, required this.backupService, required this.library});
 
   @override
   State<_TrackImportDialog> createState() => _TrackImportDialogState();
@@ -607,10 +507,8 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
     final l10n = context.l10n;
     final tracks = widget.playlist.tracks;
     final allIds = tracks.map((t) => t.id).where((id) => id.isNotEmpty).toSet();
-    final allSelected =
-        allIds.isNotEmpty && _selectedIds.length == allIds.length;
-    final isExternalBackupLiked = widget.backupService
-        .isExternalBackupLikedPlaylist(widget.playlist.id);
+    final allSelected = allIds.isNotEmpty && _selectedIds.length == allIds.length;
+    final isExternalBackupLiked = widget.backupService.isExternalBackupLikedPlaylist(widget.playlist.id);
     final selected = _selectedTracks;
 
     return FlutifyDialog(
@@ -621,79 +519,63 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
       content: Material(
         type: MaterialType.transparency,
         child: SizedBox(
-        width: 520,
-        height: 420,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                AppButton.icon(
-                  style: M3EButtonStyle.text,
-                  onPressed: () {
-                    setState(() {
-                      if (allSelected) {
-                        _selectedIds.clear();
-                      } else {
-                        _selectedIds.addAll(allIds);
-                      }
-                    });
-                  },
-                  icon: Icon(
-                    allSelected
-                        ? Icons.check_box_rounded
-                        : Icons.check_box_outline_blank_rounded,
-                    size: 20,
+          width: 520,
+          height: 420,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AppButton.icon(
+                    style: M3EButtonStyle.text,
+                    onPressed: () {
+                      setState(() {
+                        if (allSelected) {
+                          _selectedIds.clear();
+                        } else {
+                          _selectedIds.addAll(allIds);
+                        }
+                      });
+                    },
+                    icon: Icon(allSelected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 20),
+                    label: Text(allSelected ? l10n.backupDeselectAll : l10n.menuSelectAll),
                   ),
-                  label: Text(allSelected ? l10n.backupDeselectAll : l10n.menuSelectAll),
-                ),
-                const Spacer(),
-                Text(l10n.backupSelectedCount(selected.length, tracks.length)),
-              ],
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView.builder(
-                itemCount: tracks.length,
-                itemBuilder: (context, index) {
-                  final track = tracks[index];
-                  final checked = _selectedIds.contains(track.id);
-                  void toggle(bool? v) {
-                    setState(() {
-                      if (v == true) {
-                        _selectedIds.add(track.id);
-                      } else {
-                        _selectedIds.remove(track.id);
-                      }
-                    });
-                  }
-
-                  return ListTile(
-                    leading: AppCheckbox(value: checked, onChanged: toggle),
-                    onTap: () => toggle(!checked),
-                    title: Text(
-                      track.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      track.artistNames,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                },
+                  const Spacer(),
+                  Text(l10n.backupSelectedCount(selected.length, tracks.length)),
+                ],
               ),
-            ),
-          ],
-        ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: tracks.length,
+                  itemBuilder: (context, index) {
+                    final track = tracks[index];
+                    final checked = _selectedIds.contains(track.id);
+                    void toggle(bool? v) {
+                      setState(() {
+                        if (v == true) {
+                          _selectedIds.add(track.id);
+                        } else {
+                          _selectedIds.remove(track.id);
+                        }
+                      });
+                    }
+
+                    return ListTile(
+                      leading: AppCheckbox(value: checked, onChanged: toggle),
+                      onTap: () => toggle(!checked),
+                      title: Text(track.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(track.artistNames, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
-        AppButton.text(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
-        ),
+        AppButton.text(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.commonCancel)),
         if (isExternalBackupLiked)
           AppButton.icon(
             style: M3EButtonStyle.outlined,
@@ -710,10 +592,7 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
                     Navigator.of(context).pop();
                     AppToast.show(
                       context,
-                      l10n.backupImportedAsPlaylist(
-                        l10n.songCount(selected.length),
-                        widget.playlist.name,
-                      ),
+                      l10n.backupImportedAsPlaylist(l10n.songCount(selected.length), widget.playlist.name),
                       icon: Icons.playlist_add_check_rounded,
                       tone: ToastTone.success,
                     );
@@ -726,8 +605,7 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
           onPressed: selected.isEmpty
               ? null
               : () async {
-                  final added = await widget.backupService
-                      .importSelectedTracksToLiked(selected);
+                  final added = await widget.backupService.importSelectedTracksToLiked(selected);
                   if (!context.mounted) return;
                   Navigator.of(context).pop();
                   AppToast.show(
@@ -741,9 +619,7 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
                 },
           icon: const Icon(Icons.favorite_rounded, size: 18),
           label: Text(
-            isExternalBackupLiked
-                ? l10n.backupMergeLiked(selected.length)
-                : l10n.backupSaveSelected(selected.length),
+            isExternalBackupLiked ? l10n.backupMergeLiked(selected.length) : l10n.backupSaveSelected(selected.length),
           ),
         ),
       ],

@@ -61,19 +61,12 @@ class HyperBlendSurface extends StatelessWidget {
   static const double _barBlur = 20; // internal-pured-thin-glass
 
   /// 材质用到的全部模糊半径（启动预热用）。
-  static const List<double> blurRadii = [
-    _barBlur,
-    _menuBlur,
-    _dialogBlur,
-    ...HyperAppBarBackground.bandRadii,
-  ];
+  static const List<double> blurRadii = [_barBlur, _menuBlur, _dialogBlur, ...HyperAppBarBackground.bandRadii];
 
-  static bool _dark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+  static bool _dark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
-  static BlendMaterial _popup(BuildContext context) => _dark(context)
-      ? BlendMaterial.popupMenuDark
-      : BlendMaterial.popupMenuLight;
+  static BlendMaterial _popup(BuildContext context) =>
+      _dark(context) ? BlendMaterial.popupMenuDark : BlendMaterial.popupMenuLight;
 
   /// LM 半径换算成高斯 sigma（libhwui generateLMGaussianBlur：半径 × 0.25 × 0.45）。
   static double blurSigma(double radius) => radius * 0.25 * 0.45;
@@ -81,51 +74,34 @@ class HyperBlendSurface extends StatelessWidget {
   /// 弹出菜单材质：`Pured_Thin_Glass` + maskBlur 60。
   static BlendMaterial menu(BuildContext context) {
     final base = _popup(context);
-    return BlendMaterial(
-      sigma: _menuBlur,
-      layers: base.layers,
-      fallback: base.fallback,
-    );
+    return BlendMaterial(sigma: _menuBlur, layers: base.layers, fallback: base.fallback);
   }
 
-  static BloomStroke menuBloom(BuildContext context) => _dark(context)
-      ? BloomTokens.strokeSmallDark
-      : BloomTokens.strokeSmallLight;
+  static BloomStroke menuBloom(BuildContext context) =>
+      _dark(context) ? BloomTokens.strokeSmallDark : BloomTokens.strokeSmallLight;
 
   /// 弹窗材质：`Pured_Thin` / `Pured_Regular` + maskBlur 100。
-  static BlendMaterial dialog(BuildContext context) => BlendMaterial(
-    sigma: _dialogBlur,
-    layers: _popup(context).layers,
-    fallback: Hy.card(_dark(context)),
-  );
+  static BlendMaterial dialog(BuildContext context) =>
+      BlendMaterial(sigma: _dialogBlur, layers: _popup(context).layers, fallback: Hy.card(_dark(context)));
 
-  static BloomStroke dialogBloom(BuildContext context) => _dark(context)
-      ? BloomTokens.strokeSmallLight
-      : BloomTokens.strokeBigLight;
+  static BloomStroke dialogBloom(BuildContext context) =>
+      _dark(context) ? BloomTokens.strokeSmallLight : BloomTokens.strokeBigLight;
 
   /// 浮动控件材质（thin glass：名字叫玻璃，实际是混色模糊），场景外的玻璃表面用它。
   static BlendMaterial bar(BuildContext context) => Hy.thinGlass(_dark(context));
 
-  static BloomStroke barBloom(BuildContext context) => _dark(context)
-      ? BloomTokens.strokeMiddleDark
-      : BloomTokens.strokeMiddleLight;
+  static BloomStroke barBloom(BuildContext context) =>
+      _dark(context) ? BloomTokens.strokeMiddleDark : BloomTokens.strokeMiddleLight;
 
   /// 是否只画材质自带的纯色退化（省电模式、关闭背景模糊）。
   static bool solidOnly(BuildContext context) =>
-      context.tokens.powerSaving ||
-      PerfFlags.noBackdrop ||
-      DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
+      context.tokens.powerSaving || PerfFlags.noBackdrop || DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
 
   /// 只画 [layers] 的混合色（不做背景模糊，不画描边），按 [opacity] 缩放每层的透明度。
   ///
   /// 背景本身已经大模糊过时，看起来和完整表面几乎一样，却不需要离屏层：
   /// 安卓播放页控制卡片一边移动缩放一边淡入淡出时用它代替完整表面。
-  static void paintLayers(
-    Canvas canvas,
-    Rect rect,
-    List<BlendLayer> layers, {
-    double opacity = 1,
-  }) {
+  static void paintLayers(Canvas canvas, Rect rect, List<BlendLayer> layers, {double opacity = 1}) {
     for (final l in layers) {
       canvas.drawRect(
         rect,
@@ -145,12 +121,7 @@ class HyperBlendSurface extends StatelessWidget {
     if (solidOnly(context)) return solid;
     final radius = borderRadius.topLeft.x;
     final layered = CustomPaint(
-      painter: _BlendLayersPainter(
-        material.layers,
-        bloom,
-        radius,
-        MediaQuery.devicePixelRatioOf(context),
-      ),
+      painter: _BlendLayersPainter(material.layers, bloom, radius, MediaQuery.devicePixelRatioOf(context)),
       child: child,
     );
     final sigma = blurSigma(material.sigma);
@@ -163,9 +134,7 @@ class HyperBlendSurface extends StatelessWidget {
           return ClipRRect(
             borderRadius: borderRadius,
             child: ColoredBox(
-              color: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHigh.withValues(alpha: 0.86),
+              color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.86),
               child: layered,
             ),
           );
@@ -173,11 +142,7 @@ class HyperBlendSurface extends StatelessWidget {
         return ClipRRect(
           borderRadius: borderRadius,
           child: BackdropFilter.grouped(
-            filter: ImageFilter.blur(
-              sigmaX: sigma,
-              sigmaY: sigma,
-              tileMode: TileMode.mirror,
-            ),
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror),
             child: layered,
           ),
         );
@@ -198,12 +163,7 @@ class HyperAppBarBackground extends StatelessWidget {
   final bool showBottomLine;
   final bool isDesktop;
 
-  const HyperAppBarBackground({
-    super.key,
-    this.tintColor,
-    this.showBottomLine = true,
-    this.isDesktop = false,
-  });
+  const HyperAppBarBackground({super.key, this.tintColor, this.showBottomLine = true, this.isDesktop = false});
 
   /// 移动端：从上到下每一条的 LM 半径，平滑羽化归零。
   static const List<double> bandRadii = [60, 52, 44, 36, 28, 20, 12, 4];
@@ -226,9 +186,7 @@ class HyperAppBarBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final window = Theme.of(context).colorScheme.surface;
     final effectiveColor = tintColor ?? window;
-    final alphas = isDesktop
-        ? _desktopTintAlpha
-        : (tintColor != null ? _translucentTintAlpha : _tintAlpha);
+    final alphas = isDesktop ? _desktopTintAlpha : (tintColor != null ? _translucentTintAlpha : _tintAlpha);
     final stops = isDesktop ? _desktopTintStops : _tintStops;
     final activeBandRadii = isDesktop ? desktopBandRadii : bandRadii;
     final solid = ColoredBox(color: effectiveColor);
@@ -270,9 +228,7 @@ class HyperAppBarBackground extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    for (final a in alphas) effectiveColor.withValues(alpha: a),
-                  ],
+                  colors: [for (final a in alphas) effectiveColor.withValues(alpha: a)],
                   stops: stops,
                 ),
               ),
@@ -283,9 +239,7 @@ class HyperAppBarBackground extends StatelessWidget {
                 right: 0,
                 bottom: 0,
                 height: 0.6,
-                child: ColoredBox(
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
+                child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
               ),
           ],
         );
@@ -306,12 +260,7 @@ class HyperCircleIcon extends StatelessWidget {
   static const double size = 40;
 
   /// AppBar 的图标槽：未发生滚动时不画实体底盘，采用 HyperOS 原生纤细图标避免遮挡正文。
-  static Widget inIconSlot(IconData icon) => Center(
-    child: Icon(
-      icon,
-      size: 19,
-    ),
-  );
+  static Widget inIconSlot(IconData icon) => Center(child: Icon(icon, size: 19));
 
   @override
   Widget build(BuildContext context) {
@@ -325,17 +274,12 @@ class HyperCircleIcon extends StatelessWidget {
         child: Center(
           child: icon == null
               ? HyperBackChevron(size: 22, color: Theme.of(context).colorScheme.onSurface)
-              : Icon(
-                  icon,
-                  size: 22,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+              : Icon(icon, size: 22, color: Theme.of(context).colorScheme.onSurface),
         ),
       ),
     );
   }
 }
-
 
 /// HyperOS 规范的返回按钮：未发生滚动时只有一个细线「<」，一旦向下滑动列表触发顶栏模糊，
 /// 背后平滑淡入并弹性缩放浮现出一个细节性的柔光玻璃圆形突出底座（HyperBlendSurface）。
@@ -344,12 +288,7 @@ class HyperBackButton extends StatelessWidget {
   final bool floating;
   final Color? color;
 
-  const HyperBackButton({
-    super.key,
-    this.onPressed,
-    this.floating = false,
-    this.color,
-  });
+  const HyperBackButton({super.key, this.onPressed, this.floating = false, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -384,9 +323,7 @@ class HyperBackButton extends StatelessWidget {
                 child!,
               ],
             ),
-            child: Center(
-              child: HyperBackChevron(color: fg, size: 22),
-            ),
+            child: Center(child: HyperBackChevron(color: fg, size: 22)),
           ),
         ),
       ),
@@ -430,10 +367,7 @@ class _BlendLayersPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BlendLayersPainter old) =>
-      old.layers != layers ||
-      old.bloom != bloom ||
-      old.radius != radius ||
-      old.dpr != dpr;
+      old.layers != layers || old.bloom != bloom || old.radius != radius || old.dpr != dpr;
 }
 
 /// 柔光玻璃首帧预热：选了柔光玻璃后，在界面最底层（被所有内容盖住的左上角一小块）
@@ -485,9 +419,7 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
       HyperGlassRenderer.shared().then(
         (_) async {
           if (!mounted) return;
-          debugPrint(
-            '[hyper_glass] shader 加载完成：${_clock.elapsedMilliseconds} ms',
-          );
+          debugPrint('[hyper_glass] shader 加载完成：${_clock.elapsedMilliseconds} ms');
           await ViewShadow.load();
           await _warmBlurs();
           if (!mounted) return;
@@ -508,11 +440,7 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
   Future<void> _warmBlurs() async {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final rec = ui.PictureRecorder();
-    ui.Canvas(rec).drawCircle(
-      const Offset(128, 128),
-      90,
-      Paint()..color = const Color(0xff3070c0),
-    );
+    ui.Canvas(rec).drawCircle(const Offset(128, 128), 90, Paint()..color = const Color(0xff3070c0));
     final src = rec.endRecording().toImageSync(256, 256);
     for (final radius in HyperBlendSurface.blurRadii.toSet()) {
       final sigma = HyperBlendSurface.blurSigma(radius);
@@ -521,12 +449,7 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
       final c = ui.Canvas(r);
       c.saveLayer(
         null,
-        Paint()
-          ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: sigma * dpr,
-            sigmaY: sigma * dpr,
-            tileMode: TileMode.mirror,
-          ),
+        Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma * dpr, sigmaY: sigma * dpr, tileMode: TileMode.mirror),
       );
       c.drawImage(src, Offset.zero, Paint());
       c.restore();
@@ -594,18 +517,8 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
                 background: const ColoredBox(color: Color(0xff3070c0)),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: HyperGlass(
-                        borderRadius: 1,
-                        bloom: HyperBlendSurface.barBloom(context),
-                      ),
-                    ),
-                    Expanded(
-                      child: HyperBlendBlur(
-                        material: HyperBlendSurface.menu(context),
-                        borderRadius: 1,
-                      ),
-                    ),
+                    Expanded(child: HyperGlass(borderRadius: 1, bloom: HyperBlendSurface.barBloom(context))),
+                    Expanded(child: HyperBlendBlur(material: HyperBlendSurface.menu(context), borderRadius: 1)),
                     // 场景外的表面：混合层和 Bloom 画在 BackdropFilter 里，是另一批 GPU 程序
                     Expanded(
                       child: HyperBlendSurface(

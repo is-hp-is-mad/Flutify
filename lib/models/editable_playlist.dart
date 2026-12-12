@@ -8,12 +8,7 @@ class EditablePlaylist {
   /// 查询时给出的那首歌是否已经在这张歌单里。
   final bool containsTrack;
 
-  const EditablePlaylist({
-    required this.uri,
-    required this.name,
-    this.coverUrl = '',
-    this.containsTrack = false,
-  });
+  const EditablePlaylist({required this.uri, required this.name, this.coverUrl = '', this.containsTrack = false});
 
   String get id => uri.split(':').last;
 }

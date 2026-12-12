@@ -78,9 +78,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     // 官方「Explore 某艺人」入口（以热门第一首为种子）；推迟到首帧后，避免 build 期通知。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        context.read<SpotifyProvider?>()?.loadArtistSeedShelf(widget.artist.id),
-      );
+      unawaited(context.read<SpotifyProvider?>()?.loadArtistSeedShelf(widget.artist.id));
     });
   }
 
@@ -109,9 +107,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
 
   /// 先显示 Spotify 原图；只有可用视频下载完成后才叠加视频并启用对应配色。
   void _requestApple(bool enabled, bool wide) {
-    final key = enabled && _artist.name.isNotEmpty
-        ? '${_artist.name}|$wide|${AppLocale.spotifyLanguage}'
-        : null;
+    final key = enabled && _artist.name.isNotEmpty ? '${_artist.name}|$wide|${AppLocale.spotifyLanguage}' : null;
     if (key == _appleKey) return;
     _appleKey = key;
     _apple = null;
@@ -119,15 +115,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     if (key == null) return;
     final service = context.read<SpotifyApiService>().appleMusicArtist;
     unawaited(() async {
-      final media = await service.find(
-        _artist.name,
-        language: AppLocale.spotifyLanguage,
-        wide: wide,
-      );
-      if (!mounted ||
-          key != _appleKey ||
-          media == null ||
-          media.videoUrl?.isNotEmpty != true) {
+      final media = await service.find(_artist.name, language: AppLocale.spotifyLanguage, wide: wide);
+      if (!mounted || key != _appleKey || media == null || media.videoUrl?.isNotEmpty != true) {
         return;
       }
       final video = await service.video(media);
@@ -145,24 +134,13 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final artist = _artist;
-    final isFollowing = context.select<LibraryProvider, bool>(
-      (l) => l.isFollowing(artist.id),
-    );
-    final appleEnabled = context.select<PreferencesProvider?, bool>(
-      (p) => p?.prefs.appleMusicArtistMedia ?? true,
-    );
-    final increaseContrast = context.select<AppearanceProvider?, bool>(
-      (p) => p?.settings.increaseContrast ?? false,
-    );
+    final isFollowing = context.select<LibraryProvider, bool>((l) => l.isFollowing(artist.id));
+    final appleEnabled = context.select<PreferencesProvider?, bool>((p) => p?.prefs.appleMusicArtistMedia ?? true);
+    final increaseContrast = context.select<AppearanceProvider?, bool>((p) => p?.settings.increaseContrast ?? false);
     final width = MediaQuery.sizeOf(context).width;
     _requestApple(appleEnabled, width >= 600);
-    final seedShelf = context.select<SpotifyProvider?, WatchFeedShelf?>(
-      (p) => p?.seedShelfFor(widget.artist.id),
-    );
-    final playbackContext = PlaybackContext.artist(
-      artist.name,
-      uri: artist.contextUri,
-    );
+    final seedShelf = context.select<SpotifyProvider?, WatchFeedShelf?>((p) => p?.seedShelfFor(widget.artist.id));
+    final playbackContext = PlaybackContext.artist(artist.name, uri: artist.contextUri);
     final baseTheme = Theme.of(context);
 
     return FutureBuilder<ArtistOverview>(
@@ -170,9 +148,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       builder: (context, overviewSnap) {
         final overview = overviewSnap.data ?? const ArtistOverview();
         final apple = _apple;
-        final heroUrl = overview.headerImageUrl.isNotEmpty
-            ? overview.headerImageUrl
-            : artist.avatarUrl;
+        final heroUrl = overview.headerImageUrl.isNotEmpty ? overview.headerImageUrl : artist.avatarUrl;
         final appleBgColor = ArtistArtworkScheme.parseHexColor(apple?.bgColor);
 
         return _ArtistArtworkThemeBuilder(
@@ -191,12 +167,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                     future: _topTracksFuture,
                     builder: (context, snapshot) {
                       final topTracks = snapshot.data ?? const <SpotifyTrack>[];
-                      final loading =
-                          snapshot.connectionState != ConnectionState.done;
+                      final loading = snapshot.connectionState != ConnectionState.done;
                       return CustomScrollView(
-                        physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
+                        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                         slivers: [
                           ArtistHero(
                             name: artist.name,
@@ -206,9 +179,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                             tracks: topTracks,
                             playbackContext: playbackContext,
                             following: isFollowing,
-                            onToggleFollow: () => context
-                                .read<LibraryProvider>()
-                                .toggleFollowArtist(artist),
+                            onToggleFollow: () => context.read<LibraryProvider>().toggleFollowArtist(artist),
                             onOpenInfo: (infoContext) => ArtistInfoSheet.show(
                               infoContext,
                               artist: artist,
@@ -217,13 +188,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               scheme: scheme,
                             ),
                             shareTarget: ShareTarget.artist(artist),
-                            onGoToRadio: () =>
-                                ArtistRadio.open(context, artist),
+                            onGoToRadio: () => ArtistRadio.open(context, artist),
                           ),
-                          if (overview.latestRelease != null ||
-                              topTracks.isNotEmpty ||
-                              loading ||
-                              snapshot.hasError)
+                          if (overview.latestRelease != null || topTracks.isNotEmpty || loading || snapshot.hasError)
                             SliverToBoxAdapter(
                               child: _TopSection(
                                 artist: artist,
@@ -243,22 +210,14 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               child: _SectionHeader(
                                 title: l10n.artistPopular,
                                 linkKey: const Key('artist-songs-link'),
-                                onOpen: () => AppRoutes.openArtistSongs(
-                                  context,
-                                  artist,
-                                  initialTracks: topTracks,
-                                ),
+                                onOpen: () => AppRoutes.openArtistSongs(context, artist, initialTracks: topTracks),
                                 trailing: WatchFeedEntityButton(
-                                  feedUri:
-                                      'spotify:watch-feed:artist:${artist.id}',
+                                  feedUri: 'spotify:watch-feed:artist:${artist.id}',
                                   name: artist.name,
                                 ),
                               ),
                             ),
-                          if (!loading &&
-                              !snapshot.hasError &&
-                              topTracks.isEmpty &&
-                              overview.latestRelease == null)
+                          if (!loading && !snapshot.hasError && topTracks.isEmpty && overview.latestRelease == null)
                             _emptyTopTracks(context),
                           // 官方发现流入口（「Explore 某艺人」：本人歌曲 / 相似艺人 / 相似歌曲），无内容时不占位。
                           if (seedShelf != null)
@@ -286,8 +245,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               child: _AlbumShelf(
                                 title: l10n.artistSingles,
                                 albums: overview.singles,
-                                onOpen: () =>
-                                    AppRoutes.openArtistAlbums(context, artist),
+                                onOpen: () => AppRoutes.openArtistAlbums(context, artist),
                               ),
                             ),
                           // 与网页版艺人页同序：作品之后是「演出者：某艺人」，
@@ -309,11 +267,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               ),
                             ),
                           if (overview.relatedArtists.isNotEmpty)
-                            SliverToBoxAdapter(
-                              child: _RelatedArtists(
-                                artists: overview.relatedArtists,
-                              ),
-                            ),
+                            SliverToBoxAdapter(child: _RelatedArtists(artists: overview.relatedArtists)),
                           if (overview.biography.isNotEmpty)
                             SliverToBoxAdapter(
                               child: _AboutSection(
@@ -353,8 +307,7 @@ class _ArtistArtworkThemeBuilder extends StatefulWidget {
   final String imageUrl;
   final Color? appleBgColor;
   final bool increaseContrast;
-  final Widget Function(BuildContext context, ArtistArtworkScheme scheme)
-  builder;
+  final Widget Function(BuildContext context, ArtistArtworkScheme scheme) builder;
 
   const _ArtistArtworkThemeBuilder({
     required this.imageUrl,
@@ -364,12 +317,10 @@ class _ArtistArtworkThemeBuilder extends StatefulWidget {
   });
 
   @override
-  State<_ArtistArtworkThemeBuilder> createState() =>
-      _ArtistArtworkThemeBuilderState();
+  State<_ArtistArtworkThemeBuilder> createState() => _ArtistArtworkThemeBuilderState();
 }
 
-class _ArtistArtworkThemeBuilderState
-    extends State<_ArtistArtworkThemeBuilder> {
+class _ArtistArtworkThemeBuilderState extends State<_ArtistArtworkThemeBuilder> {
   Color? _extracted;
 
   @override
@@ -381,8 +332,7 @@ class _ArtistArtworkThemeBuilderState
   @override
   void didUpdateWidget(_ArtistArtworkThemeBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.imageUrl != widget.imageUrl ||
-        oldWidget.appleBgColor != widget.appleBgColor) {
+    if (oldWidget.imageUrl != widget.imageUrl || oldWidget.appleBgColor != widget.appleBgColor) {
       _resolve();
     }
   }
@@ -408,10 +358,7 @@ class _ArtistArtworkThemeBuilderState
     if (widget.increaseContrast) {
       return widget.builder(context, ArtistArtworkScheme.highContrast);
     }
-    final targetSource =
-        widget.appleBgColor ??
-        _extracted ??
-        ArtistArtworkScheme.defaultSourceColor;
+    final targetSource = widget.appleBgColor ?? _extracted ?? ArtistArtworkScheme.defaultSourceColor;
     if (context.reduceMotion) {
       return widget.builder(context, ArtistArtworkScheme.from(targetSource));
     }
@@ -440,12 +387,7 @@ class _SectionHeader extends StatelessWidget {
   /// 标题行右侧的附加入口（如发现流缩略图按钮）。
   final Widget? trailing;
 
-  const _SectionHeader({
-    required this.title,
-    this.linkKey,
-    this.onOpen,
-    this.trailing,
-  });
+  const _SectionHeader({required this.title, this.linkKey, this.onOpen, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -454,10 +396,7 @@ class _SectionHeader extends StatelessWidget {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-        fontSize: 20,
-      ),
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 20),
     );
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 8, 4),
@@ -476,11 +415,7 @@ class _SectionHeader extends StatelessWidget {
                   children: [
                     Flexible(child: Semantics(header: true, child: text)),
                     const SizedBox(width: 2),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 26,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    Icon(Icons.chevron_right_rounded, size: 26, color: scheme.onSurfaceVariant),
                   ],
                 ),
               ),
@@ -491,10 +426,7 @@ class _SectionHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(child: header),
-        Padding(
-          padding: const EdgeInsets.only(right: 10, bottom: 4),
-          child: trailing,
-        ),
+        Padding(padding: const EdgeInsets.only(right: 10, bottom: 4), child: trailing),
       ],
     );
   }
@@ -533,12 +465,8 @@ class _TopSection extends StatelessWidget {
     final header = _SectionHeader(
       title: l10n.artistPopular,
       linkKey: const Key('artist-songs-link'),
-      onOpen: () =>
-          AppRoutes.openArtistSongs(context, artist, initialTracks: topTracks),
-      trailing: WatchFeedEntityButton(
-        feedUri: 'spotify:watch-feed:artist:${artist.id}',
-        name: artist.name,
-      ),
+      onOpen: () => AppRoutes.openArtistSongs(context, artist, initialTracks: topTracks),
+      trailing: WatchFeedEntityButton(feedUri: 'spotify:watch-feed:artist:${artist.id}', name: artist.name),
     );
     final Widget songs;
     if (loading) {
@@ -555,11 +483,7 @@ class _TopSection extends StatelessWidget {
         onAction: onRetry,
       );
     } else if (topTracks.isEmpty) {
-      songs = EmptyState(
-        icon: Icons.music_note_rounded,
-        title: l10n.artistNoPopular,
-        compact: true,
-      );
+      songs = EmptyState(icon: Icons.music_note_rounded, title: l10n.artistNoPopular, compact: true);
     } else {
       songs = _TopSongsGrid(
         tracks: topTracks.take(maxTracks).toList(),
@@ -581,20 +505,13 @@ class _TopSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _SectionHeader(title: l10n.artistLatestRelease),
-                      _LatestRelease(
-                        album: latest!,
-                        scheme: scheme,
-                        large: true,
-                      ),
+                      _LatestRelease(album: latest!, scheme: scheme, large: true),
                     ],
                   ),
                 ),
                 Expanded(
                   flex: 6,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [header, songs],
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, songs]),
                 ),
               ],
             ),
@@ -606,11 +523,7 @@ class _TopSection extends StatelessWidget {
             if (latest != null)
               Semantics(
                 label: l10n.artistLatestRelease,
-                child: _LatestRelease(
-                  album: latest!,
-                  scheme: scheme,
-                  large: false,
-                ),
+                child: _LatestRelease(album: latest!, scheme: scheme, large: false),
               ),
             header,
             songs,
@@ -628,27 +541,17 @@ class _LatestRelease extends StatelessWidget {
   final ArtistArtworkScheme scheme;
   final bool large;
 
-  const _LatestRelease({
-    required this.album,
-    required this.scheme,
-    required this.large,
-  });
+  const _LatestRelease({required this.album, required this.scheme, required this.large});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isSaved = context.select<LibraryProvider, bool>(
-      (l) => l.isAlbumSaved(album.id),
-    );
+    final isSaved = context.select<LibraryProvider, bool>((l) => l.isAlbumSaved(album.id));
     final cover = large ? 116.0 : 96.0;
-    final date = album.releaseDate.isEmpty
-        ? ''
-        : Formatters.formatReleaseDate(l10n, album.releaseDate);
-    final detail = album.totalTracks > 0
-        ? l10n.songCount(album.totalTracks)
-        : l10n.albumType(album);
+    final date = album.releaseDate.isEmpty ? '' : Formatters.formatReleaseDate(l10n, album.releaseDate);
+    final detail = album.totalTracks > 0 ? l10n.songCount(album.totalTracks) : l10n.albumType(album);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, large ? 4 : 10, 16, 4),
@@ -672,18 +575,10 @@ class _LatestRelease extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(48),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
+                        BoxShadow(color: Colors.black.withAlpha(48), blurRadius: 12, offset: const Offset(0, 4)),
                       ],
                     ),
-                    child: CoverImage(
-                      url: album.coverUrl,
-                      size: cover,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    child: CoverImage(url: album.coverUrl, size: cover, borderRadius: BorderRadius.circular(10)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -695,9 +590,7 @@ class _LatestRelease extends StatelessWidget {
                           Text(
                             date,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.86,
-                              ),
+                              color: colorScheme.onSurface.withValues(alpha: 0.86),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -716,9 +609,7 @@ class _LatestRelease extends StatelessWidget {
                           detail,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -731,16 +622,10 @@ class _LatestRelease extends StatelessWidget {
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: () => context
-                            .read<LibraryProvider>()
-                            .toggleAlbumSaved(album),
+                        onTap: () => context.read<LibraryProvider>().toggleAlbumSaved(album),
                         child: SizedBox.square(
                           dimension: 32,
-                          child: Icon(
-                            isSaved ? Icons.check_rounded : Icons.add_rounded,
-                            size: 20,
-                            color: Colors.white,
-                          ),
+                          child: Icon(isSaved ? Icons.check_rounded : Icons.add_rounded, size: 20, color: Colors.white),
                         ),
                       ),
                     ),
@@ -762,11 +647,7 @@ class _TopSongsGrid extends StatefulWidget {
   final PlaybackContext playbackContext;
   final int rows;
 
-  const _TopSongsGrid({
-    required this.tracks,
-    required this.playbackContext,
-    required this.rows,
-  });
+  const _TopSongsGrid({required this.tracks, required this.playbackContext, required this.rows});
 
   @override
   State<_TopSongsGrid> createState() => _TopSongsGridState();
@@ -799,10 +680,7 @@ class _TopSongsGridState extends State<_TopSongsGrid> {
     String? albumSubtitle(SpotifyTrack track) {
       final album = track.album;
       if (album == null || album.name.isEmpty) return null;
-      return [
-        album.name,
-        if (album.releaseYear.isNotEmpty) album.releaseYear,
-      ].join(' · ');
+      return [album.name, if (album.releaseYear.isNotEmpty) album.releaseYear].join(' · ');
     }
 
     Widget column(int c) => Column(
@@ -835,8 +713,7 @@ class _TopSongsGridState extends State<_TopSongsGrid> {
               controller: _controllerFor(fraction),
               padEnds: false,
               itemCount: columns,
-              itemBuilder: (context, c) =>
-                  Align(alignment: Alignment.topCenter, child: column(c)),
+              itemBuilder: (context, c) => Align(alignment: Alignment.topCenter, child: column(c)),
             ),
           ),
         );
@@ -886,14 +763,10 @@ class _SizeReporter extends SingleChildRenderObjectWidget {
   const _SizeReporter({required this.onSize, required super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onSize);
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeReporter(onSize);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSizeReporter renderObject,
-  ) => renderObject.onSize = onSize;
+  void updateRenderObject(BuildContext context, _RenderSizeReporter renderObject) => renderObject.onSize = onSize;
 }
 
 class _RenderSizeReporter extends RenderProxyBox {
@@ -972,11 +845,7 @@ class _AlbumsSection extends StatelessWidget {
                       actionLabel: l10n.commonRetry,
                       onAction: onRetry,
                     )
-                  : EmptyState(
-                      icon: Icons.album_outlined,
-                      title: l10n.artistNoAlbums,
-                      compact: true,
-                    ),
+                  : EmptyState(icon: Icons.album_outlined, title: l10n.artistNoAlbums, compact: true),
             ],
           );
         }
@@ -998,12 +867,7 @@ class _AlbumShelf extends StatelessWidget {
   final VoidCallback onOpen;
   final Key? linkKey;
 
-  const _AlbumShelf({
-    required this.title,
-    required this.albums,
-    required this.onOpen,
-    this.linkKey,
-  });
+  const _AlbumShelf({required this.title, required this.albums, required this.onOpen, this.linkKey});
 
   @override
   Widget build(BuildContext context) {
@@ -1037,11 +901,7 @@ class _PlaylistShelf extends StatelessWidget {
   final String title;
   final List<SpotifyPlaylist> playlists;
 
-  const _PlaylistShelf({
-    super.key,
-    required this.title,
-    required this.playlists,
-  });
+  const _PlaylistShelf({super.key, required this.title, required this.playlists});
 
   @override
   Widget build(BuildContext context) {
@@ -1060,9 +920,7 @@ class _PlaylistShelf extends StatelessWidget {
               return ExpressiveCard(
                 width: 156,
                 title: playlist.name,
-                subtitle: playlist.description.isNotEmpty
-                    ? playlist.description
-                    : playlist.ownerName,
+                subtitle: playlist.description.isNotEmpty ? playlist.description : playlist.ownerName,
                 imageUrl: playlist.coverUrl,
                 onTap: () => AppRoutes.openPlaylist(context, playlist),
               );
@@ -1113,12 +971,7 @@ class _AboutSection extends StatelessWidget {
   final String imageUrl;
   final ArtistArtworkScheme scheme;
 
-  const _AboutSection({
-    required this.artist,
-    required this.overview,
-    required this.imageUrl,
-    required this.scheme,
-  });
+  const _AboutSection({required this.artist, required this.overview, required this.imageUrl, required this.scheme});
 
   @override
   Widget build(BuildContext context) {
@@ -1146,10 +999,7 @@ class _AboutSection extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CoverImage(
-                        url: imageUrl,
-                        placeholderIcon: Icons.person_rounded,
-                      ),
+                      CoverImage(url: imageUrl, placeholderIcon: Icons.person_rounded),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -1168,8 +1018,7 @@ class _AboutSection extends StatelessWidget {
                           overview.biography,
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: Colors.white, height: 1.4),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, height: 1.4),
                         ),
                       ),
                     ],

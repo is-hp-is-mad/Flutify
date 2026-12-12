@@ -30,8 +30,7 @@ class DesktopWindow {
   /// 是否运行在「macOS 原生窗口按钮」模式：原生交通灯浮在左上角，红色关闭按钮只隐藏
   /// 窗口（音乐继续播放），真正退出走 Cmd+Q。窗口 chrome / 快捷键 / 原生菜单统一按它分支；
   /// 依赖 [enabled]，Widget 测试（init 未跑）恒为 false。
-  static bool get macNativeWindow =>
-      debugMacNativeWindowOverride ?? (_enabled && !kIsWeb && Platform.isMacOS);
+  static bool get macNativeWindow => debugMacNativeWindowOverride ?? (_enabled && !kIsWeb && Platform.isMacOS);
 
   /// 测试用：在任意平台模拟 / 关闭「macOS 原生窗口按钮」模式（⌘ 快捷键、原生菜单栏等分支）。
   @visibleForTesting
@@ -61,16 +60,12 @@ class DesktopWindow {
 
   /// 在 runApp 之前调用。开启「记住窗口大小和位置」时，在窗口显示前就放到上次的位置（不闪一下再跳）。
   static Future<void> init(PreferencesStore storage) async {
-    if (kIsWeb ||
-        !(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+    if (kIsWeb || !(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
       return;
     }
     await windowManager.ensureInitialized();
-    bool remember() =>
-        AppPreferences.decode(storage.preferencesJson).rememberWindow;
-    final saved = remember()
-        ? await WindowBoundsMemory.restorable(storage, minimumSize: minimumSize)
-        : null;
+    bool remember() => AppPreferences.decode(storage.preferencesJson).rememberWindow;
+    final saved = remember() ? await WindowBoundsMemory.restorable(storage, minimumSize: minimumSize) : null;
     final options = WindowOptions(
       size: saved?.rect.size ?? const Size(1360, 860),
       minimumSize: minimumSize,
@@ -124,8 +119,7 @@ class DesktopWindow {
 
   /// 隐藏窗口（macOS 红色关闭按钮）前的收尾：只保存窗口位置，
   /// 不跑 [addBeforeCloseHook] 的重钩子（注销 Connect、保存播放会话等留给真正退出）。
-  static Future<void> _runBeforeHide() =>
-      _boundsMemory?.saveNow() ?? Future.value();
+  static Future<void> _runBeforeHide() => _boundsMemory?.saveNow() ?? Future.value();
 
   /// Windows：关闭按钮只隐藏窗口到托盘（托盘图标在时才为 true，见 `DesktopTray`）。
   static bool closeToTray = false;
@@ -161,17 +155,14 @@ class DesktopWindow {
 
   /// 关窗前要完成的收尾（如保存播放进度）。每个钩子最多等 [timeout]，超时也照常关闭；
   /// 所有钩子并行执行。
-  static void addBeforeCloseHook(
-    Future<void> Function() hook, {
-    Duration timeout = _closeTimeout,
-  }) => _beforeClose.add((hook, timeout));
+  static void addBeforeCloseHook(Future<void> Function() hook, {Duration timeout = _closeTimeout}) =>
+      _beforeClose.add((hook, timeout));
 
   static const Duration _closeTimeout = Duration(milliseconds: 800);
 
   static Future<void> _runBeforeClose() async {
     await Future.wait([
-      for (final (hook, timeout) in _beforeClose)
-        Future.sync(hook).timeout(timeout).catchError((Object _) {}),
+      for (final (hook, timeout) in _beforeClose) Future.sync(hook).timeout(timeout).catchError((Object _) {}),
     ]);
   }
 
@@ -244,9 +235,7 @@ class DesktopWindow {
   /// 关闭沉浸式歌词前调用：先让玻璃退化为无模糊并等其落地，再返回，
   /// 这样路由淡出动画（Opacity 图层里套 BackdropFilter）与随后的退出全屏都不会撞上它。
   /// [hold] 之后自动恢复，期间若发生全屏切换，会等它也结束才恢复。
-  static Future<void> dropGlassForExit({
-    Duration hold = const Duration(milliseconds: 900),
-  }) async {
+  static Future<void> dropGlassForExit({Duration hold = const Duration(milliseconds: 900)}) async {
     if (!_enabled) return;
     _holdGlass();
     Future<void>.delayed(hold, _releaseGlass);
@@ -263,8 +252,7 @@ class DesktopWindow {
     if (!Platform.isWindows) return;
     // 等原生还原落定：进入全屏前若是最大化，插件会异步再发一次 SC_MAXIMIZE
     await Future<void>.delayed(const Duration(milliseconds: 80));
-    if (await windowManager.isFullScreen() ||
-        await windowManager.isMaximized()) {
+    if (await windowManager.isFullScreen() || await windowManager.isMaximized()) {
       return;
     }
     final size = await windowManager.getSize();
@@ -312,8 +300,7 @@ class _CloseGuard with WindowListener {
     }
     await DesktopWindow.setFullScreen(false);
     final deadline = DateTime.now().add(const Duration(seconds: 2));
-    while (await windowManager.isFullScreen() &&
-        DateTime.now().isBefore(deadline)) {
+    while (await windowManager.isFullScreen() && DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     // isFullScreen 翻转时退出动画还在收尾，紧接着 orderOut 偶发留下空白空间

@@ -9,10 +9,7 @@ abstract interface class BackupLibraryPort implements Listenable {
   static const String likedSongsId = 'liked_songs_collection';
 
   /// 合并两张重合的歌单（同 ID 或同名）：保留主歌单的 ID 与封面元数据，曲目按 ID / URI 去重合并。
-  static SpotifyPlaylist mergePlaylists(
-    SpotifyPlaylist base,
-    SpotifyPlaylist incoming,
-  ) {
+  static SpotifyPlaylist mergePlaylists(SpotifyPlaylist base, SpotifyPlaylist incoming) {
     final seen = <String>{};
     final mergedTracks = <SpotifyTrack>[];
     for (final t in [...base.tracks, ...incoming.tracks]) {
@@ -21,16 +18,10 @@ abstract interface class BackupLibraryPort implements Listenable {
         mergedTracks.add(t);
       }
     }
-    final maxTotal = [
-      mergedTracks.length,
-      base.totalTracks,
-      incoming.totalTracks,
-    ].reduce((a, b) => a > b ? a : b);
+    final maxTotal = [mergedTracks.length, base.totalTracks, incoming.totalTracks].reduce((a, b) => a > b ? a : b);
     return base.copyWith(
       name: base.name.isNotEmpty ? base.name : incoming.name,
-      description: base.description.isNotEmpty
-          ? base.description
-          : incoming.description,
+      description: base.description.isNotEmpty ? base.description : incoming.description,
       images: base.images.isNotEmpty ? base.images : incoming.images,
       tracks: mergedTracks,
       totalTracks: mergedTracks.isNotEmpty ? mergedTracks.length : maxTotal,

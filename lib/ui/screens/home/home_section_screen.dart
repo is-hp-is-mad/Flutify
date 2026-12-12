@@ -59,12 +59,8 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            backgroundColor: context.tokens.hyperMaterial
-                ? Colors.transparent
-                : null,
-            flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
-                : null,
+            backgroundColor: context.tokens.hyperMaterial ? Colors.transparent : null,
+            flexibleSpace: context.tokens.hyperMaterial ? const HyperAppBarBackground() : null,
             title: Text(
               context.l10n.homeSectionTitle(_section.title),
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),

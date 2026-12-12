@@ -186,9 +186,7 @@ class FlutifyApp extends StatelessWidget {
         if (!shouldResume) return;
         // 首帧之后再播：音频引擎、EME 页面与登录态都已就绪
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!auth.isLoggedIn ||
-              playback.currentTrack == null ||
-              playback.isPlaybackActive) {
+          if (!auth.isLoggedIn || playback.currentTrack == null || playback.isPlaybackActive) {
             return;
           }
           debugPrint('[playback] 更新前在播放：自动续播');
@@ -214,20 +212,15 @@ class FlutifyApp extends StatelessWidget {
         Provider<AudioEngine>.value(value: audioEngine),
         Provider<EmePlayer>.value(value: emePlayer),
         Provider<SpotifyApiService>.value(value: spotifyApiService),
-        if (webTokenService != null)
-          Provider<WebTokenService>.value(value: webTokenService!),
+        if (webTokenService != null) Provider<WebTokenService>.value(value: webTokenService!),
         Provider<NetworkProxy?>.value(value: networkProxy),
         ListenableProvider<CacheLocation?>.value(value: audioCacheLocation),
         Provider<SpotifyAuthService>(
           lazy: false,
           create: (_) {
-            final auth =
-                authService ?? SpotifyAuthService(storageService.auth);
+            final auth = authService ?? SpotifyAuthService(storageService.auth);
             spotifyApiService.attachAuth(auth);
-            DesktopWindow.addBeforeCloseHook(
-              auth.settle,
-              timeout: const Duration(seconds: 5),
-            );
+            DesktopWindow.addBeforeCloseHook(auth.settle, timeout: const Duration(seconds: 5));
             return auth;
           },
         ),
@@ -239,9 +232,7 @@ class FlutifyApp extends StatelessWidget {
               audioLoader: trackAudioLoader,
               sessionStore: playbackSessionStore,
               regionGate: playbackRegionGate,
-              defaultRepeatMode: AppPreferences.decode(
-                storageService.preferences.preferencesJson,
-              ).defaultRepeatMode,
+              defaultRepeatMode: AppPreferences.decode(storageService.preferences.preferencesJson).defaultRepeatMode,
             );
             playback.autoplaySource = (seed) async {
               final radio = await spotifyApiService.getSongRadio(seed);
@@ -250,9 +241,7 @@ class FlutifyApp extends StatelessWidget {
                 tracks: full.tracks,
                 context: PlaybackContext.radio(
                   seed.name,
-                  uri: full.uri.isNotEmpty
-                      ? full.uri
-                      : 'spotify:playlist:${radio.id}',
+                  uri: full.uri.isNotEmpty ? full.uri : 'spotify:playlist:${radio.id}',
                 ),
               );
             };
@@ -260,37 +249,23 @@ class FlutifyApp extends StatelessWidget {
             _wireResumeAfterUpdate(playback, ctx.read<SpotifyAuthService>());
             final controls = mediaControls;
             if (controls != null) {
-              mediaSync = MediaControlsSync(
-                playback,
-                controls,
-                widget: widgetBridge,
-              );
+              mediaSync = MediaControlsSync(playback, controls, widget: widgetBridge);
             }
             return playback;
           },
         ),
+        ChangeNotifierProvider(create: (ctx) => SleepTimerProvider(ctx.read<PlaybackProvider>())),
         ChangeNotifierProvider(
-          create: (ctx) => SleepTimerProvider(ctx.read<PlaybackProvider>()),
+          create: (_) => LibraryProvider(storageService.library, source: spotifyApiService.library),
         ),
-        ChangeNotifierProvider(
-          create: (_) => LibraryProvider(
-            storageService.library,
-            source: spotifyApiService.library,
-          ),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => AppearanceProvider(storageService.preferences),
-        ),
+        ChangeNotifierProvider(create: (_) => AppearanceProvider(storageService.preferences)),
         ChangeNotifierProvider(
           create: (_) {
             final preferences = PreferencesProvider(storageService.preferences);
             final bridge = widgetBridge;
             if (bridge != null) {
               unawaited(bridge.syncLanguage(preferences.prefs.language));
-              preferences.addListener(
-                () =>
-                    unawaited(bridge.syncLanguage(preferences.prefs.language)),
-              );
+              preferences.addListener(() => unawaited(bridge.syncLanguage(preferences.prefs.language)));
             }
             final proxy = networkProxy;
             if (proxy == null) return preferences;
@@ -327,8 +302,7 @@ class FlutifyApp extends StatelessWidget {
           create: (ctx) {
             final preferences = ctx.read<PreferencesProvider>();
             final playback = ctx.read<PlaybackProvider>();
-            amllLyrics?.mirrorUrlProvider = () =>
-                preferences.prefs.amllMirrorUrl;
+            amllLyrics?.mirrorUrlProvider = () => preferences.prefs.amllMirrorUrl;
             final smartCache = smartLyricsCache;
             final spotify = SpotifyProvider(
               spotifyApiService,
@@ -342,23 +316,18 @@ class FlutifyApp extends StatelessWidget {
                 fallback: lyricsFallback,
                 richLyricsEnabled: () => preferences.prefs.richLyricsEnabled,
                 fallbackEnabled: () => preferences.prefs.lyricsFallback,
-                preferRichLyrics: () =>
-                    preferences.prefs.richLyricsEnabled &&
-                    preferences.prefs.lyricsPreferRich,
+                preferRichLyrics: () => preferences.prefs.richLyricsEnabled && preferences.prefs.lyricsPreferRich,
                 translation: lyricsTranslation,
                 qqTranslation: qqLyricsTranslation,
                 translationEnabled: () => preferences.prefs.lyricsBilingual,
                 pronunciationEnabled: () =>
-                    preferences.prefs.richLyricsEnabled &&
-                    preferences.prefs.lyricsAutoPronunciation,
+                    preferences.prefs.richLyricsEnabled && preferences.prefs.lyricsAutoPronunciation,
                 sourceOrder: () => preferences.prefs.lyricsSourceOrder,
               ),
             );
             if (smartCache != null) {
               DesktopWindow.addBeforeCloseHook(smartCache.flush);
-              audioCacheLocation?.addListener(
-                () => unawaited(smartCache.initialize(forceReload: true)),
-              );
+              audioCacheLocation?.addListener(() => unawaited(smartCache.initialize(forceReload: true)));
               String? lastPlayedLocalId;
               void recordLocalPlayback() {
                 final track = playback.currentTrack;
@@ -385,19 +354,11 @@ class FlutifyApp extends StatelessWidget {
             preferences.addListener(() {
               final next = preferences.prefs;
               final richChanged = next.richLyricsEnabled != richEnabled;
-              final orderChanged = !listEquals(
-                next.lyricsSourceOrder,
-                sourceOrder,
-              );
+              final orderChanged = !listEquals(next.lyricsSourceOrder, sourceOrder);
               final bilingualTurnedOn = next.lyricsBilingual && !bilingual;
-              final preferRichChanged =
-                  next.richLyricsEnabled && next.lyricsPreferRich != preferRich;
-              final pronTurnedOn =
-                  next.richLyricsEnabled &&
-                  next.lyricsAutoPronunciation &&
-                  !autoPronunciation;
-              final mirrorChanged =
-                  next.richLyricsEnabled && next.amllMirrorUrl != amllMirror;
+              final preferRichChanged = next.richLyricsEnabled && next.lyricsPreferRich != preferRich;
+              final pronTurnedOn = next.richLyricsEnabled && next.lyricsAutoPronunciation && !autoPronunciation;
+              final mirrorChanged = next.richLyricsEnabled && next.amllMirrorUrl != amllMirror;
               final fallbackChanged = next.lyricsFallback != fallback;
               final ttlChanged = next.lyricsCacheTtlDays != cacheTtlDays;
               richEnabled = next.richLyricsEnabled;
@@ -432,11 +393,8 @@ class FlutifyApp extends StatelessWidget {
             return AudioOutputService(
               audioOutputBackend ?? MediaKitAudioOutputBackend(),
               initial: preferences.prefs.audioOutputDevice,
-              onSelected: (id) => preferences.update(
-                preferences.prefs.copyWith(audioOutputDevice: id),
-              ),
-              labelSink: (label) =>
-                  unawaited(EmePlayer.setOutputDeviceLabel(label)),
+              onSelected: (id) => preferences.update(preferences.prefs.copyWith(audioOutputDevice: id)),
+              labelSink: (label) => unawaited(EmePlayer.setOutputDeviceLabel(label)),
             );
           },
         ),
@@ -444,9 +402,7 @@ class FlutifyApp extends StatelessWidget {
         Provider<LyricMetadataControls?>.value(value: lyricBridge),
         Provider<WidgetBridge?>.value(value: widgetBridge),
         Provider<AudioCacheStore?>.value(
-          value: trackAudioLoader is AudioCacheStore
-              ? trackAudioLoader as AudioCacheStore
-              : null,
+          value: trackAudioLoader is AudioCacheStore ? trackAudioLoader as AudioCacheStore : null,
         ),
         ChangeNotifierProvider(
           lazy: false,
@@ -455,8 +411,7 @@ class FlutifyApp extends StatelessWidget {
             final connect = ConnectProvider(
               spotifyApiService.connect,
               available: () =>
-                  spotifyApiService.supportsConnect &&
-                  ctx.read<PreferencesProvider>().prefs.connectEnabled,
+                  spotifyApiService.supportsConnect && ctx.read<PreferencesProvider>().prefs.connectEnabled,
               resolveTrack: spotifyApiService.getTrackByUri,
               resolveContextName: spotifyApiService.getContextName,
             );
@@ -468,10 +423,7 @@ class FlutifyApp extends StatelessWidget {
               String? lastRemoteTrackId;
               connect.addListener(() {
                 final track = connect.displayTrack;
-                if (!connect.hasRemoteSession ||
-                    !connect.player.isAudible ||
-                    track == null ||
-                    track.id.isEmpty) {
+                if (!connect.hasRemoteSession || !connect.player.isAudible || track == null || track.id.isEmpty) {
                   if (!connect.hasRemoteSession || !connect.player.isAudible) {
                     lastRemoteTrackId = null;
                   }
@@ -515,16 +467,11 @@ class FlutifyApp extends StatelessWidget {
                 'shuffle=${playback.shuffle} repeat=${playback.repeatMode.name}',
               );
               if (!remote) {
-                final ticket = playback.prepareReceiverQueue(
-                  context,
-                  tracks,
-                  start,
-                );
+                final ticket = playback.prepareReceiverQueue(context, tracks, start);
                 // 等服务端推回新状态期间，不让自动交接把上一首重新交过去盖掉这次点歌
                 final releaseHandOver = receiverHost?.holdHandOver();
                 try {
-                  final repeat =
-                      ctx.read<PreferencesProvider>().prefs.defaultRepeatMode;
+                  final repeat = ctx.read<PreferencesProvider>().prefs.defaultRepeatMode;
                   await connect.playOnReceiver(
                     request,
                     repeatingContext: repeat != SpotifyRepeatMode.off,
@@ -551,8 +498,7 @@ class FlutifyApp extends StatelessWidget {
             if (enableConnectReceiver) {
               receiverHost = _startConnectReceiver(ctx, connect, playback);
             } else {
-              connect.receiverDeviceId =
-                  ctx.read<AuthSessionStore>().receiverDeviceId;
+              connect.receiverDeviceId = ctx.read<AuthSessionStore>().receiverDeviceId;
             }
             return connect;
           },
@@ -587,11 +533,7 @@ class FlutifyApp extends StatelessWidget {
   }
 }
 
-PlaybackReceiverHost? _startConnectReceiver(
-  BuildContext ctx,
-  ConnectProvider connect,
-  PlaybackProvider playback,
-) {
+PlaybackReceiverHost? _startConnectReceiver(BuildContext ctx, ConnectProvider connect, PlaybackProvider playback) {
   final tokens = ctx.read<WebTokenService?>();
   if (tokens == null) return null;
   final preferences = ctx.read<PreferencesProvider>();
@@ -600,9 +542,7 @@ PlaybackReceiverHost? _startConnectReceiver(
   String nameOf() {
     final name = preferences.prefs.connectDeviceName;
     if (name.isNotEmpty) return name;
-    return cachedLocalDeviceName.isNotEmpty
-        ? cachedLocalDeviceName
-        : ConnectReceiver.defaultDeviceName;
+    return cachedLocalDeviceName.isNotEmpty ? cachedLocalDeviceName : ConnectReceiver.defaultDeviceName;
   }
 
   final receiver = ConnectReceiver(
@@ -619,9 +559,7 @@ PlaybackReceiverHost? _startConnectReceiver(
     if (current == null || !connect.receiverOnline) return false;
     var context = playback.playbackContext;
     final clusterContext = connect.player.contextUri;
-    if (context.uri.isEmpty &&
-        clusterContext.isNotEmpty &&
-        receiver.hasTrack(current.uri)) {
+    if (context.uri.isEmpty && clusterContext.isNotEmpty && receiver.hasTrack(current.uri)) {
       context = connect.playerContext;
     }
     final request = ConnectPlayRequest.from(
@@ -631,9 +569,7 @@ PlaybackReceiverHost? _startConnectReceiver(
       username: ctx.read<SpotifyAuthService>().username,
     );
     if (request == null) return false;
-    debugPrint(
-      '[Receiver] 交接给 Connect：${current.name} @${positionMs}ms paused=$paused',
-    );
+    debugPrint('[Receiver] 交接给 Connect：${current.name} @${positionMs}ms paused=$paused');
     final repeat = playback.repeatMode;
     try {
       await connect.playOnReceiver(
@@ -656,16 +592,11 @@ PlaybackReceiverHost? _startConnectReceiver(
     if (!receiver.isActive || connect.cluster.activeDeviceId != deviceId) return;
     final current = playback.currentTrack;
     // 集群快照说的必须正是本机在放的这首：切歌时迟到的旧快照（上一首 + 旧上下文）不能盖掉新上下文
-    if (current == null ||
-        !receiver.hasTrack(current.uri) ||
-        connect.player.trackUri != current.uri) {
+    if (current == null || !receiver.hasTrack(current.uri) || connect.player.trackUri != current.uri) {
       return;
     }
     // 队列插播 / 自动续播以集群里这首的来源为准（本机窗口分不出来）
-    playback.adoptReceiverContext(
-      connect.playerContext,
-      fromQueue: connect.player.isFromQueue,
-    );
+    playback.adoptReceiverContext(connect.playerContext, fromQueue: connect.player.isFromQueue);
   }
 
   connect.addListener(adoptClusterContext);
@@ -678,17 +609,11 @@ PlaybackReceiverHost? _startConnectReceiver(
     adoptClusterContext();
   });
   playback.receiverContext = (trackUri) =>
-      receiver.isActive &&
-          connect.cluster.activeDeviceId == deviceId &&
-          connect.player.trackUri == trackUri
+      receiver.isActive && connect.cluster.activeDeviceId == deviceId && connect.player.trackUri == trackUri
       ? connect.playerContext
       : PlaybackContext.none;
   host.onLocalOptions = ({shuffle, repeatContext, repeatTrack}) =>
-      connect.setReceiverOptions(
-        shuffle: shuffle,
-        repeatContext: repeatContext,
-        repeatTrack: repeatTrack,
-      );
+      connect.setReceiverOptions(shuffle: shuffle, repeatContext: repeatContext, repeatTrack: repeatTrack);
 
   var launchSynced = false;
   receiver.onRegistered = () async {
@@ -701,13 +626,9 @@ PlaybackReceiverHost? _startConnectReceiver(
     for (var i = 0; i < 20 && !connect.receiverOnline; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
-    final remoteAudible =
-        connect.activeDevice != null && connect.player.isAudible;
+    final remoteAudible = connect.activeDevice != null && connect.player.isAudible;
     // 等待期间用户已经点了歌（正在经 Connect 下发）：不再把上次的歌交给服务端
-    if (playback.isPlaying ||
-        receiver.isActive ||
-        remoteAudible ||
-        host.handOverHeld) {
+    if (playback.isPlaying || receiver.isActive || remoteAudible || host.handOverHeld) {
       return;
     }
     await handOver(playback.position.inMilliseconds, paused: true);
@@ -734,23 +655,14 @@ PlaybackReceiverHost? _startConnectReceiver(
     apply();
   });
   apply();
-  DesktopWindow.addBeforeCloseHook(
-    receiver.stop,
-    timeout: const Duration(seconds: 3),
-  );
+  DesktopWindow.addBeforeCloseHook(receiver.stop, timeout: const Duration(seconds: 3));
   return host;
 }
 
-Object _proxyKey(AppPreferences prefs) => (
-  prefs.proxyMode,
-  prefs.proxyHost,
-  prefs.proxyPort,
-  prefs.proxyUsername,
-  prefs.gateway,
-);
+Object _proxyKey(AppPreferences prefs) =>
+    (prefs.proxyMode, prefs.proxyHost, prefs.proxyPort, prefs.proxyUsername, prefs.gateway);
 
-final bool _excludeWindowsSemantics =
-    Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST');
+final bool _excludeWindowsSemantics = Platform.isWindows && !Platform.environment.containsKey('FLUTTER_TEST');
 
 void _onMouseNavigation(PointerDownEvent event) {
   if (event.buttons & kBackMouseButton != 0) {
@@ -783,9 +695,7 @@ class _ThemedAppState extends State<_ThemedApp> {
     final settings = appearance.settings;
     FrameRateBinding.maybeInstance?.frameRateLimit = settings.frameRateLimit;
     if (settings.glassMaterial == GlassMaterial.hyper) warmUpHyperGlass();
-    final language = context.select<PreferencesProvider, AppLanguage>(
-      (p) => p.prefs.language,
-    );
+    final language = context.select<PreferencesProvider, AppLanguage>((p) => p.prefs.language);
 
     return E2ERootOverlay(
       runner: e2eRunner,
@@ -815,14 +725,8 @@ class _ThemedAppState extends State<_ThemedApp> {
               builder: (context, motionOff) {
                 return MediaQuery(
                   data: media.copyWith(
-                    textScaler: AppTextScaler(
-                      media.textScaler,
-                      settings.fontScale,
-                    ),
-                    disableAnimations:
-                        media.disableAnimations ||
-                        settings.reduceMotion ||
-                        motionOff,
+                    textScaler: AppTextScaler(media.textScaler, settings.fontScale),
+                    disableAnimations: media.disableAnimations || settings.reduceMotion || motionOff,
                   ),
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: systemBarsStyle(Theme.of(context).brightness),
@@ -836,9 +740,7 @@ class _ThemedAppState extends State<_ThemedApp> {
                             child: LyricBridgeBinding(
                               child: E2ERunner.wrapRepaintBoundary(
                                 runner: e2eRunner,
-                                child: WindowFrame(
-                                  child: HyperGlassWarmup(child: child!),
-                                ),
+                                child: WindowFrame(child: HyperGlassWarmup(child: child!)),
                               ),
                             ),
                           ),
@@ -853,9 +755,7 @@ class _ThemedAppState extends State<_ThemedApp> {
         },
         home: UpdatePromptBinding(
           child: PlaylistSyncPromptBinding(
-            child: widget.showOnboarding
-                ? const OnboardingPromptBinding(child: MainShell())
-                : const MainShell(),
+            child: widget.showOnboarding ? const OnboardingPromptBinding(child: MainShell()) : const MainShell(),
           ),
         ),
       ),

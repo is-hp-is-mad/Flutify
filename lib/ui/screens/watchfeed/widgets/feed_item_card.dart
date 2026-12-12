@@ -17,9 +17,7 @@ import '../../../widgets/track_menu.dart';
 import 'feed_animations.dart';
 
 /// 深色画面上图标与文字的统一投影。
-const List<Shadow> _kShadows = [
-  Shadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 1)),
-];
+const List<Shadow> _kShadows = [Shadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 1))];
 
 /// 发现流的一张卡片（对齐官方 WatchFeedTwoColumnsLayout）。
 ///
@@ -86,9 +84,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
     // 暂停态：本卡片是当前页、片段已加载且未在播放。
     final paused =
         active &&
-        context.select<WatchFeedPreviewPlayer, bool>(
-          (p) => p.currentUrl != null && !p.isLoading && !p.isPlaying,
-        );
+        context.select<WatchFeedPreviewPlayer, bool>((p) => p.currentUrl != null && !p.isLoading && !p.isPlaying);
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Stack(
@@ -164,20 +160,11 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
           text,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Colors.white,
-            shadows: _kShadows,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, shadows: _kShadows),
         ),
-      if (item.hashtags.isNotEmpty)
-        _HashtagRow(hashtags: item.hashtags, onOpen: widget.onOpenHashtag),
+      if (item.hashtags.isNotEmpty) _HashtagRow(hashtags: item.hashtags, onOpen: widget.onOpenHashtag),
       if (item.entityRow != null && track != null)
-        _EntityRow(
-          row: item.entityRow!,
-          track: track,
-          showSave: item.canSave,
-          onPlay: () => widget.onPlayFull(track),
-        ),
+        _EntityRow(row: item.entityRow!, track: track, showSave: item.canSave, onPlay: () => widget.onPlayFull(track)),
     ];
     final actions = <Widget>[
       if (item.canShare && track != null) _ShareAction(track: track),
@@ -205,11 +192,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
                       children: [
                         for (var i = 0; i < main.length; i++) ...[
                           if (i > 0) const SizedBox(height: 12),
-                          _Entrance(
-                            index: index++,
-                            active: widget.active,
-                            child: main[i],
-                          ),
+                          _Entrance(index: index++, active: widget.active, child: main[i]),
                         ],
                       ],
                     ),
@@ -225,11 +208,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
                         for (final action in actions)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: _Entrance(
-                              index: index++,
-                              active: widget.active,
-                              child: action,
-                            ),
+                            child: _Entrance(index: index++, active: widget.active, child: action),
                           ),
                       ],
                     ),
@@ -240,10 +219,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
             if (item.hasProgressBar)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _PreviewProgressBar(
-                  player: widget.player,
-                  active: widget.active,
-                ),
+                child: _PreviewProgressBar(player: widget.player, active: widget.active),
               ),
           ],
         ),
@@ -260,13 +236,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
 const LinearGradient _kVideoScrim = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [
-    Color(0x36000000),
-    Color(0x00000000),
-    Color(0x00000000),
-    Color(0x29000000),
-    Color(0x99000000),
-  ],
+  colors: [Color(0x36000000), Color(0x00000000), Color(0x00000000), Color(0x29000000), Color(0x99000000)],
   stops: [0, 0.2, 0.56, 0.75, 1],
 );
 
@@ -294,17 +264,10 @@ class _FeedVisualLayer extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (visual.kind == WatchFeedVisualKind.canvas)
-              LoopingVideo(
-                videoUrl: visual.videoUrl,
-                posterUrl: visual.imageUrl,
-                active: videoActive,
-                playing: playing,
-              )
+              LoopingVideo(videoUrl: visual.videoUrl, posterUrl: visual.imageUrl, active: videoActive, playing: playing)
             else
               CoverImage(url: visual.imageUrl),
-            const DecoratedBox(
-              decoration: BoxDecoration(gradient: _kVideoScrim),
-            ),
+            const DecoratedBox(decoration: BoxDecoration(gradient: _kVideoScrim)),
           ],
         );
       case WatchFeedVisualKind.gradient:
@@ -314,18 +277,12 @@ class _FeedVisualLayer extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: colors.length >= 2
-                  ? colors
-                  : const [Color(0xFF3A3A3A), Color(0xFF121212)],
+              colors: colors.length >= 2 ? colors : const [Color(0xFF3A3A3A), Color(0xFF121212)],
             ),
           ),
         );
       case WatchFeedVisualKind.trackPreview:
-        return _TrackPreviewVisual(
-          visual: visual,
-          playing: playing,
-          enlarged: enlarged,
-        );
+        return _TrackPreviewVisual(visual: visual, playing: playing, enlarged: enlarged);
     }
   }
 
@@ -340,11 +297,7 @@ class _FeedVisualLayer extends StatelessWidget {
 /// 无视频条目：整卡填封面取色 → 20% 黑色压暗 → 全宽波形（仅播放时动）→ 正方形封面卡
 /// （圆角 8、阴影 16，左右边距 70，长按时以弹簧动画放大到 12）。
 class _TrackPreviewVisual extends StatelessWidget {
-  const _TrackPreviewVisual({
-    required this.visual,
-    required this.playing,
-    required this.enlarged,
-  });
+  const _TrackPreviewVisual({required this.visual, required this.playing, required this.enlarged});
 
   final WatchFeedVisual visual;
   final bool playing;
@@ -375,26 +328,15 @@ class _TrackPreviewVisual extends StatelessWidget {
                   AnimatedPadding(
                     duration: const Duration(milliseconds: 450),
                     curve: Curves.easeOutBack,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: enlarged ? 12 : 70,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: enlarged ? 12 : 70),
                     child: AspectRatio(
                       aspectRatio: 1,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x66000000),
-                              blurRadius: 16,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
+                          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 16, offset: Offset(0, 6))],
                         ),
-                        child: CoverImage(
-                          url: visual.imageUrl,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        child: CoverImage(url: visual.imageUrl, borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ),
@@ -415,11 +357,7 @@ class _TrackPreviewVisual extends StatelessWidget {
 /// 官方入场：卡片成为当前页时，第 [index] 个组件延迟 200ms × index，400ms 内
 /// 从下方 8dp 上浮并淡入（Cubic(0.3, 0, 0.4, 1)）；离开当前页时复位。
 class _Entrance extends StatefulWidget {
-  const _Entrance({
-    required this.index,
-    required this.active,
-    required this.child,
-  });
+  const _Entrance({required this.index, required this.active, required this.child});
 
   final int index;
   final bool active;
@@ -429,16 +367,12 @@ class _Entrance extends StatefulWidget {
   State<_Entrance> createState() => _EntranceState();
 }
 
-class _EntranceState extends State<_Entrance>
-    with SingleTickerProviderStateMixin {
+class _EntranceState extends State<_Entrance> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 400),
   );
-  late final Animation<double> _curve = CurvedAnimation(
-    parent: _controller,
-    curve: kFeedEase,
-  );
+  late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: kFeedEase);
   int _run = 0;
 
   @override
@@ -461,11 +395,7 @@ class _EntranceState extends State<_Entrance>
     final run = ++_run;
     _controller.value = 0;
     // 系统减弱动效：直接显示。
-    if (WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .disableAnimations) {
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
       _controller.value = 1;
       return;
     }
@@ -489,10 +419,7 @@ class _EntranceState extends State<_Entrance>
       opacity: _curve,
       child: AnimatedBuilder(
         animation: _curve,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, 8 * (1 - _curve.value)),
-          child: child,
-        ),
+        builder: (context, child) => Transform.translate(offset: Offset(0, 8 * (1 - _curve.value)), child: child),
         child: child,
       ),
     );
@@ -508,22 +435,14 @@ class _CreatorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final artist = SpotifyArtist(
-      id: creator.artistId,
-      name: creator.name,
-      uri: creator.uri,
-    );
-    final following = context.select<LibraryProvider?, bool>(
-      (l) => l?.isFollowing(creator.artistId) ?? false,
-    );
+    final artist = SpotifyArtist(id: creator.artistId, name: creator.name, uri: creator.uri);
+    final following = context.select<LibraryProvider?, bool>((l) => l?.isFollowing(creator.artistId) ?? false);
     return Row(
       children: [
         Flexible(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: creator.uri.startsWith('spotify:artist:')
-                ? () => AppRoutes.openArtist(context, artist)
-                : null,
+            onTap: creator.uri.startsWith('spotify:artist:') ? () => AppRoutes.openArtist(context, artist) : null,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -549,10 +468,7 @@ class _CreatorRow extends StatelessWidget {
                           creator.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                            shadows: _kShadows,
-                          ),
+                          style: textTheme.bodySmall?.copyWith(color: Colors.white70, shadows: _kShadows),
                         ),
                     ],
                   ),
@@ -569,23 +485,14 @@ class _CreatorRow extends StatelessWidget {
             key: const Key('watch-feed-follow'),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
-              side: BorderSide(
-                color: Colors.white.withValues(alpha: following ? 0.4 : 0.9),
-              ),
+              side: BorderSide(color: Colors.white.withValues(alpha: following ? 0.4 : 0.9)),
               minimumSize: const Size(0, 30),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               visualDensity: VisualDensity.compact,
-              textStyle: textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              textStyle: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-            onPressed: () =>
-                context.read<LibraryProvider>().toggleFollowArtist(artist),
-            child: Text(
-              following && creator.followingText.isNotEmpty
-                  ? creator.followingText
-                  : creator.followText,
-            ),
+            onPressed: () => context.read<LibraryProvider>().toggleFollowArtist(artist),
+            child: Text(following && creator.followingText.isNotEmpty ? creator.followingText : creator.followText),
           ),
         ],
       ],
@@ -602,11 +509,9 @@ class _HashtagRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: Colors.white,
-      fontWeight: FontWeight.w700,
-      shadows: _kShadows,
-    );
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700, shadows: _kShadows);
     return SizedBox(
       height: 32,
       child: ListView.separated(
@@ -630,12 +535,7 @@ class _HashtagRow extends StatelessWidget {
 
 /// 曲目行：半透明圆角盒（16）里放 56dp 封面 + 歌名 / 艺人 + 保存；点整行进入所在专辑并定位到这首。
 class _EntityRow extends StatelessWidget {
-  const _EntityRow({
-    required this.row,
-    required this.track,
-    required this.showSave,
-    required this.onPlay,
-  });
+  const _EntityRow({required this.row, required this.track, required this.showSave, required this.onPlay});
 
   final WatchFeedEntityRow row;
   final SpotifyTrack track;
@@ -675,10 +575,7 @@ class _EntityRow extends StatelessWidget {
                         row.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                       ),
                       if (row.subtitle.isNotEmpty) ...[
                         const SizedBox(height: 2),
@@ -686,9 +583,7 @@ class _EntityRow extends StatelessWidget {
                           row.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
+                          style: textTheme.bodySmall?.copyWith(color: Colors.white70),
                         ),
                       ],
                     ],
@@ -714,9 +609,7 @@ class _SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final saved = context.select<LibraryProvider?, bool>(
-      (l) => l?.isLiked(track.id) ?? false,
-    );
+    final saved = context.select<LibraryProvider?, bool>((l) => l?.isLiked(track.id) ?? false);
     final library = context.read<LibraryProvider?>();
     return IconButton(
       key: const Key('watch-feed-save'),
@@ -747,11 +640,7 @@ class _ShareAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconTheme(
-    data: const IconThemeData(
-      color: Colors.white,
-      size: 26,
-      shadows: _kShadows,
-    ),
+    data: const IconThemeData(color: Colors.white, size: 26, shadows: _kShadows),
     child: ShareButton(target: ShareTarget.track(track)),
   );
 }
@@ -765,12 +654,7 @@ class _MenuAction extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     key: const Key('watch-feed-more'),
     tooltip: context.l10n.commonMoreOptions,
-    icon: const Icon(
-      Icons.more_horiz_rounded,
-      size: 28,
-      color: Colors.white,
-      shadows: _kShadows,
-    ),
+    icon: const Icon(Icons.more_horiz_rounded, size: 28, color: Colors.white, shadows: _kShadows),
     onPressed: () => TrackMenu.show(context, track),
   );
 }
@@ -792,21 +676,16 @@ class _PreviewProgressBarState extends State<_PreviewProgressBar> {
   @override
   Widget build(BuildContext context) {
     final durationMs = widget.active
-        ? context.select<WatchFeedPreviewPlayer, int>(
-            (p) => p.duration.inMilliseconds,
-          )
+        ? context.select<WatchFeedPreviewPlayer, int>((p) => p.duration.inMilliseconds)
         : 0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        double fractionAt(double dx) =>
-            width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
+        double fractionAt(double dx) => width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
         return GestureDetector(
           key: const Key('watch-feed-progress'),
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: durationMs <= 0
-              ? null
-              : (d) => setState(() => _drag = fractionAt(d.localPosition.dx)),
+          onHorizontalDragStart: durationMs <= 0 ? null : (d) => setState(() => _drag = fractionAt(d.localPosition.dx)),
           onHorizontalDragUpdate: durationMs <= 0
               ? null
               : (d) => setState(() => _drag = fractionAt(d.localPosition.dx)),
@@ -816,9 +695,7 @@ class _PreviewProgressBarState extends State<_PreviewProgressBar> {
                   final f = _drag;
                   setState(() => _drag = null);
                   if (f != null) {
-                    widget.player.seek(
-                      Duration(milliseconds: (durationMs * f).round()),
-                    );
+                    widget.player.seek(Duration(milliseconds: (durationMs * f).round()));
                   }
                 },
           onHorizontalDragCancel: () => setState(() => _drag = null),
@@ -831,11 +708,7 @@ class _PreviewProgressBarState extends State<_PreviewProgressBar> {
                   final dragging = _drag != null;
                   final fraction = durationMs <= 0
                       ? 0.0
-                      : _drag ??
-                            (position.inMilliseconds / durationMs).clamp(
-                              0.0,
-                              1.0,
-                            );
+                      : _drag ?? (position.inMilliseconds / durationMs).clamp(0.0, 1.0);
                   return Align(
                     alignment: Alignment.center,
                     child: AnimatedContainer(
@@ -849,10 +722,7 @@ class _PreviewProgressBarState extends State<_PreviewProgressBar> {
                         alignment: Alignment.centerLeft,
                         widthFactor: fraction,
                         child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
                         ),
                       ),
                     ),

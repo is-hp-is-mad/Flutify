@@ -77,9 +77,7 @@ abstract class SystemMediaControls {
   void dispose();
 
   /// 按当前平台创建；不支持的平台（Linux / Web）返回 null。
-  static Future<SystemMediaControls?> create({
-    ArtworkFileResolver? artworkFile,
-  }) async {
+  static Future<SystemMediaControls?> create({ArtworkFileResolver? artworkFile}) async {
     if (kIsWeb) return null;
     try {
       if (Platform.isWindows) return WindowsMediaControls();

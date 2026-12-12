@@ -73,13 +73,7 @@ class LiquidArtworkPainter extends CustomPainter {
   /// 二维各向同性高斯模糊对旋转和平移不变：先把「提饱和度 + 高斯模糊」在小分辨率下
   /// 预烘焙成 `ui.Image`（仅在封面或尺寸变化时做一次），每帧只做 3 次矩阵变换贴图，
   /// 省掉每帧的 `PictureRecorder + saveLayer(ImageFilter.blur) + toImageSync`。
-  void _paintBackground(
-    Canvas canvas,
-    Size size,
-    ui.Image image,
-    double elapsedSeconds,
-    double alpha,
-  ) {
+  void _paintBackground(Canvas canvas, Size size, ui.Image image, double elapsedSeconds, double alpha) {
     // 离屏画布覆盖屏幕的 1.3 倍（逻辑像素），内部按 1/downscale 缩小
     final bufW = size.width * 1.3;
     final bufH = size.height * 1.3;
@@ -93,10 +87,7 @@ class LiquidArtworkPainter extends CustomPainter {
       ..save()
       ..clipRect(screenRect);
     if (alpha < 1.0) {
-      canvas.saveLayer(
-        screenRect,
-        Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
-      );
+      canvas.saveLayer(screenRect, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
     }
     canvas.translate(-size.width * 0.15, -size.height * 0.15);
     _compose(canvas, bufW, bufH, baked, elapsedSeconds);
@@ -133,82 +124,38 @@ class LiquidArtworkPainter extends CustomPainter {
   }
 
   /// 黑底 + 三份旋转的预模糊封面 + 固定压暗层，坐标为 [w]×[h] 的逻辑像素。
-  void _compose(
-    Canvas canvas,
-    double w,
-    double h,
-    _BakedArtwork baked,
-    double elapsedSeconds,
-  ) {
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0xFF000000),
-    );
+  void _compose(Canvas canvas, double w, double h, _BakedArtwork baked, double elapsedSeconds) {
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF000000));
     final side = math.max(w, h) * 1.3;
     final paint = Paint()..filterQuality = FilterQuality.low;
-    final clampedSrc = Rect.fromLTWH(
-      0,
-      0,
-      baked.clamped.width.toDouble(),
-      baked.clamped.height.toDouble(),
-    );
+    final clampedSrc = Rect.fromLTWH(0, 0, baked.clamped.width.toDouble(), baked.clamped.height.toDouble());
     final clampedDst = Rect.fromLTWH(0, 0, side, side);
     final padInBuf = side * (baked.pad / baked.smallSide);
-    final featheredSrc = Rect.fromLTWH(
-      0,
-      0,
-      baked.feathered.width.toDouble(),
-      baked.feathered.height.toDouble(),
-    );
-    final featheredDst = Rect.fromLTWH(
-      -padInBuf,
-      -padInBuf,
-      side + padInBuf * 2,
-      side + padInBuf * 2,
-    );
+    final featheredSrc = Rect.fromLTWH(0, 0, baked.feathered.width.toDouble(), baked.feathered.height.toDouble());
+    final featheredDst = Rect.fromLTWH(-padInBuf, -padInBuf, side + padInBuf * 2, side + padInBuf * 2);
     for (var i = 0; i < 3; i++) {
-      final angle =
-          (elapsedSeconds * 1000 / periodsMs[i]).remainder(1.0) * 2 * math.pi;
+      final angle = (elapsedSeconds * 1000 / periodsMs[i]).remainder(1.0) * 2 * math.pi;
       canvas
         ..save()
         ..transform(_layerMatrix(i, angle, w, h, side).storage);
       if (i == 0) {
         canvas.drawImageRect(baked.clamped, clampedSrc, clampedDst, paint);
       } else {
-        canvas.drawImageRect(
-          baked.feathered,
-          featheredSrc,
-          featheredDst,
-          paint,
-        );
+        canvas.drawImageRect(baked.feathered, featheredSrc, featheredDst, paint);
       }
       canvas.restore();
     }
     // 压暗 + 轻微提亮（与原生端同序同值）
     canvas
-      ..drawRect(
-        Rect.fromLTWH(0, 0, w, h),
-        Paint()..color = Color(dark ? 0x80000000 : 0x4D000000),
-      )
-      ..drawRect(
-        Rect.fromLTWH(0, 0, w, h),
-        Paint()..color = Color(dark ? 0x0DFFFFFF : 0x1AFFFFFF),
-      );
+      ..drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = Color(dark ? 0x80000000 : 0x4D000000))
+      ..drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = Color(dark ? 0x0DFFFFFF : 0x1AFFFFFF));
   }
 
   /// 原生端 `Matrix`：绕 side×side 中心旋转 → 居中到画布，
   /// 第 2 份再平移 (-.95w, -.7h)，第 3 份平移 (-.5w, .7h) 后绕画布中心再转一次。
-  Matrix4 _layerMatrix(
-    int index,
-    double angle,
-    double w,
-    double h,
-    double side,
-  ) {
+  Matrix4 _layerMatrix(int index, double angle, double w, double h, double side) {
     Matrix4 about(double cx, double cy) =>
-        Matrix4.translationValues(cx, cy, 0) *
-        Matrix4.rotationZ(angle) *
-        Matrix4.translationValues(-cx, -cy, 0);
+        Matrix4.translationValues(cx, cy, 0) * Matrix4.rotationZ(angle) * Matrix4.translationValues(-cx, -cy, 0);
 
     var m = about(side / 2, side / 2);
     m = Matrix4.translationValues((w - side) / 2, (h - side) / 2, 0) * m;
@@ -265,12 +212,7 @@ class _BakedArtwork {
     required double blurSigma,
     required List<double> saturationMatrix,
   }) {
-    final srcBounds = Rect.fromLTWH(
-      0,
-      0,
-      image.width.toDouble(),
-      image.height.toDouble(),
-    );
+    final srcBounds = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
     final imagePaint = Paint()
       ..filterQuality = FilterQuality.medium
       ..colorFilter = ColorFilter.matrix(saturationMatrix);
@@ -278,20 +220,10 @@ class _BakedArtwork {
     // 底层（第 1 份封面）：铺满整个离屏区域，边缘用 clamp 保持不透明
     final clampedRecorder = ui.PictureRecorder();
     final clampedCanvas = Canvas(clampedRecorder);
-    final clampedRect = Rect.fromLTWH(
-      0,
-      0,
-      smallSide.toDouble(),
-      smallSide.toDouble(),
-    );
+    final clampedRect = Rect.fromLTWH(0, 0, smallSide.toDouble(), smallSide.toDouble());
     clampedCanvas.saveLayer(
       clampedRect,
-      Paint()
-        ..imageFilter = ui.ImageFilter.blur(
-          sigmaX: blurSigma,
-          sigmaY: blurSigma,
-          tileMode: TileMode.clamp,
-        ),
+      Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma, tileMode: TileMode.clamp),
     );
     clampedCanvas.drawImageRect(image, srcBounds, clampedRect, imagePaint);
     clampedCanvas.restore();
@@ -304,26 +236,11 @@ class _BakedArtwork {
     final paddedSide = smallSide + pad * 2;
     final featheredRecorder = ui.PictureRecorder();
     final featheredCanvas = Canvas(featheredRecorder);
-    final outerRect = Rect.fromLTWH(
-      0,
-      0,
-      paddedSide.toDouble(),
-      paddedSide.toDouble(),
-    );
-    final innerRect = Rect.fromLTWH(
-      pad.toDouble(),
-      pad.toDouble(),
-      smallSide.toDouble(),
-      smallSide.toDouble(),
-    );
+    final outerRect = Rect.fromLTWH(0, 0, paddedSide.toDouble(), paddedSide.toDouble());
+    final innerRect = Rect.fromLTWH(pad.toDouble(), pad.toDouble(), smallSide.toDouble(), smallSide.toDouble());
     featheredCanvas.saveLayer(
       outerRect,
-      Paint()
-        ..imageFilter = ui.ImageFilter.blur(
-          sigmaX: blurSigma,
-          sigmaY: blurSigma,
-          tileMode: TileMode.decal,
-        ),
+      Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma, tileMode: TileMode.decal),
     );
     featheredCanvas.drawImageRect(image, srcBounds, innerRect, imagePaint);
     featheredCanvas.restore();
@@ -331,13 +248,7 @@ class _BakedArtwork {
     final feathered = featheredPic.toImageSync(paddedSide, paddedSide);
     featheredPic.dispose();
 
-    return _BakedArtwork(
-      source: image,
-      smallSide: smallSide,
-      pad: pad,
-      clamped: clamped,
-      feathered: feathered,
-    );
+    return _BakedArtwork(source: image, smallSide: smallSide, pad: pad, clamped: clamped, feathered: feathered);
   }
 
   void dispose() {

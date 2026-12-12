@@ -110,9 +110,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     final album = _album;
     _moreByArtistFuture = album.artists.isEmpty
         ? Future.value(const [])
-        : api
-              .getArtistAlbums(album.artists.first.id)
-              .then((albums) => albums.where((a) => a.id != album.id).toList());
+        : api.getArtistAlbums(album.artists.first.id).then((albums) => albums.where((a) => a.id != album.id).toList());
   }
 
   /// 补全专辑信息（艺人、发行日期、类型）；失败时保留原样。曲目列表不重载，避免定位跳动。
@@ -161,9 +159,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       await Scrollable.ensureVisible(
         target,
         alignment: 0.35,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 450),
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 450),
         curve: Curves.easeOutCubic,
       );
       _highlightTimer = Timer(const Duration(milliseconds: 1800), () {
@@ -178,21 +174,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final album = _album;
-    final isSaved = context.select<LibraryProvider, bool>(
-      (l) => l.isAlbumSaved(album.id),
-    );
-    final increaseContrast = context.select<AppearanceProvider?, bool>(
-      (p) => p?.settings.increaseContrast ?? false,
-    );
+    final isSaved = context.select<LibraryProvider, bool>((l) => l.isAlbumSaved(album.id));
+    final increaseContrast = context.select<AppearanceProvider?, bool>((p) => p?.settings.increaseContrast ?? false);
     final base = Theme.of(context);
-    final artwork = increaseContrast || _dominant == null
-        ? null
-        : AlbumArtworkScheme.from(_dominant!);
+    final artwork = increaseContrast || _dominant == null ? null : AlbumArtworkScheme.from(_dominant!);
     final page = artwork?.forBrightness(base.brightness);
-    final playbackContext = PlaybackContext.album(
-      album.name,
-      uri: album.contextUri,
-    );
+    final playbackContext = PlaybackContext.album(album.name, uri: album.contextUri);
     final mainArtist = album.artists.isNotEmpty ? album.artists.first : null;
     final resolvedArtist = mainArtist;
 
@@ -201,13 +188,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       child: Scaffold(
         backgroundColor: page,
         body: Theme(
-          data: artwork == null
-              ? base
-              : _albumPageTheme(
-                  base,
-                  page!,
-                  artwork.foregroundFor(base.brightness),
-                ),
+          data: artwork == null ? base : _albumPageTheme(base, page!, artwork.foregroundFor(base.brightness)),
           child: FutureBuilder<List<SpotifyTrack>>(
             future: _tracksFuture,
             builder: (context, snapshot) {
@@ -217,19 +198,13 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               final loading = snapshot.connectionState != ConnectionState.done;
               final focusIndex = loading ? -1 : _focusIndex(tracks);
               if (focusIndex >= 0) _scheduleFocus();
-              final totalMs = tracks.fold<int>(
-                0,
-                (sum, t) => sum + t.durationMs,
-              );
+              final totalMs = tracks.fold<int>(0, (sum, t) => sum + t.durationMs);
 
               // 年份 · 12 首歌曲，45 分钟（曲目加载完成后才有数量与时长）
               final facts = [
                 if (album.releaseYear.isNotEmpty) album.releaseYear,
                 if (tracks.isNotEmpty)
-                  l10n.countAndDuration(
-                    l10n.songCount(tracks.length),
-                    Formatters.formatLongDuration(l10n, totalMs),
-                  ),
+                  l10n.countAndDuration(l10n.songCount(tracks.length), Formatters.formatLongDuration(l10n, totalMs)),
               ];
 
               return CustomScrollView(
@@ -247,8 +222,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(20),
                               mouseCursor: SystemMouseCursors.click,
-                              onTap: () =>
-                                  AppRoutes.openArtist(context, resolvedArtist),
+                              onTap: () => AppRoutes.openArtist(context, resolvedArtist),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -264,9 +238,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                                       album.artistNames,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ],
@@ -279,9 +251,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                               ' · ${facts.join(' · ')}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: TextStyle(color: colorScheme.onSurfaceVariant),
                             ),
                           ),
                       ],
@@ -308,9 +278,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         leading: [
                           SaveToggleButton(
                             saved: isSaved,
-                            onPressed: () => context
-                                .read<LibraryProvider>()
-                                .toggleAlbumSaved(album),
+                            onPressed: () => context.read<LibraryProvider>().toggleAlbumSaved(album),
                           ),
                           ShareButton(target: ShareTarget.album(album)),
                         ],
@@ -320,12 +288,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
                   if (loading)
                     const CollectionPlaceholder(loading: true)
-                  else if (tracks.isEmpty &&
-                      !context.read<SpotifyApiService>().isConfigured)
-                    CollectionErrorPlaceholder(
-                      signedOut: true,
-                      onRetry: _reload,
-                    )
+                  else if (tracks.isEmpty && !context.read<SpotifyApiService>().isConfigured)
+                    CollectionErrorPlaceholder(signedOut: true, onRetry: _reload)
                   else if (tracks.isEmpty)
                     CollectionPlaceholder(message: l10n.albumNoTracks)
                   else
@@ -356,9 +320,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           key: _focusKey,
                           duration: const Duration(milliseconds: 600),
                           curve: Curves.easeOut,
-                          color: colorScheme.primary.withValues(
-                            alpha: _focusHighlight ? 0.18 : 0,
-                          ),
+                          color: colorScheme.primary.withValues(alpha: _focusHighlight ? 0.18 : 0),
                           child: tile,
                         );
                       }, childCount: tracks.length),
@@ -371,21 +333,13 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
                           [
-                            if (album.releaseDate.isNotEmpty)
-                              Formatters.formatReleaseDate(
-                                l10n,
-                                album.releaseDate,
-                              ),
+                            if (album.releaseDate.isNotEmpty) Formatters.formatReleaseDate(l10n, album.releaseDate),
                             l10n.countAndDuration(
                               l10n.songCount(tracks.length),
                               Formatters.formatLongDuration(l10n, totalMs),
                             ),
                           ].join('\n'),
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                            height: 1.5,
-                          ),
+                          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13, height: 1.5),
                         ),
                       ),
                     ),
@@ -406,28 +360,20 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                               child: Text(
                                 l10n.albumMoreBy(mainArtist.name),
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                             SizedBox(
                               height: 220,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16.0,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 16.0),
                                 itemCount: more.length,
                                 itemBuilder: (context, i) => ExpressiveCard(
                                   title: more[i].name,
-                                  subtitle: l10n.subtitleJoin(
-                                    more[i].releaseYear,
-                                    l10n.albumType(more[i]),
-                                  ),
+                                  subtitle: l10n.subtitleJoin(more[i].releaseYear, l10n.albumType(more[i])),
                                   imageUrl: more[i].coverUrl,
-                                  onTap: () =>
-                                      AppRoutes.openAlbum(context, more[i]),
+                                  onTap: () => AppRoutes.openAlbum(context, more[i]),
                                 ),
                               ),
                             ),
@@ -436,10 +382,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         if (artwork == null) return section;
                         return ColoredBox(
                           color: artwork.sectionBackground(page!),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: section,
-                          ),
+                          child: SizedBox(width: double.infinity, child: section),
                         );
                       },
                     ),
@@ -466,9 +409,6 @@ ThemeData _albumPageTheme(ThemeData theme, Color page, Color foreground) {
       onSurfaceVariant: foreground.withValues(alpha: 0.72),
     ),
     iconTheme: theme.iconTheme.copyWith(color: foreground),
-    textTheme: theme.textTheme.apply(
-      bodyColor: foreground,
-      displayColor: foreground,
-    ),
+    textTheme: theme.textTheme.apply(bodyColor: foreground, displayColor: foreground),
   );
 }

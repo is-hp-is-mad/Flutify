@@ -71,8 +71,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         StreamingDownloads.of(audio) != null;
   }
 
-  String get cacheDirectory =>
-      cacheDirectoryProvider?.call() ?? _cacheDirectory;
+  String get cacheDirectory => cacheDirectoryProvider?.call() ?? _cacheDirectory;
   final http.Client _client;
 
   /// Web 登录态（sp_dc）是否就绪；为 null 时不检查。
@@ -113,56 +112,36 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     return h;
   }
 
-  Directory get _dir =>
-      Directory('$cacheDirectory${Platform.pathSeparator}eme_audio');
+  Directory get _dir => Directory('$cacheDirectory${Platform.pathSeparator}eme_audio');
 
-  File _cacheFile(String fileIdHex) =>
-      File('${_dir.path}${Platform.pathSeparator}$fileIdHex.m4a');
+  File _cacheFile(String fileIdHex) => File('${_dir.path}${Platform.pathSeparator}$fileIdHex.m4a');
 
   @override
-  Future<LoadedAudio> open(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  }) => _loadUri(trackIdOrUri, progress, streaming: true);
+  Future<LoadedAudio> open(String trackIdOrUri, {void Function(double progress)? progress}) =>
+      _loadUri(trackIdOrUri, progress, streaming: true);
 
   @override
-  Future<LoadedAudio> load(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  }) async {
+  Future<LoadedAudio> load(String trackIdOrUri, {void Function(double progress)? progress}) async {
     final audio = await _loadUri(trackIdOrUri, progress, streaming: false);
     await audio.downloadComplete;
     return audio;
   }
 
-  Future<LoadedAudio> _loadUri(
-    String trackIdOrUri,
-    void Function(double)? progress, {
-    required bool streaming,
-  }) {
+  Future<LoadedAudio> _loadUri(String trackIdOrUri, void Function(double)? progress, {required bool streaming}) {
     final id = SpotifyId.fromUri(trackIdOrUri);
-    final episode =
-        trackIdOrUri.startsWith('spotify:episode:') ||
-        trackIdOrUri.contains('/episode/');
+    final episode = trackIdOrUri.startsWith('spotify:episode:') || trackIdOrUri.contains('/episode/');
     // 复用预取 / 进行中的下载前，仍检查已有的 Web 登录前提。
     if (!episode && webSessionReady?.call() == false) {
-      return Future.error(
-        const TrackPlaybackException(
-          TrackPlaybackFailure.webSignInRequired,
-          '全曲播放需要先完成 Web 登录',
-        ),
-      );
+      return Future.error(const TrackPlaybackException(TrackPlaybackFailure.webSignInRequired, '全曲播放需要先完成 Web 登录'));
     }
-    final key =
-        '${_dir.path}:eme:${episode ? 'episode' : 'track'}:${id.toBase62()}:${episode && streaming}';
+    final key = '${_dir.path}:eme:${episode ? 'episode' : 'track'}:${id.toBase62()}:${episode && streaming}';
     final prepared = _prefetchedAudio;
     if (!episode && prepared?.trackId == id.toBase62()) {
       final download = StreamingDownloads.of(prepared!.path);
       if (p.equals(p.dirname(prepared.path), _dir.path) &&
           prepared.file.existsSync() &&
           prepared.file.lengthSync() > 0 &&
-          ((download != null && download.error == null) ||
-              File('${prepared.path}.done').existsSync())) {
+          ((download != null && download.error == null) || File('${prepared.path}.done').existsSync())) {
         progress?.call(1);
         return Future.value(prepared);
       }
@@ -171,12 +150,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     return _inFlight.putIfAbsent(key, () async {
       LoadedAudio? audio;
       try {
-        audio = await _load(
-          id,
-          progress,
-          episode: episode,
-          streaming: streaming,
-        );
+        audio = await _load(id, progress, episode: episode, streaming: streaming);
         // 首段就绪不代表下载结束：继续合并点播与预取，避免重开并截断同一文件。
         audio.downloadComplete?.then<void>(
           (_) {
@@ -209,25 +183,17 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         headers: _headers,
         client: _client,
       );
-      debugPrint(
-        '[eme-src] track-playback OK，MP4 文件 ${media.mp4Files.length} 个',
-      );
+      debugPrint('[eme-src] track-playback OK，MP4 文件 ${media.mp4Files.length} 个');
     } catch (e) {
       debugPrint('[eme-src] track-playback 失败: $e');
-      throw TrackPlaybackException(
-        TrackPlaybackFailure.network,
-        '获取曲目播放信息失败',
-        e,
-      );
+      throw TrackPlaybackException(TrackPlaybackFailure.network, '获取曲目播放信息失败', e);
     }
     if (episode && media.externalUrls.isNotEmpty) {
       Object? lastError;
       for (final url in media.externalUrls) {
         try {
           final audio = await HttpRangeAudio.open(_client, url);
-          final dest = File(
-            '${_dir.path}${Platform.pathSeparator}episode-${id.toBase62()}.mp3',
-          );
+          final dest = File('${_dir.path}${Platform.pathSeparator}episode-${id.toBase62()}.mp3');
           if (!streaming) {
             _loadingPaths.add(dest.path);
             final part = File('${dest.path}.part');
@@ -244,9 +210,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
                 await part.rename(dest.path);
               }
               await dest.setLastModified(DateTime.now());
-              _recentPaths[dest.path] = DateTime.now().add(
-                const Duration(minutes: 2),
-              );
+              _recentPaths[dest.path] = DateTime.now().add(const Duration(minutes: 2));
             } finally {
               if (part.existsSync()) part.deleteSync();
               _loadingPaths.remove(dest.path);
@@ -257,10 +221,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           return LoadedAudio(
             file: dest,
             playbackInfo: const AudioPlaybackInfo(format: 'file_urls_external'),
-            source: TrackAudioFile(
-              fileId: Uint8List(0),
-              format: AudioFileFormat.mp3_160,
-            ),
+            source: TrackAudioFile(fileId: Uint8List(0), format: AudioFileFormat.mp3_160),
             durationMs: media.durationMs,
             trackId: id.toBase62(),
             stream: streaming ? audio : null,
@@ -269,31 +230,16 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           lastError = error;
         }
       }
-      if (media.mp4Files.isEmpty)
-        throw TrackPlaybackException(
-          TrackPlaybackFailure.network,
-          '播客音频加载失败',
-          lastError,
-        );
+      if (media.mp4Files.isEmpty) throw TrackPlaybackException(TrackPlaybackFailure.network, '播客音频加载失败', lastError);
     }
     if (episode && webSessionReady?.call() == false) {
-      throw const TrackPlaybackException(
-        TrackPlaybackFailure.webSignInRequired,
-        '此播客需要先完成 Web 登录',
-      );
+      throw const TrackPlaybackException(TrackPlaybackFailure.webSignInRequired, '此播客需要先完成 Web 登录');
     }
-    final file = useFairPlay
-        ? media.selectCbcsForFairPlay()
-        : media.selectForFree();
+    final file = useFairPlay ? media.selectCbcsForFairPlay() : media.selectForFree();
     if (file == null) {
-      throw TrackPlaybackException(
-        TrackPlaybackFailure.unavailable,
-        episode ? '这集播客没有可用的音频文件' : '这首歌没有可用的 DRM 音频文件',
-      );
+      throw TrackPlaybackException(TrackPlaybackFailure.unavailable, episode ? '这集播客没有可用的音频文件' : '这首歌没有可用的 DRM 音频文件');
     }
-    debugPrint(
-      '[eme-src] 选定 file_id=${file.fileIdHex.substring(0, 16)}… br=${file.bitrate} group=${file.formatKey}',
-    );
+    debugPrint('[eme-src] 选定 file_id=${file.fileIdHex.substring(0, 16)}… br=${file.bitrate} group=${file.formatKey}');
 
     // 2) sneaktables 取 HLS 清单，同时 storage-resolve 取 CDN 地址（两者互不依赖，并行省一个往返）
     progress?.call(0.15);
@@ -302,31 +248,18 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     var handedOff = false;
     try {
       final doneMarker = File('${dest.path}.done');
-      final complete =
-          dest.existsSync() && doneMarker.existsSync() && dest.lengthSync() > 0;
+      final complete = dest.existsSync() && doneMarker.existsSync() && dest.lengthSync() > 0;
       final cdnUrls = complete
           ? null
-          : resolveAudioStorage(
-              fileIdHex: file.fileIdHex,
-              headers: _headers,
-              client: _client,
-            ).then((r) => r.cdnUrls);
+          : resolveAudioStorage(fileIdHex: file.fileIdHex, headers: _headers, client: _client).then((r) => r.cdnUrls);
       cdnUrls?.ignore(); // 清单失败时没人等它，避免未处理异常
       final String m3u8;
       try {
-        m3u8 = await fetchHlsManifest(
-          file.fileIdHex,
-          headers: _headers,
-          client: _client,
-        );
+        m3u8 = await fetchHlsManifest(file.fileIdHex, headers: _headers, client: _client);
         debugPrint('[eme-src] HLS 清单 OK（${m3u8.length} 字符）');
       } catch (e) {
         debugPrint('[eme-src] HLS 清单失败: $e');
-        throw TrackPlaybackException(
-          TrackPlaybackFailure.network,
-          '获取播放清单失败',
-          e,
-        );
+        throw TrackPlaybackException(TrackPlaybackFailure.network, '获取播放清单失败', e);
       }
 
       // 3) 下载加密 m4a：完整缓存命中直接用；否则后台下载、init 段就绪即返回（流式起播）
@@ -358,26 +291,16 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           format: file.format > 0 ? file.format : null,
         ),
         file: dest,
-        source: TrackAudioFile(
-          fileId: _hexToBytes(file.fileIdHex),
-          format: AudioFileFormat.aac48,
-        ),
+        source: TrackAudioFile(fileId: _hexToBytes(file.fileIdHex), format: AudioFileFormat.aac48),
         durationMs: media.durationMs > 0 ? media.durationMs : null,
         trackId: id.toBase62(),
         downloadComplete: downloadComplete,
-        emeContent: EmeTrackContent(
-          m4aPath: dest.path,
-          m3u8: m3u8,
-          fileIdHex: file.fileIdHex,
-        ),
+        emeContent: EmeTrackContent(m4aPath: dest.path, m3u8: m3u8, fileIdHex: file.fileIdHex),
       );
     } finally {
       _loadingPaths.remove(dest.path);
       // Covers the handoff between loader completion and engine adoption.
-      if (handedOff)
-        _recentPaths[dest.path] = DateTime.now().add(
-          const Duration(minutes: 2),
-        );
+      if (handedOff) _recentPaths[dest.path] = DateTime.now().add(const Duration(minutes: 2));
       unawaited(trimCache());
     }
   }
@@ -405,9 +328,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           client: _client,
           urls: urls,
           dest: dest,
-          headers: {
-            'User-Agent': SpotifyClientProfile.web.userAgent,
-          },
+          headers: {'User-Agent': SpotifyClientProfile.web.userAgent},
           // 首段小一点：起播只需 init 段 + 首个媒体段
           segmentBytes: _kMinBytesToPlay,
           connections: 2,
@@ -432,13 +353,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         registration.finish(e);
         handle._done.completeError(e);
         if (!handle._ready.isCompleted) {
-          handle._ready.completeError(
-            TrackPlaybackException(
-              TrackPlaybackFailure.network,
-              '音频下载失败，请检查网络后重试',
-              e,
-            ),
-          );
+          handle._ready.completeError(TrackPlaybackException(TrackPlaybackFailure.network, '音频下载失败，请检查网络后重试', e));
         }
       } finally {
         if (identical(_inFlightByPath[dest.path], handle)) {
@@ -466,9 +381,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   @override
   Future<void> prefetch(String trackIdOrUri) async {
     // Long episodes are read on demand; do not download the next whole episode.
-    if (_disposed ||
-        trackIdOrUri.contains(':episode:') ||
-        trackIdOrUri.contains('/episode/')) {
+    if (_disposed || trackIdOrUri.contains(':episode:') || trackIdOrUri.contains('/episode/')) {
       return;
     }
     final generation = ++_prefetchGeneration;
@@ -557,11 +470,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
                 try {
                   final stat = await entry.stat();
                   total += stat.size;
-                  files.add((
-                    file: entry,
-                    size: stat.size,
-                    used: stat.modified,
-                  ));
+                  files.add((file: entry, size: stat.size, used: stat.modified));
                 } catch (_) {}
               }
               files.sort((a, b) => a.used.compareTo(b.used));
@@ -578,8 +487,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
             } catch (error) {
               debugPrint('[eme-src] 缓存淘汰失败: $error');
             } finally {
-              if (total > _maxCacheBytes)
-                _scheduleTrim(const Duration(seconds: 15));
+              if (total > _maxCacheBytes) _scheduleTrim(const Duration(seconds: 15));
             }
           } while (_trimRequested && !_disposed);
         })

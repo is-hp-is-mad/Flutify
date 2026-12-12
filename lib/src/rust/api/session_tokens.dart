@@ -8,19 +8,9 @@ import 'backend.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// 单飞获取 Web `access_token`；`force_refresh` 为 true 时忽略缓存，用会话里的 `sp_dc` 重新铸造。
-Future<RustTokenResult> rustSessionEnsureWebAccessToken({
-  required bool forceRefresh,
-  required String proxy,
-}) => RustLib.instance.api.crateApiSessionTokensRustSessionEnsureWebAccessToken(
-  forceRefresh: forceRefresh,
-  proxy: proxy,
-);
+Future<RustTokenResult> rustSessionEnsureWebAccessToken({required bool forceRefresh, required String proxy}) =>
+    RustLib.instance.api.crateApiSessionTokensRustSessionEnsureWebAccessToken(forceRefresh: forceRefresh, proxy: proxy);
 
 /// 单飞获取 Web 播放器 `client-token`；`force_refresh` 为 true 时忽略缓存重新申请。
-Future<RustTokenResult> rustSessionEnsureClientToken({
-  required bool forceRefresh,
-  required String proxy,
-}) => RustLib.instance.api.crateApiSessionTokensRustSessionEnsureClientToken(
-  forceRefresh: forceRefresh,
-  proxy: proxy,
-);
+Future<RustTokenResult> rustSessionEnsureClientToken({required bool forceRefresh, required String proxy}) =>
+    RustLib.instance.api.crateApiSessionTokensRustSessionEnsureClientToken(forceRefresh: forceRefresh, proxy: proxy);

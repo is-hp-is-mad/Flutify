@@ -2,10 +2,7 @@ import 'dart:io';
 
 /// Launch independently through Windows PowerShell, without DETACHED_PROCESS.
 /// Returns only after the helper is ready and this operation is committed.
-Future<void> launchWindowsUpdateHelper({
-  required File script,
-  required File plan,
-}) async {
+Future<void> launchWindowsUpdateHelper({required File script, required File plan}) async {
   final powershell =
       '${Platform.environment['SystemRoot'] ?? r'C:\Windows'}'
       r'\System32\WindowsPowerShell\v1.0\powershell.exe';
@@ -47,12 +44,8 @@ Future<void> launchWindowsUpdateHelper({
     await marker('cancelled').writeAsString('cancelled', flush: true);
     final failure = marker('error.txt');
     final host = marker('host.txt');
-    final details = await failure.exists()
-        ? (await failure.readAsString()).trim()
-        : error.toString();
-    final version = await host.exists()
-        ? (await host.readAsString()).trim()
-        : powershell;
+    final details = await failure.exists() ? (await failure.readAsString()).trim() : error.toString();
+    final version = await host.exists() ? (await host.readAsString()).trim() : powershell;
     throw StateError('$details ($version; diagnostics: ${operation.path})');
   }
 }

@@ -114,12 +114,22 @@ class WebApiLibrarySource implements LibrarySource {
   // ---------------------------------------------------------------------------
 
   @override
-  Future<void> setTrackLiked(SpotifyTrack track, bool liked) =>
-      _send(liked ? 'PUT' : 'DELETE', '/me/tracks', body: {'ids': [track.id]});
+  Future<void> setTrackLiked(SpotifyTrack track, bool liked) => _send(
+    liked ? 'PUT' : 'DELETE',
+    '/me/tracks',
+    body: {
+      'ids': [track.id],
+    },
+  );
 
   @override
-  Future<void> setAlbumSaved(SpotifyAlbum album, bool saved) =>
-      _send(saved ? 'PUT' : 'DELETE', '/me/albums', body: {'ids': [album.id]});
+  Future<void> setAlbumSaved(SpotifyAlbum album, bool saved) => _send(
+    saved ? 'PUT' : 'DELETE',
+    '/me/albums',
+    body: {
+      'ids': [album.id],
+    },
+  );
 
   @override
   Future<void> setArtistFollowed(SpotifyArtist artist, bool followed) =>
@@ -127,9 +137,7 @@ class WebApiLibrarySource implements LibrarySource {
 
   /// 公开 Web API 没有「可编辑」筛选：取自己建的和协作歌单。是否已包含曲目这里查不到（恒为 false）。
   @override
-  Future<List<EditablePlaylist>> fetchEditablePlaylists(
-    SpotifyTrack track,
-  ) async {
+  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) async {
     final items = await _pages('/me/playlists?limit=$_pageSize', (json) => json['items']);
     final me = accountId;
     final result = <EditablePlaylist>[];
@@ -161,16 +169,15 @@ class WebApiLibrarySource implements LibrarySource {
   );
 
   @override
-  Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) => _send(
-    saved ? 'PUT' : 'DELETE',
-    '/playlists/${Uri.encodeComponent(playlist.id)}/followers',
-  );
+  Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) =>
+      _send(saved ? 'PUT' : 'DELETE', '/playlists/${Uri.encodeComponent(playlist.id)}/followers');
 
   @override
   Future<String> createPlaylist(String name, List<SpotifyTrack> tracks) async {
     final created = await _send('POST', '/me/playlists', body: {'name': name, 'public': false});
     final id = created is Map<String, dynamic> ? created['id'] : null;
-    if (id is! String || id.isEmpty) throw const LibrarySourceException('新建歌单返回格式异常', null, LibraryErrorKind.badResponse);
+    if (id is! String || id.isEmpty)
+      throw const LibrarySourceException('新建歌单返回格式异常', null, LibraryErrorKind.badResponse);
     final uris = [
       for (final t in tracks)
         if ((t.uri.isNotEmpty ? t.uri : (t.id.isEmpty ? '' : 'spotify:track:${t.id}')) case final u
@@ -190,8 +197,7 @@ class WebApiLibrarySource implements LibrarySource {
   /// 发送写请求；返回解析后的 JSON 响应体（没有响应体时为 null）。
   Future<Object?> _send(String method, String path, {Map<String, Object?>? body}) async {
     if (!isSignedIn) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
-    final request = http.Request(method, Uri.parse('${_baseUrl()}$path'))
-      ..headers.addAll(await _headers());
+    final request = http.Request(method, Uri.parse('${_baseUrl()}$path'))..headers.addAll(await _headers());
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);

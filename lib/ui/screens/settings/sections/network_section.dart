@@ -48,8 +48,7 @@ class _NetworkSectionState extends State<NetworkSection> {
     _proxy = Provider.of<NetworkProxy?>(context, listen: false);
     _storage = Provider.of<PreferencesStore?>(context, listen: false);
     _prefs = context.read<PreferencesProvider>();
-    if (context.read<PreferencesProvider>().prefs.proxyMode == ProxyMode.system)
-      _refreshSystem();
+    if (context.read<PreferencesProvider>().prefs.proxyMode == ProxyMode.system) _refreshSystem();
   }
 
   void _refreshSystem() {
@@ -95,15 +94,14 @@ class _NetworkSectionState extends State<NetworkSection> {
   }
 
   /// 按当前偏好 + 存储里的密码重配全局代理。
-  Future<void> _reapply(NetworkProxy proxy, AppPreferences prefs) =>
-      proxy.configure(
-        mode: prefs.proxyMode,
-        proxyHost: prefs.proxyHost,
-        proxyPort: prefs.proxyPort,
-        gateway: prefs.gateway,
-        proxyUsername: prefs.proxyUsername,
-        proxyPassword: _storage?.proxyPassword ?? '',
-      );
+  Future<void> _reapply(NetworkProxy proxy, AppPreferences prefs) => proxy.configure(
+    mode: prefs.proxyMode,
+    proxyHost: prefs.proxyHost,
+    proxyPort: prefs.proxyPort,
+    gateway: prefs.gateway,
+    proxyUsername: prefs.proxyUsername,
+    proxyPassword: _storage?.proxyPassword ?? '',
+  );
 
   Future<void> _runProbe() async {
     // 先让正在编辑的手动地址失焦提交（焦点回调在下一轮事件里触发），再按最新配置测试
@@ -136,10 +134,7 @@ class _NetworkSectionState extends State<NetworkSection> {
   /// 异常的一行摘要：去掉类型前缀，过长截断。
   static String _describe(Object error) {
     if (error is TimeoutException) return 'timeout';
-    var text = '$error'
-        .split('\n')
-        .first
-        .replaceFirst(RegExp(r'^\w*Exception:\s*'), '');
+    var text = '$error'.split('\n').first.replaceFirst(RegExp(r'^\w*Exception:\s*'), '');
     if (text.length > 90) text = '${text.substring(0, 90)}…';
     return text;
   }
@@ -149,15 +144,9 @@ class _NetworkSectionState extends State<NetworkSection> {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
     final provider = context.read<PreferencesProvider>();
-    final (mode, host, port, username) = context
-        .select<PreferencesProvider, (ProxyMode, String, int, String)>(
-          (p) => (
-            p.prefs.proxyMode,
-            p.prefs.proxyHost,
-            p.prefs.proxyPort,
-            p.prefs.proxyUsername,
-          ),
-        );
+    final (mode, host, port, username) = context.select<PreferencesProvider, (ProxyMode, String, int, String)>(
+      (p) => (p.prefs.proxyMode, p.prefs.proxyHost, p.prefs.proxyPort, p.prefs.proxyUsername),
+    );
     final proxy = _proxy;
 
     final String? subtitle = switch (mode) {
@@ -207,18 +196,13 @@ class _NetworkSectionState extends State<NetworkSection> {
             below: ProxyServerFields(
               host: host,
               port: port,
-              onApply: (h, p) =>
-                  _update(provider.prefs.copyWith(proxyHost: h, proxyPort: p)),
+              onApply: (h, p) => _update(provider.prefs.copyWith(proxyHost: h, proxyPort: p)),
             ),
           ),
           // 认证字段可选：代理不需要用户名 / 密码时两个都留空即可
           SettingsTile(
             title: l10n.settingsProxyAuth,
-            below: ProxyAuthFields(
-              username: username,
-              password: _storage?.proxyPassword ?? '',
-              onApply: _applyAuth,
-            ),
+            below: ProxyAuthFields(username: username, password: _storage?.proxyPassword ?? '', onApply: _applyAuth),
           ),
         ],
         if (proxy != null)
@@ -227,28 +211,14 @@ class _NetworkSectionState extends State<NetworkSection> {
             subtitle: switch (_probe) {
               _ProbeState.idle => null,
               _ProbeState.running => l10n.settingsProxyTesting,
-              _ProbeState.ok => l10n.settingsProxyTestOk(
-                int.parse(_probeDetail),
-              ),
+              _ProbeState.ok => l10n.settingsProxyTestOk(int.parse(_probeDetail)),
               _ProbeState.failed => l10n.settingsProxyTestFailed(_probeDetail),
             },
             trailing: switch (_probe) {
-              _ProbeState.running => const SizedBox.square(
-                dimension: 20,
-                child: FlutifySpinner(size: 20),
-              ),
-              _ProbeState.ok => Icon(
-                Icons.check_circle_rounded,
-                color: colorScheme.primary,
-              ),
-              _ProbeState.failed => Icon(
-                Icons.error_rounded,
-                color: colorScheme.error,
-              ),
-              _ProbeState.idle => Icon(
-                Icons.network_check_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              _ProbeState.running => const SizedBox.square(dimension: 20, child: FlutifySpinner(size: 20)),
+              _ProbeState.ok => Icon(Icons.check_circle_rounded, color: colorScheme.primary),
+              _ProbeState.failed => Icon(Icons.error_rounded, color: colorScheme.error),
+              _ProbeState.idle => Icon(Icons.network_check_rounded, color: colorScheme.onSurfaceVariant),
             },
             onTap: _probe == _ProbeState.running ? null : _runProbe,
           ),

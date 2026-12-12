@@ -5,11 +5,7 @@ class WatchFeedRequestSpec {
   final String? entityId;
   final Map<String, String> parameters;
 
-  const WatchFeedRequestSpec({
-    required this.feedId,
-    this.entityId,
-    this.parameters = const {},
-  });
+  const WatchFeedRequestSpec({required this.feedId, this.entityId, this.parameters = const {}});
 
   static const _prefix = 'spotify:watch-feed:';
 
@@ -38,17 +34,11 @@ class WatchFeedRequestSpec {
       if (pair.isEmpty) continue;
       final eq = pair.indexOf('=');
       final key = _decode(eq < 0 ? pair : pair.substring(0, eq));
-      final value = eq < 0
-          ? ''
-          : _decode(pair.substring(eq + 1)).replaceAll('/', ':');
+      final value = eq < 0 ? '' : _decode(pair.substring(eq + 1)).replaceAll('/', ':');
       if (key.isEmpty || key == 'presentAsOverlay') continue;
       parameters[key] = value;
     }
-    return WatchFeedRequestSpec(
-      feedId: feedId,
-      entityId: entityId,
-      parameters: parameters,
-    );
+    return WatchFeedRequestSpec(feedId: feedId, entityId: entityId, parameters: parameters);
   }
 
   /// 百分号解码；编码不合法时原样返回。

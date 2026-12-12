@@ -41,13 +41,7 @@ class KeyCombo {
 
   LogicalKeyboardKey get key => LogicalKeyboardKey(keyId);
 
-  SingleActivator get activator => SingleActivator(
-    key,
-    control: control,
-    alt: alt,
-    shift: shift,
-    meta: meta,
-  );
+  SingleActivator get activator => SingleActivator(key, control: control, alt: alt, shift: shift, meta: meta);
 
   bool get hasCommandModifier => control || alt || meta;
 
@@ -64,13 +58,7 @@ class KeyCombo {
   }
 
   /// 键帽文字，修饰键在前，名字用 Ctrl / Alt / Shift / Meta。
-  List<String> get caps => [
-    if (control) 'Ctrl',
-    if (alt) 'Alt',
-    if (shift) 'Shift',
-    if (meta) 'Meta',
-    _keyName,
-  ];
+  List<String> get caps => [if (control) 'Ctrl', if (alt) 'Alt', if (shift) 'Shift', if (meta) 'Meta', _keyName];
 
   String get _keyName {
     final k = key;
@@ -133,11 +121,7 @@ class ShortcutSettings {
   final Map<AppShortcut, KeyCombo> global;
   final bool globalEnabled;
 
-  const ShortcutSettings({
-    this.local = const {},
-    this.global = const {},
-    this.globalEnabled = false,
-  });
+  const ShortcutSettings({this.local = const {}, this.global = const {}, this.globalEnabled = false});
 
   /// 开启全局快捷键时的默认键位，与网易云音乐等播放器的习惯一致，不和常见软件冲突。
   static const Map<AppShortcut, KeyCombo> defaultGlobal = {
@@ -174,8 +158,7 @@ class ShortcutSettings {
   };
 
   /// 实际生效的全局键位。
-  Map<AppShortcut, KeyCombo> get effectiveGlobal =>
-      global.isEmpty ? defaultGlobal : global;
+  Map<AppShortcut, KeyCombo> get effectiveGlobal => global.isEmpty ? defaultGlobal : global;
 
   ShortcutSettings copyWith({
     Map<AppShortcut, KeyCombo?>? local,
@@ -188,12 +171,8 @@ class ShortcutSettings {
   );
 
   Map<String, Object?> toJson() => {
-    'local': {
-      for (final e in local.entries) e.key.name: e.value?.toJson(),
-    },
-    'global': {
-      for (final e in global.entries) e.key.name: e.value.toJson(),
-    },
+    'local': {for (final e in local.entries) e.key.name: e.value?.toJson()},
+    'global': {for (final e in global.entries) e.key.name: e.value.toJson()},
     'globalEnabled': globalEnabled,
   };
 
@@ -226,11 +205,7 @@ class ShortcutSettings {
         if (a != null && combo != null && a.supportsGlobal) global[a] = combo;
       }
     }
-    return ShortcutSettings(
-      local: local,
-      global: global,
-      globalEnabled: json['globalEnabled'] == true,
-    );
+    return ShortcutSettings(local: local, global: global, globalEnabled: json['globalEnabled'] == true);
   }
 
   @override

@@ -49,9 +49,7 @@ class DevicePickerSheet extends StatelessWidget {
           insetPadding: isDesktop
               ? const EdgeInsets.fromLTRB(24, 24, 16, 100)
               : const EdgeInsets.fromLTRB(16, 24, 16, 96),
-          backgroundColor: Theme.of(
-            dialogContext,
-          ).colorScheme.surfaceContainerHigh,
+          backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
           borderRadius: tokens.radius(24),
           child: const SizedBox(width: panelWidth, child: DevicePickerSheet()),
         ),
@@ -83,23 +81,14 @@ class DevicePickerSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.deviceConnectTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(l10n.deviceConnectTitle, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
               if (connect == null || !connect.available)
-                _Notice(
-                  icon: Icons.devices_rounded,
-                  title: l10n.connectUnavailable,
-                )
+                _Notice(icon: Icons.devices_rounded, title: l10n.connectUnavailable)
               else
                 _DeviceList(connect: connect),
               // 本机播放时可切换本机音频输出设备（远程设备在放时不相关）
-              if (!(connect?.hasRemoteSession ?? false))
-                const _LocalOutputSection(),
+              if (!(connect?.hasRemoteSession ?? false)) const _LocalOutputSection(),
             ],
           ),
         ),
@@ -119,9 +108,7 @@ class _DeviceList extends StatelessWidget {
     final l10n = context.l10n;
     final active = connect.activeDevice;
     final remoteInUse = connect.hasRemoteSession;
-    final others = connect.devices
-        .where((d) => d.id != active?.id && d.canPlay)
-        .toList();
+    final others = connect.devices.where((d) => d.id != active?.id && d.canPlay).toList();
 
     final status = switch (connect.status) {
       ConnectStatus.connecting || ConnectStatus.idle => l10n.connectConnecting,
@@ -135,10 +122,7 @@ class _DeviceList extends StatelessWidget {
         _CurrentDeviceCard(connect: connect),
         if (status != null) ...[
           const SizedBox(height: 12),
-          _StatusLine(
-            text: status,
-            busy: connect.status != ConnectStatus.offline,
-          ),
+          _StatusLine(text: status, busy: connect.status != ConnectStatus.offline),
         ],
         const SizedBox(height: 20),
         if (remoteInUse || others.isNotEmpty)
@@ -166,22 +150,14 @@ class _DeviceList extends StatelessWidget {
           _DeviceTile(
             icon: connectDeviceIcon(device.type),
             title: device.name,
-            subtitle: device.isSameNetwork
-                ? l10n.connectSameNetwork
-                : l10n.deviceSpotifyConnect,
+            subtitle: device.isSameNetwork ? l10n.connectSameNetwork : l10n.deviceSpotifyConnect,
             onTap: () {
               Navigator.of(context).pop();
               ConnectActions.transferTo(context, device);
             },
           ),
-        if (!remoteInUse &&
-            others.isEmpty &&
-            connect.status == ConnectStatus.online)
-          _Notice(
-            icon: Icons.devices_other_rounded,
-            title: l10n.connectNoDevices,
-            subtitle: l10n.connectNoDevicesHint,
-          ),
+        if (!remoteInUse && others.isEmpty && connect.status == ConnectStatus.online)
+          _Notice(icon: Icons.devices_other_rounded, title: l10n.connectNoDevices, subtitle: l10n.connectNoDevicesHint),
       ],
     );
   }
@@ -199,22 +175,15 @@ class _CurrentDeviceCard extends StatelessWidget {
     final tokens = context.tokens;
     final l10n = context.l10n;
     final remote = connect.hasRemoteSession ? connect.activeDevice : null;
-    final localPlaying = context.select<PlaybackProvider, bool>(
-      (p) => p.isPlaying,
-    );
+    final localPlaying = context.select<PlaybackProvider, bool>((p) => p.isPlaying);
     final playing = remote != null ? connect.player.isAudible : localPlaying;
-    final nowPlaying = remote != null
-        ? (connect.remoteTrack?.name ?? connect.player.title)
-        : '';
+    final nowPlaying = remote != null ? (connect.remoteTrack?.name ?? connect.player.title) : '';
     final accent = tokens.accent;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          accent.withAlpha(30),
-          theme.colorScheme.surfaceContainerHighest,
-        ),
+        color: Color.alphaBlend(accent.withAlpha(30), theme.colorScheme.surfaceContainerHighest),
         borderRadius: tokens.radius(20),
       ),
       child: Column(
@@ -225,14 +194,9 @@ class _CurrentDeviceCard extends StatelessWidget {
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: tokens.radius(16),
-                ),
+                decoration: BoxDecoration(color: accent, borderRadius: tokens.radius(16)),
                 child: Icon(
-                  remote != null
-                      ? connectDeviceIcon(remote.type)
-                      : Icons.computer_rounded,
+                  remote != null ? connectDeviceIcon(remote.type) : Icons.computer_rounded,
                   color: tokens.onAccent,
                 ),
               ),
@@ -243,28 +207,21 @@ class _CurrentDeviceCard extends StatelessWidget {
                   children: [
                     Text(
                       l10n.deviceCurrent,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       remote?.name ?? l10n.connectThisDevice,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     if (nowPlaying.isNotEmpty)
                       Text(
                         nowPlaying,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                   ],
                 ),
@@ -273,10 +230,7 @@ class _CurrentDeviceCard extends StatelessWidget {
               EqualizerBars(playing: playing, color: accent, size: 18),
             ],
           ),
-          if (remote != null && remote.supportsVolume) ...[
-            const SizedBox(height: 10),
-            _RemoteVolume(connect: connect),
-          ],
+          if (remote != null && remote.supportsVolume) ...[const SizedBox(height: 10), _RemoteVolume(connect: connect)],
         ],
       ),
     );
@@ -296,19 +250,14 @@ class _RemoteVolume extends StatelessWidget {
     return Row(
       children: [
         Icon(
-          volume == 0
-              ? Icons.volume_off_rounded
-              : (volume < 0.5
-                    ? Icons.volume_down_rounded
-                    : Icons.volume_up_rounded),
+          volume == 0 ? Icons.volume_off_rounded : (volume < 0.5 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
           size: 20,
           color: colorScheme.onSurfaceVariant,
         ),
         Expanded(
           child: Slider(
             value: volume,
-            semanticFormatterCallback: (v) =>
-                '${context.l10n.connectVolume} ${(v * 100).round()}%',
+            semanticFormatterCallback: (v) => '${context.l10n.connectVolume} ${(v * 100).round()}%',
             onChanged: connect.setVolume,
           ),
         ),
@@ -351,17 +300,13 @@ class _DeviceTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: selected
-                    ? theme.colorScheme.primaryContainer
-                    : theme.colorScheme.surfaceContainerHighest,
+                color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
                 size: 20,
-                color: selected
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurfaceVariant,
+                color: selected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 14),
@@ -383,9 +328,7 @@ class _DeviceTile extends StatelessWidget {
                       subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                 ],
               ),
@@ -413,20 +356,11 @@ class _StatusLine extends StatelessWidget {
           dimension: 14,
           child: busy
               ? const FlutifySpinner(size: 14)
-              : Icon(
-                  Icons.cloud_off_rounded,
-                  size: 14,
-                  color: theme.colorScheme.error,
-                ),
+              : Icon(Icons.cloud_off_rounded, size: 14, color: theme.colorScheme.error),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ),
       ],
     );
@@ -455,18 +389,11 @@ class _Notice extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
               ],
             ),
@@ -489,19 +416,12 @@ class InlineDevicePanel extends StatelessWidget {
     final l10n = context.l10n;
     final connect = context.watch<ConnectProvider?>();
     if (connect == null || !connect.available) {
-      return _InlineRow(
-        icon: Icons.devices_rounded,
-        title: l10n.connectUnavailable,
-      );
+      return _InlineRow(icon: Icons.devices_rounded, title: l10n.connectUnavailable);
     }
     final active = connect.activeDevice;
     final remote = connect.hasRemoteSession ? active : null;
-    final others = connect.devices
-        .where((d) => d.id != active?.id && d.canPlay)
-        .toList();
-    final localPlaying = context.select<PlaybackProvider, bool>(
-      (p) => p.isPlaying,
-    );
+    final others = connect.devices.where((d) => d.id != active?.id && d.canPlay).toList();
+    final localPlaying = context.select<PlaybackProvider, bool>((p) => p.isPlaying);
     final playing = remote != null ? connect.player.isAudible : localPlaying;
     final accent = context.tokens.accent;
     final status = switch (connect.status) {
@@ -517,20 +437,13 @@ class InlineDevicePanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _InlineRow(
-              icon: remote != null
-                  ? connectDeviceIcon(remote.type)
-                  : Icons.computer_rounded,
+              icon: remote != null ? connectDeviceIcon(remote.type) : Icons.computer_rounded,
               title: remote?.name ?? l10n.connectThisDevice,
               subtitle: l10n.deviceCurrent,
               highlight: accent,
-              trailing: EqualizerBars(
-                playing: playing,
-                color: accent,
-                size: 14,
-              ),
+              trailing: EqualizerBars(playing: playing, color: accent, size: 14),
             ),
-            if (status != null)
-              _InlineRow(icon: Icons.sync_rounded, title: status),
+            if (status != null) _InlineRow(icon: Icons.sync_rounded, title: status),
             if (remote != null)
               _InlineRow(
                 icon: Icons.computer_rounded,
@@ -545,21 +458,14 @@ class InlineDevicePanel extends StatelessWidget {
               _InlineRow(
                 icon: connectDeviceIcon(device.type),
                 title: device.name,
-                subtitle: device.isSameNetwork
-                    ? l10n.connectSameNetwork
-                    : l10n.deviceSpotifyConnect,
+                subtitle: device.isSameNetwork ? l10n.connectSameNetwork : l10n.deviceSpotifyConnect,
                 onTap: () {
                   ConnectActions.transferTo(context, device);
                   onClose();
                 },
               ),
-            if (remote == null &&
-                others.isEmpty &&
-                connect.status == ConnectStatus.online)
-              _InlineRow(
-                icon: Icons.devices_other_rounded,
-                title: l10n.connectNoDevices,
-              ),
+            if (remote == null && others.isEmpty && connect.status == ConnectStatus.online)
+              _InlineRow(icon: Icons.devices_other_rounded, title: l10n.connectNoDevices),
           ],
         ),
       ),
@@ -576,14 +482,7 @@ class _InlineRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  const _InlineRow({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.highlight,
-    this.trailing,
-    this.onTap,
-  });
+  const _InlineRow({required this.icon, required this.title, this.subtitle, this.highlight, this.trailing, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -600,9 +499,7 @@ class _InlineRow extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: highlight != null
-                    ? highlight!.withValues(alpha: 0.22)
-                    : Colors.white12,
+                color: highlight != null ? highlight!.withValues(alpha: 0.22) : Colors.white12,
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 16, color: color),
@@ -616,21 +513,14 @@ class _InlineRow extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   if (subtitle != null)
                     Text(
                       subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 10,
-                      ),
+                      style: const TextStyle(color: Colors.white60, fontSize: 10),
                     ),
                 ],
               ),
@@ -716,9 +606,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: Text(
                   l10n.playbackEngineCurrent(_engineLabel(l10n, engine)),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               );
         if (isAndroid) {
@@ -738,8 +626,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
         }
         final service = context.watch<AudioOutputService?>()!;
         // Windows 的 WebView2 已能按设备名切换；Linux 的 Chrome EME 宿主暂不支持
-        final webView =
-            engine == PlaybackEngineKind.webView && Platform.isLinux;
+        final webView = engine == PlaybackEngineKind.webView && Platform.isLinux;
         final options = [AudioOutputDevice.systemDefault, ...service.devices];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,10 +637,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
                 if (service.loading)
                   const Padding(
                     padding: EdgeInsets.only(top: 14),
-                    child: SizedBox.square(
-                      dimension: 16,
-                      child: FlutifySpinner(size: 16),
-                    ),
+                    child: SizedBox.square(dimension: 16, child: FlutifySpinner(size: 16)),
                   ),
               ],
             ),
@@ -762,9 +646,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                 child: Text(
                   l10n.audioOutputWebViewNote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
                 ),
               ),
             Opacity(
@@ -776,15 +658,9 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
                   children: [
                     for (final device in options)
                       _DeviceTile(
-                        icon: device.isSystemDefault
-                            ? Icons.settings_suggest_rounded
-                            : _outputIcon(device.label),
-                        title: device.isSystemDefault
-                            ? l10n.audioOutputSystemDefault
-                            : device.label,
-                        subtitle: device.id == service.selected
-                            ? l10n.audioOutputSelected
-                            : null,
+                        icon: device.isSystemDefault ? Icons.settings_suggest_rounded : _outputIcon(device.label),
+                        title: device.isSystemDefault ? l10n.audioOutputSystemDefault : device.label,
+                        subtitle: device.id == service.selected ? l10n.audioOutputSelected : null,
                         selected: device.id == service.selected,
                         onTap: () => unawaited(service.select(device.id)),
                       ),
@@ -799,12 +675,11 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
     );
   }
 
-  static String _engineLabel(AppLocalizations l10n, PlaybackEngineKind kind) =>
-      switch (kind) {
-        PlaybackEngineKind.localPlayer => l10n.playbackEngineLocal,
-        PlaybackEngineKind.webView => l10n.playbackEngineWebView,
-        PlaybackEngineKind.androidDrm => l10n.playbackEngineAndroid,
-      };
+  static String _engineLabel(AppLocalizations l10n, PlaybackEngineKind kind) => switch (kind) {
+    PlaybackEngineKind.localPlayer => l10n.playbackEngineLocal,
+    PlaybackEngineKind.webView => l10n.playbackEngineWebView,
+    PlaybackEngineKind.androidDrm => l10n.playbackEngineAndroid,
+  };
 
   /// 按设备名粗略区分耳机 / 扬声器图标。
   static IconData _outputIcon(String label) {

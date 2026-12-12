@@ -28,60 +28,36 @@ class HomeWidgetsSection extends StatelessWidget {
     final l10n = context.l10n;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    Widget tile(HomeWidgetStyle style, String title, String subtitle) =>
-        SettingsTile(
-          title: title,
-          subtitle: subtitle,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.add_to_home_screen_rounded, color: muted, size: 20),
-              const SizedBox(width: 6),
-              Text(l10n.homeWidgetAdd, style: TextStyle(color: muted)),
-            ],
-          ),
-          onTap: () => _pin(context, bridge, style),
-        );
+    Widget tile(HomeWidgetStyle style, String title, String subtitle) => SettingsTile(
+      title: title,
+      subtitle: subtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add_to_home_screen_rounded, color: muted, size: 20),
+          const SizedBox(width: 6),
+          Text(l10n.homeWidgetAdd, style: TextStyle(color: muted)),
+        ],
+      ),
+      onTap: () => _pin(context, bridge, style),
+    );
 
     return SettingsSection(
       title: l10n.settingsHomeWidgetsSection,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-          child: Text(
-            l10n.settingsHomeWidgetsSubtitle,
-            style: TextStyle(color: muted, fontSize: 13),
-          ),
+          child: Text(l10n.settingsHomeWidgetsSubtitle, style: TextStyle(color: muted, fontSize: 13)),
         ),
-        tile(
-          HomeWidgetStyle.nowPlaying,
-          l10n.homeWidgetNowPlaying,
-          l10n.homeWidgetNowPlayingDesc,
-        ),
-        tile(
-          HomeWidgetStyle.albumCard,
-          l10n.homeWidgetAlbumCard,
-          l10n.homeWidgetAlbumCardDesc,
-        ),
-        tile(
-          HomeWidgetStyle.cover,
-          l10n.homeWidgetCover,
-          l10n.homeWidgetCoverDesc,
-        ),
-        tile(
-          HomeWidgetStyle.upNext,
-          l10n.homeWidgetUpNext,
-          l10n.homeWidgetUpNextDesc,
-        ),
+        tile(HomeWidgetStyle.nowPlaying, l10n.homeWidgetNowPlaying, l10n.homeWidgetNowPlayingDesc),
+        tile(HomeWidgetStyle.albumCard, l10n.homeWidgetAlbumCard, l10n.homeWidgetAlbumCardDesc),
+        tile(HomeWidgetStyle.cover, l10n.homeWidgetCover, l10n.homeWidgetCoverDesc),
+        tile(HomeWidgetStyle.upNext, l10n.homeWidgetUpNext, l10n.homeWidgetUpNextDesc),
       ],
     );
   }
 
-  static Future<void> _pin(
-    BuildContext context,
-    WidgetBridge bridge,
-    HomeWidgetStyle style,
-  ) async {
+  static Future<void> _pin(BuildContext context, WidgetBridge bridge, HomeWidgetStyle style) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final unsupported = context.l10n.homeWidgetPinUnsupported;
     // 接受后由桌面弹窗确认，这里不再提示；只在桌面不支持时告诉用户去哪儿加

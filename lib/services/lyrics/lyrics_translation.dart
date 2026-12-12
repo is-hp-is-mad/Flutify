@@ -16,9 +16,7 @@ class LyricsTranslation {
   /// 空行 / 间奏不需要译文；只要有一句正文缺译，就仍可查询备用源。
   bool isCompleteFor(SpotifyLyrics lyrics) =>
       lines.length == lyrics.lines.length &&
-      lyrics.lines.indexed.every(
-        (entry) => !_hasWords(entry.$2) || lines[entry.$1].trim().isNotEmpty,
-      );
+      lyrics.lines.indexed.every((entry) => !_hasWords(entry.$2) || lines[entry.$1].trim().isNotEmpty);
 
   /// 只接受补齐更多正文行、且不丢失已有译文位置的候选。
   /// 整份替换而不跨来源拼接，保留准确的来源归属和译文风格。
@@ -28,24 +26,17 @@ class LyricsTranslation {
     for (final (i, line) in lyrics.lines.indexed) {
       if (!_hasWords(line)) continue;
       final next = lines[i].trim().isNotEmpty;
-      final before =
-          previous?.lines.elementAtOrNull(i)?.trim().isNotEmpty ?? false;
+      final before = previous?.lines.elementAtOrNull(i)?.trim().isNotEmpty ?? false;
       if (before && !next) return false;
       added |= next && !before;
     }
     return added;
   }
 
-  static bool _hasWords(LyricLine line) =>
-      line.words.trim().isNotEmpty && line.words.trim() != '♪';
+  static bool _hasWords(LyricLine line) => line.words.trim().isNotEmpty && line.words.trim() != '♪';
 }
 
-typedef TranslationLookup =
-    Future<LyricsTranslation?> Function(
-      LyricsQuery query,
-      SpotifyLyrics lyrics,
-      String target,
-    );
+typedef TranslationLookup = Future<LyricsTranslation?> Function(LyricsQuery query, SpotifyLyrics lyrics, String target);
 
 /// Select source-provided translations and pronunciation (romanization / ruby)
 /// visibility state. There is no machine translation here.
@@ -92,8 +83,7 @@ class LyricsTranslationController extends ChangeNotifier {
 
   /// 当前显示的原文实际来自哪个来源；尚未加载时为 null。
   LyricsProvider? get lyricsProvider => _lyrics?.provider;
-  bool get unavailable =>
-      _attempted && !failed && !busy && _translation == null;
+  bool get unavailable => _attempted && !failed && !busy && _translation == null;
 
   /// 当前是否正在展示译文。
   bool get showTranslation => _translation != null;
@@ -117,16 +107,11 @@ class LyricsTranslationController extends ChangeNotifier {
   }
 
   /// 当前歌词是否具备官方/内嵌译文。
-  bool get hasOfficialTranslation =>
-      _lyrics != null && official(_lyrics!, _target) != null;
+  bool get hasOfficialTranslation => _lyrics != null && official(_lyrics!, _target) != null;
 
   /// 当前歌曲是否可尝试显示或获取译文（用于决定单切还是弹出「译文 / 发音」双菜单）。
   bool get canTranslate =>
-      available &&
-      (showTranslation ||
-          busy ||
-          hasOfficialTranslation ||
-          (lookup != null && !unavailable));
+      available && (showTranslation || busy || hasOfficialTranslation || (lookup != null && !unavailable));
 
   /// 译文或发音任意一项开启（或译文拉取中），用于高亮底部辅助按钮。
   bool get anyAuxiliaryActive => showTranslation || busy || showPronunciation;
@@ -166,41 +151,26 @@ class LyricsTranslationController extends ChangeNotifier {
     LyricsTranslation? best;
     final alternatives = [...lyrics.alternatives]
       ..sort((a, b) {
-        int rank(LyricsAlternative a) =>
-            LyricsLanguage.normalize(a.language) == normalized ? 0 : 1;
+        int rank(LyricsAlternative a) => LyricsLanguage.normalize(a.language) == normalized ? 0 : 1;
         return rank(a).compareTo(rank(b));
       });
     for (final alternative in alternatives) {
-      if (alternative.lines.length != lyrics.lines.length ||
-          !alternative.lines.any((line) => line.trim().isNotEmpty)) {
+      if (alternative.lines.length != lyrics.lines.length || !alternative.lines.any((line) => line.trim().isNotEmpty)) {
         continue;
       }
-      final code = LyricsLanguage.of(
-        alternative.language,
-        alternative.lines.join('\n'),
-      );
+      final code = LyricsLanguage.of(alternative.language, alternative.lines.join('\n'));
       if (!LyricsLanguage.matches(code, normalized)) continue;
-      if (listEquals(
-        alternative.lines,
-        lyrics.lines.map((line) => line.words).toList(),
-      )) {
+      if (listEquals(alternative.lines, lyrics.lines.map((line) => line.words).toList())) {
         continue;
       }
-      final candidate = LyricsTranslation(
-        List.unmodifiable(alternative.lines),
-        LyricsProvider.spotify,
-      );
+      final candidate = LyricsTranslation(List.unmodifiable(alternative.lines), LyricsProvider.spotify);
       if (candidate.improvesCoverageOf(best, lyrics)) best = candidate;
       if (best?.isCompleteFor(lyrics) ?? false) return best;
     }
     final inline = lyrics.lines.map((line) => line.translation).toList();
     final code = LyricsLanguage.of('und', inline.join('\n'));
-    if (inline.any((line) => line.trim().isNotEmpty) &&
-        LyricsLanguage.matches(code, normalized)) {
-      final candidate = LyricsTranslation(
-        List.unmodifiable(inline),
-        lyrics.translationProvider ?? lyrics.provider,
-      );
+    if (inline.any((line) => line.trim().isNotEmpty) && LyricsLanguage.matches(code, normalized)) {
+      final candidate = LyricsTranslation(List.unmodifiable(inline), lyrics.translationProvider ?? lyrics.provider);
       if (candidate.improvesCoverageOf(best, lyrics)) best = candidate;
     }
     return best;
@@ -216,23 +186,16 @@ class LyricsTranslationController extends ChangeNotifier {
     if (_disposed) return;
     final code = LyricsLanguage.normalize(locale);
     final target = code == 'zh' ? 'zh-Hans' : code;
-    final trackKey = query == null
-        ? ''
-        : '${query.trackId}|${query.title}|${query.artist}';
+    final trackKey = query == null ? '' : '${query.trackId}|${query.title}|${query.artist}';
     final effectiveAutoPron =
-        autoPronunciation ??
-        _manualAutoPronunciation ??
-        (prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation);
+        autoPronunciation ?? _manualAutoPronunciation ?? (prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation);
     final translationSettingsKey =
         '${prefs.lyricsAutoTranslate}|${prefs.lyricsExcludeInterfaceLanguage}|'
         '${prefs.lyricsExcludedLanguages.join(',')}|${prefs.lyricsFallback}|${prefs.lyricsBilingual}|'
         '${prefs.lyricsSourceOrder.map((s) => s.name).join(',')}';
     final settingsKey =
         '$translationSettingsKey|${prefs.richLyricsEnabled}|${prefs.lyricsAutoPronunciation}|$effectiveAutoPron';
-    if (identical(lyrics, _lyrics) &&
-        target == _target &&
-        trackKey == _trackKey &&
-        settingsKey == _settingsKey) {
+    if (identical(lyrics, _lyrics) && target == _target && trackKey == _trackKey && settingsKey == _settingsKey) {
       return;
     }
     final changedSong = trackKey != _trackKey;
@@ -253,9 +216,7 @@ class LyricsTranslationController extends ChangeNotifier {
       _cancelled = false;
       _pronunciationUserOverride = false;
     } else if (autoPronChanged ||
-        (!prefs.richLyricsEnabled &&
-            autoPronunciation == null &&
-            _manualAutoPronunciation == null)) {
+        (!prefs.richLyricsEnabled && autoPronunciation == null && _manualAutoPronunciation == null)) {
       // 用户在设置页明确切换「自动显示发音」或关闭富歌词总开关时立即响应，随后本曲手动关闭仍优先。
       _pronunciationUserOverride = false;
     }
@@ -270,23 +231,14 @@ class LyricsTranslationController extends ChangeNotifier {
       _translation = null;
     }
     notifyListeners();
-    if (!changedContent ||
-        lyrics == null ||
-        _cancelled ||
-        !prefs.lyricsAutoTranslate) {
+    if (!changedContent || lyrics == null || _cancelled || !prefs.lyricsAutoTranslate) {
       return;
     }
-    final source = LyricsLanguage.of(
-      lyrics.language,
-      lyrics.lines.map((l) => l.words).join('\n'),
-    );
-    if (prefs.lyricsExcludeInterfaceLanguage &&
-        LyricsLanguage.excluded(source, target)) {
+    final source = LyricsLanguage.of(lyrics.language, lyrics.lines.map((l) => l.words).join('\n'));
+    if (prefs.lyricsExcludeInterfaceLanguage && LyricsLanguage.excluded(source, target)) {
       return;
     }
-    if (prefs.lyricsExcludedLanguages.any(
-      (code) => LyricsLanguage.excluded(source, code),
-    )) {
+    if (prefs.lyricsExcludedLanguages.any((code) => LyricsLanguage.excluded(source, code))) {
       return;
     }
     unawaited(translate());

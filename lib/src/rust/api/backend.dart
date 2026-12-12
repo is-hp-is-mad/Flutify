@@ -11,20 +11,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 void rustSessionConfigure({required RustSessionConfig config}) =>
     RustLib.instance.api.crateApiBackendRustSessionConfigure(config: config);
 
-void rustSessionClear() =>
-    RustLib.instance.api.crateApiBackendRustSessionClear();
+void rustSessionClear() => RustLib.instance.api.crateApiBackendRustSessionClear();
 
 /// 界面语言对应的 Accept-Language（`zh-CN` / `zh-TW` / `en` / `ja`），Rust 发出的鉴权请求默认带上。
-void rustSetAcceptLanguage({required String language}) => RustLib.instance.api
-    .crateApiBackendRustSetAcceptLanguage(language: language);
+void rustSetAcceptLanguage({required String language}) =>
+    RustLib.instance.api.crateApiBackendRustSetAcceptLanguage(language: language);
 
-Future<RustTokenResult> rustMintWebToken({
-  required String spDc,
-  required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustMintWebToken(
-  spDc: spDc,
-  proxy: proxy,
-);
+Future<RustTokenResult> rustMintWebToken({required String spDc, required String proxy}) =>
+    RustLib.instance.api.crateApiBackendRustMintWebToken(spDc: spDc, proxy: proxy);
 
 Future<RustPlaylistDto?> rustFetchPlaylistFull({
   required String spclientBase,
@@ -42,11 +36,7 @@ Future<List<RustTrackDto>> rustFetchTracksByUris({
   required List<String> uris,
   required String decorateHash,
   required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchTracksByUris(
-  uris: uris,
-  decorateHash: decorateHash,
-  proxy: proxy,
-);
+}) => RustLib.instance.api.crateApiBackendRustFetchTracksByUris(uris: uris, decorateHash: decorateHash, proxy: proxy);
 
 Future<List<RustCollectionEntryDto>> rustFetchCollectionEntries({
   required String spclientBase,
@@ -96,21 +86,14 @@ Future<List<RustPlaylistSummaryDto>> rustFetchRootlist({
   required String spclientBase,
   required String username,
   required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchRootlist(
-  spclientBase: spclientBase,
-  username: username,
-  proxy: proxy,
-);
+}) =>
+    RustLib.instance.api.crateApiBackendRustFetchRootlist(spclientBase: spclientBase, username: username, proxy: proxy);
 
 Future<RustTrackCreditsDto?> rustFetchTrackCredits({
   required String hash,
   required String trackUri,
   required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchTrackCredits(
-  hash: hash,
-  trackUri: trackUri,
-  proxy: proxy,
-);
+}) => RustLib.instance.api.crateApiBackendRustFetchTrackCredits(hash: hash, trackUri: trackUri, proxy: proxy);
 
 Future<RustWatchFeedPageDto> rustFetchWatchFeedProto({
   required String spclientBase,
@@ -197,12 +180,7 @@ Future<RustLrclibResponseDto> rustLrclibSearch({
   required String artist,
   required String q,
   required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustLrclibSearch(
-  track: track,
-  artist: artist,
-  q: q,
-  proxy: proxy,
-);
+}) => RustLib.instance.api.crateApiBackendRustLrclibSearch(track: track, artist: artist, q: q, proxy: proxy);
 
 Future<RustHttpRawDto> rustLyricsHttpRequest({
   required String method,
@@ -228,23 +206,15 @@ Future<RustTrackPlaybackMediaDto> rustFetchTrackPlaybackMedia({
   proxy: proxy,
 );
 
-RustTrackPlaybackMediaDto rustParseTrackPlaybackMediaJson({
-  required List<int> body,
-  required String trackIdOrUri,
-}) => RustLib.instance.api.crateApiBackendRustParseTrackPlaybackMediaJson(
-  body: body,
-  trackIdOrUri: trackIdOrUri,
-);
+RustTrackPlaybackMediaDto rustParseTrackPlaybackMediaJson({required List<int> body, required String trackIdOrUri}) =>
+    RustLib.instance.api.crateApiBackendRustParseTrackPlaybackMediaJson(body: body, trackIdOrUri: trackIdOrUri);
 
-Future<String> rustFetchHlsManifest({
-  required String spclientBase,
-  required String fileIdHex,
-  required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchHlsManifest(
-  spclientBase: spclientBase,
-  fileIdHex: fileIdHex,
-  proxy: proxy,
-);
+Future<String> rustFetchHlsManifest({required String spclientBase, required String fileIdHex, required String proxy}) =>
+    RustLib.instance.api.crateApiBackendRustFetchHlsManifest(
+      spclientBase: spclientBase,
+      fileIdHex: fileIdHex,
+      proxy: proxy,
+    );
 
 String rustLocalizeHlsManifest({
   required String m3U8,
@@ -280,9 +250,7 @@ Future<RustDrmRelayResultDto> rustRelayDrmRequest({
   proxy: proxy,
 );
 
-RustProtoTrackMetadataDto rustParseTrackMetadataProto({
-  required List<int> data,
-}) =>
+RustProtoTrackMetadataDto rustParseTrackMetadataProto({required List<int> data}) =>
     RustLib.instance.api.crateApiBackendRustParseTrackMetadataProto(data: data);
 
 Future<RustSpotifyLyricsDto?> rustFetchColorLyrics({
@@ -308,13 +276,8 @@ Future<RustPodcastShowDto> rustFetchPodcastShow({
   acceptLanguage: acceptLanguage,
 );
 
-RustPodcastShowDto rustParsePodcastShowHtml({
-  required String showId,
-  required String html,
-}) => RustLib.instance.api.crateApiBackendRustParsePodcastShowHtml(
-  showId: showId,
-  html: html,
-);
+RustPodcastShowDto rustParsePodcastShowHtml({required String showId, required String html}) =>
+    RustLib.instance.api.crateApiBackendRustParsePodcastShowHtml(showId: showId, html: html);
 
 Future<RustPodcastEpisodeDto> rustFetchPodcastEpisode({
   required String episodeId,
@@ -326,23 +289,11 @@ Future<RustPodcastEpisodeDto> rustFetchPodcastEpisode({
   acceptLanguage: acceptLanguage,
 );
 
-RustPodcastEpisodeDto rustParsePodcastEpisodeHtml({
-  required String episodeId,
-  required String html,
-}) => RustLib.instance.api.crateApiBackendRustParsePodcastEpisodeHtml(
-  episodeId: episodeId,
-  html: html,
-);
+RustPodcastEpisodeDto rustParsePodcastEpisodeHtml({required String episodeId, required String html}) =>
+    RustLib.instance.api.crateApiBackendRustParsePodcastEpisodeHtml(episodeId: episodeId, html: html);
 
-Future<RustCanvasMediaDto?> rustFetchCanvas({
-  required String hash,
-  required String trackUri,
-  required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchCanvas(
-  hash: hash,
-  trackUri: trackUri,
-  proxy: proxy,
-);
+Future<RustCanvasMediaDto?> rustFetchCanvas({required String hash, required String trackUri, required String proxy}) =>
+    RustLib.instance.api.crateApiBackendRustFetchCanvas(hash: hash, trackUri: trackUri, proxy: proxy);
 
 Future<RustHttpRawDto> rustTrackPlaybackRequest({
   required String spclientHost,
@@ -364,13 +315,8 @@ Future<RustHttpRawDto> rustTrackPlaybackRequest({
   bodyJson: bodyJson,
 );
 
-Future<void> rustWriteBackupFileAtomic({
-  required String filePath,
-  required String content,
-}) => RustLib.instance.api.crateApiBackendRustWriteBackupFileAtomic(
-  filePath: filePath,
-  content: content,
-);
+Future<void> rustWriteBackupFileAtomic({required String filePath, required String content}) =>
+    RustLib.instance.api.crateApiBackendRustWriteBackupFileAtomic(filePath: filePath, content: content);
 
 class RustAlbumDto {
   final String id;
@@ -426,21 +372,10 @@ class RustArtistDto {
   final List<RustImageDto> images;
   final PlatformInt64? followers;
 
-  const RustArtistDto({
-    required this.id,
-    required this.name,
-    required this.uri,
-    required this.images,
-    this.followers,
-  });
+  const RustArtistDto({required this.id, required this.name, required this.uri, required this.images, this.followers});
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      name.hashCode ^
-      uri.hashCode ^
-      images.hashCode ^
-      followers.hashCode;
+  int get hashCode => id.hashCode ^ name.hashCode ^ uri.hashCode ^ images.hashCode ^ followers.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -459,11 +394,7 @@ class RustCanvasMediaDto {
   final bool isVideo;
   final Uint8List bytes;
 
-  const RustCanvasMediaDto({
-    required this.url,
-    required this.isVideo,
-    required this.bytes,
-  });
+  const RustCanvasMediaDto({required this.url, required this.isVideo, required this.bytes});
 
   @override
   int get hashCode => url.hashCode ^ isVideo.hashCode ^ bytes.hashCode;
@@ -483,11 +414,7 @@ class RustCollectionEntryDto {
   final String id;
   final PlatformInt64 addedAtSec;
 
-  const RustCollectionEntryDto({
-    required this.uri,
-    required this.id,
-    required this.addedAtSec,
-  });
+  const RustCollectionEntryDto({required this.uri, required this.id, required this.addedAtSec});
 
   @override
   int get hashCode => uri.hashCode ^ id.hashCode ^ addedAtSec.hashCode;
@@ -514,10 +441,7 @@ class RustCreditGroupDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RustCreditGroupDto &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          people == other.people;
+      other is RustCreditGroupDto && runtimeType == other.runtimeType && name == other.name && people == other.people;
 }
 
 class RustCreditPersonDto {
@@ -525,11 +449,7 @@ class RustCreditPersonDto {
   final List<String> roles;
   final String artistId;
 
-  const RustCreditPersonDto({
-    required this.name,
-    required this.roles,
-    required this.artistId,
-  });
+  const RustCreditPersonDto({required this.name, required this.roles, required this.artistId});
 
   @override
   int get hashCode => name.hashCode ^ roles.hashCode ^ artistId.hashCode;
@@ -549,11 +469,7 @@ class RustDrmRelayResultDto {
   final int status;
   final Uint8List body;
 
-  const RustDrmRelayResultDto({
-    required this.host,
-    required this.status,
-    required this.body,
-  });
+  const RustDrmRelayResultDto({required this.host, required this.status, required this.body});
 
   @override
   int get hashCode => host.hashCode ^ status.hashCode ^ body.hashCode;
@@ -580,10 +496,7 @@ class RustHttpRawDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RustHttpRawDto &&
-          runtimeType == other.runtimeType &&
-          status == other.status &&
-          body == other.body;
+      other is RustHttpRawDto && runtimeType == other.runtimeType && status == other.status && body == other.body;
 }
 
 class RustImageDto {
@@ -657,10 +570,7 @@ class RustLrclibResponseDto {
   final List<RustLrclibCandidateDto> candidates;
   final bool networkError;
 
-  const RustLrclibResponseDto({
-    required this.candidates,
-    required this.networkError,
-  });
+  const RustLrclibResponseDto({required this.candidates, required this.networkError});
 
   @override
   int get hashCode => candidates.hashCode ^ networkError.hashCode;
@@ -691,11 +601,7 @@ class RustPlaybackFileDto {
 
   @override
   int get hashCode =>
-      fileIdHex.hashCode ^
-      format.hashCode ^
-      bitrate.hashCode ^
-      formatKey.hashCode ^
-      encodingId.hashCode;
+      fileIdHex.hashCode ^ format.hashCode ^ bitrate.hashCode ^ formatKey.hashCode ^ encodingId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1021,10 +927,7 @@ class RustSpotifyLyricAlternativeDto {
   final String language;
   final List<String> lines;
 
-  const RustSpotifyLyricAlternativeDto({
-    required this.language,
-    required this.lines,
-  });
+  const RustSpotifyLyricAlternativeDto({required this.language, required this.lines});
 
   @override
   int get hashCode => language.hashCode ^ lines.hashCode;
@@ -1052,11 +955,7 @@ class RustSpotifyLyricLineDto {
   });
 
   @override
-  int get hashCode =>
-      startTimeMs.hashCode ^
-      words.hashCode ^
-      translation.hashCode ^
-      syllables.hashCode;
+  int get hashCode => startTimeMs.hashCode ^ words.hashCode ^ translation.hashCode ^ syllables.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1083,11 +982,7 @@ class RustSpotifyLyricsDto {
   });
 
   @override
-  int get hashCode =>
-      syncType.hashCode ^
-      language.hashCode ^
-      lines.hashCode ^
-      alternatives.hashCode;
+  int get hashCode => syncType.hashCode ^ language.hashCode ^ lines.hashCode ^ alternatives.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1105,11 +1000,7 @@ class RustStorageResolveDto {
   final List<String> cdnUrls;
   final Uint8List fileId;
 
-  const RustStorageResolveDto({
-    required this.result,
-    required this.cdnUrls,
-    required this.fileId,
-  });
+  const RustStorageResolveDto({required this.result, required this.cdnUrls, required this.fileId});
 
   @override
   int get hashCode => result.hashCode ^ cdnUrls.hashCode ^ fileId.hashCode;
@@ -1147,11 +1038,7 @@ class RustTrackCreditsDto {
   final List<RustCreditGroupDto> groups;
   final List<String> sources;
 
-  const RustTrackCreditsDto({
-    required this.trackName,
-    required this.groups,
-    required this.sources,
-  });
+  const RustTrackCreditsDto({required this.trackName, required this.groups, required this.sources});
 
   @override
   int get hashCode => trackName.hashCode ^ groups.hashCode ^ sources.hashCode;
@@ -1231,11 +1118,7 @@ class RustTrackPlaybackMediaDto {
   });
 
   @override
-  int get hashCode =>
-      name.hashCode ^
-      durationMs.hashCode ^
-      mp4Files.hashCode ^
-      externalUrls.hashCode;
+  int get hashCode => name.hashCode ^ durationMs.hashCode ^ mp4Files.hashCode ^ externalUrls.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1253,11 +1136,7 @@ class RustWatchFeedAudioDto {
   final bool shouldLoop;
   final bool fadeIn;
 
-  const RustWatchFeedAudioDto({
-    required this.url,
-    required this.shouldLoop,
-    required this.fadeIn,
-  });
+  const RustWatchFeedAudioDto({required this.url, required this.shouldLoop, required this.fadeIn});
 
   @override
   int get hashCode => url.hashCode ^ shouldLoop.hashCode ^ fadeIn.hashCode;
@@ -1336,11 +1215,7 @@ class RustWatchFeedEntityRowDto {
 
   @override
   int get hashCode =>
-      title.hashCode ^
-      subtitle.hashCode ^
-      imageUrl.hashCode ^
-      playUri.hashCode ^
-      accessibilityText.hashCode;
+      title.hashCode ^ subtitle.hashCode ^ imageUrl.hashCode ^ playUri.hashCode ^ accessibilityText.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1419,11 +1294,7 @@ class RustWatchFeedHashtagDto {
   });
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      title.hashCode ^
-      navigationUri.hashCode ^
-      seedItemUri.hashCode;
+  int get hashCode => id.hashCode ^ title.hashCode ^ navigationUri.hashCode ^ seedItemUri.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1580,12 +1451,7 @@ class RustWatchFeedVisualDto {
   });
 
   @override
-  int get hashCode =>
-      kind.hashCode ^
-      videoUrl.hashCode ^
-      imageUrl.hashCode ^
-      animationUrl.hashCode ^
-      colors.hashCode;
+  int get hashCode => kind.hashCode ^ videoUrl.hashCode ^ imageUrl.hashCode ^ animationUrl.hashCode ^ colors.hashCode;
 
   @override
   bool operator ==(Object other) =>

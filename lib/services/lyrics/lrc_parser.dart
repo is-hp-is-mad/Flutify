@@ -27,10 +27,7 @@ class LrcParser {
 
   /// 解析增强型 LRC（支持 `<mm:ss.xx>` 行内词标签）；含逐词标签时返回
   /// `SYLLABLE_SYNCED`，普通 LRC 平滑退化为 `LINE_SYNCED`。
-  static SpotifyLyrics parseEnhanced(
-    String lrc, {
-    LyricsProvider provider = LyricsProvider.lrclib,
-  }) {
+  static SpotifyLyrics parseEnhanced(String lrc, {LyricsProvider provider = LyricsProvider.lrclib}) {
     if (lrc.isEmpty) {
       return SpotifyLyrics(syncType: 'UNSYNCED', provider: provider);
     }

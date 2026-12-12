@@ -43,11 +43,7 @@ class EmePlayer {
     certFetcher: () => _certFetcher,
     fairPlayMode: () => _fairPlayMode,
     onRelayError: (name, error, webSignInSuggested) {
-      lastError ??= EmePlaybackException(
-        '$name 中转失败：$error',
-        webSignInSuggested: webSignInSuggested,
-        cause: error,
-      );
+      lastError ??= EmePlaybackException('$name 中转失败：$error', webSignInSuggested: webSignInSuggested, cause: error);
       _stateController.add(EmePlayerState.error);
     },
   );
@@ -72,8 +68,7 @@ class EmePlayer {
 
   /// Widevine 的 provision URL 由 CDM 提供，只允许官方 provisioning 主机。
   /// 不接受任意 HTTPS URL，避免本地回环服务被滥用成 SSRF 代理。
-  static const Set<String> allowedProvisionHosts =
-      EmeLoopbackServer.allowedProvisionHosts;
+  static const Set<String> allowedProvisionHosts = EmeLoopbackServer.allowedProvisionHosts;
 
   /// 页面或 JS 调用超时过：页面 JS 卡住了（macOS 无头 WKWebView 没挂上主窗口时会整体冻结）。
   /// 控制命令直接丢弃，下一次 [play] 先重建 WebView。
@@ -95,9 +90,7 @@ class EmePlayer {
     }
     if (_controller == null) return;
     if (Platform.isWindows) {
-      await _controller!.callDevToolsProtocolMethod(
-        methodName: 'Network.clearBrowserCache',
-      );
+      await _controller!.callDevToolsProtocolMethod(methodName: 'Network.clearBrowserCache');
     } else {
       await InAppWebViewController.clearAllCache();
     }
@@ -188,9 +181,7 @@ class EmePlayer {
       return;
     }
     final environment = await ensureEnvironment();
-    final cleared = await CookieManager.instance(
-      webViewEnvironment: environment,
-    ).deleteAllCookies();
+    final cleared = await CookieManager.instance(webViewEnvironment: environment).deleteAllCookies();
     // Android's callback reports whether any cookies were removed; false is
     // also the normal result for an already empty store.
     if (!cleared && !Platform.isAndroid) {
@@ -199,8 +190,7 @@ class EmePlayer {
   }
 
   /// 退出前关闭后台 Chrome（Linux 全曲播放用；未启动时为无操作）。
-  static Future<void> disposeExternalBrowser() =>
-      LinuxChromeManager.instance.dispose();
+  static Future<void> disposeExternalBrowser() => LinuxChromeManager.instance.dispose();
 
   /// WebView2 用户数据目录：默认在 exe 旁边（`Flutify.exe.WebView2`），保持不变以留住已有数据；
   /// 程序装在不可写的目录（如 Program Files）时改放 %LOCALAPPDATA%，否则 WebView 建不起来、
@@ -256,40 +246,25 @@ class EmePlayer {
     final headless = HeadlessInAppWebView(
       webViewEnvironment: cachedEnvironment,
       initialUrlRequest: URLRequest(url: WebUri('$_origin/eme')),
-      initialSettings: InAppWebViewSettings(
-        mediaPlaybackRequiresUserGesture: false,
-      ),
+      initialSettings: InAppWebViewSettings(mediaPlaybackRequiresUserGesture: false),
       onWebViewCreated: (controller) {
         _controller = controller;
-        controller.addJavaScriptHandler(
-          handlerName: 'emeEvent',
-          callback: _onJsEvent,
-        );
+        controller.addJavaScriptHandler(handlerName: 'emeEvent', callback: _onJsEvent);
       },
       // Android WebView：Widevine 需要 App 显式授予「受保护媒体 ID」，否则 requestMediaKeySystemAccess 直接失败。
       // 只放行这一项，其余（摄像头 / 麦克风等）一律拒绝。WebView2 不走这里。
       onPermissionRequest: (_, request) async {
-        final drm = request.resources.contains(
-          PermissionResourceType.PROTECTED_MEDIA_ID,
-        );
-        debugPrint(
-          '[eme] 权限请求 ${request.resources.map((r) => r.toNativeValue()).join(',')} → ${drm ? '允许' : '拒绝'}',
-        );
+        final drm = request.resources.contains(PermissionResourceType.PROTECTED_MEDIA_ID);
+        debugPrint('[eme] 权限请求 ${request.resources.map((r) => r.toNativeValue()).join(',')} → ${drm ? '允许' : '拒绝'}');
         return PermissionResponse(
-          resources: drm
-              ? [PermissionResourceType.PROTECTED_MEDIA_ID]
-              : const [],
-          action: drm
-              ? PermissionResponseAction.GRANT
-              : PermissionResponseAction.DENY,
+          resources: drm ? [PermissionResourceType.PROTECTED_MEDIA_ID] : const [],
+          action: drm ? PermissionResponseAction.GRANT : PermissionResponseAction.DENY,
         );
       },
       onLoadStop: (controller, _) {
         if (!ready.isCompleted) ready.complete();
         _live.add(this);
-        unawaited(
-          _allowOutputSelection(controller).then((_) => _applyOutputLabel()),
-        );
+        unawaited(_allowOutputSelection(controller).then((_) => _applyOutputLabel()));
       },
       onReceivedError: (_, request, error) {
         if ((request.isForMainFrame ?? true) && !ready.isCompleted) {
@@ -319,8 +294,7 @@ class EmePlayer {
   Future<void> _startChrome() {
     if (_chromePage != null) return Future.value();
     // 并发调用（初始化 + 重试）合并为一次启动，避免拉起多个 Chrome。
-    return _chromeStarting ??=
-        _doStartChrome().whenComplete(() => _chromeStarting = null);
+    return _chromeStarting ??= _doStartChrome().whenComplete(() => _chromeStarting = null);
   }
 
   Future<void> _doStartChrome() async {
@@ -395,15 +369,12 @@ class EmePlayer {
   Future<void> _ensureServer() => _loopback.ensureStarted();
 
   @visibleForTesting
-  static bool isOwnRequest(HttpHeaders headers, int port) =>
-      EmeLoopbackServer.isOwnRequest(headers, port);
+  static bool isOwnRequest(HttpHeaders headers, int port) => EmeLoopbackServer.isOwnRequest(headers, port);
 
   @visibleForTesting
-  static bool isAllowedProvisionTarget(String raw) =>
-      EmeLoopbackServer.isAllowedProvisionTarget(raw);
+  static bool isAllowedProvisionTarget(String raw) => EmeLoopbackServer.isAllowedProvisionTarget(raw);
 
-  static Future<Uint8List> consolidatedBody(HttpRequest request) =>
-      EmeLoopbackServer.consolidatedBody(request);
+  static Future<Uint8List> consolidatedBody(HttpRequest request) => EmeLoopbackServer.consolidatedBody(request);
 
   /// 播放一首协议下载的加密曲目。
   /// [m4a] 加密 fMP4；[m3u8] sneaktables policy=1 原始清单（含 EXT-X-KEY/MAP/BYTERANGE）；
@@ -432,11 +403,7 @@ class EmePlayer {
     _certFetcher = certFetcher;
     _audioFile = m4a;
     _fairPlayMode = fairPlay;
-    _localM3u8 = _localizeM3u8(
-      m3u8,
-      fairPlay: fairPlay,
-      fileIdHex: fairPlayFileId,
-    );
+    _localM3u8 = _localizeM3u8(m3u8, fairPlay: fairPlay, fileIdHex: fairPlayFileId);
     if (_webViewStalled) {
       _webViewStalled = false;
       debugPrint('[eme] 页面上次未响应，重建 WebView/Chrome 页面');
@@ -448,8 +415,7 @@ class EmePlayer {
     // FairPlay 走 WebKit 原生 HLS + 旧版 EME（webkitneedkey），不走 hls.js/MSE：
     // MSE 路径下系统按样本 KID 要密钥、SPC 的 content ID 也随之变成 KID，Spotify 只认裸 file_id
     //（必 500）；原生 HLS 的密钥请求按清单 skd:// URI 对样本，content ID 由页面自填，两头都对得上。
-    final options =
-        '$_wantsPlay, $_intentRevision, ${(initialPosition?.inMilliseconds ?? 0) / 1000}';
+    final options = '$_wantsPlay, $_intentRevision, ${(initialPosition?.inMilliseconds ?? 0) / 1000}';
     final fn = fairPlay
         ? 'emePlayNativeFps($gen, ${jsonEncode(fairPlayFileId)}, $options)'
         : 'emePlayHls(false, $gen, $options)';
@@ -467,10 +433,7 @@ class EmePlayer {
       // 'ERR:NOFPS:'：本机 WebKit 没有播放实际使用的旧版 FairPlay（WebKitMediaKeys），重试无意义
       final noFairPlay = v.startsWith('ERR:NOFPS:');
       if (noFairPlay) _fairPlayUnavailable = true;
-      throw EmePlaybackException(
-        'EME 播放启动失败：$v',
-        isWidevineMissing: noFairPlay,
-      );
+      throw EmePlaybackException('EME 播放启动失败：$v', isWidevineMissing: noFairPlay);
     }
   }
 
@@ -480,12 +443,7 @@ class EmePlayer {
   /// UUID 认 KEYFORMAT；只影响喂给原生播放器的这份清单，WebView/hls.js 路径不受影响。
   /// [fairPlay] 为真时把 KEY 行整体改写成 FairPlay 形态（skd:// + file_id +
   /// KEYFORMAT=com.apple.streamingkeydelivery），file_id 由 [fileIdHex] 传入。
-  String _localizeM3u8(
-    String m3u8, {
-    bool widevineKeyFormat = false,
-    bool fairPlay = false,
-    String? fileIdHex,
-  }) {
+  String _localizeM3u8(String m3u8, {bool widevineKeyFormat = false, bool fairPlay = false, String? fileIdHex}) {
     if (RustCore.ready) {
       try {
         return rust.rustLocalizeHlsManifest(
@@ -520,17 +478,13 @@ class EmePlayer {
   }
 
   /// Widevine 的 KEYFORMAT UUID（ExoPlayer 按它把 EXT-X-KEY 的 data URI 解析成 PSSH）。
-  static const _widevineKeyFormatUuid =
-      'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed';
+  static const _widevineKeyFormatUuid = 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed';
 
   /// 把 EXT-X-KEY 行的 KEYFORMAT 改写/补为 Widevine UUID；已是该值则原样返回。
   static String _withWidevineKeyFormat(String line) {
     if (line.contains('KEYFORMAT="$_widevineKeyFormatUuid"')) return line;
     if (line.contains('KEYFORMAT="')) {
-      return line.replaceAll(
-        RegExp(r'KEYFORMAT="[^"]*"'),
-        'KEYFORMAT="$_widevineKeyFormatUuid"',
-      );
+      return line.replaceAll(RegExp(r'KEYFORMAT="[^"]*"'), 'KEYFORMAT="$_widevineKeyFormatUuid"');
     }
     return '$line,KEYFORMAT="$_widevineKeyFormatUuid"';
   }
@@ -538,8 +492,7 @@ class EmePlayer {
   /// Android 原生 DRM 引擎的宿主入口：只起本地回环服务（**不开 WebView**），
   /// 清单按 ExoPlayer 要求把 KEYFORMAT 改写为 Widevine UUID，返回喂给原生播放器的 URL。
   /// 下载后的加密 m4a、license/证书反代、流式区间等待全部复用本类既有实现。
-  Future<({String hlsUrl, String licenseUrl, String provisionUrl})>
-  serveHlsForNative({
+  Future<({String hlsUrl, String licenseUrl, String provisionUrl})> serveHlsForNative({
     required File m4a,
     required String m3u8,
     required Future<Uint8List> Function(Uint8List request) licensePoster,
@@ -551,11 +504,7 @@ class EmePlayer {
     _certFetcher = certFetcher;
     _audioFile = m4a;
     _localM3u8 = _localizeM3u8(m3u8, widevineKeyFormat: true);
-    return (
-      hlsUrl: '$_origin/audio.m3u8',
-      licenseUrl: '$_origin/license',
-      provisionUrl: '$_origin/provision',
-    );
+    return (hlsUrl: '$_origin/audio.m3u8', licenseUrl: '$_origin/license', provisionUrl: '$_origin/provision');
   }
 
   Future<void> pause() {
@@ -574,8 +523,7 @@ class EmePlayer {
     return _js('emeStop($_playGen, ${++_intentRevision})');
   }
 
-  Future<void> seek(Duration pos) =>
-      _js('emeSeek(${(pos.inMilliseconds / 1000).toStringAsFixed(3)})');
+  Future<void> seek(Duration pos) => _js('emeSeek(${(pos.inMilliseconds / 1000).toStringAsFixed(3)})');
   Future<void> syncPosition() => _js('emeSyncPosition($_playGen)');
   Future<void> setVolume(double v) {
     _volume = v.clamp(0.0, 1.0);
@@ -592,8 +540,7 @@ class EmePlayer {
     await Future.wait(_live.map((p) => p._applyOutputLabel()));
   }
 
-  Future<void> _applyOutputLabel() =>
-      _js('emeSetSink(${jsonEncode(_outputLabel)})');
+  Future<void> _applyOutputLabel() => _js('emeSetSink(${jsonEncode(_outputLabel)})');
 
   /// WebView2：Chromium 只在来源持有麦克风权限时列出输出设备、允许 setSinkId。
   /// 本地补丁直接设置权限状态（不打开任何采集设备），只对本机回环来源生效。
@@ -603,9 +550,7 @@ class EmePlayer {
       final id = controller.getViewId();
       final ok = await MethodChannel(
         'com.pichillilorenzo/flutter_inappwebview_$id',
-      ).invokeMethod<bool>('flutifyAllowAudioOutputSelection', {
-        'origin': _origin,
-      });
+      ).invokeMethod<bool>('flutifyAllowAudioOutputSelection', {'origin': _origin});
       if (ok != true) debugPrint('[eme] 输出设备选择权限设置失败');
     } catch (e) {
       debugPrint('[eme] 输出设备选择权限设置异常：$e');
@@ -665,16 +610,12 @@ class EmePlayer {
     // 只留日志，不推进状态（否则旧 hls / 旧 stall 计时器的 error 会把新曲目标成失败）
     final gen = ev['gen'];
     if (gen is num && gen.toInt() != _playGen && ev['type'] != 'log') {
-      debugPrint(
-        '[eme] 忽略上一首残留事件 ${ev['type']}（gen=$gen，当前 $_playGen）: ${ev['msg'] ?? ''}',
-      );
+      debugPrint('[eme] 忽略上一首残留事件 ${ev['type']}（gen=$gen，当前 $_playGen）: ${ev['msg'] ?? ''}');
       return;
     }
     switch (ev['type']) {
       case 'position':
-        _position = Duration(
-          milliseconds: ((ev['position'] ?? 0) * 1000).round(),
-        );
+        _position = Duration(milliseconds: ((ev['position'] ?? 0) * 1000).round());
         final dur = (ev['duration'] ?? 0) * 1000;
         if (dur > 0) {
           final d = Duration(milliseconds: dur.round());
@@ -716,16 +657,10 @@ class EmePlayer {
   /// [_fairPlayMode] 时按 FairPlay 判定（macOS 缺 Widevine 是必然，不能拿它当依据）。
   EmePlaybackException _classifyError(String msg) {
     if (_fairPlayMode) {
-      final noFps =
-          _fairPlayUnavailable ||
-          msg.toLowerCase().contains('keysystemnoaccess');
-      return EmePlaybackException(
-        'FairPlay/EME：$msg',
-        isWidevineMissing: noFps,
-      );
+      final noFps = _fairPlayUnavailable || msg.toLowerCase().contains('keysystemnoaccess');
+      return EmePlaybackException('FairPlay/EME：$msg', isWidevineMissing: noFps);
     }
-    final noWidevine =
-        _widevineUnavailable || msg.toLowerCase().contains('keysystemnoaccess');
+    final noWidevine = _widevineUnavailable || msg.toLowerCase().contains('keysystemnoaccess');
     return EmePlaybackException(msg, isWidevineMissing: noWidevine);
   }
 
@@ -746,4 +681,3 @@ class EmePlayer {
 }
 
 enum EmePlayerState { playing, paused, buffering, ended, error }
-

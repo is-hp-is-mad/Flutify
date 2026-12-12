@@ -44,12 +44,8 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
     final l10n = context.l10n;
     final track = item.playableTrack;
     final muted = context.select<WatchFeedPreviewPlayer, bool>((p) => p.muted);
-    final playing = context.select<WatchFeedPreviewPlayer, bool>(
-      (p) => p.isPlaying,
-    );
-    final saved = context.select<LibraryProvider?, bool>(
-      (l) => track != null && (l?.isLiked(track.id) ?? false),
-    );
+    final playing = context.select<WatchFeedPreviewPlayer, bool>((p) => p.isPlaying);
+    final saved = context.select<LibraryProvider?, bool>((l) => track != null && (l?.isLiked(track.id) ?? false));
     final stackGap = size == DesktopWatchFeedSize.small ? 32.0 : 48.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -64,11 +60,8 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
             _TertiaryButton(
               key: const Key('desktop-watch-feed-mute'),
               tooltip: muted ? l10n.watchFeedUnmute : l10n.watchFeedMute,
-              onPressed: () =>
-                  context.read<WatchFeedPreviewPlayer>().setMuted(!muted),
-              child: muted
-                  ? const Icon(Icons.volume_off_rounded, size: 20)
-                  : _MiniEqualizer(playing: playing),
+              onPressed: () => context.read<WatchFeedPreviewPlayer>().setMuted(!muted),
+              child: muted ? const Icon(Icons.volume_off_rounded, size: 20) : _MiniEqualizer(playing: playing),
             ),
             _TertiaryButton(
               key: const Key('desktop-watch-feed-close'),
@@ -110,12 +103,9 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
               onPressed: onToggleSave,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, a) =>
-                    ScaleTransition(scale: a, child: child),
+                transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
                 child: Icon(
-                  saved
-                      ? Icons.check_circle_rounded
-                      : Icons.add_circle_outline_rounded,
+                  saved ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
                   key: ValueKey(saved),
                   size: 26,
                   color: saved ? const Color(0xFF1ED760) : Colors.white,
@@ -143,10 +133,7 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
                 key: const Key('desktop-watch-feed-next'),
                 tooltip: l10n.playerNext,
                 onPressed: canNext ? onNext : null,
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: size == DesktopWatchFeedSize.small ? 24 : 28,
-                ),
+                child: Icon(Icons.keyboard_arrow_down_rounded, size: size == DesktopWatchFeedSize.small ? 24 : 28),
               ),
           ],
         ),
@@ -157,12 +144,7 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
 
 /// Encore 三级按钮：无底色，图标 #B3B3B3，悬停变白并加 30% 白底圆。
 class _TertiaryButton extends StatelessWidget {
-  const _TertiaryButton({
-    super.key,
-    required this.tooltip,
-    required this.onPressed,
-    required this.child,
-  });
+  const _TertiaryButton({super.key, required this.tooltip, required this.onPressed, required this.child});
 
   final String tooltip;
   final VoidCallback? onPressed;
@@ -185,9 +167,7 @@ class _TertiaryButton extends StatelessWidget {
               : const Color(0xFFB3B3B3),
         ),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.hovered)
-              ? const Color(0x1AFFFFFF)
-              : Colors.transparent,
+          (states) => states.contains(WidgetState.hovered) ? const Color(0x1AFFFFFF) : Colors.transparent,
         ),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
@@ -198,12 +178,7 @@ class _TertiaryButton extends StatelessWidget {
 
 /// 首次翻页前的「下一首」白色胶囊：带向下箭头，0.8s 上下跳动并在白色 / 60% 白之间呼吸，悬停停住。
 class DesktopWatchFeedNextPill extends StatefulWidget {
-  const DesktopWatchFeedNextPill({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.large = true,
-  });
+  const DesktopWatchFeedNextPill({super.key, required this.label, required this.onPressed, this.large = true});
 
   final String label;
   final VoidCallback onPressed;
@@ -212,12 +187,10 @@ class DesktopWatchFeedNextPill extends StatefulWidget {
   final bool large;
 
   @override
-  State<DesktopWatchFeedNextPill> createState() =>
-      _DesktopWatchFeedNextPillState();
+  State<DesktopWatchFeedNextPill> createState() => _DesktopWatchFeedNextPillState();
 }
 
-class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill>
-    with SingleTickerProviderStateMixin {
+class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill> with SingleTickerProviderStateMixin {
   late final AnimationController _bounce = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 800),
@@ -242,10 +215,7 @@ class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill>
 
   @override
   Widget build(BuildContext context) {
-    final curve = CurvedAnimation(
-      parent: _bounce,
-      curve: const Cubic(0.58, 0, 0.43, 1),
-    );
+    final curve = CurvedAnimation(parent: _bounce, curve: const Cubic(0.58, 0, 0.43, 1));
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {
@@ -272,19 +242,9 @@ class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill>
               decoration: BoxDecoration(
                 color: _hover
                     ? Colors.white
-                    : Color.lerp(
-                        const Color(0xFFFFFFFF),
-                        const Color(0x99FFFFFF),
-                        curve.value,
-                      ),
+                    : Color.lerp(const Color(0xFFFFFFFF), const Color(0x99FFFFFF), curve.value),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x4D000000),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+                boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 12, offset: Offset(0, 4))],
               ),
               child: child,
             ),
@@ -297,19 +257,11 @@ class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill>
                   widget.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.w700,
-                    fontSize: widget.large ? 16 : 14,
-                  ),
+                  style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: widget.large ? 16 : 14),
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
-                Icons.arrow_downward_rounded,
-                size: widget.large ? 20 : 18,
-                color: Colors.black,
-              ),
+              Icon(Icons.arrow_downward_rounded, size: widget.large ? 20 : 18, color: Colors.black),
             ],
           ),
         ),
@@ -328,12 +280,8 @@ class _MiniEqualizer extends StatefulWidget {
   State<_MiniEqualizer> createState() => _MiniEqualizerState();
 }
 
-class _MiniEqualizerState extends State<_MiniEqualizer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+class _MiniEqualizerState extends State<_MiniEqualizer> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void initState() {
@@ -376,20 +324,8 @@ class _MiniEqualizerState extends State<_MiniEqualizer>
               Container(
                 width: 3,
                 margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                height:
-                    4 +
-                    12 *
-                        (widget.playing
-                            ? (0.5 -
-                                  0.5 *
-                                      math.cos(
-                                        (_c.value + i * 0.3) * 2 * math.pi,
-                                      ))
-                            : 0.3),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
+                height: 4 + 12 * (widget.playing ? (0.5 - 0.5 * math.cos((_c.value + i * 0.3) * 2 * math.pi)) : 0.3),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1.5)),
               ),
           ],
         ),

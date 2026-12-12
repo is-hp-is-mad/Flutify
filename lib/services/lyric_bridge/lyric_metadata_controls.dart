@@ -22,15 +22,8 @@ class LyricMetadataControls implements SystemMediaControls {
   final LyricBridgePlatform _platform;
   final DateTime Function() _now;
 
-  LyricMetadataControls(
-    this._inner,
-    this._platform, {
-    DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
-    _deviceSub = _platform.devices.listen(
-      _onDevices,
-      onError: (Object _) {},
-    );
+  LyricMetadataControls(this._inner, this._platform, {DateTime Function()? now}) : _now = now ?? DateTime.now {
+    _deviceSub = _platform.devices.listen(_onDevices, onError: (Object _) {});
     unawaited(_detectFlyme());
   }
 
@@ -61,8 +54,7 @@ class LyricMetadataControls implements SystemMediaControls {
   bool _tickerShown = false;
 
   /// 当前连接的蓝牙音频设备（设置页显示 / 手动加入用）。
-  final ValueNotifier<List<BluetoothAudioDevice>> connectedDevices =
-      ValueNotifier(const []);
+  final ValueNotifier<List<BluetoothAudioDevice>> connectedDevices = ValueNotifier(const []);
 
   /// 是否运行在 Flyme 上（设置页据此显示开关）。
   final ValueNotifier<bool> flyme = ValueNotifier(false);
@@ -103,8 +95,7 @@ class LyricMetadataControls implements SystemMediaControls {
   }
 
   /// 有任何一个出口需要歌词时才去取。
-  bool get _needsLyrics =>
-      _mode != BluetoothLyricsMode.off || (_flymeEnabled && _isFlyme);
+  bool get _needsLyrics => _mode != BluetoothLyricsMode.off || (_flymeEnabled && _isFlyme);
 
   /// 当前是否把媒体信息换成歌词。
   @visibleForTesting
@@ -115,9 +106,7 @@ class LyricMetadataControls implements SystemMediaControls {
       case BluetoothLyricsMode.all:
         return _devices.isNotEmpty;
       case BluetoothLyricsMode.car:
-        return _devices.any(
-          (d) => d.isCar || _extraDevices.contains(d.address),
-        );
+        return _devices.any((d) => d.isCar || _extraDevices.contains(d.address));
     }
   }
 
@@ -215,10 +204,7 @@ class LyricMetadataControls implements SystemMediaControls {
   void _loadLyrics({bool force = false}) {
     final track = _track;
     final loader = lyricsLoader;
-    if (track == null ||
-        loader == null ||
-        !_needsLyrics ||
-        (!force && _lines != null)) {
+    if (track == null || loader == null || !_needsLyrics || (!force && _lines != null)) {
       return;
     }
     final generation = _generation;
@@ -237,9 +223,7 @@ class LyricMetadataControls implements SystemMediaControls {
       } catch (_) {
         return;
       }
-      if (generation != _generation ||
-          !lyrics.isSynced ||
-          identical(_lines, lyrics.lines)) {
+      if (generation != _generation || !lyrics.isSynced || identical(_lines, lyrics.lines)) {
         return;
       }
       _lines = lyrics.lines;
@@ -302,9 +286,7 @@ class LyricMetadataControls implements SystemMediaControls {
       final title = _withTranslation && translation.isNotEmpty
           ? '${line.words.trim()} / $translation'
           : line.words.trim();
-      final subtitle = track.artist.isEmpty
-          ? track.title
-          : '${track.title} - ${track.artist}';
+      final subtitle = track.artist.isEmpty ? track.title : '${track.title} - ${track.artist}';
       outgoing = MediaTrackInfo(
         id: track.id,
         title: title,
@@ -323,9 +305,7 @@ class LyricMetadataControls implements SystemMediaControls {
 
     // Flyme：只在播放中显示状态栏歌词，暂停 / 无歌词时清除
     final playing = _playback?.playing == true;
-    final ticker = _flymeEnabled && _isFlyme && playing
-        ? line?.words.trim()
-        : null;
+    final ticker = _flymeEnabled && _isFlyme && playing ? line?.words.trim() : null;
     if (ticker != _sentTicker && (ticker != null || _tickerShown)) {
       _sentTicker = ticker;
       _tickerShown = ticker != null;

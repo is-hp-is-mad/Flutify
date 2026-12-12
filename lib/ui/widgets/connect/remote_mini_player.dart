@@ -56,10 +56,7 @@ class RemoteMiniPlayer extends StatelessWidget {
             borderRadius: MiniPlayerStyle.surfaceRadius(context),
             // 展开外壳里的两份副本（不含封面）：封面色上的白字、玻璃上的原样
             compactChild: MiniPlayerDock.carry(context, face(onSurface: false)),
-            material: MiniPlayerStyle.expansionMaterial(
-              context,
-              MiniPlayerDock.carry(context, face(onSurface: true)),
-            ),
+            material: MiniPlayerStyle.expansionMaterial(context, MiniPlayerDock.carry(context, face(onSurface: true))),
             child: MiniPlayerSurface(
               background: background,
               shape: shape,
@@ -72,15 +69,8 @@ class RemoteMiniPlayer extends StatelessWidget {
                     mouseCursor: SystemMouseCursors.click,
                     onTap: () => FullPlayerSheet.show(context),
                     child: MiniPlayerSwipe(
-                      onSwipe: (next) => ConnectActions.run(
-                        context,
-                        next ? connect.skipNext : connect.skipPrevious,
-                      ),
-                      child: _RemoteMiniFace(
-                        imageUrl: imageUrl,
-                        title: title,
-                        trackKey: player.trackUri,
-                      ),
+                      onSwipe: (next) => ConnectActions.run(context, next ? connect.skipNext : connect.skipPrevious),
+                      child: _RemoteMiniFace(imageUrl: imageUrl, title: title, trackKey: player.trackUri),
                     ),
                   ),
                 ),
@@ -111,10 +101,7 @@ class _RemoteMiniFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = MiniPlayerStyle.foreground(
-      context,
-      onSurface: onSurface,
-    );
+    final foreground = MiniPlayerStyle.foreground(context, onSurface: onSurface);
     return Stack(
       children: [
         _RemoteMiniRow(
@@ -134,15 +121,12 @@ class _RemoteMiniFace extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(1),
               child: RemoteProgressBuilder(
-                builder: (context, positionMs, durationMs) =>
-                    LinearProgressIndicator(
-                      value: durationMs <= 0
-                          ? 0
-                          : (positionMs / durationMs).clamp(0.0, 1.0),
-                      minHeight: 2,
-                      backgroundColor: foreground.withAlpha(40),
-                      valueColor: AlwaysStoppedAnimation<Color>(foreground),
-                    ),
+                builder: (context, positionMs, durationMs) => LinearProgressIndicator(
+                  value: durationMs <= 0 ? 0 : (positionMs / durationMs).clamp(0.0, 1.0),
+                  minHeight: 2,
+                  backgroundColor: foreground.withAlpha(40),
+                  valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                ),
               ),
             ),
           ),
@@ -176,10 +160,7 @@ class _RemoteMiniRow extends StatelessWidget {
     final playing = connect.player.isAudible;
 
     final artwork = MiniPlayerStyle.artworkSize(context);
-    final foreground = MiniPlayerStyle.foreground(
-      context,
-      onSurface: onSurface,
-    );
+    final foreground = MiniPlayerStyle.foreground(context, onSurface: onSurface);
 
     return Padding(
       padding: MiniPlayerStyle.rowPadding(context),
@@ -205,18 +186,13 @@ class _RemoteMiniRow extends StatelessWidget {
                     key: PlayerExpansionSource.titleKey(context, trackKey),
                     text: title,
                     edgeFadeInset: 4,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: foreground,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: foreground),
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: [
                       Icon(
-                        device == null
-                            ? Icons.devices_rounded
-                            : connectDeviceIcon(device.type),
+                        device == null ? Icons.devices_rounded : connectDeviceIcon(device.type),
                         size: 13,
                         color: tokens.accent,
                       ),
@@ -224,10 +200,7 @@ class _RemoteMiniRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           context.l10n.connectPlayingOn(device?.name ?? ''),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: tokens.accent,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(color: tokens.accent, fontWeight: FontWeight.w600),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -253,13 +226,8 @@ class _RemoteMiniRow extends StatelessWidget {
             child: IconButton(
               padding: EdgeInsets.zero,
               tooltip: context.l10n.shortcutPlayPause,
-              icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                size: 26,
-                color: foreground,
-              ),
-              onPressed: () =>
-                  ConnectActions.run(context, connect.togglePlayPause),
+              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 26, color: foreground),
+              onPressed: () => ConnectActions.run(context, connect.togglePlayPause),
             ),
           ),
         ],

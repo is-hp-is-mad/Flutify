@@ -24,12 +24,10 @@ const String fairPlayKeySystem = 'com.apple.fps';
 const String fairPlayKeyFormat = 'com.apple.streamingkeydelivery';
 
 /// FairPlay license 端点（`?assetId=hex` 是字面量：告知服务端 SPC 里的 assetId 是 hex 编码）。
-Uri fairPlayLicenseUri(String host) =>
-    Uri.parse('https://$host/fairplay-license/v1/audio/license?assetId=hex');
+Uri fairPlayLicenseUri(String host) => Uri.parse('https://$host/fairplay-license/v1/audio/license?assetId=hex');
 
 /// FairPlay application-certificate 端点（喂 setServerCertificate 的原始字节）。
-Uri fairPlayCertUri(String host) =>
-    Uri.parse('https://$host/fairplay-license/v1/application-certificate');
+Uri fairPlayCertUri(String host) => Uri.parse('https://$host/fairplay-license/v1/application-certificate');
 
 /// 从 file_id 生成 FairPlay 形态的 EXT-X-KEY 行。
 ///
@@ -50,5 +48,4 @@ bool? debugUseFairPlayOverride;
 /// Windows（WebView2）走 Widevine，Android 走原生 ExoPlayer Widevine 引擎（不经本页）。
 /// 选文件（cbcs）、license 端点、页面 keySystem、错误提示文案必须用同一判定，
 /// 否则端点与 CDM 错配——各处一律调用这里，不要再直接写 `Platform.isMacOS`。
-bool get useFairPlay =>
-    debugUseFairPlayOverride ?? (Platform.isMacOS || Platform.isIOS);
+bool get useFairPlay => debugUseFairPlayOverride ?? (Platform.isMacOS || Platform.isIOS);

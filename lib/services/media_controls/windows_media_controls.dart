@@ -37,15 +37,18 @@ class WindowsMediaControls implements SystemMediaControls {
   }
 
   @override
-  Future<void> setTrack(MediaTrackInfo? track) => _invoke('setTrack', track == null
-      ? null
-      : {
-          'title': track.title,
-          'artist': track.artist,
-          'album': track.album,
-          'artUrl': track.artUrl,
-          'durationMs': track.duration.inMilliseconds,
-        });
+  Future<void> setTrack(MediaTrackInfo? track) => _invoke(
+    'setTrack',
+    track == null
+        ? null
+        : {
+            'title': track.title,
+            'artist': track.artist,
+            'album': track.album,
+            'artUrl': track.artUrl,
+            'durationMs': track.duration.inMilliseconds,
+          },
+  );
 
   @override
   Future<void> setPlayback(MediaPlaybackInfo info) => _invoke('setPlayback', {

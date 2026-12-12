@@ -49,9 +49,7 @@ class _LyricBridgeBindingState extends State<LyricBridgeBinding> {
   Widget build(BuildContext context) {
     final controls = _controls;
     if (controls == null) return widget.child;
-    final prefs = context.select<PreferencesProvider, AppPreferences>(
-      (p) => p.prefs,
-    );
+    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
     controls.configure(
       mode: prefs.bluetoothLyrics,
       withTranslation: prefs.bluetoothLyricsTranslation,

@@ -13,18 +13,9 @@ class TunnelSocket {
   final void Function(List<int>) add;
   final Future<void> Function() flush;
   final void Function() destroy;
-  TunnelSocket({
-    this.tcpSocket,
-    required this.add,
-    required this.flush,
-    required this.destroy,
-  });
-  factory TunnelSocket.tcp(Socket socket) => TunnelSocket(
-    tcpSocket: socket,
-    add: socket.add,
-    flush: socket.flush,
-    destroy: socket.destroy,
-  );
+  TunnelSocket({this.tcpSocket, required this.add, required this.flush, required this.destroy});
+  factory TunnelSocket.tcp(Socket socket) =>
+      TunnelSocket(tcpSocket: socket, add: socket.add, flush: socket.flush, destroy: socket.destroy);
 }
 
 /// 经 [NetworkProxy] 建立原始 TCP 连接（接入点协议不是 HTTP，不能直接交给 HttpClient）。
@@ -69,10 +60,7 @@ class ProxyTunnel {
             },
           ),
           input: ws.map((frame) {
-            if (frame is! List<int>)
-              throw const ProxyTunnelException(
-                'AP tunnel received a text frame',
-              );
+            if (frame is! List<int>) throw const ProxyTunnelException('AP tunnel received a text frame');
             return Uint8List.fromList(frame);
           }),
         );
@@ -82,11 +70,7 @@ class ProxyTunnel {
       }
     }
     // 自动配置（PAC）也要能解析到这里的原始 TCP 连接（AP 协议不走 HttpClient）
-    final resolved =
-        endpoint ??
-        await net.endpointForAsync(
-          Uri(scheme: 'https', host: host, port: port),
-        );
+    final resolved = endpoint ?? await net.endpointForAsync(Uri(scheme: 'https', host: host, port: port));
     if (resolved == null) {
       final socket = await Socket.connect(host, port, timeout: timeout);
       return (socket: TunnelSocket.tcp(socket), input: socket);
@@ -95,19 +79,13 @@ class ProxyTunnel {
       return _socks5(host, port, resolved, timeout);
     }
 
-    final socket = await Socket.connect(
-      resolved.host,
-      resolved.port,
-      timeout: timeout,
-    );
+    final socket = await Socket.connect(resolved.host, resolved.port, timeout: timeout);
     final target = host.contains(':') ? '[$host]:$port' : '$host:$port';
     // 认证只在配置了手动代理凭据时带上（CONNECT 头是自己拼的，用户名 / 密码任意字符都安全）
     final auth = net.mode == ProxyMode.manual && net.manualHasCredentials
         ? 'Proxy-Authorization: Basic ${base64Encode(utf8.encode('${net.manualUsername}:${net.manualPassword}'))}\r\n'
         : '';
-    socket.add(
-      ascii.encode('CONNECT $target HTTP/1.1\r\nHost: $target\r\n$auth\r\n'),
-    );
+    socket.add(ascii.encode('CONNECT $target HTTP/1.1\r\nHost: $target\r\n$auth\r\n'));
 
     final output = StreamController<Uint8List>();
     final established = Completer<void>();
@@ -150,9 +128,7 @@ class ProxyTunnel {
           output.add(Uint8List.sublistView(bytes, end + 4));
         }
       },
-      onError: (Object e) => established.isCompleted
-          ? output.addError(e)
-          : _fail(established, socket, e),
+      onError: (Object e) => established.isCompleted ? output.addError(e) : _fail(established, socket, e),
       onDone: () {
         if (!established.isCompleted) {
           _fail(established, socket, const ProxyTunnelException('Proxy closed the connection'));
@@ -178,11 +154,7 @@ class ProxyTunnel {
     ProxyEndpoint endpoint,
     Duration timeout,
   ) async {
-    final socket = await Socket.connect(
-      endpoint.host,
-      endpoint.port,
-      timeout: timeout,
-    );
+    final socket = await Socket.connect(endpoint.host, endpoint.port, timeout: timeout);
     final output = StreamController<Uint8List>();
     final established = Completer<void>();
     final pending = <int>[];
@@ -204,16 +176,7 @@ class ProxyTunnel {
             return;
           }
           pending.removeRange(0, 2);
-          socket.add([
-            5,
-            1,
-            0,
-            3,
-            hostBytes.length,
-            ...hostBytes,
-            (port >> 8) & 0xff,
-            port & 0xff,
-          ]);
+          socket.add([5, 1, 0, 3, hostBytes.length, ...hostBytes, (port >> 8) & 0xff, port & 0xff]);
           phase = 1;
           continue;
         }
@@ -223,9 +186,7 @@ class ProxyTunnel {
           return;
         }
         if (pending[1] != 0) {
-          fail(
-            ProxyTunnelException('SOCKS5 proxy refused the connection: ${_socksReply(pending[1])}'),
-          );
+          fail(ProxyTunnelException('SOCKS5 proxy refused the connection: ${_socksReply(pending[1])}'));
           return;
         }
         final atyp = pending[3];
@@ -263,9 +224,7 @@ class ProxyTunnel {
           pending.clear();
         }
       },
-      onError: (Object e) => established.isCompleted
-          ? output.addError(e)
-          : fail(e),
+      onError: (Object e) => established.isCompleted ? output.addError(e) : fail(e),
       onDone: () {
         if (!established.isCompleted) {
           fail(const ProxyTunnelException('Proxy closed the connection'));

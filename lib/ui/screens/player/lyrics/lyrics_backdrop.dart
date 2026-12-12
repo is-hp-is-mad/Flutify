@@ -17,21 +17,13 @@ class LyricsBackdrop extends StatelessWidget {
   final String imageUrl;
   final bool reducedEffects;
 
-  const LyricsBackdrop({
-    super.key,
-    required this.imageUrl,
-    this.reducedEffects = false,
-  });
+  const LyricsBackdrop({super.key, required this.imageUrl, this.reducedEffects = false});
 
   @override
   Widget build(BuildContext context) {
     final dark = AppearanceProvider.brightnessOf(context) == Brightness.dark;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return AppleMusicBackground(
-        imageUrl: imageUrl,
-        reducedEffects: reducedEffects,
-        dark: dark,
-      );
+      return AppleMusicBackground(imageUrl: imageUrl, reducedEffects: reducedEffects, dark: dark);
     }
     // 非歌词视图（封面/队列）只显示静态模糊封面，与 Android 的 reducedEffects 一致，
     // 切到歌词时再恢复流动，避免在 Windows 上整个播放器持续重绘。
@@ -41,10 +33,6 @@ class LyricsBackdrop extends StatelessWidget {
         !reducedEffects &&
         !DebugToggles.of(context).isOff(DebugToggle.flowingBackground);
     // 与 Android 原生背景同一配方：黑底、同样的旋转/饱和度/压暗/模糊
-    return LiquidArtworkBackground(
-      imageUrl: imageUrl,
-      animate: animate,
-      dark: dark,
-    );
+    return LiquidArtworkBackground(imageUrl: imageUrl, animate: animate, dark: dark);
   }
 }

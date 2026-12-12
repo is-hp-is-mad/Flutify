@@ -14,12 +14,7 @@ import 'web_token_exception.dart';
 ///
 /// 与 UI 解耦：cookie 读取、凭据保存、登录态建立均由调用方注入；界面只负责按 [stage] 渲染。
 class WebLoginFlow extends ChangeNotifier {
-  WebLoginFlow({
-    required this.readSpDc,
-    required this.saveSpDc,
-    required this.prepareWebToken,
-    this.onFinished,
-  });
+  WebLoginFlow({required this.readSpDc, required this.saveSpDc, required this.prepareWebToken, this.onFinished});
 
   /// 从 WebView cookie 存储读 `sp_dc`；读不到返回 null。
   /// 注意：必须用与 WebView **同一个 WebViewEnvironment** 的 CookieManager，
@@ -101,31 +96,22 @@ class WebLoginFlow extends ChangeNotifier {
     _busy = true;
     try {
       final value = await readSpDc();
-      if (_finished ||
-          revision != _revision ||
-          _stage != WebLoginStage.webSignIn) {
+      if (_finished || revision != _revision || _stage != WebLoginStage.webSignIn) {
         return;
       }
       if (value == null || value.isEmpty) return; // 登录未完成，下个周期再试
       spDc = value;
       notifyListeners();
       await saveSpDc(value);
-      if (_finished ||
-          revision != _revision ||
-          _stage != WebLoginStage.webSignIn) {
+      if (_finished || revision != _revision || _stage != WebLoginStage.webSignIn) {
         return;
       }
       await _prepare();
     } catch (e) {
-      if (_finished ||
-          revision != _revision ||
-          _stage == WebLoginStage.failed) {
+      if (_finished || revision != _revision || _stage == WebLoginStage.failed) {
         return;
       }
-      _fail(
-        '保存 Web 会话失败：$e',
-        WebLoginIssue(WebLoginIssueKind.saveSessionFailed, '$e'),
-      );
+      _fail('保存 Web 会话失败：$e', WebLoginIssue(WebLoginIssueKind.saveSessionFailed, '$e'));
     } finally {
       _busy = false;
     }
@@ -151,9 +137,7 @@ class WebLoginFlow extends ChangeNotifier {
       _notice = webTokenMintNotice(e);
       _noticeIssue = webTokenMintIssue(e);
     }
-    if (_finished ||
-        revision != _revision ||
-        _stage != WebLoginStage.preparing) {
+    if (_finished || revision != _revision || _stage != WebLoginStage.preparing) {
       return;
     }
     _complete();
@@ -217,19 +201,12 @@ class WebLoginFlow extends ChangeNotifier {
 /// 铸造失败的非致命提示：TLS 证书被拦截时给出可行动的说明，其余原样展示。
 /// 证书详情（issuer 等）由 ProxyHttpOverrides 的日志钩子写进诊断日志。
 WebLoginIssue webTokenMintIssue(Object error) => WebLoginIssue(
-  error is HandshakeException
-      ? WebLoginIssueKind.tlsIntercepted
-      : WebLoginIssueKind.tokenPending,
+  error is HandshakeException ? WebLoginIssueKind.tlsIntercepted : WebLoginIssueKind.tokenPending,
   '$error',
 );
 
 /// 登录流程中界面要提示的问题类别（不含文案，界面按类别显示本地化文案）。
-enum WebLoginIssueKind {
-  saveSessionFailed,
-  sessionRejected,
-  tlsIntercepted,
-  tokenPending,
-}
+enum WebLoginIssueKind { saveSessionFailed, sessionRejected, tlsIntercepted, tokenPending }
 
 class WebLoginIssue {
   const WebLoginIssue(this.kind, [this.detail = '']);

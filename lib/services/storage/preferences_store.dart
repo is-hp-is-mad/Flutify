@@ -18,45 +18,33 @@ class PreferencesStore {
   PreferencesStore(this._prefs);
 
   String get proxyPassword => _prefs.getString(_keyProxyPassword) ?? '';
-  Future<bool> setProxyPassword(String value) =>
-      _prefs.setString(_keyProxyPassword, value);
+  Future<bool> setProxyPassword(String value) => _prefs.setString(_keyProxyPassword, value);
 
-  bool get immersiveScreenFullscreen =>
-      _prefs.getBool(_keyImmersiveScreen) ?? false;
-  Future<bool> setImmersiveScreenFullscreen(bool value) =>
-      _prefs.setBool(_keyImmersiveScreen, value);
+  bool get immersiveScreenFullscreen => _prefs.getBool(_keyImmersiveScreen) ?? false;
+  Future<bool> setImmersiveScreenFullscreen(bool value) => _prefs.setBool(_keyImmersiveScreen, value);
 
-  bool get watchFeedOnboardingShown =>
-      _prefs.getBool(_keyWatchFeedOnboarding) ?? false;
-  Future<bool> setWatchFeedOnboardingShown(bool value) =>
-      _prefs.setBool(_keyWatchFeedOnboarding, value);
+  bool get watchFeedOnboardingShown => _prefs.getBool(_keyWatchFeedOnboarding) ?? false;
+  Future<bool> setWatchFeedOnboardingShown(bool value) => _prefs.setBool(_keyWatchFeedOnboarding, value);
 
-  bool get watchFeedPivotHintShown =>
-      _prefs.getBool(_keyWatchFeedPivotHint) ?? false;
-  Future<bool> setWatchFeedPivotHintShown(bool value) =>
-      _prefs.setBool(_keyWatchFeedPivotHint, value);
+  bool get watchFeedPivotHintShown => _prefs.getBool(_keyWatchFeedPivotHint) ?? false;
+  Future<bool> setWatchFeedPivotHintShown(bool value) => _prefs.setBool(_keyWatchFeedPivotHint, value);
 
   /// 入门引导走完（或跳过）过一次：之后登录不再自动弹出，设置页「启动」里仍可重新进入。
   bool get onboardingDone => _prefs.getBool(_keyOnboardingDone) ?? false;
-  Future<bool> setOnboardingDone(bool value) =>
-      _prefs.setBool(_keyOnboardingDone, value);
+  Future<bool> setOnboardingDone(bool value) => _prefs.setBool(_keyOnboardingDone, value);
 
   bool get immersivePinned => _prefs.getBool(_keyImmersivePinned) ?? false;
-  Future<bool> setImmersivePinned(bool value) =>
-      _prefs.setBool(_keyImmersivePinned, value);
+  Future<bool> setImmersivePinned(bool value) => _prefs.setBool(_keyImmersivePinned, value);
 
   String get appearanceJson => _prefs.getString(_keyAppearance) ?? '';
-  Future<bool> setAppearanceJson(String value) =>
-      _prefs.setString(_keyAppearance, value);
+  Future<bool> setAppearanceJson(String value) => _prefs.setString(_keyAppearance, value);
 
   String get preferencesJson => _prefs.getString(_keyPreferences) ?? '';
-  Future<bool> setPreferencesJson(String value) =>
-      _prefs.setString(_keyPreferences, value);
+  Future<bool> setPreferencesJson(String value) => _prefs.setString(_keyPreferences, value);
 
   int get lastTab => _prefs.getInt(_keyLastTab) ?? 0;
   Future<bool> setLastTab(int value) => _prefs.setInt(_keyLastTab, value);
 
   String get windowBoundsJson => _prefs.getString(_keyWindowBounds) ?? '';
-  Future<bool> setWindowBoundsJson(String value) =>
-      _prefs.setString(_keyWindowBounds, value);
+  Future<bool> setWindowBoundsJson(String value) => _prefs.setString(_keyWindowBounds, value);
 }

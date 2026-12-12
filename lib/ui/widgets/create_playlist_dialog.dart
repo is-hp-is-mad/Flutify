@@ -42,16 +42,20 @@ class _CreatePlaylistDialogState extends State<CreatePlaylistDialog> {
     final l10n = context.l10n;
     return FlutifyDialog(
       title: l10n.createPlaylistTitle,
-      content: Material(type: MaterialType.transparency, child: TextField(
-        controller: _controller,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(hintText: l10n.createPlaylistHint),
-      )),
+      content: Material(
+        type: MaterialType.transparency,
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(hintText: l10n.createPlaylistHint),
+        ),
+      ),
       actions: [
         AppButton.text(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
         AppButton.filled(onPressed: _submit, child: Text(l10n.commonCreate)),
-      ]);
+      ],
+    );
   }
 }

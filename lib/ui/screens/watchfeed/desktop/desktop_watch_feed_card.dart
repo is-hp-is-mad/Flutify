@@ -30,12 +30,10 @@ class DesktopWatchFeedDialogBackground extends StatefulWidget {
   final Widget child;
 
   @override
-  State<DesktopWatchFeedDialogBackground> createState() =>
-      _DesktopWatchFeedDialogBackgroundState();
+  State<DesktopWatchFeedDialogBackground> createState() => _DesktopWatchFeedDialogBackgroundState();
 }
 
-class _DesktopWatchFeedDialogBackgroundState
-    extends State<DesktopWatchFeedDialogBackground> {
+class _DesktopWatchFeedDialogBackgroundState extends State<DesktopWatchFeedDialogBackground> {
   static const Color _base = Color(0xFF121212);
   static const Color _fallback = Color(0xFF7F7F7F);
 
@@ -119,12 +117,7 @@ class _DesktopWatchFeedDialogBackgroundState
 ///   当前卡片封面缩到 0.85，背后跳动均衡器竖条。
 /// 当前卡片外加 0.5s 淡入的投影；点非当前卡片跳到它。
 class DesktopWatchFeedCard extends StatelessWidget {
-  const DesktopWatchFeedCard({
-    super.key,
-    required this.item,
-    required this.active,
-    required this.onTap,
-  });
+  const DesktopWatchFeedCard({super.key, required this.item, required this.active, required this.onTap});
 
   final WatchFeedItem item;
   final bool active;
@@ -132,9 +125,7 @@ class DesktopWatchFeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final playing = context.select<WatchFeedPreviewPlayer, bool>(
-      (p) => p.isPlaying || p.isLoading,
-    );
+    final playing = context.select<WatchFeedPreviewPlayer, bool>((p) => p.isPlaying || p.isLoading);
     final canvas = item.visual.kind == WatchFeedVisualKind.canvas;
     final dark = Color(item.backgroundColor ?? 0xFF535353);
     return LayoutBuilder(
@@ -212,11 +203,7 @@ class _CoverCard extends StatelessWidget {
       children: [
         if (active)
           Center(
-            child: _EqualizerBars(
-              width: width,
-              height: height,
-              playing: playing,
-            ),
+            child: _EqualizerBars(width: width, height: height, playing: playing),
           ),
         Center(
           child: AnimatedScale(
@@ -229,19 +216,10 @@ class _CoverCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: active
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x80000000),
-                            offset: Offset(0, 4),
-                            blurRadius: 30,
-                          ),
-                        ]
+                      ? const [BoxShadow(color: Color(0x80000000), offset: Offset(0, 4), blurRadius: 30)]
                       : null,
                 ),
-                child: CoverImage(
-                  url: item.visual.imageUrl,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                child: CoverImage(url: item.visual.imageUrl, borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ),
@@ -254,11 +232,7 @@ class _CoverCard extends StatelessWidget {
 /// 无 Canvas 卡片背后的均衡器：左 4 根 + 中间留白（被封面挡住）+ 右 4 根，白色 30%，
 /// 每根 0.85s 循环上下伸缩、相位错开；激活 200ms 后出现，两端渐隐。
 class _EqualizerBars extends StatefulWidget {
-  const _EqualizerBars({
-    required this.width,
-    required this.height,
-    required this.playing,
-  });
+  const _EqualizerBars({required this.width, required this.height, required this.playing});
 
   final double width;
   final double height;
@@ -268,8 +242,7 @@ class _EqualizerBars extends StatefulWidget {
   State<_EqualizerBars> createState() => _EqualizerBarsState();
 }
 
-class _EqualizerBarsState extends State<_EqualizerBars>
-    with SingleTickerProviderStateMixin {
+class _EqualizerBarsState extends State<_EqualizerBars> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 850),
@@ -332,10 +305,7 @@ class _EqualizerBarsState extends State<_EqualizerBars>
             width: barW,
             height: barH,
             margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: const Color(0x4DFFFFFF),
-              borderRadius: BorderRadius.circular(barW),
-            ),
+            decoration: BoxDecoration(color: const Color(0x4DFFFFFF), borderRadius: BorderRadius.circular(barW)),
           ),
         );
       },
@@ -347,12 +317,7 @@ class _EqualizerBarsState extends State<_EqualizerBars>
         maxWidth: widget.width * 1.2,
         child: ShaderMask(
           shaderCallback: (rect) => const LinearGradient(
-            colors: [
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
+            colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
             stops: [0, 0.15, 0.85, 1],
           ).createShader(rect),
           blendMode: BlendMode.dstIn,

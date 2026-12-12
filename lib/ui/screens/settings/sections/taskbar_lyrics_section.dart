@@ -143,7 +143,8 @@ class _ColorButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return AppButton.icon(style: M3EButtonStyle.text,
+    return AppButton.icon(
+      style: M3EButtonStyle.text,
       onPressed: onTap,
       icon: Container(
         width: 20,

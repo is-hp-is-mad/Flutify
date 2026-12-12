@@ -70,9 +70,7 @@ class ContextPlayButton extends StatelessWidget {
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
-          mouseCursor: tracks.isEmpty
-              ? MouseCursor.defer
-              : SystemMouseCursors.click,
+          mouseCursor: tracks.isEmpty ? MouseCursor.defer : SystemMouseCursors.click,
           onTap: tracks.isEmpty
               ? null
               : () {
@@ -160,9 +158,7 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
       onPlay: widget.onPlay,
       loading: widget.playLoading,
     );
-    final trailing = widget.trailing == null
-        ? null
-        : KeyedSubtree(key: _trailingKey, child: widget.trailing!);
+    final trailing = widget.trailing == null ? null : KeyedSubtree(key: _trailingKey, child: widget.trailing!);
     final afterPlay = widget.afterPlay;
     final leading = widget.leading;
 
@@ -179,7 +175,9 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
               ...leading,
               const SizedBox(width: 16),
               // 占满剩余宽度并靠右：工具内部的输入框需要有界宽度
-              Expanded(child: Align(alignment: Alignment.centerRight, child: trailing)),
+              Expanded(
+                child: Align(alignment: Alignment.centerRight, child: trailing),
+              ),
             ],
           );
         }
@@ -190,7 +188,9 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
             children: [
               ...leading,
               if (trailing != null)
-                Expanded(child: Align(alignment: Alignment.centerLeft, child: trailing))
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: trailing),
+                )
               else
                 const Spacer(),
               const SizedBox(width: 8),
@@ -205,15 +205,7 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                ...leading,
-                const Spacer(),
-                shuffle,
-                const SizedBox(width: 8),
-                play,
-              ],
-            ),
+            Row(children: [...leading, const Spacer(), shuffle, const SizedBox(width: 8), play]),
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerLeft, child: trailing),
           ],

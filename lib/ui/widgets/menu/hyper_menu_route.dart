@@ -52,11 +52,7 @@ class HyperMenuRoute<T> extends PopupRoute<T> {
   Duration get reverseTransitionDuration => const Duration(milliseconds: 320);
 
   @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     return capturedThemes.wrap(
       Theme(
         data: theme,
@@ -75,8 +71,7 @@ class _HyperMenu<T> extends StatefulWidget {
   State<_HyperMenu<T>> createState() => _HyperMenuState<T>();
 }
 
-class _HyperMenuState<T> extends State<_HyperMenu<T>>
-    with TickerProviderStateMixin {
+class _HyperMenuState<T> extends State<_HyperMenu<T>> with TickerProviderStateMixin {
   late final ArcMotion _motion = ArcMotion(this);
 
   /// 菜单项实际排版后的总高度：[PopupMenuEntry.height] 只是声明值，桌面上
@@ -125,12 +120,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
   @override
   Widget build(BuildContext context) {
     final route = widget.route;
-    final height =
-        _measured ??
-        route.items.fold<double>(
-          _vPad * 2,
-          (total, item) => total + item.height,
-        );
+    final height = _measured ?? route.items.fold<double>(_vPad * 2, (total, item) => total + item.height);
     return LayoutBuilder(
       builder: (context, box) {
         final screen = box.biggest;
@@ -162,11 +152,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
   }
 
   Widget _frame(BuildContext context, Rect anchor, Rect menu) {
-    final frame = _motion.frame(
-      anchor,
-      menu,
-      endRadius: context.tokens.corner(24),
-    );
+    final frame = _motion.frame(anchor, menu, endRadius: context.tokens.corner(24));
     final secRaw = widget.route.secondaryAnimation?.value ?? 0.0;
     final clampedSec = secRaw.clamp(0.0, 1.0);
     final sec = Curves.easeOutCubic.transform(clampedSec);
@@ -176,11 +162,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     // 只模糊菜单内容本身（不包住 HyperBlendSurface），避免 saveLayer 破坏底层 BackdropFilter 导致背景字透出
     final bgBlur = (sec * 6).roundToDouble() * 0.5;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dimColor = Color.lerp(
-      Colors.transparent,
-      isDark ? const Color(0x2E000000) : const Color(0x14000000),
-      sec,
-    )!;
+    final dimColor = Color.lerp(Colors.transparent, isDark ? const Color(0x2E000000) : const Color(0x14000000), sec)!;
 
     Widget content = OverflowBox(
       alignment: Alignment.topLeft,
@@ -205,10 +187,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
               child: SingleChildScrollView(
                 child: _SizeReporter(
                   onHeight: _onContentHeight,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: widget.route.items,
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.route.items),
                 ),
               ),
             ),
@@ -218,11 +197,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     );
     if (bgBlur > 0) {
       content = ImageFiltered(
-        imageFilter: ImageFilter.blur(
-          sigmaX: bgBlur,
-          sigmaY: bgBlur,
-          tileMode: TileMode.decal,
-        ),
+        imageFilter: ImageFilter.blur(sigmaX: bgBlur, sigmaY: bgBlur, tileMode: TileMode.decal),
         child: content,
       );
     }
@@ -251,11 +226,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     );
     if (sec > 0) {
       surface = IgnorePointer(
-        child: Transform.scale(
-          scale: bgScale,
-          alignment: Alignment.center,
-          child: surface,
-        ),
+        child: Transform.scale(scale: bgScale, alignment: Alignment.center, child: surface),
       );
     }
 
@@ -281,12 +252,10 @@ class _SizeReporter extends SingleChildRenderObjectWidget {
   final ValueChanged<double> onHeight;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onHeight);
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeReporter(onHeight);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSizeReporter ro) =>
-      ro.onHeight = onHeight;
+  void updateRenderObject(BuildContext context, _RenderSizeReporter ro) => ro.onHeight = onHeight;
 }
 
 class _RenderSizeReporter extends RenderProxyBox {

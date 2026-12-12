@@ -26,10 +26,7 @@ abstract interface class SessionTokenSource {
 
 /// [SessionTokenSource] 的续期结果写回前的公共处理：令牌端点 401 表示 `sp_dc` 已被吊销，
 /// 与 [SessionHttpClient] 对 Dart 请求的处理一致，清除这一会话的登录态（含 WebView cookie）。
-Future<SessionToken?> refreshWebTokenVia(
-  SessionTokenSource source,
-  AuthSessionStore storage,
-) async {
+Future<SessionToken?> refreshWebTokenVia(SessionTokenSource source, AuthSessionStore storage) async {
   final epoch = storage.sessionEpoch;
   try {
     return await source.refreshWebAccessToken(storage);
@@ -55,10 +52,7 @@ class RustSessionTokenSource implements SessionTokenSource {
     if (proxy == null) return null;
     RustBackendBridge.syncSession(storage);
     try {
-      final r = await rust.rustSessionEnsureWebAccessToken(
-        forceRefresh: true,
-        proxy: proxy,
-      );
+      final r = await rust.rustSessionEnsureWebAccessToken(forceRefresh: true, proxy: proxy);
       return (token: r.token, expiryMs: r.expiryMs.toInt());
     } catch (e) {
       final msg = e.toString();
@@ -75,16 +69,11 @@ class RustSessionTokenSource implements SessionTokenSource {
   @override
   Future<SessionToken?> refreshClientToken(AuthSessionStore storage) async {
     if (!RustCore.ready) return null;
-    final proxy = await RustBackendBridge.proxyForUrl(
-      SpotifyAuthConstants.clientTokenEndpoint,
-    );
+    final proxy = await RustBackendBridge.proxyForUrl(SpotifyAuthConstants.clientTokenEndpoint);
     if (proxy == null) return null;
     RustBackendBridge.syncSession(storage);
     try {
-      final r = await rust.rustSessionEnsureClientToken(
-        forceRefresh: true,
-        proxy: proxy,
-      );
+      final r = await rust.rustSessionEnsureClientToken(forceRefresh: true, proxy: proxy);
       return (token: r.token, expiryMs: r.expiryMs.toInt());
     } catch (e) {
       final msg = e.toString();

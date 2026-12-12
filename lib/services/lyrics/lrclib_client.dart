@@ -44,7 +44,12 @@ class LrclibClient {
   }) : _sleep = sleep ?? Future.delayed,
        _cooldown = RetryAfterCooldown(now: now);
 
-  Future<LrclibResponse> get({required String track, required String artist, String album = '', int durationSec = 0}) async {
+  Future<LrclibResponse> get({
+    required String track,
+    required String artist,
+    String album = '',
+    int durationSec = 0,
+  }) async {
     if (useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl('$baseUrl/get');
       if (proxy != null) {
@@ -70,12 +75,7 @@ class LrclibClient {
     if (useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl('$baseUrl/search');
       if (proxy != null) {
-        final dto = await rust.rustLrclibSearch(
-          track: track ?? '',
-          artist: artist ?? '',
-          q: q ?? '',
-          proxy: proxy,
-        );
+        final dto = await rust.rustLrclibSearch(track: track ?? '', artist: artist ?? '', q: q ?? '', proxy: proxy);
         return RustBackendBridge.lrclibResponseFromDto(dto);
       }
     }

@@ -140,20 +140,20 @@ class AppearanceSettings {
   }
 
   Map<String, dynamic> toJson() => {
-        'themeMode': themeMode.name,
-        'accent': accent.toARGB32(),
-        'dynamicAccent': dynamicAccent,
-        'glassMaterial': glassMaterial.name,
-        'glassBlur': glassBlur,
-        'glassOpacity': glassOpacity,
-        'pureBlack': pureBlack,
-        'fontScale': fontScale,
-        'cornerStyle': cornerStyle.name,
-        'reduceMotion': reduceMotion,
-        'powerSaving': powerSaving,
-        'frameRateLimit': frameRateLimit,
-        'increaseContrast': increaseContrast,
-      };
+    'themeMode': themeMode.name,
+    'accent': accent.toARGB32(),
+    'dynamicAccent': dynamicAccent,
+    'glassMaterial': glassMaterial.name,
+    'glassBlur': glassBlur,
+    'glassOpacity': glassOpacity,
+    'pureBlack': pureBlack,
+    'fontScale': fontScale,
+    'cornerStyle': cornerStyle.name,
+    'reduceMotion': reduceMotion,
+    'powerSaving': powerSaving,
+    'frameRateLimit': frameRateLimit,
+    'increaseContrast': increaseContrast,
+  };
 
   /// 宽松解析：缺失或非法的字段回退到默认值，旧版本保存的设置也能读。
   factory AppearanceSettings.fromJson(Map<String, dynamic> json) {
@@ -203,18 +203,18 @@ class AppearanceSettings {
 
   @override
   int get hashCode => Object.hash(
-        themeMode,
-        accent,
-        dynamicAccent,
-        glassMaterial,
-        glassBlur,
-        glassOpacity,
-        pureBlack,
-        fontScale,
-        cornerStyle,
-        reduceMotion,
-        powerSaving,
-        frameRateLimit,
-        increaseContrast,
-      );
+    themeMode,
+    accent,
+    dynamicAccent,
+    glassMaterial,
+    glassBlur,
+    glassOpacity,
+    pureBlack,
+    fontScale,
+    cornerStyle,
+    reduceMotion,
+    powerSaving,
+    frameRateLimit,
+    increaseContrast,
+  );
 }

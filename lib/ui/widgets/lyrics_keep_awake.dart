@@ -20,9 +20,7 @@ class LyricsKeepAwake extends StatefulWidget {
 class _LyricsKeepAwakeState extends State<LyricsKeepAwake> {
   @override
   Widget build(BuildContext context) {
-    final enabled = context.select<PreferencesProvider?, bool>(
-      (p) => p?.prefs.lyricsKeepScreenOn ?? false,
-    );
+    final enabled = context.select<PreferencesProvider?, bool>((p) => p?.prefs.lyricsKeepScreenOn ?? false);
     if (enabled && TickerMode.valuesOf(context).enabled) {
       ScreenAwake.acquire(this);
     } else {

@@ -62,12 +62,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
           SliverAppBar(
             pinned: true,
             // 分类色只做轻微染色，标题可读性优先
-            backgroundColor: context.tokens.hyperMaterial
-                ? Colors.transparent
-                : widget.category.color.withAlpha(36),
-            flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
-                : null,
+            backgroundColor: context.tokens.hyperMaterial ? Colors.transparent : widget.category.color.withAlpha(36),
+            flexibleSpace: context.tokens.hyperMaterial ? const HyperAppBarBackground() : null,
             title: Text(
               context.l10n.categoryName(widget.category.name, widget.category.id),
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -76,14 +72,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ),
           if (error != null)
-            CollectionErrorPlaceholder(
-              signedOut: identical(error, SpotifyDataException.notSignedIn),
-              onRetry: _load,
-            )
+            CollectionErrorPlaceholder(signedOut: identical(error, SpotifyDataException.notSignedIn), onRetry: _load)
           else if (sections == null)
             const CollectionPlaceholder(loading: true)
           else if (sections.isEmpty)
-            CollectionPlaceholder(message: context.l10n.categoryName(widget.category.name, widget.category.id), icon: Icons.category_rounded)
+            CollectionPlaceholder(
+              message: context.l10n.categoryName(widget.category.name, widget.category.id),
+              icon: Icons.category_rounded,
+            )
           else
             for (final section in sections)
               SliverToBoxAdapter(

@@ -14,20 +14,14 @@ import 'qq_music_client.dart';
 import 'rich_lyrics_mapper.dart';
 import 'translation_source.dart';
 
-typedef QrcDecoder =
-    rust.RichLyricsDto? Function(
-      String lyricHex,
-      String? transHexOrText,
-      String? romaHexOrText,
-    );
+typedef QrcDecoder = rust.RichLyricsDto? Function(String lyricHex, String? transHexOrText, String? romaHexOrText);
 
 /// QQ 音乐富歌词与中文译词 / 罗马音来源。
 ///
 /// 优先请求加密 QRC + 译文 + 逐词罗马音（`GetPlayLyricInfo` `crypt:1, qrc:1, roma:1`），
 /// 经 Rust `decryptAndParseQrc` 解密解析为 `SYLLABLE_SYNCED`；缺失或无法解密时平滑回退到
 /// `crypt:0` 明文 Base64 LRC。严格执行歌手 + 曲名 + `±5s` 时长与文本锚定门禁防串歌。
-class QqTranslationSource
-    implements TranslationSource, OriginalLyricsSource, PronunciationSource {
+class QqTranslationSource implements TranslationSource, OriginalLyricsSource, PronunciationSource {
   final QqMusicClient _client;
   @override
   final LyricsDiskCache? cache;
@@ -35,8 +29,7 @@ class QqTranslationSource
 
   /// 最近一次加载的会话内包体，仅用于 [cachedPronunciation] 零额外请求复用；
   /// 缓存清空（generation 变化）或 [forget] 时立即失效。
-  final Map<String, ({int? generation, QqMusicLyrics bundle})> _recentBundles =
-      {};
+  final Map<String, ({int? generation, QqMusicLyrics bundle})> _recentBundles = {};
 
   /// 解密 + 解压 + 解析 QRC 结果，按密文载荷（主 QRC / 译文 / 罗马音）缓存：
   /// 同一首歌的匹配（[_findBundle]）、原文（[findLyrics]）、译文（[find]）与发音
@@ -44,11 +37,7 @@ class QqTranslationSource
   final Map<(String, String, String), rust.RichLyricsDto?> _decodedQrc = {};
   static const int _maxDecodedQrc = 8;
 
-  QqTranslationSource(
-    this._client, {
-    this.cache,
-    this.qrcDecoder,
-  });
+  QqTranslationSource(this._client, {this.cache, this.qrcDecoder});
 
   @override
   LyricsProvider get provider => LyricsProvider.qqMusic;
@@ -97,11 +86,7 @@ class QqTranslationSource
       }
       if (!RustCore.ready) return null;
       try {
-        return rust.decryptAndParseQrc(
-          lyricHex: bundle.qrcHex,
-          transHexOrText: t,
-          romaHexOrText: r,
-        );
+        return rust.decryptAndParseQrc(lyricHex: bundle.qrcHex, transHexOrText: t, romaHexOrText: r);
       } catch (_) {
         return null;
       }
@@ -131,10 +116,7 @@ class QqTranslationSource
   }
 
   @override
-  Future<TranslationSourceLookup> find(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  ) async {
+  Future<TranslationSourceLookup> find(LyricsQuery query, List<LyricLine> originals) async {
     if (originals.isEmpty ||
         query.title.trim().isEmpty ||
         query.artist.trim().isEmpty ||
@@ -156,8 +138,7 @@ class QqTranslationSource
       refLines = mapped;
       transLines = [
         for (final l in mapped)
-          if (l.translation.trim().isNotEmpty)
-            LyricLine(startTimeMs: l.startTimeMs, words: l.translation),
+          if (l.translation.trim().isNotEmpty) LyricLine(startTimeMs: l.startTimeMs, words: l.translation),
       ];
     } else {
       if (bundle.tlyric.isEmpty) return const TranslationSourceLookup(null);
@@ -170,25 +151,14 @@ class QqTranslationSource
     }
     // The existing alignment handles offsets, repeated choruses, and duplicate
     // timestamps. QQ adds a text-overlap gate so timing alone cannot match a song.
-    final lines = NeteaseTranslationSource.alignParsed(
-      refLines,
-      transLines,
-      originals,
-    );
-    if (lines == null ||
-        !LyricsLanguage.of(
-          'und',
-          lines.map((l) => l.words).join('\n'),
-        ).startsWith('zh')) {
+    final lines = NeteaseTranslationSource.alignParsed(refLines, transLines, originals);
+    if (lines == null || !LyricsLanguage.of('und', lines.map((l) => l.words).join('\n')).startsWith('zh')) {
       return const TranslationSourceLookup(null);
     }
     return TranslationSourceLookup(lines);
   }
 
-  List<String>? _extractPronunciation(
-    QqMusicLyrics bundle,
-    List<LyricLine> originals,
-  ) {
+  List<String>? _extractPronunciation(QqMusicLyrics bundle, List<LyricLine> originals) {
     if (originals.isEmpty) return null;
     List<LyricLine> refLines;
     List<LyricLine> pronLines;
@@ -199,8 +169,7 @@ class QqTranslationSource
       refLines = mapped;
       pronLines = [
         for (final l in mapped)
-          if (l.pronunciation.trim().isNotEmpty)
-            LyricLine(startTimeMs: l.startTimeMs, words: l.pronunciation),
+          if (l.pronunciation.trim().isNotEmpty) LyricLine(startTimeMs: l.startTimeMs, words: l.pronunciation),
       ];
     } else {
       if (bundle.roma.trim().isEmpty) return null;
@@ -210,18 +179,11 @@ class QqTranslationSource
     if (pronLines.isEmpty || !_hasTextAnchorsFromLines(refLines, originals)) {
       return null;
     }
-    return NeteaseTranslationSource.alignAuxiliary(
-      refLines,
-      pronLines,
-      originals,
-    );
+    return NeteaseTranslationSource.alignAuxiliary(refLines, pronLines, originals);
   }
 
   @override
-  List<String>? cachedPronunciation(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  ) {
+  List<String>? cachedPronunciation(LyricsQuery query, List<LyricLine> originals) {
     final key = cacheKey(query);
     final hit = _recentBundles[key];
     if (hit == null || hit.generation != cache?.generation) return null;
@@ -229,13 +191,8 @@ class QqTranslationSource
   }
 
   @override
-  Future<PronunciationSourceLookup> findPronunciation(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  ) async {
-    if (originals.isEmpty ||
-        query.title.trim().isEmpty ||
-        query.artist.trim().isEmpty) {
+  Future<PronunciationSourceLookup> findPronunciation(LyricsQuery query, List<LyricLine> originals) async {
+    if (originals.isEmpty || query.title.trim().isEmpty || query.artist.trim().isEmpty) {
       return const PronunciationSourceLookup(null);
     }
     final loaded = await _loadBundle(query);
@@ -247,9 +204,7 @@ class QqTranslationSource
   }
 
   /// 读缓存，未命中则搜歌取词并写缓存；[bundle] 为 null 表示没有可用结果。
-  Future<({QqMusicLyrics? bundle, bool networkError})> _loadBundle(
-    LyricsQuery query,
-  ) async {
+  Future<({QqMusicLyrics? bundle, bool networkError})> _loadBundle(LyricsQuery query) async {
     final generation = cache?.generation;
     final key = cacheKey(query);
     final raw = await cache?.read(key);
@@ -262,11 +217,7 @@ class QqTranslationSource
     if (result.networkError || result.value == null) {
       return (bundle: null, networkError: result.networkError);
     }
-    await cache?.write(
-      key,
-      result.value!.encode(),
-      expectedGeneration: generation,
-    );
+    await cache?.write(key, result.value!.encode(), expectedGeneration: generation);
     if (generation == cache?.generation) {
       _rememberRecent(key, cache?.generation, result.value!);
     }
@@ -284,9 +235,7 @@ class QqTranslationSource
     if (bundle == null) {
       return SourceLyricsLookup(null, networkError: loaded.networkError);
     }
-    final platformId = bundle.mid.isEmpty
-        ? null
-        : PlatformTrackId.qq(bundle.mid);
+    final platformId = bundle.mid.isEmpty ? null : PlatformTrackId.qq(bundle.mid);
     if (bundle.hasQrc) {
       final dto = _decodeQrc(bundle);
       if (dto != null) {
@@ -297,10 +246,7 @@ class QqTranslationSource
           minNonEmptyLines: CommunityLyrics.minLines,
         );
         if (rich != null) {
-          return SourceLyricsLookup(
-            CommunityLyrics.stripTitleLine(rich, query),
-            platformId: platformId,
-          );
+          return SourceLyricsLookup(CommunityLyrics.stripTitleLine(rich, query), platformId: platformId);
         }
       }
     }
@@ -309,12 +255,7 @@ class QqTranslationSource
     }
     return SourceLyricsLookup(
       CommunityLyrics.stripTitleLine(
-        CommunityLyrics.build(
-          bundle.lrc,
-          bundle.tlyric,
-          provider,
-          roma: bundle.roma,
-        ),
+        CommunityLyrics.build(bundle.lrc, bundle.tlyric, provider, roma: bundle.roma),
         query,
       ),
       platformId: platformId,
@@ -329,9 +270,7 @@ class QqTranslationSource
       if (found.networkError) {
         return const QqMusicResult(null, networkError: true);
       }
-      final matches = (found.value ?? [])
-          .where((song) => _matches(song, query))
-          .toList();
+      final matches = (found.value ?? []).where((song) => _matches(song, query)).toList();
       // Prefer a matching artist, then the exact requested version over a
       // normalized Live/Remix title. Smartbox itself provides no duration.
       matches.sort((a, b) => _rank(b, query).compareTo(_rank(a, query)));
@@ -347,16 +286,13 @@ class QqTranslationSource
     }
     final song = detail.value!;
     // 详情接口会给日韩等外语歌名附上中文译名（「アイドル (偶像)」），曲名已在搜索结果上比对过
-    if (ArtistMatcher.compare(query.artist, song.artists) ==
-            ArtistMatch.mismatch ||
-        (query.durationMs > 0 &&
-            (song.durationMs - query.durationMs).abs() > 5000)) {
+    if (ArtistMatcher.compare(query.artist, song.artists) == ArtistMatch.mismatch ||
+        (query.durationMs > 0 && (song.durationMs - query.durationMs).abs() > 5000)) {
       return const QqMusicResult(QqMusicLyrics());
     }
     final mid = song.mid.isNotEmpty ? song.mid : candidate.mid;
     var rich = await _client.lyricRich(song.id, songType: song.songType);
-    if (rich.value case final bundle?
-        when bundle.hasQrc && _decodeQrc(bundle) == null) {
+    if (rich.value case final bundle? when bundle.hasQrc && _decodeQrc(bundle) == null) {
       // QRC 密文存在但当前无法解密（损坏或 Rust 未就绪）：回退到明文 Base64 LRC
       rich = await _client.lyric(song.id, songType: song.songType);
     }
@@ -366,16 +302,10 @@ class QqTranslationSource
   }
 
   static int _rank(QqMusicSong song, LyricsQuery query) {
-    final artist =
-        ArtistMatcher.compare(query.artist, song.artists) == ArtistMatch.match
-        ? 4
-        : 0;
-    final title =
-        song.title.trim().toLowerCase() == query.title.trim().toLowerCase()
+    final artist = ArtistMatcher.compare(query.artist, song.artists) == ArtistMatch.match ? 4 : 0;
+    final title = song.title.trim().toLowerCase() == query.title.trim().toLowerCase()
         ? 2
-        : (NeteaseTranslationSource.baseTitle(song.title) == song.title.trim()
-              ? 1
-              : 0);
+        : (NeteaseTranslationSource.baseTitle(song.title) == song.title.trim() ? 1 : 0);
     return artist + title;
   }
 
@@ -384,18 +314,9 @@ class QqTranslationSource
           NeteaseTranslationSource.baseTitle(query.title).toLowerCase() &&
       ArtistMatcher.compare(query.artist, song.artists) != ArtistMatch.mismatch;
 
-  static bool _hasTextAnchorsFromLines(
-    List<LyricLine> refLines,
-    List<LyricLine> originals,
-  ) {
-    String normalize(String text) => text.toLowerCase().replaceAll(
-      RegExp(r'[^\p{L}\p{N}]', unicode: true),
-      '',
-    );
-    final reference = refLines
-        .map((line) => normalize(line.words))
-        .where((text) => text.isNotEmpty)
-        .toSet();
+  static bool _hasTextAnchorsFromLines(List<LyricLine> refLines, List<LyricLine> originals) {
+    String normalize(String text) => text.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+    final reference = refLines.map((line) => normalize(line.words)).where((text) => text.isNotEmpty).toSet();
     final texts = originals.map((line) => normalize(line.words)).toList();
     final count = texts.where((text) => text.isNotEmpty).length;
     final anchored = <int>{};
@@ -404,8 +325,7 @@ class QqTranslationSource
       // Match the same bounded, adjacent spans accepted by the alignment. Do
       // not join across interludes or allow timestamps alone to identify a song.
       for (var end = start; end < texts.length && end < start + 3; end++) {
-        if (texts[end].isEmpty ||
-            originals[end].startTimeMs - originals[start].startTimeMs > 10000) {
+        if (texts[end].isEmpty || originals[end].startTimeMs - originals[start].startTimeMs > 10000) {
           break;
         }
         joined += texts[end];

@@ -44,7 +44,6 @@ String _buildSortKey(String s) {
 
 /// 便捷方法：按拼音排序后返回新列表（不改动原列表）。
 List<T> sortByPinyin<T>(List<T> items, String Function(T) titleOf) {
-  final sorted = List<T>.of(items)
-    ..sort((a, b) => compareByPinyin(titleOf(a), titleOf(b)));
+  final sorted = List<T>.of(items)..sort((a, b) => compareByPinyin(titleOf(a), titleOf(b)));
   return sorted;
 }

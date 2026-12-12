@@ -36,41 +36,26 @@ class TrackSwipeGestures extends StatelessWidget {
 
   /// 当前是否会给曲目行加滑动手势（调用方据此决定是否保留旧的 Dismissible）。
   static bool active(BuildContext context) {
-    final (
-      playNext,
-      library,
-    ) = context.select<PreferencesProvider?, (bool, bool)>(
-      (p) =>
-          (p?.prefs.swipeToPlayNext ?? false, p?.prefs.swipeToLibrary ?? false),
+    final (playNext, library) = context.select<PreferencesProvider?, (bool, bool)>(
+      (p) => (p?.prefs.swipeToPlayNext ?? false, p?.prefs.swipeToLibrary ?? false),
     );
-    return (playNext || library) &&
-        !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    return (playNext || library) && !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
   }
 
   @override
   Widget build(BuildContext context) {
-    final (
-      playNext,
-      library,
-    ) = context.select<PreferencesProvider?, (bool, bool)>(
-      (p) =>
-          (p?.prefs.swipeToPlayNext ?? false, p?.prefs.swipeToLibrary ?? false),
+    final (playNext, library) = context.select<PreferencesProvider?, (bool, bool)>(
+      (p) => (p?.prefs.swipeToPlayNext ?? false, p?.prefs.swipeToLibrary ?? false),
     );
-    if (!enabled ||
-        track.id.isEmpty ||
-        ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
+    if (!enabled || track.id.isEmpty || ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       return child;
     }
-    final saved = context.select<LibraryProvider, bool>(
-      (l) => l.isLiked(track.id),
-    );
+    final saved = context.select<LibraryProvider, bool>((l) => l.isLiked(track.id));
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     // 白底上原色绿对比不足，图标改用加深版
-    final green = theme.brightness == Brightness.light
-        ? MD3EColors.spotifyGreenOnLight
-        : MD3EColors.spotifyGreen;
+    final green = theme.brightness == Brightness.light ? MD3EColors.spotifyGreenOnLight : MD3EColors.spotifyGreen;
 
     // Spotify 风格：品牌绿实心圆配黑色图标，背后一道从边缘渐隐的绿色光带
     final leading = playNext
@@ -97,9 +82,7 @@ class TrackSwipeGestures extends StatelessWidget {
         (library
             // Spotify 的爱心：未点赞是绿色空心爱心，已点赞是绿色实心爱心（再滑即取消）
             ? TrackSwipeAction(
-                icon: saved
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
+                icon: saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 iconColor: green,
                 circleColor: scheme.surfaceContainerHighest,
                 backgroundColor: green,
@@ -109,9 +92,7 @@ class TrackSwipeGestures extends StatelessWidget {
                   AppToast.show(
                     context,
                     saved ? l10n.toastLikeRemoved : l10n.toastLikeAdded,
-                    icon: saved
-                        ? Icons.favorite_border_rounded
-                        : Icons.favorite_rounded,
+                    icon: saved ? Icons.favorite_border_rounded : Icons.favorite_rounded,
                     tone: ToastTone.success,
                     duration: const Duration(seconds: 2),
                   );
@@ -119,11 +100,7 @@ class TrackSwipeGestures extends StatelessWidget {
               )
             : null);
     if (leading == null && trailing == null) return child;
-    return TrackSwipeActions(
-      leading: leading,
-      trailing: trailing,
-      child: child,
-    );
+    return TrackSwipeActions(leading: leading, trailing: trailing, child: child);
   }
 }
 
@@ -140,12 +117,7 @@ class TrackSwipeActions extends StatefulWidget {
   final TrackSwipeAction? trailing;
   final Widget child;
 
-  const TrackSwipeActions({
-    super.key,
-    this.leading,
-    this.trailing,
-    required this.child,
-  });
+  const TrackSwipeActions({super.key, this.leading, this.trailing, required this.child});
 
   @override
   State<TrackSwipeActions> createState() => _TrackSwipeActionsState();
@@ -172,8 +144,7 @@ class TrackSwipeAction {
   });
 }
 
-class _TrackSwipeActionsState extends State<TrackSwipeActions>
-    with SingleTickerProviderStateMixin {
+class _TrackSwipeActionsState extends State<TrackSwipeActions> with SingleTickerProviderStateMixin {
   static const double _circle = 44;
 
   // 以下比例取自 Apple Music 7.0 的 SwipeActionsConfig 默认值。
@@ -202,14 +173,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   static const double _angleDegrees = 30;
 
   /// 临界阻尼弹簧：展开 / 滑出刚度 400，收回刚度 1500（AM animationStiffness / closeAnimationStiffness）。
-  static final _openSpring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 400,
-  );
-  static final _closeSpring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 1500,
-  );
+  static final _openSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 400);
+  static final _closeSpring = SpringDescription.withDampingRatio(mass: 1, stiffness: 1500);
 
   late final AnimationController _settle;
 
@@ -225,8 +190,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   /// 停留展开时露出的宽度（圆形按钮 + 两侧留白），随行宽缩放。
   double get _revealExtent => (_width * _revealFraction).clamp(76.0, 112.0);
 
-  double get _triggerExtent =>
-      _revealExtent + (_width - _revealExtent) * _fullSwipeRatio;
+  double get _triggerExtent => _revealExtent + (_width - _revealExtent) * _fullSwipeRatio;
 
   TrackSwipeAction? get _active => _dx > 0
       ? widget.leading
@@ -238,8 +202,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   void initState() {
     super.initState();
     // 不能懒创建：从未滑过的行在列表回收时会在 dispose 里才去找 TickerMode 祖先而断言
-    _settle = AnimationController.unbounded(vsync: this)
-      ..addListener(() => setState(() => _dx = _settle.value));
+    _settle = AnimationController.unbounded(vsync: this)..addListener(() => setState(() => _dx = _settle.value));
   }
 
   @override
@@ -332,12 +295,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     if (target == 0) _armed = false;
     _settle.value = _dx;
     final future = _settle.animateWith(
-      SpringSimulation(
-        target == 0 ? _closeSpring : _openSpring,
-        _dx,
-        target,
-        velocity,
-      ),
+      SpringSimulation(target == 0 ? _closeSpring : _openSpring, _dx, target, velocity),
     );
     // 弹簧停在容差内而非精确值：收尾对齐，回到 0 时才能卸掉背景、恢复点按
     future.whenCompleteOrCancel(() {
@@ -358,25 +316,18 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
         return RawGestureDetector(
           behavior: HitTestBehavior.translucent,
           gestures: {
-            _AngledHorizontalDragRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  _AngledHorizontalDragRecognizer
-                >(
-                  () => _AngledHorizontalDragRecognizer(
-                    maxAngle: _angleDegrees * math.pi / 180,
-                    debugOwner: this,
-                  ),
-                  (r) => r
-                    ..onStart = _onStart
-                    ..onUpdate = _onUpdate
-                    ..onEnd = _onEnd
-                    ..onCancel = _onCancel,
-                ),
+            _AngledHorizontalDragRecognizer: GestureRecognizerFactoryWithHandlers<_AngledHorizontalDragRecognizer>(
+              () => _AngledHorizontalDragRecognizer(maxAngle: _angleDegrees * math.pi / 180, debugOwner: this),
+              (r) => r
+                ..onStart = _onStart
+                ..onUpdate = _onUpdate
+                ..onEnd = _onEnd
+                ..onCancel = _onCancel,
+            ),
           },
           child: Stack(
             children: [
-              if (action != null)
-                Positioned.fill(child: _background(context, action)),
+              if (action != null) Positioned.fill(child: _background(context, action)),
               Transform.translate(
                 offset: Offset(_dx, 0),
                 child: open
@@ -385,10 +336,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
                           // 展开时点行先收起，不触发播放
                           IgnorePointer(child: widget.child),
                           Positioned.fill(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _animateTo(0),
-                            ),
+                            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _animateTo(0)),
                           ),
                         ],
                       )
@@ -422,11 +370,7 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
               color: action.circleColor,
               shape: BoxShape.circle,
               boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 2)),
               ],
             ),
             child: Icon(action.icon, color: action.iconColor, size: 24),
@@ -510,13 +454,7 @@ class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
   }
 
   @override
-  bool hasSufficientGlobalDistanceToAccept(
-    PointerDeviceKind pointerDeviceKind,
-    double? deviceTouchSlop,
-  ) =>
-      super.hasSufficientGlobalDistanceToAccept(
-        pointerDeviceKind,
-        deviceTouchSlop,
-      ) &&
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop) &&
       math.atan2(_moved.dy.abs(), _moved.dx.abs()) < maxAngle;
 }

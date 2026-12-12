@@ -51,21 +51,16 @@ class BackupAccountLoginScreen extends StatefulWidget {
 
   static Future<BackupLoginResult?> open(BuildContext context) {
     return Navigator.of(context, rootNavigator: true).push<BackupLoginResult?>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const BackupAccountLoginScreen(),
-      ),
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const BackupAccountLoginScreen()),
     );
   }
 
   @override
-  State<BackupAccountLoginScreen> createState() =>
-      _BackupAccountLoginScreenState();
+  State<BackupAccountLoginScreen> createState() => _BackupAccountLoginScreenState();
 }
 
 class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
-  static const String _loginUrl =
-      'https://accounts.spotify.com/zh-CN/login?continue=https%3A%2F%2Fopen.spotify.com%2F';
+  static const String _loginUrl = 'https://accounts.spotify.com/zh-CN/login?continue=https%3A%2F%2Fopen.spotify.com%2F';
 
   /// 注入 `open.spotify.com` 的前置脚本：直接捕获网页自身请求携带的 Bearer token /
   /// client-token 或页面内嵌的 `#session` JSON，绝不手动拼 TOTP 铸造 token。
@@ -148,10 +143,7 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
     super.initState();
     _profileDir =
         '${Directory.systemTemp.path}${Platform.pathSeparator}flutify_backup_profile_${DateTime.now().millisecondsSinceEpoch}';
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_pollSession()),
-    );
+    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_pollSession()));
     unawaited(_initIsolatedEnvironment());
   }
 
@@ -168,9 +160,7 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
 
     if (!LoginRegionCheck.skippedThisRun) {
       if (mounted && !_done) setState(() => _regionChecking = true);
-      final probe =
-          widget.regionProbe ??
-          () => LoginRegionCheck.detect(environment: _environment);
+      final probe = widget.regionProbe ?? () => LoginRegionCheck.detect(environment: _environment);
       LoginRegion region;
       try {
         region = await probe();
@@ -215,11 +205,7 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
   Future<String?> _readSpDc() async {
     if (!_envReady || !mounted || _done) return null;
     final manager = CookieManager.instance(webViewEnvironment: _environment);
-    for (final url in const [
-      'https://open.spotify.com',
-      'https://accounts.spotify.com',
-      'https://www.spotify.com',
-    ]) {
+    for (final url in const ['https://open.spotify.com', 'https://accounts.spotify.com', 'https://www.spotify.com']) {
       try {
         final c = await manager.getCookie(url: WebUri(url), name: 'sp_dc');
         final v = c?.value.trim();
@@ -243,9 +229,7 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
       final currentUrl = (await controller.getUrl())?.toString() ?? '';
       // 若刚在 accounts.spotify.com 完成登录但尚未跳转到 open.spotify.com，主动进一次以拿到页面会话
       if (!currentUrl.startsWith('https://open.spotify.com')) {
-        await controller.loadUrl(
-          urlRequest: URLRequest(url: WebUri('https://open.spotify.com/')),
-        );
+        await controller.loadUrl(urlRequest: URLRequest(url: WebUri('https://open.spotify.com/')));
         return;
       }
 
@@ -390,20 +374,11 @@ return '';
                   children: [
                     const Icon(Icons.public_off_rounded, size: 48),
                     const SizedBox(height: 16),
-                    Text(
-                      l10n.webLoginRegionBlockedTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    Text(l10n.webLoginRegionBlockedTitle, style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
-                    Text(
-                      l10n.webLoginRegionBlockedBody,
-                      textAlign: TextAlign.center,
-                    ),
+                    Text(l10n.webLoginRegionBlockedBody, textAlign: TextAlign.center),
                     const SizedBox(height: 20),
-                    AppButton.filled(
-                      onPressed: _skipRegionAndContinue,
-                      child: Text(l10n.regionCheckSkipThisRun),
-                    ),
+                    AppButton.filled(onPressed: _skipRegionAndContinue, child: Text(l10n.regionCheckSkipThisRun)),
                   ],
                 ),
               ),
@@ -414,10 +389,7 @@ return '';
               webViewEnvironment: _environment,
               initialUrlRequest: URLRequest(url: WebUri(_loginUrl)),
               initialUserScripts: UnmodifiableListView<UserScript>([
-                UserScript(
-                  source: _sessionHookScript,
-                  injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-                ),
+                UserScript(source: _sessionHookScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
               ]),
               initialSettings: InAppWebViewSettings(
                 incognito: !Platform.isWindows,
@@ -427,22 +399,11 @@ return '';
               ),
               onWebViewCreated: (controller) => _controller = controller,
               onReceivedError: (_, request, error) =>
-                  WebViewErrorLogger.logResourceError(
-                    scope: 'BackupLogin',
-                    request: request,
-                    error: error,
-                  ),
+                  WebViewErrorLogger.logResourceError(scope: 'BackupLogin', request: request, error: error),
               onReceivedHttpError: (_, request, errorResponse) =>
-                  WebViewErrorLogger.logHttpError(
-                    scope: 'BackupLogin',
-                    request: request,
-                    errorResponse: errorResponse,
-                  ),
+                  WebViewErrorLogger.logHttpError(scope: 'BackupLogin', request: request, errorResponse: errorResponse),
               onConsoleMessage: (_, message) =>
-                  WebViewErrorLogger.logConsoleError(
-                    scope: 'BackupLogin',
-                    message: message,
-                  ),
+                  WebViewErrorLogger.logConsoleError(scope: 'BackupLogin', message: message),
               onLoadStop: (_, _) => unawaited(_pollSession()),
             ),
     );

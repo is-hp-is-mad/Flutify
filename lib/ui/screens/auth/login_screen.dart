@@ -24,12 +24,10 @@ class LoginScreen extends StatefulWidget {
 
   /// 以全屏对话框形式打开，返回是否登录成功。
   static Future<bool> open(BuildContext context) async {
-    final result = await Navigator.of(context, rootNavigator: true).push<bool>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const LoginScreen(),
-      ),
-    );
+    final result = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LoginScreen()));
     return result ?? false;
   }
 
@@ -38,10 +36,7 @@ class LoginScreen extends StatefulWidget {
     final navigator = Navigator.of(context, rootNavigator: true);
     await context.read<AuthProvider>().signOut();
     final result = await navigator.push<bool>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const LoginScreen(),
-      ),
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LoginScreen()),
     );
     return result ?? false;
   }
@@ -90,12 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // pop 之后本组件即卸载，先抓住根导航再关页
     final navigator = Navigator.of(context, rootNavigator: true);
     navigator.pop(true);
-    AppToast.showOn(
-      messenger,
-      l10n.loginSignedInAs(name),
-      icon: Icons.person_rounded,
-      tone: ToastTone.success,
-    );
+    AppToast.showOn(messenger, l10n.loginSignedInAs(name), icon: Icons.person_rounded, tone: ToastTone.success);
     // 第二步：Web 登录（sp_dc）。可跳过，之后随时在设置页补。
     // Linux 上由 LinuxWebLoginScreen 用系统 Chrome 抓取 sp_dc（Widevine 真密钥所需）。
     final tokens = navigator.context.read<WebTokenService?>();
@@ -103,10 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
       unawaited(
         Future.microtask(() async {
           final result = await navigator.push<WebLoginResult?>(
-            MaterialPageRoute(
-              fullscreenDialog: true,
-              builder: (_) => const WebLoginScreen(),
-            ),
+            MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WebLoginScreen()),
           );
           if (result?.webSignedIn ?? false) {
             AppToast.showOn(
@@ -151,12 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        macTitlebar ? DesktopWindow.macTrafficLightsInset : 8,
-                        8,
-                        8,
-                        8,
-                      ),
+                      padding: EdgeInsets.fromLTRB(macTitlebar ? DesktopWindow.macTrafficLightsInset : 8, 8, 8, 8),
                       child: MouseRegion(
                         child: IconButton(
                           icon: const Icon(Icons.close_rounded),
@@ -173,38 +155,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 420),
                           child: AnimatedSwitcher(
-                            duration: Duration(
-                              milliseconds: reduceMotion ? 0 : 420,
-                            ),
-                            reverseDuration: Duration(
-                              milliseconds: reduceMotion ? 0 : 200,
-                            ),
+                            duration: Duration(milliseconds: reduceMotion ? 0 : 420),
+                            reverseDuration: Duration(milliseconds: reduceMotion ? 0 : 200),
                             switchInCurve: Curves.easeOutBack,
                             switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: CurvedAnimation(
-                                    parent: animation,
-                                    curve: const Interval(0, 0.6),
-                                  ),
-                                  child: SlideTransition(
-                                    position: Tween(
-                                      begin: const Offset(0, 0.04),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: ScaleTransition(
-                                      scale: Tween(
-                                        begin: 0.96,
-                                        end: 1.0,
-                                      ).animate(animation),
-                                      child: child,
-                                    ),
-                                  ),
+                            transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: CurvedAnimation(parent: animation, curve: const Interval(0, 0.6)),
+                              child: SlideTransition(
+                                position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation),
+                                child: ScaleTransition(
+                                  scale: Tween(begin: 0.96, end: 1.0).animate(animation),
+                                  child: child,
                                 ),
-                            child: LoginIntroView(
-                              key: const ValueKey('intro'),
-                              onSignIn: _signIn,
+                              ),
                             ),
+                            child: LoginIntroView(key: const ValueKey('intro'), onSignIn: _signIn),
                           ),
                         ),
                       ),

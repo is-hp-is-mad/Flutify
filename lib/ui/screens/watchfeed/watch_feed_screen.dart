@@ -36,12 +36,7 @@ import '../../../core/theme/hyper_back_chevron.dart';
 /// - 声音是条目自带的约 30 秒试听（独立播放器，进入即暂停主播放器）；点曲目行才用主播放器播完整歌曲；
 /// - 点 #标签进入该标签的 feed（压栈，返回后继续）。
 class WatchFeedScreen extends StatefulWidget {
-  const WatchFeedScreen({
-    super.key,
-    required this.feedUri,
-    this.title = '',
-    this.player,
-  });
+  const WatchFeedScreen({super.key, required this.feedUri, this.title = '', this.player});
 
   /// `spotify:watch-feed:…`
   final String feedUri;
@@ -57,8 +52,7 @@ class WatchFeedScreen extends StatefulWidget {
 }
 
 class _WatchFeedScreenState extends State<WatchFeedScreen> {
-  late final WatchFeedPreviewPlayer _player =
-      widget.player ?? WatchFeedPreviewPlayer();
+  late final WatchFeedPreviewPlayer _player = widget.player ?? WatchFeedPreviewPlayer();
   final PageController _horizontal = PageController();
   late final AppLifecycleListener _lifecycle;
 
@@ -119,9 +113,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   bool _resumeOnForeground = false;
 
   void _onLifecycle(AppLifecycleState state) {
-    final foreground =
-        state == AppLifecycleState.resumed ||
-        state == AppLifecycleState.inactive;
+    final foreground = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     if (foreground == _foreground) return;
     if (!foreground) {
       _resumeOnForeground = _player.isPlaying || _player.isLoading;
@@ -150,13 +142,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
       if (page.headerTitles.isNotEmpty) _titles = page.headerTitles;
       _verticalHint = page.verticalOnboardingText;
       _associatedHint = page.associatedOnboardingText;
-      _showVerticalHint =
-          _verticalHint.isNotEmpty &&
-          !(prefs?.watchFeedOnboardingShown ?? true);
+      _showVerticalHint = _verticalHint.isNotEmpty && !(prefs?.watchFeedOnboardingShown ?? true);
     });
-    if (_feedUris.length > 1 &&
-        _associatedHint.isNotEmpty &&
-        !(prefs?.watchFeedPivotHintShown ?? true)) {
+    if (_feedUris.length > 1 && _associatedHint.isNotEmpty && !(prefs?.watchFeedPivotHintShown ?? true)) {
       // 官方 delay 5000ms 后从右侧滑入。
       _associatedHintTimer = Timer(const Duration(seconds: 5), () {
         if (mounted && !_covered) setState(() => _showAssociatedHint = true);
@@ -184,13 +172,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     _dismissVerticalHint();
   }
 
-  Future<void> _openHashtag(WatchFeedHashtag tag) => _cover(
-    WatchFeedScreen(
-      feedUri: tag.navigationUri,
-      title: tag.title,
-      player: widget.player,
-    ),
-  );
+  Future<void> _openHashtag(WatchFeedHashtag tag) =>
+      _cover(WatchFeedScreen(feedUri: tag.navigationUri, title: tag.title, player: widget.player));
 
   /// 在本页之上压一个页面：期间试听暂停。返回时：
   /// - 用户在那边开始播放了（主播放器在放）：试听保持暂停，不打断，直到用户在 feed 里翻到下一首；
@@ -200,12 +183,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     _taskbarLyrics?.clearWatchFeedOverride();
     if (!mounted) return;
     setState(() => _covered = true);
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => page));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (!mounted) return;
-    final mainPlaying =
-        context.read<PlaybackProvider?>()?.isPlaybackActive ?? false;
+    final mainPlaying = context.read<PlaybackProvider?>()?.isPlaybackActive ?? false;
     setState(() {
       _covered = false;
       _yieldedToMain = mainPlaying;
@@ -227,11 +207,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   /// 播放完整歌曲：停掉试听，交给主播放器（队列 = 本 feed 已加载的曲目）。
   void _playFull(SpotifyTrack track, List<SpotifyTrack> queue) {
     _player.pause();
-    context.read<PlaybackProvider?>()?.playTrack(
-      track,
-      contextQueue: queue,
-      context: const PlaybackContext.feed(),
-    );
+    context.read<PlaybackProvider?>()?.playTrack(track, contextQueue: queue, context: const PlaybackContext.feed());
   }
 
   void _stepHorizontal(int delta) {
@@ -239,11 +215,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     if (target < 0 || target >= _feedUris.length || !_horizontal.hasClients) {
       return;
     }
-    _horizontal.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
+    _horizontal.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
   }
 
   KeyEventResult _onKey(KeyEvent event) {
@@ -251,9 +223,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isAltPressed) {
+    if (keyboard.isControlPressed || keyboard.isMetaPressed || keyboard.isAltPressed) {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
@@ -278,9 +248,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
         ShellChrome.instance.request(this, navigator, hide: isCurrent);
       }
     });
-    final theme =
-        context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ??
-        MD3ETheme.dark;
+    final theme = context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ?? MD3ETheme.dark;
     return Theme(
       data: theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -297,9 +265,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                 children: [
                   // feed 铺满状态栏以下的整块区域，顶栏浮在卡片顶部（对齐官方 pivoting_host_layout）。
                   Padding(
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.paddingOf(context).top,
-                    ),
+                    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
@@ -345,9 +311,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
 
   Widget _buildTopBar(BuildContext context) {
     final l10n = context.l10n;
-    final title = _hIndex < _titles.length
-        ? _titles[_hIndex]
-        : (_titles.isNotEmpty ? _titles.first : widget.title);
+    final title = _hIndex < _titles.length ? _titles[_hIndex] : (_titles.isNotEmpty ? _titles.first : widget.title);
     // 顶栏浮在卡片顶部：垫一层由深到透明的渐变保证白字可读（不吃手势）。
     return Positioned(
       top: 0,
@@ -373,9 +337,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                     children: [
                       const SizedBox(width: 4),
                       IconButton(
-                        tooltip: MaterialLocalizations.of(
-                          context,
-                        ).backButtonTooltip,
+                        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                         icon: const HyperBackChevron(color: Colors.white),
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
@@ -388,17 +350,11 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  shadows: const [
-                                    Shadow(
-                                      color: Colors.black54,
-                                      blurRadius: 6,
-                                    ),
-                                  ],
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
+                            ),
                           ),
                         ),
                       ),
@@ -406,15 +362,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                         selector: (_, p) => p.muted,
                         builder: (context, muted, _) => IconButton(
                           key: const Key('watch-feed-mute'),
-                          tooltip: muted
-                              ? l10n.watchFeedUnmute
-                              : l10n.watchFeedMute,
-                          icon: Icon(
-                            muted
-                                ? Icons.volume_off_rounded
-                                : Icons.volume_up_rounded,
-                            color: Colors.white,
-                          ),
+                          tooltip: muted ? l10n.watchFeedUnmute : l10n.watchFeedMute,
+                          icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white),
                           onPressed: () => _player.setMuted(!muted),
                         ),
                       ),
@@ -422,8 +371,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                     ],
                   ),
                 ),
-                if (_feedUris.length > 1)
-                  _PagerDots(count: _feedUris.length, index: _hIndex),
+                if (_feedUris.length > 1) _PagerDots(count: _feedUris.length, index: _hIndex),
               ],
             ),
           ),
@@ -443,34 +391,23 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
         curve: kFeedEase,
         builder: (context, t, child) => Opacity(
           opacity: t,
-          child: Transform.translate(
-            offset: Offset(40 * (1 - t), 0),
-            child: child,
-          ),
+          child: Transform.translate(offset: Offset(40 * (1 - t), 0), child: child),
         ),
         child: GestureDetector(
           onTap: _dismissAssociatedHint,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.swipe_left_rounded,
-                  color: Colors.black,
-                  size: 20,
-                ),
+                const Icon(Icons.swipe_left_rounded, color: Colors.black, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   _associatedHint,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.black,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Colors.black, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -496,18 +433,14 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FractionallySizedBox(
-                    widthFactor: 0.42,
-                    child: const FeedSwipeUpHint(),
-                  ),
+                  FractionallySizedBox(widthFactor: 0.42, child: const FeedSwipeUpHint()),
                   const SizedBox(height: 10),
                   Text(
                     _verticalHint,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                   ),
                 ],
               ),
@@ -530,9 +463,7 @@ class _PagerDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const window = 7;
-    final start = count <= window
-        ? 0
-        : (index - window ~/ 2).clamp(0, count - window);
+    final start = count <= window ? 0 : (index - window ~/ 2).clamp(0, count - window);
     final end = math.min(count, start + window);
     return SizedBox(
       height: 16,
@@ -599,9 +530,7 @@ class _FeedPagerState extends State<_FeedPager> {
   /// 下一张卡片从底部露出 6%（官方 discovery_feed_card_peek_percent）。
   static const double _peek = 0.06;
 
-  final PageController _controller = PageController(
-    viewportFraction: 1 - _peek,
-  );
+  final PageController _controller = PageController(viewportFraction: 1 - _peek);
   final List<WatchFeedItem> _items = [];
   int _index = 0;
   bool _loading = false;
@@ -657,10 +586,7 @@ class _FeedPagerState extends State<_FeedPager> {
       _failed = false;
     });
     try {
-      final page = await api.watchFeed.fetchFeed(
-        widget.feedUri,
-        pageToken: _next,
-      );
+      final page = await api.watchFeed.fetchFeed(widget.feedUri, pageToken: _next);
       if (!mounted) return;
       final first = _items.isEmpty;
       setState(() {
@@ -735,21 +661,16 @@ class _FeedPagerState extends State<_FeedPager> {
     if (target < 0 || target >= _items.length || !_controller.hasClients) {
       return;
     }
-    _controller.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
+    _controller.animateToPage(target, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
   }
 
-  bool _onMediaControlEvent(MediaControlEvent event) =>
-      handleWatchFeedMediaButton(
-        event,
-        onPrevious: () => _step(-1),
-        onNext: () => _step(1),
-        isMuted: () => widget.player.muted,
-        setMuted: widget.player.setMuted,
-      );
+  bool _onMediaControlEvent(MediaControlEvent event) => handleWatchFeedMediaButton(
+    event,
+    onPrevious: () => _step(-1),
+    onNext: () => _step(1),
+    isMuted: () => widget.player.muted,
+    setMuted: widget.player.setMuted,
+  );
 
   KeyEventResult _onKey(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -764,9 +685,7 @@ class _FeedPagerState extends State<_FeedPager> {
     );
     if (mediaResult == KeyEventResult.handled) return mediaResult;
     final key = event.logicalKey;
-    final delta =
-        key == LogicalKeyboardKey.arrowDown ||
-            key == LogicalKeyboardKey.pageDown
+    final delta = key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.pageDown
         ? 1
         : key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp
         ? -1
@@ -790,8 +709,7 @@ class _FeedPagerState extends State<_FeedPager> {
       final dy = scroll.scrollDelta.dy;
       if (dy == 0) return;
       final last = _lastWheel;
-      if (last != null &&
-          (scroll.timeStamp - last).abs() < const Duration(milliseconds: 450)) {
+      if (last != null && (scroll.timeStamp - last).abs() < const Duration(milliseconds: 450)) {
         return;
       }
       _lastWheel = scroll.timeStamp;
@@ -808,18 +726,14 @@ class _FeedPagerState extends State<_FeedPager> {
     final queue = [for (final i in _items) ?i.playableTrack];
     return Focus(
       autofocus: widget.active,
-      onKeyEvent: (_, event) =>
-          widget.active ? _onKey(event) : KeyEventResult.ignored,
+      onKeyEvent: (_, event) => widget.active ? _onKey(event) : KeyEventResult.ignored,
       child: LayoutBuilder(
         builder: (context, constraints) {
           // 高度为可视区的 94%（其余露出下一张）减 8dp 间距；手机上宽度贴满（左右各 6dp），
           // 只有宽屏（平板 / 桌面）才按 9:16 收窄居中。
           final pageHeight = constraints.maxHeight * (1 - _peek);
           final cardHeight = pageHeight - 8;
-          final cardWidth = math.min(
-            constraints.maxWidth - 12,
-            cardHeight * 9 / 16,
-          );
+          final cardWidth = math.min(constraints.maxWidth - 12, cardHeight * 9 / 16);
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -839,16 +753,13 @@ class _FeedPagerState extends State<_FeedPager> {
                         fit: StackFit.expand,
                         children: [
                           WatchFeedItemCard(
-                            key: ValueKey(
-                              _items[i].id.isNotEmpty ? _items[i].id : '$i',
-                            ),
+                            key: ValueKey(_items[i].id.isNotEmpty ? _items[i].id : '$i'),
                             item: _items[i],
                             active: widget.active && i == _index,
                             foreground: widget.foreground,
                             player: widget.player,
                             onTogglePlay: () => _togglePlay(i),
-                            onPlayFull: (track) =>
-                                widget.onPlayFull(track, queue),
+                            onPlayFull: (track) => widget.onPlayFull(track, queue),
                             onOpenHashtag: widget.onOpenHashtag,
                           ),
                           _NeighborDim(controller: _controller, index: i),
@@ -858,10 +769,7 @@ class _FeedPagerState extends State<_FeedPager> {
                   ),
                 ),
               ),
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerSignal: _onPointerSignal,
-              ),
+              Listener(behavior: HitTestBehavior.translucent, onPointerSignal: _onPointerSignal),
             ],
           );
         },
@@ -877,12 +785,7 @@ class _FeedPagerState extends State<_FeedPager> {
         children: [
           const Icon(Icons.wifi_off_rounded, size: 48, color: Colors.white54),
           const SizedBox(height: 16),
-          Text(
-            l10n.detailLoadFailed,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
-          ),
+          Text(l10n.detailLoadFailed, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () {
@@ -911,10 +814,7 @@ class _NeighborDim extends StatelessWidget {
       child: AnimatedBuilder(
         animation: controller,
         builder: (context, _) {
-          final page =
-              controller.hasClients && controller.position.haveDimensions
-              ? controller.page ?? 0
-              : 0.0;
+          final page = controller.hasClients && controller.position.haveDimensions ? controller.page ?? 0 : 0.0;
           final offset = (page - index).abs().clamp(0.0, 1.0);
           if (offset < 0.01) return const SizedBox.shrink();
           return DecoratedBox(
@@ -951,11 +851,7 @@ class _FeedSkeleton extends StatelessWidget {
                   bottom: 24,
                   child: Row(
                     children: const [
-                      SkeletonBox(
-                        width: 48,
-                        height: 48,
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
-                      ),
+                      SkeletonBox(width: 48, height: 48, borderRadius: BorderRadius.all(Radius.circular(8))),
                       SizedBox(width: 12),
                       Expanded(
                         child: Column(

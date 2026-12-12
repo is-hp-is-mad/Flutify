@@ -21,9 +21,10 @@ class LinuxWebLoginScreen extends StatefulWidget {
   const LinuxWebLoginScreen({super.key});
 
   static Future<WebLoginResult?> open(BuildContext context) {
-    return Navigator.of(context, rootNavigator: true).push<WebLoginResult?>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LinuxWebLoginScreen()),
-    );
+    return Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<WebLoginResult?>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LinuxWebLoginScreen()));
   }
 
   @override
@@ -79,18 +80,13 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
     }
     if (!mounted) return;
     _poll?.cancel();
-    _poll = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_check()),
-    );
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_check()));
   }
 
   Future<void> _check() async {
     if (_done) return;
     try {
-      final cookies = await LinuxChromeManager.instance.cookies(
-        'https://open.spotify.com',
-      );
+      final cookies = await LinuxChromeManager.instance.cookies('https://open.spotify.com');
       final spDc = cookies['sp_dc'];
       if (spDc == null || spDc.isEmpty) return;
       await _tokens.setSpDc(spDc);
@@ -108,9 +104,7 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
     if (_done || !mounted) return;
     _done = true;
     _poll?.cancel();
-    Navigator.of(context, rootNavigator: true).pop(
-      WebLoginResult(spDc: spDc),
-    );
+    Navigator.of(context, rootNavigator: true).pop(WebLoginResult(spDc: spDc));
   }
 
   /// 重新拉起受管理的 Chrome 登录窗口，失败照常显示原因。
@@ -152,11 +146,7 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_error == null) ...[
-                      const SizedBox(
-                        width: 64,
-                        height: 64,
-                        child: const FlutifyLoadingIndicator(),
-                      ),
+                      const SizedBox(width: 64, height: 64, child: const FlutifyLoadingIndicator()),
                       const SizedBox(height: 24),
                       Text(
                         l10n.webLoginAuthorizing,
@@ -170,11 +160,7 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ] else ...[
-                      Icon(
-                        Icons.error_outline_rounded,
-                        color: Theme.of(context).colorScheme.error,
-                        size: 48,
-                      ),
+                      Icon(Icons.error_outline_rounded, color: Theme.of(context).colorScheme.error, size: 48),
                       const SizedBox(height: 16),
                       Text('${l10n.loginFailed}：$_error', textAlign: TextAlign.center),
                     ],
@@ -188,12 +174,11 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                           icon: const Icon(Icons.open_in_new_rounded),
                           label: Text(l10n.loginReopen),
                         ),
-                        AppButton.icon(style: M3EButtonStyle.outlined, 
+                        AppButton.icon(
+                          style: M3EButtonStyle.outlined,
                           onPressed: () async {
                             final messenger = ScaffoldMessenger.maybeOf(context);
-                            await Clipboard.setData(
-                              ClipboardData(text: _loginUrl.toString()),
-                            );
+                            await Clipboard.setData(ClipboardData(text: _loginUrl.toString()));
                             AppToast.showOn(
                               messenger,
                               l10n.loginLinkCopied,

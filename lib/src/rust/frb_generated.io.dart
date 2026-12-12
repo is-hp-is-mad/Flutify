@@ -30,18 +30,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
-  RustStreamSink<AudioDownloadEvent>
-  dco_decode_StreamSink_audio_download_event_Sse(dynamic raw);
+  RustStreamSink<AudioDownloadEvent> dco_decode_StreamSink_audio_download_event_Sse(dynamic raw);
 
   @protected
-  RustStreamSink<RustPlaylistDto> dco_decode_StreamSink_rust_playlist_dto_Sse(
-    dynamic raw,
-  );
+  RustStreamSink<RustPlaylistDto> dco_decode_StreamSink_rust_playlist_dto_Sse(dynamic raw);
 
   @protected
-  RustStreamSink<WebSocketEvent> dco_decode_StreamSink_web_socket_event_Sse(
-    dynamic raw,
-  );
+  RustStreamSink<WebSocketEvent> dco_decode_StreamSink_web_socket_event_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -71,14 +66,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustArtistDto dco_decode_box_autoadd_rust_artist_dto(dynamic raw);
 
   @protected
-  RustArtistOverviewDto dco_decode_box_autoadd_rust_artist_overview_dto(
-    dynamic raw,
-  );
+  RustArtistOverviewDto dco_decode_box_autoadd_rust_artist_overview_dto(dynamic raw);
 
   @protected
-  RustBackupFetchRequest dco_decode_box_autoadd_rust_backup_fetch_request(
-    dynamic raw,
-  );
+  RustBackupFetchRequest dco_decode_box_autoadd_rust_backup_fetch_request(dynamic raw);
 
   @protected
   RustCanvasMediaDto dco_decode_box_autoadd_rust_canvas_media_dto(dynamic raw);
@@ -90,44 +81,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustPlaylistDto dco_decode_box_autoadd_rust_playlist_dto(dynamic raw);
 
   @protected
-  RustPlaylistSummaryDto dco_decode_box_autoadd_rust_playlist_summary_dto(
-    dynamic raw,
-  );
+  RustPlaylistSummaryDto dco_decode_box_autoadd_rust_playlist_summary_dto(dynamic raw);
 
   @protected
   RustSessionConfig dco_decode_box_autoadd_rust_session_config(dynamic raw);
 
   @protected
-  RustSpotifyLyricsDto dco_decode_box_autoadd_rust_spotify_lyrics_dto(
-    dynamic raw,
-  );
+  RustSpotifyLyricsDto dco_decode_box_autoadd_rust_spotify_lyrics_dto(dynamic raw);
 
   @protected
-  RustTrackCreditsDto dco_decode_box_autoadd_rust_track_credits_dto(
-    dynamic raw,
-  );
+  RustTrackCreditsDto dco_decode_box_autoadd_rust_track_credits_dto(dynamic raw);
 
   @protected
   RustTrackDto dco_decode_box_autoadd_rust_track_dto(dynamic raw);
 
   @protected
-  RustWatchFeedAudioDto dco_decode_box_autoadd_rust_watch_feed_audio_dto(
-    dynamic raw,
-  );
+  RustWatchFeedAudioDto dco_decode_box_autoadd_rust_watch_feed_audio_dto(dynamic raw);
 
   @protected
-  RustWatchFeedCreatorDto dco_decode_box_autoadd_rust_watch_feed_creator_dto(
-    dynamic raw,
-  );
+  RustWatchFeedCreatorDto dco_decode_box_autoadd_rust_watch_feed_creator_dto(dynamic raw);
 
   @protected
-  RustWatchFeedEntityRowDto
-  dco_decode_box_autoadd_rust_watch_feed_entity_row_dto(dynamic raw);
+  RustWatchFeedEntityRowDto dco_decode_box_autoadd_rust_watch_feed_entity_row_dto(dynamic raw);
 
   @protected
-  RustWatchFeedShelfDto dco_decode_box_autoadd_rust_watch_feed_shelf_dto(
-    dynamic raw,
-  );
+  RustWatchFeedShelfDto dco_decode_box_autoadd_rust_watch_feed_shelf_dto(dynamic raw);
 
   @protected
   SpotifyLinkTarget dco_decode_box_autoadd_spotify_link_target(dynamic raw);
@@ -184,9 +162,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RustCategoryDto> dco_decode_list_rust_category_dto(dynamic raw);
 
   @protected
-  List<RustCollectionEntryDto> dco_decode_list_rust_collection_entry_dto(
-    dynamic raw,
-  );
+  List<RustCollectionEntryDto> dco_decode_list_rust_collection_entry_dto(dynamic raw);
 
   @protected
   List<RustCreditGroupDto> dco_decode_list_rust_credit_group_dto(dynamic raw);
@@ -210,9 +186,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RustLibraryTrackDto> dco_decode_list_rust_library_track_dto(dynamic raw);
 
   @protected
-  List<RustLrclibCandidateDto> dco_decode_list_rust_lrclib_candidate_dto(
-    dynamic raw,
-  );
+  List<RustLrclibCandidateDto> dco_decode_list_rust_lrclib_candidate_dto(dynamic raw);
 
   @protected
   List<RustPlaybackFileDto> dco_decode_list_rust_playback_file_dto(dynamic raw);
@@ -221,51 +195,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RustPlaylistDto> dco_decode_list_rust_playlist_dto(dynamic raw);
 
   @protected
-  List<RustPlaylistSummaryDto> dco_decode_list_rust_playlist_summary_dto(
-    dynamic raw,
-  );
+  List<RustPlaylistSummaryDto> dco_decode_list_rust_playlist_summary_dto(dynamic raw);
 
   @protected
-  List<RustPodcastEpisodeDto> dco_decode_list_rust_podcast_episode_dto(
-    dynamic raw,
-  );
+  List<RustPodcastEpisodeDto> dco_decode_list_rust_podcast_episode_dto(dynamic raw);
 
   @protected
-  List<RustProtoAudioFileDto> dco_decode_list_rust_proto_audio_file_dto(
-    dynamic raw,
-  );
+  List<RustProtoAudioFileDto> dco_decode_list_rust_proto_audio_file_dto(dynamic raw);
 
   @protected
-  List<RustProtoTrackMetadataDto> dco_decode_list_rust_proto_track_metadata_dto(
-    dynamic raw,
-  );
+  List<RustProtoTrackMetadataDto> dco_decode_list_rust_proto_track_metadata_dto(dynamic raw);
 
   @protected
-  List<RustSpotifyLyricAlternativeDto>
-  dco_decode_list_rust_spotify_lyric_alternative_dto(dynamic raw);
+  List<RustSpotifyLyricAlternativeDto> dco_decode_list_rust_spotify_lyric_alternative_dto(dynamic raw);
 
   @protected
-  List<RustSpotifyLyricLineDto> dco_decode_list_rust_spotify_lyric_line_dto(
-    dynamic raw,
-  );
+  List<RustSpotifyLyricLineDto> dco_decode_list_rust_spotify_lyric_line_dto(dynamic raw);
 
   @protected
   List<RustTrackDto> dco_decode_list_rust_track_dto(dynamic raw);
 
   @protected
-  List<RustWatchFeedEntryDto> dco_decode_list_rust_watch_feed_entry_dto(
-    dynamic raw,
-  );
+  List<RustWatchFeedEntryDto> dco_decode_list_rust_watch_feed_entry_dto(dynamic raw);
 
   @protected
-  List<RustWatchFeedHashtagDto> dco_decode_list_rust_watch_feed_hashtag_dto(
-    dynamic raw,
-  );
+  List<RustWatchFeedHashtagDto> dco_decode_list_rust_watch_feed_hashtag_dto(dynamic raw);
 
   @protected
-  List<RustWatchFeedItemDto> dco_decode_list_rust_watch_feed_item_dto(
-    dynamic raw,
-  );
+  List<RustWatchFeedItemDto> dco_decode_list_rust_watch_feed_item_dto(dynamic raw);
 
   @protected
   LrcLine dco_decode_lrc_line(dynamic raw);
@@ -292,58 +249,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustArtistDto? dco_decode_opt_box_autoadd_rust_artist_dto(dynamic raw);
 
   @protected
-  RustArtistOverviewDto? dco_decode_opt_box_autoadd_rust_artist_overview_dto(
-    dynamic raw,
-  );
+  RustArtistOverviewDto? dco_decode_opt_box_autoadd_rust_artist_overview_dto(dynamic raw);
 
   @protected
-  RustCanvasMediaDto? dco_decode_opt_box_autoadd_rust_canvas_media_dto(
-    dynamic raw,
-  );
+  RustCanvasMediaDto? dco_decode_opt_box_autoadd_rust_canvas_media_dto(dynamic raw);
 
   @protected
   RustPlaylistDto? dco_decode_opt_box_autoadd_rust_playlist_dto(dynamic raw);
 
   @protected
-  RustPlaylistSummaryDto? dco_decode_opt_box_autoadd_rust_playlist_summary_dto(
-    dynamic raw,
-  );
+  RustPlaylistSummaryDto? dco_decode_opt_box_autoadd_rust_playlist_summary_dto(dynamic raw);
 
   @protected
-  RustSpotifyLyricsDto? dco_decode_opt_box_autoadd_rust_spotify_lyrics_dto(
-    dynamic raw,
-  );
+  RustSpotifyLyricsDto? dco_decode_opt_box_autoadd_rust_spotify_lyrics_dto(dynamic raw);
 
   @protected
-  RustTrackCreditsDto? dco_decode_opt_box_autoadd_rust_track_credits_dto(
-    dynamic raw,
-  );
+  RustTrackCreditsDto? dco_decode_opt_box_autoadd_rust_track_credits_dto(dynamic raw);
 
   @protected
   RustTrackDto? dco_decode_opt_box_autoadd_rust_track_dto(dynamic raw);
 
   @protected
-  RustWatchFeedAudioDto? dco_decode_opt_box_autoadd_rust_watch_feed_audio_dto(
-    dynamic raw,
-  );
+  RustWatchFeedAudioDto? dco_decode_opt_box_autoadd_rust_watch_feed_audio_dto(dynamic raw);
 
   @protected
-  RustWatchFeedCreatorDto?
-  dco_decode_opt_box_autoadd_rust_watch_feed_creator_dto(dynamic raw);
+  RustWatchFeedCreatorDto? dco_decode_opt_box_autoadd_rust_watch_feed_creator_dto(dynamic raw);
 
   @protected
-  RustWatchFeedEntityRowDto?
-  dco_decode_opt_box_autoadd_rust_watch_feed_entity_row_dto(dynamic raw);
+  RustWatchFeedEntityRowDto? dco_decode_opt_box_autoadd_rust_watch_feed_entity_row_dto(dynamic raw);
 
   @protected
-  RustWatchFeedShelfDto? dco_decode_opt_box_autoadd_rust_watch_feed_shelf_dto(
-    dynamic raw,
-  );
+  RustWatchFeedShelfDto? dco_decode_opt_box_autoadd_rust_watch_feed_shelf_dto(dynamic raw);
 
   @protected
-  SpotifyLinkTarget? dco_decode_opt_box_autoadd_spotify_link_target(
-    dynamic raw,
-  );
+  SpotifyLinkTarget? dco_decode_opt_box_autoadd_spotify_link_target(dynamic raw);
 
   @protected
   List<BilingualLine>? dco_decode_opt_list_bilingual_line(dynamic raw);
@@ -445,9 +384,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustPlaybackFileDto dco_decode_rust_playback_file_dto(dynamic raw);
 
   @protected
-  RustPlaylistCatalogPageDto dco_decode_rust_playlist_catalog_page_dto(
-    dynamic raw,
-  );
+  RustPlaylistCatalogPageDto dco_decode_rust_playlist_catalog_page_dto(dynamic raw);
 
   @protected
   RustPlaylistDto dco_decode_rust_playlist_dto(dynamic raw);
@@ -465,9 +402,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustProtoAudioFileDto dco_decode_rust_proto_audio_file_dto(dynamic raw);
 
   @protected
-  RustProtoTrackMetadataDto dco_decode_rust_proto_track_metadata_dto(
-    dynamic raw,
-  );
+  RustProtoTrackMetadataDto dco_decode_rust_proto_track_metadata_dto(dynamic raw);
 
   @protected
   RustSearchPageDto dco_decode_rust_search_page_dto(dynamic raw);
@@ -476,9 +411,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustSessionConfig dco_decode_rust_session_config(dynamic raw);
 
   @protected
-  RustSpotifyLyricAlternativeDto dco_decode_rust_spotify_lyric_alternative_dto(
-    dynamic raw,
-  );
+  RustSpotifyLyricAlternativeDto dco_decode_rust_spotify_lyric_alternative_dto(dynamic raw);
 
   @protected
   RustSpotifyLyricLineDto dco_decode_rust_spotify_lyric_line_dto(dynamic raw);
@@ -502,9 +435,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustTrackDto dco_decode_rust_track_dto(dynamic raw);
 
   @protected
-  RustTrackPlaybackMediaDto dco_decode_rust_track_playback_media_dto(
-    dynamic raw,
-  );
+  RustTrackPlaybackMediaDto dco_decode_rust_track_playback_media_dto(dynamic raw);
 
   @protected
   RustWatchFeedAudioDto dco_decode_rust_watch_feed_audio_dto(dynamic raw);
@@ -513,14 +444,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustWatchFeedCreatorDto dco_decode_rust_watch_feed_creator_dto(dynamic raw);
 
   @protected
-  RustWatchFeedEntityPageDto dco_decode_rust_watch_feed_entity_page_dto(
-    dynamic raw,
-  );
+  RustWatchFeedEntityPageDto dco_decode_rust_watch_feed_entity_page_dto(dynamic raw);
 
   @protected
-  RustWatchFeedEntityRowDto dco_decode_rust_watch_feed_entity_row_dto(
-    dynamic raw,
-  );
+  RustWatchFeedEntityRowDto dco_decode_rust_watch_feed_entity_row_dto(dynamic raw);
 
   @protected
   RustWatchFeedEntryDto dco_decode_rust_watch_feed_entry_dto(dynamic raw);
@@ -565,26 +492,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<AudioDownloadEvent>
-  sse_decode_StreamSink_audio_download_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<AudioDownloadEvent> sse_decode_StreamSink_audio_download_event_Sse(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<RustPlaylistDto> sse_decode_StreamSink_rust_playlist_dto_Sse(
-    SseDeserializer deserializer,
-  );
+  RustStreamSink<RustPlaylistDto> sse_decode_StreamSink_rust_playlist_dto_Sse(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<WebSocketEvent> sse_decode_StreamSink_web_socket_event_Sse(
-    SseDeserializer deserializer,
-  );
+  RustStreamSink<WebSocketEvent> sse_decode_StreamSink_web_socket_event_Sse(SseDeserializer deserializer);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
-  AudioDownloadEvent sse_decode_audio_download_event(
-    SseDeserializer deserializer,
-  );
+  AudioDownloadEvent sse_decode_audio_download_event(SseDeserializer deserializer);
 
   @protected
   BilingualLine sse_decode_bilingual_line(SseDeserializer deserializer);
@@ -599,95 +519,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  NormalizationInfo sse_decode_box_autoadd_normalization_info(
-    SseDeserializer deserializer,
-  );
+  NormalizationInfo sse_decode_box_autoadd_normalization_info(SseDeserializer deserializer);
 
   @protected
-  RustAlbumDto sse_decode_box_autoadd_rust_album_dto(
-    SseDeserializer deserializer,
-  );
+  RustAlbumDto sse_decode_box_autoadd_rust_album_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistDto sse_decode_box_autoadd_rust_artist_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistDto sse_decode_box_autoadd_rust_artist_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistOverviewDto sse_decode_box_autoadd_rust_artist_overview_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistOverviewDto sse_decode_box_autoadd_rust_artist_overview_dto(SseDeserializer deserializer);
 
   @protected
-  RustBackupFetchRequest sse_decode_box_autoadd_rust_backup_fetch_request(
-    SseDeserializer deserializer,
-  );
+  RustBackupFetchRequest sse_decode_box_autoadd_rust_backup_fetch_request(SseDeserializer deserializer);
 
   @protected
-  RustCanvasMediaDto sse_decode_box_autoadd_rust_canvas_media_dto(
-    SseDeserializer deserializer,
-  );
+  RustCanvasMediaDto sse_decode_box_autoadd_rust_canvas_media_dto(SseDeserializer deserializer);
 
   @protected
-  RustNetConfig sse_decode_box_autoadd_rust_net_config(
-    SseDeserializer deserializer,
-  );
+  RustNetConfig sse_decode_box_autoadd_rust_net_config(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistDto sse_decode_box_autoadd_rust_playlist_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistDto sse_decode_box_autoadd_rust_playlist_dto(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistSummaryDto sse_decode_box_autoadd_rust_playlist_summary_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistSummaryDto sse_decode_box_autoadd_rust_playlist_summary_dto(SseDeserializer deserializer);
 
   @protected
-  RustSessionConfig sse_decode_box_autoadd_rust_session_config(
-    SseDeserializer deserializer,
-  );
+  RustSessionConfig sse_decode_box_autoadd_rust_session_config(SseDeserializer deserializer);
 
   @protected
-  RustSpotifyLyricsDto sse_decode_box_autoadd_rust_spotify_lyrics_dto(
-    SseDeserializer deserializer,
-  );
+  RustSpotifyLyricsDto sse_decode_box_autoadd_rust_spotify_lyrics_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackCreditsDto sse_decode_box_autoadd_rust_track_credits_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackCreditsDto sse_decode_box_autoadd_rust_track_credits_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackDto sse_decode_box_autoadd_rust_track_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackDto sse_decode_box_autoadd_rust_track_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedAudioDto sse_decode_box_autoadd_rust_watch_feed_audio_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedAudioDto sse_decode_box_autoadd_rust_watch_feed_audio_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedCreatorDto sse_decode_box_autoadd_rust_watch_feed_creator_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedCreatorDto sse_decode_box_autoadd_rust_watch_feed_creator_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedEntityRowDto
-  sse_decode_box_autoadd_rust_watch_feed_entity_row_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedEntityRowDto sse_decode_box_autoadd_rust_watch_feed_entity_row_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedShelfDto sse_decode_box_autoadd_rust_watch_feed_shelf_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedShelfDto sse_decode_box_autoadd_rust_watch_feed_shelf_dto(SseDeserializer deserializer);
 
   @protected
-  SpotifyLinkTarget sse_decode_box_autoadd_spotify_link_target(
-    SseDeserializer deserializer,
-  );
+  SpotifyLinkTarget sse_decode_box_autoadd_spotify_link_target(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -708,14 +591,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
-  List<BilingualLine> sse_decode_list_bilingual_line(
-    SseDeserializer deserializer,
-  );
+  List<BilingualLine> sse_decode_list_bilingual_line(SseDeserializer deserializer);
 
   @protected
-  List<HttpHeaderEntry> sse_decode_list_http_header_entry(
-    SseDeserializer deserializer,
-  );
+  List<HttpHeaderEntry> sse_decode_list_http_header_entry(SseDeserializer deserializer);
 
   @protected
   List<LrcLine> sse_decode_list_lrc_line(SseDeserializer deserializer);
@@ -727,140 +606,85 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  List<(String, String)> sse_decode_list_record_string_string(
-    SseDeserializer deserializer,
-  );
+  List<(String, String)> sse_decode_list_record_string_string(SseDeserializer deserializer);
 
   @protected
-  List<RichLyricLineDto> sse_decode_list_rich_lyric_line_dto(
-    SseDeserializer deserializer,
-  );
+  List<RichLyricLineDto> sse_decode_list_rich_lyric_line_dto(SseDeserializer deserializer);
 
   @protected
-  List<RichLyricWordDto> sse_decode_list_rich_lyric_word_dto(
-    SseDeserializer deserializer,
-  );
+  List<RichLyricWordDto> sse_decode_list_rich_lyric_word_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustAlbumDto> sse_decode_list_rust_album_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustAlbumDto> sse_decode_list_rust_album_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustArtistDto> sse_decode_list_rust_artist_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustArtistDto> sse_decode_list_rust_artist_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustCategoryDto> sse_decode_list_rust_category_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustCategoryDto> sse_decode_list_rust_category_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustCollectionEntryDto> sse_decode_list_rust_collection_entry_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustCollectionEntryDto> sse_decode_list_rust_collection_entry_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustCreditGroupDto> sse_decode_list_rust_credit_group_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustCreditGroupDto> sse_decode_list_rust_credit_group_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustCreditPersonDto> sse_decode_list_rust_credit_person_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustCreditPersonDto> sse_decode_list_rust_credit_person_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustHomeChipDto> sse_decode_list_rust_home_chip_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustHomeChipDto> sse_decode_list_rust_home_chip_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustHomeItemDto> sse_decode_list_rust_home_item_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustHomeItemDto> sse_decode_list_rust_home_item_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustHomeSectionDto> sse_decode_list_rust_home_section_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustHomeSectionDto> sse_decode_list_rust_home_section_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustImageDto> sse_decode_list_rust_image_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustImageDto> sse_decode_list_rust_image_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustLibraryTrackDto> sse_decode_list_rust_library_track_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustLibraryTrackDto> sse_decode_list_rust_library_track_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustLrclibCandidateDto> sse_decode_list_rust_lrclib_candidate_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustLrclibCandidateDto> sse_decode_list_rust_lrclib_candidate_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustPlaybackFileDto> sse_decode_list_rust_playback_file_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustPlaybackFileDto> sse_decode_list_rust_playback_file_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustPlaylistDto> sse_decode_list_rust_playlist_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustPlaylistDto> sse_decode_list_rust_playlist_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustPlaylistSummaryDto> sse_decode_list_rust_playlist_summary_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustPlaylistSummaryDto> sse_decode_list_rust_playlist_summary_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustPodcastEpisodeDto> sse_decode_list_rust_podcast_episode_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustPodcastEpisodeDto> sse_decode_list_rust_podcast_episode_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustProtoAudioFileDto> sse_decode_list_rust_proto_audio_file_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustProtoAudioFileDto> sse_decode_list_rust_proto_audio_file_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustProtoTrackMetadataDto> sse_decode_list_rust_proto_track_metadata_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustProtoTrackMetadataDto> sse_decode_list_rust_proto_track_metadata_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustSpotifyLyricAlternativeDto>
-  sse_decode_list_rust_spotify_lyric_alternative_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustSpotifyLyricAlternativeDto> sse_decode_list_rust_spotify_lyric_alternative_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustSpotifyLyricLineDto> sse_decode_list_rust_spotify_lyric_line_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustSpotifyLyricLineDto> sse_decode_list_rust_spotify_lyric_line_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustTrackDto> sse_decode_list_rust_track_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustTrackDto> sse_decode_list_rust_track_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustWatchFeedEntryDto> sse_decode_list_rust_watch_feed_entry_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustWatchFeedEntryDto> sse_decode_list_rust_watch_feed_entry_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustWatchFeedHashtagDto> sse_decode_list_rust_watch_feed_hashtag_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustWatchFeedHashtagDto> sse_decode_list_rust_watch_feed_hashtag_dto(SseDeserializer deserializer);
 
   @protected
-  List<RustWatchFeedItemDto> sse_decode_list_rust_watch_feed_item_dto(
-    SseDeserializer deserializer,
-  );
+  List<RustWatchFeedItemDto> sse_decode_list_rust_watch_feed_item_dto(SseDeserializer deserializer);
 
   @protected
   LrcLine sse_decode_lrc_line(SseDeserializer deserializer);
@@ -878,99 +702,61 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  NormalizationInfo? sse_decode_opt_box_autoadd_normalization_info(
-    SseDeserializer deserializer,
-  );
+  NormalizationInfo? sse_decode_opt_box_autoadd_normalization_info(SseDeserializer deserializer);
 
   @protected
-  RustAlbumDto? sse_decode_opt_box_autoadd_rust_album_dto(
-    SseDeserializer deserializer,
-  );
+  RustAlbumDto? sse_decode_opt_box_autoadd_rust_album_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistDto? sse_decode_opt_box_autoadd_rust_artist_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistDto? sse_decode_opt_box_autoadd_rust_artist_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistOverviewDto? sse_decode_opt_box_autoadd_rust_artist_overview_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistOverviewDto? sse_decode_opt_box_autoadd_rust_artist_overview_dto(SseDeserializer deserializer);
 
   @protected
-  RustCanvasMediaDto? sse_decode_opt_box_autoadd_rust_canvas_media_dto(
-    SseDeserializer deserializer,
-  );
+  RustCanvasMediaDto? sse_decode_opt_box_autoadd_rust_canvas_media_dto(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistDto? sse_decode_opt_box_autoadd_rust_playlist_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistDto? sse_decode_opt_box_autoadd_rust_playlist_dto(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistSummaryDto? sse_decode_opt_box_autoadd_rust_playlist_summary_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistSummaryDto? sse_decode_opt_box_autoadd_rust_playlist_summary_dto(SseDeserializer deserializer);
 
   @protected
-  RustSpotifyLyricsDto? sse_decode_opt_box_autoadd_rust_spotify_lyrics_dto(
-    SseDeserializer deserializer,
-  );
+  RustSpotifyLyricsDto? sse_decode_opt_box_autoadd_rust_spotify_lyrics_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackCreditsDto? sse_decode_opt_box_autoadd_rust_track_credits_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackCreditsDto? sse_decode_opt_box_autoadd_rust_track_credits_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackDto? sse_decode_opt_box_autoadd_rust_track_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackDto? sse_decode_opt_box_autoadd_rust_track_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedAudioDto? sse_decode_opt_box_autoadd_rust_watch_feed_audio_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedAudioDto? sse_decode_opt_box_autoadd_rust_watch_feed_audio_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedCreatorDto?
-  sse_decode_opt_box_autoadd_rust_watch_feed_creator_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedCreatorDto? sse_decode_opt_box_autoadd_rust_watch_feed_creator_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedEntityRowDto?
-  sse_decode_opt_box_autoadd_rust_watch_feed_entity_row_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedEntityRowDto? sse_decode_opt_box_autoadd_rust_watch_feed_entity_row_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedShelfDto? sse_decode_opt_box_autoadd_rust_watch_feed_shelf_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedShelfDto? sse_decode_opt_box_autoadd_rust_watch_feed_shelf_dto(SseDeserializer deserializer);
 
   @protected
-  SpotifyLinkTarget? sse_decode_opt_box_autoadd_spotify_link_target(
-    SseDeserializer deserializer,
-  );
+  SpotifyLinkTarget? sse_decode_opt_box_autoadd_spotify_link_target(SseDeserializer deserializer);
 
   @protected
-  List<BilingualLine>? sse_decode_opt_list_bilingual_line(
-    SseDeserializer deserializer,
-  );
+  List<BilingualLine>? sse_decode_opt_list_bilingual_line(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  (String, String) sse_decode_record_string_string(
-    SseDeserializer deserializer,
-  );
+  (String, String) sse_decode_record_string_string(SseDeserializer deserializer);
 
   @protected
-  RichLyricAlignmentDto sse_decode_rich_lyric_alignment_dto(
-    SseDeserializer deserializer,
-  );
+  RichLyricAlignmentDto sse_decode_rich_lyric_alignment_dto(SseDeserializer deserializer);
 
   @protected
   RichLyricLineDto sse_decode_rich_lyric_line_dto(SseDeserializer deserializer);
@@ -982,68 +768,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RichLyricsDto sse_decode_rich_lyrics_dto(SseDeserializer deserializer);
 
   @protected
-  RustAlbumCatalogPageDto sse_decode_rust_album_catalog_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustAlbumCatalogPageDto sse_decode_rust_album_catalog_page_dto(SseDeserializer deserializer);
 
   @protected
   RustAlbumDto sse_decode_rust_album_dto(SseDeserializer deserializer);
 
   @protected
-  RustAlbumQueryDto sse_decode_rust_album_query_dto(
-    SseDeserializer deserializer,
-  );
+  RustAlbumQueryDto sse_decode_rust_album_query_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistCatalogPageDto sse_decode_rust_artist_catalog_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistCatalogPageDto sse_decode_rust_artist_catalog_page_dto(SseDeserializer deserializer);
 
   @protected
   RustArtistDto sse_decode_rust_artist_dto(SseDeserializer deserializer);
 
   @protected
-  RustArtistOverviewDto sse_decode_rust_artist_overview_dto(
-    SseDeserializer deserializer,
-  );
+  RustArtistOverviewDto sse_decode_rust_artist_overview_dto(SseDeserializer deserializer);
 
   @protected
-  RustBackupFetchRequest sse_decode_rust_backup_fetch_request(
-    SseDeserializer deserializer,
-  );
+  RustBackupFetchRequest sse_decode_rust_backup_fetch_request(SseDeserializer deserializer);
 
   @protected
-  RustBackupSnapshotDto sse_decode_rust_backup_snapshot_dto(
-    SseDeserializer deserializer,
-  );
+  RustBackupSnapshotDto sse_decode_rust_backup_snapshot_dto(SseDeserializer deserializer);
 
   @protected
-  RustCanvasMediaDto sse_decode_rust_canvas_media_dto(
-    SseDeserializer deserializer,
-  );
+  RustCanvasMediaDto sse_decode_rust_canvas_media_dto(SseDeserializer deserializer);
 
   @protected
   RustCategoryDto sse_decode_rust_category_dto(SseDeserializer deserializer);
 
   @protected
-  RustCollectionEntryDto sse_decode_rust_collection_entry_dto(
-    SseDeserializer deserializer,
-  );
+  RustCollectionEntryDto sse_decode_rust_collection_entry_dto(SseDeserializer deserializer);
 
   @protected
-  RustCreditGroupDto sse_decode_rust_credit_group_dto(
-    SseDeserializer deserializer,
-  );
+  RustCreditGroupDto sse_decode_rust_credit_group_dto(SseDeserializer deserializer);
 
   @protected
-  RustCreditPersonDto sse_decode_rust_credit_person_dto(
-    SseDeserializer deserializer,
-  );
+  RustCreditPersonDto sse_decode_rust_credit_person_dto(SseDeserializer deserializer);
 
   @protected
-  RustDrmRelayResultDto sse_decode_rust_drm_relay_result_dto(
-    SseDeserializer deserializer,
-  );
+  RustDrmRelayResultDto sse_decode_rust_drm_relay_result_dto(SseDeserializer deserializer);
 
   @protected
   RustHomeChipDto sse_decode_rust_home_chip_dto(SseDeserializer deserializer);
@@ -1055,9 +819,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustHomeItemDto sse_decode_rust_home_item_dto(SseDeserializer deserializer);
 
   @protected
-  RustHomeSectionDto sse_decode_rust_home_section_dto(
-    SseDeserializer deserializer,
-  );
+  RustHomeSectionDto sse_decode_rust_home_section_dto(SseDeserializer deserializer);
 
   @protected
   RustHttpRawDto sse_decode_rust_http_raw_dto(SseDeserializer deserializer);
@@ -1066,171 +828,109 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustImageDto sse_decode_rust_image_dto(SseDeserializer deserializer);
 
   @protected
-  RustLibraryTrackDto sse_decode_rust_library_track_dto(
-    SseDeserializer deserializer,
-  );
+  RustLibraryTrackDto sse_decode_rust_library_track_dto(SseDeserializer deserializer);
 
   @protected
-  RustLibraryTracksPageDto sse_decode_rust_library_tracks_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustLibraryTracksPageDto sse_decode_rust_library_tracks_page_dto(SseDeserializer deserializer);
 
   @protected
-  RustLrclibCandidateDto sse_decode_rust_lrclib_candidate_dto(
-    SseDeserializer deserializer,
-  );
+  RustLrclibCandidateDto sse_decode_rust_lrclib_candidate_dto(SseDeserializer deserializer);
 
   @protected
-  RustLrclibResponseDto sse_decode_rust_lrclib_response_dto(
-    SseDeserializer deserializer,
-  );
+  RustLrclibResponseDto sse_decode_rust_lrclib_response_dto(SseDeserializer deserializer);
 
   @protected
   RustNetConfig sse_decode_rust_net_config(SseDeserializer deserializer);
 
   @protected
-  RustPlaybackFileDto sse_decode_rust_playback_file_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaybackFileDto sse_decode_rust_playback_file_dto(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistCatalogPageDto sse_decode_rust_playlist_catalog_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistCatalogPageDto sse_decode_rust_playlist_catalog_page_dto(SseDeserializer deserializer);
 
   @protected
   RustPlaylistDto sse_decode_rust_playlist_dto(SseDeserializer deserializer);
 
   @protected
-  RustPlaylistSummaryDto sse_decode_rust_playlist_summary_dto(
-    SseDeserializer deserializer,
-  );
+  RustPlaylistSummaryDto sse_decode_rust_playlist_summary_dto(SseDeserializer deserializer);
 
   @protected
-  RustPodcastEpisodeDto sse_decode_rust_podcast_episode_dto(
-    SseDeserializer deserializer,
-  );
+  RustPodcastEpisodeDto sse_decode_rust_podcast_episode_dto(SseDeserializer deserializer);
 
   @protected
-  RustPodcastShowDto sse_decode_rust_podcast_show_dto(
-    SseDeserializer deserializer,
-  );
+  RustPodcastShowDto sse_decode_rust_podcast_show_dto(SseDeserializer deserializer);
 
   @protected
-  RustProtoAudioFileDto sse_decode_rust_proto_audio_file_dto(
-    SseDeserializer deserializer,
-  );
+  RustProtoAudioFileDto sse_decode_rust_proto_audio_file_dto(SseDeserializer deserializer);
 
   @protected
-  RustProtoTrackMetadataDto sse_decode_rust_proto_track_metadata_dto(
-    SseDeserializer deserializer,
-  );
+  RustProtoTrackMetadataDto sse_decode_rust_proto_track_metadata_dto(SseDeserializer deserializer);
 
   @protected
-  RustSearchPageDto sse_decode_rust_search_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustSearchPageDto sse_decode_rust_search_page_dto(SseDeserializer deserializer);
 
   @protected
-  RustSessionConfig sse_decode_rust_session_config(
-    SseDeserializer deserializer,
-  );
+  RustSessionConfig sse_decode_rust_session_config(SseDeserializer deserializer);
 
   @protected
-  RustSpotifyLyricAlternativeDto sse_decode_rust_spotify_lyric_alternative_dto(
-    SseDeserializer deserializer,
-  );
+  RustSpotifyLyricAlternativeDto sse_decode_rust_spotify_lyric_alternative_dto(SseDeserializer deserializer);
 
   @protected
-  RustSpotifyLyricLineDto sse_decode_rust_spotify_lyric_line_dto(
-    SseDeserializer deserializer,
-  );
+  RustSpotifyLyricLineDto sse_decode_rust_spotify_lyric_line_dto(SseDeserializer deserializer);
 
   @protected
-  RustSpotifyLyricsDto sse_decode_rust_spotify_lyrics_dto(
-    SseDeserializer deserializer,
-  );
+  RustSpotifyLyricsDto sse_decode_rust_spotify_lyrics_dto(SseDeserializer deserializer);
 
   @protected
-  RustStorageResolveDto sse_decode_rust_storage_resolve_dto(
-    SseDeserializer deserializer,
-  );
+  RustStorageResolveDto sse_decode_rust_storage_resolve_dto(SseDeserializer deserializer);
 
   @protected
   RustTokenResult sse_decode_rust_token_result(SseDeserializer deserializer);
 
   @protected
-  RustTrackCatalogPageDto sse_decode_rust_track_catalog_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackCatalogPageDto sse_decode_rust_track_catalog_page_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackCreditsDto sse_decode_rust_track_credits_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackCreditsDto sse_decode_rust_track_credits_dto(SseDeserializer deserializer);
 
   @protected
   RustTrackDto sse_decode_rust_track_dto(SseDeserializer deserializer);
 
   @protected
-  RustTrackPlaybackMediaDto sse_decode_rust_track_playback_media_dto(
-    SseDeserializer deserializer,
-  );
+  RustTrackPlaybackMediaDto sse_decode_rust_track_playback_media_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedAudioDto sse_decode_rust_watch_feed_audio_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedAudioDto sse_decode_rust_watch_feed_audio_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedCreatorDto sse_decode_rust_watch_feed_creator_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedCreatorDto sse_decode_rust_watch_feed_creator_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedEntityPageDto sse_decode_rust_watch_feed_entity_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedEntityPageDto sse_decode_rust_watch_feed_entity_page_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedEntityRowDto sse_decode_rust_watch_feed_entity_row_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedEntityRowDto sse_decode_rust_watch_feed_entity_row_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedEntryDto sse_decode_rust_watch_feed_entry_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedEntryDto sse_decode_rust_watch_feed_entry_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedHashtagDto sse_decode_rust_watch_feed_hashtag_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedHashtagDto sse_decode_rust_watch_feed_hashtag_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedItemDto sse_decode_rust_watch_feed_item_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedItemDto sse_decode_rust_watch_feed_item_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedPageDto sse_decode_rust_watch_feed_page_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedPageDto sse_decode_rust_watch_feed_page_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedShelfDto sse_decode_rust_watch_feed_shelf_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedShelfDto sse_decode_rust_watch_feed_shelf_dto(SseDeserializer deserializer);
 
   @protected
-  RustWatchFeedVisualDto sse_decode_rust_watch_feed_visual_dto(
-    SseDeserializer deserializer,
-  );
+  RustWatchFeedVisualDto sse_decode_rust_watch_feed_visual_dto(SseDeserializer deserializer);
 
   @protected
-  SpotifyLinkTarget sse_decode_spotify_link_target(
-    SseDeserializer deserializer,
-  );
+  SpotifyLinkTarget sse_decode_spotify_link_target(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -1251,10 +951,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WebSocketEvent sse_decode_web_socket_event(SseDeserializer deserializer);
 
   @protected
-  void sse_encode_AnyhowException(
-    AnyhowException self,
-    SseSerializer serializer,
-  );
+  void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
 
   @protected
   void sse_encode_StreamSink_audio_download_event_Sse(
@@ -1263,25 +960,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_rust_playlist_dto_Sse(
-    RustStreamSink<RustPlaylistDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_StreamSink_rust_playlist_dto_Sse(RustStreamSink<RustPlaylistDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_StreamSink_web_socket_event_Sse(
-    RustStreamSink<WebSocketEvent> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_StreamSink_web_socket_event_Sse(RustStreamSink<WebSocketEvent> self, SseSerializer serializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
-  void sse_encode_audio_download_event(
-    AudioDownloadEvent self,
-    SseSerializer serializer,
-  );
+  void sse_encode_audio_download_event(AudioDownloadEvent self, SseSerializer serializer);
 
   @protected
   void sse_encode_bilingual_line(BilingualLine self, SseSerializer serializer);
@@ -1293,133 +981,70 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_normalization_info(
-    NormalizationInfo self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_normalization_info(NormalizationInfo self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_album_dto(
-    RustAlbumDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_album_dto(RustAlbumDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_artist_dto(
-    RustArtistDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_artist_dto(RustArtistDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_artist_overview_dto(
-    RustArtistOverviewDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_artist_overview_dto(RustArtistOverviewDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_backup_fetch_request(
-    RustBackupFetchRequest self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_backup_fetch_request(RustBackupFetchRequest self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_canvas_media_dto(
-    RustCanvasMediaDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_canvas_media_dto(RustCanvasMediaDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_net_config(
-    RustNetConfig self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_net_config(RustNetConfig self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_playlist_dto(
-    RustPlaylistDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_playlist_dto(RustPlaylistDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_playlist_summary_dto(
-    RustPlaylistSummaryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_playlist_summary_dto(RustPlaylistSummaryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_session_config(
-    RustSessionConfig self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_session_config(RustSessionConfig self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_spotify_lyrics_dto(
-    RustSpotifyLyricsDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_spotify_lyrics_dto(RustSpotifyLyricsDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_track_credits_dto(
-    RustTrackCreditsDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_track_credits_dto(RustTrackCreditsDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_track_dto(
-    RustTrackDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_track_dto(RustTrackDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_watch_feed_audio_dto(
-    RustWatchFeedAudioDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_watch_feed_audio_dto(RustWatchFeedAudioDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_watch_feed_creator_dto(
-    RustWatchFeedCreatorDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_watch_feed_creator_dto(RustWatchFeedCreatorDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_watch_feed_entity_row_dto(
-    RustWatchFeedEntityRowDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_watch_feed_entity_row_dto(RustWatchFeedEntityRowDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_rust_watch_feed_shelf_dto(
-    RustWatchFeedShelfDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_rust_watch_feed_shelf_dto(RustWatchFeedShelfDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_spotify_link_target(
-    SpotifyLinkTarget self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_spotify_link_target(SpotifyLinkTarget self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
-  void sse_encode_http_header_entry(
-    HttpHeaderEntry self,
-    SseSerializer serializer,
-  );
+  void sse_encode_http_header_entry(HttpHeaderEntry self, SseSerializer serializer);
 
   @protected
-  void sse_encode_http_response_data(
-    HttpResponseData self,
-    SseSerializer serializer,
-  );
+  void sse_encode_http_response_data(HttpResponseData self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
@@ -1431,16 +1056,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_bilingual_line(
-    List<BilingualLine> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_bilingual_line(List<BilingualLine> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_http_header_entry(
-    List<HttpHeaderEntry> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_http_header_entry(List<HttpHeaderEntry> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_lrc_line(List<LrcLine> self, SseSerializer serializer);
@@ -1449,136 +1068,70 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_record_string_string(
-    List<(String, String)> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_record_string_string(List<(String, String)> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rich_lyric_line_dto(
-    List<RichLyricLineDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rich_lyric_line_dto(List<RichLyricLineDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rich_lyric_word_dto(
-    List<RichLyricWordDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rich_lyric_word_dto(List<RichLyricWordDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_album_dto(
-    List<RustAlbumDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_album_dto(List<RustAlbumDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_artist_dto(
-    List<RustArtistDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_artist_dto(List<RustArtistDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_category_dto(
-    List<RustCategoryDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_category_dto(List<RustCategoryDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_collection_entry_dto(
-    List<RustCollectionEntryDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_collection_entry_dto(List<RustCollectionEntryDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_credit_group_dto(
-    List<RustCreditGroupDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_credit_group_dto(List<RustCreditGroupDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_credit_person_dto(
-    List<RustCreditPersonDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_credit_person_dto(List<RustCreditPersonDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_home_chip_dto(
-    List<RustHomeChipDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_home_chip_dto(List<RustHomeChipDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_home_item_dto(
-    List<RustHomeItemDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_home_item_dto(List<RustHomeItemDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_home_section_dto(
-    List<RustHomeSectionDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_home_section_dto(List<RustHomeSectionDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_image_dto(
-    List<RustImageDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_image_dto(List<RustImageDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_library_track_dto(
-    List<RustLibraryTrackDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_library_track_dto(List<RustLibraryTrackDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_lrclib_candidate_dto(
-    List<RustLrclibCandidateDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_lrclib_candidate_dto(List<RustLrclibCandidateDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_playback_file_dto(
-    List<RustPlaybackFileDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_playback_file_dto(List<RustPlaybackFileDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_playlist_dto(
-    List<RustPlaylistDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_playlist_dto(List<RustPlaylistDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_playlist_summary_dto(
-    List<RustPlaylistSummaryDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_playlist_summary_dto(List<RustPlaylistSummaryDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_podcast_episode_dto(
-    List<RustPodcastEpisodeDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_podcast_episode_dto(List<RustPodcastEpisodeDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_proto_audio_file_dto(
-    List<RustProtoAudioFileDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_proto_audio_file_dto(List<RustProtoAudioFileDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_proto_track_metadata_dto(
-    List<RustProtoTrackMetadataDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_proto_track_metadata_dto(List<RustProtoTrackMetadataDto> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_rust_spotify_lyric_alternative_dto(
@@ -1587,43 +1140,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_rust_spotify_lyric_line_dto(
-    List<RustSpotifyLyricLineDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_spotify_lyric_line_dto(List<RustSpotifyLyricLineDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_track_dto(
-    List<RustTrackDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_track_dto(List<RustTrackDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_watch_feed_entry_dto(
-    List<RustWatchFeedEntryDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_watch_feed_entry_dto(List<RustWatchFeedEntryDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_watch_feed_hashtag_dto(
-    List<RustWatchFeedHashtagDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_watch_feed_hashtag_dto(List<RustWatchFeedHashtagDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_rust_watch_feed_item_dto(
-    List<RustWatchFeedItemDto> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_rust_watch_feed_item_dto(List<RustWatchFeedItemDto> self, SseSerializer serializer);
 
   @protected
   void sse_encode_lrc_line(LrcLine self, SseSerializer serializer);
 
   @protected
-  void sse_encode_normalization_info(
-    NormalizationInfo self,
-    SseSerializer serializer,
-  );
+  void sse_encode_normalization_info(NormalizationInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -1632,82 +1167,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_normalization_info(
-    NormalizationInfo? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_normalization_info(NormalizationInfo? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_album_dto(
-    RustAlbumDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_album_dto(RustAlbumDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_artist_dto(
-    RustArtistDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_artist_dto(RustArtistDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_artist_overview_dto(
-    RustArtistOverviewDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_artist_overview_dto(RustArtistOverviewDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_canvas_media_dto(
-    RustCanvasMediaDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_canvas_media_dto(RustCanvasMediaDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_playlist_dto(
-    RustPlaylistDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_playlist_dto(RustPlaylistDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_playlist_summary_dto(
-    RustPlaylistSummaryDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_playlist_summary_dto(RustPlaylistSummaryDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_spotify_lyrics_dto(
-    RustSpotifyLyricsDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_spotify_lyrics_dto(RustSpotifyLyricsDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_track_credits_dto(
-    RustTrackCreditsDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_track_credits_dto(RustTrackCreditsDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_track_dto(
-    RustTrackDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_track_dto(RustTrackDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_watch_feed_audio_dto(
-    RustWatchFeedAudioDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_watch_feed_audio_dto(RustWatchFeedAudioDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_watch_feed_creator_dto(
-    RustWatchFeedCreatorDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_watch_feed_creator_dto(RustWatchFeedCreatorDto? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_rust_watch_feed_entity_row_dto(
@@ -1716,370 +1212,196 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_rust_watch_feed_shelf_dto(
-    RustWatchFeedShelfDto? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_rust_watch_feed_shelf_dto(RustWatchFeedShelfDto? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_spotify_link_target(
-    SpotifyLinkTarget? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_spotify_link_target(SpotifyLinkTarget? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_list_bilingual_line(
-    List<BilingualLine>? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_list_bilingual_line(List<BilingualLine>? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_list_prim_u_8_strict(
-    Uint8List? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_list_prim_u_8_strict(Uint8List? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_record_string_string(
-    (String, String) self,
-    SseSerializer serializer,
-  );
+  void sse_encode_record_string_string((String, String) self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rich_lyric_alignment_dto(
-    RichLyricAlignmentDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rich_lyric_alignment_dto(RichLyricAlignmentDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rich_lyric_line_dto(
-    RichLyricLineDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rich_lyric_line_dto(RichLyricLineDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rich_lyric_word_dto(
-    RichLyricWordDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rich_lyric_word_dto(RichLyricWordDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rich_lyrics_dto(RichLyricsDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_album_catalog_page_dto(
-    RustAlbumCatalogPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_album_catalog_page_dto(RustAlbumCatalogPageDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_album_dto(RustAlbumDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_album_query_dto(
-    RustAlbumQueryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_album_query_dto(RustAlbumQueryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_artist_catalog_page_dto(
-    RustArtistCatalogPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_artist_catalog_page_dto(RustArtistCatalogPageDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_artist_dto(RustArtistDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_artist_overview_dto(
-    RustArtistOverviewDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_artist_overview_dto(RustArtistOverviewDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_backup_fetch_request(
-    RustBackupFetchRequest self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_backup_fetch_request(RustBackupFetchRequest self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_backup_snapshot_dto(
-    RustBackupSnapshotDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_backup_snapshot_dto(RustBackupSnapshotDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_canvas_media_dto(
-    RustCanvasMediaDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_canvas_media_dto(RustCanvasMediaDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_category_dto(
-    RustCategoryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_category_dto(RustCategoryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_collection_entry_dto(
-    RustCollectionEntryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_collection_entry_dto(RustCollectionEntryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_credit_group_dto(
-    RustCreditGroupDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_credit_group_dto(RustCreditGroupDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_credit_person_dto(
-    RustCreditPersonDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_credit_person_dto(RustCreditPersonDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_drm_relay_result_dto(
-    RustDrmRelayResultDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_drm_relay_result_dto(RustDrmRelayResultDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_home_chip_dto(
-    RustHomeChipDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_home_chip_dto(RustHomeChipDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_home_feed_dto(
-    RustHomeFeedDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_home_feed_dto(RustHomeFeedDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_home_item_dto(
-    RustHomeItemDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_home_item_dto(RustHomeItemDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_home_section_dto(
-    RustHomeSectionDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_home_section_dto(RustHomeSectionDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_http_raw_dto(
-    RustHttpRawDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_http_raw_dto(RustHttpRawDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_image_dto(RustImageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_library_track_dto(
-    RustLibraryTrackDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_library_track_dto(RustLibraryTrackDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_library_tracks_page_dto(
-    RustLibraryTracksPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_library_tracks_page_dto(RustLibraryTracksPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_lrclib_candidate_dto(
-    RustLrclibCandidateDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_lrclib_candidate_dto(RustLrclibCandidateDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_lrclib_response_dto(
-    RustLrclibResponseDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_lrclib_response_dto(RustLrclibResponseDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_net_config(RustNetConfig self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_playback_file_dto(
-    RustPlaybackFileDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_playback_file_dto(RustPlaybackFileDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_playlist_catalog_page_dto(
-    RustPlaylistCatalogPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_playlist_catalog_page_dto(RustPlaylistCatalogPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_playlist_dto(
-    RustPlaylistDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_playlist_dto(RustPlaylistDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_playlist_summary_dto(
-    RustPlaylistSummaryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_playlist_summary_dto(RustPlaylistSummaryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_podcast_episode_dto(
-    RustPodcastEpisodeDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_podcast_episode_dto(RustPodcastEpisodeDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_podcast_show_dto(
-    RustPodcastShowDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_podcast_show_dto(RustPodcastShowDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_proto_audio_file_dto(
-    RustProtoAudioFileDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_proto_audio_file_dto(RustProtoAudioFileDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_proto_track_metadata_dto(
-    RustProtoTrackMetadataDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_proto_track_metadata_dto(RustProtoTrackMetadataDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_search_page_dto(
-    RustSearchPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_search_page_dto(RustSearchPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_session_config(
-    RustSessionConfig self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_session_config(RustSessionConfig self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_spotify_lyric_alternative_dto(
-    RustSpotifyLyricAlternativeDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_spotify_lyric_alternative_dto(RustSpotifyLyricAlternativeDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_spotify_lyric_line_dto(
-    RustSpotifyLyricLineDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_spotify_lyric_line_dto(RustSpotifyLyricLineDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_spotify_lyrics_dto(
-    RustSpotifyLyricsDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_spotify_lyrics_dto(RustSpotifyLyricsDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_storage_resolve_dto(
-    RustStorageResolveDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_storage_resolve_dto(RustStorageResolveDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_token_result(
-    RustTokenResult self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_token_result(RustTokenResult self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_track_catalog_page_dto(
-    RustTrackCatalogPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_track_catalog_page_dto(RustTrackCatalogPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_track_credits_dto(
-    RustTrackCreditsDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_track_credits_dto(RustTrackCreditsDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_track_dto(RustTrackDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_track_playback_media_dto(
-    RustTrackPlaybackMediaDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_track_playback_media_dto(RustTrackPlaybackMediaDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_audio_dto(
-    RustWatchFeedAudioDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_audio_dto(RustWatchFeedAudioDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_creator_dto(
-    RustWatchFeedCreatorDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_creator_dto(RustWatchFeedCreatorDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_entity_page_dto(
-    RustWatchFeedEntityPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_entity_page_dto(RustWatchFeedEntityPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_entity_row_dto(
-    RustWatchFeedEntityRowDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_entity_row_dto(RustWatchFeedEntityRowDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_entry_dto(
-    RustWatchFeedEntryDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_entry_dto(RustWatchFeedEntryDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_hashtag_dto(
-    RustWatchFeedHashtagDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_hashtag_dto(RustWatchFeedHashtagDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_item_dto(
-    RustWatchFeedItemDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_item_dto(RustWatchFeedItemDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_page_dto(
-    RustWatchFeedPageDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_page_dto(RustWatchFeedPageDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_shelf_dto(
-    RustWatchFeedShelfDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_shelf_dto(RustWatchFeedShelfDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_rust_watch_feed_visual_dto(
-    RustWatchFeedVisualDto self,
-    SseSerializer serializer,
-  );
+  void sse_encode_rust_watch_feed_visual_dto(RustWatchFeedVisualDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_spotify_link_target(
-    SpotifyLinkTarget self,
-    SseSerializer serializer,
-  );
+  void sse_encode_spotify_link_target(SpotifyLinkTarget self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
@@ -2097,23 +1419,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_unit(void self, SseSerializer serializer);
 
   @protected
-  void sse_encode_web_socket_event(
-    WebSocketEvent self,
-    SseSerializer serializer,
-  );
+  void sse_encode_web_socket_event(WebSocketEvent self, SseSerializer serializer);
 }
 
 // Section: wire_class
 
 class RustLibWire implements BaseWire {
-  factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
-      RustLibWire(lib.ffiDynamicLibrary);
+  factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) => RustLibWire(lib.ffiDynamicLibrary);
 
   /// Holds the symbol lookup function.
-  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-  _lookup;
+  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) _lookup;
 
   /// The symbols are looked up in [dynamicLibrary].
-  RustLibWire(ffi.DynamicLibrary dynamicLibrary)
-    : _lookup = dynamicLibrary.lookup;
+  RustLibWire(ffi.DynamicLibrary dynamicLibrary) : _lookup = dynamicLibrary.lookup;
 }

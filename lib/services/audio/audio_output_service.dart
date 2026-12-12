@@ -33,15 +33,12 @@ class MediaKitAudioOutputBackend implements AudioOutputBackend {
       for (final d in devices)
         // 只要「后端/设备」形式的真实设备（wasapi/{…}、pulse/…、alsa/…）；
         // `auto`（系统默认，界面单独作为第一项）和 `openal` 这类后端默认项都不列出
-        if (d.name.contains('/'))
-          AudioOutputDevice(d.name, d.description.isEmpty ? d.name : d.description),
+        if (d.name.contains('/')) AudioOutputDevice(d.name, d.description.isEmpty ? d.name : d.description),
     ];
   }
 
   @override
-  Future<void> select(String id) => JustAudioMediaKit.setAudioDevice(
-    id.isEmpty ? null : AudioDevice(id, ''),
-  );
+  Future<void> select(String id) => JustAudioMediaKit.setAudioDevice(id.isEmpty ? null : AudioDevice(id, ''));
 }
 
 /// 畅联「本机音频设备」：像 Spotify 桌面端一样在设备面板里切换本机的输出设备（扬声器 / 耳机 / 声卡…）。
@@ -58,12 +55,7 @@ class AudioOutputService extends ChangeNotifier {
   /// （空串 = 系统默认）。
   final void Function(String label)? labelSink;
 
-  AudioOutputService(
-    this._backend, {
-    String initial = '',
-    this.onSelected,
-    this.labelSink,
-  })
+  AudioOutputService(this._backend, {String initial = '', this.onSelected, this.labelSink})
     : _selected = initial,
       _preferred = initial {
     if (initial.isNotEmpty) {
@@ -74,8 +66,7 @@ class AudioOutputService extends ChangeNotifier {
   }
 
   /// 当前平台是否支持（Windows / Linux 走 libmpv）。
-  static bool get platformSupported =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+  static bool get platformSupported => !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   List<AudioOutputDevice> _devices = const [];
   String _selected;
@@ -105,8 +96,7 @@ class AudioOutputService extends ChangeNotifier {
       _devices = const [];
     }
     _loading = false;
-    final available = _preferred.isEmpty ||
-        _devices.any((d) => d.id == _preferred);
+    final available = _preferred.isEmpty || _devices.any((d) => d.id == _preferred);
     final target = available ? _preferred : '';
     // 列表为空（枚举失败）时不动当前输出
     if (_devices.isNotEmpty && target != _selected) {

@@ -18,11 +18,7 @@ const Cubic kFeedEase = Cubic(0.3, 0, 0.4, 1);
 /// 播放波形：20 根白色圆头竖条，106×15 设计尺寸、0.67 秒一循环（60fps 下 40 帧）。
 /// 每根竖条在第 0/10/20/30/40 帧的高度取自官方 Lottie。
 class FeedWaveform extends StatefulWidget {
-  const FeedWaveform({
-    super.key,
-    this.playing = true,
-    this.color = Colors.white,
-  });
+  const FeedWaveform({super.key, this.playing = true, this.color = Colors.white});
 
   final bool playing;
   final Color color;
@@ -55,8 +51,7 @@ class FeedWaveform extends StatefulWidget {
   State<FeedWaveform> createState() => _FeedWaveformState();
 }
 
-class _FeedWaveformState extends State<FeedWaveform>
-    with SingleTickerProviderStateMixin {
+class _FeedWaveformState extends State<FeedWaveform> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 667),
@@ -92,11 +87,7 @@ class _FeedWaveformState extends State<FeedWaveform>
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: 106 / 15,
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _WaveformPainter(_controller, widget.color),
-        ),
-      ),
+      child: RepaintBoundary(child: CustomPaint(painter: _WaveformPainter(_controller, widget.color))),
     );
   }
 }
@@ -119,15 +110,8 @@ class _WaveformPainter extends CustomPainter {
       final keys = FeedWaveform.bars[i];
       final h = lerpDouble(keys[segment], keys[segment + 1], local)!;
       final cx = (0.75 + i * 5.5) * scale;
-      final rect = Rect.fromCenter(
-        center: Offset(cx, size.height / 2),
-        width: barWidth * scale,
-        height: h * scale,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(barWidth * scale / 2)),
-        paint,
-      );
+      final rect = Rect.fromCenter(center: Offset(cx, size.height / 2), width: barWidth * scale, height: h * scale);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(barWidth * scale / 2)), paint);
     }
   }
 
@@ -151,8 +135,7 @@ class FeedSaveBurst extends StatefulWidget {
   State<FeedSaveBurst> createState() => _FeedSaveBurstState();
 }
 
-class _FeedSaveBurstState extends State<FeedSaveBurst>
-    with SingleTickerProviderStateMixin {
+class _FeedSaveBurstState extends State<FeedSaveBurst> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -218,11 +201,7 @@ class _BurstPainter extends CustomPainter {
         : 1.0;
     final fade = t < 0.7 ? 1.0 : 1 - (t - 0.7) / 0.3;
     final badge = radius * 0.34 * pop;
-    canvas.drawCircle(
-      center,
-      badge,
-      Paint()..color = accent.withValues(alpha: fade),
-    );
+    canvas.drawCircle(center, badge, Paint()..color = accent.withValues(alpha: fade));
     final check = Path()
       ..moveTo(center.dx - badge * 0.42, center.dy + badge * 0.02)
       ..lineTo(center.dx - badge * 0.1, center.dy + badge * 0.34)
@@ -244,19 +223,14 @@ class _BurstPainter extends CustomPainter {
       final angle = i / 14 * 2 * math.pi + (i.isEven ? 0.12 : -0.08);
       final distance = radius * (0.38 + 0.55 * p) * (i % 3 == 0 ? 0.85 : 1);
       final pos = center + Offset(math.cos(angle), math.sin(angle)) * distance;
-      final paint = Paint()
-        ..color = _palette[i % _palette.length].withValues(alpha: 1 - p);
+      final paint = Paint()..color = _palette[i % _palette.length].withValues(alpha: 1 - p);
       final piece = radius * (i % 2 == 0 ? 0.05 : 0.035);
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
       canvas.rotate(angle + p * 3);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: piece * 2.4,
-            height: piece,
-          ),
+          Rect.fromCenter(center: Offset.zero, width: piece * 2.4, height: piece),
           Radius.circular(piece / 2),
         ),
         paint,
@@ -286,12 +260,8 @@ class FeedSwipeUpHint extends StatefulWidget {
   State<FeedSwipeUpHint> createState() => _FeedSwipeUpHintState();
 }
 
-class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  );
+class _FeedSwipeUpHintState extends State<FeedSwipeUpHint> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 3));
 
   @override
   void initState() {
@@ -363,10 +333,7 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.6),
-                                Colors.white.withValues(alpha: 0),
-                              ],
+                              colors: [Colors.white.withValues(alpha: 0.6), Colors.white.withValues(alpha: 0)],
                             ),
                           ),
                         ),
@@ -381,10 +348,7 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
                     child: Transform.scale(
                       scale: touch,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.35),
-                        ),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.35)),
                       ),
                     ),
                   ),
@@ -394,11 +358,7 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
                     top: (fingerY - 60) * s,
                     child: Transform.rotate(
                       angle: (-35 + 13 * rise) * math.pi / 180,
-                      child: Icon(
-                        Icons.touch_app_rounded,
-                        size: 120 * s,
-                        color: Colors.white,
-                      ),
+                      child: Icon(Icons.touch_app_rounded, size: 120 * s, color: Colors.white),
                     ),
                   ),
                 ],

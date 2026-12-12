@@ -48,18 +48,13 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
       children.add(_buildBlock(context, block));
     }
     return SelectionArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
   }
 
   double _gapBefore(ReleaseNotesBlock block, ReleaseNotesBlock previous) {
     if (block.kind == ReleaseNotesBlockKind.heading) return 16;
-    if (block.kind == ReleaseNotesBlockKind.bullet &&
-        previous.kind == ReleaseNotesBlockKind.bullet) {
+    if (block.kind == ReleaseNotesBlockKind.bullet && previous.kind == ReleaseNotesBlockKind.bullet) {
       return 4;
     }
     return previous.kind == ReleaseNotesBlockKind.heading ? 6 : 10;
@@ -70,13 +65,10 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     final base = DefaultTextStyle.of(context).style;
     switch (block.kind) {
       case ReleaseNotesBlockKind.heading:
-        final style = (block.level <= 2
-                ? theme.textTheme.titleMedium
-                : theme.textTheme.titleSmall)
-            ?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
-            );
+        final style = (block.level <= 2 ? theme.textTheme.titleMedium : theme.textTheme.titleSmall)?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurface,
+        );
         return Text.rich(_inline(context, block.text, style ?? base));
       case ReleaseNotesBlockKind.bullet:
         return Padding(
@@ -84,10 +76,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 16,
-                child: Text(block.level == 0 ? '•' : '◦', style: base),
-              ),
+              SizedBox(width: 16, child: Text(block.level == 0 ? '•' : '◦', style: base)),
               Expanded(child: Text.rich(_inline(context, block.text, base))),
             ],
           ),
@@ -96,9 +85,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
         return Container(
           padding: const EdgeInsets.only(left: 12),
           decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: theme.colorScheme.outlineVariant, width: 3),
-            ),
+            border: Border(left: BorderSide(color: theme.colorScheme.outlineVariant, width: 3)),
           ),
           child: Text.rich(_inline(context, block.text, base)),
         );
@@ -134,12 +121,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
             style: TextStyle(
               // 与 embed_code_panel 一致的等宽字体；中文仍回退到 App 字族 MiSans
               fontFamily: 'Consolas',
-              fontFamilyFallback: const [
-                'Menlo',
-                'Roboto Mono',
-                'monospace',
-                MD3ETypography.fontFamily,
-              ],
+              fontFamilyFallback: const ['Menlo', 'Roboto Mono', 'monospace', MD3ETypography.fontFamily],
               backgroundColor: scheme.surfaceContainerHighest,
             ),
           ),
@@ -189,10 +171,7 @@ class ReleaseNotesBlock {
 
   @override
   bool operator ==(Object other) =>
-      other is ReleaseNotesBlock &&
-      other.kind == kind &&
-      other.text == text &&
-      other.level == level;
+      other is ReleaseNotesBlock && other.kind == kind && other.text == text && other.level == level;
 
   @override
   int get hashCode => Object.hash(kind, text, level);
@@ -210,9 +189,7 @@ List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
 
   void flush() {
     if (paragraph.isNotEmpty) {
-      blocks.add(
-        ReleaseNotesBlock(ReleaseNotesBlockKind.paragraph, paragraph.join('\n')),
-      );
+      blocks.add(ReleaseNotesBlock(ReleaseNotesBlockKind.paragraph, paragraph.join('\n')));
       paragraph.clear();
     }
     if (quote.isNotEmpty) {
@@ -232,26 +209,14 @@ List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
     final h = heading.firstMatch(line);
     if (h != null) {
       flush();
-      blocks.add(
-        ReleaseNotesBlock(
-          ReleaseNotesBlockKind.heading,
-          h[2]!,
-          level: h[1]!.length,
-        ),
-      );
+      blocks.add(ReleaseNotesBlock(ReleaseNotesBlockKind.heading, h[2]!, level: h[1]!.length));
       continue;
     }
     final b = bullet.firstMatch(line);
     if (b != null) {
       flush();
       final indent = b[1]!.replaceAll('\t', '    ').length;
-      blocks.add(
-        ReleaseNotesBlock(
-          ReleaseNotesBlockKind.bullet,
-          b[2]!,
-          level: (indent / 2).floor().clamp(0, 3),
-        ),
-      );
+      blocks.add(ReleaseNotesBlock(ReleaseNotesBlockKind.bullet, b[2]!, level: (indent / 2).floor().clamp(0, 3)));
       continue;
     }
     final trimmed = line.trimLeft();
@@ -267,13 +232,7 @@ List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
         blocks.isNotEmpty &&
         blocks.last.kind == ReleaseNotesBlockKind.bullet) {
       final prev = blocks.removeLast();
-      blocks.add(
-        ReleaseNotesBlock(
-          prev.kind,
-          '${prev.text}\n$trimmed',
-          level: prev.level,
-        ),
-      );
+      blocks.add(ReleaseNotesBlock(prev.kind, '${prev.text}\n$trimmed', level: prev.level));
       continue;
     }
     paragraph.add(trimmed);

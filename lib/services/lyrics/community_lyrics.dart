@@ -17,11 +17,7 @@ class SourceLyricsLookup {
   /// 该来源匹配到的平台曲目，供 AMLL TTML DB 按平台 ID 补查；没有时为 null。
   final PlatformTrackId? platformId;
 
-  const SourceLyricsLookup(
-    this.lyrics, {
-    this.networkError = false,
-    this.platformId,
-  });
+  const SourceLyricsLookup(this.lyrics, {this.networkError = false, this.platformId});
 }
 
 /// 来源匹配到的音乐平台曲目 ID。AMLL TTML DB 也按 QQ 音乐 songmid、网易云歌曲 ID
@@ -36,8 +32,7 @@ class PlatformTrackId {
   const PlatformTrackId.netease(this.id) : platform = 'ncm';
 
   @override
-  bool operator ==(Object other) =>
-      other is PlatformTrackId && other.platform == platform && other.id == id;
+  bool operator ==(Object other) => other is PlatformTrackId && other.platform == platform && other.id == id;
 
   @override
   int get hashCode => Object.hash(platform, id);
@@ -62,18 +57,13 @@ class CommunityLyrics {
 
   /// QQ 音乐 / 网易云常把「曲名 - 歌手」当作开头第一句（如「Lemon - 米津玄師 (よねづ けんし)」），
   /// 与 Apple Music 一样不显示：开头 30 秒内第一句非空行的曲名或歌手对得上就去掉。
-  static SpotifyLyrics? stripTitleLine(
-    SpotifyLyrics? lyrics,
-    LyricsQuery query,
-  ) {
+  static SpotifyLyrics? stripTitleLine(SpotifyLyrics? lyrics, LyricsQuery query) {
     if (lyrics == null) return null;
     final i = lyrics.lines.indexWhere((l) => l.words.trim().isNotEmpty);
     if (i < 0 || lyrics.lines[i].startTimeMs > 30000) return lyrics;
     final m = _titleLine.firstMatch(lyrics.lines[i].words.trim());
     if (m == null) return lyrics;
-    String norm(String s) => NeteaseTranslationSource.baseTitle(
-      s,
-    ).toLowerCase().replaceAll(_nonWord, '');
+    String norm(String s) => NeteaseTranslationSource.baseTitle(s).toLowerCase().replaceAll(_nonWord, '');
     final title = norm(m.group(1)!);
     if ((title.isEmpty || title != norm(query.title)) &&
         ArtistMatcher.compare(query.artist, m.group(2)!) != ArtistMatch.match) {
@@ -93,12 +83,7 @@ class CommunityLyrics {
   /// 至少要有这么多非空行才当作歌词（过滤「纯音乐，请欣赏」之类）。
   static const int minLines = 4;
 
-  static SpotifyLyrics? build(
-    String lrc,
-    String tlyric,
-    LyricsProvider provider, {
-    String roma = '',
-  }) {
+  static SpotifyLyrics? build(String lrc, String tlyric, LyricsProvider provider, {String roma = ''}) {
     final parsed = LrcParser.parseEnhanced(lrc, provider: provider);
     final lines = [
       for (final line in parsed.lines)
@@ -112,21 +97,13 @@ class CommunityLyrics {
     List<LyricLine>? translated;
     if (tlyric.trim().isNotEmpty && lang != LyricLang.zh) {
       translated = NeteaseTranslationSource.align(lrc, tlyric, lines);
-      if (translated != null &&
-          !LyricsLanguage.of(
-            'und',
-            translated.map((l) => l.words).join('\n'),
-          ).startsWith('zh')) {
+      if (translated != null && !LyricsLanguage.of('und', translated.map((l) => l.words).join('\n')).startsWith('zh')) {
         translated = null;
       }
     }
     List<String>? pronunciations;
     if (roma.trim().isNotEmpty) {
-      pronunciations = NeteaseTranslationSource.alignAuxiliary(
-        LrcParser.parse(lrc),
-        LrcParser.parse(roma),
-        lines,
-      );
+      pronunciations = NeteaseTranslationSource.alignAuxiliary(LrcParser.parse(lrc), LrcParser.parse(roma), lines);
     }
     final hasWordTimings = lines.any((l) => l.hasWordTimings);
     return SpotifyLyrics(

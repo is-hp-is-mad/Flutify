@@ -108,13 +108,7 @@ class _MarkPainter extends CustomPainter {
     final r = Radius.circular(_t / 2 * s);
     for (var i = 0; i < 3; i++) {
       canvas.drawRRect(
-        RRect.fromLTRBR(
-          (_barXs[i] - _t / 2) * s,
-          _barTops[i] * s,
-          (_barXs[i] + _t / 2) * s,
-          _barBots[i] * s,
-          r,
-        ),
+        RRect.fromLTRBR((_barXs[i] - _t / 2) * s, _barTops[i] * s, (_barXs[i] + _t / 2) * s, _barBots[i] * s, r),
         ink,
       );
     }

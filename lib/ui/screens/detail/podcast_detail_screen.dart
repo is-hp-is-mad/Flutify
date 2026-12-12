@@ -26,12 +26,7 @@ class PodcastDetailScreen extends StatefulWidget {
   final String initialTitle;
   final String initialCover;
 
-  const PodcastDetailScreen({
-    super.key,
-    required this.showId,
-    this.initialTitle = '',
-    this.initialCover = '',
-  });
+  const PodcastDetailScreen({super.key, required this.showId, this.initialTitle = '', this.initialCover = ''});
 
   @override
   State<PodcastDetailScreen> createState() => _PodcastDetailScreenState();
@@ -50,9 +45,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
   Future<void> _fetch() async {
     setState(() => _error = null);
     try {
-      final show = await context.read<SpotifyApiService>().getPodcastShow(
-        widget.showId,
-      );
+      final show = await context.read<SpotifyApiService>().getPodcastShow(widget.showId);
       if (mounted) setState(() => _show = show);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -67,10 +60,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
     final cover = show?.coverUrl ?? widget.initialCover;
     final episodes = show?.episodes ?? const <PodcastEpisode>[];
     final tracks = [for (final e in episodes) e.toTrack()];
-    final playbackContext = PlaybackContext.podcast(
-      title,
-      uri: show?.uri ?? 'spotify:show:${widget.showId}',
-    );
+    final playbackContext = PlaybackContext.podcast(title, uri: show?.uri ?? 'spotify:show:${widget.showId}');
 
     return Scaffold(
       body: CollectionTintScope(
@@ -94,11 +84,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
               child: CollectionHeroFade(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                  child: CollectionActionRow(
-                    tracks: tracks,
-                    playbackContext: playbackContext,
-                    leading: const [],
-                  ),
+                  child: CollectionActionRow(tracks: tracks, playbackContext: playbackContext, leading: const []),
                 ),
               ),
             ),
@@ -107,18 +93,12 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
             else if (_error != null)
               CollectionErrorPlaceholder(signedOut: false, onRetry: _fetch)
             else if (episodes.isEmpty)
-              CollectionPlaceholder(
-                message: l10n.podcastEmpty,
-                icon: Icons.podcasts_rounded,
-              )
+              CollectionPlaceholder(message: l10n.podcastEmpty, icon: Icons.podcasts_rounded)
             else
               SliverList.builder(
                 itemCount: episodes.length,
-                itemBuilder: (context, index) => _EpisodeTile(
-                  episode: episodes[index],
-                  queue: tracks,
-                  playbackContext: playbackContext,
-                ),
+                itemBuilder: (context, index) =>
+                    _EpisodeTile(episode: episodes[index], queue: tracks, playbackContext: playbackContext),
               ),
             const ContentBottomSpacer(),
           ],
@@ -158,11 +138,7 @@ class _PodcastMeta extends StatelessWidget {
             CircleAvatar(
               radius: 12,
               backgroundColor: context.tokens.accent,
-              child: Icon(
-                Icons.podcasts_rounded,
-                color: context.tokens.onAccent,
-                size: 14,
-              ),
+              child: Icon(Icons.podcasts_rounded, color: context.tokens.onAccent, size: 14),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -195,11 +171,7 @@ class _EpisodeTile extends StatelessWidget {
   final List<SpotifyTrack> queue;
   final PlaybackContext playbackContext;
 
-  const _EpisodeTile({
-    required this.episode,
-    required this.queue,
-    required this.playbackContext,
-  });
+  const _EpisodeTile({required this.episode, required this.queue, required this.playbackContext});
 
   @override
   Widget build(BuildContext context) {
@@ -208,23 +180,14 @@ class _EpisodeTile extends StatelessWidget {
     final l10n = context.l10n;
 
     // 当前播放态（按 uri 匹配，单集与曲目不会撞 id）
-    final (isCurrent, isPlaying) = context
-        .select<PlaybackProvider, (bool, bool)>(
-          (p) => (
-            p.currentTrack?.uri == episode.uri,
-            p.currentTrack?.uri == episode.uri && p.isPlaying,
-          ),
-        );
+    final (isCurrent, isPlaying) = context.select<PlaybackProvider, (bool, bool)>(
+      (p) => (p.currentTrack?.uri == episode.uri, p.currentTrack?.uri == episode.uri && p.isPlaying),
+    );
 
     // 元信息行：日期 · 时长（· 播至 mm:ss / 已播完）
     final parts = <String>[
-      if (episode.releaseDate.isNotEmpty)
-        Formatters.formatReleaseDate(
-          l10n,
-          episode.releaseDate.split('T').first,
-        ),
-      if (episode.durationMs > 0)
-        Formatters.formatDurationMs(episode.durationMs),
+      if (episode.releaseDate.isNotEmpty) Formatters.formatReleaseDate(l10n, episode.releaseDate.split('T').first),
+      if (episode.durationMs > 0) Formatters.formatDurationMs(episode.durationMs),
       if (episode.played)
         l10n.podcastPlayed
       else if (episode.resumeMs > 0)
@@ -238,9 +201,7 @@ class _EpisodeTile extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: context.motion(const Duration(milliseconds: 150)),
-          color: hovered
-              ? colorScheme.surfaceContainerHighest.withAlpha(120)
-              : Colors.transparent,
+          color: hovered ? colorScheme.surfaceContainerHighest.withAlpha(120) : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,22 +227,16 @@ class _EpisodeTile extends StatelessWidget {
                         episode.description,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                     const SizedBox(height: 5),
                     Row(
                       children: [
                         Icon(
-                          episode.played
-                              ? Icons.check_circle_rounded
-                              : Icons.play_circle_outline_rounded,
+                          episode.played ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
                           size: 16,
-                          color: episode.played
-                              ? context.tokens.accent
-                              : colorScheme.onSurfaceVariant,
+                          color: episode.played ? context.tokens.accent : colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -289,30 +244,21 @@ class _EpisodeTile extends StatelessWidget {
                             parts.join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ],
                     ),
                     // 续播进度条
-                    if (!episode.played &&
-                        episode.resumeMs > 0 &&
-                        episode.durationMs > 0) ...[
+                    if (!episode.played && episode.resumeMs > 0 && episode.durationMs > 0) ...[
                       const SizedBox(height: 6),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(2),
                         child: LinearProgressIndicator(
-                          value: (episode.resumeMs / episode.durationMs).clamp(
-                            0.0,
-                            1.0,
-                          ),
+                          value: (episode.resumeMs / episode.durationMs).clamp(0.0, 1.0),
                           minHeight: 3,
                           backgroundColor: colorScheme.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation(
-                            context.tokens.accent,
-                          ),
+                          valueColor: AlwaysStoppedAnimation(context.tokens.accent),
                         ),
                       ),
                     ],
@@ -331,11 +277,7 @@ class _EpisodeTile extends StatelessWidget {
     if (playback.currentTrack?.uri == episode.uri) {
       playback.togglePlayPause();
     } else {
-      playback.playTrack(
-        episode.toTrack(),
-        contextQueue: queue,
-        context: playbackContext,
-      );
+      playback.playTrack(episode.toTrack(), contextQueue: queue, context: playbackContext);
     }
   }
 }
@@ -346,11 +288,7 @@ class _Cover extends StatelessWidget {
   final bool playing;
   final bool hovered;
 
-  const _Cover({
-    required this.episode,
-    required this.playing,
-    required this.hovered,
-  });
+  const _Cover({required this.episode, required this.playing, required this.hovered});
 
   @override
   Widget build(BuildContext context) {
@@ -368,27 +306,17 @@ class _Cover extends StatelessWidget {
               Image.network(
                 episode.coverUrl,
                 fit: BoxFit.cover,
-                cacheWidth:
-                    (56 * MediaQuery.devicePixelRatioOf(context) * 1.5 / 64)
-                        .ceil() *
-                    64,
+                cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context) * 1.5 / 64).ceil() * 64,
               )
             else
               ColoredBox(
                 color: colorScheme.surfaceContainerHigh,
-                child: Icon(
-                  Icons.podcasts_rounded,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                child: Icon(Icons.podcasts_rounded, color: colorScheme.onSurfaceVariant),
               ),
             if (hovered || playing)
               ColoredBox(
                 color: Colors.black.withAlpha(90),
-                child: Icon(
-                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 28),
               ),
           ],
         ),

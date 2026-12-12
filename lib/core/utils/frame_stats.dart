@@ -52,8 +52,7 @@ class FrameStats {
 }
 
 class _Window {
-  _Window(this.name, this.start, this.end, {double? refreshRate})
-    : hz = refreshRate ?? _refreshRate();
+  _Window(this.name, this.start, this.end, {double? refreshRate}) : hz = refreshRate ?? _refreshRate();
 
   final String name;
   final int start, end;

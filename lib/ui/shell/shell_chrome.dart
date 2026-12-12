@@ -17,9 +17,7 @@ class ShellChrome extends ChangeNotifier {
 
   /// [owner] 请求（[hide] 为 true）或撤回隐藏；[navigator] 为 owner 所在的 Tab Navigator。
   void request(Object owner, NavigatorState? navigator, {required bool hide}) {
-    final changed = hide && navigator != null
-        ? _hideRequests[owner] != navigator
-        : _hideRequests.containsKey(owner);
+    final changed = hide && navigator != null ? _hideRequests[owner] != navigator : _hideRequests.containsKey(owner);
     if (!changed) return;
     if (hide && navigator != null) {
       _hideRequests[owner] = navigator;
@@ -51,8 +49,7 @@ class ShellChrome extends ChangeNotifier {
   }
 
   /// [navigator]（当前显示的 Tab）上是否有页面要求隐藏边框。
-  bool hiddenFor(NavigatorState? navigator) =>
-      navigator != null && _hideRequests.containsValue(navigator);
+  bool hiddenFor(NavigatorState? navigator) => navigator != null && _hideRequests.containsValue(navigator);
 }
 
 /// 把所在页面的底色上报给外壳：本页是所在 Tab 的当前页时生效，被别的页面盖住或销毁时撤回。

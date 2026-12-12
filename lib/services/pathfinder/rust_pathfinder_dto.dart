@@ -20,11 +20,8 @@ abstract final class RustPathfinderDto {
     sections: [for (final s in dto.sections) ?homeSection(s)],
   );
 
-  static HomeChip _chip(rust.RustHomeChipDto dto) => HomeChip(
-    id: dto.id,
-    label: dto.label,
-    subChips: [for (final c in dto.subChips) _chip(c)],
-  );
+  static HomeChip _chip(rust.RustHomeChipDto dto) =>
+      HomeChip(id: dto.id, label: dto.label, subChips: [for (final c in dto.subChips) _chip(c)]);
 
   static HomeSection? homeSection(rust.RustHomeSectionDto dto) {
     if (dto.kind < 0 || dto.kind >= HomeSectionKind.values.length) return null;
@@ -33,9 +30,7 @@ abstract final class RustPathfinderDto {
       kind: HomeSectionKind.values[dto.kind],
       title: dto.title,
       subtitle: dto.subtitle,
-      headerArtist: dto.headerArtist == null
-          ? null
-          : RustBackendBridge.artistFromDto(dto.headerArtist!),
+      headerArtist: dto.headerArtist == null ? null : RustBackendBridge.artistFromDto(dto.headerArtist!),
       items: [for (final i in dto.items) ?_item(i)],
       totalCount: dto.totalCount,
     );
@@ -50,12 +45,8 @@ abstract final class RustPathfinderDto {
       subtitle: dto.subtitle,
       images: [for (final i in dto.images) RustBackendBridge.imageFromDto(i)],
       reason: dto.reason,
-      reasonArtist: dto.reasonArtist == null
-          ? null
-          : RustBackendBridge.artistFromDto(dto.reasonArtist!),
-      playlist: dto.playlist == null
-          ? null
-          : RustBackendBridge.playlistSummaryFromDto(dto.playlist!),
+      reasonArtist: dto.reasonArtist == null ? null : RustBackendBridge.artistFromDto(dto.reasonArtist!),
+      playlist: dto.playlist == null ? null : RustBackendBridge.playlistSummaryFromDto(dto.playlist!),
       album: dto.album == null ? null : RustBackendBridge.albumFromDto(dto.album!),
       artist: dto.artist == null ? null : RustBackendBridge.artistFromDto(dto.artist!),
       parentUri: dto.parentUri,
@@ -67,52 +58,36 @@ abstract final class RustPathfinderDto {
     id: dto.id,
     name: dto.name,
     iconUrl: dto.iconUrl,
-    color:
-        PathfinderParsers.hexColor(dto.colorHex.isEmpty ? null : dto.colorHex) ??
-        const Color(0xFF1DB954),
+    color: PathfinderParsers.hexColor(dto.colorHex.isEmpty ? null : dto.colorHex) ?? const Color(0xFF1DB954),
   );
 
-  static CatalogPage<SpotifyTrack> trackPage(rust.RustTrackCatalogPageDto dto) =>
-      CatalogPage(
-        items: List.unmodifiable([
-          for (final t in dto.items) RustBackendBridge.trackFromDto(t),
-        ]),
-        offset: dto.offset,
-        total: dto.total,
-        nextOffset: dto.nextOffset,
-      );
-
-  static CatalogPage<SpotifyArtist> artistPage(
-    rust.RustArtistCatalogPageDto dto,
-  ) => CatalogPage(
-    items: List.unmodifiable([
-      for (final a in dto.items) RustBackendBridge.artistFromDto(a),
-    ]),
+  static CatalogPage<SpotifyTrack> trackPage(rust.RustTrackCatalogPageDto dto) => CatalogPage(
+    items: List.unmodifiable([for (final t in dto.items) RustBackendBridge.trackFromDto(t)]),
     offset: dto.offset,
     total: dto.total,
     nextOffset: dto.nextOffset,
   );
 
-  static CatalogPage<SpotifyPlaylist> playlistPage(
-    rust.RustPlaylistCatalogPageDto dto,
-  ) => CatalogPage(
-    items: List.unmodifiable([
-      for (final p in dto.items) RustBackendBridge.playlistSummaryFromDto(p),
-    ]),
+  static CatalogPage<SpotifyArtist> artistPage(rust.RustArtistCatalogPageDto dto) => CatalogPage(
+    items: List.unmodifiable([for (final a in dto.items) RustBackendBridge.artistFromDto(a)]),
     offset: dto.offset,
     total: dto.total,
     nextOffset: dto.nextOffset,
   );
 
-  static CatalogPage<SpotifyAlbum> albumPage(rust.RustAlbumCatalogPageDto dto) =>
-      CatalogPage(
-        items: List.unmodifiable([
-          for (final a in dto.items) RustBackendBridge.albumFromDto(a),
-        ]),
-        offset: dto.offset,
-        total: dto.total,
-        nextOffset: dto.nextOffset,
-      );
+  static CatalogPage<SpotifyPlaylist> playlistPage(rust.RustPlaylistCatalogPageDto dto) => CatalogPage(
+    items: List.unmodifiable([for (final p in dto.items) RustBackendBridge.playlistSummaryFromDto(p)]),
+    offset: dto.offset,
+    total: dto.total,
+    nextOffset: dto.nextOffset,
+  );
+
+  static CatalogPage<SpotifyAlbum> albumPage(rust.RustAlbumCatalogPageDto dto) => CatalogPage(
+    items: List.unmodifiable([for (final a in dto.items) RustBackendBridge.albumFromDto(a)]),
+    offset: dto.offset,
+    total: dto.total,
+    nextOffset: dto.nextOffset,
+  );
 
   static SearchPage searchPage(rust.RustSearchPageDto dto) => SearchPage(
     tracks: trackPage(dto.tracks),
@@ -121,9 +96,7 @@ abstract final class RustPathfinderDto {
   );
 
   /// 专辑信息 + 首屏曲目；专辑缺失时为 null（与 `PathfinderParsers.albumPage` 一致）。
-  static ({SpotifyAlbum album, List<SpotifyTrack> tracks})? album(
-    rust.RustAlbumQueryDto dto,
-  ) {
+  static ({SpotifyAlbum album, List<SpotifyTrack> tracks})? album(rust.RustAlbumQueryDto dto) {
     final album = dto.album;
     if (album == null) return null;
     return (
@@ -133,44 +106,31 @@ abstract final class RustPathfinderDto {
   }
 
   /// 专辑曲目一页；分页解析失败时抛 [FormatException]（与 `PathfinderParsers.albumTracksPage` 一致）。
-  static CatalogPage<SpotifyTrack> albumTracks(
-    rust.RustAlbumQueryDto dto,
-    int offset,
-  ) {
+  static CatalogPage<SpotifyTrack> albumTracks(rust.RustAlbumQueryDto dto, int offset) {
     final error = dto.pageError;
     if (error != null) {
       throw FormatException(error.replaceFirst(RegExp(r'^format:'), ''));
     }
     return CatalogPage(
-      items: List.unmodifiable([
-        for (final t in dto.tracks) RustBackendBridge.trackFromDto(t),
-      ]),
+      items: List.unmodifiable([for (final t in dto.tracks) RustBackendBridge.trackFromDto(t)]),
       offset: offset,
       total: dto.total,
       nextOffset: dto.nextOffset,
     );
   }
 
-  static ({SpotifyArtist artist, List<SpotifyTrack> topTracks})? artist(
-    rust.RustArtistOverviewDto? dto,
-  ) {
+  static ({SpotifyArtist artist, List<SpotifyTrack> topTracks})? artist(rust.RustArtistOverviewDto? dto) {
     if (dto == null) return null;
     return (
       artist: RustBackendBridge.artistFromDto(dto.artist),
-      topTracks: [
-        for (final t in dto.topTracks) RustBackendBridge.trackFromDto(t),
-      ],
+      topTracks: [for (final t in dto.topTracks) RustBackendBridge.trackFromDto(t)],
     );
   }
 
-  static ({List<SpotifyTrack> items, int totalCount}) libraryTracks(
-    rust.RustLibraryTracksPageDto dto,
-  ) => (
+  static ({List<SpotifyTrack> items, int totalCount}) libraryTracks(rust.RustLibraryTracksPageDto dto) => (
     items: [
       for (final i in dto.items)
-        RustBackendBridge.trackFromDto(
-          i.track,
-        ).copyWith(addedAt: SpotifyTrack.parseAddedAt(i.addedAtIso)),
+        RustBackendBridge.trackFromDto(i.track).copyWith(addedAt: SpotifyTrack.parseAddedAt(i.addedAtIso)),
     ],
     totalCount: dto.totalCount,
   );

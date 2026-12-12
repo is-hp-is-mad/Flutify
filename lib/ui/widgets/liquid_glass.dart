@@ -75,16 +75,12 @@ class LiquidGlass extends StatelessWidget {
     Widget frosted() => ClipRRect(
       borderRadius: radius,
       child: ColoredBox(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHigh.withValues(alpha: _powerSavingFill),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: _powerSavingFill),
         child: body,
       ),
     );
     if (tokens.powerSaving && backdrop) return frosted();
-    if (!backdrop ||
-        PerfFlags.noBackdrop ||
-        DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
+    if (!backdrop || PerfFlags.noBackdrop || DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
       return ClipRRect(borderRadius: radius, child: body);
     }
     return ClipRRect(
@@ -99,11 +95,7 @@ class LiquidGlass extends StatelessWidget {
           if (transitioning) return frosted();
           // grouped：外层有 BackdropGroup 时共享同一份背景采样，没有时与普通 BackdropFilter 完全一致
           return BackdropFilter.grouped(
-            filter: ImageFilter.blur(
-              sigmaX: sigma,
-              sigmaY: sigma,
-              tileMode: TileMode.mirror,
-            ),
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror),
             child: body,
           );
         },
@@ -154,15 +146,11 @@ class _HairlinePainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          Colors.white.withValues(alpha: 0.14),
-          Colors.white.withValues(alpha: 0.04),
-        ],
+        colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.04)],
       ).createShader(rect);
     canvas.drawRRect(borderRadius.toRRect(rect).deflate(0.3), paint);
   }
 
   @override
-  bool shouldRepaint(_HairlinePainter oldDelegate) =>
-      oldDelegate.borderRadius != borderRadius;
+  bool shouldRepaint(_HairlinePainter oldDelegate) => oldDelegate.borderRadius != borderRadius;
 }

@@ -22,9 +22,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
   @visibleForTesting
   AudioServiceMediaControls.withHandler(this._handler, [this._artworkFile]);
 
-  static Future<AudioServiceMediaControls> init({
-    ArtworkFileResolver? artworkFile,
-  }) async {
+  static Future<AudioServiceMediaControls> init({ArtworkFileResolver? artworkFile}) async {
     final handler = await AudioService.init(
       builder: FlutifyAudioHandler.new,
       config: const AudioServiceConfig(
@@ -52,20 +50,15 @@ class AudioServiceMediaControls implements SystemMediaControls {
     final seq = ++_trackSeq;
     if (track == null) {
       _handler.mediaItem.add(null);
-      _handler.playbackState.add(
-        PlaybackState(processingState: AudioProcessingState.idle),
-      );
+      _handler.playbackState.add(PlaybackState(processingState: AudioProcessingState.idle));
       return;
     }
-    final artUri = _artworkFile == null
-        ? _remoteArtUri(track.artUrl)
-        : await _resolveArtUri(track.artUrl);
+    final artUri = _artworkFile == null ? _remoteArtUri(track.artUrl) : await _resolveArtUri(track.artUrl);
     if (seq != _trackSeq) return;
     _handler.mediaItem.add(_mediaItem(track, artUri));
   }
 
-  static Uri? _remoteArtUri(String url) =>
-      url.isEmpty ? null : Uri.tryParse(url);
+  static Uri? _remoteArtUri(String url) => url.isEmpty ? null : Uri.tryParse(url);
 
   Future<Uri?> _resolveArtUri(String url) async {
     if (url.isEmpty) return null;
@@ -109,16 +102,9 @@ class AudioServiceMediaControls implements SystemMediaControls {
           if (info.canNext) MediaAction.skipToNext,
         },
         androidCompactActionIndices: [
-          for (
-            var i = 0;
-            i < 1 + (info.canPrevious ? 1 : 0) + (info.canNext ? 1 : 0);
-            i++
-          )
-            i,
+          for (var i = 0; i < 1 + (info.canPrevious ? 1 : 0) + (info.canNext ? 1 : 0); i++) i,
         ],
-        processingState: info.buffering
-            ? AudioProcessingState.buffering
-            : AudioProcessingState.ready,
+        processingState: info.buffering ? AudioProcessingState.buffering : AudioProcessingState.ready,
         playing: info.playing,
         updatePosition: info.position,
         speed: info.playing && !info.buffering ? 1.0 : 0.0,
@@ -133,8 +119,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
 }
 
 class FlutifyAudioHandler extends BaseAudioHandler with SeekHandler {
-  final StreamController<MediaControlEvent> events =
-      StreamController.broadcast();
+  final StreamController<MediaControlEvent> events = StreamController.broadcast();
 
   void _button(MediaButton b) => events.add(MediaButtonEvent(b));
 
@@ -154,6 +139,5 @@ class FlutifyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> skipToPrevious() async => _button(MediaButton.previous);
 
   @override
-  Future<void> seek(Duration position) async =>
-      events.add(MediaSeekEvent(position));
+  Future<void> seek(Duration position) async => events.add(MediaSeekEvent(position));
 }

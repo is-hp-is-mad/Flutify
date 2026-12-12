@@ -33,20 +33,13 @@ class LoginIntroView extends StatelessWidget {
         Text(
           context.l10n.loginTitle,
           textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            letterSpacing: -1.2,
-            height: 1.1,
-          ),
+          style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -1.2, height: 1.1),
         ),
         const SizedBox(height: 12),
         Text(
           context.l10n.loginSubtitle,
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-            height: 1.5,
-          ),
+          style: theme.textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant, height: 1.5),
         ),
         const SizedBox(height: 28),
         const _ReassuranceCard(),
@@ -60,16 +53,12 @@ class LoginIntroView extends StatelessWidget {
             label: Text(context.l10n.accountSignIn),
           ),
         ),
-        AuthErrorBanner(
-          message: failure == null ? null : authFailureText(context.l10n, failure),
-        ),
+        AuthErrorBanner(message: failure == null ? null : authFailureText(context.l10n, failure)),
         const SizedBox(height: 20),
         Text(
           context.l10n.loginTermsNotice,
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant.withAlpha(170),
-          ),
+          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant.withAlpha(170)),
         ),
       ],
     );
@@ -84,26 +73,14 @@ class _ReassuranceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
-      ),
+      decoration: BoxDecoration(color: colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(28)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         child: Column(
           children: [
-            _Point(
-              icon: Icons.verified_user_rounded,
-              text: context.l10n.loginPasswordPrivate,
-            ),
-            _Point(
-              icon: Icons.account_circle_outlined,
-              text: context.l10n.loginOfficialPage,
-            ),
-            _Point(
-              icon: Icons.devices_rounded,
-              text: context.l10n.loginRemoteDevices,
-            ),
+            _Point(icon: Icons.verified_user_rounded, text: context.l10n.loginPasswordPrivate),
+            _Point(icon: Icons.account_circle_outlined, text: context.l10n.loginOfficialPage),
+            _Point(icon: Icons.devices_rounded, text: context.l10n.loginRemoteDevices),
           ],
         ),
       ),
@@ -128,24 +105,12 @@ class _Point extends StatelessWidget {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: colorScheme.onSecondaryContainer,
-            ),
+            decoration: BoxDecoration(color: colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, size: 18, color: colorScheme.onSecondaryContainer),
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: Text(text, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -154,11 +119,10 @@ class _Point extends StatelessWidget {
 }
 
 /// 登录失败原因对应的本地化提示。
-String authFailureText(AppLocalizations l10n, AuthFailure failure) =>
-    switch (failure.kind) {
-      AuthFailureKind.sessionInvalidated => l10n.authErrorSessionInvalidated,
-      AuthFailureKind.sessionExpired => l10n.authErrorSessionExpired,
-      AuthFailureKind.network => l10n.authErrorNetwork,
-      AuthFailureKind.message => failure.detail,
-      AuthFailureKind.failed => l10n.authErrorFailed(failure.detail),
-    };
+String authFailureText(AppLocalizations l10n, AuthFailure failure) => switch (failure.kind) {
+  AuthFailureKind.sessionInvalidated => l10n.authErrorSessionInvalidated,
+  AuthFailureKind.sessionExpired => l10n.authErrorSessionExpired,
+  AuthFailureKind.network => l10n.authErrorNetwork,
+  AuthFailureKind.message => failure.detail,
+  AuthFailureKind.failed => l10n.authErrorFailed(failure.detail),
+};

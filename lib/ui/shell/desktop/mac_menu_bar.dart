@@ -121,10 +121,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
     final locale = Localizations.localeOf(context);
     final actions = MacMenuBar.actions.value;
     final keys = AppShortcuts.of(context);
-    if (_menus == null ||
-        _menuLocale != locale ||
-        _menuKeys != keys ||
-        !identical(_menuActions, actions)) {
+    if (_menus == null || _menuLocale != locale || _menuKeys != keys || !identical(_menuActions, actions)) {
       _menuLocale = locale;
       _menuKeys = keys;
       _menuActions = actions;
@@ -147,41 +144,29 @@ class _MacMenuBarState extends State<MacMenuBar> {
     final shell = _menuActions;
     final playback = shell?.playback;
     final keys = AppShortcuts.of(context);
-    SingleActivator? shortcut(AppShortcut action) =>
-        AppShortcuts.activator(keys, action);
+    SingleActivator? shortcut(AppShortcut action) => AppShortcuts.activator(keys, action);
 
-    List<PlatformMenuItem> provided(List<PlatformProvidedMenuItemType> types) =>
-        [
-          for (final type in types)
-            if (PlatformProvidedMenuItem.hasMenu(type))
-              PlatformProvidedMenuItem(type: type),
-        ];
+    List<PlatformMenuItem> provided(List<PlatformProvidedMenuItemType> types) => [
+      for (final type in types)
+        if (PlatformProvidedMenuItem.hasMenu(type)) PlatformProvidedMenuItem(type: type),
+    ];
 
     return [
       // 程序菜单：系统渲染为加粗的应用名菜单
       PlatformMenu(
         label: 'Flutify',
         menus: [
-          PlatformMenuItemGroup(
-            members: provided([PlatformProvidedMenuItemType.about]),
-          ),
+          PlatformMenuItemGroup(members: provided([PlatformProvidedMenuItemType.about])),
           PlatformMenuItemGroup(
             members: [
               PlatformMenuItem(
                 label: l10n.menuSettings,
-                shortcut: const SingleActivator(
-                  LogicalKeyboardKey.comma,
-                  meta: true,
-                ),
-                onSelected: shell == null
-                    ? null
-                    : () => _showWindowThen(shell.onOpenSettings),
+                shortcut: const SingleActivator(LogicalKeyboardKey.comma, meta: true),
+                onSelected: shell == null ? null : () => _showWindowThen(shell.onOpenSettings),
               ),
             ],
           ),
-          PlatformMenuItemGroup(
-            members: provided([PlatformProvidedMenuItemType.servicesSubmenu]),
-          ),
+          PlatformMenuItemGroup(members: provided([PlatformProvidedMenuItemType.servicesSubmenu])),
           PlatformMenuItemGroup(
             members: provided([
               PlatformProvidedMenuItemType.hide,
@@ -189,9 +174,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
               PlatformProvidedMenuItemType.showAllApplications,
             ]),
           ),
-          PlatformMenuItemGroup(
-            members: provided([PlatformProvidedMenuItemType.quit]),
-          ),
+          PlatformMenuItemGroup(members: provided([PlatformProvidedMenuItemType.quit])),
         ],
       ),
       _EditMenu.build(l10n),
@@ -202,10 +185,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
           PlatformMenuItemGroup(
             members: [
               // Space 不能作为原生菜单快捷键（输入框敲空格会被它吞掉），菜单里只保留点击入口
-              PlatformMenuItem(
-                label: l10n.shortcutPlayPause,
-                onSelected: shell?.onTogglePlayPause,
-              ),
+              PlatformMenuItem(label: l10n.shortcutPlayPause, onSelected: shell?.onTogglePlayPause),
               PlatformMenuItem(
                 label: l10n.shortcutNext,
                 shortcut: shortcut(AppShortcut.next),
@@ -268,16 +248,11 @@ class _MacMenuBarState extends State<MacMenuBar> {
           ),
           PlatformMenuItemGroup(
             members: [
-              PlatformMenuItem(
-                label: l10n.shellHome,
-                onSelected: shell?.onHome,
-              ),
+              PlatformMenuItem(label: l10n.shellHome, onSelected: shell?.onHome),
               PlatformMenuItem(
                 label: l10n.shortcutSearch,
                 shortcut: shortcut(AppShortcut.search),
-                onSelected: shell == null
-                    ? null
-                    : () => _showWindowThen(shell.onSearch),
+                onSelected: shell == null ? null : () => _showWindowThen(shell.onSearch),
               ),
             ],
           ),
@@ -288,20 +263,14 @@ class _MacMenuBarState extends State<MacMenuBar> {
         label: l10n.menuWindow,
         menus: [
           PlatformMenuItemGroup(
-            members: provided([
-              PlatformProvidedMenuItemType.minimizeWindow,
-              PlatformProvidedMenuItemType.zoomWindow,
-            ]),
+            members: provided([PlatformProvidedMenuItemType.minimizeWindow, PlatformProvidedMenuItemType.zoomWindow]),
           ),
           PlatformMenuItemGroup(
             members: [
               // 与红色关闭按钮同一条路：preventClose 拦截后只隐藏窗口（见 _CloseGuard）
               PlatformMenuItem(
                 label: l10n.windowClose,
-                shortcut: const SingleActivator(
-                  LogicalKeyboardKey.keyW,
-                  meta: true,
-                ),
+                shortcut: const SingleActivator(LogicalKeyboardKey.keyW, meta: true),
                 onSelected: () => unawaited(windowManager.close()),
               ),
             ],
@@ -311,28 +280,17 @@ class _MacMenuBarState extends State<MacMenuBar> {
               // 主窗口被红色按钮隐藏后，除了点 Dock 图标，也能从这里叫回来（macOS 惯例 ⌘0）
               PlatformMenuItem(
                 label: 'Flutify',
-                shortcut: const SingleActivator(
-                  LogicalKeyboardKey.digit0,
-                  meta: true,
-                ),
+                shortcut: const SingleActivator(LogicalKeyboardKey.digit0, meta: true),
                 onSelected: () => _showWindowThen(() {}),
               ),
               PlatformMenuItem(
                 label: l10n.shortcutImmersive,
-                shortcut: const SingleActivator(
-                  LogicalKeyboardKey.keyF,
-                  meta: true,
-                  shift: true,
-                ),
-                onSelected: shell == null
-                    ? null
-                    : () => _showWindowThen(shell.onImmersive),
+                shortcut: const SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true),
+                onSelected: shell == null ? null : () => _showWindowThen(shell.onImmersive),
               ),
             ],
           ),
-          PlatformMenuItemGroup(
-            members: provided([PlatformProvidedMenuItemType.toggleFullScreen]),
-          ),
+          PlatformMenuItemGroup(members: provided([PlatformProvidedMenuItemType.toggleFullScreen])),
         ],
       ),
     ];
@@ -359,17 +317,12 @@ abstract final class _EditMenu {
   static const _channel = MethodChannel('flutify/edit_menu');
 
   static PlatformMenu build(AppLocalizations l10n) {
-    PlatformMenuItem item(
-      String label,
-      LogicalKeyboardKey key,
-      String selector,
-      Intent intent, {
-      bool shift = false,
-    }) => PlatformMenuItem(
-      label: label,
-      shortcut: SingleActivator(key, meta: true, shift: shift),
-      onSelected: () => unawaited(_perform(selector, intent)),
-    );
+    PlatformMenuItem item(String label, LogicalKeyboardKey key, String selector, Intent intent, {bool shift = false}) =>
+        PlatformMenuItem(
+          label: label,
+          shortcut: SingleActivator(key, meta: true, shift: shift),
+          onSelected: () => unawaited(_perform(selector, intent)),
+        );
 
     const cause = SelectionChangedCause.keyboard;
     return PlatformMenu(
@@ -377,47 +330,16 @@ abstract final class _EditMenu {
       menus: [
         PlatformMenuItemGroup(
           members: [
-            item(
-              l10n.menuUndo,
-              LogicalKeyboardKey.keyZ,
-              'undo:',
-              const UndoTextIntent(cause),
-            ),
-            item(
-              l10n.menuRedo,
-              LogicalKeyboardKey.keyZ,
-              'redo:',
-              const RedoTextIntent(cause),
-              shift: true,
-            ),
+            item(l10n.menuUndo, LogicalKeyboardKey.keyZ, 'undo:', const UndoTextIntent(cause)),
+            item(l10n.menuRedo, LogicalKeyboardKey.keyZ, 'redo:', const RedoTextIntent(cause), shift: true),
           ],
         ),
         PlatformMenuItemGroup(
           members: [
-            item(
-              l10n.menuCut,
-              LogicalKeyboardKey.keyX,
-              'cut:',
-              const CopySelectionTextIntent.cut(cause),
-            ),
-            item(
-              l10n.menuCopy,
-              LogicalKeyboardKey.keyC,
-              'copy:',
-              CopySelectionTextIntent.copy,
-            ),
-            item(
-              l10n.menuPaste,
-              LogicalKeyboardKey.keyV,
-              'paste:',
-              const PasteTextIntent(cause),
-            ),
-            item(
-              l10n.menuSelectAll,
-              LogicalKeyboardKey.keyA,
-              'selectAll:',
-              const SelectAllTextIntent(cause),
-            ),
+            item(l10n.menuCut, LogicalKeyboardKey.keyX, 'cut:', const CopySelectionTextIntent.cut(cause)),
+            item(l10n.menuCopy, LogicalKeyboardKey.keyC, 'copy:', CopySelectionTextIntent.copy),
+            item(l10n.menuPaste, LogicalKeyboardKey.keyV, 'paste:', const PasteTextIntent(cause)),
+            item(l10n.menuSelectAll, LogicalKeyboardKey.keyA, 'selectAll:', const SelectAllTextIntent(cause)),
           ],
         ),
       ],
@@ -427,8 +349,7 @@ abstract final class _EditMenu {
   static Future<void> _perform(String selector, Intent intent) async {
     bool handledNatively = false;
     try {
-      handledNatively =
-          await _channel.invokeMethod<bool>('perform', selector) ?? false;
+      handledNatively = await _channel.invokeMethod<bool>('perform', selector) ?? false;
     } catch (_) {}
     if (handledNatively) return;
     final focus = FocusManager.instance.primaryFocus?.context;

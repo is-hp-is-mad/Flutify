@@ -53,12 +53,7 @@ class MockAudioEngine implements AudioEngine {
 
   void _emitState() {
     if (_disposed) return;
-    _stateCtrl.add(
-      PlayerState(
-        _isPlaying,
-        _hasSource ? ProcessingState.ready : ProcessingState.idle,
-      ),
-    );
+    _stateCtrl.add(PlayerState(_isPlaying, _hasSource ? ProcessingState.ready : ProcessingState.idle));
   }
 
   void _ensureTicker() {
@@ -98,25 +93,16 @@ class MockAudioEngine implements AudioEngine {
   }
 
   @override
-  Future<void> playFile(
-    String path, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
+  Future<void> playFile(String path, {Duration? initialPosition, bool autoplay = true}) =>
+      _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
 
   @override
-  Future<void> playStream(
-    ProgressiveAudio audio, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
+  Future<void> playStream(ProgressiveAudio audio, {Duration? initialPosition, bool autoplay = true}) =>
+      _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
 
   @override
-  Future<void> playEme(
-    EmeTrackContent content, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
+  Future<void> playEme(EmeTrackContent content, {Duration? initialPosition, bool autoplay = true}) =>
+      _loadMockSource(initialPosition: initialPosition, autoplay: autoplay);
 
   @override
   Future<void> play() async {
@@ -176,30 +162,22 @@ class MockTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   MockTrackAudioSource(this.catalog);
 
   @override
-  Future<LoadedAudio> load(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  }) async {
+  Future<LoadedAudio> load(String trackIdOrUri, {void Function(double progress)? progress}) async {
     progress?.call(1.0);
     final track = catalog.findTrackByIdOrUri(trackIdOrUri);
     final id = track?.id ?? trackIdOrUri.split(':').last;
     return LoadedAudio(
       playbackInfo: const AudioPlaybackInfo(bitrate: 320000, format: 'ogg'),
       file: File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify_mock_$id.ogg'),
-      source: TrackAudioFile(
-        fileId: Uint8List(20),
-        format: AudioFileFormat.oggVorbis320,
-      ),
+      source: TrackAudioFile(fileId: Uint8List(20), format: AudioFileFormat.oggVorbis320),
       durationMs: track?.durationMs ?? 210000,
       trackId: id,
     );
   }
 
   @override
-  Future<LoadedAudio> open(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  }) => load(trackIdOrUri, progress: progress);
+  Future<LoadedAudio> open(String trackIdOrUri, {void Function(double progress)? progress}) =>
+      load(trackIdOrUri, progress: progress);
 
   @override
   Future<void> prefetch(String trackIdOrUri) async {}

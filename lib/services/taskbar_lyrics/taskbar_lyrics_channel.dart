@@ -42,11 +42,7 @@ class TaskbarLyricsStyle {
     'accentOnLight': accentOnLight,
     'opacity': opacity,
     'fontScale': fontScale,
-    'labels': {
-      'open': openLabel,
-      'refetch': refetchLabel,
-      'disable': disableLabel,
-    },
+    'labels': {'open': openLabel, 'refetch': refetchLabel, 'disable': disableLabel},
   };
 
   @override
@@ -110,15 +106,12 @@ abstract interface class TaskbarLyricsPlatform {
 class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
   static const MethodChannel _channel = MethodChannel('flutify/taskbar_lyrics');
 
-  final StreamController<TaskbarLyricsEvent> _events =
-      StreamController.broadcast();
+  final StreamController<TaskbarLyricsEvent> _events = StreamController.broadcast();
 
   MethodChannelTaskbarLyrics() {
     _channel.setMethodCallHandler((call) async {
       if (call.method != 'event') return;
-      final event = TaskbarLyricsEvent.values
-          .where((e) => e.name == call.arguments)
-          .firstOrNull;
+      final event = TaskbarLyricsEvent.values.where((e) => e.name == call.arguments).firstOrNull;
       if (event != null) _events.add(event);
     });
   }
@@ -130,23 +123,18 @@ class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
   Future<void> setEnabled(bool enabled) => _invoke('setEnabled', enabled);
 
   @override
-  Future<void> setStyle(TaskbarLyricsStyle style) =>
-      _invoke('setStyle', style.toMap());
+  Future<void> setStyle(TaskbarLyricsStyle style) => _invoke('setStyle', style.toMap());
 
   @override
-  Future<void> setTrack(({String title, String artist})? track) => _invoke(
-    'setTrack',
-    track == null ? null : {'title': track.title, 'artist': track.artist},
-  );
+  Future<void> setTrack(({String title, String artist})? track) =>
+      _invoke('setTrack', track == null ? null : {'title': track.title, 'artist': track.artist});
 
   @override
   Future<void> setArt(Uint8List? bytes) => _invoke('setArt', bytes);
 
   @override
-  Future<void> setLyrics(List<LyricLine>? lines) => _invoke(
-    'setLyrics',
-    lines == null || lines.isEmpty ? null : encodeTaskbarLyrics(lines),
-  );
+  Future<void> setLyrics(List<LyricLine>? lines) =>
+      _invoke('setLyrics', lines == null || lines.isEmpty ? null : encodeTaskbarLyrics(lines));
 
   @override
   Future<void> setPlayback({
@@ -197,10 +185,7 @@ Map<String, Object> encodeTaskbarLyrics(List<LyricLine> lines) {
     'texts': [for (final l in lines) l.words],
     // 译文（双语歌词），原生端在当前句下方画一行小字；恒为与 texts 等长的数组（可全为空串）
     'texts2': [for (final l in lines) l.translation],
-    if (data.isNotEmpty) ...{
-      'wordIndex': index,
-      'wordData': Int32List.fromList(data),
-    },
+    if (data.isNotEmpty) ...{'wordIndex': index, 'wordData': Int32List.fromList(data)},
   };
 }
 

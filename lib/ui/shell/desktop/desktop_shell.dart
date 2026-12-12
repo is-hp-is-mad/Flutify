@@ -38,9 +38,7 @@ class DesktopShell extends StatelessWidget {
   static final Expando<ThemeData> _toastThemes = Expando('desktopToastTheme');
 
   static ThemeData _withToastWidth(ThemeData base) =>
-      _toastThemes[base] ??= base.copyWith(
-        snackBarTheme: base.snackBarTheme.copyWith(width: toastWidth),
-      );
+      _toastThemes[base] ??= base.copyWith(snackBarTheme: base.snackBarTheme.copyWith(width: toastWidth));
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +65,7 @@ class DesktopShell extends StatelessWidget {
         extendBody: true,
         bottomNavigationBar: const DesktopPlayerBar(),
         body: MediaQuery(
-          data: media.copyWith(
-            padding: media.padding.copyWith(bottom: barReserved),
-          ),
+          data: media.copyWith(padding: media.padding.copyWith(bottom: barReserved)),
           child: Column(
             children: [
               topBar,
@@ -77,12 +73,9 @@ class DesktopShell extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final width = constraints.maxWidth;
-                    final forcedCompact =
-                        width < ShellBreakpoints.sidebarExpandable;
+                    final forcedCompact = width < ShellBreakpoints.sidebarExpandable;
                     final compact = forcedCompact || layout.sidebarCollapsed;
-                    final sidebarWidth = compact
-                        ? ShellBreakpoints.sidebarCollapsed
-                        : layout.sidebarWidth;
+                    final sidebarWidth = compact ? ShellBreakpoints.sidebarCollapsed : layout.sidebarWidth;
                     final rightOpen = layout.rightPanelVisible;
                     final rightDocked = layout.docked;
 
@@ -99,12 +92,8 @@ class DesktopShell extends StatelessWidget {
                             // 避免展开布局被压缩溢出
                             child: LayoutBuilder(
                               builder: (context, box) => LibrarySidebar(
-                                compact:
-                                    compact ||
-                                    box.maxWidth < ShellBreakpoints.sidebarMin,
-                                onToggleCompact: forcedCompact
-                                    ? null
-                                    : layout.toggleSidebar,
+                                compact: compact || box.maxWidth < ShellBreakpoints.sidebarMin,
+                                onToggleCompact: forcedCompact ? null : layout.toggleSidebar,
                               ),
                             ),
                           ),
@@ -112,20 +101,13 @@ class DesktopShell extends StatelessWidget {
                             const SizedBox(width: gutter)
                           else
                             PanelResizeHandle(
-                              onDrag: (dx) => layout.setSidebarWidth(
-                                layout.sidebarWidth + dx,
-                              ),
-                              onDragEnd: () => layout.setSidebarWidth(
-                                layout.sidebarWidth,
-                                persist: true,
-                              ),
+                              onDrag: (dx) => layout.setSidebarWidth(layout.sidebarWidth + dx),
+                              onDragEnd: () => layout.setSidebarWidth(layout.sidebarWidth, persist: true),
                             ),
                           Expanded(
                             child: Stack(
                               children: [
-                                Positioned.fill(
-                                  child: PanelSurface(child: pages),
-                                ),
+                                Positioned.fill(child: PanelSurface(child: pages)),
                                 // 窄窗口：右栏浮于内容之上；点击浮层外或按 Esc 关闭
                                 if (rightOpen && !rightDocked)
                                   Positioned.fill(
@@ -142,9 +124,7 @@ class DesktopShell extends StatelessWidget {
                                     width: ShellBreakpoints.nowPlayingWidth,
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
-                                        borderRadius: PanelSurface.radiusOf(
-                                          context,
-                                        ),
+                                        borderRadius: PanelSurface.radiusOf(context),
                                         boxShadow: [
                                           BoxShadow(
                                             color: Colors.black.withAlpha(90),
@@ -155,14 +135,9 @@ class DesktopShell extends StatelessWidget {
                                       ),
                                       child: CallbackShortcuts(
                                         bindings: {
-                                          const SingleActivator(
-                                            LogicalKeyboardKey.escape,
-                                          ): layout.closeRightPanel,
+                                          const SingleActivator(LogicalKeyboardKey.escape): layout.closeRightPanel,
                                         },
-                                        child: const Focus(
-                                          autofocus: true,
-                                          child: NowPlayingPanel(),
-                                        ),
+                                        child: const Focus(autofocus: true, child: NowPlayingPanel()),
                                       ),
                                     ),
                                   ),
@@ -171,10 +146,7 @@ class DesktopShell extends StatelessWidget {
                           ),
                           if (rightOpen && rightDocked) ...[
                             const SizedBox(width: gutter),
-                            const SizedBox(
-                              width: ShellBreakpoints.nowPlayingWidth,
-                              child: NowPlayingPanel(),
-                            ),
+                            const SizedBox(width: ShellBreakpoints.nowPlayingWidth, child: NowPlayingPanel()),
                           ],
                         ],
                       ),

@@ -14,8 +14,7 @@ class RetryAfterCooldown {
 
   bool observe(http.Response response) {
     final header = response.headers['retry-after'];
-    if (response.statusCode != 429 &&
-        !(response.statusCode == 503 && header != null)) {
+    if (response.statusCode != 429 && !(response.statusCode == 503 && header != null)) {
       return false;
     }
     final now = _now();

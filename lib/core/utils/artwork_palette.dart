@@ -60,11 +60,7 @@ class ArtworkPalette {
   static Future<Color?> _extract(String url, int generation) async {
     try {
       final scheme = await ColorScheme.fromImageProvider(
-        provider: ResizeImage(
-          CachedNetworkImageProvider(url),
-          width: 112,
-          height: 112,
-        ),
+        provider: ResizeImage(CachedNetworkImageProvider(url), width: 112, height: 112),
         brightness: Brightness.dark,
       );
       final color = scheme.primaryContainer;
@@ -80,8 +76,7 @@ class ArtworkPalette {
   /// Apple Music 使用服务端 artwork `bgColor`，同一封面不会因为主题明暗而换原色。
   /// Spotify 没有该字段，因此本地用 Celebi 聚类和 HCT 评分找出有代表性的颜色，
   /// 再交给 `AlbumArtworkScheme` 分别生成深浅背景，而不是预先选暗色或亮色。
-  static Color? cachedDominant(String url) =>
-      debugDominantOverrides[url] ?? _dominantCache[url];
+  static Color? cachedDominant(String url) => debugDominantOverrides[url] ?? _dominantCache[url];
 
   static Future<Color?> resolveDominant(String url) {
     final override = debugDominantOverrides[url];
@@ -91,18 +86,15 @@ class ArtworkPalette {
     if (hit != null) return Future.value(hit);
 
     final generation = _generation;
-    return _dominantPending[url] ??= _extractDominant(url, generation)
-        .whenComplete(() {
-          if (generation == _generation) _dominantPending.remove(url);
-        });
+    return _dominantPending[url] ??= _extractDominant(url, generation).whenComplete(() {
+      if (generation == _generation) _dominantPending.remove(url);
+    });
   }
 
   static Future<Color?> _extractDominant(String url, int generation) async {
     ui.Image? image;
     try {
-      image = await _loadImage(
-        ResizeImage(CachedNetworkImageProvider(url), width: 112, height: 112),
-      );
+      image = await _loadImage(ResizeImage(CachedNetworkImageProvider(url), width: 112, height: 112));
       final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       final color = bytes == null ? null : await dominantColor(bytes);
       if (color != null && generation == _generation) {
@@ -118,9 +110,7 @@ class ArtworkPalette {
 
   static Future<ui.Image> _loadImage(ImageProvider provider) {
     final completer = Completer<ui.Image>();
-    final stream = provider.resolve(
-      const ImageConfiguration(size: Size(112, 112)),
-    );
+    final stream = provider.resolve(const ImageConfiguration(size: Size(112, 112)));
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {
@@ -150,10 +140,7 @@ class ArtworkPalette {
   /// 默认的 Google Blue。透明像素不参与聚类。
   @visibleForTesting
   static Future<Color?> dominantColor(ByteData data) async {
-    final rgba = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
+    final rgba = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     final pixels = <int>[];
     for (var i = 0; i + 3 < rgba.length; i += 4) {
       if (rgba[i + 3] < 128) continue;
@@ -164,14 +151,8 @@ class ArtworkPalette {
     final quantized = await QuantizerCelebi().quantize(pixels, 128);
     final colors = quantized.colorToCount;
     if (colors.isEmpty) return null;
-    final fallback = colors.entries
-        .reduce((best, entry) => entry.value > best.value ? entry : best)
-        .key;
-    final argb = Score.score(
-      colors,
-      desired: 1,
-      fallbackColorARGB: fallback,
-    ).first;
+    final fallback = colors.entries.reduce((best, entry) => entry.value > best.value ? entry : best).key;
+    final argb = Score.score(colors, desired: 1, fallbackColorARGB: fallback).first;
     return Color(argb);
   }
 
@@ -181,9 +162,7 @@ class ArtworkPalette {
   /// `ArtistArtworkScheme.from`（`la.C5366a` 的 `lum * 0.6`）统一完成；
   /// 同时提高照片下边缘与左右边缘的背景权重，使头图底部能无缝融进整页背景色。
   static Color? cachedArtistColor(String url) =>
-      debugArtistOverrides[url] ??
-      debugDominantOverrides[url] ??
-      _artistCache[url];
+      debugArtistOverrides[url] ?? debugDominantOverrides[url] ?? _artistCache[url];
 
   static Future<Color?> resolveArtistColor(String url) {
     final override = debugArtistOverrides[url] ?? debugDominantOverrides[url];
@@ -193,22 +172,17 @@ class ArtworkPalette {
     if (hit != null) return Future.value(hit);
 
     final generation = _generation;
-    return _artistPending[url] ??= _extractArtistColor(url, generation)
-        .whenComplete(() {
-          if (generation == _generation) _artistPending.remove(url);
-        });
+    return _artistPending[url] ??= _extractArtistColor(url, generation).whenComplete(() {
+      if (generation == _generation) _artistPending.remove(url);
+    });
   }
 
   static Future<Color?> _extractArtistColor(String url, int generation) async {
     ui.Image? image;
     try {
-      image = await _loadImage(
-        ResizeImage(CachedNetworkImageProvider(url), width: 112, height: 112),
-      );
+      image = await _loadImage(ResizeImage(CachedNetworkImageProvider(url), width: 112, height: 112));
       final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final color = bytes == null
-          ? null
-          : artistPhotoColor(bytes, width: image.width, height: image.height);
+      final color = bytes == null ? null : artistPhotoColor(bytes, width: image.width, height: image.height);
       if (color != null && generation == _generation) {
         _artistCache[url] = color;
       }
@@ -222,21 +196,12 @@ class ArtworkPalette {
 
   /// 对艺人照片按边缘 / 底部背景加权做 5-bit 分桶，选出主导背景簇后计算簇内加权平均色。
   @visibleForTesting
-  static Color? artistPhotoColor(
-    ByteData data, {
-    int width = 112,
-    int height = 112,
-  }) {
-    final pixels = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
+  static Color? artistPhotoColor(ByteData data, {int width = 112, int height = 112}) {
+    final pixels = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     final totalPixels = pixels.length ~/ 4;
     if (totalPixels == 0) return null;
     final effectiveWidth = width > 0 ? width : 112;
-    final effectiveHeight = height > 0
-        ? height
-        : (totalPixels / effectiveWidth).ceil().clamp(1, 4096);
+    final effectiveHeight = height > 0 ? height : (totalPixels / effectiveWidth).ceil().clamp(1, 4096);
 
     final weights = <int, double>{};
     final sumR = <int, double>{};
@@ -316,12 +281,7 @@ class ArtworkColorBuilder extends StatefulWidget {
   final Color fallback;
   final Widget Function(BuildContext context, Color color) builder;
 
-  const ArtworkColorBuilder({
-    super.key,
-    required this.imageUrl,
-    required this.fallback,
-    required this.builder,
-  });
+  const ArtworkColorBuilder({super.key, required this.imageUrl, required this.fallback, required this.builder});
 
   @override
   State<ArtworkColorBuilder> createState() => _ArtworkColorBuilderState();
@@ -353,6 +313,5 @@ class _ArtworkColorBuilderState extends State<ArtworkColorBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, _color ?? widget.fallback);
+  Widget build(BuildContext context) => widget.builder(context, _color ?? widget.fallback);
 }

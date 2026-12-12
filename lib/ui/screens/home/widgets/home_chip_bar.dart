@@ -50,12 +50,7 @@ class HomeChipBar extends StatelessWidget {
 
   /// 标签行高度：胶囊与头像取大者，再加上下留白。
   static double extentOf(BuildContext context, {bool hasSubChips = false}) {
-    final pill =
-        TextMetrics.lineHeight(
-          context,
-          Theme.of(context).textTheme.labelMedium,
-        ) +
-        10;
+    final pill = TextMetrics.lineHeight(context, Theme.of(context).textTheme.labelMedium) + 10;
     final base = math.max(pill, _leadingSize) + _verticalPadding * 2;
     return hasSubChips ? base + 48 : base;
   }
@@ -79,13 +74,8 @@ class HomeChipBar extends StatelessWidget {
 
     final Widget content;
     if (hyper) {
-      final items = [
-        l10n.filterAll,
-        for (final chip in chips) l10n.homeChipLabel(chip.label, chip.id),
-      ];
-      final primaryIndex = parent == null
-          ? 0
-          : (chips.contains(parent) ? chips.indexOf(parent) + 1 : 0);
+      final items = [l10n.filterAll, for (final chip in chips) l10n.homeChipLabel(chip.label, chip.id)];
+      final primaryIndex = parent == null ? 0 : (chips.contains(parent) ? chips.indexOf(parent) + 1 : 0);
 
       content = Padding(
         padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
@@ -95,20 +85,11 @@ class HomeChipBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (leading != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: leading!,
-                  ),
+                if (leading != null) Padding(padding: const EdgeInsets.only(left: 16), child: leading!),
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.fromLTRB(
-                      leading == null ? 16 : 10,
-                      0,
-                      16,
-                      0,
-                    ),
+                    padding: EdgeInsets.fromLTRB(leading == null ? 16 : 10, 0, 16, 0),
                     child: HyTextTabs(
                       items: items,
                       index: primaryIndex,
@@ -127,11 +108,7 @@ class HomeChipBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: trailing!,
-                  ),
+                if (trailing != null) Padding(padding: const EdgeInsets.only(right: 8), child: trailing!),
               ],
             ),
             if (parent != null && parent.subChips.isNotEmpty)
@@ -139,12 +116,7 @@ class HomeChipBar extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 10),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.fromLTRB(
-                    leading == null ? 16 : 10,
-                    0,
-                    16,
-                    0,
-                  ),
+                  padding: EdgeInsets.fromLTRB(leading == null ? 16 : 10, 0, 16, 0),
                   child: Row(
                     children: [
                       for (final sub in parent.subChips)
@@ -172,11 +144,7 @@ class HomeChipBar extends StatelessWidget {
     } else {
       final pills = <Widget>[
         if (parent == null) ...[
-          FilterPill(
-            label: l10n.filterAll,
-            isSelected: true,
-            onTap: () => onSelected(''),
-          ),
+          FilterPill(label: l10n.filterAll, isSelected: true, onTap: () => onSelected('')),
           for (final chip in chips)
             FilterPill(
               label: l10n.homeChipLabel(chip.label, chip.id),
@@ -203,20 +171,11 @@ class HomeChipBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
         child: Row(
           children: [
-            if (leading != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: leading!,
-              ),
+            if (leading != null) Padding(padding: const EdgeInsets.only(left: 16), child: leading!),
             Expanded(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.fromLTRB(
-                  leading == null ? 16 : 10,
-                  0,
-                  16,
-                  0,
-                ),
+                padding: EdgeInsets.fromLTRB(leading == null ? 16 : 10, 0, 16, 0),
                 child: Row(
                   children: [
                     for (final pill in pills)
@@ -228,11 +187,7 @@ class HomeChipBar extends StatelessWidget {
                 ),
               ),
             ),
-            if (trailing != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: trailing!,
-              ),
+            if (trailing != null) Padding(padding: const EdgeInsets.only(right: 8), child: trailing!),
           ],
         ),
       );
@@ -242,7 +197,12 @@ class HomeChipBar extends StatelessWidget {
       return SliverToBoxAdapter(
         child: background == null
             ? content
-            : Stack(children: [Positioned.fill(child: background!), content]),
+            : Stack(
+                children: [
+                  Positioned.fill(child: background!),
+                  content,
+                ],
+              ),
       );
     }
 
@@ -263,11 +223,7 @@ class _ChipBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget background;
   final Widget child;
 
-  _ChipBarDelegate({
-    required this.extent,
-    required this.background,
-    required this.child,
-  });
+  _ChipBarDelegate({required this.extent, required this.background, required this.child});
 
   @override
   double get minExtent => extent;
@@ -276,11 +232,7 @@ class _ChipBarDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => extent;
 
   @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) =>
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
       // 必须撑满 extent：吸顶 sliver 以子组件高度作为绘制高度
       SizedBox.expand(
         child: Stack(fit: StackFit.expand, children: [background, child]),
@@ -288,9 +240,7 @@ class _ChipBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_ChipBarDelegate old) =>
-      old.extent != extent ||
-      old.background != background ||
-      old.child != child;
+      old.extent != extent || old.background != background || old.child != child;
 }
 
 /// 「×」清除筛选（与胶囊同高的圆形按钮）。
@@ -319,31 +269,21 @@ class _ClearPill extends StatelessWidget {
             decoration: BoxDecoration(
               color: hyper
                   ? (isDark
-                      ? (hovered ? const Color(0x24ffffff) : const Color(0x14ffffff))
-                      : (hovered ? const Color(0x14000000) : const Color(0x0a000000)))
-                  : (hovered
-                      ? colorScheme.surfaceContainerHighest
-                      : colorScheme.surfaceContainerHigh),
+                        ? (hovered ? const Color(0x24ffffff) : const Color(0x14ffffff))
+                        : (hovered ? const Color(0x14000000) : const Color(0x0a000000)))
+                  : (hovered ? colorScheme.surfaceContainerHighest : colorScheme.surfaceContainerHigh),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.close_rounded,
               size: 18,
-              color: hyper
-                  ? colorScheme.onSurface.withValues(alpha: 0.85)
-                  : colorScheme.onSurface,
+              color: hyper ? colorScheme.onSurface.withValues(alpha: 0.85) : colorScheme.onSurface,
             ),
           );
           if (hyper) {
-            return Pressable(
-              onTap: onTap,
-              child: button,
-            );
+            return Pressable(onTap: onTap, child: button);
           }
-          return GestureDetector(
-            onTap: onTap,
-            child: button,
-          );
+          return GestureDetector(onTap: onTap, child: button);
         },
       ),
     );

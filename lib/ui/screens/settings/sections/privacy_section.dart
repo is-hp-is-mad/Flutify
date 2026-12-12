@@ -14,25 +14,15 @@ class PrivacySection extends StatelessWidget {
   const PrivacySection({super.key});
 
   void _done(BuildContext context) {
-    AppToast.show(
-      context,
-      context.l10n.settingsCleared,
-      icon: Icons.delete_sweep_rounded,
-      tone: ToastTone.success,
-    );
+    AppToast.show(context, context.l10n.settingsCleared, icon: Icons.delete_sweep_rounded, tone: ToastTone.success);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final spotify = context.read<SpotifyProvider>();
-    final (
-      searchCount,
-      lyricsCount,
-      hasPins,
-    ) = context.select<SpotifyProvider, (int, int, bool)>(
-      (p) =>
-          (p.recentSearches.length, p.cachedLyricsCount, p.hasLyricsSourcePins),
+    final (searchCount, lyricsCount, hasPins) = context.select<SpotifyProvider, (int, int, bool)>(
+      (p) => (p.recentSearches.length, p.cachedLyricsCount, p.hasLyricsSourcePins),
     );
 
     return SettingsSection(
@@ -40,9 +30,7 @@ class PrivacySection extends StatelessWidget {
       children: [
         _ActionTile(
           title: l10n.settingsClearSearchHistory,
-          subtitle: searchCount == 0
-              ? l10n.settingsSearchHistoryEmpty
-              : l10n.settingsSearchHistoryCount(searchCount),
+          subtitle: searchCount == 0 ? l10n.settingsSearchHistoryEmpty : l10n.settingsSearchHistoryCount(searchCount),
           icon: Icons.manage_search_rounded,
           onTap: searchCount == 0
               ? null
@@ -67,11 +55,7 @@ class PrivacySection extends StatelessWidget {
                     if (result.failed > 0) {
                       AppToast.show(
                         context,
-                        l10n.settingsCacheCleared(
-                          ByteSize.format(result.bytes),
-                          result.deferred,
-                          result.failed,
-                        ),
+                        l10n.settingsCacheCleared(ByteSize.format(result.bytes), result.deferred, result.failed),
                         tone: ToastTone.error,
                       );
                     } else {
@@ -79,11 +63,7 @@ class PrivacySection extends StatelessWidget {
                     }
                   } catch (_) {
                     if (context.mounted)
-                      AppToast.show(
-                        context,
-                        l10n.settingsCacheLocationInvalid,
-                        tone: ToastTone.error,
-                      );
+                      AppToast.show(context, l10n.settingsCacheLocationInvalid, tone: ToastTone.error);
                   }
                 },
         ),
@@ -99,12 +79,7 @@ class _ActionTile extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
 
-  const _ActionTile({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    this.onTap,
-  });
+  const _ActionTile({required this.title, required this.subtitle, required this.icon, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -113,10 +88,7 @@ class _ActionTile extends StatelessWidget {
       child: SettingsTile(
         title: title,
         subtitle: subtitle,
-        trailing: Icon(
-          icon,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        trailing: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
         onTap: onTap,
       ),
     );

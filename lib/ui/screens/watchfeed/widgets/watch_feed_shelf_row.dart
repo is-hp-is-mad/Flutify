@@ -55,10 +55,7 @@ class _WatchFeedShelfRowState extends State<WatchFeedShelfRow> {
   }
 
   void _updateLead() {
-    final lead = (_scroll.offset / (widget.cardWidth + _kGap)).round().clamp(
-      0,
-      widget.shelf.entries.length - 1,
-    );
+    final lead = (_scroll.offset / (widget.cardWidth + _kGap)).round().clamp(0, widget.shelf.entries.length - 1);
     if (lead != _lead) setState(() => _lead = lead);
   }
 
@@ -75,12 +72,8 @@ class _WatchFeedShelfRowState extends State<WatchFeedShelfRow> {
         Padding(
           padding: widget.padding.copyWith(top: 8, bottom: 8),
           child: Text(
-            widget.shelf.title.isNotEmpty
-                ? widget.shelf.title
-                : widget.fallbackTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            widget.shelf.title.isNotEmpty ? widget.shelf.title : widget.fallbackTitle,
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         SizedBox(
@@ -127,9 +120,7 @@ class WatchFeedEntryCard extends StatelessWidget {
     const subdued = TextStyle(color: Colors.white70);
     return Semantics(
       button: true,
-      label: entry.accessibilityText.isNotEmpty
-          ? entry.accessibilityText
-          : entry.title,
+      label: entry.accessibilityText.isNotEmpty ? entry.accessibilityText : entry.title,
       excludeSemantics: true,
       child: Material(
         color: const Color(0xFF282828),
@@ -137,32 +128,20 @@ class WatchFeedEntryCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('watch-feed-entry-${entry.feedUri}'),
-          onTap: () => AppRoutes.openWatchFeed(
-            context,
-            entry.feedUri,
-            title: entry.title,
-          ),
+          onTap: () => AppRoutes.openWatchFeed(context, entry.feedUri, title: entry.title),
           child: SizedBox(
             width: width,
             height: height,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                LoopingVideo(
-                  videoUrl: entry.videoUrl,
-                  posterUrl: entry.imageUrl,
-                  active: playing,
-                ),
+                LoopingVideo(videoUrl: entry.videoUrl, posterUrl: entry.imageUrl, active: playing),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x00000000),
-                        Color(0x00000000),
-                        Color(0x66000000),
-                      ],
+                      colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000)],
                       stops: [0, 0.4, 1],
                     ),
                   ),
@@ -189,9 +168,7 @@ class WatchFeedEntryCard extends StatelessWidget {
                         style: textTheme.bodyMedium?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
-                          shadows: const [
-                            Shadow(color: Colors.black45, blurRadius: 6),
-                          ],
+                          shadows: const [Shadow(color: Colors.black45, blurRadius: 6)],
                         ),
                       ),
                       if (entry.subtitle.isNotEmpty)

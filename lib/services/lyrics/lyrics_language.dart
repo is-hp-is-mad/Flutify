@@ -38,11 +38,8 @@ class LyricsLanguage {
 
   static bool excluded(String source, String exclusion) {
     final code = normalize(exclusion);
-    return source == code ||
-        (code == 'zh' && source.startsWith('zh')) ||
-        (source == 'zh' && code.startsWith('zh'));
+    return source == code || (code == 'zh' && source.startsWith('zh')) || (source == 'zh' && code.startsWith('zh'));
   }
 
-  static bool matches(String code, String target) =>
-      code == target || (code == 'zh' && target.startsWith('zh'));
+  static bool matches(String code, String target) => code == target || (code == 'zh' && target.startsWith('zh'));
 }

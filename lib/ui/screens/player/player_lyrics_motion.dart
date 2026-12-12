@@ -25,8 +25,7 @@ abstract final class PlayerLyricsMotion {
   /// chip readable as it rides the card, then settles it away.
   static const chipFoldCurve = Cubic(0.0, 0.6, 0.2, 1.0);
 
-  static double chipFold(double chrome) =>
-      chipFoldCurve.transform(chrome.clamp(0.0, 1.0));
+  static double chipFold(double chrome) => chipFoldCurve.transform(chrome.clamp(0.0, 1.0));
   static const idleDelay = Duration(milliseconds: 3500);
 }
 
@@ -86,15 +85,10 @@ class PlayerLyricsController extends ChangeNotifier {
       frame.isAnimating ||
       translationReveal.isAnimating ||
       chrome.isAnimating;
-  double get lyricsProgress =>
-      (transition.value - queueTransition.value).clamp(0.0, 1.0);
+  double get lyricsProgress => (transition.value - queueTransition.value).clamp(0.0, 1.0);
 
-  void configure({
-    required bool reduceMotion,
-    required bool accessibleNavigation,
-  }) {
-    if (_reduceMotion == reduceMotion &&
-        _accessibleNavigation == accessibleNavigation) {
+  void configure({required bool reduceMotion, required bool accessibleNavigation}) {
+    if (_reduceMotion == reduceMotion && _accessibleNavigation == accessibleNavigation) {
       return;
     }
     _reduceMotion = reduceMotion;
@@ -123,22 +117,13 @@ class PlayerLyricsController extends ChangeNotifier {
     // A footer onTap changes views after pointer-down. Retain
     // that gesture's origin even with reduced motion, where chrome snaps to 1.
     // Another held finger cannot reopen the queue card either.
-    final keepFolded =
-        queue &&
-        !_accessibleNavigation &&
-        !_interactionSuspended &&
-        (_idle || _gestureStartedFolded);
+    final keepFolded = queue && !_accessibleNavigation && !_interactionSuspended && (_idle || _gestureStartedFolded);
     _gestureStartedFolded = false;
     _lyrics = lyrics;
     _queue = queue;
     // An already-folded lyrics card stays folded when entering the queue.
     // Otherwise finish the shared-element flight before retracting the card.
-    _foldQueueAfterEntry =
-        queue &&
-        !keepFolded &&
-        _active &&
-        !_accessibleNavigation &&
-        !_interactionSuspended;
+    _foldQueueAfterEntry = queue && !keepFolded && _active && !_accessibleNavigation && !_interactionSuspended;
     _timer?.cancel();
     if (keepFolded) {
       _fold();
@@ -150,40 +135,26 @@ class PlayerLyricsController extends ChangeNotifier {
         : queueFlight
         ? PlayerQueueMotion.duration
         : PlayerLyricsMotion.duration;
-    final curve = queueFlight
-        ? PlayerQueueMotion.curve
-        : PlayerLyricsMotion.curve;
+    final curve = queueFlight ? PlayerQueueMotion.curve : PlayerLyricsMotion.curve;
     // Easing the controller itself starts every reversal at its current value.
     // Switching between forward/reverse CurvedAnimations can otherwise jump.
-    transition
-        .animateTo(lyrics || queue ? 1 : 0, duration: duration, curve: curve)
-        .whenCompleteOrCancel(() {
-          if (!_disposed) _scheduleIdle();
-        });
+    transition.animateTo(lyrics || queue ? 1 : 0, duration: duration, curve: curve).whenCompleteOrCancel(() {
+      if (!_disposed) _scheduleIdle();
+    });
     // Retarget from both current values, even on a three-way interruption.
     // Equal timing keeps queue <= shared progress; the remainder is lyrics.
-    queueTransition
-        .animateTo(queue ? 1 : 0, duration: duration, curve: curve)
-        .whenCompleteOrCancel(() {
-          if (!_disposed) _scheduleIdle();
-        });
+    queueTransition.animateTo(queue ? 1 : 0, duration: duration, curve: curve).whenCompleteOrCancel(() {
+      if (!_disposed) _scheduleIdle();
+    });
     // Material uses its own curve but the same duration, so a reversal
     // continues from the current value and still lands with the geometry.
     frame
-        .animateTo(
-          lyrics || queue ? 1 : 0,
-          duration: duration,
-          curve: PlayerLyricsMotion.frameCurve,
-        )
+        .animateTo(lyrics || queue ? 1 : 0, duration: duration, curve: PlayerLyricsMotion.frameCurve)
         .whenCompleteOrCancel(() {
           if (!_disposed) _scheduleIdle();
         });
     translationReveal
-        .animateTo(
-          lyrics ? 1 : 0,
-          duration: duration,
-          curve: PlayerLyricsMotion.frameCurve,
-        )
+        .animateTo(lyrics ? 1 : 0, duration: duration, curve: PlayerLyricsMotion.frameCurve)
         .whenCompleteOrCancel(() {
           if (!_disposed) _scheduleIdle();
         });
@@ -195,9 +166,7 @@ class PlayerLyricsController extends ChangeNotifier {
     _idle = false;
     chrome.animateTo(
       1,
-      duration: _reduceMotion
-          ? Duration.zero
-          : PlayerLyricsMotion.chromeDuration,
+      duration: _reduceMotion ? Duration.zero : PlayerLyricsMotion.chromeDuration,
       curve: PlayerLyricsMotion.curve,
     );
     notifyListeners();
@@ -224,13 +193,10 @@ class PlayerLyricsController extends ChangeNotifier {
   void pointerMove(int pointer, Offset delta) {
     final previous = _pointers[pointer];
     if (previous == null) return;
-    final reversing =
-        (previous.dy < 0 && delta.dy > 0) || (previous.dy > 0 && delta.dy < 0);
+    final reversing = (previous.dy < 0 && delta.dy > 0) || (previous.dy > 0 && delta.dy < 0);
     final movement = reversing ? delta : previous + delta;
     _pointers[pointer] = movement;
-    if (_lyrics &&
-        movement.dy.abs() > kTouchSlop &&
-        movement.dy.abs() > movement.dx.abs()) {
+    if (_lyrics && movement.dy.abs() > kTouchSlop && movement.dy.abs() > movement.dx.abs()) {
       if (movement.dy < 0) {
         if (_active && !_accessibleNavigation && !_interactionSuspended) {
           _fold();

@@ -121,10 +121,7 @@ class _EntryCover extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: kLikedSongsGradient,
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), gradient: kLikedSongsGradient),
         child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
       );
     }

@@ -70,14 +70,12 @@ class WidgetBridge {
   }
 
   /// 「来自 xx」与接下来的几首；内容没变时调用方不必重复推送。
-  Future<void> updateQueue(String contextName, List<MediaTrackInfo> next) =>
-      _invoke('queue', {
-        'context': contextName,
-        'items': [
-          for (final t in next)
-            {'id': t.id, 'title': t.title, 'artist': t.artist},
-        ],
-      });
+  Future<void> updateQueue(String contextName, List<MediaTrackInfo> next) => _invoke('queue', {
+    'context': contextName,
+    'items': [
+      for (final t in next) {'id': t.id, 'title': t.title, 'artist': t.artist},
+    ],
+  });
 
   Future<void> clear() {
     ++_generation;
@@ -128,11 +126,7 @@ class WidgetBridge {
     return _cover = future;
   }
 
-  Future<void> _send(
-    MediaTrackInfo track,
-    MediaPlaybackInfo playback,
-    String? coverPath,
-  ) => _invoke('update', {
+  Future<void> _send(MediaTrackInfo track, MediaPlaybackInfo playback, String? coverPath) => _invoke('update', {
     'id': track.id,
     'title': track.title,
     'artist': track.artist,

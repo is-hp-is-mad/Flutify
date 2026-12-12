@@ -8,10 +8,7 @@ import 'package:flutter/services.dart';
 /// Flutter 引擎不处理 swipe 事件（原生端见 macos/Runner/MainFlutterWindow.swift 的
 /// MouseNavigationChannel）；原生端监听后经本通道推送 `back` / `forward`，
 /// 由调用方注入的回调驱动导航历史。
-void installMacOSMouseNavigation({
-  VoidCallback? onBack,
-  VoidCallback? onForward,
-}) {
+void installMacOSMouseNavigation({VoidCallback? onBack, VoidCallback? onForward}) {
   if (!Platform.isMacOS) return;
   const channel = MethodChannel('flutify/mouse_navigation');
   channel.setMethodCallHandler((call) async {

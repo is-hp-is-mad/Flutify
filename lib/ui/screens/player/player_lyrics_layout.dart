@@ -5,17 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'player_lyrics_motion.dart';
 
-enum PlayerSceneSlot {
-  top,
-  title,
-  controls,
-  footer,
-  artwork,
-  lyrics,
-  toolbar,
-  surface,
-  queue,
-}
+enum PlayerSceneSlot { top, title, controls, footer, artwork, lyrics, toolbar, surface, queue }
 
 /// Layout and clipping share the same measurements, including scaled text.
 class PlayerLyricsGeometry {
@@ -24,12 +14,7 @@ class PlayerLyricsGeometry {
   bool _retracting = false;
 
   Rect bodyClip(PlayerSceneSlot slot, Size size) => _retracting
-      ? Rect.fromLTWH(
-          0,
-          0,
-          size.width,
-          (_footerTop - (_positions[slot]?.dy ?? 0)).clamp(0, size.height),
-        )
+      ? Rect.fromLTWH(0, 0, size.width, (_footerTop - (_positions[slot]?.dy ?? 0)).clamp(0, size.height))
       : Offset.zero & size;
 }
 
@@ -91,11 +76,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     // Expanded controls: wider card with the cover enlarged at its top.
     final e = mirrored ? (expand * progress).clamp(0.0, 1.0) : 0.0;
     final cardWidth = landscape
-        ? lerpDouble(
-            math.min(360.0, width * 0.46),
-            math.min(400.0, width * 0.42),
-            e,
-          )!
+        ? lerpDouble(math.min(360.0, width * 0.46), math.min(400.0, width * 0.42), e)!
         : math.max(0.0, width - margin * 2);
     final cardLeft = mirrored ? margin : width - margin - cardWidth;
     // 内容区（歌词 / 封面 / 队列）在卡片的另一侧
@@ -116,22 +97,15 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     const loose = BoxConstraints();
     final top = layoutChild(PlayerSceneSlot.top, loose.tighten(width: width));
     _position(PlayerSceneSlot.top, Offset.zero);
-    final footer = layoutChild(
-      PlayerSceneSlot.footer,
-      loose.tighten(width: controlsWidth),
-    );
-    final controls = layoutChild(
-      PlayerSceneSlot.controls,
-      loose.tighten(width: controlsWidth),
-    );
+    final footer = layoutChild(PlayerSceneSlot.footer, loose.tighten(width: controlsWidth));
+    final controls = layoutChild(PlayerSceneSlot.controls, loose.tighten(width: controlsWidth));
     final coverSize = width < 360 ? 56.0 : 64.0;
     // Recover both endpoint heights from the current, interpolated children.
     // Using their live height as BOTH endpoints makes the cover/text destination
     // drift while the scrubber compacts, creating a visible bend or reversal.
     final detailFooterHeight = footer.height + progress * footerHeightReduction;
     final cardFooterHeight = detailFooterHeight - footerHeightReduction;
-    final detailControlsHeight =
-        controls.height + progress * controlsHeightReduction;
+    final detailControlsHeight = controls.height + progress * controlsHeightReduction;
     final cardControlsHeight = detailControlsHeight - controlsHeightReduction;
     final detailFooterY = size.height - detailFooterHeight;
     final cardFooterBaseY = size.height - 8 - cardFooterHeight;
@@ -148,9 +122,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       loose.tighten(
         width: math.max(
           0,
-          (mirrored ? cardLeft + cardWidth + margin : width) -
-              titleLeft -
-              lerpDouble(12, 24, progress)!,
+          (mirrored ? cardLeft + cardWidth + margin : width) - titleLeft - lerpDouble(12, 24, progress)!,
         ),
       ),
     );
@@ -173,14 +145,9 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
         cardFooterHeight +
         8;
     final maxCardHeight = size.height - 2 * (top.height + 8);
-    final bigCover = math.max(
-      coverSize,
-      math.min(cardWidth * 0.72, maxCardHeight - fixedFull),
-    );
+    final bigCover = math.max(coverSize, math.min(cardWidth * 0.72, maxCardHeight - fixedFull));
     final baseLift = mirrored ? math.min(size.height * 0.16, 150.0) : 0.0;
-    final centeredLift = mirrored
-        ? math.max(0.0, (size.height - (fixedFull + bigCover)) / 2 - 8)
-        : 0.0;
+    final centeredLift = mirrored ? math.max(0.0, (size.height - (fixedFull + bigCover)) / 2 - 8) : 0.0;
     final lift = lerpDouble(baseLift, centeredLift, e)! * chrome;
     final cardFooterY = cardFooterBaseY - lift;
     final detailControlsY = detailFooterY - detailControlsHeight;
@@ -200,62 +167,31 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     final hiddenOffset = (cardFooterBaseY - surfaceY) * progress * (1 - chrome);
     geometry._retracting = hiddenOffset > 0;
     final surface = Rect.lerp(
-      Rect.fromLTRB(
-        detailLeft,
-        detailTitleY - 8,
-        detailLeft + detailWidth,
-        size.height,
-      ),
-      Rect.fromLTRB(
-        cardLeft,
-        surfaceY,
-        cardLeft + cardWidth,
-        size.height - 8 - lift,
-      ),
+      Rect.fromLTRB(detailLeft, detailTitleY - 8, detailLeft + detailWidth, size.height),
+      Rect.fromLTRB(cardLeft, surfaceY, cardLeft + cardWidth, size.height - 8 - lift),
       progress,
     )!;
-    final visibleSurface = Rect.fromLTRB(
-      surface.left,
-      surface.top + hiddenOffset,
-      surface.right,
-      surface.bottom,
-    );
-    layoutChild(
-      PlayerSceneSlot.surface,
-      BoxConstraints.tight(visibleSurface.size),
-    );
+    final visibleSurface = Rect.fromLTRB(surface.left, surface.top + hiddenOffset, surface.right, surface.bottom);
+    layoutChild(PlayerSceneSlot.surface, BoxConstraints.tight(visibleSurface.size));
     _position(PlayerSceneSlot.surface, visibleSurface.topLeft);
     final controlsLeft = lerpDouble(detailLeft, cardLeft, progress)!;
     _position(PlayerSceneSlot.footer, Offset(controlsLeft, footerY));
-    _position(
-      PlayerSceneSlot.controls,
-      Offset(controlsLeft, controlsY + hiddenOffset),
-    );
+    _position(PlayerSceneSlot.controls, Offset(controlsLeft, controlsY + hiddenOffset));
     _position(
       PlayerSceneSlot.title,
       Offset(
         titleLeft,
         lerpDouble(
               detailTitleY,
-              lerpDouble(
-                headerY + (headerHeight - title.height) / 2,
-                headerY + bigCover + coverGap,
-                e,
-              )!,
+              lerpDouble(headerY + (headerHeight - title.height) / 2, headerY + bigCover + coverGap, e)!,
               progress,
             )! +
             hiddenOffset,
       ),
     );
 
-    final contentHeight = math.max(
-      0.0,
-      (landscape ? size.height - 16 : detailTitleY - 8) - contentTop,
-    );
-    final largeSize = math.min(
-      math.min(contentWidth * 0.86, 400.0),
-      contentHeight * 0.9,
-    );
+    final contentHeight = math.max(0.0, (landscape ? size.height - 16 : detailTitleY - 8) - contentTop);
+    final largeSize = math.min(math.min(contentWidth * 0.86, 400.0), contentHeight * 0.9);
     final large = Rect.fromLTWH(
       contentLeft + (contentWidth - largeSize) / 2,
       contentTop + (contentHeight - largeSize) / 2,
@@ -263,47 +199,25 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       largeSize,
     );
     final small = Rect.lerp(
-      Rect.fromLTWH(
-        cardLeft + inset,
-        headerY + (headerHeight - coverSize) / 2,
-        coverSize,
-        coverSize,
-      ),
-      Rect.fromLTWH(
-        cardLeft + (cardWidth - bigCover) / 2,
-        headerY,
-        bigCover,
-        bigCover,
-      ),
+      Rect.fromLTWH(cardLeft + inset, headerY + (headerHeight - coverSize) / 2, coverSize, coverSize),
+      Rect.fromLTWH(cardLeft + (cardWidth - bigCover) / 2, headerY, bigCover, bigCover),
       e,
     )!;
     // The controller already applies Apple easing. Interpolate the whole rect
     // once so its center follows a straight line while size changes in sync.
-    final artwork = Rect.lerp(
-      large,
-      small,
-      progress,
-    )!.shift(Offset(0, hiddenOffset));
+    final artwork = Rect.lerp(large, small, progress)!.shift(Offset(0, hiddenOffset));
     layoutChild(PlayerSceneSlot.artwork, BoxConstraints.tight(artwork.size));
     _position(PlayerSceneSlot.artwork, artwork.topLeft);
 
-    final toolbar = layoutChild(
-      PlayerSceneSlot.toolbar,
-      BoxConstraints.loose(Size(cardWidth, 48)),
-    );
-    final toolbarInHeader =
-        landscape && surfaceY < top.height + toolbar.height + 8;
+    final toolbar = layoutChild(PlayerSceneSlot.toolbar, BoxConstraints.loose(Size(cardWidth, 48)));
+    final toolbarInHeader = landscape && surfaceY < top.height + toolbar.height + 8;
     // Above the card, the chip rides the visible top through the fold.
     // In the header it only eases down a little; the card is beside it.
-    final toolbarY = toolbarInHeader
-        ? 6 + 16 * (1 - chrome)
-        : visibleSurface.top - 8 - toolbar.height;
+    final toolbarY = toolbarInHeader ? 6 + 16 * (1 - chrome) : visibleSurface.top - 8 - toolbar.height;
     _position(
       PlayerSceneSlot.toolbar,
       Offset(
-        mirrored
-            ? cardLeft + cardWidth - toolbar.width
-            : width - margin - toolbar.width - (toolbarInHeader ? 56 : 0),
+        mirrored ? cardLeft + cardWidth - toolbar.width : width - margin - toolbar.width - (toolbarInHeader ? 56 : 0),
         toolbarY,
       ),
     );
@@ -314,16 +228,10 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       final lyricsHeight = size.height < 600 && !landscape
           ? math.max(0.0, surfaceY - toolbar.height - 16 - contentTop)
           : math.max(0.0, size.height - contentTop);
-      layoutChild(
-        PlayerSceneSlot.lyrics,
-        BoxConstraints.tight(Size(contentWidth, lyricsHeight)),
-      );
+      layoutChild(PlayerSceneSlot.lyrics, BoxConstraints.tight(Size(contentWidth, lyricsHeight)));
       _position(
         PlayerSceneSlot.lyrics,
-        Offset(
-          contentLeft,
-          contentTop + (1 - (lyricsProgress ?? progress)) * lyricsHeight,
-        ),
+        Offset(contentLeft, contentTop + (1 - (lyricsProgress ?? progress)) * lyricsHeight),
       );
     }
     layoutChild(
@@ -333,19 +241,11 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
           contentWidth,
           // Reveal rows in the space released by the retracting card. The top
           // and row widths stay fixed, preserving the list's scroll anchor.
-          landscape
-              ? contentHeight
-              : math.max(0, surfaceY + hiddenOffset - 8 - contentTop),
+          landscape ? contentHeight : math.max(0, surfaceY + hiddenOffset - 8 - contentTop),
         ),
       ),
     );
-    _position(
-      PlayerSceneSlot.queue,
-      Offset(
-        contentLeft,
-        contentTop + PlayerQueueMotion.rise * (1 - queueProgress),
-      ),
-    );
+    _position(PlayerSceneSlot.queue, Offset(contentLeft, contentTop + PlayerQueueMotion.rise * (1 - queueProgress)));
   }
 
   @override

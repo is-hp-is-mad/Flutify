@@ -29,14 +29,10 @@ class SpotifyArtist {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:artist:${json['id']}' : ''),
-      images: (json['images'] as List<dynamic>?)
-              ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      images:
+          (json['images'] as List<dynamic>?)?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
-      genres: (json['genres'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
+      genres: (json['genres'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       followers: json['followers'] is Map<String, dynamic>
           ? (json['followers']['total'] as int?)
           : (json['followers'] as int?),

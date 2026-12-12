@@ -20,20 +20,11 @@ class PlaybackSection extends StatelessWidget {
     final l10n = context.l10n;
     final playback = context.read<PlaybackProvider>();
     final preferences = context.read<PreferencesProvider>();
-    final canvasEnabled = context.select<PreferencesProvider, bool>(
-      (p) => p.prefs.canvasEnabled,
-    );
-    final appleMusicArtistMedia = context.select<PreferencesProvider, bool>(
-      (p) => p.prefs.appleMusicArtistMedia,
-    );
+    final canvasEnabled = context.select<PreferencesProvider, bool>((p) => p.prefs.canvasEnabled);
+    final appleMusicArtistMedia = context.select<PreferencesProvider, bool>((p) => p.prefs.appleMusicArtistMedia);
     final (autoplay, pauseAfterFailures, normalize, fadeSeconds) = context
         .select<PlaybackProvider, (bool, bool, bool, int)>(
-          (p) => (
-            p.autoplay,
-            p.pauseAfterFailures,
-            p.normalizeVolume,
-            p.fadeSeconds,
-          ),
+          (p) => (p.autoplay, p.pauseAfterFailures, p.normalizeVolume, p.fadeSeconds),
         );
 
     return SettingsSection(
@@ -43,16 +34,13 @@ class PlaybackSection extends StatelessWidget {
           title: l10n.settingsCanvas,
           subtitle: l10n.settingsCanvasSubtitle,
           value: canvasEnabled,
-          onChanged: (v) =>
-              preferences.update(preferences.prefs.copyWith(canvasEnabled: v)),
+          onChanged: (v) => preferences.update(preferences.prefs.copyWith(canvasEnabled: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsAppleMusicArtist,
           subtitle: l10n.settingsAppleMusicArtistSubtitle,
           value: appleMusicArtistMedia,
-          onChanged: (v) => preferences.update(
-            preferences.prefs.copyWith(appleMusicArtistMedia: v),
-          ),
+          onChanged: (v) => preferences.update(preferences.prefs.copyWith(appleMusicArtistMedia: v)),
         ),
         const DefaultRepeatTile(),
         SettingsSwitchTile(
@@ -63,9 +51,7 @@ class PlaybackSection extends StatelessWidget {
         ),
         SettingsSwitchTile(
           title: l10n.settingsPauseAfterFailures,
-          subtitle: l10n.settingsPauseAfterFailuresSubtitle(
-            PlaybackProvider.failureLimit,
-          ),
+          subtitle: l10n.settingsPauseAfterFailuresSubtitle(PlaybackProvider.failureLimit),
           value: pauseAfterFailures,
           onChanged: playback.setPauseAfterFailures,
         ),
@@ -81,9 +67,7 @@ class PlaybackSection extends StatelessWidget {
           value: fadeSeconds.toDouble(),
           max: PlaybackProvider.maxFadeSeconds.toDouble(),
           divisions: PlaybackProvider.maxFadeSeconds,
-          labelOf: (v) => v.round() == 0
-              ? l10n.settingsOff
-              : l10n.settingsSeconds(v.round()),
+          labelOf: (v) => v.round() == 0 ? l10n.settingsOff : l10n.settingsSeconds(v.round()),
           onChanged: (v) => playback.setFadeSeconds(v.round()),
         ),
       ],
@@ -100,9 +84,7 @@ class DefaultRepeatTile extends StatelessWidget {
     final l10n = context.l10n;
     final playback = context.read<PlaybackProvider>();
     final preferences = context.read<PreferencesProvider>();
-    final defaultRepeat = context.select<PreferencesProvider, SpotifyRepeatMode>(
-      (p) => p.prefs.defaultRepeatMode,
-    );
+    final defaultRepeat = context.select<PreferencesProvider, SpotifyRepeatMode>((p) => p.prefs.defaultRepeatMode);
     return SettingsTile(
       title: l10n.settingsDefaultRepeat,
       subtitle: l10n.settingsDefaultRepeatSubtitle,

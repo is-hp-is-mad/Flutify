@@ -93,8 +93,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
   /// 胶囊圆角（方正风格下为 10px 圆角）。
   BorderRadius get pill => squareCorners ? BorderRadius.circular(10) : MD3EShapes.pill;
 
-  OutlinedBorder get pillShape =>
-      squareCorners ? RoundedRectangleBorder(borderRadius: pill) : const StadiumBorder();
+  OutlinedBorder get pillShape => squareCorners ? RoundedRectangleBorder(borderRadius: pill) : const StadiumBorder();
 
   @override
   FlutifyTokens copyWith({

@@ -10,8 +10,7 @@ import '../storage/auth_session_store.dart';
 /// 直连的 Spotify API 请求经 [Http2Client] 走 Rust HTTP/2（一条连接多路复用），
 /// 其余请求（含网关 / 代理、CDN、未加载 Rust 核心的测试）原样交给 [client]。
 class SessionHttpClient extends http.BaseClient {
-  SessionHttpClient(this.auth, http.Client client)
-    : _client = client is Http2Client ? client : Http2Client(client);
+  SessionHttpClient(this.auth, http.Client client) : _client = client is Http2Client ? client : Http2Client(client);
 
   final AuthSessionStore auth;
   final http.Client _client;
@@ -29,32 +28,19 @@ class SessionHttpClient extends http.BaseClient {
 
   bool _isAccountRequest(http.BaseRequest request) {
     final uri = request.url;
-    if (uri.scheme != 'https' ||
-        !(uri.host == 'spotify.com' || uri.host.endsWith('.spotify.com'))) {
+    if (uri.scheme != 'https' || !(uri.host == 'spotify.com' || uri.host.endsWith('.spotify.com'))) {
       return false;
     }
     String header(String name) =>
-        request.headers.entries
-            .where((e) => e.key.toLowerCase() == name)
-            .map((e) => e.value)
-            .firstOrNull ??
-        '';
+        request.headers.entries.where((e) => e.key.toLowerCase() == name).map((e) => e.value).firstOrNull ?? '';
     final authorization = header('authorization');
-    if ([
-      auth.accessToken,
-      auth.webAccessToken,
-    ].any((token) => token.isNotEmpty && authorization == 'Bearer $token')) {
+    if ([auth.accessToken, auth.webAccessToken].any((token) => token.isNotEmpty && authorization == 'Bearer $token')) {
       return true;
     }
-    if (auth.spDc.isNotEmpty &&
-        header('cookie')
-            .split(';')
-            .any((cookie) => cookie.trim() == 'sp_dc=${auth.spDc}')) {
+    if (auth.spDc.isNotEmpty && header('cookie').split(';').any((cookie) => cookie.trim() == 'sp_dc=${auth.spDc}')) {
       return true;
     }
-    return uri.host == 'accounts.spotify.com' &&
-        uri.path == '/api/token' &&
-        request.method == 'POST';
+    return uri.host == 'accounts.spotify.com' && uri.path == '/api/token' && request.method == 'POST';
   }
 
   @override

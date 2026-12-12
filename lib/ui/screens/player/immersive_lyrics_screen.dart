@@ -62,21 +62,13 @@ class ImmersiveLyricsScreen extends StatefulWidget {
         settings: const RouteSettings(name: AppRoutes.immersiveLyricsRouteName),
         opaque: true,
         transitionDuration: context.motion(const Duration(milliseconds: 380)),
-        reverseTransitionDuration: context.motion(
-          const Duration(milliseconds: 260),
-        ),
+        reverseTransitionDuration: context.motion(const Duration(milliseconds: 260)),
         pageBuilder: (_, _, _) => const ImmersiveLyricsScreen(),
         transitionsBuilder: (_, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
+          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
           return FadeTransition(
             opacity: curved,
-            child: ScaleTransition(
-              scale: Tween(begin: 1.03, end: 1.0).animate(curved),
-              child: child,
-            ),
+            child: ScaleTransition(scale: Tween(begin: 1.03, end: 1.0).animate(curved), child: child),
           );
         },
       ),
@@ -209,9 +201,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
     // macOS 只铺满窗口：原生交通灯浮在左上角，胶囊排在其右侧、略低于交通灯
     final macWindow = DesktopWindow.macNativeWindow && !_screen;
     // Windows / Linux 只铺满窗口：拖动区避开右上角自绘窗口按钮。
-    final captionRight = topInset > 0 && !DesktopWindow.macNativeWindow
-        ? WindowCaptionButtons.width
-        : 0.0;
+    final captionRight = topInset > 0 && !DesktopWindow.macNativeWindow ? WindowCaptionButtons.width : 0.0;
     final barTop = macWindow
         ? _macBarTop
         : topInset > 0
@@ -221,9 +211,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
     final fade = context.motion(const Duration(milliseconds: 300));
     // 沉浸式歌词始终是深色流动背景：整页按「深色」主题绘制（与全屏播放器一致），
     // 队列等跟随主题取色的文字才不会在浅色主题下变成黑字。
-    final theme =
-        context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ??
-        MD3ETheme.dark;
+    final theme = context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ?? MD3ETheme.dark;
 
     Widget idleFade(Widget child) => AnimatedOpacity(
       opacity: _idle ? 0 : 1,
@@ -246,8 +234,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
               },
               child: Focus(
                 autofocus: true,
-                onKeyEvent: (_, event) =>
-                    PlaybackShortcuts.onSpaceKey(context, event),
+                onKeyEvent: (_, event) => PlaybackShortcuts.onSpaceKey(context, event),
                 child: MouseRegion(
                   cursor: _idle ? SystemMouseCursors.none : MouseCursor.defer,
                   child: Material(
@@ -262,8 +249,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                               child: EmptyState(
                                 icon: Icons.music_off_rounded,
                                 title: context.l10n.playerNothingPlayingTitle,
-                                message:
-                                    context.l10n.lyricsNothingPlayingMessage,
+                                message: context.l10n.lyricsNothingPlayingMessage,
                                 onDark: true,
                               ),
                             ),
@@ -274,12 +260,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                               track: track,
                               remote: remote,
                               initialView: PlayerView.lyrics,
-                              topBar: SizedBox(
-                                height: (barTop + _barHeight).clamp(
-                                  topInset,
-                                  double.infinity,
-                                ),
-                              ),
+                              topBar: SizedBox(height: (barTop + _barHeight).clamp(topInset, double.infinity)),
                               controlsFooter: _VolumeRow(remote: remote),
                               // 「更多」按钮贴在歌名行的红心右边
                               titleTrailing: AppleMoreMenuSource(
@@ -287,28 +268,18 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                                   child: Builder(
                                     // 独立 context：菜单锚定在按钮下方
                                     builder: (buttonContext) => IconButton(
-                                      icon: const Icon(
-                                        Icons.more_horiz_rounded,
-                                        size: 24,
-                                      ),
+                                      icon: const Icon(Icons.more_horiz_rounded, size: 24),
                                       color: Colors.white,
                                       tooltip: l10n.commonMoreOptions,
                                       padding: EdgeInsets.zero,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                            width: 40,
-                                            height: 40,
-                                          ),
+                                      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                                       onPressed: () => TrackMenu.show(
                                         buttonContext,
                                         track,
                                         morph: true,
                                         onConnect: () {
                                           _activity.value++;
-                                          PlayerSceneView.toggleDevices(
-                                            context,
-                                            _devicesOpen,
-                                          );
+                                          PlayerSceneView.toggleDevices(context, _devicesOpen);
                                         },
                                       ),
                                     ),
@@ -340,9 +311,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                               left: 0,
                               right: captionRight,
                               height: topInset,
-                              child: const WindowDragArea(
-                                child: SizedBox.expand(),
-                              ),
+                              child: const WindowDragArea(child: SizedBox.expand()),
                             ),
                           Positioned(
                             top: barTop,
@@ -361,12 +330,8 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                                     ),
                                     if (DesktopWindow.enabled)
                                       _CapsuleIcon(
-                                        icon: _screen
-                                            ? Icons.fullscreen_exit_rounded
-                                            : Icons.fullscreen_rounded,
-                                        tooltip: _screen
-                                            ? l10n.lyricsFillWindow
-                                            : l10n.lyricsFillScreen,
+                                        icon: _screen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                                        tooltip: _screen ? l10n.lyricsFillWindow : l10n.lyricsFillScreen,
                                         onPressed: _toggleMode,
                                       ),
                                   ],
@@ -415,11 +380,7 @@ class _CapsuleIcon extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
-  const _CapsuleIcon({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
+  const _CapsuleIcon({required this.icon, required this.tooltip, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -453,18 +414,14 @@ class _VolumeRow extends StatelessWidget {
       final connect = context.read<ConnectProvider>();
       volume = context.select<ConnectProvider, double>((c) => c.volume);
       // 远程设备不支持调音量：滑杆置灰，点喇叭说明原因（与键盘音量快捷键一致）
-      final supported = context.select<ConnectProvider, bool>(
-        (c) => c.activeDevice?.supportsVolume ?? false,
-      );
+      final supported = context.select<ConnectProvider, bool>((c) => c.activeDevice?.supportsVolume ?? false);
       if (supported) {
         onChanged = connect.setVolume;
         onMute = () => connect.setVolume(volume > 0 ? 0 : 0.5);
       } else {
         onMute = () => AppToast.show(
           context,
-          context.l10n.connectVolumeUnsupported(
-            connect.activeDevice?.name ?? '',
-          ),
+          context.l10n.connectVolumeUnsupported(connect.activeDevice?.name ?? ''),
           icon: Icons.volume_off_rounded,
           tone: ToastTone.warning,
         );
@@ -485,14 +442,9 @@ class _VolumeRow extends StatelessWidget {
         SizedBox(
           width: 40,
           child: IconButton(
-            icon: Icon(
-              muted ? Icons.volume_off_rounded : Icons.volume_mute_rounded,
-              size: 18,
-            ),
+            icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_mute_rounded, size: 18),
             color: Colors.white60,
-            tooltip: muted
-                ? context.l10n.playerUnmute
-                : context.l10n.playerMute,
+            tooltip: muted ? context.l10n.playerUnmute : context.l10n.playerMute,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 40, height: 28),
             onPressed: onMute,
@@ -511,19 +463,11 @@ class _VolumeRow extends StatelessWidget {
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
               trackShape: const RoundedRectSliderTrackShape(),
             ),
-            child: Slider(
-              value: volume.clamp(0.0, 1.0),
-              onChanged: onChanged,
-              onChangeEnd: onChangeEnd,
-            ),
+            child: Slider(value: volume.clamp(0.0, 1.0), onChanged: onChanged, onChangeEnd: onChangeEnd),
           ),
         ),
         gap,
-        const SizedBox(
-          width: 40,
-          height: 28,
-          child: Icon(Icons.volume_up_rounded, size: 18, color: Colors.white60),
-        ),
+        const SizedBox(width: 40, height: 28, child: Icon(Icons.volume_up_rounded, size: 18, color: Colors.white60)),
       ],
     );
   }

@@ -209,13 +209,13 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
     final barColor = flat
         ? tone
         : brightness == Brightness.dark
-            ? Color.lerp(tone, Colors.black, 0.3)!
-            : Color.lerp(tone, Colors.black, 0.08)!;
+        ? Color.lerp(tone, Colors.black, 0.3)!
+        : Color.lerp(tone, Colors.black, 0.08)!;
     final barForeground = flat
         ? scheme.onSurface
         : ThemeData.estimateBrightnessForColor(barColor) == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF15161B);
+        ? Colors.white
+        : const Color(0xFF15161B);
     final bottom = flat ? tone : CollectionTint.heroBottom(tone, scheme);
 
     return ClipRect(
@@ -270,11 +270,7 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
                     ? Stack(
                         fit: StackFit.expand,
                         children: [
-                          HyperAppBarBackground(
-                            tintColor: tone,
-                            showBottomLine: !wide,
-                            isDesktop: wide,
-                          ),
+                          HyperAppBarBackground(tintColor: tone, showBottomLine: !wide, isDesktop: wide),
                           Padding(
                             padding: EdgeInsets.fromLTRB(showBack ? 60 : 16, topPadding, 16, 0),
                             child: Row(

@@ -50,9 +50,7 @@ class SpDcBackupFetcher {
 
   static const String _missingIdMessage = '无法读取备份账号的唯一识别符，请确认已在 WebView 中完成登录';
 
-  Future<BackupAccountSnapshot> fetchWithSession(
-    BackupSessionCredentials session,
-  ) async {
+  Future<BackupAccountSnapshot> fetchWithSession(BackupSessionCredentials session) async {
     if (_useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl('$_spclient/');
       if (proxy != null) return _fetchWithRust(session, proxy);
@@ -60,10 +58,7 @@ class SpDcBackupFetcher {
     return _fetchWithDart(session);
   }
 
-  Future<BackupAccountSnapshot> _fetchWithRust(
-    BackupSessionCredentials session,
-    String proxy,
-  ) async {
+  Future<BackupAccountSnapshot> _fetchWithRust(BackupSessionCredentials session, String proxy) async {
     final rust.RustBackupSnapshotDto dto;
     try {
       dto = await rust.rustBackupFetchSnapshot(
@@ -93,18 +88,12 @@ class SpDcBackupFetcher {
       email: dto.email,
       displayName: dto.displayName,
       avatarUrl: dto.avatarUrl,
-      likedTracks: [
-        for (final t in dto.likedTracks) RustBackendBridge.trackFromDto(t),
-      ],
-      playlists: [
-        for (final p in dto.playlists) RustBackendBridge.playlistFromDto(p),
-      ],
+      likedTracks: [for (final t in dto.likedTracks) RustBackendBridge.trackFromDto(t)],
+      playlists: [for (final p in dto.playlists) RustBackendBridge.playlistFromDto(p)],
     );
   }
 
-  Future<BackupAccountSnapshot> _fetchWithDart(
-    BackupSessionCredentials session,
-  ) async {
+  Future<BackupAccountSnapshot> _fetchWithDart(BackupSessionCredentials session) async {
     var token = session.accessToken.trim();
     final clientToken = session.clientToken.trim();
     var id = session.userId.trim();
@@ -115,10 +104,7 @@ class SpDcBackupFetcher {
     // 若后台刷新或旧落盘记录尚未附带页面 token，用已保存的 sp_dc 换取会话 token
     if (token.isEmpty && session.spDc.trim().isNotEmpty) {
       try {
-        final minted = await WebTokenService.mintTokenForSpDc(
-          session.spDc.trim(),
-          client: _client,
-        );
+        final minted = await WebTokenService.mintTokenForSpDc(session.spDc.trim(), client: _client);
         token = minted.token;
       } catch (_) {}
     }
@@ -135,10 +121,10 @@ class SpDcBackupFetcher {
     var headers = buildHeaders(token);
 
     // 1. 读取唯一识别符（邮箱 email + 唯一用户名 id）：优先 Pathfinder profileAttributes，其次 /v1/me，最后 APWelcome
-    if (token.isNotEmpty &&
-        (id.isEmpty || displayName.isEmpty || avatarUrl.isEmpty)) {
-      final webProfile = await AccountProfileService(_client)
-          .fetchProfileAttributes(accessToken: token, clientToken: clientToken);
+    if (token.isNotEmpty && (id.isEmpty || displayName.isEmpty || avatarUrl.isEmpty)) {
+      final webProfile = await AccountProfileService(
+        _client,
+      ).fetchProfileAttributes(accessToken: token, clientToken: clientToken);
       if (webProfile != null) {
         if (id.isEmpty && webProfile.id.isNotEmpty) id = webProfile.id;
         if (displayName.isEmpty && webProfile.displayName.isNotEmpty) {
@@ -160,12 +146,8 @@ class SpDcBackupFetcher {
         if (meEmail.isNotEmpty) email = meEmail;
         if (meName.isNotEmpty && displayName.isEmpty) displayName = meName;
         final images = me['images'];
-        if (avatarUrl.isEmpty &&
-            images is List &&
-            images.isNotEmpty &&
-            images.first is Map<String, dynamic>) {
-          avatarUrl =
-              (images.first as Map<String, dynamic>)['url'] as String? ?? '';
+        if (avatarUrl.isEmpty && images is List && images.isNotEmpty && images.first is Map<String, dynamic>) {
+          avatarUrl = (images.first as Map<String, dynamic>)['url'] as String? ?? '';
         }
       } catch (_) {}
     }
@@ -186,10 +168,7 @@ class SpDcBackupFetcher {
       likedTracks = await _fetchSpClientLikedTracks(id, headers);
       if (likedTracks.isEmpty && session.spDc.trim().isNotEmpty) {
         try {
-          final refreshed = await WebTokenService.mintTokenForSpDc(
-            session.spDc.trim(),
-            client: _client,
-          );
+          final refreshed = await WebTokenService.mintTokenForSpDc(session.spDc.trim(), client: _client);
           if (refreshed.token.isNotEmpty && refreshed.token != token) {
             token = refreshed.token;
             headers = buildHeaders(token);
@@ -224,8 +203,7 @@ class SpDcBackupFetcher {
     );
   }
 
-  Future<BackupAccountSnapshot> fetch(String spDc) =>
-      fetchWithSession(BackupSessionCredentials(spDc: spDc));
+  Future<BackupAccountSnapshot> fetch(String spDc) => fetchWithSession(BackupSessionCredentials(spDc: spDc));
 
   Future<List<SpotifyTrack>> _resolveTrackUris(
     List<String> uris,
@@ -237,12 +215,7 @@ class SpDcBackupFetcher {
     if (api != null && api.isConfigured) {
       final tracks = await api.getTracksByUris(uris);
       if (tracks.isNotEmpty) {
-        return [
-          for (final t in tracks)
-            t.copyWith(
-              addedAt: addedAtByIdOrUri[t.id] ?? addedAtByIdOrUri[t.uri],
-            ),
-        ];
+        return [for (final t in tracks) t.copyWith(addedAt: addedAtByIdOrUri[t.id] ?? addedAtByIdOrUri[t.uri])];
       }
     }
     // 回退 1：用备份账号自身的 Pathfinder decorateContextTracks 补全
@@ -251,16 +224,9 @@ class SpDcBackupFetcher {
       final resolved = <SpotifyTrack>[];
       for (var i = 0; i < uris.length; i += 50) {
         final batch = uris.sublist(i, min(i + 50, uris.length));
-        final data = await pathfinder.query(
-          PathfinderOperation.decorateContextTracks,
-          {'uris': batch},
-        );
+        final data = await pathfinder.query(PathfinderOperation.decorateContextTracks, {'uris': batch});
         for (final t in PathfinderParsers.decoratedTracks(data)) {
-          resolved.add(
-            t.copyWith(
-              addedAt: addedAtByIdOrUri[t.id] ?? addedAtByIdOrUri[t.uri],
-            ),
-          );
+          resolved.add(t.copyWith(addedAt: addedAtByIdOrUri[t.id] ?? addedAtByIdOrUri[t.uri]));
         }
       }
       if (resolved.isNotEmpty) return resolved;
@@ -268,8 +234,7 @@ class SpDcBackupFetcher {
 
     final ids = [
       for (final u in uris)
-        if (u.startsWith('spotify:track:'))
-          u.substring('spotify:track:'.length),
+        if (u.startsWith('spotify:track:')) u.substring('spotify:track:'.length),
     ];
     final resolved = <SpotifyTrack>[];
     for (var i = 0; i < ids.length; i += 50) {
@@ -280,12 +245,7 @@ class SpDcBackupFetcher {
         if (list is List) {
           for (final item in list.whereType<Map<String, dynamic>>()) {
             final track = SpotifyTrack.fromJson(item);
-            resolved.add(
-              track.copyWith(
-                addedAt:
-                    addedAtByIdOrUri[track.id] ?? addedAtByIdOrUri[track.uri],
-              ),
-            );
+            resolved.add(track.copyWith(addedAt: addedAtByIdOrUri[track.id] ?? addedAtByIdOrUri[track.uri]));
           }
         }
       } catch (_) {}
@@ -293,21 +253,14 @@ class SpDcBackupFetcher {
     return resolved;
   }
 
-  Future<List<SpotifyTrack>> _fetchSpClientLikedTracks(
-    String user,
-    Map<String, String> headers,
-  ) async {
+  Future<List<SpotifyTrack>> _fetchSpClientLikedTracks(String user, Map<String, String> headers) async {
     try {
       final all = <CollectionEntry>[];
       var pageToken = '';
       for (var page = 0; page < _maxPages; page++) {
         final res = await _client.post(
           Uri.parse('$_spclient/collection/v2/paging'),
-          headers: {
-            ...headers,
-            'Content-Type': CollectionCodec.contentType,
-            'Accept': CollectionCodec.contentType,
-          },
+          headers: {...headers, 'Content-Type': CollectionCodec.contentType, 'Accept': CollectionCodec.contentType},
           body: CollectionCodec.encodePageRequest(
             username: user,
             set: CollectionCodec.setCollection,
@@ -325,8 +278,7 @@ class SpDcBackupFetcher {
       final uris = [for (final e in all) e.uri];
       final addedAt = <String, DateTime?>{
         for (final e in all)
-          if (e.addedAt > 0)
-            e.id: DateTime.fromMillisecondsSinceEpoch(e.addedAt * 1000),
+          if (e.addedAt > 0) e.id: DateTime.fromMillisecondsSinceEpoch(e.addedAt * 1000),
       };
       return await _resolveTrackUris(uris, addedAt, headers);
     } catch (_) {
@@ -334,10 +286,7 @@ class SpDcBackupFetcher {
     }
   }
 
-  Future<SpotifyPlaylist?> _fetchSingleSpClientPlaylist(
-    SpotifyPlaylist base,
-    Map<String, String> headers,
-  ) async {
+  Future<SpotifyPlaylist?> _fetchSingleSpClientPlaylist(SpotifyPlaylist base, Map<String, String> headers) async {
     // 1) 先用备份账号自己的 token 读 playlist/v2/playlist/{id}（支持该账号专属的 Summer Mix / 电台与私密歌单）
     try {
       final res = await _client.get(
@@ -348,23 +297,14 @@ class SpDcBackupFetcher {
         headers: headers,
       );
       if (res.statusCode == 200) {
-        final data =
-            jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final parsed = PathfinderParsers.playlistV2(base.id, data);
         if (parsed != null && parsed.trackUris.isNotEmpty) {
-          final tracks = await _resolveTrackUris(
-            parsed.trackUris,
-            parsed.addedAt,
-            headers,
-          );
+          final tracks = await _resolveTrackUris(parsed.trackUris, parsed.addedAt, headers);
           if (tracks.isNotEmpty) {
             return parsed.playlist.copyWith(
-              name: parsed.playlist.name.isNotEmpty
-                  ? parsed.playlist.name
-                  : base.name,
-              images: parsed.playlist.images.isNotEmpty
-                  ? parsed.playlist.images
-                  : base.images,
+              name: parsed.playlist.name.isNotEmpty ? parsed.playlist.name : base.name,
+              images: parsed.playlist.images.isNotEmpty ? parsed.playlist.images : base.images,
               tracks: tracks,
               totalTracks: tracks.length,
             );
@@ -381,19 +321,14 @@ class SpDcBackupFetcher {
         return full.copyWith(
           name: full.name.isNotEmpty ? full.name : base.name,
           images: full.images.isNotEmpty ? full.images : base.images,
-          totalTracks: full.tracks.isNotEmpty
-              ? full.tracks.length
-              : full.totalTracks,
+          totalTracks: full.tracks.isNotEmpty ? full.tracks.length : full.totalTracks,
         );
       } catch (_) {}
     }
     return null;
   }
 
-  Future<List<SpotifyPlaylist>> _fetchSpClientPlaylists(
-    String user,
-    Map<String, String> headers,
-  ) async {
+  Future<List<SpotifyPlaylist>> _fetchSpClientPlaylists(String user, Map<String, String> headers) async {
     try {
       final res = await _client.get(
         Uri.parse(
@@ -403,8 +338,7 @@ class SpDcBackupFetcher {
         headers: headers,
       );
       if (res.statusCode != 200) return const [];
-      final json =
-          jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final rawPlaylists = RootlistParser.parse(json);
       final result = <SpotifyPlaylist>[];
       for (final p in rawPlaylists.take(_maxPlaylistsWithTracks)) {
@@ -418,19 +352,17 @@ class SpDcBackupFetcher {
     }
   }
 
-  Future<List<SpotifyTrack>> _fetchPathfinderLikedTracks(
-    Map<String, String> headers,
-  ) async {
+  Future<List<SpotifyTrack>> _fetchPathfinderLikedTracks(Map<String, String> headers) async {
     try {
       final pathfinder = PathfinderClient(_client, headers: () async => headers);
       final all = <SpotifyTrack>[];
       var offset = 0;
       const pageSize = 50;
       for (var page = 0; page < 300; page++) {
-        final data = await pathfinder.query(
-          PathfinderOperation.fetchLibraryTracks,
-          {'offset': offset, 'limit': pageSize},
-        );
+        final data = await pathfinder.query(PathfinderOperation.fetchLibraryTracks, {
+          'offset': offset,
+          'limit': pageSize,
+        });
         final parsed = PathfinderParsers.libraryTracksPage(data);
         if (parsed.items.isEmpty) break;
         all.addAll(parsed.items);
@@ -447,19 +379,12 @@ class SpDcBackupFetcher {
     }
   }
 
-  Future<List<SpotifyTrack>> _fetchWebApiLikedTracks(
-    Map<String, String> headers,
-  ) async {
+  Future<List<SpotifyTrack>> _fetchWebApiLikedTracks(Map<String, String> headers) async {
     try {
-      final likedItems = await _pages(
-        '$_baseUrl/me/tracks?limit=50',
-        headers,
-        (json) => json['items'],
-      );
+      final likedItems = await _pages('$_baseUrl/me/tracks?limit=50', headers, (json) => json['items']);
       return [
         for (final item in likedItems)
-          if (item is Map<String, dynamic> &&
-              item['track'] is Map<String, dynamic>)
+          if (item is Map<String, dynamic> && item['track'] is Map<String, dynamic>)
             SpotifyTrack.fromJson(
               item['track'] as Map<String, dynamic>,
             ).copyWith(addedAt: SpotifyTrack.parseAddedAt(item['added_at'])),
@@ -469,15 +394,9 @@ class SpDcBackupFetcher {
     }
   }
 
-  Future<List<SpotifyPlaylist>> _fetchWebApiPlaylists(
-    Map<String, String> headers,
-  ) async {
+  Future<List<SpotifyPlaylist>> _fetchWebApiPlaylists(Map<String, String> headers) async {
     try {
-      final rawPlaylists = await _pages(
-        '$_baseUrl/me/playlists?limit=50',
-        headers,
-        (json) => json['items'],
-      );
+      final rawPlaylists = await _pages('$_baseUrl/me/playlists?limit=50', headers, (json) => json['items']);
       final playlists = <SpotifyPlaylist>[];
       for (final item in rawPlaylists.take(_maxPlaylistsWithTracks)) {
         if (item is! Map<String, dynamic>) continue;
@@ -512,13 +431,8 @@ class SpDcBackupFetcher {
     return result;
   }
 
-  Future<Map<String, dynamic>> _getJson(
-    String url,
-    Map<String, String> headers,
-  ) async {
-    final res = await _client
-        .get(Uri.parse(url), headers: headers)
-        .timeout(const Duration(seconds: 15));
+  Future<Map<String, dynamic>> _getJson(String url, Map<String, String> headers) async {
+    final res = await _client.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
       throw HttpException('Backup request failed (HTTP ${res.statusCode})', uri: Uri.parse(url));
     }

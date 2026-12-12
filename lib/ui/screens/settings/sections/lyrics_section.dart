@@ -26,17 +26,11 @@ class LyricsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final prefs = context.select<PreferencesProvider, AppPreferences>(
-      (p) => p.prefs,
-    );
-    final immersiveScreen = context.select<PreferencesProvider, bool>(
-      (p) => p.immersiveScreen,
-    );
+    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
+    final immersiveScreen = context.select<PreferencesProvider, bool>((p) => p.immersiveScreen);
     int? cachedLyricsCount;
     try {
-      cachedLyricsCount = context.select<SpotifyProvider, int>(
-        (p) => p.cachedLyricsCount,
-      );
+      cachedLyricsCount = context.select<SpotifyProvider, int>((p) => p.cachedLyricsCount);
     } on ProviderNotFoundException {
       cachedLyricsCount = null;
     }
@@ -48,46 +42,38 @@ class LyricsSection extends StatelessWidget {
           title: l10n.lyricsRichFeatureTitle,
           subtitle: l10n.lyricsRichFeatureSubtitle,
           value: prefs.richLyricsEnabled,
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(richLyricsEnabled: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(richLyricsEnabled: v)),
         ),
         if (prefs.richLyricsEnabled) ...[
           SettingsSwitchTile(
             title: l10n.lyricsKaraokeTitle,
             subtitle: l10n.lyricsKaraokeSubtitle,
             value: prefs.lyricsKaraoke,
-            onChanged: (v) =>
-                provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
+            onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
           ),
           SettingsSwitchTile(
             title: l10n.lyricsPreferRichTitle,
             subtitle: l10n.lyricsPreferRichSubtitle,
             value: prefs.lyricsPreferRich,
-            onChanged: (v) =>
-                provider.update(provider.prefs.copyWith(lyricsPreferRich: v)),
+            onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsPreferRich: v)),
           ),
           SettingsSwitchTile(
             title: l10n.lyricsAutoPronunciationTitle,
             subtitle: l10n.lyricsAutoPronunciationSubtitle,
             value: prefs.lyricsAutoPronunciation,
-            onChanged: (v) => provider.update(
-              provider.prefs.copyWith(lyricsAutoPronunciation: v),
-            ),
+            onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsAutoPronunciation: v)),
           ),
         ],
         SettingsSwitchTile(
           title: l10n.settingsLyricsAutoTranslate,
           subtitle: l10n.settingsLyricsAutoTranslateSubtitle,
           value: prefs.lyricsAutoTranslate,
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsAutoTranslate: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsAutoTranslate: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsExcludeInterface,
           value: prefs.lyricsExcludeInterfaceLanguage,
-          onChanged: (v) => provider.update(
-            provider.prefs.copyWith(lyricsExcludeInterfaceLanguage: v),
-          ),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsExcludeInterfaceLanguage: v)),
         ),
         SettingsTile(
           title: l10n.settingsLyricsExcluded,
@@ -106,19 +92,15 @@ class LyricsSection extends StatelessWidget {
           minIcon: Icons.text_decrease_rounded,
           maxIcon: Icons.text_increase_rounded,
           labelOf: (v) => '${(v * 100).round()}%',
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsScale: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsScale: v)),
         ),
         SettingsTile(
           title: l10n.settingsLyricsAlign,
           below: SettingsSegmented<LyricsAlign>(
             values: LyricsAlign.values,
-            labelOf: (v) => v == LyricsAlign.left
-                ? l10n.settingsLyricsAlignLeft
-                : l10n.settingsLyricsAlignCenter,
+            labelOf: (v) => v == LyricsAlign.left ? l10n.settingsLyricsAlignLeft : l10n.settingsLyricsAlignCenter,
             selected: prefs.lyricsAlign,
-            onChanged: (v) =>
-                provider.update(provider.prefs.copyWith(lyricsAlign: v)),
+            onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsAlign: v)),
           ),
         ),
         SettingsSliderTile(
@@ -131,30 +113,24 @@ class LyricsSection extends StatelessWidget {
           minIcon: Icons.vertical_align_top_rounded,
           maxIcon: Icons.vertical_align_bottom_rounded,
           labelOf: (v) => '${(v * 100).round()}%',
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsFocusPosition: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsFocusPosition: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsFallback,
           subtitle: l10n.settingsLyricsFallbackSubtitle,
           value: prefs.lyricsFallback,
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsFallback: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsFallback: v)),
         ),
         LyricsSourceOrderTile(
           order: prefs.lyricsSourceOrder,
           lrclibEnabled: prefs.lyricsFallback,
           showAmllTtml: prefs.richLyricsEnabled,
-          onChanged: (order) => provider.update(
-            provider.prefs.copyWith(lyricsSourceOrder: order),
-          ),
+          onChanged: (order) => provider.update(provider.prefs.copyWith(lyricsSourceOrder: order)),
         ),
         if (prefs.richLyricsEnabled)
           SettingsTile(
             title: l10n.lyricsAmllMirrorTitle,
-            subtitle: prefs.amllMirrorUrl.isEmpty
-                ? l10n.lyricsAmllMirrorHint
-                : prefs.amllMirrorUrl,
+            subtitle: prefs.amllMirrorUrl.isEmpty ? l10n.lyricsAmllMirrorHint : prefs.amllMirrorUrl,
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => _editAmllMirror(context, provider),
           ),
@@ -162,8 +138,7 @@ class LyricsSection extends StatelessWidget {
           title: l10n.settingsLyricsBilingual,
           subtitle: l10n.settingsLyricsBilingualSubtitle,
           value: prefs.lyricsBilingual,
-          onChanged: (v) =>
-              provider.update(provider.prefs.copyWith(lyricsBilingual: v)),
+          onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsBilingual: v)),
         ),
         SettingsTile(
           title: l10n.settingsLyricsCacheTtl,
@@ -172,13 +147,9 @@ class LyricsSection extends StatelessWidget {
               : l10n.settingsLyricsCacheTtlSubtitleWithCount(cachedLyricsCount),
           below: SettingsSegmented<int>(
             values: AppPreferences.lyricsCacheTtlOptions,
-            labelOf: (days) => days == 0
-                ? l10n.settingsLyricsCacheTtlNever
-                : l10n.settingsLyricsCacheTtlDays(days),
+            labelOf: (days) => days == 0 ? l10n.settingsLyricsCacheTtlNever : l10n.settingsLyricsCacheTtlDays(days),
             selected: _nearestTtlOption(prefs.lyricsCacheTtlDays),
-            onChanged: (days) => provider.update(
-              provider.prefs.copyWith(lyricsCacheTtlDays: days),
-            ),
+            onChanged: (days) => provider.update(provider.prefs.copyWith(lyricsCacheTtlDays: days)),
           ),
         ),
         SettingsSwitchTile(
@@ -194,15 +165,10 @@ class LyricsSection extends StatelessWidget {
   static int _nearestTtlOption(int days) {
     if (days <= 0) return 0;
     const finite = [7, 14, 30, 90];
-    return finite.reduce(
-      (a, b) => (a - days).abs() <= (b - days).abs() ? a : b,
-    );
+    return finite.reduce((a, b) => (a - days).abs() <= (b - days).abs() ? a : b);
   }
 
-  Future<void> _editAmllMirror(
-    BuildContext context,
-    PreferencesProvider provider,
-  ) async {
+  Future<void> _editAmllMirror(BuildContext context, PreferencesProvider provider) async {
     final result = await showAppDialog<String>(
       context: context,
       builder: (_) => _AmllMirrorDialog(initialUrl: provider.prefs.amllMirrorUrl),
@@ -212,10 +178,7 @@ class LyricsSection extends StatelessWidget {
     }
   }
 
-  Future<void> _editLanguages(
-    BuildContext context,
-    PreferencesProvider provider,
-  ) async {
+  Future<void> _editLanguages(BuildContext context, PreferencesProvider provider) async {
     var input = provider.prefs.lyricsExcludedLanguages.join(', ');
     final form = GlobalKey<FormState>();
     final l10n = context.l10n;
@@ -231,16 +194,9 @@ class LyricsSection extends StatelessWidget {
               initialValue: input,
               onChanged: (value) => input = value,
               autofocus: true,
-              decoration: InputDecoration(
-                helperText: l10n.settingsLyricsExcludedHint,
-                helperMaxLines: 3,
-              ),
+              decoration: InputDecoration(helperText: l10n.settingsLyricsExcludedHint, helperMaxLines: 3),
               validator: (value) =>
-                  _languages(value ?? '').every(
-                    (code) => RegExp(
-                      r'^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$',
-                    ).hasMatch(code),
-                  )
+                  _languages(value ?? '').every((code) => RegExp(r'^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$').hasMatch(code))
                   ? null
                   : l10n.settingsLyricsExcludedInvalid,
             ),
@@ -263,11 +219,7 @@ class LyricsSection extends StatelessWidget {
       ),
     );
     if (context.mounted && result != null) {
-      provider.update(
-        provider.prefs.copyWith(
-          lyricsExcludedLanguages: List.unmodifiable(result),
-        ),
-      );
+      provider.update(provider.prefs.copyWith(lyricsExcludedLanguages: List.unmodifiable(result)));
     }
   }
 
@@ -276,11 +228,7 @@ class LyricsSection extends StatelessWidget {
       .split(RegExp(r'[,，\s]+'))
       .where((v) => v.isNotEmpty)
       .map((v) => v.replaceAll('_', '-'))
-      .map(
-        (v) => RegExp(r'^[a-z]{2,3}(?:-[a-z]{2,4})?$').hasMatch(v)
-            ? LyricsLanguage.normalize(v)
-            : v,
-      )
+      .map((v) => RegExp(r'^[a-z]{2,3}(?:-[a-z]{2,4})?$').hasMatch(v) ? LyricsLanguage.normalize(v) : v)
       .toSet()
       .toList();
 }
@@ -296,9 +244,7 @@ class _AmllMirrorDialog extends StatefulWidget {
 
 class _AmllMirrorDialogState extends State<_AmllMirrorDialog> {
   final _form = GlobalKey<FormState>();
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialUrl,
-  );
+  late final TextEditingController _controller = TextEditingController(text: widget.initialUrl);
 
   @override
   void dispose() {
@@ -345,29 +291,20 @@ class _AmllMirrorDialogState extends State<_AmllMirrorDialog> {
                         ),
                 ),
               ),
-              validator: (value) => AmllTtmlLyricsSource.isValidMirrorUrl(
-                value ?? '',
-              )
-                  ? null
-                  : l10n.lyricsAmllMirrorInvalid,
+              validator: (value) =>
+                  AmllTtmlLyricsSource.isValidMirrorUrl(value ?? '') ? null : l10n.lyricsAmllMirrorInvalid,
             ),
           ),
         ),
       ),
       actions: [
         if (widget.initialUrl.isNotEmpty)
-          AppButton.text(
-            onPressed: () => Navigator.pop(context, ''),
-            child: Text(l10n.lyricsAmllMirrorReset),
-          ),
+          AppButton.text(onPressed: () => Navigator.pop(context, ''), child: Text(l10n.lyricsAmllMirrorReset)),
         AppButton.text(
           onPressed: () => Navigator.pop(context),
           child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
         ),
-        AppButton.filled(
-          onPressed: _save,
-          child: Text(MaterialLocalizations.of(context).saveButtonLabel),
-        ),
+        AppButton.filled(onPressed: _save, child: Text(MaterialLocalizations.of(context).saveButtonLabel)),
       ],
     );
   }

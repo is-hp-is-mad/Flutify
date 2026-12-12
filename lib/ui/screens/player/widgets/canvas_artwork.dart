@@ -30,8 +30,7 @@ class CanvasArtwork extends StatefulWidget {
   State<CanvasArtwork> createState() => _CanvasArtworkState();
 }
 
-class _CanvasArtworkState extends State<CanvasArtwork>
-    with WidgetsBindingObserver {
+class _CanvasArtworkState extends State<CanvasArtwork> with WidgetsBindingObserver {
   CanvasMedia? _media;
   String? _requested;
   bool _foreground = true;
@@ -82,13 +81,9 @@ class _CanvasArtworkState extends State<CanvasArtwork>
 
   @override
   Widget build(BuildContext context) {
-    final enabled = context.select<PreferencesProvider?, bool>(
-      (p) => p?.prefs.canvasEnabled ?? true,
-    );
+    final enabled = context.select<PreferencesProvider?, bool>((p) => p?.prefs.canvasEnabled ?? true);
     final playing = widget.remote
-        ? context.select<ConnectProvider?, bool>(
-            (p) => p?.player.isAudible ?? false,
-          )
+        ? context.select<ConnectProvider?, bool>((p) => p?.player.isAudible ?? false)
         : context.select<PlaybackProvider?, bool>((p) => p?.isPlaying ?? false);
     final active =
         enabled &&
@@ -119,17 +114,9 @@ class _CanvasArtworkState extends State<CanvasArtwork>
           children: [
             cover,
             if (!media.canvas.isVideo)
-              Image.memory(
-                media.bytes,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => cover,
-              )
+              Image.memory(media.bytes, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => cover)
             else
-              MotionVideo(
-                bytes: media.bytes,
-                placeholder: cover,
-              ),
+              MotionVideo(bytes: media.bytes, placeholder: cover),
           ],
         ),
       ),

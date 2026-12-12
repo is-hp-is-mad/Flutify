@@ -28,8 +28,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
   final TaskbarLyricsPlatform _platform;
   final http.Client _http;
 
-  final StreamController<MediaControlEvent> _events =
-      StreamController.broadcast();
+  final StreamController<MediaControlEvent> _events = StreamController.broadcast();
   StreamSubscription<TaskbarLyricsEvent>? _platformEvents;
 
   /// 取歌词 / 强制重新取歌词（由界面层接到 SpotifyProvider）。
@@ -79,16 +78,13 @@ class TaskbarLyricsControls implements SystemMediaControls {
     void Function()? onPrevious,
     void Function()? onToggleMute,
     void Function()? onNext,
-  })? _watchFeedOverride;
+  })?
+  _watchFeedOverride;
 
   TaskbarLyricsControls(
     this._platform, {
     http.Client? client,
-    this.retryDelays = const [
-      Duration(seconds: 10),
-      Duration(seconds: 30),
-      Duration(seconds: 90),
-    ],
+    this.retryDelays = const [Duration(seconds: 10), Duration(seconds: 30), Duration(seconds: 90)],
   }) : _http = client ?? http.Client() {
     _platformEvents = _platform.events.listen(_onPlatformEvent);
   }
@@ -107,10 +103,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     final karaokeChanged = _karaoke != karaoke;
     _locale = locale;
     _karaoke = karaoke;
-    if ((languageChanged || karaokeChanged) &&
-        _enabled &&
-        _watchFeedOverride == null &&
-        _lastLines != null) {
+    if ((languageChanged || karaokeChanged) && _enabled && _watchFeedOverride == null && _lastLines != null) {
       unawaited(_platform.setLyrics(_linesForPlatform(_lastLines!)));
     }
     if (bilingual != _bilingual) {
@@ -125,8 +118,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
         } else if (_hasLyrics) {
           // 关上：剥掉译文重推已取到的歌词即可
           final lines = _lastLines;
-          if (lines != null)
-            unawaited(_platform.setLyrics(_linesForPlatform(lines)));
+          if (lines != null) unawaited(_platform.setLyrics(_linesForPlatform(lines)));
         }
       }
     }
@@ -171,10 +163,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     if (_watchFeedOverride != null) return;
     if (_enabled) {
       final activelyPlaying = info.playing && !info.buffering;
-      await _platform.setPlayback(
-        playing: activelyPlaying,
-        position: info.position,
-      );
+      await _platform.setPlayback(playing: activelyPlaying, position: info.position);
     }
   }
 
@@ -190,11 +179,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     void Function()? onNext,
   }) {
     final prev = _watchFeedOverride;
-    final trackChanged =
-        prev == null ||
-        prev.title != title ||
-        prev.subtitle != subtitle ||
-        prev.artUrl != artUrl;
+    final trackChanged = prev == null || prev.title != title || prev.subtitle != subtitle || prev.artUrl != artUrl;
     _watchFeedOverride = (
       title: title,
       subtitle: subtitle,
@@ -210,14 +195,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
       _resetLyricsState();
       unawaited(_pushWatchFeedOverride());
     } else if (prev.muted != muted) {
-      unawaited(
-        _platform.setPlayback(
-          playing: true,
-          position: Duration.zero,
-          muteButton: true,
-          muted: muted,
-        ),
-      );
+      unawaited(_platform.setPlayback(playing: true, position: Duration.zero, muteButton: true, muted: muted));
     }
   }
 
@@ -239,9 +217,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
         ? track.artists.map((a) => a.name).where((n) => n.isNotEmpty).join(', ')
         : (item.creator?.name ?? '');
     final subtitle = artist.isNotEmpty ? '$badge · $artist' : badge;
-    final artUrl = item.entityRow?.imageUrl.isNotEmpty == true
-        ? item.entityRow!.imageUrl
-        : item.visual.imageUrl;
+    final artUrl = item.entityRow?.imageUrl.isNotEmpty == true ? item.entityRow!.imageUrl : item.visual.imageUrl;
     setWatchFeedOverride(
       title: title,
       subtitle: subtitle,
@@ -286,13 +262,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     if (playback != null) {
       // 开启时距上次推送已过去一段时间：若正在出声，按经过的时间补上进度
       final activelyPlaying = playback.playing && !playback.buffering;
-      final elapsed = activelyPlaying
-          ? DateTime.now().difference(_playbackAt)
-          : Duration.zero;
-      await _platform.setPlayback(
-        playing: activelyPlaying,
-        position: playback.position + elapsed,
-      );
+      final elapsed = activelyPlaying ? DateTime.now().difference(_playbackAt) : Duration.zero;
+      await _platform.setPlayback(playing: activelyPlaying, position: playback.position + elapsed);
     }
   }
 
@@ -302,12 +273,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     final generation = _generation;
     await _platform.setTrack((title: override.title, artist: override.subtitle));
     await _platform.setLyrics(null);
-    await _platform.setPlayback(
-      playing: true,
-      position: Duration.zero,
-      muteButton: true,
-      muted: override.muted,
-    );
+    await _platform.setPlayback(playing: true, position: Duration.zero, muteButton: true, muted: override.muted);
     await _pushArtUrl(override.artUrl, generation);
   }
 
@@ -322,10 +288,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
     await _platform.setTrack((title: track.title, artist: track.artist));
     // 先清掉上一首的歌词，新歌词到之前显示控制条，不会错配
     await _platform.setLyrics(null);
-    await Future.wait([
-      _pushArtUrl(track.artUrl, generation),
-      _pushLyrics(track, generation),
-    ]);
+    await Future.wait([_pushArtUrl(track.artUrl, generation), _pushLyrics(track, generation)]);
   }
 
   Future<void> _pushArtUrl(String url, int generation) async {
@@ -338,20 +301,14 @@ class TaskbarLyricsControls implements SystemMediaControls {
 
   Future<Uint8List?> _download(String url) async {
     try {
-      final res = await _http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 10));
+      final res = await _http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
       return res.statusCode == 200 ? res.bodyBytes : null;
     } catch (_) {
       return null;
     }
   }
 
-  Future<void> _pushLyrics(
-    MediaTrackInfo track,
-    int generation, {
-    bool reload = false,
-  }) async {
+  Future<void> _pushLyrics(MediaTrackInfo track, int generation, {bool reload = false}) async {
     final loader = reload ? lyricsReloader : lyricsLoader;
     if (loader == null) return;
     SpotifyLyrics lyrics;
@@ -376,14 +333,9 @@ class TaskbarLyricsControls implements SystemMediaControls {
 
   /// 双语开关关闭时剥掉译文，只推原文；逐字扫光关闭或歌词不是逐字同步时剥掉逐字时间轴。
   List<LyricLine> _linesForPlatform(List<LyricLine> lines) {
-    final language = LyricsLanguage.of(
-      'und',
-      lines.map((line) => line.translation).join('\n'),
-    );
+    final language = LyricsLanguage.of('und', lines.map((line) => line.translation).join('\n'));
     final target = LyricsLanguage.normalize(_locale);
-    final keepTranslation =
-        _bilingual &&
-        LyricsLanguage.matches(language, target == 'zh' ? 'zh-Hans' : target);
+    final keepTranslation = _bilingual && LyricsLanguage.matches(language, target == 'zh' ? 'zh-Hans' : target);
     final keepWords = _karaoke && _lastSyllableSynced;
     if (keepTranslation && keepWords) return lines;
     return [
@@ -399,11 +351,9 @@ class TaskbarLyricsControls implements SystemMediaControls {
   }
 
   void _scheduleRetry(MediaTrackInfo track, int generation) {
-    if (_retries >= retryDelays.length || (_retryTimer?.isActive ?? false))
-      return;
+    if (_retries >= retryDelays.length || (_retryTimer?.isActive ?? false)) return;
     _retryTimer = Timer(retryDelays[_retries++], () {
-      if (generation == _generation && _enabled && !_hasLyrics)
-        unawaited(_pushLyrics(track, generation));
+      if (generation == _generation && _enabled && !_hasLyrics) unawaited(_pushLyrics(track, generation));
     });
   }
 
@@ -419,10 +369,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
   /// 立即同步（内容未变化时由 [_pushLyrics] 跳过重复下发）。
   void lyricsCached(String trackId) {
     final track = _track;
-    if (!_enabled ||
-        _watchFeedOverride != null ||
-        track == null ||
-        track.id != trackId) {
+    if (!_enabled || _watchFeedOverride != null || track == null || track.id != trackId) {
       return;
     }
     unawaited(_pushLyrics(track, _generation));
@@ -474,11 +421,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
         final track = _track;
         if (track != null) {
           _resetLyricsState();
-          unawaited(
-            _platform
-                .setLyrics(null)
-                .then((_) => _pushLyrics(track, _generation, reload: true)),
-          );
+          unawaited(_platform.setLyrics(null).then((_) => _pushLyrics(track, _generation, reload: true)));
         }
     }
   }

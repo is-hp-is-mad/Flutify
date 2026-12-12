@@ -32,12 +32,8 @@ class Http2Client extends http.BaseClient {
   @visibleForTesting
   final bool? enabledOverride;
 
-  Http2Client(
-    this.inner, {
-    NetworkProxy? proxy,
-    this.sendOverride,
-    this.enabledOverride,
-  }) : _proxy = proxy ?? NetworkProxy.instance;
+  Http2Client(this.inner, {NetworkProxy? proxy, this.sendOverride, this.enabledOverride})
+    : _proxy = proxy ?? NetworkProxy.instance;
 
   static const Duration timeout = Duration(seconds: 30);
 
@@ -79,8 +75,7 @@ class Http2Client extends http.BaseClient {
     // 请求体只能读一次：先读出来，Rust 失败需要改走 inner 时用副本重发
     final body = await request.finalize().toBytes();
     final headers = [
-      for (final e in route.mergeHeaders(request.headers).entries)
-        rust.HttpHeaderEntry(name: e.key, value: e.value),
+      for (final e in route.mergeHeaders(request.headers).entries) rust.HttpHeaderEntry(name: e.key, value: e.value),
     ];
     final url = route.url.toString();
     final rust.HttpResponseData response;
@@ -107,9 +102,7 @@ class Http2Client extends http.BaseClient {
     }
     _connectFailures.remove(request.url.host);
     // Rust 端不跟随重定向；调用方要求跟随时交给 inner 照原样处理
-    if (response.status >= 300 &&
-        response.status < 400 &&
-        request.followRedirects) {
+    if (response.status >= 300 && response.status < 400 && request.followRedirects) {
       return inner.send(_copy(request, body));
     }
 

@@ -51,11 +51,7 @@ Future<StorageResolveResult> resolveAudioStorage({
         fileIdHex: fileIdHex,
         proxy: proxy,
       );
-      return StorageResolveResult(
-        result: dto.result,
-        cdnUrls: dto.cdnUrls,
-        fileId: Uint8List.fromList(dto.fileId),
-      );
+      return StorageResolveResult(result: dto.result, cdnUrls: dto.cdnUrls, fileId: Uint8List.fromList(dto.fileId));
     }
   }
   final c = client ?? http.Client();
@@ -66,10 +62,7 @@ Future<StorageResolveResult> resolveAudioStorage({
     ];
     http.Response? last;
     for (final path in paths) {
-      final res = await c.get(
-        Uri.parse('https://spclient.wg.spotify.com$path'),
-        headers: await headers(),
-      );
+      final res = await c.get(Uri.parse('https://spclient.wg.spotify.com$path'), headers: await headers());
       if (res.statusCode == 200) {
         final result = StorageResolveResult.parse(res.bodyBytes);
         if (result.cdnUrls.isEmpty) {

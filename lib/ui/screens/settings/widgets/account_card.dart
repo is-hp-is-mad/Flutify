@@ -26,10 +26,7 @@ class AccountCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: context.tokens.radius(20),
-      ),
+      decoration: BoxDecoration(color: colorScheme.surfaceContainerHigh, borderRadius: context.tokens.radius(20)),
       child: AnimatedSize(
         duration: context.motion(const Duration(milliseconds: 220)),
         curve: Curves.easeOut,
@@ -87,12 +84,11 @@ class _SignedIn extends StatelessWidget {
           AppButton.text(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
           AppButton.text(
             onPressed: () => Navigator.pop(ctx, true),
-            decoration: M3EButtonDecoration(
-              foregroundColor: WidgetStatePropertyAll(Theme.of(ctx).colorScheme.error),
-            ),
+            decoration: M3EButtonDecoration(foregroundColor: WidgetStatePropertyAll(Theme.of(ctx).colorScheme.error)),
             child: Text(l10n.accountSignOutConfirm),
           ),
-        ]),
+        ],
+      ),
     );
     if (confirmed == true) await auth.signOut();
   }
@@ -119,19 +115,14 @@ class _SignedIn extends StatelessWidget {
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
-              Text(
-                l10n.accountTitle,
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
+              Text(l10n.accountTitle, style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
             ],
           ),
         ),
         const SizedBox(width: 12),
         AppButton.outlined(
           onPressed: () => _confirmSignOut(context),
-          decoration: M3EButtonDecoration(
-            foregroundColor: WidgetStatePropertyAll(colorScheme.error),
-          ),
+          decoration: M3EButtonDecoration(foregroundColor: WidgetStatePropertyAll(colorScheme.error)),
           child: Text(l10n.accountSignOut),
         ),
       ],

@@ -22,14 +22,7 @@ class SpotifyCanvas {
     final url = Uri.tryParse(canvas['url'] as String? ?? '');
     if (url == null || url.scheme != 'https' || url.host.isEmpty) return null;
     final type = canvas['type'];
-    if (![
-      'VIDEO',
-      'VIDEO_LOOPING',
-      'VIDEO_LOOPING_RANDOM',
-      'IMAGE',
-      'GIF',
-    ].contains(type))
-      return null;
+    if (!['VIDEO', 'VIDEO_LOOPING', 'VIDEO_LOOPING_RANDOM', 'IMAGE', 'GIF'].contains(type)) return null;
     return SpotifyCanvas(url, isVideo: type != 'IMAGE' && type != 'GIF');
   }
 }
@@ -47,23 +40,18 @@ class CanvasService {
   final PathfinderClient pathfinder;
   final Map<String, ({DateTime until, CanvasMedia? media})> _cache = {};
   final Map<String, Future<CanvasMedia?>> _pending = {};
-  CanvasService(
-    this.client, {
-    required Future<Map<String, String>> Function() headers,
-  }) : pathfinder = PathfinderClient(client, headers: headers);
+  CanvasService(this.client, {required Future<Map<String, String>> Function() headers})
+    : pathfinder = PathfinderClient(client, headers: headers);
 
   Future<CanvasMedia?> get(String uri) async {
     if (!RegExp(r'^spotify:track:[a-zA-Z0-9]{22}$').hasMatch(uri)) return null;
     final cached = _cache[uri];
-    if (cached != null && cached.until.isAfter(DateTime.now()))
-      return cached.media;
+    if (cached != null && cached.until.isAfter(DateTime.now())) return cached.media;
     return _pending.putIfAbsent(uri, () async {
       CanvasMedia? media;
       try {
         if (RustCore.ready) {
-          final proxy = await RustBackendBridge.proxyForUrl(
-            'https://api-partner.spotify.com/pathfinder/v2/query',
-          );
+          final proxy = await RustBackendBridge.proxyForUrl('https://api-partner.spotify.com/pathfinder/v2/query');
           if (proxy != null) {
             try {
               final dto = await rust.rustFetchCanvas(
@@ -74,10 +62,7 @@ class CanvasService {
               if (dto != null) {
                 final parsed = Uri.tryParse(dto.url);
                 if (parsed != null) {
-                  media = CanvasMedia(
-                    SpotifyCanvas(parsed, isVideo: dto.isVideo),
-                    dto.bytes,
-                  );
+                  media = CanvasMedia(SpotifyCanvas(parsed, isVideo: dto.isVideo), dto.bytes);
                 }
               }
             } catch (_) {}
@@ -89,9 +74,7 @@ class CanvasService {
               .timeout(const Duration(seconds: 12));
           final canvas = SpotifyCanvas.fromData(data);
           if (canvas != null) {
-            final response = await client
-                .send(http.Request('GET', canvas.url))
-                .timeout(const Duration(seconds: 12));
+            final response = await client.send(http.Request('GET', canvas.url)).timeout(const Duration(seconds: 12));
             if (response.statusCode != 200) {
               await response.stream.listen(null).cancel();
               throw StateError('Canvas HTTP ${response.statusCode}');
@@ -102,11 +85,8 @@ class CanvasService {
               throw StateError('Canvas exceeds size limit');
             }
             final bytes = BytesBuilder(copy: false);
-            await for (final chunk in response.stream.timeout(
-              const Duration(seconds: 12),
-            )) {
-              if (bytes.length + chunk.length > limit)
-                throw StateError('Canvas exceeds size limit');
+            await for (final chunk in response.stream.timeout(const Duration(seconds: 12))) {
+              if (bytes.length + chunk.length > limit) throw StateError('Canvas exceeds size limit');
               bytes.add(chunk);
             }
             if (bytes.isNotEmpty) media = CanvasMedia(canvas, bytes.takeBytes());
@@ -118,10 +98,7 @@ class CanvasService {
         _pending.remove(uri);
       }
       if (_cache.length >= 3) _cache.remove(_cache.keys.first);
-      _cache[uri] = (
-        until: DateTime.now().add(Duration(minutes: media == null ? 1 : 10)),
-        media: media,
-      );
+      _cache[uri] = (until: DateTime.now().add(Duration(minutes: media == null ? 1 : 10)), media: media);
       return media;
     });
   }

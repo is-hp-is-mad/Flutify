@@ -53,16 +53,13 @@ class WatchFeedService {
   );
 
   /// 实体 feed（`spotify:watch-feed:{artist|album|playlist}:<id>`）的一页；官方网页版每页 25 条。
-  Future<WatchFeedEntityPage> fetchEntityFeed(
-    String feedUri, {
-    int offset = 0,
-    int limit = 25,
-  }) async {
+  Future<WatchFeedEntityPage> fetchEntityFeed(String feedUri, {int offset = 0, int limit = 25}) async {
     try {
-      final data = await _pathfinder.query(
-        PathfinderOperation.watchFeedEntity,
-        {'watchFeedUri': feedUri, 'limit': limit, 'offset': offset},
-      );
+      final data = await _pathfinder.query(PathfinderOperation.watchFeedEntity, {
+        'watchFeedUri': feedUri,
+        'limit': limit,
+        'offset': offset,
+      });
       return await _decoder.entityFeed(data);
     } on PathfinderException catch (e) {
       throw WatchFeedException(e.message, e.statusCode);
@@ -98,15 +95,11 @@ class WatchFeedService {
     };
   }
 
-  Uri _uri(String path, [Map<String, String>? query]) => Uri.parse(
-    '${SpotifyEndpoints.defaultSpClientBase}/$path',
-  ).replace(queryParameters: query);
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('${SpotifyEndpoints.defaultSpClientBase}/$path').replace(queryParameters: query);
 
   Future<Uint8List?> _get(String path, Map<String, String> query) async {
-    final res = await _client.get(
-      _uri(path, query),
-      headers: await _protoHeaders(),
-    );
+    final res = await _client.get(_uri(path, query), headers: await _protoHeaders());
     if (res.statusCode == 204) return null;
     if (res.statusCode != 200) {
       throw WatchFeedException('请求失败', res.statusCode);
@@ -117,9 +110,7 @@ class WatchFeedService {
   /// 搜索页「Discover something new」：browse 页里的 WatchFeed 区块；没有返回 null。
   Future<WatchFeedShelf?> fetchBrowseShelf({String? timezone}) async {
     if (useRustBackend && RustCore.ready) {
-      final proxy = await RustBackendBridge.proxyForUrl(
-        '${SpotifyEndpoints.defaultSpClientBase}/browsita/v1/browse',
-      );
+      final proxy = await RustBackendBridge.proxyForUrl('${SpotifyEndpoints.defaultSpClientBase}/browsita/v1/browse');
       if (proxy != null) {
         final dto = await rust.rustFetchWatchFeedBrowseShelf(
           spclientBase: SpotifyEndpoints.defaultSpClientBase,
@@ -184,18 +175,13 @@ class WatchFeedService {
         'limit': limit,
         'previousItems': previousItems,
       });
-      return await _decoder.discoveryFeedView(
-        data,
-        previousItems: previousItems,
-      );
+      return await _decoder.discoveryFeedView(data, previousItems: previousItems);
     } on PathfinderException catch (e) {
       throw WatchFeedException(e.message, e.statusCode);
     }
   }
 
-  static ({int offset, List<String> previousItems})? _decodeWebCursor(
-    Uint8List? pageToken,
-  ) {
+  static ({int offset, List<String> previousItems})? _decodeWebCursor(Uint8List? pageToken) {
     if (pageToken == null || pageToken.isEmpty) return null;
     try {
       final text = utf8.decode(pageToken);
@@ -217,20 +203,12 @@ class WatchFeedService {
   ///
   /// 对 `discovery-feed` 优先走 open.spotify.com Web 端 `watchFeedView` Pathfinder 查询；
   /// 失败或无结果时回退至 spclient protobuf 接口。
-  Future<WatchFeedPage> fetchFeed(
-    String feedUri, {
-    Uint8List? pageToken,
-  }) async {
+  Future<WatchFeedPage> fetchFeed(String feedUri, {Uint8List? pageToken}) async {
     final webCursor = _decodeWebCursor(pageToken);
     if (webCursor != null) {
-      return fetchDiscoveryFeedView(
-        feedUri,
-        offset: webCursor.offset,
-        previousItems: webCursor.previousItems,
-      );
+      return fetchDiscoveryFeedView(feedUri, offset: webCursor.offset, previousItems: webCursor.previousItems);
     }
-    if (pageToken == null &&
-        feedUri.startsWith('spotify:watch-feed:discovery-feed')) {
+    if (pageToken == null && feedUri.startsWith('spotify:watch-feed:discovery-feed')) {
       try {
         final webPage = await fetchDiscoveryFeedView(feedUri);
         if (webPage.items.isNotEmpty) return webPage;
@@ -247,9 +225,7 @@ class WatchFeedService {
           spclientBase: SpotifyEndpoints.defaultSpClientBase,
           feedId: spec.feedId,
           entityId: spec.entityId,
-          parameters: [
-            for (final e in spec.parameters.entries) (e.key, e.value),
-          ],
+          parameters: [for (final e in spec.parameters.entries) (e.key, e.value)],
           pageToken: pageToken,
           proxy: proxy,
         );
@@ -268,10 +244,7 @@ class WatchFeedService {
   }
 
   /// WatchFeedRequest{1 feed_id, 2 entity_id, 99 map parameters, 101 pagination{1 token}}。
-  static Uint8List encodeRequest(
-    WatchFeedRequestSpec spec, {
-    Uint8List? pageToken,
-  }) {
+  static Uint8List encodeRequest(WatchFeedRequestSpec spec, {Uint8List? pageToken}) {
     final writer = ProtoWriter()..string(1, spec.feedId);
     final entity = spec.entityId;
     if (entity != null && entity.isNotEmpty) writer.string(2, entity);

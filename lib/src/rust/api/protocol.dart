@@ -19,35 +19,25 @@ Uint8List spotifyIdFromBase16({required String src}) =>
     RustLib.instance.api.crateApiProtocolSpotifyIdFromBase16(src: src);
 
 /// 16 字节原始 GID 转 22 位 base62。
-String spotifyIdToBase62({required List<int> raw}) =>
-    RustLib.instance.api.crateApiProtocolSpotifyIdToBase62(raw: raw);
+String spotifyIdToBase62({required List<int> raw}) => RustLib.instance.api.crateApiProtocolSpotifyIdToBase62(raw: raw);
 
 /// 16 字节原始 GID 转 32 位小写十六进制。
-String spotifyIdToBase16({required List<int> raw}) =>
-    RustLib.instance.api.crateApiProtocolSpotifyIdToBase16(raw: raw);
+String spotifyIdToBase16({required List<int> raw}) => RustLib.instance.api.crateApiProtocolSpotifyIdToBase16(raw: raw);
 
 /// 解析 16 字节 Spotify 音频响度头；不合法时返回 None。
 NormalizationInfo? parseAudioNormalization({required List<int> bytes}) =>
     RustLib.instance.api.crateApiProtocolParseAudioNormalization(bytes: bytes);
 
 /// 按增益与峰值计算播放器音量倍率（[0.0, 1.0]）。
-double normalizationVolumeFactor({
-  required double trackGainDb,
-  required double trackPeak,
-}) => RustLib.instance.api.crateApiProtocolNormalizationVolumeFactor(
-  trackGainDb: trackGainDb,
-  trackPeak: trackPeak,
-);
+double normalizationVolumeFactor({required double trackGainDb, required double trackPeak}) =>
+    RustLib.instance.api.crateApiProtocolNormalizationVolumeFactor(trackGainDb: trackGainDb, trackPeak: trackPeak);
 
 /// 使用内置 V61 密钥直接生成指定毫秒时间戳的 6 位 Web 播放器 TOTP。
-String generateWebPlayerTotpV61({required PlatformInt64 timestampMs}) => RustLib
-    .instance
-    .api
-    .crateApiProtocolGenerateWebPlayerTotpV61(timestampMs: timestampMs);
+String generateWebPlayerTotpV61({required PlatformInt64 timestampMs}) =>
+    RustLib.instance.api.crateApiProtocolGenerateWebPlayerTotpV61(timestampMs: timestampMs);
 
 /// 文件 SHA-256（小写十六进制）。大文件耗时，在后台线程执行（非 sync），不阻塞 Dart。
-Future<String> sha256File({required String path}) =>
-    RustLib.instance.api.crateApiProtocolSha256File(path: path);
+Future<String> sha256File({required String path}) => RustLib.instance.api.crateApiProtocolSha256File(path: path);
 
 /// 经 Rust HTTP/2 客户端发请求。[proxy] 为空表示直连，否则为 Dart 侧选出的代理地址
 /// （`http://[user:pass@]host:port` / `socks5h://…`）；网关由 Dart 侧处理，不走这里。
@@ -81,10 +71,7 @@ class HttpHeaderEntry {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is HttpHeaderEntry &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          value == other.value;
+      other is HttpHeaderEntry && runtimeType == other.runtimeType && name == other.name && value == other.value;
 }
 
 /// HTTP 响应（完整响应体）。
@@ -96,16 +83,10 @@ class HttpResponseData {
   /// 实际协商到的协议（`HTTP/2.0` / `HTTP/1.1`）。
   final String version;
 
-  const HttpResponseData({
-    required this.status,
-    required this.headers,
-    required this.body,
-    required this.version,
-  });
+  const HttpResponseData({required this.status, required this.headers, required this.body, required this.version});
 
   @override
-  int get hashCode =>
-      status.hashCode ^ headers.hashCode ^ body.hashCode ^ version.hashCode;
+  int get hashCode => status.hashCode ^ headers.hashCode ^ body.hashCode ^ version.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -124,15 +105,10 @@ class NormalizationInfo {
   final double trackPeak;
   final double volumeFactor;
 
-  const NormalizationInfo({
-    required this.trackGainDb,
-    required this.trackPeak,
-    required this.volumeFactor,
-  });
+  const NormalizationInfo({required this.trackGainDb, required this.trackPeak, required this.volumeFactor});
 
   @override
-  int get hashCode =>
-      trackGainDb.hashCode ^ trackPeak.hashCode ^ volumeFactor.hashCode;
+  int get hashCode => trackGainDb.hashCode ^ trackPeak.hashCode ^ volumeFactor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -150,11 +126,7 @@ class SpotifyLinkTarget {
   final String id;
   final String uri;
 
-  const SpotifyLinkTarget({
-    required this.kind,
-    required this.id,
-    required this.uri,
-  });
+  const SpotifyLinkTarget({required this.kind, required this.id, required this.uri});
 
   @override
   int get hashCode => kind.hashCode ^ id.hashCode ^ uri.hashCode;

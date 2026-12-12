@@ -16,12 +16,7 @@ import 'app_button.dart';
 ///
 /// 看门狗到点只是把卡住的步骤和诊断显示出来，初始化本身继续跑，完成后照常进入应用。
 class AppStartup extends StatefulWidget {
-  const AppStartup({
-    super.key,
-    required this.initialize,
-    this.watchdog = defaultWatchdog,
-    this.restart,
-  });
+  const AppStartup({super.key, required this.initialize, this.watchdog = defaultWatchdog, this.restart});
 
   final Future<Widget> Function(ValueChanged<String> reportStage) initialize;
 
@@ -37,8 +32,7 @@ class AppStartup extends StatefulWidget {
 
   /// 安卓：Activity 与后台媒体服务共用缓存引擎，划掉重开接上的还是同一个引擎，
   /// 只有结束进程才会真正重来（见 AppRestartPlugin.kt）。
-  static Future<void> restartProcess() =>
-      _restartChannel.invokeMethod<void>('restart');
+  static Future<void> restartProcess() => _restartChannel.invokeMethod<void>('restart');
 
   @override
   State<AppStartup> createState() => _AppStartupState();
@@ -66,9 +60,7 @@ class _AppStartupState extends State<AppStartup> {
     _total.start();
     _stageWatch.start();
     _timer = Timer(widget.watchdog, () {
-      debugPrint(
-        '[Startup] Still at $_stage after ${_total.elapsedMilliseconds}ms',
-      );
+      debugPrint('[Startup] Still at $_stage after ${_total.elapsedMilliseconds}ms');
       if (mounted) setState(() => _reason = _l10n.startupTimeout(_stage));
     });
     try {
@@ -124,15 +116,8 @@ class _AppStartupState extends State<AppStartup> {
   }
 
   Future<void> _copyDiagnostics() async {
-    final log = await readLogTail().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => '',
-    );
-    await Clipboard.setData(
-      ClipboardData(
-        text: 'Flutify startup: $_stage\n${_failure ?? _reason}\n$log',
-      ),
-    );
+    final log = await readLogTail().timeout(const Duration(seconds: 2), onTimeout: () => '');
+    await Clipboard.setData(ClipboardData(text: 'Flutify startup: $_stage\n${_failure ?? _reason}\n$log'));
   }
 
   /// 启动失败页在本地化代理就绪前显示，按系统语言取文案（不支持的语言回退英文）。
@@ -175,11 +160,7 @@ class _AppStartupState extends State<AppStartup> {
                         const SizedBox(height: 12),
                         SelectableText(_reason!),
                         const SizedBox(height: 12),
-                        Text(
-                          restart == null
-                              ? _l10n.startupCopyHint
-                              : _l10n.startupRestartHint,
-                        ),
+                        Text(restart == null ? _l10n.startupCopyHint : _l10n.startupRestartHint),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 12,
@@ -188,15 +169,10 @@ class _AppStartupState extends State<AppStartup> {
                           children: [
                             if (restart != null)
                               AppButton.filled(
-                                onPressed: _restarting
-                                    ? null
-                                    : () => _restart(restart),
+                                onPressed: _restarting ? null : () => _restart(restart),
                                 child: Text(_l10n.startupRestart),
                               ),
-                            AppButton.outlined(
-                              onPressed: _copyDiagnostics,
-                              child: Text(_l10n.startupCopyDiagnostics),
-                            ),
+                            AppButton.outlined(onPressed: _copyDiagnostics, child: Text(_l10n.startupCopyDiagnostics)),
                           ],
                         ),
                       ],

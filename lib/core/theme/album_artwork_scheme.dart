@@ -37,24 +37,20 @@ class AlbumArtworkScheme {
   }
 
   /// 深色主题用压暗后的封面色，浅色主题用另一档，两档都从同一张封面来。
-  Color forBrightness(Brightness brightness) =>
-      brightness == Brightness.dark ? darkBackground : lightBackground;
+  Color forBrightness(Brightness brightness) => brightness == Brightness.dark ? darkBackground : lightBackground;
 
   /// 页面文字颜色：按实际铺上的底色选白或黑，取对比度更高的一个。
   ///
   /// [foreground] 只看封面原色；同一张浅色封面在深色主题下会被压暗，
   /// 那时必须换成白字，所以页面上用这个。
-  Color foregroundFor(Brightness brightness) =>
-      onColor(forBrightness(brightness));
+  Color foregroundFor(Brightness brightness) => onColor(forBrightness(brightness));
 
   /// [background] 上白字与黑字的 WCAG 对比度，取更高的那个。
   static Color onColor(Color background) {
     final l = background.computeLuminance();
     final whiteContrast = 1.05 / (l + 0.05);
     final blackContrast = (l + 0.05) / 0.05;
-    return whiteContrast >= blackContrast
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF000000);
+    return whiteContrast >= blackContrast ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   }
 
   /// 非首块区域：每个通道减去 0.04 后截断，对应官方 `F.l(0.04, color, black)`。
@@ -66,12 +62,7 @@ class AlbumArtworkScheme {
       return (next * 255).truncate().clamp(0, 255);
     }
 
-    return Color.fromARGB(
-      255,
-      channel(page.r),
-      channel(page.g),
-      channel(page.b),
-    );
+    return Color.fromARGB(255, channel(page.r), channel(page.g), channel(page.b));
   }
 }
 
@@ -90,23 +81,18 @@ final class _Oklch {
 
   const _Oklch(this.l, this.c, this.h);
 
-  _Oklch copyWith({double? l, double? c}) =>
-      _Oklch(l ?? this.l, c ?? this.c, h);
+  _Oklch copyWith({double? l, double? c}) => _Oklch(l ?? this.l, c ?? this.c, h);
 }
 
-double _linear(double channel) => channel <= 0.04045
-    ? channel / 12.92
-    : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+double _linear(double channel) =>
+    channel <= 0.04045 ? channel / 12.92 : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
 
 /// 官方 `D.b`：线性 RGB 的加权和，系数与 WCAG 略有差别。
 double _luminance(Color color) =>
-    _linear(color.b) * 0.060609758 +
-    _linear(color.g) * 0.71689504 +
-    _linear(color.r) * 0.2224952;
+    _linear(color.b) * 0.060609758 + _linear(color.g) * 0.71689504 + _linear(color.r) * 0.2224952;
 
-double _cbrt(double value) => value >= 0
-    ? math.pow(value, 0.33333334).toDouble()
-    : -math.pow(-value, 0.33333334).toDouble();
+double _cbrt(double value) =>
+    value >= 0 ? math.pow(value, 0.33333334).toDouble() : -math.pow(-value, 0.33333334).toDouble();
 
 _Oklch _toOklch(Color color) {
   final r = _linear(color.r);
@@ -138,9 +124,7 @@ Color _fromOklch(_Oklch oklch) {
   final s3 = s_ * s_ * s_;
 
   double encode(double linear) {
-    final encoded = linear <= 0.0031308
-        ? linear * 12.92
-        : math.pow(linear, 0.41666666).toDouble() * 1.055 - 0.055;
+    final encoded = linear <= 0.0031308 ? linear * 12.92 : math.pow(linear, 0.41666666).toDouble() * 1.055 - 0.055;
     return encoded.clamp(0.0, 1.0);
   }
 
@@ -159,21 +143,13 @@ Color _subtractTowardBlack(Color color, double amount) {
     return (next * 255).truncate().clamp(0, 255);
   }
 
-  return Color.fromARGB(
-    255,
-    channel(color.r),
-    channel(color.g),
-    channel(color.b),
-  );
+  return Color.fromARGB(255, channel(color.r), channel(color.g), channel(color.b));
 }
 
 Color _lightBackground(Color source, bool isDark) {
   var oklch = _toOklch(source);
   if (oklch.c > 0.13) {
-    oklch = oklch.copyWith(
-      l: oklch.l / (0.11 * oklch.l + 1),
-      c: oklch.c / (0.9 * oklch.c + 1),
-    );
+    oklch = oklch.copyWith(l: oklch.l / (0.11 * oklch.l + 1), c: oklch.c / (0.9 * oklch.c + 1));
   }
   if (oklch.l < 0.18) oklch = oklch.copyWith(l: 0.18);
   var color = _fromOklch(oklch);
@@ -188,7 +164,5 @@ Color _darkBackground(Color source) {
   var oklch = _toOklch(source);
   // Apple Music 7.0 先抬极暗色，再限制亮色和高色度，避免背景塌成纯黑。
   if (oklch.l < 0.18) oklch = oklch.copyWith(l: 0.18);
-  return _fromOklch(
-    oklch.copyWith(l: math.min(oklch.l, 0.3), c: math.min(oklch.c, 0.125)),
-  );
+  return _fromOklch(oklch.copyWith(l: math.min(oklch.l, 0.3), c: math.min(oklch.c, 0.125)));
 }

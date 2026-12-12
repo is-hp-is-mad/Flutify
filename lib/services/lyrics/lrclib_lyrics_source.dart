@@ -52,9 +52,8 @@ class LrclibLyricsSource {
 
   /// 缓存键：优先用 Spotify 曲目 ID（同一首歌的本地化曲名会变，ID 不会）。
   /// 版本号随选词规则升级（v5：双语对照拆分保留译文），让旧规则可能选错的结果失效。
-  static String cacheKey(LyricsQuery q) => q.trackId.isNotEmpty
-      ? 'v5|${q.trackId}'
-      : 'v5|${q.title}\u0001${q.artist}\u0001${q.album}';
+  static String cacheKey(LyricsQuery q) =>
+      q.trackId.isNotEmpty ? 'v5|${q.trackId}' : 'v5|${q.title}\u0001${q.artist}\u0001${q.album}';
 
   /// 删除这首歌的本地缓存（「重新获取歌词」）。
   Future<void> forget(LyricsQuery query) async {
@@ -63,19 +62,10 @@ class LrclibLyricsSource {
     await cache?.remove(cacheKey(query));
   }
 
-  Future<LyricsTranslation?> findTranslation(
-    LyricsQuery query,
-    SpotifyLyrics original,
-    String target,
-  ) async {
+  Future<LyricsTranslation?> findTranslation(LyricsQuery query, SpotifyLyrics original, String target) async {
     if (!original.isSynced || query.title.trim().isEmpty) return null;
     final response = await _candidates(query);
-    final result = LrclibTranslation.select(
-      response.candidates,
-      query,
-      original,
-      target,
-    );
+    final result = LrclibTranslation.select(response.candidates, query, original, target);
     if (result == null && response.networkError) {
       throw StateError('LRCLIB translation lookup failed');
     }
@@ -85,8 +75,7 @@ class LrclibLyricsSource {
   Future<LrclibResponse> _candidates(LyricsQuery query) {
     final key = cacheKey(query);
     final recent = _recent[key];
-    if (recent != null &&
-        DateTime.now().difference(recent.at) < const Duration(minutes: 10)) {
+    if (recent != null && DateTime.now().difference(recent.at) < const Duration(minutes: 10)) {
       return Future.value(recent.response);
     }
     final pending = _pending[key];
@@ -116,15 +105,9 @@ class LrclibLyricsSource {
     if (hit != null) {
       final parsed = LrcParser.parseEnhanced(hit);
       if (parsed.lines.isNotEmpty) {
-        final lines = parsed.isSyllableSynced
-            ? parsed.lines
-            : _withTranslation(parsed.lines);
+        final lines = parsed.isSyllableSynced ? parsed.lines : _withTranslation(parsed.lines);
         return LrclibLookup(
-          _lyrics(
-            lines,
-            lyricLang(TranslationMerge.originalText(lines)),
-            isSyllableSynced: parsed.isSyllableSynced,
-          ),
+          _lyrics(lines, lyricLang(TranslationMerge.originalText(lines)), isSyllableSynced: parsed.isSyllableSynced),
         );
       }
     }
@@ -138,21 +121,9 @@ class LrclibLyricsSource {
     if (parsed.lines.isEmpty) {
       return LrclibLookup(null, networkError: response.networkError);
     }
-    await cache?.write(
-      key,
-      selection.synced,
-      expectedGeneration: cacheGeneration,
-    );
-    final lines = parsed.isSyllableSynced
-        ? parsed.lines
-        : _withTranslation(parsed.lines);
-    return LrclibLookup(
-      _lyrics(
-        lines,
-        selection.lang,
-        isSyllableSynced: parsed.isSyllableSynced,
-      ),
-    );
+    await cache?.write(key, selection.synced, expectedGeneration: cacheGeneration);
+    final lines = parsed.isSyllableSynced ? parsed.lines : _withTranslation(parsed.lines);
+    return LrclibLookup(_lyrics(lines, selection.lang, isSyllableSynced: parsed.isSyllableSynced));
   }
 
   Future<LrclibResponse> _collect(LyricsQuery query) async {
@@ -184,10 +155,7 @@ class LrclibLyricsSource {
     if (networkError) return LrclibResponse(candidates, networkError: true);
     if (candidates.length < 3) {
       final altTitle = detectLang('$title ${query.artist}') == LyricLang.zh
-          ? ZhScript.convert(
-              title,
-              toSimplified: LrclibSelector.wantsTraditional(query),
-            )
+          ? ZhScript.convert(title, toSimplified: LrclibSelector.wantsTraditional(query))
           : null;
       final queries = [
         if (query.primaryArtist.isNotEmpty) '$title ${query.primaryArtist}',
@@ -204,11 +172,7 @@ class LrclibLyricsSource {
     return LrclibResponse(candidates, networkError: networkError);
   }
 
-  static SpotifyLyrics _lyrics(
-    List<LyricLine> lines,
-    LyricLang lang, {
-    bool isSyllableSynced = false,
-  }) => SpotifyLyrics(
+  static SpotifyLyrics _lyrics(List<LyricLine> lines, LyricLang lang, {bool isSyllableSynced = false}) => SpotifyLyrics(
     syncType: isSyllableSynced ? 'SYLLABLE_SYNCED' : 'LINE_SYNCED',
     lines: lines,
     language: switch (lang) {
@@ -221,6 +185,5 @@ class LrclibLyricsSource {
     provider: LyricsProvider.lrclib,
   );
 
-  static List<LyricLine> _withTranslation(List<LyricLine> lines) =>
-      TranslationMerge.tryMerge(lines) ?? lines;
+  static List<LyricLine> _withTranslation(List<LyricLine> lines) => TranslationMerge.tryMerge(lines) ?? lines;
 }

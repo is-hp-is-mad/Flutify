@@ -47,9 +47,7 @@ class TrackPlaybackMedia {
   /// Widevine 路径只选 CENC 分组中的最低码率。
   /// CBCS 即使码率更低或排列在前，也不能交给仅支持 CENC 的原生后端。
   PlaybackFile? selectForFree() {
-    final sorted = mp4Files
-        .where((f) => f.formatKey == 'file_ids_mp4')
-        .toList()
+    final sorted = mp4Files.where((f) => f.formatKey == 'file_ids_mp4').toList()
       ..sort((a, b) => a.bitrate.compareTo(b.bitrate));
     return sorted.isEmpty ? null : sorted.first;
   }
@@ -59,9 +57,7 @@ class TrackPlaybackMedia {
   /// 对齐 Spotify Web 播放器的行为：keySystem 为 FairPlay 时只向 manifest 请求
   /// file_ids_mp4_cbcs（见 vendor 播放器 FILE_IDS_CBCS 分支）。
   PlaybackFile? selectCbcsForFairPlay() {
-    final cbcs = mp4Files
-        .where((f) => f.formatKey == 'file_ids_mp4_cbcs')
-        .toList();
+    final cbcs = mp4Files.where((f) => f.formatKey == 'file_ids_mp4_cbcs').toList();
     if (cbcs.isEmpty) return null;
     cbcs.sort((a, b) => a.bitrate.compareTo(b.bitrate));
     return cbcs.first;
@@ -105,9 +101,7 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
   http.Client? client,
 }) async {
   if (client == null && RustCore.ready) {
-    final proxy = await RustBackendBridge.proxyForUrl(
-      'https://spclient.wg.spotify.com/track-playback/v1/media',
-    );
+    final proxy = await RustBackendBridge.proxyForUrl('https://spclient.wg.spotify.com/track-playback/v1/media');
     if (proxy != null) {
       try {
         final dto = await rust.rustFetchTrackPlaybackMedia(
@@ -122,9 +116,7 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
   final c = client ?? http.Client();
   try {
     final id = trackIdOrUri.split(':').last.split('?').first.split('/').last;
-    final isEpisode =
-        trackIdOrUri.startsWith('spotify:episode:') ||
-        trackIdOrUri.contains('/episode/');
+    final isEpisode = trackIdOrUri.startsWith('spotify:episode:') || trackIdOrUri.contains('/episode/');
     final uri = 'spotify:${isEpisode ? 'episode' : 'track'}:$id';
     final url = Uri.parse(
       'https://spclient.wg.spotify.com/track-playback/v1/media/$uri'
@@ -138,10 +130,7 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
     }
     if (RustCore.ready) {
       try {
-        final dto = rust.rustParseTrackPlaybackMediaJson(
-          body: res.bodyBytes,
-          trackIdOrUri: uri,
-        );
+        final dto = rust.rustParseTrackPlaybackMediaJson(body: res.bodyBytes, trackIdOrUri: uri);
         return _mediaFromDto(dto);
       } catch (_) {}
     }
@@ -158,8 +147,7 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
         for (final file in entry.value as List? ?? []) {
           final url = file is Map ? file['file_url'] : null;
           final parsed = url is String ? Uri.tryParse(url) : null;
-          if (parsed?.scheme == 'https' && parsed!.host.isNotEmpty)
-            externalUrls.add(url as String);
+          if (parsed?.scheme == 'https' && parsed!.host.isNotEmpty) externalUrls.add(url as String);
         }
       }
       if (!entry.key.startsWith('file_ids_mp4')) continue;
@@ -214,14 +202,9 @@ Future<String> fetchHlsManifest(
   }
   final c = client ?? http.Client();
   try {
-    final url = Uri.parse(
-      'https://spclient.wg.spotify.com/sneaktables/v2/hls/1/$fileIdHex/audio.m3u8',
-    );
+    final url = Uri.parse('https://spclient.wg.spotify.com/sneaktables/v2/hls/1/$fileIdHex/audio.m3u8');
     final h = await headers();
-    final res = await c.get(
-      url,
-      headers: {...h, 'Accept': 'application/vnd.apple.mpegurl'},
-    );
+    final res = await c.get(url, headers: {...h, 'Accept': 'application/vnd.apple.mpegurl'});
     if (res.statusCode != 200) {
       throw StateError('sneaktables HLS 清单失败：HTTP ${res.statusCode}');
     }
@@ -231,19 +214,18 @@ Future<String> fetchHlsManifest(
   }
 }
 
-TrackPlaybackMedia _mediaFromDto(rust.RustTrackPlaybackMediaDto dto) =>
-    TrackPlaybackMedia(
-      name: dto.name,
-      durationMs: dto.durationMs,
-      mp4Files: [
-        for (final f in dto.mp4Files)
-          PlaybackFile(
-            fileIdHex: f.fileIdHex,
-            format: f.format,
-            bitrate: f.bitrate,
-            formatKey: f.formatKey,
-            encodingId: f.encodingId,
-          ),
-      ],
-      externalUrls: dto.externalUrls,
-    );
+TrackPlaybackMedia _mediaFromDto(rust.RustTrackPlaybackMediaDto dto) => TrackPlaybackMedia(
+  name: dto.name,
+  durationMs: dto.durationMs,
+  mp4Files: [
+    for (final f in dto.mp4Files)
+      PlaybackFile(
+        fileIdHex: f.fileIdHex,
+        format: f.format,
+        bitrate: f.bitrate,
+        formatKey: f.formatKey,
+        encodingId: f.encodingId,
+      ),
+  ],
+  externalUrls: dto.externalUrls,
+);

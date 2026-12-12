@@ -24,48 +24,30 @@ class LyricsTranslationScope extends StatelessWidget {
   const LyricsTranslationScope({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) =>
-      ChangeNotifierProvider<LyricsTranslationController>(
-        create: (context) => LyricsTranslationController(
-          lookup: context.read<SpotifyProvider>().fetchLyricsTranslation,
-        ),
-        child: child,
-      );
+  Widget build(BuildContext context) => ChangeNotifierProvider<LyricsTranslationController>(
+    create: (context) => LyricsTranslationController(lookup: context.read<SpotifyProvider>().fetchLyricsTranslation),
+    child: child,
+  );
 }
 
-({String translation, String pronunciation, String menuTooltip}) _auxLabels(
-  BuildContext context,
-) {
+({String translation, String pronunciation, String menuTooltip}) _auxLabels(BuildContext context) {
   final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
   final locale = Localizations.maybeLocaleOf(context);
   final lang = (locale?.languageCode ?? 'en').toLowerCase();
   final script = locale?.scriptCode?.toLowerCase();
   final country = locale?.countryCode?.toUpperCase();
-  final ({String translation, String pronunciation, String menuTooltip})
-  fallback;
+  final ({String translation, String pronunciation, String menuTooltip}) fallback;
   if (lang == 'zh') {
-    final trad =
-        script == 'hant' ||
-        country == 'TW' ||
-        country == 'HK' ||
-        country == 'MO';
+    final trad = script == 'hant' || country == 'TW' || country == 'HK' || country == 'MO';
     fallback = (
       translation: trad ? '譯文' : '译文',
       pronunciation: trad ? '發音' : '发音',
       menuTooltip: trad ? '譯文與發音' : '译文与发音',
     );
   } else if (lang == 'ja') {
-    fallback = (
-      translation: '翻訳',
-      pronunciation: '発音',
-      menuTooltip: '翻訳と発音',
-    );
+    fallback = (translation: '翻訳', pronunciation: '発音', menuTooltip: '翻訳と発音');
   } else {
-    fallback = (
-      translation: 'Translation',
-      pronunciation: 'Pronunciation',
-      menuTooltip: 'Translation & Pronunciation',
-    );
+    fallback = (translation: 'Translation', pronunciation: 'Pronunciation', menuTooltip: 'Translation & Pronunciation');
   }
   return (
     translation: l10n?.lyricsShowTranslation ?? fallback.translation,
@@ -102,13 +84,7 @@ class LyricsTranslationButton extends StatefulWidget {
   final double? tapSize;
   final bool glass;
 
-  const LyricsTranslationButton({
-    super.key,
-    this.size = 48,
-    this.iconSize,
-    this.tapSize,
-    this.glass = true,
-  });
+  const LyricsTranslationButton({super.key, this.size = 48, this.iconSize, this.tapSize, this.glass = true});
 
   /// The mobile player / lyrics sheet variant (40 / 24 / 48).
   const LyricsTranslationButton.player({super.key, this.glass = true})
@@ -117,12 +93,10 @@ class LyricsTranslationButton extends StatefulWidget {
       tapSize = playerTapSize;
 
   @override
-  State<LyricsTranslationButton> createState() =>
-      _LyricsTranslationButtonState();
+  State<LyricsTranslationButton> createState() => _LyricsTranslationButtonState();
 }
 
-class _LyricsTranslationButtonState extends State<LyricsTranslationButton>
-    with _PlayerSceneWake, _LyricsAuxMenuHost {
+class _LyricsTranslationButtonState extends State<LyricsTranslationButton> with _PlayerSceneWake, _LyricsAuxMenuHost {
   @override
   Widget build(BuildContext context) {
     final menu = _menuState(context);
@@ -156,12 +130,10 @@ class LyricsTranslationToggle extends StatefulWidget {
   const LyricsTranslationToggle({super.key});
 
   @override
-  State<LyricsTranslationToggle> createState() =>
-      _LyricsTranslationToggleState();
+  State<LyricsTranslationToggle> createState() => _LyricsTranslationToggleState();
 }
 
-class _LyricsTranslationToggleState extends State<LyricsTranslationToggle>
-    with _PlayerSceneWake, _LyricsAuxMenuHost {
+class _LyricsTranslationToggleState extends State<LyricsTranslationToggle> with _PlayerSceneWake, _LyricsAuxMenuHost {
   @override
   Widget build(BuildContext context) {
     final menu = _menuState(context);
@@ -202,10 +174,7 @@ class _LyricsTranslationToggleState extends State<LyricsTranslationToggle>
               child: Container(
                 width: 4,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: primary,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
               ),
             ),
         ],
@@ -263,16 +232,10 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
 
   _AuxMenuState _menuState(BuildContext context) {
     final controller = context.watch<LyricsTranslationController>();
-    final richEnabled = context.select<PreferencesProvider?, bool>(
-      (p) => p?.prefs.richLyricsEnabled ?? false,
-    );
+    final richEnabled = context.select<PreferencesProvider?, bool>((p) => p?.prefs.richLyricsEnabled ?? false);
     final spotify = context.read<SpotifyProvider?>();
     final query = controller.query;
-    final sources =
-        spotify != null &&
-            query != null &&
-            controller.loaded &&
-            spotify.selectableLyricsSources.length > 1
+    final sources = spotify != null && query != null && controller.loaded && spotify.selectableLyricsSources.length > 1
         ? _LyricsSourceMenu(spotify, query)
         : null;
     final hasPron = richEnabled && controller.pronunciationAvailable;
@@ -286,9 +249,7 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
         if (mounted) _closeMenu();
       });
     }
-    final active = richEnabled
-        ? controller.anyAuxiliaryActive
-        : (controller.lines != null || controller.busy);
+    final active = richEnabled ? controller.anyAuxiliaryActive : (controller.lines != null || controller.busy);
     final l10n = context.l10n;
     final labels = _auxLabels(context);
     final String label;
@@ -392,12 +353,10 @@ class _LyricsAuxiliaryPopover extends StatefulWidget {
   });
 
   @override
-  State<_LyricsAuxiliaryPopover> createState() =>
-      _LyricsAuxiliaryPopoverState();
+  State<_LyricsAuxiliaryPopover> createState() => _LyricsAuxiliaryPopoverState();
 }
 
-class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
-    with SingleTickerProviderStateMixin {
+class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover> with SingleTickerProviderStateMixin {
   static const double _menuWidth = 204;
   static const double _sourcesMenuWidth = 232;
   static const double _estimatedHeight = 104;
@@ -405,10 +364,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
   static const double _edgeMargin = 12;
   static const double _gap = 10;
 
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 210),
-  );
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 210));
   late final CurvedAnimation _curve = CurvedAnimation(
     parent: _anim,
     curve: const Cubic(0.22, 1.0, 0.36, 1.0),
@@ -479,22 +435,16 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
     super.dispose();
   }
 
-  Widget _divider() => Divider(
-    height: 0.6,
-    thickness: 0.6,
-    indent: 14,
-    endIndent: 14,
-    color: Colors.white.withValues(alpha: 0.14),
-  );
+  Widget _divider() =>
+      Divider(height: 0.6, thickness: 0.6, indent: 14, endIndent: 14, color: Colors.white.withValues(alpha: 0.14));
 
-  static String _sourceName(AppLocalizations l10n, LyricsSource source) =>
-      switch (source) {
-        LyricsSource.amllTtml => l10n.settingsLyricsSourceAmllTtml,
-        LyricsSource.spotify => l10n.settingsLyricsSourceSpotify,
-        LyricsSource.qqMusic => l10n.settingsLyricsSourceQqMusic,
-        LyricsSource.netease => l10n.settingsLyricsSourceNetease,
-        LyricsSource.lrclib => l10n.settingsLyricsSourceLrclib,
-      };
+  static String _sourceName(AppLocalizations l10n, LyricsSource source) => switch (source) {
+    LyricsSource.amllTtml => l10n.settingsLyricsSourceAmllTtml,
+    LyricsSource.spotify => l10n.settingsLyricsSourceSpotify,
+    LyricsSource.qqMusic => l10n.settingsLyricsSourceQqMusic,
+    LyricsSource.netease => l10n.settingsLyricsSourceNetease,
+    LyricsSource.lrclib => l10n.settingsLyricsSourceLrclib,
+  };
 
   /// 当前显示的原文来自的来源；歌词为空时为 null。
   LyricsSource? get _inUse {
@@ -545,22 +495,14 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
           key: const ValueKey('lyrics-aux-source-row'),
           icon: Icons.subject_rounded,
           label: l10n.lyricsSource,
-          subtitle: switch ((
-            menu.spotify.lyricsSourceFor(menu.query.trackId),
-            _inUse,
-          )) {
+          subtitle: switch ((menu.spotify.lyricsSourceFor(menu.query.trackId), _inUse)) {
             (final LyricsSource pinned, _) => _sourceName(l10n, pinned),
-            (null, final LyricsSource inUse) =>
-              '${l10n.lyricsSourceAuto} · ${_sourceName(l10n, inUse)}',
+            (null, final LyricsSource inUse) => '${l10n.lyricsSourceAuto} · ${_sourceName(l10n, inUse)}',
             (null, null) => l10n.lyricsSourceAuto,
           },
           checked: false,
           loading: false,
-          trailing: const Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: Colors.white70,
-          ),
+          trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.white70),
           onTap: () => _openSources(menu),
         ),
     ];
@@ -569,11 +511,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
     ];
   }
 
-  String? _probeSubtitle(
-    AppLocalizations l10n,
-    AsyncSnapshot<SourceLyricsLookup> snapshot,
-    bool inUse,
-  ) {
+  String? _probeSubtitle(AppLocalizations l10n, AsyncSnapshot<SourceLyricsLookup> snapshot, bool inUse) {
     final found = snapshot.data;
     final String? status;
     if (snapshot.hasError || (found != null && found.networkError)) {
@@ -591,9 +529,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
           : l10n.lyricsSourceUnsynced;
     }
     if (!inUse) return status;
-    return status == null
-        ? l10n.lyricsSourceInUse
-        : '${l10n.lyricsSourceInUse} · $status';
+    return status == null ? l10n.lyricsSourceInUse : '${l10n.lyricsSourceInUse} · $status';
   }
 
   List<Widget> _sourceRows(_LyricsSourceMenu menu) {
@@ -640,8 +576,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
               checked: pinned == entry.key,
               loading:
                   identical(_switching, entry.key) ||
-                  (snapshot.connectionState != ConnectionState.done &&
-                      pinned != entry.key),
+                  (snapshot.connectionState != ConnectionState.done && pinned != entry.key),
               onTap: missing ? null : () => _choose(menu, entry.key),
             );
           },
@@ -657,41 +592,23 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
     final menu = widget.sources;
     final menuWidth = menu == null ? _menuWidth : _sourcesMenuWidth;
     final roomAbove = widget.anchorRect.top - pad.top - _gap - 8;
-    final roomBelow =
-        screen.height - pad.bottom - widget.anchorRect.bottom - _gap - 8;
+    final roomBelow = screen.height - pad.bottom - widget.anchorRect.bottom - _gap - 8;
     final openAbove =
-        roomAbove >=
-            (menu == null ? _estimatedHeight : _estimatedSourcesHeight) ||
+        roomAbove >= (menu == null ? _estimatedHeight : _estimatedSourcesHeight) ||
         (menu != null && roomAbove >= roomBelow);
 
     final double? top = openAbove ? null : widget.anchorRect.bottom + _gap;
-    final double? bottom = openAbove
-        ? screen.height - widget.anchorRect.top + _gap
-        : null;
+    final double? bottom = openAbove ? screen.height - widget.anchorRect.top + _gap : null;
 
     // Align horizontally to the anchor's nearer screen side, clamped safely.
     final preferRightAlign = widget.anchorRect.center.dx > screen.width * 0.5;
-    final rawLeft = preferRightAlign
-        ? widget.anchorRect.right - menuWidth
-        : widget.anchorRect.left;
-    final left = rawLeft
-        .clamp(
-          _edgeMargin,
-          math.max(_edgeMargin, screen.width - menuWidth - _edgeMargin),
-        )
-        .toDouble();
-    final scaleOrigin = Alignment(
-      preferRightAlign ? 0.8 : -0.8,
-      openAbove ? 1.0 : -1.0,
-    );
-    final motion = context.reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
+    final rawLeft = preferRightAlign ? widget.anchorRect.right - menuWidth : widget.anchorRect.left;
+    final left = rawLeft.clamp(_edgeMargin, math.max(_edgeMargin, screen.width - menuWidth - _edgeMargin)).toDouble();
+    final scaleOrigin = Alignment(preferRightAlign ? 0.8 : -0.8, openAbove ? 1.0 : -1.0);
+    final motion = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
 
     return Shortcuts(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-      },
+      shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
       child: Actions(
         actions: {
           DismissIntent: CallbackAction<DismissIntent>(
@@ -727,23 +644,16 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                     final v = _curve.value;
                     return Opacity(
                       opacity: v.clamp(0.0, 1.0),
-                      child: Transform.scale(
-                        scale: 0.90 + 0.10 * v,
-                        alignment: scaleOrigin,
-                        child: child,
-                      ),
+                      child: Transform.scale(scale: 0.90 + 0.10 * v, alignment: scaleOrigin, child: child),
                     );
                   },
                   child: ListenableBuilder(
-                    listenable: menu == null
-                        ? widget.controller
-                        : Listenable.merge([widget.controller, menu.spotify]),
+                    listenable: menu == null ? widget.controller : Listenable.merge([widget.controller, menu.spotify]),
                     builder: (context, _) {
                       final c = widget.controller;
                       final tokens = context.tokens;
                       final radius = BorderRadius.circular(18);
-                      final hasHyperShadow =
-                          tokens.hyperMaterial && !tokens.powerSaving;
+                      final hasHyperShadow = tokens.hyperMaterial && !tokens.powerSaving;
                       final page = _sourcePage && menu != null;
                       final glassMenu = LiquidGlass(
                         borderRadius: radius,
@@ -752,27 +662,18 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                         child: ColoredBox(
                           color: const Color(0xB818181E),
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: math.max(
-                                120,
-                                openAbove ? roomAbove : roomBelow,
-                              ),
-                            ),
+                            constraints: BoxConstraints(maxHeight: math.max(120, openAbove ? roomAbove : roomBelow)),
                             child: AnimatedSize(
                               duration: motion,
                               curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                              alignment: openAbove
-                                  ? Alignment.bottomCenter
-                                  : Alignment.topCenter,
+                              alignment: openAbove ? Alignment.bottomCenter : Alignment.topCenter,
                               child: AnimatedSwitcher(
                                 duration: motion,
                                 child: SingleChildScrollView(
                                   key: ValueKey(page),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
-                                    children: page
-                                        ? _sourceRows(menu)
-                                        : _mainRows(c),
+                                    children: page ? _sourceRows(menu) : _mainRows(c),
                                   ),
                                 ),
                               ),
@@ -789,9 +690,7 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                                   borderRadius: radius,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.28,
-                                      ),
+                                      color: Colors.black.withValues(alpha: 0.28),
                                       blurRadius: 20,
                                       blurStyle: BlurStyle.outer,
                                     ),
@@ -845,10 +744,7 @@ class _PopoverToggleRow extends StatelessWidget {
     // 柔光玻璃：选中 / 开启的行用蓝字表示，不打勾（澎湃 OS）；弹层固定是深色玻璃，取深色方案的主色
     final hyper = context.tokens.hyperMaterial;
     final Color? selectedColor = hyper && checked
-        ? ColorScheme.fromSeed(
-            seedColor: context.tokens.accent,
-            brightness: Brightness.dark,
-          ).primary
+        ? ColorScheme.fromSeed(seedColor: context.tokens.accent, brightness: Brightness.dark).primary
         : null;
     return InkWell(
       onTap: onTap,
@@ -861,13 +757,7 @@ class _PopoverToggleRow extends StatelessWidget {
           child: Row(
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 19,
-                  color:
-                      selectedColor ??
-                      (emphasized ? Colors.white : Colors.white70),
-                ),
+                Icon(icon, size: 19, color: selectedColor ?? (emphasized ? Colors.white : Colors.white70)),
                 const SizedBox(width: 10),
               ],
               Expanded(
@@ -880,15 +770,9 @@ class _PopoverToggleRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color:
-                            selectedColor ??
-                            (emphasized
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.88)),
+                        color: selectedColor ?? (emphasized ? Colors.white : Colors.white.withValues(alpha: 0.88)),
                         fontSize: 14.5,
-                        fontWeight: emphasized
-                            ? FontWeight.w600
-                            : FontWeight.w500,
+                        fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
                         letterSpacing: -0.1,
                         height: 1.2,
                       ),
@@ -899,11 +783,7 @@ class _PopoverToggleRow extends StatelessWidget {
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.56),
-                          fontSize: 11,
-                          height: 1.15,
-                        ),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.56), fontSize: 11, height: 1.15),
                       ),
                     ],
                   ],
@@ -919,19 +799,12 @@ class _PopoverToggleRow extends StatelessWidget {
                           ? const SizedBox(
                               width: 14,
                               height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.8,
-                                color: Colors.white,
-                              ),
+                              child: CircularProgressIndicator(strokeWidth: 1.8, color: Colors.white),
                             )
                           : AnimatedOpacity(
                               duration: const Duration(milliseconds: 160),
                               opacity: checked && !hyper ? 1.0 : 0.0,
-                              child: const Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: Colors.white,
-                              ),
+                              child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
                             ),
                     ),
                   ),

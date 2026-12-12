@@ -37,19 +37,14 @@ class WebTokenService {
   Future<String>? _inFlightEnsure;
   int _inFlightEnsureEpoch = -1;
 
-  WebTokenService(
-    this._storage, [
-    http.Client? client,
-    SessionTokenSource? tokens,
-  ]) : _client = SessionHttpClient(_storage, client ?? http.Client()),
-       _loginClient = Http2Client(client ?? http.Client()),
-       // 与其他服务一致：注入自定义 http.Client（测试）时不走 Rust
-       _tokens =
-           tokens ?? (client == null ? const RustSessionTokenSource() : null);
+  WebTokenService(this._storage, [http.Client? client, SessionTokenSource? tokens])
+    : _client = SessionHttpClient(_storage, client ?? http.Client()),
+      _loginClient = Http2Client(client ?? http.Client()),
+      // 与其他服务一致：注入自定义 http.Client（测试）时不走 Rust
+      _tokens = tokens ?? (client == null ? const RustSessionTokenSource() : null);
 
   static const String _tokenEndpoint = 'https://open.spotify.com/api/token';
-  static const String _serverTimeEndpoint =
-      'https://open.spotify.com/api/server-time';
+  static const String _serverTimeEndpoint = 'https://open.spotify.com/api/server-time';
 
   // --- sp_dc 存取 ---
 
@@ -57,18 +52,11 @@ class WebTokenService {
   bool get hasSpDc => _storage.spDc.isNotEmpty;
   ValueListenable<int> get sessionInvalidated => _storage.sessionInvalidated;
   Future<void> prepareForLogin() => _storage.prepareForLogin();
-  void addCookieCleanupHook(Future<void> Function() hook) =>
-      _storage.beforeCookieCleanup.add(hook);
-  void removeCookieCleanupHook(Future<void> Function() hook) =>
-      _storage.beforeCookieCleanup.remove(hook);
+  void addCookieCleanupHook(Future<void> Function() hook) => _storage.beforeCookieCleanup.add(hook);
+  void removeCookieCleanupHook(Future<void> Function() hook) => _storage.beforeCookieCleanup.remove(hook);
   Future<void> setSpDc(String value) async {
-    final epoch = await _storage.beginLoginSession(
-      expectedEpoch: _storage.sessionEpoch,
-    );
-    await _storage.writeSession(epoch, [
-      () => _storage.setSpDc(value),
-      () => _storage.setWebAccessToken('', 0),
-    ]);
+    final epoch = await _storage.beginLoginSession(expectedEpoch: _storage.sessionEpoch);
+    await _storage.writeSession(epoch, [() => _storage.setSpDc(value), () => _storage.setWebAccessToken('', 0)]);
   }
 
   /// 清除 Web 登录态（登出时调用）。
@@ -95,8 +83,7 @@ class WebTokenService {
   /// secret 还原：逐字符 `charCode ^ ((i % 33) + 9)`，结果数字 join 成十进制串，取其 UTF-8 字节。
   static String _dartTotpV61(int timestampMs) {
     final codes = <int>[
-      for (var i = 0; i < _obfuscatedSecretV61.length; i++)
-        _obfuscatedSecretV61.codeUnitAt(i) ^ ((i % 33) + 9),
+      for (var i = 0; i < _obfuscatedSecretV61.length; i++) _obfuscatedSecretV61.codeUnitAt(i) ^ ((i % 33) + 9),
     ];
     final secret = utf8.encode(codes.join());
     final counter = timestampMs ~/ 1000 ~/ 30;
@@ -104,23 +91,14 @@ class WebTokenService {
     final h = Hmac(sha1, secret).convert(msg.buffer.asUint8List()).bytes;
     final off = h[h.length - 1] & 0x0F;
     final code =
-        (ByteData.sublistView(
-              Uint8List.fromList(h),
-              off,
-              off + 4,
-            ).getUint32(0, Endian.big) &
-            0x7FFFFFFF) %
-        1000000;
+        (ByteData.sublistView(Uint8List.fromList(h), off, off + 4).getUint32(0, Endian.big) & 0x7FFFFFFF) % 1000000;
     return code.toString().padLeft(6, '0');
   }
 
   // --- token 铸造 ---
 
   /// 用给定的 [spDc] 独立铸造一个 Web access_token（不改动主账号存储，供多账号歌单备份复用）。
-  static Future<({String token, int expiryMs})> mintTokenForSpDc(
-    String spDc, {
-    http.Client? client,
-  }) async {
+  static Future<({String token, int expiryMs})> mintTokenForSpDc(String spDc, {http.Client? client}) async {
     if (spDc.isEmpty) {
       throw WebSignInRequiredException();
     }
@@ -128,10 +106,7 @@ class WebTokenService {
       try {
         final proxy = await RustBackendBridge.proxyForUrl(_tokenEndpoint);
         if (proxy != null) {
-          final minted = await rust_backend.rustMintWebToken(
-            spDc: spDc,
-            proxy: proxy,
-          );
+          final minted = await rust_backend.rustMintWebToken(spDc: spDc, proxy: proxy);
           return (token: minted.token, expiryMs: minted.expiryMs.toInt());
         }
       } catch (e) {
@@ -173,10 +148,7 @@ class WebTokenService {
     String totpServer = 'unavailable';
     try {
       final st = await httpClient
-          .get(
-            Uri.parse(_serverTimeEndpoint),
-            headers: {'User-Agent': SpotifyAuthConstants.webUserAgent},
-          )
+          .get(Uri.parse(_serverTimeEndpoint), headers: {'User-Agent': SpotifyAuthConstants.webUserAgent})
           .timeout(const Duration(seconds: 4));
       final serverTime = jsonDecode(st.body)['serverTime'];
       if (serverTime is num) {
@@ -207,9 +179,7 @@ class WebTokenService {
     if (token == null || token.isEmpty) {
       throw StateError('Minting the web token failed: response has no accessToken');
     }
-    final expiryMs =
-        (body['accessTokenExpirationTimestampMs'] as num?)?.toInt() ??
-        (nowMs + 3600 * 1000);
+    final expiryMs = (body['accessTokenExpirationTimestampMs'] as num?)?.toInt() ?? (nowMs + 3600 * 1000);
     return (token: token, expiryMs: expiryMs);
   }
 
@@ -227,9 +197,7 @@ class WebTokenService {
         (tokens == null ? null : await refreshWebTokenVia(tokens, _storage)) ??
         await mintTokenForSpDc(dc, client: _client);
     _storage.checkSession(epoch);
-    await _storage.writeSession(epoch, [
-      () => _storage.setWebAccessToken(minted.token, minted.expiryMs),
-    ]);
+    await _storage.writeSession(epoch, [() => _storage.setWebAccessToken(minted.token, minted.expiryMs)]);
     return minted;
   }
 
@@ -269,15 +237,12 @@ class WebTokenService {
       minted = _parseToken(page.status, page.body);
     }
     _storage.checkSession(epoch);
-    await _storage.writeSession(epoch, [
-      () => _storage.setWebAccessToken(minted.token, minted.expiryMs),
-    ]);
+    await _storage.writeSession(epoch, [() => _storage.setWebAccessToken(minted.token, minted.expiryMs)]);
     return minted;
   }
 
   /// 登录页认定这份会话确实无效（重试后 Spotify 仍然拒绝）：清除登录态和 cookie，回到全新的登录。
-  Future<void> rejectSession() =>
-      _storage.invalidateSession(_storage.sessionEpoch);
+  Future<void> rejectSession() => _storage.invalidateSession(_storage.sessionEpoch);
 
   /// 取一个可用的 Web access_token：缓存未过期直接用，否则重新铸造。
   ///
@@ -300,12 +265,7 @@ class WebTokenService {
     if (existing != null && _inFlightEnsureEpoch == epoch) {
       return await existing;
     }
-    final future = _ensureWebAccessTokenUncached(
-      epoch: epoch,
-      cached: cached,
-      expiry: expiry,
-      retries: retries,
-    );
+    final future = _ensureWebAccessTokenUncached(epoch: epoch, cached: cached, expiry: expiry, retries: retries);
     _inFlightEnsure = future;
     _inFlightEnsureEpoch = epoch;
     try {

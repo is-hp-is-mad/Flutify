@@ -86,7 +86,11 @@ class ExpressiveCard extends StatelessWidget {
                           boxShadow: tokens.hyperMaterial
                               ? null
                               : [
-                                  BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 10, offset: const Offset(0, 4)),
+                                  BoxShadow(
+                                    color: Colors.black.withAlpha(60),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
                                 ],
                         ),
                         clipBehavior: Clip.antiAlias,
@@ -200,23 +204,14 @@ class _HoverPlayButtonState extends State<_HoverPlayButton> {
               : BorderRadius.circular(_pressed ? 14 : (tokens.squareCorners ? 12 : _size / 2)),
           boxShadow: hyper
               ? null
-              : [
-                  BoxShadow(color: Colors.black.withAlpha(110), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
+              : [BoxShadow(color: Colors.black.withAlpha(110), blurRadius: 10, offset: const Offset(0, 4))],
         ),
-        child: Icon(
-          Icons.play_arrow_rounded,
-          color: hyper ? Colors.black : tokens.onAccent,
-          size: hyper ? 22 : 28,
-        ),
+        child: Icon(Icons.play_arrow_rounded, color: hyper ? Colors.black : tokens.onAccent, size: hyper ? 22 : 28),
       ),
     );
 
     final interactiveButton = hyper
-        ? Pressable(
-            onTap: widget.onPressed,
-            child: buttonCore,
-          )
+        ? Pressable(onTap: widget.onPressed, child: buttonCore)
         : GestureDetector(
             onTapDown: (_) => setState(() => _pressed = true),
             onTapCancel: () => setState(() => _pressed = false),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:material_3_expressive/material_3_expressive.dart'
-    show M3ELoadingIndicator, M3EProgressIndicator;
+import 'package:material_3_expressive/material_3_expressive.dart' show M3ELoadingIndicator, M3EProgressIndicator;
 
 import '../../core/theme/flutify_tokens.dart';
 
@@ -14,14 +13,7 @@ class FlutifySpinner extends StatelessWidget {
   final double? value;
   final String? semanticsLabel;
 
-  const FlutifySpinner({
-    super.key,
-    this.size = 20,
-    this.strokeWidth = 2,
-    this.color,
-    this.value,
-    this.semanticsLabel,
-  });
+  const FlutifySpinner({super.key, this.size = 20, this.strokeWidth = 2, this.color, this.value, this.semanticsLabel});
 
   @override
   Widget build(BuildContext context) {
@@ -67,17 +59,11 @@ class FlutifyLoadingIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (context.tokens.hyperMaterial) {
-      return FlutifySpinner(
-        size: 32,
-        strokeWidth: 3,
-        semanticsLabel: semanticsLabel,
-      );
+      return FlutifySpinner(size: 32, strokeWidth: 3, semanticsLabel: semanticsLabel);
     }
     return Semantics(
       label: semanticsLabel,
-      child: M3ELoadingIndicator(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      child: M3ELoadingIndicator(color: Theme.of(context).colorScheme.primary),
     );
   }
 }
@@ -89,13 +75,7 @@ class FlutifyLinearProgress extends StatelessWidget {
   final Color? color;
   final Color? trackColor;
 
-  const FlutifyLinearProgress({
-    super.key,
-    this.value,
-    this.thickness,
-    this.color,
-    this.trackColor,
-  });
+  const FlutifyLinearProgress({super.key, this.value, this.thickness, this.color, this.trackColor});
 
   @override
   Widget build(BuildContext context) {

@@ -12,13 +12,7 @@ enum LyricsSource {
   lrclib;
 
   /// 默认优先级：Spotify → AMLL TTML（原生逐字）→ QQ 音乐 → 网易云音乐 → LRCLIB。
-  static const List<LyricsSource> defaultOrder = [
-    spotify,
-    amllTtml,
-    qqMusic,
-    netease,
-    lrclib,
-  ];
+  static const List<LyricsSource> defaultOrder = [spotify, amllTtml, qqMusic, netease, lrclib];
 
   /// 加入 AMLL 之前保存的顺序里没有它，读取时被补在末尾、排到 QQ / 网易云之后，
   /// 逐字歌词几乎总被 QQ 抢先。升级时一次性把它挪回默认位置（紧跟 Spotify）。

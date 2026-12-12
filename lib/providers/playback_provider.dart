@@ -36,11 +36,7 @@ class QueueEntry {
 
 /// 远程播放接管：见 [PlaybackProvider.remotePlay]。
 typedef RemotePlayHandler =
-    Future<bool> Function(
-      PlaybackContext context,
-      List<SpotifyTrack> tracks,
-      SpotifyTrack? start,
-    );
+    Future<bool> Function(PlaybackContext context, List<SpotifyTrack> tracks, SpotifyTrack? start);
 
 /// 播放状态与队列管理。
 ///
@@ -53,8 +49,7 @@ typedef RemotePlayHandler =
 /// 队列语义与 Spotify 一致：
 /// - [userQueue]：用户手动 "Add to queue" 的曲目，优先播放（Next in queue）。
 /// - [upNext]：当前上下文（歌单/专辑等）中剩余的曲目（Next from: ...）。
-class PlaybackProvider extends ChangeNotifier
-    implements LocalPlaybackMediaPort, ReceiverPlaybackPort {
+class PlaybackProvider extends ChangeNotifier implements LocalPlaybackMediaPort, ReceiverPlaybackPort {
   final AudioEngine _audio;
   final PlaybackPrefsStore _storage;
 
@@ -79,10 +74,7 @@ class PlaybackProvider extends ChangeNotifier
 
   /// 自动播放的曲目来源（由 main.dart 接上 Spotify 歌曲电台）：以 [seed] 为种子返回相似曲目与其上下文；
   /// 没有结果时返回 null。为空时不自动播放。
-  Future<({List<SpotifyTrack> tracks, PlaybackContext context})?> Function(
-    SpotifyTrack seed,
-  )?
-  autoplaySource;
+  Future<({List<SpotifyTrack> tracks, PlaybackContext context})?> Function(SpotifyTrack seed)? autoplaySource;
 
   /// 作为 Connect 播放端时，服务端状态机里从当前曲目起的后续曲目（含当前曲目）。
   /// 本机队列走到尽头时先用它补齐，不在本机回绕：本机队列只是服务端的滑动窗口加已播历史，
@@ -97,8 +89,7 @@ class PlaybackProvider extends ChangeNotifier
   PlaybackContext Function(String trackUri)? receiverContext;
 
   /// 本机修改随机 / 循环时与服务端同步的钩子：等服务端确认后再在前端应用，彻底消除抖动。
-  Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})?
-  syncOptionsBeforeApply;
+  Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})? syncOptionsBeforeApply;
 
   /// 还原会话后、或尚未加载音频时拖动进度条：下次加载这首歌时从这里开始播放。
   Duration? _resumeAt;
@@ -120,10 +111,7 @@ class PlaybackProvider extends ChangeNotifier
   void _cancelRetry() => _retry.cancel();
 
   Future<bool> _waitForRetry(Object error, int generation) =>
-      _retry.waitForRetry(
-        error,
-        isCurrentGeneration: () => generation == _loadGeneration,
-      );
+      _retry.waitForRetry(error, isCurrentGeneration: () => generation == _loadGeneration);
 
   /// 已经把音频交给播放器的曲目 id；与当前曲目不一致时，点播放需要（重新）加载。
   String? _loadedTrackId;
@@ -136,9 +124,7 @@ class PlaybackProvider extends ChangeNotifier
   List<int>? _nextCycleOrder;
   AudioPlaybackInfo _audioPlaybackInfo = const AudioPlaybackInfo();
   AudioPlaybackInfo get audioPlaybackInfo =>
-      _loadedTrackId != null && _loadedTrackId == _currentTrack?.id
-      ? _audioPlaybackInfo
-      : const AudioPlaybackInfo();
+      _loadedTrackId != null && _loadedTrackId == _currentTrack?.id ? _audioPlaybackInfo : const AudioPlaybackInfo();
 
   /// 连续「不可播放 → 自动跳过」的次数；超过一轮上下文长度就停下，避免整个歌单都不可播时死循环。
   int _consecutiveSkips = 0;
@@ -156,8 +142,7 @@ class PlaybackProvider extends ChangeNotifier
   /// 最近一次播放失败（成功开始播放新曲目或调用 [clearPlaybackError] 后为 null）。
   PlaybackError? _playbackError;
   int _errorSerial = 0;
-  final StreamController<PlaybackError> _errorController =
-      StreamController<PlaybackError>.broadcast();
+  final StreamController<PlaybackError> _errorController = StreamController<PlaybackError>.broadcast();
 
   /// 曲目下载 / 解密进度（0~1），仅在 [isBuffering] 且走完整加载时有意义。
   final ValueNotifier<double> loadProgressNotifier = ValueNotifier(0);
@@ -171,28 +156,13 @@ class PlaybackProvider extends ChangeNotifier
   /// 上下文原始曲目顺序。
   List<SpotifyTrack> _contextTracks = [];
 
-  ({
-    Object ticket,
-    PlaybackContext context,
-    List<SpotifyTrack> tracks,
-    String? startUri,
-  })?
-  _receiverQueue;
+  ({Object ticket, PlaybackContext context, List<SpotifyTrack> tracks, String? startUri})? _receiverQueue;
 
   /// Connect 只下发短窗口；先保留点歌入口已经拿到的完整上下文。
   /// ticket 防止旧请求失败后清掉后一次点歌的队列。
-  Object prepareReceiverQueue(
-    PlaybackContext context,
-    List<SpotifyTrack> tracks,
-    SpotifyTrack? start,
-  ) {
+  Object prepareReceiverQueue(PlaybackContext context, List<SpotifyTrack> tracks, SpotifyTrack? start) {
     final ticket = Object();
-    _receiverQueue = (
-      ticket: ticket,
-      context: context,
-      tracks: List.of(tracks),
-      startUri: start?.uri,
-    );
+    _receiverQueue = (ticket: ticket, context: context, tracks: List.of(tracks), startUri: start?.uri);
     return ticket;
   }
 
@@ -327,12 +297,8 @@ class PlaybackProvider extends ChangeNotifier
     }
     if (receivable && uri == _context.uri) {
       // 歌曲电台的名字是种子歌名，不让服务端的歌单名盖掉
-      final keepName =
-          _context.kind == PlaybackContextKind.radio &&
-          _context.name.isNotEmpty;
-      if (context.name.isNotEmpty &&
-          context.name != _context.name &&
-          !keepName) {
+      final keepName = _context.kind == PlaybackContextKind.radio && _context.name.isNotEmpty;
+      if (context.name.isNotEmpty && context.name != _context.name && !keepName) {
         _context = _context.withName(context.name);
         changed = true;
       }
@@ -340,12 +306,8 @@ class PlaybackProvider extends ChangeNotifier
       debugPrint('[playback] 记下 Connect 上下文 $uri');
       // 本机原本没有 URI 时名字仍是这份列表的；续播只是展示，保存的是它所在的上下文
       _context = PlaybackContext(
-        kind: context.isNone || autoplay
-            ? PlaybackContext.kindOfUri(uri)
-            : context.kind,
-        name: context.name.isNotEmpty
-            ? context.name
-            : (_context.uri.isEmpty ? _context.name : ''),
+        kind: context.isNone || autoplay ? PlaybackContext.kindOfUri(uri) : context.kind,
+        name: context.name.isNotEmpty ? context.name : (_context.uri.isEmpty ? _context.name : ''),
         uri: uri,
       );
       changed = true;
@@ -373,6 +335,7 @@ class PlaybackProvider extends ChangeNotifier
     const prefixes = ['spotify:playlist:', 'spotify:album:', 'spotify:artist:'];
     return prefixes.any(uri.startsWith) || uri.endsWith(':collection');
   }
+
   bool get isPlaying => _isPlaying;
 
   /// Playback intent for system media controls, including automatic transitions
@@ -468,22 +431,15 @@ class PlaybackProvider extends ChangeNotifier
   /// 上下文中接下来要播放的曲目（按实际播放顺序），uid 为其在上下文中的下标。
   List<QueueEntry> get upNext {
     if (_order.isEmpty || _orderPos + 1 >= _order.length) return const [];
-    return [
-      for (final i in _order.sublist(_orderPos + 1))
-        QueueEntry(i, _contextTracks[i]),
-    ];
+    return [for (final i in _order.sublist(_orderPos + 1)) QueueEntry(i, _contextTracks[i])];
   }
 
   /// 接下来最多 [limit] 首（用户队列在前、再接上下文顺序），供桌面小组件「待播清单」。
   ///
   /// 与 [userQueue] + [upNext] 同序，但只取前几项，不为整张歌单分配列表（播放中通知很频繁）。
   List<SpotifyTrack> upcomingTracks(int limit) {
-    final result = <SpotifyTrack>[
-      for (final e in _userQueue.take(limit)) e.track,
-    ];
-    for (var pos = _orderPos + 1;
-        result.length < limit && pos < _order.length;
-        pos++) {
+    final result = <SpotifyTrack>[for (final e in _userQueue.take(limit)) e.track];
+    for (var pos = _orderPos + 1; result.length < limit && pos < _order.length; pos++) {
       result.add(_contextTracks[_order[pos]]);
     }
     return result;
@@ -540,8 +496,7 @@ class PlaybackProvider extends ChangeNotifier
   bool isCurrent(String trackId) => _currentTrack?.id == trackId;
 
   /// 当前是否正在播放给定上下文（用于详情页大播放按钮的 播放/暂停 状态）。
-  bool isPlayingContext(String contextUri) =>
-      _isPlaying && contextUri.isNotEmpty && _context.uri == contextUri;
+  bool isPlayingContext(String contextUri) => _isPlaying && contextUri.isNotEmpty && _context.uri == contextUri;
 
   // ---------------------------------------------------------------------------
   // Audio engine listeners
@@ -574,29 +529,20 @@ class PlaybackProvider extends ChangeNotifier
       final generation = _loadGeneration;
       final ps = state.processingState;
       final playing = state.playing && ps != ProcessingState.completed;
-      final buffering =
-          ps == ProcessingState.loading || ps == ProcessingState.buffering;
-      final ended =
-          ps == ProcessingState.completed &&
-          _lastProcessingState != ProcessingState.completed;
+      final buffering = ps == ProcessingState.loading || ps == ProcessingState.buffering;
+      final ended = ps == ProcessingState.completed && _lastProcessingState != ProcessingState.completed;
       _lastProcessingState = ps;
 
       // Set continuation intent BEFORE notifying media controls of completion.
       // Loading the next source (and repeat-one's seek) can take arbitrarily long.
       final wasStarting = _isStartingPlayback;
       if (ended) {
-        _isStartingPlayback =
-            !_stopAfterCurrent &&
-            (_repeatMode == SpotifyRepeatMode.track || canSkipNext);
-      } else if (playing &&
-          _loadedTrackId != null &&
-          _loadedTrackId == _currentTrack?.id) {
+        _isStartingPlayback = !_stopAfterCurrent && (_repeatMode == SpotifyRepeatMode.track || canSkipNext);
+      } else if (playing && _loadedTrackId != null && _loadedTrackId == _currentTrack?.id) {
         _isStartingPlayback = false;
       }
 
-      if (_isPlaying != playing ||
-          _isBuffering != buffering ||
-          wasStarting != _isStartingPlayback) {
+      if (_isPlaying != playing || _isBuffering != buffering || wasStarting != _isStartingPlayback) {
         // 暂停时记下进度：之后关掉 App 也能从这里继续
         if (_isPlaying && !playing) _scheduleSave();
         _isPlaying = playing;
@@ -618,9 +564,7 @@ class PlaybackProvider extends ChangeNotifier
 
   void _applyPosition(Duration pos) {
     final maxMs = _duration.inMilliseconds;
-    final clamped = maxMs > 0 && pos.inMilliseconds > maxMs
-        ? _duration
-        : (pos < Duration.zero ? Duration.zero : pos);
+    final clamped = maxMs > 0 && pos.inMilliseconds > maxMs ? _duration : (pos < Duration.zero ? Duration.zero : pos);
     positionNotifier.value = clamped;
     if (_volumeCtrl.fadeSeconds > 0) _volumeCtrl.updateFade(clamped, _duration);
     if ((clamped - _savedPosition).abs() >= _positionSaveInterval) {
@@ -634,10 +578,7 @@ class PlaybackProvider extends ChangeNotifier
   }
 
   void _syncPositionFromEngine() {
-    if (_disposed ||
-        _loadedTrackId == null ||
-        _currentTrack == null ||
-        !_audio.hasSource) {
+    if (_disposed || _loadedTrackId == null || _currentTrack == null || !_audio.hasSource) {
       return;
     }
     if (_audio case final PositionSyncable syncable) {
@@ -651,27 +592,18 @@ class PlaybackProvider extends ChangeNotifier
   }
 
   void _syncPositionWatchdog() {
-    if (_disposed ||
-        !_isPlaying ||
-        _isBuffering ||
-        _loadedTrackId == null ||
-        !_audio.hasSource) {
+    if (_disposed || !_isPlaying || _isBuffering || _loadedTrackId == null || !_audio.hasSource) {
       _positionWatchdog?.cancel();
       _positionWatchdog = null;
       return;
     }
     _positionWatchdog ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_disposed ||
-          !_isPlaying ||
-          _isBuffering ||
-          _loadedTrackId == null ||
-          !_audio.hasSource) {
+      if (_disposed || !_isPlaying || _isBuffering || _loadedTrackId == null || !_audio.hasSource) {
         _positionWatchdog?.cancel();
         _positionWatchdog = null;
         return;
       }
-      if (DateTime.now().difference(_lastPositionEventAt) >=
-          const Duration(milliseconds: 900)) {
+      if (DateTime.now().difference(_lastPositionEventAt) >= const Duration(milliseconds: 900)) {
         _syncPositionFromEngine();
       }
     });
@@ -720,22 +652,14 @@ class PlaybackProvider extends ChangeNotifier
     // play() 要到暂停 / 结束才完成；异步起播错误仍需进入可重试的错误状态。
     unawaited(
       _audio.play().catchError((Object error) async {
-        if (generation != _loadGeneration || _currentTrack?.id != track.id)
-          return;
+        if (generation != _loadGeneration || _currentTrack?.id != track.id) return;
         _loadedTrackId = null;
         _resumeAt = position;
         if (isConnectionFailure(error)) {
           await _playAudio(track, connectionError: error);
           return;
         }
-        await _handleLoadFailure(
-          track,
-          TrackPlaybackException(
-            TrackPlaybackFailure.network,
-            '播放失败，请稍后重试',
-            error,
-          ),
-        );
+        await _handleLoadFailure(track, TrackPlaybackException(TrackPlaybackFailure.network, '播放失败，请稍后重试', error));
       }),
     );
   }
@@ -859,23 +783,15 @@ class PlaybackProvider extends ChangeNotifier
       try {
         final loader = audioLoader;
         if (loader == null) {
-          throw const TrackPlaybackException(
-            TrackPlaybackFailure.notSignedIn,
-            '请先登录 Spotify 账号再播放',
-          );
+          throw const TrackPlaybackException(TrackPlaybackFailure.notSignedIn, '请先登录 Spotify 账号再播放');
         }
         if (!track.isPlayable) {
-          throw const TrackPlaybackException(
-            TrackPlaybackFailure.unavailable,
-            '这首歌在你所在的地区暂不可播放',
-          );
+          throw const TrackPlaybackException(TrackPlaybackFailure.unavailable, '这首歌在你所在的地区暂不可播放');
         }
         // 单集必须传完整 URI（加载器按 spotify:episode: 前缀走 mercury 单集链路）；
         // 曲目优先传 id（缓存键与历史行为一致）。
         final audio = await loader.open(
-          track.uri.startsWith('spotify:episode:')
-              ? track.uri
-              : (track.id.isNotEmpty ? track.id : track.uri),
+          track.uri.startsWith('spotify:episode:') ? track.uri : (track.id.isNotEmpty ? track.id : track.uri),
           progress: (p) {
             if (generation == _loadGeneration) loadProgressNotifier.value = p;
           },
@@ -893,18 +809,10 @@ class PlaybackProvider extends ChangeNotifier
           // DRM 曲目：走 EME 引擎（WebView2 Widevine 解密播放）
           await _audio.playEme(eme, initialPosition: resumeAt, autoplay: false);
         } else if (stream != null) {
-          await _audio.playStream(
-            stream,
-            initialPosition: resumeAt,
-            autoplay: false,
-          );
+          await _audio.playStream(stream, initialPosition: resumeAt, autoplay: false);
           _watchStream(stream, track, generation);
         } else {
-          await _audio.playFile(
-            audio.path,
-            initialPosition: resumeAt,
-            autoplay: false,
-          );
+          await _audio.playFile(audio.path, initialPosition: resumeAt, autoplay: false);
         }
         if (generation != _loadGeneration) return;
         if (_resumeAt == resumeAt) _resumeAt = null;
@@ -959,27 +867,20 @@ class PlaybackProvider extends ChangeNotifier
     }
   }
 
-  TrackPlaybackException _asPlaybackFailure(Object error) =>
-      error is TrackPlaybackException
+  TrackPlaybackException _asPlaybackFailure(Object error) => error is TrackPlaybackException
       ? error
-      : TrackPlaybackException(
-          TrackPlaybackFailure.network,
-          '播放失败，请稍后重试',
-          error,
-        );
+      : TrackPlaybackException(TrackPlaybackFailure.network, '播放失败，请稍后重试', error);
 
   /// 「这首歌播不了」——URL 过期 / 区域限制 / 已下架。
   ///
   /// 这类失败重试多少次都一样，只能跳下一首。
-  static bool _isUnsuitableTrack(TrackPlaybackException failure) =>
-      failure.kind == TrackPlaybackFailure.unavailable;
+  static bool _isUnsuitableTrack(TrackPlaybackException failure) => failure.kind == TrackPlaybackFailure.unavailable;
 
   /// 「这一下没加载上」——断网、超时、对端半路关连接。
   ///
   /// 和 [TrackPlaybackFailure.kind] 分开看：后者由状态码推导，会把传输层的抖动
   /// 也归进 `network`，而那未必代表这首歌有问题。
-  static bool _isTransientFailure(TrackPlaybackException failure) =>
-      isConnectionFailure(failure);
+  static bool _isTransientFailure(TrackPlaybackException failure) => isConnectionFailure(failure);
 
   /// 处理加载失败：暴露错误状态；「不可播放」类自动跳到下一首（有上限）。
   ///
@@ -989,29 +890,20 @@ class PlaybackProvider extends ChangeNotifier
   ///
   /// 网络类失败不算「这首歌播不了」，不参与这两层上限：先自动重放一次当前曲目，
   /// 重放仍失败则停在当前曲目并提示用户点「重试」。
-  Future<void> _handleLoadFailure(
-    SpotifyTrack track,
-    TrackPlaybackException failure,
-  ) async {
+  Future<void> _handleLoadFailure(SpotifyTrack track, TrackPlaybackException failure) async {
     final unsuitable = _isUnsuitableTrack(failure);
     final failures = unsuitable ? _consecutiveSkips + 1 : _consecutiveSkips;
-    final hitLimit =
-        unsuitable && _pauseAfterFailures && failures >= failureLimit;
+    final hitLimit = unsuitable && _pauseAfterFailures && failures >= failureLimit;
     // 网络类失败可以再重放一次：退避重放已经把预算用光，这里把预算还回去，
     // 让它和第一次一样有完整的 [PlaybackRetry.limit] 次机会。
     // [_transientRetried] 保证这一下只做一次——重放再失败就报错，不再自己循环下去，
     // 否则用户永远只能看着「正在重试」，听不到也点不动。
-    final retryable =
-        _isTransientFailure(failure) &&
-        !unsuitable &&
-        _retry.canReplayOnce;
+    final retryable = _isTransientFailure(failure) && !unsuitable && _retry.canReplayOnce;
     final canSkip =
         !hitLimit &&
         unsuitable &&
         _consecutiveSkips < max(max(_order.length, _userQueue.length + 1), 1) &&
-        (_userQueue.isNotEmpty ||
-            _orderPos + 1 < _order.length ||
-            _repeatMode != SpotifyRepeatMode.off);
+        (_userQueue.isNotEmpty || _orderPos + 1 < _order.length || _repeatMode != SpotifyRepeatMode.off);
     final error = PlaybackError(
       serial: ++_errorSerial,
       track: track,
@@ -1057,16 +949,8 @@ class PlaybackProvider extends ChangeNotifier
     _loadedTrackId = null;
     _resumeAt = positionNotifier.value;
     final failure = err.webSignInSuggested
-        ? TrackPlaybackException(
-            TrackPlaybackFailure.webSignInRequired,
-            'Web 登录态已失效，请重新完成 Web 登录',
-            err,
-          )
-        : TrackPlaybackException(
-            TrackPlaybackFailure.network,
-            '全曲播放失败，请重试',
-            err,
-          );
+        ? TrackPlaybackException(TrackPlaybackFailure.webSignInRequired, 'Web 登录态已失效，请重新完成 Web 登录', err)
+        : TrackPlaybackException(TrackPlaybackFailure.network, '全曲播放失败，请重试', err);
     if (isConnectionFailure(failure)) {
       unawaited(_playAudio(track, connectionError: failure));
     } else {
@@ -1089,11 +973,7 @@ class PlaybackProvider extends ChangeNotifier
 
   /// 边下边播途中下载彻底失败（已自动续传、换 CDN 仍不行）：已缓冲的部分会播完，
   /// 这里提示网络错误，并让下次点播放重新加载（不自动跳歌）。
-  void _watchStream(
-    ProgressiveAudio stream,
-    SpotifyTrack track,
-    int generation,
-  ) {
+  void _watchStream(ProgressiveAudio stream, SpotifyTrack track, int generation) {
     stream.done.catchError((Object e) {
       if (generation != _loadGeneration) return;
       _loadedTrackId = null;
@@ -1105,11 +985,7 @@ class PlaybackProvider extends ChangeNotifier
       _playbackError = PlaybackError(
         serial: ++_errorSerial,
         track: track,
-        exception: TrackPlaybackException(
-          TrackPlaybackFailure.network,
-          '音频下载中断，请检查网络后重试',
-          e,
-        ),
+        exception: TrackPlaybackException(TrackPlaybackFailure.network, '音频下载中断，请检查网络后重试', e),
         skipped: false,
         autoPaused: false,
         consecutiveFailures: 1,
@@ -1184,34 +1060,19 @@ class PlaybackProvider extends ChangeNotifier
 
   /// 播放指定曲目。[contextQueue] 为所在列表（歌单/专辑/搜索结果），
   /// 未提供时以单曲作为上下文。
-  Future<void> playTrack(
-    SpotifyTrack track, {
-    List<SpotifyTrack>? contextQueue,
-    PlaybackContext? context,
-  }) async {
+  Future<void> playTrack(SpotifyTrack track, {List<SpotifyTrack>? contextQueue, PlaybackContext? context}) async {
     final intent = ++_playIntent;
     final switching = _isSwitchingContext(context);
     final remote = remotePlay;
     _repeatModeForNextPlay = switching ? _defaultRepeatMode : null;
     try {
-      if (remote != null &&
-          await remote(
-            context ?? PlaybackContext.none,
-            contextQueue ?? [track],
-            track,
-          ))
-        return;
+      if (remote != null && await remote(context ?? PlaybackContext.none, contextQueue ?? [track], track)) return;
     } finally {
       _repeatModeForNextPlay = null;
     }
     if (intent != _playIntent) return;
     if (switching) _applyDefaultRepeatMode();
-    await _playLocal(
-      track,
-      contextQueue: contextQueue,
-      context: context,
-      applyDefaultRepeat: false,
-    );
+    await _playLocal(track, contextQueue: contextQueue, context: context, applyDefaultRepeat: false);
   }
 
   /// 在本机播放，不经 [remotePlay]：Connect 播放端收到远程命令时用，避免又转发回远程。
@@ -1224,13 +1085,7 @@ class PlaybackProvider extends ChangeNotifier
     bool paused = false,
   }) async {
     ++_playIntent;
-    await _playLocal(
-      track,
-      contextQueue: contextQueue,
-      context: context,
-      startAt: startAt,
-      deferLoad: paused,
-    );
+    await _playLocal(track, contextQueue: contextQueue, context: context, startAt: startAt, deferLoad: paused);
   }
 
   /// 在本机播放（不经远程接管）。
@@ -1246,9 +1101,7 @@ class PlaybackProvider extends ChangeNotifier
     if (applyDefaultRepeat && _isSwitchingContext(context)) {
       _applyDefaultRepeatMode();
     }
-    var tracks = (contextQueue == null || contextQueue.isEmpty)
-        ? [track]
-        : List.of(contextQueue);
+    var tracks = (contextQueue == null || contextQueue.isEmpty) ? [track] : List.of(contextQueue);
     // 同一首歌可能在列表里出现多次：优先按对象身份定位到用户点的那一行，
     // 找不到（调用方传的是另一份对象）再按 id 匹配。
     var index = tracks.indexWhere((t) => identical(t, track));
@@ -1305,10 +1158,7 @@ class PlaybackProvider extends ChangeNotifier
     _playbackError = PlaybackError(
       serial: ++_errorSerial,
       track: track,
-      exception: TrackPlaybackException(
-        TrackPlaybackFailure.regionBlocked,
-        '当前网络出口在中国大陆，Spotify 无法播放',
-      ),
+      exception: TrackPlaybackException(TrackPlaybackFailure.regionBlocked, '当前网络出口在中国大陆，Spotify 无法播放'),
       skipped: false,
       autoPaused: false,
       consecutiveFailures: 1,
@@ -1335,10 +1185,7 @@ class PlaybackProvider extends ChangeNotifier
     final prevContextUri = _context.uri;
     final queue = _receiverOrder(currentAndNext);
     final switchingContext =
-        hadSeed ||
-        prevContextUri.isEmpty ||
-        queue.context.uri.isEmpty ||
-        queue.context.uri != prevContextUri;
+        hadSeed || prevContextUri.isEmpty || queue.context.uri.isEmpty || queue.context.uri != prevContextUri;
     _contextTracks = queue.tracks;
     _context = queue.context;
     _order = List.generate(_contextTracks.length, (i) => i);
@@ -1346,23 +1193,16 @@ class PlaybackProvider extends ChangeNotifier
     if (switchingContext) {
       _applyDefaultRepeatMode();
     }
-    await _startTrack(
-      currentAndNext.first,
-      startAt: startAt,
-      deferLoad: paused,
-    );
+    await _startTrack(currentAndNext.first, startAt: startAt, deferLoad: paused);
   }
 
-  ({List<SpotifyTrack> tracks, PlaybackContext context, int index})
-  _receiverOrder(List<SpotifyTrack> window) {
+  ({List<SpotifyTrack> tracks, PlaybackContext context, int index}) _receiverOrder(List<SpotifyTrack> window) {
     final seed = _receiverQueue;
     final matchesSeed =
         seed != null &&
         (seed.startUri == null || seed.startUri == window.first.uri) &&
         seed.tracks.any((t) => t.uri == window.first.uri);
-    final existing = matchesSeed
-        ? seed.tracks
-        : [for (final i in _order) _contextTracks[i]];
+    final existing = matchesSeed ? seed.tracks : [for (final i in _order) _contextTracks[i]];
     final context = matchesSeed ? seed.context : _context;
     if (matchesSeed) {
       _receiverQueue = null;
@@ -1378,31 +1218,22 @@ class PlaybackProvider extends ChangeNotifier
       (t) => t.uri == window.first.uri,
       matchesSeed ? 0 : _orderPos.clamp(0, existing.length),
     );
-    if (index < 0 && !matchesSeed)
-      index = existing.indexWhere((t) => t.uri == window.first.uri);
+    if (index < 0 && !matchesSeed) index = existing.indexWhere((t) => t.uri == window.first.uri);
     final prefix =
         index >= 0 &&
         window.length <= existing.length - index &&
-        List.generate(
-          window.length,
-          (i) => existing[index + i].uri == window[i].uri,
-        ).every((v) => v);
+        List.generate(window.length, (i) => existing[index + i].uri == window[i].uri).every((v) => v);
     // 已经由服务端确认的随机顺序可以保留；原歌单 seed 不代表随机后的顺序。
     if (prefix && !(matchesSeed && _shuffle)) {
       return (
-        tracks: [
-          ...existing.take(index),
-          ...window,
-          ...existing.skip(index + window.length),
-        ],
+        tracks: [...existing.take(index), ...window, ...existing.skip(index + window.length)],
         context: context,
         index: index,
       );
     }
     if (matchesSeed) {
       // 诊断：点歌时服务端下发的顺序与所点列表不一致（只剩短窗口）
-      String names(Iterable<SpotifyTrack> ts) =>
-          ts.map((t) => '${t.name}(${t.uri})').join(' → ');
+      String names(Iterable<SpotifyTrack> ts) => ts.map((t) => '${t.name}(${t.uri})').join(' → ');
       debugPrint(
         '[playback] Connect 窗口与所点列表不一致，队列只保留窗口：'
         'shuffle=$_shuffle context=${seed.context.uri} '
@@ -1410,15 +1241,10 @@ class PlaybackProvider extends ChangeNotifier
         '${index < 0 ? '（列表中找不到当前曲目）' : ''}',
       );
     }
-    final fallback =
-        receiverContext?.call(window.first.uri) ?? PlaybackContext.none;
+    final fallback = receiverContext?.call(window.first.uri) ?? PlaybackContext.none;
     return (
       tracks: List.of(window),
-      context: matchesSeed
-          ? seed.context
-          : (_isReceiverContext(fallback.uri)
-                ? fallback
-                : PlaybackContext.none),
+      context: matchesSeed ? seed.context : (_isReceiverContext(fallback.uri) ? fallback : PlaybackContext.none),
       index: 0,
     );
   }
@@ -1426,9 +1252,7 @@ class PlaybackProvider extends ChangeNotifier
   /// 更新 Connect 的滑动队列窗口，不重新加载音频或重置进度。
   /// 保留已播历史；本机已有完整列表且窗口是其前缀时，不截掉尚未下发的尾部。
   void updateReceiverQueue(List<SpotifyTrack> currentAndNext) {
-    if (currentAndNext.isEmpty ||
-        currentAndNext.first.uri != _currentTrack?.uri)
-      return;
+    if (currentAndNext.isEmpty || currentAndNext.first.uri != _currentTrack?.uri) return;
     final seed = _receiverQueue;
     if (seed != null &&
         (seed.startUri == null || seed.startUri == currentAndNext.first.uri) &&
@@ -1442,31 +1266,18 @@ class PlaybackProvider extends ChangeNotifier
       return;
     }
     final existing = [for (final i in _order) _contextTracks[i]];
-    final matchesCurrent =
-        existing.isNotEmpty && existing[_orderPos].uri == _currentTrack?.uri;
+    final matchesCurrent = existing.isNotEmpty && existing[_orderPos].uri == _currentTrack?.uri;
     // 插队曲目播放时，_orderPos 仍指向上一首上下文曲目。
     // 该位置也属于历史，不能因为当前曲目不在上下文中就清空历史和尾部。
-    final history = existing
-        .take(matchesCurrent ? _orderPos : _orderPos + 1)
-        .toList();
+    final history = existing.take(matchesCurrent ? _orderPos : _orderPos + 1).toList();
     final remaining = matchesCurrent
         ? existing.sublist(_orderPos)
         : [currentAndNext.first, ...existing.skip(_orderPos + 1)];
     final isPrefix =
         currentAndNext.length <= remaining.length &&
-        List.generate(
-          currentAndNext.length,
-          (i) => currentAndNext[i].uri == remaining[i].uri,
-        ).every((v) => v);
-    final next = [
-      ...currentAndNext,
-      if (isPrefix) ...remaining.skip(currentAndNext.length),
-    ];
-    if (listEquals(
-      existing.map((t) => t.uri).toList(),
-      [...history, ...next].map((t) => t.uri).toList(),
-    ))
-      return;
+        List.generate(currentAndNext.length, (i) => currentAndNext[i].uri == remaining[i].uri).every((v) => v);
+    final next = [...currentAndNext, if (isPrefix) ...remaining.skip(currentAndNext.length)];
+    if (listEquals(existing.map((t) => t.uri).toList(), [...history, ...next].map((t) => t.uri).toList())) return;
     _contextTracks = [...history, ...next];
     _order = List.generate(_contextTracks.length, (i) => i);
     _orderPos = history.length;
@@ -1474,10 +1285,7 @@ class PlaybackProvider extends ChangeNotifier
   }
 
   /// 从头播放整个上下文（详情页大播放按钮）。随机模式下从随机曲目开始。
-  Future<void> playContext(
-    List<SpotifyTrack> tracks,
-    PlaybackContext context,
-  ) async {
+  Future<void> playContext(List<SpotifyTrack> tracks, PlaybackContext context) async {
     if (tracks.isEmpty) return;
     final intent = ++_playIntent;
     final remote = remotePlay;
@@ -1491,12 +1299,7 @@ class PlaybackProvider extends ChangeNotifier
     // 切换歌单 / 从头播放上下文时应用设置的默认循环方式（交给远程设备时不动本机设置）
     _applyDefaultRepeatMode();
     final start = _shuffle ? _random.nextInt(tracks.length) : 0;
-    await _playLocal(
-      tracks[start],
-      contextQueue: tracks,
-      context: context,
-      applyDefaultRepeat: false,
-    );
+    await _playLocal(tracks[start], contextQueue: tracks, context: context, applyDefaultRepeat: false);
   }
 
   Future<void> togglePlayPause() async {
@@ -1540,11 +1343,7 @@ class PlaybackProvider extends ChangeNotifier
   /// 坏掉的曲目也会被反复重试。
   Future<void> nextTrack({bool isAutoSkip = false}) async {
     if (_userQueue.isNotEmpty) {
-      await _startTrack(
-        _userQueue.removeAt(0).track,
-        isRetry: isAutoSkip,
-        fromQueue: true,
-      );
+      await _startTrack(_userQueue.removeAt(0).track, isRetry: isAutoSkip, fromQueue: true);
       return;
     }
 
@@ -1558,11 +1357,7 @@ class PlaybackProvider extends ChangeNotifier
 
     if (_orderPos + 1 < _order.length) {
       _orderPos++;
-      await _startTrack(
-        _contextTracks[_order[_orderPos]],
-        isRetry: isAutoSkip,
-        fromQueue: false,
-      );
+      await _startTrack(_contextTracks[_order[_orderPos]], isRetry: isAutoSkip, fromQueue: false);
       return;
     }
 
@@ -1570,11 +1365,7 @@ class PlaybackProvider extends ChangeNotifier
       _order = _prepareNextCycle();
       _nextCycleOrder = null;
       _orderPos = 0;
-      await _startTrack(
-        _contextTracks[_order[_orderPos]],
-        isRetry: isAutoSkip,
-        fromQueue: false,
-      );
+      await _startTrack(_contextTracks[_order[_orderPos]], isRetry: isAutoSkip, fromQueue: false);
       return;
     }
 
@@ -1645,12 +1436,7 @@ class PlaybackProvider extends ChangeNotifier
 
   Future<void> seekTo(Duration pos) async {
     final maxMs = _duration.inMilliseconds;
-    final clamped = Duration(
-      milliseconds: pos.inMilliseconds.clamp(
-        0,
-        maxMs > 0 ? maxMs : pos.inMilliseconds,
-      ),
-    );
+    final clamped = Duration(milliseconds: pos.inMilliseconds.clamp(0, maxMs > 0 ? maxMs : pos.inMilliseconds));
     positionNotifier.value = clamped;
     _scheduleSave();
     // 音频还没加载（还原的会话 / 上次加载失败）：记下位置，点播放时从这里开始
@@ -1734,9 +1520,7 @@ class PlaybackProvider extends ChangeNotifier
       _userQueue.add(QueueEntry(_nextQueueUid++, t));
     }
     final maxMs = _duration.inMilliseconds;
-    final position = maxMs > 0 && session.position.inMilliseconds >= maxMs
-        ? Duration.zero
-        : session.position;
+    final position = maxMs > 0 && session.position.inMilliseconds >= maxMs ? Duration.zero : session.position;
     positionNotifier.value = position;
     _savedPosition = position;
     _resumeAt = position > Duration.zero ? position : null;
@@ -1758,9 +1542,7 @@ class PlaybackProvider extends ChangeNotifier
       tracks: tracks,
       index: index,
       current: current,
-      userQueue: [
-        for (final e in _userQueue.take(PlaybackSession.maxUserQueue)) e.track,
-      ],
+      userQueue: [for (final e in _userQueue.take(PlaybackSession.maxUserQueue)) e.track],
       context: _context,
       currentFromQueue: _playingFromQueue,
       position: positionNotifier.value,
@@ -1852,11 +1634,7 @@ class PlaybackProvider extends ChangeNotifier
   int get fadeSeconds => _volumeCtrl.fadeSeconds;
 
   void setFadeSeconds(int value) {
-    if (_volumeCtrl.setFadeSeconds(
-      value,
-      position: positionNotifier.value,
-      duration: _duration,
-    )) {
+    if (_volumeCtrl.setFadeSeconds(value, position: positionNotifier.value, duration: _duration)) {
       notifyListeners();
     }
   }

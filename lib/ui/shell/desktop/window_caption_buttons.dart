@@ -119,11 +119,8 @@ class _CaptionButtonState extends State<_CaptionButton> {
     if (!widget.nativeState) return _build(context, _hover, _pressed);
     return ListenableBuilder(
       listenable: Listenable.merge([SnapLayoutBridge.hovered, SnapLayoutBridge.pressed]),
-      builder: (context, _) => _build(
-        context,
-        _hover || SnapLayoutBridge.hovered.value,
-        _pressed || SnapLayoutBridge.pressed.value,
-      ),
+      builder: (context, _) =>
+          _build(context, _hover || SnapLayoutBridge.hovered.value, _pressed || SnapLayoutBridge.pressed.value),
     );
   }
 
@@ -138,8 +135,8 @@ class _CaptionButtonState extends State<_CaptionButton> {
       background = pressed
           ? colorScheme.onSurface.withAlpha(20)
           : hover
-              ? colorScheme.onSurface.withAlpha(14)
-              : Colors.transparent;
+          ? colorScheme.onSurface.withAlpha(14)
+          : Colors.transparent;
       foreground = colorScheme.onSurface.withAlpha(hover ? 255 : 210);
     }
 

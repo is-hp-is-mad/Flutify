@@ -11,20 +11,14 @@ class LaunchArgs {
   /// 当传入 `--self-test-e2e=<dir>` 时自动运行全功能 UI + 性能 E2E 测试套件。
   final String? e2eOutputDir;
 
-  const LaunchArgs({
-    this.mockMode = false,
-    this.e2eOutputDir,
-  });
+  const LaunchArgs({this.mockMode = false, this.e2eOutputDir});
 
   static const LaunchArgs none = LaunchArgs();
 
   /// 解析命令行参数（或 Android Intent 转换而来的入口参数）。
   ///
   /// [isSelfTest] 默认读取编译期通道 `AppInfo.isSelfTest`（可通过单元测试覆盖）。
-  factory LaunchArgs.parse(
-    List<String> args, {
-    bool? isSelfTest,
-  }) {
+  factory LaunchArgs.parse(List<String> args, {bool? isSelfTest}) {
     final allowed = isSelfTest ?? AppInfo.isSelfTest;
     if (!allowed || args.isEmpty) return LaunchArgs.none;
 

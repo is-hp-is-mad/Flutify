@@ -16,13 +16,9 @@ class ConnectActions {
 
   /// 播放栏是否切换为远程模式（规则见 [ConnectProvider.controlsRemote]）；在 build 中调用，按需订阅。
   static bool showRemote(BuildContext context) {
-    final remote = context.select<ConnectProvider?, bool>(
-      (c) => c?.hasRemoteSession ?? false,
-    );
+    final remote = context.select<ConnectProvider?, bool>((c) => c?.hasRemoteSession ?? false);
     if (!remote) return false;
-    final local = context.select<PlaybackProvider, (bool, bool)>(
-      (p) => (p.isPlaying, p.currentTrack != null),
-    );
+    final local = context.select<PlaybackProvider, (bool, bool)>((p) => (p.isPlaying, p.currentTrack != null));
     return context.select<ConnectProvider, bool>(
       (c) => c.controlsRemote(localPlaying: local.$1, localHasTrack: local.$2),
     );
@@ -33,10 +29,7 @@ class ConnectActions {
     final connect = context.read<ConnectProvider?>();
     if (connect == null) return false;
     final playback = context.read<PlaybackProvider>();
-    return connect.controlsRemote(
-      localPlaying: playback.isPlaying,
-      localHasTrack: playback.currentTrack != null,
-    );
+    return connect.controlsRemote(localPlaying: playback.isPlaying, localHasTrack: playback.currentTrack != null);
   }
 
   /// 转移到远程设备：先暂停本机，避免两边同时出声。
@@ -65,34 +58,20 @@ class ConnectActions {
       }
       await connect.pause();
       if (track == null) return;
-      await playback.playLocal(
-        track,
-        startAt: Duration(milliseconds: position),
-      );
+      await playback.playLocal(track, startAt: Duration(milliseconds: position));
     });
   }
 
   /// 执行远程命令；失败时弹出提示（免费账号部分操作会被拒绝）。
-  static Future<void> run(
-    BuildContext context,
-    Future<void> Function() action,
-  ) => _guard(_reporter(context), action);
+  static Future<void> run(BuildContext context, Future<void> Function() action) => _guard(_reporter(context), action);
 
   static VoidCallback _reporter(BuildContext context) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final message = context.l10n.connectCommandFailed;
-    return () => AppToast.showOn(
-      messenger,
-      message,
-      icon: Icons.cast_rounded,
-      tone: ToastTone.error,
-    );
+    return () => AppToast.showOn(messenger, message, icon: Icons.cast_rounded, tone: ToastTone.error);
   }
 
-  static Future<void> _guard(
-    VoidCallback report,
-    Future<void> Function() action,
-  ) async {
+  static Future<void> _guard(VoidCallback report, Future<void> Function() action) async {
     try {
       await action();
     } catch (_) {

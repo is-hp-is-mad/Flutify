@@ -5,10 +5,7 @@ import 'package:flutter/material.dart';
 class PlayerModal {
   static final _opened = Expando<Future<void>>();
 
-  static Future<void> show(
-    BuildContext context,
-    Future<void> Function(void Function(BuildContext)) present,
-  ) {
+  static Future<void> show(BuildContext context, Future<void> Function(void Function(BuildContext)) present) {
     final navigator = Navigator.of(context, rootNavigator: true);
     final existing = _opened[navigator];
     if (existing != null) return existing;

@@ -30,12 +30,7 @@ class ArtistCatalogScreen extends StatefulWidget {
   final ArtistCatalogKind kind;
   final List<SpotifyTrack> initialTracks;
 
-  const ArtistCatalogScreen({
-    super.key,
-    required this.artist,
-    required this.kind,
-    this.initialTracks = const [],
-  });
+  const ArtistCatalogScreen({super.key, required this.artist, required this.kind, this.initialTracks = const []});
 
   @override
   State<ArtistCatalogScreen> createState() => _ArtistCatalogScreenState();
@@ -67,8 +62,7 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
   @override
   void didUpdateWidget(covariant ArtistCatalogScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.artist.id != widget.artist.id ||
-        oldWidget.kind != widget.kind) {
+    if (oldWidget.artist.id != widget.artist.id || oldWidget.kind != widget.kind) {
       _start();
       if (_scrollController.hasClients) _scrollController.jumpTo(0);
     }
@@ -95,9 +89,7 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
   Future<void> _seedTopTracks(int generation) async {
     _seeding = true;
     try {
-      final tracks = await context.read<SpotifyApiService>().getArtistTopTracks(
-        widget.artist.id,
-      );
+      final tracks = await context.read<SpotifyApiService>().getArtistTopTracks(widget.artist.id);
       if (!mounted || generation != _generation) return;
       setState(() => _mergeTracks(tracks, prepend: true));
     } catch (_) {
@@ -111,18 +103,11 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
 
   void _mergeTracks(List<SpotifyTrack> incoming, {bool prepend = false}) {
     final merged = <String, SpotifyTrack>{};
-    for (final track in [
-      ...(prepend ? incoming : _tracks),
-      ...(prepend ? _tracks : incoming),
-    ]) {
+    for (final track in [...(prepend ? incoming : _tracks), ...(prepend ? _tracks : incoming)]) {
       final previous = merged[track.id];
       merged[track.id] = previous == null
           ? track
-          : previous.copyWith(
-              album: (track.album?.releaseDate.isNotEmpty ?? false)
-                  ? track.album
-                  : previous.album,
-            );
+          : previous.copyWith(album: (track.album?.releaseDate.isNotEmpty ?? false) ? track.album : previous.album);
     }
     _tracks
       ..clear()
@@ -140,20 +125,14 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
     });
     try {
       if (_isAlbums) {
-        final page = await api.getArtistAlbumsPage(
-          widget.artist.id,
-          offset: _albumOffset,
-        );
+        final page = await api.getArtistAlbumsPage(widget.artist.id, offset: _albumOffset);
         if (!mounted || generation != _generation) return;
         final ids = _albums.map((album) => album.id).toSet();
         _albums.addAll(page.items.where((album) => ids.add(album.id)));
         _hasMore = page.nextOffset != null && page.nextOffset! > _albumOffset;
         if (_hasMore) _albumOffset = page.nextOffset!;
       } else {
-        final page = await api.getArtistTracksPage(
-          widget.artist.id,
-          cursor: _trackCursor,
-        );
+        final page = await api.getArtistTracksPage(widget.artist.id, cursor: _trackCursor);
         if (!mounted || generation != _generation) return;
         _mergeTracks(page.items);
         _trackCursor = page.nextCursor;
@@ -175,10 +154,7 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
   void _loadNearEnd() {
     // A run of empty/duplicate pages must not cause an unbounded request loop.
     // The explicit continuation button remains available in that situation.
-    if (!mounted ||
-        _error != null ||
-        _emptyPages >= 3 ||
-        !_scrollController.hasClients) {
+    if (!mounted || _error != null || _emptyPages >= 3 || !_scrollController.hasClients) {
       return;
     }
     if (_scrollController.position.extentAfter < 320) unawaited(_loadMore());
@@ -200,13 +176,8 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final title = _isAlbums ? l10n.filterAlbums : l10n.filterSongs;
-    final titleStyle = _isAlbums
-        ? theme.textTheme.headlineMedium
-        : theme.textTheme.displaySmall;
-    final playbackContext = PlaybackContext.artist(
-      widget.artist.name,
-      uri: widget.artist.contextUri,
-    );
+    final titleStyle = _isAlbums ? theme.textTheme.headlineMedium : theme.textTheme.displaySmall;
+    final playbackContext = PlaybackContext.artist(widget.artist.name, uri: widget.artist.contextUri);
     final edge = MediaQuery.sizeOf(context).width >= 700 ? 24.0 : 16.0;
     // One immutable queue snapshot per rebuild, shared by every visible row.
     final contextQueue = List<SpotifyTrack>.unmodifiable(_tracks);
@@ -220,12 +191,8 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
             pinned: true,
             toolbarHeight: 64,
             leadingWidth: 64,
-            backgroundColor: context.tokens.hyperMaterial
-                ? Colors.transparent
-                : null,
-            flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
-                : null,
+            backgroundColor: context.tokens.hyperMaterial ? Colors.transparent : null,
+            flexibleSpace: context.tokens.hyperMaterial ? const HyperAppBarBackground() : null,
             leading: context.tokens.hyperMaterial
                 ? Center(
                     child: GestureDetector(
@@ -236,35 +203,23 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                     ),
                   )
                 : Padding(
-              padding: const EdgeInsets.all(8),
-              child: IconButton.filledTonal(
-                key: const Key('artist-catalog-back'),
-                tooltip: l10n.shellBack,
-                style: IconButton.styleFrom(shape: const CircleBorder()),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-            ),
-            title: Text(
-              widget.artist.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+                    padding: const EdgeInsets.all(8),
+                    child: IconButton.filledTonal(
+                      key: const Key('artist-catalog-back'),
+                      tooltip: l10n.shellBack,
+                      style: IconButton.styleFrom(shape: const CircleBorder()),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                  ),
+            title: Text(widget.artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                edge,
-                _isAlbums ? 12 : 16,
-                edge,
-                _isAlbums ? 20 : 24,
-              ),
+              padding: EdgeInsets.fromLTRB(edge, _isAlbums ? 12 : 16, edge, _isAlbums ? 20 : 24),
               child: Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  style: titleStyle?.copyWith(fontWeight: FontWeight.w600),
-                ),
+                child: Text(title, style: titleStyle?.copyWith(fontWeight: FontWeight.w600)),
               ),
             ),
           ),
@@ -290,17 +245,12 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                       TrackTile(
                         key: ValueKey('artist-song-${track.id}'),
                         track: track,
-                        subtitle: subtitle.isEmpty
-                            ? track.artistNames
-                            : subtitle,
+                        subtitle: subtitle.isEmpty ? track.artistNames : subtitle,
                         alwaysShowMore: true,
                         contextQueue: contextQueue,
                         playbackContext: playbackContext,
                       ),
-                      const Padding(
-                        padding: EdgeInsets.only(left: 80, right: 16),
-                        child: Divider(height: 1),
-                      ),
+                      const Padding(padding: EdgeInsets.only(left: 80, right: 16), child: Divider(height: 1)),
                     ],
                   );
                 },
@@ -310,18 +260,11 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
             _isAlbums
                 ? SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: edge),
-                    sliver: const SliverToBoxAdapter(
-                      child: SkeletonPulse(
-                        child: SkeletonGrid(aspectRatio: 0.8),
-                      ),
-                    ),
+                    sliver: const SliverToBoxAdapter(child: SkeletonPulse(child: SkeletonGrid(aspectRatio: 0.8))),
                   )
                 : const CollectionPlaceholder(loading: true)
           else if (_error != null)
-            CollectionErrorPlaceholder(
-              signedOut: !context.read<SpotifyApiService>().isConfigured,
-              onRetry: _continue,
-            )
+            CollectionErrorPlaceholder(signedOut: !context.read<SpotifyApiService>().isConfigured, onRetry: _continue)
           else if (_isEmpty && !_hasMore)
             CollectionPlaceholder(
               message: _isAlbums ? l10n.artistNoAlbums : l10n.artistNoSongs,
@@ -333,11 +276,9 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: _loading
-                      ? const SizedBox.square(
-                          dimension: 24,
-                          child: FlutifySpinner(size: 24),
-                        )
-                      : AppButton.icon(style: M3EButtonStyle.outlined,
+                      ? const SizedBox.square(dimension: 24, child: FlutifySpinner(size: 24))
+                      : AppButton.icon(
+                          style: M3EButtonStyle.outlined,
                           key: const Key('artist-catalog-load-more'),
                           onPressed: _continue,
                           icon: const Icon(Icons.expand_more_rounded),

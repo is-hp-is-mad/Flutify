@@ -18,11 +18,7 @@ class SpotifyLinkHandler {
   static const MethodChannel _channel = MethodChannel('flutify/protocol');
 
   static bool get isSupported =>
-      !kIsWeb &&
-      (Platform.isWindows ||
-          Platform.isAndroid ||
-          Platform.isMacOS ||
-          Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isAndroid || Platform.isMacOS || Platform.isLinux);
 
   /// 能否在应用内「设为默认」：仅 Windows；Android 由系统的打开方式选择器决定。
   static bool get canSetDefault => !kIsWeb && Platform.isWindows;

@@ -94,7 +94,10 @@ class _SleepTimerSheet extends StatelessWidget {
             if (status != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(status, style: TextStyle(color: primary, fontWeight: FontWeight.w600)),
+                child: Text(
+                  status,
+                  style: TextStyle(color: primary, fontWeight: FontWeight.w600),
+                ),
               ),
             for (final preset in SleepTimerPreset.values)
               ListTile(

@@ -14,10 +14,7 @@ class WebViewErrorLogger {
     caseSensitive: false,
   );
 
-  static final RegExp _bearerRe = RegExp(
-    r'Bearer\s+[A-Za-z0-9\-._~+/]+=*',
-    caseSensitive: false,
-  );
+  static final RegExp _bearerRe = RegExp(r'Bearer\s+[A-Za-z0-9\-._~+/]+=*', caseSensitive: false);
 
   static final RegExp _cookieAssignRe = RegExp(
     r'\b(sp_dc|sp_key|sp_t|sp_landing|cookie|set-cookie|authorization|x-csrf-token)\s*[:=]\s*[^\s;,&"]+',
@@ -72,10 +69,7 @@ class WebViewErrorLogger {
     text = text
         .replaceAll(_bearerRe, 'Bearer <redacted>')
         .replaceAllMapped(_cookieAssignRe, (m) => '${m.group(1)}=<redacted>')
-        .replaceAllMapped(
-          _jsonSecretRe,
-          (m) => '"${m.group(1)}":"<redacted>"',
-        )
+        .replaceAllMapped(_jsonSecretRe, (m) => '"${m.group(1)}":"<redacted>"')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isEmpty) return '<empty>';
@@ -121,10 +115,7 @@ class WebViewErrorLogger {
     );
   }
 
-  static void logConsoleError({
-    required String scope,
-    required ConsoleMessage message,
-  }) {
+  static void logConsoleError({required String scope, required ConsoleMessage message}) {
     if (message.messageLevel != ConsoleMessageLevel.ERROR) return;
     final text = message.message
         .replaceAll(_bearerRe, 'Bearer <redacted>')

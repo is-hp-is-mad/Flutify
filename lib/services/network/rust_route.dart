@@ -60,8 +60,7 @@ String _proxyUrl(NetworkProxy p, ProxyEndpoint endpoint) {
   // 只有手动代理带认证信息（系统代理 / PAC 不提供用户名密码）
   var auth = '';
   if (p.mode == ProxyMode.manual && p.manualHasCredentials) {
-    auth =
-        '${Uri.encodeComponent(p.manualUsername)}:${Uri.encodeComponent(p.manualPassword)}@';
+    auth = '${Uri.encodeComponent(p.manualUsername)}:${Uri.encodeComponent(p.manualPassword)}@';
   }
   return '$scheme://$auth$host:${endpoint.port}';
 }
@@ -73,9 +72,7 @@ String _proxyUrl(NetworkProxy p, ProxyEndpoint endpoint) {
 /// 网关已启用但配置无效时抛 [StateError]（与 Dart 侧 [SpotifyGateway.route] 一致，不悄悄直连）。
 Future<rust.RustNetConfig> rustNetConfigFor({NetworkProxy? proxy}) async {
   final p = proxy ?? NetworkProxy.instance;
-  final spotify = await p.endpointForAsync(
-    Uri.parse('https://apresolve.spotify.com/'),
-  );
+  final spotify = await p.endpointForAsync(Uri.parse('https://apresolve.spotify.com/'));
   final gateway = p.gateway;
   var gatewayBase = '';
   var gatewayProxy = '';
@@ -127,8 +124,7 @@ Future<void> pushRustNetConfigIfChanged({NetworkProxy? proxy}) async {
     g.password.hashCode,
   ].join('|');
   final now = DateTime.now();
-  if (fingerprint == _pushedFingerprint &&
-      now.difference(_pushedAt) < const Duration(minutes: 1)) {
+  if (fingerprint == _pushedFingerprint && now.difference(_pushedAt) < const Duration(minutes: 1)) {
     return;
   }
   await pushRustNetConfig(proxy: p);

@@ -11,13 +11,7 @@ import 'motion_video.dart';
 /// - [playing] 控制已创建的视频暂停 / 继续（轻点暂停时不销毁，避免画面闪回首帧）；
 /// - 封面始终叠在视频上方，首帧出来后淡出；加载失败或 10 秒超时退回封面。
 class LoopingVideo extends StatelessWidget {
-  const LoopingVideo({
-    super.key,
-    required this.videoUrl,
-    this.posterUrl = '',
-    this.active = true,
-    this.playing = true,
-  });
+  const LoopingVideo({super.key, required this.videoUrl, this.posterUrl = '', this.active = true, this.playing = true});
 
   final String videoUrl;
 

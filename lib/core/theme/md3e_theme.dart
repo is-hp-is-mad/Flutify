@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
-
 import '../../models/appearance.dart';
 import 'flutify_tokens.dart';
 import 'hyper_back_chevron.dart';
@@ -48,12 +47,10 @@ class MD3ETheme {
   static ColorScheme _hyperScheme(ColorScheme s) {
     final dark = s.brightness == Brightness.dark;
     final card = Hy.card(dark);
-    Color over(Color base, Color tint, int alpha) =>
-        Color.alphaBlend(tint.withAlpha(alpha), base);
+    Color over(Color base, Color tint, int alpha) => Color.alphaBlend(tint.withAlpha(alpha), base);
     final neutral = over(card, dark ? Colors.white : Colors.black, 15);
     // 强调色和窗口底色太接近时（如深色下选了黑色）换成文字色，否则按钮、选中态都看不见
-    final lost =
-        (s.primary.computeLuminance() - Hy.window(dark).computeLuminance()).abs() < 0.08;
+    final lost = (s.primary.computeLuminance() - Hy.window(dark).computeLuminance()).abs() < 0.08;
     final primary = lost ? (dark ? Colors.white : Colors.black) : s.primary;
     final onPrimary = lost ? (dark ? Colors.black : Colors.white) : s.onPrimary;
     return s.copyWith(
@@ -89,10 +86,7 @@ class MD3ETheme {
     final dark = s.brightness == Brightness.dark;
     final tokens = t.extension<FlutifyTokens>()!;
     final fill = dark ? const Color(0x1fffffff) : const Color(0x0f000000);
-    final field = OutlineInputBorder(
-      borderRadius: tokens.radius(16),
-      borderSide: BorderSide.none,
-    );
+    final field = OutlineInputBorder(borderRadius: tokens.radius(16), borderSide: BorderSide.none);
     return t.copyWith(
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
@@ -103,8 +97,7 @@ class MD3ETheme {
       // 所有默认的返回 / 关闭键都换成左上角的圆形玻璃按钮
       actionIconTheme: ActionIconThemeData(
         backButtonIconBuilder: (_) => const HyperBackChevron(size: 22),
-        closeButtonIconBuilder: (_) =>
-            const Icon(Icons.close_rounded, size: 22),
+        closeButtonIconBuilder: (_) => const Icon(Icons.close_rounded, size: 22),
       ),
       // miuix 的层级靠字号而不是粗体，标题都比 MD3 小一档
       textTheme: t.textTheme.copyWith(
@@ -134,10 +127,7 @@ class MD3ETheme {
             ),
       appBarTheme: t.appBarTheme.copyWith(
         centerTitle: true,
-        titleTextStyle: t.appBarTheme.titleTextStyle?.copyWith(
-          fontSize: Hy.title4,
-          fontWeight: FontWeight.w600,
-        ),
+        titleTextStyle: t.appBarTheme.titleTextStyle?.copyWith(fontSize: Hy.title4, fontWeight: FontWeight.w600),
       ),
       cardTheme: t.cardTheme.copyWith(
         color: s.surfaceContainer,
@@ -146,15 +136,9 @@ class MD3ETheme {
       chipTheme: t.chipTheme.copyWith(
         backgroundColor: fill,
         selectedColor: s.primaryContainer,
-        labelStyle: t.chipTheme.labelStyle?.copyWith(
-          fontWeight: FontWeight.w500,
-        ),
+        labelStyle: t.chipTheme.labelStyle?.copyWith(fontWeight: FontWeight.w500),
       ),
-      dividerTheme: DividerThemeData(
-        color: Hy.divider(dark),
-        thickness: 0.5,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: Hy.divider(dark), thickness: 0.5, space: 1),
       listTileTheme: ListTileThemeData(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         iconColor: s.onSurfaceVariant,
@@ -163,10 +147,7 @@ class MD3ETheme {
           fontSize: Hy.body1,
           fontWeight: FontWeight.w500,
         ),
-        subtitleTextStyle: t.textTheme.bodySmall?.copyWith(
-          color: s.onSurfaceVariant,
-          fontSize: Hy.subtitle,
-        ),
+        subtitleTextStyle: t.textTheme.bodySmall?.copyWith(color: s.onSurfaceVariant, fontSize: Hy.subtitle),
       ),
       sliderTheme: t.sliderTheme.copyWith(
         activeTrackColor: s.primary,
@@ -174,10 +155,7 @@ class MD3ETheme {
         thumbColor: Colors.white,
         overlayColor: Colors.transparent,
         trackHeight: 6,
-        thumbShape: const RoundSliderThumbShape(
-          enabledThumbRadius: 9,
-          elevation: 2,
-        ),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9, elevation: 2),
       ),
       // ignore: deprecated_member_use
       progressIndicatorTheme: const ProgressIndicatorThemeData(year2023: true),
@@ -193,30 +171,19 @@ class MD3ETheme {
           borderRadius: BorderRadius.circular(8),
         ),
         // Tooltip 画在 Overlay 上，继承不到页面字体：这里必须从 textTheme 带上字族
-        textStyle: t.textTheme.bodySmall?.copyWith(
-          color: Colors.white,
-          fontSize: Hy.subtitle,
-        ),
+        textStyle: t.textTheme.bodySmall?.copyWith(color: Colors.white, fontSize: Hy.subtitle),
       ),
-      floatingActionButtonTheme: t.floatingActionButtonTheme.copyWith(
-        elevation: 2,
-        shape: const CircleBorder(),
-      ),
+      floatingActionButtonTheme: t.floatingActionButtonTheme.copyWith(elevation: 2, shape: const CircleBorder()),
     );
   }
 
-  static ThemeData _build(
-    ColorScheme colorScheme,
-    FlutifyTokens tokens,
-    bool reduceMotion,
-    String fontFamily,
-  ) {
+  static ThemeData _build(ColorScheme colorScheme, FlutifyTokens tokens, bool reduceMotion, String fontFamily) {
     // englishLike 的样式 inherit=false，ThemeData 合并时不会补颜色；
     // FlexibleSpaceBar 等组件会对 titleLarge.color 做非空断言，必须显式着色。
-    final textTheme = MD3ETypography.createTextTheme(null, fontFamily).apply(
-      bodyColor: colorScheme.onSurface,
-      displayColor: colorScheme.onSurface,
-    );
+    final textTheme = MD3ETypography.createTextTheme(
+      null,
+      fontFamily,
+    ).apply(bodyColor: colorScheme.onSurface, displayColor: colorScheme.onSurface);
 
     return ThemeData(
       useMaterial3: true,
@@ -229,13 +196,15 @@ class MD3ETheme {
       extensions: [tokens],
       // 减弱动效：页面切换不做滑动 / 缩放，直接出现
       pageTransitionsTheme: reduceMotion
-          ? const PageTransitionsTheme(builders: {
-              TargetPlatform.android: _NoTransitionsBuilder(),
-              TargetPlatform.iOS: _NoTransitionsBuilder(),
-              TargetPlatform.windows: _NoTransitionsBuilder(),
-              TargetPlatform.macOS: _NoTransitionsBuilder(),
-              TargetPlatform.linux: _NoTransitionsBuilder(),
-            })
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _NoTransitionsBuilder(),
+                TargetPlatform.iOS: _NoTransitionsBuilder(),
+                TargetPlatform.windows: _NoTransitionsBuilder(),
+                TargetPlatform.macOS: _NoTransitionsBuilder(),
+                TargetPlatform.linux: _NoTransitionsBuilder(),
+              },
+            )
           : null,
 
       // App Bar Theme
@@ -246,10 +215,7 @@ class MD3ETheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
       ),
 
       // Expressive Navigation Bar
@@ -303,9 +269,7 @@ class MD3ETheme {
       cardTheme: CardThemeData(
         color: colorScheme.surfaceContainer,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: tokens.radius(MD3EShapes.radiusLarge),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: tokens.radius(MD3EShapes.radiusLarge)),
         margin: EdgeInsets.zero,
       ),
 
@@ -318,9 +282,7 @@ class MD3ETheme {
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: tokens.radius(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: tokens.radius(20)),
       ),
 
       // Filled Button (Pill shaped)
@@ -347,33 +309,18 @@ class MD3ETheme {
 
       // 桌面端 Material 默认光标是 adaptiveClickable（非 Web 解析为箭头），
       // 这里统一为可点击控件显示手型；禁用态由 WidgetStateMouseCursor.clickable 自动解析为箭头。
-      textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-      ),
-      menuButtonTheme: MenuButtonThemeData(
-        style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-      ),
+      textButtonTheme: TextButtonThemeData(style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable)),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable)),
+      iconButtonTheme: IconButtonThemeData(style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable)),
+      menuButtonTheme: MenuButtonThemeData(style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable)),
+      segmentedButtonTheme: SegmentedButtonThemeData(style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable)),
+      popupMenuTheme: PopupMenuThemeData(mouseCursor: WidgetStateMouseCursor.clickable),
 
       // Chip Theme
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         selectedColor: colorScheme.primary,
-        labelStyle: textTheme.labelMedium?.copyWith(
-          color: colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
+        labelStyle: textTheme.labelMedium?.copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
         shape: tokens.pillShape,
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -399,9 +346,7 @@ class MD3ETheme {
       // MD3E 开关：选中时手柄带对勾
       switchTheme: SwitchThemeData(
         thumbIcon: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? const Icon(Icons.check_rounded)
-              : null,
+          (states) => states.contains(WidgetState.selected) ? const Icon(Icons.check_rounded) : null,
         ),
       ),
 
@@ -426,9 +371,7 @@ class MD3ETheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         modalBackgroundColor: colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.corner(32))),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.corner(32)))),
         elevation: 16,
         showDragHandle: true,
         dragHandleColor: colorScheme.onSurfaceVariant.withAlpha(100),
@@ -438,14 +381,8 @@ class MD3ETheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colorScheme.surfaceContainerHigh,
-        border: OutlineInputBorder(
-          borderRadius: tokens.pill,
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: tokens.pill,
-          borderSide: BorderSide.none,
-        ),
+        border: OutlineInputBorder(borderRadius: tokens.pill, borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: tokens.pill, borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: tokens.pill,
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
@@ -471,16 +408,8 @@ class _HyperPageTransitions extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final enter = CurvedAnimation(
-      parent: animation,
-      curve: _curve,
-      reverseCurve: _curve.flipped,
-    );
-    final leave = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: _curve,
-      reverseCurve: _curve.flipped,
-    );
+    final enter = CurvedAnimation(parent: animation, curve: _curve, reverseCurve: _curve.flipped);
+    final leave = CurvedAnimation(parent: secondaryAnimation, curve: _curve, reverseCurve: _curve.flipped);
     return ClipRect(
       child: SlideTransition(
         position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(enter),
@@ -492,10 +421,7 @@ class _HyperPageTransitions extends PageTransitionsBuilder {
             builder: (_, child) => leave.value <= 0
                 ? child!
                 : ColorFiltered(
-                    colorFilter: ColorFilter.mode(
-                      Colors.black.withValues(alpha: 0.2 * leave.value),
-                      BlendMode.srcATop,
-                    ),
+                    colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.2 * leave.value), BlendMode.srcATop),
                     child: child,
                   ),
           ),
@@ -514,11 +440,7 @@ class HyperScrollBehavior extends MaterialScrollBehavior {
       const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
   @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => child;
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
 /// 减弱动效时的页面切换：不做任何过渡动画。
@@ -532,6 +454,5 @@ class _NoTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      child;
+  ) => child;
 }

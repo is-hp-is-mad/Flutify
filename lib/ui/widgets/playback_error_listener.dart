@@ -61,18 +61,12 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     _retryToast = AppToast.show(
       context,
       retry.waiting
-          ? l10n.playbackRetryWaiting(
-              retry.attempt,
-              PlaybackRetry.limit,
-              retry.delay.inSeconds,
-            )
+          ? l10n.playbackRetryWaiting(retry.attempt, PlaybackRetry.limit, retry.delay.inSeconds)
           : l10n.playbackRetryRunning(retry.attempt, PlaybackRetry.limit),
       icon: Icons.wifi_off_rounded,
       actionLabel: l10n.commonCancel,
       onAction: _playback.pause,
-      duration: retry.waiting
-          ? retry.delay + const Duration(seconds: 1)
-          : const Duration(minutes: 1),
+      duration: retry.waiting ? retry.delay + const Duration(seconds: 1) : const Duration(minutes: 1),
     );
   }
 
@@ -80,12 +74,7 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
   Future<void> _openWebLogin(PlaybackProvider playback) async {
     final result = await WebLoginScreen.open(context);
     if (!mounted || !(result?.webSignedIn ?? false)) return;
-    AppToast.show(
-      context,
-      context.l10n.webLoginSuccess,
-      icon: Icons.check_circle_rounded,
-      tone: ToastTone.success,
-    );
+    AppToast.show(context, context.l10n.webLoginSuccess, icon: Icons.check_circle_rounded, tone: ToastTone.success);
     await playback.togglePlayPause();
   }
 
@@ -129,9 +118,7 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
         () => _openWebLogin(playback),
       ),
       TrackPlaybackFailure.unavailable => (
-        error.skipped
-            ? l10n.playbackErrorSkipped(track)
-            : l10n.playbackErrorUnavailable(track),
+        error.skipped ? l10n.playbackErrorSkipped(track) : l10n.playbackErrorUnavailable(track),
         Icons.music_off_rounded,
         ToastTone.warning,
         null,
@@ -139,9 +126,7 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
       ),
       // 设备缺 DRM / CDM（Windows 是 Widevine，macOS / iOS 是 FairPlay）：解密无从谈起，重试无意义，只提示
       TrackPlaybackFailure.network when _isDrmMissing(error) => (
-        useFairPlay
-            ? l10n.playbackErrorFairPlay(track)
-            : l10n.playbackErrorWidevine(track),
+        useFairPlay ? l10n.playbackErrorFairPlay(track) : l10n.playbackErrorWidevine(track),
         Icons.shield_outlined,
         ToastTone.error,
         null,
@@ -182,9 +167,7 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
       onAction: onAction,
       // 地区拦截的文案与按钮都较长：按钮放文字下方靠右、文字铺满整行，行数相应放宽
       maxLines: regionBlocked ? 3 : null,
-      actionPlacement: regionBlocked
-          ? ToastActionPlacement.bottomEnd
-          : ToastActionPlacement.end,
+      actionPlacement: regionBlocked ? ToastActionPlacement.bottomEnd : ToastActionPlacement.end,
     );
   }
 
@@ -193,8 +176,7 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     Navigator.of(context, rootNavigator: true).popUntil((route) {
       if (route.isFirst) return true;
       final name = route.settings.name;
-      return name != AppRoutes.fullPlayerRouteName &&
-          name != AppRoutes.immersiveLyricsRouteName;
+      return name != AppRoutes.fullPlayerRouteName && name != AppRoutes.immersiveLyricsRouteName;
     });
   }
 

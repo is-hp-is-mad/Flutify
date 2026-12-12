@@ -29,16 +29,18 @@ class RootlistParser {
       final attributes = _map(meta?['attributes']);
       final owner = meta?['ownerUsername'] as String? ?? '';
 
-      result.add(SpotifyPlaylist(
-        id: PathfinderParsers.idFromUri(uri),
-        name: attributes?['name'] as String? ?? '',
-        uri: uri,
-        description: PathfinderParsers.stripHtml(attributes?['description'] as String? ?? ''),
-        ownerName: owner,
-        // pictureSize / 上传封面 picture；都没有时由数据源按曲目拼四宫格
-        images: PlaylistCover.fromAttributes(attributes),
-        totalTracks: _int(meta?['length']) ?? 0,
-      ));
+      result.add(
+        SpotifyPlaylist(
+          id: PathfinderParsers.idFromUri(uri),
+          name: attributes?['name'] as String? ?? '',
+          uri: uri,
+          description: PathfinderParsers.stripHtml(attributes?['description'] as String? ?? ''),
+          ownerName: owner,
+          // pictureSize / 上传封面 picture；都没有时由数据源按曲目拼四宫格
+          images: PlaylistCover.fromAttributes(attributes),
+          totalTracks: _int(meta?['length']) ?? 0,
+        ),
+      );
     }
     return result;
   }

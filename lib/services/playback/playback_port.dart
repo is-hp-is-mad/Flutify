@@ -47,20 +47,13 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   double get volume;
   AudioPlaybackInfo get audioPlaybackInfo;
 
-  Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})?
-      get syncOptionsBeforeApply;
-  set syncOptionsBeforeApply(
-    Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})? callback,
-  );
+  Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})? get syncOptionsBeforeApply;
+  set syncOptionsBeforeApply(Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})? callback);
 
   List<SpotifyTrack> Function()? get receiverWindow;
   set receiverWindow(List<SpotifyTrack> Function()? callback);
 
-  Future<void> playReceiverQueue(
-    List<SpotifyTrack> currentAndNext, {
-    required Duration startAt,
-    required bool paused,
-  });
+  Future<void> playReceiverQueue(List<SpotifyTrack> currentAndNext, {required Duration startAt, required bool paused});
 
   void updateReceiverQueue(List<SpotifyTrack> tracks);
 
@@ -81,10 +74,7 @@ abstract interface class RemoteConnectMediaPort implements Listenable {
   ConnectPlayerState get player;
   int get serverNowMs;
 
-  bool controlsRemote({
-    required bool localPlaying,
-    required bool localHasTrack,
-  });
+  bool controlsRemote({required bool localPlaying, required bool localHasTrack});
 
   Future<void> togglePlayPause();
   Future<void> pause();

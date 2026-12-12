@@ -28,10 +28,8 @@ export 'sp_dc_backup_fetcher.dart';
 /// - 无论是备份的歌曲还是歌单，均支持勾选其中一部分一键导入到当前账号。
 class PlaylistBackupService extends ChangeNotifier {
   static const int minIntervalMinutes = AppPreferences.minBackupIntervalMinutes;
-  static const int defaultIntervalMinutes =
-      AppPreferences.defaultBackupIntervalMinutes;
-  static const List<int> intervalOptionsMinutes =
-      AppPreferences.backupIntervalOptions;
+  static const int defaultIntervalMinutes = AppPreferences.defaultBackupIntervalMinutes;
+  static const List<int> intervalOptionsMinutes = AppPreferences.backupIntervalOptions;
 
   final AuthSessionStore _auth;
   final PreferencesStore _prefsStore;
@@ -78,16 +76,12 @@ class PlaylistBackupService extends ChangeNotifier {
        _preferences = preferences,
        _apiService = apiService,
        _customRemoteFetcher = remoteFetcher,
-       _sessionFetcher =
-           sessionFetcher ?? SpDcBackupFetcher(apiService: apiService),
+       _sessionFetcher = sessionFetcher ?? SpDcBackupFetcher(apiService: apiService),
        _diskFile = diskFile ?? defaultDiskFile,
        _now = now ?? DateTime.now,
-       _enablePeriodicTimer =
-           enablePeriodicTimer ??
-           !Platform.environment.containsKey('FLUTTER_TEST') {
+       _enablePeriodicTimer = enablePeriodicTimer ?? !Platform.environment.containsKey('FLUTTER_TEST') {
     _loadFromDisk();
-    final prefs =
-        _preferences?.prefs ?? AppPreferences.decode(_prefsStore.preferencesJson);
+    final prefs = _preferences?.prefs ?? AppPreferences.decode(_prefsStore.preferencesJson);
     _enabled = prefs.backupEnabled;
     _autoCurrentAccount = prefs.backupAutoCurrentAccount;
     _intervalMinutes = max(minIntervalMinutes, prefs.backupIntervalMinutes);
@@ -107,8 +101,7 @@ class PlaylistBackupService extends ChangeNotifier {
   bool get enabled => _enabled;
   bool get autoCurrentAccount => _autoCurrentAccount;
   int get intervalMinutes => _intervalMinutes;
-  Duration get effectiveInterval =>
-      Duration(minutes: max(minIntervalMinutes, _intervalMinutes));
+  Duration get effectiveInterval => Duration(minutes: max(minIntervalMinutes, _intervalMinutes));
   bool get isBackingUp => _activeBackupCount > 0;
   String? get lastError => _lastFailure?.message;
 
@@ -156,23 +149,17 @@ class PlaylistBackupService extends ChangeNotifier {
       for (final p in account.playlists) {
         if (p.id.isEmpty) continue;
         final normalized = p.copyWith(
-          ownerName: p.ownerName.isNotEmpty && p.ownerName != 'Spotify'
-              ? p.ownerName
-              : account.title,
+          ownerName: p.ownerName.isNotEmpty && p.ownerName != 'Spotify' ? p.ownerName : account.title,
           totalTracks: p.tracks.isNotEmpty ? p.tracks.length : p.totalTracks,
         );
         final existingIdx = mergedPlaylists.indexWhere(
           (existing) =>
               existing.id == normalized.id ||
               (normalized.name.trim().isNotEmpty &&
-                  existing.name.trim().toLowerCase() ==
-                      normalized.name.trim().toLowerCase()),
+                  existing.name.trim().toLowerCase() == normalized.name.trim().toLowerCase()),
         );
         if (existingIdx >= 0) {
-          mergedPlaylists[existingIdx] = BackupLibraryPort.mergePlaylists(
-            mergedPlaylists[existingIdx],
-            normalized,
-          );
+          mergedPlaylists[existingIdx] = BackupLibraryPort.mergePlaylists(mergedPlaylists[existingIdx], normalized);
         } else {
           mergedPlaylists.add(normalized);
         }
@@ -188,11 +175,7 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 
   /// 更新备份开关与频率配置（测试或未挂 PreferencesProvider 时也可直接调用）。
-  void configure({
-    bool? enabled,
-    bool? autoCurrentAccount,
-    int? intervalMinutes,
-  }) {
+  void configure({bool? enabled, bool? autoCurrentAccount, int? intervalMinutes}) {
     final prevEnabled = _enabled;
     final prevAuto = _autoCurrentAccount;
     final prevInterval = _intervalMinutes;
@@ -228,8 +211,7 @@ class PlaylistBackupService extends ChangeNotifier {
     if (!_enabled || !_autoCurrentAccount) return;
     final library = _library;
     if (library == null) return;
-    if (identical(library.likedTracks, _lastLocalLiked) &&
-        identical(library.playlists, _lastLocalPlaylists)) {
+    if (identical(library.likedTracks, _lastLocalLiked) && identical(library.playlists, _lastLocalPlaylists)) {
       return;
     }
     _backupCurrentAccountImmediate();
@@ -252,11 +234,7 @@ class PlaylistBackupService extends ChangeNotifier {
 
     final liked = library.likedTracks;
     final playlists = library.playlists
-        .where(
-          (p) =>
-              !p.id.endsWith('_liked') &&
-              !p.id.startsWith(BackupAccount.backupLikedPrefix),
-        )
+        .where((p) => !p.id.endsWith('_liked') && !p.id.startsWith(BackupAccount.backupLikedPrefix))
         .toList();
     _lastLocalLiked = liked;
     _lastLocalPlaylists = library.playlists;
@@ -266,16 +244,12 @@ class PlaylistBackupService extends ChangeNotifier {
         ? _auth.displayName.trim()
         : (email.isNotEmpty ? email : id);
 
-    bool isSelf(BackupAccount a) =>
-        a.id == id || (email.isNotEmpty && a.email.trim() == email);
+    bool isSelf(BackupAccount a) => a.id == id || (email.isNotEmpty && a.email.trim() == email);
 
     // 换了账号：之前登录账号的备份降级为「以前登录的账号」保留，并在设置里显示出来
     var accounts = [
       for (final a in _accounts)
-        if (a.isCurrentAccount && !isSelf(a))
-          a.copyWith(isCurrentAccount: false)
-        else
-          a,
+        if (a.isCurrentAccount && !isSelf(a)) a.copyWith(isCurrentAccount: false) else a,
     ];
     // 同一账号以前作为外部账号 / 以前登录过：并入当前账号这一条，不留重复
     final existingIndex = accounts.indexWhere(isSelf);
@@ -307,8 +281,7 @@ class PlaylistBackupService extends ChangeNotifier {
     if (!account.isCurrentAccount || !_auth.isLoggedIn) return false;
     final id = _auth.username.trim();
     final email = _auth.email.trim();
-    return (id.isNotEmpty && account.id == id) ||
-        (email.isNotEmpty && account.email.trim() == email);
+    return (id.isNotEmpty && account.id == id) || (email.isNotEmpty && account.email.trim() == email);
   }
 
   /// 设置页「歌单备份」里显示的账号：隐藏当前登录账号自己的备份。
@@ -320,17 +293,13 @@ class PlaylistBackupService extends ChangeNotifier {
   /// 将拉取到的外部账号快照按身份合并回最新的 [_accounts]，避免并发增删账号或切换开关被覆盖。
   bool _mergeExternalAccount(BackupAccount updated) {
     final index = _accounts.indexWhere(
-      (a) =>
-          !a.isCurrentAccount &&
-          a.matchesIdentity(otherId: updated.id, otherEmail: updated.email),
+      (a) => !a.isCurrentAccount && a.matchesIdentity(otherId: updated.id, otherEmail: updated.email),
     );
     if (index < 0) return false;
     final current = _accounts[index];
     final next = updated.copyWith(
       syncToLocal: current.syncToLocal,
-      profileDir: updated.profileDir.isNotEmpty
-          ? updated.profileDir
-          : current.profileDir,
+      profileDir: updated.profileDir.isNotEmpty ? updated.profileDir : current.profileDir,
     );
     final list = [..._accounts]..[index] = next;
     _accounts = List.unmodifiable(list);
@@ -343,11 +312,8 @@ class PlaylistBackupService extends ChangeNotifier {
     final candidates = List<BackupAccount>.from(_accounts);
     for (final account in candidates) {
       if (account.isCurrentAccount) continue;
-      final needsHydrate =
-          account.likedTracks.isEmpty ||
-          account.playlists.any((p) => p.tracks.isEmpty);
-      if (needsHydrate &&
-          (account.accessToken.isNotEmpty || account.spDc.isNotEmpty)) {
+      final needsHydrate = account.likedTracks.isEmpty || account.playlists.any((p) => p.tracks.isEmpty);
+      if (needsHydrate && (account.accessToken.isNotEmpty || account.spDc.isNotEmpty)) {
         try {
           final snap = await _fetchSnapshot(
             BackupSessionCredentials(
@@ -362,15 +328,10 @@ class PlaylistBackupService extends ChangeNotifier {
             ),
           );
           if (_disposed) return;
-          if (snap.likedTracks.isNotEmpty ||
-              snap.playlists.any((p) => p.tracks.isNotEmpty)) {
+          if (snap.likedTracks.isNotEmpty || snap.playlists.any((p) => p.tracks.isNotEmpty)) {
             final hydrated = account.copyWith(
-              likedTracks: snap.likedTracks.isNotEmpty
-                  ? List.unmodifiable(snap.likedTracks)
-                  : account.likedTracks,
-              playlists: snap.playlists.isNotEmpty
-                  ? List.unmodifiable(snap.playlists)
-                  : account.playlists,
+              likedTracks: snap.likedTracks.isNotEmpty ? List.unmodifiable(snap.likedTracks) : account.likedTracks,
+              playlists: snap.playlists.isNotEmpty ? List.unmodifiable(snap.playlists) : account.playlists,
               lastBackupAt: _now(),
             );
             if (_mergeExternalAccount(hydrated)) changed = true;
@@ -386,9 +347,7 @@ class PlaylistBackupService extends ChangeNotifier {
     }
   }
 
-  Future<BackupAccountSnapshot> _fetchSnapshot(
-    BackupSessionCredentials credentials,
-  ) {
+  Future<BackupAccountSnapshot> _fetchSnapshot(BackupSessionCredentials credentials) {
     final custom = _customRemoteFetcher;
     if (custom != null) {
       return custom(credentials.spDc);
@@ -397,9 +356,7 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 
   /// 通过独立 WebView 拿到的会话凭据添加（或更新）外部备份账号，按唯一识别符（邮箱 / 唯一 ID）去重并落盘。
-  Future<BackupAccount> addAccountWithSession(
-    BackupSessionCredentials credentials,
-  ) async {
+  Future<BackupAccount> addAccountWithSession(BackupSessionCredentials credentials) async {
     final cleanSpDc = credentials.spDc.trim();
     if (cleanSpDc.isEmpty && credentials.accessToken.trim().isEmpty) {
       throw ArgumentError('WebView session credentials must not be empty');
@@ -409,16 +366,10 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
     try {
       final snapshot = await _fetchSnapshot(credentials);
-      final resolvedEmail = snapshot.email.trim().isNotEmpty
-          ? snapshot.email.trim()
-          : credentials.email.trim();
-      final resolvedId = snapshot.id.trim().isNotEmpty
-          ? snapshot.id.trim()
-          : credentials.userId.trim();
+      final resolvedEmail = snapshot.email.trim().isNotEmpty ? snapshot.email.trim() : credentials.email.trim();
+      final resolvedId = snapshot.id.trim().isNotEmpty ? snapshot.id.trim() : credentials.userId.trim();
       final existingIndex = _accounts.indexWhere(
-        (a) =>
-            !a.isCurrentAccount &&
-            a.matchesIdentity(otherId: resolvedId, otherEmail: resolvedEmail),
+        (a) => !a.isCurrentAccount && a.matchesIdentity(otherId: resolvedId, otherEmail: resolvedEmail),
       );
       final account = BackupAccount(
         id: resolvedId,
@@ -432,9 +383,7 @@ class PlaylistBackupService extends ChangeNotifier {
             ? credentials.profileDir
             : (existingIndex >= 0 ? _accounts[existingIndex].profileDir : ''),
         isCurrentAccount: false,
-        syncToLocal: existingIndex >= 0
-            ? _accounts[existingIndex].syncToLocal
-            : true,
+        syncToLocal: existingIndex >= 0 ? _accounts[existingIndex].syncToLocal : true,
         lastBackupAt: _now(),
         likedTracks: List.unmodifiable(snapshot.likedTracks),
         playlists: List.unmodifiable(snapshot.playlists),
@@ -510,9 +459,7 @@ class PlaylistBackupService extends ChangeNotifier {
           if (_disposed) return;
           final updated = account.copyWith(
             id: snapshot.id.isNotEmpty ? snapshot.id : account.id,
-            email: snapshot.email.trim().isNotEmpty
-                ? snapshot.email.trim()
-                : account.email,
+            email: snapshot.email.trim().isNotEmpty ? snapshot.email.trim() : account.email,
             displayName: snapshot.displayName,
             avatarUrl: snapshot.avatarUrl,
             lastBackupAt: _now(),
@@ -521,11 +468,7 @@ class PlaylistBackupService extends ChangeNotifier {
           );
           if (_mergeExternalAccount(updated)) changed = true;
         } catch (e) {
-          _lastFailure ??= BackupFailure(
-            '账号 ${account.title} 备份失败：$e',
-            accountTitle: account.title,
-            detail: '$e',
-          );
+          _lastFailure ??= BackupFailure('账号 ${account.title} 备份失败：$e', accountTitle: account.title, detail: '$e');
           debugPrint('[Backup] 备份账号 ${account.title} 失败: $e');
         }
       }
@@ -554,9 +497,7 @@ class PlaylistBackupService extends ChangeNotifier {
   /// 将所选的备份歌单列表一键导入到当前账号（在后台进行，不阻塞界面）：
   /// - 若选中的包含某账号的「已点赞的歌曲」（`backup_liked_*`），将其歌曲合并进当前账号的 Liked Songs；
   /// - 普通歌单保留真实歌单 ID 导入到当前账号歌单列表。
-  Future<BackupSyncResult> importSelectedPlaylists(
-    List<SpotifyPlaylist> playlists,
-  ) async {
+  Future<BackupSyncResult> importSelectedPlaylists(List<SpotifyPlaylist> playlists) async {
     final library = _library;
     if (library == null || playlists.isEmpty) {
       return const BackupSyncResult(addedLikedTracks: 0, syncedPlaylists: 0);
@@ -564,20 +505,15 @@ class PlaylistBackupService extends ChangeNotifier {
     final likedTracks = <SpotifyTrack>[];
     final synced = <SpotifyPlaylist>[];
     for (final playlist in playlists) {
-      if (playlist.id.startsWith(BackupAccount.backupLikedPrefix) ||
-          playlist.id == BackupLibraryPort.likedSongsId) {
+      if (playlist.id.startsWith(BackupAccount.backupLikedPrefix) || playlist.id == BackupLibraryPort.likedSongsId) {
         likedTracks.addAll(playlist.tracks);
         continue;
       }
       if (playlist.id.isEmpty) continue;
       synced.add(
         playlist.copyWith(
-          uri: playlist.uri.isNotEmpty
-              ? playlist.uri
-              : 'spotify:playlist:${playlist.id}',
-          totalTracks: playlist.tracks.isNotEmpty
-              ? playlist.tracks.length
-              : playlist.totalTracks,
+          uri: playlist.uri.isNotEmpty ? playlist.uri : 'spotify:playlist:${playlist.id}',
+          totalTracks: playlist.tracks.isNotEmpty ? playlist.tracks.length : playlist.totalTracks,
         ),
       );
     }
@@ -587,10 +523,7 @@ class PlaylistBackupService extends ChangeNotifier {
       library.upsertLocalPlaylists(synced);
       return 0;
     });
-    return BackupSyncResult(
-      addedLikedTracks: addedTracks,
-      syncedPlaylists: synced.length,
-    );
+    return BackupSyncResult(addedLikedTracks: addedTracks, syncedPlaylists: synced.length);
   }
 
   /// 导入期间暂停「媒体库一变就备份」，结束后只备份一次。
@@ -626,21 +559,16 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 
   void setAccountSyncEnabled(String accountKey, bool syncToLocal) {
-    final index = _accounts.indexWhere(
-      (a) => a.uniqueId == accountKey || a.id == accountKey,
-    );
+    final index = _accounts.indexWhere((a) => a.uniqueId == accountKey || a.id == accountKey);
     if (index < 0) return;
-    _accounts = [..._accounts]
-      ..[index] = _accounts[index].copyWith(syncToLocal: syncToLocal);
+    _accounts = [..._accounts]..[index] = _accounts[index].copyWith(syncToLocal: syncToLocal);
     _persistToDisk();
     _notify();
   }
 
   void removeAccount(String accountKey) {
     final before = _accounts.length;
-    _accounts = _accounts
-        .where((a) => a.uniqueId != accountKey && a.id != accountKey)
-        .toList();
+    _accounts = _accounts.where((a) => a.uniqueId != accountKey && a.id != accountKey).toList();
     if (_accounts.length == before) return;
     _persistToDisk();
     _notify();
@@ -699,9 +627,7 @@ class PlaylistBackupService extends ChangeNotifier {
       if (!file.existsSync()) return null;
       final decoded = jsonDecode(file.readAsStringSync());
       if (decoded is! List) return null;
-      return List.unmodifiable(
-        decoded.whereType<Map<String, dynamic>>().map(BackupAccount.fromJson),
-      );
+      return List.unmodifiable(decoded.whereType<Map<String, dynamic>>().map(BackupAccount.fromJson));
     } catch (_) {
       return null;
     }
@@ -711,9 +637,7 @@ class PlaylistBackupService extends ChangeNotifier {
     final serialized = [for (final a in _accounts) a.toJson()];
     final file = _diskFile;
     if (file == null) {
-      unawaited(
-        _libraryCache.writeJsonList(LibraryCacheStore.keyPlaylistBackups, serialized),
-      );
+      unawaited(_libraryCache.writeJsonList(LibraryCacheStore.keyPlaylistBackups, serialized));
       return;
     }
     // 有独立文件时不再写进 SharedPreferences：备份可能很大，偏好文件每次保存都会整份重写
@@ -722,10 +646,7 @@ class PlaylistBackupService extends ChangeNotifier {
         final text = await Isolate.run(() => jsonEncode(serialized));
         if (RustCore.ready) {
           try {
-            await rust.rustWriteBackupFileAtomic(
-              filePath: file.path,
-              content: text,
-            );
+            await rust.rustWriteBackupFileAtomic(filePath: file.path, content: text);
             return;
           } catch (_) {}
         }

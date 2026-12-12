@@ -42,8 +42,7 @@ class DebugToggles extends ChangeNotifier {
   final Set<DebugToggle> _off = <DebugToggle>{};
 
   /// [toggle] 当前是否处于「已关闭」（运行时关闭，或构建时已关闭）。
-  bool isOff(DebugToggle toggle) =>
-      toggle.compileTimeOff || _off.contains(toggle);
+  bool isOff(DebugToggle toggle) => toggle.compileTimeOff || _off.contains(toggle);
 
   /// 是否有运行时关闭的项（不含构建时关闭的）。
   bool get anyOff => _off.isNotEmpty;
@@ -62,18 +61,11 @@ class DebugToggles extends ChangeNotifier {
   /// 在 build 里读取：登记依赖，开关变化时自动重建。
   /// 没有 [DebugTogglesScope]（例如单元测试）时退回全局实例。
   static DebugToggles of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<DebugTogglesScope>()
-          ?.notifier ??
-      instance;
+      context.dependOnInheritedWidgetOfExactType<DebugTogglesScope>()?.notifier ?? instance;
 }
 
 class DebugTogglesScope extends InheritedNotifier<DebugToggles> {
-  const DebugTogglesScope({
-    super.key,
-    required DebugToggles toggles,
-    required super.child,
-  }) : super(notifier: toggles);
+  const DebugTogglesScope({super.key, required DebugToggles toggles, required super.child}) : super(notifier: toggles);
 }
 
 /// 挂在 MaterialApp.builder 里：提供 [DebugToggles]，并把「关闭所有过渡动画」
@@ -88,10 +80,7 @@ class DebugTogglesBinding extends StatelessWidget {
     toggles: DebugToggles.instance,
     child: ListenableBuilder(
       listenable: DebugToggles.instance,
-      builder: (context, _) => builder(
-        context,
-        DebugToggles.instance.isOff(DebugToggle.allMotion),
-      ),
+      builder: (context, _) => builder(context, DebugToggles.instance.isOff(DebugToggle.allMotion)),
     ),
   );
 }

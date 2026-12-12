@@ -11,14 +11,10 @@ import '../storage/update_state_store.dart';
 /// - 只有版本确实变了才续播：系统安装器里点了取消、过一会儿又打开旧版本，不应莫名开始放歌；
 /// - 标记只用一次：无论是否续播，启动时都会清除。
 class UpdateResume {
-  UpdateResume(
-    this._store, {
-    String? currentVersion,
-    DateTime Function()? now,
-    Duration? window,
-  }) : _currentVersion = currentVersion ?? AppInfo.releaseTag,
-       _now = now ?? DateTime.now,
-       window = window ?? defaultWindow;
+  UpdateResume(this._store, {String? currentVersion, DateTime Function()? now, Duration? window})
+    : _currentVersion = currentVersion ?? AppInfo.releaseTag,
+      _now = now ?? DateTime.now,
+      window = window ?? defaultWindow;
 
   final UpdateStateStore _store;
   final String _currentVersion;
@@ -34,10 +30,7 @@ class UpdateResume {
   }
 
   /// 点安装（或打开发布页手动更新）前调用（调用方先确认正在播放、并已保存播放会话）。
-  Future<void> mark() => _store.setResumeAfterUpdate(
-    _now().millisecondsSinceEpoch,
-    _currentVersion,
-  );
+  Future<void> mark() => _store.setResumeAfterUpdate(_now().millisecondsSinceEpoch, _currentVersion);
 
   /// 启动时调用一次：有标记就清除；版本已变且在时限内返回 true。
   Future<bool> consume() async {

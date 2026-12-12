@@ -67,17 +67,13 @@ import '../ui/widgets/hyper_icons.dart';
 bool _savedHyperMaterial(PreferencesStore preferences) {
   try {
     final json = jsonDecode(preferences.appearanceJson);
-    return json is Map<String, dynamic> &&
-        AppearanceSettings.fromJson(json).glassMaterial == GlassMaterial.hyper;
+    return json is Map<String, dynamic> && AppearanceSettings.fromJson(json).glassMaterial == GlassMaterial.hyper;
   } catch (_) {
     return false;
   }
 }
 
-Future<Widget> _initializeMockApp(
-  ValueChanged<String> reportStage,
-  LaunchArgs launchArgs,
-) async {
+Future<Widget> _initializeMockApp(ValueChanged<String> reportStage, LaunchArgs launchArgs) async {
   reportStage('Preparing mock self-test environment');
   await RustCore.initialize();
   await SystemUiSetup.instance.apply();
@@ -98,9 +94,7 @@ Future<Widget> _initializeMockApp(
             if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
               await DesktopWindow.quit();
               await Future<void>.delayed(const Duration(milliseconds: 600));
-              await ServicesBinding.instance.exitApplication(
-                ui.AppExitType.required,
-              );
+              await ServicesBinding.instance.exitApplication(ui.AppExitType.required);
             } else {
               await SystemNavigator.pop();
             }
@@ -113,10 +107,7 @@ Future<Widget> _initializeMockApp(
     emePlayer: mock.emePlayer,
     spotifyApiService: mock.spotifyApiService,
     authService: mock.authService,
-    webTokenService: WebTokenService(
-      mock.storageService.auth,
-      MockOfflineHttpClient(),
-    ),
+    webTokenService: WebTokenService(mock.storageService.auth, MockOfflineHttpClient()),
     trackAudioLoader: mock.trackAudioLoader,
     playbackSessionStore: mock.playbackSessionStore,
     networkProxy: NetworkProxy.instance,
@@ -140,10 +131,7 @@ Future<void> _timedStep(String name, Future<void> Function() step) async {
 }
 
 /// 应用启动依赖装配：依次准备运行环境、持久化存储、网络代理、DRM 音频引擎、媒体控制及缓存目录。
-Future<Widget> initializeFlutifyApp(
-  ValueChanged<String> reportStage,
-  LaunchArgs launchArgs,
-) async {
+Future<Widget> initializeFlutifyApp(ValueChanged<String> reportStage, LaunchArgs launchArgs) async {
   if (launchArgs.mockMode) {
     return _initializeMockApp(reportStage, launchArgs);
   }
@@ -186,9 +174,7 @@ Future<Widget> initializeFlutifyApp(
   }
   reportStage('Configuring network');
   await loadLocalDeviceName();
-  final initialPrefs = AppPreferences.decode(
-    storageService.preferences.preferencesJson,
-  );
+  final initialPrefs = AppPreferences.decode(storageService.preferences.preferencesJson);
   await NetworkProxy.instance
       .configure(
         mode: initialPrefs.proxyMode,
@@ -230,27 +216,19 @@ Future<Widget> initializeFlutifyApp(
       licensePoster: licenseClient.postLicense,
       certFetcher: licenseClient.fetchCert,
       initialize: () async {
-        EmePlayer.hlsJsSource = await rootBundle.loadString(
-          'assets/js/hls.min.js',
-        );
+        EmePlayer.hlsJsSource = await rootBundle.loadString('assets/js/hls.min.js');
         await EmePlayer.ensureEnvironment();
         await emePlayer.start();
       },
     );
     drmEngine = webEngine;
   }
-  final audioEngine = RoutedAudioEngine(
-    local: audioPlayerService,
-    eme: drmEngine,
-  );
+  final audioEngine = RoutedAudioEngine(local: audioPlayerService, eme: drmEngine);
 
   reportStage('Resolving app directory');
   final supportDir = await getApplicationSupportDirectory();
-  PlaylistBackupService.defaultDiskFile = File(
-    '${supportDir.path}${Platform.pathSeparator}playlist_backups.json',
-  );
-  final legacyArtworkDirectory =
-      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}libCachedImageData';
+  PlaylistBackupService.defaultDiskFile = File('${supportDir.path}${Platform.pathSeparator}playlist_backups.json');
+  final legacyArtworkDirectory = '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}libCachedImageData';
   final audioCacheLocation = CacheLocation(
     storageService.cache,
     supportDir.path,
@@ -271,22 +249,15 @@ Future<Widget> initializeFlutifyApp(
   final systemControls = await SystemMediaControls.create(
     artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path,
   );
-  final taskbarLyrics = Platform.isWindows
-      ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
-      : null;
+  final taskbarLyrics = Platform.isWindows ? TaskbarLyricsControls(MethodChannelTaskbarLyrics()) : null;
   final lyricBridge = Platform.isAndroid && systemControls != null
       ? LyricMetadataControls(systemControls, MethodChannelLyricBridge())
       : null;
   final widgetBridge = Platform.isAndroid
-      ? WidgetBridge(
-          artworkFile: (url) async =>
-              (await artworkCache.getSingleFile(url)).path,
-        )
+      ? WidgetBridge(artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path)
       : null;
   final baseControls = lyricBridge ?? systemControls;
-  final mediaControls = taskbarLyrics == null
-      ? baseControls
-      : MultiMediaControls([?baseControls, taskbarLyrics]);
+  final mediaControls = taskbarLyrics == null ? baseControls : MultiMediaControls([?baseControls, taskbarLyrics]);
 
   final amllLyrics = AmllTtmlLyricsSource(
     http.Client(),
@@ -325,19 +296,13 @@ Future<Widget> initializeFlutifyApp(
     audioCacheLocation.lyricsDirectory,
     directoryProvider: () => audioCacheLocation.lyricsDirectory,
     lock: audioCacheLocation.lock,
-    sourceCaches: [
-      amllLyrics.cache!,
-      lyricsFallback.cache!,
-      qqLyricsTranslation.cache!,
-      lyricsTranslation.cache!,
-    ],
+    sourceCaches: [amllLyrics.cache!, lyricsFallback.cache!, qqLyricsTranslation.cache!, lyricsTranslation.cache!],
   );
 
   final emeTrackSource = EmeTrackAudioSource(
     client: SessionHttpClient(storageService.auth, http.Client()),
     cacheDirectory: supportDir.path,
-    cacheDirectoryProvider: () =>
-        audioCacheLocation.rootFor(CacheCategory.audio),
+    cacheDirectoryProvider: () => audioCacheLocation.rootFor(CacheCategory.audio),
     playingPath: () => emePlayer.currentAudioPath,
     cacheLock: audioCacheLocation.lock,
     webSessionReady: () => webTokenService.hasSpDc,
@@ -356,19 +321,15 @@ Future<Widget> initializeFlutifyApp(
   audioCacheLocation.prepareLyricsMigration = smartLyricsCache.flushUnlocked;
   reportStage('Migrating old cache');
   await audioCacheLocation.resumeMigrations();
-  emeTrackSource.maxCacheBytes =
-      storageService.cache.audioCacheLimitMb * 1024 * 1024;
+  emeTrackSource.maxCacheBytes = storageService.cache.audioCacheLimitMb * 1024 * 1024;
   audioCacheLocation.addListener(() => unawaited(emeTrackSource.trimCache()));
   audioCacheLocation.artworkMaintenance = artworkCache.maintain;
   CachedNetworkImageProvider.defaultCacheManager = artworkCache;
 
   final playbackRegionGate = PlaybackRegionGate(
-    enabled: () => AppPreferences.decode(
-      storageService.preferences.preferencesJson,
-    ).regionCheckEnabled,
-    recheckOnNetworkChange: () => AppPreferences.decode(
-      storageService.preferences.preferencesJson,
-    ).regionCheckOnNetworkChange,
+    enabled: () => AppPreferences.decode(storageService.preferences.preferencesJson).regionCheckEnabled,
+    recheckOnNetworkChange: () =>
+        AppPreferences.decode(storageService.preferences.preferencesJson).regionCheckOnNetworkChange,
     skipThisRun: () => LoginRegionCheck.skippedThisRun,
   );
   EmePlayer.environmentReady = playbackRegionGate.attachEnvironment;
@@ -397,9 +358,7 @@ Future<Widget> initializeFlutifyApp(
     showOnboarding: true,
     updateService: UpdateService(
       storage: storageService.updates,
-      installer: PlatformUpdateInstaller(
-        closeWindows: DesktopWindow.closeForUpdate,
-      ),
+      installer: PlatformUpdateInstaller(closeWindows: DesktopWindow.closeForUpdate),
     ),
   );
 }

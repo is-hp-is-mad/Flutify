@@ -22,17 +22,11 @@ class WindowsTrustStore {
   /// 缺的那一个（issue #53 里是 Starfield G2）会让 Spotify 的所有请求握手失败，而同一台机器上的
   /// 浏览器 / WebView2 是好的。这里不放行本次连接（握手回调必须同步返回），根补上之后重试即可通过。
   /// 返回是否补上了新的根；同一张证书只问一次。
-  static Future<bool> learnRootFor(
-    X509Certificate certificate, {
-    SecurityContext? context,
-  }) async {
+  static Future<bool> learnRootFor(X509Certificate certificate, {SecurityContext? context}) async {
     if (!Platform.isWindows && context == null) return false;
     if (!_asked.add(base64Encode(certificate.sha1))) return false;
     try {
-      final root = await channel.invokeMethod<Uint8List>(
-        'rootFor',
-        certificate.der,
-      );
+      final root = await channel.invokeMethod<Uint8List>('rootFor', certificate.der);
       if (root == null || root.isEmpty) {
         debugPrint('[TLS] Windows 也不信任这条证书链，保持拒绝');
         return false;
@@ -40,9 +34,7 @@ class WindowsTrustStore {
       final pem =
           '-----BEGIN CERTIFICATE-----\n'
           '${base64Encode(root)}\n-----END CERTIFICATE-----\n';
-      (context ?? SecurityContext.defaultContext).setTrustedCertificatesBytes(
-        utf8.encode(pem),
-      );
+      (context ?? SecurityContext.defaultContext).setTrustedCertificatesBytes(utf8.encode(pem));
       debugPrint('[TLS] 已从 Windows 补入一个根证书，重试即可连接');
       return true;
     } on TlsException {
@@ -77,9 +69,7 @@ class WindowsTrustStore {
       }
       debugPrint('[TLS] Loaded $loaded Windows root certificates');
     } on PlatformException catch (e) {
-      debugPrint(
-        '[TLS] Windows roots unavailable (${e.code}); using Dart roots',
-      );
+      debugPrint('[TLS] Windows roots unavailable (${e.code}); using Dart roots');
     } on MissingPluginException {
       debugPrint('[TLS] Windows trust channel unavailable; using Dart roots');
     }

@@ -80,8 +80,7 @@ class RustDealerChannel implements DealerChannel {
           proxy: route.proxy,
           url: route.url.toString(),
           headers: [
-            for (final h in route.mergeHeaders(headers).entries)
-              rust.HttpHeaderEntry(name: h.key, value: h.value),
+            for (final h in route.mergeHeaders(headers).entries) rust.HttpHeaderEntry(name: h.key, value: h.value),
           ],
         )
         .listen(

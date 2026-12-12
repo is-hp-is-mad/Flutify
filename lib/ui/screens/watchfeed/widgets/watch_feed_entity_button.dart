@@ -15,11 +15,7 @@ import '../../../widgets/cover_image.dart';
 /// 38×48 透明按钮：30×40 的竖版缩略图（第一条的 Canvas 首帧或封面，圆角 4），
 /// 出现时描一圈一次性的边框动画；悬停时盖一层深色并显示播放图标。
 class WatchFeedEntityButton extends StatefulWidget {
-  const WatchFeedEntityButton({
-    super.key,
-    required this.feedUri,
-    required this.name,
-  });
+  const WatchFeedEntityButton({super.key, required this.feedUri, required this.name});
 
   /// `spotify:watch-feed:{artist|album|playlist}:<id>`
   final String feedUri;
@@ -40,8 +36,7 @@ class WatchFeedEntityButton extends StatefulWidget {
   State<WatchFeedEntityButton> createState() => _WatchFeedEntityButtonState();
 }
 
-class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
-    with SingleTickerProviderStateMixin {
+class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton> with SingleTickerProviderStateMixin {
   late final AnimationController _border;
   bool _hover = false;
   bool _requested = false;
@@ -49,10 +44,7 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
   @override
   void initState() {
     super.initState();
-    _border = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    );
+    _border = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   }
 
   @override
@@ -74,9 +66,7 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
   @override
   Widget build(BuildContext context) {
     _request();
-    final page = context.select<SpotifyProvider?, WatchFeedEntityPage?>(
-      (p) => p?.entityFeedFor(widget.feedUri),
-    );
+    final page = context.select<SpotifyProvider?, WatchFeedEntityPage?>((p) => p?.entityFeedFor(widget.feedUri));
     if (page == null || page.items.isEmpty) return const SizedBox.shrink();
     if (!_border.isAnimating && _border.value == 0) {
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -96,20 +86,13 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
           onExit: (_) => setState(() => _hover = false),
           child: GestureDetector(
             key: const Key('watch-feed-entity-button'),
-            onTap: () => AppRoutes.openWatchFeed(
-              context,
-              widget.feedUri,
-              title: widget.name,
-              initialPage: page,
-            ),
+            onTap: () => AppRoutes.openWatchFeed(context, widget.feedUri, title: widget.name, initialPage: page),
             child: SizedBox(
               width: 38,
               height: 48,
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: CustomPaint(painter: _BorderSweepPainter(_border)),
-                  ),
+                  Positioned.fill(child: CustomPaint(painter: _BorderSweepPainter(_border))),
                   Positioned(
                     left: 4,
                     top: 4,
@@ -123,11 +106,7 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
                           thumbnail.isEmpty
                               ? const ColoredBox(
                                   color: Color(0xFF2A2A2A),
-                                  child: Icon(
-                                    Icons.video_library_outlined,
-                                    size: 16,
-                                    color: Colors.white70,
-                                  ),
+                                  child: Icon(Icons.video_library_outlined, size: 16, color: Colors.white70),
                                 )
                               : CoverImage(url: thumbnail),
                           AnimatedOpacity(
@@ -136,11 +115,7 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
                             curve: Curves.easeOut,
                             child: const ColoredBox(
                               color: Color(0xCC121212),
-                              child: Icon(
-                                Icons.play_arrow_rounded,
-                                size: 20,
-                                color: Colors.white,
-                              ),
+                              child: Icon(Icons.play_arrow_rounded, size: 20, color: Colors.white),
                             ),
                           ),
                         ],
@@ -168,10 +143,7 @@ class _BorderSweepPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = progress.value;
     if (t <= 0) return;
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(1),
-      const Radius.circular(6),
-    );
+    final rrect = RRect.fromRectAndRadius((Offset.zero & size).deflate(1), const Radius.circular(6));
     final path = Path()..addRRect(rrect);
     final draw = (t / 0.8).clamp(0.0, 1.0);
     final settle = ((t - 0.8) / 0.2).clamp(0.0, 1.0);
@@ -185,6 +157,5 @@ class _BorderSweepPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BorderSweepPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _BorderSweepPainter oldDelegate) => oldDelegate.progress != progress;
 }

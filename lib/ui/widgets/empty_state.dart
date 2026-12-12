@@ -72,9 +72,7 @@ class EmptyState extends StatelessWidget {
               decoration: onDark
                   ? const M3EButtonDecoration(
                       foregroundColor: WidgetStatePropertyAll(Colors.white),
-                      side: WidgetStatePropertyAll(
-                        BorderSide(color: Colors.white38),
-                      ),
+                      side: WidgetStatePropertyAll(BorderSide(color: Colors.white38)),
                     )
                   : null,
               onPressed: onAction,

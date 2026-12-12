@@ -141,10 +141,7 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
 
   /// 迷你栏上的操作用它唤醒被收起的控制区。
   final ValueNotifier<int> _wake = ValueNotifier<int>(0);
-  late final Listenable _sceneActivity = Listenable.merge([
-    ?widget.activity,
-    _wake,
-  ]);
+  late final Listenable _sceneActivity = Listenable.merge([?widget.activity, _wake]);
 
   @override
   void dispose() {
@@ -202,241 +199,218 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     return GlassMenuScope(
       child: LyricsTranslationScope(
         child: AndroidPlayerScene(
-        lyricsMode: _view == PlayerView.lyrics,
-        queueMode: _view == PlayerView.queue,
-        maxLandscapeWidth: widget.maxLandscapeWidth,
-        controlsOnLeft: widget.controlsOnLeft,
-        activity: _sceneActivity,
-        onControlsVisibleChanged: (visible) {
-          // 控制区收起时设备列表一并收起，迷你栏才不会被撑高
-          if (!visible) _devicesOpen.value = false;
-          widget.onControlsVisibleChanged?.call(visible);
-        },
-        hideFooterWhenIdle: widget.hideFooterWhenIdle,
-        expandControlsOnArtworkTap: widget.expandControlsOnArtworkTap,
-        expandOut: _expandN,
-        pinned: widget.pinned,
-        initiallyExpanded: widget.initiallyExpanded,
-        idleMini: widget.miniWhenIdle
-            ? PlayerSceneMiniBar(
-                track: track,
-                remote: remote,
-                onDevices: () {
-                  _devicesOpen.value = true;
-                  _wake.value++;
-                },
-              )
-            : null,
-        onArtworkTap: () => setState(() => _view = PlayerView.artwork),
-        interactionSuspended: _destinationsOpen,
-        background: PlayerExpansionReveal(
-          animation: expansion,
-          rise: 0,
-          // 迷你条颜色 → 播放页封面色：几乎整段行程都在渐变
-          progress: PlayerExpansionMotion.backdrop,
-          child: LyricsBackdrop(
-            imageUrl: track.coverUrl,
-            reducedEffects: !widget.fullBackdrop && _view != PlayerView.lyrics,
+          lyricsMode: _view == PlayerView.lyrics,
+          queueMode: _view == PlayerView.queue,
+          maxLandscapeWidth: widget.maxLandscapeWidth,
+          controlsOnLeft: widget.controlsOnLeft,
+          activity: _sceneActivity,
+          onControlsVisibleChanged: (visible) {
+            // 控制区收起时设备列表一并收起，迷你栏才不会被撑高
+            if (!visible) _devicesOpen.value = false;
+            widget.onControlsVisibleChanged?.call(visible);
+          },
+          hideFooterWhenIdle: widget.hideFooterWhenIdle,
+          expandControlsOnArtworkTap: widget.expandControlsOnArtworkTap,
+          expandOut: _expandN,
+          pinned: widget.pinned,
+          initiallyExpanded: widget.initiallyExpanded,
+          idleMini: widget.miniWhenIdle
+              ? PlayerSceneMiniBar(
+                  track: track,
+                  remote: remote,
+                  onDevices: () {
+                    _devicesOpen.value = true;
+                    _wake.value++;
+                  },
+                )
+              : null,
+          onArtworkTap: () => setState(() => _view = PlayerView.artwork),
+          interactionSuspended: _destinationsOpen,
+          background: PlayerExpansionReveal(
+            animation: expansion,
+            rise: 0,
+            // 迷你条颜色 → 播放页封面色：几乎整段行程都在渐变
+            progress: PlayerExpansionMotion.backdrop,
+            child: LyricsBackdrop(
+              imageUrl: track.coverUrl,
+              reducedEffects: !widget.fullBackdrop && _view != PlayerView.lyrics,
+            ),
           ),
-        ),
-        // The same native texture keeps flowing across artwork/lyrics/queue.
-        lyricsBackground: const SizedBox.expand(),
-        topBar:
-            widget.topBar ??
-            PlayerExpansionReveal(
-              animation: expansion,
-              start: 0.04,
-              rise: 0.25,
-              child: PlayerSceneTopBar(
+          // The same native texture keeps flowing across artwork/lyrics/queue.
+          lyricsBackground: const SizedBox.expand(),
+          topBar:
+              widget.topBar ??
+              PlayerExpansionReveal(
+                animation: expansion,
+                start: 0.04,
+                rise: 0.25,
+                child: PlayerSceneTopBar(
+                  track: track,
+                  playbackContext: widget.playbackContext!,
+                  onConnect: () => PlayerSceneView.toggleDevices(context, _devicesOpen),
+                ),
+              ),
+          titleBuilder: (context, progress) => PlayerExpansionReveal(
+            animation: expansion,
+            // 只放大歌名 / 歌手文字；按钮的说明文字（tooltip）保持正常大小
+            child: PlayerSceneTitleRow(
+              track: track,
+              compact: true,
+              lyricsProgress: progress,
+              trailing: widget.titleTrailing,
+              textScale: _expandN,
+              textScaleGain: 0.6,
+              onTap: _view != PlayerView.artwork ? () => _showDestinations(context) : null,
+            ),
+          ),
+          controlsHeightReduction: remote ? 0 : PlaybackScrubber.expandedLabelHeight(context) + 8,
+          footerHeightReduction: 12,
+          controlsBuilder: (context, progress) => PlayerExpansionReveal(
+            animation: expansion,
+            opacityKey: const ValueKey('player-expansion-controls'),
+            child: _scaled(
+              PlayerSceneControlsGroup(
                 track: track,
-                playbackContext: widget.playbackContext!,
-                onConnect: () =>
-                    PlayerSceneView.toggleDevices(context, _devicesOpen),
+                glass: false,
+                remote: remote,
+                showTitle: false,
+                lyricsProgress: progress,
+                footer: widget.controlsFooter,
               ),
             ),
-        titleBuilder: (context, progress) => PlayerExpansionReveal(
-          animation: expansion,
-          // 只放大歌名 / 歌手文字；按钮的说明文字（tooltip）保持正常大小
-          child: PlayerSceneTitleRow(
-            track: track,
-            compact: true,
-            lyricsProgress: progress,
-            trailing: widget.titleTrailing,
-            textScale: _expandN,
-            textScaleGain: 0.6,
-            onTap: _view != PlayerView.artwork
-                ? () => _showDestinations(context)
-                : null,
           ),
-        ),
-        controlsHeightReduction: remote
-            ? 0
-            : PlaybackScrubber.expandedLabelHeight(context) + 8,
-        footerHeightReduction: 12,
-        controlsBuilder: (context, progress) => PlayerExpansionReveal(
-          animation: expansion,
-          opacityKey: const ValueKey('player-expansion-controls'),
-          child: _scaled(
-            PlayerSceneControlsGroup(
-              track: track,
-              glass: false,
-              remote: remote,
-              showTitle: false,
+          footerBuilder: (context, progress) => PlayerExpansionReveal(
+            animation: expansion,
+            child: PlayerSceneBottomBar(
+              view: _view,
+              onToggle: _toggle,
               lyricsProgress: progress,
-              footer: widget.controlsFooter,
+              devicesOpen: _devicesOpen,
+              // 图钉放在卡片底栏、歌词按钮左边，离它固定的卡片最近；
+              // 竖屏只在歌词 / 队列视图（卡片会自动收起时）出现
+              pin: widget.onPinnedChanged != null && (widget.controlsOnLeft || _view != PlayerView.artwork)
+                  ? PlayerScenePinButton(pinned: widget.pinned, onChanged: widget.onPinnedChanged!)
+                  : null,
+              // 控制卡片在左时，翻译开关收进底栏（仅歌词视图），不再浮在歌词旁
+              translation: widget.controlsOnLeft && _view == PlayerView.lyrics ? const LyricsTranslationToggle() : null,
             ),
           ),
-        ),
-        footerBuilder: (context, progress) => PlayerExpansionReveal(
-          animation: expansion,
-          child: PlayerSceneBottomBar(
-            view: _view,
-            onToggle: _toggle,
-            lyricsProgress: progress,
-            devicesOpen: _devicesOpen,
-            // 图钉放在卡片底栏、歌词按钮左边，离它固定的卡片最近；
-            // 竖屏只在歌词 / 队列视图（卡片会自动收起时）出现
-            pin: widget.onPinnedChanged != null &&
-                    (widget.controlsOnLeft || _view != PlayerView.artwork)
-                ? PlayerScenePinButton(
-                    pinned: widget.pinned,
-                    onChanged: widget.onPinnedChanged!,
-                  )
-                : null,
-            // 控制卡片在左时，翻译开关收进底栏（仅歌词视图），不再浮在歌词旁
-            translation: widget.controlsOnLeft && _view == PlayerView.lyrics
-                ? const LyricsTranslationToggle()
-                : null,
-          ),
-        ),
-        artworkBuilder: (context, size, progress) => PlayerArtworkHero(
-          imageUrl: track.coverUrl,
-          child: ValueListenableBuilder<double>(
-            valueListenable: _expandN,
-            builder: (context, expandVal, _) {
-              // 无论是展开卡片内的大封面，还是取消歌词/队列后回到封面视图，
-              // 都不自动播放 Canvas，而是在放大封面的右下角提供鼠标悬浮才显示的播放/停止 Canvas 按钮
-              final isEnlarged = (progress == 0 && _view == PlayerView.artwork) ||
-                  (widget.controlsOnLeft && expandVal > 0.5);
-              final canvasActive = _canvasPlaying;
-              return MouseRegion(
-                onEnter: (_) {
-                  if (!_hoveringArtwork) {
-                    setState(() => _hoveringArtwork = true);
-                  }
-                },
-                onExit: (_) {
-                  if (_hoveringArtwork) {
-                    setState(() => _hoveringArtwork = false);
-                  }
-                },
-                child: ClipRRect(
-                  borderRadius: context.tokens.radius(28 - 18 * progress),
-                  child: SizedBox.square(
-                    dimension: size,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        SwipeableArtwork(
-                          url: track.coverUrl,
-                          size: size,
-                          child: canvasActive
-                              ? TickerMode(
-                                  // 只用于暂停/恢复 Canvas 视频（CanvasArtwork
-                                  // 读它决定 active）；绝不能包在
-                                  // SwipeableArtwork 外层，否则会冻结
-                                  // 滑动回弹和换封面淡入动画
-                                  enabled: isEnlarged,
-                                  child: CanvasArtwork(
-                                    track: track,
+          artworkBuilder: (context, size, progress) => PlayerArtworkHero(
+            imageUrl: track.coverUrl,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _expandN,
+              builder: (context, expandVal, _) {
+                // 无论是展开卡片内的大封面，还是取消歌词/队列后回到封面视图，
+                // 都不自动播放 Canvas，而是在放大封面的右下角提供鼠标悬浮才显示的播放/停止 Canvas 按钮
+                final isEnlarged =
+                    (progress == 0 && _view == PlayerView.artwork) || (widget.controlsOnLeft && expandVal > 0.5);
+                final canvasActive = _canvasPlaying;
+                return MouseRegion(
+                  onEnter: (_) {
+                    if (!_hoveringArtwork) {
+                      setState(() => _hoveringArtwork = true);
+                    }
+                  },
+                  onExit: (_) {
+                    if (_hoveringArtwork) {
+                      setState(() => _hoveringArtwork = false);
+                    }
+                  },
+                  child: ClipRRect(
+                    borderRadius: context.tokens.radius(28 - 18 * progress),
+                    child: SizedBox.square(
+                      dimension: size,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          SwipeableArtwork(
+                            url: track.coverUrl,
+                            size: size,
+                            child: canvasActive
+                                ? TickerMode(
+                                    // 只用于暂停/恢复 Canvas 视频（CanvasArtwork
+                                    // 读它决定 active）；绝不能包在
+                                    // SwipeableArtwork 外层，否则会冻结
+                                    // 滑动回弹和换封面淡入动画
+                                    enabled: isEnlarged,
+                                    child: CanvasArtwork(
+                                      track: track,
+                                      size: size,
+                                      remote: remote,
+                                      borderRadius: BorderRadius.zero,
+                                    ),
+                                  )
+                                : CoverImage(
+                                    url: track.coverUrl,
                                     size: size,
-                                    remote: remote,
+                                    cacheSize: 400,
+                                    filterQuality: progress == 0 ? FilterQuality.high : FilterQuality.medium,
                                     borderRadius: BorderRadius.zero,
                                   ),
-                                )
-                              : CoverImage(
-                                  url: track.coverUrl,
-                                  size: size,
-                                  cacheSize: 400,
-                                  filterQuality: progress == 0
-                                      ? FilterQuality.high
-                                      : FilterQuality.medium,
-                                  borderRadius: BorderRadius.zero,
-                                ),
-                        ),
-                        if (isEnlarged)
-                          Positioned(
-                            right: 12,
-                            bottom: 12,
-                            child: AnimatedOpacity(
-                              opacity: _hoveringArtwork ? 1.0 : 0.0,
-                              duration: context.motion(
-                                const Duration(milliseconds: 180),
-                              ),
-                              child: IgnorePointer(
-                                ignoring: !_hoveringArtwork,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {},
-                                  child: GlassIconButton(
-                                    icon: _canvasPlaying
-                                        ? Icons.motion_photos_pause_rounded
-                                        : Icons.motion_photos_on_rounded,
-                                    size: 38,
-                                    selected: _canvasPlaying,
-                                    tooltip: _canvasPlaying
-                                        ? context.l10n.playerCanvasStop
-                                        : context.l10n.playerCanvasPlay,
-                                    onPressed: () => setState(
-                                      () => _canvasPlaying = !_canvasPlaying,
+                          ),
+                          if (isEnlarged)
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: AnimatedOpacity(
+                                opacity: _hoveringArtwork ? 1.0 : 0.0,
+                                duration: context.motion(const Duration(milliseconds: 180)),
+                                child: IgnorePointer(
+                                  ignoring: !_hoveringArtwork,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {},
+                                    child: GlassIconButton(
+                                      icon: _canvasPlaying
+                                          ? Icons.motion_photos_pause_rounded
+                                          : Icons.motion_photos_on_rounded,
+                                      size: 38,
+                                      selected: _canvasPlaying,
+                                      tooltip: _canvasPlaying
+                                          ? context.l10n.playerCanvasStop
+                                          : context.l10n.playerCanvasPlay,
+                                      onPressed: () => setState(() => _canvasPlaying = !_canvasPlaying),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-        lyrics: _lyrics(),
-        translation: widget.controlsOnLeft
-            ? const SizedBox.shrink()
-            // The scene aligns this box with the card; nudge it by the touch
-            // ring so the *visible* chip edge lines up instead.
-            : Transform.translate(
-                offset: const Offset(
-                  LyricsTranslationButton.playerTapInset,
-                  LyricsTranslationButton.playerTapInset,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const LyricsTranslationButton.player(),
-                    // 桌面对话框里额外提供沉浸式全屏歌词入口。两颗按钮都带 4
-                    // 透明触控边，可见间距仍为 8。
-                    if (widget.immersiveEntry &&
-                        MediaQuery.sizeOf(context).width >= 800) ...[
-                      GlassIconButton(
-                        icon: Icons.open_in_full_rounded,
-                        size: 36,
-                        tapSize:
-                            36 + 2 * LyricsTranslationButton.playerTapInset,
-                        tooltip: context.l10n.lyricsImmersive,
-                        onPressed: () => ImmersiveLyricsScreen.open(context),
-                      ),
+          lyrics: _lyrics(),
+          translation: widget.controlsOnLeft
+              ? const SizedBox.shrink()
+              // The scene aligns this box with the card; nudge it by the touch
+              // ring so the *visible* chip edge lines up instead.
+              : Transform.translate(
+                  offset: const Offset(LyricsTranslationButton.playerTapInset, LyricsTranslationButton.playerTapInset),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const LyricsTranslationButton.player(),
+                      // 桌面对话框里额外提供沉浸式全屏歌词入口。两颗按钮都带 4
+                      // 透明触控边，可见间距仍为 8。
+                      if (widget.immersiveEntry && MediaQuery.sizeOf(context).width >= 800) ...[
+                        GlassIconButton(
+                          icon: Icons.open_in_full_rounded,
+                          size: 36,
+                          tapSize: 36 + 2 * LyricsTranslationButton.playerTapInset,
+                          tooltip: context.l10n.lyricsImmersive,
+                          onPressed: () => ImmersiveLyricsScreen.open(context),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-        queue: const QueueList(horizontalPadding: 16),
-      ),
+          queue: const QueueList(horizontalPadding: 16),
+        ),
       ),
     );
   }
 }
-

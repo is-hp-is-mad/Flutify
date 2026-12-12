@@ -15,12 +15,9 @@ class LyricsDiskCache {
   int generation = 0;
   Directory get directory => directoryProvider?.call() ?? _directory;
 
-  LyricsDiskCache(this._directory, {this.directoryProvider, CacheLock? lock})
-    : lock = lock ?? CacheLock();
+  LyricsDiskCache(this._directory, {this.directoryProvider, CacheLock? lock}) : lock = lock ?? CacheLock();
 
-  File _file(String key) => File(
-    '${directory.path}${Platform.pathSeparator}${sha1.convert(utf8.encode(key))}.lrc',
-  );
+  File _file(String key) => File('${directory.path}${Platform.pathSeparator}${sha1.convert(utf8.encode(key))}.lrc');
 
   Future<String?> read(String key) => lock.run(() async {
     try {
@@ -31,15 +28,13 @@ class LyricsDiskCache {
     }
   });
 
-  Future<void> write(String key, String lrc, {int? expectedGeneration}) =>
-      lock.run(() async {
-        if (expectedGeneration != null && expectedGeneration != generation)
-          return;
-        try {
-          await directory.create(recursive: true);
-          await _file(key).writeAsString(lrc, flush: true);
-        } catch (_) {}
-      });
+  Future<void> write(String key, String lrc, {int? expectedGeneration}) => lock.run(() async {
+    if (expectedGeneration != null && expectedGeneration != generation) return;
+    try {
+      await directory.create(recursive: true);
+      await _file(key).writeAsString(lrc, flush: true);
+    } catch (_) {}
+  });
 
   Future<void> remove(String key) => lock.run(() async {
     generation++;
@@ -50,8 +45,7 @@ class LyricsDiskCache {
   });
 
   /// 按键批量淘汰过期缓存文件（不递增 [generation]，避免打断其他曲目的并发写入）。
-  Future<int> evictKeys(Iterable<String> keys) =>
-      lock.run(() => evictKeysUnlocked(keys));
+  Future<int> evictKeys(Iterable<String> keys) => lock.run(() => evictKeysUnlocked(keys));
 
   /// 调用方已持有同一 [lock] 时的内部淘汰入口，避免在非可重入 [CacheLock] 上嵌套死锁。
   Future<int> evictKeysUnlocked(Iterable<String> keys) async {
@@ -72,10 +66,7 @@ class LyricsDiskCache {
   Future<int> count() async {
     try {
       if (!await directory.exists()) return 0;
-      return await directory
-          .list()
-          .where((e) => e is File && e.path.endsWith('.lrc'))
-          .length;
+      return await directory.list().where((e) => e is File && e.path.endsWith('.lrc')).length;
     } catch (_) {
       return 0;
     }
@@ -83,8 +74,6 @@ class LyricsDiskCache {
 
   Future<CacheResult> clear({Future<CacheResult> Function()? clearFiles}) {
     generation++;
-    return clearFiles != null
-        ? clearFiles()
-        : lock.run(() => CacheLocation.clearDirectory(directory.path));
+    return clearFiles != null ? clearFiles() : lock.run(() => CacheLocation.clearDirectory(directory.path));
   }
 }

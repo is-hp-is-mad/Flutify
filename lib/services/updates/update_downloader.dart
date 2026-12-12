@@ -20,11 +20,8 @@ class UpdateDownloader {
   final _clients = <http.Client>{};
   bool _cancelled = false;
 
-  UpdateDownloader({
-    http.Client Function()? clientFactory,
-    this.parallelism = 4,
-    this.rangeThreshold = 1024 * 1024,
-  }) : clientFactory = clientFactory ?? http.Client.new;
+  UpdateDownloader({http.Client Function()? clientFactory, this.parallelism = 4, this.rangeThreshold = 1024 * 1024})
+    : clientFactory = clientFactory ?? http.Client.new;
 
   void cancel() {
     _cancelled = true;
@@ -44,8 +41,7 @@ class UpdateDownloader {
     required File destination,
     required void Function(int received, int total) onProgress,
   }) async {
-    if (size <= 0 || size > 4 * 1024 * 1024 * 1024 ||
-        !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256Hex)) {
+    if (size <= 0 || size > 4 * 1024 * 1024 * 1024 || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256Hex)) {
       throw const FormatException('Invalid update size or checksum');
     }
     _checkCancelled();
@@ -72,8 +68,7 @@ class UpdateDownloader {
           final reqStart = resume ? start + written : start;
           final expected = end - reqStart + 1;
           progress(part, resume ? written : 0);
-          final request = http.Request('GET', url)
-            ..headers['Accept-Encoding'] = 'identity';
+          final request = http.Request('GET', url)..headers['Accept-Encoding'] = 'identity';
           if (resume) request.headers['Range'] = 'bytes=$reqStart-$end';
           final response = await client.send(request).timeout(const Duration(seconds: 30));
           if (range && (response.statusCode == 200 || response.statusCode == 416)) {
@@ -89,14 +84,16 @@ class UpdateDownloader {
             }
             sink = file.openWrite();
             var count = 0;
-            await sink.addStream(response.stream.timeout(const Duration(seconds: 45)).map((bytes) {
-              _checkCancelled();
-              count += bytes.length;
-              if (count > totalExpected) throw const FormatException('Oversized update');
-              written = count;
-              progress(part, written);
-              return bytes;
-            }));
+            await sink.addStream(
+              response.stream.timeout(const Duration(seconds: 45)).map((bytes) {
+                _checkCancelled();
+                count += bytes.length;
+                if (count > totalExpected) throw const FormatException('Oversized update');
+                written = count;
+                progress(part, written);
+                return bytes;
+              }),
+            );
             if (count != totalExpected) throw const FormatException('Truncated update');
             await sink.flush();
             return;
@@ -113,15 +110,17 @@ class UpdateDownloader {
           sink = file.openWrite(mode: append ? FileMode.append : FileMode.write);
           var count = 0;
           // addStream applies backpressure instead of accumulating a whole APK.
-          await sink.addStream(response.stream.timeout(const Duration(seconds: 45)).map((bytes) {
-            _checkCancelled();
-            count += bytes.length;
-            if (count > expected) throw const FormatException('Oversized update');
-            written += bytes.length;
-            append = true;
-            progress(part, written);
-            return bytes;
-          }));
+          await sink.addStream(
+            response.stream.timeout(const Duration(seconds: 45)).map((bytes) {
+              _checkCancelled();
+              count += bytes.length;
+              if (count > expected) throw const FormatException('Oversized update');
+              written += bytes.length;
+              append = true;
+              progress(part, written);
+              return bytes;
+            }),
+          );
           if (count != expected) throw const FormatException('Truncated update');
           await sink.flush();
           return;
@@ -129,9 +128,7 @@ class UpdateDownloader {
           rethrow;
         } catch (e) {
           _checkCancelled();
-          debugPrint(
-            '[Updates] Download part=$part attempt=${attempt + 1}/4 failed: $e',
-          );
+          debugPrint('[Updates] Download part=$part attempt=${attempt + 1}/4 failed: $e');
           if (attempt == 3) rethrow;
         } finally {
           await sink?.close();
@@ -164,9 +161,7 @@ class UpdateDownloader {
         _checkCancelled();
         if (unsupported || parallelError != null) {
           if (parallelError != null) {
-            debugPrint(
-              '[Updates] Parallel download failed ($parallelError), falling back to single-stream',
-            );
+            debugPrint('[Updates] Parallel download failed ($parallelError), falling back to single-stream');
           }
           received.clear();
           await fetch(partial, 0, 0, size - 1, false);

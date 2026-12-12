@@ -78,19 +78,11 @@ class ConnectService {
     DealerClient? dealer,
     this._registerRetryDelay = const Duration(seconds: 3),
     this.confirmationTimeout = const Duration(seconds: 2),
-  }) : _dealer =
-           dealer ??
-           DealerClient(
-             client: client,
-             headers: headers,
-             connector: connector,
-             apresolve: apresolve,
-           ) {
+  }) : _dealer = dealer ?? DealerClient(client: client, headers: headers, connector: connector, apresolve: apresolve) {
     _state = ConnectStateClient(
       client: client,
       headers: headers,
-      spclientHost: () =>
-          _dealer.spclientHost ?? DealerClient.defaultSpclientHost,
+      spclientHost: () => _dealer.spclientHost ?? DealerClient.defaultSpclientHost,
       connectionId: () => _dealer.connectionId,
       useRustBackend: dealer == null && apresolve == null,
     );
@@ -152,9 +144,7 @@ class ConnectService {
     _refreshStatus();
     if (wasRegistered && id != null) {
       try {
-        await _state
-            .unregister(observerId, id)
-            .timeout(const Duration(seconds: 3));
+        await _state.unregister(observerId, id).timeout(const Duration(seconds: 3));
       } catch (_) {}
     }
     await _dealer.close();
@@ -167,16 +157,11 @@ class ConnectService {
     final id = _requireOnline();
     final revision = _snapshotRevision;
     final cluster = await _state.registerObserver(observerId, id);
-    if (_running && _dealer.connectionId == id && revision == _snapshotRevision)
-      _applyCluster(cluster);
+    if (_running && _dealer.connectionId == id && revision == _snapshotRevision) _applyCluster(cluster);
   }
 
   /// 把播放转移到 [toDeviceId]；[play] 为 false 时到达后保持暂停。
-  Future<void> transfer(
-    String toDeviceId, {
-    bool play = true,
-    bool confirm = false,
-  }) => _runPlaybackCommand(
+  Future<void> transfer(String toDeviceId, {bool play = true, bool confirm = false}) => _runPlaybackCommand(
     () async {
       _requireOnline();
       await _state.transfer(observerId, toDeviceId, play: play);
@@ -233,12 +218,7 @@ class ConnectService {
     (cluster) =>
         cluster.activeDeviceId == deviceId &&
         ((trackUri == null && (contextUri.isNotEmpty || trackUris.isEmpty)) ||
-            cluster.player.trackUri ==
-                (trackUri ??
-                    trackUris[(trackIndex ?? 0).clamp(
-                      0,
-                      trackUris.length - 1,
-                    )])) &&
+            cluster.player.trackUri == (trackUri ?? trackUris[(trackIndex ?? 0).clamp(0, trackUris.length - 1)])) &&
         (paused ? cluster.player.isPaused : cluster.player.isAudible),
     confirm: confirm,
   );
@@ -259,14 +239,9 @@ class ConnectService {
     } on ConnectException catch (e) {
       final tooLarge = e.statusCode == 400 || e.statusCode == 413;
       if (!tooLarge || trackUris.length <= fallbackTrackWindow) rethrow;
-      final start = (trackIndex ?? max(0, trackUris.indexOf(trackUri ?? '')))
-          .clamp(0, trackUris.length - 1);
+      final start = (trackIndex ?? max(0, trackUris.indexOf(trackUri ?? ''))).clamp(0, trackUris.length - 1);
       final end = (start + fallbackTrackWindow).clamp(0, trackUris.length);
-      await send(
-        trackUris.sublist(start, end),
-        trackIndex == null ? null : 0,
-        start,
-      );
+      await send(trackUris.sublist(start, end), trackIndex == null ? null : 0, start);
     }
   }
 
@@ -288,8 +263,7 @@ class ConnectService {
       'uri': contextUri,
       'url': contextUri.isEmpty ? '' : 'context://$contextUri',
       'metadata': <String, Object?>{
-        if (contextUri.isNotEmpty && sortingCriteria.isNotEmpty)
-          'sorting.criteria': sortingCriteria,
+        if (contextUri.isNotEmpty && sortingCriteria.isNotEmpty) 'sorting.criteria': sortingCriteria,
       },
       if (contextUri.isEmpty || trackUris.isNotEmpty)
         'pages': [
@@ -343,10 +317,7 @@ class ConnectService {
         await sent;
       } on ConnectException catch (e) {
         if (!current()) return;
-        final retryable =
-            e.statusCode == null ||
-            e.statusCode == 404 ||
-            (e.statusCode ?? 0) >= 500;
+        final retryable = e.statusCode == null || e.statusCode == 404 || (e.statusCode ?? 0) >= 500;
         if (!confirm || !retryable || attempt == 1) rethrow;
       }
       if (!confirm || !current()) return;
@@ -394,32 +365,19 @@ class ConnectService {
 
   Future<void> skipNext(String deviceId) => _transport(deviceId, 'skip_next');
 
-  Future<void> skipPrevious(String deviceId) =>
-      _transport(deviceId, 'skip_prev');
+  Future<void> skipPrevious(String deviceId) => _transport(deviceId, 'skip_prev');
 
-  Future<void> seekTo(String deviceId, int positionMs) =>
-      _command(deviceId, 'seek_to', {'value': max(0, positionMs)});
+  Future<void> seekTo(String deviceId, int positionMs) => _command(deviceId, 'seek_to', {'value': max(0, positionMs)});
 
-  Future<void> setShuffle(String deviceId, bool value) =>
-      _command(deviceId, 'set_shuffling_context', {'value': value});
+  Future<void> setShuffle(String deviceId, bool value) => _command(deviceId, 'set_shuffling_context', {'value': value});
 
-  Future<void> setRepeat(
-    String deviceId, {
-    required bool context,
-    required bool track,
-  }) => _command(deviceId, 'set_options', {
-    'repeating_context': context,
-    'repeating_track': track,
-  });
+  Future<void> setRepeat(String deviceId, {required bool context, required bool track}) =>
+      _command(deviceId, 'set_options', {'repeating_context': context, 'repeating_track': track});
 
   /// [volume] 为 0 – 1，换算成服务端的 0 – 65535。
   Future<void> setVolume(String deviceId, double volume) async {
     _requireOnline();
-    await _state.setVolume(
-      observerId,
-      deviceId,
-      (volume.clamp(0.0, 1.0) * 65535).round(),
-    );
+    await _state.setVolume(observerId, deviceId, (volume.clamp(0.0, 1.0) * 65535).round());
   }
 
   /// 释放全部资源；之后不可再用。
@@ -434,8 +392,7 @@ class ConnectService {
       sub.cancel().ignore();
     }
     // 注销是尽力而为，不等结果
-    if (wasRegistered && id != null)
-      _state.unregister(observerId, id).catchError((Object _) {}).ignore();
+    if (wasRegistered && id != null) _state.unregister(observerId, id).catchError((Object _) {}).ignore();
     unawaited(
       _dealer.dispose().whenComplete(() {
         _clusters.close();
@@ -444,11 +401,7 @@ class ConnectService {
     );
   }
 
-  Future<void> _command(
-    String deviceId,
-    String endpoint, [
-    Map<String, Object?> extra = const {},
-  ]) async {
+  Future<void> _command(String deviceId, String endpoint, [Map<String, Object?> extra = const {}]) async {
     _requireOnline();
     await _state.command(observerId, deviceId, endpoint, extra: extra);
   }
@@ -465,8 +418,7 @@ class ConnectService {
   // ---- dealer 事件 ----
 
   void _onDealerMessage(DealerMessage message) {
-    if (!_running || message.uri != _clusterUri || message.payloads.isEmpty)
-      return;
+    if (!_running || message.uri != _clusterUri || message.payloads.isEmpty) return;
     final payload = message.payloads.first;
     if (payload is! Map) return;
     try {
@@ -524,12 +476,10 @@ class ConnectService {
 
   void _scheduleRegisterRetry(String id) {
     var delay = _registerRetryDelay * (1 << min(_registerAttempts, 10));
-    if (delay > const Duration(seconds: 60))
-      delay = const Duration(seconds: 60);
+    if (delay > const Duration(seconds: 60)) delay = const Duration(seconds: 60);
     _registerAttempts++;
     _registerRetryTimer = Timer(delay, () {
-      if (_running && !_registered && _dealer.connectionId == id)
-        _register(id).ignore();
+      if (_running && !_registered && _dealer.connectionId == id) _register(id).ignore();
     });
   }
 
@@ -572,8 +522,7 @@ class ConnectService {
     final next = !_running
         ? ConnectStatus.idle
         : switch (_dealer.status) {
-            DealerStatus.idle ||
-            DealerStatus.connecting => ConnectStatus.connecting,
+            DealerStatus.idle || DealerStatus.connecting => ConnectStatus.connecting,
             DealerStatus.offline => ConnectStatus.offline,
             DealerStatus.online =>
               _registered

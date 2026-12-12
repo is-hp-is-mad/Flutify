@@ -27,9 +27,5 @@ Future<void> main(List<String> args) async {
   );
   // 仅 self-test 版本会识别 --mock / --self-test-e2e；其他版本自动忽略，保持 LaunchArgs.none。
   final launchArgs = LaunchArgs.parse(args);
-  runApp(
-    AppStartup(
-      initialize: (reportStage) => initializeFlutifyApp(reportStage, launchArgs),
-    ),
-  );
+  runApp(AppStartup(initialize: (reportStage) => initializeFlutifyApp(reportStage, launchArgs)));
 }

@@ -17,14 +17,8 @@ class AppLocale {
   /// 偏好对应的固定语言；跟随系统时返回 null，交给 MaterialApp 按系统语言解析。
   static Locale? localeFor(AppLanguage language) => switch (language) {
     AppLanguage.system => null,
-    AppLanguage.zh => const Locale.fromSubtags(
-      languageCode: 'zh',
-      scriptCode: 'Hans',
-    ),
-    AppLanguage.zhHant => const Locale.fromSubtags(
-      languageCode: 'zh',
-      scriptCode: 'Hant',
-    ),
+    AppLanguage.zh => const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+    AppLanguage.zhHant => const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
     AppLanguage.en => const Locale('en'),
     AppLanguage.ja => const Locale('ja'),
   };
@@ -37,9 +31,7 @@ class AppLocale {
 
   /// 界面实际使用的语言确定后调用（MaterialApp.builder 内）；返回值表示是否发生了变化。
   static bool resolved(Locale locale) {
-    final traditional =
-        locale.scriptCode == 'Hant' ||
-        const ['TW', 'HK', 'MO'].contains(locale.countryCode);
+    final traditional = locale.scriptCode == 'Hant' || const ['TW', 'HK', 'MO'].contains(locale.countryCode);
     final next = locale.languageCode == 'zh'
         ? (traditional ? 'zh-TW' : 'zh-CN')
         : locale.languageCode == 'ja'
@@ -55,21 +47,9 @@ class AppLocale {
     Locale('zh'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-    Locale.fromSubtags(
-      languageCode: 'zh',
-      scriptCode: 'Hant',
-      countryCode: 'TW',
-    ),
-    Locale.fromSubtags(
-      languageCode: 'zh',
-      scriptCode: 'Hant',
-      countryCode: 'HK',
-    ),
-    Locale.fromSubtags(
-      languageCode: 'zh',
-      scriptCode: 'Hant',
-      countryCode: 'MO',
-    ),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'HK'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'MO'),
     Locale('en'),
     Locale('ja'),
   ];

@@ -14,10 +14,7 @@ import 'zh_script.dart';
 class LrclibTranslation {
   LrclibTranslation._();
 
-  static String _text(String value) => value.toLowerCase().replaceAll(
-    RegExp(r'[^\p{L}\p{N}]', unicode: true),
-    '',
-  );
+  static String _text(String value) => value.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
 
   static String _title(String value) => _text(
     ZhScript.convert(
@@ -45,14 +42,10 @@ class LrclibTranslation {
     List<String>? best;
     var bestScore = -1;
     for (final candidate in candidates) {
-      if (candidate.instrumental ||
-          _title(candidate.trackName) != _title(query.title))
-        continue;
+      if (candidate.instrumental || _title(candidate.trackName) != _title(query.title)) continue;
       final artist = ArtistMatcher.compare(query.artist, candidate.artistName);
       if (artist == ArtistMatch.mismatch) continue;
-      if (query.durationMs > 0 &&
-          candidate.duration > 0 &&
-          (candidate.duration * 1000 - query.durationMs).abs() > 3000)
+      if (query.durationMs > 0 && candidate.duration > 0 && (candidate.duration * 1000 - query.durationMs).abs() > 3000)
         continue;
       final groups = <int, List<String>>{};
       for (final line in candidate.lines) {
@@ -67,29 +60,17 @@ class LrclibTranslation {
         final line = original.lines[i];
         if (_text(line.words).isEmpty) continue;
         nonempty++;
-        final exact =
-            groups.containsKey(line.startTimeMs) &&
-            !used.contains(line.startTimeMs);
+        final exact = groups.containsKey(line.startTimeMs) && !used.contains(line.startTimeMs);
         final times = exact
             ? [line.startTimeMs]
-            : groups.keys
-                  .where(
-                    (time) =>
-                        !used.contains(time) &&
-                        (time - line.startTimeMs).abs() <= 350,
-                  )
-                  .toList();
+            : groups.keys.where((time) => !used.contains(time) && (time - line.startTimeMs).abs() <= 350).toList();
         // Ambiguous adjacent timestamps are safer to omit than guess.
         if (times.length != 1) continue;
         final time = times.single;
         final words = groups[time]!;
         final anchored = words.any((word) => _text(word) == _text(line.words));
         final translated = words
-            .where(
-              (word) =>
-                  _text(word) != _text(line.words) &&
-                  _targetText(word, wanted, candidate),
-            )
+            .where((word) => _text(word) != _text(line.words) && _targetText(word, wanted, candidate))
             .toList();
         if (translated.length != 1) continue;
         used.add(time);
@@ -125,16 +106,10 @@ class LrclibTranslation {
         best = result;
       }
     }
-    return best == null
-        ? null
-        : LyricsTranslation(List.unmodifiable(best), LyricsProvider.lrclib);
+    return best == null ? null : LyricsTranslation(List.unmodifiable(best), LyricsProvider.lrclib);
   }
 
-  static bool _targetText(
-    String text,
-    String target,
-    LrclibCandidate candidate,
-  ) {
+  static bool _targetText(String text, String target, LrclibCandidate candidate) {
     final counts = ScriptCounts.of(text);
     if (target.startsWith('zh')) {
       return counts[Script.han] > 0 &&
@@ -145,8 +120,7 @@ class LrclibTranslation {
     // Japanese lines can contain only kanji. The assembled translation must
     // still identify as Japanese (including kana), checked above.
     if (target == 'ja') {
-      return counts[Script.hangul] == 0 &&
-          (counts[Script.kana] > 0 || counts[Script.han] > 0);
+      return counts[Script.hangul] == 0 && (counts[Script.kana] > 0 || counts[Script.han] > 0);
     }
     if (target == 'ko') return counts[Script.hangul] > 0;
     // Latin letters alone cannot distinguish English from other languages or

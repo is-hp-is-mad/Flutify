@@ -157,24 +157,20 @@ class TrackMetadata {
     return _parseTrack(ProtoReader(data));
   }
 
-  static TrackMetadata _fromProtoDto(rust.RustProtoTrackMetadataDto dto) =>
-      TrackMetadata(
-        gid: dto.gid,
-        name: dto.name,
-        albumName: dto.albumName,
-        artistNames: dto.artistNames,
-        durationMs: dto.durationMs,
-        explicit: dto.explicit,
-        files: [
-          for (final f in dto.files)
-            if (AudioFileFormat.fromWire(f.format) != null)
-              TrackAudioFile(
-                fileId: f.fileId,
-                format: AudioFileFormat.fromWire(f.format)!,
-              ),
-        ],
-        alternatives: [for (final a in dto.alternatives) _fromProtoDto(a)],
-      );
+  static TrackMetadata _fromProtoDto(rust.RustProtoTrackMetadataDto dto) => TrackMetadata(
+    gid: dto.gid,
+    name: dto.name,
+    albumName: dto.albumName,
+    artistNames: dto.artistNames,
+    durationMs: dto.durationMs,
+    explicit: dto.explicit,
+    files: [
+      for (final f in dto.files)
+        if (AudioFileFormat.fromWire(f.format) != null)
+          TrackAudioFile(fileId: f.fileId, format: AudioFileFormat.fromWire(f.format)!),
+    ],
+    alternatives: [for (final a in dto.alternatives) _fromProtoDto(a)],
+  );
 
   static TrackMetadata _parseTrack(ProtoReader reader) {
     final gid = Uint8List(16);

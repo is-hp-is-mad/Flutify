@@ -53,34 +53,27 @@ class PlayerExpansionMotion {
   static const double cardShadow = 0.3;
 
   /// 展开弹簧：临界阻尼、response≈0.46 s（逐帧图：约 0.2 s 走完大部分行程）。[E]
-  static final SpringDescription presentSpring =
-      SpringDescription.withDampingRatio(
-        mass: 1,
-        stiffness: _stiffness(0.46),
-        ratio: 1,
-      );
+  static final SpringDescription presentSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: _stiffness(0.46),
+    ratio: 1,
+  );
 
   /// 收回弹簧：response≈0.36 s，临界阻尼（透明度通道不能过冲，且在 0.59s 内平稳落入亚像素容差）。[E]
-  static final SpringDescription dismissSpring =
-      SpringDescription.withDampingRatio(
-        mass: 1,
-        stiffness: _stiffness(0.36),
-        ratio: 1,
-      );
+  static final SpringDescription dismissSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: _stiffness(0.36),
+    ratio: 1,
+  );
 
-  static double _stiffness(double response) =>
-      math.pow(2 * math.pi / response, 2).toDouble();
+  static double _stiffness(double response) => math.pow(2 * math.pi / response, 2).toDouble();
 
   /// 从 [from] 弹到 [to]，[velocity] 单位为 P/秒。终点精确吸附，避免停在 0.9996。
   ///
   /// - 展开到 1 时：[morph]=1、[float] 在终点斜率为 0，保持 `distance: 0.002` 让页面在 ~0.62s 及时解锁交互；
   /// - 收回到 0 时：P=1 对应 ~700dp 行程，收紧容差到 `0.0004`（< 0.3dp）配合 [morph] 软着陆脚趾段，
   ///   消除胶囊末帧从 +2.6dp（~8px）突然坍缩到静止高度的顿挫抖动，同时总时长仍保持在 ~0.59s。
-  static Simulation simulation({
-    required double from,
-    required double to,
-    double velocity = 0,
-  }) {
+  static Simulation simulation({required double from, required double to, double velocity = 0}) {
     final expanding = to >= from;
     return SpringSimulation(
       expanding ? presentSpring : dismissSpring,
@@ -99,11 +92,7 @@ class PlayerExpansionMotion {
   ///
   /// [opening] 为 true 时是从迷你条往上拉：越过 1/4 就展开；否则是从播放页往下拉：
   /// 拉下 1/4 就收回。两侧都只需要一小段行程，和 sheet 的手感一致。
-  static bool shouldExpand(
-    double progress,
-    double velocity, {
-    bool opening = false,
-  }) {
+  static bool shouldExpand(double progress, double velocity, {bool opening = false}) {
     if (velocity > 1.2) return true;
     if (velocity < -1.2) return false;
     final projected = progress + velocity * 0.18;
@@ -121,10 +110,7 @@ class PlayerExpansionMotion {
 
   /// 悬浮程度 f∈[0,1]：P≤[settleStart] 时为 1（留边、圆角俱全），P=1 时为 0（贴满屏幕）。
   static double float(double p) =>
-      1 -
-      Curves.easeInOut.transform(
-        ((p - settleStart) / (1 - settleStart)).clamp(0.0, 1.0),
-      );
+      1 - Curves.easeInOut.transform(((p - settleStart) / (1 - settleStart)).clamp(0.0, 1.0));
 
   /// 外壳几何：上沿线性；两侧、下沿、圆角先长成悬浮卡片，再贴满屏幕。
   ///
@@ -139,8 +125,7 @@ class PlayerExpansionMotion {
     final s = morph(p);
     final f = float(p);
     // 每条边到屏幕边的留边：迷你条的 → 卡片的 → 0
-    double inset(double from) =>
-        lerpDouble(from, math.min(from, cardInset), s)! * f;
+    double inset(double from) => lerpDouble(from, math.min(from, cardInset), s)! * f;
     final bounds = Rect.fromLTRB(
       inset(source.left),
       lerpDouble(source.top, 0, p)!,
@@ -159,13 +144,7 @@ class PlayerExpansionMotion {
   /// 收回时外壳走到一半（P≈0.5）就开始在上沿出现，P≤[compactSettled] 时完全显出，
   /// 外壳落回迷你条时文字正好在迷你条上；展开时同样在前半程退场。[E]
   static double compactOpacity(double p) =>
-      1 -
-      Curves.easeInOut.transform(
-        ((p - compactSettled) / (compactFadeEnd - compactSettled)).clamp(
-          0.0,
-          1.0,
-        ),
-      );
+      1 - Curves.easeInOut.transform(((p - compactSettled) / (compactFadeEnd - compactSettled)).clamp(0.0, 1.0));
 
   /// 迷你条那一行从这里开始退场（展开）/ 开始出现（收回）。
   static const double compactFadeEnd = 0.5;
@@ -180,8 +159,7 @@ class PlayerExpansionMotion {
   }
 
   /// 播放页背景（封面色）的显现：几乎占满整个行程，迷你条颜色与播放页颜色平滑渐变。[E]
-  static double backdrop(double p) =>
-      Curves.easeInOut.transform((p / 0.75).clamp(0.0, 1.0));
+  static double backdrop(double p) => Curves.easeInOut.transform((p / 0.75).clamp(0.0, 1.0));
 
   /// 封面飞行进度：整个行程都在走，迷你条封面一路飞到播放页封面的位置，
   /// 而不是在底部先放大再被外壳带上去。[E]
@@ -206,10 +184,7 @@ typedef PlayerExpansionLook = ({Color color, Widget compactChild});
 ///
 /// 有了它，外壳在 P=0 时就是迷你条本身，真正的迷你条在播放页存在期间整个隐藏；
 /// 外壳长大的同时材质渐变成封面色，那一行渐变成封面色上的白字。
-typedef PlayerPillMaterial = ({
-  Widget Function(BuildContext context, BorderRadius radius) surface,
-  Widget row,
-});
+typedef PlayerPillMaterial = ({Widget Function(BuildContext context, BorderRadius radius) surface, Widget row});
 
 class PlayerExpansionOrigin {
   const PlayerExpansionOrigin({
@@ -260,11 +235,9 @@ class PlayerExpansionOrigin {
 
   Rect get liveBounds => currentBounds?.call() ?? bounds;
 
-  BorderRadius get liveBorderRadius =>
-      currentBorderRadius?.call() ?? borderRadius;
+  BorderRadius get liveBorderRadius => currentBorderRadius?.call() ?? borderRadius;
 
-  PlayerExpansionLook get look =>
-      currentLook?.call() ?? (color: color, compactChild: compactChild);
+  PlayerExpansionLook get look => currentLook?.call() ?? (color: color, compactChild: compactChild);
 
   PlayerPillMaterial? get material => currentMaterial?.call();
 }
@@ -294,16 +267,10 @@ class PlayerExpansionSource extends StatefulWidget {
   static final _sources = Expando<_PlayerExpansionSourceState>();
   static final _artworkHidden = Expando<ValueNotifier<bool>>();
 
-  static ValueNotifier<bool> _hiddenFor(NavigatorState navigator) =>
-      _artworkHidden[navigator] ??= ValueNotifier(false);
+  static ValueNotifier<bool> _hiddenFor(NavigatorState navigator) => _artworkHidden[navigator] ??= ValueNotifier(false);
 
-  static Key titleKey(BuildContext context, Object trackKey) => ValueKey((
-    trackKey,
-    context
-            .dependOnInheritedWidgetOfExactType<_MiniPlayerTitleScope>()
-            ?.revision ??
-        0,
-  ));
+  static Key titleKey(BuildContext context, Object trackKey) =>
+      ValueKey((trackKey, context.dependOnInheritedWidgetOfExactType<_MiniPlayerTitleScope>()?.revision ?? 0));
 
   static PlayerExpansionOrigin? capture(BuildContext context) {
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -312,8 +279,7 @@ class PlayerExpansionSource extends StatefulWidget {
     final box = source.context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
     final navigatorBox = navigator.context.findRenderObject();
-    final bounds =
-        box.localToGlobal(Offset.zero, ancestor: navigatorBox) & box.size;
+    final bounds = box.localToGlobal(Offset.zero, ancestor: navigatorBox) & box.size;
     final color = source.widget.color;
     final compactChild = source.widget.compactChild;
     return PlayerExpansionOrigin(
@@ -336,10 +302,7 @@ class PlayerExpansionSource extends StatefulWidget {
             !navBox.attached) {
           return null;
         }
-        return MatrixUtils.transformRect(
-          liveBox.getTransformTo(navBox),
-          Offset.zero & liveBox.size,
-        );
+        return MatrixUtils.transformRect(liveBox.getTransformTo(navBox), Offset.zero & liveBox.size);
       },
       currentBorderRadius: () {
         final live = _sources[navigator];
@@ -350,17 +313,11 @@ class PlayerExpansionSource extends StatefulWidget {
         if (art == null || !art._active || !navigator.mounted) return null;
         final artBox = art.context.findRenderObject();
         final navBox = navigator.context.findRenderObject();
-        if (artBox is! RenderBox ||
-            !artBox.attached ||
-            !artBox.hasSize ||
-            navBox is! RenderBox) {
+        if (artBox is! RenderBox || !artBox.attached || !artBox.hasSize || navBox is! RenderBox) {
           return null;
         }
         return (
-          rect: MatrixUtils.transformRect(
-            artBox.getTransformTo(navBox),
-            Offset.zero & artBox.size,
-          ),
+          rect: MatrixUtils.transformRect(artBox.getTransformTo(navBox), Offset.zero & artBox.size),
           imageUrl: art.widget.imageUrl,
         );
       },
@@ -375,10 +332,7 @@ class PlayerExpansionSource extends StatefulWidget {
         if (live == null || !live._active) {
           return (color: color, compactChild: compactChild);
         }
-        return (
-          color: live.widget.color,
-          compactChild: live.widget.compactChild,
-        );
+        return (color: live.widget.color, compactChild: live.widget.compactChild);
       },
     );
   }
@@ -419,8 +373,7 @@ class _PlayerExpansionSourceState extends State<PlayerExpansionSource> {
   @override
   void dispose() {
     _active = false;
-    if (_navigator != null &&
-        PlayerExpansionSource._sources[_navigator!] == this) {
+    if (_navigator != null && PlayerExpansionSource._sources[_navigator!] == this) {
       PlayerExpansionSource._sources[_navigator!] = null;
     }
     super.dispose();
@@ -435,48 +388,32 @@ class _PlayerExpansionSourceState extends State<PlayerExpansionSource> {
       child: widget.child,
       builder: (context, hidden, child) => TickerMode(
         enabled: !hidden,
-        child: widget.material != null
-            ? Opacity(opacity: hidden ? 0 : 1, child: child)
-            : child!,
+        child: widget.material != null ? Opacity(opacity: hidden ? 0 : 1, child: child) : child!,
       ),
     );
-    return _MiniPlayerTitleScope(
-      source: this,
-      revision: _titleRevision,
-      child: child,
-    );
+    return _MiniPlayerTitleScope(source: this, revision: _titleRevision, child: child);
   }
 }
 
 class _MiniPlayerTitleScope extends InheritedWidget {
-  const _MiniPlayerTitleScope({
-    required this.source,
-    required this.revision,
-    required super.child,
-  });
+  const _MiniPlayerTitleScope({required this.source, required this.revision, required super.child});
 
   final _PlayerExpansionSourceState source;
   final int revision;
 
   @override
-  bool updateShouldNotify(_MiniPlayerTitleScope oldWidget) =>
-      revision != oldWidget.revision;
+  bool updateShouldNotify(_MiniPlayerTitleScope oldWidget) => revision != oldWidget.revision;
 }
 
 /// 播放页一侧：把飞行状态传给页面里的 [PlayerArtworkHero]。
 class _PlayerExpansionScope extends InheritedWidget {
-  const _PlayerExpansionScope({
-    required this.transition,
-    required this.artworkHidden,
-    required super.child,
-  });
+  const _PlayerExpansionScope({required this.transition, required this.artworkHidden, required super.child});
 
   final _PlayerExpansionTransitionState transition;
   final bool artworkHidden;
 
   @override
-  bool updateShouldNotify(_PlayerExpansionScope oldWidget) =>
-      artworkHidden != oldWidget.artworkHidden;
+  bool updateShouldNotify(_PlayerExpansionScope oldWidget) => artworkHidden != oldWidget.artworkHidden;
 }
 
 /// 播放页外壳：迷你条 rect → 全屏，圆角、裁切、封面、两层内容都从同一个 P 计算。
@@ -506,8 +443,7 @@ class PlayerExpansionTransition extends StatefulWidget {
   final ValueChanged<double>? onDragEnd;
 
   @override
-  State<PlayerExpansionTransition> createState() =>
-      _PlayerExpansionTransitionState();
+  State<PlayerExpansionTransition> createState() => _PlayerExpansionTransitionState();
 }
 
 class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
@@ -552,10 +488,7 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     final box = target.context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return (
-      rect: MatrixUtils.transformRect(
-        box.getTransformTo(content),
-        Offset.zero & box.size,
-      ),
+      rect: MatrixUtils.transformRect(box.getTransformTo(content), Offset.zero & box.size),
       imageUrl: target.widget.imageUrl,
     );
   }
@@ -568,18 +501,12 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
       builder: (context, constraints) => AnimatedBuilder(
         animation: widget.animation,
         child: widget.child,
-        builder: (context, child) =>
-            _frame(constraints.biggest, child!, reduceMotion, targetCorner),
+        builder: (context, child) => _frame(constraints.biggest, child!, reduceMotion, targetCorner),
       ),
     );
   }
 
-  Widget _frame(
-    Size size,
-    Widget child,
-    bool reduceMotion,
-    double targetCorner,
-  ) {
+  Widget _frame(Size size, Widget child, bool reduceMotion, double targetCorner) {
     final origin = widget.origin;
     final p = widget.animation.value.clamp(0.0, 1.0);
     // 读每一帧：收回要落在此刻正在播放的曲目与实时胶囊位置上，而不是打开时的快照。
@@ -595,12 +522,7 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
       bounds = Offset(0, size.height * (1 - p)) & size;
       radius = PlayerExpansionMotion.sheetRadius * (1 - p);
     } else {
-      final g = PlayerExpansionMotion.geometry(
-        p,
-        sourceBounds,
-        size,
-        sourceRadius.topLeft.x,
-      );
+      final g = PlayerExpansionMotion.geometry(p, sourceBounds, size, sourceRadius.topLeft.x);
       bounds = g.bounds;
       radius = g.radius;
     }
@@ -628,14 +550,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
                   to.rect.height * scale,
                 );
           final rect = end == null ? from.rect : Rect.lerp(from.rect, end, a)!;
-          final endRadius = end == null
-              ? from.rect.shortestSide / 2
-              : math.min(maxTargetCorner, end.shortestSide / 2);
-          final cornerRadius = lerpDouble(
-            from.rect.shortestSide / 2,
-            endRadius,
-            a,
-          )!;
+          final endRadius = end == null ? from.rect.shortestSide / 2 : math.min(maxTargetCorner, end.shortestSide / 2);
+          final cornerRadius = lerpDouble(from.rect.shortestSide / 2, endRadius, a)!;
           final url = to?.imageUrl ?? from.imageUrl;
           return CustomSingleChildLayout(
             delegate: _ArtworkFlightDelegate(rect),
@@ -662,22 +578,14 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     // 玻璃迷你条：外壳起点是玻璃，封面色在 [0, dissolveEnd] 内盖上去。
     final translucent = origin?.translucent == true;
     final tint = translucent
-        ? Curves.easeInOut.transform(
-            (p / PlayerExpansionMotion.dissolveEnd).clamp(0.0, 1.0),
-          )
+        ? Curves.easeInOut.transform((p / PlayerExpansionMotion.dissolveEnd).clamp(0.0, 1.0))
         : 1.0;
     Widget color = ColoredBox(color: look?.color ?? const Color(0xFF3A3A42));
     if (translucent) {
-      color = Opacity(
-        key: const ValueKey('player-expansion-dissolve'),
-        opacity: tint,
-        child: color,
-      );
+      color = Opacity(key: const ValueKey('player-expansion-dissolve'), opacity: tint, child: color);
     }
 
-    final compactOpacity = origin == null
-        ? 0.0
-        : PlayerExpansionMotion.compactOpacity(p);
+    final compactOpacity = origin == null ? 0.0 : PlayerExpansionMotion.compactOpacity(p);
     Widget? row;
     if (look != null && compactOpacity > 0) {
       // 有玻璃材质时那一行从迷你条上的样子渐变成封面色上的白字；
@@ -688,16 +596,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
               fit: StackFit.expand,
               children: [
                 if (tint < 1)
-                  Opacity(
-                    key: const ValueKey('player-expansion-resting-row'),
-                    opacity: 1 - tint,
-                    child: material.row,
-                  ),
-                Opacity(
-                  key: const ValueKey('player-expansion-tinted-row'),
-                  opacity: tint,
-                  child: look.compactChild,
-                ),
+                  Opacity(key: const ValueKey('player-expansion-resting-row'), opacity: 1 - tint, child: material.row),
+                Opacity(key: const ValueKey('player-expansion-tinted-row'), opacity: tint, child: look.compactChild),
               ],
             );
     }
@@ -720,11 +620,7 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
               alignment: Alignment.topLeft,
               child: SizedBox.expand(
                 key: _contentKey,
-                child: _PlayerExpansionScope(
-                  transition: this,
-                  artworkHidden: flying,
-                  child: child,
-                ),
+                child: _PlayerExpansionScope(transition: this, artworkHidden: flying, child: child),
               ),
             ),
           ),
@@ -739,9 +635,7 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
                 child: ExcludeSemantics(
                   child: Opacity(
                     key: const ValueKey('player-expansion-compact'),
-                    opacity: material == null
-                        ? compactOpacity * tint
-                        : compactOpacity,
+                    opacity: material == null ? compactOpacity * tint : compactOpacity,
                     child: row,
                   ),
                 ),
@@ -752,32 +646,21 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     );
 
     // 玻璃材质自身已带 ViewShadow，卡片阴影随封面色溶解进度渐入，避免在 P→0 附近双层阴影叠加跳变。
-    final shadow = origin == null
-        ? 0.0
-        : PlayerExpansionMotion.shadow(p) * (material != null ? tint : 1.0);
+    final shadow = origin == null ? 0.0 : PlayerExpansionMotion.shadow(p) * (material != null ? tint : 1.0);
     final shell = Stack(
       fit: StackFit.expand,
       children: [
         if (shadow > 0)
           IgnorePointer(
             key: const ValueKey('player-expansion-shadow'),
-            child: CustomPaint(
-              painter: _CardShadowPainter(
-                bounds,
-                radius,
-                shadow,
-                hollow: tint < 1,
-              ),
-            ),
+            child: CustomPaint(painter: _CardShadowPainter(bounds, radius, shadow, hollow: tint < 1)),
           ),
         if (material != null && tint < 1)
           Positioned.fromRect(
             key: const ValueKey('player-expansion-material'),
             rect: bounds,
             child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: material.surface(context, BorderRadius.circular(radius)),
-              ),
+              child: ExcludeSemantics(child: material.surface(context, BorderRadius.circular(radius))),
             ),
           ),
         surface,
@@ -803,15 +686,13 @@ class _ArtworkFlightDelegate extends SingleChildLayoutDelegate {
   final Rect rect;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.tight(rect.size);
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints.tight(rect.size);
 
   @override
   Offset getPositionForChild(Size size, Size childSize) => rect.topLeft;
 
   @override
-  bool shouldRelayout(_ArtworkFlightDelegate oldDelegate) =>
-      rect != oldDelegate.rect;
+  bool shouldRelayout(_ArtworkFlightDelegate oldDelegate) => rect != oldDelegate.rect;
 }
 
 class _PlayerSurfaceClipper extends CustomClipper<RRect> {
@@ -824,18 +705,12 @@ class _PlayerSurfaceClipper extends CustomClipper<RRect> {
   RRect getClip(Size size) => radius.toRRect(bounds);
 
   @override
-  bool shouldReclip(_PlayerSurfaceClipper oldClipper) =>
-      bounds != oldClipper.bounds || radius != oldClipper.radius;
+  bool shouldReclip(_PlayerSurfaceClipper oldClipper) => bounds != oldClipper.bounds || radius != oldClipper.radius;
 }
 
 /// 悬浮卡片投在底层页面上的阴影。只画卡片之外的部分：卡片本身可能还是半透明的玻璃。
 class _CardShadowPainter extends CustomPainter {
-  const _CardShadowPainter(
-    this.bounds,
-    this.radius,
-    this.opacity, {
-    required this.hollow,
-  });
+  const _CardShadowPainter(this.bounds, this.radius, this.opacity, {required this.hollow});
 
   final Rect bounds;
   final double radius;
@@ -905,17 +780,13 @@ class PlayerExpansionReveal extends StatelessWidget {
       child: child,
       builder: (context, child) {
         final p = animation.value.clamp(0.0, 1.0);
-        final progress =
-            this.progress?.call(p) ?? PlayerExpansionMotion.reveal(p, start);
+        final progress = this.progress?.call(p) ?? PlayerExpansionMotion.reveal(p, start);
         return IgnorePointer(
           ignoring: p < 1,
           child: Opacity(
             key: opacityKey,
             opacity: progress,
-            child: FractionalTranslation(
-              translation: Offset(0, rise * 0.3 * (1 - progress)),
-              child: child,
-            ),
+            child: FractionalTranslation(translation: Offset(0, rise * 0.3 * (1 - progress)), child: child),
           ),
         );
       },
@@ -926,11 +797,7 @@ class PlayerExpansionReveal extends StatelessWidget {
 /// 迷你条与播放页中的封面。飞行由 [PlayerExpansionTransition] 按同一个 P 绘制；
 /// 这个组件只负责登记自己的位置，并在飞行时把真身藏起来，避免出现两张封面。
 class PlayerArtworkHero extends StatefulWidget {
-  const PlayerArtworkHero({
-    super.key,
-    required this.imageUrl,
-    required this.child,
-  });
+  const PlayerArtworkHero({super.key, required this.imageUrl, required this.child});
 
   final String imageUrl;
   final Widget child;
@@ -950,20 +817,15 @@ class _PlayerArtworkHeroState extends State<PlayerArtworkHero> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _unregister();
-    final scope = context
-        .dependOnInheritedWidgetOfExactType<_PlayerExpansionScope>();
+    final scope = context.dependOnInheritedWidgetOfExactType<_PlayerExpansionScope>();
     if (scope != null) {
       _transition = scope.transition.._target = this;
       return;
     }
-    final source = context
-        .getInheritedWidgetOfExactType<_MiniPlayerTitleScope>()
-        ?.source;
+    final source = context.getInheritedWidgetOfExactType<_MiniPlayerTitleScope>()?.source;
     if (source != null) {
       _source = source.._artwork = this;
-      _sourceHidden = PlayerExpansionSource._hiddenFor(
-        Navigator.of(context, rootNavigator: true),
-      );
+      _sourceHidden = PlayerExpansionSource._hiddenFor(Navigator.of(context, rootNavigator: true));
     }
   }
 
@@ -997,11 +859,7 @@ class _PlayerArtworkHeroState extends State<PlayerArtworkHero> {
   @override
   Widget build(BuildContext context) {
     if (_transition != null) {
-      final hidden =
-          context
-              .dependOnInheritedWidgetOfExactType<_PlayerExpansionScope>()
-              ?.artworkHidden ??
-          false;
+      final hidden = context.dependOnInheritedWidgetOfExactType<_PlayerExpansionScope>()?.artworkHidden ?? false;
       return Opacity(opacity: hidden ? 0 : 1, child: widget.child);
     }
     final sourceHidden = _sourceHidden;
@@ -1009,8 +867,7 @@ class _PlayerArtworkHeroState extends State<PlayerArtworkHero> {
     return ValueListenableBuilder<bool>(
       valueListenable: sourceHidden,
       child: widget.child,
-      builder: (context, hidden, child) =>
-          Opacity(opacity: hidden ? 0 : 1, child: child),
+      builder: (context, hidden, child) => Opacity(opacity: hidden ? 0 : 1, child: child),
     );
   }
 }

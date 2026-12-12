@@ -9,13 +9,11 @@ import '../../models/track_playback_exception.dart';
 /// Retry connection failures, not every error classified as a playback error.
 bool isConnectionFailure(Object? error) {
   if (error is TrackPlaybackException) {
-    return error.kind == TrackPlaybackFailure.network &&
-        isConnectionFailure(error.cause);
+    return error.kind == TrackPlaybackFailure.network && isConnectionFailure(error.cause);
   }
   if (error is EmePlaybackException) {
     if (error.isWidevineMissing || error.webSignInSuggested) return false;
-    return isConnectionFailure(error.cause) ||
-        _connectionMessage(error.message);
+    return isConnectionFailure(error.cause) || _connectionMessage(error.message);
   }
   if (error is SocketException || error is TimeoutException) return true;
   // IOClient preserves SocketException on native platforms. Other adapters and

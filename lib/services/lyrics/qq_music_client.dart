@@ -45,15 +45,10 @@ class QqMusicSong {
         : '';
     final interval = value['interval'];
     final type = value['type'];
-    if (id == null ||
-        id <= 0 ||
-        title is! String ||
-        title.trim().isEmpty ||
-        artists.trim().isEmpty) {
+    if (id == null || id <= 0 || title is! String || title.trim().isEmpty || artists.trim().isEmpty) {
       return null;
     }
-    if (detail &&
-        (interval is! int || interval <= 0 || type is! int || type < 0)) {
+    if (detail && (interval is! int || interval <= 0 || type is! int || type < 0)) {
       return null;
     }
     final mid = value['mid'] ?? value['songmid'];
@@ -152,29 +147,20 @@ class QqMusicClient {
   final bool useRustBackend;
   DateTime? _blockedUntil;
 
-  QqMusicClient(
-    this._client, {
-    this.requestTimeout = timeout,
-    DateTime Function()? now,
-    this.useRustBackend = false,
-  }) : _now = now ?? DateTime.now,
-       _rateLimit = RetryAfterCooldown(now: now);
+  QqMusicClient(this._client, {this.requestTimeout = timeout, DateTime Function()? now, this.useRustBackend = false})
+    : _now = now ?? DateTime.now,
+      _rateLimit = RetryAfterCooldown(now: now);
 
   Future<QqMusicResult<List<QqMusicSong>>> search(String keyword) async {
     final data = await _request(
       'GET',
-      Uri.https('c.y.qq.com', '/splcloud/fcgi-bin/smartbox_new.fcg', {
-        'key': keyword,
-        'format': 'json',
-      }),
+      Uri.https('c.y.qq.com', '/splcloud/fcgi-bin/smartbox_new.fcg', {'key': keyword, 'format': 'json'}),
     );
     final result = data?['data'];
     final category = result is Map ? result['song'] : null;
     final songs = category is Map ? category['itemlist'] : null;
     if (songs is! List) return const QqMusicResult(null, networkError: true);
-    final parsed = [
-      for (final song in songs.take(10)) ?QqMusicSong.fromJson(song),
-    ];
+    final parsed = [for (final song in songs.take(10)) ?QqMusicSong.fromJson(song)];
     if (songs.isNotEmpty && parsed.isEmpty) {
       return const QqMusicResult(null, networkError: true);
     }
@@ -182,9 +168,7 @@ class QqMusicClient {
   }
 
   Future<QqMusicResult<QqMusicSong>> detail(int songId) async {
-    final data = await _rpc('music.pf_song_detail_svr', 'get_song_detail_yqq', {
-      'song_id': songId,
-    });
+    final data = await _rpc('music.pf_song_detail_svr', 'get_song_detail_yqq', {'song_id': songId});
     final song = QqMusicSong.fromJson(data?['track_info'], detail: true);
     if (song == null || song.id != songId) {
       return const QqMusicResult(null, networkError: true);
@@ -201,33 +185,24 @@ class QqMusicClient {
 
   /// 获取加密 QRC 逐字歌词 + 译文 + 罗马音；若该曲无 QRC（返回空串）则平滑回退到
   /// [lyric]（`crypt: 0` 明文 Base64 LRC）。
-  Future<QqMusicResult<QqMusicLyrics>> lyricRich(
-    int songId, {
-    int songType = 0,
-  }) async {
-    final data = await _rpc(
-      'music.musichallSong.PlayLyricInfo',
-      'GetPlayLyricInfo',
-      {
-        'songId': songId,
-        'type': songType,
-        'crypt': 1,
-        'qrc': 1,
-        'qrc_t': 0,
-        'lrc_t': 0,
-        'trans': 1,
-        'trans_t': 0,
-        'roma': 1,
-        'roma_t': 0,
-      },
-    );
+  Future<QqMusicResult<QqMusicLyrics>> lyricRich(int songId, {int songType = 0}) async {
+    final data = await _rpc('music.musichallSong.PlayLyricInfo', 'GetPlayLyricInfo', {
+      'songId': songId,
+      'type': songType,
+      'crypt': 1,
+      'qrc': 1,
+      'qrc_t': 0,
+      'lrc_t': 0,
+      'trans': 1,
+      'trans_t': 0,
+      'roma': 1,
+      'roma_t': 0,
+    });
     if (data == null) return const QqMusicResult(null, networkError: true);
     final rawLyric = data['lyric'];
     final rawTrans = data['trans'];
     final rawRoma = data['roma'];
-    if (rawLyric is! String ||
-        (rawTrans != null && rawTrans is! String) ||
-        (rawRoma != null && rawRoma is! String)) {
+    if (rawLyric is! String || (rawTrans != null && rawTrans is! String) || (rawRoma != null && rawRoma is! String)) {
       return const QqMusicResult(null, networkError: true);
     }
     final lyricStr = rawLyric.trim();
@@ -240,45 +215,27 @@ class QqMusicClient {
     }
 
     if (_looksLikeQrcHex(lyricStr)) {
-      return QqMusicResult(
-        QqMusicLyrics(
-          qrcHex: lyricStr,
-          transHex: transStr,
-          romaHex: romaStr,
-        ),
-      );
+      return QqMusicResult(QqMusicLyrics(qrcHex: lyricStr, transHex: transStr, romaHex: romaStr));
     }
 
     // 兼容部分歌曲或服务端直接下发 Base64 LRC 的响应，无需再发第二次 RPC
     try {
-      String decodeBase64(String value) =>
-          value.isEmpty ? '' : utf8.decode(base64Decode(value));
+      String decodeBase64(String value) => value.isEmpty ? '' : utf8.decode(base64Decode(value));
       return QqMusicResult(
-        QqMusicLyrics(
-          lrc: decodeBase64(lyricStr),
-          tlyric: decodeBase64(transStr),
-          roma: decodeBase64(romaStr),
-        ),
+        QqMusicLyrics(lrc: decodeBase64(lyricStr), tlyric: decodeBase64(transStr), roma: decodeBase64(romaStr)),
       );
     } catch (_) {
       return const QqMusicResult(null, networkError: true);
     }
   }
 
-  Future<QqMusicResult<QqMusicLyrics>> lyric(
-    int songId, {
-    int songType = 0,
-  }) async {
-    final data = await _rpc(
-      'music.musichallSong.PlayLyricInfo',
-      'GetPlayLyricInfo',
-      {
-        // crypt=0 returns Base64 LRC, avoiding the encrypted QRC format entirely.
-        'songId': songId, 'type': songType, 'crypt': 0,
-        'qrc': 0, 'qrc_t': 0, 'lrc_t': 0, 'trans': 1, 'trans_t': 0,
-        'roma': 0, 'roma_t': 0,
-      },
-    );
+  Future<QqMusicResult<QqMusicLyrics>> lyric(int songId, {int songType = 0}) async {
+    final data = await _rpc('music.musichallSong.PlayLyricInfo', 'GetPlayLyricInfo', {
+      // crypt=0 returns Base64 LRC, avoiding the encrypted QRC format entirely.
+      'songId': songId, 'type': songType, 'crypt': 0,
+      'qrc': 0, 'qrc_t': 0, 'lrc_t': 0, 'trans': 1, 'trans_t': 0,
+      'roma': 0, 'roma_t': 0,
+    });
     try {
       String decode(Object? value) {
         if (value is! String) {
@@ -287,22 +244,13 @@ class QqMusicClient {
         return utf8.decode(base64Decode(value));
       }
 
-      return QqMusicResult(
-        QqMusicLyrics(
-          lrc: decode(data?['lyric']),
-          tlyric: decode(data?['trans']),
-        ),
-      );
+      return QqMusicResult(QqMusicLyrics(lrc: decode(data?['lyric']), tlyric: decode(data?['trans'])));
     } catch (_) {
       return const QqMusicResult(null, networkError: true);
     }
   }
 
-  Future<Map?> _rpc(
-    String module,
-    String method,
-    Map<String, Object> param,
-  ) async {
+  Future<Map?> _rpc(String module, String method, Map<String, Object> param) async {
     final json = await _request(
       'POST',
       Uri.https('u.y.qq.com', '/cgi-bin/musicu.fcg'),
@@ -323,13 +271,8 @@ class QqMusicClient {
 
   /// Bound both response size and total request time; abort timed-out/oversized
   /// requests and reject redirects. No immediate retries before the next source.
-  Future<Map?> _request(
-    String method,
-    Uri url, {
-    Map<String, Object>? body,
-  }) async {
-    if (_rateLimit.active ||
-        (_blockedUntil != null && _now().isBefore(_blockedUntil!))) {
+  Future<Map?> _request(String method, Uri url, {Map<String, Object>? body}) async {
+    if (_rateLimit.active || (_blockedUntil != null && _now().isBefore(_blockedUntil!))) {
       return null;
     }
     final abort = Completer<void>();
@@ -348,9 +291,7 @@ class QqMusicClient {
               method: method,
               url: url.toString(),
               headers: [for (final e in reqHeaders.entries) (e.key, e.value)],
-              body: body != null
-                  ? Uint8List.fromList(utf8.encode(jsonEncode(body)))
-                  : null,
+              body: body != null ? Uint8List.fromList(utf8.encode(jsonEncode(body))) : null,
               proxy: proxy,
             );
             final fakeRes = http.Response.bytes(raw.body, raw.status);
@@ -368,10 +309,9 @@ class QqMusicClient {
             return json;
           }
         }
-        final request =
-            http.AbortableRequest(method, url, abortTrigger: abort.future)
-              ..followRedirects = false
-              ..headers.addAll(reqHeaders);
+        final request = http.AbortableRequest(method, url, abortTrigger: abort.future)
+          ..followRedirects = false
+          ..headers.addAll(reqHeaders);
         if (body != null) {
           request.body = jsonEncode(body);
         }
@@ -379,11 +319,7 @@ class QqMusicClient {
         if (_rateLimit.observe(
           // QQ sometimes sends `text/plain; charset=utf-8;` (trailing ;).
           // Response(String) parses that invalid media type; bytes do not.
-          http.Response.bytes(
-            const [],
-            response.statusCode,
-            headers: response.headers,
-          ),
+          http.Response.bytes(const [], response.statusCode, headers: response.headers),
         )) {
           return null;
         }

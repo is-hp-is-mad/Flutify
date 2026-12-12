@@ -25,15 +25,13 @@ class LibraryCacheStore {
   Future<bool> removeKey(String key) => _prefs.remove(key);
 
   String get libraryAccount => _prefs.getString(_keyLibraryAccount) ?? '';
-  Future<bool> setLibraryAccount(String value) =>
-      _prefs.setString(_keyLibraryAccount, value);
+  Future<bool> setLibraryAccount(String value) => _prefs.setString(_keyLibraryAccount, value);
 
   String get ownerUsername => _prefs.getString('sp_username') ?? '';
   String get ownerDisplayName => _prefs.getString('sp_display_name') ?? '';
 
   int get librarySchema => _prefs.getInt(_keyLibrarySchema) ?? 0;
-  Future<bool> setLibrarySchema(int value) =>
-      _prefs.setInt(_keyLibrarySchema, value);
+  Future<bool> setLibrarySchema(int value) => _prefs.setInt(_keyLibrarySchema, value);
 
   /// 读取 JSON 对象列表；单条损坏的数据会被跳过而不是让整个列表失效。
   List<Map<String, dynamic>> readJsonList(String key) {
@@ -53,8 +51,7 @@ class LibraryCacheStore {
     return _prefs.setStringList(key, items.map(jsonEncode).toList());
   }
 
-  List<String> get recentSearches =>
-      _prefs.getStringList(_keyRecentSearches) ?? [];
+  List<String> get recentSearches => _prefs.getStringList(_keyRecentSearches) ?? [];
 
   Future<bool> addRecentSearch(String query) {
     final clean = query.trim();
@@ -82,17 +79,13 @@ class LibraryCacheStore {
       if (decoded is! Map) return {};
       return {
         for (final e in decoded.entries)
-          if (e.key is String &&
-              (e.key as String).isNotEmpty &&
-              e.value is String)
-            e.key as String: e.value as String,
+          if (e.key is String && (e.key as String).isNotEmpty && e.value is String) e.key as String: e.value as String,
       };
     } catch (_) {
       return {};
     }
   }
 
-  Future<bool> setLyricsSourcePins(Map<String, String> pins) => pins.isEmpty
-      ? _prefs.remove(_keyLyricsSourcePins)
-      : _prefs.setString(_keyLyricsSourcePins, jsonEncode(pins));
+  Future<bool> setLyricsSourcePins(Map<String, String> pins) =>
+      pins.isEmpty ? _prefs.remove(_keyLyricsSourcePins) : _prefs.setString(_keyLyricsSourcePins, jsonEncode(pins));
 }

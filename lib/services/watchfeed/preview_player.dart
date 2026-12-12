@@ -12,8 +12,7 @@ import '../../models/watch_feed.dart';
 /// - 服务端要求时 5 秒淡入（官方 increase_volume_gradually）；
 /// - 静音是全局状态（跨条目保持），与淡入音量互不覆盖。
 class WatchFeedPreviewPlayer extends ChangeNotifier {
-  WatchFeedPreviewPlayer({AudioPlayer? player})
-    : _player = player ?? AudioPlayer() {
+  WatchFeedPreviewPlayer({AudioPlayer? player}) : _player = player ?? AudioPlayer() {
     _subscriptions.addAll([
       _player.positionStream.listen((p) => position.value = p),
       _player.durationStream.listen((d) {
@@ -52,6 +51,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _baseVolume = v;
     unawaited(_applyVolume());
   }
+
   Timer? _fade;
 
   /// 加载序号：快速翻页时只让最后一次加载生效。
@@ -117,8 +117,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     });
   }
 
-  Future<void> _applyVolume() =>
-      _player.setVolume(_muted ? 0 : _fadeVolume * _baseVolume).catchError((_) {});
+  Future<void> _applyVolume() => _player.setVolume(_muted ? 0 : _fadeVolume * _baseVolume).catchError((_) {});
 
   Future<void> pause() async {
     _wantPlaying = false;
@@ -134,8 +133,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     unawaited(_player.play());
   }
 
-  Future<void> toggle() =>
-      isPlaying || (_loading && _wantPlaying) ? pause() : resume();
+  Future<void> toggle() => isPlaying || (_loading && _wantPlaying) ? pause() : resume();
 
   Future<void> seek(Duration to) async {
     if (_disposed) return;

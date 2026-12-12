@@ -24,10 +24,7 @@ class HomeItemActions {
   static void open(BuildContext context, HomeItem item) {
     switch (item.kind) {
       case HomeItemKind.likedSongs:
-        AppRoutes.openPlaylist(
-          context,
-          context.read<LibraryProvider>().likedSongsPlaylist,
-        );
+        AppRoutes.openPlaylist(context, context.read<LibraryProvider>().likedSongsPlaylist);
       case HomeItemKind.playlist:
         AppRoutes.openPlaylist(context, item.playlist!);
       case HomeItemKind.album:
@@ -35,12 +32,7 @@ class HomeItemActions {
       case HomeItemKind.artist:
         AppRoutes.openArtist(context, item.artist!);
       case HomeItemKind.podcast:
-        AppRoutes.openPodcast(
-          context,
-          item.uri,
-          initialTitle: item.title,
-          initialCover: item.imageUrl,
-        );
+        AppRoutes.openPodcast(context, item.uri, initialTitle: item.title, initialCover: item.imageUrl);
       case HomeItemKind.episode:
         _openEpisode(context, item);
     }
@@ -49,17 +41,11 @@ class HomeItemActions {
   /// 单集 → 所属节目页。主页解析已带节目 URI 时直接打开；否则先拉单集页解析。
   static void _openEpisode(BuildContext context, HomeItem item) {
     if (item.parentUri.isNotEmpty) {
-      AppRoutes.openPodcast(
-        context,
-        item.parentUri,
-        initialCover: item.imageUrl,
-      );
+      AppRoutes.openPodcast(context, item.parentUri, initialCover: item.imageUrl);
       return;
     }
     final api = context.read<SpotifyApiService>();
-    final episodeId = item.uri.startsWith('spotify:episode:')
-        ? item.uri.substring(16)
-        : item.uri;
+    final episodeId = item.uri.startsWith('spotify:episode:') ? item.uri.substring(16) : item.uri;
     api
         .getPodcastEpisode(episodeId)
         .then((episode) {
@@ -85,8 +71,7 @@ class HomeItemActions {
   }
 
   /// 卡片上是否显示播放键（播客 / 单集没有可预取的曲目队列，不显示）。
-  static bool canPlay(HomeItem item) =>
-      item.kind != HomeItemKind.podcast && item.kind != HomeItemKind.episode;
+  static bool canPlay(HomeItem item) => item.kind != HomeItemKind.podcast && item.kind != HomeItemKind.episode;
 
   static Future<void> play(BuildContext context, HomeItem item) async {
     final api = context.read<SpotifyApiService>();
@@ -101,21 +86,13 @@ class HomeItemActions {
       if (!context.mounted) return;
     }
 
-    final (
-      List<SpotifyTrack> tracks,
-      PlaybackContext playContext,
-    ) = switch (item.kind) {
+    final (List<SpotifyTrack> tracks, PlaybackContext playContext) = switch (item.kind) {
       HomeItemKind.likedSongs => (
         library.likedTracks,
-        PlaybackContext.collection(
-          context.l10n.likedSongs,
-          uri: LibraryProvider.likedSongsUri,
-        ),
+        PlaybackContext.collection(context.l10n.likedSongs, uri: LibraryProvider.likedSongsUri),
       ),
       HomeItemKind.playlist => (
-        await _guard(
-          () async => (await api.getPlaylist(item.playlist!.id)).tracks,
-        ),
+        await _guard(() async => (await api.getPlaylist(item.playlist!.id)).tracks),
         PlaybackContext.playlist(item.title, uri: item.uri),
       ),
       HomeItemKind.album => (
@@ -126,8 +103,7 @@ class HomeItemActions {
         await _guard(() => api.getArtistTopTracks(item.artist!.id)),
         PlaybackContext.artist(item.title, uri: item.uri),
       ),
-      HomeItemKind.podcast ||
-      HomeItemKind.episode => (const <SpotifyTrack>[], PlaybackContext.none),
+      HomeItemKind.podcast || HomeItemKind.episode => (const <SpotifyTrack>[], PlaybackContext.none),
     };
 
     if (!context.mounted) return;
@@ -143,18 +119,11 @@ class HomeItemActions {
     };
     final sort = playlistId == null
         ? TrackSort.custom
-        : TrackSort.decode(
-            prefs?.prefs.playlistTrackSorts[playlistId],
-          ).availableFor(tracks);
-    await playback.playContext(
-      sort.apply(tracks),
-      sort.mark(playContext, tracks),
-    );
+        : TrackSort.decode(prefs?.prefs.playlistTrackSorts[playlistId]).availableFor(tracks);
+    await playback.playContext(sort.apply(tracks), sort.mark(playContext, tracks));
   }
 
-  static Future<List<SpotifyTrack>> _guard(
-    Future<List<SpotifyTrack>> Function() load,
-  ) async {
+  static Future<List<SpotifyTrack>> _guard(Future<List<SpotifyTrack>> Function() load) async {
     try {
       return await load();
     } catch (_) {

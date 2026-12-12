@@ -73,17 +73,15 @@ class SpotifyAuthConstants {
   };
 
   /// Web 播放器 `client-token` 请求中的平台字段，与当前 OS 及 UA 保持一致。
-  static ({String os, String osVersion, String deviceType}) get jsSdkPlatform =>
-      jsSdkPlatformFor(_currentOs);
+  static ({String os, String osVersion, String deviceType}) get jsSdkPlatform => jsSdkPlatformFor(_currentOs);
 
-  static ({String os, String osVersion, String deviceType}) jsSdkPlatformFor(
-    String operatingSystem,
-  ) => switch (operatingSystem) {
-    'android' => (os: 'android', osVersion: '14', deviceType: 'smartphone'),
-    'macos' => (os: 'osx', osVersion: '10.15.7', deviceType: 'computer'),
-    'linux' => (os: 'linux', osVersion: 'x86_64', deviceType: 'computer'),
-    _ => (os: 'windows', osVersion: 'NT 10.0', deviceType: 'computer'),
-  };
+  static ({String os, String osVersion, String deviceType}) jsSdkPlatformFor(String operatingSystem) =>
+      switch (operatingSystem) {
+        'android' => (os: 'android', osVersion: '14', deviceType: 'smartphone'),
+        'macos' => (os: 'osx', osVersion: '10.15.7', deviceType: 'computer'),
+        'linux' => (os: 'linux', osVersion: 'x86_64', deviceType: 'computer'),
+        _ => (os: 'windows', osVersion: 'NT 10.0', deviceType: 'computer'),
+      };
 
   /// `track-playback/v1/devices` 注册请求中的 `platform_identifier`，与当前 OS 及 UA 对齐。
   static String get webPlatformIdentifier => webPlatformIdentifierFor(_currentOs);

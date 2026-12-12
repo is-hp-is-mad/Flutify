@@ -42,22 +42,18 @@ class SessionLibrarySource implements LibrarySource {
   Future<void> setAlbumSaved(SpotifyAlbum album, bool saved) => _current.setAlbumSaved(album, saved);
 
   @override
-  Future<void> setArtistFollowed(SpotifyArtist artist, bool followed) =>
-      _current.setArtistFollowed(artist, followed);
+  Future<void> setArtistFollowed(SpotifyArtist artist, bool followed) => _current.setArtistFollowed(artist, followed);
 
   @override
-  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) =>
-      _current.fetchEditablePlaylists(track);
+  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) => _current.fetchEditablePlaylists(track);
 
   @override
   Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track) =>
       _current.addTrackToPlaylist(playlistUri, track);
 
   @override
-  Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) =>
-      _current.setPlaylistSaved(playlist, saved);
+  Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) => _current.setPlaylistSaved(playlist, saved);
 
   @override
-  Future<String> createPlaylist(String name, List<SpotifyTrack> tracks) =>
-      _current.createPlaylist(name, tracks);
+  Future<String> createPlaylist(String name, List<SpotifyTrack> tracks) => _current.createPlaylist(name, tracks);
 }

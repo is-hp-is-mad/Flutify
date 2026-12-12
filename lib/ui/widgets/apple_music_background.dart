@@ -13,12 +13,7 @@ import '../../core/theme/flutify_tokens.dart';
 /// A tiny native Canvas texture, enlarged by Flutter rather than blurred at
 /// screen resolution. One instance owns artwork transitions across player tabs.
 class AppleMusicBackground extends StatefulWidget {
-  const AppleMusicBackground({
-    super.key,
-    required this.imageUrl,
-    this.reducedEffects = false,
-    this.dark = true,
-  });
+  const AppleMusicBackground({super.key, required this.imageUrl, this.reducedEffects = false, this.dark = true});
 
   final String imageUrl;
   final bool reducedEffects;
@@ -30,8 +25,7 @@ class AppleMusicBackground extends StatefulWidget {
   State<AppleMusicBackground> createState() => _AppleMusicBackgroundState();
 }
 
-class _AppleMusicBackgroundState extends State<AppleMusicBackground>
-    with WidgetsBindingObserver {
+class _AppleMusicBackgroundState extends State<AppleMusicBackground> with WidgetsBindingObserver {
   static const _channel = MethodChannel('com.flutify/apple_music_background');
   int? _texture;
   ImageStream? _stream;
@@ -115,22 +109,16 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
       policy: ResizeImagePolicy.fit,
     );
     _stream = provider.resolve(createLocalImageConfiguration(context));
-    _listener = ImageStreamListener(
-      (info, _) async {
-        try {
-          final data = await info.image.toByteData(
-            format: ui.ImageByteFormat.png,
-          );
-          _acceptArtwork(data?.buffer.asUint8List(), revision);
-        } catch (_) {
-          _acceptArtwork(null, revision);
-        } finally {
-          info.dispose();
-        }
-      },
-      onError: (Object error, StackTrace? stack) =>
-          _acceptArtwork(null, revision),
-    );
+    _listener = ImageStreamListener((info, _) async {
+      try {
+        final data = await info.image.toByteData(format: ui.ImageByteFormat.png);
+        _acceptArtwork(data?.buffer.asUint8List(), revision);
+      } catch (_) {
+        _acceptArtwork(null, revision);
+      } finally {
+        info.dispose();
+      }
+    }, onError: (Object error, StackTrace? stack) => _acceptArtwork(null, revision));
     _stream!.addListener(_listener!);
   }
 
@@ -150,9 +138,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
       // Hidden/paused applications may never receive another frame. Stop the
       // worker now, and prevent a pending create() from replaying active=true.
       final configuration = _configuration;
-      if (!_foreground &&
-          configuration != null &&
-          configuration['active'] != false) {
+      if (!_foreground && configuration != null && configuration['active'] != false) {
         _configuration = {...configuration, 'active': false};
         if (_texture != null) {
           unawaited(_send('configure', {'id': _texture, ..._configuration!}));
@@ -203,9 +189,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   _configurationScheduled = false;
                   if (mounted && _texture != null) {
-                    unawaited(
-                      _send('configure', {'id': _texture, ..._configuration!}),
-                    );
+                    unawaited(_send('configure', {'id': _texture, ..._configuration!}));
                   }
                 });
               }
@@ -214,15 +198,9 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
             // 只剩一个纹理层时，点胶囊展开播放页那段背景淡入可以直接按透明度画纹理，
             // 不用每帧先把整屏画进一张离屏图再淡入
             if (_texture == null) {
-              return const ColoredBox(
-                color: Colors.black,
-                child: SizedBox.expand(),
-              );
+              return const ColoredBox(color: Colors.black, child: SizedBox.expand());
             }
-            return Texture(
-              textureId: _texture!,
-              filterQuality: FilterQuality.low,
-            );
+            return Texture(textureId: _texture!, filterQuality: FilterQuality.low);
           },
         ),
       ),

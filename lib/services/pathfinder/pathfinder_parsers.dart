@@ -32,17 +32,8 @@ class PathfinderParsers {
       final m = _map(s);
       final url = m?['url'];
       if (url is! String || url.isEmpty) continue;
-      final w =
-          _int(m!['width']) ??
-          _int(m['maxWidth']) ??
-          _inferredImageWidth(url, m['size']);
-      list.add(
-        SpotifyImage(
-          url: url,
-          width: w,
-          height: _int(m['height']) ?? _int(m['maxHeight']) ?? w,
-        ),
-      );
+      final w = _int(m!['width']) ?? _int(m['maxWidth']) ?? _inferredImageWidth(url, m['size']);
+      list.add(SpotifyImage(url: url, width: w, height: _int(m['height']) ?? _int(m['maxHeight']) ?? w));
     }
     list.sort((a, b) => (b.width ?? 0).compareTo(a.width ?? 0));
     return list;
@@ -199,12 +190,14 @@ class PathfinderParsers {
         final cardMap = _map(card);
         if (m == null || cardMap == null) continue;
         final artwork = images(_map(cardMap['artwork'])?['sources']);
-        result.add(SpotifyCategory(
-          id: m['uri'] as String? ?? '',
-          name: _map(cardMap['title'])?['transformedLabel'] as String? ?? '',
-          iconUrl: artwork.isEmpty ? '' : artwork.first.url,
-          color: hexColor(_map(cardMap['backgroundColor'])?['hex'] as String?) ?? const Color(0xFF1DB954),
-        ));
+        result.add(
+          SpotifyCategory(
+            id: m['uri'] as String? ?? '',
+            name: _map(cardMap['title'])?['transformedLabel'] as String? ?? '',
+            iconUrl: artwork.isEmpty ? '' : artwork.first.url,
+            color: hexColor(_map(cardMap['backgroundColor'])?['hex'] as String?) ?? const Color(0xFF1DB954),
+          ),
+        );
       }
     }
     return result;
@@ -224,23 +217,13 @@ class PathfinderParsers {
 
   /// Paginated counterpart to the legacy preview parser. A missing collection
   /// is a protocol error, not a successful empty/end-of-list response.
-  static SearchPage searchPage(
-    Map<String, dynamic> data, {
-    int offset = 0,
-    int limit = 20,
-  }) {
+  static SearchPage searchPage(Map<String, dynamic> data, {int offset = 0, int limit = 20}) {
     final search = _map(data['searchV2']);
     if (search == null) throw const FormatException('Missing search results');
     return SearchPage(
-      tracks: _catalogPage(
-        search['tracksV2'], (item) => trackItem(item), offset: offset, limit: limit,
-      ),
-      artists: _catalogPage(
-        search['artists'], artist, offset: offset, limit: limit,
-      ),
-      playlists: _catalogPage(
-        search['playlists'], playlist, offset: offset, limit: limit,
-      ),
+      tracks: _catalogPage(search['tracksV2'], (item) => trackItem(item), offset: offset, limit: limit),
+      artists: _catalogPage(search['artists'], artist, offset: offset, limit: limit),
+      playlists: _catalogPage(search['playlists'], playlist, offset: offset, limit: limit),
     );
   }
 
@@ -268,9 +251,7 @@ class PathfinderParsers {
       rawCount: rawItems.length,
       total: total,
       nextOffset: next,
-      hasNextPage: paging?['hasNextPage'] is bool
-          ? paging!['hasNextPage'] as bool
-          : null,
+      hasNextPage: paging?['hasNextPage'] is bool ? paging!['hasNextPage'] as bool : null,
     );
   }
 
@@ -279,18 +260,13 @@ class PathfinderParsers {
     final union = _map(data['albumUnion']);
     final parsed = album(union);
     if (parsed == null) return null;
-    final tracks = _list(_map(union!['tracksV2'])?['items'])
-        .map((i) => trackItem(i, album: parsed))
-        .whereType<SpotifyTrack>()
-        .toList();
+    final tracks = _list(
+      _map(union!['tracksV2'])?['items'],
+    ).map((i) => trackItem(i, album: parsed)).whereType<SpotifyTrack>().toList();
     return (album: parsed, tracks: tracks);
   }
 
-  static CatalogPage<SpotifyTrack> albumTracksPage(
-    Map<String, dynamic> data, {
-    int offset = 0,
-    int limit = 50,
-  }) {
+  static CatalogPage<SpotifyTrack> albumTracksPage(Map<String, dynamic> data, {int offset = 0, int limit = 50}) {
     final union = _map(data['albumUnion']);
     final parsedAlbum = album(union);
     if (parsedAlbum == null) throw const FormatException('Missing album');
@@ -307,10 +283,9 @@ class PathfinderParsers {
     final union = _map(data['artistUnion']);
     final parsed = artist(union);
     if (parsed == null) return null;
-    final topTracks = _list(_map(_map(union!['discography'])?['topTracks'])?['items'])
-        .map((i) => trackItem(i))
-        .whereType<SpotifyTrack>()
-        .toList();
+    final topTracks = _list(
+      _map(_map(union!['discography'])?['topTracks'])?['items'],
+    ).map((i) => trackItem(i)).whereType<SpotifyTrack>().toList();
     return (artist: parsed, topTracks: topTracks);
   }
 
@@ -348,11 +323,7 @@ class PathfinderParsers {
   /// 这里 [playlist] 只认 `spotify:playlist:` 的 URI，效果相同。
   static List<SpotifyPlaylist> _playlists(Object? page) {
     final seen = <String>{};
-    return _list(_map(page)?['items'])
-        .map(playlist)
-        .whereType<SpotifyPlaylist>()
-        .where((p) => seen.add(p.id))
-        .toList();
+    return _list(_map(page)?['items']).map(playlist).whereType<SpotifyPlaylist>().where((p) => seen.add(p.id)).toList();
   }
 
   /// queryArtistDiscographyAll：每个条目的 releases 取第一个版本。
@@ -378,9 +349,7 @@ class PathfinderParsers {
       all,
       (item) {
         final releases = _list(_map(_map(item)?['releases'])?['items']);
-        return releases.isEmpty
-            ? null
-            : album(releases.first, fallbackArtists: artist == null ? null : [artist]);
+        return releases.isEmpty ? null : album(releases.first, fallbackArtists: artist == null ? null : [artist]);
       },
       offset: offset,
       limit: limit,
@@ -438,9 +407,7 @@ class PathfinderParsers {
       _list(data['tracks']).map((t) => track(t)).whereType<SpotifyTrack>().toList();
 
   /// fetchLibraryTracks：open.spotify.com「已点赞的歌曲」单页。
-  static ({List<SpotifyTrack> items, int totalCount}) libraryTracksPage(
-    Map<String, dynamic> data,
-  ) {
+  static ({List<SpotifyTrack> items, int totalCount}) libraryTracksPage(Map<String, dynamic> data) {
     final page = _map(_map(_map(data['me'])?['library'])?['tracks']);
     if (page == null) return (items: const <SpotifyTrack>[], totalCount: 0);
     final total = _int(page['totalCount']) ?? 0;
@@ -452,9 +419,7 @@ class PathfinderParsers {
       if (trackWrapper == null) continue;
       final inner = _map(trackWrapper['data']) ?? trackWrapper;
       final uri = inner['uri'] as String? ?? trackWrapper['_uri'] as String?;
-      final normalized = uri != null && inner['uri'] == null
-          ? {...inner, 'uri': uri}
-          : inner;
+      final normalized = uri != null && inner['uri'] == null ? {...inner, 'uri': uri} : inner;
       final parsed = track(normalized);
       if (parsed == null) continue;
       final addedRaw = _map(item['addedAt'])?['isoString'] ?? item['addedAt'];

@@ -136,9 +136,7 @@ class DesktopLibrarySource implements LibrarySource {
           username: Uri.encodeComponent(user),
           proxy: proxy,
         );
-        playlists = [
-          for (final d in dtos) RustBackendBridge.playlistSummaryFromDto(d),
-        ];
+        playlists = [for (final d in dtos) RustBackendBridge.playlistSummaryFromDto(d)];
       }
     }
     if (playlists == null) {
@@ -184,9 +182,7 @@ class DesktopLibrarySource implements LibrarySource {
     final user = _username();
     if (useRustBackend && RustCore.ready) {
       try {
-        final proxy = await RustBackendBridge.proxyForUrl(
-          '$_spclient/collection/v2/paging',
-        );
+        final proxy = await RustBackendBridge.proxyForUrl('$_spclient/collection/v2/paging');
         if (proxy != null) {
           final dtos = await rust.rustFetchCollectionEntries(
             spclientBase: _spclient,
@@ -197,10 +193,7 @@ class DesktopLibrarySource implements LibrarySource {
             pageSize: _pageSize,
             proxy: proxy,
           );
-          return [
-            for (final dto in dtos)
-              RustBackendBridge.collectionEntryFromDto(dto),
-          ];
+          return [for (final dto in dtos) RustBackendBridge.collectionEntryFromDto(dto)];
         }
       } catch (_) {
         // 回退到 Dart 实现（例如需要 Dart 网关/会话钩子的环境）
@@ -250,9 +243,7 @@ class DesktopLibrarySource implements LibrarySource {
       _write(CollectionCodec.setArtist, _uri(artist.uri, 'artist', artist.id), followed);
 
   @override
-  Future<List<EditablePlaylist>> fetchEditablePlaylists(
-    SpotifyTrack track,
-  ) async {
+  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) async {
     if (!isSignedIn) return const [];
     try {
       return await _data.editablePlaylists(_uri(track.uri, 'track', track.id));
@@ -267,9 +258,7 @@ class DesktopLibrarySource implements LibrarySource {
   Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track) async {
     if (!isSignedIn) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
     try {
-      await _data.addToPlaylist(playlistUri, [
-        _uri(track.uri, 'track', track.id),
-      ]);
+      await _data.addToPlaylist(playlistUri, [_uri(track.uri, 'track', track.id)]);
     } catch (e) {
       throw LibrarySourceException('添加到歌单失败：$e', null, LibraryErrorKind.writeFailed, '$e');
     }

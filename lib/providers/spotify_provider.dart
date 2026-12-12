@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart'
-    show AppLifecycleListener, AppLifecycleState;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState;
 
 import '../models/app_preferences.dart';
 import '../models/artist.dart';
@@ -81,8 +80,7 @@ class SpotifyProvider extends ChangeNotifier {
   /// 不重复联网；过期后自动失效，下次打开再重试失败的来源。
   static const Duration _ephemeralLyricsTtl = Duration(minutes: 10);
   static const int _maxMemoryLyrics = 40;
-  final Map<String, ({SpotifyLyrics lyrics, DateTime expiresAt})>
-  _ephemeralLyrics = {};
+  final Map<String, ({SpotifyLyrics lyrics, DateTime expiresAt})> _ephemeralLyrics = {};
   final Map<String, Future<SpotifyLyrics>> _lyricsInFlight = {};
   int _lyricsGeneration = 0;
 
@@ -124,9 +122,7 @@ class SpotifyProvider extends ChangeNotifier {
   }) : _lyrics = lyrics ?? LyricsResolver(_api.getLyrics),
        _lyricsPreliminaryGrace = lyricsPreliminaryGrace,
        _smartLyricsCache = smartLyricsCache,
-       _lyricsCacheTtlDays =
-           lyricsCacheTtlDays ??
-           (() => AppPreferences.defaultLyricsCacheTtlDays),
+       _lyricsCacheTtlDays = lyricsCacheTtlDays ?? (() => AppPreferences.defaultLyricsCacheTtlDays),
        _now = now ?? DateTime.now {
     _recentSearches = _storage.recentSearches;
     for (final e in _storage.lyricsSourcePins.entries) {
@@ -184,10 +180,8 @@ class SpotifyProvider extends ChangeNotifier {
   bool get isSearching => _isSearching;
   String? get searchError => _searchError;
   bool get searchRequiresSignIn => _searchError != null && !_api.isConfigured;
-  bool searchHasMore(SearchResultType type) =>
-      _searchNextOffsets.containsKey(type);
-  bool isLoadingMoreSearch(SearchResultType type) =>
-      _searchLoadingMore.contains(type);
+  bool searchHasMore(SearchResultType type) => _searchNextOffsets.containsKey(type);
+  bool isLoadingMoreSearch(SearchResultType type) => _searchLoadingMore.contains(type);
   String? searchPageError(SearchResultType type) => _searchPageErrors[type];
   List<SpotifyTrack> get searchTracks => _searchTracks;
   List<SpotifyArtist> get searchArtists => _searchArtists;
@@ -235,9 +229,7 @@ class SpotifyProvider extends ChangeNotifier {
     }
     _categories = results[2] as List<SpotifyCategory>;
     _devices = results[3] as List<SpotifyDevice>;
-    _activeDevice = _devices.isEmpty
-        ? null
-        : _devices.firstWhere((d) => d.isActive, orElse: () => _devices.first);
+    _activeDevice = _devices.isEmpty ? null : _devices.firstWhere((d) => d.isActive, orElse: () => _devices.first);
 
     _isLoadingHome = false;
     notifyListeners();
@@ -347,11 +339,7 @@ class SpotifyProvider extends ChangeNotifier {
     SearchPage? page;
     String? error;
     try {
-      page = await _api.searchPage(
-        _searchQuery,
-        offset: offset,
-        type: type.name,
-      );
+      page = await _api.searchPage(_searchQuery, offset: offset, type: type.name);
     } catch (e) {
       error = e.toString();
     }
@@ -362,11 +350,7 @@ class SpotifyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _applySearchPage(
-    SearchPage page, {
-    SearchResultType? type,
-    int offset = 0,
-  }) {
+  void _applySearchPage(SearchPage page, {SearchResultType? type, int offset = 0}) {
     void updateOffset(SearchResultType type, int? nextOffset) {
       // 服务端偏移量按原始条目计数，不能用去重后的 UI 列表长度代替。
       if (nextOffset != null && nextOffset > offset) {
@@ -377,19 +361,11 @@ class SpotifyProvider extends ChangeNotifier {
     }
 
     if (type == null || type == SearchResultType.tracks) {
-      _searchTracks = _mergeSearchResults(
-        _searchTracks,
-        page.tracks.items,
-        (t) => t.id.isNotEmpty ? t.id : t.uri,
-      );
+      _searchTracks = _mergeSearchResults(_searchTracks, page.tracks.items, (t) => t.id.isNotEmpty ? t.id : t.uri);
       updateOffset(SearchResultType.tracks, page.tracks.nextOffset);
     }
     if (type == null || type == SearchResultType.artists) {
-      _searchArtists = _mergeSearchResults(
-        _searchArtists,
-        page.artists.items,
-        (a) => a.id.isNotEmpty ? a.id : a.uri,
-      );
+      _searchArtists = _mergeSearchResults(_searchArtists, page.artists.items, (a) => a.id.isNotEmpty ? a.id : a.uri);
       updateOffset(SearchResultType.artists, page.artists.nextOffset);
     }
     if (type == null || type == SearchResultType.playlists) {
@@ -402,11 +378,7 @@ class SpotifyProvider extends ChangeNotifier {
     }
   }
 
-  List<T> _mergeSearchResults<T>(
-    List<T> current,
-    List<T> incoming,
-    String Function(T) idOf,
-  ) {
+  List<T> _mergeSearchResults<T>(List<T> current, List<T> incoming, String Function(T) idOf) {
     final seen = current.map(idOf).where((id) => id.isNotEmpty).toSet();
     return [
       ...current,
@@ -419,10 +391,7 @@ class SpotifyProvider extends ChangeNotifier {
   void commitRecentSearch(String query) {
     final clean = query.trim();
     if (clean.isEmpty) return;
-    _recentSearches = [
-      clean,
-      ..._recentSearches.where((q) => q != clean),
-    ].take(20).toList();
+    _recentSearches = [clean, ..._recentSearches.where((q) => q != clean)].take(20).toList();
     _storage.addRecentSearch(clean);
     notifyListeners();
   }
@@ -450,14 +419,10 @@ class SpotifyProvider extends ChangeNotifier {
     return null;
   }
 
-  SpotifyLyrics? cachedLyrics(String trackId) =>
-      _lyricsCache[trackId] ?? _liveEphemeral(trackId);
+  SpotifyLyrics? cachedLyrics(String trackId) => _lyricsCache[trackId] ?? _liveEphemeral(trackId);
 
-  Future<LyricsTranslation?> fetchLyricsTranslation(
-    LyricsQuery query,
-    SpotifyLyrics lyrics,
-    String target,
-  ) => _lyrics.translate(query, lyrics, target);
+  Future<LyricsTranslation?> fetchLyricsTranslation(LyricsQuery query, SpotifyLyrics lyrics, String target) =>
+      _lyrics.translate(query, lyrics, target);
 
   /// 歌词页「歌词来源」里可以手动选的来源（按设置里的优先级）。
   List<LyricsSource> get selectableLyricsSources => _lyrics.selectableSources;
@@ -467,10 +432,7 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 只向 [source] 试查这首歌的歌词，供「歌词来源」列表标出各来源有没有、是逐字还是逐行。
   /// 结果按曲目与来源记在内存里；网络错误不记，下次打开重试。
-  Future<SourceLyricsLookup> probeLyricsSource(
-    LyricsQuery query,
-    LyricsSource source,
-  ) {
+  Future<SourceLyricsLookup> probeLyricsSource(LyricsQuery query, LyricsSource source) {
     final key = '${_lyrics.configSignature}|${query.trackId}|${source.name}';
     final existing = _lyricsProbes[key];
     if (existing != null) return existing;
@@ -487,10 +449,7 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 切换并记住这首歌的歌词来源（[source] 为 null 恢复自动）：重新解析后替换显示中的歌词，
   /// 下次播放同一首歌仍用这里选的来源。切换期间旧歌词照常显示，不闪加载骨架。
-  Future<SpotifyLyrics> setLyricsSource(
-    LyricsQuery query,
-    LyricsSource? source,
-  ) async {
+  Future<SpotifyLyrics> setLyricsSource(LyricsQuery query, LyricsSource? source) async {
     final trackId = query.trackId;
     if (_lyricsPins[trackId] != source) {
       _lyricsPins.remove(trackId);
@@ -498,11 +457,7 @@ class SpotifyProvider extends ChangeNotifier {
       while (_lyricsPins.length > _maxLyricsPins) {
         _lyricsPins.remove(_lyricsPins.keys.first);
       }
-      unawaited(
-        _storage.setLyricsSourcePins({
-          for (final e in _lyricsPins.entries) e.key: e.value.name,
-        }),
-      );
+      unawaited(_storage.setLyricsSourcePins({for (final e in _lyricsPins.entries) e.key: e.value.name}));
     }
     // 只作废这首歌进行中的请求；连点几个来源时也只让最后一次的结果刷新视图
     final epoch = _lyricsEpoch;
@@ -549,10 +504,7 @@ class SpotifyProvider extends ChangeNotifier {
       await smart.initialize();
       if (_disposed) return;
       _lastSweepAt = _now();
-      await smart.sweepExpired(
-        ttlDays: _lyricsCacheTtlDays(),
-        extraSourceCaches: _lyrics.sourceDiskCaches,
-      );
+      await smart.sweepExpired(ttlDays: _lyricsCacheTtlDays(), extraSourceCaches: _lyrics.sourceDiskCaches);
       if (!_disposed) notifyListeners();
     } catch (_) {}
   }
@@ -569,8 +521,7 @@ class SpotifyProvider extends ChangeNotifier {
   }
 
   /// 立即将挂起的 `lastPlayedAt` 索引变更刷盘（退出应用或测试验证前调用）。
-  Future<void> flushLyricsCache() =>
-      _smartLyricsCache?.flush() ?? Future.value();
+  Future<void> flushLyricsCache() => _smartLyricsCache?.flush() ?? Future.value();
 
   /// 扫描并删除超过闲置期限的歌词缓存（含已解析与来源缓存），返回清理摘要。
   Future<SmartLyricsSweepResult> sweepExpiredLyricsCache() async {
@@ -617,12 +568,10 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// [trackId] 的歌词代数：整体作废（[lyricsGeneration]）或该曲目后台升级 / 重新获取时变化，
   /// 其他曲目的升级不影响。两部分都只增不减，和不变即两者都没变。歌词视图据此重新加载。
-  int lyricsGenerationFor(String trackId) =>
-      _lyricsGeneration + (_trackLyricsGenerations[trackId] ?? 0);
+  int lyricsGenerationFor(String trackId) => _lyricsGeneration + (_trackLyricsGenerations[trackId] ?? 0);
 
   void _bumpTrackLyricsGeneration(String trackId) {
-    _trackLyricsGenerations[trackId] =
-        (_trackLyricsGenerations[trackId] ?? 0) + 1;
+    _trackLyricsGenerations[trackId] = (_trackLyricsGenerations[trackId] ?? 0) + 1;
   }
 
   /// 作废 [trackId] 进行中的歌词请求（不影响别的曲目），返回新的单曲纪元。
@@ -635,16 +584,12 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 发出请求时记下的全局与单曲纪元都没变，结果才可以写缓存、通知视图。
   bool _isLyricsRequestCurrent(String trackId, int epoch, int trackEpoch) =>
-      !_disposed &&
-      epoch == _lyricsEpoch &&
-      trackEpoch == (_trackLyricsEpochs[trackId] ?? 0);
+      !_disposed && epoch == _lyricsEpoch && trackEpoch == (_trackLyricsEpochs[trackId] ?? 0);
 
   /// 清空歌词缓存（含智能持久化缓存与 AMLL / LRCLIB / QQ / 网易云本地缓存）：
   /// 已打开的歌词视图随之重新请求。各曲目选定的歌词来源一并清除（记录里是曲目 ID，
   /// 属于用户清理歌词痕迹时期望一起删掉的内容）。
-  Future<CacheResult> clearLyricsCache({
-    Future<CacheResult> Function()? clearDisk,
-  }) async {
+  Future<CacheResult> clearLyricsCache({Future<CacheResult> Function()? clearDisk}) async {
     _lyricsEpoch++;
     _lyricsCache.clear();
     _ephemeralLyrics.clear();
@@ -661,15 +606,12 @@ class SpotifyProvider extends ChangeNotifier {
     _lyricsGeneration++;
 
     final cache = _lyrics.fallback?.cache;
-    final result = cache != null
-        ? await cache.clear(clearFiles: clearDisk)
-        : await clearDisk?.call() ?? CacheResult();
+    final result = cache != null ? await cache.clear(clearFiles: clearDisk) : await clearDisk?.call() ?? CacheResult();
     final cleared = {?cache};
     final clearedPaths = <String>{if (cache != null) cache.directory.path};
 
     if (smartCache != null) {
-      final sameDirAsCleared =
-          clearDisk != null || clearedPaths.contains(smartCache.directory.path);
+      final sameDirAsCleared = clearDisk != null || clearedPaths.contains(smartCache.directory.path);
       if (sameDirAsCleared) {
         smartCache.resetInMemoryAfterExternalClear();
       } else {
@@ -689,8 +631,7 @@ class SpotifyProvider extends ChangeNotifier {
     for (final source in _lyrics.translationSources) {
       final translationCache = source.cache;
       if (translationCache != null && cleared.add(translationCache)) {
-        if (clearDisk != null ||
-            clearedPaths.contains(translationCache.directory.path)) {
+        if (clearDisk != null || clearedPaths.contains(translationCache.directory.path)) {
           translationCache.generation++;
         } else {
           result.add(await translationCache.clear());
@@ -746,10 +687,7 @@ class SpotifyProvider extends ChangeNotifier {
   void _storeEphemeralLyrics(String trackId, SpotifyLyrics lyrics) {
     _lyricsCache.remove(trackId);
     _ephemeralLyrics.remove(trackId);
-    _ephemeralLyrics[trackId] = (
-      lyrics: lyrics,
-      expiresAt: _now().add(_ephemeralLyricsTtl),
-    );
+    _ephemeralLyrics[trackId] = (lyrics: lyrics, expiresAt: _now().add(_ephemeralLyricsTtl));
     while (_ephemeralLyrics.length > _maxMemoryLyrics) {
       _ephemeralLyrics.remove(_ephemeralLyrics.keys.first);
     }
@@ -778,12 +716,7 @@ class SpotifyProvider extends ChangeNotifier {
     _lyricsInFlight[trackId] = firstResult.future;
 
     unawaited(
-      _fetchAndCacheLyrics(
-        query,
-        epoch: epoch,
-        trackEpoch: trackEpoch,
-        firstResult: firstResult,
-      ).whenComplete(() {
+      _fetchAndCacheLyrics(query, epoch: epoch, trackEpoch: trackEpoch, firstResult: firstResult).whenComplete(() {
         if (identical(_lyricsInFlight[trackId], firstResult.future)) {
           _lyricsInFlight.remove(trackId);
         }
@@ -861,10 +794,7 @@ class SpotifyProvider extends ChangeNotifier {
           if (_lyricsPreliminaryGrace <= Duration.zero) {
             deliverPreliminary();
           } else {
-            preliminaryTimer = Timer(
-              _lyricsPreliminaryGrace,
-              deliverPreliminary,
-            );
+            preliminaryTimer = Timer(_lyricsPreliminaryGrace, deliverPreliminary);
           }
         },
       );
@@ -987,10 +917,7 @@ class SpotifyProvider extends ChangeNotifier {
 
   /// 加载艺人页入口：取该艺人热门第一首作种子请求 discovery-from-seed。幂等，失败缓存为 null。
   Future<void> loadArtistSeedShelf(String artistId) async {
-    if (_disposed ||
-        _seedShelves.containsKey(artistId) ||
-        _seedLoading.contains(artistId) ||
-        !_api.isConfigured) {
+    if (_disposed || _seedShelves.containsKey(artistId) || _seedLoading.contains(artistId) || !_api.isConfigured) {
       return;
     }
     _seedLoading.add(artistId);
@@ -1000,10 +927,7 @@ class SpotifyProvider extends ChangeNotifier {
       final top = await _api.getArtistTopTracks(artistId);
       final seed = top.where((t) => t.uri.startsWith('spotify:track:'));
       if (seed.isNotEmpty) {
-        shelf = await _api.watchFeed.fetchSeedShelf(
-          trackUri: seed.first.uri,
-          creatorUri: 'spotify:artist:$artistId',
-        );
+        shelf = await _api.watchFeed.fetchSeedShelf(trackUri: seed.first.uri, creatorUri: 'spotify:artist:$artistId');
       }
     } catch (e) {
       debugPrint('[watch-feed] 艺人页入口加载失败：$e');
@@ -1022,10 +946,7 @@ class SpotifyProvider extends ChangeNotifier {
   WatchFeedEntityPage? entityFeedFor(String feedUri) => _entityFeeds[feedUri];
 
   Future<void> loadEntityFeed(String feedUri) async {
-    if (_disposed ||
-        _entityFeeds.containsKey(feedUri) ||
-        _entityFeedLoading.contains(feedUri) ||
-        !_api.isConfigured) {
+    if (_disposed || _entityFeeds.containsKey(feedUri) || _entityFeedLoading.contains(feedUri) || !_api.isConfigured) {
       return;
     }
     _entityFeedLoading.add(feedUri);

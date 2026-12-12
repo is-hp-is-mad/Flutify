@@ -34,13 +34,8 @@ class ArtistMatcher {
 
   static ArtistMatch compare(String queryArtist, String candidateArtist) {
     if (RustCore.ready) {
-      final idx = rust.compareArtists(
-        queryArtist: queryArtist,
-        candidateArtist: candidateArtist,
-      );
-      return idx >= 0 && idx < ArtistMatch.values.length
-          ? ArtistMatch.values[idx]
-          : ArtistMatch.unknown;
+      final idx = rust.compareArtists(queryArtist: queryArtist, candidateArtist: candidateArtist);
+      return idx >= 0 && idx < ArtistMatch.values.length ? ArtistMatch.values[idx] : ArtistMatch.unknown;
     }
     final a = _normalize(queryArtist), b = _normalize(candidateArtist);
     if (a.isEmpty || b.isEmpty) return ArtistMatch.unknown;

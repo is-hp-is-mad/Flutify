@@ -40,8 +40,7 @@ class StreamingDownload {
       if (DateTime.now().isAfter(deadline)) {
         throw TimeoutException('流式下载等待超时（需要 $bytes，现有 $available）');
       }
-      await _progress.stream.first
-          .timeout(const Duration(seconds: 5), onTimeout: () {});
+      await _progress.stream.first.timeout(const Duration(seconds: 5), onTimeout: () {});
     }
     if (available < bytes && done && error != null) {
       throw StateError('流式下载失败：$error');

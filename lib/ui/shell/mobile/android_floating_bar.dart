@@ -71,12 +71,7 @@ class FloatingBarFold extends ValueNotifier<bool> {
 /// 材质、图标与配色和 [HyperBottomBar] 相同。报给 Scaffold 的高度固定为展开时的高度，
 /// 收放不会改变页面的底部留白。
 class AndroidFloatingBar extends StatefulWidget {
-  const AndroidFloatingBar({
-    super.key,
-    required this.selectedIndex,
-    required this.onSelected,
-    this.fold,
-  });
+  const AndroidFloatingBar({super.key, required this.selectedIndex, required this.onSelected, this.fold});
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -95,15 +90,13 @@ class AndroidFloatingBar extends StatefulWidget {
         TargetPlatform.linux,
       }.contains(defaultTargetPlatform);
 
-  static bool enabled(BuildContext context) =>
-      platformSupported && context.tokens.hyperMaterial;
+  static bool enabled(BuildContext context) => platformSupported && context.tokens.hyperMaterial;
 
   @override
   State<AndroidFloatingBar> createState() => _AndroidFloatingBarState();
 }
 
-class _AndroidFloatingBarState extends State<AndroidFloatingBar>
-    with TickerProviderStateMixin {
+class _AndroidFloatingBarState extends State<AndroidFloatingBar> with TickerProviderStateMixin {
   static const double _margin = 16;
   static const double _gap = 8;
   static const double _bottomGap = 12;
@@ -115,18 +108,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   static const double _labelHeight = Hy.footnote * 1.2;
 
   // 收起进度：导航（缩小、分裂）与播放器（下沉）各一根弹簧，播放器慢半拍
-  late final _fold = SpringValue(
-    this,
-    value: _foldTarget,
-    damping: 0.86,
-    response: 0.42,
-  );
-  late final _sink = SpringValue(
-    this,
-    value: _foldTarget,
-    damping: 0.82,
-    response: 0.5,
-  );
+  late final _fold = SpringValue(this, value: _foldTarget, damping: 0.86, response: 0.42);
+  late final _sink = SpringValue(this, value: _foldTarget, damping: 0.82, response: 0.5);
 
   // 选中胶囊的左右边（单位：项）。前沿快、后沿慢，移动时拉长；阻尼低于 1，落位时回弹
   late final _left = SpringValue(this, value: widget.selectedIndex.toDouble());
@@ -136,9 +119,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   late final _lift = SpringValue(this, damping: 0.6, response: 0.3);
 
   /// 收起后左侧圆钮显示的 Tab：当前 Tab；在搜索页时是上一个非搜索 Tab。
-  late int _anchor = widget.selectedIndex == AndroidFloatingBar.searchIndex
-      ? 0
-      : widget.selectedIndex;
+  late int _anchor = widget.selectedIndex == AndroidFloatingBar.searchIndex ? 0 : widget.selectedIndex;
 
   /// 胶囊跟手时的位置（单位：项），没在拖动时为 null。
   double? _drag;
@@ -196,16 +177,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
       _right.c.value = i + 1.0;
       return;
     }
-    _left.to(
-      i.toDouble(),
-      damping: forward ? 0.7 : 0.62,
-      response: forward ? 0.45 : 0.32,
-    );
-    _right.to(
-      i + 1.0,
-      damping: forward ? 0.62 : 0.7,
-      response: forward ? 0.32 : 0.45,
-    );
+    _left.to(i.toDouble(), damping: forward ? 0.7 : 0.62, response: forward ? 0.45 : 0.32);
+    _right.to(i + 1.0, damping: forward ? 0.62 : 0.7, response: forward ? 0.32 : 0.45);
   }
 
   void _expand() => widget.fold?.expand();
@@ -215,8 +188,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   }
 
   void _dragUpdate(DragUpdateDetails d, double item) {
-    final to = ((_drag ?? widget.selectedIndex.toDouble()) + d.delta.dx / item)
-        .clamp(0.0, 2.0);
+    final to = ((_drag ?? widget.selectedIndex.toDouble()) + d.delta.dx / item).clamp(0.0, 2.0);
     _left.c.value = to;
     _right.c.value = to + 1;
     setState(() => _drag = to);
@@ -241,15 +213,9 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final items = [
       (l10n.navHome, Icons.home_outlined, Icons.home_filled),
       (l10n.navSearch, Icons.search_rounded, Icons.search_rounded),
-      (
-        l10n.navLibrary,
-        Icons.library_music_outlined,
-        Icons.library_music_rounded,
-      ),
+      (l10n.navLibrary, Icons.library_music_outlined, Icons.library_music_rounded),
     ];
-    final hasTrack = context.select<PlaybackProvider, bool>(
-      (p) => p.currentTrack != null,
-    );
+    final hasTrack = context.select<PlaybackProvider, bool>((p) => p.currentTrack != null);
     final hasPlayer = ConnectActions.showRemote(context) || hasTrack;
     final bottom = MediaQuery.paddingOf(context).bottom + _bottomGap;
     final height = bottom + _navHeight + (hasPlayer ? _gap + _playerHeight : 0);
@@ -259,13 +225,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
       height: height,
       child: LayoutBuilder(
         builder: (context, constraints) => AnimatedBuilder(
-          animation: Listenable.merge([
-            _fold.c,
-            _sink.c,
-            _left.c,
-            _right.c,
-            _lift.c,
-          ]),
+          animation: Listenable.merge([_fold.c, _sink.c, _left.c, _right.c, _lift.c]),
           child: player,
           builder: (context, player) => _layout(
             context,
@@ -292,9 +252,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final tokens = context.tokens;
     final colorScheme = Theme.of(context).colorScheme;
     final ink = Hy.text(dark);
-    final capsuleColor = dark
-        ? const Color(0x1fffffff)
-        : const Color(0x0f000000);
+    final capsuleColor = dark ? const Color(0x1fffffff) : const Color(0x0f000000);
     final index = widget.selectedIndex;
     final selected = _drag?.round() ?? index;
 
@@ -306,26 +264,12 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final open = folded < 0.5;
 
     final navBottom = height - bottom;
-    final full = Rect.fromLTRB(
-      _margin,
-      navBottom - _navHeight,
-      width - _margin,
-      navBottom,
-    );
+    final full = Rect.fromLTRB(_margin, navBottom - _navHeight, width - _margin, navBottom);
     final leftDock = Rect.fromLTWH(_margin, navBottom - _dock, _dock, _dock);
-    final rightDock = Rect.fromLTWH(
-      width - _margin - _dock,
-      navBottom - _dock,
-      _dock,
-      _dock,
-    );
+    final rightDock = Rect.fromLTWH(width - _margin - _dock, navBottom - _dock, _dock, _dock);
     final pill = Rect.lerp(full, leftDock, t)!;
     // 搜索圆钮从药丸右端分裂出去
-    final search = Rect.lerp(
-      Rect.fromLTWH(full.right - _navHeight, full.top, _navHeight, _navHeight),
-      rightDock,
-      t,
-    )!;
+    final search = Rect.lerp(Rect.fromLTWH(full.right - _navHeight, full.top, _navHeight, _navHeight), rightDock, t)!;
     final searchAlpha = (folded / 0.3).clamp(0.0, 1.0);
 
     final item = (full.width - 2 * _inset) / items.length;
@@ -339,20 +283,9 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final stretch = ((edgeRight - edgeLeft) / item - 1).clamp(-0.3, 1.0);
     final squash = (_navHeight - 2 * _inset) * 0.08 * stretch;
     final velocity = (_left.c.velocity + _right.c.velocity).abs() / 2;
-    final lift =
-        math.max(_lift.value.clamp(0.0, 1.2), (velocity / 6).clamp(0.0, 1.0)) *
-        (1 - folded);
-    final capsuleOpen = Rect.fromLTRB(
-      edgeLeft,
-      full.top + _inset + squash,
-      edgeRight,
-      full.bottom - _inset - squash,
-    );
-    final capsule = Rect.lerp(
-      capsuleOpen.inflate(2 * lift),
-      leftDock.deflate(_inset),
-      t,
-    )!;
+    final lift = math.max(_lift.value.clamp(0.0, 1.2), (velocity / 6).clamp(0.0, 1.0)) * (1 - folded);
+    final capsuleOpen = Rect.fromLTRB(edgeLeft, full.top + _inset + squash, edgeRight, full.bottom - _inset - squash);
+    final capsule = Rect.lerp(capsuleOpen.inflate(2 * lift), leftDock.deflate(_inset), t)!;
     final capsuleAlpha = (1 - folded * 1.5).clamp(0.0, 1.0);
 
     final pillContent = <Widget>[
@@ -361,9 +294,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
           rect: capsule.shift(-pill.topLeft),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: capsuleColor.withValues(
-                alpha: capsuleColor.a * capsuleAlpha,
-              ),
+              color: capsuleColor.withValues(alpha: capsuleColor.a * capsuleAlpha),
               borderRadius: BorderRadius.circular(capsule.shortestSide / 2),
             ),
           ),
@@ -378,8 +309,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
           ink: ink,
           iconAlpha: i == _anchor
               ? 1
-              : (1 - folded / (i == AndroidFloatingBar.searchIndex ? 0.3 : 0.5))
-                    .clamp(0.0, 1.0),
+              : (1 - folded / (i == AndroidFloatingBar.searchIndex ? 0.3 : 0.5)).clamp(0.0, 1.0),
           labelAlpha: (1 - folded * 2.5).clamp(0.0, 1.0),
         ),
       // 点按区域：展开时每项一块；收起后整枚圆钮点按展开
@@ -437,10 +367,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    colorScheme.surface.withAlpha(0),
-                    colorScheme.surface.withAlpha(120),
-                  ],
+                  colors: [colorScheme.surface.withAlpha(0), colorScheme.surface.withAlpha(120)],
                 ),
               ),
             ),
@@ -496,18 +423,11 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                               Padding(
                                 padding: const EdgeInsets.all(_inset),
                                 child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: capsuleColor,
-                                    shape: BoxShape.circle,
-                                  ),
+                                  decoration: BoxDecoration(color: capsuleColor, shape: BoxShape.circle),
                                 ),
                               ),
                             ExcludeSemantics(
-                              child: Icon(
-                                Icons.search_rounded,
-                                size: _iconSize,
-                                color: ink,
-                              ),
+                              child: Icon(Icons.search_rounded, size: _iconSize, color: ink),
                             ),
                           ],
                         ),
@@ -527,11 +447,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
               builder: (context, transitioning, _) => _SliderLens(
                 size: capsuleOpen.inflate(4 * lift).size,
                 lift: lift.clamp(0.0, 1.0),
-                refract:
-                    !transitioning &&
-                    !tokens.powerSaving &&
-                    !PerfFlags.noBackdrop &&
-                    !context.reduceMotion,
+                refract: !transitioning && !tokens.powerSaving && !PerfFlags.noBackdrop && !context.reduceMotion,
               ),
             ),
           ),
@@ -546,19 +462,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   }
 
   /// 展开时在导航上方铺满两侧边距之间，收起后在两枚圆钮之间、与圆钮底对齐。
-  Rect _player(
-    Rect full,
-    Rect leftDock,
-    Rect rightDock,
-    double navBottom,
-    double s,
-  ) {
-    final open = Rect.fromLTRB(
-      full.left,
-      full.top - _gap - _playerHeight,
-      full.right,
-      full.top - _gap,
-    );
+  Rect _player(Rect full, Rect leftDock, Rect rightDock, double navBottom, double s) {
+    final open = Rect.fromLTRB(full.left, full.top - _gap - _playerHeight, full.right, full.top - _gap);
     final docked = Rect.fromLTRB(
       leftDock.right + _gap,
       navBottom - _playerHeight,
@@ -616,11 +521,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
 
 /// 浮起的选中胶囊：放大下方的图标和背景（折射），边缘随浮起程度亮起。
 class _SliderLens extends StatelessWidget {
-  const _SliderLens({
-    required this.size,
-    required this.lift,
-    required this.refract,
-  });
+  const _SliderLens({required this.size, required this.lift, required this.refract});
 
   final Size size;
   final double lift;
@@ -653,14 +554,8 @@ class _LensRimPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(size.shortestSide / 2),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()..color = Colors.white.withValues(alpha: 0.06 * lift),
-    );
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(size.shortestSide / 2));
+    canvas.drawRRect(rrect, Paint()..color = Colors.white.withValues(alpha: 0.06 * lift));
     // 光从左上来：左上沿最亮，中段收暗，右下沿是一道弱反光
     canvas.drawRRect(
       rrect.deflate(0.6),

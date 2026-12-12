@@ -27,8 +27,7 @@ import 'rich_lyrics_mapper.dart';
 class AmllTtmlLyricsSource implements OriginalLyricsSource {
   static const String _defaultMirrorRoot = 'https://amll-ttml-db.stevexmh.net';
   static const String defaultBaseUrl = '$_defaultMirrorRoot/spotify/{trackId}';
-  static const String githubBaseUrl =
-      'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main';
+  static const String githubBaseUrl = 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main';
   static const Duration timeout = Duration(seconds: 5);
   static const int maxResponseBytes = 2 * 1024 * 1024;
   static const int maxNegativeCacheEntries = 512;
@@ -73,9 +72,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     if (trimmed.isEmpty) return true;
     final probe = trimmed.replaceAll('{trackId}', 'track');
     final uri = Uri.tryParse(probe);
-    return uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty;
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
   }
 
   /// 规范化基础前缀；自定义地址无效时安全回退到默认镜像。
@@ -97,9 +94,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
         ? base.replaceAll('{trackId}', encodedId)
         : '$base/spotify-lyrics/$encodedId.ttml';
     final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        (uri.scheme != 'https' && uri.scheme != 'http') ||
-        uri.host.isEmpty) {
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
       return null;
     }
     return uri;
@@ -119,9 +114,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
           ? '$_defaultMirrorRoot/${ref.platform}/$encodedId'
           : '$base/${ref.platform}-lyrics/$encodedId.ttml',
     );
-    if (uri == null ||
-        (uri.scheme != 'https' && uri.scheme != 'http') ||
-        uri.host.isEmpty) {
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
       return null;
     }
     return uri;
@@ -147,9 +140,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     if (url == null) return const SourceLyricsLookup(null);
     return _lookup(
       url,
-      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl
-          ? buildTrackUri(id, mirrorUrl: githubBaseUrl)
-          : null,
+      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl ? buildTrackUri(id, mirrorUrl: githubBaseUrl) : null,
       cacheKey: cacheKey(query),
       negKey: '${effectiveBaseUrl(mirror)}|$id',
     );
@@ -157,22 +148,15 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
 
   /// Spotify ID 没有收录时，按 QQ 音乐 / 网易云匹配到的曲目 [ref] 补查；命中按 [query] 的
   /// Spotify 曲目缓存，下次 [findLyrics] 直接读盘。
-  Future<SourceLyricsLookup> findByPlatformId(
-    LyricsQuery query,
-    PlatformTrackId ref,
-  ) async {
+  Future<SourceLyricsLookup> findByPlatformId(LyricsQuery query, PlatformTrackId ref) async {
     final mirror = _mirrorUrl();
     final url = buildPlatformUri(ref, mirrorUrl: mirror);
     if (url == null) return const SourceLyricsLookup(null);
     final trackId = query.trackId.trim();
     return _lookup(
       url,
-      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl
-          ? buildPlatformUri(ref, mirrorUrl: githubBaseUrl)
-          : null,
-      cacheKey: trackId.isNotEmpty && _safeTrackId.hasMatch(trackId)
-          ? cacheKey(query)
-          : null,
+      fallback: effectiveBaseUrl(mirror) == defaultBaseUrl ? buildPlatformUri(ref, mirrorUrl: githubBaseUrl) : null,
+      cacheKey: trackId.isNotEmpty && _safeTrackId.hasMatch(trackId) ? cacheKey(query) : null,
       negKey: '${effectiveBaseUrl(mirror)}|$ref',
     );
   }
@@ -213,11 +197,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
       return const SourceLyricsLookup(null);
     }
     if (cacheKey != null) {
-      await cache?.write(
-        cacheKey,
-        fetched.xml!,
-        expectedGeneration: generation,
-      );
+      await cache?.write(cacheKey, fetched.xml!, expectedGeneration: generation);
     }
     return SourceLyricsLookup(parsed);
   }
@@ -242,9 +222,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     }
   }
 
-  Future<({String? xml, bool notFound, bool networkError})> _fetchXml(
-    Uri url,
-  ) async {
+  Future<({String? xml, bool notFound, bool networkError})> _fetchXml(Uri url) async {
     if (_rateLimit.active) {
       return (xml: null, notFound: false, networkError: true);
     }
@@ -283,11 +261,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
           if (raw.body.length > maxResponseBytes) {
             return (xml: null, notFound: false, networkError: true);
           }
-          return (
-            xml: utf8.decode(raw.body, allowMalformed: false),
-            notFound: false,
-            networkError: false,
-          );
+          return (xml: utf8.decode(raw.body, allowMalformed: false), notFound: false, networkError: false);
         }
       } catch (_) {
         return (xml: null, notFound: false, networkError: true);
@@ -297,20 +271,15 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     final abort = Completer<void>();
     try {
       return await (() async {
-        final req = http.AbortableRequest('GET', url, abortTrigger: abort.future)
-          ..headers.addAll(headers);
+        final req = http.AbortableRequest('GET', url, abortTrigger: abort.future)..headers.addAll(headers);
         final res = await _client.send(req);
-        if (_rateLimit.observe(
-          http.Response.bytes(const [], res.statusCode, headers: res.headers),
-        )) {
+        if (_rateLimit.observe(http.Response.bytes(const [], res.statusCode, headers: res.headers))) {
           return (xml: null, notFound: false, networkError: true);
         }
         if (res.statusCode == 404) {
           return (xml: null, notFound: true, networkError: false);
         }
-        if (res.statusCode == 403 ||
-            res.statusCode >= 500 ||
-            res.statusCode == 0) {
+        if (res.statusCode == 403 || res.statusCode >= 500 || res.statusCode == 0) {
           return (xml: null, notFound: false, networkError: true);
         }
         if (res.statusCode != 200) {
@@ -323,11 +292,7 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
           }
           bytes.addAll(chunk);
         }
-        return (
-          xml: utf8.decode(bytes, allowMalformed: false),
-          notFound: false,
-          networkError: false,
-        );
+        return (xml: utf8.decode(bytes, allowMalformed: false), notFound: false, networkError: false);
       })().timeout(requestTimeout);
     } catch (_) {
       return (xml: null, notFound: false, networkError: true);

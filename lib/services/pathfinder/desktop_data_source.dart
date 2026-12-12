@@ -47,6 +47,7 @@ class DesktopDataSource {
 
   final http.Client _client;
   final Future<Map<String, String>> Function() _headers;
+
   /// 将服务端本地化响应按当前请求语言隔离缓存。
   final String Function()? language;
   final PathfinderClient _pathfinder;
@@ -65,17 +66,10 @@ class DesktopDataSource {
     this.retryDelay = const Duration(milliseconds: 600),
     this.useRustBackend = false,
   }) : _headers = headers,
-       _pathfinder = PathfinderClient(
-         _client,
-         headers: headers,
-         useRustBackend: useRustBackend,
-       );
+       _pathfinder = PathfinderClient(_client, headers: headers, useRustBackend: useRustBackend);
 
   /// 相同查询在有效期内合并为一次请求（含进行中的请求）。
-  Future<Map<String, dynamic>> _query(
-    PathfinderOperation op,
-    Map<String, Object?> variables,
-  ) {
+  Future<Map<String, dynamic>> _query(PathfinderOperation op, Map<String, Object?> variables) {
     final key = _queryKey(op, variables);
     final cached = _cache[key];
     if (cached != null && DateTime.now().isBefore(cached.expiresAt))
@@ -99,8 +93,7 @@ class DesktopDataSource {
   Future<T> _typed<D, T>(
     PathfinderOperation op,
     Map<String, Object?> variables, {
-    required Future<D> Function(String hash, String variablesJson, String proxy)
-    rust,
+    required Future<D> Function(String hash, String variablesJson, String proxy) rust,
     required T Function(D dto) fromRust,
     required T Function(Map<String, dynamic> data) parse,
     bool cached = true,
@@ -113,10 +106,7 @@ class DesktopDataSource {
       if (hit != null && DateTime.now().isBefore(hit.expiresAt)) {
         future = hit.future as Future<D>;
       } else {
-        future = _pathfinder.runRust(
-          op,
-          () => rust(op.sha256Hash, jsonEncode(variables), proxy),
-        );
+        future = _pathfinder.runRust(op, () => rust(op.sha256Hash, jsonEncode(variables), proxy));
         if (cached) {
           _cache[key] = _CacheEntry(future, DateTime.now().add(_cacheTtl));
           // 失败的请求不缓存
@@ -169,8 +159,7 @@ class DesktopDataSource {
   static const int homeSectionItemsLimit = 50;
 
   /// 主页（与官方桌面端同一查询）。[facet] 为筛选标签 id（空 = 全部）。
-  Future<HomeFeed> home({String facet = ''}) =>
-      _homeQuery(facet, homeItemsLimit, HomeParser.parse);
+  Future<HomeFeed> home({String facet = ''}) => _homeQuery(facet, homeItemsLimit, HomeParser.parse);
 
   /// 「显示全部」：同一查询放大每分区条目数，再按 URI 找回该分区。
   Future<HomeSection?> homeSection(String uri, {String facet = ''}) async {
@@ -182,11 +171,7 @@ class DesktopDataSource {
   }
 
   // 主页刷新必须重新联网（不缓存）；并发刷新由 SpotifyProvider 合并。
-  Future<HomeFeed> _homeQuery(
-    String facet,
-    int itemsLimit,
-    HomeFeed Function(Map<String, dynamic>) parse,
-  ) => _typed(
+  Future<HomeFeed> _homeQuery(String facet, int itemsLimit, HomeFeed Function(Map<String, dynamic>) parse) => _typed(
     PathfinderOperation.home,
     {
       'homeEndUserIntegration': kDesktopEndUserIntegration,
@@ -196,8 +181,7 @@ class DesktopDataSource {
       'sectionItemsLimit': itemsLimit,
       'includeEpisodeContentRatingsV2': false,
     },
-    rust: (hash, vars, proxy) =>
-        rust_pf.rustPfHome(hash: hash, variablesJson: vars, proxy: proxy),
+    rust: (hash, vars, proxy) => rust_pf.rustPfHome(hash: hash, variablesJson: vars, proxy: proxy),
     fromRust: RustPathfinderDto.homeFeed,
     parse: parse,
     cached: false,
@@ -210,8 +194,7 @@ class DesktopDataSource {
       'sectionPagination': {'offset': 0, 'limit': 99},
       'browseEndUserIntegration': kDesktopEndUserIntegration,
     },
-    rust: (hash, vars, proxy) =>
-        rust_pf.rustPfCategories(hash: hash, variablesJson: vars, proxy: proxy),
+    rust: (hash, vars, proxy) => rust_pf.rustPfCategories(hash: hash, variablesJson: vars, proxy: proxy),
     fromRust: (dtos) => [for (final d in dtos) RustPathfinderDto.category(d)],
     parse: PathfinderParsers.categories,
   );
@@ -226,11 +209,7 @@ class DesktopDataSource {
       'sectionPagination': {'offset': 0, 'limit': 20},
       'browseEndUserIntegration': kDesktopEndUserIntegration,
     },
-    rust: (hash, vars, proxy) => rust_pf.rustPfBrowseSections(
-      hash: hash,
-      variablesJson: vars,
-      proxy: proxy,
-    ),
+    rust: (hash, vars, proxy) => rust_pf.rustPfBrowseSections(hash: hash, variablesJson: vars, proxy: proxy),
     fromRust: (dtos) => [for (final d in dtos) ?RustPathfinderDto.homeSection(d)],
     parse: HomeParser.browseSections,
   );
@@ -239,9 +218,7 @@ class DesktopDataSource {
   // 专辑 / 艺人
   // ---------------------------------------------------------------------------
 
-  Future<({SpotifyAlbum album, List<SpotifyTrack> tracks})?> albumPage(
-    String id,
-  ) => _typed(
+  Future<({SpotifyAlbum album, List<SpotifyTrack> tracks})?> albumPage(String id) => _typed(
     PathfinderOperation.getAlbum,
     {'uri': 'spotify:album:$id', 'locale': '', 'offset': 0, 'limit': 50},
     rust: _rustAlbum(0, 50),
@@ -249,48 +226,25 @@ class DesktopDataSource {
     parse: PathfinderParsers.albumPage,
   );
 
-  Future<rust_pf.RustAlbumQueryDto> Function(String, String, String) _rustAlbum(
-    int offset,
-    int limit,
-  ) => (hash, vars, proxy) => rust_pf.rustPfAlbum(
-    hash: hash,
-    variablesJson: vars,
-    offset: offset,
-    limit: limit,
-    proxy: proxy,
-  );
+  Future<rust_pf.RustAlbumQueryDto> Function(String, String, String) _rustAlbum(int offset, int limit) =>
+      (hash, vars, proxy) =>
+          rust_pf.rustPfAlbum(hash: hash, variablesJson: vars, offset: offset, limit: limit, proxy: proxy);
 
-  Future<CatalogPage<SpotifyTrack>> albumTracksPage(
-    String id, {
-    int offset = 0,
-    int limit = 50,
-  }) async {
+  Future<CatalogPage<SpotifyTrack>> albumTracksPage(String id, {int offset = 0, int limit = 50}) async {
     _validatePage(offset, limit);
     return _typed(
       PathfinderOperation.getAlbum,
-      {
-        'uri': 'spotify:album:$id',
-        'locale': '',
-        'offset': offset,
-        'limit': limit,
-      },
+      {'uri': 'spotify:album:$id', 'locale': '', 'offset': offset, 'limit': limit},
       rust: _rustAlbum(offset, limit),
       fromRust: (dto) => RustPathfinderDto.albumTracks(dto, offset),
-      parse: (data) =>
-          PathfinderParsers.albumTracksPage(data, offset: offset, limit: limit),
+      parse: (data) => PathfinderParsers.albumTracksPage(data, offset: offset, limit: limit),
     );
   }
 
-  Future<({SpotifyArtist artist, List<SpotifyTrack> topTracks})?> artistPage(
-    String id,
-  ) => _typed(
+  Future<({SpotifyArtist artist, List<SpotifyTrack> topTracks})?> artistPage(String id) => _typed(
     PathfinderOperation.queryArtistOverview,
     {'uri': 'spotify:artist:$id', 'locale': '', 'preReleaseV2': false},
-    rust: (hash, vars, proxy) => rust_pf.rustPfArtistOverview(
-      hash: hash,
-      variablesJson: vars,
-      proxy: proxy,
-    ),
+    rust: (hash, vars, proxy) => rust_pf.rustPfArtistOverview(hash: hash, variablesJson: vars, proxy: proxy),
     fromRust: RustPathfinderDto.artist,
     parse: PathfinderParsers.artistPage,
   );
@@ -309,11 +263,7 @@ class DesktopDataSource {
     return (await artistAlbumsPage(id)).items;
   }
 
-  Future<CatalogPage<SpotifyAlbum>> artistAlbumsPage(
-    String id, {
-    int offset = 0,
-    int limit = 20,
-  }) async {
+  Future<CatalogPage<SpotifyAlbum>> artistAlbumsPage(String id, {int offset = 0, int limit = 20}) async {
     _validatePage(offset, limit);
     // 唱片目录条目不带艺人信息：复用艺人页查询（通常已缓存）回填艺人名
     SpotifyArtist? artist;
@@ -323,12 +273,7 @@ class DesktopDataSource {
     final fallback = artist == null ? null : _artistDto(artist);
     return _typed(
       PathfinderOperation.queryArtistDiscographyAll,
-      {
-        'uri': 'spotify:artist:$id',
-        'offset': offset,
-        'limit': limit,
-        'order': 'DATE_DESC',
-      },
+      {'uri': 'spotify:artist:$id', 'offset': offset, 'limit': limit, 'order': 'DATE_DESC'},
       rust: (hash, vars, proxy) => rust_pf.rustPfDiscography(
         hash: hash,
         variablesJson: vars,
@@ -338,12 +283,7 @@ class DesktopDataSource {
         proxy: proxy,
       ),
       fromRust: RustPathfinderDto.albumPage,
-      parse: (data) => PathfinderParsers.discographyPage(
-        data,
-        artist: artist,
-        offset: offset,
-        limit: limit,
-      ),
+      parse: (data) => PathfinderParsers.discographyPage(data, artist: artist, offset: offset, limit: limit),
     );
   }
 
@@ -351,27 +291,14 @@ class DesktopDataSource {
   // 搜索
   // ---------------------------------------------------------------------------
 
-  Future<
-    ({
-      List<SpotifyTrack> tracks,
-      List<SpotifyArtist> artists,
-      List<SpotifyPlaylist> playlists,
-    })
-  >
-  search(String term) async {
+  Future<({List<SpotifyTrack> tracks, List<SpotifyArtist> artists, List<SpotifyPlaylist> playlists})> search(
+    String term,
+  ) async {
     final page = await searchPage(term, limit: 10);
-    return (
-      tracks: page.tracks.items,
-      artists: page.artists.items,
-      playlists: page.playlists.items,
-    );
+    return (tracks: page.tracks.items, artists: page.artists.items, playlists: page.playlists.items);
   }
 
-  Future<SearchPage> searchPage(
-    String term, {
-    int offset = 0,
-    int limit = 20,
-  }) async {
+  Future<SearchPage> searchPage(String term, {int offset = 0, int limit = 20}) async {
     _validatePage(offset, limit);
     return _typed(
       PathfinderOperation.searchDesktop,
@@ -386,16 +313,10 @@ class DesktopDataSource {
         'includeLocalConcertsField': false,
         'includeAuthors': false,
       },
-      rust: (hash, vars, proxy) => rust_pf.rustPfSearch(
-        hash: hash,
-        variablesJson: vars,
-        offset: offset,
-        limit: limit,
-        proxy: proxy,
-      ),
+      rust: (hash, vars, proxy) =>
+          rust_pf.rustPfSearch(hash: hash, variablesJson: vars, offset: offset, limit: limit, proxy: proxy),
       fromRust: RustPathfinderDto.searchPage,
-      parse: (data) =>
-          PathfinderParsers.searchPage(data, offset: offset, limit: limit),
+      parse: (data) => PathfinderParsers.searchPage(data, offset: offset, limit: limit),
       cached: false,
     );
   }
@@ -422,8 +343,7 @@ class DesktopDataSource {
               .rustFetchPlaylistStream(
                 spclientBase: SpotifyEndpoints.defaultSpClientBase,
                 playlistId: id,
-                decorateHash:
-                    PathfinderOperation.decorateContextTracks.sha256Hash,
+                decorateHash: PathfinderOperation.decorateContextTracks.sha256Hash,
                 proxy: proxy,
               )
               .map(RustBackendBridge.playlistFromDto);
@@ -451,16 +371,10 @@ class DesktopDataSource {
 
     final firstTracks = await tracksByUris(parsed.trackUris);
     final addedAt = {...parsed.addedAt};
-    final loaded = [
-      for (final t in firstTracks)
-        addedAt[t.uri] == null ? t : t.copyWith(addedAt: addedAt[t.uri]),
-    ];
-    List<SpotifyImage> buildImages(List<SpotifyTrack> current) =>
-        parsed.playlist.images.isNotEmpty
+    final loaded = [for (final t in firstTracks) addedAt[t.uri] == null ? t : t.copyWith(addedAt: addedAt[t.uri])];
+    List<SpotifyImage> buildImages(List<SpotifyTrack> current) => parsed.playlist.images.isNotEmpty
         ? parsed.playlist.images
-        : PlaylistCover.fromAlbumCovers(
-            current.take(12).map((t) => t.album?.images ?? const []),
-          );
+        : PlaylistCover.fromAlbumCovers(current.take(12).map((t) => t.album?.images ?? const []));
     yield SpotifyPlaylist(
       id: parsed.playlist.id,
       name: parsed.playlist.name,
@@ -487,25 +401,18 @@ class DesktopDataSource {
       if (pageResponse.statusCode != 200) {
         throw StateError('Playlist page failed: ${pageResponse.statusCode}');
       }
-      final page =
-          await decodeJsonBytes(pageResponse.bodyBytes) as Map<String, dynamic>;
+      final page = await decodeJsonBytes(pageResponse.bodyBytes) as Map<String, dynamic>;
       final items = ((page['contents'] as Map?)?['items'] as List?) ?? const [];
       if (items.isEmpty) {
         throw StateError('Playlist returned an empty page before its end');
       }
-      final next = PathfinderParsers.playlistV2(id, {
-        ...data,
-        ...page,
-        'attributes': data['attributes'],
-      });
+      final next = PathfinderParsers.playlistV2(id, {...data, ...page, 'attributes': data['attributes']});
       if (next == null) throw StateError('Invalid playlist page');
       for (final entry in next.addedAt.entries) {
         addedAt.putIfAbsent(entry.key, () => entry.value);
       }
       final batch = await tracksByUris(next.trackUris);
-      loaded.addAll(
-        batch.map((t) => addedAt[t.uri] == null ? t : t.copyWith(addedAt: addedAt[t.uri])),
-      );
+      loaded.addAll(batch.map((t) => addedAt[t.uri] == null ? t : t.copyWith(addedAt: addedAt[t.uri])));
       offset += items.length;
       yield SpotifyPlaylist(
         id: parsed.playlist.id,
@@ -556,8 +463,7 @@ class DesktopDataSource {
     final addedAt = {...parsed.addedAt};
     final firstOffset = ((data['contents'] as Map?)?['items'] as List?)?.length ?? 0;
     if (firstOffset > 0 && firstOffset < parsed.playlist.totalTracks) {
-      Future<({int itemCount, List<String> uris, Map<String, DateTime> addedAt})>
-          fetchPage(int pageOffset) async {
+      Future<({int itemCount, List<String> uris, Map<String, DateTime> addedAt})> fetchPage(int pageOffset) async {
         final pageResponse = await _client.get(
           Uri.parse(
             '${SpotifyEndpoints.defaultSpClientBase}/playlist/v2/playlist/$id'
@@ -568,26 +474,15 @@ class DesktopDataSource {
         if (pageResponse.statusCode != 200) {
           throw StateError('Playlist page failed: ${pageResponse.statusCode}');
         }
-        final page =
-            await decodeJsonBytes(pageResponse.bodyBytes)
-                as Map<String, dynamic>;
-        final items =
-            ((page['contents'] as Map?)?['items'] as List?) ?? const [];
+        final page = await decodeJsonBytes(pageResponse.bodyBytes) as Map<String, dynamic>;
+        final items = ((page['contents'] as Map?)?['items'] as List?) ?? const [];
         if (items.isEmpty) {
           throw StateError('Playlist returned an empty page before its end');
         }
         // 后续页可能不重复元数据，仍沿用第一页的歌单属性。
-        final next = PathfinderParsers.playlistV2(id, {
-          ...data,
-          ...page,
-          'attributes': data['attributes'],
-        });
+        final next = PathfinderParsers.playlistV2(id, {...data, ...page, 'attributes': data['attributes']});
         if (next == null) throw StateError('Invalid playlist page');
-        return (
-          itemCount: items.length,
-          uris: next.trackUris,
-          addedAt: next.addedAt,
-        );
+        return (itemCount: items.length, uris: next.trackUris, addedAt: next.addedAt);
       }
 
       if (firstOffset < _playlistLimit) {
@@ -602,19 +497,8 @@ class DesktopDataSource {
           offset += page.itemCount;
         }
       } else {
-        final offsets = <int>[
-          for (
-            var o = firstOffset;
-            o < parsed.playlist.totalTracks;
-            o += _playlistLimit
-          )
-            o,
-        ];
-        final pageResults =
-            List<({List<String> uris, Map<String, DateTime> addedAt})?>.filled(
-              offsets.length,
-              null,
-            );
+        final offsets = <int>[for (var o = firstOffset; o < parsed.playlist.totalTracks; o += _playlistLimit) o];
+        final pageResults = List<({List<String> uris, Map<String, DateTime> addedAt})?>.filled(offsets.length, null);
         var cursor = 0;
         Future<void> pageWorker() async {
           while (cursor < offsets.length) {
@@ -625,10 +509,7 @@ class DesktopDataSource {
         }
 
         const pageConcurrency = 6;
-        await Future.wait([
-          for (var i = 0; i < pageConcurrency && i < offsets.length; i++)
-            pageWorker(),
-        ]);
+        await Future.wait([for (var i = 0; i < pageConcurrency && i < offsets.length; i++) pageWorker()]);
         for (final r in pageResults) {
           if (r == null) continue;
           allUris.addAll(r.uris);
@@ -641,19 +522,14 @@ class DesktopDataSource {
 
     final batches = <Future<List<SpotifyTrack>>>[];
     for (var i = 0; i < allUris.length; i += _decorateBatch) {
-      final uris = allUris.sublist(
-        i,
-        (i + _decorateBatch).clamp(0, allUris.length),
-      );
+      final uris = allUris.sublist(i, (i + _decorateBatch).clamp(0, allUris.length));
       batches.add(
         _pathfinder
             .query(PathfinderOperation.decorateContextTracks, {'uris': uris})
             .then(PathfinderParsers.decoratedTracks),
       );
     }
-    final byUri = {
-      for (final t in (await Future.wait(batches)).expand((t) => t)) t.uri: t,
-    };
+    final byUri = {for (final t in (await Future.wait(batches)).expand((t) => t)) t.uri: t};
     final tracks = [
       for (final uri in allUris)
         if (byUri[uri] case final track?) track.copyWith(addedAt: addedAt[uri]),
@@ -661,9 +537,7 @@ class DesktopDataSource {
 
     // 歌单无自定义封面时，与官方客户端一样用前几首曲目的专辑封面拼四宫格
     final playlist = parsed.playlist;
-    final images = playlist.images.isEmpty
-        ? PlaylistCover.fromAlbumCovers(_albumCovers(tracks))
-        : null;
+    final images = playlist.images.isEmpty ? PlaylistCover.fromAlbumCovers(_albumCovers(tracks)) : null;
     return playlist.copyWith(tracks: tracks, images: images);
   }
 
@@ -679,20 +553,11 @@ class DesktopDataSource {
       headers: await _headers(),
     );
     if (res.statusCode != 200) return const [];
-    final parsed = PathfinderParsers.playlistV2(
-      id,
-      jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,
-    );
-    if (parsed == null || parsed.trackUris.isEmpty)
-      return parsed?.playlist.images ?? const [];
+    final parsed = PathfinderParsers.playlistV2(id, jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+    if (parsed == null || parsed.trackUris.isEmpty) return parsed?.playlist.images ?? const [];
     if (parsed.playlist.images.isNotEmpty) return parsed.playlist.images;
-    final data = await _pathfinder.query(
-      PathfinderOperation.decorateContextTracks,
-      {'uris': parsed.trackUris},
-    );
-    return PlaylistCover.fromAlbumCovers(
-      _albumCovers(PathfinderParsers.decoratedTracks(data)),
-    );
+    final data = await _pathfinder.query(PathfinderOperation.decorateContextTracks, {'uris': parsed.trackUris});
+    return PlaylistCover.fromAlbumCovers(_albumCovers(PathfinderParsers.decoratedTracks(data)));
   }
 
   static Iterable<List<SpotifyImage>> _albumCovers(List<SpotifyTrack> tracks) =>
@@ -712,9 +577,7 @@ class DesktopDataSource {
   }) async {
     if (useRustBackend && RustCore.ready && uris.isNotEmpty) {
       try {
-        final proxy = await RustBackendBridge.proxyForUrl(
-          PathfinderClient.endpoint,
-        );
+        final proxy = await RustBackendBridge.proxyForUrl(PathfinderClient.endpoint);
         if (proxy != null) {
           final dtos = await rust.rustFetchTracksByUris(
             uris: uris,
@@ -728,8 +591,7 @@ class DesktopDataSource {
       }
     }
     final batches = <List<String>>[
-      for (var i = 0; i < uris.length; i += _decorateBatch)
-        uris.sublist(i, (i + _decorateBatch).clamp(0, uris.length)),
+      for (var i = 0; i < uris.length; i += _decorateBatch) uris.sublist(i, (i + _decorateBatch).clamp(0, uris.length)),
     ];
     final results = List<List<SpotifyTrack>>.filled(batches.length, const []);
     var next = 0;
@@ -740,10 +602,7 @@ class DesktopDataSource {
         final index = next++;
         for (var attempt = 0; ; attempt++) {
           try {
-            final data = await _pathfinder.query(
-              PathfinderOperation.decorateContextTracks,
-              {'uris': batches[index]},
-            );
+            final data = await _pathfinder.query(PathfinderOperation.decorateContextTracks, {'uris': batches[index]});
             results[index] = PathfinderParsers.decoratedTracks(data);
             break;
           } catch (e) {
@@ -761,9 +620,7 @@ class DesktopDataSource {
       }
     }
 
-    await Future.wait([
-      for (var i = 0; i < concurrency && i < batches.length; i++) worker(),
-    ]);
+    await Future.wait([for (var i = 0; i < concurrency && i < batches.length; i++) worker()]);
     // 全部批次都失败说明是网络 / 鉴权问题而非个别曲目缺失：抛出，避免调用方把它当成「空列表」
     if (batches.isNotEmpty && (failed == batches.length || (complete && failed > 0))) {
       throw lastError!;
@@ -782,10 +639,7 @@ class DesktopDataSource {
       headers: await _headers(),
     );
     if (res.statusCode != 200) return null;
-    return PathfinderParsers.playlistV2(
-      id,
-      jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,
-    )?.playlist;
+    return PathfinderParsers.playlistV2(id, jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)?.playlist;
   }
 
   // ---------------------------------------------------------------------------
@@ -808,16 +662,13 @@ class DesktopDataSource {
       final folder = folders.removeAt(0);
       for (var offset = 0; queries < _editableMaxQueries;) {
         queries++;
-        final data = await _pathfinder.query(
-          PathfinderOperation.editablePlaylists,
-          {
-            'offset': offset,
-            'limit': _editablePageSize,
-            'textFilter': '',
-            'folderUri': folder,
-            'uris': [itemUri],
-          },
-        );
+        final data = await _pathfinder.query(PathfinderOperation.editablePlaylists, {
+          'offset': offset,
+          'limit': _editablePageSize,
+          'textFilter': '',
+          'folderUri': folder,
+          'uris': [itemUri],
+        });
         final me = data['me'];
         final page = me is Map ? me['editablePlaylists'] : null;
         final items = page is Map ? page['items'] : null;
@@ -846,8 +697,7 @@ class DesktopDataSource {
         }
         offset += items.length;
         final total = page is Map ? page['totalCount'] : null;
-        if (items.length < _editablePageSize ||
-            (total is int && offset >= total)) {
+        if (items.length < _editablePageSize || (total is int && offset >= total)) {
           break;
         }
       }
@@ -869,24 +719,16 @@ class DesktopDataSource {
 
   /// 把 [itemUris] 加到歌单 [playlistUri] 的末尾；服务端拒绝时抛 [PathfinderException]。
   Future<void> addToPlaylist(String playlistUri, List<String> itemUris) async {
-    await _pathfinder.query(
-      PathfinderOperation.addToPlaylist,
-      {
-        'playlistUri': playlistUri,
-        'playlistItemUris': itemUris,
-        'newPosition': {'moveType': 'BOTTOM_OF_PLAYLIST', 'fromUid': null},
-        'interactionId': null,
-      },
-      failOnErrors: true,
-    );
+    await _pathfinder.query(PathfinderOperation.addToPlaylist, {
+      'playlistUri': playlistUri,
+      'playlistItemUris': itemUris,
+      'newPosition': {'moveType': 'BOTTOM_OF_PLAYLIST', 'fromUid': null},
+      'interactionId': null,
+    }, failOnErrors: true);
   }
 
   /// 分页读取「已点赞的歌曲」（与 open.spotify.com 同一 GraphQL 查询，不依赖 username）。
-  Future<List<SpotifyTrack>> likedTracks({
-    int pageSize = 50,
-    int? limit,
-    int maxPages = 300,
-  }) async {
+  Future<List<SpotifyTrack>> likedTracks({int pageSize = 50, int? limit, int maxPages = 300}) async {
     final all = <SpotifyTrack>[];
     var offset = 0;
     for (var page = 0; page < maxPages; page++) {
@@ -896,11 +738,7 @@ class DesktopDataSource {
       final parsed = await _typed(
         PathfinderOperation.fetchLibraryTracks,
         {'offset': offset, 'limit': batchLimit},
-        rust: (hash, vars, proxy) => rust_pf.rustPfLibraryTracks(
-          hash: hash,
-          variablesJson: vars,
-          proxy: proxy,
-        ),
+        rust: (hash, vars, proxy) => rust_pf.rustPfLibraryTracks(hash: hash, variablesJson: vars, proxy: proxy),
         fromRust: RustPathfinderDto.libraryTracks,
         parse: PathfinderParsers.libraryTracksPage,
         cached: false,
@@ -919,20 +757,15 @@ class DesktopDataSource {
 
   /// 加入媒体库（点赞 / 收藏专辑 / 关注艺人，与 open.spotify.com 同一 mutation）。
   Future<void> addToLibrary(List<String> uris) async {
-    await _pathfinder.query(
-      PathfinderOperation.addToLibrary,
-      {'libraryItemUris': uris, 'interactionId': null},
-      failOnErrors: true,
-    );
+    await _pathfinder.query(PathfinderOperation.addToLibrary, {
+      'libraryItemUris': uris,
+      'interactionId': null,
+    }, failOnErrors: true);
   }
 
   /// 移出媒体库（取消点赞 / 取消收藏 / 取消关注，与 open.spotify.com 同一 mutation）。
   Future<void> removeFromLibrary(List<String> uris) async {
-    await _pathfinder.query(
-      PathfinderOperation.removeFromLibrary,
-      {'libraryItemUris': uris},
-      failOnErrors: true,
-    );
+    await _pathfinder.query(PathfinderOperation.removeFromLibrary, {'libraryItemUris': uris}, failOnErrors: true);
   }
 
   // ---------------------------------------------------------------------------
@@ -952,25 +785,22 @@ class DesktopDataSource {
         return dto == null ? null : RustBackendBridge.trackCreditsFromDto(dto);
       }
     }
-    final data =
-        await _query(PathfinderOperation.queryTrackCreditsGroupedModal, {
-          'trackUri': 'spotify:track:$trackId',
-          'contributorsLimit': 100,
-          'contributorsOffset': 0,
-        });
+    final data = await _query(PathfinderOperation.queryTrackCreditsGroupedModal, {
+      'trackUri': 'spotify:track:$trackId',
+      'contributorsLimit': 100,
+      'contributorsOffset': 0,
+    });
     return CreditsParser.parse(data);
   }
 
   /// 「转至歌曲电台」：以曲目为种子取电台歌单 id（spclient inspiredby-mix，官方桌面端同一接口）。
   /// 服务端没有为该曲目生成电台时返回 null。
-  Future<String?> songRadioPlaylistId(String trackId) =>
-      seedRadioPlaylistId('spotify:track:$trackId');
+  Future<String?> songRadioPlaylistId(String trackId) => seedRadioPlaylistId('spotify:track:$trackId');
 
   /// 「转至艺人电台」：以艺人为种子取电台歌单 id。
   /// 网页版艺人页菜单（xpui-routes-artist，文案键 contextmenu.go-to-artist-radio）
   /// 用的就是同一个 seed_to_playlist 接口，种子换成 `spotify:artist:…`。
-  Future<String?> artistRadioPlaylistId(String artistId) =>
-      seedRadioPlaylistId('spotify:artist:$artistId');
+  Future<String?> artistRadioPlaylistId(String artistId) => seedRadioPlaylistId('spotify:artist:$artistId');
 
   /// 以任意 URI 为种子取电台歌单：取 `mediaItems` 里第一个歌单 URI 的 id，
   /// 与网页版 web-player 的电台菜单项（打开 `body.mediaItems[0].uri`）一致。
@@ -983,19 +813,12 @@ class DesktopDataSource {
       headers: await _headers(),
     );
     if (res.statusCode == 404) return null;
-    if (res.statusCode != 200)
-      throw http.ClientException(
-        'seed_to_playlist HTTP ${res.statusCode}',
-        res.request?.url,
-      );
-    final items =
-        (jsonDecode(utf8.decode(res.bodyBytes))
-            as Map<String, dynamic>)['mediaItems'];
+    if (res.statusCode != 200) throw http.ClientException('seed_to_playlist HTTP ${res.statusCode}', res.request?.url);
+    final items = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['mediaItems'];
     if (items is! List) return null;
     for (final item in items.whereType<Map>()) {
       final uri = item['uri'] as String? ?? '';
-      if (uri.startsWith('spotify:playlist:'))
-        return uri.substring('spotify:playlist:'.length);
+      if (uri.startsWith('spotify:playlist:')) return uri.substring('spotify:playlist:'.length);
     }
     return null;
   }
@@ -1010,13 +833,8 @@ class DesktopDataSource {
 }
 
 /// 回填唱片目录条目缺失的艺人：只需要身份字段。
-rust.RustArtistDto _artistDto(SpotifyArtist a) => rust.RustArtistDto(
-  id: a.id,
-  name: a.name,
-  uri: a.uri,
-  images: const [],
-  followers: null,
-);
+rust.RustArtistDto _artistDto(SpotifyArtist a) =>
+    rust.RustArtistDto(id: a.id, name: a.name, uri: a.uri, images: const [], followers: null);
 
 class _CacheEntry {
   /// Dart 路径为 `Map<String, dynamic>`，Rust 路径为对应的 DTO。

@@ -25,11 +25,7 @@ class AuthSessionStore {
 
   static const String _keyAuthMethod = 'sp_auth_method';
   static const String _desktopSession = 'desktop';
-  static const List<String> _legacyKeys = [
-    'sp_stored_credential',
-    'sp_client_id',
-    'sp_client_secret',
-  ];
+  static const List<String> _legacyKeys = ['sp_stored_credential', 'sp_client_id', 'sp_client_secret'];
 
   static const String _keyDisplayName = 'sp_display_name';
   static const String _keyAvatarUrl = 'sp_avatar_url';
@@ -48,14 +44,10 @@ class AuthSessionStore {
   final Set<Future<void> Function()> beforeCookieCleanup = {};
   bool _cookieCleanupNeeded = false;
 
-  bool get cookieCleanupPending =>
-      _cookieCleanupNeeded ||
-      (_prefs.getBool('auth_cookie_cleanup_pending') ?? false);
+  bool get cookieCleanupPending => _cookieCleanupNeeded || (_prefs.getBool('auth_cookie_cleanup_pending') ?? false);
 
   void checkSession(int epoch) {
-    if (epoch != _sessionEpoch ||
-        _sessionCleanup != null ||
-        cookieCleanupPending) {
+    if (epoch != _sessionEpoch || _sessionCleanup != null || cookieCleanupPending) {
       throw StateError('Login state was cleared; please log in again');
     }
   }
@@ -139,16 +131,12 @@ class AuthSessionStore {
     return done.future;
   }
 
-  String get receiverDeviceId =>
-      _prefs.getString('connect_receiver_device_id') ?? '';
+  String get receiverDeviceId => _prefs.getString('connect_receiver_device_id') ?? '';
 
   void ensureReceiverDeviceIdSync() {
     if (RegExp(r'^[a-f0-9]{40}$').hasMatch(receiverDeviceId)) return;
     final random = Random.secure();
-    final id = List.generate(
-      20,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
+    final id = List.generate(20, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     _prefs.setString('connect_receiver_device_id', id);
   }
 
@@ -156,19 +144,14 @@ class AuthSessionStore {
     final current = receiverDeviceId;
     if (RegExp(r'^[a-f0-9]{40}$').hasMatch(current)) return current;
     final random = Random.secure();
-    final id = List.generate(
-      20,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
+    final id = List.generate(20, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     await _prefs.setString('connect_receiver_device_id', id);
     return id;
   }
 
   Future<void> dropLegacySession() async {
     final method = _prefs.getString(_keyAuthMethod);
-    final legacy =
-        (method != null && method != _desktopSession) ||
-        _legacyKeys.any(_prefs.containsKey);
+    final legacy = (method != null && method != _desktopSession) || _legacyKeys.any(_prefs.containsKey);
     if (!legacy) return;
     if (method != _desktopSession) await clearLogin();
     for (final key in _legacyKeys) {
@@ -177,49 +160,36 @@ class AuthSessionStore {
   }
 
   String get accessToken => _prefs.getString(_keyAccessToken) ?? '';
-  Future<bool> setAccessToken(String value) =>
-      _prefs.setString(_keyAccessToken, value);
+  Future<bool> setAccessToken(String value) => _prefs.setString(_keyAccessToken, value);
 
   String get refreshToken => _prefs.getString(_keyRefreshToken) ?? '';
-  Future<bool> setRefreshToken(String value) =>
-      _prefs.setString(_keyRefreshToken, value);
+  Future<bool> setRefreshToken(String value) => _prefs.setString(_keyRefreshToken, value);
 
-  String get apiBaseUrl =>
-      _prefs.getString(_keyApiBaseUrl) ?? 'https://api.spotify.com/v1';
-  Future<bool> setApiBaseUrl(String value) =>
-      _prefs.setString(_keyApiBaseUrl, value);
+  String get apiBaseUrl => _prefs.getString(_keyApiBaseUrl) ?? 'https://api.spotify.com/v1';
+  Future<bool> setApiBaseUrl(String value) => _prefs.setString(_keyApiBaseUrl, value);
 
   String get spClientToken => _prefs.getString(_keySpClientToken) ?? '';
-  Future<bool> setSpClientToken(String value) =>
-      _prefs.setString(_keySpClientToken, value);
+  Future<bool> setSpClientToken(String value) => _prefs.setString(_keySpClientToken, value);
 
   String get deviceId => _prefs.getString(_keyDeviceId) ?? '';
-  Future<bool> setDeviceId(String value) =>
-      _prefs.setString(_keyDeviceId, value);
+  Future<bool> setDeviceId(String value) => _prefs.setString(_keyDeviceId, value);
 
   String get username => _prefs.getString(_keyUsername) ?? '';
-  Future<bool> setUsername(String value) =>
-      _prefs.setString(_keyUsername, value);
+  Future<bool> setUsername(String value) => _prefs.setString(_keyUsername, value);
 
   int get accessTokenExpiry => _prefs.getInt(_keyAccessTokenExpiry) ?? 0;
-  Future<bool> setAccessTokenExpiry(int epochMs) =>
-      _prefs.setInt(_keyAccessTokenExpiry, epochMs);
+  Future<bool> setAccessTokenExpiry(int epochMs) => _prefs.setInt(_keyAccessTokenExpiry, epochMs);
 
   String get clientToken => _prefs.getString(_keyClientToken) ?? '';
-  Future<bool> setClientToken(String value) =>
-      _prefs.setString(_keyClientToken, value);
+  Future<bool> setClientToken(String value) => _prefs.setString(_keyClientToken, value);
 
   int get clientTokenExpiry => _prefs.getInt(_keyClientTokenExpiry) ?? 0;
-  Future<bool> setClientTokenExpiry(int epochMs) =>
-      _prefs.setInt(_keyClientTokenExpiry, epochMs);
+  Future<bool> setClientTokenExpiry(int epochMs) => _prefs.setInt(_keyClientTokenExpiry, epochMs);
 
-  String get clientTokenProfile =>
-      _prefs.getString(_keyClientTokenProfile) ?? '';
-  Future<bool> setClientTokenProfile(String value) =>
-      _prefs.setString(_keyClientTokenProfile, value);
+  String get clientTokenProfile => _prefs.getString(_keyClientTokenProfile) ?? '';
+  Future<bool> setClientTokenProfile(String value) => _prefs.setString(_keyClientTokenProfile, value);
 
-  Future<bool> markDesktopSession() =>
-      _prefs.setString(_keyAuthMethod, _desktopSession);
+  Future<bool> markDesktopSession() => _prefs.setString(_keyAuthMethod, _desktopSession);
 
   String get spDc => _prefs.getString(_keySpDc) ?? '';
   Future<bool> setSpDc(String value) => _prefs.setString(_keySpDc, value);
@@ -241,38 +211,37 @@ class AuthSessionStore {
   }
 
   String get displayName => _prefs.getString(_keyDisplayName) ?? '';
-  Future<bool> setDisplayName(String value) =>
-      _prefs.setString(_keyDisplayName, value);
+  Future<bool> setDisplayName(String value) => _prefs.setString(_keyDisplayName, value);
 
   String get avatarUrl => _prefs.getString(_keyAvatarUrl) ?? '';
-  Future<bool> setAvatarUrl(String value) =>
-      _prefs.setString(_keyAvatarUrl, value);
+  Future<bool> setAvatarUrl(String value) => _prefs.setString(_keyAvatarUrl, value);
 
   String get email => _prefs.getString(_keyEmail) ?? '';
   Future<bool> setEmail(String value) => _prefs.setString(_keyEmail, value);
 
   bool get isLoggedIn =>
-      _prefs.getString(_keyAuthMethod) == _desktopSession &&
-      (refreshToken.isNotEmpty || spDc.isNotEmpty);
+      _prefs.getString(_keyAuthMethod) == _desktopSession && (refreshToken.isNotEmpty || spDc.isNotEmpty);
 
   Future<void> clearLogin() async {
-    final results = await Future.wait([
-      _keyAuthMethod,
-      _keyDisplayName,
-      _keyAvatarUrl,
-      _keyEmail,
-      _keyRefreshToken,
-      _keyUsername,
-      _keyAccessToken,
-      _keyAccessTokenExpiry,
-      _keyClientToken,
-      _keyClientTokenExpiry,
-      _keyClientTokenProfile,
-      _keySpClientToken,
-      _keySpDc,
-      _keyWebAccessToken,
-      _keyWebAccessTokenExpiry,
-    ].map(_prefs.remove));
+    final results = await Future.wait(
+      [
+        _keyAuthMethod,
+        _keyDisplayName,
+        _keyAvatarUrl,
+        _keyEmail,
+        _keyRefreshToken,
+        _keyUsername,
+        _keyAccessToken,
+        _keyAccessTokenExpiry,
+        _keyClientToken,
+        _keyClientTokenExpiry,
+        _keyClientTokenProfile,
+        _keySpClientToken,
+        _keySpDc,
+        _keyWebAccessToken,
+        _keyWebAccessTokenExpiry,
+      ].map(_prefs.remove),
+    );
     if (results.any((ok) => !ok)) throw StateError('Could not clear the login credentials');
   }
 }

@@ -16,6 +16,7 @@ import 'text_metrics.dart';
 class PlaybackScrubber extends StatefulWidget {
   /// true：桌面样式（时间在两侧，单行）；false：移动端样式（时间在下方）。
   final bool compact;
+
   /// Android shared-element morph: 0 = original detail, 1 = lyrics card.
   /// Null preserves the existing desktop/mobile layout and behavior.
   final double? compactProgress;
@@ -33,10 +34,7 @@ class PlaybackScrubber extends StatefulWidget {
   });
 
   static double expandedLabelHeight(BuildContext context) =>
-      TextMetrics.lineHeight(
-        context,
-        DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 11)),
-      );
+      TextMetrics.lineHeight(context, DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 11)));
 
   @override
   State<PlaybackScrubber> createState() => _PlaybackScrubberState();
@@ -52,11 +50,7 @@ class _PlaybackScrubberState extends State<PlaybackScrubber> {
     final durationMs = context.select<PlaybackProvider, int>((p) => p.duration.inMilliseconds);
     final colorScheme = Theme.of(context).colorScheme;
     final labelColor = widget.labelColor ?? colorScheme.onSurfaceVariant;
-    final labelStyle = TextStyle(
-      color: labelColor,
-      fontSize: 11,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final labelStyle = TextStyle(color: labelColor, fontSize: 11, fontFeatures: const [FontFeature.tabularFigures()]);
 
     final compactness = widget.compactProgress ?? (widget.compact ? 1.0 : 0.0);
     final sliderTheme = SliderTheme.of(context).copyWith(
@@ -112,10 +106,7 @@ class _PlaybackScrubberState extends State<PlaybackScrubber> {
                 const SizedBox(width: 8),
                 Expanded(child: slider),
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 40,
-                  child: Text(Formatters.formatDurationMs(durationMs), style: labelStyle),
-                ),
+                SizedBox(width: 40, child: Text(Formatters.formatDurationMs(durationMs), style: labelStyle)),
               ],
             );
           }
@@ -207,11 +198,17 @@ class _MorphingScrubber extends StatelessWidget {
                   children: [
                     ExcludeSemantics(
                       excluding: progress >= 0.5,
-                      child: Opacity(opacity: 1 - progress, child: Text(remaining, style: labelStyle, maxLines: 1)),
+                      child: Opacity(
+                        opacity: 1 - progress,
+                        child: Text(remaining, style: labelStyle, maxLines: 1),
+                      ),
                     ),
                     ExcludeSemantics(
                       excluding: progress < 0.5,
-                      child: Opacity(opacity: progress, child: Text(total, style: labelStyle, maxLines: 1)),
+                      child: Opacity(
+                        opacity: progress,
+                        child: Text(total, style: labelStyle, maxLines: 1),
+                      ),
                     ),
                   ],
                 ),

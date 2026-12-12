@@ -17,13 +17,9 @@ class LoginHero extends StatefulWidget {
   State<LoginHero> createState() => _LoginHeroState();
 }
 
-class _LoginHeroState extends State<LoginHero>
-    with SingleTickerProviderStateMixin {
+class _LoginHeroState extends State<LoginHero> with SingleTickerProviderStateMixin {
   /// 一整圈 40 秒：慢到几乎察觉不到，只让画面「活着」。
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 40),
-  );
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 40));
 
   @override
   void didChangeDependencies() {
@@ -50,12 +46,7 @@ class _LoginHeroState extends State<LoginHero>
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       );
     }
-    return M3EShapeContainer(
-      kind: kind,
-      width: size,
-      height: size,
-      color: color,
-    );
+    return M3EShapeContainer(kind: kind, width: size, height: size, color: color);
   }
 
   @override
@@ -69,21 +60,11 @@ class _LoginHeroState extends State<LoginHero>
         children: [
           RotationTransition(
             turns: ReverseAnimation(_spin),
-            child: _shape(
-              context,
-              M3EShapeKind.softBurst,
-              s,
-              colorScheme.primary.withAlpha(22),
-            ),
+            child: _shape(context, M3EShapeKind.softBurst, s, colorScheme.primary.withAlpha(22)),
           ),
           RotationTransition(
             turns: _spin,
-            child: _shape(
-              context,
-              M3EShapeKind.cookie12Sided,
-              s * 0.78,
-              colorScheme.primaryContainer,
-            ),
+            child: _shape(context, M3EShapeKind.cookie12Sided, s * 0.78, colorScheme.primaryContainer),
           ),
           FlutifyMark(size: s * 0.42),
         ],

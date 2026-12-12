@@ -18,10 +18,8 @@ abstract final class PlatformShortcuts {
   static bool get useMeta => DesktopWindow.macNativeWindow;
 
   /// 「主修饰键 + [key]」的按平台快捷键：macOS 为 ⌘+key，其余为 Ctrl+key。
-  static SingleActivator primary(
-    LogicalKeyboardKey key, {
-    bool shift = false,
-  }) => SingleActivator(key, control: !useMeta, meta: useMeta, shift: shift);
+  static SingleActivator primary(LogicalKeyboardKey key, {bool shift = false}) =>
+      SingleActivator(key, control: !useMeta, meta: useMeta, shift: shift);
 
   /// 修饰键名按平台替换为键帽标签：Ctrl → ⌘ / Ctrl，Alt → ⌥ / Alt，Shift → ⇧ / Shift。
   static String cap(String key) => switch (key) {
@@ -62,14 +60,10 @@ abstract final class PlatformShortcuts {
 abstract final class AppShortcuts {
   /// 当前设置；测试等没有 [PreferencesProvider] 的环境用默认键位。
   static ShortcutSettings of(BuildContext context) =>
-      context.read<PreferencesProvider?>()?.prefs.shortcuts ??
-      const ShortcutSettings();
+      context.read<PreferencesProvider?>()?.prefs.shortcuts ?? const ShortcutSettings();
 
-  static KeyCombo _primary(LogicalKeyboardKey key) => KeyCombo(
-    key.keyId,
-    control: !PlatformShortcuts.useMeta,
-    meta: PlatformShortcuts.useMeta,
-  );
+  static KeyCombo _primary(LogicalKeyboardKey key) =>
+      KeyCombo(key.keyId, control: !PlatformShortcuts.useMeta, meta: PlatformShortcuts.useMeta);
 
   static KeyCombo defaultOf(AppShortcut action) => switch (action) {
     AppShortcut.playPause => KeyCombo(LogicalKeyboardKey.space.keyId),
@@ -81,23 +75,16 @@ abstract final class AppShortcuts {
     AppShortcut.repeat => _primary(LogicalKeyboardKey.keyR),
     AppShortcut.search => _primary(LogicalKeyboardKey.keyK),
     AppShortcut.back => KeyCombo(LogicalKeyboardKey.arrowLeft.keyId, alt: true),
-    AppShortcut.forward => KeyCombo(
-      LogicalKeyboardKey.arrowRight.keyId,
-      alt: true,
-    ),
+    AppShortcut.forward => KeyCombo(LogicalKeyboardKey.arrowRight.keyId, alt: true),
     AppShortcut.immersive => KeyCombo(LogicalKeyboardKey.f11.keyId),
   };
 
   /// 生效的键位；用户清除了这个快捷键时为 null。
   static KeyCombo? comboOf(ShortcutSettings settings, AppShortcut action) =>
-      settings.local.containsKey(action)
-      ? settings.local[action]
-      : defaultOf(action);
+      settings.local.containsKey(action) ? settings.local[action] : defaultOf(action);
 
-  static SingleActivator? activator(
-    ShortcutSettings settings,
-    AppShortcut action,
-  ) => comboOf(settings, action)?.activator;
+  static SingleActivator? activator(ShortcutSettings settings, AppShortcut action) =>
+      comboOf(settings, action)?.activator;
 
   /// 键帽文字，修饰键按平台替换（见 [PlatformShortcuts.cap]）。
   static List<String> capsOf(KeyCombo combo) => [
@@ -124,9 +111,7 @@ abstract final class AppShortcuts {
   }) {
     for (final action in AppShortcut.values) {
       if (action == except) continue;
-      final other = global
-          ? settings.effectiveGlobal[action]
-          : comboOf(settings, action);
+      final other = global ? settings.effectiveGlobal[action] : comboOf(settings, action);
       if (other == combo) return action;
     }
     return null;

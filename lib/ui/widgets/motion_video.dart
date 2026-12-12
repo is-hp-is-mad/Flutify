@@ -118,22 +118,14 @@ class _TextureMotionVideo extends StatefulWidget {
   final Widget placeholder;
   final bool playing;
 
-  const _TextureMotionVideo({
-    required this.bytes,
-    required this.url,
-    required this.placeholder,
-    required this.playing,
-  });
+  const _TextureMotionVideo({required this.bytes, required this.url, required this.placeholder, required this.playing});
 
   @override
   State<_TextureMotionVideo> createState() => _TextureMotionVideoState();
 }
 
-class _TextureMotionVideoState extends State<_TextureMotionVideo>
-    with WidgetsBindingObserver {
-  static const MethodChannel _channel = MethodChannel(
-    'com.flutify/motion_video',
-  );
+class _TextureMotionVideoState extends State<_TextureMotionVideo> with WidgetsBindingObserver {
+  static const MethodChannel _channel = MethodChannel('com.flutify/motion_video');
   static final Map<int, _TextureMotionVideoState> _live = {};
   static bool _handlerSet = false;
 
@@ -197,8 +189,7 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
   @override
   void didUpdateWidget(covariant _TextureMotionVideo oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.bytes, widget.bytes) ||
-        oldWidget.url != widget.url) {
+    if (!identical(oldWidget.bytes, widget.bytes) || oldWidget.url != widget.url) {
       _release();
       _size = null;
       _ready = _failed = false;
@@ -267,9 +258,7 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
     }
     if (id == null || _sentPlaying == playing) return;
     _sentPlaying = playing;
-    _channel
-        .invokeMethod<void>('setPlaying', {'id': id, 'playing': playing})
-        .catchError((Object _) {});
+    _channel.invokeMethod<void>('setPlaying', {'id': id, 'playing': playing}).catchError((Object _) {});
   }
 
   void _release() {
@@ -285,9 +274,7 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
   }
 
   static void _disposeNative(int id) {
-    _channel
-        .invokeMethod<void>('dispose', {'id': id})
-        .catchError((Object _) {});
+    _channel.invokeMethod<void>('dispose', {'id': id}).catchError((Object _) {});
   }
 
   void _fail() {

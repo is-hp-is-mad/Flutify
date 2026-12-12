@@ -35,20 +35,14 @@ Stream<WebSocketEvent> websocketConnect({
   required String proxy,
   required String url,
   required List<HttpHeaderEntry> headers,
-}) => RustLib.instance.api.crateApiNetworkWebsocketConnect(
-  id: id,
-  proxy: proxy,
-  url: url,
-  headers: headers,
-);
+}) => RustLib.instance.api.crateApiNetworkWebsocketConnect(id: id, proxy: proxy, url: url, headers: headers);
 
 /// 发送文本帧；连接已关闭时返回错误。
 void websocketSend({required PlatformInt64 id, required String text}) =>
     RustLib.instance.api.crateApiNetworkWebsocketSend(id: id, text: text);
 
 /// 主动关闭连接。
-void websocketClose({required PlatformInt64 id}) =>
-    RustLib.instance.api.crateApiNetworkWebsocketClose(id: id);
+void websocketClose({required PlatformInt64 id}) => RustLib.instance.api.crateApiNetworkWebsocketClose(id: id);
 
 /// 下载事件：`kind` 0 元信息 / 1 数据块 / 2 进度 / 3 完成 / 4 失败（`message` 以 `connect:` 开头表示一个字节都没收到）。
 class AudioDownloadEvent {
@@ -70,12 +64,7 @@ class AudioDownloadEvent {
 
   @override
   int get hashCode =>
-      kind.hashCode ^
-      status.hashCode ^
-      total.hashCode ^
-      bytes.hashCode ^
-      data.hashCode ^
-      message.hashCode;
+      kind.hashCode ^ status.hashCode ^ total.hashCode ^ bytes.hashCode ^ data.hashCode ^ message.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -96,11 +85,7 @@ class WebSocketEvent {
   final String text;
   final int code;
 
-  const WebSocketEvent({
-    required this.kind,
-    required this.text,
-    required this.code,
-  });
+  const WebSocketEvent({required this.kind, required this.text, required this.code});
 
   @override
   int get hashCode => kind.hashCode ^ text.hashCode ^ code.hashCode;

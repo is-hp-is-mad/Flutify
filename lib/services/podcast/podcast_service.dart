@@ -51,19 +51,12 @@ class PodcastService {
     final proxy = await _rustProxy(url);
     if (proxy != null) {
       return _rustCall(
-        () => rust.rustFetchPodcastShow(
-          showId: showId,
-          proxy: proxy,
-          acceptLanguage: _acceptLanguage,
-        ),
+        () => rust.rustFetchPodcastShow(showId: showId, proxy: proxy, acceptLanguage: _acceptLanguage),
         _showFromDto,
       );
     }
     final html = await _fetchHtml(url);
-    return _rustCall(
-      () async => rust.rustParsePodcastShowHtml(showId: showId, html: html),
-      _showFromDto,
-    );
+    return _rustCall(() async => rust.rustParsePodcastShowHtml(showId: showId, html: html), _showFromDto);
   }
 
   /// 取单集详情（open.spotify.com/episode/{id} 的 initialState）。
@@ -75,20 +68,12 @@ class PodcastService {
     final proxy = await _rustProxy(url);
     if (proxy != null) {
       return _rustCall(
-        () => rust.rustFetchPodcastEpisode(
-          episodeId: episodeId,
-          proxy: proxy,
-          acceptLanguage: _acceptLanguage,
-        ),
+        () => rust.rustFetchPodcastEpisode(episodeId: episodeId, proxy: proxy, acceptLanguage: _acceptLanguage),
         _episodeFromDto,
       );
     }
     final html = await _fetchHtml(url);
-    return _rustCall(
-      () async =>
-          rust.rustParsePodcastEpisodeHtml(episodeId: episodeId, html: html),
-      _episodeFromDto,
-    );
+    return _rustCall(() async => rust.rustParsePodcastEpisodeHtml(episodeId: episodeId, html: html), _episodeFromDto);
   }
 
   /// Rust 直接拉取页面时使用的代理；返回 null 表示由 Dart 拉取（测试 / 需走网关）。
@@ -99,10 +84,7 @@ class PodcastService {
 
   /// 调用 Rust 拉取 / 解析，把错误串转成 [PodcastServiceException]：
   /// `http:{status}:{message}` 带状态码，其余错误串即可直接展示的中文说明。
-  static Future<R> _rustCall<D, R>(
-    Future<D> Function() call,
-    R Function(D dto) convert,
-  ) async {
+  static Future<R> _rustCall<D, R>(Future<D> Function() call, R Function(D dto) convert) async {
     if (!RustCore.ready) {
       throw const PodcastServiceException('页面数据无法解析：Rust 核心未加载');
     }
@@ -123,13 +105,7 @@ class PodcastService {
     final http.Response res;
     final c = _client ?? http.Client();
     try {
-      res = await c.get(
-        Uri.parse(url),
-        headers: {
-          'User-Agent': _userAgent,
-          'Accept-Language': _acceptLanguage,
-        },
-      );
+      res = await c.get(Uri.parse(url), headers: {'User-Agent': _userAgent, 'Accept-Language': _acceptLanguage});
     } catch (e) {
       if (_client == null) c.close();
       throw PodcastServiceException('网络请求失败，请检查网络：$e');
@@ -157,8 +133,7 @@ class PodcastServiceException implements Exception {
   const PodcastServiceException(this.message, [this.statusCode]);
 
   @override
-  String toString() =>
-      statusCode == null ? message : '$message（HTTP $statusCode）';
+  String toString() => statusCode == null ? message : '$message（HTTP $statusCode）';
 }
 
 PodcastShow _showFromDto(rust.RustPodcastShowDto dto) => PodcastShow(

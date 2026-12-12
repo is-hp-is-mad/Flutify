@@ -130,11 +130,7 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
   bool get hasSource => _hasSource;
 
   @override
-  Future<void> playEme(
-    EmeTrackContent content, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) {
+  Future<void> playEme(EmeTrackContent content, {Duration? initialPosition, bool autoplay = true}) {
     final generation = ++_loadGeneration;
     _intentRevision++;
     _wantsPlay = autoplay;
@@ -184,17 +180,11 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
 
   // just_audio 路径在 EME 引擎上不可用（路由层保证不调用）
   @override
-  Future<void> playFile(
-    String path, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => throw UnimplementedError('EME 引擎不支持本地文件');
+  Future<void> playFile(String path, {Duration? initialPosition, bool autoplay = true}) =>
+      throw UnimplementedError('EME 引擎不支持本地文件');
   @override
-  Future<void> playStream(
-    ProgressiveAudio audio, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => throw UnimplementedError('EME 引擎不支持流式下载');
+  Future<void> playStream(ProgressiveAudio audio, {Duration? initialPosition, bool autoplay = true}) =>
+      throw UnimplementedError('EME 引擎不支持流式下载');
 
   @override
   Future<void> play() async {

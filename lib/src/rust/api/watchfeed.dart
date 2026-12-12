@@ -12,25 +12,16 @@ Future<RustWatchFeedPageDto> rustParseWatchFeed({required List<int> bytes}) =>
     RustLib.instance.api.crateApiWatchfeedRustParseWatchFeed(bytes: bytes);
 
 /// `browsita/v1/browse` Protobuf 响应 → 第一个 WatchFeed 区块；没有则 None。
-Future<RustWatchFeedShelfDto?> rustParseWatchFeedBrowseShelf({
-  required List<int> bytes,
-}) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedBrowseShelf(
-  bytes: bytes,
-);
+Future<RustWatchFeedShelfDto?> rustParseWatchFeedBrowseShelf({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedBrowseShelf(bytes: bytes);
 
 /// `watch-feed-entrypoints/v1/discovery-from-seed` Protobuf 响应 → 卡片行；没有内容为 None。
-Future<RustWatchFeedShelfDto?> rustParseWatchFeedSeedShelf({
-  required List<int> bytes,
-}) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedSeedShelf(
-  bytes: bytes,
-);
+Future<RustWatchFeedShelfDto?> rustParseWatchFeedSeedShelf({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedSeedShelf(bytes: bytes);
 
 /// Pathfinder `watchFeedEntity` 响应的 `data` 对象（JSON 文本）→ 一页。
-Future<RustWatchFeedEntityPageDto> rustParseWatchFeedEntity({
-  required String dataJson,
-}) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedEntity(
-  dataJson: dataJson,
-);
+Future<RustWatchFeedEntityPageDto> rustParseWatchFeedEntity({required String dataJson}) =>
+    RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedEntity(dataJson: dataJson);
 
 /// Pathfinder `watchFeedView` 响应的 `data` 对象（JSON 文本）→ 一页；
 /// [previous_items] 为之前各页已出现的条目 uri（写进下一页令牌）。
@@ -48,15 +39,10 @@ class RustWatchFeedEntityPageDto {
   final PlatformInt64 totalCount;
   final PlatformInt64? nextOffset;
 
-  const RustWatchFeedEntityPageDto({
-    required this.items,
-    required this.totalCount,
-    this.nextOffset,
-  });
+  const RustWatchFeedEntityPageDto({required this.items, required this.totalCount, this.nextOffset});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ totalCount.hashCode ^ nextOffset.hashCode;
+  int get hashCode => items.hashCode ^ totalCount.hashCode ^ nextOffset.hashCode;
 
   @override
   bool operator ==(Object other) =>

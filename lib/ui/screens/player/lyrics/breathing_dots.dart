@@ -55,8 +55,7 @@ class BreathingDots extends StatefulWidget {
   State<BreathingDots> createState() => _BreathingDotsState();
 }
 
-class _BreathingDotsState extends State<BreathingDots>
-    with SingleTickerProviderStateMixin {
+class _BreathingDotsState extends State<BreathingDots> with SingleTickerProviderStateMixin {
   /// 一次呼吸（放大 + 缩小）的周期。
   static const double _breathPeriod = 2.8;
 
@@ -100,8 +99,7 @@ class _BreathingDotsState extends State<BreathingDots>
         oldWidget.startMs != widget.startMs ||
         oldWidget.endMs != widget.endMs ||
         oldWidget.isPlaying != widget.isPlaying) {
-      final pausing =
-          widget.appleMusicStyle && oldWidget.isPlaying && !widget.isPlaying;
+      final pausing = widget.appleMusicStyle && oldWidget.isPlaying && !widget.isPlaying;
       _anchorMs = pausing ? _nowMs : _positionMs;
       _sincePosition = Duration.zero;
     }
@@ -152,20 +150,14 @@ class _BreathingDotsState extends State<BreathingDots>
     final start = widget.startMs;
     final end = math.max(widget.endMs, start + 1);
     final now = _nowMs.clamp(start, end);
-    final finale = math
-        .min(_finaleMs, ((end - start) * 0.3).round())
-        .clamp(1, _finaleMs);
+    final finale = math.min(_finaleMs, ((end - start) * 0.3).round()).clamp(1, _finaleMs);
     final fillEnd = end - finale;
 
     // 依次点亮：总进度三等分，每个点在自己那一段里从半透明变成纯白
-    final fill = fillEnd <= start
-        ? 1.0
-        : ((now - start) / (fillEnd - start)).clamp(0.0, 1.0);
+    final fill = fillEnd <= start ? 1.0 : ((now - start) / (fillEnd - start)).clamp(0.0, 1.0);
 
     // 呼吸：0.82 ↔ 1.0 之间缓慢起伏（余弦，起点即最小值，首帧不跳）
-    final breathe = reduceMotion
-        ? 1.0
-        : 0.91 - 0.09 * math.cos(2 * math.pi * _breath / _breathPeriod);
+    final breathe = reduceMotion ? 1.0 : 0.91 - 0.09 * math.cos(2 * math.pi * _breath / _breathPeriod);
 
     var scale = breathe;
     var fade = 1.0;
@@ -173,15 +165,9 @@ class _BreathingDotsState extends State<BreathingDots>
       // 收尾：前 40% 放大到 1.3，后 60% 缩小到 0 并淡出
       final k = (now - fillEnd) / finale;
       if (k < 0.4) {
-        scale = lerpDouble(
-          breathe,
-          1.3,
-          Curves.easeOutCubic.transform(k / 0.4),
-        )!;
+        scale = lerpDouble(breathe, 1.3, Curves.easeOutCubic.transform(k / 0.4))!;
       } else {
-        final out = Curves.easeInCubic.transform(
-          ((k - 0.4) / 0.6).clamp(0.0, 1.0),
-        );
+        final out = Curves.easeInCubic.transform(((k - 0.4) / 0.6).clamp(0.0, 1.0));
         scale = 1.3 * (1 - out);
         fade = 1 - out;
       }
@@ -208,11 +194,9 @@ class _BreathingDotsState extends State<BreathingDots>
                 height: d,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFFFFFFFF).withValues(
-                    alpha:
-                        lerpDouble(0.32, 1.0, (fill * 3 - i).clamp(0.0, 1.0))! *
-                        fade,
-                  ),
+                  color: const Color(
+                    0xFFFFFFFF,
+                  ).withValues(alpha: lerpDouble(0.32, 1.0, (fill * 3 - i).clamp(0.0, 1.0))! * fade),
                 ),
               ),
             ],
@@ -251,9 +235,7 @@ class _BreathingDotsState extends State<BreathingDots>
                   height: 10,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(
-                      0xFFFFFFFF,
-                    ).withValues(alpha: frame.opacity[i] * frame.fade),
+                    color: const Color(0xFFFFFFFF).withValues(alpha: frame.opacity[i] * frame.fade),
                   ),
                 ),
               ],

@@ -25,10 +25,7 @@ abstract interface class WatchFeedDecoder {
   Future<WatchFeedEntityPage> entityFeed(Map<String, dynamic> data);
 
   /// Pathfinder `watchFeedView` 响应的 `data`；[previousItems] 写进下一页令牌。
-  Future<WatchFeedPage> discoveryFeedView(
-    Map<String, dynamic> data, {
-    List<String> previousItems = const [],
-  });
+  Future<WatchFeedPage> discoveryFeedView(Map<String, dynamic> data, {List<String> previousItems = const []});
 }
 
 /// 生产实现：交给 Rust 解析。
@@ -44,9 +41,7 @@ class RustWatchFeedDecoder implements WatchFeedDecoder {
   @override
   Future<WatchFeedPage> feed(Uint8List bytes) async {
     _ensureReady();
-    return RustBackendBridge.watchFeedPageFromDto(
-      await rust.rustParseWatchFeed(bytes: bytes),
-    );
+    return RustBackendBridge.watchFeedPageFromDto(await rust.rustParseWatchFeed(bytes: bytes));
   }
 
   @override
@@ -72,16 +67,10 @@ class RustWatchFeedDecoder implements WatchFeedDecoder {
   }
 
   @override
-  Future<WatchFeedPage> discoveryFeedView(
-    Map<String, dynamic> data, {
-    List<String> previousItems = const [],
-  }) async {
+  Future<WatchFeedPage> discoveryFeedView(Map<String, dynamic> data, {List<String> previousItems = const []}) async {
     _ensureReady();
     return RustBackendBridge.watchFeedPageFromDto(
-      await rust.rustParseWatchFeedDiscoveryView(
-        dataJson: jsonEncode(data),
-        previousItems: previousItems,
-      ),
+      await rust.rustParseWatchFeedDiscoveryView(dataJson: jsonEncode(data), previousItems: previousItems),
     );
   }
 }

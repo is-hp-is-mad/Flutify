@@ -31,10 +31,7 @@ class SettingsSection extends StatelessWidget {
                 title,
                 // miuix_preference_category：13sp 的浅色小字
                 style: context.tokens.hyperMaterial
-                    ? theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 13,
-                      )
+                    ? theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant, fontSize: 13)
                     : theme.textTheme.labelLarge?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -51,7 +48,12 @@ class SettingsSection extends StatelessWidget {
                 for (var i = 0; i < children.length; i++) ...[
                   // miuix 的分组里没有分隔线
                   if (i > 0 && !context.tokens.hyperMaterial)
-                    Divider(height: 1, thickness: 0.5, indent: 16, color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                    Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      indent: 16,
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                    ),
                   children[i],
                 ],
               ],
@@ -60,10 +62,7 @@ class SettingsSection extends StatelessWidget {
           if (footer != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                footer!,
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
+              child: Text(footer!, style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
             ),
         ],
       ),
@@ -84,14 +83,7 @@ class SettingsTile extends StatelessWidget {
   final Widget? below;
   final VoidCallback? onTap;
 
-  const SettingsTile({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.below,
-    this.onTap,
-  });
+  const SettingsTile({super.key, required this.title, this.subtitle, this.trailing, this.below, this.onTap});
 
   static const double wideBreakpoint = 460;
   static const double _wideControlMaxWidth = 300;
@@ -105,20 +97,17 @@ class SettingsTile extends StatelessWidget {
         Text(title, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
         if (subtitle != null) ...[
           const SizedBox(height: 2),
-          Text(
-            subtitle!,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
+          Text(subtitle!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ],
       ],
     );
 
     Widget row(Widget? side) => Row(
-          children: [
-            Expanded(child: heading),
-            if (side != null) ...[const SizedBox(width: 12), side],
-          ],
-        );
+      children: [
+        Expanded(child: heading),
+        if (side != null) ...[const SizedBox(width: 12), side],
+      ],
+    );
 
     // 柔光玻璃的下拉：与澎湃 OS 设置一样，不论宽窄都放在标题右侧（灰色当前值 ⇕），
     // 点整行都会弹出菜单
@@ -144,9 +133,7 @@ class SettingsTile extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) => row(
                 ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.45,
-                  ),
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
                   child: SettingsMenuRowScope(link: link, child: menu),
                 ),
               ),
@@ -207,7 +194,10 @@ class SettingsSwitchTile extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         onTap: () => onChanged(!value),
-        trailing: Semantics(toggled: value, child: AppSwitch(value: value, onChanged: onChanged)),
+        trailing: Semantics(
+          toggled: value,
+          child: AppSwitch(value: value, onChanged: onChanged),
+        ),
       ),
     );
   }

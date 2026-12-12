@@ -20,19 +20,11 @@ class EmbedWebView extends StatefulWidget {
   final EmbedSize size;
   final bool dark;
 
-  const EmbedWebView({
-    super.key,
-    required this.target,
-    required this.size,
-    required this.dark,
-  });
+  const EmbedWebView({super.key, required this.target, required this.size, required this.dark});
 
   static bool enabled =
       !kIsWeb &&
-      (Platform.isWindows ||
-          Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS) &&
+      (Platform.isWindows || Platform.isAndroid || Platform.isIOS || Platform.isMacOS) &&
       !Platform.environment.containsKey('FLUTTER_TEST');
 
   /// 嵌入页 WebView 的设置。安卓上默认走混合合成：WebView 在界面里时整个 Flutter 画面都改由主线程合成，
@@ -70,9 +62,7 @@ class _EmbedWebViewState extends State<EmbedWebView> {
   Future<void> _prepare() async {
     final attempt = ++_attempt;
     try {
-      if (!EmbedWebView.enabled ||
-          (Platform.isWindows &&
-              await WebViewEnvironment.getAvailableVersion() == null)) {
+      if (!EmbedWebView.enabled || (Platform.isWindows && await WebViewEnvironment.getAvailableVersion() == null)) {
         if (mounted) setState(() => _unavailable = true);
         return;
       }
@@ -110,19 +100,11 @@ class _EmbedWebViewState extends State<EmbedWebView> {
   }
 
   bool _isEmbedPage(WebUri? uri) =>
-      uri == null ||
-      uri.scheme == 'about' ||
-      (uri.host == 'open.spotify.com' && uri.path.startsWith('/embed/'));
+      uri == null || uri.scheme == 'about' || (uri.host == 'open.spotify.com' && uri.path.startsWith('/embed/'));
 
   void _openExternally(WebUri? uri) {
-    if (uri == null || !['https', 'http', 'spotify'].contains(uri.scheme))
-      return;
-    unawaited(
-      launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      ).catchError((_) => false),
-    );
+    if (uri == null || !['https', 'http', 'spotify'].contains(uri.scheme)) return;
+    unawaited(launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false));
   }
 
   @override
@@ -144,16 +126,11 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                       children: [
                         Flexible(
                           child: Text(
-                            _unavailable
-                                ? l10n.shareEmbedUnavailable
-                                : l10n.shareEmbedFailed,
+                            _unavailable ? l10n.shareEmbedUnavailable : l10n.shareEmbedFailed,
                             textAlign: TextAlign.center,
                           ),
                         ),
-                        AppButton.text(
-                          onPressed: _retry,
-                          child: Text(l10n.commonRetry),
-                        ),
+                        AppButton.text(onPressed: _retry, child: Text(l10n.commonRetry)),
                       ],
                     ),
                   ),
@@ -179,13 +156,10 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                           if (request.isForMainFrame ?? true) _fail(attempt);
                         },
                         onReceivedHttpError: (_, request, response) {
-                          if ((request.isForMainFrame ?? true) &&
-                              (response.statusCode ?? 0) >= 400)
-                            _fail(attempt);
+                          if ((request.isForMainFrame ?? true) && (response.statusCode ?? 0) >= 400) _fail(attempt);
                         },
                         shouldOverrideUrlLoading: (_, action) async {
-                          if (action.isForMainFrame == false ||
-                              _isEmbedPage(action.request.url)) {
+                          if (action.isForMainFrame == false || _isEmbedPage(action.request.url)) {
                             return NavigationActionPolicy.ALLOW;
                           }
                           _openExternally(action.request.url);
@@ -198,11 +172,7 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                       ),
                     ),
                   // 保持 WebView 绘制，加载条仅覆盖顶部。
-                  if (!_loaded)
-                    const Align(
-                      alignment: Alignment.topCenter,
-                      child: FlutifyLinearProgress(),
-                    ),
+                  if (!_loaded) const Align(alignment: Alignment.topCenter, child: FlutifyLinearProgress()),
                 ],
               ),
       ),

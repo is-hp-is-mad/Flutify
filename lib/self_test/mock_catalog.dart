@@ -33,11 +33,7 @@ class MockCatalog {
     images: [_img('avatar_main')],
   );
 
-  SpotifyImage _img(String seed) => SpotifyImage(
-    url: coverServer.imageUrl(seed),
-    width: 128,
-    height: 128,
-  );
+  SpotifyImage _img(String seed) => SpotifyImage(url: coverServer.imageUrl(seed), width: 128, height: 128);
 
   late final List<SpotifyArtist> artists = [
     SpotifyArtist(
@@ -137,14 +133,7 @@ class MockCatalog {
       daysAgo: 1,
       explicit: false,
     ),
-    _track(
-      id: 'mock_track_02',
-      name: '夜曲',
-      artist: artists[0],
-      album: albums[0],
-      durationMs: 226000,
-      daysAgo: 2,
-    ),
+    _track(id: 'mock_track_02', name: '夜曲', artist: artists[0], album: albums[0], durationMs: 226000, daysAgo: 2),
     _track(
       id: 'mock_track_03',
       name: '以父之名',
@@ -154,22 +143,8 @@ class MockCatalog {
       daysAgo: 4,
       explicit: true,
     ),
-    _track(
-      id: 'mock_track_04',
-      name: '富士山下',
-      artist: artists[1],
-      album: albums[1],
-      durationMs: 259000,
-      daysAgo: 5,
-    ),
-    _track(
-      id: 'mock_track_05',
-      name: '沙龙',
-      artist: artists[1],
-      album: albums[1],
-      durationMs: 274000,
-      daysAgo: 7,
-    ),
+    _track(id: 'mock_track_04', name: '富士山下', artist: artists[1], album: albums[1], durationMs: 259000, daysAgo: 5),
+    _track(id: 'mock_track_05', name: '沙龙', artist: artists[1], album: albums[1], durationMs: 274000, daysAgo: 7),
     _track(
       id: 'mock_track_06',
       name: 'Runaway',
@@ -194,22 +169,8 @@ class MockCatalog {
       durationMs: 337000,
       daysAgo: 11,
     ),
-    _track(
-      id: 'mock_track_08',
-      name: '星辰大海',
-      artist: artists[1],
-      album: albums[1],
-      durationMs: 215000,
-      daysAgo: 15,
-    ),
-    _track(
-      id: 'mock_track_09',
-      name: '阿尔卑斯之风',
-      artist: artists[2],
-      album: albums[2],
-      durationMs: 198000,
-      daysAgo: 21,
-    ),
+    _track(id: 'mock_track_08', name: '星辰大海', artist: artists[1], album: albums[1], durationMs: 215000, daysAgo: 15),
+    _track(id: 'mock_track_09', name: '阿尔卑斯之风', artist: artists[2], album: albums[2], durationMs: 198000, daysAgo: 21),
     _track(
       id: 'mock_track_10',
       name: 'Midnight Espresso',
@@ -492,10 +453,7 @@ class MockCatalog {
         title: '发现更多好歌',
         items: [
           for (var i = 0; i < filtered.length; i++)
-            filtered[i].withReason(
-              i.isEven ? '与 ${artists[0].name} 相似' : '今日推荐流',
-              artists[i % artists.length],
-            ),
+            filtered[i].withReason(i.isEven ? '与 ${artists[0].name} 相似' : '今日推荐流', artists[i % artists.length]),
         ],
         totalCount: filtered.length,
       ),
@@ -592,10 +550,7 @@ class MockCatalog {
       provider: LyricsProvider.spotify,
       translationProvider: LyricsProvider.qqMusic,
       alternatives: [
-        LyricsAlternative(
-          language: 'en',
-          lines: [for (final l in baseLines) l.translation],
-        ),
+        LyricsAlternative(language: 'en', lines: [for (final l in baseLines) l.translation]),
       ],
     );
   }
@@ -606,8 +561,7 @@ class MockCatalog {
       CreditGroup(
         name: '表演者',
         people: [
-          for (final a in track.artists)
-            CreditPerson(name: a.name, roles: const ['主唱', '演奏'], artistId: a.id),
+          for (final a in track.artists) CreditPerson(name: a.name, roles: const ['主唱', '演奏'], artistId: a.id),
         ],
       ),
       const CreditGroup(
@@ -661,9 +615,7 @@ class MockCatalog {
   ];
 
   SpotifyTrack? findTrackByIdOrUri(String idOrUri) {
-    final id = idOrUri.startsWith('spotify:track:')
-        ? idOrUri.substring('spotify:track:'.length)
-        : idOrUri;
+    final id = idOrUri.startsWith('spotify:track:') ? idOrUri.substring('spotify:track:'.length) : idOrUri;
     for (final t in coreTracks) {
       if (t.id == id || t.uri == idOrUri) return t;
     }

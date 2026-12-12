@@ -46,12 +46,10 @@ class LiquidArtworkBackground extends StatefulWidget {
   static Future<ByteData?> Function(ui.Image image)? debugReadPixels;
 
   @override
-  State<LiquidArtworkBackground> createState() =>
-      _LiquidArtworkBackgroundState();
+  State<LiquidArtworkBackground> createState() => _LiquidArtworkBackgroundState();
 }
 
-class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
-    with SingleTickerProviderStateMixin {
+class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground> with SingleTickerProviderStateMixin {
   static const Duration _frameInterval = Duration(microseconds: 33333);
   static const Duration _fadeIn = Duration(milliseconds: 1000);
 
@@ -72,14 +70,9 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
 
   /// 封面淡入：1 秒，曲线与原生端 PathInterpolator(0, 0, .3, 1) 相同；
   /// 首张封面且内存缓存命中时直接显示。
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: _fadeIn,
-  )..addStatusListener(_onFadeStatus);
-  late final CurvedAnimation _fadeCurve = CurvedAnimation(
-    parent: _fade,
-    curve: const Cubic(0, 0, 0.3, 1),
-  );
+  late final AnimationController _fade = AnimationController(vsync: this, duration: _fadeIn)
+    ..addStatusListener(_onFadeStatus);
+  late final CurvedAnimation _fadeCurve = CurvedAnimation(parent: _fade, curve: const Cubic(0, 0, 0.3, 1));
 
   /// 切歌时垫在新封面下面的旧封面，冻结在换歌那一刻的相位，淡入结束后释放。
   ImageInfo? _previous;
@@ -87,10 +80,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
 
   ImageStream? _stream;
   ImageInfo? _artwork;
-  late final ImageStreamListener _listener = ImageStreamListener(
-    _onImage,
-    onError: _onImageError,
-  );
+  late final ImageStreamListener _listener = ImageStreamListener(_onImage, onError: _onImageError);
 
   /// 正在同步 addListener：此时回调的图片来自内存缓存，不做淡入。
   bool _resolvingSync = false;
@@ -122,10 +112,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       _setStream(null);
       return;
     }
-    final provider = ResizeImage(
-      CachedNetworkImageProvider(widget.imageUrl),
-      width: 128,
-    );
+    final provider = ResizeImage(CachedNetworkImageProvider(widget.imageUrl), width: 128);
     _setStream(provider.resolve(createLocalImageConfiguration(context)));
   }
 
@@ -183,21 +170,14 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     final clone = image.clone();
     try {
       final read = LiquidArtworkBackground.debugReadPixels;
-      final data = await (read != null
-          ? read(clone)
-          : clone.toByteData(format: ui.ImageByteFormat.rawRgba));
+      final data = await (read != null ? read(clone) : clone.toByteData(format: ui.ImageByteFormat.rawRgba));
       if (data == null || !mounted || generation != _measureGeneration) {
         return;
       }
       var sum = 0.0;
       var n = 0;
       for (var i = 0; i + 3 < data.lengthInBytes; i += 4 * 7) {
-        final c = Color.fromARGB(
-          255,
-          data.getUint8(i),
-          data.getUint8(i + 1),
-          data.getUint8(i + 2),
-        );
+        final c = Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
         sum += c.computeLuminance();
         n++;
       }
@@ -245,8 +225,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
 
   // ---- 旋转动画 ----
 
-  void _syncAnimation() =>
-      widget.animate && _tickerEnabled ? _start() : _stop();
+  void _syncAnimation() => widget.animate && _tickerEnabled ? _start() : _stop();
 
   void _start() {
     if (_timer != null) return;

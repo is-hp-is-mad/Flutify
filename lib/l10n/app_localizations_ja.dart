@@ -2958,7 +2958,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。歌詞の配置と文字サイズもここで選べます。';
+      'Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。歌詞の配置、文字サイズ、取得元の順番もここで選べます。';
 
   @override
   String get onboardingDeviceTitle => 'このデバイスの機能';

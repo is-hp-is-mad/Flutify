@@ -38,19 +38,11 @@ class TranslationMerge {
   static List<LyricLine>? tryMerge(List<LyricLine> lines) {
     if (RustCore.ready) {
       final merged = rust.tryMergeBilingualLines(
-        lines: [
-          for (final l in lines)
-            rust.LrcLine(startTimeMs: l.startTimeMs, words: l.words),
-        ],
+        lines: [for (final l in lines) rust.LrcLine(startTimeMs: l.startTimeMs, words: l.words)],
       );
       if (merged == null) return null;
       return [
-        for (final m in merged)
-          LyricLine(
-            startTimeMs: m.startTimeMs,
-            words: m.words,
-            translation: m.translation,
-          ),
+        for (final m in merged) LyricLine(startTimeMs: m.startTimeMs, words: m.words, translation: m.translation),
       ];
     }
     // 按时间邻近分组（解析已稳定排序，同时间点保持原有先后）：与上一行相差 ≤ 容差即同组。
@@ -65,8 +57,7 @@ class TranslationMerge {
         continue;
       }
       if (TranslationMarkers.isCreditLine(l.words)) continue;
-      if (groups.isNotEmpty &&
-          l.startTimeMs - groups.last.last.startTimeMs <= _toleranceMs) {
+      if (groups.isNotEmpty && l.startTimeMs - groups.last.last.startTimeMs <= _toleranceMs) {
         groups.last.add(l);
       } else {
         groups.add([l]);
@@ -109,10 +100,8 @@ class TranslationMerge {
   }
 
   /// 拆开后所有行的原文拼接（语言投票 / 打分用，只看原文，不掺译文）。
-  static String originalText(List<LyricLine> lines) => lines
-      .where((l) => l.words.trim().isNotEmpty)
-      .map((l) => l.words)
-      .join('\n');
+  static String originalText(List<LyricLine> lines) =>
+      lines.where((l) => l.words.trim().isNotEmpty).map((l) => l.words).join('\n');
 
   /// 组内各已知文种的行数（无字母行不计）。
   static Map<LyricLang, int> _tagLineCounts(List<LyricLine> group) {
@@ -129,9 +118,7 @@ class TranslationMerge {
     final presence = <LyricLang, int>{}; // 出现在多少个成对组里
     final leading = <LyricLang, int>{}; // 在多少个成对组里排在最前
     for (final group in groups) {
-      final tags = [
-        for (final l in group) detectLang(l.words),
-      ].where((t) => t != LyricLang.unknown).toList();
+      final tags = [for (final l in group) detectLang(l.words)].where((t) => t != LyricLang.unknown).toList();
       if (tags.toSet().length < 2) continue;
       for (final tag in tags.toSet()) {
         presence[tag] = (presence[tag] ?? 0) + 1;
@@ -140,23 +127,17 @@ class TranslationMerge {
     }
     var best = LyricLang.unknown;
     for (final tag in presence.keys) {
-      if (best == LyricLang.unknown || _beats(tag, best, presence, leading))
-        best = tag;
+      if (best == LyricLang.unknown || _beats(tag, best, presence, leading)) best = tag;
     }
     return best;
   }
 
   /// 组内的原文文种：有全局原文文种就用它，否则（如日文歌里夹的英文 hook + 中文译文）取组内第一行的文种。
   static LyricLang _groupTag(List<LyricLang> tags, LyricLang originalTag) =>
-      tags.contains(originalTag)
-      ? originalTag
-      : tags.firstWhere((t) => t != LyricLang.unknown);
+      tags.contains(originalTag) ? originalTag : tags.firstWhere((t) => t != LyricLang.unknown);
 
   /// 全局译文文种，规则见类注释。
-  static Set<LyricLang> _pickTranslationTags(
-    List<List<LyricLine>> groups,
-    LyricLang originalTag,
-  ) {
+  static Set<LyricLang> _pickTranslationTags(List<List<LyricLine>> groups, LyricLang originalTag) {
     final presence = <LyricLang, int>{};
     for (final group in groups) {
       final tags = [for (final l in group) detectLang(l.words)];
@@ -174,12 +155,7 @@ class TranslationMerge {
     };
   }
 
-  static bool _beats(
-    LyricLang a,
-    LyricLang b,
-    Map<LyricLang, int> presence,
-    Map<LyricLang, int> leading,
-  ) {
+  static bool _beats(LyricLang a, LyricLang b, Map<LyricLang, int> presence, Map<LyricLang, int> leading) {
     final pa = presence[a] ?? 0, pb = presence[b] ?? 0;
     if (pa != pb) return pa > pb;
     // 平票：中文多半是译文
@@ -189,11 +165,7 @@ class TranslationMerge {
 
   /// 拆一个成对组：原文文种的行各自独立成原文行，译文文种的行按时间就近挂到原文行上当译文；
   /// 既不是原文也不是译文文种的行（零星的另一种语言）照常保留为独立的歌词行。
-  static List<LyricLine> _mergeGroup(
-    List<LyricLine> group,
-    LyricLang originalTag,
-    Set<LyricLang> translationTags,
-  ) {
+  static List<LyricLine> _mergeGroup(List<LyricLine> group, LyricLang originalTag, Set<LyricLang> translationTags) {
     final tags = [for (final l in group) detectLang(l.words)];
     final groupTag = _groupTag(tags, originalTag);
 
@@ -224,23 +196,14 @@ class TranslationMerge {
         }
         final d = (group[o].startTimeMs - l.startTimeMs).abs();
         final bestD = (group[target].startTimeMs - l.startTimeMs).abs();
-        if (d < bestD ||
-            (d == bestD &&
-                translations[o]!.length < translations[target]!.length))
-          target = o;
+        if (d < bestD || (d == bestD && translations[o]!.length < translations[target]!.length)) target = o;
       }
       // 每句原文的译文槽都满了：多余的标注行丢弃（与原先「只取前两种」一致）
       if (target != null) translations[target]!.add(l.words);
     }
     for (final o in originals) {
       final l = group[o];
-      out.add(
-        LyricLine(
-          startTimeMs: l.startTimeMs,
-          words: l.words,
-          translation: translations[o]!.join(' / '),
-        ),
-      );
+      out.add(LyricLine(startTimeMs: l.startTimeMs, words: l.words, translation: translations[o]!.join(' / ')));
     }
     return out;
   }

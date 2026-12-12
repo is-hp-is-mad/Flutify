@@ -51,8 +51,7 @@ class _ArtistLinksState extends State<ArtistLinks> {
   @override
   void didUpdateWidget(ArtistLinks oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameArtists(oldWidget.artists, widget.artists) ||
-        oldWidget.enabled != widget.enabled) {
+    if (!_sameArtists(oldWidget.artists, widget.artists) || oldWidget.enabled != widget.enabled) {
       _hovered = null;
       _syncRecognizers();
     }
@@ -67,17 +66,12 @@ class _ArtistLinksState extends State<ArtistLinks> {
     return true;
   }
 
-  bool _tappable(SpotifyArtist artist) =>
-      widget.enabled && artist.id.isNotEmpty;
+  bool _tappable(SpotifyArtist artist) => widget.enabled && artist.id.isNotEmpty;
 
   void _syncRecognizers() {
     _disposeRecognizers();
     for (final artist in widget.artists) {
-      _recognizers.add(
-        _tappable(artist)
-            ? (TapGestureRecognizer()..onTap = () => _open(artist))
-            : null,
-      );
+      _recognizers.add(_tappable(artist) ? (TapGestureRecognizer()..onTap = () => _open(artist)) : null);
     }
   }
 
@@ -115,26 +109,19 @@ class _ArtistLinksState extends State<ArtistLinks> {
     for (var i = 0; i < artists.length; i++) {
       if (i > 0) spans.add(const TextSpan(text: ArtistLinks.separator));
       final recognizer = i < _recognizers.length ? _recognizers[i] : null;
-      final underline =
-          widget.hoverUnderline && recognizer != null && _hovered == i;
+      final underline = widget.hoverUnderline && recognizer != null && _hovered == i;
       spans.add(
         TextSpan(
           text: artists[i].name,
           recognizer: recognizer,
-          mouseCursor: recognizer != null
-              ? SystemMouseCursors.click
-              : MouseCursor.defer,
-          onEnter: recognizer != null && widget.hoverUnderline
-              ? (_) => _setHovered(i)
-              : null,
+          mouseCursor: recognizer != null ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: recognizer != null && widget.hoverUnderline ? (_) => _setHovered(i) : null,
           onExit: recognizer != null && widget.hoverUnderline
               ? (_) {
                   if (_hovered == i) _setHovered(null);
                 }
               : null,
-          style: underline
-              ? const TextStyle(decoration: TextDecoration.underline)
-              : null,
+          style: underline ? const TextStyle(decoration: TextDecoration.underline) : null,
         ),
       );
     }

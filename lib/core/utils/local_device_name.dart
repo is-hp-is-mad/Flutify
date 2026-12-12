@@ -20,10 +20,7 @@ Future<String> localDeviceName() async {
       final brand = a.manufacturer.trim();
       final model = a.model.trim();
       // 有的型号已以厂商名开头，避免重复
-      return model.toLowerCase().startsWith(brand.toLowerCase()) ||
-              brand.isEmpty
-          ? model
-          : '$brand $model';
+      return model.toLowerCase().startsWith(brand.toLowerCase()) || brand.isEmpty ? model : '$brand $model';
     }
   } catch (_) {}
   try {

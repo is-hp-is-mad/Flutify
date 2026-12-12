@@ -55,10 +55,7 @@ class MobileMenu {
                     subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                   ),
                 ],
               ],
@@ -66,11 +63,7 @@ class MobileMenu {
           ),
           if (submenu) ...[
             const SizedBox(width: 8),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.onSurfaceVariant,
-            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
           ],
         ],
       );
@@ -95,22 +88,12 @@ class MobileMenu {
   }
 
   /// 组与组之间的分隔线（左右留出与菜单行相同的边距）。
-  static const PopupMenuDivider divider = PopupMenuDivider(
-    height: 13,
-    indent: _hPad,
-    endIndent: _hPad,
-  );
+  static const PopupMenuDivider divider = PopupMenuDivider(height: 13, indent: _hPad, endIndent: _hPad);
 }
 
 /// 快捷操作按钮：图标在上、文字在下。
 class MobileMenuAction<T> {
-  const MobileMenuAction(
-    this.value,
-    this.icon,
-    this.label, {
-    this.color,
-    this.onTap,
-  });
+  const MobileMenuAction(this.value, this.icon, this.label, {this.color, this.onTap});
 
   final T value;
   final IconData icon;
@@ -155,22 +138,18 @@ class _MobileMenuActionRowState<T> extends State<MobileMenuActionRow<T>> {
                         ? () => action.onTap!(actionContext)
                         : () => Navigator.of(actionContext).pop(action.value),
                     child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        action.icon,
-                        size: 26,
-                        color: action.color ?? scheme.onSurface,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        action.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: scheme.onSurface),
-                      ),
-                    ],
-                  ),
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(action.icon, size: 26, color: action.color ?? scheme.onSurface),
+                        const SizedBox(height: 6),
+                        Text(
+                          action.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: scheme.onSurface),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -214,10 +193,7 @@ class _MobileSubmenuEntryState<T> extends State<_MobileSubmenuEntry<T>> {
         constraints: BoxConstraints(minHeight: widget.height),
         child: Padding(
           padding: widget.padding,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: widget.builder(context),
-          ),
+          child: Align(alignment: AlignmentDirectional.centerStart, child: widget.builder(context)),
         ),
       ),
     );

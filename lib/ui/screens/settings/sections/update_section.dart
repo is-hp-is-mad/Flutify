@@ -18,31 +18,18 @@ class UpdateSection extends StatelessWidget {
   const UpdateSection({super.key});
 
   /// 切到自测版前必须先确认：那是开发者自测用的，不能拿来正常使用。
-  static Future<void> _changeChannel(
-    BuildContext context,
-    UpdateService service,
-    UpdateChannel channel,
-  ) async {
+  static Future<void> _changeChannel(BuildContext context, UpdateService service, UpdateChannel channel) async {
     if (channel == service.channel) return;
     if (channel == UpdateChannel.selfTest) {
       final l = context.l10n;
       final confirmed = await showAppDialog<bool>(
         context: context,
         builder: (dialogContext) => FlutifyDialog(
-          icon: Icon(
-            Icons.warning_amber_rounded,
-            color: Theme.of(dialogContext).colorScheme.error,
-          ),
+          icon: Icon(Icons.warning_amber_rounded, color: Theme.of(dialogContext).colorScheme.error),
           title: l.updatesSelfTestWarningTitle,
-          content: Material(
-            type: MaterialType.transparency,
-            child: Text(l.updatesSelfTestWarning),
-          ),
+          content: Material(type: MaterialType.transparency, child: Text(l.updatesSelfTestWarning)),
           actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(l.commonCancel),
-            ),
+            AppButton.text(onPressed: () => Navigator.pop(dialogContext, false), child: Text(l.commonCancel)),
             AppButton.filled(
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(l.updatesSelfTestConfirm),
@@ -96,36 +83,45 @@ class UpdateSection extends StatelessWidget {
           ),
         ),
         SettingsTile(
-          title: '${l.updatesCurrent} · ${AppInfo.releaseTag}'
+          title:
+              '${l.updatesCurrent} · ${AppInfo.releaseTag}'
               '${service.currentVersion.build > 0 ? ' · ${l.updatesBuild(service.currentVersion.build)}' : ''}',
           subtitle: service.release == null ? null : '${l.updatesAvailable} ${service.release!.tag}',
-          below: Wrap(spacing: 8, runSpacing: 8, children: [
-            AppButton.icon(
-                      style: M3EButtonStyle.tonal,
-              onPressed: service.busy ? null : () async {
-                if (service.release != null && service.status == UpdateStatus.ready) {
-                  await showUpdateDialog(context, service);
-                  return;
-                }
-                await service.check(manual: true);
-                if (!context.mounted) return;
-                if (service.release != null) {
-                  await showUpdateDialog(context, service);
-                } else {
-                  AppToast.plain(context, service.error == null ? l.updatesUpToDate : l.updatesFailed);
-                }
-              },
-              icon: const Icon(Icons.system_update_rounded),
-              label: Text(service.status == UpdateStatus.checking ? l.updatesChecking : l.updatesCheck),
-            ),
-            if (service.release != null)
-              AppButton.text(onPressed: () => showUpdateDialog(context, service), child: Text(l.updatesDetails)),
-          ]),
+          below: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              AppButton.icon(
+                style: M3EButtonStyle.tonal,
+                onPressed: service.busy
+                    ? null
+                    : () async {
+                        if (service.release != null && service.status == UpdateStatus.ready) {
+                          await showUpdateDialog(context, service);
+                          return;
+                        }
+                        await service.check(manual: true);
+                        if (!context.mounted) return;
+                        if (service.release != null) {
+                          await showUpdateDialog(context, service);
+                        } else {
+                          AppToast.plain(context, service.error == null ? l.updatesUpToDate : l.updatesFailed);
+                        }
+                      },
+                icon: const Icon(Icons.system_update_rounded),
+                label: Text(service.status == UpdateStatus.checking ? l.updatesChecking : l.updatesCheck),
+              ),
+              if (service.release != null)
+                AppButton.text(onPressed: () => showUpdateDialog(context, service), child: Text(l.updatesDetails)),
+            ],
+          ),
         ),
         if (service.status == UpdateStatus.downloading || service.status == UpdateStatus.installing)
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: UpdateProgress(service: service)),
-        if (service.error != null)
-          SettingsTile(title: l.updatesFailed, onTap: () => openUpdatePage(context, service)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: UpdateProgress(service: service),
+          ),
+        if (service.error != null) SettingsTile(title: l.updatesFailed, onTap: () => openUpdatePage(context, service)),
       ],
     );
   }

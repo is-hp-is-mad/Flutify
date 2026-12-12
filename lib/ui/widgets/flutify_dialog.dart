@@ -39,9 +39,7 @@ class FlutifyDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 柔光玻璃在手机宽度下贴底显示（miuix 的 dialog-default），桌面仍居中
-    final bottom =
-        context.tokens.hyperMaterial &&
-        MediaQuery.sizeOf(context).width < 600;
+    final bottom = context.tokens.hyperMaterial && MediaQuery.sizeOf(context).width < 600;
     final inset = bottom
         ? const EdgeInsets.fromLTRB(16, 24, 16, 24)
         : const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
@@ -97,12 +95,7 @@ class FlutifyDialog extends StatelessWidget {
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
+                    style: TextStyle(color: scheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600, height: 1.3),
                   ),
                 ],
               ),
@@ -126,10 +119,7 @@ class FlutifyDialog extends StatelessWidget {
             ],
             if (actions.isNotEmpty) ...[
               const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                child: _HyperActions(actions),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 18), child: _HyperActions(actions)),
             ] else ...[
               const SizedBox(height: 18),
             ],
@@ -150,23 +140,15 @@ class FlutifyDialog extends StatelessWidget {
     final padding = dialogTheme.padding;
     final hasActions = actions.isNotEmpty;
     final hasBelowHeader = content != null || hasActions;
-    final align = icon == null && !hyper
-        ? CrossAxisAlignment.start
-        : CrossAxisAlignment.center;
+    final align = icon == null && !hyper ? CrossAxisAlignment.start : CrossAxisAlignment.center;
     final dialog = Container(
-      constraints: BoxConstraints(
-        minWidth: dialogTheme.minWidth,
-        maxWidth: dialogTheme.maxWidth,
-      ),
+      constraints: BoxConstraints(minWidth: dialogTheme.minWidth, maxWidth: dialogTheme.maxWidth),
       decoration: hyper
           ? null
           : BoxDecoration(
               color: dialogTheme.containerColor(scheme),
               borderRadius: dialogTheme.borderRadius,
-              boxShadow: M3EElevation.shadows(
-                M3EElevation.level3,
-                shadowColor: scheme.shadow,
-              ),
+              boxShadow: M3EElevation.shadows(M3EElevation.level3, shadowColor: scheme.shadow),
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -180,58 +162,39 @@ class FlutifyDialog extends StatelessWidget {
               children: [
                 if (icon != null) ...[
                   IconTheme.merge(
-                    data: IconThemeData(
-                      color: scheme.secondary,
-                      size: dialogTheme.iconSize,
-                    ),
+                    data: IconThemeData(color: scheme.secondary, size: dialogTheme.iconSize),
                     child: icon!,
                   ),
                   SizedBox(height: dialogTheme.gapAfterIcon),
                 ],
                 Text(
                   title,
-                  textAlign: icon == null && !hyper
-                      ? TextAlign.start
-                      : TextAlign.center,
+                  textAlign: icon == null && !hyper ? TextAlign.start : TextAlign.center,
                   style: hyper
-                      ? Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        )
-                      : theme.typeScale.headlineSmall.copyWith(
-                          color: scheme.onSurface,
-                        ),
+                      ? Theme.of(
+                          context,
+                        ).textTheme.titleLarge?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w600)
+                      : theme.typeScale.headlineSmall.copyWith(color: scheme.onSurface),
                 ),
               ],
             ),
           ),
           if (topDivider && hasBelowHeader)
-            hyper
-                ? Divider(height: 1, color: scheme.outlineVariant)
-                : M3EDivider(color: scheme.outlineVariant),
+            hyper ? Divider(height: 1, color: scheme.outlineVariant) : M3EDivider(color: scheme.outlineVariant),
           if (content != null)
             Flexible(
               child: Padding(
                 padding:
                     contentPadding ??
-                    (topDivider && bottomDivider
-                        ? padding
-                        : EdgeInsets.only(
-                            left: padding.left,
-                            right: padding.right,
-                          )),
+                    (topDivider && bottomDivider ? padding : EdgeInsets.only(left: padding.left, right: padding.right)),
                 child: DefaultTextStyle(
-                  style: theme.typeScale.bodyMedium.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: theme.typeScale.bodyMedium.copyWith(color: scheme.onSurfaceVariant),
                   child: content!,
                 ),
               ),
             ),
           if (bottomDivider && hasActions)
-            hyper
-                ? Divider(height: 1, color: scheme.outlineVariant)
-                : M3EDivider(color: scheme.outlineVariant),
+            hyper ? Divider(height: 1, color: scheme.outlineVariant) : M3EDivider(color: scheme.outlineVariant),
           if (hasActions)
             Padding(
               padding: padding,
@@ -267,9 +230,7 @@ class _HyperActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasFilled = actions.any(
-      (a) => a is AppButton && a.style == M3EButtonStyle.filled,
-    );
+    final hasFilled = actions.any((a) => a is AppButton && a.style == M3EButtonStyle.filled);
     return Row(
       children: [
         for (var i = 0; i < actions.length; i++) ...[
@@ -277,9 +238,7 @@ class _HyperActions extends StatelessWidget {
           Expanded(
             child: switch (actions[i]) {
               final AppButton a => _HyperAction(
-                primary: hasFilled
-                    ? a.style == M3EButtonStyle.filled
-                    : actions.length > 1 && i == actions.length - 1,
+                primary: hasFilled ? a.style == M3EButtonStyle.filled : actions.length > 1 && i == actions.length - 1,
                 onTap: a.enabled ? a.onPressed : null,
                 child: a.content(),
               ),
@@ -314,18 +273,12 @@ class _HyperAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(25),
-            color: primary
-                ? scheme.primary
-                : (dark ? const Color(0x1fffffff) : const Color(0x14000000)),
+            color: primary ? scheme.primary : (dark ? const Color(0x1fffffff) : const Color(0x14000000)),
           ),
           child: IconTheme.merge(
             data: IconThemeData(color: foreground, size: 20),
             child: DefaultTextStyle.merge(
-              style: TextStyle(
-                color: foreground,
-                fontSize: 17,
-                fontWeight: FontWeight.w500,
-              ),
+              style: TextStyle(color: foreground, fontSize: 17, fontWeight: FontWeight.w500),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               child: FittedBox(fit: BoxFit.scaleDown, child: child),

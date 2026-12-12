@@ -27,9 +27,7 @@ class EntityWatchFeedSource implements DesktopWatchFeedSource {
 
   @override
   Future<List<WatchFeedItem>> next() async {
-    final page =
-        _pending ??
-        await api.watchFeed.fetchEntityFeed(uri, offset: _nextOffset ?? 0);
+    final page = _pending ?? await api.watchFeed.fetchEntityFeed(uri, offset: _nextOffset ?? 0);
     _pending = null;
     _nextOffset = page.nextOffset;
     _loaded += page.items.length;

@@ -50,8 +50,7 @@ class _ArtistInfoSourceState extends State<ArtistInfoSource> {
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
     valueListenable: _opacity,
     child: widget.child,
-    builder: (context, opacity, child) =>
-        Opacity(opacity: opacity.clamp(0.0, 1.0), child: child),
+    builder: (context, opacity, child) => Opacity(opacity: opacity.clamp(0.0, 1.0), child: child),
   );
 }
 
@@ -60,29 +59,22 @@ class ArtistInfoMotion {
   ArtistInfoMotion._();
 
   /// 展开弹簧：略快响应（~0.46s），临界阻尼无闪烁过冲。
-  static final SpringDescription presentSpring =
-      SpringDescription.withDampingRatio(
-        mass: 1,
-        stiffness: _stiffness(0.46),
-        ratio: 1,
-      );
+  static final SpringDescription presentSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: _stiffness(0.46),
+    ratio: 1,
+  );
 
   /// 收回弹簧：更紧凑（~0.38s），支持继承手势下滑速度。
-  static final SpringDescription dismissSpring =
-      SpringDescription.withDampingRatio(
-        mass: 1,
-        stiffness: _stiffness(0.38),
-        ratio: 1,
-      );
+  static final SpringDescription dismissSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: _stiffness(0.38),
+    ratio: 1,
+  );
 
-  static double _stiffness(double response) =>
-      math.pow(2 * math.pi / response, 2).toDouble();
+  static double _stiffness(double response) => math.pow(2 * math.pi / response, 2).toDouble();
 
-  static Simulation simulation({
-    required double from,
-    required double to,
-    double velocity = 0,
-  }) {
+  static Simulation simulation({required double from, required double to, double velocity = 0}) {
     final opening = to >= from;
     return SpringSimulation(
       opening ? presentSpring : dismissSpring,
@@ -114,16 +106,9 @@ class ArtistInfoSheet {
     final box = context.findRenderObject();
     final Rect anchor;
     if (box is RenderBox && box.hasSize && box.attached) {
-      anchor = MatrixUtils.transformRect(
-        box.getTransformTo(overlay),
-        Offset.zero & box.size,
-      );
+      anchor = MatrixUtils.transformRect(box.getTransformTo(overlay), Offset.zero & box.size);
     } else {
-      anchor = Rect.fromCenter(
-        center: overlay.size.center(Offset.zero),
-        width: 48,
-        height: 48,
-      );
+      anchor = Rect.fromCenter(center: overlay.size.center(Offset.zero), width: 48, height: 48);
     }
     return navigator.push(
       ArtistInfoRoute(
@@ -133,13 +118,8 @@ class ArtistInfoSheet {
         imageUrl: imageUrl,
         scheme: scheme,
         reduceMotion: context.reduceMotion,
-        sourceOpacity: context
-            .findAncestorStateOfType<_ArtistInfoSourceState>()
-            ?._opacity,
-        capturedThemes: InheritedTheme.capture(
-          from: context,
-          to: navigator.context,
-        ),
+        sourceOpacity: context.findAncestorStateOfType<_ArtistInfoSourceState>()?._opacity,
+        capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
       ),
     );
   }
@@ -170,14 +150,12 @@ class ArtistInfoRoute extends PopupRoute<void> {
   });
 
   @override
-  Duration get transitionDuration => reduceMotion
-      ? const Duration(milliseconds: 160)
-      : const Duration(milliseconds: 520);
+  Duration get transitionDuration =>
+      reduceMotion ? const Duration(milliseconds: 160) : const Duration(milliseconds: 520);
 
   @override
-  Duration get reverseTransitionDuration => reduceMotion
-      ? const Duration(milliseconds: 140)
-      : const Duration(milliseconds: 420);
+  Duration get reverseTransitionDuration =>
+      reduceMotion ? const Duration(milliseconds: 140) : const Duration(milliseconds: 420);
 
   @override
   Color? get barrierColor => null;
@@ -198,18 +176,14 @@ class ArtistInfoRoute extends PopupRoute<void> {
     final source = sourceOpacity;
     if (source == null) return;
     final view = _view;
-    source.value = view == null || !view.mounted
-        ? 0
-        : view._lookFor(animation!).source;
+    source.value = view == null || !view.mounted ? 0 : view._lookFor(animation!).source;
   }
 
   @override
   TickerFuture didPush() {
     if (reduceMotion) return super.didPush();
     super.didPush();
-    return controller!.animateWith(
-      ArtistInfoMotion.simulation(from: controller!.value, to: 1),
-    );
+    return controller!.animateWith(ArtistInfoMotion.simulation(from: controller!.value, to: 1));
   }
 
   @override
@@ -219,13 +193,7 @@ class ArtistInfoRoute extends PopupRoute<void> {
     _dismissVelocity = 0;
     final popped = super.didPop(result);
     if (popped && controller!.value > 0) {
-      controller!.animateBackWith(
-        ArtistInfoMotion.simulation(
-          from: controller!.value,
-          to: 0,
-          velocity: velocity,
-        ),
-      );
+      controller!.animateBackWith(ArtistInfoMotion.simulation(from: controller!.value, to: 0, velocity: velocity));
     }
     return popped;
   }
@@ -238,11 +206,8 @@ class ArtistInfoRoute extends PopupRoute<void> {
   }
 
   @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) => capturedThemes.wrap(_ArtistInfoSheetView(route: this));
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
+      capturedThemes.wrap(_ArtistInfoSheetView(route: this));
 }
 
 /// 单帧各通道的非线性插值状态。
@@ -267,16 +232,7 @@ class _InfoLook {
     required this.source,
   });
 
-  static const closed = _InfoLook(
-    w: 0,
-    h: 0,
-    shell: 0,
-    scrim: 0,
-    content: 0,
-    blur: 1,
-    scale: 0.92,
-    source: 1,
-  );
+  static const closed = _InfoLook(w: 0, h: 0, shell: 0, scrim: 0, content: 0, blur: 1, scale: 0.92, source: 1);
 
   static double _in(double v, double a, double b, [Curve c = Curves.linear]) =>
       c.transform(((v - a) / (b - a)).clamp(0.0, 1.0));
@@ -323,8 +279,7 @@ class _ArtistInfoSheetView extends StatefulWidget {
   State<_ArtistInfoSheetView> createState() => _ArtistInfoSheetViewState();
 }
 
-class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
-    with SingleTickerProviderStateMixin {
+class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView> with SingleTickerProviderStateMixin {
   /// Apple Music 7.0 `la.C5418r1` 宽屏卡片尺寸（520 × 572）。
   static const double _wideWidth = 520;
   static const double _wideMaxHeight = 572;
@@ -368,16 +323,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
   _InfoLook _lookFor(Animation<double> animation) {
     final v = animation.value.clamp(0.0, 1.0);
     if (widget.route.reduceMotion) {
-      return _InfoLook(
-        w: 1,
-        h: 1,
-        shell: v,
-        scrim: v,
-        content: v,
-        blur: 0,
-        scale: 1,
-        source: v >= 1 ? 0 : 1 - v,
-      );
+      return _InfoLook(w: 1, h: 1, shell: v, scrim: v, content: v, blur: 0, scale: 1, source: v >= 1 ? 0 : 1 - v);
     }
     final from = _closingFrom;
     if (from != null) {
@@ -389,15 +335,8 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
   Rect _targetRect(Size screen, EdgeInsets safe, bool wide) {
     if (wide) {
       final w = math.min(_wideWidth, screen.width - _wideMargin * 2);
-      final h = math.min(
-        _wideMaxHeight,
-        math.max(320.0, screen.height - _wideMargin * 2),
-      );
-      return Rect.fromCenter(
-        center: Offset(screen.width / 2, screen.height / 2),
-        width: w,
-        height: h,
-      );
+      final h = math.min(_wideMaxHeight, math.max(320.0, screen.height - _wideMargin * 2));
+      return Rect.fromCenter(center: Offset(screen.width / 2, screen.height / 2), width: w, height: h);
     }
     final top = math.max(safe.top + 44.0, screen.height * 0.11);
     final bottom = math.max(safe.bottom + 8.0, 10.0);
@@ -433,15 +372,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
       return;
     }
     _dragReset.value = _dragOffset;
-    _dragReset.animateWith(
-      SpringSimulation(
-        ArtistInfoMotion.presentSpring,
-        _dragOffset,
-        0,
-        vy * 0.5,
-        snapToEnd: true,
-      ),
-    );
+    _dragReset.animateWith(SpringSimulation(ArtistInfoMotion.presentSpring, _dragOffset, 0, vy * 0.5, snapToEnd: true));
   }
 
   @override
@@ -465,26 +396,18 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
               final look = _look = _lookFor(route.animation!);
               final anchor = route.anchor;
               final d = anchor.shortestSide.clamp(32.0, 56.0);
-              final origin = Rect.fromCenter(
-                center: anchor.center,
-                width: d,
-                height: d,
-              );
+              final origin = Rect.fromCenter(center: anchor.center, width: d, height: d);
 
               // 下滑手势叠加在目标卡片上；若从下滑位置直接松手关闭，则从松手处平滑收拢回源圆钮
               final dragProgress = (_dragOffset.clamp(0.0, 320.0) / 320.0);
               final dragScale = 1.0 - dragProgress * 0.05;
-              final draggedTarget = _closingStartRect ??
+              final draggedTarget =
+                  _closingStartRect ??
                   MatrixUtils.transformRect(
                     Matrix4.identity()
                       ..translateByDouble(baseTarget.center.dx, baseTarget.center.dy, 0, 1)
                       ..scaleByDouble(dragScale, dragScale, 1, 1)
-                      ..translateByDouble(
-                        -baseTarget.center.dx,
-                        -baseTarget.center.dy + _dragOffset,
-                        0,
-                        1,
-                      ),
+                      ..translateByDouble(-baseTarget.center.dx, -baseTarget.center.dy + _dragOffset, 0, 1),
                     baseTarget,
                   );
 
@@ -500,18 +423,12 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 shell.shortestSide / 2,
               );
 
-              final effectiveScrim =
-                  (look.scrim * (1.0 - dragProgress * 0.45)).clamp(0.0, 1.0);
-              final interactive =
-                  _closingFrom == null && look.content > 0.85;
+              final effectiveScrim = (look.scrim * (1.0 - dragProgress * 0.45)).clamp(0.0, 1.0);
+              final interactive = _closingFrom == null && look.content > 0.85;
 
               final contentAlignment = Alignment(
-                ((anchor.center.dx - baseTarget.center.dx) /
-                        math.max(1.0, baseTarget.width / 2))
-                    .clamp(-1.0, 1.0),
-                ((anchor.center.dy - baseTarget.center.dy) /
-                        math.max(1.0, baseTarget.height / 2))
-                    .clamp(-1.0, 1.0),
+                ((anchor.center.dx - baseTarget.center.dx) / math.max(1.0, baseTarget.width / 2)).clamp(-1.0, 1.0),
+                ((anchor.center.dy - baseTarget.center.dy) / math.max(1.0, baseTarget.height / 2)).clamp(-1.0, 1.0),
               );
 
               Widget inner = SizedBox(
@@ -526,20 +443,13 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 ),
               );
 
-              inner = Transform.scale(
-                alignment: contentAlignment,
-                scale: look.scale,
-                child: inner,
-              );
+              inner = Transform.scale(alignment: contentAlignment, scale: look.scale, child: inner);
 
               final blurSigma = look.blur * 10.0;
               final blurEnabled = blurSigma > 0.35 && !route.reduceMotion;
               inner = ImageFiltered(
                 enabled: blurEnabled,
-                imageFilter: ImageFilter.blur(
-                  sigmaX: blurEnabled ? blurSigma : 0,
-                  sigmaY: blurEnabled ? blurSigma : 0,
-                ),
+                imageFilter: ImageFilter.blur(sigmaX: blurEnabled ? blurSigma : 0, sigmaY: blurEnabled ? blurSigma : 0),
                 child: inner,
               );
 
@@ -550,10 +460,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                   decoration: BoxDecoration(
                     color: scheme.backgroundColor,
                     borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      width: 0.8,
-                    ),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 0.8),
                   ),
                   child: IgnorePointer(
                     ignoring: !interactive,
@@ -565,10 +472,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                           top: 0,
                           width: baseTarget.width,
                           height: baseTarget.height,
-                          child: Opacity(
-                            opacity: look.content.clamp(0.0, 1.0),
-                            child: inner,
-                          ),
+                          child: Opacity(opacity: look.content.clamp(0.0, 1.0), child: inner),
                         ),
                       ],
                     ),
@@ -576,13 +480,9 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 ),
               );
 
-              card = Opacity(
-                opacity: look.shell.clamp(0.0, 1.0),
-                child: card,
-              );
+              card = Opacity(opacity: look.shell.clamp(0.0, 1.0), child: card);
 
-              final shadowFactor =
-                  (math.min(look.w, look.h) * look.shell).clamp(0.0, 1.0);
+              final shadowFactor = (math.min(look.w, look.h) * look.shell).clamp(0.0, 1.0);
 
               return Stack(
                 fit: StackFit.expand,
@@ -590,11 +490,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => Navigator.of(context).maybePop(),
-                    child: ColoredBox(
-                      color: Colors.black.withValues(
-                        alpha: 0.54 * effectiveScrim,
-                      ),
-                    ),
+                    child: ColoredBox(color: Colors.black.withValues(alpha: 0.54 * effectiveScrim)),
                   ),
                   Positioned.fromRect(
                     rect: shell,
@@ -604,9 +500,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                         boxShadow: [
                           if (shadowFactor > 0)
                             BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: 0.45 * shadowFactor,
-                              ),
+                              color: Colors.black.withValues(alpha: 0.45 * shadowFactor),
                               blurRadius: 44,
                               offset: const Offset(0, 18),
                             ),
@@ -641,14 +535,10 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
 
     final monthlyText = overview.monthlyListeners == null
         ? null
-        : l10n.artistMonthlyListeners(
-            Formatters.formatCompactNumber(l10n, overview.monthlyListeners),
-          );
+        : l10n.artistMonthlyListeners(Formatters.formatCompactNumber(l10n, overview.monthlyListeners));
     final followersText = artist.followers == null
         ? null
-        : l10n.followerCount(
-            Formatters.formatCompactNumber(l10n, artist.followers),
-          );
+        : l10n.followerCount(Formatters.formatCompactNumber(l10n, artist.followers));
     final genres = artist.genres.where((g) => g.trim().isNotEmpty).toList();
     final bio = overview.biography.trim();
 
@@ -666,8 +556,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
               onNotification: (notification) {
                 if (!wide && notification.overscroll < 0) {
                   setState(() {
-                    _dragOffset = (_dragOffset - notification.overscroll * 0.75)
-                        .clamp(0.0, 420.0);
+                    _dragOffset = (_dragOffset - notification.overscroll * 0.75).clamp(0.0, 420.0);
                   });
                 }
                 return false;
@@ -683,9 +572,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 },
                 child: CustomScrollView(
                   controller: _scrollController,
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                   slivers: [
                     SliverToBoxAdapter(
                       child: GestureDetector(
@@ -699,10 +586,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                             fit: StackFit.expand,
                             children: [
                               if (hasImage) ...[
-                                CoverImage(
-                                  url: route.imageUrl,
-                                  placeholderIcon: Icons.person_rounded,
-                                ),
+                                CoverImage(url: route.imageUrl, placeholderIcon: Icons.person_rounded),
                                 Positioned(
                                   left: 0,
                                   right: 0,
@@ -714,8 +598,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: scheme.heroGradientColors,
-                                        stops: ArtistArtworkScheme
-                                            .heroGradientStops,
+                                        stops: ArtistArtworkScheme.heroGradientStops,
                                       ),
                                     ),
                                   ),
@@ -766,16 +649,10 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                                     decoration: BoxDecoration(
                                       color: scheme.quaternaryFillColor,
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: scheme.spotlightBorderColor,
-                                        width: 0.75,
-                                      ),
+                                      border: Border.all(color: scheme.spotlightBorderColor, width: 0.75),
                                     ),
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                       child: Text(
                                         genre,
                                         style: TextStyle(
@@ -793,19 +670,13 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                           if (bio.isNotEmpty) ...[
                             Text(
                               l10n.artistAbout,
-                              style: TextStyle(
-                                color: scheme.labelColor,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: TextStyle(color: scheme.labelColor, fontSize: 18, fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 10),
                             Text(
                               bio,
                               style: TextStyle(
-                                color: scheme.labelColor.withValues(
-                                  alpha: 0.90,
-                                ),
+                                color: scheme.labelColor.withValues(alpha: 0.90),
                                 fontSize: 15.5,
                                 height: 1.58,
                               ),
@@ -839,9 +710,7 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
             Positioned(
               top: 14,
               right: 14,
-              child: _CloseCircleButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
+              child: _CloseCircleButton(onPressed: () => Navigator.of(context).maybePop()),
             ),
           ],
         ),
@@ -855,28 +724,13 @@ class _StatsRow extends StatelessWidget {
   final String? followersText;
   final ArtistArtworkScheme scheme;
 
-  const _StatsRow({
-    super.key,
-    required this.monthlyText,
-    required this.followersText,
-    required this.scheme,
-  });
+  const _StatsRow({super.key, required this.monthlyText, required this.followersText, required this.scheme});
 
   @override
   Widget build(BuildContext context) {
     final cards = <Widget>[
-      if (monthlyText != null)
-        _StatCard(
-          icon: Icons.headphones_rounded,
-          text: monthlyText!,
-          scheme: scheme,
-        ),
-      if (followersText != null)
-        _StatCard(
-          icon: Icons.people_alt_rounded,
-          text: followersText!,
-          scheme: scheme,
-        ),
+      if (monthlyText != null) _StatCard(icon: Icons.headphones_rounded, text: monthlyText!, scheme: scheme),
+      if (followersText != null) _StatCard(icon: Icons.people_alt_rounded, text: followersText!, scheme: scheme),
     ];
     if (cards.length == 1) return cards.single;
     return LayoutBuilder(
@@ -904,11 +758,7 @@ class _StatCard extends StatelessWidget {
   final String text;
   final ArtistArtworkScheme scheme;
 
-  const _StatCard({
-    required this.icon,
-    required this.text,
-    required this.scheme,
-  });
+  const _StatCard({required this.icon, required this.text, required this.scheme});
 
   @override
   Widget build(BuildContext context) {
@@ -929,12 +779,7 @@ class _StatCard extends StatelessWidget {
                 text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: scheme.labelColor,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                ),
+                style: TextStyle(color: scheme.labelColor, fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.25),
               ),
             ),
           ],
@@ -956,20 +801,12 @@ class _CloseCircleButton extends StatelessWidget {
       label: context.l10n.commonClose,
       child: Material(
         color: Colors.black.withValues(alpha: 0.36),
-        shape: CircleBorder(
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.16),
-            width: 0.8,
-          ),
-        ),
+        shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8)),
         child: InkWell(
           key: const Key('artist-info-close-button'),
           customBorder: const CircleBorder(),
           onTap: onPressed,
-          child: const SizedBox.square(
-            dimension: 36,
-            child: Icon(Icons.close_rounded, size: 20, color: Colors.white),
-          ),
+          child: const SizedBox.square(dimension: 36, child: Icon(Icons.close_rounded, size: 20, color: Colors.white)),
         ),
       ),
     );

@@ -18,10 +18,6 @@ class LyricsTitle {
     if (RustCore.ready) {
       return rust.cleanLyricsSearchTitle(title: title);
     }
-    return title
-        .replaceAll(_credit, '')
-        .replaceFirst(_trailingCredit, '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    return title.replaceAll(_credit, '').replaceFirst(_trailingCredit, '').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }

@@ -63,16 +63,10 @@ class PlaybackContext {
   });
 
   /// 复制一份并设置 [reordered]；排过序时可一并带上 [sortingCriteria] 与排序前的 [originalOrder]。
-  PlaybackContext withReordered(
-    bool reordered, {
-    String sortingCriteria = '',
-    List<SpotifyTrack>? originalOrder,
-  }) {
+  PlaybackContext withReordered(bool reordered, {String sortingCriteria = '', List<SpotifyTrack>? originalOrder}) {
     final criteria = reordered ? sortingCriteria : '';
     final original = reordered ? originalOrder : null;
-    if (reordered == this.reordered &&
-        criteria == this.sortingCriteria &&
-        identical(original, this.originalOrder)) {
+    if (reordered == this.reordered && criteria == this.sortingCriteria && identical(original, this.originalOrder)) {
       return this;
     }
     return PlaybackContext(
@@ -96,18 +90,12 @@ class PlaybackContext {
     bool reordered = false,
     String sortingCriteria = '',
   }) {
-    final kind = PlaybackContextKind.values
-        .where((k) => k.name == type)
-        .firstOrNull;
+    final kind = PlaybackContextKind.values.where((k) => k.name == type).firstOrNull;
     if (kind == null) {
-      return PlaybackContext.fromUri(
-        uri,
-        name: name,
-      ).withReordered(reordered, sortingCriteria: sortingCriteria);
+      return PlaybackContext.fromUri(uri, name: name).withReordered(reordered, sortingCriteria: sortingCriteria);
     }
     // 旧版本把播客存成 collection（还原后显示「正在播放音乐库」）：按 URI 认回播客
-    if (kind == PlaybackContextKind.collection &&
-        kindOfUri(uri) == PlaybackContextKind.podcast) {
+    if (kind == PlaybackContextKind.collection && kindOfUri(uri) == PlaybackContextKind.podcast) {
       return PlaybackContext(
         kind: PlaybackContextKind.podcast,
         name: name,
@@ -146,23 +134,18 @@ class PlaybackContext {
     if (isAutoplayProvider(provider)) {
       return PlaybackContext.autoplay(uri: contextUri);
     } else if (kind == PlaybackContextKind.none &&
-        (featureIdentifier == 'search' ||
-            viewUri.startsWith('spotify:search'))) {
+        (featureIdentifier == 'search' || viewUri.startsWith('spotify:search'))) {
       kind = PlaybackContextKind.search;
     }
     if (kind == PlaybackContextKind.none) {
-      return contextUri.isEmpty
-          ? none
-          : PlaybackContext(kind: kind, uri: contextUri);
+      return contextUri.isEmpty ? none : PlaybackContext(kind: kind, uri: contextUri);
     }
     final name = contextDescription.isNotEmpty
         ? contextDescription
         : switch (kind) {
             PlaybackContextKind.album => albumTitle,
             PlaybackContextKind.track => trackTitle,
-            PlaybackContextKind.search => _searchQuery(
-              contextUri.startsWith('spotify:search:') ? contextUri : viewUri,
-            ),
+            PlaybackContextKind.search => _searchQuery(contextUri.startsWith('spotify:search:') ? contextUri : viewUri),
             _ => '',
           };
     return PlaybackContext(kind: kind, name: name, uri: contextUri);
@@ -178,19 +161,11 @@ class PlaybackContext {
   static PlaybackContextKind kindOfUri(String uri) => switch (uri) {
     _ when uri.startsWith('spotify:album:') => PlaybackContextKind.album,
     _ when uri.startsWith('spotify:artist:') => PlaybackContextKind.artist,
-    _ when uri.endsWith(':collection') || uri == 'spotify:collection:tracks' =>
-      PlaybackContextKind.collection,
-    _ when uri.startsWith('spotify:playlist:') || uri.contains(':playlist:') =>
-      PlaybackContextKind.playlist,
-    _
-        when uri.startsWith('spotify:show:') ||
-            uri.startsWith('spotify:episode:') =>
-      PlaybackContextKind.podcast,
+    _ when uri.endsWith(':collection') || uri == 'spotify:collection:tracks' => PlaybackContextKind.collection,
+    _ when uri.startsWith('spotify:playlist:') || uri.contains(':playlist:') => PlaybackContextKind.playlist,
+    _ when uri.startsWith('spotify:show:') || uri.startsWith('spotify:episode:') => PlaybackContextKind.podcast,
     _ when uri.startsWith('spotify:track:') => PlaybackContextKind.track,
-    _
-        when uri.startsWith('spotify:station:') ||
-            uri.startsWith('spotify:radio:') =>
-      PlaybackContextKind.radio,
+    _ when uri.startsWith('spotify:station:') || uri.startsWith('spotify:radio:') => PlaybackContextKind.radio,
     _ when uri.startsWith('spotify:search') => PlaybackContextKind.search,
     _ => PlaybackContextKind.none,
   };
@@ -302,10 +277,7 @@ class PlaybackContext {
 
   @override
   bool operator ==(Object other) =>
-      other is PlaybackContext &&
-      other.kind == kind &&
-      other.name == name &&
-      other.uri == uri;
+      other is PlaybackContext && other.kind == kind && other.name == name && other.uri == uri;
 
   @override
   int get hashCode => Object.hash(kind, name, uri);

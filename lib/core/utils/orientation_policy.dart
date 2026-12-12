@@ -22,9 +22,7 @@ class OrientationPolicy {
     if (view.physicalSize.isEmpty || view.devicePixelRatio <= 0) return false;
     final logical = view.physicalSize / view.devicePixelRatio;
     if (logical.shortestSide >= _phoneShortestSide) return true;
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-    ]);
+    await SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     return true;
   }
 }

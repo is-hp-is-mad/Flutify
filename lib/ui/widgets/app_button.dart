@@ -107,7 +107,11 @@ class AppButton extends StatelessWidget {
     if (icon == null) return child ?? const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [icon, const SizedBox(width: 6), Flexible(child: label!)],
+      children: [
+        icon,
+        const SizedBox(width: 6),
+        Flexible(child: label!),
+      ],
     );
   }
 
@@ -181,23 +185,13 @@ class AppButton extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: text ? 12 : 20),
           decoration: BoxDecoration(
             color: background,
-            borderRadius: shape == M3EButtonShape.round
-                ? BorderRadius.circular(height / 2)
-                : tokens.radius(12),
+            borderRadius: shape == M3EButtonShape.round ? BorderRadius.circular(height / 2) : tokens.radius(12),
           ),
           child: IconTheme.merge(
             data: IconThemeData(color: foreground, size: 20),
             child: DefaultTextStyle.merge(
-              style: TextStyle(
-                color: foreground,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: content(),
-              ),
+              style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w500),
+              child: Center(widthFactor: 1, heightFactor: 1, child: content()),
             ),
           ),
         ),
@@ -207,10 +201,7 @@ class AppButton extends StatelessWidget {
       button: true,
       enabled: tap != null,
       label: semanticLabel,
-      child: MouseRegion(
-        cursor: tap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: button,
-      ),
+      child: MouseRegion(cursor: tap == null ? MouseCursor.defer : SystemMouseCursors.click, child: button),
     );
     final message = tooltip;
     return message == null ? button : Tooltip(message: message, child: button);
@@ -245,14 +236,10 @@ class AppCheckbox extends StatelessWidget {
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: value
-                  ? scheme.primary
-                  : (dark ? const Color(0x33ffffff) : const Color(0x14000000)),
+              color: value ? scheme.primary : (dark ? const Color(0x33ffffff) : const Color(0x14000000)),
               borderRadius: BorderRadius.circular(7),
             ),
-            child: value
-                ? Icon(Icons.check_rounded, color: scheme.onPrimary, size: 17)
-                : null,
+            child: value ? Icon(Icons.check_rounded, color: scheme.onPrimary, size: 17) : null,
           ),
         ),
       ),

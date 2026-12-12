@@ -61,17 +61,11 @@ class LoadedAudio {
 /// 曲目音频来源抽象：PlaybackProvider 只依赖它，测试可用替身实现（不必真的联网）。
 abstract class TrackAudioSource {
   /// 取得一首曲目的本地可播放文件（等整首下载完）；失败抛 [TrackPlaybackException]。
-  Future<LoadedAudio> load(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  });
+  Future<LoadedAudio> load(String trackIdOrUri, {void Function(double progress)? progress});
 
   /// 尽快取得可播放的音频：已缓存时与 [load] 相同；否则文件头一到就返回边下边播的
   /// [LoadedAudio.stream]。失败抛 [TrackPlaybackException]。
-  Future<LoadedAudio> open(
-    String trackIdOrUri, {
-    void Function(double progress)? progress,
-  });
+  Future<LoadedAudio> open(String trackIdOrUri, {void Function(double progress)? progress});
 
   /// 预取（失败静默，不影响当前播放）。
   Future<void> prefetch(String trackIdOrUri);

@@ -8,8 +8,7 @@ import '../services/storage/preferences_store.dart';
 ///
 /// 修改即时生效并持久化；订阅方用 `context.select` 只取自己关心的字段。
 /// 沉浸式歌词「铺满整个屏幕」沿用早先的独立存储键，这里只做读写桥接。
-class PreferencesProvider extends ChangeNotifier
-    implements BackupPreferencesPort {
+class PreferencesProvider extends ChangeNotifier implements BackupPreferencesPort {
   final PreferencesStore _storage;
   AppPreferences _prefs;
 

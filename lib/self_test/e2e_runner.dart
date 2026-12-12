@@ -61,17 +61,12 @@ export 'e2e_report.dart' show E2ECheckResult;
 /// 3. 每 300ms 截取应用根节点 [RepaintBoundary] 的 PNG 截图（全平台包括无 TCC 权限的 macOS CI）；
 /// 4. 写出 `metrics.json`、`report.json` 与 `DONE` 标记文件后以 0 / 1 退出进程。
 class E2ERunner {
-  static final GlobalKey repaintBoundaryKey = GlobalKey(
-    debugLabel: 'flutify_e2e_repaint_boundary',
-  );
+  static final GlobalKey repaintBoundaryKey = GlobalKey(debugLabel: 'flutify_e2e_repaint_boundary');
 
   static const Duration screenshotInterval = Duration(milliseconds: 300);
 
   /// 在 [MaterialApp.builder] 内为根界面（含桌面标题栏、导航与根 Overlay）包裹截图边界。
-  static Widget wrapRepaintBoundary({
-    required E2ERunner? runner,
-    required Widget child,
-  }) {
+  static Widget wrapRepaintBoundary({required E2ERunner? runner, required Widget child}) {
     if (runner == null) return child;
     return RepaintBoundary(key: repaintBoundaryKey, child: child);
   }
@@ -103,11 +98,7 @@ class E2ERunner {
   FlutterExceptionHandler? _prevFlutterError;
   ui.ErrorCallback? _prevPlatformError;
 
-  E2ERunner({
-    required this.requestedOutputDir,
-    required this.bootstrap,
-    this.onCompleteExit,
-  });
+  E2ERunner({required this.requestedOutputDir, required this.bootstrap, this.onCompleteExit});
 
   /// 确保只启动一次。应在首帧就绪后从 [E2ERootOverlay] 调用。
   void scheduleStart() {
@@ -127,28 +118,13 @@ class E2ERunner {
 
       await _runCheck('startup_mock_auth', _checkStartupAuth);
       await _runCheck('home_feed_chips_and_scroll', _checkHomeAndChips);
-      await _runCheck(
-        'search_categories_pagination',
-        _checkSearchAndCategories,
-      );
+      await _runCheck('search_categories_pagination', _checkSearchAndCategories);
       await _runCheck('library_pinyin_sort', _checkLibraryAndPinyin);
-      await _runCheck(
-        'details_album_artist_podcast_pagination',
-        _checkDetailsAndPagination,
-      );
-      await _runCheck(
-        'account_playlist_add_track',
-        _checkAccountPlaylistAddTrack,
-      );
-      await _runCheck(
-        'playback_player_lyrics_connect',
-        _checkPlaybackPlayerLyricsConnect,
-      );
+      await _runCheck('details_album_artist_podcast_pagination', _checkDetailsAndPagination);
+      await _runCheck('account_playlist_add_track', _checkAccountPlaylistAddTrack);
+      await _runCheck('playback_player_lyrics_connect', _checkPlaybackPlayerLyricsConnect);
       await _runCheck('themes_and_hyper_glass_matrix', _checkThemesMatrix);
-      await _runCheck(
-        'settings_update_channel_and_shortcuts',
-        _checkSettingsUpdateAndShortcuts,
-      );
+      await _runCheck('settings_update_channel_and_shortcuts', _checkSettingsUpdateAndShortcuts);
       await _runCheck('flutter_errors_zero', _checkZeroErrors);
     } catch (e, st) {
       _capturedErrors.add('Unhandled E2E runner error: $e\n$st');
@@ -164,8 +140,7 @@ class E2ERunner {
       await _finishAndWriteReport();
     }
 
-    final allPassed =
-        _results.isNotEmpty && _results.every((r) => r.passed);
+    final allPassed = _results.isNotEmpty && _results.every((r) => r.passed);
     final code = allPassed ? 0 : 1;
     await bootstrap.coverServer.close();
     final exitHook = onCompleteExit;
@@ -248,9 +223,7 @@ class E2ERunner {
     // 仅定期采一次 RSS，避免高频系统调用影响帧时间测量
     final rssMb = (_frameIndex % 8 == 0)
         ? _currentRssMb()
-        : (_frameSamples.isNotEmpty
-              ? (_frameSamples.last['rssMb'] as double)
-              : _currentRssMb());
+        : (_frameSamples.isNotEmpty ? (_frameSamples.last['rssMb'] as double) : _currentRssMb());
     for (final t in timings) {
       _frameIndex++;
       _frameSamples.add({
@@ -278,11 +251,7 @@ class E2ERunner {
   void _enterPhase(String next) {
     final now = _clock.elapsedMilliseconds;
     if (_phase != next) {
-      _phaseSpans.add({
-        'phase': _phase,
-        'startMs': _phaseStartMs,
-        'endMs': now,
-      });
+      _phaseSpans.add({'phase': _phase, 'startMs': _phaseStartMs, 'endMs': now});
       _phase = next;
       _phaseStartMs = now;
     }
@@ -300,10 +269,7 @@ class E2ERunner {
     if (_stopped) return;
     if (_capturing) {
       if (!force || _activeCapture == null) return;
-      await _activeCapture!.future.timeout(
-        const Duration(milliseconds: 500),
-        onTimeout: () {},
-      );
+      await _activeCapture!.future.timeout(const Duration(milliseconds: 500), onTimeout: () {});
       if (_stopped || _capturing) return;
     }
     final shotsDir = _shotsDir;
@@ -330,10 +296,7 @@ class E2ERunner {
       }
       // 目标宽度上限 ~1280px，兼顾画质与编码速度
       final dpr = View.of(ctx).devicePixelRatio;
-      final ratio = math.min(
-        dpr,
-        math.max(0.75, 1280.0 / math.max(1.0, size.width)),
-      );
+      final ratio = math.min(dpr, math.max(0.75, 1280.0 / math.max(1.0, size.width)));
 
       // 等待一帧绘制完成并在 postFrameCallback 中立即抓拍，确保 !debugNeedsPaint
       final imageCompleter = Completer<ui.Image?>();
@@ -348,15 +311,17 @@ class E2ERunner {
             if (!imageCompleter.isCompleted) imageCompleter.complete(null);
             return;
           }
-          renderObj.toImage(pixelRatio: ratio).then(
-            (img) {
-              if (!imageCompleter.isCompleted) imageCompleter.complete(img);
-            },
-            onError: (Object err, StackTrace _) {
-              _recordShotIssue('toImage:$err');
-              if (!imageCompleter.isCompleted) imageCompleter.complete(null);
-            },
-          );
+          renderObj
+              .toImage(pixelRatio: ratio)
+              .then(
+                (img) {
+                  if (!imageCompleter.isCompleted) imageCompleter.complete(img);
+                },
+                onError: (Object err, StackTrace _) {
+                  _recordShotIssue('toImage:$err');
+                  if (!imageCompleter.isCompleted) imageCompleter.complete(null);
+                },
+              );
         } catch (err) {
           _recordShotIssue('postframe:$err');
           if (!imageCompleter.isCompleted) imageCompleter.complete(null);
@@ -381,8 +346,7 @@ class E2ERunner {
             .timeout(const Duration(seconds: 2));
         if (byteData != null && !_stopped) {
           _shotSeq++;
-          final fileName =
-              'shot_${_shotSeq.toString().padLeft(4, '0')}.png';
+          final fileName = 'shot_${_shotSeq.toString().padLeft(4, '0')}.png';
           final file = File(p.join(shotsDir.path, fileName));
           await file.writeAsBytes(byteData.buffer.asUint8List(), flush: false);
           _screenshots.add({
@@ -429,14 +393,7 @@ class E2ERunner {
       final detail = await fn();
       await _pumpFrames(8);
       debugPrint('[E2E] PASS $name (${sw.elapsedMilliseconds}ms): $detail');
-      _results.add(
-        E2ECheckResult(
-          name: name,
-          passed: true,
-          durationMs: sw.elapsedMilliseconds,
-          detail: detail,
-        ),
-      );
+      _results.add(E2ECheckResult(name: name, passed: true, durationMs: sw.elapsedMilliseconds, detail: detail));
     } catch (e, st) {
       final trace = st.toString().split('\n').take(8).join('\n');
       debugPrint('[E2E] FAIL $name: $e\n$st');
@@ -484,8 +441,7 @@ class E2ERunner {
     await _waitUntil(() {
       if (spotify.homeFacet != 'music-chip') return false;
       final bar = _findFirstElement((e) => e.widget is HomeChipBar);
-      return bar != null &&
-          _findVisibleText('电子', root: bar, exact: true) != null;
+      return bar != null && _findVisibleText('电子', root: bar, exact: true) != null;
     });
 
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
@@ -499,7 +455,8 @@ class E2ERunner {
 
     // 通过清除按钮取消「音乐/电子」选中以展示主芯片，再切到「播客与节目」并恢复完整主页
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
-    final clearBtn = _findIcon(Icons.close_rounded, root: chipBar) ??
+    final clearBtn =
+        _findIcon(Icons.close_rounded, root: chipBar) ??
         _findVisibleText(home.l10n.filterAll, root: chipBar, exact: true) ??
         _findVisibleText('音乐', root: chipBar, exact: true);
     if (clearBtn != null) {
@@ -514,8 +471,7 @@ class E2ERunner {
     await _waitUntil(() {
       if (spotify.homeFacet != '') return false;
       final bar = _findFirstElement((e) => e.widget is HomeChipBar);
-      return bar != null &&
-          _findVisibleText('播客与节目', root: bar, exact: true) != null;
+      return bar != null && _findVisibleText('播客与节目', root: bar, exact: true) != null;
     });
 
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
@@ -528,7 +484,8 @@ class E2ERunner {
     await _pumpFrames(8);
 
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
-    final clearPodcast = _findIcon(Icons.close_rounded, root: chipBar) ??
+    final clearPodcast =
+        _findIcon(Icons.close_rounded, root: chipBar) ??
         _findVisibleText(home.l10n.filterAll, root: chipBar, exact: true) ??
         _findVisibleText('播客与节目', root: chipBar, exact: true);
     if (clearPodcast != null) {
@@ -543,8 +500,7 @@ class E2ERunner {
     await _waitUntil(() {
       if (spotify.homeFacet != '') return false;
       final bar = _findFirstElement((e) => e.widget is HomeChipBar);
-      return bar != null &&
-          _findVisibleText('音乐', root: bar, exact: true) != null;
+      return bar != null && _findVisibleText('音乐', root: bar, exact: true) != null;
     });
 
     // 平滑滚动主页并采集滚动性能帧
@@ -562,18 +518,11 @@ class E2ERunner {
     if (showAll != null) {
       await _tapElement(showAll);
       await _pumpFrames(10);
-      if (_findFirstElement((e) => e.widget is HomeSectionScreen) == null &&
-          spotify.home.sections.isNotEmpty) {
-        AppRoutes.openHomeSection(
-          _activeContentContext(),
-          spotify.home.sections.first,
-          facet: spotify.homeFacet,
-        );
+      if (_findFirstElement((e) => e.widget is HomeSectionScreen) == null && spotify.home.sections.isNotEmpty) {
+        AppRoutes.openHomeSection(_activeContentContext(), spotify.home.sections.first, facet: spotify.homeFacet);
         await _pumpFrames(10);
       }
-      await _waitUntil(
-        () => _findFirstElement((e) => e.widget is HomeSectionScreen) != null,
-      );
+      await _waitUntil(() => _findFirstElement((e) => e.widget is HomeSectionScreen) != null);
       await _pumpFrames(8);
       await _popContentRoute();
     }
@@ -585,17 +534,12 @@ class E2ERunner {
     final appCtx = _activeShellContext();
     await _switchMainTab(1, label: appCtx.l10n.navSearch);
     await _waitUntil(
-      () =>
-          _findFirstElement((e) => e.widget is SearchScreen) != null &&
-          _findVisibleText('华语流行') != null,
+      () => _findFirstElement((e) => e.widget is SearchScreen) != null && _findVisibleText('华语流行') != null,
     );
     await _pumpFrames(8);
 
     // 打开「华语流行」分类浏览页后返回
-    final searchEl = _requireElement(
-      (e) => e.widget is SearchScreen,
-      'SearchScreen',
-    );
+    final searchEl = _requireElement((e) => e.widget is SearchScreen, 'SearchScreen');
     final spotify = searchEl.read<SpotifyProvider>();
     final catEl = _findVisibleText('华语流行');
     if (catEl == null) {
@@ -603,17 +547,11 @@ class E2ERunner {
     }
     await _tapElement(catEl);
     await _pumpFrames(10);
-    if (_findFirstElement((e) => e.widget is CategoryScreen) == null &&
-        spotify.categories.isNotEmpty) {
-      AppRoutes.openCategory(
-        _activeContentContext(),
-        spotify.categories.first,
-      );
+    if (_findFirstElement((e) => e.widget is CategoryScreen) == null && spotify.categories.isNotEmpty) {
+      AppRoutes.openCategory(_activeContentContext(), spotify.categories.first);
       await _pumpFrames(10);
     }
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is CategoryScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is CategoryScreen) != null);
     await _pumpFrames(8);
     await _popContentRoute();
 
@@ -622,30 +560,21 @@ class E2ERunner {
     if (tfEl != null && tfEl.widget is TextField) {
       final ctrl = (tfEl.widget as TextField).controller;
       if (ctrl != null) {
-        ctrl.value = const TextEditingValue(
-          text: 'Mock',
-          selection: TextSelection.collapsed(offset: 4),
-        );
+        ctrl.value = const TextEditingValue(text: 'Mock', selection: TextSelection.collapsed(offset: 4));
       }
     }
     spotify.performSearch('Mock');
-    await _waitUntil(
-      () => !spotify.isSearching && spotify.searchTracks.isNotEmpty,
-    );
+    await _waitUntil(() => !spotify.isSearching && spotify.searchTracks.isNotEmpty);
     final initialCount = spotify.searchTracks.length;
     await spotify.loadMoreSearch(SearchResultType.tracks);
     await _pumpFrames(10);
     final pagedCount = spotify.searchTracks.length;
     if (pagedCount <= initialCount) {
-      throw StateError(
-        'Search track pagination did not advance: $initialCount -> $pagedCount',
-      );
+      throw StateError('Search track pagination did not advance: $initialCount -> $pagedCount');
     }
 
     // 滚动搜索结果页
-    final searchScroll = _findDescendantScrollable(
-      _requireElement((e) => e.widget is SearchScreen, 'SearchScreen'),
-    );
+    final searchScroll = _findDescendantScrollable(_requireElement((e) => e.widget is SearchScreen, 'SearchScreen'));
     if (searchScroll != null) {
       await _smoothScroll(searchScroll, 520, steps: 12);
     }
@@ -656,15 +585,10 @@ class E2ERunner {
   Future<String> _checkLibraryAndPinyin() async {
     final appCtx = _activeShellContext();
     await _switchMainTab(2, label: appCtx.l10n.navLibrary);
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is LibraryScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is LibraryScreen) != null);
     await _pumpFrames(8);
 
-    var libEl = _requireElement(
-      (e) => e.widget is LibraryScreen,
-      'LibraryScreen',
-    );
+    var libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
     final l10n = libEl.l10n;
     final libProvider = libEl.read<LibraryProvider>();
     if (libProvider.playlists.isEmpty || libProvider.albums.isEmpty) {
@@ -672,24 +596,13 @@ class E2ERunner {
     }
 
     // 切换排序为按名称（拼音排序），并切换列表/网格与筛选胶囊（每次 setState 后重新查找元素）
-    final sortTrigger = _findVisibleText(
-      l10n.librarySortRecent,
-      root: libEl,
-      exact: true,
-    );
+    final sortTrigger = _findVisibleText(l10n.librarySortRecent, root: libEl, exact: true);
     if (sortTrigger != null) {
       await _tapElement(sortTrigger);
       // 菜单有弹出动画：等选项真正出现，而不是只等固定帧数（CI 的 macOS 机器慢时 8 帧不够）
-      Element? findAlpha() => _findVisibleText(
-        l10n.librarySortAlphabetical,
-        reverse: true,
-        exact: true,
-      );
+      Element? findAlpha() => _findVisibleText(l10n.librarySortAlphabetical, reverse: true, exact: true);
       try {
-        await _waitUntil(
-          () => findAlpha() != null,
-          timeout: const Duration(seconds: 5),
-        );
+        await _waitUntil(() => findAlpha() != null, timeout: const Duration(seconds: 5));
       } on TimeoutException {
         // 下面统一报错
       }
@@ -702,16 +615,13 @@ class E2ERunner {
     }
 
     libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
-    final playlistFilter = _findVisibleText(
-      l10n.filterPlaylists,
-      root: libEl,
-      exact: true,
-    );
+    final playlistFilter = _findVisibleText(l10n.filterPlaylists, root: libEl, exact: true);
     if (playlistFilter != null) {
       await _tapElement(playlistFilter);
       await _pumpFrames(6);
       libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
-      final clearFilterBtn = _findIcon(Icons.close_rounded, root: libEl) ??
+      final clearFilterBtn =
+          _findIcon(Icons.close_rounded, root: libEl) ??
           _findVisibleText(l10n.filterPlaylists, root: libEl, exact: true);
       if (clearFilterBtn != null) {
         await _tapElement(clearFilterBtn);
@@ -747,29 +657,19 @@ class E2ERunner {
 
     // 1. 歌单详情
     AppRoutes.openPlaylist(ctx, bootstrap.catalog.playlists.first);
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is PlaylistDetailScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is PlaylistDetailScreen) != null);
     await _pumpFrames(8);
     final plScroll = _findDescendantScrollable(
-      _requireElement(
-        (e) => e.widget is PlaylistDetailScreen,
-        'PlaylistDetailScreen',
-      ),
+      _requireElement((e) => e.widget is PlaylistDetailScreen, 'PlaylistDetailScreen'),
     );
     if (plScroll != null) await _smoothScroll(plScroll, 320, steps: 8);
     await _popContentRoute();
 
     // 2. 超 50 首（75 首）大专辑详情
     AppRoutes.openAlbum(ctx, bootstrap.catalog.albums[2]);
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is AlbumDetailScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is AlbumDetailScreen) != null);
     await _pumpFrames(10);
-    final albumEl = _requireElement(
-      (e) => e.widget is AlbumDetailScreen,
-      'AlbumDetailScreen',
-    );
+    final albumEl = _requireElement((e) => e.widget is AlbumDetailScreen, 'AlbumDetailScreen');
     final albumScroll = _findDescendantScrollable(albumEl);
     if (albumScroll != null) {
       await _smoothScroll(albumScroll, 900, steps: 14);
@@ -779,27 +679,16 @@ class E2ERunner {
     // 3. 艺人详情 + 艺人全部作品/歌曲分页（ArtistCatalogScreen）
     final artist = bootstrap.catalog.artists.first;
     AppRoutes.openArtist(ctx, artist);
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is ArtistDetailScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is ArtistDetailScreen) != null);
     await _pumpFrames(8);
 
     AppRoutes.openArtistAlbums(ctx, artist);
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is ArtistCatalogScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is ArtistCatalogScreen) != null);
     await _pumpFrames(8);
-    final catEl = _requireElement(
-      (e) => e.widget is ArtistCatalogScreen,
-      'ArtistCatalogScreen',
-    );
+    final catEl = _requireElement((e) => e.widget is ArtistCatalogScreen, 'ArtistCatalogScreen');
     final catScroll = _findDescendantScrollable(catEl);
     if (catScroll != null && catScroll.position.maxScrollExtent > 0) {
-      await _smoothScroll(
-        catScroll,
-        catScroll.position.maxScrollExtent,
-        steps: 14,
-      );
+      await _smoothScroll(catScroll, catScroll.position.maxScrollExtent, steps: 14);
       await _pumpFrames(10);
     }
     await _popContentRoute(); // pop ArtistCatalogScreen
@@ -812,9 +701,7 @@ class E2ERunner {
       initialTitle: bootstrap.catalog.podcastShow.name,
       initialCover: bootstrap.catalog.podcastShow.coverUrl,
     );
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is PodcastDetailScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is PodcastDetailScreen) != null);
     await _pumpFrames(8);
     await _popContentRoute();
 
@@ -830,24 +717,14 @@ class E2ERunner {
       throw StateError('Expected >=3 editable account playlists');
     }
     final targetPlaylist = editable.last;
-    final beforeCount = lib.playlists
-        .firstWhere((p) => p.uri == targetPlaylist.uri)
-        .totalTracks;
+    final beforeCount = lib.playlists.firstWhere((p) => p.uri == targetPlaylist.uri).totalTracks;
 
     // 通过真实 UI 弹出 TrackMenu / TrackOptionsSheet 入口触发「添加到歌单」（放在内容区中心避开左栏重叠）
     final screenSize = MediaQuery.sizeOf(ctx);
-    unawaited(
-      TrackMenu.show(
-        ctx,
-        targetTrack,
-        position: Offset(screenSize.width * 0.55, screenSize.height * 0.35),
-      ),
-    );
+    unawaited(TrackMenu.show(ctx, targetTrack, position: Offset(screenSize.width * 0.55, screenSize.height * 0.35)));
 
     var addedViaUi = false;
-    var addMenuItem = await _waitForVisibleTextInOverlay(
-      ctx.l10n.trackAddToPlaylist,
-    );
+    var addMenuItem = await _waitForVisibleTextInOverlay(ctx.l10n.trackAddToPlaylist);
     if (addMenuItem != null) {
       // 等待弹出菜单展开动画（~300ms）完全到位后再点击，避免点在裁剪区外误触遮罩关闭菜单
       await _pumpFrames(16);
@@ -867,11 +744,7 @@ class E2ERunner {
     }
     if (addedViaUi) {
       await _waitUntil(
-        () =>
-            lib.playlists
-                .firstWhere((p) => p.uri == targetPlaylist.uri)
-                .totalTracks ==
-            beforeCount + 1,
+        () => lib.playlists.firstWhere((p) => p.uri == targetPlaylist.uri).totalTracks == beforeCount + 1,
       );
     } else {
       await _closeRootOverlays();
@@ -879,13 +752,9 @@ class E2ERunner {
     }
 
     await _closeRootOverlays();
-    final afterCount = lib.playlists
-        .firstWhere((p) => p.uri == targetPlaylist.uri)
-        .totalTracks;
+    final afterCount = lib.playlists.firstWhere((p) => p.uri == targetPlaylist.uri).totalTracks;
     if (afterCount != beforeCount + 1) {
-      throw StateError(
-        'Expected playlist count $beforeCount -> ${beforeCount + 1}, got $afterCount',
-      );
+      throw StateError('Expected playlist count $beforeCount -> ${beforeCount + 1}, got $afterCount');
     }
     return 'Added "${targetTrack.name}" to "${targetPlaylist.name}" ($beforeCount -> $afterCount)';
   }
@@ -906,9 +775,7 @@ class E2ERunner {
     await _pumpFrames(10);
 
     // 验证 Mock 进度推进与 Seek，以及加载双语同步歌词
-    final lyrics = await spotify.fetchLyrics(
-      LyricsQuery.fromTrack(tracks.first),
-    );
+    final lyrics = await spotify.fetchLyrics(LyricsQuery.fromTrack(tracks.first));
     if (lyrics.lines.isEmpty) {
       throw StateError('Expected non-empty bilingual mock lyrics');
     }
@@ -917,9 +784,7 @@ class E2ERunner {
 
     // 打开设备选择器（Mock Connect 设备）
     unawaited(DevicePickerSheet.show(ctx));
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is DevicePickerSheet) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is DevicePickerSheet) != null);
     await _pumpFrames(8);
     if (_findVisibleText('Living Room HomePod') == null) {
       throw StateError('Mock Connect device not visible in DevicePickerSheet');
@@ -933,14 +798,11 @@ class E2ERunner {
 
     // 打开全屏播放器（FullPlayerSheet）并切换歌词 / 队列
     unawaited(FullPlayerSheet.show(ctx));
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is FullPlayerSheet) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is FullPlayerSheet) != null);
     await _pumpFrames(12);
 
     // 在 FullPlayerSheet 中打开队列弹窗 / 歌词按钮
-    final lyricsBtn = _findIcon(Icons.lyrics_rounded) ??
-        _findIcon(Icons.lyrics_outlined);
+    final lyricsBtn = _findIcon(Icons.lyrics_rounded) ?? _findIcon(Icons.lyrics_outlined);
     if (lyricsBtn != null) {
       await _tapElement(lyricsBtn);
       await _pumpFrames(18);
@@ -955,17 +817,13 @@ class E2ERunner {
 
     // 打开队列独立弹窗
     unawaited(QueueSheet.show(ctx));
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is QueueSheet) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is QueueSheet) != null);
     await _pumpFrames(8);
     await _closeRootOverlays();
 
     // 打开桌面/全端沉浸式歌词（ImmersiveLyricsScreen）采集流光背景与歌词滚动帧率
     unawaited(ImmersiveLyricsScreen.open(ctx));
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is ImmersiveLyricsScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is ImmersiveLyricsScreen) != null);
     await _pumpFrames(30, step: const Duration(milliseconds: 28));
     await _closeRootOverlays();
 
@@ -1053,11 +911,7 @@ class E2ERunner {
 
     _enterPhase('themes_and_hyper_glass_matrix');
     appearance.update(
-      original.copyWith(
-        themeMode: ThemeMode.dark,
-        glassMaterial: GlassMaterial.hyper,
-        dynamicAccent: true,
-      ),
+      original.copyWith(themeMode: ThemeMode.dark, glassMaterial: GlassMaterial.hyper, dynamicAccent: true),
     );
     await _pumpFrames(10);
     return 'Rendered and scrolled across ${variants.length} theme + glass + corner variants';
@@ -1065,15 +919,10 @@ class E2ERunner {
 
   Future<String> _checkSettingsUpdateAndShortcuts() async {
     await _openSettingsScreen();
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is SettingsScreen) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is SettingsScreen) != null);
     await _pumpFrames(10);
 
-    final settingsEl = _requireElement(
-      (e) => e.widget is SettingsScreen,
-      'SettingsScreen',
-    );
+    final settingsEl = _requireElement((e) => e.widget is SettingsScreen, 'SettingsScreen');
     final l10n = settingsEl.l10n;
     final updateService = settingsEl.read<UpdateService?>();
     if (updateService == null) {
@@ -1107,9 +956,7 @@ class E2ERunner {
       throw StateError('Expected UpdateChannel.beta');
     }
 
-    final channelField =
-        _findVisibleText(l10n.updatesChannelBeta) ??
-        _findVisibleText(l10n.updatesChannelRelease);
+    final channelField = _findVisibleText(l10n.updatesChannelBeta) ?? _findVisibleText(l10n.updatesChannelRelease);
     if (channelField != null) {
       await _tapElement(channelField);
       await _pumpFrames(8);
@@ -1133,9 +980,7 @@ class E2ERunner {
     // 打开键盘快捷键弹窗验证（新加入的 ShortcutsDialog）
     final ctx = _activeShellContext();
     unawaited(ShortcutsDialog.show(ctx));
-    await _waitUntil(
-      () => _findFirstElement((e) => e.widget is ShortcutsDialog) != null,
-    );
+    await _waitUntil(() => _findFirstElement((e) => e.widget is ShortcutsDialog) != null);
     await _pumpFrames(8);
     await _closeRootOverlays();
 
@@ -1145,9 +990,7 @@ class E2ERunner {
 
   Future<String> _checkZeroErrors() async {
     if (_capturedErrors.isNotEmpty) {
-      throw StateError(
-        'Captured ${_capturedErrors.length} UI/runtime errors:\n${_capturedErrors.take(10).join('\n')}',
-      );
+      throw StateError('Captured ${_capturedErrors.length} UI/runtime errors:\n${_capturedErrors.take(10).join('\n')}');
     }
     return '0 Flutter/Platform errors recorded during E2E suite';
   }
@@ -1158,9 +1001,7 @@ class E2ERunner {
 
   Future<void> _switchMainTab(int index, {required String label}) async {
     final shellCtx = _activeShellContext();
-    final isDesktop = ShellBreakpoints.isDesktop(
-      MediaQuery.sizeOf(shellCtx).width,
-    );
+    final isDesktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(shellCtx).width);
 
     if (!isDesktop) {
       final bottomBar = _findFirstElement((e) => e.widget is MobileBottomBar);
@@ -1184,8 +1025,7 @@ class E2ERunner {
     }
 
     if (index == 0) {
-      final homeIcon = _findIcon(Icons.home_rounded) ??
-          _findIcon(Icons.home_outlined);
+      final homeIcon = _findIcon(Icons.home_rounded) ?? _findIcon(Icons.home_outlined);
       if (homeIcon != null) {
         await _tapElement(homeIcon);
         await _pumpFrames(10);
@@ -1219,11 +1059,7 @@ class E2ERunner {
       // 桌面三栏框架下主内容 IndexedStack 默认为 Home/Search，为独立验证 LibraryScreen 压入当前 Navigator
       final nav = AppRoutes.contentNavigator?.call();
       if (nav != null) {
-        nav.push(
-          MaterialPageRoute<void>(
-            builder: (_) => LibraryScreen(onOpenSettings: () {}),
-          ),
-        );
+        nav.push(MaterialPageRoute<void>(builder: (_) => LibraryScreen(onOpenSettings: () {})));
         await _pumpFrames(10);
         return;
       }
@@ -1231,15 +1067,13 @@ class E2ERunner {
   }
 
   Future<void> _openSettingsScreen() async {
-    final settingsBtn =
-        _findIcon(Icons.settings_rounded) ?? _findIcon(Icons.settings_outlined);
+    final settingsBtn = _findIcon(Icons.settings_rounded) ?? _findIcon(Icons.settings_outlined);
     if (settingsBtn != null) {
       await _tapElement(settingsBtn);
       await _pumpFrames(10);
       if (_findFirstElement((e) => e.widget is SettingsScreen) != null) return;
     }
-    final nav = AppRoutes.contentNavigator?.call() ??
-        Navigator.of(_activeShellContext(), rootNavigator: true);
+    final nav = AppRoutes.contentNavigator?.call() ?? Navigator.of(_activeShellContext(), rootNavigator: true);
     nav.push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: SettingsScreen.routeName),
@@ -1297,11 +1131,7 @@ class E2ERunner {
     return el;
   }
 
-  Element? _findFirstElement(
-    bool Function(Element) test, {
-    Element? root,
-    bool reverse = false,
-  }) {
+  Element? _findFirstElement(bool Function(Element) test, {Element? root, bool reverse = false}) {
     final start = root ?? WidgetsBinding.instance.rootElement;
     if (start == null) return null;
     Element? found;
@@ -1333,12 +1163,7 @@ class E2ERunner {
     return exact ? text == needle : text.contains(needle);
   }
 
-  Element? _findVisibleText(
-    String needle, {
-    Element? root,
-    bool exact = false,
-    bool reverse = false,
-  }) {
+  Element? _findVisibleText(String needle, {Element? root, bool exact = false, bool reverse = false}) {
     return _findFirstElement(
       (e) => _matchesVisibleText(e, needle, exact: exact),
       root: root,
@@ -1353,11 +1178,7 @@ class E2ERunner {
     void walk(Element el, bool inOverlayMenu) {
       final w = el.widget;
       if (w is Offstage && w.offstage) return;
-      final insideMenu =
-          inOverlayMenu ||
-          w is PopupMenuItem ||
-          w is BottomSheet ||
-          w is Dialog;
+      final insideMenu = inOverlayMenu || w is PopupMenuItem || w is BottomSheet || w is Dialog;
       if (insideMenu && _matchesVisibleText(el, needle, exact: exact)) {
         hit = el;
       }
@@ -1394,8 +1215,7 @@ class E2ERunner {
       if (w is Offstage && w.offstage) return;
       if (el is StatefulElement && el.state is ScrollableState) {
         final s = el.state as ScrollableState;
-        if (s.position.axis == Axis.vertical &&
-            s.position.maxScrollExtent > 0) {
+        if (s.position.axis == Axis.vertical && s.position.maxScrollExtent > 0) {
           best ??= s;
         }
       }
@@ -1404,10 +1224,7 @@ class E2ERunner {
 
     walk(root);
     if (best != null) return best;
-    final any = _findFirstElement(
-      (el) => el is StatefulElement && el.state is ScrollableState,
-      root: root,
-    );
+    final any = _findFirstElement((el) => el is StatefulElement && el.state is ScrollableState, root: root);
     return any is StatefulElement ? any.state as ScrollableState : null;
   }
 
@@ -1422,21 +1239,13 @@ class E2ERunner {
     final center = ro.localToGlobal(ro.size.center(Offset.zero));
     final binding = GestureBinding.instance;
     const pointer = 99;
-    binding.handlePointerEvent(
-      PointerDownEvent(position: center, pointer: pointer),
-    );
+    binding.handlePointerEvent(PointerDownEvent(position: center, pointer: pointer));
     await _pumpFrames(1, step: const Duration(milliseconds: 16));
-    binding.handlePointerEvent(
-      PointerUpEvent(position: center, pointer: pointer),
-    );
+    binding.handlePointerEvent(PointerUpEvent(position: center, pointer: pointer));
     await _pumpFrames(8, step: const Duration(milliseconds: 22));
   }
 
-  Future<void> _smoothScroll(
-    ScrollableState scrollable,
-    double target, {
-    int steps = 10,
-  }) async {
+  Future<void> _smoothScroll(ScrollableState scrollable, double target, {int steps = 10}) async {
     if (!scrollable.mounted) return;
     final pos = scrollable.position;
     final clamped = target.clamp(pos.minScrollExtent, pos.maxScrollExtent);
@@ -1449,10 +1258,7 @@ class E2ERunner {
     }
   }
 
-  Future<void> _waitUntil(
-    bool Function() predicate, {
-    Duration timeout = const Duration(seconds: 12),
-  }) async {
+  Future<void> _waitUntil(bool Function() predicate, {Duration timeout = const Duration(seconds: 12)}) async {
     final limit = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(limit)) {
       if (predicate()) return;
@@ -1461,10 +1267,7 @@ class E2ERunner {
     throw TimeoutException('Condition not met within $timeout');
   }
 
-  Future<void> _pumpFrames(
-    int count, {
-    Duration step = const Duration(milliseconds: 24),
-  }) async {
+  Future<void> _pumpFrames(int count, {Duration step = const Duration(milliseconds: 24)}) async {
     for (var i = 0; i < count; i++) {
       SchedulerBinding.instance.scheduleFrame();
       await Future<void>.delayed(step);
@@ -1476,10 +1279,7 @@ class E2ERunner {
     _stopped = true;
     _shotTimer?.cancel();
     if (_activeCapture != null) {
-      await _activeCapture!.future.timeout(
-        const Duration(seconds: 2),
-        onTimeout: () {},
-      );
+      await _activeCapture!.future.timeout(const Duration(seconds: 2), onTimeout: () {});
     }
     await Future<void>.delayed(const Duration(milliseconds: 120));
 

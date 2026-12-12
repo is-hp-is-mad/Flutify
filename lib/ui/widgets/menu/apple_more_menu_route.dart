@@ -56,16 +56,9 @@ class AppleMoreMenu {
     final box = context.findRenderObject();
     final Rect anchor;
     if (box is RenderBox && box.hasSize && box.attached) {
-      anchor = MatrixUtils.transformRect(
-        box.getTransformTo(overlay),
-        Offset.zero & box.size,
-      );
+      anchor = MatrixUtils.transformRect(box.getTransformTo(overlay), Offset.zero & box.size);
     } else {
-      anchor = Rect.fromCenter(
-        center: overlay.size.topRight(const Offset(-32, 64)),
-        width: 40,
-        height: 40,
-      );
+      anchor = Rect.fromCenter(center: overlay.size.topRight(const Offset(-32, 64)), width: 40, height: 40);
     }
     return navigator.push(
       AppleMoreMenuRoute<T>(
@@ -73,14 +66,9 @@ class AppleMoreMenu {
         items: items,
         submenus: submenus,
         width: width,
-        sourceOpacity: context
-            .findAncestorStateOfType<_AppleMoreMenuSourceState>()
-            ?._opacity,
+        sourceOpacity: context.findAncestorStateOfType<_AppleMoreMenuSourceState>()?._opacity,
         reduceMotion: context.reduceMotion,
-        capturedThemes: InheritedTheme.capture(
-          from: context,
-          to: navigator.context,
-        ),
+        capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
       ),
     );
   }
@@ -133,8 +121,7 @@ class _AppleMoreMenuSourceState extends State<AppleMoreMenuSource> {
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
     valueListenable: _opacity,
     child: widget.child,
-    builder: (context, opacity, child) =>
-        Opacity(opacity: opacity.clamp(0.0, 1.0), child: child),
+    builder: (context, opacity, child) => Opacity(opacity: opacity.clamp(0.0, 1.0), child: child),
   );
 }
 
@@ -164,13 +151,11 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
 
   /// 展开：主形变 ~380 ms，内容尾部稳定到 ~460 ms。[M]→[E]
   @override
-  Duration get transitionDuration =>
-      reduceMotion ? const Duration(milliseconds: 150) : _openDuration;
+  Duration get transitionDuration => reduceMotion ? const Duration(milliseconds: 150) : _openDuration;
 
   /// 收回：内容先退、外壳归拢、⋯ 恢复，共 ~380 ms。[E]
   @override
-  Duration get reverseTransitionDuration =>
-      reduceMotion ? const Duration(milliseconds: 150) : _closeDuration;
+  Duration get reverseTransitionDuration => reduceMotion ? const Duration(milliseconds: 150) : _closeDuration;
 
   static const _openDuration = Duration(milliseconds: 460);
   static const _closeDuration = Duration(milliseconds: 380);
@@ -194,9 +179,7 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
     final source = sourceOpacity;
     if (source == null) return;
     final menu = _menu;
-    source.value = menu == null || !menu.mounted
-        ? 0
-        : menu._lookFor(animation!).source;
+    source.value = menu == null || !menu.mounted ? 0 : menu._lookFor(animation!).source;
   }
 
   @override
@@ -223,11 +206,8 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) => capturedThemes.wrap(_AppleMoreMenu<T>(route: this));
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
+      capturedThemes.wrap(_AppleMoreMenu<T>(route: this));
 }
 
 /// 每一帧各通道的值。`w`/`h`：外壳横向/纵向从团块(0)到菜单(1)的进度。
@@ -244,15 +224,7 @@ class _Look {
 
   final double w, h, blob, content, blur, scale, source;
 
-  static const closed = _Look(
-    w: 0,
-    h: 0,
-    blob: 0,
-    content: 0,
-    blur: 1,
-    scale: 0.9,
-    source: 1,
-  );
+  static const closed = _Look(w: 0, h: 0, blob: 0, content: 0, blur: 1, scale: 0.9, source: 1);
 
   static double _in(double v, double a, double b, [Curve c = Curves.linear]) =>
       c.transform(((v - a) / (b - a)).clamp(0.0, 1.0));
@@ -300,17 +272,14 @@ class _AppleMoreMenu<T> extends StatefulWidget {
   State<_AppleMoreMenu<T>> createState() => _AppleMoreMenuState<T>();
 }
 
-class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
-    with SingleTickerProviderStateMixin {
+class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>> with SingleTickerProviderStateMixin {
   static const double _inset = 12;
   static const double _vPad = 6;
   static const double _radius = 20;
   static const double _scale = AppleMoreMenu.contentScale;
 
   /// 层级切换（0 = 主菜单，1 = 二级菜单）。
-  late final AnimationController _levelT = AnimationController.unbounded(
-    vsync: this,
-  );
+  late final AnimationController _levelT = AnimationController.unbounded(vsync: this);
 
   T? _level;
   List<PopupMenuEntry<T>>? _childItems;
@@ -372,11 +341,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     }
     return _levelT.animateWith(
       SpringSimulation(
-        SpringDescription.withDampingRatio(
-          mass: 1,
-          stiffness: math.pow(2 * math.pi / 0.36, 2).toDouble(),
-          ratio: 1,
-        ),
+        SpringDescription.withDampingRatio(mass: 1, stiffness: math.pow(2 * math.pi / 0.36, 2).toDouble(), ratio: 1),
         _levelT.value,
         to,
         _levelT.velocity,
@@ -389,15 +354,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   _Look _lookFor(Animation<double> animation) {
     final v = animation.value;
     if (widget.route.reduceMotion) {
-      return _Look(
-        w: 1,
-        h: 1,
-        blob: v,
-        content: v,
-        blur: 0,
-        scale: 1,
-        source: v >= 1 ? 0 : 1 - v,
-      );
+      return _Look(w: 1, h: 1, blob: v, content: v, blur: 0, scale: 1, source: v >= 1 ? 0 : 1 - v);
     }
     final from = _closingFrom;
     if (from != null) return _Look.close(from, 1 - v / _closingAt);
@@ -408,10 +365,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   Rect _place(Size screen, EdgeInsets safe, double height) {
     final anchor = widget.route.anchor;
     final width = math.min(widget.route.width, screen.width - _inset * 2);
-    final maxHeight = math.max(
-      48.0,
-      screen.height - safe.top - safe.bottom - _inset * 2,
-    );
+    final maxHeight = math.max(48.0, screen.height - safe.top - safe.bottom - _inset * 2);
     final h = math.min(height, maxHeight);
     final growLeft = anchor.center.dx > screen.width / 2;
     final left = growLeft ? anchor.right + 4 - width : anchor.left - 4;
@@ -420,17 +374,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     final growDown = anchor.center.dy < screen.height / 2;
     var top = growDown ? anchor.top - 4 : anchor.bottom + 4 - h;
     top = top.clamp(minTop, math.max(minTop, maxBottom - h));
-    return Rect.fromLTWH(
-      left.clamp(_inset, math.max(_inset, screen.width - _inset - width)),
-      top,
-      width,
-      h,
-    );
+    return Rect.fromLTWH(left.clamp(_inset, math.max(_inset, screen.width - _inset - width)), top, width, h);
   }
 
   /// 菜单排版高度（未缩小）。
-  double _estimate(List<PopupMenuEntry<T>> items) =>
-      items.fold<double>(_vPad * 2, (sum, item) => sum + item.height);
+  double _estimate(List<PopupMenuEntry<T>> items) => items.fold<double>(_vPad * 2, (sum, item) => sum + item.height);
 
   /// [contentHeight] 是排版高度；外壳按缩小后的高度定位。
   void _report(bool child, double contentHeight) {
@@ -453,21 +401,12 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         builder: (context, _) {
           final screen = box.biggest;
           final look = _look = _lookFor(route.animation!);
-          final main = _place(
-            screen,
-            media.padding,
-            _mainHeight ?? _estimate(route.items) * _scale,
-          );
+          final main = _place(screen, media.padding, _mainHeight ?? _estimate(route.items) * _scale);
           final childItems = _childItems;
           final level = _levelT.value.clamp(0.0, 1.0);
           final child = childItems == null
               ? null
-              : _place(
-                  screen,
-                  media.padding,
-                  _childHeight ??
-                      (_estimate(childItems) + _headerHeight) * _scale,
-                );
+              : _place(screen, media.padding, _childHeight ?? (_estimate(childItems) + _headerHeight) * _scale);
           final menu = child == null ? main : Rect.lerp(main, child, level)!;
           return _frame(context, look, menu, main, child, level);
         },
@@ -477,14 +416,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
 
   static const double _headerHeight = 50;
 
-  Widget _frame(
-    BuildContext context,
-    _Look look,
-    Rect menu,
-    Rect mainRect,
-    Rect? childRect,
-    double level,
-  ) {
+  Widget _frame(BuildContext context, _Look look, Rect menu, Rect mainRect, Rect? childRect, double level) {
     final anchor = widget.route.anchor;
     final d = anchor.shortestSide.clamp(28.0, 44.0);
     final blob = Rect.fromCenter(center: anchor.center, width: d, height: d);
@@ -494,10 +426,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       lerpDouble(blob.right, menu.right, look.w)!,
       lerpDouble(blob.bottom, menu.bottom, look.h)!,
     );
-    final radius = math.min(
-      lerpDouble(d / 2, _radius, math.min(look.w, look.h))!,
-      shell.shortestSide / 2,
-    );
+    final radius = math.min(lerpDouble(d / 2, _radius, math.min(look.w, look.h))!, shell.shortestSide / 2);
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     // 内容从靠近 ⋯ 的那一角长出来
@@ -506,8 +435,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       anchor.center.dy >= menu.center.dy ? 1 : -1,
     );
     final interactive =
-        widget.route.animation!.status == AnimationStatus.completed ||
-        (_closingFrom == null && look.content > 0.9);
+        widget.route.animation!.status == AnimationStatus.completed || (_closingFrom == null && look.content > 0.9);
 
     Widget layer(Rect rect, Widget content, double opacity, double dx) {
       final sigma = look.blur * 8 + (1 - opacity) * 4;
@@ -518,22 +446,12 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         maxWidth: rect.width / _scale,
         minHeight: rect.height / _scale,
         maxHeight: rect.height / _scale,
-        child: Transform.scale(
-          alignment: Alignment.topLeft,
-          scale: _scale,
-          child: content,
-        ),
+        child: Transform.scale(alignment: Alignment.topLeft, scale: _scale, child: content),
       );
-      Widget child = Transform.scale(
-        alignment: alignment,
-        scale: look.scale,
-        child: sized,
-      );
+      Widget child = Transform.scale(alignment: alignment, scale: look.scale, child: sized);
       // Android（Impeller）：内容模糊在展开的大半段里每帧都是一次菜单大小的离屏层加一次高斯模糊，
       // 叠在外壳的背景模糊之上，「⋯」展开时掉帧；手机上内容只淡入、缩放，不再模糊
-      if (sigma > 0.3 &&
-          !widget.route.reduceMotion &&
-          defaultTargetPlatform != TargetPlatform.android) {
+      if (sigma > 0.3 && !widget.route.reduceMotion && defaultTargetPlatform != TargetPlatform.android) {
         child = ImageFiltered(
           imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: child,
@@ -553,21 +471,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     }
 
     final layers = <Widget>[
-      layer(
-        mainRect,
-        _content(context, widget.route.items, false, header: null),
-        1 - level,
-        -24 * level,
-      ),
+      layer(mainRect, _content(context, widget.route.items, false, header: null), 1 - level, -24 * level),
       if (childRect != null && _childItems != null)
         layer(
           childRect,
-          _content(
-            context,
-            _childItems!,
-            true,
-            header: widget.route.submenus[_level]?.title,
-          ),
+          _content(context, _childItems!, true, header: widget.route.submenus[_level]?.title),
           level,
           24 * (1 - level),
         ),
@@ -589,11 +497,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     }
     final shadow = (math.min(look.w, look.h) * look.blob).clamp(0.0, 1.0);
     final themed = Theme(
-      data: Theme.of(context).copyWith(
-        dividerTheme: DividerThemeData(
-          color: scheme.onSurface.withValues(alpha: 0.12),
-        ),
-      ),
+      data: Theme.of(context).copyWith(dividerTheme: DividerThemeData(color: scheme.onSurface.withValues(alpha: 0.12))),
       child: surface,
     );
     // 柔光玻璃与底栏一样用镂空的系统阴影：BoxShadow 是整块模糊圆角矩形，
@@ -609,9 +513,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
               opacity: shadow,
               // 形变时外壳每帧变大小和圆角：拉伸上一张阴影图，停下来再画一次准确的，
               // 不然 Impeller 上每帧都要离屏渲染一次阴影
-              resizing:
-                  widget.route.animation!.status != AnimationStatus.completed ||
-                  _levelT.isAnimating,
+              resizing: widget.route.animation!.status != AnimationStatus.completed || _levelT.isAnimating,
               child: themed,
             ),
           ),
@@ -628,9 +530,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
               boxShadow: [
                 if (shadow > 0)
                   BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: (dark ? 0.35 : 0.16) * shadow,
-                    ),
+                    color: Colors.black.withValues(alpha: (dark ? 0.35 : 0.16) * shadow),
                     blurRadius: 40,
                     offset: const Offset(0, 12),
                   ),
@@ -664,20 +564,13 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
             decoration: BoxDecoration(
               color: scheme.surface.withValues(alpha: blur ? 0.62 : 0.94),
               borderRadius: radius,
-              border: Border.all(
-                color: scheme.onSurface.withValues(alpha: 0.10),
-                width: 0.5,
-              ),
+              border: Border.all(color: scheme.onSurface.withValues(alpha: 0.10), width: 0.5),
             ),
             child: child,
           );
           if (!blur) return fill;
           return BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: _blurSigma,
-              sigmaY: _blurSigma,
-              tileMode: TileMode.mirror,
-            ),
+            filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma, tileMode: TileMode.mirror),
             child: fill,
           );
         },
@@ -688,12 +581,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   /// 比底栏玻璃（柔光玻璃 thin glass ≈ 2.3）重，24 会糊到只剩色块，按真机效果定为 9。
   static const double _blurSigma = 9;
 
-  Widget _content(
-    BuildContext context,
-    List<PopupMenuEntry<T>> items,
-    bool child, {
-    required String? header,
-  }) {
+  Widget _content(BuildContext context, List<PopupMenuEntry<T>> items, bool child, {required String? header}) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       type: MaterialType.transparency,
@@ -720,22 +608,14 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.chevron_left_rounded,
-                              size: 24,
-                              color: scheme.onSurface,
-                            ),
+                            Icon(Icons.chevron_left_rounded, size: 24, color: scheme.onSurface),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 header,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSurface,
-                                ),
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: scheme.onSurface),
                               ),
                             ),
                           ],
@@ -762,12 +642,10 @@ class _SizeReporter extends SingleChildRenderObjectWidget {
   final ValueChanged<double> onHeight;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSizeReporter(onHeight);
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeReporter(onHeight);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSizeReporter ro) =>
-      ro.onHeight = onHeight;
+  void updateRenderObject(BuildContext context, _RenderSizeReporter ro) => ro.onHeight = onHeight;
 }
 
 class _RenderSizeReporter extends RenderProxyBox {

@@ -20,9 +20,7 @@ class RoutedAudioEngine implements AudioEngine, PositionSyncable {
   final _durationController = StreamController<Duration?>.broadcast();
   final _stateController = StreamController<PlayerState>.broadcast();
 
-  RoutedAudioEngine({required AudioEngine local, required AudioEngine eme})
-      : _local = local,
-        _eme = eme {
+  RoutedAudioEngine({required AudioEngine local, required AudioEngine eme}) : _local = local, _eme = eme {
     _local.positionStream.listen((d) {
       if (identical(_active, _local)) _positionController.add(d);
     });

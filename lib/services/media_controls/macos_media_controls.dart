@@ -14,8 +14,7 @@ import 'system_media_controls.dart';
 class MacOSMediaControls implements SystemMediaControls {
   static const MethodChannel _channel = MethodChannel('flutify/media_controls');
 
-  final StreamController<MediaControlEvent> _events =
-      StreamController.broadcast();
+  final StreamController<MediaControlEvent> _events = StreamController.broadcast();
 
   MacOSMediaControls() {
     _channel.setMethodCallHandler(_onCall);
@@ -30,9 +29,7 @@ class MacOSMediaControls implements SystemMediaControls {
   Future<void> _onCall(MethodCall call) async {
     switch (call.method) {
       case 'button':
-        final button = MediaButton.values
-            .where((b) => b.name == call.arguments)
-            .firstOrNull;
+        final button = MediaButton.values.where((b) => b.name == call.arguments).firstOrNull;
         if (button != null) _events.add(MediaButtonEvent(button));
       case 'seek':
         final ms = call.arguments;

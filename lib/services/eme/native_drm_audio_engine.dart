@@ -69,9 +69,7 @@ class NativeDrmAudioEngine implements AudioEngine {
         _playing = _playRequested;
         _processing = ProcessingState.ready;
       case EmePlayerState.buffering:
-        _processing = _playRequested
-            ? ProcessingState.buffering
-            : ProcessingState.ready;
+        _processing = _playRequested ? ProcessingState.buffering : ProcessingState.ready;
       case EmePlayerState.paused:
         _playing = false;
         _processing = ProcessingState.ready;
@@ -88,11 +86,7 @@ class NativeDrmAudioEngine implements AudioEngine {
           // 优先保留本轮 Dart 反代的原始原因及认证分类；Media3 只给出泛化错误。
           // 并把 _hasSource 复位，让上层知道要重试必须重新整载
           _hasSource = false;
-          _errorController.add(
-            _server.lastError ??
-                _player.lastError ??
-                const EmePlaybackException('unknown'),
-          );
+          _errorController.add(_server.lastError ?? _player.lastError ?? const EmePlaybackException('unknown'));
         }
     }
     _emit();
@@ -122,11 +116,7 @@ class NativeDrmAudioEngine implements AudioEngine {
   bool get hasSource => _hasSource;
 
   @override
-  Future<void> playEme(
-    EmeTrackContent content, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) {
+  Future<void> playEme(EmeTrackContent content, {Duration? initialPosition, bool autoplay = true}) {
     activePlaybackEngine.value = PlaybackEngineKind.androidDrm;
     final generation = ++_generation;
     _playRequested = autoplay;
@@ -170,17 +160,11 @@ class NativeDrmAudioEngine implements AudioEngine {
 
   // just_audio 路径在本引擎上不可用（路由层保证不调用）
   @override
-  Future<void> playFile(
-    String path, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => throw UnimplementedError('原生 DRM 引擎不支持本地文件');
+  Future<void> playFile(String path, {Duration? initialPosition, bool autoplay = true}) =>
+      throw UnimplementedError('原生 DRM 引擎不支持本地文件');
   @override
-  Future<void> playStream(
-    ProgressiveAudio audio, {
-    Duration? initialPosition,
-    bool autoplay = true,
-  }) => throw UnimplementedError('原生 DRM 引擎不支持流式下载');
+  Future<void> playStream(ProgressiveAudio audio, {Duration? initialPosition, bool autoplay = true}) =>
+      throw UnimplementedError('原生 DRM 引擎不支持流式下载');
 
   @override
   Future<void> play() async {
@@ -211,8 +195,7 @@ class NativeDrmAudioEngine implements AudioEngine {
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
-  Future<void> setVolume(double volume) =>
-      _player.setVolume(volume.clamp(0.0, 1.0));
+  Future<void> setVolume(double volume) => _player.setVolume(volume.clamp(0.0, 1.0));
 
   @override
   Future<void> stop() async {

@@ -14,12 +14,7 @@ class LyricsGap {
   final int endMs;
   final bool beforeLine;
 
-  const LyricsGap(
-    this.entry,
-    this.startMs,
-    this.endMs, {
-    this.beforeLine = false,
-  });
+  const LyricsGap(this.entry, this.startMs, this.endMs, {this.beforeLine = false});
 
   /// 稳定的行级唯一标识，区分 `beforeLine` 动态间隙与空行占位。
   int get rowId => beforeLine ? -(entry + 2) : entry;
@@ -31,18 +26,15 @@ class LyricsReflowScrollController extends ScrollController {
   LyricsReflowScrollController({required this.reflowTarget});
 
   @override
-  ScrollPosition createScrollPosition(
-    ScrollPhysics physics,
-    ScrollContext context,
-    ScrollPosition? oldPosition,
-  ) => _LyricsReflowScrollPosition(
-    physics: physics,
-    context: context,
-    oldPosition: oldPosition,
-    initialPixels: initialScrollOffset,
-    keepScrollOffset: keepScrollOffset,
-    reflowTarget: reflowTarget,
-  );
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _LyricsReflowScrollPosition(
+        physics: physics,
+        context: context,
+        oldPosition: oldPosition,
+        initialPixels: initialScrollOffset,
+        keepScrollOffset: keepScrollOffset,
+        reflowTarget: reflowTarget,
+      );
 }
 
 class _LyricsReflowScrollPosition extends ScrollPositionWithSingleContext {
@@ -128,18 +120,11 @@ class LyricsEdgeMask extends SingleChildRenderObjectWidget {
   final double topClip;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderLyricsEdgeMask(
-    enabled: enabled,
-    shaderCallback: shaderCallback,
-    additive: additive,
-    topClip: topClip,
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLyricsEdgeMask(enabled: enabled, shaderCallback: shaderCallback, additive: additive, topClip: topClip);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant RenderObject renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) {
     (renderObject as _RenderLyricsEdgeMask)
       ..enabled = enabled
       ..shaderCallback = shaderCallback
@@ -156,8 +141,7 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
     required this._topClip,
   });
 
-  final LayerHandle<ShaderMaskLayer> _maskLayer =
-      LayerHandle<ShaderMaskLayer>();
+  final LayerHandle<ShaderMaskLayer> _maskLayer = LayerHandle<ShaderMaskLayer>();
 
   bool _enabled;
   bool get enabled => _enabled;
@@ -266,14 +250,8 @@ class _RenderLyricsEdgeMask extends RenderProxyBox {
       ..shader = _shaderCallback(Offset.zero & size)
       ..maskRect = offset & size
       ..blendMode = BlendMode.dstIn;
-    layer = context.pushClipRect(
-      true,
-      offset,
-      clipRect,
-      (innerContext, innerOffset) {
-        innerContext.pushLayer(maskLayer, super.paint, innerOffset);
-      },
-      oldLayer: layer is ClipRectLayer ? layer as ClipRectLayer : null,
-    );
+    layer = context.pushClipRect(true, offset, clipRect, (innerContext, innerOffset) {
+      innerContext.pushLayer(maskLayer, super.paint, innerOffset);
+    }, oldLayer: layer is ClipRectLayer ? layer as ClipRectLayer : null);
   }
 }

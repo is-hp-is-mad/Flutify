@@ -55,8 +55,7 @@ class NetworkProxy {
   final Future<String> Function(String url)? autoProxyResolver;
 
   /// 自动配置结果按主机缓存：PAC 求值要走原生通道，连接前不宜每个请求都打一次。
-  final Map<String, ({ProxyEndpoint? endpoint, DateTime at, Duration ttl})>
-  _autoRoutes = {};
+  final Map<String, ({ProxyEndpoint? endpoint, DateTime at, Duration ttl})> _autoRoutes = {};
 
   /// 自动配置成功结果的缓存时长；PRX 求值失败 / 直连结果用更短 [autoProxyFailureTtl]，
   /// 免得 PAC 服务器一时不可达后整段时间都按直连走。
@@ -90,8 +89,7 @@ class NetworkProxy {
   String get manualPassword => _manualPassword;
 
   /// 手动代理是否配置了凭据（用户名或密码任填一项即生效：有的代理只用用户名当令牌）。
-  bool get manualHasCredentials =>
-      _manualUsername.isNotEmpty || _manualPassword.isNotEmpty;
+  bool get manualHasCredentials => _manualUsername.isNotEmpty || _manualPassword.isNotEmpty;
 
   /// 最近一次读到的系统代理（设置页展示用）。
   SystemProxySettings get system => _system;
@@ -111,8 +109,7 @@ class NetworkProxy {
     final changed =
         _gatewaySettings != gateway ||
         _mode != mode ||
-        _manual?.toString() !=
-            (proxyPort > 0 ? '$proxyHost:$proxyPort' : null) ||
+        _manual?.toString() != (proxyPort > 0 ? '$proxyHost:$proxyPort' : null) ||
         _manualUsername != proxyUsername ||
         _manualPassword != proxyPassword;
     if (changed) {
@@ -123,16 +120,12 @@ class NetworkProxy {
       _autoRoutes.clear();
     }
     // The stored manual choice is not overwritten by an automatic decision.
-    final enabled = gateway.automatic && _configured
-        ? this.gateway.enabled
-        : gateway.enabled;
+    final enabled = gateway.automatic && _configured ? this.gateway.enabled : gateway.enabled;
     _configured = true;
     _gatewaySettings = gateway;
     this.gateway = gateway.copyWith(enabled: enabled);
     _mode = mode;
-    _manual = proxyPort > 0
-        ? ProxyEndpoint.tryParse('$proxyHost:$proxyPort')
-        : null;
+    _manual = proxyPort > 0 ? ProxyEndpoint.tryParse('$proxyHost:$proxyPort') : null;
     _manualUsername = proxyUsername;
     _manualPassword = proxyPassword;
     _gatewayChanges.add(null);
@@ -163,9 +156,7 @@ class NetworkProxy {
     _gatewayChanges.add(null);
     try {
       if (_mode == ProxyMode.system) await refreshSystem();
-      final country = await (_countryReader?.call() ?? _readCountry()).timeout(
-        const Duration(seconds: 8),
-      );
+      final country = await (_countryReader?.call() ?? _readCountry()).timeout(const Duration(seconds: 8));
       if (!RegExp(r'^[A-Z]{2}$').hasMatch(country) || country == 'XX') {
         throw const FormatException('Invalid country');
       }
@@ -187,10 +178,7 @@ class NetworkProxy {
   }
 
   static String countryFromTrace(String trace) {
-    final matches = RegExp(
-      r'^loc=([A-Z]{2})\r?$',
-      multiLine: true,
-    ).allMatches(trace).toList();
+    final matches = RegExp(r'^loc=([A-Z]{2})\r?$', multiLine: true).allMatches(trace).toList();
     if (matches.length != 1 || matches.single.group(1) == 'XX') {
       throw const FormatException('Missing or invalid trace country');
     }
@@ -205,9 +193,7 @@ class NetworkProxy {
     client.connectionTimeout = const Duration(seconds: 8);
     try {
       return await (() async {
-        final request = await client.getUrl(
-          Uri.parse('https://cloudflare.com/cdn-cgi/trace'),
-        );
+        final request = await client.getUrl(Uri.parse('https://cloudflare.com/cdn-cgi/trace'));
         request.followRedirects = false;
         final response = await request.close();
         if (response.statusCode != HttpStatus.ok) {
@@ -216,8 +202,7 @@ class NetworkProxy {
         final bytes = <int>[];
         await for (final chunk in response) {
           bytes.addAll(chunk);
-          if (bytes.length > 16384)
-            throw const FormatException('Trace too large');
+          if (bytes.length > 16384) throw const FormatException('Trace too large');
         }
         return countryFromTrace(utf8.decode(bytes));
       })().timeout(const Duration(seconds: 8));
@@ -252,9 +237,7 @@ class NetworkProxy {
     try {
       for (final url in urls) {
         try {
-          final req = await client
-              .getUrl(Uri.parse(url))
-              .timeout(const Duration(seconds: 3));
+          final req = await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 3));
           req.followRedirects = false;
           final res = await req.close().timeout(const Duration(seconds: 3));
           if (res.statusCode == HttpStatus.ok) {
@@ -264,10 +247,7 @@ class NetworkProxy {
               if (bytes.length > 4096) break;
             }
             final body = utf8.decode(bytes);
-            final match = RegExp(
-              r'^loc=([A-Za-z]{2})\s*$',
-              multiLine: true,
-            ).firstMatch(body);
+            final match = RegExp(r'^loc=([A-Za-z]{2})\s*$', multiLine: true).firstMatch(body);
             final code = match?.group(1)?.toUpperCase();
             if (code != null && code != 'XX') return code;
           }
@@ -295,15 +275,11 @@ class NetworkProxy {
           unawaited(refreshSystem());
         }
         if (_system.bypasses(host)) return null;
-        return (uri.scheme == 'http' || uri.scheme == 'ws'
-                ? _system.http
-                : _system.https) ??
-            _system.socks;
+        return (uri.scheme == 'http' || uri.scheme == 'ws' ? _system.http : _system.https) ?? _system.socks;
     }
   }
 
-  Future<String> Function(String url)? get _autoResolver =>
-      autoProxyResolver ?? SystemProxyReader.windowsProxyResolver;
+  Future<String> Function(String url)? get _autoResolver => autoProxyResolver ?? SystemProxyReader.windowsProxyResolver;
 
   /// 是否必须由 [ProxyHttpOverrides] 自建隧道（dart:io 处理不了）：
   /// 自动配置（PAC / 自动检测）与 SOCKS5 代理。连接前同步判断（不触发原生解析）。
@@ -389,9 +365,7 @@ class NetworkProxy {
   String findProxy(Uri uri) {
     if (usesSelfTunnel(uri)) return 'DIRECT';
     final endpoint = endpointFor(uri);
-    if (endpoint == null ||
-        endpoint.type != ProxyType.http ||
-        tunnelsSecure(uri)) {
+    if (endpoint == null || endpoint.type != ProxyType.http || tunnelsSecure(uri)) {
       return 'DIRECT';
     }
     // 明文 HTTP 经认证代理：凭据嵌进代理串（`PROXY user:pass@host:port`），dart:io 随请求带上
@@ -418,10 +392,7 @@ class NetworkProxy {
   /// CONNECT 隧道带上原始凭据。
   static bool _embeddableInProxyString(String user, String pass) {
     bool clean(String s) =>
-        s.isNotEmpty &&
-        s.trim() == s &&
-        !s.contains(';') &&
-        !s.contains(RegExp(r'[\x00-\x1f\x7f]'));
+        s.isNotEmpty && s.trim() == s && !s.contains(';') && !s.contains(RegExp(r'[\x00-\x1f\x7f]'));
     return clean(user) && clean(pass) && isValidUsername(user);
   }
 
@@ -442,8 +413,7 @@ class ProxyHttpOverrides extends HttpOverrides {
   static const Duration tunnelTimeout = Duration(seconds: 30);
 
   /// 在创建任何网络客户端之前调用。
-  static void install(NetworkProxy proxy) =>
-      HttpOverrides.global = ProxyHttpOverrides(proxy);
+  static void install(NetworkProxy proxy) => HttpOverrides.global = ProxyHttpOverrides(proxy);
 
   /// 证书验证失败时的日志钩子（不改变校验结果，只为定位拦截来源）。
   /// 纯 Dart 文件不能引入 Flutter 的 debugPrint，由 main 注入。
@@ -453,16 +423,10 @@ class ProxyHttpOverrides extends HttpOverrides {
   static void Function(X509Certificate certificate)? certificateRejectionHandler;
 
   /// 记录被拒绝的对端证书；始终返回 false（证书依旧被拒绝）。
-  static bool _logRejectedCertificate(
-    X509Certificate certificate,
-    String host,
-    int port,
-  ) {
+  static bool _logRejectedCertificate(X509Certificate certificate, String host, int port) {
     final log = certificateRejectionLogger;
     if (log != null) {
-      final sha1 = certificate.sha1
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join();
+      final sha1 = certificate.sha1.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
       log(
         '[TLS] 证书验证失败 $host:$port：subject="${certificate.subject}" '
         'issuer="${certificate.issuer}" sha1=$sha1',
@@ -483,8 +447,7 @@ class ProxyHttpOverrides extends HttpOverrides {
     return GatewayHttpClient(
       client
         ..findProxy = proxy.findProxy
-        ..connectionFactory = (uri, proxyHost, proxyPort) =>
-            _connect(client, context, uri, proxyHost, proxyPort),
+        ..connectionFactory = (uri, proxyHost, proxyPort) => _connect(client, context, uri, proxyHost, proxyPort),
       () => proxy.gateway,
     );
   }
@@ -515,10 +478,7 @@ class ProxyHttpOverrides extends HttpOverrides {
     return _directConnect(uri, context);
   }
 
-  Future<ConnectionTask<Socket>> _directConnect(
-    Uri uri,
-    SecurityContext? context,
-  ) {
+  Future<ConnectionTask<Socket>> _directConnect(Uri uri, SecurityContext? context) {
     final secure = uri.isScheme('https') || uri.isScheme('wss');
     final host = uri.host;
     final port = uri.hasPort ? uri.port : (secure ? 443 : 80);
@@ -565,10 +525,7 @@ class ProxyHttpOverrides extends HttpOverrides {
       // 通过本地回环对端转发一层，让 SecureSocket 获得未监听过的原生 Socket。
       final bridge = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final acceptedFuture = bridge.first.whenComplete(bridge.close);
-      final clientSocket = await Socket.connect(
-        InternetAddress.loopbackIPv4,
-        bridge.port,
-      );
+      final clientSocket = await Socket.connect(InternetAddress.loopbackIPv4, bridge.port);
       bridgeClient = clientSocket;
       final accepted = await acceptedFuture;
       if (cancelled) {
@@ -587,9 +544,7 @@ class ProxyHttpOverrides extends HttpOverrides {
         tunnel.socket.add,
         onError: (_) => tunnel.socket.destroy(),
         onDone: () => unawaited(
-          (tunnel.socket.tcpSocket?.close() ??
-                  Future<void>.sync(tunnel.socket.destroy))
-              .catchError((_) {}),
+          (tunnel.socket.tcpSocket?.close() ?? Future<void>.sync(tunnel.socket.destroy)).catchError((_) {}),
         ),
         cancelOnError: true,
       );

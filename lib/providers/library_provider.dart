@@ -138,10 +138,7 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   }
 
   /// 当前账号的显示名（歌单所有者展示用）。
-  String get _userName =>
-      _storage.ownerDisplayName.isNotEmpty
-          ? _storage.ownerDisplayName
-          : _storage.ownerUsername;
+  String get _userName => _storage.ownerDisplayName.isNotEmpty ? _storage.ownerDisplayName : _storage.ownerUsername;
 
   // ---------------------------------------------------------------------------
   // 从账号读取
@@ -252,17 +249,10 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
 
   void _rebuildPlaylists() {
     final localIds = _localPlaylists.map((p) => p.id).toSet();
-    final localNames = _localPlaylists
-        .map((p) => p.name.trim().toLowerCase())
-        .where((n) => n.isNotEmpty)
-        .toSet();
+    final localNames = _localPlaylists.map((p) => p.name.trim().toLowerCase()).where((n) => n.isNotEmpty).toSet();
     _playlists = [
       ..._localPlaylists,
-      ..._remotePlaylists.where(
-        (p) =>
-            !localIds.contains(p.id) &&
-            !localNames.contains(p.name.trim().toLowerCase()),
-      ),
+      ..._remotePlaylists.where((p) => !localIds.contains(p.id) && !localNames.contains(p.name.trim().toLowerCase())),
     ];
   }
 
@@ -292,10 +282,7 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   /// 把 [track] 加到账号歌单 [playlist]；返回是否成功。
   ///
   /// 等服务端确认后才算数：这是往用户的 Spotify 账号里写，不做「先改本地再同步」的乐观更新。
-  Future<bool> addTrackToAccountPlaylist(
-    EditablePlaylist playlist,
-    SpotifyTrack track,
-  ) async {
+  Future<bool> addTrackToAccountPlaylist(EditablePlaylist playlist, SpotifyTrack track) async {
     final source = _source;
     if (source == null || !source.isSignedIn) return false;
     try {
@@ -384,11 +371,7 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   Future<void> syncPlaylistToAccount(SpotifyPlaylist playlist) async {
     final source = _source;
     if (source == null || !source.isSignedIn) {
-      throw const LibrarySourceException(
-        '未登录，无法同步到 Spotify 账号',
-        null,
-        LibraryErrorKind.notSignedIn,
-      );
+      throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
     }
     SpotifyPlaylist? copy;
     Future<SpotifyPlaylist> createCopy() async {
@@ -458,10 +441,8 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   }
 
   /// 合并两张重合的歌单（同 ID 或同名）：保留主歌单的 ID 与封面元数据，曲目按 ID / URI 去重合并。
-  static SpotifyPlaylist mergePlaylists(
-    SpotifyPlaylist base,
-    SpotifyPlaylist incoming,
-  ) => BackupLibraryPort.mergePlaylists(base, incoming);
+  static SpotifyPlaylist mergePlaylists(SpotifyPlaylist base, SpotifyPlaylist incoming) =>
+      BackupLibraryPort.mergePlaylists(base, incoming);
 
   static bool _isSamePlaylist(SpotifyPlaylist a, SpotifyPlaylist b) {
     if (a.id.isNotEmpty && b.id.isNotEmpty && a.id == b.id) return true;
@@ -527,12 +508,8 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   }
 
   void _mergeLocalPlaylist(SpotifyPlaylist playlist) {
-    final localIdx = _localPlaylists.indexWhere(
-      (p) => _isSamePlaylist(p, playlist),
-    );
-    final remoteMatch = _remotePlaylists
-        .where((p) => _isSamePlaylist(p, playlist))
-        .firstOrNull;
+    final localIdx = _localPlaylists.indexWhere((p) => _isSamePlaylist(p, playlist));
+    final remoteMatch = _remotePlaylists.where((p) => _isSamePlaylist(p, playlist)).firstOrNull;
     if (localIdx >= 0) {
       var merged = mergePlaylists(_localPlaylists[localIdx], playlist);
       if (remoteMatch != null) {
@@ -665,9 +642,7 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
         .where((p) => !p.id.endsWith('_liked') && !p.id.startsWith('backup_liked_'))
         .map((p) {
           final stripped = _stripLegacyBackupPrefix(p.id);
-          return stripped == p.id
-              ? p
-              : p.copyWith(id: stripped, uri: 'spotify:playlist:$stripped');
+          return stripped == p.id ? p : p.copyWith(id: stripped, uri: 'spotify:playlist:$stripped');
         });
     final dedupedLocal = <SpotifyPlaylist>[];
     for (final p in rawLocal) {

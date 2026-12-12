@@ -19,11 +19,7 @@ class PathfinderClient {
   final Future<Map<String, String>> Function() headers;
   final bool useRustBackend;
 
-  PathfinderClient(
-    this._client, {
-    required this.headers,
-    this.useRustBackend = false,
-  });
+  PathfinderClient(this._client, {required this.headers, this.useRustBackend = false});
 
   /// 执行查询并返回 `data`；HTTP 非 200 或响应含 errors 且无 data 时抛 [PathfinderException]。
   ///
@@ -60,9 +56,7 @@ class PathfinderClient {
               op.name,
               0,
               msg,
-              hashStale:
-                  lower.contains('persistedquery') ||
-                  lower.contains('persisted query'),
+              hashStale: lower.contains('persistedquery') || lower.contains('persisted query'),
             );
           }
         }
@@ -125,8 +119,7 @@ class PathfinderClient {
         op.name,
         0,
         msg,
-        hashStale:
-            lower.contains('persistedquery') || lower.contains('persisted query'),
+        hashStale: lower.contains('persistedquery') || lower.contains('persisted query'),
       );
     }
   }
@@ -160,9 +153,8 @@ class PathfinderException implements Exception {
   const PathfinderException(this.operation, this.statusCode, this.detail, {this.hashStale = false});
 
   /// 面向用户、可直接展示的说明。
-  String get message => hashStale
-      ? 'Spotify 桌面客户端已升级，本版本的查询签名已失效，请更新 Flutify 后重试'
-      : 'Pathfinder $operation 失败（HTTP $statusCode）$detail';
+  String get message =>
+      hashStale ? 'Spotify 桌面客户端已升级，本版本的查询签名已失效，请更新 Flutify 后重试' : 'Pathfinder $operation 失败（HTTP $statusCode）$detail';
 
   @override
   String toString() => message;

@@ -17,7 +17,10 @@ class CustomColorDialog extends StatefulWidget {
 
   /// 返回用户确认的颜色；取消返回 null。
   static Future<Color?> show(BuildContext context, {required Color initial}) {
-    return showAppDialog<Color>(context: context, builder: (_) => CustomColorDialog(initial: initial));
+    return showAppDialog<Color>(
+      context: context,
+      builder: (_) => CustomColorDialog(initial: initial),
+    );
   }
 
   @override
@@ -64,74 +67,78 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
 
     return FlutifyDialog(
       title: l10n.settingsCustomColorTitle,
-      content: Material(type: MaterialType.transparency, child: SizedBox(
-        width: 340,
-        // 窗口较矮时内容区会被压缩（见 FlutifyDialog），这里随之可滚动
-        child: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      content: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 340,
+          // 窗口较矮时内容区会被压缩（见 FlutifyDialog），这里随之可滚动
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _hex,
-                    maxLength: 6,
-                    onChanged: _onHexChanged,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]'))],
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                     ),
-                    decoration: const InputDecoration(prefixText: '#  ', counterText: ''),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextField(
+                        controller: _hex,
+                        maxLength: 6,
+                        onChanged: _onHexChanged,
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]'))],
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        decoration: const InputDecoration(prefixText: '#  ', counterText: ''),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _Labeled(
+                  label: l10n.settingsHue,
+                  child: GradientTrackSlider(
+                    value: _hsv.hue / 360,
+                    colors: [for (var h = 0; h <= 360; h += 60) HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor()],
+                    thumbColor: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
+                    onChanged: (v) => _setHsv(_hsv.withHue(v * 360)),
+                  ),
+                ),
+                _Labeled(
+                  label: l10n.settingsSaturation,
+                  child: GradientTrackSlider(
+                    value: _hsv.saturation,
+                    colors: [_hsv.withSaturation(0).toColor(), _hsv.withSaturation(1).toColor()],
+                    thumbColor: color,
+                    onChanged: (v) => _setHsv(_hsv.withSaturation(v)),
+                  ),
+                ),
+                _Labeled(
+                  label: l10n.settingsBrightness,
+                  child: GradientTrackSlider(
+                    value: _hsv.value,
+                    colors: [Colors.black, _hsv.withValue(1).toColor()],
+                    thumbColor: color,
+                    onChanged: (v) => _setHsv(_hsv.withValue(v)),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            _Labeled(
-              label: l10n.settingsHue,
-              child: GradientTrackSlider(
-                value: _hsv.hue / 360,
-                colors: [
-                  for (var h = 0; h <= 360; h += 60) HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor(),
-                ],
-                thumbColor: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
-                onChanged: (v) => _setHsv(_hsv.withHue(v * 360)),
-              ),
-            ),
-            _Labeled(
-              label: l10n.settingsSaturation,
-              child: GradientTrackSlider(
-                value: _hsv.saturation,
-                colors: [_hsv.withSaturation(0).toColor(), _hsv.withSaturation(1).toColor()],
-                thumbColor: color,
-                onChanged: (v) => _setHsv(_hsv.withSaturation(v)),
-              ),
-            ),
-            _Labeled(
-              label: l10n.settingsBrightness,
-              child: GradientTrackSlider(
-                value: _hsv.value,
-                colors: [Colors.black, _hsv.withValue(1).toColor()],
-                thumbColor: color,
-                onChanged: (v) => _setHsv(_hsv.withValue(v)),
-              ),
-            ),
-          ],
-        )),
-      )),
+          ),
+        ),
+      ),
       actions: [
         AppButton.text(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
         AppButton.filled(onPressed: () => Navigator.pop(context, color), child: Text(l10n.commonDone)),
-      ]);
+      ],
+    );
   }
 }
 

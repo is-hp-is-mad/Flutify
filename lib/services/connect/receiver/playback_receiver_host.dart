@@ -71,12 +71,7 @@ class PlaybackReceiverHost implements ReceiverHost {
   }
 
   /// 本机改了随机 / 循环时调用：经 Connect 命令发给服务端（本机即目标设备），其他设备同步显示。
-  Future<bool> Function({
-    bool? shuffle,
-    bool? repeatContext,
-    bool? repeatTrack,
-  })?
-  onLocalOptions;
+  Future<bool> Function({bool? shuffle, bool? repeatContext, bool? repeatTrack})? onLocalOptions;
   bool _applyingOptions = false;
   late bool _lastShuffle = playback.shuffle;
   late SpotifyRepeatMode _lastRepeat = playback.repeatMode;
@@ -86,10 +81,8 @@ class PlaybackReceiverHost implements ReceiverHost {
   bool? _expectedShuffle;
   SpotifyRepeatMode? _expectedRepeat;
 
-  PlaybackReceiverHost(
-    this.playback, {
-    this.handoverRetryDelay = const Duration(seconds: 2),
-  }) : _lastVolume = playback.volume {
+  PlaybackReceiverHost(this.playback, {this.handoverRetryDelay = const Duration(seconds: 2)})
+    : _lastVolume = playback.volume {
     playback.syncOptionsBeforeApply = syncLocalOptions;
     playback.receiverWindow = _window;
     playback.addListener(_onPlaybackChanged);
@@ -112,12 +105,7 @@ class PlaybackReceiverHost implements ReceiverHost {
   }
 
   @override
-  Future<void> load(
-    TpStateMachine machine,
-    List<int> order, {
-    required int positionMs,
-    required bool paused,
-  }) async {
+  Future<void> load(TpStateMachine machine, List<int> order, {required int positionMs, required bool paused}) async {
     final generation = ++_commandGeneration;
     final tracks = [
       for (final i in order)
@@ -140,8 +128,7 @@ class PlaybackReceiverHost implements ReceiverHost {
         paused: paused,
       );
       // 服务端已经排过随机顺序，本机不要再随机一次。
-      if (generation == _commandGeneration &&
-          playback.currentTrack?.uri == tracks.first.uri) {
+      if (generation == _commandGeneration && playback.currentTrack?.uri == tracks.first.uri) {
         playback.updateReceiverQueue(tracks);
       }
     });
@@ -176,10 +163,7 @@ class PlaybackReceiverHost implements ReceiverHost {
   @override
   int get positionMs => playback.position.inMilliseconds;
 
-  Future<bool> syncLocalOptions({
-    bool? shuffle,
-    SpotifyRepeatMode? repeat,
-  }) async {
+  Future<bool> syncLocalOptions({bool? shuffle, SpotifyRepeatMode? repeat}) async {
     final sender = onLocalOptions;
     if (!receiver.isActive || sender == null) return true;
     _optionsTimer?.cancel();
@@ -215,10 +199,8 @@ class PlaybackReceiverHost implements ReceiverHost {
     _applyingOptions = true;
     try {
       if (_optionsPending) {
-        final matchesRepeat =
-            _expectedRepeat == null || _repeatModeOf(options) == _expectedRepeat;
-        final matchesShuffle =
-            _expectedShuffle == null || options.shuffle == _expectedShuffle;
+        final matchesRepeat = _expectedRepeat == null || _repeatModeOf(options) == _expectedRepeat;
+        final matchesShuffle = _expectedShuffle == null || options.shuffle == _expectedShuffle;
         if (!matchesRepeat || !matchesShuffle) return;
         _optionsPending = false;
         _optionsTimer?.cancel();
@@ -244,8 +226,7 @@ class PlaybackReceiverHost implements ReceiverHost {
   Future<void> sync({required int? positionMs, required bool paused}) {
     final generation = ++_commandGeneration;
     return _apply(() async {
-      if (positionMs != null &&
-          (playback.position.inMilliseconds - positionMs).abs() > 2000) {
+      if (positionMs != null && (playback.position.inMilliseconds - positionMs).abs() > 2000) {
         await playback.seekTo(Duration(milliseconds: positionMs));
       }
       if (generation != _commandGeneration) return;
@@ -269,12 +250,7 @@ class PlaybackReceiverHost implements ReceiverHost {
   }
 
   void _tryHandOver() {
-    if (_disposed ||
-        _applying ||
-        _handingOver ||
-        handOverHeld ||
-        (_handoverRetry?.isActive ?? false))
-      return;
+    if (_disposed || _applying || _handingOver || handOverHeld || (_handoverRetry?.isActive ?? false)) return;
     final track = playback.currentTrack;
     if (!playback.isPlaying || receiver.isActive || track == null) return;
     if (_handoverTrackUri != track.uri) {
@@ -282,8 +258,7 @@ class PlaybackReceiverHost implements ReceiverHost {
       _handoverAttempts = 0;
     }
     final hand = handOver;
-    if (hand == null || _handedOverUri == track.uri || _handoverAttempts >= 3)
-      return;
+    if (hand == null || _handedOverUri == track.uri || _handoverAttempts >= 3) return;
     _handoverRetry?.cancel();
     _handingOver = true;
     final generation = _handoverGeneration;
@@ -359,16 +334,11 @@ class PlaybackReceiverHost implements ReceiverHost {
     // 加载 / 缓冲中的「未播放」不算暂停
     if (!playback.isBuffering && playback.isPlaying != _lastPlaying) {
       _lastPlaying = playback.isPlaying;
-      receiver.onLocalPausedChanged(
-        !_lastPlaying,
-        positionMs: position,
-        durationMs: durationMs,
-      );
+      receiver.onLocalPausedChanged(!_lastPlaying, positionMs: position, durationMs: durationMs);
     }
     if (!_applyingOptions &&
         !_optionsPending &&
-        (playback.shuffle != _lastShuffle ||
-            playback.repeatMode != _lastRepeat)) {
+        (playback.shuffle != _lastShuffle || playback.repeatMode != _lastRepeat)) {
       final shuffleChanged = playback.shuffle != _lastShuffle;
       final repeatChanged = playback.repeatMode != _lastRepeat;
       _lastShuffle = playback.shuffle;
@@ -394,8 +364,7 @@ class PlaybackReceiverHost implements ReceiverHost {
     if (_applying) return;
     final durationMs = playback.duration.inMilliseconds;
     // 进度流约每 200ms 一次，跳变超过 3 秒视为拖动
-    if ((pos - prev).abs() > 3000 &&
-        playback.currentTrack?.uri == _lastTrackUri) {
+    if ((pos - prev).abs() > 3000 && playback.currentTrack?.uri == _lastTrackUri) {
       receiver.onLocalSeek(prev, pos, durationMs: durationMs);
     }
     receiver.onLocalProgress(pos, durationMs: durationMs);
@@ -410,16 +379,8 @@ class PlaybackReceiverHost implements ReceiverHost {
       uri: t.uri,
       durationMs: t.durationMs,
       explicit: t.explicit,
-      artists: [
-        for (final a in t.artists)
-          SpotifyArtist(id: idOf(a.uri), name: a.name, uri: a.uri),
-      ],
-      album: SpotifyAlbum(
-        id: idOf(t.albumUri),
-        name: t.albumName,
-        uri: t.albumUri,
-        images: images,
-      ),
+      artists: [for (final a in t.artists) SpotifyArtist(id: idOf(a.uri), name: a.name, uri: a.uri)],
+      album: SpotifyAlbum(id: idOf(t.albumUri), name: t.albumName, uri: t.albumUri, images: images),
     );
   }
 }

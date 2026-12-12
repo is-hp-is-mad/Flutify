@@ -75,13 +75,10 @@ class SpotifyTrack {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:track:${json['id']}' : ''),
-      artists: (json['artists'] as List<dynamic>?)
-              ?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      artists:
+          (json['artists'] as List<dynamic>?)?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
-      album: json['album'] != null
-          ? SpotifyAlbum.fromJson(json['album'] as Map<String, dynamic>)
-          : null,
+      album: json['album'] != null ? SpotifyAlbum.fromJson(json['album'] as Map<String, dynamic>) : null,
       durationMs: json['duration_ms'] as int? ?? 0,
       previewUrl: json['preview_url'] as String?,
       streamUrl: json['stream_url'] as String?,

@@ -19,21 +19,16 @@ KeyEventResult handleWatchFeedMediaKey(
   final key = event.logicalKey;
   final shortcuts = AppShortcuts.of(context);
   final nextCombo = AppShortcuts.comboOf(shortcuts, AppShortcut.next);
-  if ((nextCombo != null && AppShortcuts.matches(nextCombo, event)) ||
-      key == LogicalKeyboardKey.mediaTrackNext) {
+  if ((nextCombo != null && AppShortcuts.matches(nextCombo, event)) || key == LogicalKeyboardKey.mediaTrackNext) {
     onNext();
     return KeyEventResult.handled;
   }
   final prevCombo = AppShortcuts.comboOf(shortcuts, AppShortcut.previous);
-  if ((prevCombo != null && AppShortcuts.matches(prevCombo, event)) ||
-      key == LogicalKeyboardKey.mediaTrackPrevious) {
+  if ((prevCombo != null && AppShortcuts.matches(prevCombo, event)) || key == LogicalKeyboardKey.mediaTrackPrevious) {
     onPrevious();
     return KeyEventResult.handled;
   }
-  final playPauseCombo = AppShortcuts.comboOf(
-    shortcuts,
-    AppShortcut.playPause,
-  );
+  final playPauseCombo = AppShortcuts.comboOf(shortcuts, AppShortcut.playPause);
   if ((playPauseCombo != null && AppShortcuts.matches(playPauseCombo, event)) ||
       key == LogicalKeyboardKey.mediaPlayPause ||
       key == LogicalKeyboardKey.mediaPlay ||

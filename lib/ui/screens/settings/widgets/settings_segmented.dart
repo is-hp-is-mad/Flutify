@@ -47,10 +47,7 @@ class SettingsSegmented<T> extends StatelessWidget {
     return Container(
       height: _height,
       padding: const EdgeInsets.all(_inset),
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(trackRadius),
-      ),
+      decoration: BoxDecoration(color: trackColor, borderRadius: BorderRadius.circular(trackRadius)),
       child: Stack(
         children: [
           AnimatedAlign(
@@ -65,7 +62,11 @@ class SettingsSegmented<T> extends StatelessWidget {
                   color: thumbColor,
                   borderRadius: BorderRadius.circular(thumbRadius),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1), blurRadius: 6, offset: const Offset(0, 2)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
                   ],
                 ),
               ),

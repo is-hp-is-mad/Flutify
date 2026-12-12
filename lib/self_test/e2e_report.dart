@@ -13,19 +13,9 @@ class E2ECheckResult {
   final int durationMs;
   final String detail;
 
-  const E2ECheckResult({
-    required this.name,
-    required this.passed,
-    required this.durationMs,
-    this.detail = '',
-  });
+  const E2ECheckResult({required this.name, required this.passed, required this.durationMs, this.detail = ''});
 
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'passed': passed,
-    'durationMs': durationMs,
-    'detail': detail,
-  };
+  Map<String, dynamic> toJson() => {'name': name, 'passed': passed, 'durationMs': durationMs, 'detail': detail};
 }
 
 /// E2E 自测性能统计与报告落盘器（生成 `metrics.json`、`e2e.log`、`report.json` 与 `DONE`）。
@@ -50,23 +40,17 @@ class E2EReportWriter {
         'peakRssMb': round2(currentRssMb),
       };
     }
-    final totals = [
-      for (final f in frameSamples) (f['totalMs'] as num).toDouble(),
-    ]..sort();
+    final totals = [for (final f in frameSamples) (f['totalMs'] as num).toDouble()]..sort();
     final avgTotal = totals.reduce((a, b) => a + b) / totals.length;
     final p50 = totals[(totals.length * 0.5).floor().clamp(0, totals.length - 1)];
     final p95 = totals[(totals.length * 0.95).floor().clamp(0, totals.length - 1)];
     final maxMs = totals.last;
     final jank16 = totals.where((v) => v > 16.67).length;
     final jank33 = totals.where((v) => v > 33.33).length;
-    final peakRss = frameSamples
-        .map((f) => (f['rssMb'] as num).toDouble())
-        .reduce(math.max);
+    final peakRss = frameSamples.map((f) => (f['rssMb'] as num).toDouble()).reduce(math.max);
     return {
       'frameCount': totals.length,
-      'avgBudgetFps': round2(
-        avgTotal > 0 ? math.min(120.0, 1000.0 / avgTotal) : 0.0,
-      ),
+      'avgBudgetFps': round2(avgTotal > 0 ? math.min(120.0, 1000.0 / avgTotal) : 0.0),
       'p50FrameMs': round2(p50),
       'p95FrameMs': round2(p95),
       'maxFrameMs': round2(maxMs),
@@ -101,20 +85,13 @@ class E2EReportWriter {
       'frames': frameSamples,
       'screenshots': screenshots,
     };
-    await File(
-      p.join(outDir.path, 'metrics.json'),
-    ).writeAsString(const JsonEncoder.withIndent('  ').convert(metrics));
+    await File(p.join(outDir.path, 'metrics.json')).writeAsString(const JsonEncoder.withIndent('  ').convert(metrics));
 
     if (logLines.isNotEmpty) {
-      await File(
-        p.join(outDir.path, 'e2e.log'),
-      ).writeAsString('${logLines.join('\n')}\n');
+      await File(p.join(outDir.path, 'e2e.log')).writeAsString('${logLines.join('\n')}\n');
     }
 
-    final summary = computeSummary(
-      frameSamples: frameSamples,
-      currentRssMb: currentRssMb,
-    );
+    final summary = computeSummary(frameSamples: frameSamples, currentRssMb: currentRssMb);
     final passedCount = results.where((r) => r.passed).length;
     final failedCount = results.length - passedCount;
 
@@ -130,12 +107,8 @@ class E2EReportWriter {
       'errors': capturedErrors,
       'checks': [for (final r in results) r.toJson()],
     };
-    await File(
-      p.join(outDir.path, 'report.json'),
-    ).writeAsString(const JsonEncoder.withIndent('  ').convert(report));
+    await File(p.join(outDir.path, 'report.json')).writeAsString(const JsonEncoder.withIndent('  ').convert(report));
 
-    await File(
-      p.join(outDir.path, 'DONE'),
-    ).writeAsString(failedCount == 0 ? 'ok\n' : 'fail\n');
+    await File(p.join(outDir.path, 'DONE')).writeAsString(failedCount == 0 ? 'ok\n' : 'fail\n');
   }
 }

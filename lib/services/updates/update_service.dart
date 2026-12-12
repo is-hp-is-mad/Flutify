@@ -95,9 +95,13 @@ class UpdateService extends ChangeNotifier {
   }
 
   bool get busy => const [UpdateStatus.checking, UpdateStatus.downloading, UpdateStatus.installing].contains(status);
-  bool get canDownload => release?.assetFor(target ?? const UpdateTarget(UpdatePlatform.unsupported, '')) != null && release?.checksums != null;
+  bool get canDownload =>
+      release?.assetFor(target ?? const UpdateTarget(UpdatePlatform.unsupported, '')) != null &&
+      release?.checksums != null;
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-  void _notify() { if (!_disposed) notifyListeners(); }
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   void start() {
     _timer?.cancel();
@@ -153,9 +157,13 @@ class UpdateService extends ChangeNotifier {
       final saved = UpdateRelease.fromJson(json['release'] as Map<String, dynamic>);
       final file = File(p.normalize(p.join(root.path, json['file'] as String)));
       final digest = json['checksum'] as String;
-      if (saved == null || !_accepts(saved.version) ||
-          saved.tag == _skipped || !p.isWithin(root.path, file.path) ||
-          !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) || !await file.exists()) return;
+      if (saved == null ||
+          !_accepts(saved.version) ||
+          saved.tag == _skipped ||
+          !p.isWithin(root.path, file.path) ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) ||
+          !await file.exists())
+        return;
       target ??= await installer.target();
       if (saved.assetFor(target!)?.name != p.basename(file.path)) return;
       if (_disposed || busy || mode == UpdateMode.disabled) return;
@@ -174,17 +182,20 @@ class UpdateService extends ChangeNotifier {
     final root = await installer.downloadDirectory();
     final state = File(p.join(root.path, 'pending.json'));
     final temp = File('${state.path}.tmp');
-    await temp.writeAsString(jsonEncode({
-      'file': p.relative(file.path, from: root.path),
-      'checksum': digest,
-      'release': {
-        'tag_name': selected.tag,
-        'body': selected.notes,
-        'assets': [for (final a in selected.assets) {
-          'name': a.name, 'size': a.size, 'browser_download_url': a.url.toString(),
-        }],
-      },
-    }), flush: true);
+    await temp.writeAsString(
+      jsonEncode({
+        'file': p.relative(file.path, from: root.path),
+        'checksum': digest,
+        'release': {
+          'tag_name': selected.tag,
+          'body': selected.notes,
+          'assets': [
+            for (final a in selected.assets) {'name': a.name, 'size': a.size, 'browser_download_url': a.url.toString()},
+          ],
+        },
+      }),
+      flush: true,
+    );
     await temp.rename(state.path);
   }
 
@@ -229,8 +240,10 @@ class UpdateService extends ChangeNotifier {
 
   Future<void> check({bool manual = false}) async {
     if (_disposed || busy || status == UpdateStatus.ready) return;
-    if (!manual && (mode == UpdateMode.disabled ||
-        (_lastCheck != null && DateTime.now().difference(_lastCheck!) < const Duration(hours: 6)))) return;
+    if (!manual &&
+        (mode == UpdateMode.disabled ||
+            (_lastCheck != null && DateTime.now().difference(_lastCheck!) < const Duration(hours: 6))))
+      return;
     final generation = _generation;
     status = UpdateStatus.checking;
     error = null;
@@ -239,25 +252,30 @@ class UpdateService extends ChangeNotifier {
       target ??= await installer.target();
       // /latest excludes every beta / self-test release. Sort parsed versions,
       // rather than relying on publication order (old tags can be republished).
-      final response = await client.get(Uri.https('api.github.com',
-          '/repos/is-hp-is-mad/Flutify/releases', {'per_page': '100'}), headers: {
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'Flutify-Updater',
-      }).timeout(const Duration(seconds: 30));
+      final response = await client
+          .get(
+            Uri.https('api.github.com', '/repos/is-hp-is-mad/Flutify/releases', {'per_page': '100'}),
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'Flutify-Updater',
+            },
+          )
+          .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) throw HttpException('GitHub HTTP ${response.statusCode}');
       final decoded = jsonDecode(response.body);
       if (decoded is! List) throw const FormatException('Invalid releases response');
-      final candidates = <UpdateRelease>[
-        for (final item in decoded)
-          if (item is Map<String, dynamic>)
-            if (UpdateRelease.fromJson(item) case final r?)
-              if (_accepts(r.version)) r,
-      ]..sort((a, b) {
-        // 实质版本号最高的优先；旧标签（没有实质版本号）之间按版本比较
-        final byBuild = b.version.build.compareTo(a.version.build);
-        return byBuild != 0 ? byBuild : b.version.compareTo(a.version);
-      });
+      final candidates =
+          <UpdateRelease>[
+            for (final item in decoded)
+              if (item is Map<String, dynamic>)
+                if (UpdateRelease.fromJson(item) case final r?)
+                  if (_accepts(r.version)) r,
+          ]..sort((a, b) {
+            // 实质版本号最高的优先；旧标签（没有实质版本号）之间按版本比较
+            final byBuild = b.version.build.compareTo(a.version.build);
+            return byBuild != 0 ? byBuild : b.version.compareTo(a.version);
+          });
       if (_disposed || generation != _generation) return;
       _lastCheck = DateTime.now();
       await storage.setLastUpdateCheck(_lastCheck!.toIso8601String());
@@ -297,9 +315,10 @@ class UpdateService extends ChangeNotifier {
       if (sums.statusCode != 200 || sums.bodyBytes.length > 1024 * 1024) {
         throw const FormatException('Missing update checksums');
       }
-      final matches = RegExp(r'^([a-fA-F0-9]{64}) [ *](.+)$', multiLine: true)
-          .allMatches(sums.body.replaceAll('\r', ''))
-          .where((m) => m[2] == asset.name).toList();
+      final matches = RegExp(
+        r'^([a-fA-F0-9]{64}) [ *](.+)$',
+        multiLine: true,
+      ).allMatches(sums.body.replaceAll('\r', '')).where((m) => m[2] == asset.name).toList();
       if (matches.length != 1) throw const FormatException('Missing or duplicate update checksum');
       final digest = matches.single[1]!.toLowerCase();
       if (_disposed || generation != _generation) return;
@@ -308,7 +327,11 @@ class UpdateService extends ChangeNotifier {
       final directory = await root.createTemp('download-');
       final file = File(p.join(directory.path, asset.name));
       var lastNotify = DateTime.fromMillisecondsSinceEpoch(0);
-      await downloader.download(url: asset.url, size: asset.size, sha256Hex: digest, destination: file,
+      await downloader.download(
+        url: asset.url,
+        size: asset.size,
+        sha256Hex: digest,
+        destination: file,
         onProgress: (bytes, size) {
           if (_disposed || generation != _generation) return;
           received = bytes;
@@ -317,7 +340,8 @@ class UpdateService extends ChangeNotifier {
             lastNotify = DateTime.now();
             _notify();
           }
-        });
+        },
+      );
       if (_disposed || generation != _generation) {
         if (await file.exists()) await file.delete();
         return;

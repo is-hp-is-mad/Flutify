@@ -31,8 +31,7 @@ class EmeLoopbackServer {
   final Future<Uint8List> Function(Uint8List request)? Function() _licensePoster;
   final Future<Uint8List> Function()? Function() _certFetcher;
   final bool Function() _fairPlayMode;
-  final void Function(String name, Object error, bool webSignInSuggested)
-  _onRelayError;
+  final void Function(String name, Object error, bool webSignInSuggested) _onRelayError;
 
   HttpServer? _server;
   Future<void>? _starting;
@@ -45,12 +44,10 @@ class EmeLoopbackServer {
     required String? Function() hlsJsSource,
     required String? Function() localM3u8,
     required File? Function() audioFile,
-    required Future<Uint8List> Function(Uint8List request)? Function()
-    licensePoster,
+    required Future<Uint8List> Function(Uint8List request)? Function() licensePoster,
     required Future<Uint8List> Function()? Function() certFetcher,
     required bool Function() fairPlayMode,
-    required void Function(String name, Object error, bool webSignInSuggested)
-    onRelayError,
+    required void Function(String name, Object error, bool webSignInSuggested) onRelayError,
   }) : _httpClient = httpClient,
        _isDisposed = isDisposed,
        _playGen = playGen,
@@ -66,10 +63,7 @@ class EmeLoopbackServer {
   int? get port => _server?.port;
   String get origin => 'http://127.0.0.1:${_server!.port}';
 
-  Future<void> ensureStarted() => _starting ??= _start().catchError((
-    Object error,
-    StackTrace stack,
-  ) {
+  Future<void> ensureStarted() => _starting ??= _start().catchError((Object error, StackTrace stack) {
     _starting = null;
     Error.throwWithStackTrace(error, stack);
   });
@@ -101,17 +95,11 @@ class EmeLoopbackServer {
           request.response.write(_emePageHtml());
           await request.response.close();
         } else if (path == '/hls.js') {
-          request.response.headers.contentType = ContentType(
-            'application',
-            'javascript',
-          );
+          request.response.headers.contentType = ContentType('application', 'javascript');
           request.response.write(_hlsJsSource() ?? '');
           await request.response.close();
         } else if (path == '/audio.m3u8') {
-          request.response.headers.contentType = ContentType(
-            'application',
-            'vnd.apple.mpegurl',
-          );
+          request.response.headers.contentType = ContentType('application', 'vnd.apple.mpegurl');
           request.response.write(_localM3u8() ?? '#EXTM3U');
           await request.response.close();
         } else if (path == '/audio/current.m4a') {
@@ -138,23 +126,15 @@ class EmeLoopbackServer {
   static bool isOwnRequest(HttpHeaders headers, int port) {
     final host = headers.value(HttpHeaders.hostHeader)?.toLowerCase();
     if (host == null) return false;
-    final hostOk =
-        host == '127.0.0.1' ||
-        host == 'localhost' ||
-        host == '127.0.0.1:$port' ||
-        host == 'localhost:$port';
+    final hostOk = host == '127.0.0.1' || host == 'localhost' || host == '127.0.0.1:$port' || host == 'localhost:$port';
     if (!hostOk) return false;
     final origin = headers.value('origin')?.toLowerCase();
-    return origin == null ||
-        origin == 'http://127.0.0.1:$port' ||
-        origin == 'http://localhost:$port';
+    return origin == null || origin == 'http://127.0.0.1:$port' || origin == 'http://localhost:$port';
   }
 
   static bool isAllowedProvisionTarget(String raw) {
     final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        uri.scheme.toLowerCase() != 'https' ||
-        uri.host.isEmpty) {
+    if (uri == null || uri.scheme.toLowerCase() != 'https' || uri.host.isEmpty) {
       return false;
     }
     if (uri.userInfo.isNotEmpty || (uri.hasPort && uri.port != 443)) {
@@ -204,8 +184,7 @@ class EmeLoopbackServer {
     }
 
     if (dl != null && !dl.done) {
-      final need =
-          endExclusive ?? (dl.expectedTotal > 0 ? dl.expectedTotal : start + 1);
+      final need = endExclusive ?? (dl.expectedTotal > 0 ? dl.expectedTotal : start + 1);
       try {
         await dl.waitFor(need);
       } catch (e) {
@@ -220,9 +199,7 @@ class EmeLoopbackServer {
       }
     }
 
-    final total = (dl != null && !dl.done)
-        ? dl.available
-        : file.lengthSync();
+    final total = (dl != null && !dl.done) ? dl.available : file.lengthSync();
     final end = (endExclusive ?? total).clamp(0, total);
     final len = end - start;
     if (len <= 0) {
@@ -232,10 +209,7 @@ class EmeLoopbackServer {
     }
     if (rangeHeader != null) {
       response.statusCode = 206;
-      response.headers.set(
-        HttpHeaders.contentRangeHeader,
-        'bytes $start-${end - 1}/$total',
-      );
+      response.headers.set(HttpHeaders.contentRangeHeader, 'bytes $start-${end - 1}/$total');
     }
     response.headers.set(HttpHeaders.contentLengthHeader, len);
     await file.openRead(start, end).pipe(response);
@@ -246,21 +220,13 @@ class EmeLoopbackServer {
     final body = await consolidatedBody(request);
     final poster = _licensePoster();
     if (poster == null) {
-      await _failRelay(
-        request,
-        'license',
-        StateError('licensePoster 未注入'),
-        gen,
-      );
+      await _failRelay(request, 'license', StateError('licensePoster 未注入'), gen);
       return;
     }
     try {
       final resp = await poster(body);
       debugPrint('[eme] license 中转：请求 ${body.length}B → 响应 ${resp.length}B');
-      request.response.headers.contentType = ContentType(
-        'application',
-        'octet-stream',
-      );
+      request.response.headers.contentType = ContentType('application', 'octet-stream');
       request.response.add(resp);
       await request.response.close();
     } catch (e) {
@@ -277,10 +243,7 @@ class EmeLoopbackServer {
     }
     try {
       final cert = await fetcher();
-      request.response.headers.contentType = ContentType(
-        'application',
-        'octet-stream',
-      );
+      request.response.headers.contentType = ContentType('application', 'octet-stream');
       request.response.add(cert);
       await request.response.close();
     } catch (e) {
@@ -300,24 +263,15 @@ class EmeLoopbackServer {
     final body = await consolidatedBody(request);
     try {
       final resp = await _httpClient
-          .post(
-            Uri.parse(target),
-            headers: {'Content-Type': 'application/octet-stream'},
-            body: body,
-          )
+          .post(Uri.parse(target), headers: {'Content-Type': 'application/octet-stream'}, body: body)
           .timeout(const Duration(seconds: 15));
-      var line =
-          '[eme] provision 中转：请求 ${body.length}B → HTTP ${resp.statusCode} ${resp.bodyBytes.length}B';
+      var line = '[eme] provision 中转：请求 ${body.length}B → HTTP ${resp.statusCode} ${resp.bodyBytes.length}B';
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        line =
-            '$line | ${utf8.decode(resp.bodyBytes.take(200).toList(), allowMalformed: true)}';
+        line = '$line | ${utf8.decode(resp.bodyBytes.take(200).toList(), allowMalformed: true)}';
       }
       debugPrint(line);
       request.response.statusCode = resp.statusCode;
-      request.response.headers.contentType = ContentType(
-        'application',
-        'octet-stream',
-      );
+      request.response.headers.contentType = ContentType('application', 'octet-stream');
       request.response.add(resp.bodyBytes);
       await request.response.close();
     } catch (e) {
@@ -325,38 +279,23 @@ class EmeLoopbackServer {
     }
   }
 
-  Future<void> _failRelay(
-    HttpRequest request,
-    String name,
-    Object error,
-    int gen,
-  ) async {
+  Future<void> _failRelay(HttpRequest request, String name, Object error, int gen) async {
     if (gen != _playGen()) {
       debugPrint('[eme] $name 中转失败（上一首残留，忽略）: $error');
     } else {
       debugPrint('[eme] $name 中转失败: $error');
-      _onRelayError(
-        name,
-        error,
-        _usesWebToken(name) && _isWebAuthFailure(error),
-      );
+      _onRelayError(name, error, _usesWebToken(name) && _isWebAuthFailure(error));
     }
     try {
       // 限流如实回 429（hls.js 与日志都能看出是限流，而不是笼统的 500）
-      request.response.statusCode =
-          error is LicenseHttpException && error.isThrottled ? 429 : 500;
-      request.response.headers.contentType = ContentType(
-        'text',
-        'plain',
-        charset: 'utf-8',
-      );
+      request.response.statusCode = error is LicenseHttpException && error.isThrottled ? 429 : 500;
+      request.response.headers.contentType = ContentType('text', 'plain', charset: 'utf-8');
       request.response.write('$error');
       await request.response.close();
     } catch (_) {}
   }
 
-  bool _usesWebToken(String relay) =>
-      relay == 'license' || (relay == '证书' && _fairPlayMode());
+  bool _usesWebToken(String relay) => relay == 'license' || (relay == '证书' && _fairPlayMode());
 
   static bool _isWebAuthFailure(Object error) => switch (error) {
     WebSignInRequiredException() => true,

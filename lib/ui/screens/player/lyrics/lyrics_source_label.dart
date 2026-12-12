@@ -62,32 +62,21 @@ class LyricsSourceLabel extends StatelessWidget {
         duration: duration,
         switchInCurve: curve,
         switchOutCurve: curve,
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: align,
-          children: <Widget>[
-            ...previousChildren,
-            ?currentChild,
-          ],
-        ),
+        layoutBuilder: (currentChild, previousChildren) =>
+            Stack(alignment: align, children: <Widget>[...previousChildren, ?currentChild]),
         child: key.value.isEmpty
             ? const SizedBox.shrink(key: ValueKey<String>(''))
             : SizedBox(
                 key: key,
                 width: double.infinity,
                 child: Column(
-                  crossAxisAlignment: centered
-                      ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.start,
+                  crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
                   children: [
                     for (final line in lines)
                       Text(
                         line,
                         textAlign: centered ? TextAlign.center : TextAlign.start,
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: TextStyle(color: Colors.white54, fontSize: fontSize, fontWeight: FontWeight.w600),
                       ),
                   ],
                 ),

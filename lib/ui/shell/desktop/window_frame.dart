@@ -35,9 +35,7 @@ class WindowFrame extends StatefulWidget {
 
 class _WindowFrameState extends State<WindowFrame> {
   // 只创建一次；子组件变化时让入口重建，而不是重建整个 Overlay
-  late final OverlayEntry _entry = OverlayEntry(
-    builder: (_) => _FrameBody(child: widget.child),
-  );
+  late final OverlayEntry _entry = OverlayEntry(builder: (_) => _FrameBody(child: widget.child));
 
   @override
   void didUpdateWidget(WindowFrame oldWidget) {
@@ -65,10 +63,7 @@ class _FrameBody extends StatelessWidget {
     final macButtons = DesktopWindow.macNativeWindow;
     final wide = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        DesktopWindow.fullScreen,
-        DesktopWindow.immersiveWindow,
-      ]),
+      listenable: Listenable.merge([DesktopWindow.fullScreen, DesktopWindow.immersiveWindow]),
       child: child,
       builder: (context, child) {
         if (DesktopWindow.fullScreen.value) return child!;
@@ -82,10 +77,7 @@ class _FrameBody extends StatelessWidget {
                 top: 0,
                 right: 0,
                 child: Theme(
-                  data: ThemeData(
-                    brightness: Brightness.dark,
-                    colorScheme: const ColorScheme.dark(),
-                  ),
+                  data: ThemeData(brightness: Brightness.dark, colorScheme: const ColorScheme.dark()),
                   child: const WindowCaptionButtons(),
                 ),
               ),
@@ -103,9 +95,7 @@ class _FrameBody extends StatelessWidget {
         }
         // 标题条之下才是「手机屏幕」：MediaQuery 尺寸同步减去标题条高度
         final media = MediaQuery.of(context);
-        final stripHeight = macButtons
-            ? WindowFrame.captionHeightMac
-            : WindowFrame.captionHeight;
+        final stripHeight = macButtons ? WindowFrame.captionHeightMac : WindowFrame.captionHeight;
         final screen = Size(media.size.width, media.size.height - stripHeight);
         return Column(
           children: [

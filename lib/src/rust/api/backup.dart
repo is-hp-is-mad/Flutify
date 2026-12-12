@@ -9,11 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// 用备份账号会话拉取快照。错误：`backup:missing credentials`、`backup:token:…`（令牌换取失败）、
 /// `backup:no_user_id`（读不到唯一识别符）。
-Future<RustBackupSnapshotDto> rustBackupFetchSnapshot({
-  required RustBackupFetchRequest request,
-}) => RustLib.instance.api.crateApiBackupRustBackupFetchSnapshot(
-  request: request,
-);
+Future<RustBackupSnapshotDto> rustBackupFetchSnapshot({required RustBackupFetchRequest request}) =>
+    RustLib.instance.api.crateApiBackupRustBackupFetchSnapshot(request: request);
 
 /// 拉取请求：备份账号的会话凭据、已知资料与接口参数。
 class RustBackupFetchRequest {

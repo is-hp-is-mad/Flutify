@@ -328,75 +328,53 @@ class AppPreferences {
       defaultRepeatMode: defaultRepeatMode ?? this.defaultRepeatMode,
       rememberWindow: rememberWindow ?? this.rememberWindow,
       connectEnabled: connectEnabled ?? this.connectEnabled,
-      connectReportOnLaunch:
-          connectReportOnLaunch ?? this.connectReportOnLaunch,
+      connectReportOnLaunch: connectReportOnLaunch ?? this.connectReportOnLaunch,
       connectDeviceName: connectDeviceName ?? this.connectDeviceName,
       remoteLyricsLeadMs: remoteLyricsLeadMs ?? this.remoteLyricsLeadMs,
       compactTrackList: compactTrackList ?? this.compactTrackList,
       librarySort: librarySort ?? this.librarySort,
-      playlistTrackSorts: playlistTrackSorts == null
-          ? this.playlistTrackSorts
-          : Map.unmodifiable(playlistTrackSorts),
+      playlistTrackSorts: playlistTrackSorts == null ? this.playlistTrackSorts : Map.unmodifiable(playlistTrackSorts),
       proxyMode: proxyMode ?? this.proxyMode,
       proxyHost: proxyHost ?? this.proxyHost,
       proxyPort: proxyPort ?? this.proxyPort,
       gateway: gateway ?? this.gateway,
       proxyUsername: proxyUsername ?? this.proxyUsername,
       regionCheckEnabled: regionCheckEnabled ?? this.regionCheckEnabled,
-      regionCheckOnNetworkChange:
-          regionCheckOnNetworkChange ?? this.regionCheckOnNetworkChange,
+      regionCheckOnNetworkChange: regionCheckOnNetworkChange ?? this.regionCheckOnNetworkChange,
       backupEnabled: backupEnabled ?? this.backupEnabled,
-      backupAutoCurrentAccount:
-          backupAutoCurrentAccount ?? this.backupAutoCurrentAccount,
+      backupAutoCurrentAccount: backupAutoCurrentAccount ?? this.backupAutoCurrentAccount,
       backupIntervalMinutes: backupIntervalMinutes != null
-          ? backupIntervalMinutes.clamp(
-              minBackupIntervalMinutes,
-              maxBackupIntervalMinutes,
-            )
+          ? backupIntervalMinutes.clamp(minBackupIntervalMinutes, maxBackupIntervalMinutes)
           : this.backupIntervalMinutes,
       lyricsFallback: lyricsFallback ?? this.lyricsFallback,
       lyricsSourceOrder: lyricsSourceOrder == null
           ? this.lyricsSourceOrder
-          : LyricsSource.parseOrder(
-              lyricsSourceOrder.map((s) => s.name).toList(),
-            ),
+          : LyricsSource.parseOrder(lyricsSourceOrder.map((s) => s.name).toList()),
       canvasEnabled: canvasEnabled ?? this.canvasEnabled,
-      appleMusicArtistMedia:
-          appleMusicArtistMedia ?? this.appleMusicArtistMedia,
+      appleMusicArtistMedia: appleMusicArtistMedia ?? this.appleMusicArtistMedia,
       swipeToPlayNext: swipeToPlayNext ?? this.swipeToPlayNext,
       swipeToLibrary: swipeToLibrary ?? this.swipeToLibrary,
       lyricsKeepScreenOn: lyricsKeepScreenOn ?? this.lyricsKeepScreenOn,
-      lyricsExcludedLanguages:
-          lyricsExcludedLanguages ?? this.lyricsExcludedLanguages,
-      lyricsExcludeInterfaceLanguage:
-          lyricsExcludeInterfaceLanguage ?? this.lyricsExcludeInterfaceLanguage,
+      lyricsExcludedLanguages: lyricsExcludedLanguages ?? this.lyricsExcludedLanguages,
+      lyricsExcludeInterfaceLanguage: lyricsExcludeInterfaceLanguage ?? this.lyricsExcludeInterfaceLanguage,
       lyricsAutoTranslate: lyricsAutoTranslate ?? this.lyricsAutoTranslate,
       lyricsBilingual: lyricsBilingual ?? this.lyricsBilingual,
       richLyricsEnabled: richLyricsEnabled ?? this.richLyricsEnabled,
       lyricsKaraoke: lyricsKaraoke ?? this.lyricsKaraoke,
       lyricsPreferRich: lyricsPreferRich ?? this.lyricsPreferRich,
-      lyricsAutoPronunciation:
-          lyricsAutoPronunciation ?? this.lyricsAutoPronunciation,
-      amllMirrorUrl: amllMirrorUrl != null
-          ? amllMirrorUrl.trim()
-          : this.amllMirrorUrl,
+      lyricsAutoPronunciation: lyricsAutoPronunciation ?? this.lyricsAutoPronunciation,
+      amllMirrorUrl: amllMirrorUrl != null ? amllMirrorUrl.trim() : this.amllMirrorUrl,
       lyricsCacheTtlDays: lyricsCacheTtlDays != null
-          ? (lyricsCacheTtlDays <= 0
-                ? 0
-                : lyricsCacheTtlDays.clamp(1, maxLyricsCacheTtlDays))
+          ? (lyricsCacheTtlDays <= 0 ? 0 : lyricsCacheTtlDays.clamp(1, maxLyricsCacheTtlDays))
           : this.lyricsCacheTtlDays,
       taskbarLyrics: taskbarLyrics ?? this.taskbarLyrics,
       taskbarLyricsColor: taskbarLyricsColor ?? this.taskbarLyricsColor,
-      taskbarLyricsCustomColor:
-          taskbarLyricsCustomColor ?? this.taskbarLyricsCustomColor,
+      taskbarLyricsCustomColor: taskbarLyricsCustomColor ?? this.taskbarLyricsCustomColor,
       taskbarLyricsOpacity: taskbarLyricsOpacity ?? this.taskbarLyricsOpacity,
-      taskbarLyricsFontScale:
-          taskbarLyricsFontScale ?? this.taskbarLyricsFontScale,
+      taskbarLyricsFontScale: taskbarLyricsFontScale ?? this.taskbarLyricsFontScale,
       bluetoothLyrics: bluetoothLyrics ?? this.bluetoothLyrics,
-      bluetoothLyricsTranslation:
-          bluetoothLyricsTranslation ?? this.bluetoothLyricsTranslation,
-      bluetoothLyricsDevices:
-          bluetoothLyricsDevices ?? this.bluetoothLyricsDevices,
+      bluetoothLyricsTranslation: bluetoothLyricsTranslation ?? this.bluetoothLyricsTranslation,
+      bluetoothLyricsDevices: bluetoothLyricsDevices ?? this.bluetoothLyricsDevices,
       flymeStatusBarLyrics: flymeStatusBarLyrics ?? this.flymeStatusBarLyrics,
       audioOutputDevice: audioOutputDevice ?? this.audioOutputDevice,
       shortcuts: shortcuts ?? this.shortcuts,
@@ -479,12 +457,7 @@ class AppPreferences {
     final trackSorts = json['playlistTrackSorts'];
     return AppPreferences(
       language: pick(AppLanguage.values, json['language'], d.language),
-      lyricsScale: number(
-        json['lyricsScale'],
-        d.lyricsScale,
-        minLyricsScale,
-        maxLyricsScale,
-      ),
+      lyricsScale: number(json['lyricsScale'], d.lyricsScale, minLyricsScale, maxLyricsScale),
       lyricsAlign: pick(LyricsAlign.values, json['lyricsAlign'], d.lyricsAlign),
       lyricsFocusPosition: number(
         json['lyricsFocusPosition'],
@@ -493,23 +466,14 @@ class AppPreferences {
         maxLyricsFocusPosition,
       ),
       startPage: pick(StartPage.values, json['startPage'], d.startPage),
-      defaultRepeatMode: pick(
-        SpotifyRepeatMode.values,
-        json['defaultRepeatMode'],
-        d.defaultRepeatMode,
-      ),
+      defaultRepeatMode: pick(SpotifyRepeatMode.values, json['defaultRepeatMode'], d.defaultRepeatMode),
       rememberWindow: flag(json['rememberWindow'], d.rememberWindow),
       connectEnabled: flag(json['connectEnabled'], d.connectEnabled),
-      connectReportOnLaunch: flag(
-        json['connectReportOnLaunch'],
-        d.connectReportOnLaunch,
-      ),
+      connectReportOnLaunch: flag(json['connectReportOnLaunch'], d.connectReportOnLaunch),
       connectDeviceName: json['connectDeviceName'] is String
           ? (json['connectDeviceName'] as String).trim()
           : d.connectDeviceName,
-      remoteLyricsLeadMs: lead is int
-          ? lead.clamp(-maxRemoteLyricsLeadMs, maxRemoteLyricsLeadMs)
-          : 0,
+      remoteLyricsLeadMs: lead is int ? lead.clamp(-maxRemoteLyricsLeadMs, maxRemoteLyricsLeadMs) : 0,
       compactTrackList: flag(json['compactTrackList'], d.compactTrackList),
       librarySort: pick(LibrarySort.values, json['librarySort'], d.librarySort),
       playlistTrackSorts: trackSorts is Map
@@ -523,84 +487,44 @@ class AppPreferences {
             })
           : d.playlistTrackSorts,
       proxyMode: pick(ProxyMode.values, json['proxyMode'], d.proxyMode),
-      proxyHost: json['proxyHost'] is String
-          ? (json['proxyHost'] as String).trim()
-          : d.proxyHost,
+      proxyHost: json['proxyHost'] is String ? (json['proxyHost'] as String).trim() : d.proxyHost,
       proxyPort: port is int && port > 0 && port <= 65535 ? port : d.proxyPort,
       gateway: SpotifyGateway.fromJson(json['gateway']),
-      proxyUsername: json['proxyUsername'] is String
-          ? (json['proxyUsername'] as String).trim()
-          : d.proxyUsername,
-      regionCheckEnabled: flag(
-        json['regionCheckEnabled'],
-        d.regionCheckEnabled,
-      ),
-      regionCheckOnNetworkChange: flag(
-        json['regionCheckOnNetworkChange'],
-        d.regionCheckOnNetworkChange,
-      ),
+      proxyUsername: json['proxyUsername'] is String ? (json['proxyUsername'] as String).trim() : d.proxyUsername,
+      regionCheckEnabled: flag(json['regionCheckEnabled'], d.regionCheckEnabled),
+      regionCheckOnNetworkChange: flag(json['regionCheckOnNetworkChange'], d.regionCheckOnNetworkChange),
       backupEnabled: flag(json['backupEnabled'], d.backupEnabled),
-      backupAutoCurrentAccount: flag(
-        json['backupAutoCurrentAccount'],
-        d.backupAutoCurrentAccount,
-      ),
+      backupAutoCurrentAccount: flag(json['backupAutoCurrentAccount'], d.backupAutoCurrentAccount),
       backupIntervalMinutes: backupInterval is int
-          ? backupInterval.clamp(
-              minBackupIntervalMinutes,
-              maxBackupIntervalMinutes,
-            )
+          ? backupInterval.clamp(minBackupIntervalMinutes, maxBackupIntervalMinutes)
           : d.backupIntervalMinutes,
       lyricsFallback: flag(json['lyricsFallback'], d.lyricsFallback),
       lyricsSourceOrder: switch (json['lyricsSourceOrderVersion']) {
-        final int v when v >= lyricsSourceOrderVersion =>
-          LyricsSource.parseOrder(json['lyricsSourceOrder']),
-        _ => LyricsSource.withAmllAfterSpotify(
-          LyricsSource.parseOrder(json['lyricsSourceOrder']),
-        ),
+        final int v when v >= lyricsSourceOrderVersion => LyricsSource.parseOrder(json['lyricsSourceOrder']),
+        _ => LyricsSource.withAmllAfterSpotify(LyricsSource.parseOrder(json['lyricsSourceOrder'])),
       },
       canvasEnabled: flag(json['canvasEnabled'], d.canvasEnabled),
-      appleMusicArtistMedia: flag(
-        json['appleMusicArtistMedia'],
-        d.appleMusicArtistMedia,
-      ),
+      appleMusicArtistMedia: flag(json['appleMusicArtistMedia'], d.appleMusicArtistMedia),
       swipeToPlayNext: flag(json['swipeToPlayNext'], d.swipeToPlayNext),
       swipeToLibrary: flag(json['swipeToLibrary'], d.swipeToLibrary),
-      lyricsKeepScreenOn: flag(
-        json['lyricsKeepScreenOn'],
-        d.lyricsKeepScreenOn,
-      ),
+      lyricsKeepScreenOn: flag(json['lyricsKeepScreenOn'], d.lyricsKeepScreenOn),
       lyricsExcludedLanguages: json['lyricsExcludedLanguages'] is List
           ? List.unmodifiable(
               (json['lyricsExcludedLanguages'] as List)
                   .whereType<String>()
                   .map((v) => v.trim().replaceAll('_', '-'))
-                  .where(
-                    (v) => RegExp(
-                      r'^[a-zA-Z]{2,3}(?:-[a-zA-Z]{2,4})?$',
-                    ).hasMatch(v),
-                  )
+                  .where((v) => RegExp(r'^[a-zA-Z]{2,3}(?:-[a-zA-Z]{2,4})?$').hasMatch(v))
                   .toSet(),
             )
           : d.lyricsExcludedLanguages,
-      lyricsExcludeInterfaceLanguage: flag(
-        json['lyricsExcludeInterfaceLanguage'],
-        d.lyricsExcludeInterfaceLanguage,
-      ),
-      lyricsAutoTranslate: flag(
-        json['lyricsAutoTranslate'],
-        d.lyricsAutoTranslate,
-      ),
+      lyricsExcludeInterfaceLanguage: flag(json['lyricsExcludeInterfaceLanguage'], d.lyricsExcludeInterfaceLanguage),
+      lyricsAutoTranslate: flag(json['lyricsAutoTranslate'], d.lyricsAutoTranslate),
       lyricsBilingual: flag(json['lyricsBilingual'], d.lyricsBilingual),
       richLyricsEnabled: flag(json['richLyricsEnabled'], d.richLyricsEnabled),
       lyricsKaraoke: flag(json['lyricsKaraoke'], d.lyricsKaraoke),
       lyricsPreferRich: flag(json['lyricsPreferRich'], d.lyricsPreferRich),
-      lyricsAutoPronunciation: flag(
-        json['lyricsAutoPronunciation'],
-        d.lyricsAutoPronunciation,
-      ),
-      amllMirrorUrl: json['amllMirrorUrl'] is String
-          ? (json['amllMirrorUrl'] as String).trim()
-          : d.amllMirrorUrl,
+      lyricsAutoPronunciation: flag(json['lyricsAutoPronunciation'], d.lyricsAutoPronunciation),
+      amllMirrorUrl: json['amllMirrorUrl'] is String ? (json['amllMirrorUrl'] as String).trim() : d.amllMirrorUrl,
       lyricsCacheTtlDays: lyricsCacheTtl is int
           ? (lyricsCacheTtl == 0
                 ? 0
@@ -609,46 +533,23 @@ class AppPreferences {
                 : d.lyricsCacheTtlDays)
           : d.lyricsCacheTtlDays,
       taskbarLyrics: flag(json['taskbarLyrics'], d.taskbarLyrics),
-      taskbarLyricsColor: pick(
-        TaskbarLyricsColor.values,
-        json['taskbarLyricsColor'],
-        d.taskbarLyricsColor,
-      ),
+      taskbarLyricsColor: pick(TaskbarLyricsColor.values, json['taskbarLyricsColor'], d.taskbarLyricsColor),
       // 只认不透明颜色：自定义色存的总是 0xFFxxxxxx
-      taskbarLyricsCustomColor:
-          customColor is int && customColor >= 0 && customColor <= 0xFFFFFFFF
+      taskbarLyricsCustomColor: customColor is int && customColor >= 0 && customColor <= 0xFFFFFFFF
           ? 0xFF000000 | customColor
           : d.taskbarLyricsCustomColor,
-      taskbarLyricsOpacity: opacity is int
-          ? opacity.clamp(minTaskbarLyricsOpacity, 100)
-          : d.taskbarLyricsOpacity,
+      taskbarLyricsOpacity: opacity is int ? opacity.clamp(minTaskbarLyricsOpacity, 100) : d.taskbarLyricsOpacity,
       taskbarLyricsFontScale: fontScale is int
-          ? fontScale.clamp(
-              minTaskbarLyricsFontScale,
-              maxTaskbarLyricsFontScale,
-            )
+          ? fontScale.clamp(minTaskbarLyricsFontScale, maxTaskbarLyricsFontScale)
           : d.taskbarLyricsFontScale,
-      bluetoothLyrics: pick(
-        BluetoothLyricsMode.values,
-        json['bluetoothLyrics'],
-        d.bluetoothLyrics,
-      ),
-      bluetoothLyricsTranslation: flag(
-        json['bluetoothLyricsTranslation'],
-        d.bluetoothLyricsTranslation,
-      ),
+      bluetoothLyrics: pick(BluetoothLyricsMode.values, json['bluetoothLyrics'], d.bluetoothLyrics),
+      bluetoothLyricsTranslation: flag(json['bluetoothLyricsTranslation'], d.bluetoothLyricsTranslation),
       bluetoothLyricsDevices: json['bluetoothLyricsDevices'] is List
           ? List.unmodifiable(
-              (json['bluetoothLyricsDevices'] as List)
-                  .whereType<String>()
-                  .where((v) => v.isNotEmpty)
-                  .toSet(),
+              (json['bluetoothLyricsDevices'] as List).whereType<String>().where((v) => v.isNotEmpty).toSet(),
             )
           : d.bluetoothLyricsDevices,
-      flymeStatusBarLyrics: flag(
-        json['flymeStatusBarLyrics'],
-        d.flymeStatusBarLyrics,
-      ),
+      flymeStatusBarLyrics: flag(json['flymeStatusBarLyrics'], d.flymeStatusBarLyrics),
       audioOutputDevice: json['audioOutputDevice'] is String
           ? json['audioOutputDevice'] as String
           : d.audioOutputDevice,
@@ -662,9 +563,7 @@ class AppPreferences {
     if (raw.isEmpty) return defaults;
     try {
       final json = jsonDecode(raw);
-      return json is Map<String, dynamic>
-          ? AppPreferences.fromJson(json)
-          : defaults;
+      return json is Map<String, dynamic> ? AppPreferences.fromJson(json) : defaults;
     } catch (_) {
       return defaults;
     }
@@ -751,9 +650,7 @@ class AppPreferences {
     remoteLyricsLeadMs,
     compactTrackList,
     librarySort,
-    Object.hashAllUnordered(
-      playlistTrackSorts.entries.map((e) => Object.hash(e.key, e.value)),
-    ),
+    Object.hashAllUnordered(playlistTrackSorts.entries.map((e) => Object.hash(e.key, e.value))),
     proxyMode,
     proxyHost,
     proxyPort,

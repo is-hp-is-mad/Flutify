@@ -40,6 +40,5 @@ class PlaybackError {
   String get message => exception.message;
 
   /// 带曲名的完整提示，如「Blinding Lights：这首歌暂时无法播放…」。
-  String get messageWithTrack =>
-      track.name.isEmpty ? message : '${track.name}：$message';
+  String get messageWithTrack => track.name.isEmpty ? message : '${track.name}：$message';
 }

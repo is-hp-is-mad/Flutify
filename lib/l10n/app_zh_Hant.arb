@@ -1631,7 +1631,7 @@
   "onboardingPlaybackTitle": "播放",
   "onboardingPlaybackBody": "每次開啟時的循環方式、清單播完要不要接著播類似的歌曲，都在這裡決定。",
   "onboardingLyricsTitle": "歌詞",
-  "onboardingLyricsBody": "Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。歌詞的對齊和字號也能先選好。",
+  "onboardingLyricsBody": "Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。歌詞的對齊、字號和來源順序也能先選好。",
   "onboardingDeviceTitle": "這台裝置上的功能",
   "onboardingDeviceBody": "以下功能只在這台裝置上提供，用不到就直接下一步。",
   "onboardingDoneTitle": "都設定好了",

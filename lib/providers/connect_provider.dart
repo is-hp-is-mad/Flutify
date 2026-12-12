@@ -49,12 +49,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
 
   bool _disposed = false;
 
-  ConnectProvider(
-    this._service, {
-    required this._available,
-    required this._resolveTrack,
-    this._resolveContextName,
-  }) {
+  ConnectProvider(this._service, {required this._available, required this._resolveTrack, this._resolveContextName}) {
     final service = _service;
     if (service == null) return;
     // 广播流不会重放：先取服务当前快照，再订阅后续变化
@@ -92,10 +87,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Future<void>? _receiverTransfer;
 
   /// 切换设备期间立即按用户选中的目标路由后续点歌，不再使用旧 PC 快照。
-  Future<void> _withTarget(
-    String target,
-    Future<void> Function() action,
-  ) async {
+  Future<void> _withTarget(String target, Future<void> Function() action) async {
     final revision = ++_targetRevision;
     _pendingTarget = target;
     _notify();
@@ -110,9 +102,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   }
 
   /// 本机播放端已出现在账号的设备列表里：本机点歌改为经 Connect 下发给自己，其他设备才能同步。
-  bool get receiverOnline =>
-      receiverDeviceId != null &&
-      _cluster.devices.any((d) => d.id == receiverDeviceId);
+  bool get receiverOnline => receiverDeviceId != null && _cluster.devices.any((d) => d.id == receiverDeviceId);
 
   /// 在本机播放端上播放（服务端随后推 replace_state 给本机）。
   Future<void> playOnReceiver(
@@ -147,11 +137,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   }
 
   /// 本机播放端上改随机 / 循环：发给服务端，其他设备随之更新。
-  Future<bool> setReceiverOptions({
-    bool? shuffle,
-    bool? repeatContext,
-    bool? repeatTrack,
-  }) async {
+  Future<bool> setReceiverOptions({bool? shuffle, bool? repeatContext, bool? repeatTrack}) async {
     final id = receiverDeviceId;
     if (id == null) return false;
     try {
@@ -159,11 +145,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
         await _service!.setShuffle(id, shuffle);
       }
       if (repeatContext != null || repeatTrack != null) {
-        await _service!.setRepeat(
-          id,
-          context: repeatContext ?? false,
-          track: repeatTrack ?? false,
-        );
+        await _service!.setRepeat(id, context: repeatContext ?? false, track: repeatTrack ?? false);
       }
       return true;
     } catch (e) {
@@ -205,10 +187,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   /// 播放控制（播放栏、快捷键、媒体键）是否应发给远程设备，即播放栏是否为远程模式：
   /// 以集群状态为准 —— 只要集群里有活动设备且带曲目（播放中或已暂停）就归远程；
   /// 仅当本机正在出声（[localPlaying]）时才归本机。不再推断「最后出声方」。
-  bool controlsRemote({
-    required bool localPlaying,
-    required bool localHasTrack,
-  }) =>
+  bool controlsRemote({required bool localPlaying, required bool localHasTrack}) =>
       // 以集群状态为准：本 App 只是观察者、自己不是 Connect 设备，只要集群里有活动设备且带曲目，
       // 播放的就是那台设备；仅当本机正在出声（本地文件等）才归本机。不再推断“最后出声方”。
       hasRemoteSession && !localPlaying;
@@ -238,8 +217,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Timer? _positionTimer;
 
   /// 服务端当前时间，用于推算远程播放进度。
-  int get serverNowMs =>
-      _service?.serverNowMs ?? DateTime.now().millisecondsSinceEpoch;
+  int get serverNowMs => _service?.serverNowMs ?? DateTime.now().millisecondsSinceEpoch;
 
   /// 远程设备当前音量（拖动中优先返回本地值）。
   double get volume => _pendingVolume ?? activeDevice?.volume ?? 1;
@@ -284,8 +262,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     // 只在远程「开始出声」时接管：本机播放期间远程一直在响的快照不应抢走控制权
     final wasAudible = hasRemoteSession && player.isAudible;
     _cluster = cluster;
-    if (!wasAudible && hasRemoteSession && player.isAudible)
-      _remoteInControl = true;
+    if (!wasAudible && hasRemoteSession && player.isAudible) _remoteInControl = true;
     if (_pendingVolume != null && _volumeTimer == null) _pendingVolume = null;
     _resolveRemoteTrack(cluster.player.trackUri);
     _resolveRemoteContextName();
@@ -296,8 +273,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
 
   /// 远程设备正在播放的来源（播放页顶栏用）：队列插播的曲目显示「队列」，
   /// 服务端没给上下文名时用按 URI 补全的名字。
-  PlaybackContext get remoteContext =>
-      player.isFromQueue ? PlaybackContext.queue : playerContext;
+  PlaybackContext get remoteContext => player.isFromQueue ? PlaybackContext.queue : playerContext;
 
   /// 集群播放器所在的上下文（不看队列插播），名字缺失时用补全结果。
   /// 本机作为 Connect 播放端时也由它给本地播放状态补上下文。
@@ -319,8 +295,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
       return;
     }
     final failedAt = _contextNameFailedAt[uri];
-    if (failedAt != null &&
-        DateTime.now().difference(failedAt) < contextNameRetryDelay) {
+    if (failedAt != null && DateTime.now().difference(failedAt) < contextNameRetryDelay) {
       return;
     }
     _contextNamesResolving.add(uri);
@@ -342,19 +317,13 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   }
 
   void _resolveRemoteTrack(String uri) {
-    if (uri.isEmpty || _tracks.containsKey(uri) || _resolving.contains(uri))
-      return;
+    if (uri.isEmpty || _tracks.containsKey(uri) || _resolving.contains(uri)) return;
     _resolving.add(uri);
-    _resolveTrack(uri)
-        .then(
-          (track) => _tracks[uri] = track,
-          onError: (_) => _tracks[uri] = null,
-        )
-        .whenComplete(() {
-          _resolving.remove(uri);
-          _updateDisplayTrack();
-          _notify();
-        });
+    _resolveTrack(uri).then((track) => _tracks[uri] = track, onError: (_) => _tracks[uri] = null).whenComplete(() {
+      _resolving.remove(uri);
+      _updateDisplayTrack();
+      _notify();
+    });
   }
 
   void _updateDisplayTrack() {
@@ -371,9 +340,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
         uri: p.trackUri,
         durationMs: p.durationMs,
         album: SpotifyAlbum(
-          id: p.albumUri.startsWith('spotify:album:')
-              ? p.albumUri.substring(14)
-              : '',
+          id: p.albumUri.startsWith('spotify:album:') ? p.albumUri.substring(14) : '',
           name: p.albumTitle,
           uri: p.albumUri,
           images: [if (p.imageUrl.isNotEmpty) SpotifyImage(url: p.imageUrl)],
@@ -388,18 +355,14 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
     _tickPosition();
     final ticking = hasRemoteSession && player.isAudible;
     if (ticking && _positionTimer == null) {
-      _positionTimer = Timer.periodic(
-        const Duration(milliseconds: 250),
-        (_) => _tickPosition(),
-      );
+      _positionTimer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tickPosition());
     } else if (!ticking) {
       _positionTimer?.cancel();
       _positionTimer = null;
     }
   }
 
-  void _tickPosition() =>
-      _position.value = Duration(milliseconds: player.positionAt(serverNowMs));
+  void _tickPosition() => _position.value = Duration(milliseconds: player.positionAt(serverNowMs));
 
   // ---------------------------------------------------------------------------
   // 远程控制：全部作用于当前活动设备
@@ -408,10 +371,8 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   String? get _target => activeDevice?.id;
 
   /// 把播放转移到 [device]（保持原播放 / 暂停状态之外，默认继续播放）。
-  Future<void> transferTo(ConnectDevice device) => _withTarget(
-    device.id,
-    () => _service!.transfer(device.id, confirm: true),
-  );
+  Future<void> transferTo(ConnectDevice device) =>
+      _withTarget(device.id, () => _service!.transfer(device.id, confirm: true));
 
   /// 在活动设备上播放新内容（本机点歌时由 PlaybackProvider 的远程接管钩子调用）。
   /// 发出后视为远程掌握控制权，播放栏保持远程模式。
@@ -435,9 +396,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Future<void> togglePlayPause() async {
     final target = _target;
     if (target == null) return;
-    player.isAudible
-        ? await _service!.pause(target)
-        : await _service!.resume(target);
+    player.isAudible ? await _service!.pause(target) : await _service!.resume(target);
   }
 
   Future<void> pause() async {
@@ -469,10 +428,7 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   Future<void> cycleRepeat() async {
     final target = _target;
     if (target == null) return;
-    final (context, track) = switch ((
-      player.repeatContext,
-      player.repeatTrack,
-    )) {
+    final (context, track) = switch ((player.repeatContext, player.repeatTrack)) {
       (false, false) => (true, false),
       (true, false) => (true, true),
       _ => (false, false),

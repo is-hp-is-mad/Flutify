@@ -11,12 +11,10 @@ import '../liquid_glass.dart';
 class GlassMenuScope extends InheritedTheme {
   const GlassMenuScope({super.key, required super.child});
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<GlassMenuScope>() != null;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<GlassMenuScope>() != null;
 
   @override
-  Widget wrap(BuildContext context, Widget child) =>
-      GlassMenuScope(child: child);
+  Widget wrap(BuildContext context, Widget child) => GlassMenuScope(child: child);
 
   @override
   bool updateShouldNotify(GlassMenuScope oldWidget) => false;
@@ -30,13 +28,10 @@ class GlassMenuScope extends InheritedTheme {
 class MenuFollowsThemeScope extends InheritedTheme {
   const MenuFollowsThemeScope({super.key, required super.child});
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MenuFollowsThemeScope>() !=
-      null;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<MenuFollowsThemeScope>() != null;
 
   @override
-  Widget wrap(BuildContext context, Widget child) =>
-      MenuFollowsThemeScope(child: child);
+  Widget wrap(BuildContext context, Widget child) => MenuFollowsThemeScope(child: child);
 
   @override
   bool updateShouldNotify(MenuFollowsThemeScope oldWidget) => false;
@@ -59,12 +54,7 @@ class DesktopMenu {
   }) {
     // 菜单显示在根 Navigator 的 Overlay 里：全局坐标需换算到它的本地坐标
     // （桌面窄窗口时它在标题条之下，并不从窗口原点开始）
-    final overlay =
-        Navigator.of(
-              context,
-              rootNavigator: true,
-            ).overlay!.context.findRenderObject()!
-            as RenderBox;
+    final overlay = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
     final local = overlay.globalToLocal(position);
     final colorScheme = Theme.of(context).colorScheme;
     final hyper = context.tokens.hyperMaterial;
@@ -78,20 +68,14 @@ class DesktopMenu {
           items: items,
           width: hyperWidth ?? HyperMenuRoute.defaultWidth,
           theme: _menuTheme(context),
-          capturedThemes: InheritedTheme.capture(
-            from: context,
-            to: navigator.context,
-          ),
+          capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
         ),
       );
     }
     return showMenu<T>(
       context: context,
       useRootNavigator: true,
-      position: RelativeRect.fromRect(
-        local & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
+      position: RelativeRect.fromRect(local & const Size(1, 1), Offset.zero & overlay.size),
       color: glass ? Colors.transparent : colorScheme.surfaceContainerHigh,
       surfaceTintColor: glass ? Colors.transparent : null,
       elevation: glass ? 0 : 8,
@@ -104,18 +88,11 @@ class DesktopMenu {
 
   /// 菜单的锚点（Overlay 坐标）：位置贴着触发组件时（按钮菜单）就是组件本身，
   /// 否则（右键菜单）是指针处的一个小方块。
-  static Rect _anchorRect(
-    BuildContext context,
-    RenderBox overlay,
-    Offset position,
-  ) {
+  static Rect _anchorRect(BuildContext context, RenderBox overlay, Offset position) {
     final local = overlay.globalToLocal(position);
     final box = context.findRenderObject();
     if (box is RenderBox && box.hasSize && box.attached) {
-      final rect = MatrixUtils.transformRect(
-        box.getTransformTo(overlay),
-        Offset.zero & box.size,
-      );
+      final rect = MatrixUtils.transformRect(box.getTransformTo(overlay), Offset.zero & box.size);
       // 只有从组件左下角弹出（按钮菜单，见 [anchorOf]）才以组件本身为锚点；
       // 右键菜单的位置虽然也落在组件（例如整行歌曲）里，应从指针处展开
       if ((rect.bottomLeft - local).distance <= 2) return rect;
@@ -131,28 +108,18 @@ class DesktopMenu {
     if (!GlassMenuScope.of(context)) return app;
     final lum = LiquidArtworkBackground.luminance.value;
     // 播放页背景始终是深色压暗封面；采样尚未完成或平台走原生背景时默认深色。
-    final brightness = lum == null || lum < 0.4
-        ? Brightness.dark
-        : Brightness.light;
+    final brightness = lum == null || lum < 0.4 ? Brightness.dark : Brightness.light;
     if (brightness == app.brightness) return app;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: app.colorScheme.primary,
-      brightness: brightness,
-    );
+    final scheme = ColorScheme.fromSeed(seedColor: app.colorScheme.primary, brightness: brightness);
     // 文字、图标颜色也要跟着换，否则会沿用应用主题的深字 / 浅字
     return app.copyWith(
       brightness: brightness,
       colorScheme: scheme,
-      textTheme: app.textTheme.apply(
-        bodyColor: scheme.onSurface,
-        displayColor: scheme.onSurface,
-      ),
+      textTheme: app.textTheme.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface),
       iconTheme: IconThemeData(color: scheme.onSurface),
       dividerColor: scheme.outlineVariant.withValues(alpha: 0.4),
       popupMenuTheme: PopupMenuThemeData(
-        labelTextStyle: WidgetStatePropertyAll(
-          app.textTheme.labelLarge?.copyWith(color: scheme.onSurface),
-        ),
+        labelTextStyle: WidgetStatePropertyAll(app.textTheme.labelLarge?.copyWith(color: scheme.onSurface)),
       ),
     );
   }
@@ -189,26 +156,12 @@ class DesktopMenu {
             children: [
               Icon(icon, size: 20, color: iconColor),
               const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
               if (shortcut != null) ...[
                 const SizedBox(width: 16),
-                Text(
-                  shortcut,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: muted),
-                ),
+                Text(shortcut, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted)),
               ],
-              if (submenu) ...[
-                const SizedBox(width: 8),
-                Icon(Icons.arrow_right_rounded, size: 20, color: muted),
-              ],
+              if (submenu) ...[const SizedBox(width: 8), Icon(Icons.arrow_right_rounded, size: 20, color: muted)],
             ],
           );
         },
@@ -219,11 +172,7 @@ class DesktopMenu {
   /// 带勾选标记的选项（例如当前生效的定时器预设）。
   ///
   /// 柔光玻璃：与澎湃 OS 一样不打勾，选中项直接用主题蓝色文字。
-  static PopupMenuItem<T> check<T>(
-    T value,
-    String label, {
-    required bool checked,
-  }) {
+  static PopupMenuItem<T> check<T>(T value, String label, {required bool checked}) {
     return PopupMenuItem<T>(
       value: value,
       height: 40,
@@ -236,9 +185,7 @@ class DesktopMenu {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: checked
-                    ? TextStyle(color: Theme.of(context).colorScheme.primary)
-                    : null,
+                style: checked ? TextStyle(color: Theme.of(context).colorScheme.primary) : null,
               ),
             );
           }
@@ -247,21 +194,11 @@ class DesktopMenu {
               SizedBox(
                 width: 20,
                 child: checked
-                    ? Icon(
-                        Icons.check_rounded,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
+                    ? Icon(Icons.check_rounded, size: 20, color: Theme.of(context).colorScheme.primary)
                     : null,
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
           );
         },
@@ -317,36 +254,24 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
     );
     final theme = Theme.of(context);
     // 跟随主题的菜单（播放页 ⋯）在浅色下用浅色玻璃，底色与形变菜单（AppleMoreMenu）相同
-    if (MenuFollowsThemeScope.of(context) &&
-        theme.brightness == Brightness.light) {
+    if (MenuFollowsThemeScope.of(context) && theme.brightness == Brightness.light) {
       return LiquidGlass(
         borderRadius: BorderRadius.circular(20),
         child: ColoredBox(color: const Color(0xCCF7F7F8), child: items),
       );
     }
-    final dark = ColorScheme.fromSeed(
-      seedColor: theme.colorScheme.primary,
-      brightness: Brightness.dark,
-    );
+    final dark = ColorScheme.fromSeed(seedColor: theme.colorScheme.primary, brightness: Brightness.dark);
     return Theme(
       data: theme.copyWith(
         colorScheme: dark,
-        textTheme: theme.textTheme.apply(
-          bodyColor: Colors.white,
-          displayColor: Colors.white,
-        ),
+        textTheme: theme.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
         iconTheme: const IconThemeData(color: Colors.white),
-        popupMenuTheme: PopupMenuThemeData(
-          textStyle: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
-        ),
+        popupMenuTheme: PopupMenuThemeData(textStyle: theme.textTheme.labelLarge?.copyWith(color: Colors.white)),
         dividerColor: Colors.white24,
       ),
       child: LiquidGlass(
         borderRadius: BorderRadius.circular(20),
-        child: ColoredBox(
-          color: Colors.black.withValues(alpha: 0.30),
-          child: items,
-        ),
+        child: ColoredBox(color: Colors.black.withValues(alpha: 0.30), child: items),
       ),
     );
   }
@@ -381,19 +306,14 @@ class FlutifyPopupMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (morph &&
-        child == null &&
-        !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
+    if (morph && child == null && !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       return AppleMoreMenuSource(
         child: Builder(
           builder: (anchor) => IconButton(
             icon: icon ?? const Icon(Icons.more_horiz_rounded),
             tooltip: tooltip,
             onPressed: () async {
-              final value = await AppleMoreMenu.show<T>(
-                anchor,
-                itemBuilder(anchor),
-              );
+              final value = await AppleMoreMenu.show<T>(anchor, itemBuilder(anchor));
               if (value != null) onSelected?.call(value);
             },
           ),
@@ -414,28 +334,16 @@ class FlutifyPopupMenuButton<T> extends StatelessWidget {
     return Builder(
       builder: (anchor) {
         Future<void> open() async {
-          final value = await DesktopMenu.show<T>(
-            anchor,
-            DesktopMenu.anchorOf(anchor),
-            itemBuilder(anchor),
-          );
+          final value = await DesktopMenu.show<T>(anchor, DesktopMenu.anchorOf(anchor), itemBuilder(anchor));
           if (value != null) onSelected?.call(value);
         }
 
         if (child == null) {
-          return IconButton(
-            icon: icon ?? const Icon(Icons.more_vert_rounded),
-            tooltip: tooltip,
-            onPressed: open,
-          );
+          return IconButton(icon: icon ?? const Icon(Icons.more_vert_rounded), tooltip: tooltip, onPressed: open);
         }
         return Tooltip(
           message: tooltip ?? '',
-          child: InkWell(
-            borderRadius: context.tokens.radius(12),
-            onTap: open,
-            child: child,
-          ),
+          child: InkWell(borderRadius: context.tokens.radius(12), onTap: open, child: child),
         );
       },
     );

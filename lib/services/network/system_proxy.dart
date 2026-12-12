@@ -31,13 +31,7 @@ class SystemProxySettings {
   /// 不走代理的主机规则（`*.example.com`、`10.*`、`<local>` 表示不带点的内网主机名）。
   final List<String> bypass;
 
-  const SystemProxySettings({
-    this.http,
-    this.https,
-    this.socks,
-    this.autoProxy = false,
-    this.bypass = const [],
-  });
+  const SystemProxySettings({this.http, this.https, this.socks, this.autoProxy = false, this.bypass = const []});
 
   static const SystemProxySettings none = SystemProxySettings();
 
@@ -64,22 +58,15 @@ class SystemProxySettings {
       }
       // 环境变量常见写法「.example.com」：匹配其子域名与自身
       final pattern = rule.startsWith('.') ? '*$rule' : rule;
-      final regex = RegExp(
-        '^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$',
-      );
-      if (regex.hasMatch(h) || (rule.startsWith('.') && h == rule.substring(1)))
-        return true;
+      final regex = RegExp('^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$');
+      if (regex.hasMatch(h) || (rule.startsWith('.') && h == rule.substring(1))) return true;
     }
     return false;
   }
 
   /// 解析 Windows 的 ProxyServer：`host:port`（所有协议）或 `http=h:p;https=h:p;socks=h:p`。
   /// SOCKS 由 [ProxyTunnel] 自建握手（dart:io 的 HttpClient 只能走 HTTP 代理）。
-  static SystemProxySettings fromWindows({
-    required bool enabled,
-    required String server,
-    String override = '',
-  }) {
+  static SystemProxySettings fromWindows({required bool enabled, required String server, String override = ''}) {
     if (!enabled || server.trim().isEmpty) return none;
     ProxyEndpoint? http;
     ProxyEndpoint? https;
@@ -93,33 +80,20 @@ class SystemProxySettings {
         if (scheme == 'http') http = endpoint;
         if (scheme == 'https') https = endpoint;
         if ((scheme == 'socks' || scheme == 'socks5') && endpoint != null) {
-          socks = ProxyEndpoint(
-            endpoint.host,
-            endpoint.port,
-            type: ProxyType.socks5,
-          );
+          socks = ProxyEndpoint(endpoint.host, endpoint.port, type: ProxyType.socks5);
         }
       }
     } else {
       http = https = ProxyEndpoint.tryParse(server);
     }
-    return SystemProxySettings(
-      http: http,
-      https: https ?? http,
-      socks: socks,
-      bypass: override.split(';'),
-    );
+    return SystemProxySettings(http: http, https: https ?? http, socks: socks, bypass: override.split(';'));
   }
 
   static SystemProxySettings fromEnvironment(Map<String, String> env) {
     String? read(String name) => env[name] ?? env[name.toUpperCase()];
     final http = ProxyEndpoint.tryParse(read('http_proxy') ?? '');
     final https = ProxyEndpoint.tryParse(read('https_proxy') ?? '') ?? http;
-    return SystemProxySettings(
-      http: http,
-      https: https,
-      bypass: (read('no_proxy') ?? '').split(','),
-    );
+    return SystemProxySettings(http: http, https: https, bypass: (read('no_proxy') ?? '').split(','));
   }
 }
 
@@ -127,8 +101,7 @@ class SystemProxySettings {
 class SystemProxyReader {
   SystemProxyReader._();
 
-  static const String _registryKey =
-      r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings';
+  static const String _registryKey = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings';
 
   /// macOS 原生通道的系统代理快照来源（MethodChannel `flutify/system_proxy`）。
   ///
@@ -149,10 +122,7 @@ class SystemProxyReader {
     if (Platform.isWindows) {
       var settings = SystemProxySettings.none;
       try {
-        final result = await Process.run('reg', [
-          'query',
-          _registryKey,
-        ]).timeout(const Duration(seconds: 2));
+        final result = await Process.run('reg', ['query', _registryKey]).timeout(const Duration(seconds: 2));
         if (result.exitCode == 0) {
           settings = parseRegQuery(result.stdout as String);
         }
@@ -230,8 +200,7 @@ class _Ipv4Cidr {
 
   static int? _parse(String text, {required bool allowShort}) {
     final parts = text.split('.');
-    if (parts.isEmpty || parts.length > 4 || (!allowShort && parts.length != 4))
-      return null;
+    if (parts.isEmpty || parts.length > 4 || (!allowShort && parts.length != 4)) return null;
     var value = 0;
     for (var i = 0; i < 4; i++) {
       final octet = i < parts.length ? int.tryParse(parts[i]) : 0;

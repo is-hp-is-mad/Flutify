@@ -67,14 +67,8 @@ class _MainShellState extends State<MainShell> {
   /// 初始 Tab 按设置页「启动时打开」决定（initState 中读取）。
   late int _currentIndex;
 
-  final List<GlobalKey<NavigatorState>> _navigatorKeys = List.generate(
-    3,
-    (_) => GlobalKey<NavigatorState>(),
-  );
-  final List<ContentHistory> _histories = List.generate(
-    3,
-    (_) => ContentHistory(),
-  );
+  final List<GlobalKey<NavigatorState>> _navigatorKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
+  final List<ContentHistory> _histories = List.generate(3, (_) => ContentHistory());
 
   /// 搜索词在桌面顶栏与搜索页之间共享。
   final TextEditingController _searchController = TextEditingController();
@@ -96,8 +90,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _currentIndex = _startIndex();
-    AppRoutes.contentNavigator = () =>
-        _navigatorKeys[_currentIndex].currentState;
+    AppRoutes.contentNavigator = () => _navigatorKeys[_currentIndex].currentState;
     AppRoutes.navigateBack = _navigateBack;
     AppRoutes.navigateForward = _navigateForward;
     // macOS 菜单栏常驻在 App 根部（见 MacMenuBar），这里只登记依赖主界面的动作
@@ -126,8 +119,7 @@ class _MainShellState extends State<MainShell> {
 
   // 根部鼠标监听与原生菜单不受模态路由的焦点隔离保护。
   // 弹窗、播放器或全屏歌词覆盖主界面时，保留底下的内容历史。
-  bool get _canNavigateContent =>
-      mounted && ModalRoute.of(context)?.isCurrent == true;
+  bool get _canNavigateContent => mounted && ModalRoute.of(context)?.isCurrent == true;
 
   void _navigateBack() {
     if (!_canNavigateContent) return;
@@ -141,10 +133,7 @@ class _MainShellState extends State<MainShell> {
 
   /// 启动页：主页 / 音乐库 / 上次所在 Tab（未注入 Provider 的测试一律主页）。
   int _startIndex() {
-    final prefs = Provider.of<PreferencesProvider?>(
-      context,
-      listen: false,
-    )?.prefs;
+    final prefs = Provider.of<PreferencesProvider?>(context, listen: false)?.prefs;
     final storage = Provider.of<PreferencesStore?>(context, listen: false);
     return switch (prefs?.startPage) {
       StartPage.library => _library,
@@ -165,8 +154,7 @@ class _MainShellState extends State<MainShell> {
     AppRoutes.contentNavigator = null;
     AppRoutes.navigateBack = null;
     AppRoutes.navigateForward = null;
-    if (identical(MacMenuBar.actions.value, _menuActions))
-      MacMenuBar.actions.value = null;
+    if (identical(MacMenuBar.actions.value, _menuActions)) MacMenuBar.actions.value = null;
     _searchController.dispose();
     _searchFocus.dispose();
     _layout.dispose();
@@ -183,10 +171,7 @@ class _MainShellState extends State<MainShell> {
   /// - 移动端布局：根 Navigator 全屏推入（iOS「设置」式，盖住底部导航）。
   void _openSettings() {
     if (!ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+      Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
       return;
     }
     final navigator = _navigatorKeys[_currentIndex].currentState;
@@ -239,35 +224,20 @@ class _MainShellState extends State<MainShell> {
         final spotify = context.read<SpotifyProvider>();
         final playback = context.read<PlaybackProvider?>();
         if (playback == null) return;
-        SpotifyTrack? track = spotify.searchTracks
-            .where((t) => t.id == link.id)
-            .firstOrNull;
+        SpotifyTrack? track = spotify.searchTracks.where((t) => t.id == link.id).firstOrNull;
         track ??= await spotify.resolveTrackByUri(link.uri);
         if (!mounted || track == null) return;
-        await playback.playTrack(
-          track,
-          context: PlaybackContext.track(track.name, uri: track.uri),
-        );
+        await playback.playTrack(track, context: PlaybackContext.track(track.name, uri: track.uri));
       case ShareKind.album:
         AppRoutes.openAlbum(context, SpotifyAlbum(id: link.id, name: ''));
       case ShareKind.playlist:
         final spotify = context.read<SpotifyProvider>();
-        final existing = spotify.searchPlaylists
-            .where((p) => p.id == link.id)
-            .firstOrNull;
-        AppRoutes.openPlaylist(
-          context,
-          existing ?? SpotifyPlaylist(id: link.id, name: ''),
-        );
+        final existing = spotify.searchPlaylists.where((p) => p.id == link.id).firstOrNull;
+        AppRoutes.openPlaylist(context, existing ?? SpotifyPlaylist(id: link.id, name: ''));
       case ShareKind.artist:
         final spotify = context.read<SpotifyProvider>();
-        final existing = spotify.searchArtists
-            .where((a) => a.id == link.id)
-            .firstOrNull;
-        AppRoutes.openArtist(
-          context,
-          existing ?? SpotifyArtist(id: link.id, name: ''),
-        );
+        final existing = spotify.searchArtists.where((a) => a.id == link.id).firstOrNull;
+        AppRoutes.openArtist(context, existing ?? SpotifyArtist(id: link.id, name: ''));
     }
   }
 
@@ -278,28 +248,19 @@ class _MainShellState extends State<MainShell> {
     final settings = AppShortcuts.of(context);
     return {
       ...PlaybackShortcuts.bindings(context),
-      ?AppShortcuts.activator(settings, AppShortcut.search):
-          _searchFocus.requestFocus,
-      PlatformShortcuts.primary(LogicalKeyboardKey.keyL):
-          _searchFocus.requestFocus,
+      ?AppShortcuts.activator(settings, AppShortcut.search): _searchFocus.requestFocus,
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyL): _searchFocus.requestFocus,
       ?AppShortcuts.activator(settings, AppShortcut.back): _navigateBack,
       ?AppShortcuts.activator(settings, AppShortcut.forward): _navigateForward,
       // 浏览器式后退 / 前进：鼠标驱动（如 Logi Options+）常把侧键模拟成 ⌘[ / ⌘]
       if (PlatformShortcuts.useMeta) ...{
-        const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true):
-            _navigateBack,
-        const SingleActivator(LogicalKeyboardKey.bracketRight, meta: true):
-            _navigateForward,
+        const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true): _navigateBack,
+        const SingleActivator(LogicalKeyboardKey.bracketRight, meta: true): _navigateForward,
       },
-      ?AppShortcuts.activator(settings, AppShortcut.immersive): () =>
-          ImmersiveLyricsScreen.open(context),
+      ?AppShortcuts.activator(settings, AppShortcut.immersive): () => ImmersiveLyricsScreen.open(context),
       // Mac 键盘上 F11 默认是「显示桌面」：另给 ⌘⇧F（与 Apple Music 全屏播放器同键，菜单栏「窗口」里有同一项）
       if (PlatformShortcuts.useMeta)
-        const SingleActivator(
-          LogicalKeyboardKey.keyF,
-          meta: true,
-          shift: true,
-        ): () =>
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true): () =>
             ImmersiveLyricsScreen.open(context),
     };
   }
@@ -328,9 +289,7 @@ class _MainShellState extends State<MainShell> {
         final l10n = context.l10n;
         AppToast.show(
           context,
-          l10n.shortcutGlobalFailed(
-            failed.map((a) => ShortcutsDialog.labelOf(l10n, a)).join('、'),
-          ),
+          l10n.shortcutGlobalFailed(failed.map((a) => ShortcutsDialog.labelOf(l10n, a)).join('、')),
           tone: ToastTone.warning,
         );
       }),
@@ -366,14 +325,11 @@ class _MainShellState extends State<MainShell> {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      PlaybackErrorListener(child: _buildLayout(context));
+  Widget build(BuildContext context) => PlaybackErrorListener(child: _buildLayout(context));
 
   Widget _buildLayout(BuildContext context) {
     // 改键后立即重建：绑定表在 build 里生成
-    final prefs = context.select<PreferencesProvider?, AppPreferences?>(
-      (p) => p?.prefs,
-    );
+    final prefs = context.select<PreferencesProvider?, AppPreferences?>((p) => p?.prefs);
     _syncDesktopIntegration(prefs);
     // sizeOf 只在尺寸变化时触发重建（MediaQuery.of 会随键盘动画每帧重建）
     final width = MediaQuery.sizeOf(context).width;
@@ -390,8 +346,7 @@ class _MainShellState extends State<MainShell> {
             bindings: _shortcuts(),
             child: Focus(
               autofocus: true,
-              onKeyEvent: (_, event) =>
-                  PlaybackShortcuts.onSpaceKey(context, event),
+              onKeyEvent: (_, event) => PlaybackShortcuts.onSpaceKey(context, event),
               child: ColoredBox(
                 color: Theme.of(context).colorScheme.surfaceContainerLowest,
                 // Wide layouts also run on Android tablets and foldables.
@@ -422,35 +377,21 @@ class _MainShellState extends State<MainShell> {
     // 播放页为全屏呈现（对标 Apple Music wantsFullScreen：底层页面保持 1:1 静止，仅由路由遮罩压暗；
     // 不做半屏卡片式的 0.93 缩放与结构切树，避免点开瞬间重挂 TabNavigator 导致整窗抖动）。
     // 当前 Tab 的顶层是全屏沉浸页（发现流）时整条边框隐藏，见 ShellChrome。
-    final pages = NotificationListener<ScrollNotification>(
-      onNotification: _barFold.handle,
-      child: _pages(),
-    );
+    final pages = NotificationListener<ScrollNotification>(onNotification: _barFold.handle, child: _pages());
     return ListenableBuilder(
       listenable: ShellChrome.instance,
       builder: (context, _) {
-        final hidden = ShellChrome.instance.hiddenFor(
-          _navigatorKeys[_currentIndex].currentState,
-        );
+        final hidden = ShellChrome.instance.hiddenFor(_navigatorKeys[_currentIndex].currentState);
         return Scaffold(
           extendBody: true,
           // 安卓：盖着播放页、菜单、分享等弹层时页面定格成一张图，弹层的背景模糊不用每帧把整页重画一遍。
           // 底部导航和迷你播放栏不在里面，照常绘制
-          body: FreezeWhenCovered(
-            enabled: defaultTargetPlatform == TargetPlatform.android,
-            child: pages,
-          ),
+          body: FreezeWhenCovered(enabled: defaultTargetPlatform == TargetPlatform.android, child: pages),
           bottomNavigationBar: hidden
               ? null
               : _BackdropTheme(
-                  backdrop: ShellChrome.instance.backdropFor(
-                    _navigatorKeys[_currentIndex].currentState,
-                  ),
-                  child: MobileBottomBar(
-                    selectedIndex: _currentIndex,
-                    onSelected: _select,
-                    fold: _barFold,
-                  ),
+                  backdrop: ShellChrome.instance.backdropFor(_navigatorKeys[_currentIndex].currentState),
+                  child: MobileBottomBar(selectedIndex: _currentIndex, onSelected: _select, fold: _barFold),
                 ),
         );
       },
@@ -478,18 +419,13 @@ class _BackdropTheme extends StatelessWidget {
       curve: Curves.decelerate,
       child: child,
       builder: (context, color, child) {
-        if (color == null ||
-            (backdrop == null && color == base.scaffoldBackgroundColor)) {
+        if (color == null || (backdrop == null && color == base.scaffoldBackgroundColor)) {
           return child!;
         }
-        final brightness =
-            ArtistArtworkScheme.appleLuminance(color) <
-                ArtistArtworkScheme.darkLuminanceThreshold
+        final brightness = ArtistArtworkScheme.appleLuminance(color) < ArtistArtworkScheme.darkLuminanceThreshold
             ? Brightness.dark
             : Brightness.light;
-        final themed = brightness == base.brightness
-            ? base
-            : appearance?.theme(brightness) ?? base;
+        final themed = brightness == base.brightness ? base : appearance?.theme(brightness) ?? base;
         return Theme(
           data: themed.copyWith(
             scaffoldBackgroundColor: color,

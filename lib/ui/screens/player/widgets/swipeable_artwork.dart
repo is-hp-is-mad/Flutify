@@ -25,13 +25,7 @@ class SwipeableArtwork extends StatefulWidget {
   final double dragScale;
   final Widget? child;
 
-  const SwipeableArtwork({
-    super.key,
-    required this.url,
-    required this.size,
-    this.dragScale = 1.0,
-    this.child,
-  });
+  const SwipeableArtwork({super.key, required this.url, required this.size, this.dragScale = 1.0, this.child});
 
   @override
   State<SwipeableArtwork> createState() => _SwipeableArtworkState();
@@ -44,9 +38,7 @@ class _SwipeableArtworkState extends State<SwipeableArtwork> {
   void _onUpdate(DragUpdateDetails details) {
     final scale = widget.dragScale;
     final delta = scale > 0 ? details.delta.dx / scale : details.delta.dx;
-    setState(
-      () => _dx = (_dx + delta).clamp(-widget.size, widget.size),
-    );
+    setState(() => _dx = (_dx + delta).clamp(-widget.size, widget.size));
   }
 
   void _onEnd(DragEndDetails details) {
@@ -94,9 +86,7 @@ class _SwipeableArtworkState extends State<SwipeableArtwork> {
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: _dx),
           // 拖动中直接跟手；松手后以回弹曲线归位
-          duration: _dragging
-              ? Duration.zero
-              : const Duration(milliseconds: 320),
+          duration: _dragging ? Duration.zero : const Duration(milliseconds: 320),
           curve: Curves.easeOutBack,
           builder: (context, dx, child) {
             final progress = (dx.abs() / size).clamp(0.0, 1.0);
@@ -107,10 +97,7 @@ class _SwipeableArtworkState extends State<SwipeableArtwork> {
                   ? child
                   : Transform.rotate(
                       angle: dx / size * 0.06,
-                      child: Opacity(
-                        opacity: 1 - progress * 0.5,
-                        child: child,
-                      ),
+                      child: Opacity(opacity: 1 - progress * 0.5, child: child),
                     ),
             );
           },
@@ -119,22 +106,13 @@ class _SwipeableArtworkState extends State<SwipeableArtwork> {
             height: size,
             decoration: BoxDecoration(
               borderRadius: MD3EShapes.roundedExtraLarge,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(120),
-                  blurRadius: 28,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+              boxShadow: [BoxShadow(color: Colors.black.withAlpha(120), blurRadius: 28, offset: const Offset(0, 10))],
             ),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween(begin: 0.94, end: 1.0).animate(animation),
-                  child: child,
-                ),
+                child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(animation), child: child),
               ),
               child:
                   widget.child ??

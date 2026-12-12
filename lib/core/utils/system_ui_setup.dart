@@ -20,16 +20,9 @@ class SystemUiSetup {
     Future<void> Function()? enableEdgeToEdge,
     Future<bool> Function()? applyOrientation,
     this.callTimeout = const Duration(seconds: 3),
-    this.retryDelays = const [
-      Duration(seconds: 1),
-      Duration(seconds: 2),
-      Duration(seconds: 4),
-      Duration(seconds: 8),
-    ],
+    this.retryDelays = const [Duration(seconds: 1), Duration(seconds: 2), Duration(seconds: 4), Duration(seconds: 8)],
     void Function(String message)? log,
-  }) : _enableEdgeToEdge =
-           enableEdgeToEdge ??
-           (() => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)),
+  }) : _enableEdgeToEdge = enableEdgeToEdge ?? (() => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)),
        _applyOrientation = applyOrientation ?? OrientationPolicy.apply,
        _log = log ?? debugPrint;
 
@@ -75,10 +68,7 @@ class SystemUiSetup {
   Future<bool> _run(String reason) async {
     final attempt = ++_attempt;
     final watch = Stopwatch()..start();
-    final results = await Future.wait([
-      _timed(_enableEdgeToEdge().then((_) => true)),
-      _timed(_applyOrientation()),
-    ]);
+    final results = await Future.wait([_timed(_enableEdgeToEdge().then((_) => true)), _timed(_applyOrientation())]);
     final edgeToEdge = results[0];
     final orientation = results[1];
     final ok = edgeToEdge != false && orientation != false;
@@ -97,10 +87,8 @@ class SystemUiSetup {
   }
 
   /// `true` 成功，`false` 失败或暂时做不了（例如还没有界面尺寸），`null` 超时没回复。
-  Future<bool?> _timed(Future<bool> call) => call
-      .then<bool?>((value) => value)
-      .timeout(callTimeout, onTimeout: () => null)
-      .catchError((Object error) {
+  Future<bool?> _timed(Future<bool> call) =>
+      call.then<bool?>((value) => value).timeout(callTimeout, onTimeout: () => null).catchError((Object error) {
         _log('[Startup] System UI call failed: $error');
         return false;
       });
@@ -124,9 +112,7 @@ class SystemUiSetup {
 
   void _listenForResume() {
     if (_lifecycle != null) return;
-    _lifecycle = AppLifecycleListener(
-      onResume: () => unawaited(_attemptOnce('resume')),
-    );
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_attemptOnce('resume')));
   }
 
   @visibleForTesting

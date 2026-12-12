@@ -25,12 +25,7 @@ class PanelLyricsCard extends StatelessWidget {
   final bool remote;
   final bool expanded;
 
-  const PanelLyricsCard({
-    super.key,
-    required this.track,
-    required this.remote,
-    required this.expanded,
-  });
+  const PanelLyricsCard({super.key, required this.track, required this.remote, required this.expanded});
 
   /// 顶部按钮条的高度：歌词从它下方开始滚动，避免第一行被按钮压住。
   static const double _barHeight = 56;
@@ -89,19 +84,13 @@ class PanelLyricsCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: expanded
-                            ? _TrackLabel(track: track)
-                            : _CardLabel(text: l10n.lyricsTitle),
+                        child: expanded ? _TrackLabel(track: track) : _CardLabel(text: l10n.lyricsTitle),
                       ),
                       const LyricsTranslationButton(),
                       const SizedBox(width: 8),
                       GlassIconButton(
-                        icon: expanded
-                            ? Icons.close_fullscreen_rounded
-                            : Icons.open_in_full_rounded,
-                        tooltip: expanded
-                            ? l10n.lyricsCollapse
-                            : l10n.lyricsExpand,
+                        icon: expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
+                        tooltip: expanded ? l10n.lyricsCollapse : l10n.lyricsExpand,
                         size: 36,
                         onPressed: layout.toggleLyricsExpanded,
                       ),
@@ -136,10 +125,7 @@ class _CardLabel extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(
         text,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -156,11 +142,7 @@ class _TrackLabel extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        CoverImage(
-          url: track.coverUrl,
-          size: 34,
-          borderRadius: BorderRadius.circular(8),
-        ),
+        CoverImage(url: track.coverUrl, size: 34, borderRadius: BorderRadius.circular(8)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -169,20 +151,13 @@ class _TrackLabel extends StatelessWidget {
             children: [
               MarqueeText(
                 text: track.name,
-                style: textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                ),
+                style: textTheme.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w600, height: 1.2),
               ),
               Text(
                 track.artistNames,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: textTheme.labelSmall?.copyWith(
-                  color: Colors.white.withAlpha(190),
-                  height: 1.2,
-                ),
+                style: textTheme.labelSmall?.copyWith(color: Colors.white.withAlpha(190), height: 1.2),
               ),
             ],
           ),
@@ -198,11 +173,7 @@ class _TrackLabel extends StatelessWidget {
 Widget _withBackdrop(BuildContext context, Widget backdrop, Widget content) {
   final tokens = context.tokens;
   if (tokens.hyperMaterial && !tokens.powerSaving) {
-    return HyperGlassScene(
-      background: backdrop,
-      captureScale: 0.25,
-      child: content,
-    );
+    return HyperGlassScene(background: backdrop, captureScale: 0.25, child: content);
   }
   return Stack(fit: StackFit.expand, children: [backdrop, content]);
 }

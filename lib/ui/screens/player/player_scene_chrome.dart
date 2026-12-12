@@ -54,9 +54,7 @@ class PlayerSceneControlsGroup extends StatelessWidget {
       children: [
         if (showTitle) PlayerSceneTitleRow(track: track),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: lerpDouble(16, 4, compactness)!,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: lerpDouble(16, 4, compactness)!),
           child: remote
               ? RemoteScrubber(
                   compact: false,
@@ -74,14 +72,9 @@ class PlayerSceneControlsGroup extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: lerpDouble(20, 8, compactness)!,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: lerpDouble(20, 8, compactness)!),
           child: remote
-              ? const RemoteTransportControls(
-                  showModes: true,
-                  style: RemoteControlsStyle.glassFull,
-                )
+              ? const RemoteTransportControls(showModes: true, style: RemoteControlsStyle.glassFull)
               : Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -90,17 +83,9 @@ class PlayerSceneControlsGroup extends StatelessWidget {
                     PlayPauseButton(
                       size: lerpDouble(60, 52, compactness)!,
                       iconSize: lerpDouble(34, 44, compactness)!,
-                      background: Colors.white.withValues(
-                        alpha: 1 - compactness,
-                      ),
-                      foreground: Color.lerp(
-                        Colors.black,
-                        Colors.white,
-                        compactness,
-                      )!,
-                      backgroundAnimationDuration: lyricsProgress == null
-                          ? kThemeChangeDuration
-                          : Duration.zero,
+                      background: Colors.white.withValues(alpha: 1 - compactness),
+                      foreground: Color.lerp(Colors.black, Colors.white, compactness)!,
+                      backgroundAnimationDuration: lyricsProgress == null ? kThemeChangeDuration : Duration.zero,
                     ),
                     const SkipButton(next: true),
                     const RepeatButton(),
@@ -110,9 +95,7 @@ class PlayerSceneControlsGroup extends StatelessWidget {
         if (footer != null) ...[
           const SizedBox(height: 6),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: lerpDouble(16, 4, compactness)!,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: lerpDouble(16, 4, compactness)!),
             child: footer,
           ),
         ],
@@ -122,10 +105,7 @@ class PlayerSceneControlsGroup extends StatelessWidget {
     if (!glass) return content;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
-      child: LiquidGlass(
-        borderRadius: context.tokens.radius(22),
-        child: content,
-      ),
+      child: LiquidGlass(borderRadius: context.tokens.radius(22), child: content),
     );
   }
 }
@@ -136,11 +116,7 @@ class PlayerSceneExpandScale extends StatelessWidget {
   final double gain;
   final Widget child;
 
-  const PlayerSceneExpandScale({
-    required this.scale,
-    required this.gain,
-    required this.child,
-  });
+  const PlayerSceneExpandScale({required this.scale, required this.gain, required this.child});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
@@ -150,9 +126,7 @@ class PlayerSceneExpandScale extends StatelessWidget {
       final media = MediaQuery.of(context);
       final base = media.textScaler.scale(100) / 100;
       return MediaQuery(
-        data: media.copyWith(
-          textScaler: TextScaler.linear(base * (1 + gain * v)),
-        ),
+        data: media.copyWith(textScaler: TextScaler.linear(base * (1 + gain * v))),
         child: child!,
       );
     },
@@ -168,11 +142,7 @@ class PlayerContextHeader extends StatelessWidget {
   final PlaybackContext playbackContext;
   final SpotifyTrack? track;
 
-  const PlayerContextHeader({
-    super.key,
-    required this.playbackContext,
-    this.track,
-  });
+  const PlayerContextHeader({super.key, required this.playbackContext, this.track});
 
   /// 第二行文字：散装来源跟当前歌曲走，其余用来源名。
   static String secondLine(PlaybackContext playbackContext, SpotifyTrack? track) {
@@ -200,27 +170,13 @@ class PlayerContextHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (name.isEmpty)
-            MarqueeText(
-              text: label,
-              style: labelStyle,
-              textAlign: TextAlign.center,
-            )
+            MarqueeText(text: label, style: labelStyle, textAlign: TextAlign.center)
           else ...[
-            Text(
-              label,
-              style: labelStyle,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            Text(label, style: labelStyle, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(
               name,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -237,11 +193,7 @@ class PlayerSceneTopBar extends StatelessWidget {
   final PlaybackContext playbackContext;
   final VoidCallback onConnect;
 
-  const PlayerSceneTopBar({
-    required this.track,
-    required this.playbackContext,
-    required this.onConnect,
-  });
+  const PlayerSceneTopBar({required this.track, required this.playbackContext, required this.onConnect});
 
   @override
   Widget build(BuildContext context) {
@@ -257,10 +209,7 @@ class PlayerSceneTopBar extends StatelessWidget {
             onPressed: () => Navigator.maybePop(context),
           ),
           Expanded(
-            child: PlayerContextHeader(
-              playbackContext: playbackContext,
-              track: track,
-            ),
+            child: PlayerContextHeader(playbackContext: playbackContext, track: track),
           ),
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(
@@ -271,12 +220,7 @@ class PlayerSceneTopBar extends StatelessWidget {
                   icon: const Icon(Icons.more_vert_rounded, size: 22),
                   color: Colors.white,
                   tooltip: context.l10n.commonMoreOptions,
-                  onPressed: () => TrackMenu.show(
-                    buttonContext,
-                    track,
-                    onConnect: onConnect,
-                    morph: true,
-                  ),
+                  onPressed: () => TrackMenu.show(buttonContext, track, onConnect: onConnect, morph: true),
                 ),
               ),
             ),
@@ -312,18 +256,14 @@ class PlayerSceneTitleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget buildTitle(BuildContext context) {
       final theme = Theme.of(context);
-      final titleStyle =
-          theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22);
+      final titleStyle = theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22);
       final baseSize = titleStyle.fontSize ?? 22;
       final titleSize = baseSize * (1 - 0.35 * lyricsProgress);
       // 多位艺人时每个名字各自可点（#113）；外层整块有点击时只显示文字
       final artist = ArtistLinks(
         artists: track.artists,
         enabled: onTap == null,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: Colors.white70,
-          fontWeight: FontWeight.w500,
-        ),
+        style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70, fontWeight: FontWeight.w500),
       );
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -332,23 +272,14 @@ class PlayerSceneTitleRow extends StatelessWidget {
           // Reserve the unscaled line's measured height. Static text and the
           // marquee can use different line boxes, especially with large text.
           SizedBox(
-            height: compact
-                ? TextMetrics.lineHeight(
-                    context,
-                    titleStyle.copyWith(fontWeight: FontWeight.w600),
-                  )
-                : null,
+            height: compact ? TextMetrics.lineHeight(context, titleStyle.copyWith(fontWeight: FontWeight.w600)) : null,
             child: Align(
               alignment: Alignment.centerLeft,
               heightFactor: 1,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
-                switchInCurve: compact
-                    ? PlayerLyricsMotion.curve
-                    : Curves.linear,
-                switchOutCurve: compact
-                    ? PlayerLyricsMotion.curve
-                    : Curves.linear,
+                switchInCurve: compact ? PlayerLyricsMotion.curve : Curves.linear,
+                switchOutCurve: compact ? PlayerLyricsMotion.curve : Curves.linear,
                 child: MarqueeText(
                   text: track.name,
                   key: ValueKey(track.id),
@@ -375,9 +306,7 @@ class PlayerSceneTitleRow extends StatelessWidget {
             child: Builder(builder: buildTitle),
           );
     return Padding(
-      padding: compact
-          ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(24, 8, 12, 8),
+      padding: compact ? EdgeInsets.zero : const EdgeInsets.fromLTRB(24, 8, 12, 8),
       child: Row(
         children: [
           Expanded(
@@ -390,11 +319,7 @@ class PlayerSceneTitleRow extends StatelessWidget {
                       canRequestFocus: onTap != null,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          heightFactor: 1,
-                          child: title,
-                        ),
+                        child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: title),
                       ),
                     ),
                   )
@@ -415,6 +340,7 @@ class PlayerSceneBottomBar extends StatelessWidget {
   final double? lyricsProgress;
   final Widget? translation;
   final Widget? pin;
+
   /// 非空时设备入口在卡片底部就地展开设备列表，而不是弹出浮层。
   final ValueNotifier<bool>? devicesOpen;
 
@@ -452,10 +378,7 @@ class PlayerSceneBottomBar extends StatelessWidget {
                 child: Container(
                   width: 4,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: primary,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
                 ),
               ),
           ],
@@ -488,10 +411,7 @@ class PlayerSceneBottomBar extends StatelessWidget {
                       },
                 child: ConstrainedBox(
                   // 点击区域保持 48 高，视觉上只是个小胶囊
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   child: Center(
                     widthFactor: 1,
                     child: DecoratedBox(
@@ -500,27 +420,16 @@ class PlayerSceneBottomBar extends StatelessWidget {
                         borderRadius: context.tokens.pill,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6.0,
-                          horizontal: 10.0,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 10.0),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.devices_rounded,
-                              size: 14,
-                              color: deviceColor,
-                            ),
+                            Icon(Icons.devices_rounded, size: 14, color: deviceColor),
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
                                 deviceName ?? context.l10n.playerThisDevice,
-                                style: TextStyle(
-                                  color: deviceColor,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 10,
-                                ),
+                                style: TextStyle(color: deviceColor, fontWeight: FontWeight.w600, fontSize: 10),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -536,16 +445,8 @@ class PlayerSceneBottomBar extends StatelessWidget {
           ),
           ?translation,
           ?pin,
-          toggle(
-            PlayerView.lyrics,
-            Icons.lyrics_outlined,
-            context.l10n.lyricsTitle,
-          ),
-          toggle(
-            PlayerView.queue,
-            Icons.queue_music_rounded,
-            context.l10n.queueTitle,
-          ),
+          toggle(PlayerView.lyrics, Icons.lyrics_outlined, context.l10n.lyricsTitle),
+          toggle(PlayerView.queue, Icons.queue_music_rounded, context.l10n.queueTitle),
         ],
       ),
     );
@@ -588,9 +489,7 @@ class PlayerScenePinButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     return IconButton(
-      tooltip: pinned
-          ? context.l10n.lyricsUnpinControls
-          : context.l10n.lyricsPinControls,
+      tooltip: pinned ? context.l10n.lyricsUnpinControls : context.l10n.lyricsPinControls,
       isSelected: pinned,
       onPressed: () => onChanged(!pinned),
       icon: Icon(
@@ -608,11 +507,7 @@ class PlayerSceneMiniBar extends StatelessWidget {
   final bool remote;
   final VoidCallback onDevices;
 
-  const PlayerSceneMiniBar({
-    required this.track,
-    required this.remote,
-    required this.onDevices,
-  });
+  const PlayerSceneMiniBar({required this.track, required this.remote, required this.onDevices});
 
   static const _remoteStyle = RemoteControlsStyle(
     foreground: Colors.white,
@@ -628,18 +523,12 @@ class PlayerSceneMiniBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final deviceActive = context.select<ConnectProvider?, bool>(
-      (c) => c?.hasRemoteSession ?? false,
-    );
+    final deviceActive = context.select<ConnectProvider?, bool>((c) => c?.hasRemoteSession ?? false);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          CoverImage(
-            url: track.coverUrl,
-            size: 34,
-            borderRadius: BorderRadius.circular(7),
-          ),
+          CoverImage(url: track.coverUrl, size: 34, borderRadius: BorderRadius.circular(7)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -650,18 +539,13 @@ class PlayerSceneMiniBar extends StatelessWidget {
                   track.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
                 ),
                 Text(
                   track.artistNames,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white70,
-                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(color: Colors.white70),
                 ),
               ],
             ),
@@ -681,11 +565,7 @@ class PlayerSceneMiniBar extends StatelessWidget {
             const RemoteTransportControls(showModes: false, style: _remoteStyle)
           else ...[
             const PlayPauseButton(size: 34, iconSize: 20),
-            const SkipButton(
-              next: true,
-              size: 24,
-              constraints: BoxConstraints.tightFor(width: 32, height: 32),
-            ),
+            const SkipButton(next: true, size: 24, constraints: BoxConstraints.tightFor(width: 32, height: 32)),
           ],
         ],
       ),

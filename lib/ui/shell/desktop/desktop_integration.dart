@@ -16,8 +16,7 @@ class GlobalHotkeys {
   static ShortcutSettings? _applied;
 
   /// Linux 不支持：见 packages/hotkey_manager_linux/FLUTIFY_PATCH.md。
-  static bool get supported =>
-      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+  static bool get supported => !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
   /// [combo] 交给系统注册时用的物理键；系统没有对应键码时为 null。
   ///
@@ -25,18 +24,13 @@ class GlobalHotkeys {
   /// 而键位已经存进设置，之后每次启动都会在注册时再崩一次（issue #48）。
   static PhysicalKeyboardKey? systemKeyOf(KeyCombo combo) {
     final physical = combo.physicalId;
-    final key = physical != null
-        ? PhysicalKeyboardKey(physical)
-        : combo.key.physicalKey;
+    final key = physical != null ? PhysicalKeyboardKey(physical) : combo.key.physicalKey;
     return key?.keyCode == null ? null : key;
   }
 
   /// 按 [settings] 重新注册；没有变化时什么都不做。[handlers] 给出每个动作的回调。
   /// 返回注册失败（多半被其他软件占用）的动作。
-  static Future<List<AppShortcut>> apply(
-    ShortcutSettings settings,
-    Map<AppShortcut, VoidCallback> handlers,
-  ) async {
+  static Future<List<AppShortcut>> apply(ShortcutSettings settings, Map<AppShortcut, VoidCallback> handlers) async {
     if (!supported || !DesktopWindow.enabled || settings == _applied) {
       return const [];
     }
@@ -95,10 +89,7 @@ class DesktopTray with TrayListener {
   static bool get supported => !kIsWeb && Platform.isWindows;
 
   /// 按 [enabled] 显示或移除托盘图标，并同步关闭按钮的行为。
-  Future<void> apply({
-    required bool enabled,
-    required List<(String, String?, VoidCallback)> items,
-  }) async {
+  Future<void> apply({required bool enabled, required List<(String, String?, VoidCallback)> items}) async {
     if (!supported || !DesktopWindow.enabled) return;
     DesktopWindow.closeToTray = enabled;
     if (!enabled) {
@@ -121,9 +112,7 @@ class DesktopTray with TrayListener {
         Menu(
           items: [
             for (final (key, label, _) in items)
-              label == null
-                  ? MenuItem.separator()
-                  : MenuItem(key: key, label: label),
+              label == null ? MenuItem.separator() : MenuItem(key: key, label: label),
           ],
         ),
       );

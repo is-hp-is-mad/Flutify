@@ -33,19 +33,14 @@ import 'widgets/swipeable_artwork.dart';
 /// 本组件只在切歌或播放上下文变化时重建；进度条、播放按钮、随机/循环、
 /// 点赞按钮均为独立订阅的子组件。
 class FullPlayerSheet extends StatefulWidget {
-  const FullPlayerSheet({
-    super.key,
-    this.fullscreen = false,
-    this.expansionAnimation,
-  });
+  const FullPlayerSheet({super.key, this.fullscreen = false, this.expansionAnimation});
 
   /// Presentation is selected when opening the route; resizing does not change it.
   final bool fullscreen;
   final Animation<double>? expansionAnimation;
 
   /// 根据窗口宽度选择以底部面板或对话框形式打开。
-  static Future<void> show(BuildContext context) =>
-      _show(context, interactive: false);
+  static Future<void> show(BuildContext context) => _show(context, interactive: false);
 
   /// 宽屏走居中对话框，不参与迷你条展开（也就没有上滑打开）。
   static bool _isDesktop(BuildContext context) {
@@ -53,68 +48,55 @@ class FullPlayerSheet extends StatefulWidget {
     return screen.width >= 800 && screen.height >= 600;
   }
 
-  static Future<void> _show(
-    BuildContext context, {
-    required bool interactive,
-  }) => PlayerModal.show(context, (captureRoute) {
-    // 宽但矮的窗口（手机横屏、压扁的桌面窗口）放不下 420×720 的对话框，
-    // 改走全屏路由，由场景自己切到横屏布局。
-    if (_isDesktop(context)) {
-      return showDialog(
-        context: context,
-        builder: (dialogContext) {
-          captureRoute(dialogContext);
-          return const Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: EdgeInsets.all(24),
-            child: SizedBox(width: 420, height: 720, child: FullPlayerSheet()),
+  static Future<void> _show(BuildContext context, {required bool interactive}) =>
+      PlayerModal.show(context, (captureRoute) {
+        // 宽但矮的窗口（手机横屏、压扁的桌面窗口）放不下 420×720 的对话框，
+        // 改走全屏路由，由场景自己切到横屏布局。
+        if (_isDesktop(context)) {
+          return showDialog(
+            context: context,
+            builder: (dialogContext) {
+              captureRoute(dialogContext);
+              return const Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: EdgeInsets.all(24),
+                child: SizedBox(width: 420, height: 720, child: FullPlayerSheet()),
+              );
+            },
           );
-        },
-      );
-    }
-    // 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
-    FrameStats.watch('打开播放页');
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final origin = PlayerExpansionSource.capture(context);
-    final reduceMotion = context.reduceMotion;
-    final themes = InheritedTheme.capture(from: context, to: navigator.context);
-    late final _PlayerPageRoute route;
-    route = _PlayerPageRoute(
-      navigatorState: navigator,
-      origin: origin,
-      reduceMotion: reduceMotion,
-      interactiveOpen: interactive && !reduceMotion,
-      settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
-      // 完全展开、静止时整屏都是播放页：路由不透明，下面的主界面不再每帧跟着画
-      // （Impeller 没有遮挡剔除，被盖住的顶栏模糊、悬浮底栏玻璃每帧照样各读一次背景）。
-      // 展开、收回、拖动途中 TransitionRoute 自己把它当作透明，主界面和迷你条照常露出来
-      opaque: true,
-      fullscreenDialog: true,
-      barrierColor: Colors.black26,
-      transitionDuration: reduceMotion
-          ? Duration.zero
-          : PlayerExpansionMotion.duration,
-      reverseTransitionDuration: reduceMotion
-          ? Duration.zero
-          : PlayerExpansionMotion.reverseDuration,
-      pageBuilder: (sheetContext, animation, secondaryAnimation) {
-        captureRoute(sheetContext);
-        final media = MediaQuery.of(sheetContext);
-        return themes.wrap(
-          MediaQuery(
-            data: media.copyWith(
-              padding: media.viewPadding,
-              disableAnimations: reduceMotion,
-            ),
-            child: FullPlayerSheet(
-              fullscreen: true,
-              expansionAnimation: animation,
-            ),
-          ),
-        );
-      },
-      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-          Material(
+        }
+        // 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
+        FrameStats.watch('打开播放页');
+        final navigator = Navigator.of(context, rootNavigator: true);
+        final origin = PlayerExpansionSource.capture(context);
+        final reduceMotion = context.reduceMotion;
+        final themes = InheritedTheme.capture(from: context, to: navigator.context);
+        late final _PlayerPageRoute route;
+        route = _PlayerPageRoute(
+          navigatorState: navigator,
+          origin: origin,
+          reduceMotion: reduceMotion,
+          interactiveOpen: interactive && !reduceMotion,
+          settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
+          // 完全展开、静止时整屏都是播放页：路由不透明，下面的主界面不再每帧跟着画
+          // （Impeller 没有遮挡剔除，被盖住的顶栏模糊、悬浮底栏玻璃每帧照样各读一次背景）。
+          // 展开、收回、拖动途中 TransitionRoute 自己把它当作透明，主界面和迷你条照常露出来
+          opaque: true,
+          fullscreenDialog: true,
+          barrierColor: Colors.black26,
+          transitionDuration: reduceMotion ? Duration.zero : PlayerExpansionMotion.duration,
+          reverseTransitionDuration: reduceMotion ? Duration.zero : PlayerExpansionMotion.reverseDuration,
+          pageBuilder: (sheetContext, animation, secondaryAnimation) {
+            captureRoute(sheetContext);
+            final media = MediaQuery.of(sheetContext);
+            return themes.wrap(
+              MediaQuery(
+                data: media.copyWith(padding: media.viewPadding, disableAnimations: reduceMotion),
+                child: FullPlayerSheet(fullscreen: true, expansionAnimation: animation),
+              ),
+            );
+          },
+          transitionsBuilder: (context, animation, secondaryAnimation, child) => Material(
             type: MaterialType.transparency,
             child: PlayerExpansionTransition(
               animation: animation,
@@ -125,9 +107,9 @@ class FullPlayerSheet extends StatefulWidget {
               child: child,
             ),
           ),
-    );
-    return navigator.push<void>(route);
-  });
+        );
+        return navigator.push<void>(route);
+      });
 
   /// 迷你条上滑：从迷你条开始跟手打开播放页（收回途中再上滑则重新抓住它）。
   static void beginOpenDrag(BuildContext context) {
@@ -140,12 +122,10 @@ class FullPlayerSheet extends StatefulWidget {
   }
 
   static void updateOpenDrag(BuildContext context, double dy) =>
-      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]
-          ?.dragUpdate(dy);
+      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]?.dragUpdate(dy);
 
   static void endOpenDrag(BuildContext context, double velocity) =>
-      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]
-          ?.dragEnd(velocity);
+      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]?.dragEnd(velocity);
 
   @override
   State<FullPlayerSheet> createState() => _FullPlayerSheetState();
@@ -235,8 +215,7 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
     return box is RenderBox && box.hasSize ? box.size.height : 800;
   }
 
-  void _syncPresentation() =>
-      PlayerExpansionMotion.presentation.value = animation?.value ?? 0;
+  void _syncPresentation() => PlayerExpansionMotion.presentation.value = animation?.value ?? 0;
 
   /// 在路由真正退场出栈前同步恢复迷你条真身可见性与跑马灯 TickerMode，
   /// 避免路由 OverlayEntry 在当帧卸下、而 [dispose] 等到 finalizeTree 才触发，
@@ -250,10 +229,7 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   }
 
   void _handleRouteAnimationStatus(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed &&
-        !interactiveOpen &&
-        !_dragging &&
-        (!isCurrent || _finishing)) {
+    if (status == AnimationStatus.dismissed && !interactiveOpen && !_dragging && (!isCurrent || _finishing)) {
       _restoreOrigin();
     }
   }
@@ -298,17 +274,9 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   void _dismiss(double velocity) {
     final c = controller!;
     _dismissing = true;
-    c
-        .animateBackWith(
-          PlayerExpansionMotion.simulation(
-            from: c.value,
-            to: 0,
-            velocity: velocity,
-          ),
-        )
-        .then((_) {
-          if (_dismissing && c.isDismissed) _finish();
-        });
+    c.animateBackWith(PlayerExpansionMotion.simulation(from: c.value, to: 0, velocity: velocity)).then((_) {
+      if (_dismissing && c.isDismissed) _finish();
+    });
   }
 
   void _finish() {
@@ -325,9 +293,7 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   }
 
   /// 已经出栈（任何方式）：拖动不再接管。
-  bool get _popped =>
-      !isActive ||
-      (animation!.status == AnimationStatus.reverse && !_dismissing);
+  bool get _popped => !isActive || (animation!.status == AnimationStatus.reverse && !_dismissing);
 
   /// 关闭动效时不跟手：只累计位移，松手够远/够快就直接关闭。
   double _reducedDrag = 0;
@@ -365,9 +331,7 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
     // 像素/秒（向下为正）→ P/秒（向上为正）
     final v = (-velocity / _travel).clamp(-30.0, 30.0);
     if (PlayerExpansionMotion.shouldExpand(c.value, v, opening: _dragOpening)) {
-      c.animateWith(
-        PlayerExpansionMotion.simulation(from: c.value, to: 1, velocity: v),
-      );
+      c.animateWith(PlayerExpansionMotion.simulation(from: c.value, to: 1, velocity: v));
     } else {
       _dismiss(v);
     }
@@ -418,9 +382,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
   @override
   Widget build(BuildContext context) {
     // 始终按用户外观设置的「深色」主题绘制（强调色、圆角、玻璃强度同步生效）
-    final theme =
-        context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ??
-        MD3ETheme.dark;
+    final theme = context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ?? MD3ETheme.dark;
     return Theme(
       data: theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -434,37 +396,21 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
     // 远程模式：显示远程曲目、标题行标出设备名（控制权规则与播放栏一致）
     final remote = ConnectActions.showRemote(context);
     final track = remote
-        ? context.select<ConnectProvider?, SpotifyTrack?>(
-            (c) => c?.displayTrack,
-          )
-        : context.select<PlaybackProvider, SpotifyTrack?>(
-            (p) => p.currentTrack,
-          );
+        ? context.select<ConnectProvider?, SpotifyTrack?>((c) => c?.displayTrack)
+        : context.select<PlaybackProvider, SpotifyTrack?>((p) => p.currentTrack);
     // 遥控时顶栏显示远程设备上的真实来源（歌单 / 专辑 …），设备名已在底部设备按钮上；
     // 只有远程上下文未知时才退回显示设备名
     final playbackContext = remote
         ? context.select<ConnectProvider?, PlaybackContext>((c) {
             final remoteContext = c?.remoteContext ?? PlaybackContext.none;
-            return remoteContext.isNone
-                ? PlaybackContext.device(c?.activeDevice?.name ?? '')
-                : remoteContext;
+            return remoteContext.isNone ? PlaybackContext.device(c?.activeDevice?.name ?? '') : remoteContext;
           })
-        : context.select<PlaybackProvider, PlaybackContext>(
-            (p) => p.displayContext,
-          );
+        : context.select<PlaybackProvider, PlaybackContext>((p) => p.displayContext);
     final colorScheme = Theme.of(context).colorScheme;
     final fullscreen = widget.fullscreen;
-    final radius = fullscreen
-        ? BorderRadius.zero
-        : BorderRadius.circular(context.tokens.corner(32));
+    final radius = fullscreen ? BorderRadius.zero : BorderRadius.circular(context.tokens.corner(32));
     if (track == null) {
-      return _closeOnEscape(
-        context,
-        _NothingPlaying(
-          color: colorScheme.surfaceContainerLowest,
-          borderRadius: radius,
-        ),
-      );
+      return _closeOnEscape(context, _NothingPlaying(color: colorScheme.surfaceContainerLowest, borderRadius: radius));
     }
 
     final content = ClipRRect(
@@ -490,14 +436,10 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
 
   /// Esc 关闭播放器（桌面键盘）。放在最外层：焦点在内部任意按钮上时按键同样冒泡到这里，
   /// 目的地菜单、设备选择等上层路由有自己的焦点域，会先处理 Esc。
-  Widget _closeOnEscape(BuildContext context, Widget child) =>
-      CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.maybePop(context),
-        },
-        child: Focus(autofocus: true, skipTraversal: true, child: child),
-      );
+  Widget _closeOnEscape(BuildContext context, Widget child) => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.maybePop(context)},
+    child: Focus(autofocus: true, skipTraversal: true, child: child),
+  );
 }
 
 /// 关闭按钮 / 系统返回 / Esc 都经 maybePop 到这里：交给路由做可中断的收回。

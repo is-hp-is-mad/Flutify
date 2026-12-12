@@ -4,9 +4,7 @@ import '../../services/library/library_source.dart';
 /// 媒体库读写失败的本地化提示；非 [LibrarySourceException] 原样显示异常说明。
 String libraryErrorText(AppLocalizations l10n, Object error) {
   if (error is! LibrarySourceException) return '$error';
-  final detail =
-      error.detail ??
-      (error.statusCode == null ? error.message : 'HTTP ${error.statusCode}');
+  final detail = error.detail ?? (error.statusCode == null ? error.message : 'HTTP ${error.statusCode}');
   // 同步歌单的写入：说清是哪一步失败
   final stepText = switch (error.step) {
     LibraryWriteStep.saveToLibrary => l10n.libraryErrorSaveToLibrary(detail),

@@ -58,8 +58,7 @@ class BackupSessionCredentials {
   });
 }
 
-typedef BackupRemoteFetcher =
-    Future<BackupAccountSnapshot> Function(String spDc);
+typedef BackupRemoteFetcher = Future<BackupAccountSnapshot> Function(String spDc);
 
 /// 单个已备份账号的落盘快照。
 ///
@@ -146,11 +145,7 @@ class BackupAccount {
     name: '$title · 已点赞的歌曲',
     uri: 'spotify:playlist:$backupLikedPrefix$uniqueId',
     ownerName: title,
-    images: const [
-      SpotifyImage(
-        url: 'https://misc.scdn.co/liked-songs/liked-songs-640.png',
-      ),
-    ],
+    images: const [SpotifyImage(url: 'https://misc.scdn.co/liked-songs/liked-songs-640.png')],
     tracks: likedTracks,
     totalTracks: likedTracks.length,
     primaryColor: '#450af5',
@@ -161,9 +156,7 @@ class BackupAccount {
     if (likedTracks.isNotEmpty) likedSongsPlaylist,
     for (final p in playlists)
       p.copyWith(
-        ownerName: p.ownerName.isNotEmpty && p.ownerName != 'Spotify'
-            ? p.ownerName
-            : title,
+        ownerName: p.ownerName.isNotEmpty && p.ownerName != 'Spotify' ? p.ownerName : title,
         totalTracks: p.tracks.isNotEmpty ? p.tracks.length : p.totalTracks,
       ),
   ];
@@ -243,19 +236,10 @@ class BackupAccount {
         ? rawPlaylists
               .whereType<Map<String, dynamic>>()
               .map(SpotifyPlaylist.fromJson)
-              .where(
-                (p) =>
-                    !p.id.endsWith('_liked') &&
-                    !p.id.startsWith(backupLikedPrefix),
-              )
+              .where((p) => !p.id.endsWith('_liked') && !p.id.startsWith(backupLikedPrefix))
               .map((p) {
                 final cleanId = _normalizePlaylistId(p.id);
-                return cleanId == p.id
-                    ? p
-                    : p.copyWith(
-                        id: cleanId,
-                        uri: 'spotify:playlist:$cleanId',
-                      );
+                return cleanId == p.id ? p : p.copyWith(id: cleanId, uri: 'spotify:playlist:$cleanId');
               })
               .toList()
         : const <SpotifyPlaylist>[];
@@ -270,14 +254,9 @@ class BackupAccount {
       profileDir: json['profileDir'] as String? ?? '',
       isCurrentAccount: json['isCurrentAccount'] as bool? ?? false,
       syncToLocal: json['syncToLocal'] as bool? ?? true,
-      lastBackupAt: lastBackupRaw is String
-          ? DateTime.tryParse(lastBackupRaw)
-          : null,
+      lastBackupAt: lastBackupRaw is String ? DateTime.tryParse(lastBackupRaw) : null,
       likedTracks: rawLiked is List
-          ? rawLiked
-                .whereType<Map<String, dynamic>>()
-                .map(SpotifyTrack.fromJson)
-                .toList()
+          ? rawLiked.whereType<Map<String, dynamic>>().map(SpotifyTrack.fromJson).toList()
           : const [],
       playlists: playlists,
     );
@@ -290,8 +269,5 @@ class BackupSyncResult {
   final int addedLikedTracks;
   final int syncedPlaylists;
 
-  const BackupSyncResult({
-    required this.addedLikedTracks,
-    required this.syncedPlaylists,
-  });
+  const BackupSyncResult({required this.addedLikedTracks, required this.syncedPlaylists});
 }

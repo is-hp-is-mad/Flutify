@@ -25,8 +25,7 @@ class RemotePlayerBar extends StatelessWidget {
 
   /// 细条露出高度（含在胶囊内）；总占位另计（见 [reservedHeight]）。
   static const double stripHeight = 21;
-  static const double reservedHeight =
-      DesktopPlayerBar.reservedHeight + stripHeight;
+  static const double reservedHeight = DesktopPlayerBar.reservedHeight + stripHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -88,18 +87,14 @@ class _RemoteTrackInfo extends StatelessWidget {
             children: [
               MarqueeText(
                 text: title,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -134,21 +129,13 @@ class _RemoteRightControls extends StatelessWidget {
       builder: (context, constraints) {
         final showPanels = constraints.maxWidth >= 2 * _buttonSize;
         final used = (showPanels ? 2 : 1) * _buttonSize;
-        final showSlider =
-            device != null &&
-            device.supportsVolume &&
-            constraints.maxWidth >= used + _sliderWidth + 8;
+        final showSlider = device != null && device.supportsVolume && constraints.maxWidth >= used + _sliderWidth + 8;
         return Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             if (showPanels) PlaybackStatusButton(layout: layout, style: _style),
             IconButton(
-              icon: Icon(
-                device == null
-                    ? Icons.devices_rounded
-                    : connectDeviceIcon(device.type),
-                size: 20,
-              ),
+              icon: Icon(device == null ? Icons.devices_rounded : connectDeviceIcon(device.type), size: 20),
               color: tokens.accent,
               tooltip: context.l10n.deviceConnectTitle,
               style: _style,
@@ -160,17 +147,10 @@ class _RemoteRightControls extends StatelessWidget {
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 3.0,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 4,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 8,
-                    ),
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
                   ),
-                  child: Slider(
-                    value: connect.volume,
-                    onChanged: connect.setVolume,
-                  ),
+                  child: Slider(value: connect.volume, onChanged: connect.setVolume),
                 ),
               ),
           ],
@@ -195,10 +175,7 @@ class RemotePlayingStrip extends StatelessWidget {
       return d == null ? null : (d.name, connectDeviceIcon(d.type));
     });
     if (device == null) return const SizedBox.shrink();
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: tokens.onAccent,
-      fontWeight: FontWeight.w600,
-    );
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(color: tokens.onAccent, fontWeight: FontWeight.w600);
     // 包裹胶囊底部：总高 = 露出高度 + 胶囊圆角（上卷部分叠在胶囊底角上），
     // 文字放在底部露出区域内；通宽，圆角随胶囊（含设置页的圆角风格）
     final corner = tokens.corner(28);

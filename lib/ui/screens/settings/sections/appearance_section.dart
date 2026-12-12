@@ -28,8 +28,16 @@ class AppearanceSection extends StatelessWidget {
             icon: Icons.brightness_6_rounded,
             value: settings.themeMode,
             options: [
-              SettingsMenuOption(value: ThemeMode.system, label: l10n.settingsThemeSystem, icon: Icons.brightness_auto_rounded),
-              SettingsMenuOption(value: ThemeMode.light, label: l10n.settingsThemeLight, icon: Icons.light_mode_rounded),
+              SettingsMenuOption(
+                value: ThemeMode.system,
+                label: l10n.settingsThemeSystem,
+                icon: Icons.brightness_auto_rounded,
+              ),
+              SettingsMenuOption(
+                value: ThemeMode.light,
+                label: l10n.settingsThemeLight,
+                icon: Icons.light_mode_rounded,
+              ),
               SettingsMenuOption(value: ThemeMode.dark, label: l10n.settingsThemeDark, icon: Icons.dark_mode_rounded),
             ],
             onChanged: (mode) => provider.update(settings.copyWith(themeMode: mode)),

@@ -10,12 +10,7 @@ class HoverBuilder extends StatefulWidget {
   /// 悬停状态翻转时回调（只在变化时触发，不在 build 里跑副作用）。
   final ValueChanged<bool>? onHoverChanged;
 
-  const HoverBuilder({
-    super.key,
-    required this.builder,
-    this.cursor = MouseCursor.defer,
-    this.onHoverChanged,
-  });
+  const HoverBuilder({super.key, required this.builder, this.cursor = MouseCursor.defer, this.onHoverChanged});
 
   @override
   State<HoverBuilder> createState() => _HoverBuilderState();

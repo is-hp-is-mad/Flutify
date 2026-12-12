@@ -16,12 +16,7 @@ class HomeFeed {
   final List<HomeItem> shortcuts;
   final List<HomeSection> sections;
 
-  const HomeFeed({
-    this.greeting = '',
-    this.chips = const [],
-    this.shortcuts = const [],
-    this.sections = const [],
-  });
+  const HomeFeed({this.greeting = '', this.chips = const [], this.shortcuts = const [], this.sections = const []});
 
   static const HomeFeed empty = HomeFeed();
 
@@ -35,11 +30,7 @@ class HomeChip {
   final String label;
   final List<HomeChip> subChips;
 
-  const HomeChip({
-    required this.id,
-    required this.label,
-    this.subChips = const [],
-  });
+  const HomeChip({required this.id, required this.label, this.subChips = const []});
 }
 
 /// 分区的展示形态。

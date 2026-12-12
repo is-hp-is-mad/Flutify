@@ -29,12 +29,7 @@ class ArtistCatalogSectionHeading extends StatelessWidget {
       Flexible(
         child: Semantics(
           header: true,
-          child: Text(
-            title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         ),
       ),
       const SizedBox(width: 8),
@@ -79,18 +74,11 @@ class ArtistAlbumGrid extends StatelessWidget {
           ? 3
           : 2;
       final minWidth = MediaQuery.textScalerOf(context).scale(120);
-      final columns = math.max(
-        1,
-        math.min(preferred, ((width + gap) / (minWidth + gap)).floor()),
-      );
+      final columns = math.max(1, math.min(preferred, ((width + gap) / (minWidth + gap)).floor()));
       final cellWidth = (width - gap * (columns - 1)) / columns;
       final theme = Theme.of(context);
-      final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-      );
-      final yearStyle = theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      );
+      final titleStyle = theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+      final yearStyle = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
       final height =
           cellWidth +
           8 +
@@ -120,25 +108,12 @@ class ArtistAlbumGrid extends StatelessWidget {
                 children: [
                   AspectRatio(
                     aspectRatio: 1,
-                    child: CoverImage(
-                      url: album.coverUrl,
-                      borderRadius: context.tokens.radius(12),
-                    ),
+                    child: CoverImage(url: album.coverUrl, borderRadius: context.tokens.radius(12)),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    album.name,
-                    style: titleStyle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(album.name, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text(
-                    album.releaseYear,
-                    style: yearStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(album.releaseYear, style: yearStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),

@@ -145,8 +145,7 @@ class MockCoverServer {
       ..setUint8(12, 0); // interlace
     final idat = Uint8List.fromList(zlib.encode(rawScanlines));
 
-    final out = BytesBuilder(copy: false)
-      ..add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    final out = BytesBuilder(copy: false)..add(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
     _writeChunk(out, 'IHDR', ihdr.buffer.asUint8List());
     _writeChunk(out, 'IDAT', idat);
     _writeChunk(out, 'IEND', Uint8List(0));

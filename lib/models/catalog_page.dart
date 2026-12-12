@@ -11,12 +11,7 @@ class CatalogPage<T> {
   final int? total;
   final int? nextOffset;
 
-  const CatalogPage({
-    required this.items,
-    this.offset = 0,
-    this.total,
-    this.nextOffset,
-  });
+  const CatalogPage({required this.items, this.offset = 0, this.total, this.nextOffset});
 
   /// Derives continuation from raw server entries, never from parsed/deduped
   /// items. Known totals and cursors take precedence over short-page guessing.
@@ -29,20 +24,12 @@ class CatalogPage<T> {
     int? nextOffset,
     bool? hasNextPage,
   }) {
-    final more =
-        hasNextPage ??
-        (nextOffset != null ||
-            (total != null ? offset + rawCount < total : rawCount >= limit));
+    final more = hasNextPage ?? (nextOffset != null || (total != null ? offset + rawCount < total : rawCount >= limit));
     final next = more ? (nextOffset ?? offset + rawCount) : null;
     if (next != null && next <= offset) {
       throw const FormatException('Catalog page did not advance');
     }
-    return CatalogPage(
-      items: List.unmodifiable(items),
-      offset: offset,
-      total: total,
-      nextOffset: next,
-    );
+    return CatalogPage(items: List.unmodifiable(items), offset: offset, total: total, nextOffset: next);
   }
 
   bool get hasMore => nextOffset != null;

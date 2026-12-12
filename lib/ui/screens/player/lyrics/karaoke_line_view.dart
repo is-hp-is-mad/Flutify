@@ -73,15 +73,13 @@ class KaraokeLineView extends StatefulWidget {
 
   /// 测试用：强调字光晕段落累计重排次数（见 `_RenderKaraokeWrap._glowLevels`）。
   @visibleForTesting
-  static int get debugGlowLayoutCount =>
-      _RenderKaraokeWrap.debugGlowLayoutCount;
+  static int get debugGlowLayoutCount => _RenderKaraokeWrap.debugGlowLayoutCount;
 
   @override
   State<KaraokeLineView> createState() => _KaraokeLineViewState();
 }
 
-class _KaraokeLineViewState extends State<KaraokeLineView>
-    with TickerProviderStateMixin {
+class _KaraokeLineViewState extends State<KaraokeLineView> with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   late final AnimationController _focusAnim = AnimationController(
     vsync: this,
@@ -130,11 +128,9 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   double _clockSec = 0;
 
   bool get _shouldExpandBg =>
-      widget.line.hasBackgroundVocals &&
-      (widget.isActive || widget.isBrowsing || widget.unsynced);
+      widget.line.hasBackgroundVocals && (widget.isActive || widget.isBrowsing || widget.unsynced);
 
-  int get _rawPositionMs =>
-      widget.position.value.inMilliseconds + widget.leadMs;
+  int get _rawPositionMs => widget.position.value.inMilliseconds + widget.leadMs;
 
   int get _syncedPositionMs => widget.clockMs?.call() ?? _rawPositionMs;
 
@@ -177,9 +173,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     _reduceMotion = context.reduceMotion;
     _powerSaving = context.tokens.powerSaving;
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    _lineMotionOff = DebugToggles.of(
-      context,
-    ).isOff(DebugToggle.lyricsLineMotion);
+    _lineMotionOff = DebugToggles.of(context).isOff(DebugToggle.lyricsLineMotion);
     if (_reduceMotion || _lineMotionOff) {
       _focusAnim.value = 1;
       _browseAnim.value = widget.isBrowsing ? 1.0 : 0.0;
@@ -211,19 +205,14 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     }
 
     final instant = _reduceMotion || _lineMotionOff;
-    if (oldWidget.isActive != widget.isActive ||
-        oldWidget.unsynced != widget.unsynced) {
+    if (oldWidget.isActive != widget.isActive || oldWidget.unsynced != widget.unsynced) {
       if (widget.isActive && widget.isPlaying && widget.clockMs != null) {
         _anchorMs = widget.clockMs!();
         _sinceAnchorUs = 0;
         _leadHoldUs = 0;
       }
-      final curScale = oldWidget.unsynced
-          ? AppleMusicMotion.activeScale
-          : _currentScale;
-      final curAlpha = oldWidget.unsynced
-          ? AppleMusicMotion.activeAlpha
-          : _currentLineAlpha;
+      final curScale = oldWidget.unsynced ? AppleMusicMotion.activeScale : _currentScale;
+      final curAlpha = oldWidget.unsynced ? AppleMusicMotion.activeAlpha : _currentLineAlpha;
       _scaleFrom = curScale;
       _alphaFrom = curAlpha;
       if (widget.isActive || widget.unsynced) {
@@ -266,17 +255,12 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     if ((_bgExpand.value - targetBg).abs() > 0.001 ||
         (_bgExpand.isAnimating &&
             ((targetBg == 1.0 && _bgExpand.status == AnimationStatus.reverse) ||
-                (targetBg == 0.0 &&
-                    _bgExpand.status == AnimationStatus.forward)))) {
+                (targetBg == 0.0 && _bgExpand.status == AnimationStatus.forward)))) {
       if (instant) {
         _bgExpand.value = targetBg;
         widget.onBackgroundReflow?.call();
       } else {
-        _bgExpand.animateTo(
-          targetBg,
-          duration: AppleMusicMotion.bgExpandDuration,
-          curve: AppleMusicMotion.moveCurve,
-        );
+        _bgExpand.animateTo(targetBg, duration: AppleMusicMotion.bgExpandDuration, curve: AppleMusicMotion.moveCurve);
       }
     }
 
@@ -284,9 +268,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     _paintEpoch.value++;
   }
 
-  double get _inactiveTargetAlpha => widget.isBrowsing
-      ? AppleMusicMotion.browsingInactiveAlpha
-      : AppleMusicMotion.inactiveAlpha;
+  double get _inactiveTargetAlpha =>
+      widget.isBrowsing ? AppleMusicMotion.browsingInactiveAlpha : AppleMusicMotion.inactiveAlpha;
 
   double get _currentScale {
     if (widget.unsynced) return AppleMusicMotion.activeScale;
@@ -322,8 +305,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   /// right as the deactivate alpha fade begins (`delay 250ms`).
   double get _exitCatchUpProgress {
     if (_isActivating || widget.unsynced || !_focusAnim.isAnimating) return 0;
-    final elapsedMs =
-        _focusAnim.value * AppleMusicMotion.deactivateDuration.inMilliseconds;
+    final elapsedMs = _focusAnim.value * AppleMusicMotion.deactivateDuration.inMilliseconds;
     return (elapsedMs / AppleMusicMotion.exitCatchUpMs).clamp(0.0, 1.0);
   }
 
@@ -444,9 +426,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final isEndAligned = !widget.centered && line.alignment == LyricAlignment.end;
     final isDuetConstrained =
-        !widget.centered &&
-        (line.alignment == LyricAlignment.start ||
-            line.alignment == LyricAlignment.end);
+        !widget.centered && (line.alignment == LyricAlignment.start || line.alignment == LyricAlignment.end);
     final textAlign = widget.centered
         ? TextAlign.center
         : isEndAligned
@@ -481,20 +461,12 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
       leadingDistribution: TextLeadingDistribution.even,
     );
 
-    final hasWordRuby = line.wordTimings.any(
-      (w) => w.pronunciation.trim().isNotEmpty,
-    );
-    final linePron = (!hasWordRuby && widget.showPronunciation)
-        ? line.pronunciation.trim()
-        : '';
-    final pronProg = linePron.isNotEmpty
-        ? widget.pronunciationProgress.clamp(0.0, 1.0)
-        : 0.0;
+    final hasWordRuby = line.wordTimings.any((w) => w.pronunciation.trim().isNotEmpty);
+    final linePron = (!hasWordRuby && widget.showPronunciation) ? line.pronunciation.trim() : '';
+    final pronProg = linePron.isNotEmpty ? widget.pronunciationProgress.clamp(0.0, 1.0) : 0.0;
 
     final trans = widget.translation?.trim() ?? '';
-    final transProg = trans.isNotEmpty
-        ? widget.translationProgress.clamp(0.0, 1.0)
-        : 0.0;
+    final transProg = trans.isNotEmpty ? widget.translationProgress.clamp(0.0, 1.0) : 0.0;
 
     final lineAlpha = _currentLineAlpha;
     final inactiveAlpha = ui.lerpDouble(
@@ -502,22 +474,18 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
       AppleMusicMotion.browsingInactiveAlpha,
       AppleMusicMotion.focusCurve.transform(_browseAnim.value),
     )!;
-    final activePeakAlpha = widget.isActive
-        ? AppleMusicMotion.activeAlpha
-        : lineAlpha;
+    final activePeakAlpha = widget.isActive ? AppleMusicMotion.activeAlpha : lineAlpha;
     final bgPeakAlpha = widget.isActive
         ? AppleMusicMotion.bgVocalActiveAlpha
         : ui.lerpDouble(
             AppleMusicMotion.inactiveAlpha,
             AppleMusicMotion.bgVocalActiveAlpha,
             ((lineAlpha - AppleMusicMotion.inactiveAlpha) /
-                    (AppleMusicMotion.activeAlpha -
-                        AppleMusicMotion.inactiveAlpha))
+                    (AppleMusicMotion.activeAlpha - AppleMusicMotion.inactiveAlpha))
                 .clamp(0.0, 1.0),
           )!;
 
-    final allowEmphasis =
-        !_powerSaving && !_reduceMotion && widget.fontSize >= 26.0;
+    final allowEmphasis = !_powerSaving && !_reduceMotion && widget.fontSize >= 26.0;
 
     Widget buildBgVocals() {
       final bgFontSize = widget.fontSize * 0.65;
@@ -537,11 +505,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
         leadingDistribution: TextLeadingDistribution.even,
       );
       final bgHasWordTimings = line.backgroundWords.isNotEmpty;
-      final bgPron =
-          (widget.showPronunciation &&
-              !line.backgroundWords.any(
-                (w) => w.pronunciation.trim().isNotEmpty,
-              ))
+      final bgPron = (widget.showPronunciation && !line.backgroundWords.any((w) => w.pronunciation.trim().isNotEmpty))
           ? line.backgroundPronunciation.trim()
           : '';
       final bgTrans = (transProg > 0 && line.backgroundTranslation.trim().isNotEmpty)
@@ -560,9 +524,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 textStyle: bgStyle,
                 rubyStyle: bgRubyStyle,
                 textAlign: textAlign,
-                showRuby:
-                    widget.showPronunciation ||
-                    widget.pronunciationProgress > 0.0,
+                showRuby: widget.showPronunciation || widget.pronunciationProgress > 0.0,
                 rubyProgress: widget.pronunciationProgress,
                 useSweepLayer: _needsSweepLayer,
                 isActive: widget.isActive,
@@ -575,10 +537,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 peakAlpha: bgPeakAlpha,
                 unsungAlpha: widget.isActive
                     ? AppleMusicMotion.inactiveAlpha
-                    : inactiveAlpha.clamp(
-                        AppleMusicMotion.inactiveAlpha,
-                        AppleMusicMotion.bgVocalActiveAlpha,
-                      ),
+                    : inactiveAlpha.clamp(AppleMusicMotion.inactiveAlpha, AppleMusicMotion.bgVocalActiveAlpha),
                 exitCatchUp: _exitCatchUpProgress,
                 nowMsGetter: () => _nowMs,
                 clockSecGetter: () => _clockSec,
@@ -589,9 +548,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
               Text(
                 line.backgroundText.trim(),
                 textAlign: textAlign,
-                style: bgStyle.copyWith(
-                  color: Colors.white.withValues(alpha: bgPeakAlpha),
-                ),
+                style: bgStyle.copyWith(color: Colors.white.withValues(alpha: bgPeakAlpha)),
               ),
             if (bgPron.isNotEmpty && widget.pronunciationProgress > 0)
               Padding(
@@ -600,9 +557,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                   bgPron,
                   textAlign: textAlign,
                   style: bgRubyStyle.copyWith(
-                    color: Colors.white.withValues(
-                      alpha: bgPeakAlpha * 0.85 * widget.pronunciationProgress,
-                    ),
+                    color: Colors.white.withValues(alpha: bgPeakAlpha * 0.85 * widget.pronunciationProgress),
                   ),
                 ),
               ),
@@ -612,11 +567,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 child: Text(
                   bgTrans,
                   textAlign: textAlign,
-                  style: bgRubyStyle.copyWith(
-                    color: Colors.white.withValues(
-                      alpha: bgPeakAlpha * 0.72 * transProg,
-                    ),
-                  ),
+                  style: bgRubyStyle.copyWith(color: Colors.white.withValues(alpha: bgPeakAlpha * 0.72 * transProg)),
                 ),
               ),
           ],
@@ -633,9 +584,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
           textStyle: mainStyle,
           rubyStyle: rubyStyle,
           textAlign: textAlign,
-          showRuby:
-              hasWordRuby &&
-              (widget.showPronunciation || widget.pronunciationProgress > 0.0),
+          showRuby: hasWordRuby && (widget.showPronunciation || widget.pronunciationProgress > 0.0),
           rubyProgress: widget.pronunciationProgress,
           useSweepLayer: _needsSweepLayer,
           isActive: widget.isActive,
@@ -644,9 +593,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
           reduceMotion: _reduceMotion,
           flatAlpha: lineAlpha,
           peakAlpha: activePeakAlpha,
-          unsungAlpha: widget.isActive
-              ? AppleMusicMotion.inactiveAlpha
-              : inactiveAlpha,
+          unsungAlpha: widget.isActive ? AppleMusicMotion.inactiveAlpha : inactiveAlpha,
           exitCatchUp: _exitCatchUpProgress,
           nowMsGetter: () => _nowMs,
           clockSecGetter: () => _clockSec,
@@ -669,9 +616,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 style: TextStyle(
                   fontSize: widget.fontSize * 0.59,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(
-                    alpha: lineAlpha * 0.88 * pronProg,
-                  ),
+                  color: Colors.white.withValues(alpha: lineAlpha * 0.88 * pronProg),
                   letterSpacing: 0.0,
                   height: 1.24,
                   leadingDistribution: TextLeadingDistribution.even,
@@ -713,8 +658,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                           0.28,
                           0.62,
                           ((lineAlpha - AppleMusicMotion.inactiveAlpha) /
-                                  (AppleMusicMotion.activeAlpha -
-                                      AppleMusicMotion.inactiveAlpha))
+                                  (AppleMusicMotion.activeAlpha - AppleMusicMotion.inactiveAlpha))
                               .clamp(0.0, 1.0),
                         )! *
                         transProg,
@@ -731,13 +675,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
 
     if (isDuetConstrained) {
       content = Align(
-        alignment: isEndAligned
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: FractionallySizedBox(
-          widthFactor: AppleMusicMotion.duetMaxWidthFactor,
-          child: content,
-        ),
+        alignment: isEndAligned ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(widthFactor: AppleMusicMotion.duetMaxWidthFactor, child: content),
       );
     } else {
       content = SizedBox(width: double.infinity, child: content);
@@ -748,18 +687,12 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
       container: true,
       child: MouseRegion(
         cursor: widget.onTap == null ? MouseCursor.defer : widget.cursor,
-        onEnter: widget.onTap == null
-            ? null
-            : (_) => setState(() => _hovered = true),
-        onExit: widget.onTap == null
-            ? null
-            : (_) => setState(() => _hovered = false),
+        onEnter: widget.onTap == null ? null : (_) => setState(() => _hovered = true),
+        onExit: widget.onTap == null ? null : (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          onTapDown: widget.onTap == null
-              ? null
-              : (_) => _pressAnim.forward(),
+          onTapDown: widget.onTap == null ? null : (_) => _pressAnim.forward(),
           onTapUp: widget.onTap == null ? null : (_) => _pressAnim.reverse(),
           onTapCancel: widget.onTap == null ? null : () => _pressAnim.reverse(),
           child: Padding(
@@ -767,17 +700,10 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
             child: AnimatedBuilder(
               animation: _pressAnim,
               builder: (context, child) => CustomPaint(
-                painter: _LyricRipplePainter(
-                  pressProgress: _pressAnim.value,
-                  hovered: _hovered,
-                ),
+                painter: _LyricRipplePainter(pressProgress: _pressAnim.value, hovered: _hovered),
                 child: child,
               ),
-              child: Transform.scale(
-                scale: _currentScale,
-                alignment: scalePivot,
-                child: content,
-              ),
+              child: Transform.scale(scale: _currentScale, alignment: scalePivot, child: content),
             ),
           ),
         ),
@@ -793,24 +719,13 @@ class _LyricRipplePainter extends CustomPainter {
   final double pressProgress;
   final bool hovered;
 
-  const _LyricRipplePainter({
-    required this.pressProgress,
-    required this.hovered,
-  });
+  const _LyricRipplePainter({required this.pressProgress, required this.hovered});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final alpha = math.max(
-      pressProgress * (0x14 / 255.0),
-      hovered ? 0.04 : 0.0,
-    );
+    final alpha = math.max(pressProgress * (0x14 / 255.0), hovered ? 0.04 : 0.0);
     if (alpha <= 0.001 || size.isEmpty) return;
-    final rect = Rect.fromLTRB(
-      -12,
-      -6,
-      size.width + 12,
-      size.height + 8,
-    );
+    final rect = Rect.fromLTRB(-12, -6, size.width + 12, size.height + 8);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(16)),
       Paint()..color = Colors.white.withValues(alpha: alpha),
@@ -819,8 +734,7 @@ class _LyricRipplePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LyricRipplePainter oldDelegate) =>
-      oldDelegate.pressProgress != pressProgress ||
-      oldDelegate.hovered != hovered;
+      oldDelegate.pressProgress != pressProgress || oldDelegate.hovered != hovered;
 }
 
 /// 每行逐字上浮的状态（跨重建保留，父级重建时浮动不会中途重置）。
@@ -849,12 +763,7 @@ class _KaraokePhysicsState {
   ///
   /// [target] 非空时表示该字正随时间上浮（激活行），直接取用；为空时表示该字
   /// 应该落回原位，从当前高度开始落回动画。
-  double sample(
-    int index, {
-    required double? target,
-    required double clockSec,
-    required bool reduceMotion,
-  }) {
+  double sample(int index, {required double? target, required double clockSec, required bool reduceMotion}) {
     final s = _slots[index];
     if (reduceMotion) {
       s.rest();
@@ -876,17 +785,12 @@ class _KaraokePhysicsState {
       s.settleFrom = s.value;
       s.settleStartSec = clockSec;
     }
-    final t =
-        ((clockSec - s.settleStartSec) *
-                1000 /
-                AppleMusicMotion.floatSettleDurationMs)
-            .clamp(0.0, 1.0);
+    final t = ((clockSec - s.settleStartSec) * 1000 / AppleMusicMotion.floatSettleDurationMs).clamp(0.0, 1.0);
     if (t >= 1) {
       s.rest();
       return 0;
     }
-    s.value =
-        s.settleFrom * (1 - AppleMusicMotion.floatSettleCurve.transform(t));
+    s.value = s.settleFrom * (1 - AppleMusicMotion.floatSettleCurve.transform(t));
     s.moving = true;
     return s.value;
   }
@@ -996,10 +900,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
   );
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _RenderKaraokeWrap renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, covariant _RenderKaraokeWrap renderObject) {
     renderObject
       ..words = words
       ..textStyle = textStyle
@@ -1038,11 +939,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
 /// 唱完才全亮，行尾最后一个字还要再等 [AppleMusicMotion.endRunClearanceMs] 的收尾清扫，
 /// 下一句滚上来时上一句高光还没走完。因此 CJK 与拉丁文用同一规则。
 @visibleForTesting
-double karaokeOverhangFraction({
-  required int charCount,
-  required bool isLastInRun,
-  required double feather,
-}) {
+double karaokeOverhangFraction({required int charCount, required bool isLastInRun, required double feather}) {
   if (isLastInRun) return feather;
   if (charCount <= 2) return feather * 0.5;
   return feather * 0.25;
@@ -1056,9 +953,7 @@ abstract final class _KaraokeScripts {
       (c >= 0x30A0 && c <= 0x30FF);
 
   static bool isHangulCodeUnit(int c) =>
-      (c >= 0xAC00 && c <= 0xD7AF) ||
-      (c >= 0x1100 && c <= 0x11FF) ||
-      (c >= 0x3130 && c <= 0x318F);
+      (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F);
 
   static bool isThaiCodeUnit(int c) => c >= 0x0E00 && c <= 0x0E7F;
 
@@ -1071,16 +966,11 @@ abstract final class _KaraokeScripts {
       (c >= 0x0900 && c <= 0x097F);
 
   static bool isRtlCodeUnit(int c) =>
-      (c >= 0x0590 && c <= 0x08FF) ||
-      (c >= 0xFB1D && c <= 0xFDFF) ||
-      (c >= 0xFE70 && c <= 0xFEFF);
+      (c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF);
 
   static bool hasSplitLiftScript(String s) {
     for (final c in s.runes) {
-      if (isCjkKanaCodeUnit(c) ||
-          isHangulCodeUnit(c) ||
-          isThaiCodeUnit(c) ||
-          isNoLiftCodeUnit(c)) {
+      if (isCjkKanaCodeUnit(c) || isHangulCodeUnit(c) || isThaiCodeUnit(c) || isNoLiftCodeUnit(c)) {
         return true;
       }
     }
@@ -1099,10 +989,7 @@ abstract final class _KaraokeScripts {
       for (final c in w.text.runes) {
         if (c <= 0x20) continue;
         if (isRtlCodeUnit(c)) return true;
-        if ((c >= 0x41 && c <= 0x5A) ||
-            (c >= 0x61 && c <= 0x7A) ||
-            isCjkKanaCodeUnit(c) ||
-            isHangulCodeUnit(c)) {
+        if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || isCjkKanaCodeUnit(c) || isHangulCodeUnit(c)) {
           return false;
         }
       }
@@ -1438,12 +1325,7 @@ class _RenderKaraokeWrap extends RenderBox {
           final s = w.startTimeMs + (dur * i ~/ chars.length);
           final e = w.startTimeMs + (dur * (i + 1) ~/ chars.length);
           expanded.add(
-            LyricWord(
-              startTimeMs: s,
-              endTimeMs: e < s ? s : e,
-              text: chars[i],
-              isWhitespace: chars[i].trim().isEmpty,
-            ),
+            LyricWord(startTimeMs: s, endTimeMs: e < s ? s : e, text: chars[i], isWhitespace: chars[i].trim().isEmpty),
           );
         }
       } else {
@@ -1458,10 +1340,7 @@ class _RenderKaraokeWrap extends RenderBox {
         textDirection: dir,
         textScaler: _textScaler,
       )..layout();
-      final mainFlatPainter = TextPainter(
-        textDirection: dir,
-        textScaler: _textScaler,
-      );
+      final mainFlatPainter = TextPainter(textDirection: dir, textScaler: _textScaler);
 
       TextPainter? rubyPainter;
       TextPainter? rubyFlatPainter;
@@ -1471,10 +1350,7 @@ class _RenderKaraokeWrap extends RenderBox {
           textDirection: dir,
           textScaler: _textScaler,
         )..layout();
-        rubyFlatPainter = TextPainter(
-          textDirection: dir,
-          textScaler: _textScaler,
-        );
+        rubyFlatPainter = TextPainter(textDirection: dir, textScaler: _textScaler);
       }
 
       final isNoLift = _KaraokeScripts.hasNoLiftScript(w.text);
@@ -1508,16 +1384,9 @@ class _RenderKaraokeWrap extends RenderBox {
             textDirection: dir,
             textScaler: _textScaler,
           )..layout();
-          final gp = TextPainter(
-            textDirection: dir,
-            textScaler: _textScaler,
-          );
-          final baseline = cp.computeDistanceToActualBaseline(
-            TextBaseline.alphabetic,
-          );
-          final chSpring = isEmphasisEligible
-              ? wordSpring
-              : (i == 0 ? wordSpring : nextSpring++);
+          final gp = TextPainter(textDirection: dir, textScaler: _textScaler);
+          final baseline = cp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+          final chSpring = isEmphasisEligible ? wordSpring : (i == 0 ? wordSpring : nextSpring++);
           final chStart = w.startTimeMs + (dur * i ~/ math.max(1, list.length));
           charGlyphs.add(
             _CharGlyph(
@@ -1572,12 +1441,8 @@ class _RenderKaraokeWrap extends RenderBox {
     }
     _cachedFlatAlpha = _flatAlpha;
     _cachedFlatRubyProgress = rubyProg;
-    final flatStyle = _textStyle.copyWith(
-      color: Colors.white.withValues(alpha: _flatAlpha),
-    );
-    final flatRubyStyle = _rubyStyle.copyWith(
-      color: Colors.white.withValues(alpha: _flatAlpha * 0.9 * rubyProg),
-    );
+    final flatStyle = _textStyle.copyWith(color: Colors.white.withValues(alpha: _flatAlpha));
+    final flatRubyStyle = _rubyStyle.copyWith(color: Colors.white.withValues(alpha: _flatAlpha * 0.9 * rubyProg));
     for (final item in _tokens) {
       if (!item.isWhitespace) {
         item.mainFlatPainter
@@ -1586,10 +1451,7 @@ class _RenderKaraokeWrap extends RenderBox {
       }
       if (item.rubyFlatPainter != null && rubyProg > 0.01) {
         item.rubyFlatPainter!
-          ..text = TextSpan(
-            text: item.word.pronunciation.trim(),
-            style: flatRubyStyle,
-          )
+          ..text = TextSpan(text: item.word.pronunciation.trim(), style: flatRubyStyle)
           ..layout();
       }
     }
@@ -1598,27 +1460,20 @@ class _RenderKaraokeWrap extends RenderBox {
   @override
   void performLayout() {
     if (_tokensDirty) _rebuildTokens();
-    final maxWidth = constraints.maxWidth.isFinite
-        ? constraints.maxWidth
-        : 10000.0;
+    final maxWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : 10000.0;
 
     final rubyProg = _rubyProgress.clamp(0.0, 1.0);
     final baseFont = _textStyle.fontSize ?? 30.0;
     final minRubyGap = (baseFont * 0.22 * rubyProg).clamp(0.0, 8.0);
     final isLeftAligned =
         _textAlign == TextAlign.left ||
-        (!_lineIsRtl &&
-            (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
+        (!_lineIsRtl && (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
 
     // Smoothly interpolate horizontal ruby slot expansion with rubyProgress so
     // toggling pronunciation never snaps horizontally when showRuby flips.
     for (final token in _tokens) {
       if (token.hasRuby) {
-        token.slotWidth = ui.lerpDouble(
-          token.mainWidth,
-          math.max(token.mainWidth, token.rubyWidth),
-          rubyProg,
-        )!;
+        token.slotWidth = ui.lerpDouble(token.mainWidth, math.max(token.mainWidth, token.rubyWidth), rubyProg)!;
       } else {
         token.slotWidth = token.mainWidth;
       }
@@ -1643,17 +1498,11 @@ class _RenderKaraokeWrap extends RenderBox {
           !token.isWhitespace &&
           minRubyGap > 0) {
         final prev = current.items.last;
-        final prevIsFlushLeft =
-            isLeftAligned &&
-            current.items.length == 1 &&
-            prev.rubyWidth > prev.mainWidth;
+        final prevIsFlushLeft = isLeftAligned && current.items.length == 1 && prev.rubyWidth > prev.mainWidth;
         final prevTrailingClear = prevIsFlushLeft
             ? math.max(0.0, prev.slotWidth - prev.rubyWidth)
             : math.max(0.0, (prev.slotWidth - prev.rubyWidth) * 0.5);
-        final currLeadingClear = math.max(
-          0.0,
-          (token.slotWidth - token.rubyWidth) * 0.5,
-        );
+        final currLeadingClear = math.max(0.0, (token.slotWidth - token.rubyWidth) * 0.5);
         final naturalClear = prevTrailingClear + currLeadingClear;
         interRubyGap = math.max(0.0, minRubyGap - naturalClear);
       }
@@ -1686,9 +1535,7 @@ class _RenderKaraokeWrap extends RenderBox {
     for (var i = 0; i < _runs.length; i++) {
       final run = _runs[i];
       if (i > 0) {
-        y += _runs[i - 1].hasRuby
-            ? ui.lerpDouble(normalRunSpacing, rubyRunSpacing, rubyProg)!
-            : normalRunSpacing;
+        y += _runs[i - 1].hasRuby ? ui.lerpDouble(normalRunSpacing, rubyRunSpacing, rubyProg)! : normalRunSpacing;
       }
       var maxMainH = 0.0;
       var maxRubyH = 0.0;
@@ -1727,9 +1574,7 @@ class _RenderKaraokeWrap extends RenderBox {
     while (lastNonWs >= 0 && run.items[lastNonWs].isWhitespace) {
       lastNonWs--;
     }
-    final contentWidth = lastNonWs >= 0
-        ? run.items[lastNonWs].slotX + run.items[lastNonWs].slotWidth
-        : 0.0;
+    final contentWidth = lastNonWs >= 0 ? run.items[lastNonWs].slotX + run.items[lastNonWs].slotWidth : 0.0;
     run.contentWidth = contentWidth;
 
     final effectiveWidth = maxWidth.isFinite ? maxWidth : contentWidth;
@@ -1738,24 +1583,19 @@ class _RenderKaraokeWrap extends RenderBox {
       case TextAlign.center:
         alignDx = math.max(0.0, (effectiveWidth - contentWidth) * 0.5);
       case TextAlign.end:
-        alignDx = _lineIsRtl
-            ? 0.0
-            : math.max(0.0, effectiveWidth - contentWidth);
+        alignDx = _lineIsRtl ? 0.0 : math.max(0.0, effectiveWidth - contentWidth);
       case TextAlign.right:
         alignDx = math.max(0.0, effectiveWidth - contentWidth);
       case TextAlign.left:
         alignDx = 0.0;
       case TextAlign.start:
       case TextAlign.justify:
-        alignDx = _lineIsRtl
-            ? math.max(0.0, effectiveWidth - contentWidth)
-            : 0.0;
+        alignDx = _lineIsRtl ? math.max(0.0, effectiveWidth - contentWidth) : 0.0;
     }
 
     final flushLeftFirst =
         _textAlign == TextAlign.left ||
-        (!_lineIsRtl &&
-            (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
+        (!_lineIsRtl && (_textAlign == TextAlign.start || _textAlign == TextAlign.justify));
     final flushRightLast =
         _textAlign == TextAlign.right ||
         (!_lineIsRtl && _textAlign == TextAlign.end) ||
@@ -1767,10 +1607,7 @@ class _RenderKaraokeWrap extends RenderBox {
         final item = run.items[i];
         final mirroredX = contentWidth - (item.slotX + item.slotWidth);
         item.slotX = alignDx + mirroredX;
-        if (flushRightLast &&
-            i == firstNonWs &&
-            item.hasRuby &&
-            item.rubyWidth > item.mainWidth) {
+        if (flushRightLast && i == firstNonWs && item.hasRuby && item.rubyWidth > item.mainWidth) {
           item.mainX = item.slotX + item.slotWidth - item.mainWidth;
           item.rubyX = item.slotX + item.slotWidth - item.rubyWidth;
         } else {
@@ -1782,16 +1619,10 @@ class _RenderKaraokeWrap extends RenderBox {
       for (var i = 0; i < run.items.length; i++) {
         final item = run.items[i];
         item.slotX += alignDx;
-        if (flushLeftFirst &&
-            i == firstNonWs &&
-            item.hasRuby &&
-            item.rubyWidth > item.mainWidth) {
+        if (flushLeftFirst && i == firstNonWs && item.hasRuby && item.rubyWidth > item.mainWidth) {
           item.mainX = item.slotX;
           item.rubyX = item.slotX;
-        } else if (flushRightLast &&
-            i == lastNonWs &&
-            item.hasRuby &&
-            item.rubyWidth > item.mainWidth) {
+        } else if (flushRightLast && i == lastNonWs && item.hasRuby && item.rubyWidth > item.mainWidth) {
           item.mainX = item.slotX + item.slotWidth - item.mainWidth;
           item.rubyX = item.slotX + item.slotWidth - item.rubyWidth;
         } else {
@@ -1833,9 +1664,7 @@ class _RenderKaraokeWrap extends RenderBox {
       final isLast = i == spoken.length - 1;
       final itemLeft = isRubyPass ? item.rubyX : item.mainX;
       final itemWidth = isRubyPass ? item.rubyWidth : item.mainWidth;
-      final startFrac = _lineIsRtl
-          ? (runWidth - (itemLeft + itemWidth)) / runWidth
-          : itemLeft / runWidth;
+      final startFrac = _lineIsRtl ? (runWidth - (itemLeft + itemWidth)) / runWidth : itemLeft / runWidth;
       final widthFrac = itemWidth / runWidth;
       final d0 = karaokeOverhangFraction(
         charCount: item.word.text.trim().characters.length,
@@ -1859,9 +1688,7 @@ class _RenderKaraokeWrap extends RenderBox {
       if (isLast) {
         // 500ms end-of-run trailing feather clearance so the rightmost 30dp
         // feather fully clears to peak alpha on both CJK and Latin lines.
-        final clearT =
-            ((tMs - item.word.endTimeMs) / AppleMusicMotion.endRunClearanceMs)
-                .clamp(0.0, 1.0);
+        final clearT = ((tMs - item.word.endTimeMs) / AppleMusicMotion.endRunClearanceMs).clamp(0.0, 1.0);
         final clearTarget = 1.0 + feather;
         if (basePos < clearTarget) {
           basePos = basePos + (clearTarget - basePos) * clearT;
@@ -1884,30 +1711,16 @@ class _RenderKaraokeWrap extends RenderBox {
   @visibleForTesting
   static int get debugGlowLayoutCount => _debugGlowLayouts;
 
-  void _paintEmphasisWord(
-    Canvas canvas,
-    Offset origin,
-    _PlacedWord item,
-    double runMainTop,
-    double liftY,
-    int tMs,
-  ) {
+  void _paintEmphasisWord(Canvas canvas, Offset origin, _PlacedWord item, double runMainTop, double liftY, int tMs) {
     final chars = item.chars;
     final n = chars.length;
     if (n == 0) return;
     final durMs = item.word.durationMs;
     final durSec = (durMs / 1000.0).clamp(1.0, 2.0);
-    final peakScale = ui.lerpDouble(
-      1.0,
-      AppleMusicMotion.emphasisMaxScale,
-      durSec - 1.0,
-    )!;
+    final peakScale = ui.lerpDouble(1.0, AppleMusicMotion.emphasisMaxScale, durSec - 1.0)!;
     final animDurMs = math.min(durMs, 3000).toDouble();
     final staggerMs = math.min(400.0, (0.4 * durMs) / n);
-    final decayOffsetMs = math.min(
-      durMs * 0.72,
-      durMs / math.max(1.0, n / 2.0),
-    );
+    final decayOffsetMs = math.min(durMs * 0.72, durMs / math.max(1.0, n / 2.0));
     final elapsed = (tMs - item.word.startTimeMs).toDouble();
 
     final scales = List<double>.filled(n, 1.0);
@@ -1966,13 +1779,8 @@ class _RenderKaraokeWrap extends RenderBox {
         if (ch.glowLevel != level) {
           final g = level / _glowLevels;
           final glowPaint = Paint()
-            ..color = Colors.white.withValues(
-              alpha: AppleMusicMotion.emphasisShadowMaxAlpha * g,
-            )
-            ..maskFilter = MaskFilter.blur(
-              BlurStyle.normal,
-              AppleMusicMotion.emphasisShadowRadiusDp * g,
-            );
+            ..color = Colors.white.withValues(alpha: AppleMusicMotion.emphasisShadowMaxAlpha * g)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, AppleMusicMotion.emphasisShadowRadiusDp * g);
           ch.glowPainter
             ..text = TextSpan(
               text: ch.ch,
@@ -2023,10 +1831,7 @@ class _RenderKaraokeWrap extends RenderBox {
       return;
     }
     final devScale = _deviceScaleY;
-    final maxDev = math.min(
-      -1.0,
-      (AppleMusicMotion.syllableLiftDp * factor * devScale).roundToDouble(),
-    );
+    final maxDev = math.min(-1.0, (AppleMusicMotion.syllableLiftDp * factor * devScale).roundToDouble());
     final liftDev = maxDev * progress.clamp(0.0, 1.0);
     if (devScale >= AppleMusicMotion.smoothFloatMaxDeviceScale) {
       draw(liftDev / devScale);
@@ -2087,17 +1892,9 @@ class _RenderKaraokeWrap extends RenderBox {
       final clockSec = _clockSecGetter();
       var anyMoving = false;
       for (final run in _runs) {
-        final paintRubyInRun =
-            run.hasRuby &&
-            rubyProg > 0.01 &&
-            run.rubyBottom > run.mainBottom + 0.5;
+        final paintRubyInRun = run.hasRuby && rubyProg > 0.01 && run.rubyBottom > run.mainBottom + 0.5;
         for (final item in run.items) {
-          final lift = _physics.sample(
-            item.springIndex,
-            target: null,
-            clockSec: clockSec,
-            reduceMotion: _reduceMotion,
-          );
+          final lift = _physics.sample(item.springIndex, target: null, clockSec: clockSec, reduceMotion: _reduceMotion);
           if (_physics.isMoving(item.springIndex)) anyMoving = true;
           if (!item.isWhitespace) {
             final at = Offset(offset.dx + item.mainX, offset.dy + run.mainTop);
@@ -2124,8 +1921,7 @@ class _RenderKaraokeWrap extends RenderBox {
               progress: lift,
               factor: 0.5,
               bounds: rubyAt & item.rubyFlatPainter!.size,
-              draw: (dy) =>
-                  item.rubyFlatPainter!.paint(canvas, rubyAt.translate(0, dy)),
+              draw: (dy) => item.rubyFlatPainter!.paint(canvas, rubyAt.translate(0, dy)),
             );
             canvas.restore();
           }
@@ -2151,10 +1947,7 @@ class _RenderKaraokeWrap extends RenderBox {
 
     // Pass 1: draw crisp #FFFFFFFF words with spring lift & optional emphasis.
     for (final run in _runs) {
-      final paintRubyInRun =
-          run.hasRuby &&
-          rubyProg > 0.01 &&
-          run.rubyBottom > run.mainBottom + 0.5;
+      final paintRubyInRun = run.hasRuby && rubyProg > 0.01 && run.rubyBottom > run.mainBottom + 0.5;
       for (final item in run.items) {
         if (item.isWhitespace) continue;
         // 逐字拆开浮的词，第一个字和整词共用同一个槽位，这里按第一个字的时长算，
@@ -2166,9 +1959,7 @@ class _RenderKaraokeWrap extends RenderBox {
             item.isNoLift,
             tMs,
             item.word.startTimeMs,
-            splitChars
-                ? item.word.durationMs ~/ item.chars.length
-                : item.word.durationMs,
+            splitChars ? item.word.durationMs ~/ item.chars.length : item.word.durationMs,
           ),
           clockSec: clockSec,
           reduceMotion: _reduceMotion,
@@ -2189,8 +1980,7 @@ class _RenderKaraokeWrap extends RenderBox {
             canvas,
             progress: wordLift,
             bounds: (wordAt & item.mainWhitePainter.size).inflate(_glowMargin),
-            draw: (dy) =>
-                _paintEmphasisWord(canvas, offset, item, run.mainTop, dy, tMs),
+            draw: (dy) => _paintEmphasisWord(canvas, offset, item, run.mainTop, dy, tMs),
           );
         } else if (splitChars) {
           // Staggered per-character float inside ruby-grouped CJK word.
@@ -2203,10 +1993,7 @@ class _RenderKaraokeWrap extends RenderBox {
               reduceMotion: _reduceMotion,
             );
             if (_physics.isMoving(ch.springIndex)) anyMoving = true;
-            final chAt = Offset(
-              offset.dx + item.mainX + ch.localX,
-              offset.dy + run.mainTop,
-            );
+            final chAt = Offset(offset.dx + item.mainX + ch.localX, offset.dy + run.mainTop);
             _paintFloating(
               canvas,
               progress: chLift,
@@ -2219,8 +2006,7 @@ class _RenderKaraokeWrap extends RenderBox {
             canvas,
             progress: wordLift,
             bounds: wordAt & item.mainWhitePainter.size,
-            draw: (dy) =>
-                item.mainWhitePainter.paint(canvas, wordAt.translate(0, dy)),
+            draw: (dy) => item.mainWhitePainter.paint(canvas, wordAt.translate(0, dy)),
           );
         }
 
@@ -2240,8 +2026,7 @@ class _RenderKaraokeWrap extends RenderBox {
             progress: wordLift,
             factor: 0.5,
             bounds: rubyAt & item.rubyWhitePainter!.size,
-            draw: (dy) =>
-                item.rubyWhitePainter!.paint(canvas, rubyAt.translate(0, dy)),
+            draw: (dy) => item.rubyWhitePainter!.paint(canvas, rubyAt.translate(0, dy)),
           );
           canvas.restore();
         }
@@ -2251,18 +2036,11 @@ class _RenderKaraokeWrap extends RenderBox {
     // Pass 2: apply ONE horizontal 30dp-feathered BlendMode.dstIn strip per
     // visual run (and a synced bottom strip when word-level ruby is shown).
     final runWidth = math.max(1.0, size.width);
-    final feather = (AppleMusicMotion.featherWidthDp / runWidth).clamp(
-      0.01,
-      0.5,
-    );
+    final feather = (AppleMusicMotion.featherWidthDp / runWidth).clamp(0.01, 0.5);
     final peakColor = Colors.white.withValues(alpha: _peakAlpha);
     final unsungColor = Colors.white.withValues(alpha: _unsungAlpha);
-    final rubyPeakColor = Colors.white.withValues(
-      alpha: _peakAlpha * 0.9 * rubyProg,
-    );
-    final rubyUnsungColor = Colors.white.withValues(
-      alpha: _unsungAlpha * 0.9 * rubyProg,
-    );
+    final rubyPeakColor = Colors.white.withValues(alpha: _peakAlpha * 0.9 * rubyProg);
+    final rubyUnsungColor = Colors.white.withValues(alpha: _unsungAlpha * 0.9 * rubyProg);
 
     void paintSweepStrip({
       required double stripTop,
@@ -2282,20 +2060,10 @@ class _RenderKaraokeWrap extends RenderBox {
       final List<double> stops;
       if (_lineIsRtl) {
         colors = [lo, lo, hi, hi];
-        stops = [
-          0.0,
-          (1.0 - pos).clamp(0.0, 1.0),
-          (1.0 - pos + feather).clamp(0.0, 1.0),
-          1.0,
-        ];
+        stops = [0.0, (1.0 - pos).clamp(0.0, 1.0), (1.0 - pos + feather).clamp(0.0, 1.0), 1.0];
       } else {
         colors = [hi, hi, lo, lo];
-        stops = [
-          0.0,
-          (pos - feather).clamp(0.0, 1.0),
-          pos.clamp(0.0, 1.0),
-          1.0,
-        ];
+        stops = [0.0, (pos - feather).clamp(0.0, 1.0), pos.clamp(0.0, 1.0), 1.0];
       }
       final shaderRect = Rect.fromLTRB(
         offset.dx,
@@ -2318,38 +2086,13 @@ class _RenderKaraokeWrap extends RenderBox {
     // adjacent dstIn strips never double-attenuate ascenders or descenders.
     for (var i = 0; i < _runs.length; i++) {
       final run = _runs[i];
-      final stripTop = i == 0
-          ? run.mainTop - _glowMargin
-          : (_runs[i - 1].bottom + run.top) * 0.5;
-      final stripBottom = i == _runs.length - 1
-          ? run.bottom + _glowMargin
-          : (run.bottom + _runs[i + 1].top) * 0.5;
-      final mainPos = _computeRunSweepPos(
-        run,
-        tMs: tMs,
-        runWidth: runWidth,
-        feather: feather,
-        isRubyPass: false,
-      );
+      final stripTop = i == 0 ? run.mainTop - _glowMargin : (_runs[i - 1].bottom + run.top) * 0.5;
+      final stripBottom = i == _runs.length - 1 ? run.bottom + _glowMargin : (run.bottom + _runs[i + 1].top) * 0.5;
+      final mainPos = _computeRunSweepPos(run, tMs: tMs, runWidth: runWidth, feather: feather, isRubyPass: false);
       if (run.hasRuby && rubyProg > 0.01 && run.rubyBottom > run.mainBottom + 0.5) {
-        final splitY = ((run.mainBottom + run.rubyTop) * 0.5).clamp(
-          stripTop,
-          stripBottom,
-        );
-        paintSweepStrip(
-          stripTop: stripTop,
-          stripBottom: splitY,
-          pos: mainPos,
-          hi: peakColor,
-          lo: unsungColor,
-        );
-        final rubyPos = _computeRunSweepPos(
-          run,
-          tMs: tMs,
-          runWidth: runWidth,
-          feather: feather,
-          isRubyPass: true,
-        );
+        final splitY = ((run.mainBottom + run.rubyTop) * 0.5).clamp(stripTop, stripBottom);
+        paintSweepStrip(stripTop: stripTop, stripBottom: splitY, pos: mainPos, hi: peakColor, lo: unsungColor);
+        final rubyPos = _computeRunSweepPos(run, tMs: tMs, runWidth: runWidth, feather: feather, isRubyPass: true);
         paintSweepStrip(
           stripTop: splitY,
           stripBottom: stripBottom,
@@ -2358,13 +2101,7 @@ class _RenderKaraokeWrap extends RenderBox {
           lo: rubyUnsungColor,
         );
       } else {
-        paintSweepStrip(
-          stripTop: stripTop,
-          stripBottom: stripBottom,
-          pos: mainPos,
-          hi: peakColor,
-          lo: unsungColor,
-        );
+        paintSweepStrip(stripTop: stripTop, stripBottom: stripBottom, pos: mainPos, hi: peakColor, lo: unsungColor);
       }
     }
 

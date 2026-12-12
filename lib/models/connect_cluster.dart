@@ -191,9 +191,7 @@ class ConnectPlayerState {
       albumUri: meta['album_uri'] as String? ?? '',
       artistUri: meta['artist_uri'] as String? ?? '',
       imageUrl: imageUrlOf(
-        meta['image_xlarge_url'] as String? ??
-            meta['image_large_url'] as String? ??
-            meta['image_url'] as String?,
+        meta['image_xlarge_url'] as String? ?? meta['image_large_url'] as String? ?? meta['image_url'] as String?,
       ),
       contextUri: json['context_uri'] as String? ?? '',
       contextDescription: contextMeta['context_description'] as String? ?? '',

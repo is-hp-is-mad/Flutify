@@ -15,9 +15,7 @@ void installMacOSSystemProxyReader() {
   const channel = MethodChannel('flutify/system_proxy');
   SystemProxyReader.macOSSettingsReader = () async {
     try {
-      return await channel.invokeMethod<Map<dynamic, dynamic>>(
-        'getSystemProxySettings',
-      );
+      return await channel.invokeMethod<Map<dynamic, dynamic>>('getSystemProxySettings');
     } on MissingPluginException {
       return null; // 原生端未注册（测试环境、旧 runner）：走环境变量回退
     } on PlatformException {
@@ -45,8 +43,7 @@ void installWindowsSystemProxyReader() {
   };
   SystemProxyReader.windowsProxyResolver = (String url) async {
     try {
-      return await channel.invokeMethod<String>('resolveProxyForUrl', url) ??
-          '';
+      return await channel.invokeMethod<String>('resolveProxyForUrl', url) ?? '';
     } on MissingPluginException {
       return '';
     } on PlatformException {

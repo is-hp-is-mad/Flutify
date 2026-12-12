@@ -30,9 +30,7 @@ class _ErrorPlaceholder extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0x1FFFFFFF)),
             ),
-            child: const Center(
-              child: Icon(Icons.hide_image_outlined, color: Color(0x66FFFFFF), size: 22),
-            ),
+            child: const Center(child: Icon(Icons.hide_image_outlined, color: Color(0x66FFFFFF), size: 22)),
           ),
         ),
       ),

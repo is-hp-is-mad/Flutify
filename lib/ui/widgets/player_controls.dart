@@ -32,8 +32,9 @@ class PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (isPlaying, isBuffering) =
-        context.select<PlaybackProvider, (bool, bool)>((p) => (p.isPlaying, p.isBuffering));
+    final (isPlaying, isBuffering) = context.select<PlaybackProvider, (bool, bool)>(
+      (p) => (p.isPlaying, p.isBuffering),
+    );
     final tokens = context.tokens;
 
     final inner = Stack(
@@ -66,10 +67,7 @@ class PlayPauseButton extends StatelessWidget {
           onTap: () => context.read<PlaybackProvider>().togglePlayPause(),
           child: AnimatedContainer(
             duration: backgroundAnimationDuration,
-            decoration: BoxDecoration(
-              color: background,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: background, shape: BoxShape.circle),
             child: inner,
           ),
         ),

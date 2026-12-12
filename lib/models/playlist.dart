@@ -93,9 +93,8 @@ class SpotifyPlaylist {
       ownerName: json['owner'] is Map<String, dynamic>
           ? (json['owner']['display_name'] as String? ?? 'Spotify')
           : 'Spotify',
-      images: (json['images'] as List<dynamic>?)
-              ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
-              .toList() ??
+      images:
+          (json['images'] as List<dynamic>?)?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>)).toList() ??
           [],
       tracks: parsedTracks,
       totalTracks: total,
@@ -111,7 +110,10 @@ class SpotifyPlaylist {
     'description': description,
     'owner': {'display_name': ownerName},
     'images': images.map((e) => e.toJson()).toList(),
-    'tracks': {'total': totalTracks, 'items': tracks.map((t) => {'track': t.toJson()}).toList()},
+    'tracks': {
+      'total': totalTracks,
+      'items': tracks.map((t) => {'track': t.toJson()}).toList(),
+    },
     'public': isPublic,
     'primary_color': primaryColor,
   };

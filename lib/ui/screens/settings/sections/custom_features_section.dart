@@ -16,10 +16,7 @@ class CustomFeaturesSection extends StatelessWidget {
   const CustomFeaturesSection({super.key});
 
   /// 开启常亮前先提醒耗电与 OLED 烧屏风险；关闭不需要确认。
-  static Future<void> _setLyricsKeepAwake(
-    BuildContext context,
-    bool value,
-  ) async {
+  static Future<void> _setLyricsKeepAwake(BuildContext context, bool value) async {
     final preferences = context.read<PreferencesProvider>();
     if (value) {
       final l10n = context.l10n;
@@ -28,15 +25,9 @@ class CustomFeaturesSection extends StatelessWidget {
         builder: (dialogContext) => FlutifyDialog(
           title: l10n.settingsLyricsKeepAwakeWarningTitle,
           icon: const Icon(Icons.warning_amber_rounded),
-          content: Material(
-            type: MaterialType.transparency,
-            child: Text(l10n.settingsLyricsKeepAwakeWarningMessage),
-          ),
+          content: Material(type: MaterialType.transparency, child: Text(l10n.settingsLyricsKeepAwakeWarningMessage)),
           actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(l10n.commonCancel),
-            ),
+            AppButton.text(onPressed: () => Navigator.pop(dialogContext, false), child: Text(l10n.commonCancel)),
             AppButton.filled(
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(l10n.settingsLyricsKeepAwakeEnable),
@@ -54,17 +45,10 @@ class CustomFeaturesSection extends StatelessWidget {
     final l10n = context.l10n;
     final playback = context.read<PlaybackProvider>();
     final preferences = context.read<PreferencesProvider>();
-    final smartPrevious = context.select<PlaybackProvider, bool>(
-      (p) => p.smartPrevious,
+    final smartPrevious = context.select<PlaybackProvider, bool>((p) => p.smartPrevious);
+    final (swipeToPlayNext, swipeToLibrary, lyricsKeepAwake) = context.select<PreferencesProvider, (bool, bool, bool)>(
+      (p) => (p.prefs.swipeToPlayNext, p.prefs.swipeToLibrary, p.prefs.lyricsKeepScreenOn),
     );
-    final (swipeToPlayNext, swipeToLibrary, lyricsKeepAwake) = context
-        .select<PreferencesProvider, (bool, bool, bool)>(
-          (p) => (
-            p.prefs.swipeToPlayNext,
-            p.prefs.swipeToLibrary,
-            p.prefs.lyricsKeepScreenOn,
-          ),
-        );
 
     return SettingsSection(
       title: l10n.settingsCustomSection,
@@ -79,16 +63,13 @@ class CustomFeaturesSection extends StatelessWidget {
           title: l10n.settingsSwipePlayNext,
           subtitle: l10n.settingsSwipePlayNextSubtitle,
           value: swipeToPlayNext,
-          onChanged: (v) => preferences.update(
-            preferences.prefs.copyWith(swipeToPlayNext: v),
-          ),
+          onChanged: (v) => preferences.update(preferences.prefs.copyWith(swipeToPlayNext: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsSwipeLibrary,
           subtitle: l10n.settingsSwipeLibrarySubtitle,
           value: swipeToLibrary,
-          onChanged: (v) =>
-              preferences.update(preferences.prefs.copyWith(swipeToLibrary: v)),
+          onChanged: (v) => preferences.update(preferences.prefs.copyWith(swipeToLibrary: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsLyricsKeepAwake,

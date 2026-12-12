@@ -45,9 +45,7 @@ class DesktopPlayerBar extends StatelessWidget {
     // 正在遥控其他设备时整条换成远程播放栏
     if (ConnectActions.showRemote(context)) return const RemotePlayerBar();
     final colorScheme = Theme.of(context).colorScheme;
-    final track = context.select<PlaybackProvider, SpotifyTrack?>(
-      (p) => p.currentTrack,
-    );
+    final track = context.select<PlaybackProvider, SpotifyTrack?>((p) => p.currentTrack);
 
     // 无曲目时保留同样的悬浮胶囊并显示占位，避免内容区高度跳变
     if (track == null) {
@@ -76,18 +74,9 @@ class DesktopPlayerBar extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ShuffleButton(
-                              size: 18,
-                              inactiveColor: colorScheme.onSurfaceVariant,
-                              constraints: _small,
-                            ),
+                            ShuffleButton(size: 18, inactiveColor: colorScheme.onSurfaceVariant, constraints: _small),
                             const SizedBox(width: 8),
-                            SkipButton(
-                              next: false,
-                              size: 22,
-                              color: colorScheme.onSurface,
-                              constraints: _small,
-                            ),
+                            SkipButton(next: false, size: 22, color: colorScheme.onSurface, constraints: _small),
                             const SizedBox(width: 10),
                             // 深色：白底黑图标；浅色：黑底白图标
                             PlayPauseButton(
@@ -97,18 +86,9 @@ class DesktopPlayerBar extends StatelessWidget {
                               foreground: colorScheme.surface,
                             ),
                             const SizedBox(width: 10),
-                            SkipButton(
-                              next: true,
-                              size: 22,
-                              color: colorScheme.onSurface,
-                              constraints: _small,
-                            ),
+                            SkipButton(next: true, size: 22, color: colorScheme.onSurface, constraints: _small),
                             const SizedBox(width: 8),
-                            RepeatButton(
-                              size: 18,
-                              inactiveColor: colorScheme.onSurfaceVariant,
-                              constraints: _small,
-                            ),
+                            RepeatButton(size: 18, inactiveColor: colorScheme.onSurfaceVariant, constraints: _small),
                           ],
                         ),
                         const PlaybackScrubber(compact: true),
@@ -125,10 +105,7 @@ class DesktopPlayerBar extends StatelessWidget {
     );
   }
 
-  static const BoxConstraints _small = BoxConstraints(
-    minWidth: 32,
-    minHeight: 32,
-  );
+  static const BoxConstraints _small = BoxConstraints(minWidth: 32, minHeight: 32);
 }
 
 /// 桌面播放栏的悬浮液态玻璃胶囊（本机 / 远程两种播放栏共用）。
@@ -147,12 +124,7 @@ class PlayerBarGlassCapsule extends StatelessWidget {
   /// 挂件露出在胶囊底缘以下的高度。
   final double attachmentVisibleHeight;
 
-  const PlayerBarGlassCapsule({
-    super.key,
-    required this.child,
-    this.attachment,
-    this.attachmentVisibleHeight = 0,
-  });
+  const PlayerBarGlassCapsule({super.key, required this.child, this.attachment, this.attachmentVisibleHeight = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -186,28 +158,15 @@ class PlayerBarGlassCapsule extends StatelessWidget {
                 );
           final barContent = SizedBox(
             height: DesktopPlayerBar.capsuleHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: child,
-            ),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child),
           );
           // 在 hyperMaterial 模式下，移除多余的深色底色垫层，恢复纯净通透与晶莹漫反射发丝描边
           final glassChild = hyper
               ? barContent
-              : ColoredBox(
-                  color: colorScheme.surfaceContainerLowest.withAlpha(
-                    isDark ? 72 : 104,
-                  ),
-                  child: barContent,
-                );
-          final glass = LiquidGlass(
-            borderRadius: tokens.radius(28),
-            child: glassChild,
-          );
+              : ColoredBox(color: colorScheme.surfaceContainerLowest.withAlpha(isDark ? 72 : 104), child: barContent);
+          final glass = LiquidGlass(borderRadius: tokens.radius(28), child: glassChild);
           if (attachment == null) {
-            return shadow == null
-                ? glass
-                : DecoratedBox(decoration: shadow, child: glass);
+            return shadow == null ? glass : DecoratedBox(decoration: shadow, child: glass);
           }
           // 挂件与胶囊同宽，上卷部分（一个圆角高）叠在胶囊底角之上，露出部分占底部；
           // 投影包裹整个「胶囊 + 底座」组合，避免胶囊自己的阴影落在衔接缝上
@@ -217,18 +176,10 @@ class PlayerBarGlassCapsule extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: attachmentVisibleHeight),
                 child: glass,
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: attachmentVisibleHeight + corner,
-                child: attachment!,
-              ),
+              Positioned(left: 0, right: 0, bottom: 0, height: attachmentVisibleHeight + corner, child: attachment!),
             ],
           );
-          return shadow == null
-              ? body
-              : DecoratedBox(decoration: shadow, child: body);
+          return shadow == null ? body : DecoratedBox(decoration: shadow, child: body);
         },
       ),
     );
@@ -268,8 +219,7 @@ class AttachedStripShape extends OutlinedBorder {
   }
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
@@ -293,32 +243,19 @@ class _IdleBar extends StatelessWidget {
         Container(
           width: 56,
           height: 56,
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            Icons.music_note_rounded,
-            color: colorScheme.onSurfaceVariant.withAlpha(140),
-          ),
+          decoration: BoxDecoration(color: colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
+          child: Icon(Icons.music_note_rounded, color: colorScheme.onSurfaceVariant.withAlpha(140)),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             context.l10n.playerIdleHint,
-            style: TextStyle(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        Icon(
-          Icons.play_circle_fill_rounded,
-          size: 40,
-          color: colorScheme.onSurfaceVariant.withAlpha(80),
-        ),
+        Icon(Icons.play_circle_fill_rounded, size: 40, color: colorScheme.onSurfaceVariant.withAlpha(80)),
         const Spacer(),
       ],
     );
@@ -350,32 +287,21 @@ class _NowPlayingInfo extends StatelessWidget {
             children: [
               _HoverLink(
                 text: track.name,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: colorScheme.onSurface),
                 marquee: true,
-                onTap: track.album == null
-                    ? null
-                    : () => AppRoutes.openAlbum(context, track.album!),
+                onTap: track.album == null ? null : () => AppRoutes.openAlbum(context, track.album!),
               ),
               const SizedBox(height: 2),
               // 多位艺人时每个名字各自可点、各自悬停下划线（#113）
               ArtistLinks(
                 artists: track.artists,
                 hoverUnderline: true,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
           ),
         ),
-        LikeButton(
-          track: track,
-          size: 20,
-          inactiveColor: colorScheme.onSurfaceVariant,
-        ),
+        LikeButton(track: track, size: 20, inactiveColor: colorScheme.onSurfaceVariant),
       ],
     );
   }
@@ -400,9 +326,7 @@ class _HoverLinkState extends State<_HoverLink> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      cursor: widget.onTap != null
-          ? SystemMouseCursors.click
-          : MouseCursor.defer,
+      cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
@@ -448,27 +372,20 @@ class _RightControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     // 远程设备有会话（已暂停）时设备键高亮，提示可以转回去
-    final hasDevice = context.select<ConnectProvider?, bool>(
-      (c) => c?.hasRemoteSession ?? false,
-    );
+    final hasDevice = context.select<ConnectProvider?, bool>((c) => c?.hasRemoteSession ?? false);
     // 三栏框架下：「播放状态」开关右栏的「正在播放」面板（含歌词），队列键开关独立的「播放队列」面板；
     // 没有框架（单独使用播放栏）时回退为底部面板
     final layout = context.watch<ShellLayoutController?>();
 
     final buttons = <Widget>[
-      if (SleepTimerIndicator.isActive(context))
-        SleepTimerIndicator(style: _barIconStyle),
+      if (SleepTimerIndicator.isActive(context)) SleepTimerIndicator(style: _barIconStyle),
       PlaybackStatusButton(layout: layout, style: _barIconStyle),
       IconButton(
         icon: const Icon(Icons.queue_music_rounded, size: 20),
-        color: layout?.isShowing(RightPanel.queue) ?? false
-            ? colorScheme.primary
-            : colorScheme.onSurfaceVariant,
+        color: layout?.isShowing(RightPanel.queue) ?? false ? colorScheme.primary : colorScheme.onSurfaceVariant,
         tooltip: context.l10n.queueTitle,
         style: _barIconStyle,
-        onPressed: layout == null
-            ? () => QueueSheet.show(context)
-            : () => layout.togglePanel(RightPanel.queue),
+        onPressed: layout == null ? () => QueueSheet.show(context) : () => layout.togglePanel(RightPanel.queue),
       ),
       IconButton(
         icon: Icon(
@@ -494,15 +411,12 @@ class _RightControls extends StatelessWidget {
       builder: (context, constraints) {
         final base = buttons.length * (buttonSize + 4);
         final showVolume = constraints.maxWidth >= base + buttonSize;
-        final showSlider =
-            constraints.maxWidth >= base + buttonSize + _sliderWidth + 8;
+        final showSlider = constraints.maxWidth >= base + buttonSize + _sliderWidth + 8;
         return Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            for (final b in buttons)
-              Padding(padding: const EdgeInsets.only(left: 4), child: b),
-            if (showVolume)
-              _VolumeControl(showSlider: showSlider, sliderWidth: _sliderWidth),
+            for (final b in buttons) Padding(padding: const EdgeInsets.only(left: 4), child: b),
+            if (showVolume) _VolumeControl(showSlider: showSlider, sliderWidth: _sliderWidth),
           ],
         );
       },
@@ -535,9 +449,7 @@ class _VolumeControl extends StatelessWidget {
         IconButton(
           icon: Icon(icon, size: 18),
           color: colorScheme.onSurfaceVariant,
-          tooltip: volume == 0
-              ? context.l10n.playerUnmute
-              : context.l10n.playerMute,
+          tooltip: volume == 0 ? context.l10n.playerUnmute : context.l10n.playerMute,
           style: _barIconStyle,
           onPressed: playback.toggleMute,
         ),

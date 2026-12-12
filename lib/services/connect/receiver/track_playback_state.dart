@@ -50,16 +50,13 @@ class TpTrack {
   });
 
   factory TpTrack.fromJson(Map<String, dynamic> json) {
-    final meta =
-        (json['metadata'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final meta = (json['metadata'] as Map?)?.cast<String, dynamic>() ?? const {};
     final images = [
       for (final i in (meta['images'] as List? ?? const []))
         if (i is Map && i['url'] is String)
           (
             url: i['url'] as String,
-            w:
-                (i['width'] as num?)?.toInt() ??
-                _inferredImageWidth(i['url'] as String, i['size']),
+            w: (i['width'] as num?)?.toInt() ?? _inferredImageWidth(i['url'] as String, i['size']),
           ),
     ]..sort((a, b) => b.w.compareTo(a.w));
     return TpTrack(
@@ -69,8 +66,7 @@ class TpTrack {
       albumUri: meta['group_uri'] as String? ?? '',
       artists: [
         for (final a in (meta['authors'] as List? ?? const []))
-          if (a is Map)
-            (name: a['name'] as String? ?? '', uri: a['uri'] as String? ?? ''),
+          if (a is Map) (name: a['name'] as String? ?? '', uri: a['uri'] as String? ?? ''),
       ],
       durationMs: (meta['duration'] as num?)?.toInt() ?? 0,
       explicit: meta['is_explicit'] == true,
@@ -184,13 +180,9 @@ class TpStateMachine {
     );
   }
 
-  TpState? state(int index) =>
-      index >= 0 && index < states.length ? states[index] : null;
+  TpState? state(int index) => index >= 0 && index < states.length ? states[index] : null;
 
-  TpTrack? trackOf(TpState state) =>
-      state.track >= 0 && state.track < tracks.length
-      ? tracks[state.track]
-      : null;
+  TpTrack? trackOf(TpState state) => state.track >= 0 && state.track < tracks.length ? tracks[state.track] : null;
 
   /// 从 [index] 起沿「播完自动进入」走出的播放顺序（含自身，最多 [limit] 个，遇环停止）。
   List<int> advanceChain(int index, {int limit = 50}) {
@@ -200,9 +192,7 @@ class TpStateMachine {
     while (cur != null && out.length < limit && !out.contains(i)) {
       out.add(i);
       // 单曲循环的 advance 指回自身，但手动下一首仍需展示后续曲目。
-      final next = cur.advance == null || cur.advance?.stateIndex == i
-          ? cur.skipNext
-          : cur.advance;
+      final next = cur.advance == null || cur.advance?.stateIndex == i ? cur.skipNext : cur.advance;
       if (next == null) break;
       i = next.stateIndex;
       cur = state(i);
@@ -252,8 +242,7 @@ class TpReplaceState {
   static TpReplaceState? fromJson(Map<String, dynamic> json) {
     final machine = TpStateMachine.fromJson(json['state_machine']);
     final ref = TpStateRef.fromJson(json['state_ref']);
-    if (machine == null || ref == null || machine.state(ref.stateIndex) == null)
-      return null;
+    if (machine == null || ref == null || machine.state(ref.stateIndex) == null) return null;
     return TpReplaceState(machine, ref, (json['seek_to'] as num?)?.toInt());
   }
 }

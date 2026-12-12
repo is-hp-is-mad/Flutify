@@ -32,8 +32,7 @@ class AuthProvider extends ChangeNotifier {
   int _revision = 0;
   bool _disposed = false;
 
-  AuthProvider(this._auth)
-    : _status = _auth.isLoggedIn ? AuthStatus.signedIn : AuthStatus.signedOut {
+  AuthProvider(this._auth) : _status = _auth.isLoggedIn ? AuthStatus.signedIn : AuthStatus.signedOut {
     // 恢复的会话缺资料（昵称 / 用户名）时启动后补拉；拿到用户名后媒体库需要重新加载
     unawaited(_backfillProfile());
     _auth.sessionExpired.addListener(notifyListeners);
@@ -44,10 +43,7 @@ class AuthProvider extends ChangeNotifier {
     ++_revision;
     _status = AuthStatus.signedOut;
     _refreshing = false;
-    _failure = const AuthFailure(
-      AuthFailureKind.sessionInvalidated,
-      '登录已失效，已清除登录凭据，请重新登录',
-    );
+    _failure = const AuthFailure(AuthFailureKind.sessionInvalidated, '登录已失效，已清除登录凭据，请重新登录');
     notifyListeners();
     onSessionChanged?.call();
   }
@@ -175,13 +171,8 @@ class AuthProvider extends ChangeNotifier {
     if (e is SessionExpiredException) {
       return AuthFailure(AuthFailureKind.sessionExpired, e.toString());
     }
-    if (e is SocketException ||
-        e is TimeoutException ||
-        e is http.ClientException) {
-      return const AuthFailure(
-        AuthFailureKind.network,
-        '无法连接到 Spotify，请检查网络或代理',
-      );
+    if (e is SocketException || e is TimeoutException || e is http.ClientException) {
+      return const AuthFailure(AuthFailureKind.network, '无法连接到 Spotify，请检查网络或代理');
     }
     if (e is StateError) {
       return AuthFailure(AuthFailureKind.message, e.message, detail: e.message);
@@ -221,10 +212,7 @@ class AuthFailure {
 
   @override
   bool operator ==(Object other) =>
-      other is AuthFailure &&
-      other.kind == kind &&
-      other.message == message &&
-      other.detail == detail;
+      other is AuthFailure && other.kind == kind && other.message == message && other.detail == detail;
 
   @override
   int get hashCode => Object.hash(kind, message, detail);

@@ -37,9 +37,7 @@ class GlassIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.circular(size / 2);
     final enabled = onPressed != null;
-    final fg = selected == true
-        ? Colors.black87
-        : (enabled ? Colors.white : Colors.white54);
+    final fg = selected == true ? Colors.black87 : (enabled ? Colors.white : Colors.white54);
     final button = Semantics(
       toggled: selected,
       child: AnimatedContainer(
@@ -47,10 +45,7 @@ class GlassIconButton extends StatelessWidget {
         curve: const Cubic(0.22, 1.0, 0.36, 1.0),
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: selected == true ? Colors.white : Colors.transparent,
-          borderRadius: radius,
-        ),
+        decoration: BoxDecoration(color: selected == true ? Colors.white : Colors.transparent, borderRadius: radius),
         child: IconButton(
           icon: Icon(icon, size: iconSize ?? size * 0.45, color: fg),
           color: fg,
@@ -71,9 +66,7 @@ class GlassIconButton extends StatelessWidget {
         ),
       ),
     );
-    final chip = glass
-        ? LiquidGlass(borderRadius: radius, child: button)
-        : button;
+    final chip = glass ? LiquidGlass(borderRadius: radius, child: button) : button;
     final hit = tapSize;
     if (hit == null || hit <= size) return chip;
     // Taps on the transparent ring fall through to this detector; taps on the

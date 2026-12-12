@@ -30,19 +30,14 @@ class LyricWord {
 
   int get durationMs => (endTimeMs - startTimeMs).clamp(0, 600000);
 
-  LyricWord copyWith({
-    int? startTimeMs,
-    int? endTimeMs,
-    String? text,
-    String? pronunciation,
-    bool? isWhitespace,
-  }) => LyricWord(
-    startTimeMs: startTimeMs ?? this.startTimeMs,
-    endTimeMs: endTimeMs ?? this.endTimeMs,
-    text: text ?? this.text,
-    pronunciation: pronunciation ?? this.pronunciation,
-    isWhitespace: isWhitespace ?? this.isWhitespace,
-  );
+  LyricWord copyWith({int? startTimeMs, int? endTimeMs, String? text, String? pronunciation, bool? isWhitespace}) =>
+      LyricWord(
+        startTimeMs: startTimeMs ?? this.startTimeMs,
+        endTimeMs: endTimeMs ?? this.endTimeMs,
+        text: text ?? this.text,
+        pronunciation: pronunciation ?? this.pronunciation,
+        isWhitespace: isWhitespace ?? this.isWhitespace,
+      );
 
   static int _parseInt(Object? raw) => raw is int
       ? raw
@@ -83,13 +78,7 @@ class LyricWord {
           other.isWhitespace == isWhitespace;
 
   @override
-  int get hashCode => Object.hash(
-    startTimeMs,
-    endTimeMs,
-    text,
-    pronunciation,
-    isWhitespace,
-  );
+  int get hashCode => Object.hash(startTimeMs, endTimeMs, text, pronunciation, isWhitespace);
 }
 
 class LyricLine {
@@ -147,8 +136,7 @@ class LyricLine {
 
   bool get hasWordTimings => wordTimings.isNotEmpty;
 
-  bool get hasBackgroundVocals =>
-      backgroundWords.isNotEmpty || backgroundText.trim().isNotEmpty;
+  bool get hasBackgroundVocals => backgroundWords.isNotEmpty || backgroundText.trim().isNotEmpty;
 
   LyricLine copyWith({
     int? startTimeMs,
@@ -177,8 +165,7 @@ class LyricLine {
     backgroundWords: backgroundWords ?? this.backgroundWords,
     backgroundText: backgroundText ?? this.backgroundText,
     backgroundTranslation: backgroundTranslation ?? this.backgroundTranslation,
-    backgroundPronunciation:
-        backgroundPronunciation ?? this.backgroundPronunciation,
+    backgroundPronunciation: backgroundPronunciation ?? this.backgroundPronunciation,
     agentId: clearAgentId ? null : (agentId ?? this.agentId),
     alignment: alignment ?? this.alignment,
   );
@@ -218,11 +205,7 @@ class LyricLine {
       words: json['words'] as String? ?? '',
       translation: json['translation'] as String? ?? '',
       pronunciation: json['pronunciation'] as String? ?? '',
-      syllables:
-          (json['syllables'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
+      syllables: (json['syllables'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
       wordTimings: _parseWords(json['wordTimings']),
       backgroundWords: _parseWords(json['backgroundWords']),
       backgroundText: json['backgroundText'] as String? ?? '',
@@ -240,15 +223,11 @@ class LyricLine {
     'translation': translation,
     if (pronunciation.isNotEmpty) 'pronunciation': pronunciation,
     'syllables': syllables,
-    if (wordTimings.isNotEmpty)
-      'wordTimings': [for (final w in wordTimings) w.toJson()],
-    if (backgroundWords.isNotEmpty)
-      'backgroundWords': [for (final w in backgroundWords) w.toJson()],
+    if (wordTimings.isNotEmpty) 'wordTimings': [for (final w in wordTimings) w.toJson()],
+    if (backgroundWords.isNotEmpty) 'backgroundWords': [for (final w in backgroundWords) w.toJson()],
     if (backgroundText.isNotEmpty) 'backgroundText': backgroundText,
-    if (backgroundTranslation.isNotEmpty)
-      'backgroundTranslation': backgroundTranslation,
-    if (backgroundPronunciation.isNotEmpty)
-      'backgroundPronunciation': backgroundPronunciation,
+    if (backgroundTranslation.isNotEmpty) 'backgroundTranslation': backgroundTranslation,
+    if (backgroundPronunciation.isNotEmpty) 'backgroundPronunciation': backgroundPronunciation,
     if (agentId != null && agentId!.isNotEmpty) 'agentId': agentId,
     if (alignment != LyricAlignment.full) 'alignment': alignment.name,
   };
@@ -268,16 +247,10 @@ class LyricsAlternative {
     if (json is! Map) return null;
     final language = json['language'];
     final lines = json['lines'];
-    if (language is! String ||
-        language.isEmpty ||
-        lines is! List ||
-        lines.any((line) => line is! String)) {
+    if (language is! String || language.isEmpty || lines is! List || lines.any((line) => line is! String)) {
       return null;
     }
-    return LyricsAlternative(
-      language: language,
-      lines: List<String>.unmodifiable(lines.cast<String>()),
-    );
+    return LyricsAlternative(language: language, lines: List<String>.unmodifiable(lines.cast<String>()));
   }
 
   Map<String, dynamic> toJson() => {'language': language, 'lines': lines};
@@ -306,13 +279,10 @@ class SpotifyLyrics {
   });
 
   /// 有同步时间轴、可以随播放滚动的歌词（兼容逐行与逐字，保障任务栏与蓝牙车机零回归）。
-  bool get isSynced =>
-      (syncType == 'LINE_SYNCED' || syncType == 'SYLLABLE_SYNCED') &&
-      lines.isNotEmpty;
+  bool get isSynced => (syncType == 'LINE_SYNCED' || syncType == 'SYLLABLE_SYNCED') && lines.isNotEmpty;
 
   /// 具备逐字 / 逐音节时间轴的富同步歌词。
-  bool get isSyllableSynced =>
-      syncType == 'SYLLABLE_SYNCED' && lines.any((l) => l.hasWordTimings);
+  bool get isSyllableSynced => syncType == 'SYLLABLE_SYNCED' && lines.any((l) => l.hasWordTimings);
 
   static LyricsProvider? _parseProvider(Object? raw) {
     if (raw is String) {
@@ -324,21 +294,15 @@ class SpotifyLyrics {
   }
 
   factory SpotifyLyrics.fromJson(Map<String, dynamic> json) {
-    final lyricsData = json['lyrics'] is Map<String, dynamic>
-        ? json['lyrics'] as Map<String, dynamic>
-        : json;
+    final lyricsData = json['lyrics'] is Map<String, dynamic> ? json['lyrics'] as Map<String, dynamic> : json;
 
     return SpotifyLyrics(
       syncType: lyricsData['syncType'] as String? ?? 'LINE_SYNCED',
       language: lyricsData['language'] as String? ?? 'und',
-      provider:
-          _parseProvider(lyricsData['provider']) ?? LyricsProvider.spotify,
+      provider: _parseProvider(lyricsData['provider']) ?? LyricsProvider.spotify,
       translationProvider: _parseProvider(lyricsData['translationProvider']),
       alternatives: lyricsData['alternatives'] is List
-          ? [
-              for (final entry in lyricsData['alternatives'] as List)
-                ?LyricsAlternative.fromJson(entry),
-            ]
+          ? [for (final entry in lyricsData['alternatives'] as List) ?LyricsAlternative.fromJson(entry)]
           : const [],
       songwriters: lyricsData['songwriters'] is List
           ? [
@@ -348,13 +312,7 @@ class SpotifyLyrics {
           : const [],
       lines:
           (lyricsData['lines'] as List<dynamic>?)
-              ?.map(
-                (e) => LyricLine.fromJson(
-                  e is Map<String, dynamic>
-                      ? e
-                      : Map<String, dynamic>.from(e as Map),
-                ),
-              )
+              ?.map((e) => LyricLine.fromJson(e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map)))
               .toList() ??
           const [],
     );
@@ -364,8 +322,7 @@ class SpotifyLyrics {
     'syncType': syncType,
     'language': language,
     'provider': provider.name,
-    if (translationProvider != null)
-      'translationProvider': translationProvider!.name,
+    if (translationProvider != null) 'translationProvider': translationProvider!.name,
     'lines': lines.map((l) => l.toJson()).toList(),
     'alternatives': alternatives.map((a) => a.toJson()).toList(),
     if (songwriters.isNotEmpty) 'songwriters': songwriters,

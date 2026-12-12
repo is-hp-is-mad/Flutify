@@ -101,27 +101,28 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
             onDragEnd: () => _onEnd(_current),
           )
         : Row(
-      children: [
-        if (widget.minIcon != null) Icon(widget.minIcon, size: 16, color: muted),
-        Expanded(
-          // 分档只用于吸附，不画刻度点（iOS 滑杆观感更干净）
-          child: SliderTheme(
-            data: SliderTheme.of(
-              context,
-            ).copyWith(tickMarkShape: SliderTickMarkShape.noTickMark, showValueIndicator: ShowValueIndicator.never),
-            child: Slider(
-              value: _current,
-              min: widget.min,
-              max: widget.max,
-              divisions: widget.divisions,
-              onChanged: _onDrag,
-              onChangeEnd: _onEnd,
-            ),
-          ),
-        ),
-        if (widget.maxIcon != null) Icon(widget.maxIcon, size: 22, color: muted),
-      ],
-    );
+            children: [
+              if (widget.minIcon != null) Icon(widget.minIcon, size: 16, color: muted),
+              Expanded(
+                // 分档只用于吸附，不画刻度点（iOS 滑杆观感更干净）
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                    showValueIndicator: ShowValueIndicator.never,
+                  ),
+                  child: Slider(
+                    value: _current,
+                    min: widget.min,
+                    max: widget.max,
+                    divisions: widget.divisions,
+                    onChanged: _onDrag,
+                    onChangeEnd: _onEnd,
+                  ),
+                ),
+              ),
+              if (widget.maxIcon != null) Icon(widget.maxIcon, size: 22, color: muted),
+            ],
+          );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -198,10 +199,8 @@ class _HyperSeekBar extends StatelessWidget {
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) =>
-                  onChanged(_at(d.localPosition.dx, width)),
-              onHorizontalDragUpdate: (d) =>
-                  onChanged(_at(d.localPosition.dx, width)),
+              onHorizontalDragStart: (d) => onChanged(_at(d.localPosition.dx, width)),
+              onHorizontalDragUpdate: (d) => onChanged(_at(d.localPosition.dx, width)),
               onHorizontalDragEnd: (_) => onDragEnd(),
               onHorizontalDragCancel: onDragEnd,
               onTapUp: (d) => onChangeEnd(_at(d.localPosition.dx, width)),
@@ -217,10 +216,7 @@ class _HyperSeekBar extends StatelessWidget {
                   widthFactor: fraction.clamp(0.0, 1.0),
                   heightFactor: 1,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),

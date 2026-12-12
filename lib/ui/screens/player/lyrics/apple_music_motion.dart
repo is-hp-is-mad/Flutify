@@ -109,59 +109,35 @@ abstract final class AppleMusicMotion {
   static const int deactivateAlphaDurationMs = 350;
   static const Duration deactivateDuration = Duration(milliseconds: 600);
 
-  static int delayMs(int distance) =>
-      const [0, 25, 44, 56, 63][distance.clamp(0, 4)];
+  static int delayMs(int distance) => const [0, 25, 44, 56, 63][distance.clamp(0, 4)];
 
-  static double remainingMove(
-    int distance,
-    double elapsedMs, {
-    int moveDurationMs = 750,
-  }) =>
-      1 -
-      moveCurve.transform(
-        ((elapsedMs - delayMs(distance)) / math.max(1, moveDurationMs)).clamp(
-          0,
-          1,
-        ),
-      );
+  static double remainingMove(int distance, double elapsedMs, {int moveDurationMs = 750}) =>
+      1 - moveCurve.transform(((elapsedMs - delayMs(distance)) / math.max(1, moveDurationMs)).clamp(0, 1));
 
   /// Dynamic syllable transition duration & line lookahead (`480..750ms`)
   /// mapped linearly from `silentGapMs` clamped to `[200, 750]ms`.
   static int dynamicSyllableDurationMs(int silentGapMs) =>
       (480 + 270 * (silentGapMs.clamp(200, 750) - 200) / 550).round();
 
-  static int leadMs({int? silentGapMs}) => silentGapMs == null
-      ? lineLeadDefaultMs
-      : dynamicSyllableDurationMs(silentGapMs);
+  static int leadMs({int? silentGapMs}) =>
+      silentGapMs == null ? lineLeadDefaultMs : dynamicSyllableDurationMs(silentGapMs);
 
   /// Unified line lookahead (`suggestLineOffset` magnitude) for both
   /// line-synced (`500ms` / `1300ms` on gap exit) and syllable-synced
   /// (`480..750ms` from `next.startTimeMs - curr.endTimeMs`) modes.
-  static int lineLeadMs({
-    int? silentGapMs,
-    bool isSyllable = false,
-    bool exitingGap = false,
-  }) {
+  static int lineLeadMs({int? silentGapMs, bool isSyllable = false, bool exitingGap = false}) {
     if (exitingGap) return lineLeadGapExitMs;
     if (silentGapMs != null) return dynamicSyllableDurationMs(silentGapMs);
     return isSyllable ? lineLeadDefaultMs : lineLeadDefaultMs;
   }
 
   /// Normalized `[0, 1]` scale progress during Activate at [elapsedMs].
-  static double activateScaleProgress(double elapsedMs) => moveCurve.transform(
-    ((elapsedMs - activateScaleDelayMs) / activateScaleDurationMs).clamp(
-      0.0,
-      1.0,
-    ),
-  );
+  static double activateScaleProgress(double elapsedMs) =>
+      moveCurve.transform(((elapsedMs - activateScaleDelayMs) / activateScaleDurationMs).clamp(0.0, 1.0));
 
   /// Normalized `[0, 1]` alpha progress during Activate at [elapsedMs].
-  static double activateAlphaProgress(double elapsedMs) => focusCurve.transform(
-    ((elapsedMs - activateAlphaDelayMs) / activateAlphaDurationMs).clamp(
-      0.0,
-      1.0,
-    ),
-  );
+  static double activateAlphaProgress(double elapsedMs) =>
+      focusCurve.transform(((elapsedMs - activateAlphaDelayMs) / activateAlphaDurationMs).clamp(0.0, 1.0));
 
   /// Scale value (`0.98 -> 1.00`) during Activate at [elapsedMs].
   static double activateScale(double elapsedMs) =>
@@ -173,31 +149,19 @@ abstract final class AppleMusicMotion {
 
   /// Normalized `[0, 1]` scale progress during Deactivate at [elapsedMs].
   static double deactivateScaleProgress(double elapsedMs) =>
-      moveCurve.transform(
-        ((elapsedMs - deactivateScaleDelayMs) / deactivateScaleDurationMs)
-            .clamp(0.0, 1.0),
-      );
+      moveCurve.transform(((elapsedMs - deactivateScaleDelayMs) / deactivateScaleDurationMs).clamp(0.0, 1.0));
 
   /// Normalized `[0, 1]` alpha progress during Deactivate at [elapsedMs].
   static double deactivateAlphaProgress(double elapsedMs) =>
-      focusCurve.transform(
-        ((elapsedMs - deactivateAlphaDelayMs) / deactivateAlphaDurationMs)
-            .clamp(0.0, 1.0),
-      );
+      focusCurve.transform(((elapsedMs - deactivateAlphaDelayMs) / deactivateAlphaDurationMs).clamp(0.0, 1.0));
 
   /// Scale value (`1.00 -> 0.98`) during Deactivate at [elapsedMs].
-  static double deactivateScale(double elapsedMs) => lerpDouble(
-    activeScale,
-    inactiveScale,
-    deactivateScaleProgress(elapsedMs),
-  )!;
+  static double deactivateScale(double elapsedMs) =>
+      lerpDouble(activeScale, inactiveScale, deactivateScaleProgress(elapsedMs))!;
 
   /// Alpha value (`0.94 -> 0.18`) during Deactivate at [elapsedMs].
-  static double deactivateAlpha(double elapsedMs) => lerpDouble(
-    activeAlpha,
-    inactiveAlpha,
-    deactivateAlphaProgress(elapsedMs),
-  )!;
+  static double deactivateAlpha(double elapsedMs) =>
+      lerpDouble(activeAlpha, inactiveAlpha, deactivateAlphaProgress(elapsedMs))!;
 
   static ({List<double> opacity, double scale, double fade}) dots(
     int elapsedMs,
@@ -209,26 +173,18 @@ abstract final class AppleMusicMotion {
     final segment = ((e + 750) / 3).round();
     final exitStart = math.max(0, gapMs - 1300);
     const fillCurve = Cubic(0, .25, 1, .58);
-    double fill(int i, int time) => fillCurve.transform(
-      ((time - segment * i) / math.max(1, i == 2 ? e - segment * 2 : segment))
-          .clamp(0, 1),
-    );
+    double fill(int i, int time) =>
+        fillCurve.transform(((time - segment * i) / math.max(1, i == 2 ? e - segment * 2 : segment)).clamp(0, 1));
     final opacity = [
       for (var i = 0; i < 3; i++)
         lerpDouble(
               inactiveAlpha,
               activeAlpha,
               i == 2 && elapsed >= exitStart
-                  ? lerpDouble(
-                      fill(i, exitStart),
-                      1,
-                      ((elapsed - exitStart) / 750).clamp(0, 1),
-                    )!
+                  ? lerpDouble(fill(i, exitStart), 1, ((elapsed - exitStart) / 750).clamp(0, 1))!
                   : fill(i, elapsed),
             )! *
-            (reduceMotion
-                ? 1
-                : math.pow(((elapsed - i * 50) / 750).clamp(0, 1), 2)),
+            (reduceMotion ? 1 : math.pow(((elapsed - i * 50) / 750).clamp(0, 1), 2)),
     ];
     if (reduceMotion) return (opacity: opacity, scale: 1, fade: 1);
     final cycles = math.max(1, e ~/ 4000);
@@ -243,18 +199,9 @@ abstract final class AppleMusicMotion {
     if (elapsed >= exitStart) {
       final exit = elapsed - exitStart;
       if (exit < 750) {
-        scale = lerpDouble(
-          breathe(exitStart),
-          1.2,
-          emphasisCurve.transform(exit / 750),
-        )!;
+        scale = lerpDouble(breathe(exitStart), 1.2, emphasisCurve.transform(exit / 750))!;
       } else {
-        final t = const Cubic(
-          .25,
-          0,
-          1,
-          .2,
-        ).transform(((exit - 750) / 250).clamp(0, 1));
+        final t = const Cubic(.25, 0, 1, .2).transform(((exit - 750) / 250).clamp(0, 1));
         scale = lerpDouble(1.2, .5, t)!;
         fade = 1 - t;
       }

@@ -87,8 +87,7 @@ class PlaybackRegionGate {
     if (known != null) {
       return known.isMainlandChina ? PlaybackRegionBlock(known.code) : null;
     }
-    final probe =
-        _probe ?? (() => LoginRegionCheck.detect(environment: _environment));
+    final probe = _probe ?? (() => LoginRegionCheck.detect(environment: _environment));
     final result = await (_inFlight ??= probe().whenComplete(() {
       _inFlight = null;
     }));

@@ -24,17 +24,13 @@ class PlaybackShortcuts {
   static bool _isTextInputFocused() {
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null) return false;
-    return ctx.widget is EditableText ||
-        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+    return ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
   /// 播放 / 暂停键（默认空格），用于 `Focus.onKeyEvent`。
   /// 不能放进 CallbackShortcuts：它命中即吞掉按键，输入框就敲不进空格；这里在输入框聚焦时返回 ignored，让按键继续交给输入框。
   static KeyEventResult onSpaceKey(BuildContext context, KeyEvent event) {
-    final combo = AppShortcuts.comboOf(
-      AppShortcuts.of(context),
-      AppShortcut.playPause,
-    );
+    final combo = AppShortcuts.comboOf(AppShortcuts.of(context), AppShortcut.playPause);
     if (combo == null || !AppShortcuts.matches(combo, event)) {
       return KeyEventResult.ignored;
     }
@@ -57,10 +53,7 @@ class PlaybackShortcuts {
 
   /// 全部播放动作（[bindings] 的键盘映射与 macOS 菜单栏共用同一组回调）。
   static PlaybackShortcutActions actions(BuildContext context) {
-    VoidCallback route(
-      void Function(PlaybackProvider p) local,
-      Future<void> Function(ConnectProvider c) remote,
-    ) => () {
+    VoidCallback route(void Function(PlaybackProvider p) local, Future<void> Function(ConnectProvider c) remote) => () {
       if (ConnectActions.isRemoteNow(context)) {
         final connect = context.read<ConnectProvider>();
         ConnectActions.run(context, () => remote(connect));

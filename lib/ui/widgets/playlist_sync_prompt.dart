@@ -54,12 +54,7 @@ class _PlaylistSyncPromptBindingState extends State<PlaylistSyncPromptBinding> {
         builder: (dialogContext) => FlutifyDialog(
           icon: const Icon(Icons.cloud_upload_rounded),
           title: dialogContext.l10n.playlistSyncPromptTitle(count),
-          content: SizedBox(
-            width: 480,
-            child: Text(
-              dialogContext.l10n.playlistSyncPromptBody,
-            ),
-          ),
+          content: SizedBox(width: 480, child: Text(dialogContext.l10n.playlistSyncPromptBody)),
           actions: [
             AppButton.text(
               onPressed: () => Navigator.of(dialogContext).pop(),

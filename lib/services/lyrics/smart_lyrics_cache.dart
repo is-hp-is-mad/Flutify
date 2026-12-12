@@ -15,11 +15,7 @@ class SmartLyricsSweepResult {
   final int deletedFiles;
   final int freedBytes;
 
-  const SmartLyricsSweepResult({
-    this.evictedTrackIds = const {},
-    this.deletedFiles = 0,
-    this.freedBytes = 0,
-  });
+  const SmartLyricsSweepResult({this.evictedTrackIds = const {}, this.deletedFiles = 0, this.freedBytes = 0});
 
   int get evictedCount => evictedTrackIds.length;
 }
@@ -88,9 +84,7 @@ class SmartLyricsIndexEntry {
     }
     final rawKeys = raw['sourceKeys'];
     final sourceKeys = rawKeys is List
-        ? List<String>.unmodifiable(
-            rawKeys.whereType<String>().where((k) => k.isNotEmpty),
-          )
+        ? List<String>.unmodifiable(rawKeys.whereType<String>().where((k) => k.isNotEmpty))
         : const <String>[];
     return SmartLyricsIndexEntry(
       trackId: trackId,
@@ -202,8 +196,7 @@ class SmartLyricsCache {
   static String resolvedFileName(String trackId) =>
       '$_resolvedPrefix${sha1.convert(utf8.encode(trackId))}$_resolvedSuffix';
 
-  File _fileForName(String name) =>
-      File('${directory.path}${Platform.pathSeparator}$name');
+  File _fileForName(String name) => File('${directory.path}${Platform.pathSeparator}$name');
 
   File get _indexFile => _fileForName(indexFileName);
 
@@ -241,10 +234,7 @@ class SmartLyricsCache {
 
       final nowMs = _now().millisecondsSinceEpoch;
       if (_isExpired(entry, nowMs: nowMs, ttlDays: ttlDays)) {
-        externalEvictKeys = await _evictEntriesUnlocked(
-          [entry],
-          extraSourceCaches: extraSourceCaches,
-        );
+        externalEvictKeys = await _evictEntriesUnlocked([entry], extraSourceCaches: extraSourceCaches);
         await _writeIndexUnlocked();
         return null;
       }
@@ -278,10 +268,7 @@ class SmartLyricsCache {
     });
 
     if (externalEvictKeys.isNotEmpty) {
-      await _evictExternalSourceCaches(
-        externalEvictKeys,
-        extraSourceCaches: extraSourceCaches,
-      );
+      await _evictExternalSourceCaches(externalEvictKeys, extraSourceCaches: extraSourceCaches);
     }
     return result;
   }
@@ -309,16 +296,13 @@ class SmartLyricsCache {
       if (expectedGeneration != null && expectedGeneration != generation) {
         return;
       }
-      if (expectedTrackGeneration != null &&
-          expectedTrackGeneration != trackGeneration(id)) {
+      if (expectedTrackGeneration != null && expectedTrackGeneration != trackGeneration(id)) {
         return;
       }
       await _ensureLoadedUnlocked();
       final nowMs = _now().millisecondsSinceEpoch;
       final fileName = resolvedFileName(id);
-      final normalizedKeys = List<String>.unmodifiable(
-        sourceKeys.where((k) => k.isNotEmpty).toSet(),
-      );
+      final normalizedKeys = List<String>.unmodifiable(sourceKeys.where((k) => k.isNotEmpty).toSet());
       final entry = SmartLyricsIndexEntry(
         trackId: id,
         fileName: fileName,
@@ -353,10 +337,7 @@ class SmartLyricsCache {
       if (_index.length > maxEntries) {
         final overflow = _selectLruOverflow(protectTrackId: id);
         if (overflow.isNotEmpty) {
-          externalEvictKeys = await _evictEntriesUnlocked(
-            overflow,
-            extraSourceCaches: extraSourceCaches,
-          );
+          externalEvictKeys = await _evictEntriesUnlocked(overflow, extraSourceCaches: extraSourceCaches);
         }
       }
 
@@ -365,10 +346,7 @@ class SmartLyricsCache {
     });
 
     if (externalEvictKeys.isNotEmpty) {
-      await _evictExternalSourceCaches(
-        externalEvictKeys,
-        extraSourceCaches: extraSourceCaches,
-      );
+      await _evictExternalSourceCaches(externalEvictKeys, extraSourceCaches: extraSourceCaches);
     }
   }
 
@@ -452,10 +430,7 @@ class SmartLyricsCache {
     });
 
     if (externalEvictKeys.isNotEmpty) {
-      await _evictExternalSourceCaches(
-        externalEvictKeys,
-        extraSourceCaches: extraSourceCaches,
-      );
+      await _evictExternalSourceCaches(externalEvictKeys, extraSourceCaches: extraSourceCaches);
     }
   }
 
@@ -521,10 +496,7 @@ class SmartLyricsCache {
     });
 
     if (externalEvictKeys.isNotEmpty) {
-      await _evictExternalSourceCaches(
-        externalEvictKeys,
-        extraSourceCaches: extraSourceCaches,
-      );
+      await _evictExternalSourceCaches(externalEvictKeys, extraSourceCaches: extraSourceCaches);
     }
     return result;
   }
@@ -549,16 +521,10 @@ class SmartLyricsCache {
   /// 清空智能缓存所在目录并重置内存索引。
   Future<CacheResult> clear({Future<CacheResult> Function()? clearFiles}) {
     invalidateBeforeClear();
-    return clearFiles != null
-        ? clearFiles()
-        : lock.run(() => CacheLocation.clearDirectory(directory.path));
+    return clearFiles != null ? clearFiles() : lock.run(() => CacheLocation.clearDirectory(directory.path));
   }
 
-  bool _isExpired(
-    SmartLyricsIndexEntry entry, {
-    required int nowMs,
-    required int ttlDays,
-  }) {
+  bool _isExpired(SmartLyricsIndexEntry entry, {required int nowMs, required int ttlDays}) {
     if (entry.isEmpty) {
       if (nowMs - entry.createdAtMs > emptyLyricsTtl.inMilliseconds) {
         return true;
@@ -576,14 +542,15 @@ class SmartLyricsCache {
   List<SmartLyricsIndexEntry> _selectLruOverflow({String? protectTrackId}) {
     final excess = _index.length - maxEntries;
     if (excess <= 0) return const [];
-    final candidates = [
-      for (final entry in _index.values)
-        if (entry.trackId != protectTrackId) entry,
-    ]..sort((a, b) {
-      final playedCmp = a.lastPlayedAtMs.compareTo(b.lastPlayedAtMs);
-      if (playedCmp != 0) return playedCmp;
-      return a.createdAtMs.compareTo(b.createdAtMs);
-    });
+    final candidates =
+        [
+          for (final entry in _index.values)
+            if (entry.trackId != protectTrackId) entry,
+        ]..sort((a, b) {
+          final playedCmp = a.lastPlayedAtMs.compareTo(b.lastPlayedAtMs);
+          if (playedCmp != 0) return playedCmp;
+          return a.createdAtMs.compareTo(b.createdAtMs);
+        });
     return candidates.take(excess).toList();
   }
 
@@ -633,8 +600,7 @@ class SmartLyricsCache {
       await for (final entity in directory.list(followLinks: false)) {
         if (entity is! File) continue;
         final name = entity.uri.pathSegments.last;
-        if (!name.startsWith(_resolvedPrefix) ||
-            !name.endsWith(_resolvedSuffix)) {
+        if (!name.startsWith(_resolvedPrefix) || !name.endsWith(_resolvedSuffix)) {
           continue;
         }
         try {
@@ -658,9 +624,7 @@ class SmartLyricsCache {
           final isEmpty = lines is! List || lines.isEmpty;
           final rawKeys = decoded['sourceKeys'];
           final sourceKeys = rawKeys is List
-              ? List<String>.unmodifiable(
-                  rawKeys.whereType<String>().where((k) => k.isNotEmpty),
-                )
+              ? List<String>.unmodifiable(rawKeys.whereType<String>().where((k) => k.isNotEmpty))
               : const <String>[];
           _index[trackId] = SmartLyricsIndexEntry(
             trackId: trackId,
@@ -693,8 +657,7 @@ class SmartLyricsCache {
     }
   }
 
-  Future<({SpotifyLyrics lyrics, String configSignature})?>
-  _readPayloadUnlocked(String fileName) async {
+  Future<({SpotifyLyrics lyrics, String configSignature})?> _readPayloadUnlocked(String fileName) async {
     try {
       final file = _fileForName(fileName);
       if (!await file.exists()) return null;
@@ -704,9 +667,7 @@ class SmartLyricsCache {
       final sig = decoded['configSignature'];
       final rawLyrics = decoded['lyrics'];
       if (sig is! String || rawLyrics is! Map) return null;
-      final lyricsMap = rawLyrics is Map<String, dynamic>
-          ? rawLyrics
-          : Map<String, dynamic>.from(rawLyrics);
+      final lyricsMap = rawLyrics is Map<String, dynamic> ? rawLyrics : Map<String, dynamic>.from(rawLyrics);
       return (lyrics: SpotifyLyrics.fromJson(lyricsMap), configSignature: sig);
     } catch (_) {
       return null;
@@ -724,15 +685,10 @@ class SmartLyricsCache {
       await _deleteFileQuietly(_fileForName(entry.fileName));
     }
     if (keys.isEmpty) return const [];
-    return _evictSourceKeysForSameLockUnlocked(
-      keys,
-      extraSourceCaches: extraSourceCaches,
-    );
+    return _evictSourceKeysForSameLockUnlocked(keys, extraSourceCaches: extraSourceCaches);
   }
 
-  List<LyricsDiskCache> _allSourceCaches(
-    Iterable<LyricsDiskCache> extraSourceCaches,
-  ) {
+  List<LyricsDiskCache> _allSourceCaches(Iterable<LyricsDiskCache> extraSourceCaches) {
     final result = <LyricsDiskCache>[..._sourceCaches];
     for (final cache in extraSourceCaches) {
       if (!result.contains(cache)) result.add(cache);
@@ -783,9 +739,7 @@ class SmartLyricsCache {
     try {
       final data = jsonEncode({
         'schemaVersion': schemaVersion,
-        'entries': {
-          for (final e in _index.entries) e.key: e.value.toJson(),
-        },
+        'entries': {for (final e in _index.entries) e.key: e.value.toJson()},
       });
       await _atomicWriteString(_indexFile, data);
       _dirty = false;
@@ -803,9 +757,7 @@ class SmartLyricsCache {
   Future<void> _atomicWriteString(File target, String content) async {
     await directory.create(recursive: true);
     final baseName = target.uri.pathSegments.last;
-    final tmp = File(
-      '${directory.path}${Platform.pathSeparator}.tmp_${++_tmpSeq}_$baseName',
-    );
+    final tmp = File('${directory.path}${Platform.pathSeparator}.tmp_${++_tmpSeq}_$baseName');
     try {
       await tmp.writeAsString(content, flush: true);
       await tmp.rename(target.path);

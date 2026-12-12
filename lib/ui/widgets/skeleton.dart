@@ -76,10 +76,7 @@ class SkeletonShelf extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: SkeletonBox(width: 160, height: 20),
-          ),
+          const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 12), child: SkeletonBox(width: 160, height: 20)),
           SizedBox(
             height: 230,
             child: ListView.builder(
@@ -126,7 +123,11 @@ class SkeletonGrid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final columns = width >= 1000 ? 4 : width >= 640 ? 3 : 2;
+          final columns = width >= 1000
+              ? 4
+              : width >= 640
+              ? 3
+              : 2;
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -137,10 +138,8 @@ class SkeletonGrid extends StatelessWidget {
               childAspectRatio: aspectRatio,
             ),
             itemCount: count,
-            itemBuilder: (context, _) => const SkeletonBox(
-              height: double.infinity,
-              borderRadius: BorderRadius.all(Radius.circular(16)),
-            ),
+            itemBuilder: (context, _) =>
+                const SkeletonBox(height: double.infinity, borderRadius: BorderRadius.all(Radius.circular(16))),
           );
         },
       ),

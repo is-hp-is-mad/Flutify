@@ -13,17 +13,11 @@ class CdpSession {
   final WebSocket _socket;
   int _nextId = 1;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
-  final StreamController<Map<String, dynamic>> _events =
-      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _events = StreamController<Map<String, dynamic>>.broadcast();
   final Completer<void> _closed = Completer<void>();
 
   CdpSession._(this._socket) {
-    _socket.listen(
-      _onData,
-      onDone: _onDone,
-      onError: (Object e) => _onDone(),
-      cancelOnError: false,
-    );
+    _socket.listen(_onData, onDone: _onDone, onError: (Object e) => _onDone(), cancelOnError: false);
   }
 
   static Future<CdpSession> connect(Uri webSocketUrl) async {
@@ -34,11 +28,7 @@ class CdpSession {
   Stream<Map<String, dynamic>> get events => _events.stream;
   Future<void> get closed => _closed.future;
 
-  Future<Map<String, dynamic>> send(
-    String method, [
-    Map<String, dynamic>? params,
-    String? sessionId,
-  ]) {
+  Future<Map<String, dynamic>> send(String method, [Map<String, dynamic>? params, String? sessionId]) {
     final id = _nextId++;
     final completer = Completer<Map<String, dynamic>>();
     _pending[id] = completer;
@@ -72,9 +62,7 @@ class CdpSession {
         completer.completeError(StateError('CDP error: ${message['error']}'));
       } else {
         final result = message['result'];
-        completer.complete(
-          result is Map ? result.cast<String, dynamic>() : <String, dynamic>{},
-        );
+        completer.complete(result is Map ? result.cast<String, dynamic>() : <String, dynamic>{});
       }
       return;
     }
@@ -103,8 +91,7 @@ class CdpSession {
 class ChromePage {
   final CdpSession cdp;
   final String sessionId;
-  final StreamController<String> _emeEvents =
-      StreamController<String>.broadcast();
+  final StreamController<String> _emeEvents = StreamController<String>.broadcast();
 
   /// 当前文档的 load 完成；每次 [navigate] 都会换成新的 completer，
   /// 否则会命中上一份文档的 load（导致在新页面脚本还没跑时就执行命令）。
@@ -120,10 +107,8 @@ class ChromePage {
 
   Future<void> get loaded => _loaded.future;
 
-  Future<Map<String, dynamic>> _send(
-    String method, [
-    Map<String, dynamic>? params,
-  ]) => cdp.send(method, params, sessionId);
+  Future<Map<String, dynamic>> _send(String method, [Map<String, dynamic>? params]) =>
+      cdp.send(method, params, sessionId);
 
   Future<void> initialize() async {
     await _send('Page.enable');
@@ -133,7 +118,8 @@ class ChromePage {
     // 复用现有 EME 宿主页（无需改动页面脚本）。
     await _send('Runtime.addBinding', {'name': '__emeEvent'});
     await _send('Page.addScriptToEvaluateOnNewDocument', {
-      'source': 'window.flutter_inappwebview={callHandler:function(n,d){'
+      'source':
+          'window.flutter_inappwebview={callHandler:function(n,d){'
           'try{window.__emeEvent(d)}catch(e){}}};',
     });
   }
@@ -163,11 +149,7 @@ class ChromePage {
 
   /// 等价于 WebView 的 `evaluateJavascript(source)`。
   Future<void> evaluate(String source) async {
-    await _send('Runtime.evaluate', {
-      'expression': source,
-      'userGesture': true,
-      'awaitPromise': false,
-    });
+    await _send('Runtime.evaluate', {'expression': source, 'userGesture': true, 'awaitPromise': false});
   }
 
   /// 等价于 WebView 的 `callAsyncJavaScript(functionBody:)`：
@@ -220,8 +202,7 @@ class LinuxChrome {
   final Directory userDataDir;
   bool _headless;
 
-  LinuxChrome._(this.process, this.browser, this.port, this.userDataDir,
-      this._headless);
+  LinuxChrome._(this.process, this.browser, this.port, this.userDataDir, this._headless);
 
   /// 是否以 `--headless=new` 运行（无窗口）。
   bool get isHeadless => _headless;
@@ -266,10 +247,7 @@ class LinuxChrome {
 
   /// 是否要加 `--no-sandbox`：以 root（有效 UID 0）运行，或设了 `FLUTIFY_CHROME_NO_SANDBOX=1`。
   /// Chrome 不允许 root 带沙箱运行，不加会启动即退出。
-  static bool needsNoSandbox({
-    Map<String, String>? environment,
-    String? procStatus,
-  }) {
+  static bool needsNoSandbox({Map<String, String>? environment, String? procStatus}) {
     final env = environment ?? Platform.environment;
     if (env['FLUTIFY_CHROME_NO_SANDBOX'] == '1') return true;
     String? status = procStatus;
@@ -346,12 +324,7 @@ class LinuxChrome {
         '--headless=new',
         url,
       ] else ...[
-        if (visible)
-          '--window-size=1080,760'
-        else ...[
-          '--window-position=-32000,-32000',
-          '--window-size=240,200',
-        ],
+        if (visible) '--window-size=1080,760' else ...['--window-position=-32000,-32000', '--window-size=240,200'],
         '--app=$url',
       ],
     ];
@@ -391,8 +364,7 @@ class LinuxChrome {
   ) async {
     final deadline = DateTime.now().add(const Duration(seconds: 25));
     while (DateTime.now().isBefore(deadline)) {
-      final exited =
-          await process.exitCode.timeout(Duration.zero, onTimeout: () => -1);
+      final exited = await process.exitCode.timeout(Duration.zero, onTimeout: () => -1);
       if (exited != -1) {
         // 等 stderr 读完最后几行，再把原因带进错误信息。
         await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -405,10 +377,7 @@ class LinuxChrome {
           if (lines.length >= 2 && lines[1].isNotEmpty) {
             final port = int.tryParse(lines[0].trim());
             if (port != null) {
-              return (
-                port: port,
-                wsUrl: Uri.parse('ws://127.0.0.1:$port${lines[1].trim()}'),
-              );
+              return (port: port, wsUrl: Uri.parse('ws://127.0.0.1:$port${lines[1].trim()}'));
             }
           }
         }
@@ -433,10 +402,7 @@ class LinuxChrome {
   }
 
   Future<ChromePage> _attach(String targetId) async {
-    final attached = await browser.send('Target.attachToTarget', {
-      'targetId': targetId,
-      'flatten': true,
-    });
+    final attached = await browser.send('Target.attachToTarget', {'targetId': targetId, 'flatten': true});
     final sessionId = attached['sessionId'];
     if (sessionId is! String || sessionId.isEmpty) {
       throw StateError('Failed to attach to the Chrome page');
@@ -471,28 +437,14 @@ class LinuxChrome {
     try {
       final targets = await _pageTargets();
       if (targets.isEmpty) return;
-      final info = await browser.send('Browser.getWindowForTarget', {
-        'targetId': targets.first.targetId,
-      });
+      final info = await browser.send('Browser.getWindowForTarget', {'targetId': targets.first.targetId});
       final windowId = info['windowId'];
       if (windowId is! int) return;
       await browser.send('Browser.setWindowBounds', {
         'windowId': windowId,
         'bounds': visible
-            ? {
-                'windowState': 'normal',
-                'left': 120,
-                'top': 90,
-                'width': 1080,
-                'height': 760,
-              }
-            : {
-                'windowState': 'normal',
-                'left': -32000,
-                'top': -32000,
-                'width': 240,
-                'height': 200,
-              },
+            ? {'windowState': 'normal', 'left': 120, 'top': 90, 'width': 1080, 'height': 760}
+            : {'windowState': 'normal', 'left': -32000, 'top': -32000, 'width': 240, 'height': 200},
       });
     } catch (_) {}
   }
@@ -528,8 +480,7 @@ class LinuxChromeManager {
   static bool _desiredHeadless(bool visible) {
     if (visible) return false;
     final forceWindow =
-        Platform.environment['FLUTIFY_CHROME_WINDOW'] == '1' ||
-        Platform.environment['FLUTIFY_CHROME_HEADLESS'] == '0';
+        Platform.environment['FLUTIFY_CHROME_WINDOW'] == '1' || Platform.environment['FLUTIFY_CHROME_HEADLESS'] == '0';
     return !forceWindow;
   }
 
@@ -569,10 +520,7 @@ class LinuxChromeManager {
   Future<ChromePage> page(Uri url, {required bool visible}) async {
     final page = await open(visible: visible);
     await page.navigate(url.toString());
-    await page.loaded.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () {},
-    );
+    await page.loaded.timeout(const Duration(seconds: 20), onTimeout: () {});
     return page;
   }
 
@@ -598,9 +546,7 @@ class LinuxChromeManager {
 
   Future<bool> _isAlive(LinuxChrome chrome) async {
     try {
-      return await chrome.process.exitCode
-              .timeout(Duration.zero, onTimeout: () => -1) ==
-          -1;
+      return await chrome.process.exitCode.timeout(Duration.zero, onTimeout: () => -1) == -1;
     } catch (_) {
       return false;
     }
@@ -610,9 +556,7 @@ class LinuxChromeManager {
     final override = Platform.environment['FLUTIFY_CHROME_PROFILE_DIR'];
     final dir = override != null && override.isNotEmpty
         ? Directory(override)
-        : Directory(
-            '${(await getApplicationSupportDirectory()).path}/chrome-eme-profile',
-          );
+        : Directory('${(await getApplicationSupportDirectory()).path}/chrome-eme-profile');
     final headless = _desiredHeadless(visible);
     final chrome = await LinuxChrome.launch(
       userDataDir: dir,

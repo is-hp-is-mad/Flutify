@@ -29,10 +29,7 @@ class AudioNormalization {
   double get volumeFactor {
     if (RustCore.ready) {
       try {
-        return rust.normalizationVolumeFactor(
-          trackGainDb: trackGainDb,
-          trackPeak: trackPeak,
-        );
+        return rust.normalizationVolumeFactor(trackGainDb: trackGainDb, trackPeak: trackPeak);
       } catch (_) {}
     }
     var gain = math.pow(10, trackGainDb / 20).toDouble();
@@ -47,10 +44,7 @@ class AudioNormalization {
       try {
         final info = rust.parseAudioNormalization(bytes: bytes);
         if (info == null) return null;
-        return AudioNormalization(
-          trackGainDb: info.trackGainDb,
-          trackPeak: info.trackPeak,
-        );
+        return AudioNormalization(trackGainDb: info.trackGainDb, trackPeak: info.trackPeak);
       } catch (_) {}
     }
     final data = ByteData.sublistView(bytes);

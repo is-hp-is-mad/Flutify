@@ -52,10 +52,7 @@ class MediaControlsSync {
 
   /// 发现流处于前台时接管系统媒体按键（如 Windows SMTC / macOS 媒体键）。
   /// 使用 [owner] 令牌防止旧页面 dispose 误清新页面的回调。
-  static void setWatchFeedHandler(
-    Object owner,
-    bool Function(MediaControlEvent event)? handler,
-  ) {
+  static void setWatchFeedHandler(Object owner, bool Function(MediaControlEvent event)? handler) {
     if (handler == null) {
       if (identical(_watchFeedOwner, owner)) {
         _watchFeedOwner = null;
@@ -103,9 +100,7 @@ class MediaControlsSync {
   void _sync() {
     final remote = _remote;
     final track = remote ? _override!.track : _localTrack();
-    final key = track == null
-        ? null
-        : '${remote ? 'remote' : 'local'}:${track.id}';
+    final key = track == null ? null : '${remote ? 'remote' : 'local'}:${track.id}';
     if (key != _trackKey || !_sameTrack(track, _lastTrack)) {
       _trackKey = key;
       _lastTrack = track;
@@ -131,15 +126,10 @@ class MediaControlsSync {
     if (last == null || _trackKey == null) return;
     final now = DateTime.now();
     final elapsed = now.difference(_lastPlaybackAt);
-    final expected = last.playing && !last.buffering
-        ? last.position + elapsed
-        : last.position;
+    final expected = last.playing && !last.buffering ? last.position + elapsed : last.position;
     final position = _remote ? _override!.position.value : playback.position;
     final jumped = (position - expected).abs() > const Duration(seconds: 2);
-    final periodic =
-        controls.needsPeriodicTimeline &&
-        last.playing &&
-        elapsed >= timelineInterval;
+    final periodic = controls.needsPeriodicTimeline && last.playing && elapsed >= timelineInterval;
     if (jumped || periodic) _push(_playbackInfo());
   }
 
@@ -174,10 +164,7 @@ class MediaControlsSync {
     final contextName = remote || display.followsTrack ? '' : display.name;
     final next = remote
         ? const <MediaTrackInfo>[]
-        : [
-            for (final t in playback.upcomingTracks(widgetQueueLength))
-              trackInfo(t),
-          ];
+        : [for (final t in playback.upcomingTracks(widgetQueueLength)) trackInfo(t)];
     final key = [contextName, for (final t in next) t.id].join('\u0000');
     if (key == _widgetQueueKey) return;
     _widgetQueueKey = key;
@@ -210,10 +197,7 @@ class MediaControlsSync {
     final hasError = playback.playbackError != null;
     return MediaPlaybackInfo(
       playing: !hasError && playback.isPlaybackActive,
-      buffering:
-          playback.isBuffering ||
-          (playback.isPlaybackActive && !playback.isPlaying) ||
-          hasError,
+      buffering: playback.isBuffering || (playback.isPlaybackActive && !playback.isPlaying) || hasError,
       position: playback.position,
       canNext: playback.canSkipNext,
       // 有上一首时直接切歌；没有上一首时回到本曲开头。
@@ -222,15 +206,14 @@ class MediaControlsSync {
   }
 
   /// 曲目 → 系统媒体卡片信息（本机与远程共用）。
-  static MediaTrackInfo trackInfo(SpotifyTrack track, {Duration? duration}) =>
-      MediaTrackInfo(
-        id: track.id,
-        title: track.name,
-        artist: track.artistNames,
-        album: track.album?.name ?? '',
-        artUrl: track.coverUrl,
-        duration: duration ?? Duration(milliseconds: track.durationMs),
-      );
+  static MediaTrackInfo trackInfo(SpotifyTrack track, {Duration? duration}) => MediaTrackInfo(
+    id: track.id,
+    title: track.name,
+    artist: track.artistNames,
+    album: track.album?.name ?? '',
+    artUrl: track.coverUrl,
+    duration: duration ?? Duration(milliseconds: track.durationMs),
+  );
 
   void _onEvent(MediaControlEvent event) {
     if (_watchFeedHandler?.call(event) ?? false) return;

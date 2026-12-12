@@ -78,11 +78,7 @@ class TrackTile extends StatelessWidget {
   });
 
   void _play(BuildContext context) {
-    context.read<PlaybackProvider>().playTrack(
-      track,
-      contextQueue: contextQueue,
-      context: playbackContext,
-    );
+    context.read<PlaybackProvider>().playTrack(track, contextQueue: contextQueue, context: playbackContext);
   }
 
   /// 悬停播放键：当前曲目 → 播放 / 暂停切换（远程模式下切换远程设备）；其它曲目 → 从这首开始播放。
@@ -106,18 +102,11 @@ class TrackTile extends StatelessWidget {
     // 必须使用曲目行的 context，按钮 context 只用于同步计算锚点。
     final actionContext = context;
     final colorScheme = theme.colorScheme;
-    final hoverCapable = ShellBreakpoints.isDesktop(
-      MediaQuery.sizeOf(context).width,
-    );
+    final hoverCapable = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
 
     // 遥控远程设备时按远程曲目高亮（与播放栏一致）
-    final (isCurrent, isPlaying) = NowPlayingSource.trackState(
-      context,
-      track.id,
-    );
-    final isLiked = showLike
-        ? context.select<LibraryProvider, bool>((l) => l.isLiked(track.id))
-        : false;
+    final (isCurrent, isPlaying) = NowPlayingSource.trackState(context, track.id);
+    final isLiked = showLike ? context.select<LibraryProvider, bool>((l) => l.isLiked(track.id)) : false;
     final columns = this.columns;
     final showCover = columns != null ? !columns.compact : this.showCover;
     // 紧凑视图且艺人单独成列：标题只占一行
@@ -127,9 +116,7 @@ class TrackTile extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       builder: (context, hovered) {
         final revealed = hovered || !hoverCapable;
-        final playIcon = isPlaying
-            ? Icons.pause_rounded
-            : Icons.play_arrow_rounded;
+        final playIcon = isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded;
         final secondary = theme.textTheme.bodySmall?.copyWith(
           color: hovered ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
         );
@@ -138,8 +125,7 @@ class TrackTile extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           onTap: onTap ?? () => _play(context),
           onLongPress: () => TrackMenu.show(context, track),
-          onSecondaryTapUp: (details) =>
-              TrackMenu.show(context, track, position: details.globalPosition),
+          onSecondaryTapUp: (details) => TrackMenu.show(context, track, position: details.globalPosition),
           borderRadius: context.tokens.radius(MD3EShapes.radiusMedium),
           child: Padding(
             padding: EdgeInsets.symmetric(
@@ -160,10 +146,7 @@ class TrackTile extends StatelessWidget {
                               onTap: () => _playOrToggle(context, isCurrent),
                             )
                           : isCurrent
-                          ? WaveformVisualizer(
-                              isPlaying: isPlaying,
-                              color: colorScheme.primary,
-                            )
+                          ? WaveformVisualizer(isPlaying: isPlaying, color: colorScheme.primary)
                           : Text(
                               '$index',
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -180,29 +163,18 @@ class TrackTile extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        CoverImage(
-                          url: track.coverUrl,
-                          size: 48,
-                          borderRadius: context.tokens.radius(8),
-                        ),
+                        CoverImage(url: track.coverUrl, size: 48, borderRadius: context.tokens.radius(8)),
                         if (isCurrent || hovered)
                           DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: context.tokens.radius(8),
-                            ),
+                            decoration: BoxDecoration(color: Colors.black54, borderRadius: context.tokens.radius(8)),
                             child: Center(
                               child: hovered
                                   ? _HoverPlayIcon(
                                       icon: playIcon,
                                       color: Colors.white,
-                                      onTap: () =>
-                                          _playOrToggle(context, isCurrent),
+                                      onTap: () => _playOrToggle(context, isCurrent),
                                     )
-                                  : WaveformVisualizer(
-                                      isPlaying: isPlaying,
-                                      color: colorScheme.primary,
-                                    ),
+                                  : WaveformVisualizer(isPlaying: isPlaying, color: colorScheme.primary),
                             ),
                           ),
                       ],
@@ -219,16 +191,13 @@ class TrackTile extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          if (track.explicit && !artistInline)
-                            const _ExplicitBadge(),
+                          if (track.explicit && !artistInline) const _ExplicitBadge(),
                           Flexible(
                             child: Text(
                               track.name,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w500,
-                                color: isCurrent
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurface,
+                                color: isCurrent ? colorScheme.primary : colorScheme.onSurface,
                               ),
                               maxLines: titleMaxLines,
                               overflow: TextOverflow.ellipsis,
@@ -258,40 +227,22 @@ class TrackTile extends StatelessWidget {
 
                 if (columns != null) ...[
                   if (columns.artist)
-                    _TextCell(
-                      flex: TrackTableColumns.artistFlex,
-                      text: track.artistNames,
-                      style: secondary,
-                    ),
+                    _TextCell(flex: TrackTableColumns.artistFlex, text: track.artistNames, style: secondary),
                   if (columns.album)
                     _TextCell(
                       flex: TrackTableColumns.albumFlex,
                       text: track.album?.name ?? '',
                       style: secondary,
                       // 点专辑名打开专辑页（与官方一致）
-                      onTap:
-                          TrackMenu.isAvailable(
-                            context,
-                            track,
-                            TrackAction.album,
-                          )
-                          ? () => TrackMenu.perform(
-                              context,
-                              track,
-                              TrackAction.album,
-                            )
+                      onTap: TrackMenu.isAvailable(context, track, TrackAction.album)
+                          ? () => TrackMenu.perform(context, track, TrackAction.album)
                           : null,
                     ),
                   if (columns.addedAt)
                     SizedBox(
                       width: TrackTableColumns.addedAtWidth,
                       child: Text(
-                        track.addedAt == null
-                            ? ''
-                            : AddedDateFormat.format(
-                                context.l10n,
-                                track.addedAt!,
-                              ),
+                        track.addedAt == null ? '' : AddedDateFormat.format(context.l10n, track.addedAt!),
                         style: secondary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -304,33 +255,17 @@ class TrackTile extends StatelessWidget {
                   _Reveal(
                     visible: revealed,
                     fixedExtent: true,
-                    idle: isLiked
-                        ? Icon(
-                            Icons.favorite_rounded,
-                            color: colorScheme.primary,
-                            size: 22,
-                          )
-                        : null,
+                    idle: isLiked ? Icon(Icons.favorite_rounded, color: colorScheme.primary, size: 22) : null,
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
-                      ),
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                       icon: Icon(
-                        isLiked
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: isLiked
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
+                        isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        color: isLiked ? colorScheme.primary : colorScheme.onSurfaceVariant,
                         size: 22,
                       ),
-                      tooltip: isLiked
-                          ? context.l10n.likeRemove
-                          : context.l10n.likeAdd,
-                      onPressed: () =>
-                          context.read<LibraryProvider>().toggleLike(track),
+                      tooltip: isLiked ? context.l10n.likeRemove : context.l10n.likeAdd,
+                      onPressed: () => context.read<LibraryProvider>().toggleLike(track),
                     ),
                   ),
 
@@ -359,24 +294,12 @@ class TrackTile extends StatelessWidget {
                       // 独立 context：桌面菜单锚定在按钮下方
                       builder: (buttonContext) => IconButton(
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        icon: Icon(
-                          hoverCapable
-                              ? Icons.more_horiz_rounded
-                              : Icons.more_vert_rounded,
-                          size: 20,
-                        ),
+                        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                        icon: Icon(hoverCapable ? Icons.more_horiz_rounded : Icons.more_vert_rounded, size: 20),
                         color: colorScheme.onSurfaceVariant,
                         tooltip: context.l10n.commonMoreOptions,
                         onPressed: () => hoverCapable
-                            ? TrackMenu.show(
-                                actionContext,
-                                track,
-                                position: DesktopMenu.anchorOf(buttonContext),
-                              )
+                            ? TrackMenu.show(actionContext, track, position: DesktopMenu.anchorOf(buttonContext))
                             // 触屏：从 ⋯ 按钮形变出上下文菜单（锚定在按钮本身）
                             : TrackMenu.show(buttonContext, track, morph: true),
                       ),
@@ -409,12 +332,8 @@ class TrackTile extends StatelessWidget {
 
   /// 歌名左缘：行内边距 + 曲号或封面 + 间距。分隔线从这里开始。
   double _titleIndent({required bool coverShown}) {
-    final lead = coverShown
-        ? TrackTableColumns.coverWidth
-        : (index != null ? TrackTableColumns.indexWidth : 0);
-    return TrackTableColumns.horizontalPadding +
-        lead +
-        TrackTableColumns.leadGap;
+    final lead = coverShown ? TrackTableColumns.coverWidth : (index != null ? TrackTableColumns.indexWidth : 0);
+    return TrackTableColumns.horizontalPadding + lead + TrackTableColumns.leadGap;
   }
 }
 
@@ -445,21 +364,11 @@ class _TextCell extends StatelessWidget {
   final TextStyle? style;
   final VoidCallback? onTap;
 
-  const _TextCell({
-    required this.flex,
-    required this.text,
-    this.style,
-    this.onTap,
-  });
+  const _TextCell({required this.flex, required this.text, this.style, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(
-      text,
-      style: style,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+    final label = Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     final tap = onTap;
     return Expanded(
       flex: flex,
@@ -475,9 +384,7 @@ class _TextCell extends StatelessWidget {
                     onTap: tap,
                     child: Text(
                       text,
-                      style: style?.copyWith(
-                        decoration: hovered ? TextDecoration.underline : null,
-                      ),
+                      style: style?.copyWith(decoration: hovered ? TextDecoration.underline : null),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -505,12 +412,7 @@ class _Reveal extends StatelessWidget {
   final Widget? idle;
   final Widget child;
 
-  const _Reveal({
-    required this.visible,
-    required this.fixedExtent,
-    required this.child,
-    this.idle,
-  });
+  const _Reveal({required this.visible, required this.fixedExtent, required this.child, this.idle});
 
   @override
   Widget build(BuildContext context) {
@@ -528,11 +430,7 @@ class _HoverPlayIcon extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
 
-  const _HoverPlayIcon({
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
+  const _HoverPlayIcon({required this.icon, required this.color, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -562,11 +460,7 @@ class _ExplicitBadge extends StatelessWidget {
       ),
       child: Text(
         'E',
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
-        ),
+        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
       ),
     );
   }

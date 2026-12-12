@@ -97,52 +97,67 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final items = <_LibraryItem>[];
 
     if (_filter == null || _filter == _LibraryFilter.playlists) {
-      items.add(_LibraryItem(
-        id: LibraryProvider.likedSongsId,
-        title: l10n.likedSongs,
-        subtitle: l10n.subtitleJoin(l10n.typePlaylist, l10n.songCount(likedCount)),
-        imageUrl: '',
-        pinned: true,
-        isLikedSongs: true,
-        onTap: () => AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
-      ));
-      items.addAll(playlists.map((p) => _LibraryItem(
+      items.add(
+        _LibraryItem(
+          id: LibraryProvider.likedSongsId,
+          title: l10n.likedSongs,
+          subtitle: l10n.subtitleJoin(l10n.typePlaylist, l10n.songCount(likedCount)),
+          imageUrl: '',
+          pinned: true,
+          isLikedSongs: true,
+          onTap: () => AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
+        ),
+      );
+      items.addAll(
+        playlists.map(
+          (p) => _LibraryItem(
             id: p.id,
             title: p.name,
             subtitle: l10n.subtitleJoin(l10n.typePlaylist, p.ownerName),
             imageUrl: p.coverUrl,
             onTap: () => AppRoutes.openPlaylist(context, p),
-          )));
+          ),
+        ),
+      );
     }
     if (_filter == null || _filter == _LibraryFilter.artists) {
-      items.addAll(artists.map((a) => _LibraryItem(
+      items.addAll(
+        artists.map(
+          (a) => _LibraryItem(
             id: a.id,
             title: a.name,
             subtitle: l10n.typeArtist,
             imageUrl: a.avatarUrl,
             circular: true,
             onTap: () => AppRoutes.openArtist(context, a),
-          )));
+          ),
+        ),
+      );
     }
     if (_filter == null || _filter == _LibraryFilter.albums) {
-      items.addAll(albums.map((a) => _LibraryItem(
+      items.addAll(
+        albums.map(
+          (a) => _LibraryItem(
             id: a.id,
             title: a.name,
             subtitle: l10n.subtitleJoin(l10n.typeAlbum, a.artistNames),
             imageUrl: a.coverUrl,
             onTap: () => AppRoutes.openAlbum(context, a),
-          )));
+          ),
+        ),
+      );
     }
 
     final query = _queryController.text.trim().toLowerCase();
     var result = query.isEmpty
         ? items
-        : items.where((i) => i.title.toLowerCase().contains(query) || i.subtitle.toLowerCase().contains(query)).toList();
+        : items
+              .where((i) => i.title.toLowerCase().contains(query) || i.subtitle.toLowerCase().contains(query))
+              .toList();
 
     if (sort == LibrarySort.alphabetical) {
       final pinned = result.where((i) => i.pinned);
-      final rest = result.where((i) => !i.pinned).toList()
-        ..sort((a, b) => compareByPinyin(a.title, b.title));
+      final rest = result.where((i) => !i.pinned).toList()..sort((a, b) => compareByPinyin(a.title, b.title));
       result = [...pinned, ...rest];
     }
     return result;
@@ -175,10 +190,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     label: l10n.commonSettings,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: widget.onOpenSettings,
-                        child: const UserAvatar(size: 36),
-                      ),
+                      child: GestureDetector(onTap: widget.onOpenSettings, child: const UserAvatar(size: 36)),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -271,7 +283,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           const SizedBox(width: 4),
                           Text(
                             sort == LibrarySort.recent ? l10n.librarySortRecent : l10n.librarySortAlphabetical,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorScheme.onSurfaceVariant),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -302,8 +318,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     )
                   : _isGridView
-                      ? _LibraryGrid(items: items)
-                      : _LibraryList(items: items),
+                  ? _LibraryGrid(items: items)
+                  : _LibraryList(items: items),
             ),
           ],
         ),

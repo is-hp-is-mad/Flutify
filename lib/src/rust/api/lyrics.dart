@@ -9,70 +9,47 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `map_alignment`, `map_line`, `map_rich_lyrics`, `map_word`
 
 /// 解析 Apple Music / `amll-ttml-db` TTML 富歌词。
-RichLyricsDto parseTtmlLyrics({required String xml}) =>
-    RustLib.instance.api.crateApiLyricsParseTtmlLyrics(xml: xml);
+RichLyricsDto parseTtmlLyrics({required String xml}) => RustLib.instance.api.crateApiLyricsParseTtmlLyrics(xml: xml);
 
 /// 解密并解析 QQ 音乐 QRC 富歌词（以及可选的 `trans` 译文与 `roma` 逐词罗马音）。
-RichLyricsDto decryptAndParseQrc({
-  required String lyricHex,
-  String? transHexOrText,
-  String? romaHexOrText,
-}) => RustLib.instance.api.crateApiLyricsDecryptAndParseQrc(
-  lyricHex: lyricHex,
-  transHexOrText: transHexOrText,
-  romaHexOrText: romaHexOrText,
-);
+RichLyricsDto decryptAndParseQrc({required String lyricHex, String? transHexOrText, String? romaHexOrText}) => RustLib
+    .instance
+    .api
+    .crateApiLyricsDecryptAndParseQrc(lyricHex: lyricHex, transHexOrText: transHexOrText, romaHexOrText: romaHexOrText);
 
 /// 解析网易云 YRC 逐字歌词，并可选对齐 `translation_lrc`（`ytlrc`/`tlyric`）与 `roma_lrc`（`yromalrc`/`romalrc`）。
-RichLyricsDto parseYrcLyrics({
-  required String yrcText,
-  String? translationLrc,
-  String? romaLrc,
-}) => RustLib.instance.api.crateApiLyricsParseYrcLyrics(
-  yrcText: yrcText,
-  translationLrc: translationLrc,
-  romaLrc: romaLrc,
-);
+RichLyricsDto parseYrcLyrics({required String yrcText, String? translationLrc, String? romaLrc}) => RustLib.instance.api
+    .crateApiLyricsParseYrcLyrics(yrcText: yrcText, translationLrc: translationLrc, romaLrc: romaLrc);
 
 /// 解析增强型 LRC（支持行内 `<mm:ss.xx>` 逐词标签，无词标签时退化为 `LINE_SYNCED`）。
 RichLyricsDto parseEnhancedLrc({required String lrcText}) =>
     RustLib.instance.api.crateApiLyricsParseEnhancedLrc(lrcText: lrcText);
 
 /// 解析 LRC 文本，语义与 Dart 版 `LrcParser.parse` 一致。
-List<LrcLine> parseLrc({required String lrc}) =>
-    RustLib.instance.api.crateApiLyricsParseLrc(lrc: lrc);
+List<LrcLine> parseLrc({required String lrc}) => RustLib.instance.api.crateApiLyricsParseLrc(lrc: lrc);
 
 /// 短文本（曲名 / 歌手）文种识别，返回 `LyricLang.index`。
-int detectLyricLang({required String text}) =>
-    RustLib.instance.api.crateApiLyricsDetectLyricLang(text: text);
+int detectLyricLang({required String text}) => RustLib.instance.api.crateApiLyricsDetectLyricLang(text: text);
 
 /// 歌词正文主语言识别，返回 `LyricLang.index`。
-int mainLyricLang({required String text}) =>
-    RustLib.instance.api.crateApiLyricsMainLyricLang(text: text);
+int mainLyricLang({required String text}) => RustLib.instance.api.crateApiLyricsMainLyricLang(text: text);
 
 /// 歌词文字与目标语言的吻合度（0 ~ 100）。
-double scoreLyricLang({required int target, required String text}) => RustLib
-    .instance
-    .api
-    .crateApiLyricsScoreLyricLang(target: target, text: text);
+double scoreLyricLang({required int target, required String text}) =>
+    RustLib.instance.api.crateApiLyricsScoreLyricLang(target: target, text: text);
 
 /// 一行歌词的主导文字大类（0..=7，无字母时为 -1）。
-int lyricLineFamily({required String text}) =>
-    RustLib.instance.api.crateApiLyricsLyricLineFamily(text: text);
+int lyricLineFamily({required String text}) => RustLib.instance.api.crateApiLyricsLyricLineFamily(text: text);
 
 /// 统计繁体专用字数（基于 OpenCC `ZhHans` 转换变化字数）。
-int zhCountTraditional({required String text}) =>
-    RustLib.instance.api.crateApiLyricsZhCountTraditional(text: text);
+int zhCountTraditional({required String text}) => RustLib.instance.api.crateApiLyricsZhCountTraditional(text: text);
 
 /// 统计简体专用字数（基于 OpenCC `ZhHant` 转换变化字数）。
-int zhCountSimplified({required String text}) =>
-    RustLib.instance.api.crateApiLyricsZhCountSimplified(text: text);
+int zhCountSimplified({required String text}) => RustLib.instance.api.crateApiLyricsZhCountSimplified(text: text);
 
 /// 基于 OpenCC 词组级消歧转换简繁字形（`to_simplified = true` 转简体，否则转繁体）。
-String zhConvert({required String text, required bool toSimplified}) => RustLib
-    .instance
-    .api
-    .crateApiLyricsZhConvert(text: text, toSimplified: toSimplified);
+String zhConvert({required String text, required bool toSimplified}) =>
+    RustLib.instance.api.crateApiLyricsZhConvert(text: text, toSimplified: toSimplified);
 
 /// 判断文本是否含翻译 / 罗马音标记词。
 bool hasTranslationMarker({required String text}) =>
@@ -91,13 +68,8 @@ bool isMixedScriptLines({required List<String> lines}) =>
     RustLib.instance.api.crateApiLyricsIsMixedScriptLines(lines: lines);
 
 /// 比对查询歌手与候选歌手：`0 = match`，`1 = mismatch`，`2 = unknown`。
-int compareArtists({
-  required String queryArtist,
-  required String candidateArtist,
-}) => RustLib.instance.api.crateApiLyricsCompareArtists(
-  queryArtist: queryArtist,
-  candidateArtist: candidateArtist,
-);
+int compareArtists({required String queryArtist, required String candidateArtist}) =>
+    RustLib.instance.api.crateApiLyricsCompareArtists(queryArtist: queryArtist, candidateArtist: candidateArtist);
 
 /// 清理曲名中的 `feat.` / `ft.` / `featuring` 署名。
 String cleanLyricsSearchTitle({required String title}) =>
@@ -109,15 +81,10 @@ class BilingualLine {
   final String words;
   final String translation;
 
-  const BilingualLine({
-    required this.startTimeMs,
-    required this.words,
-    required this.translation,
-  });
+  const BilingualLine({required this.startTimeMs, required this.words, required this.translation});
 
   @override
-  int get hashCode =>
-      startTimeMs.hashCode ^ words.hashCode ^ translation.hashCode;
+  int get hashCode => startTimeMs.hashCode ^ words.hashCode ^ translation.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -142,10 +109,7 @@ class LrcLine {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LrcLine &&
-          runtimeType == other.runtimeType &&
-          startTimeMs == other.startTimeMs &&
-          words == other.words;
+      other is LrcLine && runtimeType == other.runtimeType && startTimeMs == other.startTimeMs && words == other.words;
 }
 
 /// 对唱声部对齐方式 DTO（对应 Dart `LyricAlignment`）。
@@ -233,11 +197,7 @@ class RichLyricWordDto {
 
   @override
   int get hashCode =>
-      startTimeMs.hashCode ^
-      endTimeMs.hashCode ^
-      text.hashCode ^
-      pronunciation.hashCode ^
-      isWhitespace.hashCode;
+      startTimeMs.hashCode ^ endTimeMs.hashCode ^ text.hashCode ^ pronunciation.hashCode ^ isWhitespace.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -258,19 +218,10 @@ class RichLyricsDto {
   final List<RichLyricLineDto> lines;
   final List<String> songwriters;
 
-  const RichLyricsDto({
-    required this.syncType,
-    required this.language,
-    required this.lines,
-    required this.songwriters,
-  });
+  const RichLyricsDto({required this.syncType, required this.language, required this.lines, required this.songwriters});
 
   @override
-  int get hashCode =>
-      syncType.hashCode ^
-      language.hashCode ^
-      lines.hashCode ^
-      songwriters.hashCode;
+  int get hashCode => syncType.hashCode ^ language.hashCode ^ lines.hashCode ^ songwriters.hashCode;
 
   @override
   bool operator ==(Object other) =>

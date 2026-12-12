@@ -78,12 +78,10 @@ class WebLoginScreen extends StatefulWidget {
     if (FlutifyPlatform.isLinuxDesktop) {
       return LinuxWebLoginScreen.open(context);
     }
-    return Navigator.of(context, rootNavigator: true).push<WebLoginResult?>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const WebLoginScreen(),
-      ),
-    );
+    return Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<WebLoginResult?>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WebLoginScreen()));
   }
 
   @override
@@ -117,12 +115,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   /// 登录期间复查出口地区的间隔：中途切到大陆出口时立即销毁 WebView 并提示。
   static const Duration _regionWatchInterval = Duration(seconds: 45);
 
-  bool get _regionBlocked =>
-      !_regionSkipped && (_region?.isMainlandChina ?? false);
+  bool get _regionBlocked => !_regionSkipped && (_region?.isMainlandChina ?? false);
 
   LoginRegionProbe get _probeRegion =>
-      widget.regionProbe ??
-      () => LoginRegionCheck.detect(environment: EmePlayer.cachedEnvironment);
+      widget.regionProbe ?? () => LoginRegionCheck.detect(environment: EmePlayer.cachedEnvironment);
 
   Timer? _pollTimer;
   Timer? _consentTimer;
@@ -154,9 +150,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       saveSpDc: tokens.setSpDc,
       prepareWebToken: () async {
         try {
-          await tokens
-              .mintForLogin(fetchInPage: _fetchInPage)
-              .timeout(const Duration(seconds: 30));
+          await tokens.mintForLogin(fetchInPage: _fetchInPage).timeout(const Duration(seconds: 30));
         } on WebTokenHttpException catch (e) {
           // 第一次被拒绝保留 cookie，「重试」不用重新登录；连续两次才当成会话无效，
           // 清掉 cookie 让用户能换账号或重新登录
@@ -173,19 +167,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     tokens.sessionInvalidated.addListener(_onSessionInvalidated);
     tokens.addCookieCleanupHook(_stopRejectedWebView);
     // 兜底：每 2 秒推一次流程（读 sp_dc 的轮询；跳转路径不固定，不能只靠导航事件）
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _flow.poll(),
-    );
+    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _flow.poll());
     // 同意页自动点击：React 页面的按钮晚于 onLoadStop 渲染，按小周期多试几次
-    _consentTimer = Timer.periodic(
-      const Duration(milliseconds: 900),
-      (_) => _tryAutoApprove(),
-    );
-    _regionWatchTimer = Timer.periodic(
-      _regionWatchInterval,
-      (_) => _watchRegion(),
-    );
+    _consentTimer = Timer.periodic(const Duration(milliseconds: 900), (_) => _tryAutoApprove());
+    _regionWatchTimer = Timer.periodic(_regionWatchInterval, (_) => _watchRegion());
     // 清理上次失效会话的 Cookie、确认出口地区之后才允许创建 WebView。
     unawaited(_prepareLoginPage());
   }
@@ -235,9 +220,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     } catch (_) {}
     // Let Flutter dispose the old login page before clearing cookies, so its
     // pending navigation cannot immediately refill the cookie store.
-    await WidgetsBinding.instance.endOfFrame.timeout(
-      const Duration(seconds: 5),
-    );
+    await WidgetsBinding.instance.endOfFrame.timeout(const Duration(seconds: 5));
     _controller = null;
   }
 
@@ -324,11 +307,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       debugPrint('[WebLogin] 地区复查异常: $e');
       return;
     }
-    if (!mounted ||
-        _done ||
-        _regionSkipped ||
-        revision != _pageRevision ||
-        !region.isMainlandChina) {
+    if (!mounted || _done || _regionSkipped || revision != _pageRevision || !region.isMainlandChina) {
       return;
     }
     setState(() {
@@ -379,13 +358,8 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   /// 读 sp_dc：多来源各试一遍（cookie 域绑定可能落在 accounts 或 open 上）。
   Future<String?> _readSpDc() async {
     if (!_webViewReady || _sessionRejected || !mounted || _done) return null;
-    final manager = CookieManager.instance(
-      webViewEnvironment: EmePlayer.cachedEnvironment,
-    );
-    for (final url in const [
-      'https://open.spotify.com',
-      'https://accounts.spotify.com',
-    ]) {
+    final manager = CookieManager.instance(webViewEnvironment: EmePlayer.cachedEnvironment);
+    for (final url in const ['https://open.spotify.com', 'https://accounts.spotify.com']) {
       try {
         final cookie = await manager.getCookie(url: WebUri(url), name: 'sp_dc');
         final value = cookie?.value?.toString() ?? '';
@@ -458,17 +432,14 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final stage = _flow.stage;
-    final showOverlay =
-        !_regionBlocked && stage == WebLoginStage.preparing;
+    final showOverlay = !_regionBlocked && stage == WebLoginStage.preparing;
 
     final media = MediaQuery.of(context);
     final macInset = DesktopWindow.macNativeWindow ? 28.0 : 0.0;
     final scaffold = Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.webLoginTitle),
-        flexibleSpace: macInset > 0
-            ? const WindowDragArea(child: SizedBox.expand())
-            : null,
+        flexibleSpace: macInset > 0 ? const WindowDragArea(child: SizedBox.expand()) : null,
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           tooltip: context.l10n.commonClose,
@@ -477,21 +448,15 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       ),
       body: Column(
         children: [
-          if (stage != WebLoginStage.done)
-            const FlutifyLinearProgress(thickness: 4),
+          if (stage != WebLoginStage.done) const FlutifyLinearProgress(thickness: 4),
           if (stage == WebLoginStage.webSignIn) const _GoogleAccountHint(),
           if (_flow.noticeIssue != null)
-            _NoticeBar(
-              text: _issueText(context.l10n, _flow.noticeIssue!),
-              icon: Icons.info_outline_rounded,
-            ),
+            _NoticeBar(text: _issueText(context.l10n, _flow.noticeIssue!), icon: Icons.info_outline_rounded),
           if (stage == WebLoginStage.failed || _preparationError != null)
             _NoticeBar(
               text:
                   _preparationError ??
-                  (_flow.errorIssue == null
-                      ? context.l10n.loginFailed
-                      : _issueText(context.l10n, _flow.errorIssue!)),
+                  (_flow.errorIssue == null ? context.l10n.loginFailed : _issueText(context.l10n, _flow.errorIssue!)),
               icon: Icons.error_outline_rounded,
               actionLabel: context.l10n.commonRetry,
               onAction: _retry,
@@ -505,9 +470,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                     // 不传会触发插件再建环境（ERROR_INVALID_STATE）导致 WebView 创建失败
                     webViewEnvironment: EmePlayer.cachedEnvironment,
                     initialUrlRequest: URLRequest(
-                      url: WebUri(
-                        'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F',
-                      ),
+                      url: WebUri('https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F'),
                     ),
                     initialUserScripts: UnmodifiableListView<UserScript>([
                       UserScript(
@@ -523,32 +486,19 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                     ),
                     onWebViewCreated: (controller) => _controller = controller,
                     onReceivedError: (_, request, error) =>
-                        WebViewErrorLogger.logResourceError(
-                          scope: 'WebLogin',
-                          request: request,
-                          error: error,
-                        ),
-                    onReceivedHttpError: (_, request, errorResponse) =>
-                        WebViewErrorLogger.logHttpError(
-                          scope: 'WebLogin',
-                          request: request,
-                          errorResponse: errorResponse,
-                        ),
+                        WebViewErrorLogger.logResourceError(scope: 'WebLogin', request: request, error: error),
+                    onReceivedHttpError: (_, request, errorResponse) => WebViewErrorLogger.logHttpError(
+                      scope: 'WebLogin',
+                      request: request,
+                      errorResponse: errorResponse,
+                    ),
                     onConsoleMessage: (_, message) =>
-                        WebViewErrorLogger.logConsoleError(
-                          scope: 'WebLogin',
-                          message: message,
-                        ),
-                    onUpdateVisitedHistory: (_, url, _) =>
-                        _onNav(url?.toString()),
+                        WebViewErrorLogger.logConsoleError(scope: 'WebLogin', message: message),
+                    onUpdateVisitedHistory: (_, url, _) => _onNav(url?.toString()),
                     onLoadStop: (_, url) => _onNav(url?.toString()),
                   ),
                 if (showOverlay)
-                  _ProgressOverlay(
-                    stage: stage,
-                    checkingRegion: _regionChecking,
-                    onSkipRegion: _skipRegionForThisRun,
-                  ),
+                  _ProgressOverlay(stage: stage, checkingRegion: _regionChecking, onSkipRegion: _skipRegionForThisRun),
                 if (_regionBlocked)
                   _RegionBlockedView(
                     code: _region?.code ?? '',
@@ -564,9 +514,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     );
     if (macInset == 0) return scaffold;
     return MediaQuery(
-      data: media.copyWith(
-        padding: media.padding.copyWith(top: media.padding.top + macInset),
-      ),
+      data: media.copyWith(padding: media.padding.copyWith(top: media.padding.top + macInset)),
       child: scaffold,
     );
   }
@@ -581,11 +529,7 @@ class _ProgressOverlay extends StatelessWidget {
 
   /// 检测期间放弃等待：本次打开不再检测，直接加载登录页。
   final VoidCallback? onSkipRegion;
-  const _ProgressOverlay({
-    required this.stage,
-    this.checkingRegion = false,
-    this.onSkipRegion,
-  });
+  const _ProgressOverlay({required this.stage, this.checkingRegion = false, this.onSkipRegion});
 
   @override
   Widget build(BuildContext context) {
@@ -605,28 +549,16 @@ class _ProgressOverlay extends StatelessWidget {
           children: [
             const FlutifyLoadingIndicator(),
             const SizedBox(height: 24),
-            Text(
-              text,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            Text(text, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text(
-              checkingRegion
-                  ? context.l10n.webLoginRegionCheckingHint
-                  : context.l10n.webLoginBackgroundHint,
+              checkingRegion ? context.l10n.webLoginRegionCheckingHint : context.l10n.webLoginBackgroundHint,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             if (checkingRegion && onSkipRegion != null) ...[
               const SizedBox(height: 20),
-              AppButton.text(
-                onPressed: onSkipRegion,
-                child: Text(context.l10n.webLoginRegionSkipThisRun),
-              ),
+              AppButton.text(onPressed: onSkipRegion, child: Text(context.l10n.webLoginRegionSkipThisRun)),
             ],
           ],
         ),
@@ -641,12 +573,7 @@ class _RegionBlockedView extends StatelessWidget {
   final bool checking;
   final VoidCallback onRecheck;
   final VoidCallback onSkip;
-  const _RegionBlockedView({
-    required this.code,
-    required this.checking,
-    required this.onRecheck,
-    required this.onSkip,
-  });
+  const _RegionBlockedView({required this.code, required this.checking, required this.onRecheck, required this.onSkip});
 
   @override
   Widget build(BuildContext context) {
@@ -664,18 +591,12 @@ class _RegionBlockedView extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.public_off_rounded,
-                    size: 56,
-                    color: colorScheme.error,
-                  ),
+                  Icon(Icons.public_off_rounded, size: 56, color: colorScheme.error),
                   const SizedBox(height: 20),
                   Text(
                     l10n.webLoginRegionBlockedTitle,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -690,31 +611,19 @@ class _RegionBlockedView extends StatelessWidget {
                   Text(
                     l10n.webLoginRegionBlockedBody,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 24),
-                  AppButton.icon(style: M3EButtonStyle.filled,
+                  AppButton.icon(
+                    style: M3EButtonStyle.filled,
                     onPressed: checking ? null : onRecheck,
                     icon: checking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: FlutifySpinner(size: 16),
-                          )
+                        ? const SizedBox(width: 16, height: 16, child: FlutifySpinner(size: 16))
                         : const Icon(Icons.refresh_rounded),
-                    label: Text(
-                      checking
-                          ? l10n.webLoginRegionChecking
-                          : l10n.webLoginRegionRecheck,
-                    ),
+                    label: Text(checking ? l10n.webLoginRegionChecking : l10n.webLoginRegionRecheck),
                   ),
                   const SizedBox(height: 8),
-                  AppButton.text(
-                    onPressed: checking ? null : onSkip,
-                    child: Text(l10n.webLoginRegionForceSkip),
-                  ),
+                  AppButton.text(onPressed: checking ? null : onSkip, child: Text(l10n.webLoginRegionForceSkip)),
                 ],
               ),
             ),
@@ -739,18 +648,12 @@ class _GoogleAccountHint extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 18,
-            color: colorScheme.onSecondaryContainer,
-          ),
+          Icon(Icons.info_outline_rounded, size: 18, color: colorScheme.onSecondaryContainer),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               context.l10n.webLoginGoogleHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -765,12 +668,7 @@ class _NoticeBar extends StatelessWidget {
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
-  const _NoticeBar({
-    required this.text,
-    required this.icon,
-    this.actionLabel,
-    this.onAction,
-  });
+  const _NoticeBar({required this.text, required this.icon, this.actionLabel, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -785,15 +683,9 @@ class _NoticeBar extends StatelessWidget {
           Icon(icon, size: 18, color: colorScheme.onErrorContainer),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
+            child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
           ),
-          if (actionLabel != null)
-            AppButton.text(onPressed: onAction, child: Text(actionLabel!)),
+          if (actionLabel != null) AppButton.text(onPressed: onAction, child: Text(actionLabel!)),
         ],
       ),
     );
@@ -801,12 +693,9 @@ class _NoticeBar extends StatelessWidget {
 }
 
 /// 登录流程问题对应的本地化提示。
-String _issueText(AppLocalizations l10n, WebLoginIssue issue) =>
-    switch (issue.kind) {
-      WebLoginIssueKind.saveSessionFailed =>
-        l10n.webLoginSaveSessionFailed(issue.detail),
-      WebLoginIssueKind.sessionRejected => l10n.webLoginSessionRejected,
-      WebLoginIssueKind.tlsIntercepted =>
-        l10n.webLoginTlsIntercepted(issue.detail),
-      WebLoginIssueKind.tokenPending => l10n.webLoginTokenPending(issue.detail),
-    };
+String _issueText(AppLocalizations l10n, WebLoginIssue issue) => switch (issue.kind) {
+  WebLoginIssueKind.saveSessionFailed => l10n.webLoginSaveSessionFailed(issue.detail),
+  WebLoginIssueKind.sessionRejected => l10n.webLoginSessionRejected,
+  WebLoginIssueKind.tlsIntercepted => l10n.webLoginTlsIntercepted(issue.detail),
+  WebLoginIssueKind.tokenPending => l10n.webLoginTokenPending(issue.detail),
+};

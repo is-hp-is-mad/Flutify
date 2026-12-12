@@ -72,14 +72,9 @@ class DesktopWatchFeed extends StatefulWidget {
         barrierDismissible: false,
         transitionDuration: const Duration(milliseconds: 180),
         reverseTransitionDuration: const Duration(milliseconds: 140),
-        pageBuilder: (_, _, _) => DesktopWatchFeed(
-          feedUri: feedUri,
-          title: title,
-          opener: context,
-          initialPage: initialPage,
-        ),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (_, _, _) =>
+            DesktopWatchFeed(feedUri: feedUri, title: title, opener: context, initialPage: initialPage),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -89,8 +84,7 @@ class DesktopWatchFeed extends StatefulWidget {
 }
 
 class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
-  late final WatchFeedPreviewPlayer _player =
-      widget.player ?? WatchFeedPreviewPlayer();
+  late final WatchFeedPreviewPlayer _player = widget.player ?? WatchFeedPreviewPlayer();
   late final AppLifecycleListener _lifecycle;
   final FocusNode _focus = FocusNode(debugLabel: 'desktop-watch-feed');
 
@@ -173,12 +167,9 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
   }
 
   void _onLifecycle(AppLifecycleState state) {
-    final foreground =
-        state == AppLifecycleState.resumed ||
-        state == AppLifecycleState.inactive;
+    final foreground = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     if (!foreground) {
-      _wasPlayingBeforeHide =
-          _wasPlayingBeforeHide || _player.isPlaying || _player.isLoading;
+      _wasPlayingBeforeHide = _wasPlayingBeforeHide || _player.isPlaying || _player.isLoading;
       _player.pause();
     } else if (_wasPlayingBeforeHide) {
       _wasPlayingBeforeHide = false;
@@ -258,11 +249,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     if (instant) {
       pager.jumpToPage(target);
     } else {
-      pager.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOutCubic,
-      );
+      pager.animateToPage(target, duration: const Duration(milliseconds: 350), curve: Curves.easeInOutCubic);
     }
   }
 
@@ -296,14 +283,13 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     _loadMore();
   }
 
-  bool _onMediaControlEvent(MediaControlEvent event) =>
-      handleWatchFeedMediaButton(
-        event,
-        onPrevious: () => _move(-1),
-        onNext: () => _move(1),
-        isMuted: () => _player.muted,
-        setMuted: _player.setMuted,
-      );
+  bool _onMediaControlEvent(MediaControlEvent event) => handleWatchFeedMediaButton(
+    event,
+    onPrevious: () => _move(-1),
+    onNext: () => _move(1),
+    isMuted: () => _player.muted,
+    setMuted: _player.setMuted,
+  );
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -349,8 +335,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
       final dy = scroll.scrollDelta.dy;
       if (dy == 0) return;
       final last = _lastWheel;
-      if (last != null &&
-          (scroll.timeStamp - last).abs() < const Duration(milliseconds: 450)) {
+      if (last != null && (scroll.timeStamp - last).abs() < const Duration(milliseconds: 450)) {
         return;
       }
       _lastWheel = scroll.timeStamp;
@@ -377,34 +362,20 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     final track = item.playableTrack;
     if (track == null) return;
     context.read<PlaybackProvider?>()?.addToQueue(track);
-    AppToast.show(
-      context,
-      context.l10n.toastAddedToQueue,
-      icon: Icons.queue_music_rounded,
-      tone: ToastTone.success,
-    );
+    AppToast.show(context, context.l10n.toastAddedToQueue, icon: Icons.queue_music_rounded, tone: ToastTone.success);
   }
 
   void _copyLink(WatchFeedItem item) {
     final track = item.playableTrack;
     if (track == null) return;
-    Clipboard.setData(
-      ClipboardData(text: 'https://open.spotify.com/track/${track.id}'),
-    );
-    AppToast.show(
-      context,
-      context.l10n.shareCopied,
-      icon: Icons.link_rounded,
-      tone: ToastTone.success,
-    );
+    Clipboard.setData(ClipboardData(text: 'https://open.spotify.com/track/${track.id}'));
+    AppToast.show(context, context.l10n.shareCopied, icon: Icons.link_rounded, tone: ToastTone.success);
   }
 
   void _openAlbum(SpotifyTrack track) {
     final album = track.album;
     if (album == null || album.id.isEmpty) return;
-    _navigate(
-      (opener) => AppRoutes.openAlbum(opener, album, focusTrack: track),
-    );
+    _navigate((opener) => AppRoutes.openAlbum(opener, album, focusTrack: track));
   }
 
   void _openArtist(SpotifyArtist artist) {
@@ -414,9 +385,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   @override
   Widget build(BuildContext context) {
-    final theme =
-        context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ??
-        MD3ETheme.dark;
+    final theme = context.watch<AppearanceProvider?>()?.theme(Brightness.dark) ?? MD3ETheme.dark;
     return Theme(
       data: theme,
       child: ChangeNotifierProvider<WatchFeedPreviewPlayer>.value(
@@ -446,11 +415,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
                       child: GestureDetector(
                         // 吞掉对话框内的点击，不让它冒到暗区关闭。
                         onTap: () {},
-                        child: SizedBox(
-                          width: w,
-                          height: h,
-                          child: _buildDialog(context, w, h),
-                        ),
+                        child: SizedBox(width: w, height: h, child: _buildDialog(context, w, h)),
                       ),
                     );
                   },
@@ -474,21 +439,13 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
       item: item,
       width: w,
       height: h,
-      child: _items.isEmpty
-          ? _buildPlaceholder(context, size, w, h)
-          : _buildRow(context, size, w, h, item!),
+      child: _items.isEmpty ? _buildPlaceholder(context, size, w, h) : _buildRow(context, size, w, h, item!),
     );
   }
 
   /// 三栏排布（按官方 CSS 计算）：右栏 86/128/160 宽，左栏与中栏各占剩余一半（间距 16），
   /// 轮播宽 41%、左右各留 5%，卡片 9:16。
-  Widget _buildRow(
-    BuildContext context,
-    DesktopWatchFeedSize size,
-    double w,
-    double h,
-    WatchFeedItem item,
-  ) {
+  Widget _buildRow(BuildContext context, DesktopWatchFeedSize size, double w, double h, WatchFeedItem item) {
     final rightW = switch (size) {
       DesktopWatchFeedSize.small => 86.0,
       DesktopWatchFeedSize.medium => 128.0,
@@ -561,10 +518,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
                   ),
                 ),
               ),
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerSignal: _onPointerSignal,
-              ),
+              Listener(behavior: HitTestBehavior.translucent, onPointerSignal: _onPointerSignal),
             ],
           ),
         ),
@@ -607,12 +561,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
   }
 
   /// 加载骨架 / 错误态：左栏几条闪烁文字块，中间三张 #333 卡片；右上角仍可关闭。
-  Widget _buildPlaceholder(
-    BuildContext context,
-    DesktopWatchFeedSize size,
-    double w,
-    double h,
-  ) {
+  Widget _buildPlaceholder(BuildContext context, DesktopWatchFeedSize size, double w, double h) {
     final l10n = context.l10n;
     final cardW = w * 0.31;
     final cardH = cardW * 16 / 9;
@@ -634,22 +583,11 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.video_library_outlined,
-                  size: 48,
-                  color: Colors.white54,
-                ),
+                const Icon(Icons.video_library_outlined, size: 48, color: Colors.white54),
                 const SizedBox(height: 16),
-                Text(
-                  l10n.detailLoadFailed,
-                  style: const TextStyle(color: Colors.white70),
-                ),
+                Text(l10n.detailLoadFailed, style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 12),
-                if (_failed)
-                  TextButton(
-                    onPressed: _loadMore,
-                    child: Text(l10n.commonRetry),
-                  ),
+                if (_failed) TextButton(onPressed: _loadMore, child: Text(l10n.commonRetry)),
               ],
             ),
           )
@@ -689,9 +627,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
                         SkeletonBox(
                           width: cardW,
                           height: cardH,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(12),
-                          ),
+                          borderRadius: const BorderRadius.all(Radius.circular(12)),
                         ),
                       ],
                     ],

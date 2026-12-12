@@ -13,12 +13,7 @@ class FilterPill extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  const FilterPill({
-    super.key,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
+  const FilterPill({super.key, required this.label, required this.isSelected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -37,9 +32,7 @@ class FilterPill extends StatelessWidget {
 
         if (hyper) {
           if (isSelected) {
-            backgroundColor = colorScheme.primary.withValues(
-              alpha: isDark ? 0.20 : 0.14,
-            );
+            backgroundColor = colorScheme.primary.withValues(alpha: isDark ? 0.20 : 0.14);
             textColor = colorScheme.primary;
             fontWeight = FontWeight.w600;
           } else {
@@ -55,9 +48,7 @@ class FilterPill extends StatelessWidget {
             textColor = tokens.onAccent;
             fontWeight = FontWeight.w600;
           } else {
-            backgroundColor = hovered
-                ? colorScheme.surfaceContainerHighest
-                : colorScheme.surfaceContainerHigh;
+            backgroundColor = hovered ? colorScheme.surfaceContainerHighest : colorScheme.surfaceContainerHigh;
             textColor = colorScheme.onSurface;
             fontWeight = FontWeight.w500;
           }
@@ -74,34 +65,19 @@ class FilterPill extends StatelessWidget {
             color: backgroundColor,
             borderRadius: hyper ? BorderRadius.circular(20) : tokens.pill,
             boxShadow: isSelected && !hyper
-                ? [
-                    BoxShadow(
-                      color: tokens.accent.withAlpha(70),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
+                ? [BoxShadow(color: tokens.accent.withAlpha(70), blurRadius: 10, offset: const Offset(0, 3))]
                 : null,
           ),
           child: Text(
             label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: textColor,
-              fontWeight: fontWeight,
-            ),
+            style: theme.textTheme.labelMedium?.copyWith(color: textColor, fontWeight: fontWeight),
           ),
         );
 
         if (hyper) {
-          return Pressable(
-            onTap: onTap,
-            child: pillWidget,
-          );
+          return Pressable(onTap: onTap, child: pillWidget);
         }
-        return GestureDetector(
-          onTap: onTap,
-          child: pillWidget,
-        );
+        return GestureDetector(onTap: onTap, child: pillWidget);
       },
     );
   }

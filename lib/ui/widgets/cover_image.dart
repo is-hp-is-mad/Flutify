@@ -35,10 +35,8 @@ class CoverImage extends StatelessWidget {
     Widget child = size != null
         ? SizedBox(width: size, height: size, child: _buildImage(context, size))
         : LayoutBuilder(
-            builder: (context, constraints) => _buildImage(
-              context,
-              constraints.maxWidth.isFinite ? constraints.maxWidth : null,
-            ),
+            builder: (context, constraints) =>
+                _buildImage(context, constraints.maxWidth.isFinite ? constraints.maxWidth : null),
           );
 
     if (circular) {
@@ -53,30 +51,20 @@ class CoverImage extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final placeholder = ColoredBox(
       color: colorScheme.surfaceContainerHigh,
-      child: Center(
-        child: Icon(
-          placeholderIcon,
-          color: colorScheme.onSurfaceVariant.withAlpha(120),
-        ),
-      ),
+      child: Center(child: Icon(placeholderIcon, color: colorScheme.onSurfaceVariant.withAlpha(120))),
     );
 
     if (url.isEmpty) return placeholder;
 
     // 淡入由 Ticker 驱动。封面所在子树被 TickerMode 暂停时（例如歌词视图里的小封面），
     // 淡入动画停在透明、旧图又立刻移除，换歌后就只剩深色占位。暂停时直接显示新图。
-    final fadeIn = TickerMode.valuesOf(context).enabled
-        ? const Duration(milliseconds: 150)
-        : Duration.zero;
+    final fadeIn = TickerMode.valuesOf(context).enabled ? const Duration(milliseconds: 150) : Duration.zero;
 
     // CachedNetworkImage 默认 FilterQuality.low（无 mipmap 的单次双线性插值）：
     // 大封面（如展开播放页把 640px 原图放大到 1000+ 物理像素）会明显发糊，改用双三次采样；
     // 缩略图与缩小动画改用带硬件 mipmap 的 medium，避免锯齿与模糊。
     final effectiveQuality =
-        filterQuality ??
-        ((logicalWidth == null || logicalWidth >= 160)
-            ? FilterQuality.high
-            : FilterQuality.medium);
+        filterQuality ?? ((logicalWidth == null || logicalWidth >= 160) ? FilterQuality.high : FilterQuality.medium);
 
     return CachedNetworkImage(
       imageUrl: url,
@@ -85,8 +73,7 @@ class CoverImage extends StatelessWidget {
       memCacheWidth: _cacheWidth(context, cacheSize ?? logicalWidth),
       fadeInDuration: fadeIn,
       fadeOutDuration: Duration.zero,
-      placeholder: (_, _) =>
-          ColoredBox(color: colorScheme.surfaceContainerHigh),
+      placeholder: (_, _) => ColoredBox(color: colorScheme.surfaceContainerHigh),
       errorWidget: (_, _, _) => placeholder,
     );
   }

@@ -40,43 +40,25 @@ class AppRoutes {
 
   /// 歌单页；[radioSeedName] 不为空时这是电台歌单（歌曲电台或艺人电台），
   /// 从这里播放时顶栏显示「正在播放电台 · 种子名」。
-  static void openPlaylist(
-    BuildContext context,
-    SpotifyPlaylist playlist, {
-    String? radioSeedName,
-  }) => _push(
-    context,
-    PlaylistDetailScreen(playlist: playlist, radioSeedName: radioSeedName),
-  );
+  static void openPlaylist(BuildContext context, SpotifyPlaylist playlist, {String? radioSeedName}) =>
+      _push(context, PlaylistDetailScreen(playlist: playlist, radioSeedName: radioSeedName));
 
   /// 专辑页；[focusTrack] 不为空时进入后滚动到该曲目并短暂高亮。
-  static void openAlbum(
-    BuildContext context,
-    SpotifyAlbum album, {
-    SpotifyTrack? focusTrack,
-  }) => _push(context, AlbumDetailScreen(album: album, focusTrack: focusTrack));
+  static void openAlbum(BuildContext context, SpotifyAlbum album, {SpotifyTrack? focusTrack}) =>
+      _push(context, AlbumDetailScreen(album: album, focusTrack: focusTrack));
 
   static void openArtist(BuildContext context, SpotifyArtist artist) =>
       _push(context, ArtistDetailScreen(artist: artist));
 
   static void openArtistAlbums(BuildContext context, SpotifyArtist artist) =>
-      _push(
-        context,
-        ArtistCatalogScreen(artist: artist, kind: ArtistCatalogKind.albums),
-      );
+      _push(context, ArtistCatalogScreen(artist: artist, kind: ArtistCatalogKind.albums));
 
   static void openArtistSongs(
     BuildContext context,
     SpotifyArtist artist, {
     List<SpotifyTrack> initialTracks = const [],
-  }) => _push(
-    context,
-    ArtistCatalogScreen(
-      artist: artist,
-      kind: ArtistCatalogKind.songs,
-      initialTracks: initialTracks,
-    ),
-  );
+  }) =>
+      _push(context, ArtistCatalogScreen(artist: artist, kind: ArtistCatalogKind.songs, initialTracks: initialTracks));
 
   /// 官方竖滑发现流；[feedUri] 为 `spotify:watch-feed:…`，[title] 为入口卡片标题（加载前先显示）。
   ///
@@ -89,40 +71,26 @@ class AppRoutes {
     WatchFeedEntityPage? initialPage,
   }) {
     if (ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
-      DesktopWatchFeed.open(
-        context,
-        feedUri: feedUri,
-        title: title,
-        initialPage: initialPage,
-      );
+      DesktopWatchFeed.open(context, feedUri: feedUri, title: title, initialPage: initialPage);
       return;
     }
     _push(context, WatchFeedScreen(feedUri: feedUri, title: title));
   }
 
   /// 播客节目页。[showUri] 为 `spotify:show:xxx`；[initialTitle] / [initialCover] 来自卡片，加载前先展示。
-  static void openPodcast(
-    BuildContext context,
-    String showUri, {
-    String initialTitle = '',
-    String initialCover = '',
-  }) => _push(
-    context,
-    PodcastDetailScreen(
-      showId: showUri.startsWith('spotify:show:')
-          ? showUri.substring(13)
-          : showUri,
-      initialTitle: initialTitle,
-      initialCover: initialCover,
-    ),
-  );
+  static void openPodcast(BuildContext context, String showUri, {String initialTitle = '', String initialCover = ''}) =>
+      _push(
+        context,
+        PodcastDetailScreen(
+          showId: showUri.startsWith('spotify:show:') ? showUri.substring(13) : showUri,
+          initialTitle: initialTitle,
+          initialCover: initialCover,
+        ),
+      );
 
   /// 主页分区的「显示全部」。
-  static void openHomeSection(
-    BuildContext context,
-    HomeSection section, {
-    String facet = '',
-  }) => _push(context, HomeSectionScreen(section: section, facet: facet));
+  static void openHomeSection(BuildContext context, HomeSection section, {String facet = ''}) =>
+      _push(context, HomeSectionScreen(section: section, facet: facet));
 
   /// 分类页（browsePage）。
   static void openCategory(BuildContext context, SpotifyCategory category) =>
@@ -154,8 +122,6 @@ class AppRoutes {
     }
     // 根 Navigator 上仍有全屏页面（移动端的发现流、设置）：在它上方继续压栈，
     // 否则新页面会被推进 Tab 内容区、压在全屏页下面看不见；返回时也能回到全屏页。
-    (root.canPop() ? root : target).push(
-      MaterialPageRoute(builder: (_) => page),
-    );
+    (root.canPop() ? root : target).push(MaterialPageRoute(builder: (_) => page));
   }
 }

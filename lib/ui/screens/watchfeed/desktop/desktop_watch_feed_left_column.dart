@@ -52,11 +52,7 @@ class DesktopWatchFeedLeftColumn extends StatelessWidget {
           title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: large ? 18 : 16,
-          ),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: large ? 18 : 16),
         ),
         Padding(
           padding: EdgeInsetsDirectional.only(start: large ? 64 : 16),
@@ -68,9 +64,7 @@ class DesktopWatchFeedLeftColumn extends StatelessWidget {
                 direction: direction,
                 child: _Link(
                   key: ValueKey('title-${item.id}'),
-                  onTap: track?.album == null
-                      ? null
-                      : () => onOpenAlbum(track!),
+                  onTap: track?.album == null ? null : () => onOpenAlbum(track!),
                   child: Text(
                     track?.name ?? item.entityRow?.title ?? '',
                     maxLines: 3,
@@ -94,21 +88,11 @@ class DesktopWatchFeedLeftColumn extends StatelessWidget {
                   onOpenArtist: onOpenArtist,
                 ),
               ),
-              _AlbumProgressRow(
-                item: item,
-                track: track,
-                player: player,
-                onOpenAlbum: onOpenAlbum,
-              ),
+              _AlbumProgressRow(item: item, track: track, player: player, onOpenAlbum: onOpenAlbum),
             ],
           ),
         ),
-        _CreatorSection(
-          item: item,
-          gap: gap,
-          onOpenArtist: onOpenArtist,
-          onOpenHashtag: onOpenHashtag,
-        ),
+        _CreatorSection(item: item, gap: gap, onOpenArtist: onOpenArtist, onOpenHashtag: onOpenHashtag),
       ],
     );
   }
@@ -127,10 +111,8 @@ class _DirectionalSwitcher extends StatelessWidget {
       duration: const Duration(milliseconds: 300),
       switchInCurve: const Interval(1 / 3, 1, curve: Curves.easeInOut),
       switchOutCurve: Curves.easeInOut,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: AlignmentDirectional.bottomStart,
-        children: [...previous, ?current],
-      ),
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: AlignmentDirectional.bottomStart, children: [...previous, ?current]),
       transitionBuilder: (child, animation) {
         final incoming = child.key == this.child.key;
         final from = Offset(0, 0.5 * direction * (incoming ? 1 : -1));
@@ -183,12 +165,7 @@ class _LinkState extends State<_Link> {
 }
 
 class _Artists extends StatelessWidget {
-  const _Artists({
-    super.key,
-    required this.track,
-    required this.fallback,
-    required this.onOpenArtist,
-  });
+  const _Artists({super.key, required this.track, required this.fallback, required this.onOpenArtist});
 
   final SpotifyTrack? track;
   final String fallback;
@@ -204,17 +181,10 @@ class _Artists extends StatelessWidget {
           Container(
             margin: const EdgeInsetsDirectional.only(end: 4),
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFB3B3B3),
-              borderRadius: BorderRadius.circular(2),
-            ),
+            decoration: BoxDecoration(color: const Color(0xFFB3B3B3), borderRadius: BorderRadius.circular(2)),
             child: const Text(
               'E',
-              style: TextStyle(
-                color: Colors.black,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w700),
             ),
           ),
         Flexible(
@@ -227,8 +197,7 @@ class _Artists extends StatelessWidget {
                         onTap: () => onOpenArtist(artists[i]),
                         child: Text(artists[i].name, style: style),
                       ),
-                      if (i < artists.length - 1)
-                        const Text(', ', style: style),
+                      if (i < artists.length - 1) const Text(', ', style: style),
                     ],
                   ],
                 ),
@@ -241,12 +210,7 @@ class _Artists extends StatelessWidget {
 /// 专辑封面（54×54，只在有 Canvas 时显示——没有时卡片本身就是封面）+ 4px 白色进度条；
 /// 整行高 70、顶部留 16、最宽 318，间距 24。点封面进入专辑并定位到这首。
 class _AlbumProgressRow extends StatelessWidget {
-  const _AlbumProgressRow({
-    required this.item,
-    required this.track,
-    required this.player,
-    required this.onOpenAlbum,
-  });
+  const _AlbumProgressRow({required this.item, required this.track, required this.player, required this.onOpenAlbum});
 
   final WatchFeedItem item;
   final SpotifyTrack? track;
@@ -257,13 +221,8 @@ class _AlbumProgressRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final track = this.track;
     final cover = track?.coverUrl ?? '';
-    final showCover =
-        track != null &&
-        item.visual.kind == WatchFeedVisualKind.canvas &&
-        cover.isNotEmpty;
-    final durationMs = context.select<WatchFeedPreviewPlayer, int>(
-      (p) => p.duration.inMilliseconds,
-    );
+    final showCover = track != null && item.visual.kind == WatchFeedVisualKind.canvas && cover.isNotEmpty;
+    final durationMs = context.select<WatchFeedPreviewPlayer, int>((p) => p.duration.inMilliseconds);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 318),
       child: SizedBox(
@@ -278,11 +237,7 @@ class _AlbumProgressRow extends StatelessWidget {
                   child: _Link(
                     key: ValueKey('cover-${item.id}'),
                     onTap: () => onOpenAlbum(track),
-                    child: CoverImage(
-                      url: cover,
-                      size: 54,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                    child: CoverImage(url: cover, size: 54, borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
                 const SizedBox(width: 24),
@@ -290,27 +245,18 @@ class _AlbumProgressRow extends StatelessWidget {
               Expanded(
                 child: Container(
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0x4DFFFFFF),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: const Color(0x4DFFFFFF), borderRadius: BorderRadius.circular(2)),
                   child: ValueListenableBuilder<Duration>(
                     valueListenable: player.position,
                     builder: (context, position, _) {
                       // 时长未知时官方按 30 秒算。
                       final total = durationMs > 0 ? durationMs : 30000;
-                      final f = (position.inMilliseconds / total).clamp(
-                        0.0,
-                        1.0,
-                      );
+                      final f = (position.inMilliseconds / total).clamp(0.0, 1.0);
                       return FractionallySizedBox(
                         alignment: AlignmentDirectional.centerStart,
                         widthFactor: f,
                         child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
                         ),
                       );
                     },
@@ -344,21 +290,13 @@ class _CreatorSection extends StatelessWidget {
     final l10n = context.l10n;
     final creator = item.creator;
     const subdued = TextStyle(color: Color(0xFFB3B3B3), fontSize: 13);
-    final artist = creator == null
-        ? null
-        : SpotifyArtist(
-            id: creator.artistId,
-            name: creator.name,
-            uri: creator.uri,
-          );
+    final artist = creator == null ? null : SpotifyArtist(id: creator.artistId, name: creator.name, uri: creator.uri);
     final following = context.select<LibraryProvider?, bool>(
       (l) => creator != null && (l?.isFollowing(creator.artistId) ?? false),
     );
     final listeners = creator?.monthlyListeners;
     final stat = listeners != null
-        ? l10n.watchFeedMonthlyListeners(
-            Formatters.formatCompactNumber(l10n, listeners),
-          )
+        ? l10n.watchFeedMonthlyListeners(Formatters.formatCompactNumber(l10n, listeners))
         : creator?.subtitle ?? '';
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 80),
@@ -396,12 +334,7 @@ class _CreatorSection extends StatelessWidget {
                   ),
                   if (stat.isNotEmpty)
                     Flexible(
-                      child: Text(
-                        ' • $stat',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: subdued,
-                      ),
+                      child: Text(' • $stat', maxLines: 1, overflow: TextOverflow.ellipsis, style: subdued),
                     ),
                   if (context.read<LibraryProvider?>() != null) ...[
                     const SizedBox(width: 12),
@@ -409,26 +342,16 @@ class _CreatorSection extends StatelessWidget {
                       key: const Key('desktop-watch-feed-follow'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(
-                            alpha: following ? 0.3 : 0.7,
-                          ),
-                        ),
+                        side: BorderSide(color: Colors.white.withValues(alpha: following ? 0.3 : 0.7)),
                         minimumSize: const Size(0, 28),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         visualDensity: VisualDensity.compact,
-                        textStyle: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        textStyle: Theme.of(
+                          context,
+                        ).textTheme.labelMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
-                      onPressed: () => context
-                          .read<LibraryProvider>()
-                          .toggleFollowArtist(artist),
-                      child: Text(
-                        following ? l10n.artistFollowing : l10n.artistFollow,
-                      ),
+                      onPressed: () => context.read<LibraryProvider>().toggleFollowArtist(artist),
+                      child: Text(following ? l10n.artistFollowing : l10n.artistFollow),
                     ),
                   ],
                 ],
@@ -443,10 +366,7 @@ class _CreatorSection extends StatelessWidget {
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: [
-                    for (final tag in item.hashtags)
-                      _HashtagChip(tag: tag, onTap: () => onOpenHashtag(tag)),
-                  ],
+                  children: [for (final tag in item.hashtags) _HashtagChip(tag: tag, onTap: () => onOpenHashtag(tag))],
                 ),
               ),
             ),
@@ -491,11 +411,7 @@ class _HashtagChipState extends State<_HashtagChip> {
           ),
           child: Center(
             widthFactor: 1,
-            child: Text(
-              widget.tag.title,
-              maxLines: 1,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
+            child: Text(widget.tag.title, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 14)),
           ),
         ),
       ),

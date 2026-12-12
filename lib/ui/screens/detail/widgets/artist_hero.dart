@@ -72,11 +72,8 @@ class ArtistHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    final inDesktopShell = ShellBreakpoints.isDesktop(
-      MediaQuery.sizeOf(context).width,
-    );
-    final showBack =
-        !inDesktopShell && (ModalRoute.of(context)?.canPop ?? false);
+    final inDesktopShell = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final showBack = !inDesktopShell && (ModalRoute.of(context)?.canPop ?? false);
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.crossAxisExtent;
@@ -127,15 +124,10 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => photoHeight + extendBottom;
 
   @override
-  OverScrollHeaderStretchConfiguration? get stretchConfiguration =>
-      OverScrollHeaderStretchConfiguration();
+  OverScrollHeaderStretchConfiguration? get stretchConfiguration => OverScrollHeaderStretchConfiguration();
 
   @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     final scheme = hero.scheme;
     final pageColor = scheme.backgroundColor;
     final range = maxExtent - minExtent;
@@ -149,60 +141,37 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
     // 浅色棚拍头图（如白底肖像）未收起时顶栏用浅底深字；深色头图或收起后统一用深底白字。
     final lightPhotoTop = scheme.sourceIsLight && hero.imageUrl.isNotEmpty;
     final lightTopFactor = lightPhotoTop ? (1.0 - barOpacity) : 0.0;
-    final topIconColor = Color.lerp(
-      Colors.white,
-      const Color(0xFF15161B),
-      lightTopFactor,
-    )!;
-    final statusBrightness = lightTopFactor > 0.5
-        ? Brightness.light
-        : Brightness.dark;
+    final topIconColor = Color.lerp(Colors.white, const Color(0xFF15161B), lightTopFactor)!;
+    final statusBrightness = lightTopFactor > 0.5 ? Brightness.light : Brightness.dark;
 
     // 头图淡出（`la.M`）：滚过 180dp 后开始，380dp 处完全融进背景色
     final fadeStart = range < 400 ? range * 0.45 : 180.0;
     final fadeEnd = range < 400 ? range * 0.95 : 380.0;
     final photoOpacity = fadeEnd <= fadeStart
         ? 1.0
-        : (1 - (shrinkOffset - fadeStart) / (fadeEnd - fadeStart)).clamp(
-            0.0,
-            1.0,
-          );
+        : (1 - (shrinkOffset - fadeStart) / (fadeEnd - fadeStart)).clamp(0.0, 1.0);
 
-    final photo = CoverImage(
-      url: hero.imageUrl,
-      placeholderIcon: Icons.person_rounded,
-    );
+    final photo = CoverImage(url: hero.imageUrl, placeholderIcon: Icons.person_rounded);
     // 视频只有这一处；淡出后暂停（播放器保留，滚回来接着播）
     final media = hero.video == null
         ? photo
-        : MotionVideo(
-            bytes: hero.video!,
-            placeholder: photo,
-            playing: photoOpacity > 0,
-          );
+        : MotionVideo(bytes: hero.video!, placeholder: photo, playing: photoOpacity > 0);
 
     final shareable = hero.shareTarget.isShareable;
     // 右侧胶囊宽度：随机播放 + 分享约 100dp，只有随机播放时约 56dp，给吸顶标题留出安全右边距
     final hasMore = hero.onGoToRadio != null;
     // 胶囊里每个按钮 46 宽（加 0.6 分隔线），右边距 16，再留出与标题的间距
-    final rightReserved =
-        72.0 + (shareable ? 44.0 : 0.0) + (hasMore ? 44.0 : 0.0);
+    final rightReserved = 72.0 + (shareable ? 44.0 : 0.0) + (hasMore ? 44.0 : 0.0);
 
     final layers = LayoutBuilder(
       builder: (context, box) {
-        final stretch = box.maxHeight > maxExtent
-            ? box.maxHeight - maxExtent
-            : 0.0;
+        final stretch = box.maxHeight > maxExtent ? box.maxHeight - maxExtent : 0.0;
         // 下拉放大；滚过淡出起点后再缓慢放大到 1.05
-        final scale =
-            (1.0 + stretch / photoHeight) *
-            (1.0 + (shrinkOffset - fadeStart) * 0.00025).clamp(1.0, 1.05);
+        final scale = (1.0 + stretch / photoHeight) * (1.0 + (shrinkOffset - fadeStart) * 0.00025).clamp(1.0, 1.05);
         final parallax = -shrinkOffset * 0.4;
         // 只用现有的 20 段缓动渐变融入页底色。移除静态照片的模糊镜像叠层，
         // 避免照片 / 视频被横向磨砂条遮住，也避免视频换场景时与静态镜像出现色块接缝。
-        final easedHeight = photoHeight * 0.64 < 250.0
-            ? photoHeight * 0.64
-            : 250.0;
+        final easedHeight = photoHeight * 0.64 < 250.0 ? photoHeight * 0.64 : 250.0;
 
         return Stack(
           fit: StackFit.expand,
@@ -224,13 +193,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        height: photoHeight,
-                        child: media,
-                      ),
+                      Positioned(left: 0, right: 0, top: 0, height: photoHeight, child: media),
                       Positioned(
                         left: 0,
                         right: 0,
@@ -264,9 +227,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
             // 滚动淡出：盖一层背景色，效果等同于让头图变透明，但不必把整组图层离屏合成
             if (photoOpacity < 1)
               IgnorePointer(
-                child: ColoredBox(
-                  color: pageColor.withValues(alpha: 1 - photoOpacity),
-                ),
+                child: ColoredBox(color: pageColor.withValues(alpha: 1 - photoOpacity)),
               ),
 
             // 深色头图顶部轻微压暗，确保白色状态栏与胶囊在局部高光上依然稳妥；浅色棚拍图不加黑雾以免发脏
@@ -282,10 +243,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Color.fromRGBO(0, 0, 0, 0.22 * photoOpacity),
-                          const Color(0x00000000),
-                        ],
+                        colors: [Color.fromRGBO(0, 0, 0, 0.22 * photoOpacity), const Color(0x00000000)],
                       ),
                     ),
                   ),
@@ -315,9 +273,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                           fontWeight: FontWeight.w700,
                           height: 1.12,
                           letterSpacing: -0.5,
-                          shadows: const [
-                            Shadow(color: Color(0x42000000), blurRadius: 14),
-                          ],
+                          shadows: const [Shadow(color: Color(0x42000000), blurRadius: 14)],
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -332,9 +288,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                                 onPressed: () => hero.onOpenInfo(infoContext),
                                 child: const CustomPaint(
                                   size: Size.square(48),
-                                  painter: _AppleArtistInfoPainter(
-                                    color: Colors.white,
-                                  ),
+                                  painter: _AppleArtistInfoPainter(color: Colors.white),
                                 ),
                               ),
                             ),
@@ -348,21 +302,15 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                           const SizedBox(width: 24),
                           _HeroSideCircleButton(
                             buttonKey: const Key('artist-follow-star-button'),
-                            tooltip: hero.following
-                                ? context.l10n.artistFollowing
-                                : context.l10n.artistFollow,
+                            tooltip: hero.following ? context.l10n.artistFollowing : context.l10n.artistFollow,
                             onPressed: hero.onToggleFollow,
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 200),
-                              transitionBuilder: (child, anim) =>
-                                  ScaleTransition(scale: anim, child: child),
+                              transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
                               child: CustomPaint(
                                 key: ValueKey<bool>(hero.following),
                                 size: const Size(22, 19),
-                                painter: _AppleFavoriteStarPainter(
-                                  filled: hero.following,
-                                  color: Colors.white,
-                                ),
+                                painter: _AppleFavoriteStarPainter(filled: hero.following, color: Colors.white),
                               ),
                             ),
                           ),
@@ -388,44 +336,27 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                     fit: StackFit.expand,
                     children: [
                       if (hyper)
-                        HyperAppBarBackground(
-                          tintColor: pageColor,
-                          showBottomLine: !wide,
-                          isDesktop: wide,
-                        )
+                        HyperAppBarBackground(tintColor: pageColor, showBottomLine: !wide, isDesktop: wide)
                       else
                         DecoratedBox(
                           decoration: BoxDecoration(
                             color: barColor,
-                            border: Border(
-                              bottom: BorderSide(
-                                color: scheme.dividerColor,
-                                width: 0.5,
-                              ),
-                            ),
+                            border: Border(bottom: BorderSide(color: scheme.dividerColor, width: 0.5)),
                           ),
                         ),
                       Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          showBack ? 72 : 20,
-                          topPadding,
-                          rightReserved,
-                          0,
-                        ),
+                        padding: EdgeInsets.fromLTRB(showBack ? 72 : 20, topPadding, rightReserved, 0),
                         child: Align(
-                          alignment: showBack
-                              ? Alignment.center
-                              : Alignment.centerLeft,
+                          alignment: showBack ? Alignment.center : Alignment.centerLeft,
                           child: Text(
                             hero.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 17,
-                                  color: Colors.white,
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 17,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -445,13 +376,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                   lightFactor: lightTopFactor,
                   child: IconButton(
                     key: const Key('artist-back-button'),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 44,
-                      height: 44,
-                    ),
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                     padding: EdgeInsets.zero,
                     icon: HyperBackChevron(size: 22, color: topIconColor),
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -473,48 +399,26 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                     ShuffleButton(
                       size: 21,
                       inactiveColor: topIconColor,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 46,
-                        height: 44,
-                      ),
+                      constraints: const BoxConstraints.tightFor(width: 46, height: 44),
                     ),
                     if (shareable) ...[
-                      Container(
-                        width: 0.6,
-                        height: 20,
-                        color: topIconColor.withValues(alpha: 0.16),
-                      ),
+                      Container(width: 0.6, height: 20, color: topIconColor.withValues(alpha: 0.16)),
                       IconButton(
                         key: const Key('artist-share-button'),
                         tooltip: context.l10n.commonShare,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 46,
-                          height: 44,
-                        ),
+                        constraints: const BoxConstraints.tightFor(width: 46, height: 44),
                         padding: EdgeInsets.zero,
-                        icon: Icon(
-                          Icons.ios_share_rounded,
-                          size: 20,
-                          color: topIconColor,
-                        ),
-                        onPressed: () =>
-                            ShareSheet.show(context, hero.shareTarget),
+                        icon: Icon(Icons.ios_share_rounded, size: 20, color: topIconColor),
+                        onPressed: () => ShareSheet.show(context, hero.shareTarget),
                       ),
                     ],
                     if (hasMore) ...[
-                      Container(
-                        width: 0.6,
-                        height: 20,
-                        color: topIconColor.withValues(alpha: 0.16),
-                      ),
+                      Container(width: 0.6, height: 20, color: topIconColor.withValues(alpha: 0.16)),
                       SizedBox(
                         key: const Key('artist-more-button'),
                         width: 46,
                         height: 44,
-                        child: _ArtistMoreMenu(
-                          color: topIconColor,
-                          onGoToRadio: hero.onGoToRadio!,
-                        ),
+                        child: _ArtistMoreMenu(color: topIconColor, onGoToRadio: hero.onGoToRadio!),
                       ),
                     ],
                   ],
@@ -586,20 +490,12 @@ class _TopGlassSurface extends StatelessWidget {
   final double lightFactor;
   final Widget child;
 
-  const _TopGlassSurface({
-    super.key,
-    required this.borderRadius,
-    required this.lightFactor,
-    required this.child,
-  });
+  const _TopGlassSurface({super.key, required this.borderRadius, required this.lightFactor, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final darkFill = Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.14),
-      Colors.black.withValues(alpha: 0.28),
-    );
+    final darkFill = Color.alphaBlend(Colors.white.withValues(alpha: 0.14), Colors.black.withValues(alpha: 0.28));
     final lightFill = Colors.white.withValues(alpha: 0.64);
     final fill = Color.lerp(darkFill, lightFill, lightFactor)!;
     final borderColor = Color.lerp(
@@ -618,20 +514,12 @@ class _TopGlassSurface extends StatelessWidget {
     );
 
     final noBlur =
-        tokens.powerSaving ||
-        PerfFlags.noBackdrop ||
-        DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
+        tokens.powerSaving || PerfFlags.noBackdrop || DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x24000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 10, offset: Offset(0, 3))],
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
@@ -642,11 +530,7 @@ class _TopGlassSurface extends StatelessWidget {
                 builder: (context, transitioning, _) {
                   if (transitioning) return inner;
                   return BackdropFilter.grouped(
-                    filter: ImageFilter.blur(
-                      sigmaX: 18,
-                      sigmaY: 18,
-                      tileMode: TileMode.mirror,
-                    ),
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.mirror),
                     child: inner,
                   );
                 },
@@ -663,29 +547,19 @@ class _HeroSideCircleButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Widget child;
 
-  const _HeroSideCircleButton({
-    this.buttonKey,
-    required this.tooltip,
-    required this.onPressed,
-    required this.child,
-  });
+  const _HeroSideCircleButton({this.buttonKey, required this.tooltip, required this.onPressed, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final noBlur =
-        tokens.powerSaving ||
-        PerfFlags.noBackdrop ||
-        DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
+        tokens.powerSaving || PerfFlags.noBackdrop || DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
 
     final body = DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.white.withValues(alpha: 0.14),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1,
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -704,13 +578,7 @@ class _HeroSideCircleButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
+          boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
         ),
         child: ClipOval(
           child: noBlur
@@ -720,11 +588,7 @@ class _HeroSideCircleButton extends StatelessWidget {
                   builder: (context, transitioning, _) {
                     if (transitioning) return body;
                     return BackdropFilter.grouped(
-                      filter: ImageFilter.blur(
-                        sigmaX: 20,
-                        sigmaY: 20,
-                        tileMode: TileMode.mirror,
-                      ),
+                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20, tileMode: TileMode.mirror),
                       child: body,
                     );
                   },
@@ -742,19 +606,14 @@ class _ArtistHeroPlayButton extends StatelessWidget {
   final PlaybackContext playbackContext;
   final Color cutoutColor;
 
-  const _ArtistHeroPlayButton({
-    required this.tracks,
-    required this.playbackContext,
-    required this.cutoutColor,
-  });
+  const _ArtistHeroPlayButton({required this.tracks, required this.playbackContext, required this.cutoutColor});
 
   @override
   Widget build(BuildContext context) {
     final uri = playbackContext.uri;
-    final (isPlayingThis, isThisContext) = context
-        .select<PlaybackProvider, (bool, bool)>(
-          (p) => (p.isPlayingContext(uri), p.playbackContext.uri == uri),
-        );
+    final (isPlayingThis, isThisContext) = context.select<PlaybackProvider, (bool, bool)>(
+      (p) => (p.isPlayingContext(uri), p.playbackContext.uri == uri),
+    );
     final enabled = tracks.isNotEmpty;
 
     return Opacity(
@@ -762,13 +621,7 @@ class _ArtistHeroPlayButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x40000000),
-              blurRadius: 16,
-              offset: Offset(0, 5),
-            ),
-          ],
+          boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 5))],
         ),
         child: Material(
           color: Colors.white,
@@ -792,15 +645,11 @@ class _ArtistHeroPlayButton extends StatelessWidget {
               child: Center(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
+                  transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
                   child: CustomPaint(
                     key: ValueKey<bool>(isPlayingThis),
                     size: const Size.square(72),
-                    painter: _AppleArtistPlayPausePainter(
-                      playing: isPlayingThis,
-                      color: cutoutColor,
-                    ),
+                    painter: _AppleArtistPlayPausePainter(playing: isPlayingThis, color: cutoutColor),
                   ),
                 ),
               ),
@@ -868,10 +717,7 @@ class _AppleArtistPlayPausePainter extends CustomPainter {
   final bool playing;
   final Color color;
 
-  const _AppleArtistPlayPausePainter({
-    required this.playing,
-    required this.color,
-  });
+  const _AppleArtistPlayPausePainter({required this.playing, required this.color});
 
   static final Path _playTriangle = _parseSvgPath(
     'M27.155,21.396C26.506,21.396 25.966,21.629 25.536,22.096'
@@ -897,27 +743,14 @@ class _AppleArtistPlayPausePainter extends CustomPainter {
       canvas.drawPath(_playTriangle, paint);
     } else {
       const barRadius = Radius.circular(3.2);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(25.2, 22.0, 7.6, 28.0),
-          barRadius,
-        ),
-        paint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(39.2, 22.0, 7.6, 28.0),
-          barRadius,
-        ),
-        paint,
-      );
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(25.2, 22.0, 7.6, 28.0), barRadius), paint);
+      canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(39.2, 22.0, 7.6, 28.0), barRadius), paint);
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_AppleArtistPlayPausePainter old) =>
-      old.playing != playing || old.color != color;
+  bool shouldRepaint(_AppleArtistPlayPausePainter old) => old.playing != playing || old.color != color;
 }
 
 class _AppleFavoriteStarPainter extends CustomPainter {
@@ -982,16 +815,12 @@ class _AppleFavoriteStarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 21.0, size.height / 18.0);
-    canvas.drawPath(
-      filled ? _filledStar : _outlineStar,
-      Paint()..color = color,
-    );
+    canvas.drawPath(filled ? _filledStar : _outlineStar, Paint()..color = color);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_AppleFavoriteStarPainter old) =>
-      old.filled != filled || old.color != color;
+  bool shouldRepaint(_AppleFavoriteStarPainter old) => old.filled != filled || old.color != color;
 }
 
 final RegExp _svgToken = RegExp(r'[MLCZ]|[-+]?\d*\.?\d+');
@@ -1022,14 +851,7 @@ Path _parseSvgPath(String data) {
       case 'L':
         path.lineTo(nextNum(), nextNum());
       case 'C':
-        path.cubicTo(
-          nextNum(),
-          nextNum(),
-          nextNum(),
-          nextNum(),
-          nextNum(),
-          nextNum(),
-        );
+        path.cubicTo(nextNum(), nextNum(), nextNum(), nextNum(), nextNum(), nextNum());
       default:
         i++;
     }

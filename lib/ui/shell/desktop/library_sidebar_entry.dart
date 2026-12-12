@@ -53,53 +53,61 @@ class LibrarySidebarEntry {
     final showPlaylists = filter == null || filter == LibraryKind.playlist;
 
     if (showPlaylists) {
-      entries.add(LibrarySidebarEntry(
-        id: LibraryProvider.likedSongsId,
-        uri: LibraryProvider.likedSongsUri,
-        kind: LibraryKind.playlist,
-        title: l10n.likedSongs,
-        subtitle: l10n.subtitleJoin(l10n.typePlaylist, l10n.songCount(library.likedTracks.length)),
-        imageUrl: '',
-        pinned: true,
-        isLikedSongs: true,
-        open: (context) => AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
-      ));
-      for (final p in library.playlists) {
-        entries.add(LibrarySidebarEntry(
-          id: p.id,
-          uri: p.uri,
+      entries.add(
+        LibrarySidebarEntry(
+          id: LibraryProvider.likedSongsId,
+          uri: LibraryProvider.likedSongsUri,
           kind: LibraryKind.playlist,
-          title: p.name,
-          subtitle: l10n.subtitleJoin(l10n.typePlaylist, p.ownerName),
-          imageUrl: p.coverUrl,
-          open: (context) => AppRoutes.openPlaylist(context, p),
-        ));
+          title: l10n.likedSongs,
+          subtitle: l10n.subtitleJoin(l10n.typePlaylist, l10n.songCount(library.likedTracks.length)),
+          imageUrl: '',
+          pinned: true,
+          isLikedSongs: true,
+          open: (context) => AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
+        ),
+      );
+      for (final p in library.playlists) {
+        entries.add(
+          LibrarySidebarEntry(
+            id: p.id,
+            uri: p.uri,
+            kind: LibraryKind.playlist,
+            title: p.name,
+            subtitle: l10n.subtitleJoin(l10n.typePlaylist, p.ownerName),
+            imageUrl: p.coverUrl,
+            open: (context) => AppRoutes.openPlaylist(context, p),
+          ),
+        );
       }
     }
     if (filter == null || filter == LibraryKind.album) {
       for (final a in library.albums) {
-        entries.add(LibrarySidebarEntry(
-          id: a.id,
-          uri: a.uri,
-          kind: LibraryKind.album,
-          title: a.name,
-          subtitle: l10n.subtitleJoin(l10n.typeAlbum, a.artistNames),
-          imageUrl: a.coverUrl,
-          open: (context) => AppRoutes.openAlbum(context, a),
-        ));
+        entries.add(
+          LibrarySidebarEntry(
+            id: a.id,
+            uri: a.uri,
+            kind: LibraryKind.album,
+            title: a.name,
+            subtitle: l10n.subtitleJoin(l10n.typeAlbum, a.artistNames),
+            imageUrl: a.coverUrl,
+            open: (context) => AppRoutes.openAlbum(context, a),
+          ),
+        );
       }
     }
     if (filter == null || filter == LibraryKind.artist) {
       for (final a in library.artists) {
-        entries.add(LibrarySidebarEntry(
-          id: a.id,
-          uri: a.uri,
-          kind: LibraryKind.artist,
-          title: a.name,
-          subtitle: l10n.typeArtist,
-          imageUrl: a.avatarUrl,
-          open: (context) => AppRoutes.openArtist(context, a),
-        ));
+        entries.add(
+          LibrarySidebarEntry(
+            id: a.id,
+            uri: a.uri,
+            kind: LibraryKind.artist,
+            title: a.name,
+            subtitle: l10n.typeArtist,
+            imageUrl: a.avatarUrl,
+            open: (context) => AppRoutes.openArtist(context, a),
+          ),
+        );
       }
     }
 
@@ -110,8 +118,7 @@ class LibrarySidebarEntry {
 
     if (sort == LibrarySort.alphabetical) {
       final pinned = result.where((e) => e.pinned);
-      final rest = result.where((e) => !e.pinned).toList()
-        ..sort((a, b) => compareByPinyin(a.title, b.title));
+      final rest = result.where((e) => !e.pinned).toList()..sort((a, b) => compareByPinyin(a.title, b.title));
       result = [...pinned, ...rest];
     }
     return result;

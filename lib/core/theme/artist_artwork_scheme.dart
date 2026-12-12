@@ -62,9 +62,7 @@ class ArtistArtworkScheme {
   });
 
   /// 默认配色（无图或加载完成前）。
-  static final ArtistArtworkScheme fallback = ArtistArtworkScheme.from(
-    defaultSourceColor,
-  );
+  static final ArtistArtworkScheme fallback = ArtistArtworkScheme.from(defaultSourceColor);
 
   /// 开启「增加对比度」时的纯深色高对比回退方案。
   static const ArtistArtworkScheme highContrast = ArtistArtworkScheme(
@@ -84,12 +82,7 @@ class ArtistArtworkScheme {
 
   /// 复刻 `la.C5366a.C0771a.a`（`fromArtistArtwork`）。
   factory ArtistArtworkScheme.from(Color source) {
-    final opaque = Color.fromARGB(
-      255,
-      _channel8(source.r),
-      _channel8(source.g),
-      _channel8(source.b),
-    );
+    final opaque = Color.fromARGB(255, _channel8(source.r), _channel8(source.g), _channel8(source.b));
     final lum = appleLuminance(opaque);
     final adjustedBg = lum <= adjustLuminanceThreshold
         ? opaque
@@ -98,21 +91,11 @@ class ArtistArtworkScheme {
 
     // Ra.A / ac.i：Apple Music 7.0 的 ArtworkContentColors 原始表
     final rawLabel = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
-    final rawSecondaryLabel = isDark
-        ? const Color(0x99EBEBF5)
-        : const Color(0x993C3C43);
-    final rawTertiaryLabel = isDark
-        ? const Color(0x4DEBEBF5)
-        : const Color(0x4D3C3C43);
-    final rawTertiaryFill = isDark
-        ? const Color(0x3D767680)
-        : const Color(0x1F767680);
-    final rawQuaternaryFill = isDark
-        ? const Color(0x2E747480)
-        : const Color(0x14747480);
-    final rawDivider = isDark
-        ? const Color(0x2EFFFFFF)
-        : const Color(0x29000000);
+    final rawSecondaryLabel = isDark ? const Color(0x99EBEBF5) : const Color(0x993C3C43);
+    final rawTertiaryLabel = isDark ? const Color(0x4DEBEBF5) : const Color(0x4D3C3C43);
+    final rawTertiaryFill = isDark ? const Color(0x3D767680) : const Color(0x1F767680);
+    final rawQuaternaryFill = isDark ? const Color(0x2E747480) : const Color(0x14747480);
+    final rawDivider = isDark ? const Color(0x2EFFFFFF) : const Color(0x29000000);
 
     return ArtistArtworkScheme(
       sourceColor: opaque,
@@ -120,26 +103,10 @@ class ArtistArtworkScheme {
       isDark: isDark,
       sourceIsLight: lum >= darkLuminanceThreshold,
       labelColor: blendContentColor(adjustedBg, rawLabel, isDark: isDark),
-      secondaryLabelColor: blendContentColor(
-        adjustedBg,
-        rawSecondaryLabel,
-        isDark: isDark,
-      ),
-      tertiaryLabelColor: blendContentColor(
-        adjustedBg,
-        rawTertiaryLabel,
-        isDark: isDark,
-      ),
-      tertiaryFillColor: blendContentColor(
-        adjustedBg,
-        rawTertiaryFill,
-        isDark: isDark,
-      ),
-      quaternaryFillColor: blendContentColor(
-        adjustedBg,
-        rawQuaternaryFill,
-        isDark: isDark,
-      ),
+      secondaryLabelColor: blendContentColor(adjustedBg, rawSecondaryLabel, isDark: isDark),
+      tertiaryLabelColor: blendContentColor(adjustedBg, rawTertiaryLabel, isDark: isDark),
+      tertiaryFillColor: blendContentColor(adjustedBg, rawTertiaryFill, isDark: isDark),
+      quaternaryFillColor: blendContentColor(adjustedBg, rawQuaternaryFill, isDark: isDark),
       dividerColor: blendContentColor(adjustedBg, rawDivider, isDark: isDark),
       spotlightCardColor: spotlightFill(adjustedBg),
       spotlightBorderColor: const Color(0x1FFFFFFF),
@@ -180,20 +147,11 @@ class ArtistArtworkScheme {
       return next.round().clamp(0, 255);
     }
 
-    return Color.fromARGB(
-      _channel8(base.a),
-      ch(base.r, target.r),
-      ch(base.g, target.g),
-      ch(base.b, target.b),
-    );
+    return Color.fromARGB(_channel8(base.a), ch(base.r, target.r), ch(base.g, target.g), ch(base.b, target.b));
   }
 
   /// 复刻 `utils.F.a(bg, fg, isDark)`：深色底做线性加色混合，浅色底退回 [mixChannel]。
-  static Color blendContentColor(
-    Color bg,
-    Color fg, {
-    required bool isDark,
-  }) {
+  static Color blendContentColor(Color bg, Color fg, {required bool isDark}) {
     final alpha = _channel8(fg.a) / 255.0;
     if (!isDark) return mixChannel(alpha, bg, fg);
 
@@ -203,12 +161,7 @@ class ArtistArtworkScheme {
       return (math.min(1.0, fb + ff * alpha) * 255.0).truncate().clamp(0, 255);
     }
 
-    return Color.fromARGB(
-      _channel8(bg.a),
-      add(bg.r, fg.r),
-      add(bg.g, fg.g),
-      add(bg.b, fg.b),
-    );
+    return Color.fromARGB(_channel8(bg.a), add(bg.r, fg.r), add(bg.g, fg.g), add(bg.b, fg.b));
   }
 
   /// 复刻 `Ub.C2563h`（最新发行 Spotlight 卡片底色）：叠一层微白提亮后将 HSV 饱和度压到 0.4×。
@@ -225,18 +178,11 @@ class ArtistArtworkScheme {
   }, growable: false);
 
   /// 与 [heroGradientColors] 对应的 20 个均匀锚点。
-  static final List<double> heroGradientStops = List<double>.generate(
-    20,
-    (i) => i / 19.0,
-    growable: false,
-  );
+  static final List<double> heroGradientStops = List<double>.generate(20, (i) => i / 19.0, growable: false);
 
   /// 艺人页局部主题：整页固定深色表面 + 取色背景，曲目行、分区标题与卡片自动继承。
   ThemeData toThemeData(ThemeData base) {
-    final baseScheme = ColorScheme.fromSeed(
-      seedColor: base.colorScheme.primary,
-      brightness: Brightness.dark,
-    );
+    final baseScheme = ColorScheme.fromSeed(seedColor: base.colorScheme.primary, brightness: Brightness.dark);
     final scheme = baseScheme.copyWith(
       primary: base.colorScheme.primary,
       onPrimary: base.colorScheme.onPrimary,
@@ -258,10 +204,7 @@ class ArtistArtworkScheme {
       dividerColor: dividerColor,
       dividerTheme: base.dividerTheme.copyWith(color: dividerColor),
       iconTheme: base.iconTheme.copyWith(color: labelColor),
-      textTheme: base.textTheme.apply(
-        bodyColor: labelColor,
-        displayColor: labelColor,
-      ),
+      textTheme: base.textTheme.apply(bodyColor: labelColor, displayColor: labelColor),
     );
   }
 }
@@ -270,7 +213,5 @@ int _channel8(double channel) => (channel * 255.0).round().clamp(0, 255);
 
 double _linear(int channel8) {
   final f = channel8 / 255.0;
-  return f <= 0.04045
-      ? f / 12.92
-      : math.pow((f + 0.055) / 1.055, 2.4).toDouble();
+  return f <= 0.04045 ? f / 12.92 : math.pow((f + 0.055) / 1.055, 2.4).toDouble();
 }

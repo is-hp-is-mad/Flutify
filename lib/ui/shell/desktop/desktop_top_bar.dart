@@ -59,15 +59,11 @@ class DesktopTopBar extends StatelessWidget {
       child: Stack(
         children: [
           // 拖窗只接收空白处事件，不能作为输入框的祖先参与文字选择的手势竞争。
-          const Positioned.fill(
-            child: WindowDragArea(child: SizedBox.expand()),
-          ),
+          const Positioned.fill(child: WindowDragArea(child: SizedBox.expand())),
           Row(
             children: [
               // macOS 原生交通灯浮在左上角，顶栏内容为它留白
-              SizedBox(
-                width: macButtons ? DesktopWindow.macTrafficLightsInset : 16,
-              ),
+              SizedBox(width: macButtons ? DesktopWindow.macTrafficLightsInset : 16),
               ListenableBuilder(
                 listenable: history,
                 builder: (context, _) => Row(
@@ -95,10 +91,7 @@ class DesktopTopBar extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _HomeButton(
-                            selected: homeSelected,
-                            onPressed: onHome,
-                          ),
+                          _HomeButton(selected: homeSelected, onPressed: onHome),
                           const SizedBox(width: 8),
                           Expanded(
                             child: _SearchField(
@@ -118,11 +111,7 @@ class DesktopTopBar extends StatelessWidget {
               _AccountButton(onPressed: onOpenSettings),
               // 窗口按钮由 WindowFrame 浮在右上角（所有页面都可见），这里只留出位置；
               // macOS 用原生交通灯，无自绘按钮不占位
-              SizedBox(
-                width: DesktopWindow.enabled && !macButtons
-                    ? 8 + WindowCaptionButtons.width
-                    : 16,
-              ),
+              SizedBox(width: DesktopWindow.enabled && !macButtons ? 8 + WindowCaptionButtons.width : 16),
             ],
           ),
         ],
@@ -137,11 +126,7 @@ class _RoundIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
 
-  const _RoundIconButton({
-    required this.icon,
-    required this.tooltip,
-    this.onPressed,
-  });
+  const _RoundIconButton({required this.icon, required this.tooltip, this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -156,9 +141,7 @@ class _RoundIconButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         backgroundColor: colorScheme.surfaceContainerHigh,
         foregroundColor: colorScheme.onSurface,
-        disabledBackgroundColor: colorScheme.surfaceContainerHigh.withAlpha(
-          140,
-        ),
+        disabledBackgroundColor: colorScheme.surfaceContainerHigh.withAlpha(140),
         disabledForegroundColor: colorScheme.onSurfaceVariant.withAlpha(110),
       ),
     );
@@ -182,9 +165,7 @@ class _HomeButton extends StatelessWidget {
       style: IconButton.styleFrom(
         fixedSize: const Size.square(DesktopTopBar.controlSize),
         backgroundColor: colorScheme.surfaceContainerHigh,
-        foregroundColor: selected
-            ? colorScheme.onSurface
-            : colorScheme.onSurfaceVariant,
+        foregroundColor: selected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
       ),
     );
   }
@@ -249,14 +230,10 @@ class _SearchFieldState extends State<_SearchField> {
         duration: const Duration(milliseconds: 160),
         height: DesktopTopBar.controlSize,
         decoration: ShapeDecoration(
-          color: _hover || focused
-              ? colorScheme.surfaceContainerHighest
-              : colorScheme.surfaceContainerHigh,
+          color: _hover || focused ? colorScheme.surfaceContainerHighest : colorScheme.surfaceContainerHigh,
           shape: StadiumBorder(
             side: BorderSide(
-              color: focused
-                  ? colorScheme.onSurface
-                  : (_hover ? colorScheme.outlineVariant : Colors.transparent),
+              color: focused ? colorScheme.onSurface : (_hover ? colorScheme.outlineVariant : Colors.transparent),
               width: focused ? 2 : 1,
             ),
           ),
@@ -264,13 +241,7 @@ class _SearchFieldState extends State<_SearchField> {
         child: Row(
           children: [
             const SizedBox(width: 12),
-            Icon(
-              Icons.search_rounded,
-              size: 22,
-              color: focused
-                  ? colorScheme.onSurface
-                  : colorScheme.onSurfaceVariant,
-            ),
+            Icon(Icons.search_rounded, size: 22, color: focused ? colorScheme.onSurface : colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -279,9 +250,7 @@ class _SearchFieldState extends State<_SearchField> {
                 textInputAction: TextInputAction.search,
                 onChanged: widget.onChanged,
                 onSubmitted: widget.onSubmitted,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
+                style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
                 decoration: InputDecoration(
                   hintText: l10n.searchHint,
                   filled: false,
@@ -315,10 +284,7 @@ class _SearchFieldState extends State<_SearchField> {
                 child: Text(
                   // macOS 显示 ⌘K（见 PlatformShortcuts），其余平台 Ctrl K
                   PlatformShortcuts.hintText(l10n.shellSearchShortcut),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.4,
-                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSurfaceVariant, letterSpacing: 0.4),
                 ),
               ),
             if (hasText) const SizedBox(width: 4),
@@ -338,14 +304,10 @@ class _AccountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final (signedIn, name) = context.select<AuthProvider, (bool, String)>(
-      (a) => (a.isSignedIn, a.displayName),
-    );
+    final (signedIn, name) = context.select<AuthProvider, (bool, String)>((a) => (a.isSignedIn, a.displayName));
 
     return Tooltip(
-      message: signedIn && name.isNotEmpty
-          ? name
-          : context.l10n.shellAccountMenu,
+      message: signedIn && name.isNotEmpty ? name : context.l10n.shellAccountMenu,
       child: IconButton(
         onPressed: onPressed,
         icon: const UserAvatar(size: 28),

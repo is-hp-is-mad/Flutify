@@ -14,10 +14,7 @@ class PathfinderOperation {
     '575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f',
   );
 
-  static const home = PathfinderOperation(
-    'home',
-    '76243c78b0e20ecdbe41b794dec8cbe73f75e585b0a7201b8d2e84578412847a',
-  );
+  static const home = PathfinderOperation('home', '76243c78b0e20ecdbe41b794dec8cbe73f75e585b0a7201b8d2e84578412847a');
   static const browseAll = PathfinderOperation(
     'browseAll',
     'dbd8b55e09a58afc52eab438bc228ba28fd72ac2f2148c6c26354980e4579001',

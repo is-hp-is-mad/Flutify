@@ -10,30 +10,19 @@ class BluetoothAudioDevice {
   /// 设备类别为车载音响 / 车载免提。
   final bool isCar;
 
-  const BluetoothAudioDevice({
-    required this.address,
-    required this.name,
-    required this.isCar,
-  });
+  const BluetoothAudioDevice({required this.address, required this.name, required this.isCar});
 
   static BluetoothAudioDevice? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final address = raw['address'];
     if (address is! String || address.isEmpty) return null;
     final name = raw['name'];
-    return BluetoothAudioDevice(
-      address: address,
-      name: name is String ? name : '',
-      isCar: raw['isCar'] == true,
-    );
+    return BluetoothAudioDevice(address: address, name: name is String ? name : '', isCar: raw['isCar'] == true);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is BluetoothAudioDevice &&
-      other.address == address &&
-      other.name == name &&
-      other.isCar == isCar;
+      other is BluetoothAudioDevice && other.address == address && other.name == name && other.isCar == isCar;
 
   @override
   int get hashCode => Object.hash(address, name, isCar);
@@ -59,28 +48,23 @@ class MethodChannelLyricBridge implements LyricBridgePlatform {
   static const _events = EventChannel('flutify/bluetooth_audio');
 
   @override
-  Future<bool> isFlyme() async =>
-      await _methods.invokeMethod<bool>('isFlyme') ?? false;
+  Future<bool> isFlyme() async => await _methods.invokeMethod<bool>('isFlyme') ?? false;
 
   @override
-  Future<void> setTicker(String? text) =>
-      _methods.invokeMethod<void>('setTicker', {'text': text});
+  Future<void> setTicker(String? text) => _methods.invokeMethod<void>('setTicker', {'text': text});
 
   @override
-  Future<bool> hasBluetoothPermission() async =>
-      await _methods.invokeMethod<bool>('hasBluetoothPermission') ?? false;
+  Future<bool> hasBluetoothPermission() async => await _methods.invokeMethod<bool>('hasBluetoothPermission') ?? false;
 
   @override
-  Future<void> requestBluetoothPermission() =>
-      _methods.invokeMethod<void>('requestBluetoothPermission');
+  Future<void> requestBluetoothPermission() => _methods.invokeMethod<void>('requestBluetoothPermission');
 
   @override
   Future<List<BluetoothAudioDevice>> connectedDevices() async =>
       _parse(await _methods.invokeMethod<List<Object?>>('connectedDevices'));
 
   @override
-  Stream<List<BluetoothAudioDevice>> get devices =>
-      _events.receiveBroadcastStream().map(_parse);
+  Stream<List<BluetoothAudioDevice>> get devices => _events.receiveBroadcastStream().map(_parse);
 
   static List<BluetoothAudioDevice> _parse(Object? raw) => [
     if (raw is List)

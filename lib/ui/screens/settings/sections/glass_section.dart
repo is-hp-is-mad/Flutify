@@ -49,17 +49,14 @@ class _GlassSectionState extends State<GlassSection> {
           ),
         ),
         if (settings.glassMaterial == GlassMaterial.hyper) ...[
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: HyperGlassPreview(),
-          ),
+          const Padding(padding: EdgeInsets.all(12), child: HyperGlassPreview()),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               l10n.settingsHyperGlassNote,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ] else ...[

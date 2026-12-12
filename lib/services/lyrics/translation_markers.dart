@@ -49,9 +49,7 @@ class TranslationMarkers {
     }
     final t = text.trim();
     if (t.isEmpty) return false;
-    return _zhCredit.hasMatch(t) ||
-        _enCredit.hasMatch(t) ||
-        _byCredit.hasMatch(t);
+    return _zhCredit.hasMatch(t) || _enCredit.hasMatch(t) || _byCredit.hasMatch(t);
   }
 
   /// 「（中文）翻译：」「歌词翻譯 by」「译：」「罗马音：」……，可带前导括号。
@@ -70,8 +68,5 @@ class TranslationMarkers {
   );
 
   /// 「by: xxx」「by：xxx」（网易云 / LRC 惯用的署名行）。
-  static final RegExp _byCredit = RegExp(
-    r'^[\(\[]?\s*by\s*[:：]',
-    caseSensitive: false,
-  );
+  static final RegExp _byCredit = RegExp(r'^[\(\[]?\s*by\s*[:：]', caseSensitive: false);
 }

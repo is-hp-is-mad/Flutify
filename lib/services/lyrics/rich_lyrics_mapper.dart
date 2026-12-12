@@ -20,12 +20,11 @@ class RichLyricsMapper {
 
   static bool isCreditLine(String words) => creditPattern.hasMatch(words);
 
-  static LyricAlignment mapAlignment(rust.RichLyricAlignmentDto dto) =>
-      switch (dto) {
-        rust.RichLyricAlignmentDto.start => LyricAlignment.start,
-        rust.RichLyricAlignmentDto.end => LyricAlignment.end,
-        rust.RichLyricAlignmentDto.full => LyricAlignment.full,
-      };
+  static LyricAlignment mapAlignment(rust.RichLyricAlignmentDto dto) => switch (dto) {
+    rust.RichLyricAlignmentDto.start => LyricAlignment.start,
+    rust.RichLyricAlignmentDto.end => LyricAlignment.end,
+    rust.RichLyricAlignmentDto.full => LyricAlignment.full,
+  };
 
   static LyricWord mapWord(rust.RichLyricWordDto dto) {
     final start = dto.startTimeMs.toInt();
@@ -68,9 +67,7 @@ class RichLyricsMapper {
     final mapped = <LyricLine>[];
     for (final raw in dto.lines) {
       final line = mapLine(raw);
-      if (stripEarlyCredits &&
-          line.startTimeMs <= 30000 &&
-          isCreditLine(line.words)) {
+      if (stripEarlyCredits && line.startTimeMs <= 30000 && isCreditLine(line.words)) {
         continue;
       }
       mapped.add(line);
@@ -90,21 +87,14 @@ class RichLyricsMapper {
       syncType: syncType,
       language: dto.language.isEmpty ? 'und' : dto.language,
       provider: provider,
-      translationProvider: hasTranslation
-          ? (translationProvider ?? provider)
-          : null,
-      songwriters: List.unmodifiable(
-        dto.songwriters.map((s) => s.trim()).where((s) => s.isNotEmpty),
-      ),
+      translationProvider: hasTranslation ? (translationProvider ?? provider) : null,
+      songwriters: List.unmodifiable(dto.songwriters.map((s) => s.trim()).where((s) => s.isNotEmpty)),
       lines: List.unmodifiable(mapped),
     );
   }
 
   /// 解析 TTML：优先走 Rust `parseTtmlLyrics`，Rust 未就绪时走纯 Dart 兜底。
-  static SpotifyLyrics? parseTtml(
-    String xml, {
-    LyricsProvider provider = LyricsProvider.amllTtml,
-  }) {
+  static SpotifyLyrics? parseTtml(String xml, {LyricsProvider provider = LyricsProvider.amllTtml}) {
     if (xml.trim().isEmpty || utf8.encode(xml).length > maxTtmlBytes) {
       return null;
     }
@@ -131,11 +121,7 @@ class RichLyricsMapper {
     if (yrcText.trim().isEmpty) return null;
     if (RustCore.ready) {
       try {
-        final dto = rust.parseYrcLyrics(
-          yrcText: yrcText,
-          translationLrc: translationLrc,
-          romaLrc: romaLrc,
-        );
+        final dto = rust.parseYrcLyrics(yrcText: yrcText, translationLrc: translationLrc, romaLrc: romaLrc);
         return fromDto(
           dto,
           provider: provider,
@@ -163,15 +149,10 @@ class RichLyricsMapper {
   static final RegExp _lineTag = RegExp(r'\[(\d+):(\d+(?:\.\d+)?)\]');
   static final RegExp _inlineWordTag = RegExp(r'<(\d+):(\d+(?:\.\d+)?)>');
 
-  static int _parseTagMs(RegExpMatch m) =>
-      int.parse(m.group(1)!) * 60000 +
-      (double.parse(m.group(2)!) * 1000).round();
+  static int _parseTagMs(RegExpMatch m) => int.parse(m.group(1)!) * 60000 + (double.parse(m.group(2)!) * 1000).round();
 
   static String _inferLangCode(List<LyricLine> lines) {
-    final text = lines
-        .map((l) => l.words.trim())
-        .where((s) => s.isNotEmpty)
-        .join('\n');
+    final text = lines.map((l) => l.words.trim()).where((s) => s.isNotEmpty).join('\n');
     return switch (lyricLang(text)) {
       LyricLang.zh => 'zh',
       LyricLang.ja => 'ja',
@@ -181,23 +162,14 @@ class RichLyricsMapper {
   }
 
   /// 纯 Dart 增强型 LRC 解析（支持行内 `<mm:ss.xx>` 词标签与尾部闭合时间）。
-  static SpotifyLyrics parseEnhancedLrcDart(
-    String lrc, {
-    LyricsProvider provider = LyricsProvider.lrclib,
-  }) {
+  static SpotifyLyrics parseEnhancedLrcDart(String lrc, {LyricsProvider provider = LyricsProvider.lrclib}) {
     if (lrc.isEmpty) {
       return SpotifyLyrics(syncType: 'UNSYNCED', provider: provider);
     }
 
     final rawLines =
         <
-          ({
-            int startTimeMs,
-            int? explicitEndMs,
-            String words,
-            List<LyricWord> wordTimings,
-            bool hasTrailingOpenWord,
-          })
+          ({int startTimeMs, int? explicitEndMs, String words, List<LyricWord> wordTimings, bool hasTrailingOpenWord})
         >[];
 
     for (final raw in lrc.split('\n')) {
@@ -244,9 +216,7 @@ class RichLyricsMapper {
       for (var i = 0; i < inlineTags.length; i++) {
         final tag = inlineTags[i];
         final wStart = _parseTagMs(tag);
-        final nextStart = i + 1 < inlineTags.length
-            ? inlineTags[i + 1].start
-            : body.length;
+        final nextStart = i + 1 < inlineTags.length ? inlineTags[i + 1].start : body.length;
         final seg = body.substring(tag.end, nextStart);
         final isLast = i + 1 == inlineTags.length;
 
@@ -269,14 +239,7 @@ class RichLyricsMapper {
           hasTrailingOpenWord = true;
           wEnd = wStart;
         }
-        baseWords.add(
-          LyricWord(
-            startTimeMs: wStart,
-            endTimeMs: wEnd,
-            text: seg,
-            isWhitespace: seg.trim().isEmpty,
-          ),
-        );
+        baseWords.add(LyricWord(startTimeMs: wStart, endTimeMs: wEnd, text: seg, isWhitespace: seg.trim().isEmpty));
       }
 
       final plain = baseWords.map((w) => w.text).join().trim();
@@ -317,18 +280,11 @@ class RichLyricsMapper {
       var words = r.wordTimings;
       if (r.hasTrailingOpenWord && words.isNotEmpty) {
         final last = words.last;
-        final nextStart = i + 1 < sorted.length
-            ? sorted[i + 1].startTimeMs
-            : null;
+        final nextStart = i + 1 < sorted.length ? sorted[i + 1].startTimeMs : null;
         final fallbackEnd = nextStart != null && nextStart > last.startTimeMs
-            ? (nextStart < last.startTimeMs + 3000
-                  ? nextStart
-                  : last.startTimeMs + 3000)
+            ? (nextStart < last.startTimeMs + 3000 ? nextStart : last.startTimeMs + 3000)
             : last.startTimeMs + 500;
-        words = [
-          ...words.sublist(0, words.length - 1),
-          last.copyWith(endTimeMs: fallbackEnd),
-        ];
+        words = [...words.sublist(0, words.length - 1), last.copyWith(endTimeMs: fallbackEnd)];
       }
       lines.add(
         LyricLine(
@@ -459,17 +415,10 @@ class RichLyricsMapper {
         final text = rest.substring(t.end, nextStart);
         if (text.isEmpty) continue;
         wordTimings.add(
-          LyricWord(
-            startTimeMs: wStart,
-            endTimeMs: wStart + wDur,
-            text: text,
-            isWhitespace: text.trim().isEmpty,
-          ),
+          LyricWord(startTimeMs: wStart, endTimeMs: wStart + wDur, text: text, isWhitespace: text.trim().isEmpty),
         );
       }
-      final fullText = wordTimings.isNotEmpty
-          ? wordTimings.map((w) => w.text).join().trim()
-          : rest.trim();
+      final fullText = wordTimings.isNotEmpty ? wordTimings.map((w) => w.text).join().trim() : rest.trim();
       var endTimeMs = lineStart + lineDur;
       for (final w in wordTimings) {
         if (w.endTimeMs > endTimeMs) endTimeMs = w.endTimeMs;
@@ -495,8 +444,7 @@ class RichLyricsMapper {
                 if (!(l.startTimeMs <= 30000 && isCreditLine(l.words))) l,
             ]
           : mutable;
-      if (filtered.where((l) => l.words.trim().isNotEmpty).length <
-          minNonEmptyLines) {
+      if (filtered.where((l) => l.words.trim().isNotEmpty).length < minNonEmptyLines) {
         return null;
       }
       final hasTrans = filtered.any((l) => l.translation.trim().isNotEmpty);
@@ -520,8 +468,7 @@ class RichLyricsMapper {
               if (!(l.startTimeMs <= 30000 && isCreditLine(l.words))) l,
           ]
         : lines;
-    if (filtered.where((l) => l.words.trim().isNotEmpty).length <
-        minNonEmptyLines) {
+    if (filtered.where((l) => l.words.trim().isNotEmpty).length < minNonEmptyLines) {
       return null;
     }
     final hasWords = filtered.any((l) => l.hasWordTimings);
@@ -537,10 +484,7 @@ class RichLyricsMapper {
   }
 
   /// 纯 Dart TTML 兜底解析器（供 Rust 核心未初始化时的纯 Dart 测试环境使用）。
-  static SpotifyLyrics? parseTtmlDart(
-    String xml, {
-    LyricsProvider provider = LyricsProvider.amllTtml,
-  }) {
+  static SpotifyLyrics? parseTtmlDart(String xml, {LyricsProvider provider = LyricsProvider.amllTtml}) {
     final clean = xml.startsWith('\uFEFF') ? xml.substring(1).trim() : xml.trim();
     if (clean.isEmpty ||
         utf8.encode(clean).length > maxTtmlBytes ||
@@ -590,9 +534,7 @@ class RichLyricsMapper {
         return null;
       }
       final bare = double.tryParse(s);
-      return bare == null || !bare.isFinite || bare < 0
-          ? null
-          : (bare * 1000).round();
+      return bare == null || !bare.isFinite || bare < 0 ? null : (bare * 1000).round();
     }
 
     String unescape(String text) => text
@@ -603,17 +545,12 @@ class RichLyricsMapper {
         .replaceAll('&amp;', '&');
 
     String? attrOf(String attrs, String localName) {
-      final m = RegExp(
-        '(?:^|\\s)(?:[\\w-]+:)?$localName\\s*=\\s*"([^"]*)"',
-      ).firstMatch(attrs);
+      final m = RegExp('(?:^|\\s)(?:[\\w-]+:)?$localName\\s*=\\s*"([^"]*)"').firstMatch(attrs);
       return m == null ? null : unescape(m.group(1)!);
     }
 
     String stripTags(String html) =>
-        unescape(html.replaceAll(RegExp(r'<[^>]+>'), '')).replaceAll(
-          RegExp(r'\s+'),
-          ' ',
-        ).trim();
+        unescape(html.replaceAll(RegExp(r'<[^>]+>'), '')).replaceAll(RegExp(r'\s+'), ' ').trim();
 
     String stripOuterParens(String s) {
       final t = s.trim();
@@ -642,10 +579,7 @@ class RichLyricsMapper {
     final rawLang = attrOf(ttHeader.group(1)!, 'lang')?.trim() ?? '';
 
     final agents = <String, String>{};
-    for (final m in RegExp(
-      r'<(?:[\w-]+:)?agent\b([^>]*)/?>',
-      dotAll: true,
-    ).allMatches(clean)) {
+    for (final m in RegExp(r'<(?:[\w-]+:)?agent\b([^>]*)/?>', dotAll: true).allMatches(clean)) {
       final attrs = m.group(1)!;
       final id = attrOf(attrs, 'id');
       if (id != null && id.isNotEmpty) {
@@ -664,17 +598,11 @@ class RichLyricsMapper {
       }
     }
 
-    final bodyMatch = RegExp(
-      r'<body\b[^>]*>(.*?)</body>',
-      dotAll: true,
-    ).firstMatch(clean);
+    final bodyMatch = RegExp(r'<body\b[^>]*>(.*?)</body>', dotAll: true).firstMatch(clean);
     final body = bodyMatch?.group(1) ?? clean;
 
     final rawLines = <LyricLine>[];
-    for (final pm in RegExp(
-      r'<p\b([^>]*)>(.*?)</p>',
-      dotAll: true,
-    ).allMatches(body)) {
+    for (final pm in RegExp(r'<p\b([^>]*)>(.*?)</p>', dotAll: true).allMatches(body)) {
       final pAttrs = pm.group(1)!;
       var inner = pm.group(2)!;
       final pBegin = parseTimeMs(attrOf(pAttrs, 'begin'));
@@ -689,8 +617,7 @@ class RichLyricsMapper {
       var bgPronunciation = '';
 
       // 查找并剥离嵌套平衡的 <span ...>...</span> 元素（正确支持 x-bg 内嵌子 span）
-      List<({int start, int end, String attrs, String content})>
-      findTopLevelSpans(String src) {
+      List<({int start, int end, String attrs, String content})> findTopLevelSpans(String src) {
         final out = <({int start, int end, String attrs, String content})>[];
         final tagRe = RegExp(r'<(/?)span\b([^>]*)>', dotAll: true);
         var depth = 0;
@@ -764,17 +691,10 @@ class RichLyricsMapper {
             }
             final b = parseTimeMs(attrOf(child.attrs, 'begin'));
             final e = parseTimeMs(attrOf(child.attrs, 'end'));
-            final txt = unescape(
-              child.content.replaceAll(RegExp(r'<[^>]+>'), ''),
-            );
+            final txt = unescape(child.content.replaceAll(RegExp(r'<[^>]+>'), ''));
             if (b != null && e != null && txt.isNotEmpty) {
               bgWords.add(
-                LyricWord(
-                  startTimeMs: b,
-                  endTimeMs: e < b ? b : e,
-                  text: txt,
-                  isWhitespace: txt.trim().isEmpty,
-                ),
+                LyricWord(startTimeMs: b, endTimeMs: e < b ? b : e, text: txt, isWhitespace: txt.trim().isEmpty),
               );
             }
           }
@@ -803,24 +723,14 @@ class RichLyricsMapper {
           if (gap.isNotEmpty && gap.trim().isEmpty) {
             final prevEnd = wordTimings.last.endTimeMs;
             wordTimings.add(
-              LyricWord(
-                startTimeMs: prevEnd,
-                endTimeMs: b < prevEnd ? prevEnd : b,
-                text: ' ',
-                isWhitespace: true,
-              ),
+              LyricWord(startTimeMs: prevEnd, endTimeMs: b < prevEnd ? prevEnd : b, text: ' ', isWhitespace: true),
             );
           }
         }
         final text = unescape(sm.content.replaceAll(RegExp(r'<[^>]+>'), ''));
         if (text.isNotEmpty) {
           wordTimings.add(
-            LyricWord(
-              startTimeMs: b,
-              endTimeMs: e < b ? b : e,
-              text: text,
-              isWhitespace: text.trim().isEmpty,
-            ),
+            LyricWord(startTimeMs: b, endTimeMs: e < b ? b : e, text: text, isWhitespace: text.trim().isEmpty),
           );
         }
       }
@@ -829,9 +739,7 @@ class RichLyricsMapper {
       for (final r in removeRanges.reversed) {
         plainInner = plainInner.replaceRange(r.start, r.end, '');
       }
-      final mainText = wordTimings.isNotEmpty
-          ? wordTimings.map((w) => w.text).join().trim()
-          : stripTags(plainInner);
+      final mainText = wordTimings.isNotEmpty ? wordTimings.map((w) => w.text).join().trim() : stripTags(plainInner);
       if (mainText.isEmpty && bgText.isEmpty) continue;
 
       final startMs =
@@ -843,9 +751,7 @@ class RichLyricsMapper {
               : 0);
       int? endMs = pEnd;
       if (endMs == null && wordTimings.isNotEmpty) {
-        endMs = wordTimings
-            .map((w) => w.endTimeMs)
-            .reduce((a, b) => a > b ? a : b);
+        endMs = wordTimings.map((w) => w.endTimeMs).reduce((a, b) => a > b ? a : b);
       }
 
       rawLines.add(
@@ -888,15 +794,11 @@ class RichLyricsMapper {
         }
         LyricAlignment align;
         if (prevAlign == LyricAlignment.full) {
-          align = agents[id] == 'other'
-              ? LyricAlignment.end
-              : LyricAlignment.start;
+          align = agents[id] == 'other' ? LyricAlignment.end : LyricAlignment.start;
         } else if (prevAgent == id) {
           align = prevAlign;
         } else {
-          align = prevAlign == LyricAlignment.start
-              ? LyricAlignment.end
-              : LyricAlignment.start;
+          align = prevAlign == LyricAlignment.start ? LyricAlignment.end : LyricAlignment.start;
         }
         prevAgent = id;
         prevAlign = align;
@@ -904,11 +806,7 @@ class RichLyricsMapper {
         provisional.add(align);
       }
       for (var i = 0; i < rawLines.length; i++) {
-        lines.add(
-          rawLines[i].copyWith(
-            alignment: hasEnd ? provisional[i] : LyricAlignment.full,
-          ),
-        );
+        lines.add(rawLines[i].copyWith(alignment: hasEnd ? provisional[i] : LyricAlignment.full));
       }
     } else {
       lines.addAll(rawLines);

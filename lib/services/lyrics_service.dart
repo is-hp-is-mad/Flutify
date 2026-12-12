@@ -17,8 +17,7 @@ class LyricsException implements Exception {
   const LyricsException(this.message, [this.statusCode]);
 
   @override
-  String toString() =>
-      statusCode == null ? message : '$message（HTTP $statusCode）';
+  String toString() => statusCode == null ? message : '$message（HTTP $statusCode）';
 }
 
 /// 歌词服务：spclient `GET /color-lyrics/v2/track/{trackId}`（Spotify 官方客户端的同步歌词接口）。
@@ -62,10 +61,7 @@ class LyricsService {
       }
     }
 
-    final path = SpotifyEndpoints.spclientColorLyrics.replaceAll(
-      '{track_id}',
-      trackId,
-    );
+    final path = SpotifyEndpoints.spclientColorLyrics.replaceAll('{track_id}', trackId);
     final headers = await _headers();
     final http.Response res;
     try {
@@ -104,8 +100,7 @@ class LyricsService {
       if (json is! Map<String, dynamic>) return const SpotifyLyrics(lines: []);
       final lyrics = SpotifyLyrics.fromJson(json);
       // 同步歌词里的空行表示间奏 / 停顿（用于切换当前行），需要保留；但全是空行等同于没有歌词
-      if (lyrics.lines.every((l) => l.words.trim().isEmpty))
-        return const SpotifyLyrics(lines: []);
+      if (lyrics.lines.every((l) => l.words.trim().isEmpty)) return const SpotifyLyrics(lines: []);
       return lyrics;
     } catch (_) {
       return const SpotifyLyrics(lines: []);
@@ -118,15 +113,7 @@ SpotifyLyrics _lyricsFromDto(rust.RustSpotifyLyricsDto dto) => SpotifyLyrics(
   language: dto.language,
   lines: [
     for (final l in dto.lines)
-      LyricLine(
-        startTimeMs: l.startTimeMs,
-        words: l.words,
-        translation: l.translation,
-        syllables: l.syllables,
-      ),
+      LyricLine(startTimeMs: l.startTimeMs, words: l.words, translation: l.translation, syllables: l.syllables),
   ],
-  alternatives: [
-    for (final a in dto.alternatives)
-      LyricsAlternative(language: a.language, lines: a.lines),
-  ],
+  alternatives: [for (final a in dto.alternatives) LyricsAlternative(language: a.language, lines: a.lines)],
 );

@@ -17,21 +17,17 @@ class PlaybackPrefsStore {
   Future<bool> setVolume(double value) => _prefs.setDouble(_keyVolume, value);
 
   bool get pauseAfterFailures => _prefs.getBool(_keyPauseAfterFailures) ?? true;
-  Future<bool> setPauseAfterFailures(bool value) =>
-      _prefs.setBool(_keyPauseAfterFailures, value);
+  Future<bool> setPauseAfterFailures(bool value) => _prefs.setBool(_keyPauseAfterFailures, value);
 
   bool get autoplay => _prefs.getBool(_keyAutoplay) ?? true;
   Future<bool> setAutoplay(bool value) => _prefs.setBool(_keyAutoplay, value);
 
   bool get normalizeVolume => _prefs.getBool(_keyNormalize) ?? false;
-  Future<bool> setNormalizeVolume(bool value) =>
-      _prefs.setBool(_keyNormalize, value);
+  Future<bool> setNormalizeVolume(bool value) => _prefs.setBool(_keyNormalize, value);
 
   int get fadeSeconds => _prefs.getInt(_keyFadeSeconds) ?? 0;
-  Future<bool> setFadeSeconds(int value) =>
-      _prefs.setInt(_keyFadeSeconds, value);
+  Future<bool> setFadeSeconds(int value) => _prefs.setInt(_keyFadeSeconds, value);
 
   bool get smartPrevious => _prefs.getBool(_keySmartPrevious) ?? false;
-  Future<bool> setSmartPrevious(bool value) =>
-      _prefs.setBool(_keySmartPrevious, value);
+  Future<bool> setSmartPrevious(bool value) => _prefs.setBool(_keySmartPrevious, value);
 }

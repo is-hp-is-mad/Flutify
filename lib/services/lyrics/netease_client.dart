@@ -20,22 +20,14 @@ class NeteaseSong {
   final String album;
   final int durationMs;
 
-  const NeteaseSong({
-    required this.id,
-    required this.name,
-    this.artists = '',
-    this.album = '',
-    this.durationMs = 0,
-  });
+  const NeteaseSong({required this.id, required this.name, this.artists = '', this.album = '', this.durationMs = 0});
 
   static NeteaseSong? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'];
     final name = json['name'];
     if (id is! int || name is! String || name.isEmpty) return null;
-    final artists = json['artists'] is List
-        ? json['artists'] as List
-        : const [];
+    final artists = json['artists'] is List ? json['artists'] as List : const [];
     final album = json['album'];
     final duration = json['duration'];
     return NeteaseSong(
@@ -45,9 +37,7 @@ class NeteaseSong {
         for (final a in artists)
           if (a is Map && a['name'] is String) a['name'] as String,
       ].join(', '),
-      album: album is Map && album['name'] is String
-          ? album['name'] as String
-          : '',
+      album: album is Map && album['name'] is String ? album['name'] as String : '',
       durationMs: duration is int ? duration : 0,
     );
   }
@@ -100,8 +90,7 @@ class NeteaseLyricBundle {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return null;
-      String field(String key) =>
-          json[key] is String ? json[key] as String : '';
+      String field(String key) => json[key] is String ? json[key] as String : '';
       return NeteaseLyricBundle(
         lrc: field('lrc'),
         tlyric: field('tlyric'),
@@ -188,42 +177,28 @@ class NeteaseClient {
       }
     }
     if (method == 'POST') {
-      return _client
-          .post(url, headers: headers, body: bodyBytes)
-          .timeout(timeout);
+      return _client.post(url, headers: headers, body: bodyBytes).timeout(timeout);
     }
     return _client.get(url, headers: headers).timeout(timeout);
   }
 
   /// 搜曲目；没有命中返回空列表。
-  Future<NeteaseResponse<List<NeteaseSong>>> search(
-    String keyword, {
-    int limit = 6,
-  }) async {
+  Future<NeteaseResponse<List<NeteaseSong>>> search(String keyword, {int limit = 6}) async {
     return _retry(() async {
-      final form = Uri(
-        queryParameters: {'s': keyword, 'type': '1', 'limit': '$limit'},
-      ).query;
+      final form = Uri(queryParameters: {'s': keyword, 'type': '1', 'limit': '$limit'}).query;
       final res = await _sendRequest(
         method: 'POST',
         url: Uri.parse('$_base/api/search/get'),
-        headers: {
-          ..._headers,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
+        headers: {..._headers, 'Content-Type': 'application/x-www-form-urlencoded'},
         bodyBytes: utf8.encode(form),
       );
       if (res.statusCode != 200) return _http(res);
       try {
         final json = jsonDecode(utf8.decode(res.bodyBytes));
         if (_rejected(json)) return _blocked();
-        final songs = json is Map && json['result'] is Map
-            ? (json['result'] as Map)['songs']
-            : null;
+        final songs = json is Map && json['result'] is Map ? (json['result'] as Map)['songs'] : null;
         if (songs is! List) return NeteaseResponse(const <NeteaseSong>[]);
-        return NeteaseResponse([
-          for (final s in songs) ?NeteaseSong.fromJson(s),
-        ]);
+        return NeteaseResponse([for (final s in songs) ?NeteaseSong.fromJson(s)]);
       } on FormatException {
         return NeteaseResponse(const <NeteaseSong>[]);
       }
@@ -235,9 +210,7 @@ class NeteaseClient {
     return _retry(() async {
       final res = await _sendRequest(
         method: 'GET',
-        url: Uri.parse(
-          '$_base/api/song/lyric/v1?id=$songId&cp=false&lv=0&kv=0&tv=0&rv=0&yv=0&ytv=0&yrv=0',
-        ),
+        url: Uri.parse('$_base/api/song/lyric/v1?id=$songId&cp=false&lv=0&kv=0&tv=0&rv=0&yv=0&ytv=0&yrv=0'),
         headers: _headers,
       );
       if (res.statusCode != 200) return _http(res);
@@ -247,9 +220,7 @@ class NeteaseClient {
         if (_rejected(json)) return _blocked();
         String text(String key) {
           final obj = json[key];
-          return obj is Map && obj['lyric'] is String
-              ? obj['lyric'] as String
-              : '';
+          return obj is Map && obj['lyric'] is String ? obj['lyric'] as String : '';
         }
 
         return NeteaseResponse(
@@ -270,15 +241,13 @@ class NeteaseClient {
 
   /// 业务码不是 200：网易云风控（`-460` / `-462` 等）与服务端繁忙时 HTTP 状态仍是 200，
   /// 只在 JSON 的 `code` 里报错。按风控处理（[_blocked]），不能当「没有歌词 / 没搜到」。
-  static bool _rejected(Object? json) =>
-      json is Map && json['code'] is num && json['code'] != 200;
+  static bool _rejected(Object? json) => json is Map && json['code'] is num && json['code'] != 200;
 
   NeteaseResponse<T> _http<T>(http.Response response) {
     if (_rateLimit.observe(response)) return const NeteaseResponse(null, networkError: true);
     final code = response.statusCode;
     if (code == 403) return _blocked();
-    if (code >= 500 || code == 0)
-      return const NeteaseResponse(null, networkError: true);
+    if (code >= 500 || code == 0) return const NeteaseResponse(null, networkError: true);
     // 404 = 没有这条；其余 4xx 不当成可重试的故障，按「没有」处理
     return NeteaseResponse(null);
   }
@@ -294,9 +263,7 @@ class NeteaseClient {
     return _rateLimit.active || (until != null && _now().isBefore(until));
   }
 
-  Future<NeteaseResponse<T>> _retry<T>(
-    Future<NeteaseResponse<T>> Function() request,
-  ) async {
+  Future<NeteaseResponse<T>> _retry<T>(Future<NeteaseResponse<T>> Function() request) async {
     for (var attempt = 0; ; attempt++) {
       // 冷却中不发请求（含等待重试期间另一个请求被风控的情况）
       if (_coolingDown) return const NeteaseResponse(null, networkError: true);

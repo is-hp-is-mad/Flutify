@@ -105,7 +105,9 @@ class MD3EColors {
         shadow: Colors.black,
       );
     } else {
-      final lightPrimary = primary == spotifyGreen ? spotifyGreenOnLight : AccentColors.readableOn(primary, lightSurface);
+      final lightPrimary = primary == spotifyGreen
+          ? spotifyGreenOnLight
+          : AccentColors.readableOn(primary, lightSurface);
       return ColorScheme(
         brightness: Brightness.light,
         primary: lightPrimary,

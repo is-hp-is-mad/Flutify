@@ -88,16 +88,13 @@ class _ExitObserver extends NavigatorObserver with ChangeNotifier {
   }
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _register();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _register();
 
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
-      _register();
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _register();
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _register();
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _register();
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
@@ -225,14 +222,13 @@ class _FreezeWhenCoveredState extends State<FreezeWhenCovered> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<NavigationNotification>(
-        onNotification: _onNavigation,
-        child: SnapshotWidget(
-          controller: _controller,
-          mode: SnapshotMode.permissive,
-          autoresize: true,
-          child: widget.child,
-        ),
-      );
+  Widget build(BuildContext context) => NotificationListener<NavigationNotification>(
+    onNotification: _onNavigation,
+    child: SnapshotWidget(
+      controller: _controller,
+      mode: SnapshotMode.permissive,
+      autoresize: true,
+      child: widget.child,
+    ),
+  );
 }

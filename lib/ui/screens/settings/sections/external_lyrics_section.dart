@@ -22,8 +22,7 @@ class ExternalLyricsSection extends StatefulWidget {
   State<ExternalLyricsSection> createState() => _ExternalLyricsSectionState();
 }
 
-class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
-    with WidgetsBindingObserver {
+class _ExternalLyricsSectionState extends State<ExternalLyricsSection> with WidgetsBindingObserver {
   LyricMetadataControls? _controls;
   bool _permission = true;
 
@@ -67,11 +66,8 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
     if (controls == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final prefs = context.select<PreferencesProvider, AppPreferences>(
-      (p) => p.prefs,
-    );
-    void update(AppPreferences Function(AppPreferences p) change) =>
-        provider.update(change(provider.prefs));
+    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
+    void update(AppPreferences Function(AppPreferences p) change) => provider.update(change(provider.prefs));
 
     final enabled = prefs.bluetoothLyrics != BluetoothLyricsMode.off;
     return SettingsSection(
@@ -97,16 +93,14 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
             title: l10n.settingsBluetoothLyricsTranslation,
             subtitle: l10n.settingsBluetoothLyricsTranslationSubtitle,
             value: prefs.bluetoothLyricsTranslation,
-            onChanged: (v) =>
-                update((p) => p.copyWith(bluetoothLyricsTranslation: v)),
+            onChanged: (v) => update((p) => p.copyWith(bluetoothLyricsTranslation: v)),
           ),
           if (!_permission)
             SettingsTile(
               title: l10n.settingsBluetoothPermission,
               subtitle: l10n.settingsBluetoothPermissionSubtitle,
               trailing: AppButton.text(
-                onPressed: () =>
-                    unawaited(controls.requestBluetoothPermission()),
+                onPressed: () => unawaited(controls.requestBluetoothPermission()),
                 child: Text(l10n.settingsBluetoothPermissionGrant),
               ),
             )
@@ -132,8 +126,7 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
                   title: l10n.settingsFlymeLyrics,
                   subtitle: l10n.settingsFlymeLyricsSubtitle,
                   value: prefs.flymeStatusBarLyrics,
-                  onChanged: (v) =>
-                      update((p) => p.copyWith(flymeStatusBarLyrics: v)),
+                  onChanged: (v) => update((p) => p.copyWith(flymeStatusBarLyrics: v)),
                 )
               : const SizedBox.shrink(),
         ),
@@ -149,28 +142,17 @@ class _DeviceList extends StatelessWidget {
   final List<String> manual;
   final void Function(String address, bool on) onToggle;
 
-  const _DeviceList({
-    required this.devices,
-    required this.mode,
-    required this.manual,
-    required this.onToggle,
-  });
+  const _DeviceList({required this.devices, required this.mode, required this.manual, required this.onToggle});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (devices.isEmpty) {
-      return SettingsTile(
-        title: l10n.settingsBluetoothDevices,
-        subtitle: l10n.settingsBluetoothDevicesEmpty,
-      );
+      return SettingsTile(title: l10n.settingsBluetoothDevices, subtitle: l10n.settingsBluetoothDevicesEmpty);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final device in devices)
-          _tile(context, device),
-      ],
+      children: [for (final device in devices) _tile(context, device)],
     );
   }
 
@@ -182,13 +164,8 @@ class _DeviceList extends StatelessWidget {
     if (automatic) {
       return SettingsTile(
         title: name,
-        subtitle: device.isCar
-            ? l10n.bluetoothDeviceCar
-            : l10n.bluetoothDeviceAll,
-        trailing: Icon(
-          Icons.check_circle_rounded,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+        subtitle: device.isCar ? l10n.bluetoothDeviceCar : l10n.bluetoothDeviceAll,
+        trailing: Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary),
       );
     }
     return SettingsSwitchTile(

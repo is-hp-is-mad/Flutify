@@ -234,11 +234,13 @@ class TrackOptionsSheet extends StatelessWidget {
                         leading: CoverImage(url: playlist.coverUrl, size: 48, borderRadius: BorderRadius.circular(6)),
                         title: Text(playlist.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         // 媒体库里的歌单可能还没拉曲目（tracks 为空），总数取 rootlist 给的 totalTracks
-                        subtitle: Text(l10n.songCount(
-                          playlist.totalTracks > playlist.tracks.length
-                              ? playlist.totalTracks
-                              : playlist.tracks.length,
-                        )),
+                        subtitle: Text(
+                          l10n.songCount(
+                            playlist.totalTracks > playlist.tracks.length
+                                ? playlist.totalTracks
+                                : playlist.tracks.length,
+                          ),
+                        ),
                         trailing: contains
                             ? Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary)
                             : null,
@@ -263,12 +265,7 @@ class TrackOptionsSheet extends StatelessWidget {
                           : const Padding(
                               padding: EdgeInsets.symmetric(vertical: 16),
                               child: Center(
-                                child: SizedBox.square(
-                                  dimension: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+                                child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                               ),
                             );
                     }
@@ -282,26 +279,13 @@ class TrackOptionsSheet extends StatelessWidget {
                               size: 48,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            title: Text(
-                              playlist.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            title: Text(playlist.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                             trailing: playlist.containsTrack
-                                ? Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Theme.of(ctx).colorScheme.primary,
-                                  )
+                                ? Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary)
                                 : null,
                             onTap: () {
                               Navigator.pop(ctx);
-                              TrackMenu.addToAccountPlaylist(
-                                hostContext,
-                                library,
-                                playlist,
-                                track,
-                              );
+                              TrackMenu.addToAccountPlaylist(hostContext, library, playlist, track);
                             },
                           ),
                       ],

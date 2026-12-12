@@ -14,12 +14,7 @@ class HomeTopGradient extends StatelessWidget {
   final double topOffset;
   final Color? background;
 
-  const HomeTopGradient({
-    super.key,
-    required this.tint,
-    this.topOffset = 0,
-    this.background,
-  });
+  const HomeTopGradient({super.key, required this.tint, this.topOffset = 0, this.background});
 
   @override
   Widget build(BuildContext context) {
@@ -27,18 +22,10 @@ class HomeTopGradient extends StatelessWidget {
     return ValueListenableBuilder<Color?>(
       valueListenable: tint,
       builder: (context, color, _) {
-        final top = (color ?? colorScheme.primary).withAlpha(
-          color == null ? 30 : 64,
-        );
+        final top = (color ?? colorScheme.primary).withAlpha(color == null ? 30 : 64);
         Color sample(double offset) {
-          final tint = Color.lerp(
-            top,
-            top.withAlpha(0),
-            (offset / extent).clamp(0, 1),
-          )!;
-          return background == null
-              ? tint
-              : Color.alphaBlend(tint, background!);
+          final tint = Color.lerp(top, top.withAlpha(0), (offset / extent).clamp(0, 1))!;
+          return background == null ? tint : Color.alphaBlend(tint, background!);
         }
 
         return IgnorePointer(
@@ -50,10 +37,7 @@ class HomeTopGradient extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    sample(topOffset),
-                    sample(topOffset + constraints.maxHeight),
-                  ],
+                  colors: [sample(topOffset), sample(topOffset + constraints.maxHeight)],
                 ),
               ),
             ),

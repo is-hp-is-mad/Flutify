@@ -28,43 +28,30 @@ class GatewayHttpClient implements HttpClient {
   }
 
   @override
-  Future<HttpClientRequest> open(
-    String method,
-    String host,
-    int port,
-    String path,
-  ) => openUrl(
-    method,
-    Uri(scheme: 'http', host: host, port: port).resolve(path),
-  );
+  Future<HttpClientRequest> open(String method, String host, int port, String path) =>
+      openUrl(method, Uri(scheme: 'http', host: host, port: port).resolve(path));
   @override
-  Future<HttpClientRequest> get(String host, int port, String path) =>
-      open('GET', host, port, path);
+  Future<HttpClientRequest> get(String host, int port, String path) => open('GET', host, port, path);
   @override
   Future<HttpClientRequest> getUrl(Uri url) => openUrl('GET', url);
   @override
-  Future<HttpClientRequest> post(String host, int port, String path) =>
-      open('POST', host, port, path);
+  Future<HttpClientRequest> post(String host, int port, String path) => open('POST', host, port, path);
   @override
   Future<HttpClientRequest> postUrl(Uri url) => openUrl('POST', url);
   @override
-  Future<HttpClientRequest> put(String host, int port, String path) =>
-      open('PUT', host, port, path);
+  Future<HttpClientRequest> put(String host, int port, String path) => open('PUT', host, port, path);
   @override
   Future<HttpClientRequest> putUrl(Uri url) => openUrl('PUT', url);
   @override
-  Future<HttpClientRequest> delete(String host, int port, String path) =>
-      open('DELETE', host, port, path);
+  Future<HttpClientRequest> delete(String host, int port, String path) => open('DELETE', host, port, path);
   @override
   Future<HttpClientRequest> deleteUrl(Uri url) => openUrl('DELETE', url);
   @override
-  Future<HttpClientRequest> patch(String host, int port, String path) =>
-      open('PATCH', host, port, path);
+  Future<HttpClientRequest> patch(String host, int port, String path) => open('PATCH', host, port, path);
   @override
   Future<HttpClientRequest> patchUrl(Uri url) => openUrl('PATCH', url);
   @override
-  Future<HttpClientRequest> head(String host, int port, String path) =>
-      open('HEAD', host, port, path);
+  Future<HttpClientRequest> head(String host, int port, String path) => open('HEAD', host, port, path);
   @override
   Future<HttpClientRequest> headUrl(Uri url) => openUrl('HEAD', url);
   @override
@@ -88,35 +75,22 @@ class GatewayHttpClient implements HttpClient {
   @override
   set userAgent(String? value) => _inner.userAgent = value;
   @override
-  set authenticate(Future<bool> Function(Uri, String, String?)? f) =>
-      _inner.authenticate = f;
+  set authenticate(Future<bool> Function(Uri, String, String?)? f) => _inner.authenticate = f;
   @override
-  void addCredentials(
-    Uri url,
-    String realm,
-    HttpClientCredentials credentials,
-  ) => _inner.addCredentials(_gateway().route(url), realm, credentials);
+  void addCredentials(Uri url, String realm, HttpClientCredentials credentials) =>
+      _inner.addCredentials(_gateway().route(url), realm, credentials);
   @override
-  set connectionFactory(
-    Future<ConnectionTask<Socket>> Function(Uri, String?, int?)? f,
-  ) => _inner.connectionFactory = f;
+  set connectionFactory(Future<ConnectionTask<Socket>> Function(Uri, String?, int?)? f) => _inner.connectionFactory = f;
   @override
   set findProxy(String Function(Uri)? f) => _inner.findProxy = f;
   @override
-  set authenticateProxy(
-    Future<bool> Function(String, int, String, String?)? f,
-  ) => _inner.authenticateProxy = f;
+  set authenticateProxy(Future<bool> Function(String, int, String, String?)? f) => _inner.authenticateProxy = f;
   @override
-  void addProxyCredentials(
-    String host,
-    int port,
-    String realm,
-    HttpClientCredentials credentials,
-  ) => _inner.addProxyCredentials(host, port, realm, credentials);
+  void addProxyCredentials(String host, int port, String realm, HttpClientCredentials credentials) =>
+      _inner.addProxyCredentials(host, port, realm, credentials);
   @override
-  set badCertificateCallback(
-    bool Function(X509Certificate, String, int)? callback,
-  ) => _inner.badCertificateCallback = callback;
+  set badCertificateCallback(bool Function(X509Certificate, String, int)? callback) =>
+      _inner.badCertificateCallback = callback;
   @override
   set keyLog(Function(String)? callback) => _inner.keyLog = callback;
   @override
@@ -140,9 +114,7 @@ class _GatewayRequest implements HttpClientRequest {
   Future<HttpClientResponse> _finish() async {
     final response = await _inner.done;
     final location = response.headers.value(HttpHeaders.locationHeader);
-    final redirectMethod = method == 'POST' && response.statusCode == 303
-        ? 'GET'
-        : method;
+    final redirectMethod = method == 'POST' && response.statusCode == 303 ? 'GET' : method;
     if (!followRedirects ||
         !response.isRedirect ||
         location == null ||
@@ -150,12 +122,10 @@ class _GatewayRequest implements HttpClientRequest {
       return response;
     await response.drain<void>();
     if (_aborted) throw const HttpException('Request aborted');
-    if (maxRedirects <= 0)
-      throw RedirectException('Redirect limit exceeded', const []);
+    if (maxRedirects <= 0) throw RedirectException('Redirect limit exceeded', const []);
     final target = uri.resolve(location);
     // Never downgrade a redirected HTTPS request, including signed media URLs.
-    if (uri.scheme == 'https' && target.scheme != 'https')
-      throw const HttpException('Insecure redirect');
+    if (uri.scheme == 'https' && target.scheme != 'https') throw const HttpException('Insecure redirect');
     final next = await _client.openUrl(redirectMethod, target);
     _redirectRequest = next;
     if (_aborted) {
@@ -166,21 +136,8 @@ class _GatewayRequest implements HttpClientRequest {
     final sameOrigin = uri.origin == target.origin;
     headers.forEach((name, values) {
       final key = name.toLowerCase();
-      if (const {
-        'host',
-        'x-proxy-user',
-        'x-proxy-pass',
-        'content-length',
-        'transfer-encoding',
-      }.contains(key))
-        return;
-      if (!sameOrigin &&
-          const {
-            'authorization',
-            'cookie',
-            'www-authenticate',
-            'proxy-authorization',
-          }.contains(key))
+      if (const {'host', 'x-proxy-user', 'x-proxy-pass', 'content-length', 'transfer-encoding'}.contains(key)) return;
+      if (!sameOrigin && const {'authorization', 'cookie', 'www-authenticate', 'proxy-authorization'}.contains(key))
         return;
       next.headers.set(name, values);
     });
@@ -230,8 +187,7 @@ class _GatewayRequest implements HttpClientRequest {
   @override
   void add(List<int> data) => _inner.add(data);
   @override
-  void addError(Object error, [StackTrace? stackTrace]) =>
-      _inner.addError(error, stackTrace);
+  void addError(Object error, [StackTrace? stackTrace]) => _inner.addError(error, stackTrace);
   @override
   Future<void> addStream(Stream<List<int>> stream) => _inner.addStream(stream);
   @override
@@ -239,8 +195,7 @@ class _GatewayRequest implements HttpClientRequest {
   @override
   void write(Object? object) => _inner.write(object);
   @override
-  void writeAll(Iterable objects, [String separator = '']) =>
-      _inner.writeAll(objects, separator);
+  void writeAll(Iterable objects, [String separator = '']) => _inner.writeAll(objects, separator);
   @override
   void writeCharCode(int charCode) => _inner.writeCharCode(charCode);
   @override

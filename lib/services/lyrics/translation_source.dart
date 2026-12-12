@@ -24,10 +24,7 @@ class PronunciationSourceLookup {
 abstract interface class TranslationSource {
   LyricsProvider get provider;
   LyricsDiskCache? get cache;
-  Future<TranslationSourceLookup> find(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  );
+  Future<TranslationSourceLookup> find(LyricsQuery query, List<LyricLine> originals);
   Future<void> forget(LyricsQuery query);
 }
 
@@ -36,14 +33,8 @@ abstract interface class PronunciationSource {
   LyricsProvider get provider;
 
   /// 仅从刚命中的会话缓存里对齐发音，绝不发起额外网络请求。
-  List<String>? cachedPronunciation(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  );
+  List<String>? cachedPronunciation(LyricsQuery query, List<LyricLine> originals);
 
   /// 主动查询并对齐行级发音（复用来回本地缓存）。
-  Future<PronunciationSourceLookup> findPronunciation(
-    LyricsQuery query,
-    List<LyricLine> originals,
-  );
+  Future<PronunciationSourceLookup> findPronunciation(LyricsQuery query, List<LyricLine> originals);
 }

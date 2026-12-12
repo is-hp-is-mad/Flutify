@@ -34,8 +34,7 @@ class PlayerDestinationsSheet extends StatefulWidget {
   }
 
   @override
-  State<PlayerDestinationsSheet> createState() =>
-      _PlayerDestinationsSheetState();
+  State<PlayerDestinationsSheet> createState() => _PlayerDestinationsSheetState();
 }
 
 class _PlayerDestinationsSheetState extends State<PlayerDestinationsSheet> {
@@ -60,10 +59,7 @@ class _PlayerDestinationsSheetState extends State<PlayerDestinationsSheet> {
     }
   }
 
-  Future<SpotifyArtist> _resolveArtist(
-    SpotifyApiService api,
-    SpotifyArtist original,
-  ) async {
+  Future<SpotifyArtist> _resolveArtist(SpotifyApiService api, SpotifyArtist original) async {
     try {
       final full = await api.getArtist(original.id);
       return full.id == original.id ? full : original;
@@ -104,15 +100,9 @@ class _PlayerDestinationsSheetState extends State<PlayerDestinationsSheet> {
               title: Text(l10n.trackGoToAlbum),
               subtitle: album == null || album.name.isEmpty
                   ? null
-                  : Text(
-                      album.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  : Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               enabled: canOpenAlbum,
-              onTap: canOpenAlbum
-                  ? () => _navigate(() => AppRoutes.openAlbum(context, album))
-                  : null,
+              onTap: canOpenAlbum ? () => _navigate(() => AppRoutes.openAlbum(context, album)) : null,
             ),
             if (_artists.isEmpty)
               _artistTile(context, null)
@@ -122,8 +112,7 @@ class _PlayerDestinationsSheetState extends State<PlayerDestinationsSheet> {
                   key: ValueKey(artist.id),
                   future: _artistDetails[artist.id],
                   initialData: artist,
-                  builder: (context, snapshot) =>
-                      _artistTile(context, snapshot.data ?? artist),
+                  builder: (context, snapshot) => _artistTile(context, snapshot.data ?? artist),
                 ),
           ],
         ),
@@ -132,19 +121,12 @@ class _PlayerDestinationsSheetState extends State<PlayerDestinationsSheet> {
   }
 
   Widget _artistTile(BuildContext context, SpotifyArtist? artist) => ListTile(
-    leading: CoverImage(
-      url: artist?.avatarUrl ?? '',
-      size: 48,
-      circular: true,
-      placeholderIcon: Icons.person_rounded,
-    ),
+    leading: CoverImage(url: artist?.avatarUrl ?? '', size: 48, circular: true, placeholderIcon: Icons.person_rounded),
     title: Text(context.l10n.trackGoToArtist(1)),
     subtitle: artist == null || artist.name.isEmpty
         ? null
         : Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
     enabled: artist != null,
-    onTap: artist == null
-        ? null
-        : () => _navigate(() => AppRoutes.openArtist(context, artist)),
+    onTap: artist == null ? null : () => _navigate(() => AppRoutes.openArtist(context, artist)),
   );
 }

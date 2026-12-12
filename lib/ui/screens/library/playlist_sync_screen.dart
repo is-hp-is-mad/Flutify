@@ -21,10 +21,10 @@ enum _SyncState { pending, running, done, failed }
 class PlaylistSyncScreen extends StatefulWidget {
   const PlaylistSyncScreen({super.key});
 
-  static Future<void> open(BuildContext context) =>
-      Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute(builder: (_) => const PlaylistSyncScreen()),
-      );
+  static Future<void> open(BuildContext context) => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<void>(MaterialPageRoute(builder: (_) => const PlaylistSyncScreen()));
 
   @override
   State<PlaylistSyncScreen> createState() => _PlaylistSyncScreenState();
@@ -32,8 +32,7 @@ class PlaylistSyncScreen extends StatefulWidget {
 
 class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
   /// 打开页面时的待同步列表（同步过程中 provider 的列表会变，这里固定住）。
-  late final List<SpotifyPlaylist> _items =
-      List.of(context.read<LibraryProvider>().unsyncedPlaylists);
+  late final List<SpotifyPlaylist> _items = List.of(context.read<LibraryProvider>().unsyncedPlaylists);
   late final Set<String> _selected = {for (final p in _items) p.id};
   final Map<String, _SyncState> _states = {};
   final Map<String, String> _errors = {};
@@ -74,9 +73,7 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
     final done = _count(_SyncState.done);
     final failed = _count(_SyncState.failed);
     final finished = !_running && (done + failed) > 0;
-    final pendingSelected = _items
-        .where((p) => _selected.contains(p.id) && _states[p.id] != _SyncState.done)
-        .length;
+    final pendingSelected = _items.where((p) => _selected.contains(p.id) && _states[p.id] != _SyncState.done).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -100,12 +97,8 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Text(
-                failed == 0
-                    ? l10n.playlistSyncDone(done)
-                    : l10n.playlistSyncPartial(done, failed),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: failed == 0 ? colors.primary : colors.error,
-                ),
+                failed == 0 ? l10n.playlistSyncDone(done) : l10n.playlistSyncPartial(done, failed),
+                style: theme.textTheme.titleSmall?.copyWith(color: failed == 0 ? colors.primary : colors.error),
               ),
             ),
           Expanded(
@@ -125,19 +118,14 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      _running
-                          ? l10n.playlistSyncRunning
-                          : l10n.playlistSyncSelected(pendingSelected),
+                      _running ? l10n.playlistSyncRunning : l10n.playlistSyncSelected(pendingSelected),
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
                   if (_running)
                     const SizedBox(width: 24, height: 24, child: FlutifyLoadingIndicator())
                   else if (finished && pendingSelected == 0)
-                    AppButton.filled(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(l10n.commonDone),
-                    )
+                    AppButton.filled(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.commonDone))
                   else
                     AppButton.filled(
                       onPressed: pendingSelected == 0 ? null : _start,
@@ -173,8 +161,8 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
       onTap: locked
           ? null
           : () => setState(() {
-                if (!_selected.remove(p.id)) _selected.add(p.id);
-              }),
+              if (!_selected.remove(p.id)) _selected.add(p.id);
+            }),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
@@ -184,12 +172,12 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
               onChanged: locked
                   ? null
                   : (v) => setState(() {
-                        if (v == true) {
-                          _selected.add(p.id);
-                        } else {
-                          _selected.remove(p.id);
-                        }
-                      }),
+                      if (v == true) {
+                        _selected.add(p.id);
+                      } else {
+                        _selected.remove(p.id);
+                      }
+                    }),
             ),
             const SizedBox(width: 4),
             CoverImage(

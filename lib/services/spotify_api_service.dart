@@ -44,18 +44,13 @@ class SpotifyDataException implements Exception {
   const SpotifyDataException(this.message, [this.statusCode]);
 
   /// 没有找到对应的内容（本地构造，不来自 Spotify 响应）；调用方用 `identical` 判断，不要比较文案。
-  static const SpotifyDataException notFound = SpotifyDataException(
-    '没有找到对应的内容',
-  );
+  static const SpotifyDataException notFound = SpotifyDataException('没有找到对应的内容');
 
   /// 需要先登录。
-  static const SpotifyDataException notSignedIn = SpotifyDataException(
-    '请先登录 Spotify 账号',
-  );
+  static const SpotifyDataException notSignedIn = SpotifyDataException('请先登录 Spotify 账号');
 
   @override
-  String toString() =>
-      statusCode == null ? message : '$message（HTTP $statusCode）';
+  String toString() => statusCode == null ? message : '$message（HTTP $statusCode）';
 }
 
 /// 数据层：只访问真实的 Spotify 接口，没有任何示例 / 离线兜底。
@@ -104,10 +99,7 @@ class SpotifyApiService {
   late final LyricsService lyrics = LyricsService(_client, headers: _headers);
 
   /// 播客节目页数据（open.spotify.com 的服务端渲染状态，无需鉴权、不限流）。
-  late final PodcastService _podcast = PodcastService(
-    _client,
-    !_hasCustomClient,
-  );
+  late final PodcastService _podcast = PodcastService(_client, !_hasCustomClient);
 
   /// Spotify Connect 遥控服务（dealer 长连接 + connect-state）；懒创建，调用 `start()` 才会联网。
   /// 只有桌面版会话可用，见 [supportsConnect]。
@@ -138,11 +130,8 @@ class SpotifyApiService {
   );
 
   /// [watchFeedDecoder] 只供测试注入（单测不加载 Rust 核心）。
-  SpotifyApiService(
-    this._storage, [
-    http.Client? client,
-    WatchFeedDecoder? watchFeedDecoder,
-  ]) : _watchFeedDecoder = watchFeedDecoder,
+  SpotifyApiService(this._storage, [http.Client? client, WatchFeedDecoder? watchFeedDecoder])
+    : _watchFeedDecoder = watchFeedDecoder,
       _hasCustomClient = client != null,
       _client = SessionHttpClient(_storage, client ?? http.Client());
 
@@ -178,9 +167,7 @@ class SpotifyApiService {
     };
   }
 
-  String get _baseUrl => _storage.apiBaseUrl.trim().isEmpty
-      ? SpotifyEndpoints.defaultWebApiBase
-      : _storage.apiBaseUrl;
+  String get _baseUrl => _storage.apiBaseUrl.trim().isEmpty ? SpotifyEndpoints.defaultWebApiBase : _storage.apiBaseUrl;
 
   /// 是否已有可用的 access_token（登录或手动填写）。
   bool get isConfigured => _storage.accessToken.isNotEmpty;
@@ -189,18 +176,13 @@ class SpotifyApiService {
   Future<Map<String, dynamic>> _getJson(String path) async {
     final http.Response res;
     try {
-      res = await _client.get(
-        Uri.parse('$_baseUrl$path'),
-        headers: await _headers(),
-      );
+      res = await _client.get(Uri.parse('$_baseUrl$path'), headers: await _headers());
     } catch (e) {
       throw SpotifyDataException('网络请求失败，请检查网络：$e');
     }
-    if (res.statusCode != 200)
-      throw SpotifyDataException('请求失败', res.statusCode);
+    if (res.statusCode != 200) throw SpotifyDataException('请求失败', res.statusCode);
     final json = jsonDecode(utf8.decode(res.bodyBytes));
-    if (json is! Map<String, dynamic>)
-      throw const SpotifyDataException('服务端返回了无法识别的数据');
+    if (json is! Map<String, dynamic>) throw const SpotifyDataException('服务端返回了无法识别的数据');
     return json;
   }
 
@@ -229,10 +211,7 @@ class SpotifyApiService {
     } on SpotifyDataException catch (e) {
       throw SpotifyDataException('内容加载失败，请稍后重试', e.statusCode);
     } on PathfinderException catch (e) {
-      throw SpotifyDataException(
-        e.hashStale ? e.message : '内容加载失败，请稍后重试',
-        e.statusCode,
-      );
+      throw SpotifyDataException(e.hashStale ? e.message : '内容加载失败，请稍后重试', e.statusCode);
     } on FormatException {
       throw const SpotifyDataException('服务器分页数据异常，请重试');
     } catch (_) {
@@ -265,15 +244,11 @@ class SpotifyApiService {
       throw const FormatException('Invalid catalog pagination');
     }
     // Only read the next offset; never fetch a response-provided URL.
-    final nextOffset = next is String
-        ? int.tryParse(Uri.tryParse(next)?.queryParameters['offset'] ?? '')
-        : null;
+    final nextOffset = next is String ? int.tryParse(Uri.tryParse(next)?.queryParameters['offset'] ?? '') : null;
     final page = CatalogPage<T>.fromSlice(
       items: rawItems
           .whereType<Map<String, dynamic>>()
-          .where(
-            (item) => item['id'] is String && (item['id'] as String).isNotEmpty,
-          )
+          .where((item) => item['id'] is String && (item['id'] as String).isNotEmpty)
           .map(parse)
           .toList(),
       offset: offset,
@@ -283,9 +258,7 @@ class SpotifyApiService {
       nextOffset: nextOffset,
       hasNextPage: value.containsKey('next') ? next != null : null,
     );
-    return maxOffset != null &&
-            page.nextOffset != null &&
-            page.nextOffset! > maxOffset
+    return maxOffset != null && page.nextOffset != null && page.nextOffset! > maxOffset
         ? CatalogPage(items: page.items, offset: page.offset, total: page.total)
         : page;
   }
@@ -300,12 +273,8 @@ class SpotifyApiService {
       // 昵称头像已在登录时由内部资料接口获取
       return SpotifyUser(
         id: auth.username,
-        displayName: auth.displayName.isEmpty
-            ? 'Spotify User'
-            : auth.displayName,
-        images: auth.avatarUrl.isEmpty
-            ? const []
-            : [SpotifyImage(url: auth.avatarUrl)],
+        displayName: auth.displayName.isEmpty ? 'Spotify User' : auth.displayName,
+        images: auth.avatarUrl.isEmpty ? const [] : [SpotifyImage(url: auth.avatarUrl)],
       );
     }
     return SpotifyUser.fromJson(await _getJson(SpotifyEndpoints.me));
@@ -322,15 +291,10 @@ class SpotifyApiService {
     if (!isConfigured) return HomeFeed.empty;
     if (_useDesktop) return _desktopLoad(() => _desktop.home(facet: facet));
 
-    final data = await _getJson(
-      '${SpotifyEndpoints.featuredPlaylists}?limit=20',
-    );
+    final data = await _getJson('${SpotifyEndpoints.featuredPlaylists}?limit=20');
     final items = (data['playlists'] as Map<String, dynamic>?)?['items'];
     final playlists = items is List
-        ? items
-              .whereType<Map<String, dynamic>>()
-              .map(SpotifyPlaylist.fromJson)
-              .toList()
+        ? items.whereType<Map<String, dynamic>>().map(SpotifyPlaylist.fromJson).toList()
         : const [];
     if (playlists.isEmpty) return HomeFeed.empty;
     return HomeFeed(
@@ -358,13 +322,9 @@ class SpotifyApiService {
   /// 「显示全部」：某个分区的更多条目。找不到该分区（主页已刷新换了一批）时抛 [SpotifyDataException]。
   Future<HomeSection> getHomeSection(String uri, {String facet = ''}) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
-      return _desktopLoad(() => _desktop.homeSection(uri, facet: facet));
+    if (_useDesktop) return _desktopLoad(() => _desktop.homeSection(uri, facet: facet));
     final home = await getHome();
-    return home.sections.firstWhere(
-      (s) => s.uri == uri,
-      orElse: () => throw SpotifyDataException.notFound,
-    );
+    return home.sections.firstWhere((s) => s.uri == uri, orElse: () => throw SpotifyDataException.notFound);
   }
 
   Future<List<SpotifyCategory>> getCategories() async {
@@ -373,12 +333,7 @@ class SpotifyApiService {
 
     final data = await _getJson('${SpotifyEndpoints.categories}?limit=20');
     final items = (data['categories'] as Map<String, dynamic>?)?['items'];
-    return items is List
-        ? items
-              .whereType<Map<String, dynamic>>()
-              .map(SpotifyCategory.fromJson)
-              .toList()
-        : const [];
+    return items is List ? items.whereType<Map<String, dynamic>>().map(SpotifyCategory.fromJson).toList() : const [];
   }
 
   /// 分类页：分区与分区条目。
@@ -390,16 +345,10 @@ class SpotifyApiService {
     if (_useDesktop) return _desktopLoad(() => _desktop.browsePage(idOrUri));
 
     final id = idOrUri.split(':').last;
-    final data = await _getJson(
-      SpotifyEndpoints.categoryPlaylists.replaceAll('{category_id}', id) +
-          '?limit=20',
-    );
+    final data = await _getJson(SpotifyEndpoints.categoryPlaylists.replaceAll('{category_id}', id) + '?limit=20');
     final items = (data['playlists'] as Map<String, dynamic>?)?['items'];
     final playlists = items is List
-        ? items
-              .whereType<Map<String, dynamic>>()
-              .map(SpotifyPlaylist.fromJson)
-              .toList()
+        ? items.whereType<Map<String, dynamic>>().map(SpotifyPlaylist.fromJson).toList()
         : const <SpotifyPlaylist>[];
     if (playlists.isEmpty) return const [];
     return [
@@ -458,15 +407,13 @@ class SpotifyApiService {
 
   Future<SpotifyAlbum> getAlbum(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
-      return _desktopLoad(() async => (await _desktop.albumPage(id))?.album);
+    if (_useDesktop) return _desktopLoad(() async => (await _desktop.albumPage(id))?.album);
     return SpotifyAlbum.fromJson(await _getJson('/albums/$id'));
   }
 
   Future<SpotifyArtist> getArtist(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
-      return _desktopLoad(() async => (await _desktop.artistPage(id))?.artist);
+    if (_useDesktop) return _desktopLoad(() async => (await _desktop.artistPage(id))?.artist);
     return SpotifyArtist.fromJson(await _getJson('/artists/$id'));
   }
 
@@ -486,15 +433,11 @@ class SpotifyApiService {
   Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async {
     if (!isConfigured) return const [];
     try {
-      if (_useDesktop)
-        return (await _desktop.albumPage(album.id))?.tracks ?? const [];
+      if (_useDesktop) return (await _desktop.albumPage(album.id))?.tracks ?? const [];
       final data = await _getJson('/albums/${album.id}/tracks?limit=50');
       final items = data['items'];
       return items is List
-          ? items
-                .whereType<Map<String, dynamic>>()
-                .map((t) => SpotifyTrack.fromJson(t).copyWith(album: album))
-                .toList()
+          ? items.whereType<Map<String, dynamic>>().map((t) => SpotifyTrack.fromJson(t).copyWith(album: album)).toList()
           : const [];
     } catch (_) {
       return const [];
@@ -503,20 +446,14 @@ class SpotifyApiService {
 
   /// One album-track page, including tracks beyond the legacy 50-track preview.
   /// Album metadata is restored because the Web API returns simplified tracks.
-  Future<CatalogPage<SpotifyTrack>> getAlbumTracksPage(
-    SpotifyAlbum album, {
-    int offset = 0,
-    int limit = 50,
-  }) {
+  Future<CatalogPage<SpotifyTrack>> getAlbumTracksPage(SpotifyAlbum album, {int offset = 0, int limit = 50}) {
     _validateCatalogPage(offset, limit);
     return _catalogLoad(() async {
       if (_useDesktop) {
         return _desktop.albumTracksPage(album.id, offset: offset, limit: limit);
       }
       return _webCatalogPage(
-        await _getJson(
-          '/albums/${Uri.encodeComponent(album.id)}/tracks?offset=$offset&limit=$limit',
-        ),
+        await _getJson('/albums/${Uri.encodeComponent(album.id)}/tracks?offset=$offset&limit=$limit'),
         (json) => SpotifyTrack.fromJson(json).copyWith(album: album),
         offset: offset,
         limit: limit,
@@ -528,16 +465,10 @@ class SpotifyApiService {
   Future<List<SpotifyTrack>> getArtistTopTracks(String id) async {
     if (!isConfigured) return const [];
     try {
-      if (_useDesktop)
-        return (await _desktop.artistPage(id))?.topTracks ?? const [];
+      if (_useDesktop) return (await _desktop.artistPage(id))?.topTracks ?? const [];
       final data = await _getJson('/artists/$id/top-tracks?market=from_token');
       final items = data['tracks'];
-      return items is List
-          ? items
-                .whereType<Map<String, dynamic>>()
-                .map(SpotifyTrack.fromJson)
-                .toList()
-          : const [];
+      return items is List ? items.whereType<Map<String, dynamic>>().map(SpotifyTrack.fromJson).toList() : const [];
     } catch (_) {
       return const [];
     }
@@ -560,9 +491,7 @@ class SpotifyApiService {
   /// 以艺人为种子的「艺人电台」歌单（只含 id 与占位名称）。该艺人没有电台时抛 [SpotifyDataException]。
   Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async {
     if (!isConfigured || !_useDesktop) throw SpotifyDataException.notSignedIn;
-    final id = await _desktopLoad(
-      () => _desktop.artistRadioPlaylistId(artist.id),
-    );
+    final id = await _desktopLoad(() => _desktop.artistRadioPlaylistId(artist.id));
     return SpotifyPlaylist(id: id, name: artist.name);
   }
 
@@ -614,8 +543,7 @@ class SpotifyApiService {
     final id = parts.last;
     try {
       return switch (kind) {
-        'playlist' when _useDesktop =>
-          (await _desktop.playlistSummary(id))?.name ?? '',
+        'playlist' when _useDesktop => (await _desktop.playlistSummary(id))?.name ?? '',
         'playlist' => (await getPlaylist(id)).name,
         'album' => (await getAlbum(id)).name,
         'artist' => (await getArtist(id)).name,
@@ -639,11 +567,7 @@ class SpotifyApiService {
 
   /// Full available discography is exposed incrementally, never as an eagerly
   /// fetched list. The Web API also includes compilations and appearances.
-  Future<CatalogPage<SpotifyAlbum>> getArtistAlbumsPage(
-    String id, {
-    int offset = 0,
-    int limit = 20,
-  }) {
+  Future<CatalogPage<SpotifyAlbum>> getArtistAlbumsPage(String id, {int offset = 0, int limit = 20}) {
     _validateCatalogPage(offset, limit);
     return _catalogLoad(() async {
       if (_useDesktop) {
@@ -666,11 +590,7 @@ class SpotifyApiService {
   /// One bounded slice of artist-credited songs from the available discography.
   /// A call visits at most one album-track page and, if needed, one release page.
   /// Popular tracks remain a separate preview; this is not a popularity ranking.
-  Future<ArtistTracksPage> getArtistTracksPage(
-    String artistId, {
-    ArtistTracksCursor? cursor,
-    int limit = 50,
-  }) async {
+  Future<ArtistTracksPage> getArtistTracksPage(String artistId, {ArtistTracksCursor? cursor, int limit = 50}) async {
     _validateCatalogPage(cursor?.trackOffset ?? 0, limit);
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
     if (cursor != null && cursor.artistId != artistId) {
@@ -680,11 +600,7 @@ class SpotifyApiService {
     var albumOffset = cursor == null ? 0 : cursor.nextAlbumOffset;
     var trackOffset = cursor?.trackOffset ?? 0;
     if (albums.isEmpty && albumOffset != null) {
-      final releases = await getArtistAlbumsPage(
-        artistId,
-        offset: albumOffset,
-        limit: 10,
-      );
+      final releases = await getArtistAlbumsPage(artistId, offset: albumOffset, limit: 10);
       albums.addAll(releases.items);
       albumOffset = releases.nextOffset;
       trackOffset = 0;
@@ -703,22 +619,13 @@ class SpotifyApiService {
       return ArtistTracksPage(items: const [], nextCursor: continuation());
     }
     final album = albums.first;
-    final tracks = await getAlbumTracksPage(
-      album,
-      offset: trackOffset,
-      limit: limit,
-    );
+    final tracks = await getAlbumTracksPage(album, offset: trackOffset, limit: limit);
     // Compilations may include unrelated artists. Missing per-track credits are
     // retained for own releases rather than silently losing unavailable metadata.
     final ownRelease =
-        album.albumType.toLowerCase() != 'compilation' &&
-        album.artists.any((artist) => artist.id == artistId);
+        album.albumType.toLowerCase() != 'compilation' && album.artists.any((artist) => artist.id == artistId);
     final items = tracks.items
-        .where(
-          (track) =>
-              (track.artists.isEmpty && ownRelease) ||
-              track.artists.any((artist) => artist.id == artistId),
-        )
+        .where((track) => (track.artists.isEmpty && ownRelease) || track.artists.any((artist) => artist.id == artistId))
         .toList();
     if (tracks.hasMore) {
       trackOffset = tracks.nextOffset!;
@@ -726,10 +633,7 @@ class SpotifyApiService {
       albums.removeAt(0);
       trackOffset = 0;
     }
-    return ArtistTracksPage(
-      items: List.unmodifiable(items),
-      nextCursor: continuation(),
-    );
+    return ArtistTracksPage(items: List.unmodifiable(items), nextCursor: continuation());
   }
 
   // ---------------------------------------------------------------------------
@@ -740,8 +644,7 @@ class SpotifyApiService {
   Future<PodcastShow> getPodcastShow(String id) => _podcast.fetchShow(id);
 
   /// 单集详情（含所属节目 URI）；用于只带单集 URI 的入口（最近播放等）。
-  Future<PodcastEpisode> getPodcastEpisode(String id) =>
-      _podcast.fetchEpisode(id);
+  Future<PodcastEpisode> getPodcastEpisode(String id) => _podcast.fetchEpisode(id);
 
   // ---------------------------------------------------------------------------
   // 搜索
@@ -756,22 +659,13 @@ class SpotifyApiService {
     if (clean.isEmpty || !isConfigured) return empty;
 
     final page = await searchPage(clean, limit: 10);
-    return {
-      'tracks': page.tracks.items,
-      'artists': page.artists.items,
-      'playlists': page.playlists.items,
-    };
+    return {'tracks': page.tracks.items, 'artists': page.artists.items, 'playlists': page.playlists.items};
   }
 
   /// Search one offset for all sections, or one section's own continuation.
   /// [type] is null/'all', 'tracks', 'artists' or 'playlists'. Each section owns
   /// its raw next offset so filtered and duplicate items cannot skip results.
-  Future<SearchPage> searchPage(
-    String query, {
-    int offset = 0,
-    int limit = 20,
-    String? type,
-  }) async {
+  Future<SearchPage> searchPage(String query, {int offset = 0, int limit = 20, String? type}) async {
     _validateCatalogPage(offset, limit);
     if (!const [null, 'all', 'tracks', 'artists', 'playlists'].contains(type)) {
       throw ArgumentError.value(type, 'type', 'Unsupported search section');
@@ -779,11 +673,7 @@ class SpotifyApiService {
     final clean = query.trim();
     if (clean.isEmpty) return const SearchPage();
     if (!_useDesktop && offset > 1000) {
-      throw ArgumentError.value(
-        offset,
-        'offset',
-        'Web search supports offsets up to 1000',
-      );
+      throw ArgumentError.value(offset, 'offset', 'Web search supports offsets up to 1000');
     }
     return _catalogLoad(() async {
       final link = offset == 0 ? SpotifyLink.parse(clean) : null;
@@ -805,25 +695,16 @@ class SpotifyApiService {
         '/search?q=${Uri.encodeComponent(clean)}&type=$apiType&offset=$offset&limit=$webLimit',
       );
       final allTypes = type == null || type == 'all';
-      if (allTypes &&
-          !const ['tracks', 'artists', 'playlists'].any(data.containsKey)) {
+      if (allTypes && !const ['tracks', 'artists', 'playlists'].any(data.containsKey)) {
         throw const FormatException('Missing search results');
       }
-      CatalogPage<T> section<T>(
-        String key,
-        T Function(Map<String, dynamic>) parse,
-      ) {
+      CatalogPage<T> section<T>(String key, T Function(Map<String, dynamic>) parse) {
         if ((!allTypes && type != key) || (allTypes && !data.containsKey(key))) {
           return CatalogPage<T>(items: const [], offset: offset);
         }
-        return _webCatalogPage(
-          data[key],
-          parse,
-          offset: offset,
-          limit: webLimit,
-          maxOffset: 1000,
-        );
+        return _webCatalogPage(data[key], parse, offset: offset, limit: webLimit, maxOffset: 1000);
       }
+
       return SearchPage(
         tracks: section('tracks', SpotifyTrack.fromJson),
         artists: section('artists', SpotifyArtist.fromJson),
@@ -832,41 +713,26 @@ class SpotifyApiService {
     });
   }
 
-  Future<SearchPage> _resolveSpotifyLinkPage(
-    SpotifyLink link, {
-    String? type,
-  }) async {
+  Future<SearchPage> _resolveSpotifyLinkPage(SpotifyLink link, {String? type}) async {
     final allTypes = type == null || type == 'all';
     switch (link.kind) {
       case ShareKind.track:
         if (!allTypes && type != 'tracks') return const SearchPage();
         final track = await getTrack(link.id);
-        return SearchPage(
-          tracks: CatalogPage(items: [track], offset: 0, total: 1),
-        );
+        return SearchPage(tracks: CatalogPage(items: [track], offset: 0, total: 1));
       case ShareKind.artist:
-        final artist = (allTypes || type == 'artists')
-            ? await getArtist(link.id)
-            : null;
-        final topTracks = (allTypes || type == 'tracks')
-            ? await getArtistTopTracks(link.id)
-            : const <SpotifyTrack>[];
+        final artist = (allTypes || type == 'artists') ? await getArtist(link.id) : null;
+        final topTracks = (allTypes || type == 'tracks') ? await getArtistTopTracks(link.id) : const <SpotifyTrack>[];
         return SearchPage(
           artists: artist == null
               ? const CatalogPage(items: [], offset: 0)
               : CatalogPage(items: [artist], offset: 0, total: 1),
-          tracks: CatalogPage(
-            items: topTracks,
-            offset: 0,
-            total: topTracks.length,
-          ),
+          tracks: CatalogPage(items: topTracks, offset: 0, total: topTracks.length),
         );
       case ShareKind.playlist:
         if (!allTypes && type != 'playlists') return const SearchPage();
         final playlist = await getPlaylist(link.id);
-        return SearchPage(
-          playlists: CatalogPage(items: [playlist], offset: 0, total: 1),
-        );
+        return SearchPage(playlists: CatalogPage(items: [playlist], offset: 0, total: 1));
       case ShareKind.album:
         if (!allTypes && type != 'tracks') return const SearchPage();
         final album = await getAlbum(link.id);
@@ -888,12 +754,7 @@ class SpotifyApiService {
     try {
       final data = await _getJson(SpotifyEndpoints.playerDevices);
       final items = data['devices'];
-      return items is List
-          ? items
-                .whereType<Map<String, dynamic>>()
-                .map(SpotifyDevice.fromJson)
-                .toList()
-          : const [];
+      return items is List ? items.whereType<Map<String, dynamic>>().map(SpotifyDevice.fromJson).toList() : const [];
     } catch (_) {
       return const [];
     }

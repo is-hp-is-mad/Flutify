@@ -13,11 +13,8 @@ enum EmeDrmSystem { widevine, fairplay }
 
 /// Status only: callers can report a server rejection without logging payloads.
 class LicenseHttpException extends StateError {
-  LicenseHttpException(
-    this.statusCode, {
-    required this.isCertificate,
-    this.retryAfter,
-  }) : super('DRM ${isCertificate ? 'certificate' : 'license'} HTTP $statusCode');
+  LicenseHttpException(this.statusCode, {required this.isCertificate, this.retryAfter})
+    : super('DRM ${isCertificate ? 'certificate' : 'license'} HTTP $statusCode');
 
   final int statusCode;
   final bool isCertificate;
@@ -28,8 +25,7 @@ class LicenseHttpException extends StateError {
   /// Spotify 限流（请求过于频繁）。
   bool get isThrottled => statusCode == 429;
 
-  String get code =>
-      '${isCertificate ? 'certificate' : 'license'}_http_$statusCode';
+  String get code => '${isCertificate ? 'certificate' : 'license'}_http_$statusCode';
 }
 
 /// license / application-certificate 反代客户端（CDM 请求体 → Spotify）。
@@ -88,9 +84,7 @@ class WidevineLicenseClient {
   final EmeDrmSystem? drmSystem;
 
   /// 生效的 DRM 体系。
-  EmeDrmSystem get effectiveDrmSystem =>
-      drmSystem ??
-      (useFairPlay ? EmeDrmSystem.fairplay : EmeDrmSystem.widevine);
+  EmeDrmSystem get effectiveDrmSystem => drmSystem ?? (useFairPlay ? EmeDrmSystem.fairplay : EmeDrmSystem.widevine);
 
   bool get _fairPlay => effectiveDrmSystem == EmeDrmSystem.fairplay;
 
@@ -108,8 +102,7 @@ class WidevineLicenseClient {
   int _throttleLevel = 0;
 
   /// 当前是否处于限流冷却期（界面可据此提示「稍后再试」）。
-  bool get isThrottled =>
-      _throttledUntil != null && DateTime.now().isBefore(_throttledUntil!);
+  bool get isThrottled => _throttledUntil != null && DateTime.now().isBefore(_throttledUntil!);
 
   void _enterThrottle(LicenseHttpException e) {
     final backoff = throttleBackoff * (1 << _throttleLevel.clamp(0, 4));
@@ -195,9 +188,7 @@ class WidevineLicenseClient {
         }
       }
       return await _request('audio/license', (host) {
-        final uri = _fairPlay
-            ? fairPlayLicenseUri(host)
-            : Uri.parse('https://$host/widevine-license/v1/audio/license');
+        final uri = _fairPlay ? fairPlayLicenseUri(host) : Uri.parse('https://$host/widevine-license/v1/audio/license');
         return _client.post(
           uri,
           headers: {
@@ -255,9 +246,7 @@ class WidevineLicenseClient {
       return await _request('application-certificate', (host) {
         final uri = _fairPlay
             ? fairPlayCertUri(host)
-            : Uri.parse(
-                'https://$host/widevine-license/v1/application-certificate',
-              );
+            : Uri.parse('https://$host/widevine-license/v1/application-certificate');
         return _client.get(
           uri,
           headers: {
@@ -275,10 +264,7 @@ class WidevineLicenseClient {
   }
 
   /// 按入口顺序发请求；网络错误换入口，业务错误直接抛。
-  Future<Uint8List> _request(
-    String name,
-    Future<http.Response> Function(String host) send,
-  ) async {
+  Future<Uint8List> _request(String name, Future<http.Response> Function(String host) send) async {
     final order = [
       ?lastGoodHost,
       for (final h in hosts)
@@ -288,9 +274,7 @@ class WidevineLicenseClient {
     for (final host in order) {
       try {
         final res = await send(host).timeout(timeout);
-        debugPrint(
-          '[eme] license $name @ $host → HTTP ${res.statusCode} ${res.bodyBytes.length}B',
-        );
+        debugPrint('[eme] license $name @ $host → HTTP ${res.statusCode} ${res.bodyBytes.length}B');
         if (res.statusCode != 200) {
           final retryAfter = int.tryParse(res.headers['retry-after'] ?? '');
           throw LicenseHttpException(

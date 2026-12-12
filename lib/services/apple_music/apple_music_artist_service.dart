@@ -20,12 +20,7 @@ class AppleMusicArtistMedia {
   /// 视频宽高比（方形 1.0，宽屏 16:9）。
   final double videoAspectRatio;
 
-  const AppleMusicArtistMedia({
-    required this.artworkTemplate,
-    this.bgColor,
-    this.videoUrl,
-    this.videoAspectRatio = 1,
-  });
+  const AppleMusicArtistMedia({required this.artworkTemplate, this.bgColor, this.videoUrl, this.videoAspectRatio = 1});
 
   /// [width]×[height] 像素、居中裁切的照片地址。
   String artworkUrl(int width, int height) => artworkTemplate
@@ -68,18 +63,13 @@ class AppleMusicArtistService {
   DateTime _tokenExpiry = DateTime.fromMillisecondsSinceEpoch(0);
   Future<String?>? _pendingToken;
 
-  final Map<String, ({DateTime until, AppleMusicArtistMedia? media})> _cache =
-      {};
+  final Map<String, ({DateTime until, AppleMusicArtistMedia? media})> _cache = {};
   final Map<String, Future<AppleMusicArtistMedia?>> _pending = {};
   final Map<String, ({DateTime until, Uint8List? bytes})> _videoCache = {};
   final Map<String, Future<Uint8List?>> _pendingVideo = {};
 
   /// [name] 为 Spotify 艺人名（已按界面语言本地化）；[language] 为 [AppLocale.spotifyLanguage]。
-  Future<AppleMusicArtistMedia?> find(
-    String name, {
-    required String language,
-    required bool wide,
-  }) {
+  Future<AppleMusicArtistMedia?> find(String name, {required String language, required bool wide}) {
     final trimmed = name.trim();
     if (!enabled || trimmed.isEmpty) return Future.value(null);
     final key = '$language|$wide|${normalize(trimmed)}';
@@ -99,20 +89,14 @@ class AppleMusicArtistService {
       }
       if (_cache.length >= 24) _cache.remove(_cache.keys.first);
       _cache[key] = (
-        until: DateTime.now().add(
-          failed ? const Duration(minutes: 1) : const Duration(minutes: 30),
-        ),
+        until: DateTime.now().add(failed ? const Duration(minutes: 1) : const Duration(minutes: 30)),
         media: media,
       );
       return media;
     });
   }
 
-  Future<AppleMusicArtistMedia?> _load(
-    String name,
-    String language,
-    bool wide,
-  ) async {
+  Future<AppleMusicArtistMedia?> _load(String name, String language, bool wide) async {
     final token = await _ensureToken();
     if (token == null) throw StateError('No Apple Music token');
     final (storefront, locale) = storefrontFor(language);
@@ -127,15 +111,8 @@ class AppleMusicArtistService {
     final template = artwork?['url'] as String? ?? '';
     if (template.isEmpty) return null;
     final editorialVideo = attributes['editorialVideo'] as Map<String, dynamic>?;
-    final (videoUrl, ratio) = pickVideo(
-      editorialVideo,
-      wide: wide,
-    );
-    final bgColor = pickBgColor(
-      artwork: artwork,
-      videos: editorialVideo,
-      wide: wide,
-    );
+    final (videoUrl, ratio) = pickVideo(editorialVideo, wide: wide);
+    final bgColor = pickBgColor(artwork: artwork, videos: editorialVideo, wide: wide);
     return AppleMusicArtistMedia(
       artworkTemplate: template,
       bgColor: bgColor,
@@ -162,12 +139,7 @@ class AppleMusicArtistService {
         _pendingVideo.remove(url);
       }
       if (_videoCache.length >= 3) _videoCache.remove(_videoCache.keys.first);
-      _videoCache[url] = (
-        until: DateTime.now().add(
-          Duration(minutes: bytes == null ? 1 : 30),
-        ),
-        bytes: bytes,
-      );
+      _videoCache[url] = (until: DateTime.now().add(Duration(minutes: bytes == null ? 1 : 30)), bytes: bytes);
       return bytes;
     });
   }
@@ -181,9 +153,7 @@ class AppleMusicArtistService {
     if (token != null && DateTime.now().isBefore(_tokenExpiry)) {
       return Future.value(token);
     }
-    return _pendingToken ??= _fetchToken().whenComplete(
-      () => _pendingToken = null,
-    );
+    return _pendingToken ??= _fetchToken().whenComplete(() => _pendingToken = null);
   }
 
   /// 网页播放器把开发者令牌（ES256 JWT，`iss: AMPWebPlay`）写在入口脚本里。
@@ -196,14 +166,11 @@ class AppleMusicArtistService {
     if (token == null) return null;
     _token = token;
     _tokenExpiry =
-        tokenExpiry(token)?.subtract(const Duration(hours: 1)) ??
-        DateTime.now().add(const Duration(hours: 12));
+        tokenExpiry(token)?.subtract(const Duration(hours: 1)) ?? DateTime.now().add(const Duration(hours: 12));
     return token;
   }
 
-  static final RegExp _jwt = RegExp(
-    r'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}',
-  );
+  static final RegExp _jwt = RegExp(r'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}');
 
   /// 脚本里第一个签发方为 AMPWebPlay 的 JWT。
   static String? extractToken(String script) {
@@ -216,18 +183,14 @@ class AppleMusicArtistService {
 
   static DateTime? tokenExpiry(String token) {
     final exp = _payload(token)?['exp'];
-    return exp is num
-        ? DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000)
-        : null;
+    return exp is num ? DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000) : null;
   }
 
   static Map<String, dynamic>? _payload(String token) {
     final parts = token.split('.');
     if (parts.length != 3) return null;
     try {
-      final decoded = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-      );
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
       return decoded is Map<String, dynamic> ? decoded : null;
     } catch (_) {
       return null;
@@ -246,12 +209,7 @@ class AppleMusicArtistService {
     _ => ('us', 'en-US'),
   };
 
-  Future<Map<String, dynamic>?> _search(
-    String token,
-    String name,
-    String storefront,
-    String locale,
-  ) async {
+  Future<Map<String, dynamic>?> _search(String token, String name, String storefront, String locale) async {
     final uri = Uri.parse('$_api/v1/catalog/$storefront/search').replace(
       queryParameters: {
         'term': name,
@@ -262,22 +220,15 @@ class AppleMusicArtistService {
         'platform': 'web',
       },
     );
-    final body = await _get(
-      uri,
-      headers: {'Authorization': 'Bearer $token', 'Origin': _origin},
-    );
+    final body = await _get(uri, headers: {'Authorization': 'Bearer $token', 'Origin': _origin});
     final data = jsonDecode(body);
-    final items = (((data as Map?)?['results'] as Map?)?['artists']
-        as Map?)?['data'];
+    final items = (((data as Map?)?['results'] as Map?)?['artists'] as Map?)?['data'];
     if (items is! List) return null;
     return matchArtist(name, items.whereType<Map<String, dynamic>>());
   }
 
   /// 名字规范化后完全一致的第一位艺人；有动态视频的同名艺人优先（同名常是翻唱 / 致敬账号）。
-  static Map<String, dynamic>? matchArtist(
-    String name,
-    Iterable<Map<String, dynamic>> artists,
-  ) {
+  static Map<String, dynamic>? matchArtist(String name, Iterable<Map<String, dynamic>> artists) {
     final target = normalize(name);
     if (target.isEmpty) return null;
     Map<String, dynamic>? first;
@@ -297,22 +248,14 @@ class AppleMusicArtistService {
   /// 忽略大小写、空白与标点，繁体统一成简体（「周杰倫」=「周杰伦」，「G.E.M.」=「GEM」）。
   static String normalize(String name) {
     final lower = name.toLowerCase().replaceAll(_nonWord, '');
-    return ZhScript.countTraditional(lower) > 0
-        ? ZhScript.convert(lower, toSimplified: true)
-        : lower;
+    return ZhScript.countTraditional(lower) > 0 ? ZhScript.convert(lower, toSimplified: true) : lower;
   }
 
   /// 返回 (主清单地址, 宽高比)；没有可用视频时地址为 null。
-  static (String?, double) pickVideo(
-    Map<String, dynamic>? videos, {
-    required bool wide,
-  }) {
+  static (String?, double) pickVideo(Map<String, dynamic>? videos, {required bool wide}) {
     if (videos == null) return (null, 1);
     final preferred = wide ? 'motionArtistWide16x9' : 'motionArtistSquare1x1';
-    for (final (flavor, ratio) in [
-      (preferred, wide ? 16 / 9 : 1.0),
-      ('motionArtistSingular16x9', 16 / 9),
-    ]) {
+    for (final (flavor, ratio) in [(preferred, wide ? 16 / 9 : 1.0), ('motionArtistSingular16x9', 16 / 9)]) {
       final url = (videos[flavor] as Map?)?['video'];
       if (url is String && Uri.tryParse(url)?.scheme == 'https') {
         return (url, ratio);
@@ -325,11 +268,7 @@ class AppleMusicArtistService {
 
   /// 取头图 `bgColor`（与 Apple Music Android 7.0 `profiles2.b.s` 一致）：
   /// 有动态视频时优先用对应规格 `previewFrame.bgColor`，否则退回 `artwork.bgColor`。
-  static String? pickBgColor({
-    Map<String, dynamic>? artwork,
-    Map<String, dynamic>? videos,
-    required bool wide,
-  }) {
+  static String? pickBgColor({Map<String, dynamic>? artwork, Map<String, dynamic>? videos, required bool wide}) {
     String? clean(Object? raw) {
       if (raw is! String) return null;
       final trimmed = raw.trim();
@@ -358,10 +297,7 @@ class AppleMusicArtistService {
 
   Future<Uint8List> _downloadVideo(String masterUrl, double ratio) async {
     final master = Uri.parse(masterUrl);
-    final variant = pickVariant(
-      await _get(master),
-      wide: ratio > 1.2,
-    );
+    final variant = pickVariant(await _get(master), wide: ratio > 1.2);
     if (variant == null) throw StateError('No AVC variant');
     final media = await _get(master.resolve(variant));
     final file = mediaFile(media);
@@ -386,12 +322,7 @@ class AppleMusicArtistService {
         continue;
       }
       final res = RegExp(r'RESOLUTION=(\d+)x(\d+)').firstMatch(attrs);
-      final bandwidth =
-          int.tryParse(
-            RegExp(r'(?:^|,)BANDWIDTH=(\d+)').firstMatch(attrs)?.group(1) ??
-                '',
-          ) ??
-          0;
+      final bandwidth = int.tryParse(RegExp(r'(?:^|,)BANDWIDTH=(\d+)').firstMatch(attrs)?.group(1) ?? '') ?? 0;
       if (res == null) continue;
       final h = int.parse(res.group(2)!);
       final limit = wide ? _wideTargetHeight : _squareTarget;
@@ -439,9 +370,7 @@ class AppleMusicArtistService {
   }
 
   Future<Uint8List> _getBytes(Uri uri) async {
-    final response = await client
-        .send(http.Request('GET', uri))
-        .timeout(_timeout);
+    final response = await client.send(http.Request('GET', uri)).timeout(_timeout);
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
       throw StateError('Apple Music video HTTP ${response.statusCode}');
