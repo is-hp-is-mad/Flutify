@@ -325,19 +325,18 @@ class DesktopLibrarySource implements LibrarySource {
     final res = await _client.post(
       Uri.parse('$_spclient/playlist/v2/playlist'),
       headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
+      // 与网页版 createPlaylist 发出的一致：值为空的字段（空数组 / false）不发，也不带 info
       body: jsonEncode({
         'ops': [
           {
             'kind': 'UPDATE_LIST_ATTRIBUTES',
             'updateListAttributes': {
               'newAttributes': {
-                'values': {'name': name, 'formatAttributes': []},
-                'noValue': [],
+                'values': {'name': name},
               },
             },
           },
         ],
-        'info': _changeInfo,
       }),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -392,14 +391,11 @@ class DesktopLibrarySource implements LibrarySource {
     'source': {'client': 'WEBPLAYER'},
   };
 
-  /// rootlist 条目。属性只带 ItemAttributes 里确定存在的字段：多出的空字段对服务端没有意义，
-  /// 而它按 protobuf JSON 解析，不认识的字段会被整条拒掉（400）。
+  /// rootlist 条目。网页版的 ListChanges 序列化时会丢掉空数组、false 和空字节，
+  /// 所以发出去的属性只有 timestamp（formatAttributes / availableSignals 是空的就不出现）。
   static Map<String, Object> _rootlistItem(String uri) => {
     'uri': uri,
-    'attributes': {
-      'timestamp': DateTime.now().millisecondsSinceEpoch.toString(),
-      'formatAttributes': [],
-    },
+    'attributes': {'timestamp': DateTime.now().millisecondsSinceEpoch.toString()},
   };
 
   /// 合法的歌单 URI：`spotify:playlist:` + 22 位 base62。
@@ -411,49 +407,23 @@ class DesktopLibrarySource implements LibrarySource {
     return uri.startsWith('spotify:track:') || uri.startsWith('spotify:episode:') ? uri : null;
   }
 
-  String get _rootlistBase => '$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist';
-
-  /// 音乐库（rootlist）当前的修订号；改动请求以它为 baseRevision，与官方客户端一样。
-  /// 读不到时返回 null（照旧不带 baseRevision 发送）。
-  Future<String?> _rootlistRevision() async {
-    try {
-      final res = await _client.get(
-        Uri.parse('$_rootlistBase?decorate=revision&from=0&length=1'),
-        headers: {...await _headers(), 'Accept': 'application/json'},
-      );
-      if (res.statusCode != 200) return null;
-      final revision = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['revision'];
-      return revision is String && revision.isNotEmpty ? revision : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// 对音乐库做一次改动（ADD / REM）。先读修订号作 baseRevision；
-  /// 修订号过期（409，期间别的设备改过音乐库）时重读一次再试。
+  /// 对音乐库做一次改动（ADD / REM），请求体与网页版 RootlistAPI.add / remove 发出的一致：
+  /// 按条目 URI 增删不需要 baseRevision，wantResultingRevisions / wantSyncResult / nonces
+  /// 都是默认值，网页版不发。
   Future<void> _rootlistChanges(LibraryWriteStep? step, Map<String, Object> op) async {
-    http.Response? res;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final revision = await _rootlistRevision();
-      res = await _client.post(
-        Uri.parse('$_rootlistBase/changes'),
-        headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: jsonEncode({
-          'baseRevision': ?revision,
-          'deltas': [
-            {
-              'ops': [op],
-              'info': _changeInfo,
-            },
-          ],
-          'wantResultingRevisions': false,
-          'wantSyncResult': false,
-          'nonces': [],
-        }),
-      );
-      if (res.statusCode != 409) break;
-    }
-    final status = res!.statusCode;
+    final res = await _client.post(
+      Uri.parse('$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist/changes'),
+      headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode({
+        'deltas': [
+          {
+            'ops': [op],
+            'info': _changeInfo,
+          },
+        ],
+      }),
+    );
+    final status = res.statusCode;
     if (status < 200 || status >= 300) {
       throw LibrarySourceException(
         step == LibraryWriteStep.addNewToLibrary ? '歌单已建好，但加入音乐库失败' : '同步歌单到音乐库失败',

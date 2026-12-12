@@ -156,8 +156,6 @@ void main() {
   group('歌单进出音乐库（rootlist/changes，与 open.spotify.com 一致）', () {
     late List<http.Request> requests;
     late DesktopLibrarySource source;
-    // 每次 GET rootlist 返回的修订号（按调用顺序取，用完取最后一个）
-    late List<String> revisions;
     // 依次返回给 rootlist/changes 的响应；为空时返回 200
     late List<http.Response> changeResponses;
     // POST /playlist/v2/playlist 的响应
@@ -167,18 +165,11 @@ void main() {
 
     setUp(() {
       requests = [];
-      revisions = ['REV1'];
       changeResponses = [];
       createResponse = http.Response(jsonEncode({'uri': 'spotify:playlist:new1'}), 200);
-      var revisionCalls = 0;
       final client = MockClient((r) async {
         requests.add(r);
         if (r.url.path == '/playlist/v2/playlist') return createResponse;
-        if (r.method == 'GET' && r.url.path.endsWith('/rootlist')) {
-          final rev = revisions[revisionCalls < revisions.length ? revisionCalls : revisions.length - 1];
-          revisionCalls++;
-          return http.Response(jsonEncode({'revision': rev, 'contents': {}}), 200);
-        }
         if (r.url.path.endsWith('/rootlist/changes')) {
           return changeResponses.isEmpty ? http.Response('{}', 200) : changeResponses.removeAt(0);
         }
@@ -200,29 +191,27 @@ void main() {
     Map<String, dynamic> body(http.Request r) => jsonDecode(r.body) as Map<String, dynamic>;
     Map<dynamic, dynamic> op(http.Request r) => (body(r)['deltas'] as List).single['ops'].single as Map;
 
-    test('收藏：先读修订号，ADD 到 rootlist 最前；取消收藏：REM', () async {
+    test('收藏：ADD 到 rootlist 最前；取消收藏：REM；请求体与网页版序列化后的一致', () async {
       await source.setPlaylistSaved(p, true);
       await source.setPlaylistSaved(p, false);
 
       expect(calls(), [
-        'GET /playlist/v2/user/user1/rootlist',
         'POST /playlist/v2/user/user1/rootlist/changes',
-        'GET /playlist/v2/user/user1/rootlist',
         'POST /playlist/v2/user/user1/rootlist/changes',
       ]);
-      expect(requests[0].url.queryParameters['decorate'], 'revision');
-      expect(body(requests[1])['baseRevision'], 'REV1');
-      final add = op(requests[1]);
+      // 网页版按 URI 增删不带 baseRevision，值为默认的字段（false / 空数组）序列化时被丢掉
+      expect(body(requests[0]).keys.toSet(), {'deltas'});
+      final add = op(requests[0]);
       expect(add['kind'], 'ADD');
       expect(add['add']['addFirst'], isTrue);
       final item = (add['add']['items'] as List).single as Map;
       expect(item['uri'], 'spotify:playlist:$id22');
-      // 只带 ItemAttributes 里确定存在的字段
-      expect((item['attributes'] as Map).keys.toSet(), {'timestamp', 'formatAttributes'});
-      expect((body(requests[1])['deltas'] as List).single['info'], {
+      expect((item['attributes'] as Map).keys.toSet(), {'timestamp'});
+      expect(int.tryParse(item['attributes']['timestamp'] as String), isNotNull);
+      expect((body(requests[0])['deltas'] as List).single['info'], {
         'source': {'client': 'WEBPLAYER'},
       });
-      final rem = op(requests[3]);
+      final rem = op(requests[1]);
       expect(rem['kind'], 'REM');
       expect(rem['rem'], {
         'itemsAsKey': true,
@@ -230,21 +219,6 @@ void main() {
           {'uri': 'spotify:playlist:$id22'},
         ],
       });
-    });
-
-    test('读不到修订号时照旧发送（不带 baseRevision）', () async {
-      revisions = [''];
-      await source.setPlaylistSaved(p, true);
-      expect(body(requests[1]).containsKey('baseRevision'), isFalse);
-    });
-
-    test('修订号过期（409）时重读一次再试', () async {
-      revisions = ['OLD', 'NEW'];
-      changeResponses = [http.Response('conflict', 409)];
-      await source.setPlaylistSaved(p, true);
-      expect(calls().where((c) => c.startsWith('POST')).length, 2);
-      expect(body(requests[1])['baseRevision'], 'OLD');
-      expect(body(requests[3])['baseRevision'], 'NEW');
     });
 
     test('失败时带上步骤和服务端原因，不带出令牌', () async {
@@ -272,7 +246,7 @@ void main() {
         const SpotifyPlaylist(id: id22, name: 'x', uri: 'spotify:user:someone:playlist:$id22'),
         true,
       );
-      expect((op(requests[1])['add']['items'] as List).single['uri'], 'spotify:playlist:$id22');
+      expect((op(requests[0])['add']['items'] as List).single['uri'], 'spotify:playlist:$id22');
     });
 
     test('不是 Spotify 歌单的 ID 不发请求，直接报加入音乐库失败', () async {
@@ -292,17 +266,16 @@ void main() {
       final create = body(requests[0]);
       final createOp = (create['ops'] as List).single as Map;
       expect(createOp['kind'], 'UPDATE_LIST_ATTRIBUTES');
-      expect(createOp['updateListAttributes']['newAttributes']['values'], {
-        'name': '本机歌单',
-        'formatAttributes': [],
+      // 与网页版一致：只有 ops，名称之外的空字段都不发
+      expect(create.keys.toSet(), {'ops'});
+      expect(createOp['updateListAttributes'], {
+        'newAttributes': {
+          'values': {'name': '本机歌单'},
+        },
       });
-      expect(calls().sublist(1, 3), [
-        'GET /playlist/v2/user/user1/rootlist',
-        'POST /playlist/v2/user/user1/rootlist/changes',
-      ]);
-      expect(body(requests[2])['baseRevision'], 'REV1');
-      expect((op(requests[2])['add']['items'] as List).single['uri'], 'spotify:playlist:new1');
-      expect(requests.length, 4, reason: '第四个请求写入曲目');
+      expect(calls()[1], 'POST /playlist/v2/user/user1/rootlist/changes');
+      expect((op(requests[1])['add']['items'] as List).single['uri'], 'spotify:playlist:new1');
+      expect(requests.length, 3, reason: '第三个请求写入曲目');
     });
 
     test('新建歌单失败：标明是新建这一步', () async {
