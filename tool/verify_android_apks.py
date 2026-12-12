@@ -1,4 +1,4 @@
-"""Verify all four release APKs use the pinned certificate and intended version codes."""
+"""Verify all four release APKs use the pinned certificate and intended version codes and names."""
 import hashlib
 import os
 from pathlib import Path
@@ -18,7 +18,24 @@ def verify_certificate(output, expected):
         raise ValueError(f'signing certificate mismatch: expected {expected}, got {certificates}')
 
 
-def verify(directory, build_number):
+def version_name_for_tag(tag):
+    """Android versionName for a release tag: the tag without its leading v (v0.19.394-selftest -> 0.19.394-selftest).
+
+    Third-party stores that track GitHub releases compare this with the release tag (issue #116).
+    """
+    match = re.fullmatch(r'v(\d+\.\d+\.\d+(?:-(?:beta|selftest))?)', tag or '')
+    if match is None:
+        raise ValueError(f'unexpected release tag {tag!r}')
+    return match[1]
+
+
+def verify_version_name(metadata, expected):
+    name = re.search(r"versionName='([^']*)'", metadata)
+    if name is None or name[1] != expected:
+        raise ValueError(f'versionName mismatch: expected {expected}, got {name[1] if name else None}')
+
+
+def verify(directory, build_number, version_name):
     expected = os.environ['ANDROID_SIGNING_CERT_SHA256'].replace(':', '').lower()
     if not re.fullmatch('[0-9a-f]{64}', expected):
         raise ValueError('Missing or invalid pinned Android certificate SHA-256')
@@ -47,6 +64,10 @@ def verify(directory, build_number):
         code = re.search(r"versionCode='(\d+)'", metadata)
         if code is None or int(code[1]) != build_number + abi_offset:
             raise ValueError(f'{name}: unexpected versionCode')
+        try:
+            verify_version_name(metadata, version_name)
+        except ValueError as error:
+            raise ValueError(f'{name}: {error}') from error
         resources = subprocess.check_output(
             [str(build_tools / ('aapt.exe' if os.name == 'nt' else 'aapt')), 'dump', 'resources', str(apk)], text=True)
         for icon in ('ic_stat_music', 'audio_service_play_arrow', 'audio_service_pause',
@@ -54,9 +75,9 @@ def verify(directory, build_number):
             if f'drawable/{icon}' not in resources:
                 raise ValueError(f'{name}: missing media notification icon {icon}')
         digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-        print(f'{name}: signature verified, versionCode={code[1]}, SHA256={digest}')
+        print(f'{name}: signature verified, versionCode={code[1]}, versionName={version_name}, SHA256={digest}')
     print('All four APKs use the pinned signing certificate.')
 
 
 if __name__ == '__main__':
-    verify(Path(sys.argv[1]), int(sys.argv[2]))
+    verify(Path(sys.argv[1]), int(sys.argv[2]), version_name_for_tag(sys.argv[3]))
