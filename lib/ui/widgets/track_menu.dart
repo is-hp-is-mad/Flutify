@@ -373,6 +373,7 @@ class TrackMenu {
     final primary = Theme.of(context).colorScheme.primary;
     const connectId = '\u0000connect';
     const createId = _PlaylistPick('\u0000new');
+    final hyper = context.tokens.hyperMaterial;
     bool has(TrackAction a) => isAvailable(context, track, a);
     final multipleArtists = has(TrackAction.artist) && track.artists.length > 1;
 
@@ -465,16 +466,25 @@ class TrackMenu {
             ),
             if (library.ownPlaylists.isNotEmpty) MobileMenu.divider,
             for (final playlist in library.ownPlaylists)
-              MobileMenu.item<Object>(
-                _PlaylistPick(playlist.id),
-                playlist.tracks.any((t) => t.id == track.id)
-                    ? Icons.check_circle_rounded
-                    : Icons.queue_music_rounded,
-                playlist.name,
-                iconColor: playlist.tracks.any((t) => t.id == track.id)
-                    ? primary
-                    : null,
-              ),
+              if (hyper)
+                // 柔光玻璃：已包含这首歌的歌单用蓝字表示，不打勾
+                MobileMenu.item<Object>(
+                  _PlaylistPick(playlist.id),
+                  Icons.queue_music_rounded,
+                  playlist.name,
+                  selected: playlist.tracks.any((t) => t.id == track.id),
+                )
+              else
+                MobileMenu.item<Object>(
+                  _PlaylistPick(playlist.id),
+                  playlist.tracks.any((t) => t.id == track.id)
+                      ? Icons.check_circle_rounded
+                      : Icons.queue_music_rounded,
+                  playlist.name,
+                  iconColor: playlist.tracks.any((t) => t.id == track.id)
+                      ? primary
+                      : null,
+                ),
           ],
         ),
         if (multipleArtists)
@@ -616,27 +626,44 @@ class TrackMenu {
       if (library.ownPlaylists.isNotEmpty)
         mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in library.ownPlaylists)
-        item(
-          playlist.id,
-          playlist.tracks.any((t) => t.id == track.id)
-              ? Icons.check_circle_rounded
-              : Icons.queue_music_rounded,
-          playlist.name,
-          iconColor: playlist.tracks.any((t) => t.id == track.id)
-              ? primary
-              : null,
-        ),
+        if (mobile)
+          // 柔光玻璃：已包含这首歌的歌单用蓝字表示，不打勾
+          MobileMenu.item<String>(
+            playlist.id,
+            Icons.queue_music_rounded,
+            playlist.name,
+            selected: playlist.tracks.any((t) => t.id == track.id),
+          )
+        else
+          item(
+            playlist.id,
+            playlist.tracks.any((t) => t.id == track.id)
+                ? Icons.check_circle_rounded
+                : Icons.queue_music_rounded,
+            playlist.name,
+            iconColor: playlist.tracks.any((t) => t.id == track.id)
+                ? primary
+                : null,
+          ),
       if (account.isNotEmpty)
         mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in account)
-        item(
-          playlist.uri,
-          playlist.containsTrack
-              ? Icons.check_circle_rounded
-              : Icons.queue_music_rounded,
-          playlist.name,
-          iconColor: playlist.containsTrack ? primary : null,
-        ),
+        if (mobile)
+          MobileMenu.item<String>(
+            playlist.uri,
+            Icons.queue_music_rounded,
+            playlist.name,
+            selected: playlist.containsTrack,
+          )
+        else
+          item(
+            playlist.uri,
+            playlist.containsTrack
+                ? Icons.check_circle_rounded
+                : Icons.queue_music_rounded,
+            playlist.name,
+            iconColor: playlist.containsTrack ? primary : null,
+          ),
     ]);
     if (id == null) return;
     onPicked?.call();

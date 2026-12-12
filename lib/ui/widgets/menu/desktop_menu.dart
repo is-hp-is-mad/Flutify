@@ -48,11 +48,15 @@ class DesktopMenu {
   DesktopMenu._();
 
   /// 在全局坐标 [position] 处弹出；返回选中的值。
+  ///
+  /// [hyperWidth] 只对柔光玻璃菜单生效：给定时按这个宽度排版（例如单选下拉按选项
+  /// 文字收窄），否则用 [HyperMenuRoute] 的默认宽度。
   static Future<T?> show<T>(
     BuildContext context,
     Offset position,
-    List<PopupMenuEntry<T>> items,
-  ) {
+    List<PopupMenuEntry<T>> items, {
+    double? hyperWidth,
+  }) {
     // 菜单显示在根 Navigator 的 Overlay 里：全局坐标需换算到它的本地坐标
     // （桌面窄窗口时它在标题条之下，并不从窗口原点开始）
     final overlay =
@@ -72,6 +76,7 @@ class DesktopMenu {
         HyperMenuRoute<T>(
           anchor: _anchorRect(context, overlay, position),
           items: items,
+          width: hyperWidth ?? HyperMenuRoute.defaultWidth,
           theme: _menuTheme(context),
           capturedThemes: InheritedTheme.capture(
             from: context,
@@ -212,6 +217,8 @@ class DesktopMenu {
   }
 
   /// 带勾选标记的选项（例如当前生效的定时器预设）。
+  ///
+  /// 柔光玻璃：与澎湃 OS 一样不打勾，选中项直接用主题蓝色文字。
   static PopupMenuItem<T> check<T>(
     T value,
     String label, {
@@ -221,24 +228,43 @@ class DesktopMenu {
       value: value,
       height: 40,
       child: Builder(
-        builder: (context) => Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: checked
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
+        builder: (context) {
+          if (context.tokens.hyperMaterial) {
+            return Semantics(
+              selected: checked,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: checked
+                    ? TextStyle(color: Theme.of(context).colorScheme.primary)
+                    : null,
+              ),
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(
+                width: 20,
+                child: checked
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

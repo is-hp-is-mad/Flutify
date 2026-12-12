@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/flutify_tokens.dart';
 import '../../../widgets/app_switch.dart';
+import 'settings_menu_field.dart';
 
 /// iOS「设置」风格的分组：小号灰色组标题 + 圆角卡片，行之间用发丝分隔线。
 class SettingsSection extends StatelessWidget {
@@ -70,6 +71,8 @@ class SettingsSection extends StatelessWidget {
 
 /// 分组内的一行：标题 + 可选说明 + 右侧控件。
 ///
+/// 柔光玻璃下 [below] / [trailing] 是 [SettingsMenuField] 时，下拉固定放在右侧，整行可点。
+///
 /// [below] 为较宽的控件（如分段选择器）：行宽 < [wideBreakpoint]（手机）时放在标题下方整行显示，
 /// 更宽（桌面）时移到右侧、限宽 [_wideControlMaxWidth]，与 macOS「系统设置」一致。
 class SettingsTile extends StatelessWidget {
@@ -114,6 +117,42 @@ class SettingsTile extends StatelessWidget {
             if (side != null) ...[const SizedBox(width: 12), side],
           ],
         );
+
+    // 柔光玻璃的下拉：与澎湃 OS 设置一样，不论宽窄都放在标题右侧（灰色当前值 ⇕），
+    // 点整行都会弹出菜单
+    final menu = context.tokens.hyperMaterial
+        ? (below is SettingsMenuField
+              ? below
+              : trailing is SettingsMenuField
+              ? trailing
+              : null)
+        : null;
+    if (menu != null) {
+      final link = SettingsMenuRowLink();
+      return InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        // 读屏走下拉本身的按钮，不重复报一个可点的整行
+        excludeFromSemantics: true,
+        onTap: () => link.open?.call(),
+        borderRadius: context.tokens.radius(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) => row(
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.45,
+                  ),
+                  child: SettingsMenuRowScope(link: link, child: menu),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     final Widget body = below == null
         ? row(trailing)

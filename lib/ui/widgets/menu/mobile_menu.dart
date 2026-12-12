@@ -20,6 +20,7 @@ class MobileMenu {
     Color? iconColor,
     bool submenu = false,
     bool destructive = false,
+    bool selected = false,
     void Function(BuildContext itemContext)? onTap,
   }) {
     final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
@@ -27,7 +28,12 @@ class MobileMenu {
     Widget buildRow(BuildContext context) {
       final scheme = Theme.of(context).colorScheme;
       // 破坏性操作（删除等）：图标与文字都用红色（Apple 菜单的 destructive 样式）
-      final labelColor = destructive ? scheme.error : scheme.onSurface;
+      // 选中项（例如已包含这首歌的歌单）：图标与文字用主题蓝色，不打勾（澎湃 OS）
+      final labelColor = destructive
+          ? scheme.error
+          : selected
+          ? scheme.primary
+          : scheme.onSurface;
       return Row(
         children: [
           Icon(icon, size: 24, color: iconColor ?? labelColor),
