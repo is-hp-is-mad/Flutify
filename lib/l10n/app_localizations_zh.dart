@@ -2878,7 +2878,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingAppearanceBody =>
-      '主题和材质随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。';
+      '主题、材质和强调色随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。';
 
   @override
   String get onboardingConnectTitle => 'Spotify 畅联功能';
@@ -2916,7 +2916,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。';
+      'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐和字号也能先挑好。';
 
   @override
   String get onboardingDeviceTitle => '这台设备上的功能';
@@ -5812,7 +5812,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardingAppearanceBody =>
-      '主題和材質隨時能在設定裡更換。柔光玻璃是仿 HyperOS 的霧面玻璃效果，仍在測試中。';
+      '主題、材質和強調色隨時能在設定裡更換。柔光玻璃是仿 HyperOS 的霧面玻璃效果，仍在測試中。';
 
   @override
   String get onboardingConnectTitle => 'Spotify Connect';
@@ -5850,7 +5850,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。';
+      'Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。歌詞的對齊和字號也能先選好。';
 
   @override
   String get onboardingDeviceTitle => '這台裝置上的功能';

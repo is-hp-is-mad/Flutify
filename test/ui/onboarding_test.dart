@@ -17,7 +17,11 @@ import 'package:flutify_app/ui/flutify_app.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
+import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
+import 'package:flutify_app/ui/shell/desktop/window_caption_buttons.dart';
+import 'package:flutify_app/ui/shell/desktop/window_frame.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -248,6 +252,68 @@ void main() {
     await settle(tester);
     expect(find.byType(OnboardingScreen), findsNothing);
     expect(storage.preferences.onboardingDone, isTrue);
+  });
+
+  testWidgets('外观页能直接选强调色，歌词页能选对齐和字号', (tester) async {
+    await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
+
+    final accent = find.byKey(const ValueKey('onboarding-accent'));
+    expect(accent, findsOneWidget);
+    final swatches = find.descendant(of: accent, matching: find.byType(GestureDetector));
+    await tester.tap(swatches.at(AccentPreset.violet.index));
+    await settle(tester, 4);
+    final appearance = tester.element(find.byType(OnboardingScreen)).read<AppearanceProvider>();
+    expect(appearance.settings.accent, AccentPreset.violet.color);
+
+    await next(tester);
+    await next(tester);
+    await next(tester);
+    expect(find.text('歌词'), findsWidgets);
+    expect(find.text('歌词字号'), findsOneWidget);
+    await tapText(tester, '居中');
+    expect(savedPrefs().lyricsAlign, LyricsAlign.center);
+  });
+
+  testWidgets('Windows 宽窗口：「跳过」让开右上角的窗口按钮', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    DesktopWindow.debugEnabledOverride = true;
+    DesktopWindow.debugMacNativeWindowOverride = false;
+    addTearDown(() {
+      DesktopWindow.debugEnabledOverride = null;
+      DesktopWindow.debugMacNativeWindowOverride = null;
+    });
+    const channel = MethodChannel('window_manager');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => false);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final store = PreferencesStore(MemoryKeyValueStore());
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PreferencesProvider>(create: (_) => PreferencesProvider(store)),
+          ChangeNotifierProvider<AppearanceProvider>(create: (_) => AppearanceProvider(store)),
+        ],
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => WindowFrame(child: child!),
+          home: const OnboardingScreen(),
+        ),
+      ),
+    );
+    await settle(tester, 4);
+
+    final buttons = tester.getRect(find.byType(WindowCaptionButtons));
+    final skip = tester.getRect(find.byKey(const ValueKey('onboarding-skip')));
+    expect(buttons.right, 1400);
+    expect(skip.right, lessThanOrEqualTo(buttons.left - 8));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 400));
   });
 
   testWidgets('上一步回到前一页', (tester) async {

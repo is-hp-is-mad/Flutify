@@ -3086,7 +3086,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingAppearanceBody =>
-      'You can change the theme and material in Settings any time. Soft-light glass is a HyperOS-style frosted glass and is still in beta.';
+      'You can change the theme, material and accent colour in Settings any time. Soft-light glass is a HyperOS-style frosted glass and is still in beta.';
 
   @override
   String get onboardingConnectTitle => 'Spotify Connect';
@@ -3130,7 +3130,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here.';
+      'Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here. You can also pick the lyrics alignment and size.';
 
   @override
   String get onboardingDeviceTitle => 'On this device';

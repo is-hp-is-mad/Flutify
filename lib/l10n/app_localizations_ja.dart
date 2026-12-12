@@ -2919,7 +2919,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingAppearanceBody =>
-      'テーマと素材は設定からいつでも変更できます。ソフトライトガラスは HyperOS 風のすりガラス効果で、まだベータ版です。';
+      'テーマ、素材、アクセントカラーは設定からいつでも変更できます。ソフトライトガラスは HyperOS 風のすりガラス効果で、まだベータ版です。';
 
   @override
   String get onboardingConnectTitle => 'Spotify Connect';
@@ -2958,7 +2958,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。';
+      'Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。歌詞の配置と文字サイズもここで選べます。';
 
   @override
   String get onboardingDeviceTitle => 'このデバイスの機能';

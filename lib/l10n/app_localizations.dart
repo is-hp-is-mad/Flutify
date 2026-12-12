@@ -5282,7 +5282,7 @@ abstract class AppLocalizations {
   /// 入门引导 / 设置页入口文案
   ///
   /// In zh, this message translates to:
-  /// **'主题和材质随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。'**
+  /// **'主题、材质和强调色随时能在设置里换。柔光玻璃是仿 HyperOS 的磨砂玻璃效果，还在测试中。'**
   String get onboardingAppearanceBody;
 
   /// 入门引导 / 设置页入口文案
@@ -5354,7 +5354,7 @@ abstract class AppLocalizations {
   /// 入门引导 / 设置页入口文案
   ///
   /// In zh, this message translates to:
-  /// **'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。'**
+  /// **'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐和字号也能先挑好。'**
   String get onboardingLyricsBody;
 
   /// 入门引导 / 设置页入口文案
