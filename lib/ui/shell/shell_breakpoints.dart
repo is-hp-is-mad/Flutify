@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// 主框架的响应式分档（按窗口逻辑宽度）。
 ///
 /// | 宽度          | 布局                                           |
@@ -26,4 +28,21 @@ class ShellBreakpoints {
   static const double gutter = 8;
 
   static bool isDesktop(double width) => width >= desktop;
+}
+
+/// 标记子树位于桌面三栏框架的内容区里（只在桌面布局下由 MainShell 包在各 Tab 外面）。
+///
+/// 页面要按「自己实际放在哪」选排版，而不是只看窗口宽度：平板竖屏时设置页推到根 Navigator
+/// 整屏盖住底部导航，转成横屏后窗口变宽，但它仍是整屏页面，没有顶栏可后退，
+/// 必须继续用带返回键的手机排版。各 Tab 的页面跟着主框架在两种布局间搬家时，
+/// 这个标记随之出现或消失，依赖它的页面会自动重建。
+class DesktopContentScope extends InheritedWidget {
+  const DesktopContentScope({super.key, required super.child});
+
+  /// [context] 是否在桌面内容区里（根 Navigator 上的整屏页面、手机布局下都为 false）。
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopContentScope>() != null;
+
+  @override
+  bool updateShouldNotify(DesktopContentScope oldWidget) => false;
 }

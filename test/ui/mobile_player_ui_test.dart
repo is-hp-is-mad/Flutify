@@ -1002,11 +1002,11 @@ void main() {
             : const Size(1000, 700);
         await settle(tester);
         debugDefaultTargetPlatformOverride = null;
-        expect(
-          find.byType(startsAsDialog ? Dialog : PlayerExpansionTransition),
-          findsOneWidget,
-        );
-        expect(radius(), initialRadius);
+        // 全屏播放页加宽后保持原样；宽屏对话框变窄后换成全屏播放页，
+        // 不再悬在手机布局上
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.byType(PlayerExpansionTransition), findsOneWidget);
+        expect(radius(), BorderRadius.zero);
         expect(tester.takeException(), isNull);
       },
     );

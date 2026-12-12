@@ -122,6 +122,27 @@ class PlayerSceneView extends StatefulWidget {
     open.value = !open.value;
   }
 
+  /// 在 [context] 的子树里找播放场景，读出它此刻的视图（封面、歌词或队列）。
+  ///
+  /// 播放页换一种呈现方式（宽屏对话框换成全屏页）时，用它接着显示同一视图。
+  static PlayerView? currentViewIn(BuildContext context) {
+    PlayerView? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement) {
+        final state = element.state;
+        if (state is _PlayerSceneViewState) {
+          found = state._view;
+          return;
+        }
+      }
+      element.visitChildElements(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
   @override
   State<PlayerSceneView> createState() => _PlayerSceneViewState();
 }

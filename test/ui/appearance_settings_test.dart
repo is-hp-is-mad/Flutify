@@ -20,6 +20,7 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_catalog.dart';
+import '../support/open_settings.dart';
 
 /// 设置页外观项端到端：点选后主题 / 令牌 / MediaQuery 即时变化并持久化；
 /// 以及桌面沉浸式歌词的打开与 Esc 退出。
@@ -63,10 +64,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, const Size(500, 900));
-    Navigator.of(
-      tester.element(find.byType(MainShell)),
-      rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    pushSettings(tester);
     await settle(tester);
 
     // 唯一输入框用于 Connect 设备名，不再展示凭据输入框。
