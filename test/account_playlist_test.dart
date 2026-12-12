@@ -156,13 +156,31 @@ void main() {
   group('歌单进出音乐库（rootlist/changes，与 open.spotify.com 一致）', () {
     late List<http.Request> requests;
     late DesktopLibrarySource source;
+    // 每次 GET rootlist 返回的修订号（按调用顺序取，用完取最后一个）
+    late List<String> revisions;
+    // 依次返回给 rootlist/changes 的响应；为空时返回 200
+    late List<http.Response> changeResponses;
+    // POST /playlist/v2/playlist 的响应
+    late http.Response createResponse;
+    const id22 = '37i9dQZF1DXcBWIGoYBM5M';
+    const p = SpotifyPlaylist(id: id22, name: 'x', uri: 'spotify:playlist:$id22');
 
     setUp(() {
       requests = [];
+      revisions = ['REV1'];
+      changeResponses = [];
+      createResponse = http.Response(jsonEncode({'uri': 'spotify:playlist:new1'}), 200);
+      var revisionCalls = 0;
       final client = MockClient((r) async {
         requests.add(r);
-        if (r.url.path == '/playlist/v2/playlist') {
-          return http.Response(jsonEncode({'uri': 'spotify:playlist:new1'}), 200);
+        if (r.url.path == '/playlist/v2/playlist') return createResponse;
+        if (r.method == 'GET' && r.url.path.endsWith('/rootlist')) {
+          final rev = revisions[revisionCalls < revisions.length ? revisionCalls : revisions.length - 1];
+          revisionCalls++;
+          return http.Response(jsonEncode({'revision': rev, 'contents': {}}), 200);
+        }
+        if (r.url.path.endsWith('/rootlist/changes')) {
+          return changeResponses.isEmpty ? http.Response('{}', 200) : changeResponses.removeAt(0);
         }
         if (r.url.path.endsWith('/pathfinder/v2/query') || r.url.path.contains('pathfinder')) {
           return http.Response(jsonEncode({'data': {}}), 200);
@@ -171,51 +189,144 @@ void main() {
       });
       source = DesktopLibrarySource(
         client: client,
-        headers: () async => const {},
+        headers: () async => const {'Authorization': 'Bearer secret-token'},
         data: DesktopDataSource(client, headers: () async => const {}),
         username: () => 'user1',
         signedIn: () => true,
       );
     });
 
-    test('收藏：ADD 到 rootlist 最前；取消收藏：REM', () async {
-      const p = SpotifyPlaylist(id: 'abc', name: 'x', uri: 'spotify:playlist:abc');
+    List<String> calls() => [for (final r in requests) '${r.method} ${r.url.path}'];
+    Map<String, dynamic> body(http.Request r) => jsonDecode(r.body) as Map<String, dynamic>;
+    Map<dynamic, dynamic> op(http.Request r) => (body(r)['deltas'] as List).single['ops'].single as Map;
+
+    test('收藏：先读修订号，ADD 到 rootlist 最前；取消收藏：REM', () async {
       await source.setPlaylistSaved(p, true);
       await source.setPlaylistSaved(p, false);
 
-      expect(requests.map((r) => '${r.method} ${r.url.path}'), [
+      expect(calls(), [
+        'GET /playlist/v2/user/user1/rootlist',
         'POST /playlist/v2/user/user1/rootlist/changes',
+        'GET /playlist/v2/user/user1/rootlist',
         'POST /playlist/v2/user/user1/rootlist/changes',
       ]);
-      final add = (jsonDecode(requests[0].body)['deltas'] as List).single['ops'].single as Map;
+      expect(requests[0].url.queryParameters['decorate'], 'revision');
+      expect(body(requests[1])['baseRevision'], 'REV1');
+      final add = op(requests[1]);
       expect(add['kind'], 'ADD');
       expect(add['add']['addFirst'], isTrue);
-      expect((add['add']['items'] as List).single['uri'], 'spotify:playlist:abc');
-      final rem = (jsonDecode(requests[1].body)['deltas'] as List).single['ops'].single as Map;
+      final item = (add['add']['items'] as List).single as Map;
+      expect(item['uri'], 'spotify:playlist:$id22');
+      // 只带 ItemAttributes 里确定存在的字段
+      expect((item['attributes'] as Map).keys.toSet(), {'timestamp', 'formatAttributes'});
+      expect((body(requests[1])['deltas'] as List).single['info'], {
+        'source': {'client': 'WEBPLAYER'},
+      });
+      final rem = op(requests[3]);
       expect(rem['kind'], 'REM');
       expect(rem['rem'], {
         'itemsAsKey': true,
         'items': [
-          {'uri': 'spotify:playlist:abc'},
+          {'uri': 'spotify:playlist:$id22'},
         ],
       });
+    });
+
+    test('读不到修订号时照旧发送（不带 baseRevision）', () async {
+      revisions = [''];
+      await source.setPlaylistSaved(p, true);
+      expect(body(requests[1]).containsKey('baseRevision'), isFalse);
+    });
+
+    test('修订号过期（409）时重读一次再试', () async {
+      revisions = ['OLD', 'NEW'];
+      changeResponses = [http.Response('conflict', 409)];
+      await source.setPlaylistSaved(p, true);
+      expect(calls().where((c) => c.startsWith('POST')).length, 2);
+      expect(body(requests[1])['baseRevision'], 'OLD');
+      expect(body(requests[3])['baseRevision'], 'NEW');
+    });
+
+    test('失败时带上步骤和服务端原因，不带出令牌', () async {
+      changeResponses = [
+        http.Response(
+          jsonEncode({
+            'error': {'status': 400, 'message': 'Invalid request Bearer secret-token'},
+          }),
+          400,
+        ),
+      ];
+      final error = await source
+          .setPlaylistSaved(p, true)
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      expect(error, isA<LibrarySourceException>());
+      final e = error! as LibrarySourceException;
+      expect(e.statusCode, 400);
+      expect(e.step, LibraryWriteStep.saveToLibrary);
+      expect(e.detail, startsWith('HTTP 400 · Invalid request'));
+      expect(e.detail, isNot(contains('secret-token')));
+    });
+
+    test('旧式歌单 URI 规范成 spotify:playlist:ID', () async {
+      await source.setPlaylistSaved(
+        const SpotifyPlaylist(id: id22, name: 'x', uri: 'spotify:user:someone:playlist:$id22'),
+        true,
+      );
+      expect((op(requests[1])['add']['items'] as List).single['uri'], 'spotify:playlist:$id22');
+    });
+
+    test('不是 Spotify 歌单的 ID 不发请求，直接报加入音乐库失败', () async {
+      await expectLater(
+        source.setPlaylistSaved(const SpotifyPlaylist(id: '12345', name: 'x'), true),
+        throwsA(
+          isA<LibrarySourceException>().having((e) => e.step, 'step', LibraryWriteStep.saveToLibrary),
+        ),
+      );
+      expect(requests, isEmpty);
     });
 
     test('新建歌单：POST /playlist 设名称，再加进 rootlist，再写曲目', () async {
       final uri = await source.createPlaylist('本机歌单', [SampleCatalog.track4]);
       expect(uri, 'spotify:playlist:new1');
       expect(requests[0].url.path, '/playlist/v2/playlist');
-      final create = jsonDecode(requests[0].body) as Map;
-      final op = (create['ops'] as List).single as Map;
-      expect(op['kind'], 'UPDATE_LIST_ATTRIBUTES');
-      expect(op['updateListAttributes']['newAttributes']['values']['name'], '本机歌单');
-      expect(requests[1].url.path, '/playlist/v2/user/user1/rootlist/changes');
-      expect(
-        ((jsonDecode(requests[1].body)['deltas'] as List).single['ops'].single as Map)['add']['items']
-            .single['uri'],
-        'spotify:playlist:new1',
+      final create = body(requests[0]);
+      final createOp = (create['ops'] as List).single as Map;
+      expect(createOp['kind'], 'UPDATE_LIST_ATTRIBUTES');
+      expect(createOp['updateListAttributes']['newAttributes']['values'], {
+        'name': '本机歌单',
+        'formatAttributes': [],
+      });
+      expect(calls().sublist(1, 3), [
+        'GET /playlist/v2/user/user1/rootlist',
+        'POST /playlist/v2/user/user1/rootlist/changes',
+      ]);
+      expect(body(requests[2])['baseRevision'], 'REV1');
+      expect((op(requests[2])['add']['items'] as List).single['uri'], 'spotify:playlist:new1');
+      expect(requests.length, 4, reason: '第四个请求写入曲目');
+    });
+
+    test('新建歌单失败：标明是新建这一步', () async {
+      createResponse = http.Response('bad', 400);
+      await expectLater(
+        source.createPlaylist('本机歌单', [SampleCatalog.track4]),
+        throwsA(
+          isA<LibrarySourceException>()
+              .having((e) => e.step, 'step', LibraryWriteStep.createPlaylist)
+              .having((e) => e.detail, 'detail', 'HTTP 400 · bad'),
+        ),
       );
-      expect(requests.length, 3, reason: '第三个请求写入曲目');
+    });
+
+    test('新歌单建好但加不进音乐库：标明是这一步', () async {
+      changeResponses = [http.Response('', 400)];
+      await expectLater(
+        source.createPlaylist('本机歌单', [SampleCatalog.track4]),
+        throwsA(
+          isA<LibrarySourceException>()
+              .having((e) => e.step, 'step', LibraryWriteStep.addNewToLibrary)
+              .having((e) => e.detail, 'detail', 'HTTP 400'),
+        ),
+      );
     });
   });
 
@@ -353,6 +464,39 @@ void main() {
       await library.syncPlaylistToAccount(library.unsyncedPlaylists.single);
       expect(source.writes, ['create:私密歌单:${SampleCatalog.track4.id}']);
       expect(library.unsyncedPlaylists, isEmpty);
+    });
+
+    test('加入音乐库和新建副本都失败时，抛出副本那一步的错误，本机歌单不变', () async {
+      final source = FakeLibrarySource()
+        ..playlistSaveError = const LibrarySourceException(
+          '同步歌单到音乐库失败',
+          400,
+          LibraryErrorKind.writeFailed,
+          'HTTP 400',
+          LibraryWriteStep.saveToLibrary,
+        )
+        ..createError = const LibrarySourceException(
+          '新建歌单失败',
+          400,
+          LibraryErrorKind.writeFailed,
+          'HTTP 400',
+          LibraryWriteStep.createPlaylist,
+        );
+      final library = LibraryProvider((await StorageService.init()).library,
+        source: source,
+      );
+      library.upsertLocalPlaylists([
+        SpotifyPlaylist(id: 'priv', name: '私密歌单', tracks: [SampleCatalog.track4]),
+      ]);
+      await library.refresh();
+
+      await expectLater(
+        library.syncPlaylistToAccount(library.unsyncedPlaylists.single),
+        throwsA(
+          isA<LibrarySourceException>().having((e) => e.step, 'step', LibraryWriteStep.createPlaylist),
+        ),
+      );
+      expect(library.unsyncedPlaylists.single.id, 'priv');
     });
 
     test('未登录时不发请求', () async {

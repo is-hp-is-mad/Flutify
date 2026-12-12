@@ -1515,6 +1515,30 @@
       }
     }
   },
+  "libraryErrorSaveToLibrary": "加入音樂庫失敗：{detail}",
+  "@libraryErrorSaveToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorCreatePlaylist": "建立播放清單失敗：{detail}",
+  "@libraryErrorCreatePlaylist": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorAddNewToLibrary": "播放清單已建好，但加入音樂庫失敗：{detail}",
+  "@libraryErrorAddNewToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "backupFailed": "備份帳戶失敗：{detail}",
   "@backupFailed": {
     "placeholders": {

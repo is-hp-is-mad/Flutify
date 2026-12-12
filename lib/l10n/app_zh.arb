@@ -1602,6 +1602,30 @@
       }
     }
   },
+  "libraryErrorSaveToLibrary": "加入音乐库失败：{detail}",
+  "@libraryErrorSaveToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorCreatePlaylist": "新建歌单失败：{detail}",
+  "@libraryErrorCreatePlaylist": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorAddNewToLibrary": "歌单已建好，但加入音乐库失败：{detail}",
+  "@libraryErrorAddNewToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "backupFailed": "备份帐号失败：{detail}",
   "@backupFailed": {
     "placeholders": {

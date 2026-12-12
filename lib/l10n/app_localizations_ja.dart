@@ -2756,6 +2756,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String libraryErrorSaveToLibrary(String detail) {
+    return 'マイライブラリへの追加に失敗しました: $detail';
+  }
+
+  @override
+  String libraryErrorCreatePlaylist(String detail) {
+    return 'プレイリストの作成に失敗しました: $detail';
+  }
+
+  @override
+  String libraryErrorAddNewToLibrary(String detail) {
+    return 'プレイリストは作成されましたが、マイライブラリへの追加に失敗しました: $detail';
+  }
+
+  @override
   String backupFailed(String detail) {
     return 'バックアップに失敗しました: $detail';
   }

@@ -2719,6 +2719,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String libraryErrorSaveToLibrary(String detail) {
+    return '加入音乐库失败：$detail';
+  }
+
+  @override
+  String libraryErrorCreatePlaylist(String detail) {
+    return '新建歌单失败：$detail';
+  }
+
+  @override
+  String libraryErrorAddNewToLibrary(String detail) {
+    return '歌单已建好，但加入音乐库失败：$detail';
+  }
+
+  @override
   String backupFailed(String detail) {
     return '备份帐号失败：$detail';
   }
@@ -5548,6 +5563,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String libraryErrorPartial(String detail) {
     return '播放清單已建好，但寫入曲目失敗：$detail';
+  }
+
+  @override
+  String libraryErrorSaveToLibrary(String detail) {
+    return '加入音樂庫失敗：$detail';
+  }
+
+  @override
+  String libraryErrorCreatePlaylist(String detail) {
+    return '建立播放清單失敗：$detail';
+  }
+
+  @override
+  String libraryErrorAddNewToLibrary(String detail) {
+    return '播放清單已建好，但加入音樂庫失敗：$detail';
   }
 
   @override

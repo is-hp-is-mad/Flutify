@@ -397,14 +397,27 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
     }
 
     if (isOwnPlaylist(playlist.id)) {
-      copy = await createCopy();
+      try {
+        copy = await createCopy();
+      } catch (e) {
+        debugPrint('[library] 本机歌单「${playlist.name}」新建到账号失败：${_describe(e)}');
+        rethrow;
+      }
     } else {
       try {
         await source.setPlaylistSaved(playlist, true);
       } catch (e) {
-        if (playlist.tracks.isEmpty) rethrow;
-        debugPrint('[library] 歌单加入音乐库失败，改为新建副本：$e');
-        copy = await createCopy();
+        if (playlist.tracks.isEmpty) {
+          debugPrint('[library] 歌单「${playlist.name}」加入音乐库失败（本机没有曲目，无法建副本）：${_describe(e)}');
+          rethrow;
+        }
+        debugPrint('[library] 歌单加入音乐库失败，改为新建副本：${_describe(e)}');
+        try {
+          copy = await createCopy();
+        } catch (e2) {
+          debugPrint('[library] 新建副本也失败：${_describe(e2)}');
+          rethrow;
+        }
       }
     }
     if (_disposed) return;
@@ -418,6 +431,14 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
     _storage.writeJsonList(LibraryCacheStore.keyLibraryPlaylists, _remotePlaylists.map((p) => p.toJson()));
     _rebuildPlaylists();
     notifyListeners();
+  }
+
+  /// 日志用的失败说明：带上出错步骤和服务端给的原因（已脱敏）。
+  static String _describe(Object e) {
+    if (e is! LibrarySourceException) return '$e';
+    final step = e.step == null ? '' : '[${e.step!.name}] ';
+    final detail = e.detail;
+    return detail == null || detail.isEmpty ? '$step$e' : '$step${e.message}：$detail';
   }
 
   void toggleFollowArtist(SpotifyArtist artist) {

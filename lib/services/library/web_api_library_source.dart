@@ -7,6 +7,7 @@ import '../../models/artist.dart';
 import '../../models/editable_playlist.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
+import 'http_error_detail.dart';
 import 'library_source.dart';
 
 /// 非桌面会话（Login5 / 开发者应用 OAuth）的媒体库：公开 Web API（`/me/tracks`、`/me/albums`、
@@ -197,7 +198,7 @@ class WebApiLibrarySource implements LibrarySource {
     }
     final res = await http.Response.fromStream(await _client.send(request));
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw LibrarySourceException('同步收藏失败', res.statusCode, LibraryErrorKind.writeFailed);
+      throw LibrarySourceException('同步收藏失败', res.statusCode, LibraryErrorKind.writeFailed, httpErrorDetail(res));
     }
     if (res.bodyBytes.isEmpty) return null;
     try {

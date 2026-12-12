@@ -1231,6 +1231,30 @@
       }
     }
   },
+  "libraryErrorSaveToLibrary": "マイライブラリへの追加に失敗しました: {detail}",
+  "@libraryErrorSaveToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorCreatePlaylist": "プレイリストの作成に失敗しました: {detail}",
+  "@libraryErrorCreatePlaylist": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorAddNewToLibrary": "プレイリストは作成されましたが、マイライブラリへの追加に失敗しました: {detail}",
+  "@libraryErrorAddNewToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "backupFailed": "バックアップに失敗しました: {detail}",
   "@backupFailed": {
     "placeholders": {

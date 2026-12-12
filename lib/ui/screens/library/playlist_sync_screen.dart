@@ -212,7 +212,7 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
                   const SizedBox(height: 2),
                   Text(
                     status,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(color: color),
                   ),

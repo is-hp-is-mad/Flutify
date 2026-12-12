@@ -55,6 +55,21 @@ abstract class LibrarySource {
 /// 媒体库读写失败的类别：界面按类别显示本地化提示。
 enum LibraryErrorKind { notSignedIn, readFailed, writeFailed, badResponse, partialWrite }
 
+/// 同步歌单到账号时出错的那一步：界面据此说清是哪一步失败。
+enum LibraryWriteStep {
+  /// 把别人的歌单加入音乐库（rootlist ADD）。
+  saveToLibrary,
+
+  /// 在账号里新建歌单。
+  createPlaylist,
+
+  /// 把刚建好的歌单加入音乐库。
+  addNewToLibrary,
+
+  /// 往新歌单写入曲目。
+  addTracks,
+}
+
 class LibrarySourceException implements Exception {
   /// 中文兜底文案（日志 / 测试用）。
   final String message;
@@ -64,11 +79,15 @@ class LibrarySourceException implements Exception {
   /// 底层异常说明（不翻译）；没有时界面用 HTTP 状态码。
   final String? detail;
 
+  /// 出错的步骤（只有同步歌单的写入会带）。
+  final LibraryWriteStep? step;
+
   const LibrarySourceException(
     this.message, [
     this.statusCode,
     this.kind = LibraryErrorKind.readFailed,
     this.detail,
+    this.step,
   ]);
 
   @override
