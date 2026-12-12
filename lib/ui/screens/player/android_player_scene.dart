@@ -156,6 +156,8 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   late final AnimationController _pinRim;
   bool _shineForward = true;
   Timer? _unpinTimer;
+  // 钉住动画进行中：玻璃场景暂停截图，沿用动画开始时的一张（见 [_withBackground]）
+  bool _pinMoving = false;
   bool get _cardMode => widget.lyricsMode || widget.queueMode;
 
   @override
@@ -173,6 +175,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _pinScale = AnimationController.unbounded(vsync: this, value: 1);
     _pinShine = AnimationController(vsync: this);
     _pinRim = AnimationController(vsync: this, value: widget.pinned ? 1 : 0);
+    // 钉住的缩放、高光、亮边只重画卡片自己（[_CardScale] 和 [_PinGlowPainter] 直接听动画），
+    // 不让整个播放页逐帧重建；只在动画开始、结束时各重建一次，切换玻璃场景的暂停
+    for (final c in [_pinScale, _pinShine, _pinRim]) {
+      c.addStatusListener(_syncPinMoving);
+    }
     _queueMounted = widget.queueMode;
     _lyricsMounted = widget.lyricsMode;
     _appActive =
@@ -310,6 +317,13 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
         _motion.fold();
       },
     );
+  }
+
+  void _syncPinMoving([AnimationStatus? _]) {
+    final moving =
+        _pinScale.isAnimating || _pinShine.isAnimating || _pinRim.isAnimating;
+    if (moving == _pinMoving || !mounted) return;
+    setState(() => _pinMoving = moving);
   }
 
   void _cardTap() => widget.pinned && _canPin ? _unpin() : _motion.activity();
@@ -515,7 +529,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   /// Every card slot scales about the card's own centre, so the card moves as
   /// one piece while it is pinned or released.
   Widget _pinned(PlayerSceneSlot slot, Widget child) => _CardScale(
-    scale: _pinScale.value,
+    scale: _pinScale,
     geometry: _geometry,
     slot: slot,
     child: child,
@@ -559,9 +573,6 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
           _motion,
           _expand,
           _cardGlass,
-          _pinScale,
-          _pinShine,
-          _pinRim,
         ]),
         builder: (context, _) {
           final progress = _motion.transition.value;
@@ -699,11 +710,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                               PlayerSceneSlot.surface,
                               _pinned(
                                 PlayerSceneSlot.surface,
-                                CustomPaint(
-                                  foregroundPainter: _PinGlowPainter(
-                                    shine: _pinShine.value,
-                                    rim: _pinRim.value,
-                                    forward: _shineForward,
+                                _PinGlow(
+                                  painter: _PinGlowPainter(
+                                    shine: _pinShine,
+                                    rim: _pinRim,
+                                    forward: () => _shineForward,
                                     presence:
                                         _motion.frame.value *
                                         _motion.chrome.value,
@@ -958,7 +969,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
           android: _android,
           // Android（Impeller）：切换歌词 / 队列、卡片收放时，
           // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
-          paused: _android && _motion.isAnimating,
+          paused: _android && (_motion.isAnimating || _pinMoving),
           background: background,
           child: foreground,
         ),
@@ -1106,6 +1117,10 @@ class _FlatCardPainter extends CustomPainter {
 
 /// Scales a card slot about the card's centre. The transform is resolved at
 /// paint time from this frame's layout, so slots never lag the moving card.
+///
+/// It listens to [scale] itself and only repaints: the spring runs for most of
+/// a second, and rebuilding the whole player page for it every frame was what
+/// made pinning stutter on Android.
 class _CardScale extends SingleChildRenderObjectWidget {
   const _CardScale({
     required this.scale,
@@ -1114,7 +1129,7 @@ class _CardScale extends SingleChildRenderObjectWidget {
     super.child,
   });
 
-  final double scale;
+  final Animation<double> scale;
   final PlayerLyricsGeometry geometry;
   final PlayerSceneSlot slot;
 
@@ -1137,20 +1152,37 @@ class _RenderCardScale extends RenderProxyBox {
   PlayerLyricsGeometry geometry;
   PlayerSceneSlot slot;
 
-  double _scale;
-  set scale(double value) {
+  Animation<double> _scale;
+  set scale(Animation<double> value) {
     if (value == _scale) return;
+    if (attached) {
+      _scale.removeListener(markNeedsPaint);
+      value.addListener(markNeedsPaint);
+    }
     _scale = value;
     markNeedsPaint();
   }
 
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scale.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _scale.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
   Matrix4? get _transform {
-    if (_scale == 1) return null;
+    final scale = _scale.value;
+    if (scale == 1) return null;
     final position = geometry.positionOf(slot);
     if (position == null) return null;
     final origin = geometry.surface.center - position;
     return Matrix4.translationValues(origin.dx, origin.dy, 0)
-      ..multiply(Matrix4.diagonal3Values(_scale, _scale, 1))
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
       ..multiply(Matrix4.translationValues(-origin.dx, -origin.dy, 0));
   }
 
@@ -1189,25 +1221,53 @@ class _RenderCardScale extends RenderProxyBox {
   }
 }
 
+/// The card surface with [_PinGlowPainter] over it in a layer of its own, so
+/// the sweeping light repaints only itself, never the glass under it.
+class _PinGlow extends StatelessWidget {
+  const _PinGlow({required this.painter, required this.child});
+
+  final _PinGlowPainter painter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(child: CustomPaint(painter: painter)),
+        ),
+      ),
+    ],
+  );
+}
+
 /// Light on the pinned card: a specular band that sweeps the glass when it is
 /// pinned (and back when released), plus a lit rim that stays while pinned.
+///
+/// Repaints from [shine] and [rim] directly. Only plain strokes and gradients:
+/// no blur mask filter and no additive blend, both of which cost an extra
+/// offscreen pass on Impeller every frame of the sweep.
 class _PinGlowPainter extends CustomPainter {
-  const _PinGlowPainter({
+  _PinGlowPainter({
     required this.shine,
     required this.rim,
     required this.forward,
     required this.presence,
     required this.borderRadius,
-  });
+  }) : super(repaint: Listenable.merge([shine, rim]));
 
-  final double shine;
-  final double rim;
-  final bool forward;
+  final Animation<double> shine;
+  final Animation<double> rim;
+  final bool Function() forward;
   final double presence;
   final BorderRadius borderRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final shine = this.shine.value;
+    final rim = this.rim.value;
     if (size.isEmpty || presence <= 0) return;
     final sweeping = shine > 0 && shine < 1;
     if (rim <= 0 && !sweeping) return;
@@ -1218,6 +1278,7 @@ class _PinGlowPainter extends CustomPainter {
     final presenceAlpha = presence.clamp(0.0, 1.0);
 
     if (sweeping) {
+      final forward = this.forward();
       canvas.save();
       canvas.clipRRect(rrect);
       // A soft diagonal band travels corner to corner across the card.
@@ -1230,7 +1291,6 @@ class _PinGlowPainter extends CustomPainter {
       canvas.drawRect(
         rect,
         Paint()
-          ..blendMode = BlendMode.plus
           ..shader = ui.Gradient.linear(
             centre - band,
             centre + band,
@@ -1250,15 +1310,18 @@ class _PinGlowPainter extends CustomPainter {
     final glow = (rim * 0.5 + flash * 0.5) * presenceAlpha;
     if (glow <= 0) return;
     final edge = rrect.deflate(0.6);
-    // Outer bloom, brightest while the band crosses.
-    canvas.drawRRect(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
-        ..color = Colors.white.withValues(alpha: 0.10 * rim + 0.22 * flash),
-    );
+    // Outer bloom, brightest while the band crosses: a few wide, faint strokes
+    // stand in for a blurred one.
+    final bloom = (0.10 * rim + 0.22 * flash) * presenceAlpha;
+    for (final (width, share) in const [(7.0, 0.22), (4.0, 0.33), (2.0, 0.45)]) {
+      canvas.drawRRect(
+        edge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = Colors.white.withValues(alpha: bloom * share),
+      );
+    }
     // Crisp rim lit from the top-left, like light catching a glass edge.
     canvas.drawRRect(
       edge,
@@ -1277,7 +1340,6 @@ class _PinGlowPainter extends CustomPainter {
   bool shouldRepaint(_PinGlowPainter oldDelegate) =>
       shine != oldDelegate.shine ||
       rim != oldDelegate.rim ||
-      forward != oldDelegate.forward ||
       presence != oldDelegate.presence ||
       borderRadius != oldDelegate.borderRadius;
 }
