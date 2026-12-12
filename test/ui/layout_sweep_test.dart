@@ -5,7 +5,6 @@ import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
-import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+import '../support/open_settings.dart';
 
 /// 布局兜底：在一系列窗口宽度（手机 → 桌面，含断点两侧）与默认 / 最大字号下渲染主页和设置页，
 /// 任何 RenderFlex 溢出 / 布局异常都会让测试失败（Flutter 测试中溢出即报错）。
@@ -46,8 +46,7 @@ void main() {
         ));
         await tester.pump(const Duration(milliseconds: 500));
 
-        Navigator.of(tester.element(find.byType(MainShell)), rootNavigator: true)
-            .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+        pushSettings(tester);
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }

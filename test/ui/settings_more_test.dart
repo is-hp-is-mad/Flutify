@@ -11,7 +11,6 @@ import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/protocol/audio_cache_store.dart';
 import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/services/storage_service.dart';
-import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutify_app/ui/screens/settings/sections/language_section.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/shortcuts_dialog.dart';
@@ -25,6 +24,7 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EButton;
+import '../support/open_settings.dart';
 
 /// 带缓存管理能力的加载器替身（真实 EmeTrackAudioSource 同时实现两个接口）。
 class _FakeCachingLoader extends FakeTrackAudioSource
@@ -96,10 +96,7 @@ void main() {
   }
 
   Future<void> openSettings(WidgetTester tester) async {
-    Navigator.of(
-      tester.element(find.byType(MainShell)),
-      rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    pushSettings(tester);
     await settle(tester);
   }
 

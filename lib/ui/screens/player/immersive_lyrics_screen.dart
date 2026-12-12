@@ -217,6 +217,9 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
         : topInset > 0
         ? 8.0
         : 20.0;
+    // 手机、平板上状态栏与刘海的留白：场景自己套了 SafeArea，叠在它上面的胶囊也要让开，
+    // 否则横竖屏切换后关闭按钮会压到状态栏或刘海里
+    final safe = macWindow ? EdgeInsets.zero : MediaQuery.paddingOf(context);
     final l10n = context.l10n;
     final fade = context.motion(const Duration(milliseconds: 300));
     // 沉浸式歌词始终是深色流动背景：整页按「深色」主题绘制（与全屏播放器一致），
@@ -345,8 +348,8 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                               ),
                             ),
                           Positioned(
-                            top: barTop,
-                            left: macWindow ? _macBarLeft : 18,
+                            top: barTop + safe.top,
+                            left: macWindow ? _macBarLeft : 18 + safe.left,
                             child: idleFade(
                               MouseRegion(
                                 // 胶囊画在场景之上，场景收不到这里的悬停，转交给场景的计时器

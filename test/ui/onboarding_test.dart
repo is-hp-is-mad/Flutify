@@ -14,7 +14,6 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/flutify_app.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/onboarding/onboarding_screen.dart';
-import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
 import 'package:flutify_app/ui/shell/desktop/window_caption_buttons.dart';
 import 'package:flutify_app/ui/shell/desktop/window_frame.dart';
@@ -28,6 +27,7 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_home.dart';
+import '../support/open_settings.dart';
 
 /// 入门引导：新登录后自动弹一次（启动时已登录不弹）、可跳过、每页的开关即时写入偏好、设置页可重新打开。
 void main() {
@@ -383,10 +383,7 @@ void main() {
     await pumpApp(tester, showOnboarding: false, seed: (s) => s.preferences.setOnboardingDone(true));
     tester.view.physicalSize = const Size(500, 6400);
     await settle(tester, 2);
-    Navigator.of(
-      tester.element(find.byType(MainShell)),
-      rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    pushSettings(tester);
     await settle(tester);
 
     await tapText(tester, '入门引导');

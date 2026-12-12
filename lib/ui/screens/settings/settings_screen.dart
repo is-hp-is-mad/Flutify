@@ -45,7 +45,10 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    // 按页面实际所在的位置选排版：只有嵌在桌面内容区里（有顶栏负责后退）才用桌面排版。
+    // 手机布局下推到根 Navigator 的整屏设置页，平板转成横屏后窗口变宽也还是整屏页面，
+    // 继续用带返回键、让开状态栏的手机排版（限宽居中），否则会连退出的按钮都没有。
+    final desktop = DesktopContentScope.of(context) && ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
     return desktop ? const _DesktopSettings() : const _MobileSettings();
   }
 }

@@ -585,7 +585,16 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     // 读每一帧：收回要落在此刻正在播放的曲目与实时胶囊位置上，而不是打开时的快照。
     final look = origin?.look;
     final material = origin?.material;
-    final sourceBounds = origin?.liveBounds;
+    final liveBounds = origin?.liveBounds;
+    // 横竖屏切换后迷你条可能已经卸载，打开时记下的位置落在当前屏幕外：
+    // 这时不朝屏幕外收回，按迷你条不在处理
+    final screen = (Offset.zero & size).inflate(1);
+    final sourceBounds =
+        liveBounds != null &&
+            screen.contains(liveBounds.topLeft) &&
+            screen.contains(liveBounds.bottomRight)
+        ? liveBounds
+        : null;
     final sourceRadius = origin?.liveBorderRadius;
 
     late final Rect bounds;

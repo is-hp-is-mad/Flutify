@@ -37,11 +37,16 @@ class FullPlayerSheet extends StatefulWidget {
     super.key,
     this.fullscreen = false,
     this.expansionAnimation,
+    this.initialView = PlayerView.artwork,
   });
 
-  /// Presentation is selected when opening the route; resizing does not change it.
+  /// Presentation is selected when opening the route. Resizing keeps it, except that
+  /// the wide-window dialog turns into the full-screen route once the window gets narrow.
   final bool fullscreen;
   final Animation<double>? expansionAnimation;
+
+  /// 打开时显示的视图。宽屏对话框换成全屏页时沿用对话框里正在看的视图。
+  final PlayerView initialView;
 
   /// 根据窗口宽度选择以底部面板或对话框形式打开。
   static Future<void> show(BuildContext context) =>
@@ -56,23 +61,48 @@ class FullPlayerSheet extends StatefulWidget {
   static Future<void> _show(
     BuildContext context, {
     required bool interactive,
-  }) => PlayerModal.show(context, (captureRoute) {
+  }) => PlayerModal.show(context, (captureRoute) async {
     // 宽但矮的窗口（手机横屏、压扁的桌面窗口）放不下 420×720 的对话框，
     // 改走全屏路由，由场景自己切到横屏布局。
     if (_isDesktop(context)) {
-      return showDialog(
+      final navigator = Navigator.of(context, rootNavigator: true);
+      // 平板转成竖屏、桌面窗口拖窄后，对话框原地换成全屏播放页接着显示，
+      // 不让它悬在手机布局（迷你条、底栏）上面
+      Route<void>? replacement;
+      await showDialog<void>(
         context: context,
         builder: (dialogContext) {
           captureRoute(dialogContext);
-          return const Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: EdgeInsets.all(24),
-            child: SizedBox(width: 420, height: 720, child: FullPlayerSheet()),
+          return _DesktopPlayerDialog(
+            fullScreenRoute: (view) => replacement = _fullScreenRoute(
+              navigator.context,
+              captureRoute,
+              interactive: false,
+              instant: true,
+              initialView: view,
+            ),
           );
         },
       );
+      await replacement?.popped;
+      return;
     }
-    // 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
+    final navigator = Navigator.of(context, rootNavigator: true);
+    await navigator.push<void>(
+      _fullScreenRoute(context, captureRoute, interactive: interactive),
+    );
+  });
+
+  /// 窄窗口（手机、Windows 竖屏窄窗）在所有平台上共用同一套从迷你播放器展开的全屏路由。
+  ///
+  /// [instant] 用于对话框换成全屏页的那一下：直接出现，不再从迷你条展开一遍。
+  static _PlayerPageRoute _fullScreenRoute(
+    BuildContext context,
+    void Function(BuildContext) captureRoute, {
+    required bool interactive,
+    bool instant = false,
+    PlayerView initialView = PlayerView.artwork,
+  }) {
     FrameStats.watch('打开播放页');
     final navigator = Navigator.of(context, rootNavigator: true);
     final origin = PlayerExpansionSource.capture(context);
@@ -91,7 +121,7 @@ class FullPlayerSheet extends StatefulWidget {
       opaque: true,
       fullscreenDialog: true,
       barrierColor: Colors.black26,
-      transitionDuration: reduceMotion
+      transitionDuration: reduceMotion || instant
           ? Duration.zero
           : PlayerExpansionMotion.duration,
       reverseTransitionDuration: reduceMotion
@@ -109,6 +139,7 @@ class FullPlayerSheet extends StatefulWidget {
             child: FullPlayerSheet(
               fullscreen: true,
               expansionAnimation: animation,
+              initialView: initialView,
             ),
           ),
         );
@@ -126,8 +157,8 @@ class FullPlayerSheet extends StatefulWidget {
             ),
           ),
     );
-    return navigator.push<void>(route);
-  });
+    return route;
+  }
 
   /// 迷你条上滑：从迷你条开始跟手打开播放页（收回途中再上滑则重新抓住它）。
   static void beginOpenDrag(BuildContext context) {
@@ -149,6 +180,47 @@ class FullPlayerSheet extends StatefulWidget {
 
   @override
   State<FullPlayerSheet> createState() => _FullPlayerSheetState();
+}
+
+/// 宽屏播放页对话框。窗口变窄（平板转竖屏、桌面窗口拖窄）时，
+/// 原地换成接着显示当前视图的全屏播放页。
+class _DesktopPlayerDialog extends StatefulWidget {
+  const _DesktopPlayerDialog({required this.fullScreenRoute});
+
+  final Route<void> Function(PlayerView view) fullScreenRoute;
+
+  @override
+  State<_DesktopPlayerDialog> createState() => _DesktopPlayerDialogState();
+}
+
+class _DesktopPlayerDialogState extends State<_DesktopPlayerDialog> {
+  bool _leaving = false;
+
+  void _leave() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    // 原地替换：不走淡出，两份播放页不同时在屏上；
+    // 上面还盖着沉浸歌词、菜单等时，全屏页也待在它们下面
+    final view = PlayerSceneView.currentViewIn(context) ?? PlayerView.artwork;
+    route.navigator!.replace(
+      oldRoute: route,
+      newRoute: widget.fullScreenRoute(view),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_leaving && !FullPlayerSheet._isDesktop(context)) {
+      _leaving = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
+    }
+    return const Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.all(24),
+      child: SizedBox(width: 420, height: 720, child: FullPlayerSheet()),
+    );
+  }
 }
 
 /// 迷你条外层的上滑手势：向上拖动时把手指交给 [FullPlayerSheet] 的路由。
@@ -477,6 +549,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
           track: track,
           playbackContext: playbackContext,
           remote: remote,
+          initialView: widget.initialView,
           expansionAnimation: widget.expansionAnimation,
           pinned: _pinned,
           onPinnedChanged: _setPinned,

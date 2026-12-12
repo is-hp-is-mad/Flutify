@@ -71,6 +71,12 @@ class _MainShellState extends State<MainShell> {
     3,
     (_) => GlobalKey<NavigatorState>(),
   );
+  /// 三个 Tab 的整组页面跨越断点在两种布局间搬家时保持同一棵子树。
+  ///
+  /// 只给各 Tab 的 Navigator 加 GlobalKey 不够：外面的返回处理（NavigatorPopHandler）会被重建，
+  /// 新的那份不知道 Tab 里已经压着详情页，平板转屏后按系统返回不退歌单、直接把整个 App 退到后台。
+  final GlobalKey _pagesKey = GlobalKey(debugLabel: 'tab-pages');
+
   final List<ContentHistory> _histories = List.generate(
     3,
     (_) => ContentHistory(),
@@ -96,8 +102,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _currentIndex = _startIndex();
-    AppRoutes.contentNavigator = () =>
-        _navigatorKeys[_currentIndex].currentState;
+    AppRoutes.contentNavigator = _contentNavigator;
     AppRoutes.navigateBack = _navigateBack;
     AppRoutes.navigateForward = _navigateForward;
     // macOS 菜单栏常驻在 App 根部（见 MacMenuBar），这里只登记依赖主界面的动作
@@ -119,6 +124,9 @@ class _MainShellState extends State<MainShell> {
   }
 
   late final MacMenuActions _menuActions;
+
+  NavigatorState? _contentNavigator() =>
+      _navigatorKeys[_currentIndex].currentState;
 
   void _onExternalLink(String link) {
     if (mounted) unawaited(_tryOpenSpotifyLink(link));
@@ -162,9 +170,16 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     SpotifyLinkHandler.detach(_onExternalLink);
-    AppRoutes.contentNavigator = null;
-    AppRoutes.navigateBack = null;
-    AppRoutes.navigateForward = null;
+    // 新的主界面可能先于旧的建好（例如重新登录），只清掉仍属于自己的入口
+    if (AppRoutes.contentNavigator == _contentNavigator) {
+      AppRoutes.contentNavigator = null;
+    }
+    if (AppRoutes.navigateBack == _navigateBack) {
+      AppRoutes.navigateBack = null;
+    }
+    if (AppRoutes.navigateForward == _navigateForward) {
+      AppRoutes.navigateForward = null;
+    }
     if (identical(MacMenuBar.actions.value, _menuActions))
       MacMenuBar.actions.value = null;
     _searchController.dispose();
@@ -353,6 +368,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _pages() => IndexedStack(
+    key: _pagesKey,
     index: _currentIndex,
     children: [
       for (var i = 0; i < _roots.length; i++)
@@ -397,7 +413,7 @@ class _MainShellState extends State<MainShell> {
                 // Wide layouts also run on Android tablets and foldables.
                 child: SafeArea(
                   child: DesktopShell(
-                    pages: _pages(),
+                    pages: DesktopContentScope(child: _pages()),
                     topBar: DesktopTopBar(
                       history: _histories[_currentIndex],
                       homeSelected: _currentIndex == _home,
