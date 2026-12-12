@@ -123,7 +123,7 @@ class PlayerSceneControlsGroup extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
       child: LiquidGlass(
-        borderRadius: context.tokens.radius(28),
+        borderRadius: context.tokens.radius(22),
         child: content,
       ),
     );
@@ -236,13 +236,11 @@ class PlayerSceneTopBar extends StatelessWidget {
   final SpotifyTrack track;
   final PlaybackContext playbackContext;
   final VoidCallback onConnect;
-  final Widget? pin;
 
   const PlayerSceneTopBar({
     required this.track,
     required this.playbackContext,
     required this.onConnect,
-    this.pin,
   });
 
   @override
@@ -264,7 +262,6 @@ class PlayerSceneTopBar extends StatelessWidget {
               track: track,
             ),
           ),
-          ?pin,
           // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
           AppleMoreMenuSource(
             child: PlayerMenuTheme(
@@ -537,8 +534,8 @@ class PlayerSceneBottomBar extends StatelessWidget {
               ),
             ),
           ),
-          ?pin,
           ?translation,
+          ?pin,
           toggle(
             PlayerView.lyrics,
             Icons.lyrics_outlined,

@@ -30,37 +30,6 @@ abstract final class PlayerLyricsMotion {
   static const idleDelay = Duration(milliseconds: 3500);
 }
 
-/// Long-press pin / tap unpin of the controls card.
-abstract final class PlayerPinMotion {
-  /// Pin: the card gives a little under the finger, then springs back.
-  static const pressScale = 0.965;
-  static const pressDuration = Duration(milliseconds: 140);
-  static const pressCurve = Cubic(0.3, 0.0, 0.2, 1);
-  static final settle = SpringDescription.withDurationAndBounce(
-    duration: const Duration(milliseconds: 520),
-    bounce: 0.38,
-  );
-  static const settleVelocity = 0.9;
-
-  /// Unpin: the card lifts slightly off the glass before folding away.
-  static final lift = SpringDescription.withDurationAndBounce(
-    duration: const Duration(milliseconds: 460),
-    bounce: 0.2,
-  );
-  static const liftVelocity = 0.45;
-
-  /// Specular sweep across the glass; the flash peaks mid-flight.
-  static const shineDuration = Duration(milliseconds: 820);
-  static const shineCurve = Cubic(0.33, 0.0, 0.15, 1);
-
-  /// Lit rim that stays while pinned.
-  static const rimDuration = Duration(milliseconds: 620);
-  static const rimCurve = Cubic(0.22, 0.8, 0.22, 1);
-
-  /// Unpin plays this long before the card folds.
-  static const releaseDuration = Duration(milliseconds: 340);
-}
-
 /// Apple Music 6.5.3's content transition timing, adapted to one shared flight.
 abstract final class PlayerQueueMotion {
   static const curve = Cubic(0.25, 0.1, 0.25, 1);
@@ -301,17 +270,6 @@ class PlayerLyricsController extends ChangeNotifier {
     } else {
       _scheduleIdle();
     }
-  }
-
-  /// Folds right away, as the idle timeout would (e.g. after unpinning).
-  void fold() {
-    if (!_active ||
-        (!_lyrics && !_queue) ||
-        _accessibleNavigation ||
-        _interactionSuspended) {
-      return;
-    }
-    _fold();
   }
 
   void setInteractionSuspended(bool suspended) {

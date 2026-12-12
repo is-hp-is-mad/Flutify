@@ -59,7 +59,8 @@ Future<PlaybackProvider> _open(
       storageService: storage,
       audioEngine: FakeAudioPlayerService(),
       emePlayer: EmePlayer(),
-      spotifyApiService: FakeSpotifyApiService(storage.auth,
+      spotifyApiService: FakeSpotifyApiService(
+        storage.auth,
         lyricsById: {
           _track.id: SpotifyLyrics(
             language: 'en',
@@ -183,7 +184,10 @@ void main() {
           find.descendant(of: player, matching: find.byTooltip('歌词')),
         );
         await _frames(tester);
-        final hero = find.descendant(of: player, matching: find.byType(PlayerArtworkHero));
+        final hero = find.descendant(
+          of: player,
+          matching: find.byType(PlayerArtworkHero),
+        );
         expect(hero, findsOneWidget);
         expect(tester.getSize(hero).width, inInclusiveRange(56, 64));
         final card = tester.getRect(
@@ -228,9 +232,18 @@ void main() {
         final lyricsButton = tester.getRect(
           find.descendant(of: player, matching: find.byTooltip('歌词')),
         );
+        // 底栏里歌词按钮左边是图钉，空白处在设备胶囊和图钉之间
+        final pinButton = tester.getRect(
+          find.descendant(
+            of: player,
+            matching: find.byIcon(Icons.push_pin_outlined),
+          ),
+        );
+        expect(pinButton.right, lessThan(lyricsButton.left));
         await tester.tapAt(
           Offset(
-            (deviceButton.right + lyricsButton.left) / 2,
+            // 图钉按钮的点击区域是以图标为中心的 48 宽
+            (deviceButton.right + pinButton.center.dx - 24) / 2,
             lyricsButton.center.dy,
           ),
         );
@@ -398,35 +411,51 @@ void main() {
     },
   );
 
-  testWidgets('long-press pins the expanded card; a tap unpins and folds it', (
-    tester,
-  ) async {
-    await _open(tester);
-    await tester.tap(find.byTooltip('歌词'));
-    await _frames(tester);
-    final card = find.byKey(const ValueKey('lyrics-control-card'));
-    final expanded = tester.getRect(card);
-    // 右上角不再有图钉按钮
-    expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
-    expect(find.byIcon(Icons.push_pin_rounded), findsNothing);
+  for (final width in [320.0, 360.0, 390.0, 480.0]) {
+    testWidgets(
+      'the pin sits in the card footer left of the lyrics button ($width wide)',
+      (tester) async {
+        await _open(tester, width: width);
+        // 封面视图不需要固定，图钉不出现
+        expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
+        await tester.tap(find.byTooltip('歌词'));
+        await _frames(tester);
+        final card = find.byKey(const ValueKey('lyrics-control-card'));
+        final pin = find.byIcon(Icons.push_pin_outlined);
+        expect(pin, findsOneWidget);
+        final pinRect = tester.getRect(pin);
+        final lyricsRect = tester.getRect(find.byIcon(Icons.lyrics_outlined));
+        // 在底栏里、紧挨着歌词按钮左边
+        expect(pinRect.center.dy, closeTo(lyricsRect.center.dy, 1));
+        expect(pinRect.right, lessThan(lyricsRect.left));
+        expect(lyricsRect.left - pinRect.right, lessThan(30));
+        expect(tester.getRect(card).contains(pinRect.center), isTrue);
+        // 左边的设备胶囊还放得下文字
+        final device = tester.getRect(find.byIcon(Icons.devices_rounded));
+        expect(device.right, lessThan(pinRect.left));
 
-    // 卡片右上角的空白处（不压在歌名、按钮上）
-    final blank = expanded.topRight + const Offset(-20, 10);
-    await tester.longPressAt(blank);
-    await _frames(tester, 10);
-    final storage = tester.element(card).read<PreferencesStore>();
-    expect(storage.immersivePinned, isTrue);
-    // 钉住后超过静止收起的时间也保持展开，动画落定回原尺寸
-    await _frames(tester, 60);
-    expect(tester.getRect(card), expanded);
+        await tester.tap(pin);
+        await _frames(tester);
+        final storage = tester.element(card).read<PreferencesStore>();
+        expect(storage.immersivePinned, isTrue);
+        expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+        // 固定后超过静止收起的时间也保持展开
+        final expanded = tester.getRect(card);
+        await _frames(tester, 60);
+        expect(tester.getRect(card), expanded);
+        // 长按卡片不再有固定 / 取消的作用
+        await tester.longPressAt(expanded.topRight + const Offset(-20, 10));
+        await _frames(tester);
+        expect(storage.immersivePinned, isTrue);
 
-    await tester.tapAt(blank);
-    await _frames(tester, 12);
-    expect(storage.immersivePinned, isFalse);
-    expect(tester.getRect(card).height, lessThan(expanded.height));
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await _frames(tester);
-    debugDefaultTargetPlatformOverride = null;
-  });
+        await tester.tap(find.byIcon(Icons.push_pin_rounded));
+        await _frames(tester);
+        expect(storage.immersivePinned, isFalse);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _frames(tester);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  }
 }

@@ -216,8 +216,6 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
         expandControlsOnArtworkTap: widget.expandControlsOnArtworkTap,
         expandOut: _expandN,
         pinned: widget.pinned,
-        // 竖屏：卡片展开时长按钉住、再点一下取消（替代原先右上角的图钉）
-        onPinnedChanged: widget.onPinnedChanged,
         initiallyExpanded: widget.initiallyExpanded,
         idleMini: widget.miniWhenIdle
             ? PlayerSceneMiniBar(
@@ -296,7 +294,10 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
             onToggle: _toggle,
             lyricsProgress: progress,
             devicesOpen: _devicesOpen,
-            pin: widget.controlsOnLeft && widget.onPinnedChanged != null
+            // 图钉放在卡片底栏、歌词按钮左边，离它固定的卡片最近；
+            // 竖屏只在歌词 / 队列视图（卡片会自动收起时）出现
+            pin: widget.onPinnedChanged != null &&
+                    (widget.controlsOnLeft || _view != PlayerView.artwork)
                 ? PlayerScenePinButton(
                     pinned: widget.pinned,
                     onChanged: widget.onPinnedChanged!,
