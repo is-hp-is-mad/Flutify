@@ -12,14 +12,19 @@ class OrientationPolicy {
 
   static const double _phoneShortestSide = 600;
 
-  /// 在 runApp 之前调用。
-  static Future<void> apply() async {
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+  /// 返回 `false` 表示现在还判断不了：后台启动时引擎还没有界面，尺寸是 0，
+  /// 不能据此把平板当成手机锁竖屏，等界面出来再调一次（见 SystemUiSetup）。
+  static Future<bool> apply() async {
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return true;
     final views = PlatformDispatcher.instance.views;
-    if (views.isEmpty) return;
+    if (views.isEmpty) return false;
     final view = views.first;
+    if (view.physicalSize.isEmpty || view.devicePixelRatio <= 0) return false;
     final logical = view.physicalSize / view.devicePixelRatio;
-    if (logical.shortestSide >= _phoneShortestSide) return;
-    await SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    if (logical.shortestSide >= _phoneShortestSide) return true;
+    await SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+    ]);
+    return true;
   }
 }

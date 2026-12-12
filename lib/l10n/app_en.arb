@@ -1183,7 +1183,7 @@
       }
     }
   },
-  "startupTimeout": "Initialization timed out: {stage}. Close and reopen the app.",
+  "startupTimeout": "{stage} is taking too long. The app keeps trying and will open on its own when it finishes.",
   "@startupTimeout": {
     "placeholders": {
       "stage": {
@@ -1193,6 +1193,8 @@
   },
   "startupCopyHint": "Copy the diagnostics and report them, then close and reopen the app.",
   "startupCopyDiagnostics": "Copy diagnostics",
+  "startupRestart": "Restart",
+  "startupRestartHint": "Tap Restart to try again. If it still fails, copy the diagnostics and report them.",
   "hyperGlassPresetLarge": "Large card",
   "hyperGlassPresetPurple": "Purple tint",
   "hyperGlassPresetBlue": "Blue tint",

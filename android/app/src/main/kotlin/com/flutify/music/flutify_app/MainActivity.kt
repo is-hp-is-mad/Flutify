@@ -87,6 +87,8 @@ class MainActivity : AudioServiceActivity() {
         AudioOutputPlugin.register(flutterEngine, this)
         // 自定义功能「歌词界面常亮」
         ScreenAwakePlugin.register(flutterEngine, this)
+        // 启动失败页「重新启动」：结束整个进程再打开（缓存引擎卡住时划掉重开没用）
+        AppRestartPlugin.register(flutterEngine, this)
         // 系统里点开的 spotify: / open.spotify.com 链接
         SpotifyLinkPlugin.register(flutterEngine, this)
         // 桌面小组件：Dart 播放状态 → WidgetStateStore → 刷新 Now Playing

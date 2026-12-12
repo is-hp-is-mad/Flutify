@@ -1547,7 +1547,7 @@
       }
     }
   },
-  "startupTimeout": "初始化超时：{stage}，请关闭并重新打开应用。",
+  "startupTimeout": "{stage} 这一步等得太久了。应用还在继续尝试，好了会自动进入。",
   "@startupTimeout": {
     "placeholders": {
       "stage": {
@@ -1557,6 +1557,11 @@
   },
   "startupCopyHint": "请复制诊断信息反馈，然后关闭并重新打开应用。",
   "startupCopyDiagnostics": "复制诊断信息",
+  "startupRestart": "重新启动",
+  "@startupRestart": {
+    "description": "启动失败 / 超时页的按钮：结束整个进程后重新打开应用（安卓）"
+  },
+  "startupRestartHint": "可以先点「重新启动」再试一次；还不行的话，请复制诊断信息反馈。",
   "hyperGlassPresetLarge": "通用大卡",
   "hyperGlassPresetPurple": "着色紫",
   "hyperGlassPresetBlue": "着色蓝",

@@ -2669,7 +2669,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String startupTimeout(String stage) {
-    return '初始化超时：$stage，请关闭并重新打开应用。';
+    return '$stage 这一步等得太久了。应用还在继续尝试，好了会自动进入。';
   }
 
   @override
@@ -2677,6 +2677,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get startupCopyDiagnostics => '复制诊断信息';
+
+  @override
+  String get startupRestart => '重新启动';
+
+  @override
+  String get startupRestartHint => '可以先点「重新启动」再试一次；还不行的话，请复制诊断信息反馈。';
 
   @override
   String get hyperGlassPresetLarge => '通用大卡';
@@ -5516,7 +5522,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String startupTimeout(String stage) {
-    return '初始化逾時：$stage，請關閉並重新開啟應用程式。';
+    return '$stage 這一步等得太久了。應用程式仍在繼續嘗試，完成後會自動進入。';
   }
 
   @override
@@ -5524,6 +5530,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupCopyDiagnostics => '複製診斷資訊';
+
+  @override
+  String get startupRestart => '重新啟動';
+
+  @override
+  String get startupRestartHint => '可以先點「重新啟動」再試一次；仍然不行的話，請複製診斷資訊回報。';
 
   @override
   String get hyperGlassPresetLarge => '通用大卡';
