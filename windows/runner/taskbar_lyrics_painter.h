@@ -17,7 +17,8 @@
 // - 歌词：三行「胶片」（上一句 / 当前句 / 下一句）整体上滚切换；当前句大而亮，下一句小而暗；
 //   长句先缩小（最低 72%），仍放不下就均分折成两行铺满高度（此时不做上滚）；
 //   当前句带译文（双语歌词）时改为原文在上（大）、译文在下（小字渐暗）两行铺满，同样不做上滚；
-//   当前句带逐字时间轴（富歌词）时画逐字扫光：已唱部分全亮、未唱部分压暗，正在唱的词按进度裁开；
+//   当前句带逐字时间轴（富歌词）时画逐字扫光：已唱部分全亮、未唱部分压暗，正在唱的词按进度用一段渐变
+//   柔和过渡；每个词开唱后在 max(1 秒, 词时长) 内缓缓上浮一点（与 App 内播放页一致）；
 //   三种排法都一样（折行时按两排分别裁），译文行始终整行显示；
 // - 控制条：封面 + 歌名 / 歌手 + 上一首 / 播放暂停 / 下一首（没有同步歌词或鼠标悬停时）。
 // 字体优先用 App 自带的 MiSans，韩文 / 泰文等 MiSans 没有的文字换系统字体。
@@ -44,11 +45,13 @@ class TaskbarLyricsPainter {
   enum class Button { kNone, kPrevious, kPlay, kNext };
 
   // 逐字扫光进度：[words] 为当前句的逐字时间轴（为空 / nullptr 时整行照常点亮）；
-  // [index] 为正在唱（或最近唱完）的词，-1 表示第一个词还没开始；[fraction] 为该词的进度（0 ~ 1）。
+  // [index] 为正在唱（或最近唱完）的词，-1 表示第一个词还没开始；[fraction] 为该词的进度（0 ~ 1）；
+  // [lifts] 为每个词的上浮进度（0 = 原位，1 = 浮到顶，已做缓动；nullptr 表示不上浮），与 [words] 一一对应。
   struct Karaoke {
     const std::vector<taskbar_lyrics::Word>* words;
     int index;
     float fraction;
+    const std::vector<float>* lifts = nullptr;
   };
 
   TaskbarLyricsPainter();
@@ -97,6 +100,11 @@ class TaskbarLyricsPainter {
   };
   void DrawKaraoke(const Canvas& canvas, const std::vector<KaraokeRow>& rows, const Karaoke& karaoke,
                    int sung_alpha, int unsung_alpha);
+  // 正在唱的词：用横向渐变画出柔和的扫光边缘（[edge] 为渐变中心的横坐标，[feather] 为过渡宽度）。
+  // [left, right] 为这一段的横向范围（绝对坐标），绘制前已按它裁剪。
+  void DrawSweepText(const Canvas& canvas, const std::wstring& text, Gdiplus::Font* font, const Gdiplus::RectF& rect,
+                     float left, float right, float edge, float feather, bool rtl, int sung_alpha,
+                     int unsung_alpha);
   // 一排文字里若干 UTF-16 区间 [first, second) 的横向范围（相对排版矩形左边，left / right）；
   // 被省略号裁掉的区间宽度为 0。按字体 + 宽度 + 区间 + 文字缓存。
   const std::vector<std::pair<float, float>>& MeasureRanges(Gdiplus::Graphics* g, const std::wstring& text,

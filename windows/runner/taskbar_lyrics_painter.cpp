@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,11 @@ constexpr double kSmallPt = 7.7;
 // 逐字扫光：当前句未唱部分的不透明度（0 ~ 255，已唱部分为整行原本的亮度）。
 // 与下一句的亮度（DrawFilmLine 里的 140）一致，切句上滚时从下一句槽位滑上来不会跳变。
 constexpr int kUnsungAlpha = 140;
+
+// 逐字上浮的高度与扫光边缘的羽化宽度（逻辑像素，乘以任务栏缩放与歌词字号倍率）。
+// 任务栏字小，上浮比 App 内播放页（2dp）略小但更明显的比例；羽化约一个字宽。
+constexpr double kLiftDip = 1.5;
+constexpr double kFeatherDip = 12.0;
 
 // GDI+ 一次 MeasureCharacterRanges 最多测 32 个区间。
 constexpr int kMaxMeasureRanges = 32;
@@ -379,8 +385,12 @@ const std::vector<std::pair<float, float>>& TaskbarLyricsPainter::MeasureRanges(
   return ranges_[key] = std::move(bounds);
 }
 
-// 逐字扫光：先算出每排已唱的横向区间，已唱区间内用 [sung_alpha] 画、其余用 [unsung_alpha] 画。
-// 两遍绘制的裁剪区互补（已唱 / 其余），交界处不会叠画加粗。
+// 逐字扫光 + 上浮：把每排横向切成若干段，每段只画一次，裁剪区互不重叠，交界处不会叠画加粗：
+// - 已唱的词（及相邻已唱词之间的空白 / 标点）：[sung_alpha]，按各自的上浮高度画；
+// - 正在唱的词：横向渐变，从已唱亮度柔和过渡到未唱亮度（扫光边缘带羽化，与 App 内一致）；
+// - 还没唱、但已开始上浮的词（上浮比扫光略早一点）：[unsung_alpha]，按上浮高度画；
+// - 其余部分：[unsung_alpha]，原位。
+// 上浮高度相同的段合并成一个裁剪区一次画完（已唱完的词都停在顶上），每帧通常只有几次 DrawString。
 // 每排总是测整句所有词的位置（与进度无关，缓存键不随进度变化），每帧只重算裁剪区。
 void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<KaraokeRow>& rows,
                                        const Karaoke& karaoke, int sung_alpha, int unsung_alpha) {
@@ -388,6 +398,12 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
   const auto& words = *karaoke.words;
   const int current_word = (std::min)(karaoke.index, static_cast<int>(words.size()) - 1);
   const float fraction = (std::clamp)(karaoke.fraction, 0.0f, 1.0f);
+  const float max_lift = static_cast<float>(kLiftDip * canvas.scale * canvas.font_scale);
+  const float feather = static_cast<float>(kFeatherDip * canvas.scale * canvas.font_scale);
+  auto lift_of = [&](int word) -> float {
+    if (!karaoke.lifts || word < 0 || word >= static_cast<int>(karaoke.lifts->size())) return 0.0f;
+    return (std::clamp)((*karaoke.lifts)[static_cast<size_t>(word)], 0.0f, 1.0f);
+  };
 
   // 每个词落在各排里的片段（折行时一个中日文词可能被拆到两排），按词序、排序排列
   struct Piece {
@@ -412,66 +428,150 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     if (ranges.empty()) continue;
     const auto& bounds = MeasureRanges(g, row.text, row.measure_font, row.rect, ranges);
     for (size_t k = 0; k < ranges.size(); k++) {
-      if (owners[k] > current_word) break;  // 还没唱到
       if (bounds[k].second <= bounds[k].first) continue;  // 被省略号裁掉
       pieces.push_back({r, owners[k], bounds[k].first * row.x_scale, bounds[k].second * row.x_scale});
     }
   }
   std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.word < b.word; });
 
-  // 正在唱的词：按进度从它的第一个片段扫到最后一个片段
+  // 正在唱的词：渐变中心从词头前半个羽化宽度扫到词尾后半个羽化宽度，进度 0 时整词未唱、1 时整词已唱
   float partial_width = 0;
   for (const Piece& piece : pieces) {
     if (piece.word == current_word) partial_width += piece.right - piece.left;
   }
-  float partial_left = partial_width * fraction;
+  const float sweep_edge = (partial_width + feather) * fraction - feather / 2;
 
-  std::vector<std::vector<std::pair<float, float>>> lit(rows.size());
-  std::vector<const Piece*> previous(rows.size(), nullptr);
-  for (const Piece& piece : pieces) {
-    float left = piece.left;
-    float right = piece.right;
-    if (piece.word == current_word) {
-      const float covered = (std::min)(right - left, partial_left);
-      partial_left -= covered;
-      if (covered <= 0) continue;
-      if (IsRtl(rows[piece.row].text)) {
-        left = right - covered;
-      } else {
-        right = left + covered;
+  // 同一排、同一亮度、同一上浮高度（量化到 1/64）的段合并成一个裁剪区
+  struct Group {
+    size_t row;
+    bool sung;
+    int lift_key;
+    std::unique_ptr<Gdiplus::Region> region;
+  };
+  struct Sweep {
+    size_t row;
+    float left;
+    float right;
+    float edge;
+    float lift;
+  };
+  std::vector<Group> groups;
+  std::vector<Sweep> sweeps;
+  std::vector<std::unique_ptr<Gdiplus::Region>> handled(rows.size());
+  for (auto& region : handled) {
+    region = std::make_unique<Gdiplus::Region>();
+    region->MakeEmpty();
+  }
+  const float canvas_h = static_cast<float>(canvas.height);
+  auto add_span = [&](size_t row, bool sung, float lift, float left, float right) {
+    if (right <= left) return;
+    const int key = static_cast<int>(std::lround(lift * 64));
+    const RectF span(rows[row].rect.X + left, 0, right - left, canvas_h);
+    handled[row]->Union(span);
+    for (Group& group : groups) {
+      if (group.row == row && group.sung == sung && group.lift_key == key) {
+        group.region->Union(span);
+        return;
       }
     }
-    auto& spans = lit[piece.row];
-    spans.emplace_back(left, right);
-    // 同一排相邻两个已唱的词之间的空白 / 标点也点亮（与 App 内扫光一致：扫到下一个词开头时跨过间隙）
-    if (const Piece* before = previous[piece.row]) {
+    auto region = std::make_unique<Gdiplus::Region>(span);
+    groups.push_back({row, sung, key, std::move(region)});
+  };
+
+  float consumed = 0;  // 正在唱的词已经走过的片段宽度（按词序）
+  std::vector<const Piece*> previous_lit(rows.size(), nullptr);
+  for (const Piece& piece : pieces) {
+    const float lift = lift_of(piece.word);
+    const bool rtl = IsRtl(rows[piece.row].text);
+    bool lit = false;
+    if (piece.word < current_word || (piece.word == current_word && fraction >= 1)) {
+      add_span(piece.row, true, lift, piece.left, piece.right);
+      lit = true;
+    } else if (piece.word == current_word) {
+      const float width = piece.right - piece.left;
+      const float local = sweep_edge - consumed;  // 渐变中心相对这一片段词头的位置
+      consumed += width;
+      const float edge = rtl ? piece.right - local : piece.left + local;
+      sweeps.push_back({piece.row, piece.left, piece.right, edge, lift});
+      handled[piece.row]->Union(RectF(rows[piece.row].rect.X + piece.left, 0, width, canvas_h));
+      lit = local > 0;
+    } else if (lift > 0) {
+      add_span(piece.row, false, lift, piece.left, piece.right);
+    }
+    if (!lit) continue;
+    // 同一排相邻两个已唱的词之间的空白 / 标点也点亮（与 App 内扫光一致：扫到下一个词开头时跨过间隙），
+    // 跟着前一个词的高度
+    if (const Piece* before = previous_lit[piece.row]) {
       const float gap_left = (std::min)(before->right, piece.right);
       const float gap_right = (std::max)(before->left, piece.left);
-      if (gap_right > gap_left) spans.emplace_back(gap_left, gap_right);
+      add_span(piece.row, true, lift_of(before->word), gap_left, gap_right);
     }
-    previous[piece.row] = &piece;
+    previous_lit[piece.row] = &piece;
   }
 
-  const RectF full(0, 0, static_cast<float>(canvas.width), static_cast<float>(canvas.height));
+  const RectF full(0, 0, static_cast<float>(canvas.width), canvas_h);
   for (size_t r = 0; r < rows.size(); r++) {
     const KaraokeRow& row = rows[r];
-    if (lit[r].empty()) {
-      DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
-      continue;
+    for (const Group& group : groups) {
+      if (group.row != r) continue;
+      RectF rect = row.rect;
+      rect.Y -= max_lift * static_cast<float>(group.lift_key) / 64.0f;
+      g->SetClip(group.region.get(), Gdiplus::CombineModeReplace);
+      DrawText(canvas, row.text, row.draw_font, rect, group.sung ? sung_alpha : unsung_alpha);
     }
-    // 裁剪区纵向取整个画布：每排单独绘制，只按横向裁开，不会切到字形的上下伸出部分
-    Gdiplus::Region region;
-    region.MakeEmpty();
-    for (const auto& span : lit[r]) {
-      region.Union(RectF(row.rect.X + span.first, 0, span.second - span.first, static_cast<float>(canvas.height)));
+    for (const Sweep& sweep : sweeps) {
+      if (sweep.row != r) continue;
+      RectF rect = row.rect;
+      rect.Y -= max_lift * sweep.lift;
+      const float left = row.rect.X + sweep.left;
+      const float right = row.rect.X + sweep.right;
+      g->SetClip(RectF(left, 0, right - left, canvas_h), Gdiplus::CombineModeReplace);
+      DrawSweepText(canvas, row.text, row.draw_font, rect, left, right, row.rect.X + sweep.edge, feather,
+                    IsRtl(row.text), sung_alpha, unsung_alpha);
     }
-    g->SetClip(&region, Gdiplus::CombineModeReplace);
-    DrawText(canvas, row.text, row.draw_font, row.rect, sung_alpha);
+    // 其余部分（还没唱也没浮起的词、词与词之间没点亮的空白）：原位、未唱亮度
     g->SetClip(full, Gdiplus::CombineModeReplace);
-    g->ExcludeClip(&region);
+    g->ExcludeClip(handled[r].get());
     DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
     g->ResetClip();
   }
+}
+
+void TaskbarLyricsPainter::DrawSweepText(const Canvas& canvas, const std::wstring& text, Font* font,
+                                         const RectF& rect, float left, float right, float edge, float feather,
+                                         bool rtl, int sung_alpha, int unsung_alpha) {
+  if (text.empty()) return;
+  const int sung = (std::min)(sung_alpha * canvas.opacity / 100, 255);
+  const int unsung = (std::min)(unsung_alpha * canvas.opacity / 100, 255);
+  if (sung <= 2 && unsung <= 2) return;
+  const float half = (std::max)(feather / 2, 0.5f);
+  if (edge - half >= right || edge + half <= left) {
+    // 渐变整段落在这一片段之外：整段同一亮度，不必建渐变画刷
+    // 横排：渐变中心左边是已唱；从右往左书写时右边是已唱
+    const bool all_sung = rtl ? edge + half <= left : edge - half >= right;
+    DrawText(canvas, text, font, rect, all_sung ? sung_alpha : unsung_alpha);
+    return;
+  }
+  // GDI+ 的线性渐变在画刷范围外会平铺重复，所以画刷铺满整个片段（两边各多出一个羽化宽度），
+  // 用插值颜色在 [edge - half, edge + half] 之间过渡，其余位置是纯色
+  const float x0 = (std::min)(left, edge - half) - 1;
+  const float x1 = (std::max)(right, edge + half) + 1;
+  const float span = x1 - x0;
+  float a = (edge - half - x0) / span;
+  float b = (edge + half - x0) / span;
+  a = (std::clamp)(a, 0.001f, 0.998f);
+  b = (std::clamp)(b, a + 0.001f, 0.999f);
+  const BYTE red = canvas.color.GetR(), green = canvas.color.GetG(), blue = canvas.color.GetB();
+  const Color lit(static_cast<BYTE>(sung), red, green, blue);
+  const Color dim(static_cast<BYTE>(unsung), red, green, blue);
+  // 从左到右：横排文字的已唱部分在左；从右往左书写的文字已唱部分在右
+  const Color& start = rtl ? dim : lit;
+  const Color& end = rtl ? lit : dim;
+  Gdiplus::LinearGradientBrush brush(PointF(x0, 0), PointF(x1, 0), start, end);
+  const Color colors[4] = {start, start, end, end};
+  const Gdiplus::REAL positions[4] = {0.0f, a, b, 1.0f};
+  brush.SetInterpolationColors(colors, positions, 4);
+  canvas.graphics->DrawString(text.c_str(), static_cast<INT>(text.size()), font, rect, text_format_.get(), &brush);
 }
 
 TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Canvas& canvas,

@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 
+#include <algorithm>
 #include <cmath>
 
 using taskbar_lyrics::Event;
@@ -24,6 +25,41 @@ constexpr int64_t kLeadMs = 300;
 constexpr UINT kKaraokeFrameMs = 33;
 constexpr int64_t kKaraokeWakeMs = 120;
 constexpr float kKaraokeSteps = 120.0f;
+
+// 逐字上浮（与 App 内播放页一致）：每个词从开唱（提前 kFloatLeadMs）起，在 max(kFloatMinMs, 词时长) 内
+// 按 ease-out 缓缓浮到顶，之后停在顶上直到换句。上浮进度按这么多级量化进帧签名。
+constexpr int64_t kFloatLeadMs = 100;
+constexpr int64_t kFloatMinMs = 1000;
+constexpr float kFloatSteps = 48.0f;
+
+// CSS ease-out（cubic-bezier(0, 0, 0.58, 1)）：已知横坐标 x 反解贝塞尔参数再取纵坐标。
+float EaseOut(float x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  constexpr float x1 = 0.0f, x2 = 0.58f, y1 = 0.0f, y2 = 1.0f;
+  auto bezier = [](float t, float p1, float p2) {
+    const float u = 1 - t;
+    return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
+  };
+  float lo = 0, hi = 1, t = x;
+  for (int i = 0; i < 24; i++) {
+    t = (lo + hi) / 2;
+    if (bezier(t, x1, x2) < x) {
+      lo = t;
+    } else {
+      hi = t;
+    }
+  }
+  return bezier(t, y1, y2);
+}
+
+// 一个词此刻的上浮进度（0 ~ 1，已缓动）。
+float FloatProgress(int64_t now_ms, const taskbar_lyrics::Word& word) {
+  const int64_t t = now_ms + kFloatLeadMs - word.start_ms;
+  if (t <= 0) return 0;
+  const int64_t duration = (std::max)(kFloatMinMs, word.end_ms - word.start_ms);
+  return EaseOut(static_cast<float>(t) / static_cast<float>(duration));
+}
 
 // 菜单命令。
 enum MenuCommand : UINT { kMenuOpen = 1, kMenuRefetch, kMenuDisable };
@@ -701,7 +737,21 @@ void TaskbarLyricsWindow::Render() {
           }
           karaoke.fraction = 1;
         }
-        karaoke_running_ = running && playing_;
+        // 上浮：每个词各自按时间推进；还有词在途中时保持扫光帧率
+        karaoke_lifts_.resize(words.size());
+        bool floating = false;
+        for (size_t i = 0; i < words.size(); i++) {
+          const float lift = FloatProgress(now_ms, words[i]);
+          karaoke_lifts_[i] = lift;
+          if (lift > 0 && lift < 1) floating = true;
+          // 下一个词马上要开始浮（含提前量）时也提前切到扫光帧率
+          if (lift <= 0 && words[i].start_ms - kFloatLeadMs - now_ms <= kKaraokeWakeMs &&
+              words[i].start_ms - kFloatLeadMs >= now_ms) {
+            floating = true;
+          }
+        }
+        karaoke.lifts = &karaoke_lifts_;
+        karaoke_running_ = (running || floating) && playing_;
       }
     }
     if (index + 1 < static_cast<int>(lines_.size())) next = lines_[index + 1].text;
@@ -710,7 +760,10 @@ void TaskbarLyricsWindow::Render() {
       signature = L"L|" + current + L"|" + current_trans + L"|" + next + L"|" + style_sig;
       if (karaoke.words) {
         signature += L"|K" + std::to_wstring(karaoke.index) + L":" +
-                     std::to_wstring(std::lround(karaoke.fraction * kKaraokeSteps));
+                     std::to_wstring(std::lround(karaoke.fraction * kKaraokeSteps)) + L"|F";
+        for (float lift : karaoke_lifts_) {
+          signature += std::to_wstring(std::lround(lift * kFloatSteps)) + L",";
+        }
       }
     }
   }

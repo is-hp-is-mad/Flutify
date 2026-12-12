@@ -9,7 +9,7 @@ import '../../../../l10n/l10n.dart';
 /// 示例歌词每隔几秒上滚一句，与真实任务栏的切句动画一致；颜色 / 不透明度改动即时反映。
 ///
 /// [lightTaskbar] 决定模拟浅色还是深色任务栏（取应用主题，自动配色也按它取黑 / 白）。
-/// [karaoke] 为真时当前句模拟逐字扫光（已唱部分全亮、未唱部分压暗，从左往右推进）。
+/// [karaoke] 为真时当前句模拟逐字扫光（已唱部分全亮、未唱部分压暗，从左往右柔和推进）。
 class TaskbarLyricsPreview extends StatefulWidget {
   final Color color;
   final double opacity;
@@ -52,21 +52,31 @@ class _TaskbarLyricsPreviewState extends State<TaskbarLyricsPreview> {
     super.dispose();
   }
 
-  /// 逐字扫光示意：每句从切入起在大部分停留时间内从左扫到右；未唱部分与原生端一样压到约 55% 亮度。
+  /// 扫光边缘的羽化宽度占整句宽度的比例（与原生端约一个字宽的柔和过渡相当）。
+  static const double _feather = 0.08;
+
+  /// 逐字扫光示意：每句从切入起在大部分停留时间内从左扫到右，扫光边缘柔和过渡；
+  /// 未唱部分与原生端一样压到约 55% 亮度。
   Widget _sweep(BuildContext context, Widget text) {
     if (!widget.karaoke) return text;
     return TweenAnimationBuilder<double>(
       key: ValueKey(_index),
       tween: Tween(begin: 0, end: 1),
       duration: context.motion(_interval * 0.8),
-      builder: (context, progress, child) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => LinearGradient(
-          colors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x8CFFFFFF), Color(0x8CFFFFFF)],
-          stops: [0, progress, progress, 1],
-        ).createShader(bounds),
-        child: child,
-      ),
+      builder: (context, progress, child) {
+        // 渐变中心从句首前半个羽化宽度扫到句尾后半个羽化宽度
+        final edge = (1 + _feather) * progress - _feather / 2;
+        final a = (edge - _feather / 2).clamp(0.0, 1.0);
+        final b = (edge + _feather / 2).clamp(a, 1.0);
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => LinearGradient(
+            colors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x8CFFFFFF), Color(0x8CFFFFFF)],
+            stops: [0, a, b, 1],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
       child: text,
     );
   }
