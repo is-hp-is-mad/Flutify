@@ -17,15 +17,18 @@ import '../../../services/lyric_bridge/lyric_metadata_controls.dart';
 import '../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../shell/desktop/desktop_integration.dart';
 import '../../shell/desktop/desktop_window.dart';
+import '../../shell/desktop/window_caption_buttons.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/ambient_glow.dart';
 import '../../widgets/app_button.dart';
 import '../settings/sections/connect_section.dart';
 import '../settings/sections/playback_section.dart';
+import '../settings/widgets/accent_picker.dart';
 import '../settings/widgets/settings_menu_field.dart';
 import '../settings/widgets/settings_section.dart';
 import '../settings/widgets/settings_segmented.dart';
+import '../settings/widgets/settings_slider_tile.dart';
 
 /// 入门引导：登录后第一次自动弹出（见 `OnboardingPromptBinding`），设置页「启动 › 入门引导」可重新打开。
 ///
@@ -110,7 +113,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         icon: Icons.palette_rounded,
         title: l10n.onboardingAppearanceTitle,
         body: l10n.onboardingAppearanceBody,
-        tiles: const [_ThemeTile(), _MaterialTile(), _DynamicAccentTile()],
+        tiles: const [_ThemeTile(), _MaterialTile(), _AccentTile(), _DynamicAccentTile()],
       ),
       _OnboardingStep(
         key: 'connect',
@@ -137,7 +140,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         icon: Icons.lyrics_rounded,
         title: l10n.onboardingLyricsTitle,
         body: l10n.onboardingLyricsBody,
-        tiles: const [_RichLyricsTile(), _KaraokeTile(), _BilingualTile(), _AutoTranslateTile()],
+        tiles: const [
+          _RichLyricsTile(),
+          _KaraokeTile(),
+          _BilingualTile(),
+          _AutoTranslateTile(),
+          _LyricsAlignTile(),
+          _LyricsSizeTile(),
+        ],
       ),
       if (device.isNotEmpty)
         _OnboardingStep(
@@ -186,10 +196,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final count = steps.length;
     final index = _index.clamp(0, count - 1);
     final last = index == count - 1;
-    final macTitlebar =
-        DesktopWindow.enabled &&
-        DesktopWindow.macNativeWindow &&
-        ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final wideWindow = DesktopWindow.enabled && ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    // macOS：左上角原生交通灯；Windows / Linux 宽窗口：右上角浮着自绘的最小化 / 最大化 / 关闭（见 WindowFrame）
+    final macTitlebar = wideWindow && DesktopWindow.macNativeWindow;
+    final captionButtons = wideWindow && !DesktopWindow.macNativeWindow;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -199,7 +209,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         body: Stack(
           children: [
             const AmbientGlow(),
-            if (macTitlebar)
+            if (wideWindow)
               const Positioned(
                 top: 0,
                 left: 0,
@@ -211,7 +221,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(macTitlebar ? DesktopWindow.macTrafficLightsInset : 20, 8, 12, 0),
+                    // 「跳过」让开右上角的窗口按钮，免得点到最小化 / 关闭
+                    padding: EdgeInsets.fromLTRB(
+                      macTitlebar ? DesktopWindow.macTrafficLightsInset : 20,
+                      8,
+                      captionButtons ? WindowCaptionButtons.width + 16 : 12,
+                      0,
+                    ),
                     child: SizedBox(
                       height: 48,
                       child: Row(
@@ -413,6 +429,26 @@ class _MaterialTile extends StatelessWidget {
           GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
         },
         onChanged: (m) => provider.update(provider.settings.copyWith(glassMaterial: m)),
+      ),
+    );
+  }
+}
+
+/// 强调色：和设置「强调色」同一个色板；跟随封面取色打开时色板变淡。
+class _AccentTile extends StatelessWidget {
+  const _AccentTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.read<AppearanceProvider>();
+    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    return SettingsTile(
+      key: const ValueKey('onboarding-accent'),
+      title: context.l10n.settingsAccentSection,
+      below: AccentPicker(
+        selected: settings.accent,
+        dimmed: settings.dynamicAccent,
+        onChanged: (color) => provider.update(provider.settings.copyWith(accent: color)),
       ),
     );
   }
@@ -707,6 +743,49 @@ class _BluetoothLyricsTile extends StatelessWidget {
           }
         },
       ),
+    );
+  }
+}
+
+/// 歌词对齐：左对齐 / 居中，和设置「歌词」里同一项。
+class _LyricsAlignTile extends StatelessWidget {
+  const _LyricsAlignTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final provider = context.read<PreferencesProvider>();
+    final align = context.select<PreferencesProvider, LyricsAlign>((p) => p.prefs.lyricsAlign);
+    return SettingsTile(
+      title: l10n.settingsLyricsAlign,
+      below: SettingsSegmented<LyricsAlign>(
+        values: LyricsAlign.values,
+        labelOf: (v) => v == LyricsAlign.left ? l10n.settingsLyricsAlignLeft : l10n.settingsLyricsAlignCenter,
+        selected: align,
+        onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsAlign: v)),
+      ),
+    );
+  }
+}
+
+/// 歌词字号：和设置「歌词」里同一个滑块。
+class _LyricsSizeTile extends StatelessWidget {
+  const _LyricsSizeTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.read<PreferencesProvider>();
+    final scale = context.select<PreferencesProvider, double>((p) => p.prefs.lyricsScale);
+    return SettingsSliderTile(
+      title: context.l10n.settingsLyricsSize,
+      value: scale,
+      min: AppPreferences.minLyricsScale,
+      max: AppPreferences.maxLyricsScale,
+      divisions: 12,
+      minIcon: Icons.text_decrease_rounded,
+      maxIcon: Icons.text_increase_rounded,
+      labelOf: (v) => '${(v * 100).round()}%',
+      onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsScale: v)),
     );
   }
 }
