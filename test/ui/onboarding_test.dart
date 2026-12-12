@@ -6,8 +6,6 @@ import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/providers/auth_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
-import 'package:flutify_app/services/storage/key_value_store.dart';
-import 'package:flutify_app/services/storage/preferences_store.dart';
 import 'package:flutify_app/ui/screens/onboarding/onboarding_prompt.dart';
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/appearance.dart';
@@ -254,7 +252,7 @@ void main() {
     expect(storage.preferences.onboardingDone, isTrue);
   });
 
-  testWidgets('外观页能直接选强调色，歌词页能选对齐和字号', (tester) async {
+  testWidgets('外观页能直接选强调色，歌词页能选对齐、字号和来源顺序', (tester) async {
     await pumpApp(tester, signedIn: true);
     await openGuide(tester);
 
@@ -273,9 +271,26 @@ void main() {
     expect(find.text('歌词字号'), findsOneWidget);
     await tapText(tester, '居中');
     expect(savedPrefs().lyricsAlign, LyricsAlign.center);
+
+    // 歌词来源排序：和设置里同一个列表，把 LRCLIB 拖到最前
+    final order = find.byKey(const ValueKey('onboarding-lyrics-source-order'));
+    expect(order, findsOneWidget);
+    await tester.ensureVisible(order);
+    await settle(tester, 4);
+    final handles = find.descendant(of: order, matching: find.byIcon(Icons.drag_handle_rounded));
+    expect(handles, findsNWidgets(4));
+    final gesture = await tester.startGesture(tester.getCenter(handles.last));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(0, -80));
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.up();
+    await settle(tester, 6);
+    expect(savedPrefs().lyricsSourceOrder.first, LyricsSource.lrclib);
   });
 
-  testWidgets('Windows 宽窗口：「跳过」让开右上角的窗口按钮', (tester) async {
+  testWidgets('Windows 宽窗口：「跳过」在左下角，离窗口按钮远', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -310,8 +325,13 @@ void main() {
 
     final buttons = tester.getRect(find.byType(WindowCaptionButtons));
     final skip = tester.getRect(find.byKey(const ValueKey('onboarding-skip')));
+    final nextButton = tester.getRect(find.byKey(const ValueKey('onboarding-next')));
     expect(buttons.right, 1400);
-    expect(skip.right, lessThanOrEqualTo(buttons.left - 8));
+    // 「跳过」在左下角，和「下一步」同一排，离右上角的窗口按钮远远的
+    expect(skip.overlaps(buttons), isFalse);
+    expect(skip.top, greaterThan(buttons.bottom + 200));
+    expect(skip.center.dy, moreOrLessEquals(nextButton.center.dy, epsilon: 1));
+    expect(skip.right, lessThan(nextButton.left));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 400));
   });

@@ -2916,7 +2916,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐和字号也能先挑好。';
+      'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐、字号和来源顺序也能先挑好。';
 
   @override
   String get onboardingDeviceTitle => '这台设备上的功能';
@@ -5850,7 +5850,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。歌詞的對齊和字號也能先選好。';
+      'Apple Music 豐富歌詞有逐字掃光和對唱排版，預設停用，想要可以在這裡開啟。歌詞的對齊、字號和來源順序也能先選好。';
 
   @override
   String get onboardingDeviceTitle => '這台裝置上的功能';

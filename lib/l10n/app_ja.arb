@@ -1347,7 +1347,7 @@
   "onboardingPlaybackTitle": "再生",
   "onboardingPlaybackBody": "起動時のリピート方法と、リストの再生が終わったら似た曲を続けて流すかをここで決めます。",
   "onboardingLyricsTitle": "歌詞",
-  "onboardingLyricsBody": "Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。歌詞の配置と文字サイズもここで選べます。",
+  "onboardingLyricsBody": "Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。歌詞の配置、文字サイズ、取得元の順番もここで選べます。",
   "onboardingDeviceTitle": "このデバイスの機能",
   "onboardingDeviceBody": "以下はこのデバイスでのみ使える機能です。不要なら次へ進んでください。",
   "onboardingDoneTitle": "準備ができました",
