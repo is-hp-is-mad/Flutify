@@ -2896,4 +2896,86 @@ class AppLocalizationsJa extends AppLocalizations {
   String settingsClearLyricsCacheCount(int count) {
     return '$count曲の歌詞をキャッシュ中 — 削除後に再取得します';
   }
+
+  @override
+  String get onboardingSkip => 'スキップ';
+
+  @override
+  String get onboardingNext => '次へ';
+
+  @override
+  String get onboardingBack => '戻る';
+
+  @override
+  String get onboardingStart => 'はじめる';
+
+  @override
+  String onboardingStepLabel(int current, int total) {
+    return 'ステップ $current / $total';
+  }
+
+  @override
+  String get onboardingAppearanceTitle => '好きな見た目を選びましょう';
+
+  @override
+  String get onboardingAppearanceBody =>
+      'テーマと素材は設定からいつでも変更できます。ソフトライトガラスは HyperOS 風のすりガラス効果で、まだベータ版です。';
+
+  @override
+  String get onboardingConnectTitle => 'Spotify Connect';
+
+  @override
+  String get onboardingConnectBody =>
+      'オンにすると、同じアカウントのスマホ、パソコン、スピーカーから Flutify が見え、再生の引き継ぎやリモート操作ができます。';
+
+  @override
+  String get onboardingConnectStatus => 'このデバイス';
+
+  @override
+  String get onboardingConnectOnline => 'ほかのデバイスのデバイス一覧に表示されています';
+
+  @override
+  String get onboardingConnectPending => 'デバイス一覧に追加しています。少しお待ちください';
+
+  @override
+  String get onboardingConnectOffline => 'Spotify に接続できません。オンラインになると自動で再試行します';
+
+  @override
+  String get onboardingConnectSignedOut => 'ログインすると、ほかのデバイスのデバイス一覧に表示されます';
+
+  @override
+  String get onboardingConnectOff => 'オフです。ほかのデバイスからは見えません';
+
+  @override
+  String get onboardingPlaybackTitle => '再生';
+
+  @override
+  String get onboardingPlaybackBody =>
+      '起動時のリピート方法と、リストの再生が終わったら似た曲を続けて流すかをここで決めます。';
+
+  @override
+  String get onboardingLyricsTitle => '歌詞';
+
+  @override
+  String get onboardingLyricsBody =>
+      'Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。';
+
+  @override
+  String get onboardingDeviceTitle => 'このデバイスの機能';
+
+  @override
+  String get onboardingDeviceBody => '以下はこのデバイスでのみ使える機能です。不要なら次へ進んでください。';
+
+  @override
+  String get onboardingDoneTitle => '準備ができました';
+
+  @override
+  String get onboardingDoneBody =>
+      'これらは設定からいつでも変更できます。もう一度このガイドを見るには、設定の「起動」から「はじめてガイド」を開いてください。';
+
+  @override
+  String get settingsOnboarding => 'はじめてガイド';
+
+  @override
+  String get settingsOnboardingSubtitle => '初回のセットアップガイドをもう一度表示します';
 }

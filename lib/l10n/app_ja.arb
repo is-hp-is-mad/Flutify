@@ -1328,5 +1328,30 @@
         "type": "int"
       }
     }
-  }
+  },
+  "onboardingSkip": "スキップ",
+  "onboardingNext": "次へ",
+  "onboardingBack": "戻る",
+  "onboardingStart": "はじめる",
+  "onboardingStepLabel": "ステップ {current} / {total}",
+  "onboardingAppearanceTitle": "好きな見た目を選びましょう",
+  "onboardingAppearanceBody": "テーマと素材は設定からいつでも変更できます。ソフトライトガラスは HyperOS 風のすりガラス効果で、まだベータ版です。",
+  "onboardingConnectTitle": "Spotify Connect",
+  "onboardingConnectBody": "オンにすると、同じアカウントのスマホ、パソコン、スピーカーから Flutify が見え、再生の引き継ぎやリモート操作ができます。",
+  "onboardingConnectStatus": "このデバイス",
+  "onboardingConnectOnline": "ほかのデバイスのデバイス一覧に表示されています",
+  "onboardingConnectPending": "デバイス一覧に追加しています。少しお待ちください",
+  "onboardingConnectOffline": "Spotify に接続できません。オンラインになると自動で再試行します",
+  "onboardingConnectSignedOut": "ログインすると、ほかのデバイスのデバイス一覧に表示されます",
+  "onboardingConnectOff": "オフです。ほかのデバイスからは見えません",
+  "onboardingPlaybackTitle": "再生",
+  "onboardingPlaybackBody": "起動時のリピート方法と、リストの再生が終わったら似た曲を続けて流すかをここで決めます。",
+  "onboardingLyricsTitle": "歌詞",
+  "onboardingLyricsBody": "Apple Music のリッチ歌詞は、1 語ずつのハイライトやデュエット表示に対応しています。初期設定はオフで、ここでオンにできます。",
+  "onboardingDeviceTitle": "このデバイスの機能",
+  "onboardingDeviceBody": "以下はこのデバイスでのみ使える機能です。不要なら次へ進んでください。",
+  "onboardingDoneTitle": "準備ができました",
+  "onboardingDoneBody": "これらは設定からいつでも変更できます。もう一度このガイドを見るには、設定の「起動」から「はじめてガイド」を開いてください。",
+  "settingsOnboarding": "はじめてガイド",
+  "settingsOnboardingSubtitle": "初回のセットアップガイドをもう一度表示します"
 }

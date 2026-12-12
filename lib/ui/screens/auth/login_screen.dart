@@ -10,6 +10,7 @@ import '../../../services/auth/web_token_service.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../../widgets/ambient_glow.dart';
 import '../../widgets/toast/app_toast.dart';
 import 'web_login_screen.dart';
 import 'widgets/login_intro_view.dart';
@@ -135,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Scaffold(
         body: Stack(
           children: [
-            const _AmbientGlow(),
+            const AmbientGlow(),
             if (macTitlebar)
               const Positioned(
                 top: 0,
@@ -210,50 +211,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 页面背景的主题色环境光：顶部一团低透明度径向渐变，底部再补一抹更淡的次要色，
-/// 让大面积留白不至于单调。
-class _AmbientGlow extends StatelessWidget {
-  const _AmbientGlow();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -1.1),
-                  radius: 1.1,
-                  colors: [
-                    colorScheme.primary.withAlpha(40),
-                    colorScheme.primary.withAlpha(0),
-                  ],
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(1.1, 1.2),
-                  radius: 0.9,
-                  colors: [
-                    colorScheme.tertiary.withAlpha(22),
-                    colorScheme.tertiary.withAlpha(0),
-                  ],
-                ),
               ),
             ),
           ],

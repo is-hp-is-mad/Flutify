@@ -25,33 +25,13 @@ class ConnectSection extends StatelessWidget {
     final (enabled, leadMs, reportOnLaunch) = context.select<PreferencesProvider, (bool, int, bool)>(
       (p) => (p.prefs.connectEnabled, p.prefs.remoteLyricsLeadMs, p.prefs.connectReportOnLaunch),
     );
-    final deviceName = context.select<PreferencesProvider, String>((p) => p.prefs.connectDeviceName);
     const maxSeconds = AppPreferences.maxRemoteLyricsLeadMs / 1000;
 
     return SettingsSection(
       title: l10n.settingsConnectSection,
       children: [
-        SettingsSwitchTile(
-          title: l10n.settingsConnectEnabled,
-          subtitle: l10n.settingsConnectEnabledSubtitle,
-          value: enabled,
-          onChanged: (v) {
-            provider.update(provider.prefs.copyWith(connectEnabled: v));
-            Provider.of<ConnectProvider?>(context, listen: false)?.sessionChanged();
-          },
-        ),
-        if (enabled)
-          SettingsTile(
-            title: l10n.settingsConnectDeviceName,
-            subtitle: l10n.settingsConnectDeviceNameSubtitle,
-            below: DeviceNameField(
-              name: deviceName,
-              hint: cachedLocalDeviceName.isNotEmpty ? cachedLocalDeviceName : ConnectReceiver.defaultDeviceName,
-              onApply: (v) => provider.update(provider.prefs.copyWith(connectDeviceName: v)),
-              suggestion: localDeviceName,
-              suggestionLabel: l10n.settingsConnectUseDeviceName,
-            ),
-          ),
+        const ConnectEnabledTile(),
+        if (enabled) const ConnectDeviceNameTile(),
         if (enabled)
           SettingsSwitchTile(
             title: l10n.settingsConnectReportOnLaunch,
@@ -79,5 +59,49 @@ class ConnectSection extends StatelessWidget {
     final rounded = (seconds * 10).round() / 10;
     if (rounded == 0) return '0s';
     return '${rounded > 0 ? '+' : ''}${rounded.toStringAsFixed(1)}s';
+  }
+}
+
+/// 「启用 Spotify Connect」开关：改完立即让 Connect 按新设置接入或断开。设置页与入门引导共用。
+class ConnectEnabledTile extends StatelessWidget {
+  const ConnectEnabledTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final provider = context.read<PreferencesProvider>();
+    final enabled = context.select<PreferencesProvider, bool>((p) => p.prefs.connectEnabled);
+    return SettingsSwitchTile(
+      title: l10n.settingsConnectEnabled,
+      subtitle: l10n.settingsConnectEnabledSubtitle,
+      value: enabled,
+      onChanged: (v) {
+        provider.update(provider.prefs.copyWith(connectEnabled: v));
+        Provider.of<ConnectProvider?>(context, listen: false)?.sessionChanged();
+      },
+    );
+  }
+}
+
+/// 本机在其他设备「设备列表」里显示的名字。设置页与入门引导共用。
+class ConnectDeviceNameTile extends StatelessWidget {
+  const ConnectDeviceNameTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final provider = context.read<PreferencesProvider>();
+    final deviceName = context.select<PreferencesProvider, String>((p) => p.prefs.connectDeviceName);
+    return SettingsTile(
+      title: l10n.settingsConnectDeviceName,
+      subtitle: l10n.settingsConnectDeviceNameSubtitle,
+      below: DeviceNameField(
+        name: deviceName,
+        hint: cachedLocalDeviceName.isNotEmpty ? cachedLocalDeviceName : ConnectReceiver.defaultDeviceName,
+        onApply: (v) => provider.update(provider.prefs.copyWith(connectDeviceName: v)),
+        suggestion: localDeviceName,
+        suggestionLabel: l10n.settingsConnectUseDeviceName,
+      ),
+    );
   }
 }

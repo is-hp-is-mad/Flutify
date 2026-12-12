@@ -49,4 +49,13 @@ class PreferencesProvider extends ChangeNotifier
     _storage.setWatchFeedPivotHintShown(value);
     notifyListeners();
   }
+
+  /// 入门引导是否已走完或跳过（桥接独立存储键，见 PreferencesStore）。
+  bool get onboardingDone => _storage.onboardingDone;
+
+  void setOnboardingDone(bool value) {
+    if (value == onboardingDone) return;
+    _storage.setOnboardingDone(value);
+    notifyListeners();
+  }
 }

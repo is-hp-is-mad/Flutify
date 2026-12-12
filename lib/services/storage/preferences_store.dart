@@ -7,6 +7,7 @@ class PreferencesStore {
   static const String _keyImmersivePinned = 'ui_immersive_pinned';
   static const String _keyWatchFeedOnboarding = 'watch_feed_onboarding_shown';
   static const String _keyWatchFeedPivotHint = 'watch_feed_pivot_hint_shown';
+  static const String _keyOnboardingDone = 'app_onboarding_done';
   static const String _keyAppearance = 'ui_appearance';
   static const String _keyPreferences = 'app_prefs';
   static const String _keyLastTab = 'ui_last_tab';
@@ -34,6 +35,11 @@ class PreferencesStore {
       _prefs.getBool(_keyWatchFeedPivotHint) ?? false;
   Future<bool> setWatchFeedPivotHintShown(bool value) =>
       _prefs.setBool(_keyWatchFeedPivotHint, value);
+
+  /// 入门引导走完（或跳过）过一次：之后登录不再自动弹出，设置页「启动」里仍可重新进入。
+  bool get onboardingDone => _prefs.getBool(_keyOnboardingDone) ?? false;
+  Future<bool> setOnboardingDone(bool value) =>
+      _prefs.setBool(_keyOnboardingDone, value);
 
   bool get immersivePinned => _prefs.getBool(_keyImmersivePinned) ?? false;
   Future<bool> setImmersivePinned(bool value) =>

@@ -394,6 +394,7 @@ Future<Widget> initializeFlutifyApp(
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
     playbackRegionGate: playbackRegionGate,
+    showOnboarding: true,
     updateService: UpdateService(
       storage: storageService.updates,
       installer: PlatformUpdateInstaller(

@@ -1,0 +1,332 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutify_app/core/utils/artwork_palette.dart';
+import 'package:flutify_app/l10n/l10n.dart';
+import 'package:flutify_app/providers/appearance_provider.dart';
+import 'package:flutify_app/providers/auth_provider.dart';
+import 'package:flutify_app/providers/preferences_provider.dart';
+import 'package:flutify_app/services/storage/key_value_store.dart';
+import 'package:flutify_app/services/storage/preferences_store.dart';
+import 'package:flutify_app/ui/screens/onboarding/onboarding_prompt.dart';
+import 'package:flutify_app/models/app_preferences.dart';
+import 'package:flutify_app/models/appearance.dart';
+import 'package:flutify_app/services/eme/eme_player.dart';
+import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/ui/flutify_app.dart';
+import 'package:flutify_app/ui/screens/main_shell.dart';
+import 'package:flutify_app/ui/screens/onboarding/onboarding_screen.dart';
+import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../fakes/fake_audio_player_service.dart';
+import '../fakes/fake_spotify_api_service.dart';
+import '../fakes/fake_track_audio_source.dart';
+import '../fixtures/sample_home.dart';
+
+/// 入门引导：新登录后自动弹一次（启动时已登录不弹）、可跳过、每页的开关即时写入偏好、设置页可重新打开。
+void main() {
+  late StorageService storage;
+
+  Future<void> settle(WidgetTester tester, [int frames = 8]) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    bool signedIn = false,
+    bool showOnboarding = true,
+    bool freshStorage = true,
+    Future<void> Function(StorageService storage)? seed,
+  }) async {
+    tester.view.physicalSize = const Size(500, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    ArtworkPalette.enabled = false;
+    if (freshStorage) {
+      SharedPreferences.setMockInitialValues({});
+      storage = await StorageService.init();
+      if (signedIn) {
+        await storage.auth.markDesktopSession();
+        await storage.auth.setRefreshToken('synthetic-refresh');
+        await storage.auth.setUsername('synthetic-user');
+        await storage.auth.setDisplayName('Synthetic User');
+      }
+      await seed?.call(storage);
+    }
+    await tester.pumpWidget(
+      FlutifyApp(
+        key: UniqueKey(),
+        storageService: storage,
+        audioEngine: FakeAudioPlayerService(),
+        emePlayer: EmePlayer(),
+        spotifyApiService: FakeSpotifyApiService(storage.auth, homeFeed: signedIn ? SampleHome.feed : null),
+        trackAudioLoader: FakeTrackAudioSource(),
+        showOnboarding: showOnboarding,
+      ),
+    );
+    await settle(tester);
+  }
+
+  /// 启动时已登录不会自动弹，走页面的用例直接打开引导。
+  Future<void> openGuide(WidgetTester tester) async {
+    unawaited(OnboardingScreen.open(tester.element(find.byType(MainShell))));
+    await settle(tester);
+  }
+
+  AppPreferences savedPrefs() => AppPreferences.decode(storage.preferences.preferencesJson);
+
+  Future<void> next(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await settle(tester, 6);
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await settle(tester, 2);
+    await tester.tap(find.text(text).last);
+    await settle(tester, 4);
+  }
+
+  tearDown(() => OnboardingScreen.debugPlatform = null);
+
+  testWidgets('启动时已登录（老用户更新后）不自动弹', (tester) async {
+    await pumpApp(tester, signedIn: true);
+    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(storage.preferences.onboardingDone, isFalse);
+  });
+
+  testWidgets('未登录不弹；测试 / 自测装配（showOnboarding 关）也不弹', (tester) async {
+    await pumpApp(tester);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(storage.preferences.onboardingDone, isFalse);
+
+    await pumpApp(tester, signedIn: true, showOnboarding: false);
+    expect(find.byType(OnboardingScreen), findsNothing);
+  });
+
+  testWidgets('登录时主界面被登录页盖着：先等，回到最上层再弹', (tester) async {
+    final store = PreferencesStore(MemoryKeyValueStore());
+    final preferences = PreferencesProvider(store);
+    final appearance = AppearanceProvider(store);
+    final auth = _FakeAuth();
+    final navigatorKey = GlobalKey<NavigatorState>();
+    OnboardingPromptBinding.retryDelay = const Duration(milliseconds: 200);
+    addTearDown(() => OnboardingPromptBinding.retryDelay = const Duration(milliseconds: 600));
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PreferencesProvider>.value(value: preferences),
+          ChangeNotifierProvider<AppearanceProvider>.value(value: appearance),
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const OnboardingPromptBinding(child: Scaffold(body: Text('home'))),
+        ),
+      ),
+    );
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('login'))));
+    await settle(tester, 4);
+
+    auth.signIn();
+    await settle(tester, 6);
+    expect(find.byType(OnboardingScreen), findsNothing);
+
+    navigatorKey.currentState!.pop();
+    await settle(tester, 8);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+
+    // 弹出后再次登录态变化不会叠第二层
+    auth.signIn();
+    await settle(tester, 4);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await settle(tester, 6);
+    expect(preferences.onboardingDone, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('启动时已登录不弹；退出后重新登录算新登录，弹一次并记住', (tester) async {
+    final store = PreferencesStore(MemoryKeyValueStore());
+    final preferences = PreferencesProvider(store);
+    final appearance = AppearanceProvider(store);
+    final auth = _FakeAuth()..signIn();
+
+    Widget app() => MultiProvider(
+      providers: [
+        ChangeNotifierProvider<PreferencesProvider>.value(value: preferences),
+        ChangeNotifierProvider<AppearanceProvider>.value(value: appearance),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+      ],
+      child: MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const OnboardingPromptBinding(child: Scaffold(body: Text('home'))),
+      ),
+    );
+
+    await tester.pumpWidget(app());
+    await settle(tester, 6);
+    expect(find.byType(OnboardingScreen), findsNothing);
+
+    auth.logOut();
+    await settle(tester, 2);
+    auth.signIn();
+    await settle(tester, 8);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await settle(tester, 6);
+    expect(preferences.onboardingDone, isTrue);
+
+    // 走过以后再登录不再弹
+    auth.logOut();
+    await settle(tester, 2);
+    auth.signIn();
+    await settle(tester, 8);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('走完各页：开关即时写入偏好，最后一页「开始使用」关闭并记住', (tester) async {
+    OnboardingScreen.debugPlatform = TargetPlatform.android;
+    await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
+    expect(find.bySemanticsLabel('第 1 步，共 5 步'), findsOneWidget);
+
+    // 外观：材质换成柔光玻璃，当场生效
+    await tapText(tester, '柔光玻璃（Beta）');
+    await settle(tester, 4);
+    expect(storage.preferences.appearanceJson, contains('"glassMaterial":"hyper"'));
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+
+    // 畅联：默认开着，关掉后状态行跟着变
+    await next(tester);
+    expect(find.text('Spotify 畅联功能'), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-connect-status')), findsOneWidget);
+    expect(find.text('设备名称'), findsOneWidget);
+    await tapText(tester, '启用 Spotify Connect');
+    expect(savedPrefs().connectEnabled, isFalse);
+    expect(find.text('已关闭，其他设备看不到本机'), findsOneWidget);
+    expect(find.text('设备名称'), findsNothing);
+    await tapText(tester, '启用 Spotify Connect');
+    expect(savedPrefs().connectEnabled, isTrue);
+
+    // 播放：手机上带滑动手势
+    await next(tester);
+    expect(find.text('默认循环方式'), findsOneWidget);
+    expect(find.text('右滑下个播放'), findsOneWidget);
+    await tapText(tester, '右滑下个播放');
+    expect(savedPrefs().swipeToPlayNext, isTrue);
+
+    // 歌词：打开富歌词后出现逐字扫光开关
+    await next(tester);
+    expect(find.text('逐字卡拉 OK 与富动效'), findsNothing);
+    await tapText(tester, 'Apple Music 逐句 / 逐字歌词');
+    expect(savedPrefs().richLyricsEnabled, isTrue);
+    expect(find.text('逐字卡拉 OK 与富动效'), findsOneWidget);
+
+    // 手机上没有蓝牙歌词桥（测试）时，没有「这台设备」页，直接到完成页
+    await next(tester);
+    expect(find.text('都设好了'), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-skip')), findsNothing);
+    expect(find.text('开始使用'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await settle(tester);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(storage.preferences.onboardingDone, isTrue);
+  });
+
+  testWidgets('上一步回到前一页', (tester) async {
+    await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
+    expect(find.byKey(const ValueKey('onboarding-back')), findsNothing);
+    await next(tester);
+    expect(find.text('Spotify 畅联功能'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-back')));
+    await settle(tester, 6);
+    expect(find.text('选个顺眼的外观'), findsOneWidget);
+  });
+
+  testWidgets('桌面平台多一页「这台设备」（记住窗口），手机手势不出现', (tester) async {
+    OnboardingScreen.debugPlatform = TargetPlatform.linux;
+    await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
+    expect(find.bySemanticsLabel('第 1 步，共 6 步'), findsOneWidget);
+    await next(tester);
+    await next(tester);
+    expect(find.text('右滑下个播放'), findsNothing);
+    await next(tester);
+    await next(tester);
+    expect(find.text('这台设备上的功能'), findsOneWidget);
+    await tapText(tester, '记住窗口大小和位置');
+    expect(savedPrefs().rememberWindow, isFalse);
+  });
+
+  testWidgets('柔光玻璃材质下各页都能正常显示', (tester) async {
+    await pumpApp(
+      tester,
+      signedIn: true,
+      seed: (s) => s.preferences.setAppearanceJson(
+        jsonEncode(const AppearanceSettings(glassMaterial: GlassMaterial.hyper).toJson()),
+      ),
+    );
+    await openGuide(tester);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await next(tester);
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.text('都设好了'), findsOneWidget);
+  });
+
+  testWidgets('设置页「启动」里能重新打开入门引导（未登录也行）', (tester) async {
+    await pumpApp(tester, showOnboarding: false, seed: (s) => s.preferences.setOnboardingDone(true));
+    tester.view.physicalSize = const Size(500, 6400);
+    await settle(tester, 2);
+    Navigator.of(
+      tester.element(find.byType(MainShell)),
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    await settle(tester);
+
+    await tapText(tester, '入门引导');
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    await next(tester);
+    expect(find.text('登录后，本机就会出现在其他设备的设备列表里'), findsOneWidget);
+  });
+}
+
+/// 只有登录态的 AuthProvider 替身：其余成员用不到。
+class _FakeAuth extends ChangeNotifier implements AuthProvider {
+  bool _signedIn = false;
+
+  void signIn() {
+    _signedIn = true;
+    notifyListeners();
+  }
+
+  void logOut() {
+    _signedIn = false;
+    notifyListeners();
+  }
+
+  @override
+  bool get isSignedIn => _signedIn;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

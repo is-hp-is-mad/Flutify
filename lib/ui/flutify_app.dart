@@ -67,6 +67,7 @@ import '../services/updates/update_service.dart';
 import '../services/widget/widget_bridge.dart';
 import 'navigation/app_routes.dart';
 import 'screens/main_shell.dart';
+import 'screens/onboarding/onboarding_prompt.dart';
 import 'shell/desktop/desktop_window.dart';
 import 'shell/desktop/mac_menu_bar.dart';
 import 'shell/desktop/window_frame.dart';
@@ -136,6 +137,10 @@ class FlutifyApp extends StatelessWidget {
   final UpdateService? updateService;
   final AudioOutputBackend? audioOutputBackend;
   final bool enableConnectReceiver;
+
+  /// 登录后（还没走过时）自动弹出入门引导。只有正式启动路径打开；测试与自测模式默认不弹，
+  /// 避免盖住被测界面。设置页「启动」里的入口不受影响。
+  final bool showOnboarding;
   final E2ERunner? e2eRunner;
 
   const FlutifyApp({
@@ -163,6 +168,7 @@ class FlutifyApp extends StatelessWidget {
     this.updateService,
     this.audioOutputBackend,
     this.enableConnectReceiver = true,
+    this.showOnboarding = false,
     this.e2eRunner,
   });
 
@@ -572,7 +578,9 @@ class FlutifyApp extends StatelessWidget {
       child: PlaybackSessionKeeper(
         child: AutomaticGatewayBinding(
           regionGate: playbackRegionGate,
-          child: DynamicAccentSync(child: _ThemedApp(e2eRunner: e2eRunner)),
+          child: DynamicAccentSync(
+            child: _ThemedApp(e2eRunner: e2eRunner, showOnboarding: showOnboarding),
+          ),
         ),
       ),
     );
@@ -754,8 +762,9 @@ void _onMouseNavigation(PointerDownEvent event) {
 
 class _ThemedApp extends StatefulWidget {
   final E2ERunner? e2eRunner;
+  final bool showOnboarding;
 
-  const _ThemedApp({this.e2eRunner});
+  const _ThemedApp({this.e2eRunner, this.showOnboarding = false});
 
   @override
   State<_ThemedApp> createState() => _ThemedAppState();
@@ -842,8 +851,12 @@ class _ThemedAppState extends State<_ThemedApp> {
             ),
           );
         },
-        home: const UpdatePromptBinding(
-          child: PlaylistSyncPromptBinding(child: MainShell()),
+        home: UpdatePromptBinding(
+          child: PlaylistSyncPromptBinding(
+            child: widget.showOnboarding
+                ? const OnboardingPromptBinding(child: MainShell())
+                : const MainShell(),
+          ),
         ),
       ),
     );

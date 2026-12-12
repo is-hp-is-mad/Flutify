@@ -4,7 +4,7 @@ import '../../../../core/theme/flutify_tokens.dart';
 import '../../../widgets/app_switch.dart';
 import 'settings_menu_field.dart';
 
-/// iOS「设置」风格的分组：小号灰色组标题 + 圆角卡片，行之间用发丝分隔线。
+/// iOS「设置」风格的分组：小号灰色组标题 + 圆角卡片，行之间用发丝分隔线。[title] 为空时不画组标题。
 class SettingsSection extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -23,22 +23,24 @@ class SettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              title,
-              // miuix_preference_category：13sp 的浅色小字
-              style: context.tokens.hyperMaterial
-                  ? theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 13,
-                    )
-                  : theme.textTheme.labelLarge?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
+          // 标题为空时只画卡片（入门引导的各页自带大标题）
+          if (title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                title,
+                // miuix_preference_category：13sp 的浅色小字
+                style: context.tokens.hyperMaterial
+                    ? theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      )
+                    : theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+              ),
             ),
-          ),
           Material(
             color: colorScheme.surfaceContainerHigh,
             borderRadius: context.tokens.radius(16),
