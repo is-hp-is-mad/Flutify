@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
@@ -26,7 +27,7 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_home.dart';
 
-/// 入门引导：登录后自动弹一次、可跳过、每页的开关即时写入偏好、设置页可重新打开。
+/// 入门引导：新登录后自动弹一次（启动时已登录不弹）、可跳过、每页的开关即时写入偏好、设置页可重新打开。
 void main() {
   late StorageService storage;
 
@@ -72,6 +73,12 @@ void main() {
     await settle(tester);
   }
 
+  /// 启动时已登录不会自动弹，走页面的用例直接打开引导。
+  Future<void> openGuide(WidgetTester tester) async {
+    unawaited(OnboardingScreen.open(tester.element(find.byType(MainShell))));
+    await settle(tester);
+  }
+
   AppPreferences savedPrefs() => AppPreferences.decode(storage.preferences.preferencesJson);
 
   Future<void> next(WidgetTester tester) async {
@@ -88,19 +95,11 @@ void main() {
 
   tearDown(() => OnboardingScreen.debugPlatform = null);
 
-  testWidgets('登录后自动弹出一次，跳过后记住，再启动不再弹', (tester) async {
+  testWidgets('启动时已登录（老用户更新后）不自动弹', (tester) async {
     await pumpApp(tester, signedIn: true);
-    expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.text('选个顺眼的外观'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
-    await settle(tester);
-    expect(find.byType(OnboardingScreen), findsNothing);
-    expect(storage.preferences.onboardingDone, isTrue);
-
-    await pumpApp(tester, signedIn: true, freshStorage: false);
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(OnboardingScreen), findsNothing);
+    expect(storage.preferences.onboardingDone, isFalse);
   });
 
   testWidgets('未登录不弹；测试 / 自测装配（showOnboarding 关）也不弹', (tester) async {
@@ -159,9 +158,53 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   });
 
+  testWidgets('启动时已登录不弹；退出后重新登录算新登录，弹一次并记住', (tester) async {
+    final store = PreferencesStore(MemoryKeyValueStore());
+    final preferences = PreferencesProvider(store);
+    final appearance = AppearanceProvider(store);
+    final auth = _FakeAuth()..signIn();
+
+    Widget app() => MultiProvider(
+      providers: [
+        ChangeNotifierProvider<PreferencesProvider>.value(value: preferences),
+        ChangeNotifierProvider<AppearanceProvider>.value(value: appearance),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+      ],
+      child: MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const OnboardingPromptBinding(child: Scaffold(body: Text('home'))),
+      ),
+    );
+
+    await tester.pumpWidget(app());
+    await settle(tester, 6);
+    expect(find.byType(OnboardingScreen), findsNothing);
+
+    auth.logOut();
+    await settle(tester, 2);
+    auth.signIn();
+    await settle(tester, 8);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await settle(tester, 6);
+    expect(preferences.onboardingDone, isTrue);
+
+    // 走过以后再登录不再弹
+    auth.logOut();
+    await settle(tester, 2);
+    auth.signIn();
+    await settle(tester, 8);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
   testWidgets('走完各页：开关即时写入偏好，最后一页「开始使用」关闭并记住', (tester) async {
     OnboardingScreen.debugPlatform = TargetPlatform.android;
     await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
     expect(find.bySemanticsLabel('第 1 步，共 5 步'), findsOneWidget);
 
     // 外观：材质换成柔光玻璃，当场生效
@@ -209,6 +252,7 @@ void main() {
 
   testWidgets('上一步回到前一页', (tester) async {
     await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
     expect(find.byKey(const ValueKey('onboarding-back')), findsNothing);
     await next(tester);
     expect(find.text('Spotify 畅联功能'), findsOneWidget);
@@ -220,6 +264,7 @@ void main() {
   testWidgets('桌面平台多一页「这台设备」（记住窗口），手机手势不出现', (tester) async {
     OnboardingScreen.debugPlatform = TargetPlatform.linux;
     await pumpApp(tester, signedIn: true);
+    await openGuide(tester);
     expect(find.bySemanticsLabel('第 1 步，共 6 步'), findsOneWidget);
     await next(tester);
     await next(tester);
@@ -239,6 +284,7 @@ void main() {
         jsonEncode(const AppearanceSettings(glassMaterial: GlassMaterial.hyper).toJson()),
       ),
     );
+    await openGuide(tester);
     expect(find.byType(OnboardingScreen), findsOneWidget);
     for (var i = 0; i < 4; i++) {
       await next(tester);
@@ -270,6 +316,11 @@ class _FakeAuth extends ChangeNotifier implements AuthProvider {
 
   void signIn() {
     _signedIn = true;
+    notifyListeners();
+  }
+
+  void logOut() {
+    _signedIn = false;
     notifyListeners();
   }
 
