@@ -14,6 +14,7 @@ import '../../models/playlist.dart';
 import '../../models/track.dart';
 import '../pathfinder/desktop_data_source.dart';
 import 'collection_codec.dart';
+import 'http_error_detail.dart';
 import 'library_source.dart';
 import 'rootlist_parser.dart';
 
@@ -277,8 +278,24 @@ class DesktopLibrarySource implements LibrarySource {
   @override
   Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) async {
     if (!_hasUsername) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
-    final uri = _uri(playlist.uri, 'playlist', playlist.id);
+    var uri = _uri(playlist.uri, 'playlist', playlist.id);
+    // 旧式 `spotify:user:x:playlist:ID` 等写法：ID 本身有效就规范成 `spotify:playlist:ID`
+    if (!_playlistUriRe.hasMatch(uri)) {
+      final id = uri.split(':').last;
+      if (_playlistUriRe.hasMatch('spotify:playlist:$id')) uri = 'spotify:playlist:$id';
+    }
+    // 仍不是 Spotify 歌单 URI（备份里的残缺 / 其他来源的 ID）就不发请求：服务端只会回 400
+    if (!_playlistUriRe.hasMatch(uri)) {
+      throw LibrarySourceException(
+        '歌单链接无效，无法加入音乐库',
+        null,
+        LibraryErrorKind.writeFailed,
+        '不是有效的 Spotify 歌单：${uri.length > 64 ? '${uri.substring(0, 64)}…' : uri}',
+        LibraryWriteStep.saveToLibrary,
+      );
+    }
     await _rootlistChanges(
+      saved ? LibraryWriteStep.saveToLibrary : null,
       saved
           ? {
               'kind': 'ADD',
@@ -308,31 +325,42 @@ class DesktopLibrarySource implements LibrarySource {
     final res = await _client.post(
       Uri.parse('$_spclient/playlist/v2/playlist'),
       headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
+      // 与网页版 createPlaylist 发出的一致：值为空的字段（空数组 / false）不发，也不带 info
       body: jsonEncode({
         'ops': [
           {
             'kind': 'UPDATE_LIST_ATTRIBUTES',
             'updateListAttributes': {
               'newAttributes': {
-                'values': {'name': name, 'formatAttributes': [], 'pictureSize': []},
-                'noValue': [],
+                'values': {'name': name},
               },
             },
           },
         ],
-        'info': _changeInfo,
       }),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw LibrarySourceException('新建歌单失败', res.statusCode, LibraryErrorKind.writeFailed);
+      throw LibrarySourceException(
+        '新建歌单失败',
+        res.statusCode,
+        LibraryErrorKind.writeFailed,
+        httpErrorDetail(res),
+        LibraryWriteStep.createPlaylist,
+      );
     }
     final String uri;
     try {
       uri = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['uri'] as String;
     } catch (e) {
-      throw LibrarySourceException('新建歌单返回格式异常：$e', null, LibraryErrorKind.badResponse, '$e');
+      throw LibrarySourceException(
+        '新建歌单返回格式异常：$e',
+        null,
+        LibraryErrorKind.badResponse,
+        '$e',
+        LibraryWriteStep.createPlaylist,
+      );
     }
-    await _rootlistChanges({
+    await _rootlistChanges(LibraryWriteStep.addNewToLibrary, {
       'kind': 'ADD',
       'add': {
         'addFirst': true,
@@ -348,7 +376,13 @@ class DesktopLibrarySource implements LibrarySource {
         await _data.addToPlaylist(uri, uris.sublist(i, min(i + _addBatch, uris.length)));
       }
     } catch (e) {
-      throw LibrarySourceException('歌单已建好，但写入曲目失败：$e', null, LibraryErrorKind.partialWrite, '$e');
+      throw LibrarySourceException(
+        '歌单已建好，但写入曲目失败：$e',
+        null,
+        LibraryErrorKind.partialWrite,
+        '$e',
+        LibraryWriteStep.addTracks,
+      );
     }
     return uri;
   }
@@ -357,14 +391,15 @@ class DesktopLibrarySource implements LibrarySource {
     'source': {'client': 'WEBPLAYER'},
   };
 
+  /// rootlist 条目。网页版的 ListChanges 序列化时会丢掉空数组、false 和空字节，
+  /// 所以发出去的属性只有 timestamp（formatAttributes / availableSignals 是空的就不出现）。
   static Map<String, Object> _rootlistItem(String uri) => {
     'uri': uri,
-    'attributes': {
-      'timestamp': DateTime.now().millisecondsSinceEpoch.toString(),
-      'formatAttributes': [],
-      'availableSignals': [],
-    },
+    'attributes': {'timestamp': DateTime.now().millisecondsSinceEpoch.toString()},
   };
+
+  /// 合法的歌单 URI：`spotify:playlist:` + 22 位 base62。
+  static final RegExp _playlistUriRe = RegExp(r'^spotify:playlist:[0-9A-Za-z]{22}$');
 
   /// 曲目 / 单集的 Spotify URI；本地文件等返回 null。
   static String? _trackUri(SpotifyTrack t) {
@@ -372,7 +407,10 @@ class DesktopLibrarySource implements LibrarySource {
     return uri.startsWith('spotify:track:') || uri.startsWith('spotify:episode:') ? uri : null;
   }
 
-  Future<void> _rootlistChanges(Map<String, Object> op) async {
+  /// 对音乐库做一次改动（ADD / REM），请求体与网页版 RootlistAPI.add / remove 发出的一致：
+  /// 按条目 URI 增删不需要 baseRevision，wantResultingRevisions / wantSyncResult / nonces
+  /// 都是默认值，网页版不发。
+  Future<void> _rootlistChanges(LibraryWriteStep? step, Map<String, Object> op) async {
     final res = await _client.post(
       Uri.parse('$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist/changes'),
       headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
@@ -383,13 +421,17 @@ class DesktopLibrarySource implements LibrarySource {
             'info': _changeInfo,
           },
         ],
-        'wantResultingRevisions': false,
-        'wantSyncResult': false,
-        'nonces': [],
       }),
     );
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw LibrarySourceException('同步歌单到音乐库失败', res.statusCode, LibraryErrorKind.writeFailed);
+    final status = res.statusCode;
+    if (status < 200 || status >= 300) {
+      throw LibrarySourceException(
+        step == LibraryWriteStep.addNewToLibrary ? '歌单已建好，但加入音乐库失败' : '同步歌单到音乐库失败',
+        status,
+        LibraryErrorKind.writeFailed,
+        httpErrorDetail(res),
+        step,
+      );
     }
   }
 

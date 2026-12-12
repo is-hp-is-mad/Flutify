@@ -1238,6 +1238,30 @@
       }
     }
   },
+  "libraryErrorSaveToLibrary": "Adding to your library failed: {detail}",
+  "@libraryErrorSaveToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorCreatePlaylist": "Creating the playlist failed: {detail}",
+  "@libraryErrorCreatePlaylist": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryErrorAddNewToLibrary": "The playlist was created, but adding it to your library failed: {detail}",
+  "@libraryErrorAddNewToLibrary": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "backupFailed": "Backup failed: {detail}",
   "@backupFailed": {
     "placeholders": {

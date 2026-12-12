@@ -5009,6 +5009,24 @@ abstract class AppLocalizations {
   /// **'歌单已建好，但写入曲目失败：{detail}'**
   String libraryErrorPartial(String detail);
 
+  /// No description provided for @libraryErrorSaveToLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入音乐库失败：{detail}'**
+  String libraryErrorSaveToLibrary(String detail);
+
+  /// No description provided for @libraryErrorCreatePlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建歌单失败：{detail}'**
+  String libraryErrorCreatePlaylist(String detail);
+
+  /// No description provided for @libraryErrorAddNewToLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单已建好，但加入音乐库失败：{detail}'**
+  String libraryErrorAddNewToLibrary(String detail);
+
   /// No description provided for @backupFailed.
   ///
   /// In zh, this message translates to:

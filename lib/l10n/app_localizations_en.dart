@@ -2923,6 +2923,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryErrorSaveToLibrary(String detail) {
+    return 'Adding to your library failed: $detail';
+  }
+
+  @override
+  String libraryErrorCreatePlaylist(String detail) {
+    return 'Creating the playlist failed: $detail';
+  }
+
+  @override
+  String libraryErrorAddNewToLibrary(String detail) {
+    return 'The playlist was created, but adding it to your library failed: $detail';
+  }
+
+  @override
   String backupFailed(String detail) {
     return 'Backup failed: $detail';
   }

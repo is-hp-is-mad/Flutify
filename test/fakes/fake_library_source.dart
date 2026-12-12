@@ -107,8 +107,12 @@ class FakeLibrarySource implements LibrarySource {
 
   int _created = 0;
 
+  /// 设置后，[createPlaylist] 抛该异常（优先于 [writeError]）。
+  Object? createError;
+
   @override
   Future<String> createPlaylist(String name, List<SpotifyTrack> tracks) async {
+    if (createError != null) throw createError!;
     if (writeError != null) throw writeError!;
     final id = 'created${++_created}';
     writes.add('create:$name:${tracks.map((t) => t.id).join(',')}');
