@@ -182,13 +182,21 @@ jobs:
           bash tool/create_self_test_android_key.sh
           echo "ANDROID_BUILD_NUMBER=1" >> "$GITHUB_ENV"
 
+      # versionName 用发版标签去掉开头的 v（如 0.19.394-selftest），不再是 pubspec 里的 0.0.22：
+      # 按 GitHub Release 判断更新的第三方商店会拿它和标签比较（issue #116）
       - name: Build APK（按 ABI 拆分 + 通用包）
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          flutter build apk --release --split-per-abi --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
-          flutter build apk --release --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
+          ANDROID_BUILD_NAME=$(python3 -c 'import sys; sys.path.insert(0, "tool"); from verify_android_apks import version_name_for_tag; print(version_name_for_tag(sys.argv[1]))' "$RELEASE_TAG")
+          echo "Android versionName=$ANDROID_BUILD_NAME versionCode=$ANDROID_BUILD_NUMBER"
+          flutter build apk --release --split-per-abi --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
+          flutter build apk --release --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
 
-      - name: Verify APK signatures, version codes, and media icons
-        run: python3 tool/verify_android_apks.py build/app/outputs/flutter-apk "$ANDROID_BUILD_NUMBER"
+      - name: Verify APK signatures, version codes, version names, and media icons
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: python3 tool/verify_android_apks.py build/app/outputs/flutter-apk "$ANDROID_BUILD_NUMBER" "$RELEASE_TAG"
 
       - name: Remove temporary signing key
         if: always()
