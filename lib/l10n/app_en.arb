@@ -1354,7 +1354,7 @@
   "onboardingPlaybackTitle": "Playback",
   "onboardingPlaybackBody": "Choose the repeat mode Flutify starts with, and whether similar songs keep playing when a list ends.",
   "onboardingLyricsTitle": "Lyrics",
-  "onboardingLyricsBody": "Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here. You can also pick the lyrics alignment and size.",
+  "onboardingLyricsBody": "Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here. You can also pick the lyrics alignment, size and source order.",
   "onboardingDeviceTitle": "On this device",
   "onboardingDeviceBody": "These are only available on this device. Skip ahead if you don't need them.",
   "onboardingDoneTitle": "You're all set",

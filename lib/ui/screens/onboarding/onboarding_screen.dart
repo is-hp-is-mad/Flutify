@@ -17,7 +17,6 @@ import '../../../services/lyric_bridge/lyric_metadata_controls.dart';
 import '../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../shell/desktop/desktop_integration.dart';
 import '../../shell/desktop/desktop_window.dart';
-import '../../shell/desktop/window_caption_buttons.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/ambient_glow.dart';
@@ -25,6 +24,7 @@ import '../../widgets/app_button.dart';
 import '../settings/sections/connect_section.dart';
 import '../settings/sections/playback_section.dart';
 import '../settings/widgets/accent_picker.dart';
+import '../settings/widgets/lyrics_source_order_tile.dart';
 import '../settings/widgets/settings_menu_field.dart';
 import '../settings/widgets/settings_section.dart';
 import '../settings/widgets/settings_segmented.dart';
@@ -147,6 +147,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _AutoTranslateTile(),
           _LyricsAlignTile(),
           _LyricsSizeTile(),
+          _LyricsSourceOrderTile(),
         ],
       ),
       if (device.isNotEmpty)
@@ -197,9 +198,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final index = _index.clamp(0, count - 1);
     final last = index == count - 1;
     final wideWindow = DesktopWindow.enabled && ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
-    // macOS：左上角原生交通灯；Windows / Linux 宽窗口：右上角浮着自绘的最小化 / 最大化 / 关闭（见 WindowFrame）
+    // macOS：左上角原生交通灯，步骤点让开它；Windows / Linux 宽窗口右上角浮着自绘的窗口按钮（见 WindowFrame），
+    // 所以顶栏右侧不放任何按钮，「跳过」放在左下角
     final macTitlebar = wideWindow && DesktopWindow.macNativeWindow;
-    final captionButtons = wideWindow && !DesktopWindow.macNativeWindow;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -221,31 +222,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   Padding(
-                    // 「跳过」让开右上角的窗口按钮，免得点到最小化 / 关闭
-                    padding: EdgeInsets.fromLTRB(
-                      macTitlebar ? DesktopWindow.macTrafficLightsInset : 20,
-                      8,
-                      captionButtons ? WindowCaptionButtons.width + 16 : 12,
-                      0,
-                    ),
+                    padding: EdgeInsets.fromLTRB(macTitlebar ? DesktopWindow.macTrafficLightsInset : 20, 8, 20, 0),
                     child: SizedBox(
                       height: 48,
-                      child: Row(
-                        children: [
-                          Semantics(
-                            label: l10n.onboardingStepLabel(index + 1, count),
-                            child: ExcludeSemantics(
-                              child: _StepDots(count: count, index: index),
-                            ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Semantics(
+                          label: l10n.onboardingStepLabel(index + 1, count),
+                          child: ExcludeSemantics(
+                            child: _StepDots(count: count, index: index),
                           ),
-                          const Spacer(),
-                          if (!last)
-                            AppButton.text(
-                              key: const ValueKey('onboarding-skip'),
-                              onPressed: _close,
-                              child: Text(l10n.onboardingSkip),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -264,13 +251,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         constraints: const BoxConstraints(maxWidth: _StepPage.maxWidth),
                         child: Row(
                           children: [
-                            if (index > 0)
+                            // 左下角「跳过」，右下角「上一步 / 下一步」；最后一页不再显示跳过
+                            if (!last)
+                              AppButton.text(
+                                key: const ValueKey('onboarding-skip'),
+                                onPressed: _close,
+                                child: Text(l10n.onboardingSkip),
+                              ),
+                            const Spacer(),
+                            if (index > 0) ...[
                               AppButton.text(
                                 key: const ValueKey('onboarding-back'),
                                 onPressed: () => _go(index - 1, count),
                                 child: Text(l10n.onboardingBack),
                               ),
-                            const Spacer(),
+                              const SizedBox(width: 8),
+                            ],
                             AppButton.filled(
                               key: const ValueKey('onboarding-next'),
                               onPressed: last ? _close : () => _go(index + 1, count),
@@ -786,6 +782,24 @@ class _LyricsSizeTile extends StatelessWidget {
       maxIcon: Icons.text_increase_rounded,
       labelOf: (v) => '${(v * 100).round()}%',
       onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsScale: v)),
+    );
+  }
+}
+
+/// 歌词来源排序：和设置「歌词」里同一个拖动列表，越靠前越优先。
+class _LyricsSourceOrderTile extends StatelessWidget {
+  const _LyricsSourceOrderTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.read<PreferencesProvider>();
+    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
+    return LyricsSourceOrderTile(
+      key: const ValueKey('onboarding-lyrics-source-order'),
+      order: prefs.lyricsSourceOrder,
+      lrclibEnabled: prefs.lyricsFallback,
+      showAmllTtml: prefs.richLyricsEnabled,
+      onChanged: (order) => provider.update(provider.prefs.copyWith(lyricsSourceOrder: order)),
     );
   }
 }

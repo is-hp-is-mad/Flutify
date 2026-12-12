@@ -3130,7 +3130,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingLyricsBody =>
-      'Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here. You can also pick the lyrics alignment and size.';
+      'Apple Music rich lyrics add word-by-word highlighting and duet layouts. They are off by default, and you can turn them on here. You can also pick the lyrics alignment, size and source order.';
 
   @override
   String get onboardingDeviceTitle => 'On this device';

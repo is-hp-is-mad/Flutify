@@ -5354,7 +5354,7 @@ abstract class AppLocalizations {
   /// 入门引导 / 设置页入口文案
   ///
   /// In zh, this message translates to:
-  /// **'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐和字号也能先挑好。'**
+  /// **'Apple Music 富歌词带逐字扫光和对唱排布，默认关着，想要可以在这里打开。歌词的对齐、字号和来源顺序也能先挑好。'**
   String get onboardingLyricsBody;
 
   /// 入门引导 / 设置页入口文案
