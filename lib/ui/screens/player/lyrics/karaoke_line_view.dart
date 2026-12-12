@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -16,12 +15,14 @@ import 'apple_music_motion.dart';
 /// high-performance syllable/word karaoke lyric row.
 ///
 /// Key rendering & performance guarantees:
-/// - **Single offscreen `saveLayer` per active line ONLY** (zero per-word
+/// - **Single offscreen `saveLayer` per active line** (zero per-word
 ///   `ShaderMask`; inactive & browsing lines paint directly with ZERO
-///   `saveLayer`!).
+///   `saveLayer`). The only exception: on low-density screens (device scale
+///   `< 2.5`) a word that is mid-float gets a tiny word-sized layer for its
+///   sub-pixel offset, and loses it again once it comes to rest.
 /// - **Zero relayout per frame**: `30dp` feathered `dstIn` horizontal sweep,
-///   `-2.0dp` `SpringSimulation(m:1, k:25, c:9.3)` upward float (with CJK
-///   per-char stagger), and sustained-word (`>=1000ms & <=7 chars`) baseline
+///   `-2.0dp` time-driven ease-out upward float over `max(1s, word)` (with CJK
+///   per-char stagger, sub-pixel smooth on low-density screens), and sustained-word (`>=1000ms & <=7 chars`) baseline
 ///   glow + symmetric kerning all happen in `RenderBox.paint`.
 /// - **Duet alignment (`85%` width)** & **collapsible background vocals
 ///   (`x-bg`, `height = 0` when inactive)** with reflow callback to keep
@@ -822,93 +823,107 @@ class _LyricRipplePainter extends CustomPainter {
       oldDelegate.hovered != hovered;
 }
 
-/// Persistent per-line spring simulation state kept across rebuilds so lift
-/// springs never reset mid-flight when parent widgets rebuild.
+/// 每行逐字上浮的状态（跨重建保留，父级重建时浮动不会中途重置）。
+///
+/// 激活行的上浮进度完全由播放时间决定（[AppleMusicMotion.floatProgress]）：
+/// 每个字从开唱起在 `max(1000ms, 字时长)` 内按 ease-out 缓缓浮起，暂停时停在原地，
+/// 拖动进度条时跟着时间走。行失去焦点后，各字从当时的高度起用
+/// [AppleMusicMotion.floatSettleCurve] 在 [AppleMusicMotion.floatSettleDurationMs]
+/// 内落回，不会整行一起“咔”地掉下去。
 class _KaraokePhysicsState {
-  final List<_LiftSpring> _springs = [];
+  final List<_FloatSlot> _slots = [];
   bool _hasActiveMotion = false;
 
   bool get hasActiveMotion => _hasActiveMotion;
 
   void ensureCount(int count) {
-    while (_springs.length < count) {
-      _springs.add(_LiftSpring());
+    while (_slots.length < count) {
+      _slots.add(_FloatSlot());
     }
-    if (_springs.length > count) {
-      _springs.length = count;
+    if (_slots.length > count) {
+      _slots.length = count;
     }
   }
 
-  double sampleLift(
+  /// 返回第 [index] 个字当前的上浮比例（`0..1`，`1` 即浮到 [AppleMusicMotion.syllableLiftDp]）。
+  ///
+  /// [target] 非空时表示该字正随时间上浮（激活行），直接取用；为空时表示该字
+  /// 应该落回原位，从当前高度开始落回动画。
+  double sample(
     int index, {
-    required bool shouldLift,
+    required double? target,
     required double clockSec,
     required bool reduceMotion,
   }) {
-    final s = _springs[index];
+    final s = _slots[index];
     if (reduceMotion) {
-      s.currentY = 0;
-      s.velocity = 0;
-      s.targetY = 0;
-      s.sim = null;
-      s.settled = true;
+      s.rest();
       return 0;
     }
-    final desired = shouldLift ? AppleMusicMotion.syllableLiftDp : 0.0;
-    if (desired != s.targetY) {
-      s.targetY = desired;
-      s.startClockSec = clockSec;
-      s.sim = SpringSimulation(
-        AppleMusicMotion.syllableSpring,
-        s.currentY,
-        desired,
-        s.velocity,
-      );
-      s.settled = false;
+    if (target != null) {
+      // 暂停时进度不变，不算在动，避免暂停后还逐帧重绘。
+      s.moving = (target - s.value).abs() > 1e-6;
+      s.value = target;
+      s.settling = false;
+      return target;
     }
-    if (!s.settled && s.sim != null) {
-      final dt = (clockSec - s.startClockSec).clamp(0.0, 10.0);
-      s.currentY = s.sim!.x(dt);
-      s.velocity = s.sim!.dx(dt);
-      if (s.sim!.isDone(dt) ||
-          ((s.currentY - s.targetY).abs() < 0.01 && s.velocity.abs() < 0.05)) {
-        s.currentY = s.targetY;
-        s.velocity = 0;
-        s.sim = null;
-        s.settled = true;
-      }
+    if (s.value <= 0) {
+      s.rest();
+      return 0;
     }
-    return s.currentY;
+    if (!s.settling) {
+      s.settling = true;
+      s.settleFrom = s.value;
+      s.settleStartSec = clockSec;
+    }
+    final t =
+        ((clockSec - s.settleStartSec) *
+                1000 /
+                AppleMusicMotion.floatSettleDurationMs)
+            .clamp(0.0, 1.0);
+    if (t >= 1) {
+      s.rest();
+      return 0;
+    }
+    s.value =
+        s.settleFrom * (1 - AppleMusicMotion.floatSettleCurve.transform(t));
+    s.moving = true;
+    return s.value;
   }
+
+  /// 第 [index] 个字是否还在上浮或落回途中（需要继续逐帧重绘）。
+  bool isMoving(int index) => _slots[index].moving;
 
   void markFrameMotion(bool active) {
     _hasActiveMotion = active;
   }
 
   void snapToRest() {
-    for (final s in _springs) {
-      s.currentY = 0;
-      s.velocity = 0;
-      s.targetY = 0;
-      s.sim = null;
-      s.settled = true;
+    for (final s in _slots) {
+      s.rest();
     }
     _hasActiveMotion = false;
   }
 
   void reset() {
-    _springs.clear();
+    _slots.clear();
     _hasActiveMotion = false;
   }
 }
 
-class _LiftSpring {
-  double currentY = 0;
-  double velocity = 0;
-  double targetY = 0;
-  double startClockSec = 0;
-  SpringSimulation? sim;
-  bool settled = true;
+class _FloatSlot {
+  double value = 0;
+  bool moving = false;
+  bool settling = false;
+  double settleFrom = 0;
+  double settleStartSec = 0;
+
+  void rest() {
+    value = 0;
+    moving = false;
+    settling = false;
+    settleFrom = 0;
+  }
 }
 
 class _KaraokeWrap extends LeafRenderObjectWidget {
@@ -962,6 +977,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
     textAlign: textAlign,
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
+    devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0,
     showRuby: showRuby,
     rubyProgress: rubyProgress,
     useSweepLayer: useSweepLayer,
@@ -991,6 +1007,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
       ..textAlign = textAlign
       ..textDirection = Directionality.of(context)
       ..textScaler = MediaQuery.textScalerOf(context)
+      ..devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0
       ..showRuby = showRuby
       ..rubyProgress = rubyProgress
       ..useSweepLayer = useSweepLayer
@@ -1176,7 +1193,7 @@ class _VisualRun {
 }
 
 class _RenderKaraokeWrap extends RenderBox {
-  /// Generous paint overhang covering `-2dp` spring lift, `1.14x` baseline
+  /// Generous paint overhang covering `-2dp` float lift, `1.14x` baseline
   /// scale, `5dp` (`3σ = 15dp`) blur bloom, and outward edge-letter kerning.
   static const double _glowMargin = 32.0;
 
@@ -1187,6 +1204,7 @@ class _RenderKaraokeWrap extends RenderBox {
     required this._textAlign,
     required this._textDirection,
     required this._textScaler,
+    required this._devicePixelRatio,
     required this._showRuby,
     required this._rubyProgress,
     required this._useSweepLayer,
@@ -1249,6 +1267,13 @@ class _RenderKaraokeWrap extends RenderBox {
     _textScaler = v;
     _tokensDirty = true;
     markNeedsLayout();
+  }
+
+  double _devicePixelRatio;
+  set devicePixelRatio(double v) {
+    if (_devicePixelRatio == v) return;
+    _devicePixelRatio = v;
+    markNeedsPaint();
   }
 
   bool _showRuby;
@@ -1964,10 +1989,83 @@ class _RenderKaraokeWrap extends RenderBox {
     }
   }
 
+  /// 本帧的纵向设备缩放（每逻辑像素对应多少物理像素，含祖先缩放）；0 表示本帧还没算。
+  double _frameDeviceScale = 0;
+
+  double get _deviceScaleY {
+    if (_frameDeviceScale > 0) return _frameDeviceScale;
+    var sy = 1.0;
+    try {
+      sy = getTransformTo(null).storage[5].abs();
+    } catch (_) {
+      sy = 1.0;
+    }
+    if (!sy.isFinite || sy <= 0) sy = 1.0;
+    _frameDeviceScale = math.max(0.01, sy * _devicePixelRatio);
+    return _frameDeviceScale;
+  }
+
+  /// 以 [progress]（`0..1`）倍的上浮高度绘制 [draw]，[factor] 用于注音等跟随半幅上浮。
+  ///
+  /// 上浮总高度取整到整数个物理像素，起点和终点都与平时直接绘制的位置一致。
+  /// 文字栅格化时纵向会对齐整像素，低密度屏（设备缩放 `< 2.5`）上 2dp 只有
+  /// 两三个台阶，直接画会一格一格地跳；这时把小数部分交给一个只含该字的
+  /// 图层做亚像素平移（双线性采样），整数部分仍直接画，静止时不加图层、字形清晰。
+  void _paintFloating(
+    Canvas canvas, {
+    required double progress,
+    required Rect bounds,
+    required void Function(double liftLogical) draw,
+    double factor = 1.0,
+  }) {
+    if (progress <= 0) {
+      draw(0);
+      return;
+    }
+    final devScale = _deviceScaleY;
+    final maxDev = math.min(
+      -1.0,
+      (AppleMusicMotion.syllableLiftDp * factor * devScale).roundToDouble(),
+    );
+    final liftDev = maxDev * progress.clamp(0.0, 1.0);
+    if (devScale >= AppleMusicMotion.smoothFloatMaxDeviceScale) {
+      draw(liftDev / devScale);
+      return;
+    }
+    final whole = liftDev.floorToDouble();
+    final frac = liftDev - whole;
+    if (frac < 0.02 || frac > 0.98) {
+      draw(liftDev.roundToDouble() / devScale);
+      return;
+    }
+    // 用裁剪而不是 saveLayer 的 bounds 限定图层大小：带矩阵滤镜时 bounds 会被当作
+    // 滤镜前的内容范围裁掉一部分字形。
+    canvas.save();
+    canvas.clipRect(bounds.inflate(4));
+    canvas.saveLayer(
+      null,
+      Paint()
+        ..imageFilter = ui.ImageFilter.matrix(
+          Matrix4.translationValues(0, liftDev / devScale, 0).storage,
+          filterQuality: FilterQuality.low,
+        ),
+    );
+    draw(0);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  /// 激活行里某个字（或某个 CJK 字）此刻的上浮进度；不该上浮时返回 null（落回）。
+  double? _floatTarget(bool isNoLift, int tMs, int startMs, int durationMs) {
+    if (!_isActive || isNoLift) return null;
+    return AppleMusicMotion.floatProgress(tMs, startMs, durationMs);
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     if (_runs.isEmpty || size.isEmpty) return;
     final canvas = context.canvas;
+    _frameDeviceScale = 0;
 
     // O(1) offscreen row cull so 120Hz active ticks skip painting offscreen
     // rows when additive BlendMode.plus disables per-row RepaintBoundary.
@@ -1994,17 +2092,20 @@ class _RenderKaraokeWrap extends RenderBox {
             rubyProg > 0.01 &&
             run.rubyBottom > run.mainBottom + 0.5;
         for (final item in run.items) {
-          final liftY = _physics.sampleLift(
+          final lift = _physics.sample(
             item.springIndex,
-            shouldLift: false,
+            target: null,
             clockSec: clockSec,
             reduceMotion: _reduceMotion,
           );
-          if (liftY.abs() > 0.01) anyMoving = true;
+          if (_physics.isMoving(item.springIndex)) anyMoving = true;
           if (!item.isWhitespace) {
-            item.mainFlatPainter.paint(
+            final at = Offset(offset.dx + item.mainX, offset.dy + run.mainTop);
+            _paintFloating(
               canvas,
-              Offset(offset.dx + item.mainX, offset.dy + run.mainTop + liftY),
+              progress: lift,
+              bounds: at & item.mainFlatPainter.size,
+              draw: (dy) => item.mainFlatPainter.paint(canvas, at.translate(0, dy)),
             );
           }
           if (paintRubyInRun && item.rubyFlatPainter != null) {
@@ -2017,12 +2118,14 @@ class _RenderKaraokeWrap extends RenderBox {
                 offset.dy + run.rubyBottom + 2,
               ),
             );
-            item.rubyFlatPainter!.paint(
+            final rubyAt = Offset(offset.dx + item.rubyX, offset.dy + run.rubyTop);
+            _paintFloating(
               canvas,
-              Offset(
-                offset.dx + item.rubyX,
-                offset.dy + run.rubyTop + liftY * 0.5,
-              ),
+              progress: lift,
+              factor: 0.5,
+              bounds: rubyAt & item.rubyFlatPainter!.size,
+              draw: (dy) =>
+                  item.rubyFlatPainter!.paint(canvas, rubyAt.translate(0, dy)),
             );
             canvas.restore();
           }
@@ -2054,15 +2157,24 @@ class _RenderKaraokeWrap extends RenderBox {
           run.rubyBottom > run.mainBottom + 0.5;
       for (final item in run.items) {
         if (item.isWhitespace) continue;
-        final shouldLiftWord =
-            _isActive && !item.isNoLift && tMs >= item.word.startTimeMs;
-        final wordLiftY = _physics.sampleLift(
+        // 逐字拆开浮的词，第一个字和整词共用同一个槽位，这里按第一个字的时长算，
+        // 避免同一帧里两个目标来回覆盖。
+        final splitChars = item.isSplitLift && item.chars.length > 1;
+        final wordLift = _physics.sample(
           item.springIndex,
-          shouldLift: shouldLiftWord,
+          target: _floatTarget(
+            item.isNoLift,
+            tMs,
+            item.word.startTimeMs,
+            splitChars
+                ? item.word.durationMs ~/ item.chars.length
+                : item.word.durationMs,
+          ),
           clockSec: clockSec,
           reduceMotion: _reduceMotion,
         );
-        if (!_physics._springs[item.springIndex].settled) anyMoving = true;
+        if (_physics.isMoving(item.springIndex)) anyMoving = true;
+        final wordAt = Offset(offset.dx + item.mainX, offset.dy + run.mainTop);
 
         final runEmphasis =
             _allowEmphasis &&
@@ -2073,31 +2185,42 @@ class _RenderKaraokeWrap extends RenderBox {
             tMs <= item.word.endTimeMs + 3200;
 
         if (runEmphasis) {
-          _paintEmphasisWord(canvas, offset, item, run.mainTop, wordLiftY, tMs);
-        } else if (item.isSplitLift && item.chars.length > 1) {
-          // Staggered per-character spring lift inside ruby-grouped CJK word.
+          _paintFloating(
+            canvas,
+            progress: wordLift,
+            bounds: (wordAt & item.mainWhitePainter.size).inflate(_glowMargin),
+            draw: (dy) =>
+                _paintEmphasisWord(canvas, offset, item, run.mainTop, dy, tMs),
+          );
+        } else if (splitChars) {
+          // Staggered per-character float inside ruby-grouped CJK word.
+          final charDurMs = item.word.durationMs ~/ item.chars.length;
           for (final ch in item.chars) {
-            final chShouldLift =
-                _isActive && !item.isNoLift && tMs >= ch.startMs;
-            final chLift = _physics.sampleLift(
+            final chLift = _physics.sample(
               ch.springIndex,
-              shouldLift: chShouldLift,
+              target: _floatTarget(item.isNoLift, tMs, ch.startMs, charDurMs),
               clockSec: clockSec,
               reduceMotion: _reduceMotion,
             );
-            if (!_physics._springs[ch.springIndex].settled) anyMoving = true;
-            ch.whitePainter.paint(
+            if (_physics.isMoving(ch.springIndex)) anyMoving = true;
+            final chAt = Offset(
+              offset.dx + item.mainX + ch.localX,
+              offset.dy + run.mainTop,
+            );
+            _paintFloating(
               canvas,
-              Offset(
-                offset.dx + item.mainX + ch.localX,
-                offset.dy + run.mainTop + chLift,
-              ),
+              progress: chLift,
+              bounds: chAt & ch.whitePainter.size,
+              draw: (dy) => ch.whitePainter.paint(canvas, chAt.translate(0, dy)),
             );
           }
         } else {
-          item.mainWhitePainter.paint(
+          _paintFloating(
             canvas,
-            Offset(offset.dx + item.mainX, offset.dy + run.mainTop + wordLiftY),
+            progress: wordLift,
+            bounds: wordAt & item.mainWhitePainter.size,
+            draw: (dy) =>
+                item.mainWhitePainter.paint(canvas, wordAt.translate(0, dy)),
           );
         }
 
@@ -2111,12 +2234,14 @@ class _RenderKaraokeWrap extends RenderBox {
               offset.dy + run.rubyBottom + 2,
             ),
           );
-          item.rubyWhitePainter!.paint(
+          final rubyAt = Offset(offset.dx + item.rubyX, offset.dy + run.rubyTop);
+          _paintFloating(
             canvas,
-            Offset(
-              offset.dx + item.rubyX,
-              offset.dy + run.rubyTop + wordLiftY * 0.5,
-            ),
+            progress: wordLift,
+            factor: 0.5,
+            bounds: rubyAt & item.rubyWhitePainter!.size,
+            draw: (dy) =>
+                item.rubyWhitePainter!.paint(canvas, rubyAt.translate(0, dy)),
           );
           canvas.restore();
         }
