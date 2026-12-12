@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
 import '../../../core/theme/flutify_tokens.dart';
@@ -52,6 +57,7 @@ class AndroidPlayerScene extends StatefulWidget {
     this.idleMini,
     this.expandOut,
     this.pinned = false,
+    this.onPinnedChanged,
     this.initiallyExpanded = false,
   }) : assert((title == null) != (titleBuilder == null)),
        assert((controls == null) != (controlsBuilder == null)),
@@ -115,6 +121,9 @@ class AndroidPlayerScene extends StatefulWidget {
   /// 固定控制区：不自动收起成底部迷你栏。
   final bool pinned;
 
+  /// 卡片展开时长按钉住、钉住后点一下取消；为 null 时不支持手势钉住。
+  final ValueChanged<bool>? onPinnedChanged;
+
   /// 横屏 + [controlsOnLeft] 时，一进来就是放大的控制卡片（大封面）。
   final bool initiallyExpanded;
   @override
@@ -141,6 +150,14 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   bool _reduceMotion = false;
   bool _expanded = false;
   bool _initialExpandDone = false;
+  // 钉住 / 取消钉住：整张卡片的弹簧缩放、扫过玻璃的高光、常驻的亮边
+  late final AnimationController _pinScale;
+  late final AnimationController _pinShine;
+  late final AnimationController _pinRim;
+  bool _shineForward = true;
+  Timer? _unpinTimer;
+  // 钉住动画进行中：玻璃场景暂停截图，沿用动画开始时的一张（见 [_withBackground]）
+  bool _pinMoving = false;
   bool get _cardMode => widget.lyricsMode || widget.queueMode;
 
   @override
@@ -155,6 +172,14 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
       value: _lastTransition >= 1 ? 1 : 0,
     );
     _motion.transition.addListener(_syncCardGlass);
+    _pinScale = AnimationController.unbounded(vsync: this, value: 1);
+    _pinShine = AnimationController(vsync: this);
+    _pinRim = AnimationController(vsync: this, value: widget.pinned ? 1 : 0);
+    // 钉住的缩放、高光、亮边只重画卡片自己（[_CardScale] 和 [_PinGlowPainter] 直接听动画），
+    // 不让整个播放页逐帧重建；只在动画开始、结束时各重建一次，切换玻璃场景的暂停
+    for (final c in [_pinScale, _pinShine, _pinRim]) {
+      c.addStatusListener(_syncPinMoving);
+    }
     _queueMounted = widget.queueMode;
     _lyricsMounted = widget.lyricsMode;
     _appActive =
@@ -210,6 +235,98 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   static const _cardGlassIn = Duration(milliseconds: 220);
   // 收回时卡片在动，完整表面每帧都要重画描边和阴影，这段尽量短
   static const _cardGlassOut = Duration(milliseconds: 120);
+  bool get _canPin =>
+      widget.onPinnedChanged != null &&
+      _cardMode &&
+      _motion.controlsVisible &&
+      _unpinTimer == null;
+
+  void _pin() {
+    if (!_canPin || widget.pinned) return;
+    HapticFeedback.mediumImpact();
+    widget.onPinnedChanged!(true);
+    _motion.setPinned(true);
+    if (context.reduceMotion) {
+      _pinRim.value = 1;
+      return;
+    }
+    _shineForward = true;
+    _pinShine.value = 0;
+    _pinShine.animateTo(
+      1,
+      duration: PlayerPinMotion.shineDuration,
+      curve: PlayerPinMotion.shineCurve,
+    );
+    _pinRim.animateTo(
+      1,
+      duration: PlayerPinMotion.rimDuration,
+      curve: PlayerPinMotion.rimCurve,
+    );
+    // 先被按进玻璃里一点，再带一点回弹地落定
+    _pinScale
+        .animateTo(
+          PlayerPinMotion.pressScale,
+          duration: PlayerPinMotion.pressDuration,
+          curve: PlayerPinMotion.pressCurve,
+        )
+        .then((_) {
+          if (!mounted) return;
+          _springScale(PlayerPinMotion.settle, PlayerPinMotion.settleVelocity);
+        });
+  }
+
+  // A spring only settles within tolerance; land exactly on 1 so the card
+  // drops its transform layer once at rest.
+  void _springScale(SpringDescription spring, double velocity) {
+    _pinScale
+        .animateWith(SpringSimulation(spring, _pinScale.value, 1, velocity))
+        .then((_) {
+          if (mounted) _pinScale.value = 1;
+        });
+  }
+
+  void _unpin() {
+    if (!_canPin || !widget.pinned) return;
+    HapticFeedback.selectionClick();
+    final reduce = context.reduceMotion;
+    if (!reduce) {
+      // 高光反向扫回、亮边熄灭，卡片轻轻浮起后再收起
+      _shineForward = false;
+      _pinShine.value = 0;
+      _pinShine.animateTo(
+        1,
+        duration: PlayerPinMotion.shineDuration,
+        curve: PlayerPinMotion.shineCurve,
+      );
+      _pinRim.animateTo(
+        0,
+        duration: PlayerPinMotion.releaseDuration,
+        curve: PlayerPinMotion.pressCurve,
+      );
+      _springScale(PlayerPinMotion.lift, PlayerPinMotion.liftVelocity);
+    } else {
+      _pinRim.value = 0;
+    }
+    _unpinTimer = Timer(
+      reduce ? Duration.zero : PlayerPinMotion.releaseDuration,
+      () {
+        _unpinTimer = null;
+        if (!mounted) return;
+        widget.onPinnedChanged?.call(false);
+        _motion.setPinned(false);
+        _motion.fold();
+      },
+    );
+  }
+
+  void _syncPinMoving([AnimationStatus? _]) {
+    final moving =
+        _pinScale.isAnimating || _pinShine.isAnimating || _pinRim.isAnimating;
+    if (moving == _pinMoving || !mounted) return;
+    setState(() => _pinMoving = moving);
+  }
+
+  void _cardTap() => widget.pinned && _canPin ? _unpin() : _motion.activity();
 
   void _publishExpand() => widget.expandOut?.value = _expand.value;
 
@@ -262,6 +379,14 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _motion.setView(lyrics: widget.lyricsMode, queue: widget.queueMode);
     _motion.setInteractionSuspended(widget.interactionSuspended);
     _motion.setPinned(widget.pinned);
+    if (oldWidget.pinned != widget.pinned && _unpinTimer == null) {
+      // 外部开关（如沉浸式底栏）改了固定状态：亮边跟着亮起 / 熄灭
+      _pinRim.animateTo(
+        widget.pinned ? 1 : 0,
+        duration: context.motion(PlayerPinMotion.rimDuration),
+        curve: PlayerPinMotion.rimCurve,
+      );
+    }
     if (!_cardMode && _expanded) {
       _expanded = false;
       _expand.animateTo(
@@ -308,6 +433,10 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _expand.dispose();
     _motion.transition.removeListener(_syncCardGlass);
     _cardGlass.dispose();
+    _unpinTimer?.cancel();
+    _pinScale.dispose();
+    _pinShine.dispose();
+    _pinRim.dispose();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_releasePointer);
     _motion.dispose();
     super.dispose();
@@ -391,8 +520,18 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   Widget _cardHitRegion(Widget child) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
-    onTap: _cardMode ? _motion.activity : null,
+    onTap: _cardMode ? _cardTap : null,
+    onLongPress: _cardMode && widget.onPinnedChanged != null ? _pin : null,
     onVerticalDragUpdate: _cardMode ? (_) {} : null,
+    child: child,
+  );
+
+  /// Every card slot scales about the card's own centre, so the card moves as
+  /// one piece while it is pinned or released.
+  Widget _pinned(PlayerSceneSlot slot, Widget child) => _CardScale(
+    scale: _pinScale,
+    geometry: _geometry,
+    slot: slot,
     child: child,
   );
 
@@ -430,7 +569,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     child: MouseRegion(
       onHover: _hover,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_motion, _expand, _cardGlass]),
+        animation: Listenable.merge([
+          _motion,
+          _expand,
+          _cardGlass,
+        ]),
         builder: (context, _) {
           final progress = _motion.transition.value;
           final lyricsProgress = _motion.lyricsProgress;
@@ -565,6 +708,19 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             ),
                             slot(
                               PlayerSceneSlot.surface,
+                              _pinned(
+                                PlayerSceneSlot.surface,
+                                _PinGlow(
+                                  painter: _PinGlowPainter(
+                                    shine: _pinShine,
+                                    rim: _pinRim,
+                                    forward: () => _shineForward,
+                                    presence:
+                                        _motion.frame.value *
+                                        _motion.chrome.value,
+                                    borderRadius: context.tokens.radius(28),
+                                  ),
+                                  child:
                                 // 柔光玻璃：官方 HyperGlassScene 让卡片玻璃随 progress 渐显，保持原样。
                                 // MD3E：用非线性 _FrameReveal 过渡，避免方框突然出现 / 消失。
                                 context.tokens.hyperMaterial
@@ -601,35 +757,45 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                           ),
                                         ),
                                       ),
+                                ),
+                              ),
                             ),
                             slot(
                               PlayerSceneSlot.title,
-                              _body(
+                              _pinned(
                                 PlayerSceneSlot.title,
-                                _cardHitRegion(
-                                  widget.titleBuilder?.call(
-                                        context,
-                                        progress,
-                                      ) ??
-                                      widget.title!,
+                                _body(
+                                  PlayerSceneSlot.title,
+                                  _cardHitRegion(
+                                    widget.titleBuilder?.call(
+                                          context,
+                                          progress,
+                                        ) ??
+                                        widget.title!,
+                                  ),
                                 ),
                               ),
                             ),
                             slot(
                               PlayerSceneSlot.controls,
-                              _body(
+                              _pinned(
                                 PlayerSceneSlot.controls,
-                                _cardHitRegion(
-                                  widget.controlsBuilder?.call(
-                                        context,
-                                        progress,
-                                      ) ??
-                                      widget.controls!,
+                                _body(
+                                  PlayerSceneSlot.controls,
+                                  _cardHitRegion(
+                                    widget.controlsBuilder?.call(
+                                          context,
+                                          progress,
+                                        ) ??
+                                        widget.controls!,
+                                  ),
                                 ),
                               ),
                             ),
                             slot(
                               PlayerSceneSlot.footer,
+                              _pinned(
+                                PlayerSceneSlot.footer,
                               idleMini != null
                                   ? Stack(
                                       children: [
@@ -691,9 +857,12 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                           ) ??
                                           widget.footer!,
                                     ),
+                              ),
                             ),
                             slot(
                               PlayerSceneSlot.artwork,
+                              _pinned(
+                                PlayerSceneSlot.artwork,
                               _body(
                                 PlayerSceneSlot.artwork,
                                 Semantics(
@@ -707,11 +876,18 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: _cardMode
-                                        ? (widget.expandControlsOnArtworkTap &&
+                                        ? (widget.pinned && _canPin
+                                              ? _unpin
+                                              : widget.expandControlsOnArtworkTap &&
                                                   landscape &&
                                                   widget.controlsOnLeft
                                               ? _toggleExpand
                                               : widget.onArtworkTap)
+                                        : null,
+                                    onLongPress:
+                                        _cardMode &&
+                                            widget.onPinnedChanged != null
+                                        ? _pin
                                         : null,
                                     onVerticalDragUpdate: _cardMode
                                         ? (_) {}
@@ -736,9 +912,12 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                   ),
                                 ),
                               ),
+                              ),
                             ),
                             slot(
                               PlayerSceneSlot.toolbar,
+                              _pinned(
+                                PlayerSceneSlot.toolbar,
                               ExcludeFocus(
                                 excluding: !lyricsInteractive,
                                 child: ExcludeSemantics(
@@ -754,6 +933,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                     ),
                                   ),
                                 ),
+                              ),
                               ),
                             ),
                             slot(PlayerSceneSlot.top, widget.topBar),
@@ -789,7 +969,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
           android: _android,
           // Android（Impeller）：切换歌词 / 队列、卡片收放时，
           // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
-          paused: _android && _motion.isAnimating,
+          paused: _android && (_motion.isAnimating || _pinMoving),
           background: background,
           child: foreground,
         ),
@@ -933,4 +1113,233 @@ class _FlatCardPainter extends CustomPainter {
       old.solid != solid ||
       old.tint != tint ||
       old.opacity != opacity;
+}
+
+/// Scales a card slot about the card's centre. The transform is resolved at
+/// paint time from this frame's layout, so slots never lag the moving card.
+///
+/// It listens to [scale] itself and only repaints: the spring runs for most of
+/// a second, and rebuilding the whole player page for it every frame was what
+/// made pinning stutter on Android.
+class _CardScale extends SingleChildRenderObjectWidget {
+  const _CardScale({
+    required this.scale,
+    required this.geometry,
+    required this.slot,
+    super.child,
+  });
+
+  final Animation<double> scale;
+  final PlayerLyricsGeometry geometry;
+  final PlayerSceneSlot slot;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCardScale(scale, geometry, slot);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderCardScale renderObject) {
+    renderObject
+      ..scale = scale
+      ..geometry = geometry
+      ..slot = slot;
+  }
+}
+
+class _RenderCardScale extends RenderProxyBox {
+  _RenderCardScale(this._scale, this.geometry, this.slot);
+
+  PlayerLyricsGeometry geometry;
+  PlayerSceneSlot slot;
+
+  Animation<double> _scale;
+  set scale(Animation<double> value) {
+    if (value == _scale) return;
+    if (attached) {
+      _scale.removeListener(markNeedsPaint);
+      value.addListener(markNeedsPaint);
+    }
+    _scale = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scale.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _scale.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  Matrix4? get _transform {
+    final scale = _scale.value;
+    if (scale == 1) return null;
+    final position = geometry.positionOf(slot);
+    if (position == null) return null;
+    final origin = geometry.surface.center - position;
+    return Matrix4.translationValues(origin.dx, origin.dy, 0)
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
+      ..multiply(Matrix4.translationValues(-origin.dx, -origin.dy, 0));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final transform = _transform;
+    if (transform == null) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      transform,
+      super.paint,
+      oldLayer: layer is TransformLayer ? layer as TransformLayer : null,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final transform = _transform;
+    if (transform == null) return super.hitTest(result, position: position);
+    return result.addWithPaintTransform(
+      transform: transform,
+      position: position,
+      hitTest: (result, position) => super.hitTest(result, position: position),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final own = _transform;
+    if (own != null) transform.multiply(own);
+  }
+}
+
+/// The card surface with [_PinGlowPainter] over it in a layer of its own, so
+/// the sweeping light repaints only itself, never the glass under it.
+class _PinGlow extends StatelessWidget {
+  const _PinGlow({required this.painter, required this.child});
+
+  final _PinGlowPainter painter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(child: CustomPaint(painter: painter)),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Light on the pinned card: a specular band that sweeps the glass when it is
+/// pinned (and back when released), plus a lit rim that stays while pinned.
+///
+/// Repaints from [shine] and [rim] directly. Only plain strokes and gradients:
+/// no blur mask filter and no additive blend, both of which cost an extra
+/// offscreen pass on Impeller every frame of the sweep.
+class _PinGlowPainter extends CustomPainter {
+  _PinGlowPainter({
+    required this.shine,
+    required this.rim,
+    required this.forward,
+    required this.presence,
+    required this.borderRadius,
+  }) : super(repaint: Listenable.merge([shine, rim]));
+
+  final Animation<double> shine;
+  final Animation<double> rim;
+  final bool Function() forward;
+  final double presence;
+  final BorderRadius borderRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shine = this.shine.value;
+    final rim = this.rim.value;
+    if (size.isEmpty || presence <= 0) return;
+    final sweeping = shine > 0 && shine < 1;
+    if (rim <= 0 && !sweeping) return;
+    final rect = Offset.zero & size;
+    final rrect = borderRadius.toRRect(rect);
+    // Peaks mid-sweep, then fades out with the band.
+    final flash = sweeping ? math.sin(math.pi * shine) : 0.0;
+    final presenceAlpha = presence.clamp(0.0, 1.0);
+
+    if (sweeping) {
+      final forward = this.forward();
+      canvas.save();
+      canvas.clipRRect(rrect);
+      // A soft diagonal band travels corner to corner across the card.
+      final diagonal = Offset(size.width, size.height * 0.6);
+      final from = forward ? rect.topLeft : rect.bottomRight;
+      final direction = forward ? diagonal : -diagonal;
+      final centre = from + direction * (-0.25 + 1.5 * shine);
+      final band = direction / direction.distance * size.shortestSide * 0.9;
+      final alpha = 0.26 * flash * presenceAlpha;
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            centre - band,
+            centre + band,
+            [
+              Colors.white.withValues(alpha: 0),
+              Colors.white.withValues(alpha: alpha * 0.35),
+              Colors.white.withValues(alpha: alpha),
+              Colors.white.withValues(alpha: alpha * 0.35),
+              Colors.white.withValues(alpha: 0),
+            ],
+            const [0, 0.38, 0.5, 0.62, 1],
+          ),
+      );
+      canvas.restore();
+    }
+
+    final glow = (rim * 0.5 + flash * 0.5) * presenceAlpha;
+    if (glow <= 0) return;
+    final edge = rrect.deflate(0.6);
+    // Outer bloom, brightest while the band crosses: a few wide, faint strokes
+    // stand in for a blurred one.
+    final bloom = (0.10 * rim + 0.22 * flash) * presenceAlpha;
+    for (final (width, share) in const [(7.0, 0.22), (4.0, 0.33), (2.0, 0.45)]) {
+      canvas.drawRRect(
+        edge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = Colors.white.withValues(alpha: bloom * share),
+      );
+    }
+    // Crisp rim lit from the top-left, like light catching a glass edge.
+    canvas.drawRRect(
+      edge,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, [
+          Colors.white.withValues(alpha: 0.62 * glow),
+          Colors.white.withValues(alpha: 0.10 * glow),
+          Colors.white.withValues(alpha: 0.34 * glow),
+        ], const [0, 0.55, 1]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PinGlowPainter oldDelegate) =>
+      shine != oldDelegate.shine ||
+      rim != oldDelegate.rim ||
+      presence != oldDelegate.presence ||
+      borderRadius != oldDelegate.borderRadius;
 }
