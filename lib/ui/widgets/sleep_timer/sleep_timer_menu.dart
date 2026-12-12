@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/sleep_timer_provider.dart';
@@ -78,6 +79,7 @@ class _SleepTimerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final primary = Theme.of(context).colorScheme.primary;
+    final hyper = context.tokens.hyperMaterial;
     final status = SleepTimerMenu.statusLabel(l10n, timer);
     return SafeArea(
       child: SingleChildScrollView(
@@ -96,8 +98,11 @@ class _SleepTimerSheet extends StatelessWidget {
               ),
             for (final preset in SleepTimerPreset.values)
               ListTile(
+                selected: hyper && timer.preset == preset,
+                selectedColor: primary,
                 title: Text(SleepTimerMenu.presetLabel(l10n, preset)),
-                trailing: timer.preset == preset ? Icon(Icons.check_rounded, color: primary) : null,
+                // 柔光玻璃：当前预设用蓝字表示，不打勾（澎湃 OS）
+                trailing: !hyper && timer.preset == preset ? Icon(Icons.check_rounded, color: primary) : null,
                 onTap: () => Navigator.pop(context, preset),
               ),
             if (timer.active)

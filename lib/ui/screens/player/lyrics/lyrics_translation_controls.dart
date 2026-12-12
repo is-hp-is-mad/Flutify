@@ -842,6 +842,14 @@ class _PopoverToggleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final emphasized = checked || bold;
+    // 柔光玻璃：选中 / 开启的行用蓝字表示，不打勾（澎湃 OS）；弹层固定是深色玻璃，取深色方案的主色
+    final hyper = context.tokens.hyperMaterial;
+    final Color? selectedColor = hyper && checked
+        ? ColorScheme.fromSeed(
+            seedColor: context.tokens.accent,
+            brightness: Brightness.dark,
+          ).primary
+        : null;
     return InkWell(
       onTap: onTap,
       splashColor: Colors.white.withValues(alpha: 0.10),
@@ -856,7 +864,9 @@ class _PopoverToggleRow extends StatelessWidget {
                 Icon(
                   icon,
                   size: 19,
-                  color: emphasized ? Colors.white : Colors.white70,
+                  color:
+                      selectedColor ??
+                      (emphasized ? Colors.white : Colors.white70),
                 ),
                 const SizedBox(width: 10),
               ],
@@ -870,9 +880,11 @@ class _PopoverToggleRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: emphasized
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.88),
+                        color:
+                            selectedColor ??
+                            (emphasized
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.88)),
                         fontSize: 14.5,
                         fontWeight: emphasized
                             ? FontWeight.w600
@@ -914,7 +926,7 @@ class _PopoverToggleRow extends StatelessWidget {
                             )
                           : AnimatedOpacity(
                               duration: const Duration(milliseconds: 160),
-                              opacity: checked ? 1.0 : 0.0,
+                              opacity: checked && !hyper ? 1.0 : 0.0,
                               child: const Icon(
                                 Icons.check_rounded,
                                 size: 18,

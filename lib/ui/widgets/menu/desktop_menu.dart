@@ -217,6 +217,8 @@ class DesktopMenu {
   }
 
   /// 带勾选标记的选项（例如当前生效的定时器预设）。
+  ///
+  /// 柔光玻璃：与澎湃 OS 一样不打勾，选中项直接用主题蓝色文字。
   static PopupMenuItem<T> check<T>(
     T value,
     String label, {
@@ -226,24 +228,43 @@ class DesktopMenu {
       value: value,
       height: 40,
       child: Builder(
-        builder: (context) => Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: checked
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
+        builder: (context) {
+          if (context.tokens.hyperMaterial) {
+            return Semantics(
+              selected: checked,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: checked
+                    ? TextStyle(color: Theme.of(context).colorScheme.primary)
+                    : null,
+              ),
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(
+                width: 20,
+                child: checked
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
