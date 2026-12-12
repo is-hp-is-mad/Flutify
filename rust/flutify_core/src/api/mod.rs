@@ -1,4 +1,3 @@
-pub mod audio_stream;
 pub mod backend;
 pub mod backup;
 pub mod lyrics;

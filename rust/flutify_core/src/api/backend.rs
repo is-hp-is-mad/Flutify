@@ -1,14 +1,13 @@
 //! Rust 后端会话、令牌刷新与高并发媒体库接口（通过 flutter_rust_bridge 暴露给 Dart）。
 
 use crate::ap_client::{self, BackendStorageResolveResult};
-use crate::audio_cache;
 use crate::catalog_backend::{
     self, BackendCanvasMedia, BackendPodcastEpisode, BackendPodcastShow,
 };
 use crate::connect_backend;
 use crate::drm_backend::{
     self, BackendDrmRelayResult, BackendPlaybackFile, BackendProtoAudioFile,
-    BackendProtoEpisodeMetadata, BackendProtoTrackMetadata, BackendTrackPlaybackMedia,
+    BackendProtoTrackMetadata, BackendTrackPlaybackMedia,
 };
 use crate::frb_generated::StreamSink;
 use crate::http_client;
@@ -212,11 +211,6 @@ pub struct RustStorageResolveDto {
     pub result: i32,
     pub cdn_urls: Vec<String>,
     pub file_id: Vec<u8>,
-}
-
-pub struct RustExtendedMetadataEntryDto {
-    pub uri: String,
-    pub data: Vec<u8>,
 }
 
 pub struct RustHttpRawDto {
@@ -704,22 +698,6 @@ pub async fn rust_fetch_track_credits(
         .map_err(|e| format!("join:{e}"))?
 }
 
-pub fn rust_audio_cache_size_bytes(dir_path: String) -> u64 {
-    audio_cache::cache_size_bytes(&dir_path)
-}
-
-pub fn rust_audio_cache_clear(dir_path: String, protected_paths: Vec<String>) -> u64 {
-    audio_cache::clear_cache(&dir_path, &protected_paths)
-}
-
-pub fn rust_audio_cache_trim(
-    dir_path: String,
-    max_bytes: u64,
-    protected_paths: Vec<String>,
-) -> u64 {
-    audio_cache::trim_cache(&dir_path, max_bytes, &protected_paths)
-}
-
 pub async fn rust_fetch_watch_feed_proto(
     spclient_base: String,
     feed_id: String,
@@ -796,47 +774,6 @@ pub async fn rust_resolve_audio_storage(
         }))
         .await
         .map_err(|e| format!("join:{e}"))?
-}
-
-pub async fn rust_fetch_extended_metadata(
-    spclient_base: String,
-    entity_uris: Vec<String>,
-    kind: i32,
-    proxy: String,
-) -> Result<Vec<RustExtendedMetadataEntryDto>, String> {
-    http_client::runtime()
-        .spawn(spotify_session::with_request_proxy(proxy, async move {
-            let items =
-                ap_client::fetch_extended_metadata(&spclient_base, entity_uris, kind).await?;
-            Ok(items
-                .into_iter()
-                .map(|(uri, data)| RustExtendedMetadataEntryDto { uri, data })
-                .collect())
-        }))
-        .await
-        .map_err(|e| format!("join:{e}"))?
-}
-
-pub async fn rust_ap_request_audio_key(
-    session_id: u64,
-    file_id: Vec<u8>,
-    track_gid: Vec<u8>,
-) -> Result<Vec<u8>, String> {
-    http_client::runtime()
-        .spawn(async move { ap_client::ap_request_audio_key(session_id, &file_id, &track_gid).await })
-        .await
-        .map_err(|e| format!("join:{e}"))?
-}
-
-pub async fn rust_ap_mercury_get(session_id: u64, uri: String) -> Result<Vec<u8>, String> {
-    http_client::runtime()
-        .spawn(async move { ap_client::ap_mercury_get(session_id, &uri).await })
-        .await
-        .map_err(|e| format!("join:{e}"))?
-}
-
-pub fn rust_ap_close(session_id: u64) {
-    ap_client::ap_close(session_id);
 }
 
 pub async fn rust_connect_state_request(
@@ -946,15 +883,6 @@ pub struct RustProtoTrackMetadataDto {
     pub alternatives: Vec<RustProtoTrackMetadataDto>,
 }
 
-pub struct RustProtoEpisodeMetadataDto {
-    pub gid: Vec<u8>,
-    pub name: String,
-    pub show_name: String,
-    pub duration_ms: i32,
-    pub description: String,
-    pub files: Vec<RustProtoAudioFileDto>,
-}
-
 pub struct RustSpotifyLyricLineDto {
     pub start_time_ms: i32,
     pub words: String,
@@ -1058,19 +986,6 @@ impl From<BackendProtoTrackMetadata> for RustProtoTrackMetadataDto {
             explicit: v.explicit,
             files: v.files.into_iter().map(Into::into).collect(),
             alternatives: v.alternatives.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-
-impl From<BackendProtoEpisodeMetadata> for RustProtoEpisodeMetadataDto {
-    fn from(v: BackendProtoEpisodeMetadata) -> Self {
-        Self {
-            gid: v.gid,
-            name: v.name,
-            show_name: v.show_name,
-            duration_ms: v.duration_ms,
-            description: v.description,
-            files: v.files.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -1234,11 +1149,6 @@ pub async fn rust_relay_drm_request(
 #[flutter_rust_bridge::frb(sync)]
 pub fn rust_parse_track_metadata_proto(data: Vec<u8>) -> RustProtoTrackMetadataDto {
     drm_backend::parse_track_metadata_proto(&data).into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn rust_parse_episode_metadata_proto(data: Vec<u8>) -> RustProtoEpisodeMetadataDto {
-    drm_backend::parse_episode_metadata_proto(&data).into()
 }
 
 pub async fn rust_fetch_color_lyrics(

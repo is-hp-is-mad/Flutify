@@ -36,7 +36,7 @@ class _StreamingDownloadHandle {
 /// EME（Widevine）曲目音频来源：track-playback 取 MP4 → sneaktables 取 HLS 清单 →
 /// storage-resolve 下载加密 m4a → 交给 EME 引擎（WebView2）解密播放。
 ///
-/// 与 [TrackAudioLoader]（OGG/AP 链路）互补：那条路密钥被拒的 DRM 曲目走这里。
+/// 生产环境唯一的曲目音源。
 /// 产物（加密 m4a + 清单）缓存在 [cacheDirectory]/eme_audio，同一 file_id 复用。
 class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   final Future<String> Function() accessToken;

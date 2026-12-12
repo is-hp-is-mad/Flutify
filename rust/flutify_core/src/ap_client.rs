@@ -16,7 +16,7 @@ use tokio_tungstenite::Connector;
 
 use crate::ap_crypto;
 use crate::net_config::{self, GatewayConfig};
-use crate::proto_lite::{write_bytes, write_int32, write_string, write_varint, ProtoMsg};
+use crate::proto_lite::{write_bytes, write_string, write_varint, ProtoMsg};
 use crate::shannon;
 use crate::spotify_session;
 use crate::ws;
@@ -106,70 +106,6 @@ pub async fn resolve_audio_storage(
         }
     }
     Err(format!("http:{last_status}:storage-resolve"))
-}
-
-pub async fn fetch_extended_metadata(
-    spclient_base: &str,
-    entity_uris: Vec<String>,
-    kind: i32,
-) -> Result<Vec<(String, Vec<u8>)>, String> {
-    if entity_uris.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut header = Vec::new();
-    write_string(&mut header, 1, "from_token");
-    let mut req = Vec::new();
-    write_bytes(&mut req, 1, &header);
-
-    for uri in &entity_uris {
-        let mut q = Vec::new();
-        write_int32(&mut q, 1, kind);
-        let mut ent = Vec::new();
-        write_string(&mut ent, 1, uri);
-        write_bytes(&mut ent, 2, &q);
-        write_bytes(&mut req, 2, &ent);
-    }
-
-    let base = spclient_base.trim_end_matches('/');
-    let url = format!("{base}/extended-metadata/v0/extended-metadata");
-    let (status, bytes) = spotify_session::authorized_request(
-        reqwest::Method::POST,
-        &url,
-        &[
-            ("Accept", "application/protobuf"),
-            ("Content-Type", "application/protobuf"),
-        ],
-        Some(req),
-    )
-    .await?;
-    if status != 200 {
-        return Err(format!("http:{status}:extended-metadata"));
-    }
-
-    let root = ProtoMsg::parse(&bytes);
-    let mut out = Vec::new();
-    for ext_meta in root.msgs(2) {
-        if ext_meta.integer(2) as i32 != kind {
-            continue;
-        }
-        for ext_data in ext_meta.msgs(3) {
-            let status_code = ext_data.msg(1).integer(1);
-            if status_code != 0 && status_code != 200 {
-                continue;
-            }
-            let uri = ext_data.str(2).to_string();
-            if uri.is_empty() {
-                continue;
-            }
-            if let Some(any) = ext_data.any(3) {
-                if let Some(val_bytes) = ext_data.msg(3).bytes(2) {
-                    let _ = any;
-                    out.push((uri, val_bytes.to_vec()));
-                }
-            }
-        }
-    }
-    Ok(out)
 }
 
 // ---------------------------------------------------------------------------

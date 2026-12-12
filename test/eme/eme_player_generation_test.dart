@@ -173,6 +173,19 @@ void main() {
       expect(body, contains("el.src = '/audio.m3u8'"));
     });
 
+    test('Widevine 每首歌只按清单 key 请求 license：媒体 encrypted 事件一律拦下', () {
+      final body = pageFn('emePlayHls');
+      expect(
+        body,
+        matches(
+          RegExp(r'if \(!useFairPlay\) \{\s+ev\.stopImmediatePropagation\(\);'),
+        ),
+      );
+      // 旧的「清单会话还没建就放给 hls.js 自己建会话」分支与相关诊断已删除
+      expect(emePageHtml, isNot(contains('emeSessions')));
+      expect(emePageHtml, isNot(contains('emeKeyUsable')));
+    });
+
     test('stall 监听模块级保存、换歌先摘除，stall 信号带代次并比对', () {
       expect(emePageHtml, contains('let stallListener = null;'));
       expect(

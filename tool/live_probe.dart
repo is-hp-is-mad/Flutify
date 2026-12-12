@@ -1,7 +1,6 @@
 // 开发工具：用 App 已保存的会话做端到端实测（纯 Dart，无需运行 App）。
 //
 // 用法（在 app 目录）：
-//   dart run tool/live_probe.dart play [trackId]   完整曲目链路：metadata → storage-resolve → AP 密钥 → CDN 解密
 //   dart run tool/live_probe.dart library          媒体库：collection/v2/paging、rootlist、metadata JSON、color-lyrics
 //
 // 终端只打印状态码、数量与字段结构，不打印任何令牌或账号数据；
@@ -11,8 +10,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutify_app/services/auth/proto_codec.dart';
-import 'package:flutify_app/services/protocol/access_point.dart';
-import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/services/protocol/track_metadata.dart';
 import 'package:http/http.dart' as http;
 
@@ -51,13 +48,11 @@ Future<void> main(List<String> args) async {
   }
   await _out.create(recursive: true);
 
-  final mode = args.isEmpty ? 'play' : args.first;
-  if (mode == 'play') await _play(args.length > 1 ? args[1] : '0VjIjW4GlUZAMYd2vXMi3b');
+  final mode = args.isEmpty ? 'library' : args.first;
   if (mode == 'library') await _library();
   if (mode == 'meta') await _meta(args.length > 1 ? args[1] : '0VjIjW4GlUZAMYd2vXMi3b');
   if (mode == 'ext') await _ext(args.length > 1 ? args[1] : '0VjIjW4GlUZAMYd2vXMi3b');
   if (mode == 'profile') await _profile(prefs['flutter.sp_display_name'] as String? ?? '');
-  if (mode == 'username') await _username_(prefs['flutter.sp_device_id'] as String? ?? '');
   if (mode == 'covers') await _covers();
   if (mode == 'home') await _home(args.length > 1 ? args[1] : '');
   if (mode == 'homelang') await _homeLang();
@@ -287,53 +282,6 @@ Future<void> _covers() async {
   c.close();
 }
 
-/// 用 access_token 登录 AP，从 APWelcome 取 canonical username，并验证它能读 rootlist / 收藏（只打印状态）。
-Future<void> _username_(String deviceId) async {
-  final ap = await SpotifyAccessPoint.connect();
-  try {
-    final welcome = await ap.authenticate(ApCredentials.accessToken(_token), deviceId: deviceId.isEmpty ? null : deviceId);
-    final user = welcome.canonicalUsername;
-    stdout.writeln('APWelcome username 非空=${user.isNotEmpty} 长度=${user.length}');
-    final c = http.Client();
-    final root = await c.get(
-      Uri.parse('$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist?from=0&length=5'),
-      headers: _headers(),
-    );
-    stdout.writeln('rootlist（AP 用户名）HTTP ${root.statusCode}');
-    final prof = await c.get(
-      Uri.parse('$_spclient/user-profile-view/v3/profile/${Uri.encodeComponent(user)}?playlist_limit=0&artist_limit=0'),
-      headers: _headers(),
-    );
-    stdout.writeln('profile/{AP 用户名} HTTP ${prof.statusCode}');
-    final paging = await c.post(
-      Uri.parse('$_spclient/collection/v2/paging'),
-      headers: {
-        ..._headers(accept: 'application/vnd.collection-v2.spotify.proto'),
-        'Content-Type': 'application/vnd.collection-v2.spotify.proto',
-      },
-      body: (ProtoWriter()
-            ..string(1, user)
-            ..string(2, 'collection')
-            ..varintAlways(4, 50))
-          .toBytes(),
-    );
-    var tracks = 0;
-    if (paging.statusCode == 200) {
-      ProtoReader(paging.bodyBytes).forEach((f) {
-        if (f.number == 1 && f.wireType == 2) {
-          f.asMessage.forEach((i) {
-            if (i.number == 1 && i.wireType == 2 && i.asString.startsWith('spotify:track:')) tracks++;
-          });
-        }
-      });
-    }
-    stdout.writeln('collection/v2/paging HTTP ${paging.statusCode} 首页曲目数=$tracks');
-    c.close();
-  } finally {
-    ap.close();
-  }
-}
-
 /// 账号资料：对比 `profile/me` 与 `profile/{username}` 是否为同一人、是否与已保存昵称一致（只打印布尔值）。
 Future<void> _profile(String savedName) async {
   final c = http.Client();
@@ -433,26 +381,6 @@ Future<void> _meta(String track) async {
         'alternatives=${meta.alternatives.map((a) => a.files.map((f) => f.format.name).toList()).toList()}');
   }
   c.close();
-}
-
-Future<void> _play(String track) async {
-  final loader = TrackAudioLoader(
-    accessToken: () async => _token,
-    clientToken: () async => _clientToken,
-    cacheDirectory: _out.path,
-  );
-  final sw = Stopwatch()..start();
-  try {
-    final audio = await loader.load(track);
-    final head = await audio.file.openRead(0, 4).fold<List<int>>([], (a, b) => a..addAll(b));
-    stdout.writeln('✅ ${sw.elapsedMilliseconds}ms 格式=${audio.source.format.name} '
-        '大小=${audio.file.lengthSync()}B 文件头=${String.fromCharCodes(head)} 时长=${audio.durationMs}ms');
-  } catch (e, s) {
-    stdout.writeln('❌ ${sw.elapsedMilliseconds}ms $e');
-    stdout.writeln(s.toString().split('\n').take(6).join('\n'));
-  } finally {
-    loader.dispose();
-  }
 }
 
 Future<void> _library() async {

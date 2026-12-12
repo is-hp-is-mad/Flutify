@@ -53,16 +53,6 @@ pub struct BackendProtoTrackMetadata {
     pub alternatives: Vec<BackendProtoTrackMetadata>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BackendProtoEpisodeMetadata {
-    pub gid: Vec<u8>,
-    pub name: String,
-    pub show_name: String,
-    pub duration_ms: i32,
-    pub description: String,
-    pub files: Vec<BackendProtoAudioFile>,
-}
-
 fn to_i32_loose(v: Option<&Value>) -> i32 {
     match v {
         Some(Value::Number(n)) => n.as_i64().unwrap_or(0) as i32,
@@ -438,38 +428,6 @@ fn parse_track_msg(msg: &ProtoMsg<'_>) -> BackendProtoTrackMetadata {
         explicit,
         files,
         alternatives,
-    }
-}
-
-/// 解析 `metadata.proto.Episode`。
-pub fn parse_episode_metadata_proto(data: &[u8]) -> BackendProtoEpisodeMetadata {
-    let msg = ProtoMsg::parse(data);
-    let mut gid = vec![0u8; 16];
-    if let Some(raw) = msg.bytes(1) {
-        if raw.len() == 16 {
-            gid.copy_from_slice(raw);
-        }
-    }
-    let name = msg.str(2).to_string();
-    let duration_ms = if msg.has(7) {
-        msg.integer(7) as i32
-    } else {
-        0
-    };
-    let files = parse_audio_files(&msg);
-    let description = msg.str(64).to_string();
-    let show_name = if msg.has(71) {
-        msg.msg(71).str(2).to_string()
-    } else {
-        String::new()
-    };
-    BackendProtoEpisodeMetadata {
-        gid,
-        name,
-        show_name,
-        duration_ms,
-        description,
-        files,
     }
 }
 

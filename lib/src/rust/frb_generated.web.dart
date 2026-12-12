@@ -6,7 +6,6 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
-import 'api/audio_stream.dart';
 import 'api/backend.dart';
 import 'api/backup.dart';
 import 'api/lyrics.dart';
@@ -51,9 +50,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AudioDownloadEvent dco_decode_audio_download_event(dynamic raw);
-
-  @protected
-  AudioDownloadTarget dco_decode_audio_download_target(dynamic raw);
 
   @protected
   BilingualLine dco_decode_bilingual_line(dynamic raw);
@@ -139,9 +135,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SpotifyLinkTarget dco_decode_box_autoadd_spotify_link_target(dynamic raw);
 
   @protected
-  int dco_decode_box_autoadd_u_16(dynamic raw);
-
-  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -158,9 +151,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
-
-  @protected
-  List<AudioDownloadTarget> dco_decode_list_audio_download_target(dynamic raw);
 
   @protected
   List<BilingualLine> dco_decode_list_bilingual_line(dynamic raw);
@@ -205,10 +195,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RustCreditPersonDto> dco_decode_list_rust_credit_person_dto(dynamic raw);
-
-  @protected
-  List<RustExtendedMetadataEntryDto>
-  dco_decode_list_rust_extended_metadata_entry_dto(dynamic raw);
 
   @protected
   List<RustHomeChipDto> dco_decode_list_rust_home_chip_dto(dynamic raw);
@@ -362,9 +348,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
-
-  @protected
   List<BilingualLine>? dco_decode_opt_list_bilingual_line(dynamic raw);
 
   @protected
@@ -393,9 +376,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustAlbumQueryDto dco_decode_rust_album_query_dto(dynamic raw);
-
-  @protected
-  RustApSessionDto dco_decode_rust_ap_session_dto(dynamic raw);
 
   @protected
   RustArtistCatalogPageDto dco_decode_rust_artist_catalog_page_dto(dynamic raw);
@@ -429,11 +409,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustDrmRelayResultDto dco_decode_rust_drm_relay_result_dto(dynamic raw);
-
-  @protected
-  RustExtendedMetadataEntryDto dco_decode_rust_extended_metadata_entry_dto(
-    dynamic raw,
-  );
 
   @protected
   RustHomeChipDto dco_decode_rust_home_chip_dto(dynamic raw);
@@ -490,11 +465,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustProtoAudioFileDto dco_decode_rust_proto_audio_file_dto(dynamic raw);
-
-  @protected
-  RustProtoEpisodeMetadataDto dco_decode_rust_proto_episode_metadata_dto(
-    dynamic raw,
-  );
 
   @protected
   RustProtoTrackMetadataDto dco_decode_rust_proto_track_metadata_dto(
@@ -619,11 +589,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  AudioDownloadTarget sse_decode_audio_download_target(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BilingualLine sse_decode_bilingual_line(SseDeserializer deserializer);
 
   @protected
@@ -727,9 +692,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
-
-  @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
@@ -746,11 +708,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
-
-  @protected
-  List<AudioDownloadTarget> sse_decode_list_audio_download_target(
-    SseDeserializer deserializer,
-  );
 
   @protected
   List<BilingualLine> sse_decode_list_bilingual_line(
@@ -813,12 +770,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RustCreditPersonDto> sse_decode_list_rust_credit_person_dto(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<RustExtendedMetadataEntryDto>
-  sse_decode_list_rust_extended_metadata_entry_dto(
     SseDeserializer deserializer,
   );
 
@@ -1006,9 +957,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
-
-  @protected
   List<BilingualLine>? sse_decode_opt_list_bilingual_line(
     SseDeserializer deserializer,
   );
@@ -1047,9 +995,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustAlbumQueryDto sse_decode_rust_album_query_dto(
     SseDeserializer deserializer,
   );
-
-  @protected
-  RustApSessionDto sse_decode_rust_ap_session_dto(SseDeserializer deserializer);
 
   @protected
   RustArtistCatalogPageDto sse_decode_rust_artist_catalog_page_dto(
@@ -1099,11 +1044,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustDrmRelayResultDto sse_decode_rust_drm_relay_result_dto(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  RustExtendedMetadataEntryDto sse_decode_rust_extended_metadata_entry_dto(
     SseDeserializer deserializer,
   );
 
@@ -1180,11 +1120,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustProtoAudioFileDto sse_decode_rust_proto_audio_file_dto(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  RustProtoEpisodeMetadataDto sse_decode_rust_proto_episode_metadata_dto(
     SseDeserializer deserializer,
   );
 
@@ -1351,12 +1286,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_audio_download_target(
-    AudioDownloadTarget self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bilingual_line(BilingualLine self, SseSerializer serializer);
 
   @protected
@@ -1480,9 +1409,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
-
-  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -1505,12 +1431,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_audio_download_target(
-    List<AudioDownloadTarget> self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_list_bilingual_line(
@@ -1587,12 +1507,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_rust_credit_person_dto(
     List<RustCreditPersonDto> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_rust_extended_metadata_entry_dto(
-    List<RustExtendedMetadataEntryDto> self,
     SseSerializer serializer,
   );
 
@@ -1816,9 +1730,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
-
-  @protected
   void sse_encode_opt_list_bilingual_line(
     List<BilingualLine>? self,
     SseSerializer serializer,
@@ -1869,12 +1780,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rust_album_query_dto(
     RustAlbumQueryDto self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_rust_ap_session_dto(
-    RustApSessionDto self,
     SseSerializer serializer,
   );
 
@@ -1938,12 +1843,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rust_drm_relay_result_dto(
     RustDrmRelayResultDto self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_rust_extended_metadata_entry_dto(
-    RustExtendedMetadataEntryDto self,
     SseSerializer serializer,
   );
 
@@ -2046,12 +1945,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rust_proto_audio_file_dto(
     RustProtoAudioFileDto self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_rust_proto_episode_metadata_dto(
-    RustProtoEpisodeMetadataDto self,
     SseSerializer serializer,
   );
 

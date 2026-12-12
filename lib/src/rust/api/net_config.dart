@@ -10,59 +10,6 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 void rustNetConfigure({required RustNetConfig config}) =>
     RustLib.instance.api.crateApiNetConfigRustNetConfigure(config: config);
 
-/// 按当前网络配置（代理 / 自建网关隧道）连接接入点并登录。[host] 与 [port] 都给出时只连该接入点，
-/// 否则经 apresolve 解析并依次尝试。
-///
-/// 错误：`ap_login:{code}[:{desc}]`（服务端拒绝登录）、`gateway:…`（网关不支持该接入点）、
-/// `connect:…` / `ap:…`（网络 / 协议）。
-Future<RustApSessionDto> rustApOpen({
-  String? host,
-  int? port,
-  required String username,
-  required int authType,
-  required List<int> authData,
-  required String deviceId,
-}) => RustLib.instance.api.crateApiNetConfigRustApOpen(
-  host: host,
-  port: port,
-  username: username,
-  authType: authType,
-  authData: authData,
-  deviceId: deviceId,
-);
-
-/// AP 登录结果（会话 id 供后续取密钥 / Mercury 使用）。
-class RustApSessionDto {
-  final BigInt sessionId;
-  final String canonicalUsername;
-  final int reusableAuthType;
-  final Uint8List reusableAuth;
-
-  const RustApSessionDto({
-    required this.sessionId,
-    required this.canonicalUsername,
-    required this.reusableAuthType,
-    required this.reusableAuth,
-  });
-
-  @override
-  int get hashCode =>
-      sessionId.hashCode ^
-      canonicalUsername.hashCode ^
-      reusableAuthType.hashCode ^
-      reusableAuth.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RustApSessionDto &&
-          runtimeType == other.runtimeType &&
-          sessionId == other.sessionId &&
-          canonicalUsername == other.canonicalUsername &&
-          reusableAuthType == other.reusableAuthType &&
-          reusableAuth == other.reusableAuth;
-}
-
 /// 解析后的网络配置。
 class RustNetConfig {
   /// Spotify 主机应走的代理：`''` 直连，否则 `http://[user:pass@]host:port` / `socks5h://host:port`。

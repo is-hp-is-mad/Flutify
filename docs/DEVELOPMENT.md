@@ -173,17 +173,8 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
 * **播放进度独立通知**：`PlaybackProvider.positionNotifier`（`ValueNotifier<Duration>`）单独承载高频进度，只有进度条 / 歌词监听它；`notifyListeners` 仅在曲目、播放状态、队列等离散变化时触发。
 * **精确订阅**：组件通过 `context.select` 订阅所需字段；`LibraryProvider` 采用写时复制列表，保证 `select` 比较稳定。
 * **长列表**：曲目行未悬停时不构建 IconButton（每个自带 Tooltip / Focus / Ink 二十多个组件），只放同尺寸占位，悬停后才换成真按钮；歌单曲目用 `SliverPrototypeExtentList` 定高，滚动不逐行测量、总长度不靠估算；详情页头部按宽度缓存组件，滚动偏移变化不重建。
-* **边下边播**（`services/protocol/progressive_download.dart` + `services/downloading_audio_source.dart`）：
-  未缓存的曲目在 CDN 返回文件头（约 170 字节）后就开始播放，不再等整首下载完；数据边下载边解密到内存，
-  播放器经 just_audio 本地代理按 Range 读取，拖到还没下载的位置时短暂缓冲。下载中途断线时按已收到的字节数用 HTTP Range 续传
-  （AES-CTR 从任意偏移解密，`AesCtr.atOffset`），并轮换 CDN 地址，最多 4 次；仍失败时已缓冲部分播完并提示网络错误。
-  下载完成后才写入缓存（先写 `.part` 再改名）；预取的下一首若还没下完就被点播，直接接着这份下载边下边播。
-  边下边播时等当前曲目下完再预取下一首，不抢起播带宽。AES 逐块加密改为原地运算，解密整首不再产生几十万个临时数组。
-* **下载与解密在 Rust**（`rust/flutify_core/src/downloads.rs` 的 `download_progressive`，Dart 接口
-  `api/audio_stream.rs`）：CDN 下载、AES-128-CTR 解密、Range 续传、CDN 轮换与重试都在 Rust 里完成，明文块带文件偏移经
-  frb Stream 推给 Dart；`ProgressiveDownload` 只把数据放进播放缓冲区、管理 ready / 取消 / 进度（取消订阅即停止下载）。
-* **音频缓存**：下载完成时把 Spotify 私有头里的响度数据另存为同名 `.norm` 旁路文件（私有头会被剥掉，标准解码器不认识）；
-  缓存命中时刷新文件修改时间，淘汰按修改时间从旧到新。功能上线前下载的旧缓存没有 `.norm`，按原音量播放。
+* **音频缓存**：DRM 曲目的加密 m4a 与 HLS 清单缓存在 `eme_audio/`，同一 file_id 复用；缓存命中时刷新文件修改时间，
+  超过上限时按修改时间从旧到新淘汰（`EmeTrackAudioSource.trimCache`），正在播放或下载中的文件不删。
 * **图片解码降采样**：`CoverImage` 按显示尺寸 × DPR 设置 `memCacheWidth`，避免大图全尺寸解码。
 * **歌词**：二分查找当前行，仅在行切换时重建；用户手动滚动后暂停自动滚动 3 秒。
 * **搜索**：300ms 防抖 + 请求代次号，丢弃过期结果；歌词与封面取色均带缓存与并发合并。
@@ -201,13 +192,13 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
 | **API 路由注册表** | `lib/core/constants/spotify_endpoints.dart` | 包含所有 Spotify Web API 及 SpClient 内部端点（`/me`, `/me/player`, `/browse/*`, `/color-lyrics/*`） |
 | **数据模型层** | `lib/models/` | `SpotifyTrack`, `SpotifyAlbum`, `SpotifyArtist`, `SpotifyPlaylist`, `SpotifyLyrics`, `SpotifyDevice` 均严格遵循 Spotify JSON 字段结构 |
 | **API 服务层** | `lib/services/spotify_api_service.dart` | 支持带 `Bearer Token` 的网络请求，支持配置自定义代理或逆向服务。**不含任何示例 / Mock 数据**：未登录时搜索、媒体库等返回空结果，实体详情（歌单 / 专辑 / 艺人）失败时抛 `SpotifyDataException`，由界面展示错误与重试 |
-| **完整曲目播放** | `lib/services/protocol/` + `audio_player_service.dart` | 纯逆向协议链路：extended-metadata（TRACK_V4）→ storage-resolve → AP 音频密钥（DH + Shannon 握手，`0xab` 令牌登录、`0x0c` 取密钥）→ CDN 下载 + AES-128-CTR 解密（边下边播，见「性能架构」）→ 去掉 Spotify 头部后交给 just_audio，下载完成后写入本地缓存。仅支持 OGG Vorbis / MP3；FLAC / AAC 属 Widevine DRM，会抛 `TrackPlaybackException`。`PlaybackProvider.playbackError` / `playbackErrors` 暴露错误，「不可播放」类自动跳下一首（有上限）；AP 连接会记住上次可用的接入点并重试多个候选 |
+| **完整曲目播放** | `lib/services/protocol/eme_track_audio_source.dart` + `lib/services/eme/` | track-playback 取 MP4 → storage-resolve 下载加密 m4a 并缓存 → 交给 DRM 引擎播放：Windows / macOS 走 WebView 页面（hls.js + Widevine EME，macOS 为 FairPlay），Linux 走后台系统 Chrome，Android 走 Media3 原生 Widevine。Widevine 每首歌只按清单里的 key 请求一次 license。播客单集有不加密直链时按 HTTP Range 边下边播（`http_range_audio.dart`）。`PlaybackProvider.playbackError` / `playbackErrors` 暴露错误，「不可播放」类自动跳下一首（有上限） |
 | **媒体库** | `lib/services/library/` | `LibrarySource` 抽象：桌面会话走 spclient `collection/v2/paging`（protobuf，已点赞歌曲 / 专辑 / 艺人）+ `playlist/v2/user/{u}/rootlist`（歌单）+ Pathfinder 补全曲目与实体；无桌面会话时走 Web API。点赞 / 收藏 / 关注乐观更新并尽力同步到账号（失败记入 `syncError`）；自建歌单仅保存在本机。未登录时媒体库为空 |
 | **歌词** | `lib/services/lyrics_service.dart` | spclient `GET /color-lyrics/v2/track/{id}`，请求头沿用会话身份（桌面会话即桌面端头）；404 = 无歌词（可缓存），其他错误不缓存 |
 | **歌词补全** | `lib/services/lyrics/` | `LyricsResolver` 合并官方与 LRCLIB：官方有逐行同步歌词直接用，否则查 LRCLIB；官方出错且 LRCLIB 也没有时抛原错误 |
 | **协议登录** | `lib/services/auth/` | 桌面版 OAuth 使用浏览器登录、回环回调与 PKCE，刷新令牌并以桌面身份请求数据；Web DRM / track-playback 另用 Web 会话身份。Android 的桌面 OAuth 平台声明仍使用 Windows 回退值；不能把两套链路描述为统一的官方客户端身份。 |
 | **桌面端数据层** | `lib/services/pathfinder/` | 桌面版 OAuth 会话下，公开 Web API（api.spotify.com）会因共享 client_id 频繁 429，因此改走官方桌面端自己的内部接口：Pathfinder GraphQL（`api-partner.spotify.com/pathfinder/v2/query`，持久化查询 hash 取自本机 `xpui.spa` 1.3.1.234）负责主页、分类、搜索、专辑、艺人、唱片目录与曲目补全；spclient `playlist/v2` 负责歌单（封面依次取 `pictureSize`、上传封面 `picture`、前几首曲目专辑封面拼的 `mosaic.scdn.co` 四宫格，见 `services/library/playlist_cover.dart`）、`user-profile-view/v3/profile/{用户名}` 负责昵称头像。桌面版令牌不含用户名，登录后用令牌登录一次 AP 取 canonical username（歌单根列表、收藏分页都按用户名寻址；注意 `profile/me` 是用户名为 "me" 的另一个账号，不能用）；旧版本缺用户名的会话启动时自动补齐并重新加载媒体库 |
-| **探测脚本** | `tool/` | 纯 Dart 命令行探针（不属于 App）：`protocol_probe.dart`（播放链路端到端）、`live_probe.dart`（用本机已保存会话实测播放 / 媒体库 / 歌词）、`pathfinder_probe.dart`（Pathfinder 入参探测）、`ap_ports_probe.dart`（AP 网络可达性）。输出只写入 `tool/probe_out/`（已 gitignore，含账号数据，不得进入测试或文档） |
+| **探测脚本** | `tool/` | 纯 Dart 命令行探针（不属于 App）：`live_probe.dart`（用本机已保存会话实测媒体库 / 歌词 / 元数据）、`pathfinder_probe.dart`（Pathfinder 入参探测）、`ap_ports_probe.dart`（AP 网络可达性）。输出只写入 `tool/probe_out/`（已 gitignore，含账号数据，不得进入测试或文档） |
 
 ---
 
@@ -260,7 +251,7 @@ d:/Flutify/app/
 │   │   │   ├── pathfinder_client.dart    # GraphQL v2 请求与错误处理
 │   │   │   ├── pathfinder_parsers.dart   # 响应 → App 数据模型（宽松解析、解包 Wrapper）
 │   │   │   └── desktop_data_source.dart  # 页面级数据：主页/分类/搜索/专辑/艺人/歌单，5 分钟查询缓存
-│   │   ├── protocol/                     # 完整曲目播放链路（AP 握手、音频密钥、CDN 解密、TrackAudioSource）
+│   │   ├── protocol/                     # 完整曲目播放链路（track-playback、storage-resolve、EME 音源、TrackAudioSource）
 │   │   │   └── progressive_download.dart # 边下边播：Rust 下载解密推送明文到内存缓冲区，按区间读取
 │   │   ├── network/                      # 网络代理：系统代理读取、全局选路（HttpOverrides）、CONNECT 隧道、测试连接
 │   │   ├── media_controls/               # 系统媒体控制：Windows SMTC（原生通道）/ audio_service（Android、iOS）+ 播放状态同步

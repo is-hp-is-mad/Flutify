@@ -26,7 +26,7 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EButton;
 
-/// 带缓存管理能力的加载器替身（真实 TrackAudioLoader 同时实现两个接口）。
+/// 带缓存管理能力的加载器替身（真实 EmeTrackAudioSource 同时实现两个接口）。
 class _FakeCachingLoader extends FakeTrackAudioSource
     implements AudioCacheStore {
   int bytes = 3 * ByteSize.mb;
