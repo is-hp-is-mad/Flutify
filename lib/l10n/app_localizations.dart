@@ -4934,7 +4934,7 @@ abstract class AppLocalizations {
   /// No description provided for @startupTimeout.
   ///
   /// In zh, this message translates to:
-  /// **'初始化超时：{stage}，请关闭并重新打开应用。'**
+  /// **'{stage} 这一步等得太久了。应用还在继续尝试，好了会自动进入。'**
   String startupTimeout(String stage);
 
   /// No description provided for @startupCopyHint.
@@ -4948,6 +4948,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'复制诊断信息'**
   String get startupCopyDiagnostics;
+
+  /// 启动失败 / 超时页的按钮：结束整个进程后重新打开应用（安卓）
+  ///
+  /// In zh, this message translates to:
+  /// **'重新启动'**
+  String get startupRestart;
+
+  /// No description provided for @startupRestartHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可以先点「重新启动」再试一次；还不行的话，请复制诊断信息反馈。'**
+  String get startupRestartHint;
 
   /// No description provided for @hyperGlassPresetLarge.
   ///

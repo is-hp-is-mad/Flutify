@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,10 +13,32 @@ import 'app_button.dart';
 
 /// Paint a frame before opening plugins or touching persistent storage.
 /// 初始化期间只绘制窗口底色；首个内容页直接进入应用，异常时才显示诊断。
+///
+/// 看门狗到点只是把卡住的步骤和诊断显示出来，初始化本身继续跑，完成后照常进入应用。
 class AppStartup extends StatefulWidget {
-  const AppStartup({super.key, required this.initialize});
+  const AppStartup({
+    super.key,
+    required this.initialize,
+    this.watchdog = defaultWatchdog,
+    this.restart,
+  });
 
   final Future<Widget> Function(ValueChanged<String> reportStage) initialize;
+
+  /// 多久没完成就显示「卡在哪一步」。
+  final Duration watchdog;
+
+  /// 「重新启动」按钮做的事；为空时安卓结束整个进程再打开，其他平台不显示这个按钮。
+  final Future<void> Function()? restart;
+
+  static const defaultWatchdog = Duration(seconds: 90);
+
+  static const _restartChannel = MethodChannel('flutify/app_restart');
+
+  /// 安卓：Activity 与后台媒体服务共用缓存引擎，划掉重开接上的还是同一个引擎，
+  /// 只有结束进程才会真正重来（见 AppRestartPlugin.kt）。
+  static Future<void> restartProcess() =>
+      _restartChannel.invokeMethod<void>('restart');
 
   @override
   State<AppStartup> createState() => _AppStartupState();
@@ -26,6 +50,9 @@ class _AppStartupState extends State<AppStartup> {
   String? _reason;
   Widget? _app;
   Timer? _timer;
+  final Stopwatch _total = Stopwatch();
+  final Stopwatch _stageWatch = Stopwatch();
+  bool _restarting = false;
 
   @override
   void initState() {
@@ -36,18 +63,28 @@ class _AppStartupState extends State<AppStartup> {
   }
 
   Future<void> _start() async {
-    _timer = Timer(const Duration(seconds: 60), () {
+    _total.start();
+    _stageWatch.start();
+    _timer = Timer(widget.watchdog, () {
+      debugPrint(
+        '[Startup] Still at $_stage after ${_total.elapsedMilliseconds}ms',
+      );
       if (mounted) setState(() => _reason = _l10n.startupTimeout(_stage));
     });
     try {
       final app = await widget.initialize((stage) {
+        _endStage();
         debugPrint('[Startup] $stage');
         if (mounted) _stage = stage;
       });
+      _endStage();
       if (mounted) setState(() => _app = app);
-      debugPrint('[Startup] Ready');
+      debugPrint('[Startup] Ready in ${_total.elapsedMilliseconds}ms');
     } catch (error, stack) {
-      debugPrint('[Startup] Failed at $_stage: $error\n$stack');
+      debugPrint(
+        '[Startup] Failed at $_stage after ${_total.elapsedMilliseconds}ms: '
+        '$error\n$stack',
+      );
       if (mounted) {
         setState(() {
           _failure = '$error\n$stack';
@@ -56,6 +93,33 @@ class _AppStartupState extends State<AppStartup> {
       }
     } finally {
       _timer?.cancel();
+    }
+  }
+
+  /// 记下上一步用了多久（每一步的耗时都进日志，诊断信息里能看出慢在哪）。
+  void _endStage() {
+    if (_stage != 'starting') {
+      debugPrint('[Startup] $_stage took ${_stageWatch.elapsedMilliseconds}ms');
+    }
+    _stageWatch.reset();
+  }
+
+  Future<void> Function()? get _restartAction {
+    final custom = widget.restart;
+    if (custom != null) return custom;
+    if (!kIsWeb && Platform.isAndroid) return AppStartup.restartProcess;
+    return null;
+  }
+
+  Future<void> _restart(Future<void> Function() action) async {
+    if (_restarting) return;
+    setState(() => _restarting = true);
+    debugPrint('[Startup] Restart requested at $_stage');
+    try {
+      await action();
+    } catch (error) {
+      debugPrint('[Startup] Restart failed: $error');
+      if (mounted) setState(() => _restarting = false);
     }
   }
 
@@ -90,6 +154,7 @@ class _AppStartupState extends State<AppStartup> {
   @override
   Widget build(BuildContext context) {
     if (_app != null) return _app!;
+    final restart = _restartAction;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: MD3ETheme.light,
@@ -109,15 +174,31 @@ class _AppStartupState extends State<AppStartup> {
                         Text(_l10n.startupFailed(_stage)),
                         const SizedBox(height: 12),
                         SelectableText(_reason!),
-                        ...[
-                          const SizedBox(height: 12),
-                          Text(_l10n.startupCopyHint),
-                          const SizedBox(height: 12),
-                          AppButton.outlined(
-                            onPressed: _copyDiagnostics,
-                            child: Text(_l10n.startupCopyDiagnostics),
-                          ),
-                        ],
+                        const SizedBox(height: 12),
+                        Text(
+                          restart == null
+                              ? _l10n.startupCopyHint
+                              : _l10n.startupRestartHint,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (restart != null)
+                              AppButton.filled(
+                                onPressed: _restarting
+                                    ? null
+                                    : () => _restart(restart),
+                                child: Text(_l10n.startupRestart),
+                              ),
+                            AppButton.outlined(
+                              onPressed: _copyDiagnostics,
+                              child: Text(_l10n.startupCopyDiagnostics),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

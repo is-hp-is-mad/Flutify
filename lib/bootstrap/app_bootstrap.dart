@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/rust_core.dart';
 import '../core/utils/local_device_name.dart';
-import '../core/utils/orientation_policy.dart';
+import '../core/utils/system_ui_setup.dart';
 import '../models/app_preferences.dart';
 import '../models/appearance.dart';
 import '../self_test/e2e_runner.dart';
@@ -80,8 +80,7 @@ Future<Widget> _initializeMockApp(
 ) async {
   reportStage('Preparing mock self-test environment');
   await RustCore.initialize();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  await OrientationPolicy.apply();
+  await SystemUiSetup.instance.apply();
 
   reportStage('Initializing mock data and local cover server');
   final mock = await MockBootstrap.create();
@@ -130,6 +129,16 @@ Future<Widget> _initializeMockApp(
   );
 }
 
+/// 记一步启动子任务的耗时，方便从日志看出慢在哪。
+Future<void> _timedStep(String name, Future<void> Function() step) async {
+  final watch = Stopwatch()..start();
+  try {
+    await step();
+  } finally {
+    debugPrint('[Startup]   $name: ${watch.elapsedMilliseconds}ms');
+  }
+}
+
 /// 应用启动依赖装配：依次准备运行环境、持久化存储、网络代理、DRM 音频引擎、媒体控制及缓存目录。
 Future<Widget> initializeFlutifyApp(
   ValueChanged<String> reportStage,
@@ -139,19 +148,19 @@ Future<Widget> initializeFlutifyApp(
     return _initializeMockApp(reportStage, launchArgs);
   }
   reportStage('Preparing runtime');
-  await WindowsTrustStore.initialize();
+  await _timedStep('TLS root certificates', WindowsTrustStore.initialize);
 
   // just_audio 自身没有 Windows / Linux 实现，需在创建任何 AudioPlayer 之前
   // 注册 media_kit 后端；Android / iOS 仍使用 just_audio 原生实现。
   JustAudioMediaKit.ensureInitialized();
 
   // Rust 核心（试点：LRC 解析）；失败时各调用点自动回退到 Dart 实现
-  await RustCore.initialize();
+  await _timedStep('Rust core', RustCore.initialize);
 
-  // 系统栏透明、内容铺满（edge-to-edge）；图标深浅由 FlutifyApp 按当前主题设置
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  // 手机锁定竖屏（平板 / 桌面不限制）
-  await OrientationPolicy.apply();
+  // 系统栏透明、内容铺满（edge-to-edge）；图标深浅由 FlutifyApp 按当前主题设置。
+  // 手机锁定竖屏（平板 / 桌面不限制）。后台被媒体服务拉起时这两步拿不到回复，
+  // 限时后先往下走，界面出来时再补设，见 SystemUiSetup。
+  await SystemUiSetup.instance.apply();
 
   reportStage('Loading settings');
   final storageService = await StorageService.init();

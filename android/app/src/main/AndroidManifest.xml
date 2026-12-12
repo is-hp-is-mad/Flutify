@@ -66,6 +66,14 @@
                 <data android:pathPattern="/intl-.*/artist/.*"/>
             </intent-filter>
         </activity>
+        <!-- 启动失败页「重新启动」：独立进程里结束主进程后重新打开应用，见 AppRestartPlugin.kt -->
+        <activity
+            android:name=".RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- 系统媒体控制：audio_service 的媒体服务与耳机 / 蓝牙媒体键接收器 -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"

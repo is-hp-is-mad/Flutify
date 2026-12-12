@@ -2871,7 +2871,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String startupTimeout(String stage) {
-    return 'Initialization timed out: $stage. Close and reopen the app.';
+    return '$stage is taking too long. The app keeps trying and will open on its own when it finishes.';
   }
 
   @override
@@ -2880,6 +2880,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startupCopyDiagnostics => 'Copy diagnostics';
+
+  @override
+  String get startupRestart => 'Restart';
+
+  @override
+  String get startupRestartHint =>
+      'Tap Restart to try again. If it still fails, copy the diagnostics and report them.';
 
   @override
   String get hyperGlassPresetLarge => 'Large card';

@@ -1176,7 +1176,7 @@
       }
     }
   },
-  "startupTimeout": "初期化がタイムアウトしました: {stage}。アプリを閉じて開き直してください。",
+  "startupTimeout": "{stage} に時間がかかっています。アプリは処理を続けており、終わり次第自動で開きます。",
   "@startupTimeout": {
     "placeholders": {
       "stage": {
@@ -1186,6 +1186,8 @@
   },
   "startupCopyHint": "診断情報をコピーして報告し、アプリを閉じて開き直してください。",
   "startupCopyDiagnostics": "診断情報をコピー",
+  "startupRestart": "再起動",
+  "startupRestartHint": "「再起動」でもう一度試してください。それでも失敗する場合は、診断情報をコピーして報告してください。",
   "hyperGlassPresetLarge": "汎用の大型カード",
   "hyperGlassPresetPurple": "パープル",
   "hyperGlassPresetBlue": "ブルー",

@@ -1460,7 +1460,7 @@
       }
     }
   },
-  "startupTimeout": "初始化逾時：{stage}，請關閉並重新開啟應用程式。",
+  "startupTimeout": "{stage} 這一步等得太久了。應用程式仍在繼續嘗試，完成後會自動進入。",
   "@startupTimeout": {
     "placeholders": {
       "stage": {
@@ -1470,6 +1470,8 @@
   },
   "startupCopyHint": "請複製診斷資訊回報，然後關閉並重新開啟應用程式。",
   "startupCopyDiagnostics": "複製診斷資訊",
+  "startupRestart": "重新啟動",
+  "startupRestartHint": "可以先點「重新啟動」再試一次；仍然不行的話，請複製診斷資訊回報。",
   "hyperGlassPresetLarge": "通用大卡",
   "hyperGlassPresetPurple": "著色紫",
   "hyperGlassPresetBlue": "著色藍",

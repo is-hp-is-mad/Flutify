@@ -2706,7 +2706,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String startupTimeout(String stage) {
-    return '初期化がタイムアウトしました: $stage。アプリを閉じて開き直してください。';
+    return '$stage に時間がかかっています。アプリは処理を続けており、終わり次第自動で開きます。';
   }
 
   @override
@@ -2714,6 +2714,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get startupCopyDiagnostics => '診断情報をコピー';
+
+  @override
+  String get startupRestart => '再起動';
+
+  @override
+  String get startupRestartHint =>
+      '「再起動」でもう一度試してください。それでも失敗する場合は、診断情報をコピーして報告してください。';
 
   @override
   String get hyperGlassPresetLarge => '汎用の大型カード';
