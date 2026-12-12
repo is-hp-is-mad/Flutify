@@ -45,9 +45,8 @@ void main() {
         AppleMusicMotion.lineLeadMs(isSyllable: false, exitingGap: true),
         1300,
       );
-      expect(AppleMusicMotion.syllableSpring.mass, 1.0);
-      expect(AppleMusicMotion.syllableSpring.stiffness, 25.0);
-      expect(AppleMusicMotion.syllableSpring.damping, 9.3);
+      expect(AppleMusicMotion.floatMinDurationMs, 1000);
+      expect(AppleMusicMotion.floatSettleDurationMs, 600);
       expect(AppleMusicMotion.browsingInactiveAlpha, 0.45);
       expect(AppleMusicMotion.bgVocalActiveAlpha, 0.35);
       expect(AppleMusicMotion.featherWidthDp, 30.0);

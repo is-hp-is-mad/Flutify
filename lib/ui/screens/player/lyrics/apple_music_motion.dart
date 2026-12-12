@@ -44,15 +44,33 @@ abstract final class AppleMusicMotion {
   /// Karaoke horizontal feather width (`30dp`).
   static const double featherWidthDp = 30.0;
 
-  /// Karaoke per-word upward spring lift target (`-2.0dp`).
+  /// Karaoke per-word upward float target (`-2.0dp`).
   static const double syllableLiftDp = -2.0;
 
-  /// Karaoke lift spring (`ζ = 0.93`, `k = 25.0`, `m = 1.0` -> `c = 9.3`).
-  static const SpringDescription syllableSpring = SpringDescription(
-    mass: 1.0,
-    stiffness: 25.0,
-    damping: 9.3,
-  );
+  /// 逐字上浮时长下限：每个字从开唱起在 `max(1000ms, 字时长)` 内缓缓浮到顶，
+  /// 长音跟着拖长慢慢浮，短字也不会一下子弹上去。
+  static const int floatMinDurationMs = 1000;
+
+  /// 上浮曲线：ease-out（`cubic-bezier(0, 0, 0.58, 1)`），起步即动、越接近顶端越慢。
+  static const floatCurve = Cubic(0, 0, .58, 1);
+
+  /// 行失去焦点后，已浮起的字落回原位的时长（与失活 `600ms` 同步结束）。
+  static const int floatSettleDurationMs = 600;
+
+  /// 落回曲线：沿用行移动曲线 [moveCurve]，起步柔和、落地无冲击。
+  static const floatSettleCurve = moveCurve;
+
+  /// 每设备像素对应的逻辑尺寸大于该阈值的倒数（即设备缩放 `< 2.5`）时，
+  /// 上浮中的字用亚像素平移绘制：文字栅格化时纵向会对齐整像素，2dp 的上浮在
+  /// 1x / 1.5x / 2x 屏上只有 2 到 4 个台阶，看起来是一格一格跳的。
+  static const double smoothFloatMaxDeviceScale = 2.5;
+
+  /// 字在 [tMs] 时的上浮进度（`0..1`，已套用 [floatCurve]）。
+  static double floatProgress(int tMs, int startMs, int durationMs) {
+    if (tMs <= startMs) return 0;
+    final dur = math.max(floatMinDurationMs, durationMs);
+    return floatCurve.transform(((tMs - startMs) / dur).clamp(0.0, 1.0));
+  }
 
   /// Max width ratio for solo duet vocal rows (`v1`/`v2`).
   static const double duetMaxWidthFactor = 0.85;
