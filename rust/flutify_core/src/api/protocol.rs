@@ -1,4 +1,3 @@
-use crate::aes::{AesCipher, AesCtr};
 use crate::audio_normalization::AudioNormalization;
 use crate::file_hash;
 use crate::http_client;
@@ -70,28 +69,6 @@ pub fn parse_audio_normalization(bytes: Vec<u8>) -> Option<NormalizationInfo> {
 #[flutter_rust_bridge::frb(sync)]
 pub fn normalization_volume_factor(track_gain_db: f64, track_peak: f64) -> f64 {
     AudioNormalization::compute_volume_factor(track_gain_db, track_peak)
-}
-
-/// AES 单块（16 字节）加密。
-#[flutter_rust_bridge::frb(sync)]
-pub fn aes_encrypt_block(key: Vec<u8>, block: Vec<u8>) -> Result<Vec<u8>, String> {
-    Ok(AesCipher::new(&key)?.encrypt_block(&block)?.to_vec())
-}
-
-/// AES-128-CTR 从指定字节偏移起加/解密一段数据。
-#[flutter_rust_bridge::frb(sync)]
-pub fn aes_ctr_process_at_offset(
-    key: Vec<u8>,
-    iv: Vec<u8>,
-    offset: i64,
-    mut data: Vec<u8>,
-) -> Result<Vec<u8>, String> {
-    if offset < 0 {
-        return Err("offset must be >= 0".to_string());
-    }
-    let mut ctr = AesCtr::at_offset(&key, &iv, offset as usize)?;
-    ctr.process(&mut data);
-    Ok(data)
 }
 
 /// 使用内置 V61 密钥直接生成指定毫秒时间戳的 6 位 Web 播放器 TOTP。

@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 void rustSessionConfigure({required RustSessionConfig config}) =>
     RustLib.instance.api.crateApiBackendRustSessionConfigure(config: config);
@@ -112,29 +112,6 @@ Future<RustTrackCreditsDto?> rustFetchTrackCredits({
   proxy: proxy,
 );
 
-Future<BigInt> rustAudioCacheSizeBytes({required String dirPath}) => RustLib
-    .instance
-    .api
-    .crateApiBackendRustAudioCacheSizeBytes(dirPath: dirPath);
-
-Future<BigInt> rustAudioCacheClear({
-  required String dirPath,
-  required List<String> protectedPaths,
-}) => RustLib.instance.api.crateApiBackendRustAudioCacheClear(
-  dirPath: dirPath,
-  protectedPaths: protectedPaths,
-);
-
-Future<BigInt> rustAudioCacheTrim({
-  required String dirPath,
-  required BigInt maxBytes,
-  required List<String> protectedPaths,
-}) => RustLib.instance.api.crateApiBackendRustAudioCacheTrim(
-  dirPath: dirPath,
-  maxBytes: maxBytes,
-  protectedPaths: protectedPaths,
-);
-
 Future<RustWatchFeedPageDto> rustFetchWatchFeedProto({
   required String spclientBase,
   required String feedId,
@@ -184,39 +161,6 @@ Future<RustStorageResolveDto> rustResolveAudioStorage({
   fileIdHex: fileIdHex,
   proxy: proxy,
 );
-
-Future<List<RustExtendedMetadataEntryDto>> rustFetchExtendedMetadata({
-  required String spclientBase,
-  required List<String> entityUris,
-  required int kind,
-  required String proxy,
-}) => RustLib.instance.api.crateApiBackendRustFetchExtendedMetadata(
-  spclientBase: spclientBase,
-  entityUris: entityUris,
-  kind: kind,
-  proxy: proxy,
-);
-
-Future<Uint8List> rustApRequestAudioKey({
-  required BigInt sessionId,
-  required List<int> fileId,
-  required List<int> trackGid,
-}) => RustLib.instance.api.crateApiBackendRustApRequestAudioKey(
-  sessionId: sessionId,
-  fileId: fileId,
-  trackGid: trackGid,
-);
-
-Future<Uint8List> rustApMercuryGet({
-  required BigInt sessionId,
-  required String uri,
-}) => RustLib.instance.api.crateApiBackendRustApMercuryGet(
-  sessionId: sessionId,
-  uri: uri,
-);
-
-Future<void> rustApClose({required BigInt sessionId}) =>
-    RustLib.instance.api.crateApiBackendRustApClose(sessionId: sessionId);
 
 Future<RustHttpRawDto> rustConnectStateRequest({
   required String spclientHost,
@@ -340,12 +284,6 @@ RustProtoTrackMetadataDto rustParseTrackMetadataProto({
   required List<int> data,
 }) =>
     RustLib.instance.api.crateApiBackendRustParseTrackMetadataProto(data: data);
-
-RustProtoEpisodeMetadataDto rustParseEpisodeMetadataProto({
-  required List<int> data,
-}) => RustLib.instance.api.crateApiBackendRustParseEpisodeMetadataProto(
-  data: data,
-);
 
 Future<RustSpotifyLyricsDto?> rustFetchColorLyrics({
   required String spclientBase,
@@ -628,24 +566,6 @@ class RustDrmRelayResultDto {
           host == other.host &&
           status == other.status &&
           body == other.body;
-}
-
-class RustExtendedMetadataEntryDto {
-  final String uri;
-  final Uint8List data;
-
-  const RustExtendedMetadataEntryDto({required this.uri, required this.data});
-
-  @override
-  int get hashCode => uri.hashCode ^ data.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RustExtendedMetadataEntryDto &&
-          runtimeType == other.runtimeType &&
-          uri == other.uri &&
-          data == other.data;
 }
 
 class RustHttpRawDto {
@@ -1001,45 +921,6 @@ class RustProtoAudioFileDto {
           runtimeType == other.runtimeType &&
           fileId == other.fileId &&
           format == other.format;
-}
-
-class RustProtoEpisodeMetadataDto {
-  final Uint8List gid;
-  final String name;
-  final String showName;
-  final int durationMs;
-  final String description;
-  final List<RustProtoAudioFileDto> files;
-
-  const RustProtoEpisodeMetadataDto({
-    required this.gid,
-    required this.name,
-    required this.showName,
-    required this.durationMs,
-    required this.description,
-    required this.files,
-  });
-
-  @override
-  int get hashCode =>
-      gid.hashCode ^
-      name.hashCode ^
-      showName.hashCode ^
-      durationMs.hashCode ^
-      description.hashCode ^
-      files.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RustProtoEpisodeMetadataDto &&
-          runtimeType == other.runtimeType &&
-          gid == other.gid &&
-          name == other.name &&
-          showName == other.showName &&
-          durationMs == other.durationMs &&
-          description == other.description &&
-          files == other.files;
 }
 
 class RustProtoTrackMetadataDto {

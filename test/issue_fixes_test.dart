@@ -11,7 +11,6 @@ import 'package:flutify_app/services/auth/proto_codec.dart';
 import 'package:flutify_app/services/library/desktop_library_source.dart';
 import 'package:flutify_app/services/library/web_api_library_source.dart';
 import 'package:flutify_app/services/pathfinder/desktop_data_source.dart';
-import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_integration.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -46,41 +45,6 @@ void main() {
     final first = sortByPinyin(titles, (t) => t);
     expect(sortByPinyin(titles, (t) => t), first);
     expect(first, ['123', 'Adele', '阿信', 'beyond', '陈奕迅', '周杰伦']);
-  });
-
-  test('音频缓存淘汰：超额时先删最久未用的，连同响度旁路文件', () async {
-    final root = await Directory.systemTemp.createTemp('flutify_trim_');
-    addTearDown(() => root.delete(recursive: true));
-    final audio = Directory('${root.path}${Platform.pathSeparator}audio')
-      ..createSync();
-    File make(String name, int bytes, int ageMinutes) {
-      final file = File('${audio.path}${Platform.pathSeparator}$name')
-        ..writeAsBytesSync(List.filled(bytes, 0));
-      file.setLastModifiedSync(
-        DateTime.now().subtract(Duration(minutes: ageMinutes)),
-      );
-      return file;
-    }
-
-    final oldest = make('a.ogg', 10, 30);
-    final sidecar = AudioNormalization.sidecarFor(oldest)
-      ..writeAsBytesSync([1, 2, 3]);
-    final middle = make('b.ogg', 10, 20);
-    final newest = make('c.ogg', 10, 10);
-    final partial = make('d.ogg.part', 100, 40);
-
-    final loader = TrackAudioLoader(
-      accessToken: () async => '',
-      cacheDirectory: root.path,
-    );
-    loader.maxCacheBytes = 20;
-    await loader.trimCache();
-
-    expect(oldest.existsSync(), isFalse);
-    expect(sidecar.existsSync(), isFalse);
-    expect(middle.existsSync(), isTrue);
-    expect(newest.existsSync(), isTrue);
-    expect(partial.existsSync(), isTrue, reason: '下载中的文件不参与淘汰');
   });
 
   group('已点赞歌曲分页不受 500 首截断（issue #68）', () {

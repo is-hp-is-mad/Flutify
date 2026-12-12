@@ -17,7 +17,7 @@ import 'widgets/collection_widgets.dart';
 /// 播客节目详情页：封面 + 出版方 + 简介 + 最新单集列表。
 ///
 /// 数据来自 open.spotify.com 节目页（[SpotifyApiService.getPodcastShow]），无需登录即可加载；
-/// 单集点击即播放（协议链路，见 TrackAudioLoader 的单集分支）。
+/// 单集点击即播放（见 EmeTrackAudioSource 的单集分支）。
 class PodcastDetailScreen extends StatefulWidget {
   /// 节目 id（`spotify:show:xxx` 中的 xxx）。
   final String showId;

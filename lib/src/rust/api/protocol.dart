@@ -39,26 +39,6 @@ double normalizationVolumeFactor({
   trackPeak: trackPeak,
 );
 
-/// AES 单块（16 字节）加密。
-Uint8List aesEncryptBlock({required List<int> key, required List<int> block}) =>
-    RustLib.instance.api.crateApiProtocolAesEncryptBlock(
-      key: key,
-      block: block,
-    );
-
-/// AES-128-CTR 从指定字节偏移起加/解密一段数据。
-Uint8List aesCtrProcessAtOffset({
-  required List<int> key,
-  required List<int> iv,
-  required PlatformInt64 offset,
-  required List<int> data,
-}) => RustLib.instance.api.crateApiProtocolAesCtrProcessAtOffset(
-  key: key,
-  iv: iv,
-  offset: offset,
-  data: data,
-);
-
 /// 使用内置 V61 密钥直接生成指定毫秒时间戳的 6 位 Web 播放器 TOTP。
 String generateWebPlayerTotpV61({required PlatformInt64 timestampMs}) => RustLib
     .instance
