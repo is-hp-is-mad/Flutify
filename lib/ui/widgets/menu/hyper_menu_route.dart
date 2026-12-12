@@ -23,8 +23,10 @@ class HyperMenuRoute<T> extends PopupRoute<T> {
     required this.items,
     required this.theme,
     required this.capturedThemes,
-    this.width = 280,
+    this.width = defaultWidth,
   });
+
+  static const double defaultWidth = 280;
 
   /// 锚点在 Overlay 坐标系中的矩形。
   final Rect anchor;

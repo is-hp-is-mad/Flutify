@@ -12,7 +12,7 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../../services/backup/playlist_backup_service.dart';
 import '../../../navigation/app_routes.dart';
 import '../../../widgets/cover_image.dart';
-import '../../../widgets/menu/desktop_menu.dart';
+import '../widgets/settings_menu_field.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../../auth/backup_account_login_screen.dart';
 import '../../library/playlist_sync_screen.dart';
@@ -261,13 +261,21 @@ class _BackupSectionState extends State<BackupSection> {
             title: l10n.backupInterval,
             subtitle: l10n.backupIntervalSubtitle,
             trailing: context.tokens.hyperMaterial
-                ? _HyperIntervalButton(
+                // 柔光玻璃：设置页同款澎湃 OS 下拉（右侧「当前值 ⇕」，竖长单选列表）
+                ? SettingsMenuField<int>(
+                    semanticLabel: l10n.backupInterval,
                     value: AppPreferences.backupIntervalOptions.contains(
                       prefs.backupIntervalMinutes,
                     )
                         ? prefs.backupIntervalMinutes
                         : AppPreferences.defaultBackupIntervalMinutes,
-                    labelOf: (m) => _intervalLabel(l10n, m),
+                    options: [
+                      for (final minutes in AppPreferences.backupIntervalOptions)
+                        SettingsMenuOption(
+                          value: minutes,
+                          label: _intervalLabel(l10n, minutes),
+                        ),
+                    ],
                     onChanged: (value) => updatePrefs(intervalMinutes: value),
                   )
                 : DropdownButtonHideUnderline(
@@ -739,41 +747,6 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 柔光玻璃模式下的「自动备份频率」选择：当前值 + 下拉箭头，点开澎湃 OS 4 菜单。
-class _HyperIntervalButton extends StatelessWidget {
-  final int value;
-  final String Function(int minutes) labelOf;
-  final ValueChanged<int> onChanged;
-
-  const _HyperIntervalButton({
-    required this.value,
-    required this.labelOf,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FlutifyPopupMenuButton<int>(
-      onSelected: onChanged,
-      itemBuilder: (_) => [
-        for (final minutes in AppPreferences.backupIntervalOptions)
-          DesktopMenu.check(minutes, labelOf(minutes), checked: minutes == value),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(labelOf(value)),
-            const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down_rounded),
-          ],
-        ),
-      ),
     );
   }
 }

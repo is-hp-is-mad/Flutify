@@ -48,11 +48,15 @@ class DesktopMenu {
   DesktopMenu._();
 
   /// 在全局坐标 [position] 处弹出；返回选中的值。
+  ///
+  /// [hyperWidth] 只对柔光玻璃菜单生效：给定时按这个宽度排版（例如单选下拉按选项
+  /// 文字收窄），否则用 [HyperMenuRoute] 的默认宽度。
   static Future<T?> show<T>(
     BuildContext context,
     Offset position,
-    List<PopupMenuEntry<T>> items,
-  ) {
+    List<PopupMenuEntry<T>> items, {
+    double? hyperWidth,
+  }) {
     // 菜单显示在根 Navigator 的 Overlay 里：全局坐标需换算到它的本地坐标
     // （桌面窄窗口时它在标题条之下，并不从窗口原点开始）
     final overlay =
@@ -72,6 +76,7 @@ class DesktopMenu {
         HyperMenuRoute<T>(
           anchor: _anchorRect(context, overlay, position),
           items: items,
+          width: hyperWidth ?? HyperMenuRoute.defaultWidth,
           theme: _menuTheme(context),
           capturedThemes: InheritedTheme.capture(
             from: context,
