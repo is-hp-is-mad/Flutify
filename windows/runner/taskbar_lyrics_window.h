@@ -111,8 +111,10 @@ class TaskbarLyricsWindow {
   ULONGLONG anim_start_ = 0;
 
   // ---- 逐字扫光 ----
-  // 当前句正在扫光（播放中且有词正在唱 / 下一个词马上开始）：期间以适中帧率重绘
+  // 当前句正在扫光（播放中且有词正在唱 / 下一个词马上开始 / 有词还在上浮）：期间以适中帧率重绘
   bool karaoke_running_ = false;
+  // 当前句每个词的上浮进度（0 ~ 1，已缓动），每帧重算后交给绘制
+  std::vector<float> karaoke_lifts_;
 
   // ---- 绘制表面（32bpp 预乘 DIB，尺寸变化时重建）----
   HDC surface_dc_ = nullptr;
