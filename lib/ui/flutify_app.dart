@@ -42,6 +42,7 @@ import '../services/connect/connect_play_request.dart';
 import '../services/connect/connect_service.dart';
 import '../services/connect/receiver/connect_receiver.dart';
 import '../services/connect/receiver/playback_receiver_host.dart';
+import '../services/connect/receiver/receiver_queue_sync.dart';
 import '../services/eme/eme_player.dart';
 import '../services/updates/update_resume.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
@@ -669,6 +670,15 @@ PlaybackReceiverHost? _startConnectReceiver(
   }
 
   connect.addListener(adoptClusterContext);
+  // 本机出声时按集群里的完整队列补齐 / 校正本机列表（issue #130）
+  final queueSync = ReceiverQueueSync(
+    playback: playback,
+    isActive: () => receiver.isActive,
+    refreshState: receiver.refreshState,
+    resolveTracks: ctx.read<SpotifyApiService>().getTracksByUris,
+  );
+  connect.addListener(() => queueSync.onCluster(connect.cluster, deviceId));
+  playback.addListener(queueSync.sync);
   // 集群推送可能先于本机切到这首到达（当时被上面的条件挡掉）：本机换曲后再对一次
   String? lastTrackUri;
   playback.addListener(() {

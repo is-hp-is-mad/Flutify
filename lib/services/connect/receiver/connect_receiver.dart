@@ -256,7 +256,8 @@ class ConnectReceiver {
         _clear();
         unawaited(host.stop());
       case 'ping':
-        _report('ping');
+        // 带上实际进度：报 0 会让其他设备上的进度条跳回开头
+        _report('ping', positionMs: isActive ? host.positionMs : 0);
     }
   }
 
@@ -472,6 +473,14 @@ class ConnectReceiver {
       positionMs: positionMs,
       durationMs: durationMs,
     );
+  }
+
+  /// 服务端队列（connect-state 集群）变了，本机状态机却没跟上（比如别的设备经 Web API 加了队列，
+  /// 而状态机窗口里的下一首还是原来的）：汇报一次当前状态，让服务端在响应里给出最新的状态机。
+  /// 不改本机播放；响应里的状态机对不上当前曲目时照旧不采用。
+  void refreshState() {
+    if (!isActive || !_registered) return;
+    _report('ping', positionMs: host.positionMs);
   }
 
   void onLocalVolume(double volume) {
