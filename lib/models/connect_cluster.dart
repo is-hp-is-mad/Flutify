@@ -123,6 +123,14 @@ class ConnectPlayerState {
   final bool repeatContext;
   final bool repeatTrack;
 
+  /// 服务端队列里当前曲目之后的曲目 URI（`next_tracks`，按播放顺序：先「添加到队列」的，
+  /// 再接上下文剩下的、自动续播的）。只保留 `spotify:track:`；分隔标记、广告、隐藏项都跳过。
+  /// 这是其他设备和 Web API 看到的完整队列；本机作为播放端时服务端只给一小段状态机窗口。
+  final List<String> nextTrackUris;
+
+  /// 队列版本（`queue_revision`），队列有任何变化都会变；没有时为空。
+  final String queueRevision;
+
   const ConnectPlayerState({
     this.trackUri = '',
     this.title = '',
@@ -144,6 +152,8 @@ class ConnectPlayerState {
     this.shuffle = false,
     this.repeatContext = false,
     this.repeatTrack = false,
+    this.nextTrackUris = const [],
+    this.queueRevision = '',
   });
 
   static const ConnectPlayerState idle = ConnectPlayerState();
@@ -209,7 +219,32 @@ class ConnectPlayerState {
       shuffle: options['shuffling_context'] as bool? ?? false,
       repeatContext: options['repeating_context'] as bool? ?? false,
       repeatTrack: options['repeating_track'] as bool? ?? false,
+      nextTrackUris: _nextTrackUris(json['next_tracks']),
+      queueRevision: json['queue_revision']?.toString() ?? '',
     );
+  }
+
+  /// 队列最多取这么多首：够列表展示，推送很频繁时也不为几百首的上下文分配列表。
+  static const int maxNextTracks = 100;
+
+  static List<String> _nextTrackUris(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <String>[];
+    for (final item in raw) {
+      if (out.length >= maxNextTracks) break;
+      if (item is! Map) continue;
+      final uri = item['uri'];
+      if (uri is! String || !uri.startsWith('spotify:track:')) continue;
+      final meta = item['metadata'];
+      if (meta is Map &&
+          (meta['hidden'] == 'true' ||
+              meta['hidden'] == true ||
+              meta['is_advertisement'] == 'true')) {
+        continue;
+      }
+      out.add(uri);
+    }
+    return out;
   }
 
   /// `spotify:image:{hex}` → `https://i.scdn.co/image/{hex}`；已是 http(s) 的原样返回。

@@ -1473,6 +1473,40 @@ class PlaybackProvider extends ChangeNotifier
     _queueChanged();
   }
 
+  /// 作为 Connect 播放端时，用服务端的完整队列替换当前曲目之后的列表（保留已播历史）。
+  ///
+  /// 与 [updateReceiverQueue] 不同：不保留本机原有的尾部。服务端队列已知时，本机旧上下文里
+  /// 多出来的曲目（比如之前本机放的电台）不是服务端会放的歌，留着会让本机接着放它们，
+  /// 和其他设备、Web API 看到的队列分叉（issue #130）。
+  /// 本机点歌正等服务端确认（[prepareReceiverQueue]）时不动，那时的列表以所点列表为准。
+  @override
+  void replaceReceiverUpcoming(List<SpotifyTrack> currentAndNext) {
+    if (currentAndNext.isEmpty ||
+        currentAndNext.first.uri != _currentTrack?.uri ||
+        _receiverQueue != null) {
+      return;
+    }
+    final existing = [for (final i in _order) _contextTracks[i]];
+    final matchesCurrent =
+        existing.isNotEmpty &&
+        _orderPos < existing.length &&
+        existing[_orderPos].uri == _currentTrack?.uri;
+    final history = existing
+        .take(matchesCurrent ? _orderPos : (_orderPos + 1).clamp(0, existing.length))
+        .toList();
+    final next = [...history, ...currentAndNext];
+    if (listEquals(
+      existing.map((t) => t.uri).toList(),
+      next.map((t) => t.uri).toList(),
+    )) {
+      return;
+    }
+    _contextTracks = next;
+    _order = List.generate(_contextTracks.length, (i) => i);
+    _orderPos = history.length;
+    _queueChanged();
+  }
+
   /// 从头播放整个上下文（详情页大播放按钮）。随机模式下从随机曲目开始。
   Future<void> playContext(
     List<SpotifyTrack> tracks,

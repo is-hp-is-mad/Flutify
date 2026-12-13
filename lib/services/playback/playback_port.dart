@@ -64,6 +64,9 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
 
   void updateReceiverQueue(List<SpotifyTrack> tracks);
 
+  /// 用服务端的完整队列替换当前曲目之后的列表（不保留本机原有尾部）。
+  void replaceReceiverUpcoming(List<SpotifyTrack> currentAndNext);
+
   /// 本机不再作为 Connect 播放端出声（远程转走 / 清除状态）。
   void endReceiverSession();
   void setShuffle(bool enabled);
