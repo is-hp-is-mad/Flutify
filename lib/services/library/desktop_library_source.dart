@@ -5,33 +5,42 @@ import 'package:http/http.dart' as http;
 
 import '../../core/constants/spotify_endpoints.dart';
 import '../../core/rust_core.dart';
-import '../../src/rust/api/backend.dart' as rust;
-import '../rust_backend_bridge.dart';
 import '../../models/album.dart';
 import '../../models/artist.dart';
 import '../../models/editable_playlist.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
+import '../../src/rust/api/backend.dart' as rust;
 import '../pathfinder/desktop_data_source.dart';
+import '../rust_backend_bridge.dart';
 import 'collection_codec.dart';
 import 'http_error_detail.dart';
 import 'library_source.dart';
 import 'rootlist_parser.dart';
 
-/// 桌面版会话的媒体库：与官方桌面客户端相同的内部接口。
+/// Library for desktop sessions: the same internal APIs as the official
+/// desktop client.
 ///
-/// - 已点赞歌曲 / 收藏专辑 / 关注艺人：spclient `collection/v2/paging`（protobuf 分页，只含 URI 与时间），
-///   再用 Pathfinder `decorateContextTracks`（曲目）/ `getAlbum`（专辑）/ `queryArtistOverview`（艺人）补全详情，
-///   补全请求限并发，且只取最新的 N 条（见各 `*Limit`），避免媒体库很大时一次性打出数百请求；
-/// - 歌单：spclient `playlist/v2/user/{username}/rootlist`（JSON），缺名称 / 封面的条目再查一次歌单概要；
-/// - 写入（点赞 / 收藏 / 关注）：`collection/v2/write`；
-/// - 歌单进出音乐库：`playlist/v2/user/{username}/rootlist/changes`（ADD / REM），新建歌单
-///   `POST playlist/v2/playlist` 后加到 rootlist 最前、再用 Pathfinder `addToPlaylist` 写曲目——
-///   与 open.spotify.com 相同（它的 `addToLibrary` mutation 不接受歌单 URI）。
+/// - Liked songs / saved albums / followed artists: spclient
+///   `collection/v2/paging` (protobuf pages with only URIs and times), with
+///   details filled in by Pathfinder `decorateContextTracks` (tracks) /
+///   `getAlbum` (albums) / `queryArtistOverview` (artists); the detail
+///   requests have limited concurrency and only cover the newest N entries
+///   (see the `*Limit` fields), so a large library doesn't fire hundreds of
+///   requests at once;
+/// - Playlists: spclient `playlist/v2/user/{username}/rootlist` (JSON);
+///   entries missing a name / cover get one more playlist summary lookup;
+/// - Writes (like / save / follow): `collection/v2/write`;
+/// - Adding / removing playlists in the library:
+///   `playlist/v2/user/{username}/rootlist/changes` (ADD / REM); a new
+///   playlist is created with `POST playlist/v2/playlist`, added to the top
+///   of the rootlist, and its tracks written with Pathfinder `addToPlaylist`,
+///   the same as open.spotify.com (whose `addToLibrary` mutation doesn't
+///   accept playlist URIs).
 class DesktopLibrarySource implements LibrarySource {
   static const String _spclient = SpotifyEndpoints.defaultSpClientBase;
 
-  /// 分页单页条数与最大页数（300 × 50 = 15000 条封顶）。
+  /// Page size and maximum page count (capped at 300 × 50 = 15000 entries).
   static const int _pageSize = 300;
   static const int _maxPages = 50;
 
@@ -41,7 +50,8 @@ class DesktopLibrarySource implements LibrarySource {
   final String Function() _username;
   final bool Function() _signedIn;
 
-  /// 补全详情的条数上限（取最新的 N 条；为 null 时读取全部已分页条目）。
+  /// Maximum number of entries to fill in details for (the newest N; null
+  /// reads every paged entry).
   final int? trackLimit;
   final int albumLimit;
   final int artistLimit;
@@ -70,7 +80,7 @@ class DesktopLibrarySource implements LibrarySource {
   String get accountId => _username();
 
   // ---------------------------------------------------------------------------
-  // 读取
+  // Reading
   // ---------------------------------------------------------------------------
 
   @override
@@ -79,21 +89,31 @@ class DesktopLibrarySource implements LibrarySource {
     final limit = trackLimit;
     if (_hasUsername) {
       try {
-        final entries = await _collection(CollectionCodec.setCollection, 'track');
+        final entries = await _collection(
+          CollectionCodec.setCollection,
+          'track',
+        );
         if (entries.isNotEmpty) {
           final kept = limit == null ? entries : entries.take(limit).toList();
-          // 必须完整：缺批次的列表会覆盖缓存，播放时到这一截末尾就回绕到歌单开头。
-          // 失败时抛出，媒体库保留上次的缓存并记下错误。
-          final tracks = await _data.tracksByUris([for (final e in kept) e.uri], complete: true);
-          // 收藏条目的 added_at 是秒；补全后的曲目按 id 对回去
+          // Must be complete: a list missing batches would overwrite the
+          // cache, and playback would wrap back to the start of the playlist at
+          // the end of that stretch. Throws on failure; the library keeps the
+          // previous cache and records the error.
+          final tracks = await _data.tracksByUris([
+            for (final e in kept) e.uri,
+          ], complete: true);
+          // added_at of saved entries is in seconds; the filled-in tracks are
+          // matched back by id
           final addedAt = {
             for (final e in kept)
-              if (e.addedAt > 0) e.id: DateTime.fromMillisecondsSinceEpoch(e.addedAt * 1000),
+              if (e.addedAt > 0)
+                e.id: DateTime.fromMillisecondsSinceEpoch(e.addedAt * 1000),
           };
           return [for (final t in tracks) t.copyWith(addedAt: addedAt[t.id])];
         }
       } catch (e) {
-        // collection/v2 不可用或返回空时回退到 Pathfinder fetchLibraryTracks（与 open.spotify.com 一致）
+        // Fall back to Pathfinder fetchLibraryTracks when collection/v2 is
+        // unavailable or returns nothing (same as open.spotify.com)
         try {
           return await _data.likedTracks(limit: limit);
         } catch (_) {
@@ -107,16 +127,30 @@ class DesktopLibrarySource implements LibrarySource {
   @override
   Future<List<SpotifyAlbum>> fetchAlbums() async {
     if (!_hasUsername) return const [];
-    final entries = (await _collection(CollectionCodec.setCollection, 'album')).take(albumLimit).toList();
-    final albums = await _pooled(entries, 4, (e) async => (await _data.albumPage(e.id))?.album);
+    final entries = (await _collection(
+      CollectionCodec.setCollection,
+      'album',
+    )).take(albumLimit).toList();
+    final albums = await _pooled(
+      entries,
+      4,
+      (e) async => (await _data.albumPage(e.id))?.album,
+    );
     return albums.whereType<SpotifyAlbum>().toList();
   }
 
   @override
   Future<List<SpotifyArtist>> fetchArtists() async {
     if (!_hasUsername) return const [];
-    final entries = (await _collection(CollectionCodec.setArtist, 'artist')).take(artistLimit).toList();
-    final artists = await _pooled(entries, 3, (e) async => (await _data.artistPage(e.id))?.artist);
+    final entries = (await _collection(
+      CollectionCodec.setArtist,
+      'artist',
+    )).take(artistLimit).toList();
+    final artists = await _pooled(
+      entries,
+      3,
+      (e) async => (await _data.artistPage(e.id))?.artist,
+    );
     return artists.whereType<SpotifyArtist>().toList();
   }
 
@@ -150,36 +184,52 @@ class DesktopLibrarySource implements LibrarySource {
         headers: await _headers(),
       );
       if (res.statusCode != 200) {
-        throw LibrarySourceException('读取歌单失败', res.statusCode, LibraryErrorKind.readFailed);
+        throw LibrarySourceException(
+          '读取歌单失败',
+          res.statusCode,
+          LibraryErrorKind.readFailed,
+        );
       }
 
       final Map<String, dynamic> json;
       try {
         json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       } catch (e) {
-        throw LibrarySourceException('歌单数据格式异常：$e', null, LibraryErrorKind.badResponse, '$e');
+        throw LibrarySourceException(
+          '歌单数据格式异常：$e',
+          null,
+          LibraryErrorKind.badResponse,
+          '$e',
+        );
       }
       playlists = RootlistParser.parse(json);
     }
 
-    // rootlist 未带元数据（名称为空）的条目补查概要；仍无封面（未设置封面的自建歌单）
-    // 用前几首曲目的专辑封面拼四宫格。任一步失败都保留原条目，UI 显示「未命名」/ 占位图标
+    // Entries from the rootlist without metadata (empty name) get a summary
+    // lookup; those still without a cover (self-made playlists with no cover
+    // set) get a 2×2 grid of the first few tracks' album covers. If any step
+    // fails the original entry is kept, and the UI shows `未命名` / a
+    // placeholder icon
     return _pooled(playlists, 4, (p) async {
       var result = p;
       try {
-        if (result.name.isEmpty) result = await _data.playlistSummary(p.id) ?? result;
+        if (result.name.isEmpty) {
+          result = await _data.playlistSummary(p.id) ?? result;
+        }
         if (result.images.isEmpty) {
           final cover = await _data.playlistMosaic(p.id);
           if (cover.isNotEmpty) result = result.copyWith(images: cover);
         }
       } catch (_) {
-        // 封面 / 名称只是装饰，失败不影响歌单列表
+        // Cover / name are only decoration; failures don't affect the playlist
+        // list
       }
       return result;
     });
   }
 
-  /// 分页读取集合 [set]，只保留 [kind] 类型条目，按加入时间从新到旧排序。
+  /// Reads set [set] page by page, keeping only entries of type [kind],
+  /// sorted by time added from newest to oldest.
   Future<List<CollectionEntry>> _collection(String set, String kind) async {
     final user = _username();
     if (useRustBackend && RustCore.ready) {
@@ -203,7 +253,8 @@ class DesktopLibrarySource implements LibrarySource {
           ];
         }
       } catch (_) {
-        // 回退到 Dart 实现（例如需要 Dart 网关/会话钩子的环境）
+        // Fall back to the Dart implementation (e.g. environments that need
+        // the Dart gateway/session hooks)
       }
     }
     final all = <CollectionEntry>[];
@@ -216,15 +267,27 @@ class DesktopLibrarySource implements LibrarySource {
           'Content-Type': CollectionCodec.contentType,
           'Accept': CollectionCodec.contentType,
         },
-        body: CollectionCodec.encodePageRequest(username: user, set: set, token: token, limit: _pageSize),
+        body: CollectionCodec.encodePageRequest(
+          username: user,
+          set: set,
+          token: token,
+          limit: _pageSize,
+        ),
       );
-      if (res.statusCode != 200) throw LibrarySourceException('读取收藏失败', res.statusCode, LibraryErrorKind.readFailed);
+      if (res.statusCode != 200) {
+        throw LibrarySourceException(
+          '读取收藏失败',
+          res.statusCode,
+          LibraryErrorKind.readFailed,
+        );
+      }
       final parsed = CollectionCodec.decodePage(res.bodyBytes);
       all.addAll(parsed.items.where((e) => e.kind == kind));
       if (parsed.nextToken.isEmpty || parsed.items.isEmpty) break;
       token = parsed.nextToken;
     }
-    // Dart 的 sort 不稳定：用原始下标兜底，加入时间相同（或缺失）时保持服务端顺序
+    // Dart's sort isn't stable: fall back to the original index so entries
+    // with the same (or missing) time added keep the server's order
     final indexed = [for (var i = 0; i < all.length; i++) (i, all[i])];
     indexed.sort((a, b) {
       final byTime = b.$2.addedAt.compareTo(a.$2.addedAt);
@@ -234,20 +297,29 @@ class DesktopLibrarySource implements LibrarySource {
   }
 
   // ---------------------------------------------------------------------------
-  // 写入
+  // Writing
   // ---------------------------------------------------------------------------
 
   @override
-  Future<void> setTrackLiked(SpotifyTrack track, bool liked) =>
-      _write(CollectionCodec.setCollection, _uri(track.uri, 'track', track.id), liked);
+  Future<void> setTrackLiked(SpotifyTrack track, bool liked) => _write(
+    CollectionCodec.setCollection,
+    _uri(track.uri, 'track', track.id),
+    liked,
+  );
 
   @override
-  Future<void> setAlbumSaved(SpotifyAlbum album, bool saved) =>
-      _write(CollectionCodec.setCollection, _uri(album.uri, 'album', album.id), saved);
+  Future<void> setAlbumSaved(SpotifyAlbum album, bool saved) => _write(
+    CollectionCodec.setCollection,
+    _uri(album.uri, 'album', album.id),
+    saved,
+  );
 
   @override
-  Future<void> setArtistFollowed(SpotifyArtist artist, bool followed) =>
-      _write(CollectionCodec.setArtist, _uri(artist.uri, 'artist', artist.id), followed);
+  Future<void> setArtistFollowed(SpotifyArtist artist, bool followed) => _write(
+    CollectionCodec.setArtist,
+    _uri(artist.uri, 'artist', artist.id),
+    followed,
+  );
 
   @override
   Future<List<EditablePlaylist>> fetchEditablePlaylists(
@@ -259,32 +331,61 @@ class DesktopLibrarySource implements LibrarySource {
     } on LibrarySourceException {
       rethrow;
     } catch (e) {
-      throw LibrarySourceException('读取可添加的歌单失败：$e', null, LibraryErrorKind.readFailed, '$e');
+      throw LibrarySourceException(
+        '读取可添加的歌单失败：$e',
+        null,
+        LibraryErrorKind.readFailed,
+        '$e',
+      );
     }
   }
 
   @override
-  Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track) async {
-    if (!isSignedIn) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
+  Future<void> addTrackToPlaylist(
+    String playlistUri,
+    SpotifyTrack track,
+  ) async {
+    if (!isSignedIn) {
+      throw const LibrarySourceException(
+        '未登录，无法同步到 Spotify 账号',
+        null,
+        LibraryErrorKind.notSignedIn,
+      );
+    }
     try {
       await _data.addToPlaylist(playlistUri, [
         _uri(track.uri, 'track', track.id),
       ]);
     } catch (e) {
-      throw LibrarySourceException('添加到歌单失败：$e', null, LibraryErrorKind.writeFailed, '$e');
+      throw LibrarySourceException(
+        '添加到歌单失败：$e',
+        null,
+        LibraryErrorKind.writeFailed,
+        '$e',
+      );
     }
   }
 
   @override
   Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved) async {
-    if (!_hasUsername) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
+    if (!_hasUsername) {
+      throw const LibrarySourceException(
+        '未登录，无法同步到 Spotify 账号',
+        null,
+        LibraryErrorKind.notSignedIn,
+      );
+    }
     var uri = _uri(playlist.uri, 'playlist', playlist.id);
-    // 旧式 `spotify:user:x:playlist:ID` 等写法：ID 本身有效就规范成 `spotify:playlist:ID`
+    // Legacy forms like `spotify:user:x:playlist:ID`: if the ID itself is
+    // valid, normalize to `spotify:playlist:ID`
     if (!_playlistUriRe.hasMatch(uri)) {
       final id = uri.split(':').last;
-      if (_playlistUriRe.hasMatch('spotify:playlist:$id')) uri = 'spotify:playlist:$id';
+      if (_playlistUriRe.hasMatch('spotify:playlist:$id')) {
+        uri = 'spotify:playlist:$id';
+      }
     }
-    // 仍不是 Spotify 歌单 URI（备份里的残缺 / 其他来源的 ID）就不发请求：服务端只会回 400
+    // Still not a Spotify playlist URI (a broken ID from a backup / an ID from
+    // elsewhere): don't send the request, the server would only reply 400
     if (!_playlistUriRe.hasMatch(uri)) {
       throw LibrarySourceException(
         '歌单链接无效，无法加入音乐库',
@@ -316,16 +417,28 @@ class DesktopLibrarySource implements LibrarySource {
     );
   }
 
-  /// 每次往新歌单写入的曲目数（与 Web API 单次上限一致）。
+  /// Number of tracks written to a new playlist per request (same as the Web
+  /// API's per-request limit).
   static const int _addBatch = 100;
 
   @override
   Future<String> createPlaylist(String name, List<SpotifyTrack> tracks) async {
-    if (!_hasUsername) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
+    if (!_hasUsername) {
+      throw const LibrarySourceException(
+        '未登录，无法同步到 Spotify 账号',
+        null,
+        LibraryErrorKind.notSignedIn,
+      );
+    }
     final res = await _client.post(
       Uri.parse('$_spclient/playlist/v2/playlist'),
-      headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
-      // 与网页版 createPlaylist 发出的一致：值为空的字段（空数组 / false）不发，也不带 info
+      headers: {
+        ...await _headers(),
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      // Same as what the web app's createPlaylist sends: empty-valued fields
+      // (empty arrays / false) are omitted, and info isn't sent
       body: jsonEncode({
         'ops': [
           {
@@ -350,7 +463,10 @@ class DesktopLibrarySource implements LibrarySource {
     }
     final String uri;
     try {
-      uri = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['uri'] as String;
+      uri =
+          (jsonDecode(utf8.decode(res.bodyBytes))
+                  as Map<String, dynamic>)['uri']
+              as String;
     } catch (e) {
       throw LibrarySourceException(
         '新建歌单返回格式异常：$e',
@@ -367,13 +483,13 @@ class DesktopLibrarySource implements LibrarySource {
         'items': [_rootlistItem(uri)],
       },
     });
-    final uris = [
-      for (final t in tracks)
-        if (_trackUri(t) case final u?) u,
-    ];
+    final uris = [for (final t in tracks) ?_trackUri(t)];
     try {
       for (var i = 0; i < uris.length; i += _addBatch) {
-        await _data.addToPlaylist(uri, uris.sublist(i, min(i + _addBatch, uris.length)));
+        await _data.addToPlaylist(
+          uri,
+          uris.sublist(i, min(i + _addBatch, uris.length)),
+        );
       }
     } catch (e) {
       throw LibrarySourceException(
@@ -391,29 +507,49 @@ class DesktopLibrarySource implements LibrarySource {
     'source': {'client': 'WEBPLAYER'},
   };
 
-  /// rootlist 条目。网页版的 ListChanges 序列化时会丢掉空数组、false 和空字节，
-  /// 所以发出去的属性只有 timestamp（formatAttributes / availableSignals 是空的就不出现）。
+  /// A rootlist entry. The web app's ListChanges serialization drops empty
+  /// arrays, false and empty bytes, so the only attribute sent is timestamp
+  /// (formatAttributes / availableSignals don't appear when empty).
   static Map<String, Object> _rootlistItem(String uri) => {
     'uri': uri,
-    'attributes': {'timestamp': DateTime.now().millisecondsSinceEpoch.toString()},
+    'attributes': {
+      'timestamp': DateTime.now().millisecondsSinceEpoch.toString(),
+    },
   };
 
-  /// 合法的歌单 URI：`spotify:playlist:` + 22 位 base62。
-  static final RegExp _playlistUriRe = RegExp(r'^spotify:playlist:[0-9A-Za-z]{22}$');
+  /// A valid playlist URI: `spotify:playlist:` + 22 base62 characters.
+  static final RegExp _playlistUriRe = RegExp(
+    r'^spotify:playlist:[0-9A-Za-z]{22}$',
+  );
 
-  /// 曲目 / 单集的 Spotify URI；本地文件等返回 null。
+  /// Spotify URI of a track / episode; null for local files etc.
   static String? _trackUri(SpotifyTrack t) {
-    final uri = t.uri.isNotEmpty ? t.uri : (t.id.isEmpty ? '' : 'spotify:track:${t.id}');
-    return uri.startsWith('spotify:track:') || uri.startsWith('spotify:episode:') ? uri : null;
+    final uri = t.uri.isNotEmpty
+        ? t.uri
+        : (t.id.isEmpty ? '' : 'spotify:track:${t.id}');
+    return uri.startsWith('spotify:track:') ||
+            uri.startsWith('spotify:episode:')
+        ? uri
+        : null;
   }
 
-  /// 对音乐库做一次改动（ADD / REM），请求体与网页版 RootlistAPI.add / remove 发出的一致：
-  /// 按条目 URI 增删不需要 baseRevision，wantResultingRevisions / wantSyncResult / nonces
-  /// 都是默认值，网页版不发。
-  Future<void> _rootlistChanges(LibraryWriteStep? step, Map<String, Object> op) async {
+  /// Makes one change to the library (ADD / REM), with the same request body
+  /// the web app's RootlistAPI.add / remove sends: adding / removing by
+  /// entry URI needs no baseRevision, and wantResultingRevisions /
+  /// wantSyncResult / nonces are defaults the web app doesn't send.
+  Future<void> _rootlistChanges(
+    LibraryWriteStep? step,
+    Map<String, Object> op,
+  ) async {
     final res = await _client.post(
-      Uri.parse('$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist/changes'),
-      headers: {...await _headers(), 'Content-Type': 'application/json', 'Accept': 'application/json'},
+      Uri.parse(
+        '$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist/changes',
+      ),
+      headers: {
+        ...await _headers(),
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
       body: jsonEncode({
         'deltas': [
           {
@@ -426,7 +562,9 @@ class DesktopLibrarySource implements LibrarySource {
     final status = res.statusCode;
     if (status < 200 || status >= 300) {
       throw LibrarySourceException(
-        step == LibraryWriteStep.addNewToLibrary ? '歌单已建好，但加入音乐库失败' : '同步歌单到音乐库失败',
+        step == LibraryWriteStep.addNewToLibrary
+            ? '歌单已建好，但加入音乐库失败'
+            : '同步歌单到音乐库失败',
         status,
         LibraryErrorKind.writeFailed,
         httpErrorDetail(res),
@@ -436,7 +574,13 @@ class DesktopLibrarySource implements LibrarySource {
   }
 
   Future<void> _write(String set, String uri, bool added) async {
-    if (!isSignedIn) throw const LibrarySourceException('未登录，无法同步到 Spotify 账号', null, LibraryErrorKind.notSignedIn);
+    if (!isSignedIn) {
+      throw const LibrarySourceException(
+        '未登录，无法同步到 Spotify 账号',
+        null,
+        LibraryErrorKind.notSignedIn,
+      );
+    }
     try {
       if (added) {
         await _data.addToLibrary([uri]);
@@ -464,26 +608,40 @@ class DesktopLibrarySource implements LibrarySource {
       ),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw LibrarySourceException('同步收藏失败', res.statusCode, LibraryErrorKind.writeFailed);
+      throw LibrarySourceException(
+        '同步收藏失败',
+        res.statusCode,
+        LibraryErrorKind.writeFailed,
+      );
     }
   }
 
-  /// 实体缺 uri 时由 id 拼出。
-  static String _uri(String uri, String kind, String id) => uri.isNotEmpty ? uri : 'spotify:$kind:$id';
+  /// Builds the uri from the id when the entity lacks one.
+  static String _uri(String uri, String kind, String id) =>
+      uri.isNotEmpty ? uri : 'spotify:$kind:$id';
 
   static String _clientUpdateId() {
     final rnd = Random.secure();
-    return [for (var i = 0; i < 8; i++) rnd.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+    return [
+      for (var i = 0; i < 8; i++)
+        rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
   }
 
   // ---------------------------------------------------------------------------
-  // 工具
+  // Utilities
   // ---------------------------------------------------------------------------
 
-  /// 限并发地对 [items] 逐项执行 [fn]，保持输入顺序；抛错的单项被丢弃（其余照常返回）。
+  /// Runs [fn] on each of [items] with limited concurrency, keeping input
+  /// order; items that throw are dropped (the rest are returned as usual).
   ///
-  /// [fn] 返回可空类型时，返回 null 的项会保留为 null，调用方自行 `whereType` 过滤。
-  static Future<List<R>> _pooled<T, R>(List<T> items, int concurrency, Future<R> Function(T item) fn) async {
+  /// When [fn] returns a nullable type, items that return null are kept as
+  /// null, and the caller filters with `whereType`.
+  static Future<List<R>> _pooled<T, R>(
+    List<T> items,
+    int concurrency,
+    Future<R> Function(T item) fn,
+  ) async {
     final results = List<R?>.filled(items.length, null);
     var next = 0;
     Future<void> worker() async {
@@ -492,12 +650,14 @@ class DesktopLibrarySource implements LibrarySource {
         try {
           results[index] = await fn(items[index]);
         } catch (_) {
-          // 单项失败不影响其他项
+          // A single item failing doesn't affect the others
         }
       }
     }
 
-    await Future.wait([for (var i = 0; i < concurrency && i < items.length; i++) worker()]);
+    await Future.wait([
+      for (var i = 0; i < concurrency && i < items.length; i++) worker(),
+    ]);
     return results.whereType<R>().toList();
   }
 }

@@ -1,15 +1,16 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
-import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
 import 'package:flutify_app/ui/widgets/menu/desktop_menu.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 
-/// ⋯ 更多菜单：团块 → 菜单形变、分层收回、原位二级菜单与返回值。
+/// ⋯ more menu: blob → menu morph, layered retraction, in-place submenu and
+/// return values.
 void main() {
   const screen = Size(390, 844);
   final shell = find.byKey(const ValueKey('apple-more-menu-shell'));
@@ -350,5 +351,6 @@ void main() {
   });
 }
 
-/// 页面表面色（专辑页按封面取色后就是这类深色）。
+/// Page surface color (album pages end up this kind of dark after taking
+/// the cover's dominant color).
 const _surface = Color(0xFF2A3D5C);

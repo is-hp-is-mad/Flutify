@@ -1,5 +1,7 @@
-// 柔光玻璃每帧排进 GPU 的离屏渲染次数。Verify 里也以 `flutter test --enable-impeller` 跑：
-// Android 走 Impeller，每块玻璃每次绘制都是一次离屏渲染，桌面的 Skia 走融合 shader。
+// Offscreen render passes queued to the GPU per frame by soft glass. Verify
+// also runs this with `flutter test --enable-impeller`:
+// on Android (Impeller) every draw of every glass is an offscreen pass,
+// while desktop Skia uses the fused shader.
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,19 +10,25 @@ import 'package:hyper_glass/hyper_glass.dart';
 
 const _bloom = BloomStroke();
 
-/// Skia 把玻璃直接画在画布上，没有离屏渲染可数；这几条只在 Impeller 下有意义。
+/// Skia draws glass straight onto the canvas, so there are no offscreen
+/// passes to count; these tests only matter under Impeller.
 final _skia = !ui.ImageFilter.isShaderFilterSupported;
 const _surfaces = 3;
 
-/// 每帧都重绘的旁邻组件（点按水波纹、按钮淡入淡出、歌词滚动都是这样），和玻璃在同一图层里。
+/// A neighbor that repaints every frame (tap ripples, button fades and
+/// lyric scrolling all do), in the same layer as the glass.
 class _Ticking extends StatefulWidget {
   const _Ticking();
   @override
   State<_Ticking> createState() => _TickingState();
 }
 
-class _TickingState extends State<_Ticking> with SingleTickerProviderStateMixin {
-  late final c = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
+class _TickingState extends State<_Ticking>
+    with SingleTickerProviderStateMixin {
+  late final c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  )..repeat();
   @override
   void dispose() {
     c.dispose();
@@ -28,15 +36,19 @@ class _TickingState extends State<_Ticking> with SingleTickerProviderStateMixin 
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size(40, 40), painter: _Dot(c));
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size(40, 40), painter: _Dot(c));
 }
 
 class _Dot extends CustomPainter {
   _Dot(this.t) : super(repaint: t);
   final Animation<double> t;
   @override
-  void paint(Canvas canvas, Size size) =>
-      canvas.drawCircle(size.center(Offset.zero), 4 + 10 * t.value, Paint()..color = Colors.white);
+  void paint(Canvas canvas, Size size) => canvas.drawCircle(
+    size.center(Offset.zero),
+    4 + 10 * t.value,
+    Paint()..color = Colors.white,
+  );
   @override
   bool shouldRepaint(_Dot old) => false;
 }
@@ -104,29 +116,43 @@ void main() {
   testWidgets('过渡中玻璃移动时，折射纹理只在开头算一次，玻璃本身也不再每帧重画', skip: _skia, (tester) async {
     await tester.runAsync(HyperGlassRenderer.shared);
     await tester.pumpWidget(_scene(animate: true, paused: true));
-    // 暂停时补的那张整屏截图
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    // The full-screen capture taken on pause
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pump(const Duration(milliseconds: 16));
-    // 120Hz：每帧 8ms
+    // 120Hz: 8ms per frame
     const frame = Duration(milliseconds: 8);
     final n = await _passes(tester, () async {
       for (var i = 1; i <= 30; i++) {
-        await tester.pumpWidget(_scene(animate: true, paused: true, dx: i * 6.0), duration: frame);
+        await tester.pumpWidget(
+          _scene(animate: true, paused: true, dx: i * 6.0),
+          duration: frame,
+        );
       }
     });
-    debugPrint('[cost] 120Hz 移动 30 帧：$n 次离屏渲染（原来每帧每块玻璃一次，共 ${30 * _surfaces} 次）');
-    // 冻结的背景是大模糊过的截图：玻璃每 50ms 按当前位置重画一次，中间几帧沿用上一张画到新位置；
-    // 描边不随位置变，折射纹理不再反复重算
+    debugPrint(
+      '[cost] 120Hz 移动 30 帧：$n 次离屏渲染（原来每帧每块玻璃一次，共 ${30 * _surfaces} 次）',
+    );
+    // The frozen background is a heavily blurred capture: the glass redraws at
+    // its current position every 50ms, and frames in between move the previous
+    // image to the new position;
+    // the outline does not change with position, and the refraction texture is
+    // no longer recomputed repeatedly
     expect(n, greaterThan(0));
     expect(n, lessThanOrEqualTo(6 * _surfaces));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('过渡中玻璃缩放时，几帧内的小幅缩放沿用上一张，过了 50ms 或差得多就重画', skip: _skia, (tester) async {
+  testWidgets('过渡中玻璃缩放时，几帧内的小幅缩放沿用上一张，过了 50ms 或差得多就重画', skip: _skia, (
+    tester,
+  ) async {
     await tester.runAsync(HyperGlassRenderer.shared);
     Widget scaled(double s) => _scene(animate: true, paused: true, scale: s);
     await tester.pumpWidget(scaled(1));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pump(const Duration(milliseconds: 16));
     const frame = Duration(milliseconds: 8);
     final slow = await _passes(tester, () async {
@@ -134,10 +160,15 @@ void main() {
         await tester.pumpWidget(scaled(1 - i * 0.005), duration: frame);
       }
     });
-    // 40ms 内缩了 2.5%：至多开头按新尺寸重画一次（玻璃 + 描边），之后几帧都沿用
+    // Shrunk by 2.5% within 40ms: at most one redraw at the new size at the
+    // start (glass + outline), then the following frames reuse it
     expect(slow, lessThanOrEqualTo(2 * _surfaces));
-    final jump = await _passes(tester, () => tester.pumpWidget(scaled(0.8), duration: frame));
-    // 一下缩了两成：每块玻璃都按新尺寸重画（玻璃 + 描边）
+    final jump = await _passes(
+      tester,
+      () => tester.pumpWidget(scaled(0.8), duration: frame),
+    );
+    // Shrunk by 20% at once: every glass redraws at the new size (glass +
+    // outline)
     expect(jump, greaterThanOrEqualTo(2 * _surfaces));
     await tester.pumpWidget(const SizedBox());
   });
@@ -145,13 +176,24 @@ void main() {
   testWidgets('过渡结束后玻璃按落点重新画准', skip: _skia, (tester) async {
     await tester.runAsync(HyperGlassRenderer.shared);
     await tester.pumpWidget(_scene(animate: true, paused: true));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pump(const Duration(milliseconds: 16));
-    await tester.pumpWidget(_scene(animate: true, paused: true, dx: 6), duration: const Duration(milliseconds: 8));
-    // 过渡结束：不再冻结，下一次截图落地后每块玻璃都按当前位置重画
+    await tester.pumpWidget(
+      _scene(animate: true, paused: true, dx: 6),
+      duration: const Duration(milliseconds: 8),
+    );
+    // Transition over: no longer frozen; once the next capture lands, every
+    // glass redraws at its current position
     final n = await _passes(tester, () async {
-      await tester.pumpWidget(_scene(animate: true, dx: 6), duration: const Duration(milliseconds: 8));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpWidget(
+        _scene(animate: true, dx: 6),
+        duration: const Duration(milliseconds: 8),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
       await tester.pump(const Duration(milliseconds: 16));
     });
     expect(n, greaterThanOrEqualTo(_surfaces));
@@ -160,15 +202,20 @@ void main() {
 
   testWidgets('上面弹出菜单（animate 关掉）时不补截图、不重算玻璃', (tester) async {
     await tester.runAsync(HyperGlassRenderer.shared);
-    // 播放页的背景按间隔截图；这里把间隔拉长，确保量的只是弹出菜单这一下
+    // The player screen's background is captured at an interval; stretch the
+    // interval here so only the popup menu is measured
     const interval = Duration(seconds: 10);
     await tester.pumpWidget(_scene(animate: true, interval: interval));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pump(const Duration(milliseconds: 16));
     final n = await _passes(tester, () async {
       await tester.pumpWidget(_scene(animate: false, interval: interval));
       for (var i = 0; i < 4; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pump(const Duration(milliseconds: 16));
       }
     });
@@ -177,19 +224,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  /// 稳定截图若干次（每帧都让截图落地），返回每次截图平均的离屏渲染次数和写入的像素。
+  /// Captures stably several times (letting each capture land every frame)
+  /// and returns the average offscreen passes per capture and pixels written.
   Future<(double, double)> perCapture(WidgetTester tester, Widget scene) async {
     await tester.runAsync(HyperGlassRenderer.shared);
     await tester.pumpWidget(scene);
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 8));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
     }
-    final p0 = HyperGlassRenderer.debugPassCount, x0 = HyperGlassRenderer.debugPassPixels;
+    final p0 = HyperGlassRenderer.debugPassCount,
+        x0 = HyperGlassRenderer.debugPassPixels;
     final c0 = HyperGlassRenderer.debugCaptureCount;
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 8));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
     }
     final captures = HyperGlassRenderer.debugCaptureCount - c0;
     expect(captures, greaterThan(0));
@@ -202,24 +255,44 @@ void main() {
   testWidgets('默认玻璃（播放页）每次截图只画每块玻璃一次，不跑折射链', skip: _skia, (tester) async {
     final (passes, _) = await perCapture(tester, _scene(animate: true));
     debugPrint('[cost] 默认玻璃每次截图：$passes 次离屏渲染');
-    // Skia 一直把这种玻璃直接画在画布上；Impeller 每块一次离屏渲染，不再每次截图先算 5 张以上全尺寸折射纹理
+    // Skia always draws this kind of glass straight onto the canvas; Impeller
+    // does one offscreen pass per glass and no longer computes 5+ full-size
+    // refraction textures before every capture
     expect(passes, _surfaces);
   });
 
-  testWidgets('Impeller 也按 captureScale 降低截图分辨率，折射链跟着变小', skip: _skia, (tester) async {
-    final (_, full) = await perCapture(tester, _scene(animate: true, filter: GlassTokens.commonLargeRegular));
+  testWidgets('Impeller 也按 captureScale 降低截图分辨率，折射链跟着变小', skip: _skia, (
+    tester,
+  ) async {
+    final (_, full) = await perCapture(
+      tester,
+      _scene(animate: true, filter: GlassTokens.commonLargeRegular),
+    );
     final (_, half) = await perCapture(
       tester,
-      _scene(animate: true, filter: GlassTokens.commonLargeRegular, captureScale: 0.5),
+      _scene(
+        animate: true,
+        filter: GlassTokens.commonLargeRegular,
+        captureScale: 0.5,
+      ),
     );
-    debugPrint('[cost] 折射链每次截图：全分辨率 ${(full / 1e6).toStringAsFixed(2)} Mpx，半分辨率 ${(half / 1e6).toStringAsFixed(2)} Mpx');
-    // 玻璃本身仍按屏幕分辨率画，截图和折射链缩到四分之一
+    debugPrint(
+      '[cost] 折射链每次截图：全分辨率 ${(full / 1e6).toStringAsFixed(2)} Mpx，半分辨率 ${(half / 1e6).toStringAsFixed(2)} Mpx',
+    );
+    // The glass itself is still drawn at screen resolution, while the capture
+    // and refraction chain are scaled down to a quarter
     expect(half, lessThan(full * 0.45));
   });
 
   testWidgets('折射玻璃截图最低半分辨率：再低小圆钮的边缘会一块一块的', skip: _skia, (tester) async {
-    final (_, half) = await perCapture(tester, _scene(animate: true, captureScale: 0.5));
-    final (_, quarter) = await perCapture(tester, _scene(animate: true, captureScale: 0.25));
+    final (_, half) = await perCapture(
+      tester,
+      _scene(animate: true, captureScale: 0.5),
+    );
+    final (_, quarter) = await perCapture(
+      tester,
+      _scene(animate: true, captureScale: 0.25),
+    );
     expect(quarter, half);
   });
 }

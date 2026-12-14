@@ -33,7 +33,8 @@ void main() {
   }
 
   List<String> shownOrder(WidgetTester tester) {
-    // 行内第一个 Text 是序号，第二个是来源名称，按纵向位置排序即当前显示顺序。
+    // The first Text in a row is the index and the second is the source name;
+    // sorting by vertical position gives the current display order.
     final names = {
       'AMLL TTML': LyricsSource.amllTtml,
       'Spotify': LyricsSource.spotify,
@@ -131,22 +132,23 @@ void main() {
     },
   );
 
-  testWidgets('settings lists all 5 sources in default order when rich lyrics is ON', (
-    tester,
-  ) async {
-    final prefs = await settingsHost(tester);
-    prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(LyricsSourceOrderTile));
-    await tester.pumpAndSettle();
-    expect(shownOrder(tester), [
-      'Spotify',
-      'AMLL TTML',
-      'QQ 音乐',
-      '网易云音乐',
-      'LRCLIB',
-    ]);
-  });
+  testWidgets(
+    'settings lists all 5 sources in default order when rich lyrics is ON',
+    (tester) async {
+      final prefs = await settingsHost(tester);
+      prefs.update(prefs.prefs.copyWith(richLyricsEnabled: true));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(LyricsSourceOrderTile));
+      await tester.pumpAndSettle();
+      expect(shownOrder(tester), [
+        'Spotify',
+        'AMLL TTML',
+        'QQ 音乐',
+        '网易云音乐',
+        'LRCLIB',
+      ]);
+    },
+  );
 
   testWidgets('dragging a handle reorders sources and persists the order', (
     tester,
@@ -159,7 +161,7 @@ void main() {
 
     final handles = find.byIcon(Icons.drag_handle_rounded);
     expect(handles, findsNWidgets(5));
-    // 把最后一项（LRCLIB）拖到最前面
+    // Drag the last item (LRCLIB) to the top
     final gesture = await tester.startGesture(tester.getCenter(handles.last));
     await tester.pump(const Duration(milliseconds: 50));
     await gesture.moveBy(const Offset(0, -80));
@@ -188,7 +190,9 @@ void main() {
       '网易云音乐',
     ]);
 
-    final restored = PreferencesProvider((await StorageService.init()).preferences);
+    final restored = PreferencesProvider(
+      (await StorageService.init()).preferences,
+    );
     addTearDown(restored.dispose);
     expect(restored.prefs.lyricsSourceOrder, prefs.prefs.lyricsSourceOrder);
     expect(tester.takeException(), isNull);
@@ -208,52 +212,53 @@ void main() {
     expect(find.text('已在「补全歌词」中关闭'), findsNothing);
   });
 
-  testWidgets('rich lyrics switches and AMLL mirror URL dialog persist cleanly', (
-    tester,
-  ) async {
-    final prefs = await settingsHost(tester);
-    await tester.tap(find.text('Apple Music 逐句 / 逐字歌词'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'rich lyrics switches and AMLL mirror URL dialog persist cleanly',
+    (tester) async {
+      final prefs = await settingsHost(tester);
+      await tester.tap(find.text('Apple Music 逐句 / 逐字歌词'));
+      await tester.pumpAndSettle();
 
-    expect(prefs.prefs.richLyricsEnabled, isTrue);
-    expect(prefs.prefs.lyricsKaraoke, isTrue);
-    expect(prefs.prefs.lyricsPreferRich, isTrue);
-    expect(prefs.prefs.lyricsAutoPronunciation, isFalse);
+      expect(prefs.prefs.richLyricsEnabled, isTrue);
+      expect(prefs.prefs.lyricsKaraoke, isTrue);
+      expect(prefs.prefs.lyricsPreferRich, isTrue);
+      expect(prefs.prefs.lyricsAutoPronunciation, isFalse);
 
-    await tester.tap(find.text('逐字卡拉 OK 与富动效'));
-    await tester.pumpAndSettle();
-    expect(prefs.prefs.lyricsKaraoke, isFalse);
+      await tester.tap(find.text('逐字卡拉 OK 与富动效'));
+      await tester.pumpAndSettle();
+      expect(prefs.prefs.lyricsKaraoke, isFalse);
 
-    await tester.tap(find.text('优先获取逐字富歌词'));
-    await tester.pumpAndSettle();
-    expect(prefs.prefs.lyricsPreferRich, isFalse);
+      await tester.tap(find.text('优先获取逐字富歌词'));
+      await tester.pumpAndSettle();
+      expect(prefs.prefs.lyricsPreferRich, isFalse);
 
-    await tester.tap(find.text('自动显示发音与罗马音'));
-    await tester.pumpAndSettle();
-    expect(prefs.prefs.lyricsAutoPronunciation, isTrue);
+      await tester.tap(find.text('自动显示发音与罗马音'));
+      await tester.pumpAndSettle();
+      expect(prefs.prefs.lyricsAutoPronunciation, isTrue);
 
-    final mirrorTile = find.text('AMLL TTML 镜像地址');
-    await tester.ensureVisible(mirrorTile);
-    await tester.pumpAndSettle();
-    await tester.tap(mirrorTile);
-    await tester.pumpAndSettle();
+      final mirrorTile = find.text('AMLL TTML 镜像地址');
+      await tester.ensureVisible(mirrorTile);
+      await tester.pumpAndSettle();
+      await tester.tap(mirrorTile);
+      await tester.pumpAndSettle();
 
-    final field = find.byKey(const ValueKey('amll-mirror-url-field'));
-    await tester.enterText(field, 'file:///bad');
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('http://'), findsOneWidget);
-    expect(prefs.prefs.amllMirrorUrl, '');
+      final field = find.byKey(const ValueKey('amll-mirror-url-field'));
+      await tester.enterText(field, 'file:///bad');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('http://'), findsOneWidget);
+      expect(prefs.prefs.amllMirrorUrl, '');
 
-    await tester.enterText(
-      field,
-      'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
-    );
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(
-      prefs.prefs.amllMirrorUrl,
-      'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
-    );
-  });
+      await tester.enterText(
+        field,
+        'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+      );
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(
+        prefs.prefs.amllMirrorUrl,
+        'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
+      );
+    },
+  );
 }

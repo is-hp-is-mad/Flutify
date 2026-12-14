@@ -1,32 +1,68 @@
-/// 文种识别：按字符所属文字（汉字 / 假名 / 谚文 / 拉丁 …）判断一段文本是哪种语言的歌词。
+/// Script detection: decides which language a piece of lyrics is in by the
+/// writing system its characters belong to (Han / kana / Hangul / Latin ...).
 ///
-/// 只看字形不看词汇，足以区分「中 / 日 / 韩 / 拉丁字母语种 / 西里尔 …」这一粒度，
-/// 用于在 LRCLIB 的多份候选歌词里挑出原唱语言的那一份（见 `lrclib_selector.dart`）。
+/// It looks only at the glyphs, not the vocabulary, which is enough to tell
+/// apart "Chinese / Japanese / Korean / Latin-alphabet languages / Cyrillic
+/// ..." at that granularity; used to pick the original-language lyrics out
+/// of LRCLIB's candidates (see `lrclib_selector.dart`).
 library;
 
 import '../../core/rust_core.dart';
 import '../../src/rust/api/lyrics.dart' as rust;
 
-/// 文字系统（按 UTF-16 码元归类，CJK 扩展 B 以外的字都在 BMP 内）。
-enum Script { han, kana, hangul, cyrillic, greek, thai, arabic, hebrew, latin, other }
+/// Writing system (classified by UTF-16 code unit; everything except CJK
+/// Extension B is in the BMP).
+enum Script {
+  han,
+  kana,
+  hangul,
+  cyrillic,
+  greek,
+  thai,
+  arabic,
+  hebrew,
+  latin,
+  other,
+}
 
-/// 歌词语言（文种粒度）：拉丁字母语种（英 / 法 / 西 …）统一归为 [latin]。
-enum LyricLang { zh, ja, ko, latin, cyrillic, greek, thai, arabic, hebrew, unknown }
+/// Lyrics language (at script granularity): Latin-alphabet languages
+/// (English / French / Spanish ...) all count as [latin].
+enum LyricLang {
+  zh,
+  ja,
+  ko,
+  latin,
+  cyrillic,
+  greek,
+  thai,
+  arabic,
+  hebrew,
+  unknown,
+}
 
-/// 字符所属文字；标点、数字、空白返回 null。
+/// The writing system a character belongs to; null for punctuation, digits
+/// and whitespace.
 Script? scriptOf(int c) {
   if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)) return Script.latin;
-  if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0xF900 && c <= 0xFAFF)) {
+  if ((c >= 0x4E00 && c <= 0x9FFF) ||
+      (c >= 0x3400 && c <= 0x4DBF) ||
+      (c >= 0xF900 && c <= 0xFAFF)) {
     return Script.han;
   }
-  if ((c >= 0x3040 && c <= 0x30FF) || (c >= 0x31F0 && c <= 0x31FF) || (c >= 0xFF66 && c <= 0xFF9F)) {
+  if ((c >= 0x3040 && c <= 0x30FF) ||
+      (c >= 0x31F0 && c <= 0x31FF) ||
+      (c >= 0xFF66 && c <= 0xFF9F)) {
     return Script.kana;
   }
-  if ((c >= 0xAC00 && c <= 0xD7AF) || (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F)) {
+  if ((c >= 0xAC00 && c <= 0xD7AF) ||
+      (c >= 0x1100 && c <= 0x11FF) ||
+      (c >= 0x3130 && c <= 0x318F)) {
     return Script.hangul;
   }
   if (c >= 0x0400 && c <= 0x052F) return Script.cyrillic;
-  if ((c >= 0x0370 && c <= 0x03FF) || (c >= 0x1F00 && c <= 0x1FFF)) return Script.greek;
+  if ((c >= 0x0370 && c <= 0x03FF) || (c >= 0x1F00 && c <= 0x1FFF)) {
+    return Script.greek;
+  }
   if (c >= 0x0E00 && c <= 0x0E7F) return Script.thai;
   if ((c >= 0x0600 && c <= 0x06FF) ||
       (c >= 0x0750 && c <= 0x077F) ||
@@ -35,20 +71,23 @@ Script? scriptOf(int c) {
     return Script.arabic;
   }
   if (c >= 0x0590 && c <= 0x05FF) return Script.hebrew;
-  if ((c >= 0x00C0 && c <= 0x024F) || (c >= 0x1E00 && c <= 0x1EFF)) return Script.latin;
+  if ((c >= 0x00C0 && c <= 0x024F) || (c >= 0x1E00 && c <= 0x1EFF)) {
+    return Script.latin;
+  }
   if (_isOtherLetter(c)) return Script.other;
   return null;
 }
 
-/// 上面没覆盖到的字母类字符（天城文、格鲁吉亚文等）。粗略按区段判断，只用于计入总数。
+/// Letter-like characters not covered above (Devanagari, Georgian, etc.).
+/// Roughly judged by block, only used for the total count.
 bool _isOtherLetter(int c) =>
-    (c >= 0x0530 && c <= 0x058F) || // 亚美尼亚
-    (c >= 0x0900 && c <= 0x0DFF) || // 印度诸文字
-    (c >= 0x0E80 && c <= 0x0FFF) || // 老挝 / 藏文
-    (c >= 0x10A0 && c <= 0x10FF) || // 格鲁吉亚
-    (c >= 0x1780 && c <= 0x17FF); // 高棉
+    (c >= 0x0530 && c <= 0x058F) || // Armenian
+    (c >= 0x0900 && c <= 0x0DFF) || // Indic scripts
+    (c >= 0x0E80 && c <= 0x0FFF) || // Lao / Tibetan
+    (c >= 0x10A0 && c <= 0x10FF) || // Georgian
+    (c >= 0x1780 && c <= 0x17FF); // Khmer
 
-/// 一段文本里各文字的字符数。
+/// Character counts per writing system in a piece of text.
 class ScriptCounts {
   final List<int> _counts = List.filled(Script.values.length, 0);
 
@@ -64,7 +103,9 @@ class ScriptCounts {
   int get total => _counts.fold(0, (a, b) => a + b);
 }
 
-/// 按「出现过哪种文字」判断语言，用于曲名 / 歌手这种短文本：有假名即日文，有谚文即韩文，有汉字即中文。
+/// Decides the language by "which scripts appear", for short text such as a
+/// title / artist: any kana means Japanese, any Hangul means Korean, any Han
+/// characters mean Chinese.
 LyricLang detectLang(String text) {
   if (RustCore.ready) {
     try {
@@ -87,7 +128,9 @@ LyricLang detectLang(String text) {
   return LyricLang.unknown;
 }
 
-/// 歌词正文的主语言：日文必夹假名、韩文 / 中文歌常混英文，因此按占比阈值判断而不是简单取最多。
+/// The main language of the lyrics body: Japanese always mixes in kana, and
+/// Korean / Chinese songs often mix in English, so it's decided by ratio
+/// thresholds rather than simply taking the largest count.
 LyricLang lyricLang(String text) {
   if (RustCore.ready) {
     try {
@@ -122,8 +165,9 @@ LyricLang lyricLang(String text) {
   return best;
 }
 
-/// 0 ~ 100：歌词文字与目标语言的吻合度。同属 CJK 的给部分分，避免同分时乱选。
-/// 目标语言未知时一律 50。
+/// 0 ~ 100: how well the lyrics' script matches the target language. Scripts
+/// that are both CJK get partial credit, to avoid arbitrary picks on ties.
+/// Always 50 when the target language is unknown.
 double langScore(LyricLang target, String text) {
   if (RustCore.ready) {
     try {
@@ -134,7 +178,10 @@ double langScore(LyricLang target, String text) {
   final total = c.total.toDouble();
   if (total < 1) return 0;
   double r(Script s) => c[s] / total;
-  final han = r(Script.han), kana = r(Script.kana), hangul = r(Script.hangul), latin = r(Script.latin);
+  final han = r(Script.han),
+      kana = r(Script.kana),
+      hangul = r(Script.hangul),
+      latin = r(Script.latin);
   final (double exact, double near) = switch (target) {
     LyricLang.zh => (han, kana + hangul),
     LyricLang.ja => (kana + han * 0.6, han * 0.4),
@@ -153,8 +200,10 @@ double langScore(LyricLang target, String text) {
   return (m * 100).clamp(0.0, 100.0);
 }
 
-/// 一行歌词的主导文字大类：0 = CJK（汉字 / 假名 / 谚文），1 = 拉丁，2 = 西里尔，3 = 希腊，
-/// 4 = 泰文，5 = 阿拉伯，6 = 希伯来，7 = 其它；没有字母时为 -1。用于识别中外文对照的翻译版。
+/// The dominant script class of a lyric line: 0 = CJK (Han / kana / Hangul),
+/// 1 = Latin, 2 = Cyrillic, 3 = Greek, 4 = Thai, 5 = Arabic, 6 = Hebrew,
+/// 7 = other; -1 when there are no letters. Used to detect translated
+/// versions that pair a foreign language with Chinese.
 int lineFamily(String text) {
   if (RustCore.ready) {
     try {

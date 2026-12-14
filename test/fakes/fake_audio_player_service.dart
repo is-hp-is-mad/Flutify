@@ -5,17 +5,21 @@ import 'package:flutify_app/services/audio_player_service.dart';
 import 'package:flutify_app/services/protocol/progressive_download.dart';
 import 'package:just_audio/just_audio.dart';
 
-/// 不依赖平台通道的音频服务替身：记录调用，并允许测试手动推送播放器事件。
+/// Audio service stand-in that needs no platform channel: records calls and
+/// lets tests push player events manually.
 class FakeAudioPlayerService implements AudioPlayerService {
-  final StreamController<Duration> positionController = StreamController<Duration>.broadcast(sync: true);
-  final StreamController<Duration?> durationController = StreamController<Duration?>.broadcast(sync: true);
-  final StreamController<PlayerState> stateController = StreamController<PlayerState>.broadcast(sync: true);
+  final StreamController<Duration> positionController =
+      StreamController<Duration>.broadcast(sync: true);
+  final StreamController<Duration?> durationController =
+      StreamController<Duration?>.broadcast(sync: true);
+  final StreamController<PlayerState> stateController =
+      StreamController<PlayerState>.broadcast(sync: true);
 
   final List<String> playedFiles = [];
   final List<EmeTrackContent> playedEme = [];
   final List<Duration> seeks = [];
 
-  /// 每次加载音源时的起始位置（null 表示从头）。
+  /// Start position for each source load (null means from the beginning).
   final List<Duration?> initialPositions = [];
   double lastVolume = 1.0;
   bool _playing = false;
@@ -41,7 +45,11 @@ class FakeAudioPlayerService implements AudioPlayerService {
   bool get hasSource => _hasSource;
 
   @override
-  Future<void> playFile(String path, {Duration? initialPosition, bool autoplay = true}) async {
+  Future<void> playFile(
+    String path, {
+    Duration? initialPosition,
+    bool autoplay = true,
+  }) async {
     playedFiles.add(path);
     initialPositions.add(initialPosition);
     _hasSource = true;
@@ -49,7 +57,11 @@ class FakeAudioPlayerService implements AudioPlayerService {
   }
 
   @override
-  Future<void> playStream(ProgressiveAudio audio, {Duration? initialPosition, bool autoplay = true}) async {
+  Future<void> playStream(
+    ProgressiveAudio audio, {
+    Duration? initialPosition,
+    bool autoplay = true,
+  }) async {
     playedFiles.add('stream');
     initialPositions.add(initialPosition);
     _hasSource = true;
@@ -57,7 +69,11 @@ class FakeAudioPlayerService implements AudioPlayerService {
   }
 
   @override
-  Future<void> playEme(EmeTrackContent content, {Duration? initialPosition, bool autoplay = true}) async {
+  Future<void> playEme(
+    EmeTrackContent content, {
+    Duration? initialPosition,
+    bool autoplay = true,
+  }) async {
     playedEme.add(content);
     initialPositions.add(initialPosition);
     _hasSource = true;
@@ -82,6 +98,7 @@ class FakeAudioPlayerService implements AudioPlayerService {
     stateController.close();
   }
 
-  /// 模拟当前曲目播放结束。
-  void emitCompleted() => stateController.add(PlayerState(true, ProcessingState.completed));
+  /// Simulates the current track finishing.
+  void emitCompleted() =>
+      stateController.add(PlayerState(true, ProcessingState.completed));
 }

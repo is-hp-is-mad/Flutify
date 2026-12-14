@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 
 /// A tiny native Canvas texture, enlarged by Flutter rather than blurred at
 /// screen resolution. One instance owns artwork transitions across player tabs.
@@ -23,7 +23,8 @@ class AppleMusicBackground extends StatefulWidget {
   final String imageUrl;
   final bool reducedEffects;
 
-  /// 压暗层强度：深色 50% 黑 + 5% 白，浅色 30% 黑 + 10% 白（原生端）。
+  /// Dimming strength: dark is 50% black + 5% white, light is 30% black + 10%
+  /// white (native side).
   final bool dark;
 
   @override
@@ -176,8 +177,10 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     final active =
         _foreground &&
         TickerMode.valuesOf(context).enabled &&
-        // 播放页上盖着分享面板、「⋯」菜单这类弹层时先停住：背景每 42 ms 出一帧，
-        // 每一帧都要让盖在上面的弹层把整块背景重新模糊一遍，弹出动画就跟着掉帧
+        // Pause while the player screen is covered by a sheet such as the share
+        // panel or the "⋯" menu: the background produces a frame every 42 ms,
+        // and every frame forces the sheet on top to re-blur the whole
+        // background, which makes the pop-up animation drop frames.
         (ModalRoute.isCurrentOf(context) ?? true) &&
         !reducedMotion &&
         !PerfFlags.staticBackground &&
@@ -210,9 +213,12 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
                 });
               }
             }
-            // 原生端每帧先铺黑底，纹理本身不透明：不再在下面垫一层黑色。
-            // 只剩一个纹理层时，点胶囊展开播放页那段背景淡入可以直接按透明度画纹理，
-            // 不用每帧先把整屏画进一张离屏图再淡入
+            // The native side paints a black base every frame and the texture
+            // itself is opaque, so no extra black layer is needed underneath.
+            // With only one texture layer left, the background fade-in when
+            // tapping the capsule to open the player screen can draw the
+            // texture with opacity directly, instead of rendering the whole
+            // screen into an offscreen image every frame and fading that in.
             if (_texture == null) {
               return const ColoredBox(
                 color: Colors.black,

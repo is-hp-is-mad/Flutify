@@ -9,9 +9,11 @@ import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// 播放：连续多首无法播放时自动暂停（默认开启）、音量均衡、歌曲间淡入淡出。
+/// Playback: auto-pause after several tracks in a row fail to play (on by
+/// default), volume normalization, crossfade between tracks.
 ///
-/// 都只作用于本机播放；遥控其他设备（Spotify Connect）时由对方设备自己的设置决定。
+/// All of these apply only to local playback; when controlling another device
+/// (Spotify Connect), that device's own settings decide.
 class PlaybackSection extends StatelessWidget {
   const PlaybackSection({super.key});
 
@@ -26,15 +28,15 @@ class PlaybackSection extends StatelessWidget {
     final appleMusicArtistMedia = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.appleMusicArtistMedia,
     );
-    final (autoplay, pauseAfterFailures, normalize, fadeSeconds) = context
-        .select<PlaybackProvider, (bool, bool, bool, int)>(
-          (p) => (
-            p.autoplay,
-            p.pauseAfterFailures,
-            p.normalizeVolume,
-            p.fadeSeconds,
-          ),
-        );
+    final (
+      autoplay,
+      pauseAfterFailures,
+      normalize,
+      fadeSeconds,
+    ) = context.select<PlaybackProvider, (bool, bool, bool, int)>(
+      (p) =>
+          (p.autoplay, p.pauseAfterFailures, p.normalizeVolume, p.fadeSeconds),
+    );
 
     return SettingsSection(
       title: l10n.settingsPlaybackSection,
@@ -91,7 +93,7 @@ class PlaybackSection extends StatelessWidget {
   }
 }
 
-/// 「默认循环方式」：设置页与入门引导共用。
+/// "Default repeat mode": shared by the settings page and onboarding.
 class DefaultRepeatTile extends StatelessWidget {
   const DefaultRepeatTile({super.key});
 
@@ -100,9 +102,10 @@ class DefaultRepeatTile extends StatelessWidget {
     final l10n = context.l10n;
     final playback = context.read<PlaybackProvider>();
     final preferences = context.read<PreferencesProvider>();
-    final defaultRepeat = context.select<PreferencesProvider, SpotifyRepeatMode>(
-      (p) => p.prefs.defaultRepeatMode,
-    );
+    final defaultRepeat = context
+        .select<PreferencesProvider, SpotifyRepeatMode>(
+          (p) => p.prefs.defaultRepeatMode,
+        );
     return SettingsTile(
       title: l10n.settingsDefaultRepeat,
       subtitle: l10n.settingsDefaultRepeatSubtitle,
@@ -111,12 +114,23 @@ class DefaultRepeatTile extends StatelessWidget {
         icon: Icons.repeat_rounded,
         value: defaultRepeat,
         options: [
-          SettingsMenuOption(value: SpotifyRepeatMode.off, label: l10n.settingsRepeatOff),
-          SettingsMenuOption(value: SpotifyRepeatMode.context, label: l10n.settingsRepeatList),
-          SettingsMenuOption(value: SpotifyRepeatMode.track, label: l10n.settingsRepeatTrack),
+          SettingsMenuOption(
+            value: SpotifyRepeatMode.off,
+            label: l10n.settingsRepeatOff,
+          ),
+          SettingsMenuOption(
+            value: SpotifyRepeatMode.context,
+            label: l10n.settingsRepeatList,
+          ),
+          SettingsMenuOption(
+            value: SpotifyRepeatMode.track,
+            label: l10n.settingsRepeatTrack,
+          ),
         ],
-        // 除了存起来，还要当场交给播放器：它才是循环方式的实际持有者。
-        // 否则用户在设置里选完，要等到下次启动（甚至切歌单）才看到效果。
+        // Besides saving it, hand it to the player right away: the player is
+        // what actually holds the repeat mode. Otherwise the user wouldn't see
+        // the effect of their choice in settings until the next launch (or even
+        // the next playlist).
         onChanged: (v) {
           preferences.update(preferences.prefs.copyWith(defaultRepeatMode: v));
           playback.updateDefaultRepeatMode(v);

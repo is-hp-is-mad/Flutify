@@ -9,7 +9,7 @@ import '../../models/lyrics_query.dart';
 import '../cache/cache_location.dart';
 import 'lyrics_disk_cache.dart';
 
-/// 一次智能歌词过期扫描的结果。
+/// Result of one smart lyrics expiry sweep.
 class SmartLyricsSweepResult {
   final Set<String> evictedTrackIds;
   final int deletedFiles;
@@ -24,7 +24,7 @@ class SmartLyricsSweepResult {
   int get evictedCount => evictedTrackIds.length;
 }
 
-/// 智能歌词索引中的单曲元数据条目。
+/// Per-track metadata entry in the smart lyrics index.
 class SmartLyricsIndexEntry {
   final String trackId;
   final String fileName;
@@ -104,33 +104,45 @@ class SmartLyricsIndexEntry {
   }
 }
 
-/// 智能持久化歌词缓存（按曲目 ID 落盘完整解析后的 [SpotifyLyrics] + 闲置 TTL 自动淘汰）。
+/// Smart persistent lyrics cache (stores fully parsed [SpotifyLyrics] on disk
+/// per track ID, with automatic eviction after an idle TTL).
 ///
-/// 设计要点：
-/// - 所有文件扁平存放在 [directory]（与 [CacheLocation.transferDirectory] /
-///   [CacheLocation.clearDirectory] 100% 兼容，无子目录）：
-///   - `smart_lyrics_index.json`：轻量索引（`trackId` / `lastPlayedAtMs` /
-///     `createdAtMs` / `configSignature` / `sourceKeys`），冷启动单文件秒加载；
-///   - `resolved_<sha1(trackId)>.json`：完整 [SpotifyLyrics]（含逐字 `wordTimings`、
-///     伴唱、对唱对齐、译文、发音、词曲署名）与自包含元数据（索引损坏时可自动重建）。
-/// - **零重复网络请求**：设置签名一致且未过期时直接磁盘命中（`< 2ms`）；
-/// - **按播放活跃度自动清理**：每次播放曲目刷新 `lastPlayedAtMs`（防抖后台写索引，不阻塞播放）；
-///   启动 / 调整期限 / 周期扫描时删除超过闲置天数的曲目，同时联动删除关联的外部来源缓存
-///   （AMLL / LRCLIB / QQ / 网易云）；
-/// - **安全上限**：默认最多保留 [defaultMaxEntries]（2000）首，超限时按最久未播放（LRU）淘汰；
-/// - **确定无歌词短 TTL**：`lines.isEmpty` 且 `cacheable == true` 的确定无歌词结果按
-///   [emptyLyricsTtl]（3 天）缓存，既避免反复轰炸接口，也能在新歌补齐歌词后自动重新获取；
-///   网络错误等 `cacheable == false` 结果绝不落盘。
+/// Design notes:
+/// - All files live flat in [directory] (fully compatible with
+///   [CacheLocation.transferDirectory] / [CacheLocation.clearDirectory]; no
+///   subdirectories):
+///   - `smart_lyrics_index.json`: lightweight index (`trackId` /
+///     `lastPlayedAtMs` / `createdAtMs` / `configSignature` / `sourceKeys`),
+///     a single file that loads instantly on cold start;
+///   - `resolved_<sha1(trackId)>.json`: the full [SpotifyLyrics] (word-level
+///     `wordTimings`, backing vocals, duet alignment, translation,
+///     pronunciation, credits) plus self-contained metadata (so the index can
+///     be rebuilt if it gets corrupted).
+/// - **Zero repeat network requests**: when the settings signature matches and
+///   the entry hasn't expired, it's served straight from disk (`< 2ms`);
+/// - **Cleanup by playback activity**: each play refreshes `lastPlayedAtMs`
+///   (index writes are debounced in the background and never block playback);
+///   on launch / when the retention period changes / on periodic sweeps,
+///   tracks idle longer than the limit are deleted together with their
+///   external source caches (AMLL / LRCLIB / QQ / NetEase);
+/// - **Safety cap**: keeps at most [defaultMaxEntries] (2000) tracks by
+///   default, evicting the least recently played (LRU) beyond that;
+/// - **Short TTL for definite "no lyrics"**: definite no-lyrics results
+///   (`lines.isEmpty` and `cacheable == true`) are cached for [emptyLyricsTtl]
+///   (3 days), which avoids hammering the APIs while still refetching once a
+///   new song gets lyrics; `cacheable == false` results such as network errors
+///   are never written to disk.
 class SmartLyricsCache {
   static const int schemaVersion = 1;
   static const int defaultMaxEntries = 2000;
   static const Duration defaultEmptyLyricsTtl = Duration(days: 3);
   static const Duration defaultFlushDebounce = Duration(seconds: 1);
 
-  /// 两次 `touch` 间隔小于该值时不重复触发磁盘写索引。
+  /// `touch` calls closer together than this don't trigger another index write.
   static const Duration defaultTouchThrottle = Duration(seconds: 60);
 
-  /// 距离上次记录播放超过该时长时，`read()` 命中即刻刷盘，确保活跃续期不会因突然退出丢失。
+  /// When the last recorded play is older than this, a `read()` hit flushes to
+  /// disk immediately so the renewal isn't lost on a sudden exit.
   static const Duration defaultImmediatePersistGap = Duration(hours: 1);
 
   static const String indexFileName = 'smart_lyrics_index.json';
@@ -148,10 +160,12 @@ class SmartLyricsCache {
   final Duration immediatePersistGap;
   final List<LyricsDiskCache> _sourceCaches;
 
-  /// 清空整库时递增，作废清空前发出的滞后写入与刷盘。
+  /// Incremented when the whole store is cleared, invalidating late writes and
+  /// flushes issued before the clear.
   int generation = 0;
 
-  /// 单曲重新获取时递增，仅作废该曲目的滞后写入。
+  /// Incremented when a single track is refetched; invalidates only that
+  /// track's late writes.
   final Map<String, int> _trackGenerations = {};
 
   final Map<String, SmartLyricsIndexEntry> _index = {};
@@ -179,7 +193,8 @@ class SmartLyricsCache {
        _now = now ?? DateTime.now,
        _sourceCaches = List<LyricsDiskCache>.from(sourceCaches);
 
-  /// 附加关联的来源磁盘缓存（去重），供过期 / LRU 淘汰时联动删除原始 `.lrc` 缓存。
+  /// Attaches related source disk caches (deduplicated) so their raw `.lrc`
+  /// caches are deleted along with expiry / LRU eviction.
   void attachSourceCaches(Iterable<LyricsDiskCache> caches) {
     for (final cache in caches) {
       if (!_sourceCaches.contains(cache)) {
@@ -188,13 +203,15 @@ class SmartLyricsCache {
     }
   }
 
-  /// 当前已加载索引中的缓存曲目数（同步只读，供设置页实时展示）。
+  /// Number of cached tracks in the loaded index (synchronous read, for live
+  /// display in settings).
   int get countSync => _index.length;
 
-  /// 当前已加载索引中的曲目 ID 只读视图。
+  /// Read-only view of the track IDs in the loaded index.
   Set<String> get cachedTrackIds => Set.unmodifiable(_index.keys);
 
-  /// 读取某首歌在索引中的元数据快照（便于测试与诊断）。
+  /// Reads a track's metadata snapshot from the index (for tests and
+  /// diagnostics).
   SmartLyricsIndexEntry? entrySync(String trackId) => _index[trackId];
 
   int trackGeneration(String trackId) => _trackGenerations[trackId] ?? 0;
@@ -207,7 +224,9 @@ class SmartLyricsCache {
 
   File get _indexFile => _fileForName(indexFileName);
 
-  /// 异步加载磁盘索引（幂等；若缓存目录通过 [directoryProvider] 迁移或 [forceReload] 为 true 时自动重载）。
+  /// Loads the disk index asynchronously (idempotent; reloads automatically if
+  /// the cache directory moved via [directoryProvider] or [forceReload] is
+  /// true).
   Future<void> initialize({bool forceReload = false}) => lock.run(() async {
     if (forceReload) {
       _loaded = false;
@@ -219,11 +238,14 @@ class SmartLyricsCache {
     }
   });
 
-  /// 读取单曲持久化歌词。
+  /// Reads a track's persisted lyrics.
   ///
-  /// - 配置签名不匹配时返回 null（不删除文件，由上层重新解析后覆盖）；
-  /// - 已超过闲置 TTL（或空歌词短 TTL）时立即清理该曲目的解析缓存与来源缓存并返回 null；
-  /// - 命中时更新 `lastPlayedAtMs` 并按策略后台 / 即时刷盘。
+  /// - Returns null on a config signature mismatch (the file isn't deleted;
+  ///   the caller re-parses and overwrites it);
+  /// - Past the idle TTL (or the short TTL for empty lyrics), immediately
+  ///   cleans up the track's parsed and source caches and returns null;
+  /// - On a hit, updates `lastPlayedAtMs` and flushes in the background or
+  ///   immediately, per policy.
   Future<SpotifyLyrics?> read(
     String trackId, {
     required String expectedConfigSignature,
@@ -241,10 +263,9 @@ class SmartLyricsCache {
 
       final nowMs = _now().millisecondsSinceEpoch;
       if (_isExpired(entry, nowMs: nowMs, ttlDays: ttlDays)) {
-        externalEvictKeys = await _evictEntriesUnlocked(
-          [entry],
-          extraSourceCaches: extraSourceCaches,
-        );
+        externalEvictKeys = await _evictEntriesUnlocked([
+          entry,
+        ], extraSourceCaches: extraSourceCaches);
         await _writeIndexUnlocked();
         return null;
       }
@@ -286,12 +307,16 @@ class SmartLyricsCache {
     return result;
   }
 
-  /// 持久化已解析歌词（仅在 `resolved.cacheable == true` 时由调用方调用）。
+  /// Persists parsed lyrics (callers only call this when
+  /// `resolved.cacheable == true`).
   ///
-  /// 写盘失败（磁盘满、目录不可写、重命名被占用）静默放弃，不抛给调用方。
+  /// Write failures (disk full, directory not writable, rename blocked) are
+  /// silently dropped and never thrown to the caller.
   ///
-  /// 若 [expectedGeneration] 或 [expectedTrackGeneration] 已过期（并发清库 / 重新获取），
-  /// 放弃写入以免旧数据回填。超额时同步按最久未播放淘汰多余条目。
+  /// If [expectedGeneration] or [expectedTrackGeneration] is stale (concurrent
+  /// clear / refetch), the write is skipped so old data isn't written back.
+  /// When over the limit, extra entries are evicted synchronously by least
+  /// recently played.
   Future<void> write(
     LyricsQuery query,
     SpotifyLyrics lyrics, {
@@ -341,9 +366,11 @@ class SmartLyricsCache {
       try {
         await _atomicWriteString(_fileForName(fileName), payload);
       } catch (_) {
-        // 磁盘写满 / 缓存目录所在 SD 卡被移除 / Windows 杀软占用导致 rename 失败等：
-        // 落盘失败不影响本次播放（与 [LyricsDiskCache.write] 一致静默跳过），索引保持原样，
-        // 下次打开按未命中重新解析。
+        // Disk full / the SD card holding the cache directory was removed /
+        // Windows antivirus holding the file makes rename fail, etc.: a failed
+        // write doesn't affect this playback (skipped silently, like
+        // [LyricsDiskCache.write]); the index stays as is and the next open
+        // re-parses as a miss.
         return;
       }
 
@@ -372,7 +399,8 @@ class SmartLyricsCache {
     }
   }
 
-  /// 标记某首曲目刚刚播放：内存立即续期，并防抖后台刷新索引，绝不阻塞播放。
+  /// Marks a track as just played: renews it in memory immediately and
+  /// debounces a background index flush; never blocks playback.
   void touch(String trackId) {
     final id = trackId.trim();
     if (id.isEmpty) return;
@@ -394,7 +422,7 @@ class SmartLyricsCache {
     _scheduleFlush();
   }
 
-  /// 将挂起的 `lastPlayedAtMs` 索引更新立即刷盘。
+  /// Flushes pending `lastPlayedAtMs` index updates to disk immediately.
   Future<void> flush() {
     _flushTimer?.cancel();
     _flushTimer = null;
@@ -406,7 +434,9 @@ class SmartLyricsCache {
     });
   }
 
-  /// 调用方已持有同一 [lock] 时的内部刷盘入口（供 [CacheLocation] 迁移目录前安全落盘，避免重入死锁）。
+  /// Internal flush entry for callers already holding the same [lock] (lets
+  /// [CacheLocation] flush safely before moving the directory, avoiding a
+  /// reentrant deadlock).
   Future<void> flushUnlocked() async {
     _flushTimer?.cancel();
     _flushTimer = null;
@@ -416,13 +446,15 @@ class SmartLyricsCache {
     await _writeIndexUnlocked();
   }
 
-  /// 取消尚未触发的防抖刷盘计时器（`dispose` 时防止测试残留未完成计时器）。
+  /// Cancels a pending debounced flush timer (on `dispose`, so tests aren't
+  /// left with unfinished timers).
   void cancelPendingFlush() {
     _flushTimer?.cancel();
     _flushTimer = null;
   }
 
-  /// 删除单曲缓存（「重新获取歌词」），同时作废该曲目的滞后写入。
+  /// Deletes a single track's cache ("refetch lyrics") and invalidates that
+  /// track's late writes.
   Future<void> remove(
     String trackId, {
     bool evictSourceCaches = false,
@@ -459,8 +491,9 @@ class SmartLyricsCache {
     }
   }
 
-  /// 扫描并删除所有超过闲置期限（[ttlDays]）或超出容量上限（[maxEntries]）的曲目，
-  /// 同步联动删除关联的外部来源磁盘缓存。
+  /// Scans for and deletes every track past the idle limit ([ttlDays]) or over
+  /// the capacity cap ([maxEntries]), deleting the related external source disk
+  /// caches along with them.
   Future<SmartLyricsSweepResult> sweepExpired({
     required int ttlDays,
     Iterable<LyricsDiskCache> extraSourceCaches = const [],
@@ -529,7 +562,8 @@ class SmartLyricsCache {
     return result;
   }
 
-  /// 在外部即将清空同一目录前同步递增代次并取消防抖刷盘，防止并发回填。
+  /// Bumps the generation and cancels the debounced flush right before the
+  /// same directory is cleared externally, preventing concurrent write-backs.
   void invalidateBeforeClear() {
     generation++;
     _flushTimer?.cancel();
@@ -541,12 +575,14 @@ class SmartLyricsCache {
     _loadedDirectoryPath = directory.path;
   }
 
-  /// 外部（如 `CacheLocation.clearCategory` 或同目录 `LyricsDiskCache.clear`）已清完磁盘后重置内存状态。
+  /// Resets in-memory state after an external clear (e.g.
+  /// `CacheLocation.clearCategory` or `LyricsDiskCache.clear` on the same
+  /// directory) has finished on disk.
   void resetInMemoryAfterExternalClear() {
     invalidateBeforeClear();
   }
 
-  /// 清空智能缓存所在目录并重置内存索引。
+  /// Clears the smart cache directory and resets the in-memory index.
   Future<CacheResult> clear({Future<CacheResult> Function()? clearFiles}) {
     invalidateBeforeClear();
     return clearFiles != null
@@ -576,14 +612,15 @@ class SmartLyricsCache {
   List<SmartLyricsIndexEntry> _selectLruOverflow({String? protectTrackId}) {
     final excess = _index.length - maxEntries;
     if (excess <= 0) return const [];
-    final candidates = [
-      for (final entry in _index.values)
-        if (entry.trackId != protectTrackId) entry,
-    ]..sort((a, b) {
-      final playedCmp = a.lastPlayedAtMs.compareTo(b.lastPlayedAtMs);
-      if (playedCmp != 0) return playedCmp;
-      return a.createdAtMs.compareTo(b.createdAtMs);
-    });
+    final candidates =
+        [
+          for (final entry in _index.values)
+            if (entry.trackId != protectTrackId) entry,
+        ]..sort((a, b) {
+          final playedCmp = a.lastPlayedAtMs.compareTo(b.lastPlayedAtMs);
+          if (playedCmp != 0) return playedCmp;
+          return a.createdAtMs.compareTo(b.createdAtMs);
+        });
     return candidates.take(excess).toList();
   }
 
@@ -740,8 +777,10 @@ class SmartLyricsCache {
     return result;
   }
 
-  /// 在持有本实例 [lock] 时直接删除共享同一 [lock] 的来源缓存文件，
-  /// 并返回仍需在释放锁后由外部不同锁删除的键集合（避免非可重入锁死锁）。
+  /// While holding this instance's [lock], directly deletes source cache files
+  /// that share the same [lock], and returns the keys that must be deleted
+  /// externally under a different lock after release (avoiding deadlock with
+  /// a non-reentrant lock).
   Future<List<String>> _evictSourceKeysForSameLockUnlocked(
     Iterable<String> keys, {
     Iterable<LyricsDiskCache> extraSourceCaches = const [],
@@ -771,7 +810,8 @@ class SmartLyricsCache {
     final all = _allSourceCaches(extraSourceCaches);
     final visitedDirs = <String>{};
     for (final cache in all) {
-      if (!identical(cache.lock, lock) && visitedDirs.add(cache.directory.path)) {
+      if (!identical(cache.lock, lock) &&
+          visitedDirs.add(cache.directory.path)) {
         await cache.evictKeys(keys);
       }
     }
@@ -783,9 +823,7 @@ class SmartLyricsCache {
     try {
       final data = jsonEncode({
         'schemaVersion': schemaVersion,
-        'entries': {
-          for (final e in _index.entries) e.key: e.value.toJson(),
-        },
+        'entries': {for (final e in _index.entries) e.key: e.value.toJson()},
       });
       await _atomicWriteString(_indexFile, data);
       _dirty = false;
@@ -816,7 +854,8 @@ class SmartLyricsCache {
     }
   }
 
-  /// 静默删除文件；返回释放字节数，文件不存在或失败时返回 -1。
+  /// Deletes a file quietly; returns the bytes freed, or -1 if the file doesn't
+  /// exist or deletion failed.
   Future<int> _deleteFileQuietly(File file) async {
     try {
       if (!await file.exists()) return -1;

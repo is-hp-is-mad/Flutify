@@ -10,7 +10,8 @@ import '../../../../services/watchfeed/preview_player.dart';
 import '../../../widgets/track_menu.dart';
 import 'desktop_watch_feed_source.dart';
 
-/// 右栏：顶部静音 + 关闭；中间更多 / 复制链接 / 加入队列 / 保存；底部上一首 / 下一首。
+/// Right column: mute + close at the top; more / copy link / add to queue /
+/// save in the middle; previous / next at the bottom.
 class DesktopWatchFeedRightColumn extends StatelessWidget {
   const DesktopWatchFeedRightColumn({
     super.key,
@@ -55,7 +56,8 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // 窄档（右栏内宽只有 54）放不下两个按钮时折成两行。
+        // In the narrow size (the right column's inner width is only 54), wrap
+        // onto two rows when two buttons don't fit.
         Wrap(
           alignment: WrapAlignment.end,
           spacing: 8,
@@ -137,7 +139,9 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
-            // 首次翻页前的「下一首」胶囊浮在对话框右下角（见 _buildRow），这里不重复放。
+            // Before the first page turn the "Next" capsule floats in the
+            // dialog's bottom-right corner (see _buildRow), so it isn't
+            // repeated here.
             if (interacted || !canNext)
               _TertiaryButton(
                 key: const Key('desktop-watch-feed-next'),
@@ -155,7 +159,8 @@ class DesktopWatchFeedRightColumn extends StatelessWidget {
   }
 }
 
-/// Encore 三级按钮：无底色，图标 #B3B3B3，悬停变白并加 30% 白底圆。
+/// Encore tertiary button: no background, icon #B3B3B3, turns white on hover
+/// with a 30% white circle behind it.
 class _TertiaryButton extends StatelessWidget {
   const _TertiaryButton({
     super.key,
@@ -173,7 +178,8 @@ class _TertiaryButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      // Encore 三级图标按钮：36×36，比 Material 默认的 48 紧凑（右栏最窄只有 54 宽）。
+      // Encore tertiary icon button: 36×36, more compact than Material's
+      // default 48 (the right column can be as narrow as 54).
       constraints: const BoxConstraints.tightFor(width: 36, height: 36),
       padding: EdgeInsets.zero,
       style: ButtonStyle(
@@ -196,7 +202,9 @@ class _TertiaryButton extends StatelessWidget {
   }
 }
 
-/// 首次翻页前的「下一首」白色胶囊：带向下箭头，0.8s 上下跳动并在白色 / 60% 白之间呼吸，悬停停住。
+/// The white "Next" capsule shown before the first page turn: with a down
+/// arrow, it bounces up and down every 0.8s and pulses between white and 60%
+/// white, stopping on hover.
 class DesktopWatchFeedNextPill extends StatefulWidget {
   const DesktopWatchFeedNextPill({
     super.key,
@@ -208,7 +216,8 @@ class DesktopWatchFeedNextPill extends StatefulWidget {
   final String label;
   final VoidCallback onPressed;
 
-  /// 中 / 大档：高 48、字号 16；小档：高 40、字号 14。
+  /// Medium / large size: 48 high, font size 16; small size: 40 high, font size
+  /// 14.
   final bool large;
 
   @override
@@ -318,7 +327,8 @@ class _DesktopWatchFeedNextPillState extends State<DesktopWatchFeedNextPill>
   }
 }
 
-/// 静音按钮里的小均衡器（官方是一张白色动图）：三根竖条，播放时跳动。
+/// Small equalizer in the mute button (officially a white animated image):
+/// three bars that bounce during playback.
 class _MiniEqualizer extends StatefulWidget {
   const _MiniEqualizer({required this.playing});
 

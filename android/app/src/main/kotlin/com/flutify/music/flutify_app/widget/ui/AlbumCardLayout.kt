@@ -19,10 +19,13 @@ import com.flutify.music.flutify_app.widget.Artwork
 import com.flutify.music.flutify_app.widget.WidgetState
 
 /**
- * 专辑卡片（Spotify NPV / Apple Music 大尺寸同款）：
- * - 2×2 / 3×2（宽 <250）：左上封面、右上播放键、底部歌名；
- * - 4×2：左侧大封面占满高度，右侧「来自 xx」+ 歌名 + 三键；
- * - 4×3 及以上：上半封面 + 歌名，下半三键均分整行。
+ * Album card (like Spotify NPV / Apple Music's large size):
+ * - 2×2 / 3×2 (width <250): cover top-left, play button top-right, title at
+ *   the bottom;
+ * - 4×2: large full-height cover on the left; "From xx" + title + three
+ *   buttons on the right;
+ * - 4×3 and up: cover + title on the top half, three buttons evenly spread
+ *   across the bottom.
  */
 @Composable
 fun AlbumCardLayout(state: WidgetState, art: Artwork?) {

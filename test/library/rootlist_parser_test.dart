@@ -16,8 +16,14 @@ void main() {
                 'name': 'Road Trip',
                 'description': '<a href="x">best</a> songs',
                 'pictureSize': [
-                  {'targetName': 'small', 'url': 'https://example.test/small.jpg'},
-                  {'targetName': 'large', 'url': 'https://example.test/large.jpg'},
+                  {
+                    'targetName': 'small',
+                    'url': 'https://example.test/small.jpg',
+                  },
+                  {
+                    'targetName': 'large',
+                    'url': 'https://example.test/large.jpg',
+                  },
                 ],
               },
               'length': 42,

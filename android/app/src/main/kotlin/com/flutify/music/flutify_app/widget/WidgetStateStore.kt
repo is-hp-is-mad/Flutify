@@ -6,10 +6,13 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 待播清单里的一项（只够小组件显示一行）。 */
+/** One item in the up next list (just enough for one widget row). */
 data class QueueItem(val id: String, val title: String, val artist: String)
 
-/** 桌面小组件的播放状态快照（Dart 侧经 WidgetBridgePlugin 推送）。 */
+/**
+ * Playback state snapshot for the home-screen widgets (pushed from the Dart
+ * side via WidgetBridgePlugin).
+ */
 data class WidgetState(
     val id: String = "",
     val title: String = "",
@@ -20,17 +23,25 @@ data class WidgetState(
     val isBuffering: Boolean = false,
     val coverPath: String? = null,
     val updatedAt: Long = 0L,
-    /** 「来自 xx」：当前播放的歌单 / 专辑名，可为空。 */
+    /** "From xx": name of the playlist / album being played; may be empty. */
     val contextName: String = "",
-    /** 接下来要播的几首（用户队列在前），远程播放时为空。 */
+    /**
+     * The next few tracks (user queue first); empty during remote playback.
+     */
     val queue: List<QueueItem> = emptyList(),
 ) {
     val hasTrack: Boolean get() = id.isNotEmpty() && title.isNotEmpty()
 
-    /** 播放键显示「暂停」：播放中或正在缓冲（与系统媒体卡片一致）。 */
+    /**
+     * The play button shows "pause": playing or buffering (same as the system
+     * media card).
+     */
     val showsPause: Boolean get() = isPlaying || isBuffering
 
-    /** Apple Music 同款：播放态 8 分钟无推送即视为已暂停（进程被回收、残留播放假象）。 */
+    /**
+     * Same as Apple Music: a playing state with no push for 8 minutes counts
+     * as paused (the process was reclaimed, leaving a false playing state).
+     */
     fun withPauseTimeout(now: Long = System.currentTimeMillis()): WidgetState =
         if (isPlaying && now - updatedAt > WidgetStateStore.PAUSE_TIMEOUT_MS) {
             copy(isPlaying = false, isBuffering = false)
@@ -40,10 +51,13 @@ data class WidgetState(
 }
 
 /**
- * 状态双写：SharedPreferences 供进程重启后恢复，StateFlow 供小组件会话内实时重组。
+ * State is written twice: SharedPreferences for restoring after a process
+ * restart, StateFlow for live recomposition within a widget session.
  *
- * Glance 的会话在点击 / 刚刷新后会保活一段时间，期间 updateAll 只触发重组、不会重新执行
- * provideGlance——所以组合里必须订阅 [flow]，不能在 provideGlance 里读一次快照。
+ * A Glance session stays alive for a while after a tap / refresh, during
+ * which updateAll only triggers recomposition and does not re-run
+ * provideGlance, so the composition must subscribe to [flow] instead of
+ * reading a snapshot once in provideGlance.
  */
 object WidgetStateStore {
     private const val FILE = "flutify_widget"
@@ -60,7 +74,10 @@ object WidgetStateStore {
         update(context) { value }
     }
 
-    /** 读-改-写（乐观更新、只换队列等），避免覆盖别的字段。 */
+    /**
+     * Read-modify-write (optimistic updates, queue-only changes, etc.) so
+     * other fields are not overwritten.
+     */
     fun update(context: Context, transform: (WidgetState) -> WidgetState): WidgetState {
         val flow = holder(context)
         val next = synchronized(this) {

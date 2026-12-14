@@ -5,7 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/liquid_glass.dart';
@@ -112,10 +112,12 @@ class AndroidPlayerScene extends StatefulWidget {
   /// Mirrors the controls-card expansion (0–1) so the host can scale text.
   final ValueNotifier<double>? expandOut;
 
-  /// 固定控制区：不自动收起成底部迷你栏。
+  /// Pinned control area: does not collapse into the bottom mini bar
+  /// automatically.
   final bool pinned;
 
-  /// 横屏 + [controlsOnLeft] 时，一进来就是放大的控制卡片（大封面）。
+  /// In landscape with [controlsOnLeft], starts directly with the enlarged
+  /// control card (large cover).
   final bool initiallyExpanded;
   @override
   State<AndroidPlayerScene> createState() => _AndroidPlayerSceneState();
@@ -136,14 +138,17 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   final GlobalKey _miniKey = GlobalKey();
   late final AnimationController _expand;
 
-  /// Android 控制卡片：完整柔光表面（1）与不带模糊的平面材质（0）之间的交叉淡化，见 [_androidCard]。
+  /// Android control card: cross-fade between the full soft glass surface (1)
+  /// and the flat, unblurred material (0), see [_androidCard].
   late final AnimationController _cardGlass;
   bool _reduceMotion = false;
   bool _expanded = false;
   bool _initialExpandDone = false;
   bool get _cardMode => widget.lyricsMode || widget.queueMode;
 
-  /// 歌词 / 队列控制卡片的圆角。原来 28 和卡片里 48 高的按钮、胶囊放在一起显得太圆，改小到 22。
+  /// Corner radius of the lyrics / queue control cards. The original 28 looked
+  /// too round next to the 48-high buttons and capsules in the card, so it
+  /// was reduced to 22.
   static const double _cardCorner = 22;
 
   @override
@@ -182,15 +187,19 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
 
   void _externalActivity() => _motion.activity();
 
-  /// 卡片到位（progress == 1）后把平面材质淡成完整表面；一开始收回就先淡回平面材质，
-  /// 收放途中只画平面材质（见 [_androidCard]）。
+  /// Once the card is in place (progress == 1), the flat material fades into
+  /// the full surface; as soon as collapsing starts it fades back to the flat
+  /// material, and only the flat material is drawn mid-transition (see
+  /// [_androidCard]).
   void _syncCardGlass() {
     if (!_android) return;
     final value = _motion.transition.value;
     final last = _lastTransition;
     _lastTransition = value;
     final target = value >= 1 ? 1.0 : 0.0;
-    // 直接跳到位（一进来就是歌词页、关闭动效）时卡片也直接到位，不补一段淡入
+    // When jumping straight into place (opening directly on the lyrics page,
+    // motion off), the card is also placed directly without an extra
+    // fade-in
     if (_reduceMotion || (value - last).abs() >= 1) {
       _cardGlass.value = target;
       return;
@@ -198,7 +207,9 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     if (_cardGlass.value == target) return;
     final forward = target == 1;
     final status = _cardGlass.status;
-    if (forward ? status == AnimationStatus.forward : status == AnimationStatus.reverse) {
+    if (forward
+        ? status == AnimationStatus.forward
+        : status == AnimationStatus.reverse) {
       return;
     }
     _cardGlass.animateTo(
@@ -211,7 +222,9 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   double _lastTransition = 0;
 
   static const _cardGlassIn = Duration(milliseconds: 220);
-  // 收回时卡片在动，完整表面每帧都要重画描边和阴影，这段尽量短
+  // While collapsing the card is moving, and the full surface must repaint
+  // its border and shadow every frame, so keep this stretch as short as
+  // possible
   static const _cardGlassOut = Duration(milliseconds: 120);
 
   void _publishExpand() => widget.expandOut?.value = _expand.value;
@@ -339,15 +352,23 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     );
   }
 
-  /// Android 柔光玻璃的控制卡片。
+  /// Android soft glass control card.
   ///
-  /// 收放途中（0 < progress < 1）卡片每帧都在移动、缩放：完整表面要在 Opacity 离屏层里叠背景模糊、
-  /// 阴影和 bloom，Impeller 下每帧都得重做，所以这时只画不带模糊的平面材质（同一套混合色，按 progress
-  /// 调透明度）。背景是大模糊过的流动封面，平面材质和完整表面看着几乎一样。
+  /// Mid-transition (0 < progress < 1) the card moves and scales every frame:
+  /// the full surface has to stack background blur, shadow, and bloom inside
+  /// an offscreen Opacity layer, which Impeller must redo every frame, so
+  /// only the flat, unblurred material is drawn then (the same blend color,
+  /// with opacity by progress). The background is the heavily blurred
+  /// flowing cover, so the flat material looks almost identical to the full
+  /// surface.
   ///
-  /// 到位后不再一下子换成完整表面：先把完整表面垫在下面，平面材质在 [_cardGlassIn] 内淡出；
-  /// 开始收回时反过来，完整表面在 [_cardGlassOut] 内淡出，交给平面材质继续淡出。
-  /// 省电、关闭背景模糊时完整表面本来就是纯色，两边都画纯色。
+  /// Once in place, it does not switch to the full surface all at once: the
+  /// full surface is laid underneath first and the flat material fades out
+  /// over [_cardGlassIn]; when collapsing starts it is reversed, with the
+  /// full surface fading out over [_cardGlassOut] and handing over to the
+  /// flat material, which keeps fading.
+  /// In power saving mode or with background blur off, the full surface is a
+  /// solid color anyway, so both sides draw the solid color.
   Widget _androidCard(BuildContext context, double progress) {
     final t = progress.clamp(0.0, 1.0);
     final glass = _cardGlass.value;
@@ -465,14 +486,18 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  // 与 PlayerLyricsLayout 的横屏判定一致：封顶后的宽度 >= 600 且大于高度，
-                  // 否则按竖屏限宽（不再依赖整窗的 MediaQuery 方向，避免宽窗口走了竖屏布局却不限宽）
+                  // Same landscape check as PlayerLyricsLayout: the capped
+                  // width >= 600 and greater than the height; otherwise
+                  // limit the width as portrait (no longer relying on the
+                  // whole window's MediaQuery orientation, which let wide
+                  // windows take the portrait layout without a width limit)
                   final capped = math.min(
                     box.maxWidth,
                     widget.maxLandscapeWidth,
                   );
                   final landscape = capped >= 600 && capped > box.maxHeight;
-                  // 收起后的迷你栏只用于横屏；竖屏直接整体收起
+                  // The collapsed mini bar is only used in landscape; in
+                  // portrait it collapses entirely
                   final idleMini = landscape && widget.controlsOnLeft
                       ? widget.idleMini
                       : null;
@@ -508,8 +533,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             footerHeightReduction: widget.footerHeightReduction,
                           ),
                           children: [
-                            // Android：歌词第一次打开后常驻（像队列一样 Offstage + TickerMode），
-                            // 再次点「歌词」时不必在过渡第一帧从零构建、排版整首歌词
+                            // Android: once opened, lyrics stay resident
+                            // (Offstage + TickerMode, like the queue), so
+                            // tapping "Lyrics" again does not have to build
+                            // and lay out the whole song's lyrics from scratch
+                            // on the first transition frame
                             if (hasLyrics || (_android && _lyricsMounted))
                               slot(
                                 PlayerSceneSlot.lyrics,
@@ -568,23 +596,33 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             ),
                             slot(
                               PlayerSceneSlot.surface,
-                                // 柔光玻璃：官方 HyperGlassScene 让卡片玻璃随 progress 渐显，保持原样。
-                                // MD3E：用非线性 _FrameReveal 过渡，避免方框突然出现 / 消失。
-                                context.tokens.hyperMaterial
-                                    ? IgnorePointer(
-                                        ignoring: progress == 0,
-                                        child: _android
-                                            ? _androidCard(context, progress)
-                                            : Opacity(
+                              // Soft glass: the official HyperGlassScene
+                              // fades the card glass in with progress; keep
+                              // it as is.
+                              // MD3E: use the non-linear _FrameReveal
+                              // transition so the box does not pop in / out.
+                              context.tokens.hyperMaterial
+                                  ? IgnorePointer(
+                                      ignoring: progress == 0,
+                                      child: _android
+                                          ? _androidCard(context, progress)
+                                          : Opacity(
                                               opacity: progress,
                                               child: _cardHitRegion(
                                                 HyperBlendSurface(
                                                   key: const ValueKey(
                                                     'lyrics-control-card',
                                                   ),
-                                                  material: HyperBlendSurface.bar(context),
-                                                  borderRadius: context.tokens.radius(_cardCorner),
-                                                  bloom: HyperBlendSurface.barBloom(context),
+                                                  material:
+                                                      HyperBlendSurface.bar(
+                                                        context,
+                                                      ),
+                                                  borderRadius: context.tokens
+                                                      .radius(_cardCorner),
+                                                  bloom:
+                                                      HyperBlendSurface.barBloom(
+                                                        context,
+                                                      ),
                                                   shadow: true,
                                                   child: const ColoredBox(
                                                     color: Color(0x33101216),
@@ -592,18 +630,20 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                                 ),
                                               ),
                                             ),
-                                      )
-                                    : _FrameReveal(
-                                        t: _motion.frame.value,
-                                        blurSigma: context.tokens.glassSigma,
-                                        borderRadius: context.tokens.radius(_cardCorner),
-                                        child: _cardHitRegion(
-                                          const ColoredBox(
-                                            key: ValueKey('lyrics-control-card'),
-                                            color: Color(0x59101216),
-                                          ),
+                                    )
+                                  : _FrameReveal(
+                                      t: _motion.frame.value,
+                                      blurSigma: context.tokens.glassSigma,
+                                      borderRadius: context.tokens.radius(
+                                        _cardCorner,
+                                      ),
+                                      child: _cardHitRegion(
+                                        const ColoredBox(
+                                          key: ValueKey('lyrics-control-card'),
+                                          color: Color(0x59101216),
                                         ),
                                       ),
+                                    ),
                             ),
                             slot(
                               PlayerSceneSlot.title,
@@ -645,7 +685,9 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                                 widget.footer!,
                                           ),
                                         ),
-                                        // 控制区完全显示时不挂载迷你栏，避免重复的歌名文字
+                                        // Do not mount the mini bar while the
+                                        // control area is fully shown, to
+                                        // avoid duplicate title text
                                         if (!_motion.controlsVisible ||
                                             _motion.chrome.value < 1)
                                           Positioned.fill(
@@ -774,8 +816,10 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     ),
   );
 
-  /// 材质为「柔光玻璃」时把整个背景（封面流动背景 + 歌词背景）作为 [HyperGlassScene]
-  /// 的采样源，其上的 LiquidGlass 控件就会画成真正的柔光玻璃；省电模式不建场景。
+  /// With the "Soft glass" material, the whole background (flowing cover
+  /// background + lyrics background) is used as the sampling source of a
+  /// [HyperGlassScene], so the LiquidGlass controls on top render as real
+  /// soft glass; no scene is built in power saving mode.
   Widget _withBackground(
     BuildContext context,
     Widget background,
@@ -783,15 +827,22 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   ) {
     final tokens = context.tokens;
     if (tokens.hyperMaterial && !tokens.powerSaving) {
-      // 背景是已做 σ70 大模糊的流动封面，没有细节：按 1/4 分辨率截取（像素量 1/16），
-      // 玻璃折射看起来一样，每帧的截图与采样开销大幅下降
-      // 盖着「⋯」菜单、分享面板时整页定格成一张图：弹层的背景模糊每帧不用再把玻璃和歌词重画一遍
+      // The background is the flowing cover already blurred at σ70, with no
+      // detail: capture it at 1/4 resolution (1/16 of the pixels); the glass
+      // refraction looks the same while the per-frame capture and sampling
+      // cost drops sharply
+      // While the "⋯" menu or share panel covers it, the whole page is
+      // frozen into an image: the overlay's background blur no longer
+      // repaints the glass and lyrics every frame
       return FreezeWhenCovered(
         enabled: _android,
         child: _PlayerGlassScene(
           android: _android,
-          // Android（Impeller）：切换歌词 / 队列、卡片收放时，
-          // 不再每帧重新截背景、重算每种玻璃的折射纹理，玻璃沿用过渡开始时的一次整屏截图
+          // Android (Impeller): when switching lyrics / queue or while the
+          // card expands or collapses, the background is not recaptured and
+          // each glass's refraction texture is not recomputed every frame;
+          // the glass reuses one full-screen capture taken when the
+          // transition starts
           paused: _android && _motion.isAnimating,
           background: background,
           child: foreground,
@@ -805,9 +856,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   }
 }
 
-/// 播放页的柔光玻璃场景。「上面是否盖着弹出层」只在这一层读取：
-/// 点「⋯」弹出菜单、菜单收回时，只有它自己重建，[background] 和 [child] 是同一实例，
-/// 整个播放页（标题、控制区、封面、歌词）不再跟着在菜单的第一帧重建一遍。
+/// Soft glass scene for the player screen. "Whether a popup covers it" is
+/// read only at this level: when tapping "⋯" opens the menu or the menu
+/// closes, only this rebuilds, [background] and [child] are the same
+/// instances, and the whole player screen (title, controls, cover, lyrics)
+/// no longer rebuilds on the menu's first frame.
 class _PlayerGlassScene extends StatelessWidget {
   const _PlayerGlassScene({
     required this.android,
@@ -825,15 +878,25 @@ class _PlayerGlassScene extends StatelessWidget {
   Widget build(BuildContext context) => HyperGlassScene(
     background: background,
     captureScale: 0.25,
-    // Android（Impeller）：上面盖着菜单等弹出层时只停止截图，沿用当前这张；
-    // 不再像过渡那样补一张整屏截图、重算每种玻璃的折射纹理，否则点「⋯」的第一帧就卡一下
+    // Android (Impeller): while a menu or other popup covers it, just stop
+    // capturing and keep the current image; unlike transitions, do not take
+    // an extra full-screen capture and recompute each glass's refraction
+    // texture, or the first frame after tapping "⋯" would stutter
     animate: !android || (ModalRoute.isCurrentOf(context) ?? true),
     paused: paused,
-    // Android 的流动背景每 42ms 才出一帧，玻璃跟着每 42ms 截一次就够；
-    // 否则 120Hz 屏幕上每秒要整屏截图并重算各种玻璃的折射纹理 120 次，手机越用越烫、越卡
-    minCaptureInterval: android ? const Duration(milliseconds: 42) : Duration.zero,
-    // 背景是大模糊的流动封面：点胶囊展开播放页时内容逐帧上移、淡入，
-    // 玻璃不再每帧各重画一次，沿用几帧前的结果，新截图落地再按当前位置重画
+    // Android's flowing background only produces a frame every 42ms, so the
+    // glass capturing every 42ms is enough; otherwise a 120Hz screen would
+    // take full-screen captures and recompute every glass's refraction
+    // texture 120 times a second, making the phone hotter and slower over
+    // time
+    minCaptureInterval: android
+        ? const Duration(milliseconds: 42)
+        : Duration.zero,
+    // The background is the heavily blurred flowing cover: when tapping the
+    // capsule to expand the player screen, the content moves up and fades in
+    // frame by frame; the glass no longer repaints every frame but reuses
+    // the result from a few frames earlier, repainting at the current
+    // position once a new capture lands
     smoothBackground: android,
     child: child,
   );
@@ -903,8 +966,10 @@ class _TranslationPop extends StatelessWidget {
   }
 }
 
-/// 不带背景模糊的平面卡片材质：[material] 的混合色（或省电时的纯色退化）再叠一层 [tint]，
-/// 整体按 [opacity] 缩放每层透明度，不开离屏层。
+/// Flat card material without background blur: the blend color of
+/// [material] (or a solid fallback in power saving mode) with a [tint]
+/// layer on top, each layer's opacity scaled by [opacity], without an
+/// offscreen layer.
 class _FlatCardPainter extends CustomPainter {
   const _FlatCardPainter({
     required this.material,
@@ -923,11 +988,22 @@ class _FlatCardPainter extends CustomPainter {
     final rect = Offset.zero & size;
     if (solid) {
       final c = material.fallback;
-      canvas.drawRect(rect, Paint()..color = c.withValues(alpha: c.a * opacity));
+      canvas.drawRect(
+        rect,
+        Paint()..color = c.withValues(alpha: c.a * opacity),
+      );
     } else {
-      HyperBlendSurface.paintLayers(canvas, rect, material.layers, opacity: opacity);
+      HyperBlendSurface.paintLayers(
+        canvas,
+        rect,
+        material.layers,
+        opacity: opacity,
+      );
     }
-    canvas.drawRect(rect, Paint()..color = tint.withValues(alpha: tint.a * opacity));
+    canvas.drawRect(
+      rect,
+      Paint()..color = tint.withValues(alpha: tint.a * opacity),
+    );
   }
 
   @override

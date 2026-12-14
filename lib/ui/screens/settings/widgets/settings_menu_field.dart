@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/menu/desktop_menu.dart';
 
-/// [SettingsMenuField] 的一个选项。
+/// An option of [SettingsMenuField].
 @immutable
 class SettingsMenuOption<T> {
   final T value;
@@ -17,31 +17,38 @@ class SettingsMenuOption<T> {
   });
 }
 
-/// 设置页的单选下拉：Material 3 Expressive 风格；柔光玻璃下改为澎湃 OS 样式。
+/// Single-choice dropdown for the settings page: Material 3 Expressive style;
+/// HyperOS style under soft glass.
 ///
-/// 触发器是整宽的 tonal 圆角按钮（surfaceContainerHighest），菜单是与触发器同宽的
-/// surfaceContainer 圆角面板，选中项用 secondaryContainer 填充 + 对勾，
-/// 焦点环用 primary 2dp 描边；圆角随设置页「圆角风格」缩放。
+/// The trigger is a full-width tonal rounded button (surfaceContainerHighest),
+/// and the menu is a rounded surfaceContainer panel as wide as the trigger; the
+/// selected item is filled with secondaryContainer + a check mark, and the
+/// focus ring is a 2dp primary outline; corner radii scale with the settings
+/// page's "Corner style".
 ///
-/// 柔光玻璃：收起时是设置行右侧的灰色「当前值 ⇕」（不再是药丸按钮），整行可点；
-/// 展开是按选项文字收窄的竖长列表，当前项用主题蓝色文字表示，不打勾
-/// （对齐澎湃 OS 设置里的下拉偏好项）。
+/// Soft glass: when collapsed it is the grey "current value ⇕" on the right of
+/// the settings row (no longer a pill button), and the whole row is tappable;
+/// expanded, it is a tall list narrowed to the option text, with the current
+/// item shown in the theme's blue text and no check mark (matching the dropdown
+/// preferences in HyperOS settings).
 ///
-/// 取代 `DropdownButtonFormField`：后者是 M2 时代的表单下拉（输入框外观、
-/// 菜单宽度与位置不跟随触发器、没有选中态容器），与其余设置项观感不一致。
-/// [onChanged] 为空时整个控件禁用。
+/// Replaces `DropdownButtonFormField`: that is an M2-era form dropdown
+/// (text-field look, menu width and position don't follow the trigger, no
+/// selected-state container), which looks inconsistent with the other settings.
+/// The whole control is disabled when [onChanged] is null.
 class SettingsMenuField<T> extends StatefulWidget {
   final T value;
   final List<SettingsMenuOption<T>> options;
   final ValueChanged<T>? onChanged;
 
-  /// 读屏用的控件名（通常是所在设置项的标题）。
+  /// Control name for screen readers (usually the title of the containing
+  /// setting).
   final String semanticLabel;
 
-  /// 触发器左侧图标；为空时只显示文字。
+  /// Icon on the left of the trigger; only text is shown when null.
   final IconData? icon;
 
-  /// 触发器按钮的 key，供测试定位。
+  /// Key of the trigger button, for locating it in tests.
   final Key? buttonKey;
 
   const SettingsMenuField({
@@ -68,10 +75,12 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
     super.dispose();
   }
 
-  /// 柔光玻璃触发器（右侧的「当前值 ⇕」）：菜单从它这里弹出。
+  /// The soft-glass trigger (the "current value ⇕" on the right): the menu pops
+  /// up from here.
   final _hyperAnchor = GlobalKey();
 
-  /// 柔光玻璃：从触发器弹出澎湃 OS 风格的单选列表（见 [showHyperChoiceMenu]）。
+  /// Soft glass: pops up a HyperOS-style single-choice list from the trigger
+  /// (see [showHyperChoiceMenu]).
   Future<void> _openHyper() async {
     final anchor = _hyperAnchor.currentContext;
     if (anchor == null || _open) return;
@@ -101,7 +110,8 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
     final enabled = widget.onChanged != null;
 
     if (context.tokens.hyperMaterial) {
-      // 所在设置行整行可点：把打开菜单交给行（见 [SettingsMenuRowScope]）
+      // The whole containing settings row is tappable: hand opening the menu to
+      // the row (see [SettingsMenuRowScope])
       SettingsMenuRowScope.maybeOf(context)?.open = enabled ? _openHyper : null;
       return _HyperMenuValue(
         key: _hyperAnchor,
@@ -110,7 +120,8 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
         label: _currentLabel,
         semanticLabel: widget.semanticLabel,
         expanded: _open,
-        // 不在设置行里（例如对话框里单独一个下拉）：没有左边的标题，铺满整宽
+        // Not inside a settings row (e.g. a lone dropdown in a dialog): there
+        // is no title on the left, so fill the full width
         standalone: SettingsMenuRowScope.maybeOf(context) == null,
         icon: widget.icon,
         onTap: enabled ? _openHyper : null,
@@ -203,10 +214,12 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
   }
 }
 
-/// 柔光玻璃：设置行把「点整行」接到行内的 [SettingsMenuField]。
+/// Soft glass: lets a settings row wire "tap the whole row" to the
+/// [SettingsMenuField] inside it.
 ///
-/// 澎湃 OS 的下拉偏好项点整行都会弹出菜单；[SettingsTile] 在柔光玻璃下遇到下拉时
-/// 用它包住下拉，下拉在 build 时把打开菜单的回调登记到 [SettingsMenuRowLink]。
+/// In HyperOS, tapping anywhere on a dropdown preference row opens the menu;
+/// under soft glass, [SettingsTile] wraps a dropdown in this, and during build
+/// the dropdown registers its menu-opening callback in [SettingsMenuRowLink].
 class SettingsMenuRowScope extends InheritedWidget {
   const SettingsMenuRowScope({
     super.key,
@@ -224,12 +237,14 @@ class SettingsMenuRowScope extends InheritedWidget {
       oldWidget.link != link;
 }
 
-/// [SettingsMenuRowScope] 里登记的回调；下拉禁用时为空。
+/// The callback registered in [SettingsMenuRowScope]; null when the dropdown is
+/// disabled.
 class SettingsMenuRowLink {
   VoidCallback? open;
 }
 
-/// 澎湃 OS 单选列表的排版：选项字号、行高、左右留白（miuix 下拉菜单）。
+/// Layout of the HyperOS single-choice list: option font size, row height and
+/// horizontal padding (the miuix dropdown menu).
 const double _hyperChoiceHeight = 56;
 const double _hyperChoicePadding = 24;
 const double _hyperChoiceIconGap = 12;
@@ -240,9 +255,11 @@ TextStyle? _hyperChoiceStyle(BuildContext context) => Theme.of(
   context,
 ).textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
 
-/// 柔光玻璃的单选菜单：竖长、按最长选项收窄，当前项是主题蓝色文字、不打勾。
+/// Soft-glass single-choice menu: tall, narrowed to the longest option, with
+/// the current item in the theme's blue text and no check mark.
 ///
-/// 从 [anchor]（触发器）处弹出；返回选中的值，点外面关闭时为 null。
+/// Pops up from [anchor] (the trigger); returns the selected value, or null
+/// when dismissed by tapping outside.
 Future<T?> showHyperChoiceMenu<T>(
   BuildContext anchor, {
   required List<SettingsMenuOption<T>> options,
@@ -275,7 +292,8 @@ Future<T?> showHyperChoiceMenu<T>(
   ], hyperWidth: width);
 }
 
-/// 单选菜单的一项：选中时文字（和图标）用主题蓝色。
+/// An item of the single-choice menu: when selected, its text (and icon) use
+/// the theme's blue.
 class _HyperChoiceItem<T> extends PopupMenuItem<T> {
   _HyperChoiceItem({
     required SettingsMenuOption<T> option,
@@ -314,7 +332,8 @@ class _HyperChoiceItem<T> extends PopupMenuItem<T> {
        );
 }
 
-/// 柔光玻璃下拉的收起状态：灰色当前值 + 上下箭头（⇕），表示可以点开修改。
+/// Collapsed state of the soft-glass dropdown: the grey current value + up/down
+/// arrows (⇕), indicating it can be tapped to change.
 class _HyperMenuValue extends StatelessWidget {
   const _HyperMenuValue({
     super.key,

@@ -6,24 +6,35 @@ import 'package:http/http.dart' as http;
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
 import '../../models/watch_feed.dart';
-import '../media_controls/system_media_controls.dart';
 import '../lyrics/lyrics_language.dart';
+import '../media_controls/system_media_controls.dart';
 import 'taskbar_lyrics_channel.dart';
 
-/// 任务栏歌词：作为又一个「系统媒体控制端」挂在 MediaControlsSync 上。
+/// Taskbar lyrics: attached to MediaControlsSync as yet another "system media
+/// control endpoint".
 ///
-/// 这样它天然跟随「正在播放」的来源（本机 / Connect 远程设备，与系统媒体卡片一致），
-/// 任务栏上的上一首 / 播放暂停 / 下一首也走同一条按键路由。
+/// This way it naturally follows the "now playing" source (this device /
+/// Connect remote device, same as the system media card), and the taskbar's
+/// previous / play-pause / next buttons go through the same key routing.
 ///
-/// 职责：
-/// - 收到曲目后按 [lyricsLoader] 取歌词（与 App 内歌词同一来源，含 LRCLIB 补全），只把逐行同步歌词推给原生；
-///   纯文本或没有歌词时原生显示控制条（封面 + 歌名 + 按钮）；没取到时按 [retryDelays] 重试，
-///   App 内先取到时由 [lyricsCached] 立即补上；
-/// - 打开双语歌词时重新取当前曲目的歌词（关闭期间取到的没有网易云译文），关上时剥掉译文重推；
-/// - 富歌词与逐字扫光都开着、且歌词带逐字时间轴时连同逐字时间轴一起推，原生端画逐字扫光；否则剥掉只推逐行；
-/// - 下载封面字节交给原生解码（只保留最近一张）；
-/// - 关闭时不向原生推任何曲目数据，开启时补推当前状态。
-/// 「打开 Flutify」「关闭任务栏歌词」由界面层（TaskbarLyricsBinding）通过回调处理。
+/// Responsibilities:
+/// - On a new track, fetches lyrics via [lyricsLoader] (same source as the
+///   in-app lyrics, including LRCLIB fill-in) and pushes only line-synced
+///   lyrics to native; for plain text or no lyrics the native side shows the
+///   control bar (cover + title + buttons); on a miss it retries per
+///   [retryDelays], and if the app fetches them first, [lyricsCached] fills
+///   them in immediately;
+/// - Turning bilingual lyrics on refetches the current track's lyrics (those
+///   fetched while it was off have no NetEase translation); turning it off
+///   strips the translation and pushes again;
+/// - When both rich lyrics and the word sweep are on and the lyrics carry a
+///   word timeline, pushes the word timeline too so native draws the word
+///   sweep; otherwise strips it and pushes lines only;
+/// - Downloads cover bytes for native to decode (only the latest is kept);
+/// - While disabled, pushes no track data to native; when enabled, pushes the
+///   current state.
+/// "Open Flutify" and "Close taskbar lyrics" are handled by the UI layer
+/// (TaskbarLyricsBinding) through callbacks.
 class TaskbarLyricsControls implements SystemMediaControls {
   final TaskbarLyricsPlatform _platform;
   final http.Client _http;
@@ -32,7 +43,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
       StreamController.broadcast();
   StreamSubscription<TaskbarLyricsEvent>? _platformEvents;
 
-  /// 取歌词 / 强制重新取歌词（由界面层接到 SpotifyProvider）。
+  /// Fetch lyrics / force-refetch lyrics (wired to SpotifyProvider by the UI
+  /// layer).
   Future<SpotifyLyrics> Function(LyricsQuery query)? lyricsLoader;
   Future<SpotifyLyrics> Function(LyricsQuery query)? lyricsReloader;
 
@@ -45,28 +57,37 @@ class TaskbarLyricsControls implements SystemMediaControls {
   MediaPlaybackInfo? _playback;
   DateTime _playbackAt = DateTime.now();
 
-  /// 双语歌词开关（设置页「歌词 → 双语歌词」）：关闭时剥掉译文，只推原文给原生。
+  /// Bilingual lyrics toggle (Settings "Lyrics -> Bilingual lyrics"): when
+  /// off, strips the translation and pushes only the original to native.
   bool _bilingual = true;
   String _locale = 'zh-Hans';
 
-  /// 逐字扫光开关（设置页「富歌词」且「逐字卡拉 OK 扫光」）：关闭时剥掉逐字时间轴，只推逐行。
+  /// Word sweep toggle (Settings "Rich lyrics" and "Word-by-word karaoke
+  /// sweep"): when off, strips the word timeline and pushes lines only.
   bool _karaoke = false;
 
-  /// 最近一次推给原生的歌词行（带译文与逐字时间轴），切换双语 / 逐字开关时剥掉对应部分重推，不用重新联网。
+  /// Lyric lines last pushed to native (with translation and word timeline);
+  /// toggling bilingual / word sweep strips the relevant part and pushes
+  /// again, without going back to the network.
   List<LyricLine>? _lastLines;
 
-  /// [_lastLines] 是否为逐字同步歌词（[SpotifyLyrics.isSyllableSynced]，与 App 内逐字视图的判定一致）。
+  /// Whether [_lastLines] are word-synced lyrics
+  /// ([SpotifyLyrics.isSyllableSynced], same check as the in-app word view).
   bool _lastSyllableSynced = false;
 
-  // 每换一次曲目递增，丢弃过期的异步结果（歌词 / 封面）
+  // Incremented on every track change to discard stale async results
+  // (lyrics / cover).
   int _generation = 0;
   String? _artUrl;
   Uint8List? _art;
 
-  /// 没拿到同步歌词（请求失败 / 限流 / 网络抖动）时的重试间隔；确定「没有歌词」的结果有缓存，重试不会再联网。
+  /// Retry delays when no synced lyrics came back (request failure / rate
+  /// limiting / network hiccup); a definite "no lyrics" result is cached, so
+  /// retries do not hit the network again.
   final List<Duration> retryDelays;
 
-  // 当前曲目是否已推送同步歌词，以及已重试的次数
+  // Whether synced lyrics have been pushed for the current track, and how
+  // many retries have been made.
   bool _hasLyrics = false;
   int _retries = 0;
   Timer? _retryTimer;
@@ -79,7 +100,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     void Function()? onPrevious,
     void Function()? onToggleMute,
     void Function()? onNext,
-  })? _watchFeedOverride;
+  })?
+  _watchFeedOverride;
 
   TaskbarLyricsControls(
     this._platform, {
@@ -95,7 +117,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
 
   bool get enabled => _enabled;
 
-  /// 界面层每次构建时调用；只在开关 / 样式真正变化时通知原生。
+  /// Called by the UI layer on every build; only notifies native when the
+  /// toggles / style actually change.
   void configure({
     required bool enabled,
     required TaskbarLyricsStyle style,
@@ -118,15 +141,20 @@ class TaskbarLyricsControls implements SystemMediaControls {
       final track = _track;
       if (_enabled && _watchFeedOverride == null && track != null) {
         if (bilingual) {
-          // 打开：关闭期间取到的歌词没查过网易云译文。SpotifyProvider 在偏好变化时已同步作废内存里的歌词
-          //（见 main.dart），这里重新取到的是带译文的结果；取到之前原生照常显示原文
+          // Turned on: lyrics fetched while it was off were never checked for
+          // a NetEase translation. SpotifyProvider already invalidates the
+          // in-memory lyrics synchronously when the preference changes (see
+          // main.dart), so this refetch returns the translated result; until
+          // then native keeps showing the original.
           _resetLyricsState();
           unawaited(_pushLyrics(track, _generation));
         } else if (_hasLyrics) {
-          // 关上：剥掉译文重推已取到的歌词即可
+          // Turned off: just strip the translation and re-push the lyrics
+          // already fetched.
           final lines = _lastLines;
-          if (lines != null)
+          if (lines != null) {
             unawaited(_platform.setLyrics(_linesForPlatform(lines)));
+          }
         }
       }
     }
@@ -151,7 +179,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
   @override
   Stream<MediaControlEvent> get events => _events.stream;
 
-  /// 原生按锚点自行推算进度；周期性补发用于校正漂移。
+  /// Native extrapolates progress from the anchor on its own; periodic
+  /// re-sends correct drift.
   @override
   bool get needsPeriodicTimeline => true;
 
@@ -178,8 +207,10 @@ class TaskbarLyricsControls implements SystemMediaControls {
     }
   }
 
-  /// 发现流试听期间覆盖任务栏歌词：显示当前发现流曲目并标注来源，
-  /// 清空歌词使窗口固定显示控制条，并把中间按钮替换为静音/取消静音。
+  /// Overrides taskbar lyrics during a discovery feed preview: shows the
+  /// current feed track with its source label, clears the lyrics so the
+  /// window stays on the control bar, and swaps the middle button for
+  /// mute/unmute.
   void setWatchFeedOverride({
     required String title,
     required String subtitle,
@@ -221,7 +252,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     }
   }
 
-  /// 从 [WatchFeedItem] 提取曲名、带来源标注的副标题与封面并覆盖任务栏歌词。
+  /// Extracts the title, source-labeled subtitle, and cover from a
+  /// [WatchFeedItem] and overrides the taskbar lyrics with them.
   void setWatchFeedItem(
     WatchFeedItem item, {
     required String badge,
@@ -253,7 +285,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     );
   }
 
-  /// 退出发现流试听时恢复后台主播放的曲目、封面、歌词与播放状态。
+  /// On leaving the discovery feed preview, restores the track, cover,
+  /// lyrics, and playback state of the main playback in the background.
   void clearWatchFeedOverride() {
     if (_watchFeedOverride == null) return;
     _watchFeedOverride = null;
@@ -271,7 +304,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
   }
 
   // ---------------------------------------------------------------------------
-  // 推送
+  // Pushing
   // ---------------------------------------------------------------------------
 
   Future<void> _pushAll() async {
@@ -284,7 +317,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     await _pushTrack();
     final playback = _playback;
     if (playback != null) {
-      // 开启时距上次推送已过去一段时间：若正在出声，按经过的时间补上进度
+      // Some time has passed since the last push when enabling: if audio is
+      // playing, advance the progress by the elapsed time.
       final activelyPlaying = playback.playing && !playback.buffering;
       final elapsed = activelyPlaying
           ? DateTime.now().difference(_playbackAt)
@@ -300,7 +334,10 @@ class TaskbarLyricsControls implements SystemMediaControls {
     final override = _watchFeedOverride;
     if (override == null) return;
     final generation = _generation;
-    await _platform.setTrack((title: override.title, artist: override.subtitle));
+    await _platform.setTrack((
+      title: override.title,
+      artist: override.subtitle,
+    ));
     await _platform.setLyrics(null);
     await _platform.setPlayback(
       playing: true,
@@ -320,7 +357,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
       return;
     }
     await _platform.setTrack((title: track.title, artist: track.artist));
-    // 先清掉上一首的歌词，新歌词到之前显示控制条，不会错配
+    // Clear the previous track's lyrics first; the control bar shows until
+    // the new lyrics arrive, so nothing gets mismatched.
     await _platform.setLyrics(null);
     await Future.wait([
       _pushArtUrl(track.artUrl, generation),
@@ -374,7 +412,9 @@ class TaskbarLyricsControls implements SystemMediaControls {
     }
   }
 
-  /// 双语开关关闭时剥掉译文，只推原文；逐字扫光关闭或歌词不是逐字同步时剥掉逐字时间轴。
+  /// With bilingual off, strips the translation and pushes only the original;
+  /// with the word sweep off or non-word-synced lyrics, strips the word
+  /// timeline.
   List<LyricLine> _linesForPlatform(List<LyricLine> lines) {
     final language = LyricsLanguage.of(
       'und',
@@ -392,18 +432,21 @@ class TaskbarLyricsControls implements SystemMediaControls {
           startTimeMs: l.startTimeMs,
           words: l.words,
           translation: keepTranslation ? l.translation : '',
-          // 背景人声（x-bg）不上任务栏：任务栏只显示主唱整行文字，扫光也只跟主唱
+          // Background vocals (x-bg) stay off the taskbar: it shows only the
+          // lead vocal's full line, and the sweep follows the lead only.
           wordTimings: keepWords ? l.wordTimings : const [],
         ),
     ];
   }
 
   void _scheduleRetry(MediaTrackInfo track, int generation) {
-    if (_retries >= retryDelays.length || (_retryTimer?.isActive ?? false))
+    if (_retries >= retryDelays.length || (_retryTimer?.isActive ?? false)) {
       return;
+    }
     _retryTimer = Timer(retryDelays[_retries++], () {
-      if (generation == _generation && _enabled && !_hasLyrics)
+      if (generation == _generation && _enabled && !_hasLyrics) {
         unawaited(_pushLyrics(track, generation));
+      }
     });
   }
 
@@ -415,8 +458,9 @@ class TaskbarLyricsControls implements SystemMediaControls {
     _lastSyllableSynced = false;
   }
 
-  /// App 内（歌词页、右栏或后台富歌词升级）取到了某首歌的歌词：若正是任务栏上这首，
-  /// 立即同步（内容未变化时由 [_pushLyrics] 跳过重复下发）。
+  /// The app (lyrics page, right panel, or background rich-lyrics upgrade)
+  /// fetched lyrics for a track: if it is the one on the taskbar, sync now
+  /// (when the content is unchanged, [_pushLyrics] skips the duplicate send).
   void lyricsCached(String trackId) {
     final track = _track;
     if (!_enabled ||
@@ -436,7 +480,8 @@ class TaskbarLyricsControls implements SystemMediaControls {
     durationMs: track.duration.inMilliseconds,
   );
 
-  /// 歌词加载器就绪（界面层首次绑定）后补推当前曲目的歌词。
+  /// Once the lyrics loader is ready (first bound by the UI layer), pushes
+  /// the current track's lyrics.
   void lyricsSourceReady() {
     final track = _track;
     if (_enabled && _watchFeedOverride == null && track != null) {

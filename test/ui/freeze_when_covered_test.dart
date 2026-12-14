@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutify_app/ui/widgets/freeze_when_covered.dart';
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
@@ -11,14 +12,19 @@ class _Counter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paints++;
-    canvas.drawRect(Offset.zero & size, Paint()..color = Color(0xFF000000 | (tick.value * 40)));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = Color(0xFF000000 | (tick.value * 40)),
+    );
   }
 
   @override
   bool shouldRepaint(_Counter old) => false;
 }
 
-/// 页面被弹层盖住时定格：下面的内容不再每帧重画，弹层退场动画一停就恢复。
+/// A page freezes while covered by an overlay: the content below stops
+/// repainting every frame, and resumes as soon as the overlay's exit
+/// animation stops.
 void main() {
   late ValueNotifier<int> tick;
   late _Counter painter;
@@ -43,9 +49,15 @@ void main() {
     return tester.element(find.byType(FreezeWhenCovered));
   }
 
-  /// 盖上底部面板并等它停稳，返回此时下面画了几次。
+  /// Covers with a bottom sheet, waits for it to settle, and returns how many
+  /// times the content below has painted.
   Future<int> cover(WidgetTester tester, BuildContext context) async {
-    showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 200));
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => const SizedBox(height: 200),
+      ),
+    );
     await tester.pumpAndSettle();
     final covered = painter.paints;
     for (var i = 0; i < 10; i++) {
@@ -70,7 +82,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(painter.paints, covered, reason: '面板退场途中还是定格');
 
-    // 底部面板退场 200ms：一停下就恢复，不再多等固定的一段时间
+    // Bottom sheet exit takes 200ms: resumes as soon as it stops, without
+    // waiting an extra fixed period
     await tester.pump(const Duration(milliseconds: 160));
     tick.value++;
     await tester.pump();
@@ -79,12 +92,14 @@ void main() {
 
   testWidgets('弹层没有退场动画时，关掉的下一帧就恢复', (tester) async {
     final context = await pumpPage(tester);
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        opaque: false,
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, _, _) => const SizedBox(height: 100),
+    unawaited(
+      Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => const SizedBox(height: 100),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -121,12 +136,17 @@ void main() {
     );
     final covered = await cover(tester, context);
     Navigator.of(context).pop();
-    inner.currentState!.push(
-      MaterialPageRoute<void>(builder: (_) => const ColoredBox(color: Colors.red)),
+    unawaited(
+      inner.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ColoredBox(color: Colors.red),
+        ),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
-    // 面板退场还没播完，但子 Navigator 换了页面：已经恢复实时绘制，推入动画看得见
+    // The sheet's exit has not finished, but the child Navigator changed pages:
+    // live painting has already resumed, so the push animation is visible
     tick.value++;
     await tester.pump(const Duration(milliseconds: 16));
     expect(painter.paints, greaterThan(covered));
@@ -149,11 +169,21 @@ void main() {
 
   testWidgets('从菜单换到面板（同一帧关一个开一个）时不解冻', (tester) async {
     final context = await pumpPage(tester);
-    showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 100));
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => const SizedBox(height: 100),
+      ),
+    );
     await tester.pumpAndSettle();
     final covered = painter.paints;
     Navigator.of(context).pop();
-    showModalBottomSheet<void>(context: context, builder: (_) => const SizedBox(height: 300));
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => const SizedBox(height: 300),
+      ),
+    );
     for (var i = 0; i < 40; i++) {
       tick.value++;
       await tester.pump(const Duration(milliseconds: 16));
@@ -180,7 +210,11 @@ void main() {
   testWidgets('被不透明页面整个盖住后再露出来，按当时的样子重截，不用盖上那一刻的旧图', (tester) async {
     final context = await pumpPage(tester);
     final covered = await cover(tester, context);
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
     await tester.pumpAndSettle();
     tick.value++;
     await tester.pump();
@@ -208,7 +242,11 @@ void main() {
               child: Builder(
                 builder: (b) {
                   button = b;
-                  return const SizedBox(width: 40, height: 40, child: ColoredBox(color: Colors.white));
+                  return const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: ColoredBox(color: Colors.white),
+                  );
                 },
               ),
             ),
@@ -216,8 +254,15 @@ void main() {
         ],
       ),
     );
-    final source = find.descendant(of: find.byType(AppleMoreMenuSource), matching: find.byType(Opacity));
-    AppleMoreMenu.show<String>(button, [MobileMenu.item('a', Icons.add, 'A')]);
+    final source = find.descendant(
+      of: find.byType(AppleMoreMenuSource),
+      matching: find.byType(Opacity),
+    );
+    unawaited(
+      AppleMoreMenu.show<String>(button, [
+        MobileMenu.item('a', Icons.add, 'A'),
+      ]),
+    );
     final start = painter.paints;
     var lastCaptureOpacity = 1.0;
     var lastPaints = start;
@@ -230,7 +275,11 @@ void main() {
     }
     expect(tester.widget<Opacity>(source).opacity, 0);
     expect(lastCaptureOpacity, 0, reason: '定格的图在按钮隐去后重截过');
-    expect(painter.paints - start, lessThanOrEqualTo(5), reason: '只在淡出的几个节点重截，不是每帧');
+    expect(
+      painter.paints - start,
+      lessThanOrEqualTo(5),
+      reason: '只在淡出的几个节点重截，不是每帧',
+    );
     Navigator.of(context).pop();
     await tester.pumpAndSettle();
     expect(tester.widget<Opacity>(source).opacity, 1);

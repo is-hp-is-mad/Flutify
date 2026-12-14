@@ -3,47 +3,62 @@ import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:hyper_glass/hyper_glass.dart' show ViewShadow;
 
 import '../../../core/debug_toggles.dart';
 import '../../../core/perf_flags.dart';
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/frame_stats.dart';
-import '../freeze_when_covered.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/desktop/desktop_window.dart';
+import '../freeze_when_covered.dart';
 
-/// 「⋯」更多菜单：Apple Music 上下文菜单式的「源按钮 → 玻璃团块 → 菜单」形变
-/// （分析与依据见 docs/apple-music-player-and-more-motion-analysis-and-plan.md §4、§7.5–7.7）。
+/// The "⋯" more menu: an Apple Music context-menu-style morph of "source button
+/// → glass blob → menu" (analysis and rationale in
+/// docs/apple-music-player-and-more-motion-analysis-and-plan.md §4, §7.5–7.7).
 ///
-/// 展开（[O] 实测阶段）：
-/// 1. ⋯ 按钮处先出现近圆形玻璃团块，按钮本身隐去；
-/// 2. 团块先横向、再纵向地连续拉成菜单，圆角与裁切同步变化；
-/// 3. 菜单内容按最终排版提前布局，早期带模糊、缩放与不完整裁切，随后才清晰可点。
+/// Opening ([O] measured stages):
+/// 1. A near-circular glass blob appears at the ⋯ button, and the button itself
+///    hides;
+/// 2. The blob stretches continuously into the menu, first horizontally then
+///    vertically, with the corner radius and clip changing in sync;
+/// 3. The menu content is laid out ahead of time in its final layout, starting
+///    blurred, scaled and partially clipped, and only becomes sharp and
+///    tappable afterwards.
 ///
-/// 收回不是展开的倒放：内容先退场 → 外壳缩回源点 → 最后才恢复 ⋯ 按钮。
-/// 收回从当前视觉状态出发（展开途中关闭也不跳）。
+/// Closing isn't the opening played backwards: the content leaves first → the
+/// shell shrinks back to the source point → the ⋯ button is restored last.
+/// Closing starts from the current visual state (closing midway through opening
+/// doesn't jump).
 ///
-/// 层级菜单（[submenus]）在同一个外壳里切换，不收回再重新弹出（参考 Sort By）。
+/// Nested menus ([submenus]) switch within the same shell instead of closing
+/// and popping up again (see Sort By).
 ///
-/// 时长与曲线为 **[E] 工程拟合**：展开主形变约 380 ms、尾部约 460 ms。
-/// 收回按录像的 150 ms 做太急（手机上看着「傻快」），拉长到约 380 ms，
-/// 内容、高度、宽度依次错开收拢。不是 AnimationKit 的私有 spring 原值。
+/// Durations and curves are an **[E] engineering fit**: the main opening morph
+/// is about 380 ms, the tail about 460 ms. Closing at the recorded 150 ms felt
+/// too abrupt (on a phone it looks "silly fast"), so it is stretched to about
+/// 380 ms, with content, height and width collapsing in staggered order. These
+/// are not AnimationKit's private spring values.
 ///
-/// 菜单内容按 [AppleMoreMenu.contentScale] 缩小绘制（参照 iOS 上下文菜单的
-/// 行高、字号、图标比例），外框宽度不变。
+/// Menu content is drawn scaled down by [AppleMoreMenu.contentScale] (following
+/// iOS context menu row height, font size and icon proportions), while the
+/// frame width stays the same.
 class AppleMoreMenu {
   AppleMoreMenu._();
 
-  /// 菜单内容的绘制比例：菜单项按原尺寸排版，再整体缩小到这个比例。
-  /// 参考 iOS 截图（菜单宽约 250pt、行距约 43pt、图标约 19pt），原来的 50dp 行高、
-  /// 24dp 图标、16sp 字偏大；乘 0.88 后是 44 / 21 / 14。外框宽度不变。[E]
+  /// Drawing scale of the menu content: items are laid out at their original
+  /// size, then the whole thing is scaled down to this ratio. Based on iOS
+  /// screenshots (menu about 250pt wide, rows about 43pt, icons about 19pt),
+  /// the original 50dp row height, 24dp icons and 16sp text are a bit large;
+  /// times 0.88 they become 44 / 21 / 14. The frame width stays the same. [E]
   static const double contentScale = 0.88;
 
-  /// 从 [context] 所在组件（⋯ 按钮）弹出；返回选中项的值。
+  /// Pops up from the widget at [context] (the ⋯ button); returns the value of
+  /// the selected item.
   ///
-  /// [submenus] 里的值被点按时不关闭菜单，而是在原位切换到它的二级菜单。
+  /// When a value in [submenus] is tapped the menu doesn't close but switches
+  /// in place to that submenu.
   static Future<T?> show<T>(
     BuildContext context,
     List<PopupMenuEntry<T>> items, {
@@ -86,7 +101,7 @@ class AppleMoreMenu {
   }
 }
 
-/// 二级菜单：标题 + 懒加载的菜单项。
+/// A submenu: a title + lazily built items.
 class AppleSubmenu<T> {
   const AppleSubmenu({required this.title, required this.items});
 
@@ -94,7 +109,8 @@ class AppleSubmenu<T> {
   final List<PopupMenuEntry<T>> Function() items;
 }
 
-/// 包住 ⋯ 按钮：菜单展开时把按钮本身藏起来（它变成了团块），收回最后再显示。
+/// Wraps the ⋯ button: hides the button itself while the menu is open (it has
+/// become the blob) and shows it again last when closing.
 class AppleMoreMenuSource extends StatefulWidget {
   const AppleMoreMenuSource({super.key, required this.child});
 
@@ -105,12 +121,15 @@ class AppleMoreMenuSource extends StatefulWidget {
 }
 
 class _AppleMoreMenuSourceState extends State<AppleMoreMenuSource> {
-  /// 不随 State 销毁：菜单路由可能比按钮活得久（例如点了「删除」后页面先退出），
-  /// 之后再写入它也无害。
+  /// Not disposed with the State: the menu route may outlive the button (e.g.
+  /// the page exits first after tapping "Delete"), and writing to it afterwards
+  /// is harmless.
   final ValueNotifier<double> _opacity = ValueNotifier(1);
 
-  /// 安卓上菜单盖住页面时页面定格成一张图（[FreezeWhenCovered]），按钮的淡出 / 淡入
-  /// 要重截进去，否则定格的图里一直留着按下时的按钮，叠在菜单团块下面。
+  /// On Android, while the menu covers the page, the page is frozen into an
+  /// image ([FreezeWhenCovered]); the button's fade out / in has to be
+  /// re-snapshotted into it, otherwise the frozen image keeps the pressed
+  /// button under the menu blob.
   final _frozen = FreezeOpacityFollower();
 
   @override
@@ -149,7 +168,7 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
     this.sourceOpacity,
   });
 
-  /// 源按钮在 Overlay 坐标系中的矩形。
+  /// Rectangle of the source button in Overlay coordinates.
   final Rect anchor;
   final List<PopupMenuEntry<T>> items;
   final Map<T, AppleSubmenu<T>> submenus;
@@ -157,17 +176,19 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
   final double width;
   final bool reduceMotion;
 
-  /// 源按钮的不透明度（[AppleMoreMenuSource] 提供）；没有包装时为 null。
+  /// Opacity of the source button (provided by [AppleMoreMenuSource]); null
+  /// when not wrapped.
   final ValueNotifier<double>? sourceOpacity;
 
   _AppleMoreMenuState<T>? _menu;
 
-  /// 展开：主形变 ~380 ms，内容尾部稳定到 ~460 ms。[M]→[E]
+  /// Opening: main morph ~380 ms, content tail settles by ~460 ms. [M]→[E]
   @override
   Duration get transitionDuration =>
       reduceMotion ? const Duration(milliseconds: 150) : _openDuration;
 
-  /// 收回：内容先退、外壳归拢、⋯ 恢复，共 ~380 ms。[E]
+  /// Closing: content leaves first, shell collapses, ⋯ restored, ~380 ms in
+  /// total. [E]
   @override
   Duration get reverseTransitionDuration =>
       reduceMotion ? const Duration(milliseconds: 150) : _closeDuration;
@@ -201,7 +222,7 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
 
   @override
   bool didPop(T? result) {
-    // 点到二级菜单入口：原地切换层级，不关闭菜单。
+    // Tapped a submenu entry: switch levels in place without closing the menu.
     final menu = _menu;
     if (result != null &&
         submenus.containsKey(result) &&
@@ -230,7 +251,8 @@ class AppleMoreMenuRoute<T> extends PopupRoute<T> {
   ) => capturedThemes.wrap(_AppleMoreMenu<T>(route: this));
 }
 
-/// 每一帧各通道的值。`w`/`h`：外壳横向/纵向从团块(0)到菜单(1)的进度。
+/// Per-frame value of each channel. `w`/`h`: horizontal/vertical progress of
+/// the shell from blob (0) to menu (1).
 class _Look {
   const _Look({
     required this.w,
@@ -257,7 +279,8 @@ class _Look {
   static double _in(double v, double a, double b, [Curve c = Curves.linear]) =>
       c.transform(((v - a) / (b - a)).clamp(0.0, 1.0));
 
-  /// 展开：先横向拉开（快），再向下展开（稍慢）；内容在形变后段才清晰。
+  /// Opening: first stretch horizontally (fast), then expand downwards
+  /// (slightly slower); content only sharpens in the later part of the morph.
   static _Look open(double v) {
     final blob = _in(v, 0, 0.12, Curves.easeOut);
     return _Look(
@@ -271,10 +294,13 @@ class _Look {
     );
   }
 
-  /// 收回：[t]∈[0,1] 是从开始收回算起的进度；从 [from] 出发。
+  /// Closing: [t] in [0,1] is progress since closing started, starting from
+  /// [from].
   ///
-  /// 内容先淡出并轻微模糊，外壳先收高度、再收宽度，最后团块淡出、⋯ 恢复。
-  /// 各通道用缓入缓出并互相重叠，避免一下子缩没。
+  /// Content fades out first with a slight blur; the shell shrinks its height
+  /// first, then its width, and finally the blob fades out and ⋯ is restored.
+  /// Each channel uses ease-in-out and overlaps the others, so it doesn't
+  /// vanish all at once.
   static _Look close(_Look from, double t) {
     double to(double a, double b, double start, double end, [Curve? c]) =>
         lerpDouble(a, b, _in(t, start, end, c ?? Curves.easeInOut))!;
@@ -307,7 +333,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   static const double _radius = 20;
   static const double _scale = AppleMoreMenu.contentScale;
 
-  /// 层级切换（0 = 主菜单，1 = 二级菜单）。
+  /// Level switch (0 = main menu, 1 = submenu).
   late final AnimationController _levelT = AnimationController.unbounded(
     vsync: this,
   );
@@ -315,11 +341,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   T? _level;
   List<PopupMenuEntry<T>>? _childItems;
 
-  /// 实测内容高度：主菜单 / 二级菜单。
+  /// Measured content heights: main menu / submenu.
   double? _mainHeight;
   double? _childHeight;
 
-  /// 开始收回时的状态（展开途中关闭不跳）。
+  /// State when closing started (closing midway through opening doesn't jump).
   _Look? _closingFrom;
   double _closingAt = 1;
 
@@ -404,7 +430,8 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     return _Look.open(v);
   }
 
-  /// 菜单最终位置：贴着 ⋯ 按钮的一角向屏幕内侧展开，放不下时翻向另一侧。
+  /// Final menu position: expands from a corner of the ⋯ button towards the
+  /// inside of the screen, flipping to the other side when it doesn't fit.
   Rect _place(Size screen, EdgeInsets safe, double height) {
     final anchor = widget.route.anchor;
     final width = math.min(widget.route.width, screen.width - _inset * 2);
@@ -428,11 +455,12 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     );
   }
 
-  /// 菜单排版高度（未缩小）。
+  /// Laid-out menu height (before scaling down).
   double _estimate(List<PopupMenuEntry<T>> items) =>
       items.fold<double>(_vPad * 2, (sum, item) => sum + item.height);
 
-  /// [contentHeight] 是排版高度；外壳按缩小后的高度定位。
+  /// [contentHeight] is the laid-out height; the shell is positioned using the
+  /// scaled-down height.
   void _report(bool child, double contentHeight) {
     final total = (contentHeight + _vPad * 2) * _scale;
     final current = child ? _childHeight : _mainHeight;
@@ -500,7 +528,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     );
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    // 内容从靠近 ⋯ 的那一角长出来
+    // Content grows out of the corner nearest the ⋯ button.
     final alignment = Alignment(
       anchor.center.dx >= menu.center.dx ? 1 : -1,
       anchor.center.dy >= menu.center.dy ? 1 : -1,
@@ -511,7 +539,8 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
 
     Widget layer(Rect rect, Widget content, double opacity, double dx) {
       final sigma = look.blur * 8 + (1 - opacity) * 4;
-      // 按 1/_scale 的尺寸排版，再缩小绘制：行高、图标、文字同比例变小
+      // Lay out at 1/_scale size, then draw scaled down: row height, icons and
+      // text shrink proportionally.
       final sized = OverflowBox(
         alignment: Alignment.topLeft,
         minWidth: rect.width / _scale,
@@ -529,8 +558,10 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         scale: look.scale,
         child: sized,
       );
-      // Android（Impeller）：内容模糊在展开的大半段里每帧都是一次菜单大小的离屏层加一次高斯模糊，
-      // 叠在外壳的背景模糊之上，「⋯」展开时掉帧；手机上内容只淡入、缩放，不再模糊
+      // Android (Impeller): for most of the opening, blurring the content costs
+      // a menu-sized offscreen layer plus a Gaussian blur every frame, on top
+      // of the shell's background blur, and "⋯" opening drops frames. On phones
+      // the content only fades and scales, without blur.
       if (sigma > 0.3 &&
           !widget.route.reduceMotion &&
           defaultTargetPlatform != TargetPlatform.android) {
@@ -545,7 +576,8 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
         width: rect.width,
         height: rect.height,
         child: Opacity(
-          // 不可见时也留在树里：要靠它量出菜单项的真实高度
+          // Stays in the tree even when invisible: it is needed to measure the
+          // menu items' real height.
           opacity: (look.content * opacity).clamp(0.0, 1.0),
           child: child,
         ),
@@ -596,8 +628,9 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       ),
       child: surface,
     );
-    // 柔光玻璃与底栏一样用镂空的系统阴影：BoxShadow 是整块模糊圆角矩形，
-    // 会透过半透明玻璃显出来（还会在玻璃里看到一道斜向接缝）
+    // Soft glass uses the hollow system shadow like the bottom bar: a BoxShadow
+    // is a solid blurred rounded rectangle that shows through translucent glass
+    // (and leaves a diagonal seam visible inside the glass).
     if (context.tokens.hyperMaterial) {
       return Stack(
         children: [
@@ -607,8 +640,10 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
               radius: radius,
               hollow: true,
               opacity: shadow,
-              // 形变时外壳每帧变大小和圆角：拉伸上一张阴影图，停下来再画一次准确的，
-              // 不然 Impeller 上每帧都要离屏渲染一次阴影
+              // While morphing, the shell changes size and radius every frame:
+              // stretch the previous shadow image, and draw an accurate one
+              // again once it stops, otherwise Impeller renders the shadow
+              // offscreen every frame.
               resizing:
                   widget.route.animation!.status != AnimationStatus.completed ||
                   _levelT.isAnimating,
@@ -643,10 +678,13 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     );
   }
 
-  /// 外壳：重模糊下方画面，再铺一层半透明的页面表面色（参考 Apple Music 的上下文菜单）。
-  /// 不另套深浅色材质：专辑页 / 艺人页的表面色已经随封面和深浅模式变化，
-  /// 菜单直接染成它，就和页面、底栏是同一种颜色。省电模式、关闭背景模糊与全屏切换期间不模糊。
-  /// 阴影由 [_frame] 随形变淡入，这里不再加。
+  /// The shell: heavily blurs what's underneath, then lays a translucent page
+  /// surface color on top (modeled on Apple Music's context menu). No separate
+  /// dark/light material: the album / artist pages' surface color already
+  /// follows the cover and dark mode, so tinting the menu with it gives the
+  /// same color as the page and bottom bar. No blur in battery saver mode, with
+  /// background blur off, or during a full-screen switch. The shadow fades in
+  /// with the morph via [_frame], so it isn't added here.
   Widget _glass(BuildContext context, BorderRadius radius, Widget child) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.tokens;
@@ -685,7 +723,8 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     );
   }
 
-  /// 比底栏玻璃（柔光玻璃 thin glass ≈ 2.3）重，24 会糊到只剩色块，按真机效果定为 9。
+  /// Heavier than the bottom bar glass (soft glass thin glass ≈ 2.3); 24 blurs
+  /// it down to a color patch, so 9 was settled on from real-device results.
   static const double _blurSigma = 9;
 
   Widget _content(
@@ -755,7 +794,8 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   }
 }
 
-/// 布局后报告子组件高度（用于按实际高度定位菜单）。
+/// Reports the child's height after layout (used to position the menu by its
+/// actual height).
 class _SizeReporter extends SingleChildRenderObjectWidget {
   const _SizeReporter({required this.onHeight, super.child});
 

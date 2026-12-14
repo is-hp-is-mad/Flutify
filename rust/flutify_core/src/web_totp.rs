@@ -1,11 +1,14 @@
-//! Spotify Web 播放器 TOTP 密钥反混淆与一次性口令生成（RFC 6238 / HMAC-SHA1）。
+//! Spotify Web Player TOTP secret de-obfuscation and one-time password
+//! generation (RFC 6238 / HMAC-SHA1).
 //!
-//! 行为与 `lib/services/auth/web_token_service.dart` 保持一致。
+//! Behaves the same as `lib/services/auth/web_token_service.dart`.
 
 pub const TOTP_VERSION: u32 = 61;
 pub const OBFUSCATED_SECRET_V61: &str = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N";
 
-/// 还原混淆的 TOTP secret：逐字节 `b ^ ((i % 33) + 9)`，十进制拼接后的 ASCII 字节即为 secret。
+/// Restores the obfuscated TOTP secret: each byte becomes
+/// `b ^ ((i % 33) + 9)`, and the ASCII bytes of the concatenated decimal
+/// values are the secret.
 pub fn deobfuscate_secret(obfuscated: &str) -> Vec<u8> {
     let mut joined = String::new();
     for (i, b) in obfuscated.bytes().enumerate() {
@@ -15,7 +18,7 @@ pub fn deobfuscate_secret(obfuscated: &str) -> Vec<u8> {
     joined.into_bytes()
 }
 
-/// 标准 TOTP（HMAC-SHA1，默认 30 秒周期、6 位数字）。
+/// Standard TOTP (HMAC-SHA1, 30-second period and 6 digits by default).
 pub fn totp(secret: &[u8], timestamp_ms: i64, period: i64, digits: u32) -> String {
     let period = period.max(1);
     let digits = digits.clamp(1, 9);
@@ -28,13 +31,14 @@ pub fn totp(secret: &[u8], timestamp_ms: i64, period: i64, digits: u32) -> Strin
     format!("{:0width$}", code, width = digits as usize)
 }
 
-/// 使用内置 V61 密钥直接计算指定毫秒时间戳的 6 位 TOTP。
+/// Computes the 6-digit TOTP for the given millisecond timestamp directly
+/// with the built-in V61 secret.
 pub fn web_player_totp_v61(timestamp_ms: i64) -> String {
     let secret = deobfuscate_secret(OBFUSCATED_SECRET_V61);
     totp(&secret, timestamp_ms, 30, 6)
 }
 
-/// SHA-1（FIPS 180-4）。
+/// SHA-1 (FIPS 180-4).
 pub fn sha1(data: &[u8]) -> [u8; 20] {
     let mut h0: u32 = 0x67452301;
     let mut h1: u32 = 0xefcdab89;
@@ -97,7 +101,7 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
     out
 }
 
-/// HMAC-SHA1（RFC 2104）。
+/// HMAC-SHA1 (RFC 2104).
 pub fn hmac_sha1(key: &[u8], message: &[u8]) -> [u8; 20] {
     let mut k_block = [0u8; 64];
     if key.len() > 64 {

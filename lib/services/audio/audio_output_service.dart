@@ -5,9 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:media_kit/media_kit.dart' show AudioDevice;
 
-/// 本机的一个音频输出设备。
+/// One audio output device on this device.
 class AudioOutputDevice {
-  /// libmpv 设备名（如 `wasapi/{guid}`）；[systemDefault] 为空串。
+  /// libmpv device name (e.g. `wasapi/{guid}`); empty string for
+  /// [systemDefault].
   final String id;
   final String label;
 
@@ -18,44 +19,54 @@ class AudioOutputDevice {
   bool get isSystemDefault => id.isEmpty;
 }
 
-/// 列出 / 切换本机音频输出设备的底层能力；测试可替换。
+/// Low-level ability to list / switch this device's audio outputs;
+/// replaceable in tests.
 abstract class AudioOutputBackend {
   Future<List<AudioOutputDevice>> list();
   Future<void> select(String id);
 }
 
-/// libmpv（just_audio_media_kit，Windows / Linux）输出设备。
+/// libmpv (just_audio_media_kit, Windows / Linux) output devices.
 class MediaKitAudioOutputBackend implements AudioOutputBackend {
   @override
   Future<List<AudioOutputDevice>> list() async {
     final devices = await JustAudioMediaKit.audioDevices();
     return [
       for (final d in devices)
-        // 只要「后端/设备」形式的真实设备（wasapi/{…}、pulse/…、alsa/…）；
-        // `auto`（系统默认，界面单独作为第一项）和 `openal` 这类后端默认项都不列出
+        // Only real devices in "backend/device" form (wasapi/{...},
+        // pulse/..., alsa/...); backend defaults like `auto` (system default,
+        // shown separately as the first item in the UI) and `openal` are not
+        // listed.
         if (d.name.contains('/'))
-          AudioOutputDevice(d.name, d.description.isEmpty ? d.name : d.description),
+          AudioOutputDevice(
+            d.name,
+            d.description.isEmpty ? d.name : d.description,
+          ),
     ];
   }
 
   @override
-  Future<void> select(String id) => JustAudioMediaKit.setAudioDevice(
-    id.isEmpty ? null : AudioDevice(id, ''),
-  );
+  Future<void> select(String id) =>
+      JustAudioMediaKit.setAudioDevice(id.isEmpty ? null : AudioDevice(id, ''));
 }
 
-/// 畅联「本机音频设备」：像 Spotify 桌面端一样在设备面板里切换本机的输出设备（扬声器 / 耳机 / 声卡…）。
+/// "Local audio devices": like the Spotify desktop client, switches this
+/// device's output (speakers / headphones / sound card...) from the device
+/// panel.
 ///
-/// 只作用于本机播放引擎（Windows / Linux 的 libmpv）；选择会持久化（[onSelected]），
-/// 启动时按 [initial] 恢复，设备已不存在时回落到系统默认。
+/// Only affects the local playback engine (libmpv on Windows / Linux). The
+/// choice is persisted ([onSelected]) and restored from [initial] at
+/// startup; if the device no longer exists, it falls back to the system
+/// default.
 class AudioOutputService extends ChangeNotifier {
   final AudioOutputBackend _backend;
 
-  /// 选择变化时写回设置。
+  /// Writes the choice back to settings when it changes.
   final void Function(String id)? onSelected;
 
-  /// 浏览器内核（WebView2 EME）出声时按设备名匹配输出设备：选择或设备列表变化时下发设备名
-  /// （空串 = 系统默认）。
+  /// When the browser engine (WebView2 EME) produces sound, the output device
+  /// is matched by name: the device name is sent down whenever the choice or
+  /// the device list changes (empty string = system default).
   final void Function(String label)? labelSink;
 
   AudioOutputService(
@@ -63,38 +74,42 @@ class AudioOutputService extends ChangeNotifier {
     String initial = '',
     this.onSelected,
     this.labelSink,
-  })
-    : _selected = initial,
-      _preferred = initial {
+  }) : _selected = initial,
+       _preferred = initial {
     if (initial.isNotEmpty) {
       unawaited(_apply(initial));
-      // EME 需要设备名：启动时列一次设备，解析出名字后下发
+      // EME needs the device name: list devices once at startup, then send
+      // the resolved name down.
       if (labelSink != null) unawaited(refresh());
     }
   }
 
-  /// 当前平台是否支持（Windows / Linux 走 libmpv）。
+  /// Whether the current platform is supported (Windows / Linux use libmpv).
   static bool get platformSupported =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   List<AudioOutputDevice> _devices = const [];
   String _selected;
 
-  /// 用户选择（持久化）。设备暂时不在（如 USB 声卡没插）时 [_selected] 临时回落系统默认，
-  /// 偏好保留，设备重新出现时自动切回。
+  /// The user's choice (persisted). When the device is temporarily absent
+  /// (e.g. a USB sound card is unplugged), [_selected] temporarily falls back
+  /// to the system default while the preference is kept, and it switches
+  /// back automatically when the device reappears.
   String _preferred;
   bool _loading = false;
 
-  /// 可选设备（不含「系统默认」，界面单独显示）。
+  /// Selectable devices (excluding "System default", which the UI shows
+  /// separately).
   List<AudioOutputDevice> get devices => _devices;
 
-  /// 当前选择；空串为系统默认。
+  /// The current choice; empty string means system default.
   String get selected => _selected;
 
   bool get loading => _loading;
 
-  /// 重新列出设备（打开设备面板时调用）。选中的设备暂时不在时本次回落系统默认（不改偏好），
-  /// 重新出现时切回。
+  /// Re-lists devices (called when the device panel opens). If the selected
+  /// device is temporarily absent, this time falls back to the system default
+  /// (the preference is unchanged) and switches back when it reappears.
   Future<void> refresh() async {
     if (_loading) return;
     _loading = true;
@@ -105,10 +120,11 @@ class AudioOutputService extends ChangeNotifier {
       _devices = const [];
     }
     _loading = false;
-    final available = _preferred.isEmpty ||
-        _devices.any((d) => d.id == _preferred);
+    final available =
+        _preferred.isEmpty || _devices.any((d) => d.id == _preferred);
     final target = available ? _preferred : '';
-    // 列表为空（枚举失败）时不动当前输出
+    // If the list is empty (enumeration failed), leave the current output
+    // alone.
     if (_devices.isNotEmpty && target != _selected) {
       _selected = target;
       await _apply(target);
@@ -130,7 +146,7 @@ class AudioOutputService extends ChangeNotifier {
         return;
       }
     }
-    // 设备列表还没取到：等 refresh 之后再发
+    // The device list has not been fetched yet: send after refresh.
   }
 
   Future<void> select(String id) async {

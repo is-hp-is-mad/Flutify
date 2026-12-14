@@ -11,7 +11,7 @@ import '../../src/rust/api/pathfinder.dart' as rust;
 import '../rust_backend_bridge.dart';
 import 'pathfinder_parsers.dart';
 
-/// Rust Pathfinder 解析结果（`api/pathfinder.rs`）→ 内存模型。
+/// Rust Pathfinder parse results (`api/pathfinder.rs`) → in-memory models.
 abstract final class RustPathfinderDto {
   static HomeFeed homeFeed(rust.RustHomeFeedDto dto) => HomeFeed(
     greeting: dto.greeting,
@@ -56,31 +56,38 @@ abstract final class RustPathfinderDto {
       playlist: dto.playlist == null
           ? null
           : RustBackendBridge.playlistSummaryFromDto(dto.playlist!),
-      album: dto.album == null ? null : RustBackendBridge.albumFromDto(dto.album!),
-      artist: dto.artist == null ? null : RustBackendBridge.artistFromDto(dto.artist!),
+      album: dto.album == null
+          ? null
+          : RustBackendBridge.albumFromDto(dto.album!),
+      artist: dto.artist == null
+          ? null
+          : RustBackendBridge.artistFromDto(dto.artist!),
       parentUri: dto.parentUri,
     );
   }
 
-  /// 默认色与 Dart `PathfinderParsers.categories` 一致。
+  /// Default color matches Dart `PathfinderParsers.categories`.
   static SpotifyCategory category(rust.RustCategoryDto dto) => SpotifyCategory(
     id: dto.id,
     name: dto.name,
     iconUrl: dto.iconUrl,
     color:
-        PathfinderParsers.hexColor(dto.colorHex.isEmpty ? null : dto.colorHex) ??
+        PathfinderParsers.hexColor(
+          dto.colorHex.isEmpty ? null : dto.colorHex,
+        ) ??
         const Color(0xFF1DB954),
   );
 
-  static CatalogPage<SpotifyTrack> trackPage(rust.RustTrackCatalogPageDto dto) =>
-      CatalogPage(
-        items: List.unmodifiable([
-          for (final t in dto.items) RustBackendBridge.trackFromDto(t),
-        ]),
-        offset: dto.offset,
-        total: dto.total,
-        nextOffset: dto.nextOffset,
-      );
+  static CatalogPage<SpotifyTrack> trackPage(
+    rust.RustTrackCatalogPageDto dto,
+  ) => CatalogPage(
+    items: List.unmodifiable([
+      for (final t in dto.items) RustBackendBridge.trackFromDto(t),
+    ]),
+    offset: dto.offset,
+    total: dto.total,
+    nextOffset: dto.nextOffset,
+  );
 
   static CatalogPage<SpotifyArtist> artistPage(
     rust.RustArtistCatalogPageDto dto,
@@ -104,15 +111,16 @@ abstract final class RustPathfinderDto {
     nextOffset: dto.nextOffset,
   );
 
-  static CatalogPage<SpotifyAlbum> albumPage(rust.RustAlbumCatalogPageDto dto) =>
-      CatalogPage(
-        items: List.unmodifiable([
-          for (final a in dto.items) RustBackendBridge.albumFromDto(a),
-        ]),
-        offset: dto.offset,
-        total: dto.total,
-        nextOffset: dto.nextOffset,
-      );
+  static CatalogPage<SpotifyAlbum> albumPage(
+    rust.RustAlbumCatalogPageDto dto,
+  ) => CatalogPage(
+    items: List.unmodifiable([
+      for (final a in dto.items) RustBackendBridge.albumFromDto(a),
+    ]),
+    offset: dto.offset,
+    total: dto.total,
+    nextOffset: dto.nextOffset,
+  );
 
   static SearchPage searchPage(rust.RustSearchPageDto dto) => SearchPage(
     tracks: trackPage(dto.tracks),
@@ -120,7 +128,8 @@ abstract final class RustPathfinderDto {
     playlists: playlistPage(dto.playlists),
   );
 
-  /// 专辑信息 + 首屏曲目；专辑缺失时为 null（与 `PathfinderParsers.albumPage` 一致）。
+  /// Album info + first screen of tracks; null when the album is missing (same
+  /// as `PathfinderParsers.albumPage`).
   static ({SpotifyAlbum album, List<SpotifyTrack> tracks})? album(
     rust.RustAlbumQueryDto dto,
   ) {
@@ -132,7 +141,8 @@ abstract final class RustPathfinderDto {
     );
   }
 
-  /// 专辑曲目一页；分页解析失败时抛 [FormatException]（与 `PathfinderParsers.albumTracksPage` 一致）。
+  /// One page of album tracks; throws [FormatException] when page parsing fails
+  /// (same as `PathfinderParsers.albumTracksPage`).
   static CatalogPage<SpotifyTrack> albumTracks(
     rust.RustAlbumQueryDto dto,
     int offset,

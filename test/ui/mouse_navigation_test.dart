@@ -10,14 +10,14 @@ import 'package:flutify_app/ui/screens/detail/playlist_detail_screen.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 
-/// 鼠标侧键（后退 / 前进）驱动与顶栏 ‹ › 相同的内容历史。
+/// Mouse side buttons (back / forward) drive the same content history as
+/// the top bar's ‹ ›.
 void main() {
   final playlist = SpotifyPlaylist(
     id: 'synthetic-playlist',
@@ -25,7 +25,11 @@ void main() {
     description: 'Only used by widget tests.',
     ownerName: 'Tester',
     tracks: [
-      const SpotifyTrack(id: 'synthetic00000000001', name: 'Synthetic Track', durationMs: 150000),
+      const SpotifyTrack(
+        id: 'synthetic00000000001',
+        name: 'Synthetic Track',
+        durationMs: 150000,
+      ),
     ],
     totalTracks: 1,
   );
@@ -83,38 +87,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('⌘[ / ⌘] 与顶栏 ‹ › 行为一致（macOS）', (tester) async {
-    DesktopWindow.debugMacNativeWindowOverride = true;
-    addTearDown(() => DesktopWindow.debugMacNativeWindowOverride = null);
-    // 原生菜单栏在测试里没有平台实现：拦截 Menu.setMenus
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.menu,
-      (call) async => null,
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+  testWidgets(
+    '⌘[ / ⌘] 与顶栏 ‹ › 行为一致（macOS）',
+    (tester) async {
+      DesktopWindow.debugMacNativeWindowOverride = true;
+      addTearDown(() => DesktopWindow.debugMacNativeWindowOverride = null);
+      // The native menu bar has no platform implementation in tests: intercept
+      // Menu.setMenus
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.menu,
-        null,
-      ),
-    );
+        (call) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.menu,
+          null,
+        ),
+      );
 
-    await pumpApp(tester);
-    AppRoutes.openPlaylist(tester.element(find.byType(MainShell)), playlist);
-    await settle(tester);
-    expect(find.byType(PlaylistDetailScreen), findsOneWidget);
+      await pumpApp(tester);
+      AppRoutes.openPlaylist(tester.element(find.byType(MainShell)), playlist);
+      await settle(tester);
+      expect(find.byType(PlaylistDetailScreen), findsOneWidget);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await settle(tester);
-    expect(find.byType(PlaylistDetailScreen), findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await settle(tester);
+      expect(find.byType(PlaylistDetailScreen), findsNothing);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await settle(tester);
-    expect(find.byType(PlaylistDetailScreen), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await settle(tester);
+      expect(find.byType(PlaylistDetailScreen), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }
 
 Future<void> settle(WidgetTester tester) async {

@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/cover_image.dart';
 import 'library_sidebar_entry.dart';
-import '../../../core/theme/flutify_tokens.dart';
 
-/// 音乐库栏中的一行。
+/// One row in the library sidebar.
 ///
-/// - 展开：48px 封面 + 标题 / 副标题，正在播放的条目标题变为品牌绿并在右侧显示喇叭；
-/// - 收起（[compact]）：只显示 48px 封面，标题放进 Tooltip；
-/// - 悬停时整行底色提亮，圆角 8。
+/// - Expanded: 48px cover + title / subtitle; the now-playing entry's title
+///   turns brand green with a speaker icon on the right;
+/// - Collapsed ([compact]): only the 48px cover, with the title in a Tooltip;
+/// - On hover the whole row's background lightens, radius 8.
 class LibrarySidebarItem extends StatefulWidget {
   final LibrarySidebarEntry entry;
   final bool playing;
   final bool compact;
 
-  const LibrarySidebarItem({super.key, required this.entry, required this.playing, this.compact = false});
+  const LibrarySidebarItem({
+    super.key,
+    required this.entry,
+    required this.playing,
+    this.compact = false,
+  });
 
   @override
   State<LibrarySidebarItem> createState() => _LibrarySidebarItemState();
@@ -56,14 +62,20 @@ class _LibrarySidebarItemState extends State<LibrarySidebarItem> {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: widget.playing ? colorScheme.primary : colorScheme.onSurface,
+                      color: widget.playing
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: [
                       if (entry.pinned) ...[
-                        Icon(Icons.push_pin_rounded, size: 13, color: colorScheme.primary),
+                        Icon(
+                          Icons.push_pin_rounded,
+                          size: 13,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 4),
                       ],
                       Expanded(
@@ -71,7 +83,9 @@ class _LibrarySidebarItemState extends State<LibrarySidebarItem> {
                           entry.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -81,7 +95,11 @@ class _LibrarySidebarItemState extends State<LibrarySidebarItem> {
             ),
             if (widget.playing) ...[
               const SizedBox(width: 8),
-              Icon(Icons.volume_up_rounded, size: 18, color: colorScheme.primary),
+              Icon(
+                Icons.volume_up_rounded,
+                size: 18,
+                color: colorScheme.primary,
+              ),
               const SizedBox(width: 6),
             ],
           ],
@@ -107,7 +125,8 @@ class _LibrarySidebarItemState extends State<LibrarySidebarItem> {
   }
 }
 
-/// 48px 封面：艺人为圆形；「已点赞的歌曲」使用品牌渐变 + 爱心。
+/// 48px cover: round for artists; "Liked Songs" uses the brand gradient plus a
+/// heart.
 class _EntryCover extends StatelessWidget {
   final LibrarySidebarEntry entry;
 
@@ -125,7 +144,11 @@ class _EntryCover extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           gradient: kLikedSongsGradient,
         ),
-        child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
+        child: const Icon(
+          Icons.favorite_rounded,
+          color: Colors.white,
+          size: 20,
+        ),
       );
     }
     return CoverImage(

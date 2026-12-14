@@ -1,18 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutify_app/models/proxy_mode.dart';
+import 'package:flutify_app/models/spotify_gateway.dart';
 import 'package:flutify_app/services/network/http2_client.dart';
 import 'package:flutify_app/services/network/network_proxy.dart';
 import 'package:flutify_app/services/network/proxy_endpoint.dart';
-import 'package:flutify_app/models/proxy_mode.dart';
-import 'package:flutify_app/models/spotify_gateway.dart';
 import 'package:flutify_app/services/network/system_proxy.dart';
 import 'package:flutify_app/src/rust/api/protocol.dart' as rust;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Spotify API 直连请求走 Rust HTTP/2；网关 / 代理 / 非 API 主机走 Dart；建连失败安全回退。
+/// Direct Spotify API requests go through Rust HTTP/2; gateway / proxy /
+/// non-API hosts go through Dart; connection failures fall back safely.
 void main() {
   late NetworkProxy proxy;
   late List<String> viaDart;
@@ -53,7 +54,10 @@ void main() {
           return rust.HttpResponseData(
             status: 200,
             headers: [
-              const rust.HttpHeaderEntry(name: 'Content-Type', value: 'application/json'),
+              const rust.HttpHeaderEntry(
+                name: 'Content-Type',
+                value: 'application/json',
+              ),
               const rust.HttpHeaderEntry(name: 'set-cookie', value: 'a=1'),
               const rust.HttpHeaderEntry(name: 'set-cookie', value: 'b=2'),
             ],
@@ -190,7 +194,8 @@ void main() {
         'https://gateway.example/prefix/spclient.wg.spotify.com/x/y?a=1%2B2',
       ]);
       expect(sentHeaders.single['Authorization'], 'Bearer t');
-      // 网关头以配置为准，调用方传入的同名头不能覆盖
+      // Gateway headers follow the configuration; same-named headers passed by
+      // the caller cannot override them
       expect(sentHeaders.single['X-Proxy-User'], 'user');
       expect(sentHeaders.single['X-Proxy-Pass'], 'pass');
       expect(
@@ -211,13 +216,14 @@ void main() {
     });
 
     test('重定向交回 Dart（相对原地址解析并重新经网关，凭据不跟到别处）', () async {
-      final r = await gatewayClient(status: 302).get(
-        Uri.parse('https://spclient.wg.spotify.com/x'),
-      );
+      final r = await gatewayClient(
+        status: 302,
+      ).get(Uri.parse('https://spclient.wg.spotify.com/x'));
       expect(urls, hasLength(1));
       expect(viaDart, ['GET spclient.wg.spotify.com ']);
       expect(r.body, 'dart');
-    });  });
+    });
+  });
 
   test('建连失败（请求未发出）：改走 Dart 重发，请求体不丢；连续失败后该主机不再尝试', () async {
     var attempts = 0;
@@ -240,7 +246,9 @@ void main() {
   });
 
   test('请求已发出后失败（超时）：不自动重发，避免重复写入', () async {
-    final c = client(rustSend: (_, _, _, _, _) async => throw 'timeout:operation timed out');
+    final c = client(
+      rustSend: (_, _, _, _, _) async => throw 'timeout:operation timed out',
+    );
     await expectLater(
       c.post(Uri.parse('https://spclient.wg.spotify.com/x'), body: 'once'),
       throwsA(isA<http.ClientException>()),

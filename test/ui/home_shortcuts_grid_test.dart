@@ -13,7 +13,11 @@ void main() {
     title: title,
   );
 
-  Future<void> pump(WidgetTester tester, {required bool desktop, required double textScale}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool desktop,
+    required double textScale,
+  }) async {
     tester.view.physicalSize = Size(desktop ? 1000 : 390, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -21,12 +25,18 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: MediaQuery(
-          data: MediaQueryData(size: Size(desktop ? 1000 : 390, 800), textScaler: TextScaler.linear(textScale)),
+          data: MediaQueryData(
+            size: Size(desktop ? 1000 : 390, 800),
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: Scaffold(
             body: CustomScrollView(
               slivers: [
                 HomeShortcutsGrid(
-                  items: [shortcut('Remember Our Summer'), shortcut('Chilled Dance Hits')],
+                  items: [
+                    shortcut('Remember Our Summer'),
+                    shortcut('Chilled Dance Hits'),
+                  ],
                   desktop: desktop,
                 ),
               ],
@@ -38,16 +48,29 @@ void main() {
     await tester.pump();
   }
 
-  // 封面必须贴满卡片左侧（上、下、左三边对齐），卡片圆角才能裁出封面的左上 / 左下角；
-  // 手机上两行标题比 56 高时，封面曾悬在卡片中间，露出不对齐的直角。
-  for (final (desktop, scale) in [(false, 1.0), (false, 1.3), (true, 1.0), (true, 1.3)]) {
-    testWidgets('封面与卡片同高并贴左（${desktop ? '桌面' : '手机'}，字号 ×$scale）', (tester) async {
+  // The cover must sit flush with the card's left side (top, bottom and left
+  // edges aligned) so the card's radius can clip the cover's top-left /
+  // bottom-left corners;
+  // on phones, when a two-line title was taller than 56, the cover used to
+  // float in the middle of the card, exposing misaligned square corners.
+  for (final (desktop, scale) in [
+    (false, 1.0),
+    (false, 1.3),
+    (true, 1.0),
+    (true, 1.3),
+  ]) {
+    testWidgets('封面与卡片同高并贴左（${desktop ? '桌面' : '手机'}，字号 ×$scale）', (
+      tester,
+    ) async {
       await pump(tester, desktop: desktop, textScale: scale);
       final tile = tester.getRect(find.byType(HoverBuilder).first);
       final cover = tester.getRect(find.byType(CoverImage).first);
       expect(cover.height, moreOrLessEquals(tile.height, epsilon: 0.01));
       expect(cover.width, moreOrLessEquals(tile.height, epsilon: 0.01));
-      expect(cover.topLeft, offsetMoreOrLessEquals(tile.topLeft, epsilon: 0.01));
+      expect(
+        cover.topLeft,
+        offsetMoreOrLessEquals(tile.topLeft, epsilon: 0.01),
+      );
     });
   }
 }

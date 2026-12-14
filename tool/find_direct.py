@@ -1,5 +1,5 @@
-# 找出 file_urls_mp3/file_urls_external 可用的曲目（直链免密钥）。
-# 并对比 desktop UA / web UA 返回差异。
+# Find tracks with usable file_urls_mp3/file_urls_external (key-free direct
+# links), and compare what the desktop UA and web UA return.
 import json, os, sys, urllib.request, urllib.error
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))
@@ -14,7 +14,7 @@ UAS = {
 tracks = sys.argv[1:] or [
     '118Y23GcMNPokkU6fXBU79',  # My Way
     '0VjIjW4GlUZAMYd2vXMi3b',  # Blinding Lights
-    '2plbrEY59IikOBgBGLjaoe',  # September (老歌)
+    '2plbrEY59IikOBgBGLjaoe',  # September (old song)
     '4PTG3Z6ehGkBFwjybzWkR8',  # Never Gonna Give You Up
     '6habFhsOp2NvshLv26Dqz0',  # Stayin' Alive
 ]

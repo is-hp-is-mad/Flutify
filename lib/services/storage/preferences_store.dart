@@ -1,6 +1,7 @@
 import 'key_value_store.dart';
 
-/// 界面外观、交互偏好、窗口状态及代理密码持久化。
+/// Persists UI appearance, interaction preferences, window state, and the
+/// proxy password.
 class PreferencesStore {
   static const String _keyProxyPassword = 'sp_proxy_password';
   static const String _keyImmersiveScreen = 'ui_immersive_screen';
@@ -36,7 +37,9 @@ class PreferencesStore {
   Future<bool> setWatchFeedPivotHintShown(bool value) =>
       _prefs.setBool(_keyWatchFeedPivotHint, value);
 
-  /// 入门引导走完（或跳过）过一次：之后登录不再自动弹出，设置页「启动」里仍可重新进入。
+  /// Onboarding has been completed (or skipped) once: it no longer pops up
+  /// automatically after sign-in, but can still be reopened from the
+  /// Settings "Startup" section.
   bool get onboardingDone => _prefs.getBool(_keyOnboardingDone) ?? false;
   Future<bool> setOnboardingDone(bool value) =>
       _prefs.setBool(_keyOnboardingDone, value);

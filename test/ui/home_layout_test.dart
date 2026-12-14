@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
@@ -20,9 +21,13 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_home.dart';
 
-/// 主页（填满真实结构的合成数据）：
-/// - 布局兜底：手机 → 桌面共 15 个宽度 × 默认 / 最大字号，滚到底、选中二级标签，任何溢出即失败；
-/// - 行为：快捷入口、推荐理由、「显示全部」只在有更多条目时出现并能打开、播客点按给出提示。
+/// Home (synthetic data filling the real structure):
+/// - Layout fallback: 15 widths from phone to desktop × default / largest
+///   font size, scrolling to the bottom and selecting a secondary tab; any
+///   overflow fails;
+/// - Behavior: shortcuts, recommendation reasons, "Show all" appearing only
+///   when there are more items and opening correctly, a notice when tapping
+///   a podcast.
 void main() {
   const widths = <double>[
     320,
@@ -66,7 +71,8 @@ void main() {
         storageService: storage,
         audioEngine: FakeAudioPlayerService(),
         emePlayer: EmePlayer(),
-        spotifyApiService: FakeSpotifyApiService(storage.auth,
+        spotifyApiService: FakeSpotifyApiService(
+          storage.auth,
           homeFeed: SampleHome.feed,
         ),
         trackAudioLoader: FakeTrackAudioSource(),
@@ -102,17 +108,20 @@ void main() {
           );
           expect(find.byType(HomeScreen), findsOneWidget, reason: '宽度 $width');
 
-          // 逐屏滚到底：卡架、推荐流网格、推荐流之后的卡架都要真正布局一次
+          // Scroll to the bottom screen by screen: shelves, the feed grid, and shelves
+          // after the feed must all actually lay out once
           for (var i = 0; i < 6; i++) {
             await tester.drag(homeScroll(), const Offset(0, -900));
             await tester.pump(const Duration(milliseconds: 100));
           }
 
-          // 选中二级标签：标签栏变为「× + 一级 + 二级」
-          Provider.of<SpotifyProvider>(
-            tester.element(find.byType(MainShell)),
-            listen: false,
-          ).selectHomeFacet('sub-2');
+          // Select a secondary tab: the tab bar becomes "× + top level + secondary"
+          unawaited(
+            Provider.of<SpotifyProvider>(
+              tester.element(find.byType(MainShell)),
+              listen: false,
+            ).selectHomeFacet('sub-2'),
+          );
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
@@ -133,7 +142,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       await pumpHome(tester, await storageWith(1.0), const Size(1280, 2400));
 
-      // 快捷入口 8 个（含已点赞的歌曲）；「显示全部」只出现在条目多于已显示数量的分区
+      // 8 shortcuts (including Liked Songs); "Show all" appears only in sections
+      // with more items than shown
       expect(find.text('已点赞的歌曲'), findsWidgets);
       expect(find.text('显示全部'), findsOneWidget);
       expect(find.text('最近播放'), findsOneWidget);
@@ -167,7 +177,8 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      // 播客节目页已支持：进入详情页（测试环境无网络，随后显示加载失败占位）
+      // Podcast show pages are supported: opens the detail page (no network in
+      // tests, so a load-failure placeholder follows)
       expect(find.byType(PodcastDetailScreen), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());

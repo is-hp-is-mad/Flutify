@@ -3,20 +3,23 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-/// 官方 feed 的三段 Lottie 动画按关键帧自绘（不引入 lottie 依赖）。
+/// The three Lottie animations of the official feed, drawn by hand from their
+/// keyframes (without adding a lottie dependency).
 
-/// 官方 Lottie 的 ease（出 0.333/0、入 0.667/1）。
+/// The ease of the official Lottie (out 0.333/0, in 0.667/1).
 const Cubic _kLottieEase = Cubic(0.333, 0, 0.667, 1);
 
-/// 叠加层入场 / 引导文字的官方缓动 `Cubic(0.3, 0, 0.4, 1)`。
+/// The official easing for overlay entrances / hint text,
+/// `Cubic(0.3, 0, 0.4, 1)`.
 const Cubic kFeedEase = Cubic(0.3, 0, 0.4, 1);
 
 // -----------------------------------------------------------------------------
-// 波形：misc.spotifycdn.com/watch-feed/playback-animation.json
+// Waveform: misc.spotifycdn.com/watch-feed/playback-animation.json
 // -----------------------------------------------------------------------------
 
-/// 播放波形：20 根白色圆头竖条，106×15 设计尺寸、0.67 秒一循环（60fps 下 40 帧）。
-/// 每根竖条在第 0/10/20/30/40 帧的高度取自官方 Lottie。
+/// Playback waveform: 20 white round-capped bars, 106×15 design size, one loop
+/// every 0.67 seconds (40 frames at 60fps). The height of each bar at frames
+/// 0/10/20/30/40 comes from the official Lottie.
 class FeedWaveform extends StatefulWidget {
   const FeedWaveform({
     super.key,
@@ -27,7 +30,7 @@ class FeedWaveform extends StatefulWidget {
   final bool playing;
   final Color color;
 
-  /// 每根竖条在 5 个关键帧上的高度（设计尺寸，最高 15）。
+  /// Height of each bar at the 5 keyframes (design size, max 15).
   static const List<List<double>> bars = [
     [5, 12, 8, 10, 5],
     [3, 8, 10, 5, 3],
@@ -110,7 +113,7 @@ class _WaveformPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / 106;
-    final t = progress.value * 4; // 0~4：落在第几个关键帧区间
+    final t = progress.value * 4; // 0 to 4: the keyframe interval it falls in
     final segment = t.floor().clamp(0, 3);
     final local = _kLottieEase.transform((t - segment).clamp(0.0, 1.0));
     final paint = Paint()..color = color;
@@ -137,10 +140,13 @@ class _WaveformPainter extends CustomPainter {
 }
 
 // -----------------------------------------------------------------------------
-// 双击保存的彩纸（官方 plus_selected_confetti，162dp、居中、播一次）
+// Confetti for double-tap to save (official plus_selected_confetti, 162dp,
+// centered, plays once)
 // -----------------------------------------------------------------------------
 
-/// 双击保存时的反馈：中心「✓」圆章弹出 + 一圈彩纸向外迸散后淡出，约 0.9 秒后回调 [onDone]。
+/// Feedback for double-tap to save: a "✓" badge pops in at the center + a ring
+/// of confetti bursts outward and fades, then [onDone] is called after about
+/// 0.9 seconds.
 class FeedSaveBurst extends StatefulWidget {
   const FeedSaveBurst({super.key, required this.onDone, this.size = 162});
 
@@ -163,7 +169,8 @@ class _FeedSaveBurstState extends State<FeedSaveBurst>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // 系统减弱动效：不播放，直接结束（保存本身已生效）。
+      // System reduce motion: don't play, finish right away (the save itself
+      // has already taken effect).
       if (MediaQuery.disableAnimationsOf(context)) {
         widget.onDone();
       } else {
@@ -210,7 +217,7 @@ class _BurstPainter extends CustomPainter {
     final center = size.center(Offset.zero);
     final radius = size.width / 2;
 
-    // 圆章：0~30% 弹出（0.4 → 1.15 → 1），70% 后淡出。
+    // Badge: pops in over 0 to 30% (0.4 → 1.15 → 1) and fades out after 70%.
     final pop = t < 0.2
         ? lerpDouble(0.4, 1.15, Curves.easeOut.transform(t / 0.2))!
         : t < 0.3
@@ -237,7 +244,8 @@ class _BurstPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round,
     );
 
-    // 彩纸：14 片从圆章边缘沿放射方向飞出，15%~100% 区间运动并渐隐。
+    // Confetti: 14 pieces fly outward radially from the badge's edge, moving
+    // and fading over the 15% to 100% range.
     if (t < 0.15) return;
     final p = Curves.easeOutCubic.transform(((t - 0.15) / 0.85).clamp(0, 1));
     for (var i = 0; i < 14; i++) {
@@ -271,12 +279,13 @@ class _BurstPainter extends CustomPainter {
 }
 
 // -----------------------------------------------------------------------------
-// 上滑引导：fex.spotifycdn.com/vertical-onboarding-animation.json
+// Swipe-up hint: fex.spotifycdn.com/vertical-onboarding-animation.json
 // -----------------------------------------------------------------------------
 
-/// 手指上滑引导（3 秒一循环，30fps 90 帧）：
-/// 第 5~15 帧触点圆放大 → 第 25~34 帧手指按下 → 第 55~65 帧手指上移并拖出轨迹 →
-/// 第 70~78 帧触点收起 → 第 80~85 帧手指回到起点。
+/// Finger swipe-up hint (one loop every 3 seconds, 90 frames at 30fps): frames
+/// 5 to 15 the touch circle grows → frames 25 to 34 the finger presses → frames
+/// 55 to 65 the finger moves up leaving a trail → frames 70 to 78 the touch
+/// circle shrinks → frames 80 to 85 the finger returns to the start.
 class FeedSwipeUpHint extends StatefulWidget {
   const FeedSwipeUpHint({super.key, this.playing = true});
 
@@ -315,13 +324,14 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
     super.dispose();
   }
 
-  /// [frames] 内按官方 ease 插值（帧号为 30fps 下的第几帧）。
+  /// Interpolates with the official ease within [frames] (frame numbers are at
+  /// 30fps).
   static double _seg(double frame, double from, double to) =>
       _kLottieEase.transform(((frame - from) / (to - from)).clamp(0.0, 1.0));
 
   @override
   Widget build(BuildContext context) {
-    // 设计尺寸 480×820；手指起点 y≈754、顶点 y≈142。
+    // Design size 480×820; the finger starts at y≈754 and peaks at y≈142.
     return AspectRatio(
       aspectRatio: 480 / 820,
       child: AnimatedBuilder(
@@ -331,7 +341,9 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
           return LayoutBuilder(
             builder: (context, constraints) {
               final s = constraints.maxWidth / 480;
-              // 手指位置：25~34 帧轻按（-8,-8），55~65 帧上移到顶点，71~85 帧回到起点。
+              // Finger position: light press (-8,-8) at frames 25 to 34, moves
+              // up to the peak at frames 55 to 65, returns to the start at
+              // frames 71 to 85.
               final press = _seg(f, 25, 34) - _seg(f, 71, 85);
               final rise = _seg(f, 55, 65) - _seg(f, 71, 85);
               final fingerX = 300 - 8 * press - 16 * rise;
@@ -348,7 +360,8 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // 拖尾：从起点到当前指尖的渐隐竖条。
+                  // Trail: a fading vertical bar from the start to the current
+                  // fingertip.
                   if (trail > 0)
                     Positioned(
                       left: (fingerX - 6) * s,
@@ -372,7 +385,7 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
                         ),
                       ),
                     ),
-                  // 触点圆。
+                  // Touch circle.
                   Positioned(
                     left: (fingerX + 8 - 36) * s,
                     top: (tipY + 14 - 36) * s,
@@ -388,7 +401,7 @@ class _FeedSwipeUpHintState extends State<FeedSwipeUpHint>
                       ),
                     ),
                   ),
-                  // 手指（官方 -35° → 上移时 -22°）。
+                  // Finger (officially -35°, then -22° while moving up).
                   Positioned(
                     left: (fingerX - 40) * s,
                     top: (fingerY - 60) * s,

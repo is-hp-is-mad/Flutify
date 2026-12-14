@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,8 +11,8 @@ import '../../shell/shell_breakpoints.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/hyper_surface.dart';
-import '../../widgets/user_avatar.dart';
 import '../../widgets/toast/app_toast.dart';
+import '../../widgets/user_avatar.dart';
 import '../auth/login_screen.dart';
 import 'widgets/home_chip_bar.dart';
 import 'widgets/home_feed_grid.dart';
@@ -22,14 +21,18 @@ import 'widgets/home_shortcuts_grid.dart';
 import 'widgets/home_skeleton.dart';
 import 'widgets/home_top_gradient.dart';
 
-/// 主页：与官方 Spotify 客户端同源的 home 查询，按分区原样还原。
+/// Home: the same home query as the official Spotify client, restoring the
+/// sections as they are.
 ///
-/// 自上而下：
-/// 1. 筛选标签（吸顶；手机端左侧带头像，点按打开设置）；
-/// 2. 快捷入口网格（最多 8 个）；
-/// 3. 各分区：普通卡架 / 最近播放 / 推荐流网格（顺序与服务端一致）。
+/// Top to bottom:
+/// 1. Filter chips (pinned; on phones with an avatar on the left that opens
+///    Settings when tapped);
+/// 2. Shortcut grid (up to 8);
+/// 3. Sections: regular shelves / recently played / recommendation feed grid
+///    (in the server's order).
 ///
-/// 只订阅主页数据与加载状态；播放状态一律通过 read 调用，播放过程中主页不会重建。
+/// Only subscribes to home data and loading state; playback state is always
+/// accessed via read, so home does not rebuild during playback.
 class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSettings;
 
@@ -40,10 +43,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// 悬停快捷入口时的封面主色：只驱动顶部渐变（ValueListenable 避免整页重建）。
+  /// Dominant cover color while hovering a shortcut: only drives the top
+  /// gradient (a ValueListenable avoids rebuilding the whole page).
   final ValueNotifier<Color?> _hoverTint = ValueNotifier(null);
 
-  /// 列表垂直滚动位移：平滑驱动移动端状态栏接管
+  /// Vertical scroll offset of the list: smoothly drives the mobile status
+  /// bar takeover
   final ValueNotifier<double> _scrollOffset = ValueNotifier(0);
 
   @override
@@ -87,7 +92,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // 顶部渐变（官方桌面端效果）：随快捷入口悬停的封面取色，固定在顶部不随滚动
+          // Top gradient (official desktop effect): takes its color from the
+          // hovered shortcut's cover and stays fixed at the top without
+          // scrolling
           Positioned(
             top: 0,
             left: 0,
@@ -152,7 +159,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // 移动端状态栏自然通透接管（顶部无滚动时完全透亮无切割，向上滚动时平滑渐变接管）
+          // Mobile status bar takes over naturally (fully clear with no cut
+          // when unscrolled at the top, smoothly fading in when scrolling
+          // up)
           if (!desktop)
             Positioned(
               top: 0,
@@ -203,9 +212,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ];
     }
-    if (home.isEmpty && loading)
+    if (home.isEmpty && loading) {
       return [SliverToBoxAdapter(child: HomeSkeleton(desktop: desktop))];
-    // 续期凭据被吊销时任何请求都会失败，提示重新登录而不是「检查网络」
+    }
+    // When the refresh credential is revoked every request fails, so prompt
+    // to sign in again instead of "check the network"
     if (home.isEmpty &&
         context.select<AuthProvider, bool>((a) => a.sessionExpired)) {
       return [
@@ -239,7 +250,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ];
     }
 
-    // 切换筛选标签期间旧内容半透明，表示正在刷新
+    // While switching filter chips, the old content is translucent to show
+    // it is refreshing
     return [
       for (final sliver in _sections(
         context,
@@ -255,8 +267,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  /// 分区 → sliver：连续的卡架合并进一个懒加载列表（30 余个分区只构建可见的几个），
-  /// 推荐流单独成网格。
+  /// Section -> sliver: consecutive shelves merge into one lazy list (of 30+
+  /// sections only the visible few are built); the recommendation feed gets
+  /// its own grid.
   List<Widget> _sections(
     BuildContext context,
     HomeFeed home, {

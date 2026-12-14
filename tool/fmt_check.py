@@ -1,4 +1,4 @@
-# 检查各 manifestFileFormat 对给定曲目的可用性。
+# Checks each manifestFileFormat's availability for a given track.
 import json, os, sys, urllib.request, urllib.error
 
 tid = sys.argv[1] if len(sys.argv) > 1 else '118Y23GcMNPokkU6fXBU79'

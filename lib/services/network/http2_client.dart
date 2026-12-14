@@ -8,16 +8,21 @@ import '../../src/rust/api/protocol.dart' as rust;
 import 'network_proxy.dart';
 import 'rust_route.dart';
 
-/// Spotify API 请求经 Rust HTTP/2 客户端发送（一条连接多路复用），其余照旧走 [inner]。
+/// Spotify API requests go through the Rust HTTP/2 client (one multiplexed
+/// connection); everything else still uses [inner].
 ///
-/// 接管 Spotify API 请求：直连、经代理或经网关（路线由 [rustRouteFor] 按系统 / PAC / 手动设置与
-/// 网关配置算出；走网关时请求发往改写后的网关地址并带网关头）。Rust 侧建连 / TLS 失败
-/// （请求尚未发出）时改走 [inner] 重试，最坏情况就是现在的行为；同一主机连续失败后本次运行不再尝试。
+/// Takes over Spotify API requests: direct, via proxy or via the gateway (the
+/// route is computed by [rustRouteFor] from system / PAC / manual settings and
+/// the gateway config; through the gateway, requests go to the rewritten
+/// gateway address with gateway headers). If Rust fails to connect / do TLS
+/// (before the request is sent), it retries via [inner], so the worst case is
+/// the current behavior; after repeated failures for a host, Rust isn't tried
+/// again for this run.
 class Http2Client extends http.BaseClient {
   final http.Client inner;
   final NetworkProxy _proxy;
 
-  /// 测试注入：替代 Rust 调用（null 时用 [rust.httpSend]）。
+  /// Test injection: replaces the Rust call (uses [rust.httpSend] when null).
   @visibleForTesting
   final Future<rust.HttpResponseData> Function(
     String proxy,
@@ -28,7 +33,7 @@ class Http2Client extends http.BaseClient {
   )?
   sendOverride;
 
-  /// 测试注入：视为 Rust 核心可用。
+  /// Test injection: treat the Rust core as available.
   @visibleForTesting
   final bool? enabledOverride;
 
@@ -41,14 +46,16 @@ class Http2Client extends http.BaseClient {
 
   static const Duration timeout = Duration(seconds: 30);
 
-  /// 同一主机连续建连失败达到此数后，本次运行不再走 Rust。
+  /// After this many consecutive connection failures for a host, Rust is no
+  /// longer used for it in this run.
   static const int maxConnectFailures = 3;
   static final Map<String, int> _connectFailures = {};
 
   @visibleForTesting
   static void resetFailures() => _connectFailures.clear();
 
-  /// 走 Rust 的主机：返回 JSON / protobuf 的 Spotify API。登录（accounts / open）与图片 CDN 不在内。
+  /// Hosts routed through Rust: Spotify APIs returning JSON / protobuf. Login
+  /// (accounts / open) and the image CDN are excluded.
   static bool isApiHost(String host) {
     const exact = {
       'spclient.wg.spotify.com',
@@ -58,13 +65,15 @@ class Http2Client extends http.BaseClient {
       'apresolve.spotify.com',
     };
     if (exact.contains(host)) return true;
-    // apresolve 下发的接入点，如 gae2-spclient.spotify.com / guc3-spclient.spotify.com
+    // Access points handed out by apresolve, e.g. gae2-spclient.spotify.com /
+    // guc3-spclient.spotify.com
     return host.endsWith('-spclient.spotify.com');
   }
 
   bool get _enabled => enabledOverride ?? RustCore.ready;
 
-  /// Rust 应走的路线（见 [rustRouteFor]）；null 表示交给 [inner]。
+  /// The route Rust should take (see [rustRouteFor]); null means hand off to
+  /// [inner].
   Future<RustRoute?> _route(Uri url) async {
     if (!_enabled || url.scheme != 'https' || !isApiHost(url.host)) return null;
     if ((_connectFailures[url.host] ?? 0) >= maxConnectFailures) return null;
@@ -76,7 +85,8 @@ class Http2Client extends http.BaseClient {
     final route = await _route(request.url);
     if (route == null) return inner.send(request);
 
-    // 请求体只能读一次：先读出来，Rust 失败需要改走 inner 时用副本重发
+    // The request body can only be read once: read it up front so a copy can
+    // be resent via inner if Rust fails
     final body = await request.finalize().toBytes();
     final headers = [
       for (final e in route.mergeHeaders(request.headers).entries)
@@ -99,14 +109,19 @@ class Http2Client extends http.BaseClient {
     } catch (e) {
       final message = e.toString();
       if (message.contains('connect:')) {
-        _connectFailures.update(request.url.host, (n) => n + 1, ifAbsent: () => 1);
+        _connectFailures.update(
+          request.url.host,
+          (n) => n + 1,
+          ifAbsent: () => 1,
+        );
         debugPrint('[HTTP/2] 建连失败，改走 Dart：${request.url.host} $message');
         return inner.send(_copy(request, body));
       }
       throw http.ClientException(message, request.url);
     }
     _connectFailures.remove(request.url.host);
-    // Rust 端不跟随重定向；调用方要求跟随时交给 inner 照原样处理
+    // Rust doesn't follow redirects; when the caller wants them followed, hand
+    // off to inner to handle as usual
     if (response.status >= 300 &&
         response.status < 400 &&
         request.followRedirects) {
@@ -116,8 +131,12 @@ class Http2Client extends http.BaseClient {
     final responseHeaders = <String, String>{};
     for (final h in response.headers) {
       final name = h.name.toLowerCase();
-      // 与 package:http 一致：同名头以逗号合并
-      responseHeaders.update(name, (v) => '$v,${h.value}', ifAbsent: () => h.value);
+      // Same as package:http: headers with the same name are joined with commas
+      responseHeaders.update(
+        name,
+        (v) => '$v,${h.value}',
+        ifAbsent: () => h.value,
+      );
     }
     return http.StreamedResponse(
       Stream.value(response.body),

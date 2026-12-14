@@ -25,25 +25,30 @@ class SpotifyAlbum {
   String get coverUrl => images.isNotEmpty ? images.first.url : '';
   String get artistNames => artists.map((a) => a.name).join(', ');
 
-  /// 播放上下文 URI（uri 缺失时按 id 拼接）。
+  /// Playback context URI (built from the id when uri is missing).
   String get contextUri => uri.isNotEmpty ? uri : 'spotify:album:$id';
 
-  /// 发行年份，如 "2020"。
-  String get releaseYear => releaseDate.length >= 4 ? releaseDate.substring(0, 4) : releaseDate;
+  /// Release year, e.g. "2020".
+  String get releaseYear =>
+      releaseDate.length >= 4 ? releaseDate.substring(0, 4) : releaseDate;
 
   factory SpotifyAlbum.fromJson(Map<String, dynamic> json) {
     return SpotifyAlbum(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:album:${json['id']}' : ''),
+      uri:
+          json['uri'] as String? ??
+          (json['id'] != null ? 'spotify:album:${json['id']}' : ''),
       albumType: json['album_type'] as String? ?? 'album',
       releaseDate: json['release_date'] as String? ?? '',
       totalTracks: json['total_tracks'] as int? ?? 0,
-      images: (json['images'] as List<dynamic>?)
+      images:
+          (json['images'] as List<dynamic>?)
               ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      artists: (json['artists'] as List<dynamic>?)
+      artists:
+          (json['artists'] as List<dynamic>?)
               ?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

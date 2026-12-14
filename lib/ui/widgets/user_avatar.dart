@@ -4,30 +4,35 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import 'cover_image.dart';
 
-/// 当前账号头像，全应用统一（设置页账号卡片、桌面顶栏、主页 / 音乐库顶栏）：
+/// The current account's avatar, the same across the app (settings account
+/// card, desktop top bar, home / library top bars):
 ///
-/// - 有头像图片：圆形图片；
-/// - 已登录但无头像：昵称首字 + **按用户名固定的底色**（同一账号在任何主题、
-///   强调色、封面取色下颜色都不变，与 Spotify 的默认头像一致）；
-/// - 未登录：人形图标。
+/// - With an avatar image: a round image;
+/// - Signed in without an avatar: the nickname's first character + **a
+///   background fixed by username** (the same account keeps the same color
+///   under any theme, accent or cover color, matching Spotify's default
+///   avatar);
+/// - Not signed in: a person icon.
 class UserAvatar extends StatelessWidget {
   final double size;
 
   const UserAvatar({super.key, required this.size});
 
-  /// 默认头像底色：中等明度、白字对比度足够，深浅色主题下都清晰。
+  /// Default avatar backgrounds: medium lightness with enough contrast for
+  /// white text, clear in both light and dark themes.
   static const List<Color> _palette = [
-    Color(0xFF4F7CF7), // 蓝
-    Color(0xFF8E5CF6), // 紫
-    Color(0xFFE0457B), // 玫红
-    Color(0xFFE8663D), // 橙
-    Color(0xFF1F9E89), // 青绿
-    Color(0xFF2F8FD0), // 天蓝
-    Color(0xFFB8508F), // 洋红
-    Color(0xFF5E7D3A), // 橄榄绿
+    Color(0xFF4F7CF7), // blue
+    Color(0xFF8E5CF6), // purple
+    Color(0xFFE0457B), // rose
+    Color(0xFFE8663D), // orange
+    Color(0xFF1F9E89), // teal
+    Color(0xFF2F8FD0), // sky blue
+    Color(0xFFB8508F), // magenta
+    Color(0xFF5E7D3A), // olive green
   ];
 
-  /// FNV-1a：跨运行、跨平台稳定（String.hashCode 不保证）。
+  /// FNV-1a: stable across runs and platforms (String.hashCode is not
+  /// guaranteed to be).
   static Color colorFor(String seed) {
     var hash = 0x811c9dc5;
     for (final unit in seed.codeUnits) {
@@ -38,12 +43,18 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (signedIn, username, name, avatar) = context.select<AuthProvider, (bool, String, String, String)>(
-      (a) => (a.isSignedIn, a.username, a.displayName, a.avatarUrl),
-    );
+    final (signedIn, username, name, avatar) = context
+        .select<AuthProvider, (bool, String, String, String)>(
+          (a) => (a.isSignedIn, a.username, a.displayName, a.avatarUrl),
+        );
 
     if (signedIn && avatar.isNotEmpty) {
-      return CoverImage(url: avatar, size: size, circular: true, placeholderIcon: Icons.person_rounded);
+      return CoverImage(
+        url: avatar,
+        size: size,
+        circular: true,
+        placeholderIcon: Icons.person_rounded,
+      );
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -52,8 +63,15 @@ class UserAvatar extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: colorScheme.surfaceContainerHighest, shape: BoxShape.circle),
-        child: Icon(Icons.person_rounded, size: size * 0.56, color: colorScheme.onSurfaceVariant),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.person_rounded,
+          size: size * 0.56,
+          color: colorScheme.onSurfaceVariant,
+        ),
       );
     }
 
@@ -67,9 +85,15 @@ class UserAvatar extends StatelessWidget {
       ),
       child: Text(
         trimmed.characters.first.toUpperCase(),
-        // 字号随头像缩放，不受用户字号设置影响（否则大字号时溢出圆形）
+        // Font size scales with the avatar and ignores the user's text size
+        // setting (otherwise it overflows the circle at large sizes)
         textScaler: TextScaler.noScaling,
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: size * 0.42, height: 1),
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: size * 0.42,
+          height: 1,
+        ),
       ),
     );
   }

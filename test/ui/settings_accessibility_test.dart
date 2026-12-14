@@ -1,11 +1,12 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
-import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_section.dart';
@@ -15,13 +16,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3ESwitch;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
-import 'package:material_3_expressive/material_3_expressive.dart' show M3ESwitch;
 
 void main() {
   Future<void> settle(WidgetTester tester) async {
@@ -64,10 +66,12 @@ void main() {
     final root = tester.element(find.byType(MainShell));
     final appearance = root.read<AppearanceProvider>();
     appearance.update(appearance.settings.copyWith(themeMode: ThemeMode.light));
-    Navigator.of(
-      root,
-      rootNavigator: true,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    unawaited(
+      Navigator.of(
+        root,
+        rootNavigator: true,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+    );
     await settle(tester);
 
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);

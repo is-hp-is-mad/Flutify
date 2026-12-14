@@ -1,9 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
-import '../../../models/audio_playback_info.dart';
 
 import '../../../models/album.dart';
 import '../../../models/artist.dart';
+import '../../../models/audio_playback_info.dart';
 import '../../../models/image.dart';
 import '../../../models/playback_state.dart';
 import '../../../models/track.dart';
@@ -11,12 +12,16 @@ import '../../playback/playback_port.dart';
 import 'connect_receiver.dart';
 import 'track_playback_state.dart';
 
-/// 把 [ConnectReceiver] 接到本机 [ReceiverPlaybackPort]：
-/// - 远程命令 → 本机播放（[ReceiverPlaybackPort.playReceiverQueue] 不经远程转发）；
-/// - 本机状态变化（切歌 / 暂停 / 拖动 / 播满 30 秒 / 音量）→ 回报给 [ConnectReceiver]。
+/// Wires [ConnectReceiver] to the local [ReceiverPlaybackPort]:
+/// - Remote commands → local playback
+///   ([ReceiverPlaybackPort.playReceiverQueue] is not forwarded remotely);
+/// - Local state changes (track change / pause / seek / 30 seconds played /
+///   volume) → reported back to [ConnectReceiver].
 ///
-/// 本机按状态机的「播完自动进入」顺序排队，播完一首由播放器自己接下一首，
-/// 再由 [ConnectReceiver.onLocalTrackChanged] 对回状态机里的目标状态。
+/// Locally, tracks are queued in the state machine's auto-advance order: when
+/// one finishes the player moves to the next by itself, and
+/// [ConnectReceiver.onLocalTrackChanged] then maps back to the target state
+/// in the state machine.
 class PlaybackReceiverHost implements ReceiverHost {
   @override
   bool get isAudible => playback.isPlaying && !playback.isBuffering;
@@ -30,12 +35,16 @@ class PlaybackReceiverHost implements ReceiverHost {
   int _lastPositionMs = 0;
   double _lastVolume;
 
-  /// 正在执行远程命令：期间本机变化是命令造成的，不回报。
+  /// A remote command is running: local changes during it are caused by the
+  /// command and are not reported.
   int _applyingCount = 0;
   bool get _applying => _applyingCount > 0;
 
-  /// 本机在 Connect 之外开始出声（继续上次的歌、本地队列切歌等）时调用：把当前曲目、待播与进度
-  /// 交给服务端，服务端再以 replace_state 下发回本机。和官方客户端一样，任何播放都对其他设备可见。
+  /// Called when this device starts playing outside Connect (resuming the
+  /// last song, a track change in the local queue, etc.): hands the current
+  /// track, upcoming tracks and position to the server, which sends them
+  /// back to this device via replace_state. Like the official client, any
+  /// playback is visible to other devices.
   Future<bool> Function(int positionMs)? handOver;
   bool _handingOver = false;
   String? _handedOverUri;
@@ -48,16 +57,22 @@ class PlaybackReceiverHost implements ReceiverHost {
   int _handoverGeneration = 0;
   int _handOverHolds = 0;
 
-  /// 用户点歌正经 Connect 下发给本机播放端：期间不做自动交接。
+  /// A user's track pick is being sent to this device's receiver via
+  /// Connect: no automatic handoff meanwhile.
   bool get handOverHeld => _handOverHolds > 0;
 
-  /// 用户点歌经 Connect 下发期间调用，返回的回调在请求结束（成功或失败）后调用。
+  /// Called while a user's track pick is sent via Connect; the returned
+  /// callback is called once the request ends (success or failure).
   ///
-  /// 点歌发出后、服务端把新状态推回本机前，本机仍在放上一首且接收端尚未激活，
-  /// 注册完成 / 播放状态变化都会触发自动交接；晚到的交接会把上一首重新交给服务端，
-  /// 覆盖用户刚点的歌，队列也只剩服务端下发的短窗口。
-  /// 释放时不立即重试交接：成功时接收端已激活，失败时本机随即改播用户点的歌，
-  /// 由那次播放状态变化再触发交接。
+  /// After the pick is sent and before the server pushes the new state back,
+  /// this device is still playing the previous track and the receiver is not
+  /// yet active, so a finished registration or a playback state change would
+  /// trigger an automatic handoff; a late handoff would hand the previous
+  /// track back to the server, overriding the song the user just picked and
+  /// leaving only the short window the server sent as the queue.
+  /// No handoff retry on release: on success the receiver is already active,
+  /// and on failure this device immediately switches to the picked song,
+  /// whose playback state change triggers the handoff.
   void Function() holdHandOver() {
     _handOverHolds++;
     ++_handoverGeneration;
@@ -70,7 +85,9 @@ class PlaybackReceiverHost implements ReceiverHost {
     };
   }
 
-  /// 本机改了随机 / 循环时调用：经 Connect 命令发给服务端（本机即目标设备），其他设备同步显示。
+  /// Called when shuffle / repeat changes locally: sent to the server as a
+  /// Connect command (with this device as the target), so other devices
+  /// show it too.
   Future<bool> Function({
     bool? shuffle,
     bool? repeatContext,
@@ -126,7 +143,8 @@ class PlaybackReceiverHost implements ReceiverHost {
             if (!t.isAdvertisement) _toTrack(t),
     ];
     if (tracks.isEmpty) return;
-    // 交接回来的就是正在放的这首：只对齐进度 / 暂停，不重新加载
+    // What was handed back is the track already playing: only align position
+    // / pause, don't reload
     if (playback.currentTrack?.uri == tracks.first.uri) {
       _lastTrackUri = tracks.first.uri;
       updateQueue(machine, order);
@@ -139,7 +157,7 @@ class PlaybackReceiverHost implements ReceiverHost {
         startAt: Duration(milliseconds: positionMs),
         paused: paused,
       );
-      // 服务端已经排过随机顺序，本机不要再随机一次。
+      // The server already shuffled the order; don't shuffle again locally.
       if (generation == _commandGeneration &&
           playback.currentTrack?.uri == tracks.first.uri) {
         playback.updateReceiverQueue(tracks);
@@ -216,7 +234,8 @@ class PlaybackReceiverHost implements ReceiverHost {
     try {
       if (_optionsPending) {
         final matchesRepeat =
-            _expectedRepeat == null || _repeatModeOf(options) == _expectedRepeat;
+            _expectedRepeat == null ||
+            _repeatModeOf(options) == _expectedRepeat;
         final matchesShuffle =
             _expectedShuffle == null || options.shuffle == _expectedShuffle;
         if (!matchesRepeat || !matchesShuffle) return;
@@ -259,7 +278,8 @@ class PlaybackReceiverHost implements ReceiverHost {
     });
   }
 
-  /// 注册恢复后重新尝试同步仍在本机播放的歌曲。
+  /// Retries syncing the song still playing locally once registration is
+  /// restored.
   void onReceiverRegistered() {
     if (_disposed) return;
     _handoverRetry?.cancel();
@@ -273,8 +293,9 @@ class PlaybackReceiverHost implements ReceiverHost {
         _applying ||
         _handingOver ||
         handOverHeld ||
-        (_handoverRetry?.isActive ?? false))
+        (_handoverRetry?.isActive ?? false)) {
       return;
+    }
     final track = playback.currentTrack;
     if (!playback.isPlaying || receiver.isActive || track == null) return;
     if (_handoverTrackUri != track.uri) {
@@ -282,8 +303,9 @@ class PlaybackReceiverHost implements ReceiverHost {
       _handoverAttempts = 0;
     }
     final hand = handOver;
-    if (hand == null || _handedOverUri == track.uri || _handoverAttempts >= 3)
+    if (hand == null || _handedOverUri == track.uri || _handoverAttempts >= 3) {
       return;
+    }
     _handoverRetry?.cancel();
     _handingOver = true;
     final generation = _handoverGeneration;
@@ -293,7 +315,8 @@ class PlaybackReceiverHost implements ReceiverHost {
       try {
         succeeded = await hand(playback.position.inMilliseconds);
       } catch (_) {
-        // 注册尚未可见或临时网络错误：最多再尝试两次。
+        // Registration not visible yet or a transient network error: try at
+        // most twice more.
       } finally {
         _handingOver = false;
       }
@@ -349,14 +372,15 @@ class PlaybackReceiverHost implements ReceiverHost {
       _lastTrackUri = track.uri;
       receiver.onLocalTrackChanged(track.uri, durationMs: durationMs);
     }
-    // 出声了但服务端不知道：失败允许有限重试，成功后不重复交接。
+    // Playing but the server doesn't know: allow limited retries on failure,
+    // and don't hand off again after success.
     if (!playback.isPlaying && !playback.isBuffering) {
       _handedOverUri = null;
       _handoverAttempts = 0;
       _handoverRetry?.cancel();
     }
     _tryHandOver();
-    // 加载 / 缓冲中的「未播放」不算暂停
+    // "Not playing" while loading / buffering doesn't count as paused
     if (!playback.isBuffering && playback.isPlaying != _lastPlaying) {
       _lastPlaying = playback.isPlaying;
       receiver.onLocalPausedChanged(
@@ -376,8 +400,12 @@ class PlaybackReceiverHost implements ReceiverHost {
       if (receiver.isActive) {
         onLocalOptions?.call(
           shuffle: shuffleChanged ? _lastShuffle : null,
-          repeatContext: repeatChanged ? _lastRepeat != SpotifyRepeatMode.off : null,
-          repeatTrack: repeatChanged ? _lastRepeat == SpotifyRepeatMode.track : null,
+          repeatContext: repeatChanged
+              ? _lastRepeat != SpotifyRepeatMode.off
+              : null,
+          repeatTrack: repeatChanged
+              ? _lastRepeat == SpotifyRepeatMode.track
+              : null,
         );
       }
     }
@@ -393,7 +421,8 @@ class PlaybackReceiverHost implements ReceiverHost {
     _lastPositionMs = pos;
     if (_applying) return;
     final durationMs = playback.duration.inMilliseconds;
-    // 进度流约每 200ms 一次，跳变超过 3 秒视为拖动
+    // The position stream ticks about every 200ms; a jump of more than 3
+    // seconds counts as a seek
     if ((pos - prev).abs() > 3000 &&
         playback.currentTrack?.uri == _lastTrackUri) {
       receiver.onLocalSeek(prev, pos, durationMs: durationMs);

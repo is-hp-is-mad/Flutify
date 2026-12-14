@@ -20,7 +20,8 @@ void main() {
     expect(blocked?.code, 'CN');
     expect(gate.isBlocked, isTrue);
 
-    // 同一次运行里后续起播直接用缓存，不再开一次无头 WebView
+    // Later playback starts in the same run use the cache directly, without
+    // opening another headless WebView
     expect(await gate.ensureAllowed(), isNotNull);
     expect(probeCalls, 1);
 
@@ -86,11 +87,12 @@ void main() {
     expect(LoginRegionCheck.skipForThisRun(), isTrue);
     expect(LoginRegionCheck.skipForThisRun(), isFalse, reason: '只记第一次');
 
-    // 跳过期间不再检测：探针一次都不多跑
+    // No checks while skipped: the probe does not run even once more
     expect(await gate.ensureAllowed(), isNull);
     expect(probeCalls, 1);
 
-    // 重启后恢复检测（内存标记归零）：下一次起播重新探一次
+    // Checks resume after a restart (the in-memory flag resets): the next
+    // playback start probes again
     LoginRegionCheck.resetForTest();
     gate.markNetworkChanged();
     expect(await gate.ensureAllowed(), isNotNull);
@@ -101,7 +103,8 @@ void main() {
     final gate = PlaybackRegionGate(
       probe: () async => throw StateError('probe broke'),
     );
-    // 异常交给调用方（PlaybackProvider 的 try/catch）收进「未知」
+    // Exceptions go to the caller (PlaybackProvider's try/catch), which files
+    // them as "unknown"
     await expectLater(gate.ensureAllowed(), throwsStateError);
   });
 

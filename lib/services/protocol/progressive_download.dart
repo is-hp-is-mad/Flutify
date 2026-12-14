@@ -1,20 +1,23 @@
-/// 可边下载边播放的音频字节流。
+/// An audio byte stream that can play while downloading.
 ///
-/// 播放器通过 [read] 按字节区间取数据：区间内尚未下载到的部分会等待下载推进。
-/// 生产实现见 `http_range_audio.dart`（播客等不加密直链按 HTTP Range 读取）。
+/// The player fetches data by byte range via [read]: parts of the range not
+/// yet downloaded wait for the download to progress.
+/// The production implementation is in `http_range_audio.dart` (unencrypted
+/// direct links such as podcasts are read with HTTP Range).
 abstract class ProgressiveAudio {
-  /// 可播放部分的总字节数。
+  /// Total bytes of the playable part.
   int get length;
 
-  /// MIME 类型（`audio/ogg` / `audio/mpeg`）。
+  /// MIME type (`audio/ogg` / `audio/mpeg`).
   String get contentType;
 
-  /// 已下载比例（0~1）。
+  /// Fraction downloaded (0 to 1).
   double get progress;
 
-  /// 下载完成（成功）或失败（抛出原始错误）。
+  /// Completes when the download finishes (success) or fails (throws the
+  /// original error).
   Future<void> get done;
 
-  /// 读取 `[start, end)`（end 为空表示到结尾）。
+  /// Reads `[start, end)` (a null end means to the end).
   Stream<List<int>> read(int start, [int? end]);
 }

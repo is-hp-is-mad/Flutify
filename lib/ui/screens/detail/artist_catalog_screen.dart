@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EButtonStyle;
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
@@ -10,16 +12,15 @@ import '../../../models/catalog_page.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/flutify_tokens.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/content_bottom_spacer.dart';
+import '../../widgets/flutify_progress.dart';
+import '../../widgets/hyper_surface.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/track_tile.dart';
 import 'widgets/artist_catalog_widgets.dart';
 import 'widgets/collection_widgets.dart';
-import 'package:material_3_expressive/material_3_expressive.dart' show M3EButtonStyle;
-import '../../widgets/flutify_progress.dart';
-import '../../widgets/app_button.dart';
-import '../../../core/theme/flutify_tokens.dart';
-import '../../widgets/hyper_surface.dart';
 
 enum ArtistCatalogKind { albums, songs }
 
@@ -236,15 +237,15 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                     ),
                   )
                 : Padding(
-              padding: const EdgeInsets.all(8),
-              child: IconButton.filledTonal(
-                key: const Key('artist-catalog-back'),
-                tooltip: l10n.shellBack,
-                style: IconButton.styleFrom(shape: const CircleBorder()),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-            ),
+                    padding: const EdgeInsets.all(8),
+                    child: IconButton.filledTonal(
+                      key: const Key('artist-catalog-back'),
+                      tooltip: l10n.shellBack,
+                      style: IconButton.styleFrom(shape: const CircleBorder()),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                  ),
             title: Text(
               widget.artist.name,
               maxLines: 1,
@@ -337,7 +338,8 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                           dimension: 24,
                           child: FlutifySpinner(size: 24),
                         )
-                      : AppButton.icon(style: M3EButtonStyle.outlined,
+                      : AppButton.icon(
+                          style: M3EButtonStyle.outlined,
                           key: const Key('artist-catalog-load-more'),
                           onPressed: _continue,
                           icon: const Icon(Icons.expand_more_rounded),

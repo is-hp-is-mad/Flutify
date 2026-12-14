@@ -14,7 +14,8 @@ import 'qq_translation_source.dart';
 import 'translation_source.dart';
 import 'zh_script.dart';
 
-/// 合并后的歌词与是否可以缓存（网络问题导致的结果不缓存，下次打开会重试）。
+/// The merged lyrics and whether they can be cached (results caused by
+/// network problems aren't cached and are retried next time).
 class ResolvedLyrics {
   final SpotifyLyrics lyrics;
   final bool cacheable;
@@ -22,32 +23,43 @@ class ResolvedLyrics {
   const ResolvedLyrics(this.lyrics, {this.cacheable = true});
 }
 
-/// 歌词来源合并：按用户在设置中配置的优先级（[LyricsSource]）查找原文、逐字富歌词、
-/// 中文译词与行级发音（罗马音 / 拼音）。
+/// Lyrics source merging: looks up original lyrics, word-synced rich lyrics,
+/// Chinese translations and line-level pronunciation (romaji / pinyin) in the
+/// priority order the user configured in settings ([LyricsSource]).
 ///
-/// 当 [preferRichLyrics] 与 [fallbackEnabled] 同时开启时，采用**质量感知（Quality-Aware）**策略：
-/// - 首个返回 `SYLLABLE_SYNCED` 的富歌词源立即采用；
-/// - 若排在前面的来源（例如 Spotify 官方）仅返回 `LINE_SYNCED`，将其保留为 `bestLineFallback`
-///   并立即通过 `onPreliminary` 回调给上层做快速首帧展示，同时继续顺延查询剩余富歌词源
-///   （`amllTtml` / `qqMusic` / `netease` / `lrclib`）；
-/// - 命中 `SYLLABLE_SYNCED` 即升级返回；若均无逐字数据则回退到 `bestLineFallback`
-///   （若查询富源时遇到网络错误，标记 `cacheable: false` 以便下次重试）。
+/// When [preferRichLyrics] and [fallbackEnabled] are both on, a
+/// **quality-aware** strategy is used:
+/// - The first rich source that returns `SYLLABLE_SYNCED` is adopted
+///   immediately;
+/// - If a source earlier in the order (e.g. official Spotify) only returns
+///   `LINE_SYNCED`, it's kept as `bestLineFallback` and immediately passed up
+///   through the `onPreliminary` callback for a fast first frame, while the
+///   remaining rich sources (`amllTtml` / `qqMusic` / `netease` / `lrclib`)
+///   are still queried in turn;
+/// - A `SYLLABLE_SYNCED` hit is returned as an upgrade; if none has
+///   word-level data, falls back to `bestLineFallback` (marked
+///   `cacheable: false` if a network error occurred while querying the rich
+///   sources, so it's retried next time).
 ///
-/// 附挂外部译文与发音时，完整保留原文的全部富同步字段（区间终点、逐词时间轴、伴唱、
-/// 对唱声部与词曲署名）。
+/// When attaching external translations and pronunciation, all of the
+/// original's rich-sync fields are preserved (interval end, word timeline,
+/// backing vocals, duet voices and songwriter credits).
 class LyricsResolver {
   final Future<SpotifyLyrics> Function(String trackId) _official;
 
-  /// AMLL TTML DB 逐字富歌词来源；为 null 时跳过。
+  /// AMLL TTML DB word-synced rich lyrics source; skipped when null.
   final AmllTtmlLyricsSource? amllTtml;
 
-  /// LRCLIB 补全来源；为 null 时只用官方歌词。
+  /// LRCLIB fill-in source; only official lyrics are used when null.
   final LrclibLyricsSource? fallback;
 
-  /// 网易云译文 / YRC 富歌词来源；为 null 时不查网易云（兼容原有构造参数）。
+  /// NetEase Cloud Music translation / YRC rich lyrics source; NetEase isn't
+  /// queried when null (compatible with the original constructor
+  /// parameters).
   final TranslationSource? translation;
 
-  /// QQ 中文译文 / QRC 富歌词来源；为空时保持原有来源链。
+  /// QQ Chinese translation / QRC rich lyrics source; when empty, the
+  /// original source chain is kept.
   final TranslationSource? qqTranslation;
 
   Iterable<TranslationSource> get translationSources sync* {
@@ -55,7 +67,9 @@ class LyricsResolver {
     if (translation != null) yield translation!;
   }
 
-  /// 当前解析配置签名：任一影响解析结果的设置变更都会改变签名，使旧解析缓存自动失效。
+  /// The current resolution config signature: changing any setting that
+  /// affects the result changes the signature, invalidating the old
+  /// resolution cache automatically.
   String get configSignature {
     final rich = _richLyricsEnabled();
     return [
@@ -70,7 +84,8 @@ class LyricsResolver {
     ].join('|');
   }
 
-  /// 该曲目在所有外部歌词来源磁盘缓存中的对应键，供智能缓存过期时联动清理。
+  /// This track's keys in all external lyrics sources' disk caches, for
+  /// cleaning them up together when the smart cache expires.
   List<String> sourceCacheKeys(LyricsQuery query) => [
     if (_richLyricsEnabled()) AmllTtmlLyricsSource.cacheKey(query),
     LrclibLyricsSource.cacheKey(query),
@@ -78,7 +93,8 @@ class LyricsResolver {
     NeteaseTranslationSource.cacheKey(query),
   ];
 
-  /// 当前解析器关联的全部去重外部来源磁盘缓存实例。
+  /// All de-duplicated external source disk cache instances tied to this
+  /// resolver.
   List<LyricsDiskCache> get sourceDiskCaches {
     final result = <LyricsDiskCache>[];
     void add(LyricsDiskCache? cache) {
@@ -93,29 +109,39 @@ class LyricsResolver {
     return result;
   }
 
-  /// 是否启用 Apple Music 逐句 / 逐字富歌词总开关（App 中绑定到 `prefs.richLyricsEnabled`，
-  /// 默认关闭；独立单测构造时默认 true 以保持单测最小契约）。
+  /// Master switch for Apple Music style line-by-line / word-synced rich
+  /// lyrics (bound to `prefs.richLyricsEnabled` in the app, off by default;
+  /// defaults to true when constructed standalone in unit tests, to keep their
+  /// minimal contract).
   final bool Function() _richLyricsEnabled;
 
-  /// 设置里是否开启了补全；为 false 时行为与只用官方歌词相同。
+  /// Whether fill-in is enabled in settings; when false, behaves the same as
+  /// using only official lyrics.
   final bool Function() _fallbackEnabled;
 
-  /// 是否优先查找逐字富同步歌词（App 中绑定到 `prefs.richLyricsEnabled && prefs.lyricsPreferRich`；
-  /// 独立构造时默认 false 以保持旧单测的最小请求契约）。
+  /// Whether to prefer word-synced rich lyrics (bound to
+  /// `prefs.richLyricsEnabled && prefs.lyricsPreferRich` in the app; defaults
+  /// to false when constructed standalone, to keep the old unit tests'
+  /// minimal request contract).
   final bool Function() _preferRichLyrics;
 
-  /// 是否在加载原文时预取双语歌词；主动翻译由 translate 单独处理。
+  /// Whether to prefetch bilingual lyrics when loading the original; explicit
+  /// translation is handled separately by translate.
   final bool Function() _translationEnabled;
 
-  /// 是否主动向外部来源查询并附挂行级发音 / 罗马音（绑定到
-  /// `prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation`）。
+  /// Whether to actively query external sources and attach line-level
+  /// pronunciation / romaji (bound to
+  /// `prefs.richLyricsEnabled && prefs.lyricsAutoPronunciation`).
   final bool Function() _pronunciationEnabled;
 
-  /// 歌词来源优先级，每次查询时读取（解析途中改顺序以改后为准）。
+  /// Lyrics source priority, read on each query (if the order changes
+  /// mid-resolution, the new order wins).
   final List<LyricsSource> Function() _sourceOrder;
 
-  /// 选定来源超过这段时间还没返回时，同时按优先级自动解析，先把结果作为首帧交给上层，
-  /// 选定来源返回后再替换（例如 AMLL 镜像超时要等 10 秒左右才回退 GitHub）。
+  /// When the pinned source hasn't returned after this long, automatic
+  /// resolution by priority starts in parallel and its result is handed up as
+  /// the first frame, replaced once the pinned source returns (e.g. an AMLL
+  /// mirror timeout takes about 10 seconds before falling back to GitHub).
   final Duration pinnedSourceGrace;
 
   LyricsResolver(
@@ -138,10 +164,15 @@ class LyricsResolver {
        _pronunciationEnabled = pronunciationEnabled ?? (() => false),
        _sourceOrder = sourceOrder ?? (() => LyricsSource.defaultOrder);
 
-  /// 翻译按钮或自动翻译明确发起的查询，不依赖「预加载双语歌词」开关。
-  /// QQ / 网易云提供中文译词；只转换译词字形，不把原文转字形冒充翻译。
-  /// 部分译文允许继续查已有备用源；只换成覆盖更多且不丢行的整份译词，
-  /// 保留准确的来源标识。补查失败时返回已有译文，无任何译文才报告网络错误。
+  /// A lookup explicitly started by the translate button or auto-translate,
+  /// independent of the "preload bilingual lyrics" switch.
+  /// QQ / NetEase provide Chinese translations; only the translation's
+  /// character forms are converted, never passing off a converted original
+  /// as a translation. A partial translation may keep querying available
+  /// backup sources; it's only replaced by a whole translation that covers
+  /// more without dropping lines, keeping the accurate source label. If the
+  /// extra lookup fails, the existing translation is returned; a network
+  /// error is only reported when there's no translation at all.
   Future<LyricsTranslation?> translate(
     LyricsQuery query,
     SpotifyLyrics lyrics,
@@ -154,7 +185,8 @@ class LyricsResolver {
     return found.translation;
   }
 
-  /// 预加载、主动翻译与自动翻译共享同一覆盖率规则和来源顺序。
+  /// Preloading, explicit translation and auto-translate share the same
+  /// coverage rules and source order.
   Future<({LyricsTranslation? translation, bool networkError})>
   _findTranslation(
     LyricsQuery query,
@@ -175,7 +207,9 @@ class LyricsResolver {
 
     final language = LyricsLanguage.normalize(target);
     var networkError = false;
-    // 按设置里的优先级依次查询：QQ / 网易云只提供中文译词，LRCLIB 受「补全歌词」开关控制。
+    // Query in the priority order from settings: QQ / NetEase only provide
+    // Chinese translations, and LRCLIB is gated by the "fill in lyrics"
+    // switch.
     for (final id in _sourceOrder()) {
       if (id == LyricsSource.lrclib) {
         if (!_fallbackEnabled()) continue;
@@ -230,8 +264,10 @@ class LyricsResolver {
     return (translation: best, networkError: networkError);
   }
 
-  /// 歌词页「歌词来源」里可以手动选的来源，按设置里的优先级排列：
-  /// 只列出已接入的来源；AMLL TTML 随富歌词总开关隐藏（与设置页一致）。
+  /// Sources that can be picked manually under "lyrics source" on the lyrics
+  /// page, in the priority order from settings:
+  /// only sources that are wired up are listed; AMLL TTML is hidden along
+  /// with the rich lyrics master switch (same as the settings page).
   List<LyricsSource> get selectableSources => [
     for (final id in _sourceOrder())
       if (switch (id) {
@@ -244,8 +280,11 @@ class LyricsResolver {
         id,
   ];
 
-  /// 只向 [source] 一个来源查原文（用户在「歌词来源」里明确选择，不受「补全歌词」开关影响），
-  /// 不做跨来源升级与 AMLL 替换；关闭富歌词时剥离富字段。来源未接入时返回空结果。
+  /// Queries only the one source [source] for the original (an explicit user
+  /// choice under "lyrics source", not affected by the "fill in lyrics"
+  /// switch), with no cross-source upgrade or AMLL replacement; rich fields
+  /// are stripped when rich lyrics are off. Returns an empty result when the
+  /// source isn't wired up.
   Future<SourceLyricsLookup> lookupSource(
     LyricsQuery query,
     LyricsSource source,
@@ -271,13 +310,20 @@ class LyricsResolver {
     );
   }
 
-  /// 解析最终歌词。若传入 [onPreliminary]，在开启「优先富同步歌词」且先拿到逐行歌词
-  /// 后继续查富源前，会先将快速逐行结果回调给调用方用于无延迟首帧渲染。
+  /// Resolves the final lyrics. If [onPreliminary] is given, when "prefer
+  /// rich synced lyrics" is on and line-synced lyrics arrive first, the fast
+  /// line-synced result is passed to the caller before querying the rich
+  /// sources, for a zero-latency first frame.
   ///
-  /// [preferred] 为用户给这首歌选定的来源：先只查它，有歌词就直接采用（不再向其他来源升级）；
-  /// 它没有歌词时按优先级自动选，因网络错误落空时结果不缓存，下次仍先试选定的来源。
-  /// 选定来源超过 [pinnedSourceGrace] 还没返回时，同时开始自动解析，
-  /// 自动结果（或其逐行首帧）先经 [onPreliminary] 交出去，免得长时间只显示加载中。
+  /// [preferred] is the source the user pinned for this song: query only it
+  /// first, and if it has lyrics, adopt them directly (no upgrade from other
+  /// sources). When it has no lyrics, pick automatically by priority; if it
+  /// came up empty due to a network error, the result isn't cached, and the
+  /// pinned source is still tried first next time.
+  /// When the pinned source hasn't returned after [pinnedSourceGrace],
+  /// automatic resolution starts in parallel, and the automatic result (or
+  /// its line-synced first frame) is handed out through [onPreliminary]
+  /// first, so it doesn't just show loading for a long time.
   Future<ResolvedLyrics> resolve(
     LyricsQuery query, {
     void Function(SpotifyLyrics preliminary)? onPreliminary,
@@ -289,7 +335,9 @@ class LyricsResolver {
     if (preferred != null) {
       final pinnedFuture = lookupSource(query, preferred);
       if (onPreliminary != null && !await _settlesWithin(pinnedFuture)) {
-        // 选定来源已采用后，自动解析的结果不再当首帧交出（它会在后台跑完后被丢弃）
+        // Once the pinned source has been adopted, the automatic result is no
+        // longer handed out as a first frame (it finishes in the background
+        // and is discarded)
         var pinnedWon = false;
         var emitted = false;
         void emit(SpotifyLyrics lyrics) {
@@ -334,8 +382,9 @@ class LyricsResolver {
     return withPronunciation ?? resolved;
   }
 
-  /// [future] 是否在 [pinnedSourceGrace] 内完成（不论成败）。用可取消的 Timer，
-  /// 提前完成时不留下挂起的计时器。
+  /// Whether [future] completes (success or failure) within
+  /// [pinnedSourceGrace]. Uses a cancelable Timer, so no pending timer is
+  /// left behind when it finishes early.
   Future<bool> _settlesWithin(Future<Object?> future) {
     if (pinnedSourceGrace <= Duration.zero) return Future.value(false);
     final settled = Completer<bool>();
@@ -349,7 +398,8 @@ class LyricsResolver {
     return settled.future;
   }
 
-  /// 删除各路本地缓存（「重新获取歌词」），并作废来源内的进行中缓存写入。
+  /// Deletes every local cache ("re-fetch lyrics") and invalidates in-flight
+  /// cache writes inside the sources.
   Future<void> forget(LyricsQuery query) async {
     await amllTtml?.forget(query);
     await fallback?.forget(query);
@@ -368,8 +418,10 @@ class LyricsResolver {
     var officialLoaded = false;
     var cacheable = true;
 
-    /// Spotify 官方歌词请求失败（网络 / 鉴权 / 5xx）。此时由排在后面的来源补上的结果
-    /// 不能落盘：否则闲置 TTL 随每次播放续期，官方歌词就再也不会被重新请求。
+    /// The official Spotify lyrics request failed (network / auth / 5xx).
+    /// Results filled in by later sources must not be persisted then:
+    /// otherwise the idle TTL renews with every play, and the official lyrics
+    /// would never be requested again.
     var officialFailed = false;
 
     Future<void> loadOfficial() async {
@@ -415,8 +467,11 @@ class LyricsResolver {
       onPreliminary?.call(lyrics);
     }
 
-    // 求逐字时并发查询：排最前的富源与 Spotify 同时发出，AMLL 与其后一个富源同时发出
-    // （AMLL 走海外 CDN，最慢）；结果仍严格按优先级逐个采用，排前面的来源未返回前不会越级。
+    // When word-synced lyrics are wanted, query concurrently: the top rich
+    // source goes out together with Spotify, and AMLL together with the rich
+    // source after it (AMLL goes through an overseas CDN and is the slowest);
+    // results are still adopted strictly one by one in priority order, never
+    // skipping ahead of an earlier source that hasn't returned.
     final pending = <int, Future<_SourceResult?>>{};
     Future<_SourceResult?> lookup(int index) =>
         pending.putIfAbsent(index, () => _lookupSource(order[index], query));
@@ -433,7 +488,8 @@ class LyricsResolver {
     for (var i = 0; i < order.length; i++) {
       final id = order[i];
       if (id == LyricsSource.spotify) {
-        // 已有逐行保底时不再为求富同步而回头请求 Spotify（Spotify 仅提供逐行歌词）
+        // With a line-synced fallback already in hand, don't go back to
+        // Spotify for rich sync (Spotify only provides line-synced lyrics)
         if (bestLineFallback != null) continue;
         await loadOfficial();
         final lyrics = official;
@@ -461,8 +517,10 @@ class LyricsResolver {
         continue;
       }
       var lyrics = found.lyrics;
-      // QQ 音乐 / 网易云的逐字时间轴常比实际演唱晚 100–200ms；排在它们前面的 AMLL 若按
-      // 同一首歌的平台 ID 收录了精校逐字，就用 AMLL（Spotify ID 常是单曲 / 专辑的另一个版本）。
+      // QQ Music / NetEase word timelines are often 100–200ms behind the
+      // actual singing; if AMLL, ranked before them, has hand-tuned
+      // word-synced lyrics indexed under the same song's platform ID, use
+      // AMLL (the Spotify ID is often another single / album version).
       var retryAmll = false;
       final platformId = found.platformId;
       if (richEnabled &&
@@ -488,7 +546,9 @@ class LyricsResolver {
           );
         }
         if (lyrics.isSyllableSynced) {
-          // Spotify 少数曲目自带逐字，排在前面时本应优先采用，失败时同样不落盘
+          // A few Spotify tracks come with word-level timing; when ranked
+          // first they should be preferred, and failures aren't persisted
+          // either
           return ResolvedLyrics(
             lyrics,
             cacheable: !retryAmll && !officialFailed,
@@ -515,7 +575,8 @@ class LyricsResolver {
       );
     }
 
-    // 顺序里缺了 Spotify（不应出现）也要给出官方结果或错误
+    // Even if Spotify is missing from the order (shouldn't happen), still
+    // produce the official result or an error
     if (!officialLoaded) await loadOfficial();
     if (error != null) Error.throwWithStackTrace(error!, stack!);
     final result = official ?? const SpotifyLyrics(lines: []);
@@ -545,8 +606,11 @@ class LyricsResolver {
     }
   }
 
-  /// 查询单个非 Spotify 来源的原文；来源未配置或被设置关闭时返回 null，抛错记为 [_SourceResult.failed]。
-  /// 开关在发起查询时读取；[explicit]（用户手动选来源）时不受「补全歌词」开关限制。
+  /// Queries the original from a single non-Spotify source; returns null when
+  /// the source isn't configured or is turned off in settings, and records a
+  /// throw as [_SourceResult.failed].
+  /// Switches are read when the query starts; with [explicit] (the user
+  /// picked the source manually) the "fill in lyrics" switch doesn't apply.
   Future<_SourceResult?> _lookupSource(
     LyricsSource id,
     LyricsQuery query, {
@@ -566,7 +630,8 @@ class LyricsResolver {
           final found = await fallback.find(query);
           return _SourceResult(found.lyrics, networkError: found.networkError);
         case LyricsSource.qqMusic || LyricsSource.netease:
-          // QQ 音乐 / 网易云也自带逐字与逐行原文、译文与发音，同样受「补全歌词」控制
+          // QQ Music / NetEase also come with word- and line-synced originals,
+          // translations and pronunciation, likewise gated by "fill in lyrics"
           final source = id == LyricsSource.qqMusic
               ? qqTranslation
               : translation;
@@ -587,8 +652,10 @@ class LyricsResolver {
     }
   }
 
-  /// 经典模式下剥离富歌词字段（逐字时间轴、伴唱、对唱声部、发音与词曲署名），
-  /// 将 `SYLLABLE_SYNCED` 降级为干净的 `LINE_SYNCED` 供经典视图与缓存使用。
+  /// In classic mode, strips the rich lyrics fields (word timeline, backing
+  /// vocals, duet voices, pronunciation and songwriter credits), downgrading
+  /// `SYLLABLE_SYNCED` to a clean `LINE_SYNCED` for the classic view and the
+  /// cache.
   static SpotifyLyrics _stripRichFields(SpotifyLyrics lyrics) {
     final nextSyncType = lyrics.syncType == 'SYLLABLE_SYNCED'
         ? 'LINE_SYNCED'
@@ -628,8 +695,11 @@ class LyricsResolver {
     );
   }
 
-  /// 预取中文译文；完整内嵌译文保持原样，部分译文只由不丢行的更完整来源替换。
-  /// 开关在这一刻读取，解析途中切换以切换后的为准。
+  /// Prefetches the Chinese translation; a complete embedded translation is
+  /// kept as is, and a partial one is only replaced by a more complete source
+  /// that doesn't drop lines.
+  /// The switch is read at this moment; toggling it mid-resolution means the
+  /// new value wins.
   Future<ResolvedLyrics?> _attachTranslation(
     LyricsQuery query,
     ResolvedLyrics resolved,
@@ -643,8 +713,9 @@ class LyricsResolver {
     if (LyricsLanguage.of(
       'und',
       lines.map((line) => line.words).join('\n'),
-    ).startsWith('zh'))
+    ).startsWith('zh')) {
       return null;
+    }
     final inline = LyricsTranslation(
       lines.map((line) => line.translation).toList(),
       lyrics.translationProvider ?? lyrics.provider,
@@ -681,8 +752,10 @@ class LyricsResolver {
           ? null
           : ResolvedLyrics(lyrics, cacheable: cacheable);
     }
-    // 按下标对齐（译文源保证与 lines 等长）：同一时间戳的两句原文各拿各的译文，
-    // 完整保留行终点、逐词时间轴、伴唱、发音、声部与词曲作者署名。
+    // Align by index (the translation source guarantees the same length as
+    // lines): two original lines with the same timestamp each get their own
+    // translation, fully keeping line ends, word timelines, backing vocals,
+    // pronunciation, voices and songwriter credits.
     return ResolvedLyrics(
       SpotifyLyrics(
         syncType: lyrics.syncType,
@@ -722,10 +795,14 @@ class LyricsResolver {
     ],
   );
 
-  /// 附挂外部行级发音 / 罗马音（当原文尚未包含发音时）。
+  /// Attaches external line-level pronunciation / romaji (when the original
+  /// doesn't include pronunciation yet).
   ///
-  /// 1. 先检查内存中刚命中的 QQ/网易云会话包体（零 I/O、零网络请求），即使该包体不含译文也能免费复用其罗马音；
-  /// 2. 若开启了 [pronunciationEnabled]，再按来源优先级主动查询 [PronunciationSource]。
+  /// 1. First check the QQ/NetEase session payload just hit in memory (zero
+  ///    I/O, zero network requests); its romaji can be reused for free even
+  ///    if that payload has no translation;
+  /// 2. If [pronunciationEnabled] is on, then actively query
+  ///    [PronunciationSource] by source priority.
   Future<ResolvedLyrics?> _attachPronunciation(
     LyricsQuery query,
     ResolvedLyrics resolved,

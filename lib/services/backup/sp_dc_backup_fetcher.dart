@@ -9,6 +9,7 @@ import '../../core/rust_core.dart';
 import '../../l10n/app_locale.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
+import '../../src/rust/api/backup.dart' as rust;
 import '../auth/account_profile_service.dart';
 import '../auth/client_profile.dart';
 import '../auth/web_token_service.dart';
@@ -17,15 +18,16 @@ import '../library/rootlist_parser.dart';
 import '../pathfinder/pathfinder_client.dart';
 import '../pathfinder/pathfinder_operations.dart';
 import '../pathfinder/pathfinder_parsers.dart';
-import '../../src/rust/api/backup.dart' as rust;
 import '../rust_backend_bridge.dart';
 import '../spotify_api_service.dart';
 import 'backup_models.dart';
 
-/// 读取备份账号唯一识别符（邮箱 / 用户名 ID）、已点赞歌曲与歌单曲目。
+/// Reads the backup account's unique identifiers (email / username ID), its
+/// liked songs and its playlist tracks.
 ///
-/// 生产环境由 Rust（`backup_backend`）用备份账号自己的会话完成整个拉取；
-/// 注入自定义 http.Client（测试）或需要走自建网关时用下面的 Dart 实现。
+/// In production, Rust (`backup_backend`) does the whole fetch with the
+/// backup account's own session; the Dart implementation below is used when a
+/// custom http.Client is injected (tests) or a self-hosted gateway is needed.
 class SpDcBackupFetcher {
   static const String _spclient = SpotifyEndpoints.defaultSpClientBase;
   static const int _pageSize = 300;
@@ -40,12 +42,10 @@ class SpDcBackupFetcher {
 
   SpDcBackupFetcher({
     http.Client? client,
-    String baseUrl = SpotifyEndpoints.defaultWebApiBase,
-    SpotifyApiService? apiService,
+    this._baseUrl = SpotifyEndpoints.defaultWebApiBase,
+    this._apiService,
     bool? useRustBackend,
   }) : _client = client ?? http.Client(),
-       _baseUrl = baseUrl,
-       _apiService = apiService,
        _useRustBackend = useRustBackend ?? client == null;
 
   static const String _missingIdMessage = '无法读取备份账号的唯一识别符，请确认已在 WebView 中完成登录';
@@ -77,7 +77,8 @@ class SpDcBackupFetcher {
           avatarUrl: session.avatarUrl.trim(),
           spclientBase: _spclient,
           webApiBase: _baseUrl,
-          profileAttributesHash: PathfinderOperation.profileAttributes.sha256Hash,
+          profileAttributesHash:
+              PathfinderOperation.profileAttributes.sha256Hash,
           decorateHash: PathfinderOperation.decorateContextTracks.sha256Hash,
           libraryTracksHash: PathfinderOperation.fetchLibraryTracks.sha256Hash,
           useMainSession: _apiService?.isConfigured ?? false,
@@ -85,7 +86,8 @@ class SpDcBackupFetcher {
         ),
       );
     } catch (_) {
-      // Rust 只在拿不到令牌 / 唯一识别符时失败，与 Dart 实现的报错一致
+      // Rust only fails when it can't get a token / unique identifier, which
+      // matches the errors of the Dart implementation
       throw StateError(_missingIdMessage);
     }
     return BackupAccountSnapshot(
@@ -112,7 +114,8 @@ class SpDcBackupFetcher {
     var displayName = session.displayName.trim();
     var avatarUrl = session.avatarUrl.trim();
 
-    // 若后台刷新或旧落盘记录尚未附带页面 token，用已保存的 sp_dc 换取会话 token
+    // If a background refresh or an old persisted record has no page token
+    // yet, exchange the saved sp_dc for a session token
     if (token.isEmpty && session.spDc.trim().isNotEmpty) {
       try {
         final minted = await WebTokenService.mintTokenForSpDc(
@@ -134,11 +137,13 @@ class SpDcBackupFetcher {
 
     var headers = buildHeaders(token);
 
-    // 1. 读取唯一识别符（邮箱 email + 唯一用户名 id）：优先 Pathfinder profileAttributes，其次 /v1/me，最后 APWelcome
+    // 1. Read the unique identifiers (email + unique username id): prefer
+    // Pathfinder profileAttributes, then /v1/me, and finally APWelcome
     if (token.isNotEmpty &&
         (id.isEmpty || displayName.isEmpty || avatarUrl.isEmpty)) {
-      final webProfile = await AccountProfileService(_client)
-          .fetchProfileAttributes(accessToken: token, clientToken: clientToken);
+      final webProfile = await AccountProfileService(
+        _client,
+      ).fetchProfileAttributes(accessToken: token, clientToken: clientToken);
       if (webProfile != null) {
         if (id.isEmpty && webProfile.id.isNotEmpty) id = webProfile.id;
         if (displayName.isEmpty && webProfile.displayName.isNotEmpty) {
@@ -180,7 +185,8 @@ class SpDcBackupFetcher {
       displayName = email.isNotEmpty ? email : id;
     }
 
-    // 2. 读取已收藏的歌曲（collection/v2/paging 取曲目 URI，再用主会话 getTracksByUris 补全详情）
+    // 2. Read the liked songs (collection/v2/paging gives the track URIs, then
+    // the main session's getTracksByUris fills in the details)
     List<SpotifyTrack> likedTracks = const [];
     if (token.isNotEmpty) {
       likedTracks = await _fetchSpClientLikedTracks(id, headers);
@@ -205,7 +211,9 @@ class SpDcBackupFetcher {
       }
     }
 
-    // 3. 读取收藏歌单（rootlist 取歌单 ID，再用该账号会话或分享歌单 API getPlaylist 拉取歌单曲目）
+    // 3. Read saved playlists (rootlist gives the playlist IDs, then fetch the
+    // tracks with this account's session or the shared-playlist API
+    // getPlaylist)
     List<SpotifyPlaylist> playlists = const [];
     if (token.isNotEmpty) {
       playlists = await _fetchSpClientPlaylists(id, headers);
@@ -245,9 +253,13 @@ class SpDcBackupFetcher {
         ];
       }
     }
-    // 回退 1：用备份账号自身的 Pathfinder decorateContextTracks 补全
+    // Fallback 1: fill in with the backup account's own Pathfinder
+    // decorateContextTracks
     try {
-      final pathfinder = PathfinderClient(_client, headers: () async => headers);
+      final pathfinder = PathfinderClient(
+        _client,
+        headers: () async => headers,
+      );
       final resolved = <SpotifyTrack>[];
       for (var i = 0; i < uris.length; i += 50) {
         final batch = uris.sublist(i, min(i + 50, uris.length));
@@ -338,7 +350,9 @@ class SpDcBackupFetcher {
     SpotifyPlaylist base,
     Map<String, String> headers,
   ) async {
-    // 1) 先用备份账号自己的 token 读 playlist/v2/playlist/{id}（支持该账号专属的 Summer Mix / 电台与私密歌单）
+    // 1) First read playlist/v2/playlist/{id} with the backup account's own
+    // token (supports that account's personal Summer Mix / radio and private
+    // playlists)
     try {
       final res = await _client.get(
         Uri.parse(
@@ -373,7 +387,8 @@ class SpDcBackupFetcher {
       }
     } catch (_) {}
 
-    // 2) 回退：走分享歌单 API（SpotifyApiService.getPlaylist）按歌单 ID 拉取
+    // 2) Fallback: fetch by playlist ID via the shared-playlist API
+    // (SpotifyApiService.getPlaylist)
     final api = _apiService;
     if (api != null && api.isConfigured) {
       try {
@@ -422,7 +437,10 @@ class SpDcBackupFetcher {
     Map<String, String> headers,
   ) async {
     try {
-      final pathfinder = PathfinderClient(_client, headers: () async => headers);
+      final pathfinder = PathfinderClient(
+        _client,
+        headers: () async => headers,
+      );
       final all = <SpotifyTrack>[];
       var offset = 0;
       const pageSize = 50;
@@ -520,7 +538,10 @@ class SpDcBackupFetcher {
         .get(Uri.parse(url), headers: headers)
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) {
-      throw HttpException('Backup request failed (HTTP ${res.statusCode})', uri: Uri.parse(url));
+      throw HttpException(
+        'Backup request failed (HTTP ${res.statusCode})',
+        uri: Uri.parse(url),
+      );
     }
     final decoded = jsonDecode(utf8.decode(res.bodyBytes));
     if (decoded is! Map<String, dynamic>) {

@@ -42,11 +42,12 @@
 
 ## 🏗️ 技术架构
 
-Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心后端** 的分层架构：
+Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心后端** 的分层架构（依赖方向与规范见 [CODE_STANDARDS.md](docs/CODE_STANDARDS.md)）：
 
 | 层级 | 目录 | 职责说明 |
 |---|---|---|
-| **UI 与状态层** | `lib/ui/`、`lib/providers/`、`lib/bootstrap/` | 响应式界面、主题/玻璃渲染、播放/媒体库/Connect 状态编排与启动装配 |
+| **装配与启动层** | `lib/app/`、`lib/bootstrap/` | 组合根创建全部状态并接通跨功能联动，启动时构建真实或自测服务 |
+| **UI 与状态层** | `lib/ui/`、`lib/providers/`、`lib/theme/`、`lib/l10n/` | 响应式界面、主题/玻璃渲染、界面文案，播放/媒体库/Connect 状态编排 |
 | **服务与端口层** | `lib/services/` | 按存储（`storage/`）、播放控制（`playback/`）、备份（`backup/`）、EME 回环宿主页（`eme/`）、Connect 与歌词等独立模块解耦 |
 | **Rust 核心层** | `rust/flutify_core/` | 通过 `flutter_rust_bridge` 提供统一 HTTP/2 客户端与按请求代理隔离、会话/TOTP 令牌单飞刷新、AP 协议（DH/Shannon/Mercury/AudioKey）、分段并发下载、Protobuf/Pathfinder/WatchFeed/LRC/OpenCC 编解码及缓存/备份原子文件操作 |
 

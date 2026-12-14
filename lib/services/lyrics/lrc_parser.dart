@@ -3,11 +3,15 @@ import '../../models/lyrics.dart';
 import '../../src/rust/api/lyrics.dart' as rust;
 import 'rich_lyrics_mapper.dart';
 
-/// LRC 逐行同步歌词解析：`[mm:ss.xx]歌词`，一行可带多个时间标签（副歌复用）。
+/// Parser for line-synced LRC lyrics: `[mm:ss.xx]lyrics`; a line may carry
+/// several time tags (reused choruses).
 ///
-/// 没有时间标签的行（`[ar:…]` 等元信息、纯文本）忽略；结果按时间升序。
-/// 空歌词行保留，表示间奏 / 停顿（与 Spotify 同步歌词里的空行同义）。
-/// 同时提供 [parseEnhanced] 解析含 `<mm:ss.xx>` 行内词标签的增强型 LRC。
+/// Lines without time tags (metadata like `[ar:…]`, plain text) are ignored;
+/// results are in ascending time order.
+/// Empty lyric lines are kept and mean an interlude / pause (same as empty
+/// lines in Spotify's synced lyrics).
+/// [parseEnhanced] also parses enhanced LRC with inline `<mm:ss.xx>` word
+/// tags.
 class LrcParser {
   LrcParser._();
 
@@ -17,16 +21,20 @@ class LrcParser {
     if (lrc.isEmpty) return const [];
     if (RustCore.ready) {
       try {
-        return [for (final l in rust.parseLrc(lrc: lrc)) LyricLine(startTimeMs: l.startTimeMs.toInt(), words: l.words)];
+        return [
+          for (final l in rust.parseLrc(lrc: lrc))
+            LyricLine(startTimeMs: l.startTimeMs.toInt(), words: l.words),
+        ];
       } catch (_) {
-        // 回退到下面的 Dart 实现
+        // Fall back to the Dart implementation below
       }
     }
     return _parseDart(lrc);
   }
 
-  /// 解析增强型 LRC（支持 `<mm:ss.xx>` 行内词标签）；含逐词标签时返回
-  /// `SYLLABLE_SYNCED`，普通 LRC 平滑退化为 `LINE_SYNCED`。
+  /// Parses enhanced LRC (with inline `<mm:ss.xx>` word tags); returns
+  /// `SYLLABLE_SYNCED` when word tags are present, and plain LRC gracefully
+  /// degrades to `LINE_SYNCED`.
   static SpotifyLyrics parseEnhanced(
     String lrc, {
     LyricsProvider provider = LyricsProvider.lrclib,
@@ -40,7 +48,7 @@ class LrcParser {
         return RichLyricsMapper.fromDto(dto, provider: provider) ??
             SpotifyLyrics(syncType: 'UNSYNCED', provider: provider);
       } catch (_) {
-        // 回退到纯 Dart 实现
+        // Fall back to the pure Dart implementation
       }
     }
     return RichLyricsMapper.parseEnhancedLrcDart(lrc, provider: provider);
@@ -54,11 +62,14 @@ class LrcParser {
       if (tags.isEmpty) continue;
       final text = line.replaceAll(_tag, '').trim();
       for (final t in tags) {
-        final ms = int.parse(t.group(1)!) * 60000 + (double.parse(t.group(2)!) * 1000).round();
+        final ms =
+            int.parse(t.group(1)!) * 60000 +
+            (double.parse(t.group(2)!) * 1000).round();
         lines.add(LyricLine(startTimeMs: ms, words: text));
       }
     }
-    // 稳定排序：同一时间点的多行保持原有先后（译文对照行在原文之后）
+    // Stable sort: multiple lines at the same timestamp keep their original
+    // order (translation lines come after the original)
     final indexed = lines.indexed.toList()
       ..sort((a, b) {
         final c = a.$2.startTimeMs.compareTo(b.$2.startTimeMs);

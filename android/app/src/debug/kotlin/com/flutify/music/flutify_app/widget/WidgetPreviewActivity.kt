@@ -33,18 +33,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * 仅 debug 包：用真实的小组件布局 + 示例曲目渲染选择器预览图，转 WebP 后放进 res/drawable*-nodpi/widget_preview_*.webp
- * （默认目录 = 简体中文，与 App 默认语言一致；en / ja / zh-rTW / zh-rHK 另出；播放条与方形封面不含文案，只放默认目录）。
+ * Debug builds only: renders picker preview images from the real widget
+ * layouts + a sample track; convert them to WebP and put them in
+ * res/drawable*-nodpi/widget_preview_*.webp (the default directory =
+ * Simplified Chinese, matching the app's default language; en / ja / zh-rTW /
+ * zh-rHK get their own; the playback bar and square cover have no text, so
+ * they only go in the default directory).
  *
- * 澎湃 OS 等桌面的小组件列表只读 previewImage（previewLayout 只在详情页用），所以要有真实截图。
- * 用法（换了设计后重跑）：
+ * Launchers such as HyperOS only read previewImage in the widget list
+ * (previewLayout is only used on the details page), so real screenshots are
+ * needed.
+ * Usage (re-run after design changes):
  * ```
  * adb push cover.png /data/local/tmp/ && adb shell run-as com.flutify.music.flutify_app cp /data/local/tmp/cover.png files/preview_cover.png
- * adb shell cmd locale set-app-locales com.flutify.music.flutify_app --locales zh-CN   # 或 en-US / ja-JP / zh-TW
+ * adb shell cmd locale set-app-locales com.flutify.music.flutify_app --locales zh-CN   # or en-US / ja-JP / zh-TW
  * adb shell am start -n com.flutify.music.flutify_app/.widget.WidgetPreviewActivity
  * adb shell run-as com.flutify.music.flutify_app ls files/widget_previews
  * ```
- * 逐款上屏后用 PixelCopy 截窗口（硬件渲染，圆角裁切与桌面一致），PNG 写到 files/widget_previews/。
+ * Each widget is shown on screen in turn and the window is captured with
+ * PixelCopy (hardware rendering, so corner clipping matches the launcher);
+ * PNGs are written to files/widget_previews/.
  */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class WidgetPreviewActivity : Activity() {
@@ -107,13 +115,17 @@ class WidgetPreviewActivity : Activity() {
         ),
     )
 
-    /** 把视图按 [size] 摆到窗口左上角，等它真正画出来再 PixelCopy。 */
+    /**
+     * Places the view at the window's top-left corner at [size], and waits
+     * until it is actually drawn before calling PixelCopy.
+     */
     private suspend fun capture(view: View, size: DpSize): Bitmap {
         val density = resources.displayMetrics.density
         val w = (size.width.value * density).toInt()
         val h = (size.height.value * density).toInt()
         host.removeAllViews()
-        // 避开状态栏：窗口顶部会被系统栏遮罩盖住
+        // Stay clear of the status bar: the top of the window is covered by
+        // the system bar scrim
         host.addView(view, FrameLayout.LayoutParams(w, h).apply { topMargin = (160 * density).toInt() })
         awaitFrames(view, 3)
         val location = IntArray(2).also { view.getLocationInWindow(it) }
@@ -135,7 +147,7 @@ class WidgetPreviewActivity : Activity() {
                 view.postOnAnimation { cont.resume(Unit) }
             }
         }
-        // 位图解码、ImageView 异步加载留一点余量
+        // Leave some slack for bitmap decoding and async ImageView loading
         suspendCancellableCoroutine { cont -> view.postDelayed({ cont.resume(Unit) }, 300) }
     }
 

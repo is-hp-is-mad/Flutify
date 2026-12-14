@@ -4,17 +4,19 @@ import 'dart:ui' show ImageFilter, lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
-import '../../../../core/theme/artist_artwork_scheme.dart';
-import '../../../../core/theme/flutify_tokens.dart';
-import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/formatters.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/artist.dart';
 import '../../../../models/artist_overview.dart';
+import '../../../../theme/artist_artwork_scheme.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/cover_image.dart';
 import '../../../widgets/freeze_when_covered.dart';
 
-/// 包裹触发艺人信息页的源控件（如头图左侧的 `i` 按钮）：
-/// 弹层以非线性弹簧形变展开时隐去源按钮本身，收回尾段再恢复。
+/// Wraps the source control that triggers the artist info page (e.g. the `i`
+/// button on the left of the header): the source button itself is hidden
+/// while the sheet expands with a non-linear spring morph, and restored at
+/// the tail end of collapsing.
 class ArtistInfoSource extends StatefulWidget {
   final Widget child;
 
@@ -27,7 +29,9 @@ class ArtistInfoSource extends StatefulWidget {
 class _ArtistInfoSourceState extends State<ArtistInfoSource> {
   final ValueNotifier<double> _opacity = ValueNotifier<double>(1.0);
 
-  /// 安卓上弹层盖住页面时页面定格成一张图（[FreezeWhenCovered]），按钮的淡出 / 淡入要重截进去。
+  /// On Android, the page is frozen into an image ([FreezeWhenCovered]) while
+  /// the sheet covers it, so the button's fade-out / fade-in has to be
+  /// re-captured into it.
   final _frozen = FreezeOpacityFollower();
 
   @override
@@ -55,11 +59,13 @@ class _ArtistInfoSourceState extends State<ArtistInfoSource> {
   );
 }
 
-/// 艺人信息页非线性弹簧动效模型（Apple 流体卡片展开 / 收回）。
+/// Non-linear spring motion model for the artist info page (Apple fluid card
+/// expand / collapse).
 class ArtistInfoMotion {
   ArtistInfoMotion._();
 
-  /// 展开弹簧：略快响应（~0.46s），临界阻尼无闪烁过冲。
+  /// Expand spring: slightly quicker response (~0.46s), critically damped
+  /// with no flickering overshoot.
   static final SpringDescription presentSpring =
       SpringDescription.withDampingRatio(
         mass: 1,
@@ -67,7 +73,8 @@ class ArtistInfoMotion {
         ratio: 1,
       );
 
-  /// 收回弹簧：更紧凑（~0.38s），支持继承手势下滑速度。
+  /// Collapse spring: tighter (~0.38s), can inherit the swipe-down gesture
+  /// velocity.
   static final SpringDescription dismissSpring =
       SpringDescription.withDampingRatio(
         mass: 1,
@@ -97,8 +104,10 @@ class ArtistInfoMotion {
   }
 }
 
-/// 艺人信息弹窗（复刻 Apple Music 7.0 `ArtistInfoFragment` / `la.C5418r1`）：
-/// 承载月听众数、粉丝数、流派标签与完整艺人简介，并从源按钮做多通道非线性形变弹出。
+/// Artist info sheet (replicating Apple Music 7.0 `ArtistInfoFragment` /
+/// `la.C5418r1`): holds monthly listeners, followers, genre tags, and the
+/// full artist bio, and pops out of the source button with a multi-channel
+/// non-linear morph.
 class ArtistInfoSheet {
   ArtistInfoSheet._();
 
@@ -245,7 +254,7 @@ class ArtistInfoRoute extends PopupRoute<void> {
   ) => capturedThemes.wrap(_ArtistInfoSheetView(route: this));
 }
 
-/// 单帧各通道的非线性插值状态。
+/// Non-linear interpolation state of each channel for a single frame.
 class _InfoLook {
   final double w;
   final double h;
@@ -281,7 +290,9 @@ class _InfoLook {
   static double _in(double v, double a, double b, [Curve c = Curves.linear]) =>
       c.transform(((v - a) / (b - a)).clamp(0.0, 1.0));
 
-  /// 展开：源圆钮隐去 → 横向先一步舒展、纵向紧随展开 → 内容在形变中后段去模糊浮现。
+  /// Expand: the source round button hides -> it stretches horizontally
+  /// first with the vertical expansion right behind -> the content
+  /// un-blurs into view in the latter part of the morph.
   static _InfoLook open(double v) {
     final shell = _in(v, 0, 0.10, Curves.easeOut);
     return _InfoLook(
@@ -296,7 +307,9 @@ class _InfoLook {
     );
   }
 
-  /// 收回：内容先一步虚化淡出，外壳收拢回源圆钮，末段恢复源按钮。
+  /// Collapse: the content blurs and fades out first, the shell shrinks back
+  /// into the source round button, and the source button is restored at the
+  /// end.
   static _InfoLook close(_InfoLook from, double t) {
     double to(double a, double b, double start, double end, [Curve? c]) =>
         lerpDouble(a, b, _in(t, start, end, c ?? Curves.easeInOut))!;
@@ -325,7 +338,7 @@ class _ArtistInfoSheetView extends StatefulWidget {
 
 class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
     with SingleTickerProviderStateMixin {
-  /// Apple Music 7.0 `la.C5418r1` 宽屏卡片尺寸（520 × 572）。
+  /// Apple Music 7.0 `la.C5418r1` wide-screen card size (520 x 572).
   static const double _wideWidth = 520;
   static const double _wideMaxHeight = 572;
   static const double _wideMargin = 48;
@@ -414,7 +427,8 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
     final dy = details.primaryDelta ?? 0;
     setState(() {
       final next = _dragOffset + dy;
-      // 向上拉施加高阻尼橡皮筋，向下拉施加柔和非线性阻尼
+      // Pulling up applies a heavily damped rubber band; pulling down applies
+      // a gentle non-linear damping
       _dragOffset = next >= 0 ? next * 0.92 : next * 0.22;
     });
   }
@@ -471,13 +485,22 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 height: d,
               );
 
-              // 下滑手势叠加在目标卡片上；若从下滑位置直接松手关闭，则从松手处平滑收拢回源圆钮
+              // The swipe-down gesture is layered on the target card; if
+              // released from the swiped-down position to close, it shrinks
+              // smoothly from the release point back into the source round
+              // button
               final dragProgress = (_dragOffset.clamp(0.0, 320.0) / 320.0);
               final dragScale = 1.0 - dragProgress * 0.05;
-              final draggedTarget = _closingStartRect ??
+              final draggedTarget =
+                  _closingStartRect ??
                   MatrixUtils.transformRect(
                     Matrix4.identity()
-                      ..translateByDouble(baseTarget.center.dx, baseTarget.center.dy, 0, 1)
+                      ..translateByDouble(
+                        baseTarget.center.dx,
+                        baseTarget.center.dy,
+                        0,
+                        1,
+                      )
                       ..scaleByDouble(dragScale, dragScale, 1, 1)
                       ..translateByDouble(
                         -baseTarget.center.dx,
@@ -500,10 +523,9 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 shell.shortestSide / 2,
               );
 
-              final effectiveScrim =
-                  (look.scrim * (1.0 - dragProgress * 0.45)).clamp(0.0, 1.0);
-              final interactive =
-                  _closingFrom == null && look.content > 0.85;
+              final effectiveScrim = (look.scrim * (1.0 - dragProgress * 0.45))
+                  .clamp(0.0, 1.0);
+              final interactive = _closingFrom == null && look.content > 0.85;
 
               final contentAlignment = Alignment(
                 ((anchor.center.dx - baseTarget.center.dx) /
@@ -576,13 +598,10 @@ class _ArtistInfoSheetViewState extends State<_ArtistInfoSheetView>
                 ),
               );
 
-              card = Opacity(
-                opacity: look.shell.clamp(0.0, 1.0),
-                child: card,
-              );
+              card = Opacity(opacity: look.shell.clamp(0.0, 1.0), child: card);
 
-              final shadowFactor =
-                  (math.min(look.w, look.h) * look.shell).clamp(0.0, 1.0);
+              final shadowFactor = (math.min(look.w, look.h) * look.shell)
+                  .clamp(0.0, 1.0);
 
               return Stack(
                 fit: StackFit.expand,

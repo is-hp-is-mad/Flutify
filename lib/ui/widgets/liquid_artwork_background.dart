@@ -6,27 +6,38 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'liquid_artwork_painter.dart';
 
-/// Apple Music 歌词页的"流动封面"背景。
+/// The "flowing cover" background of the Apple Music lyrics page.
 ///
-/// 做法：同一张封面放大成三份，以不同周期缓慢旋转，叠压暗层后整体大半径模糊，
-/// 得到颜色持续流动的液态渐变。配方与 Android 原生背景一致（绘制见 [LiquidArtworkPainter]），
-/// 切歌时新封面在旧封面之上 1 秒淡入，与原生端相同。
+/// How: the same cover is scaled up into three copies rotating slowly at
+/// different periods, a dimming layer is laid on top and the whole thing is
+/// blurred with a large radius, giving a liquid gradient whose colors keep
+/// flowing. The recipe matches the native Android background (drawing in
+/// [LiquidArtworkPainter]); on a track change the new cover fades in over the
+/// old one in 1 second, as on the native side.
 ///
-/// 性能：
-/// - 封面以 128px 解码，模糊半径很大，原图分辨率毫无意义；
-/// - 模糊在 1/8 分辨率的离屏画布上完成再放大，不再每帧做全屏全分辨率的大模糊；
-/// - 整个背景包在 RepaintBoundary 里，前景歌词滚动不会触发它重绘；
-/// - [animate] 为 false（暂停播放）时停止旋转，与 Apple Music 行为一致；
-/// - 旋转周期 70 秒以上、又叠了大模糊，30fps 与 60fps 肉眼无差别，
-///   所以动画只按 30fps 推进：背景每变一帧，上面所有玻璃都要重新采样，帧率减半即 GPU 占用减半。
+/// Performance:
+/// - The cover is decoded at 128px; with such a large blur radius the original
+///   resolution is pointless;
+/// - The blur is done on an offscreen canvas at 1/8 resolution and scaled up,
+///   instead of a full-screen, full-resolution large blur every frame;
+/// - The whole background is wrapped in a RepaintBoundary, so scrolling the
+///   lyrics in front doesn't repaint it;
+/// - When [animate] is false (playback paused) rotation stops, as in Apple
+///   Music;
+/// - With rotation periods of 70 seconds or more plus a large blur, 30fps and
+///   60fps look identical, so the animation only advances at 30fps: every
+///   background frame forces all glass above to resample, so halving the frame
+///   rate halves the GPU load.
 class LiquidArtworkBackground extends StatefulWidget {
   final String imageUrl;
 
-  /// 封面尚未加载或加载失败时的底色；原生端此时是纯黑。
+  /// Background color while the cover hasn't loaded or failed to load; the
+  /// native side uses pure black here.
   final Color fallback;
   final bool animate;
 
-  /// 压暗层强度：深色主题 50% 黑，浅色主题 30% 黑（与原生端一致）。
+  /// Dimming strength: 50% black in the dark theme, 30% black in the light
+  /// theme (same as native).
   final bool dark;
 
   const LiquidArtworkBackground({
@@ -37,11 +48,13 @@ class LiquidArtworkBackground extends StatefulWidget {
     this.dark = true,
   });
 
-  /// 当前流动背景的平均亮度（0~1，已计入压暗层）；尚无封面时为 null。
-  /// 柔光玻璃模式下播放页的菜单据此选深色或浅色材质。
+  /// Average luminance of the current flowing background (0~1, including the
+  /// dimming layer); null while there is no cover. In soft glass mode the
+  /// player screen's menus use it to pick a dark or light material.
   static final ValueNotifier<double?> luminance = ValueNotifier<double?>(null);
 
-  /// 测试用：替换读取封面像素的实现（默认 [ui.Image.toByteData]），以便控制异步完成的先后。
+  /// For tests: replaces how cover pixels are read (default
+  /// [ui.Image.toByteData]) to control the order of async completions.
   @visibleForTesting
   static Future<ByteData?> Function(ui.Image image)? debugReadPixels;
 
@@ -55,23 +68,30 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   static const Duration _frameInterval = Duration(microseconds: 33333);
   static const Duration _fadeIn = Duration(milliseconds: 1000);
 
-  /// 用定时器而不是 Ticker 推进相位：Ticker 每个 vsync 都会回调并预约下一帧，
-  /// 即使回调里跳过更新，引擎仍会重新合成整个窗口（含所有玻璃），
-  /// 165Hz 屏上就是每秒 165 次整窗重绘。定时器只在相位真正变化时才让引擎出帧。
+  /// The phase is advanced by a timer rather than a Ticker: a Ticker calls back
+  /// on every vsync and schedules the next frame, so even if the callback skips
+  /// updating, the engine still recomposites the whole window (all glass
+  /// included), which on a 165Hz screen is 165 full-window repaints per second.
+  /// A timer only makes the engine produce a frame when the phase actually
+  /// changes.
   Timer? _timer;
   final Stopwatch _clock = Stopwatch();
 
-  /// 所在路由被遮住等情况下 TickerMode 关闭，与 Ticker 一样停止流动。
+  /// TickerMode turns off when the route is covered etc., which stops the flow
+  /// just like a Ticker would.
   bool _tickerEnabled = true;
 
-  /// 已流动的秒数，绘制器按各层周期换算角度。只有这个 notifier 变化才会重绘封面。
+  /// Seconds flowed so far; the painter converts it into angles per layer
+  /// period. Only changes to this notifier repaint the cover.
   final ValueNotifier<double> _phase = ValueNotifier<double>(0);
 
-  /// 本次启动前的相位：暂停后继续从原处转，不回到起点。
+  /// Phase before this start: resuming after a pause continues from where it
+  /// was instead of the beginning.
   double _resumeFrom = 0;
 
-  /// 封面淡入：1 秒，曲线与原生端 PathInterpolator(0, 0, .3, 1) 相同；
-  /// 首张封面且内存缓存命中时直接显示。
+  /// Cover fade-in: 1 second, with the same curve as the native
+  /// PathInterpolator(0, 0, .3, 1); the first cover is shown directly on a
+  /// memory cache hit.
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: _fadeIn,
@@ -81,7 +101,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     curve: const Cubic(0, 0, 0.3, 1),
   );
 
-  /// 切歌时垫在新封面下面的旧封面，冻结在换歌那一刻的相位，淡入结束后释放。
+  /// The old cover kept under the new one on a track change, frozen at its
+  /// phase at the moment of the change and released once the fade-in ends.
   ImageInfo? _previous;
   double _previousPhase = 0;
 
@@ -92,7 +113,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     onError: _onImageError,
   );
 
-  /// 正在同步 addListener：此时回调的图片来自内存缓存，不做淡入。
+  /// A synchronous addListener is in progress: images delivered now come from
+  /// the memory cache and aren't faded in.
   bool _resolvingSync = false;
 
   @override
@@ -107,7 +129,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   void didUpdateWidget(LiquidArtworkBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.imageUrl != oldWidget.imageUrl) _resolveImage();
-    // 压暗层变了，发布出去的亮度也要跟着换（菜单材质、歌词叠加模式依赖它）
+    // The dimming layer changed, so the published luminance must change too
+    // (menu material and lyrics blend mode depend on it).
     final artwork = _artwork;
     if (widget.dark != oldWidget.dark && artwork != null) {
       _measure(artwork.image);
@@ -115,7 +138,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _syncAnimation();
   }
 
-  // ---- 封面加载 ----
+  // ---- Cover loading ----
 
   void _resolveImage() {
     if (widget.imageUrl.isEmpty) {
@@ -133,8 +156,9 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     if (stream != null && stream.key == _stream?.key) return;
     _inLifecycle = true;
     _stream?.removeListener(_listener);
-    // 换歌时旧封面留在屏幕上，等新封面到了再交叉淡入（与原生端一致）；
-    // 没有新封面可等（地址为空）才清空。
+    // On a track change the old cover stays on screen until the new one arrives
+    // and then cross-fades (same as native); only clear it when there's no new
+    // cover to wait for (empty URL).
     if (stream == null) {
       _clearPrevious();
       _replaceArtwork(null);
@@ -155,7 +179,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _measure(info.image);
     final shown = _artwork;
     if (shown == null) {
-      // 首张封面：同步命中缓存时直接显示，否则从黑底淡入
+      // First cover: show it directly on a synchronous cache hit, otherwise
+      // fade in from black.
       _replaceArtwork(info);
       if (_resolvingSync || synchronousCall) {
         _fade.value = 1;
@@ -164,7 +189,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       }
       return;
     }
-    // 换封面：旧封面冻结在此刻的相位，作为底层保持不透明，新封面在其上淡入
+    // Cover change: freeze the old cover at the current phase as the opaque
+    // bottom layer and fade the new cover in over it.
     _clearPrevious();
     _previous = shown;
     _previousPhase = _phase.value;
@@ -173,11 +199,15 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _fade.forward(from: 0);
   }
 
-  /// 每次发起采样加一；读像素是异步的，只有最新一次采样的结果才发布，
-  /// 避免换封面和切深浅同时发生时，较早的一次后返回而覆盖新亮度。
+  /// Incremented on every sampling; reading pixels is async and only the latest
+  /// sample's result is published, so when a cover change and a dark/light
+  /// switch happen together, an earlier sample finishing later can't overwrite
+  /// the newer luminance.
   int _measureGeneration = 0;
 
-  /// 采样封面（128px 解码图，隔点取样）的平均亮度，乘上压暗层后发布到 [LiquidArtworkBackground.luminance]。
+  /// Samples the average luminance of the cover (the 128px decoded image, every
+  /// other pixel), multiplies in the dimming layer and publishes it to
+  /// [LiquidArtworkBackground.luminance].
   Future<void> _measure(ui.Image image) async {
     final generation = ++_measureGeneration;
     final clone = image.clone();
@@ -205,13 +235,15 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       final dim = widget.dark ? 0.5 : 0.3;
       LiquidArtworkBackground.luminance.value = sum / n * (1 - dim);
     } catch (_) {
-      // 取不到像素时保持上一次的值，菜单退回应用主题
+      // If pixels can't be read, keep the previous value; menus fall back to
+      // the app theme.
     } finally {
       clone.dispose();
     }
   }
 
-  /// 加载失败：只显示底色，与原生端 setArtwork(null) 一致。
+  /// Load failure: only show the background color, matching the native
+  /// setArtwork(null).
   void _onImageError(Object error, StackTrace? stackTrace) {
     _clearPrevious();
     _replaceArtwork(null);
@@ -228,8 +260,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _previous = null;
   }
 
-  /// 生命周期内（didChangeDependencies / didUpdateWidget / 同步命中）本就会重建，
-  /// 只有异步回调才需要 setState。
+  /// The lifecycle methods (didChangeDependencies / didUpdateWidget / sync
+  /// cache hits) rebuild anyway; only async callbacks need setState.
   void _replaceArtwork(ImageInfo? info) {
     if (!mounted) {
       info?.dispose();
@@ -243,7 +275,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
 
   bool _inLifecycle = false;
 
-  // ---- 旋转动画 ----
+  // ---- Rotation animation ----
 
   void _syncAnimation() =>
       widget.animate && _tickerEnabled ? _start() : _stop();

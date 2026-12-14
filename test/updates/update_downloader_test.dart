@@ -134,24 +134,32 @@ void main() {
     expect(await destination.readAsBytes(), bytes);
     // First chunk truncated at half; retry must resume from half, not 0.
     expect(requestedRanges.where((r) => r.startsWith('bytes=0-')).length, 1);
-    expect(requestedRanges.any((r) => r.startsWith('bytes=${(bytes.length ~/ 2) ~/ 2}-')), isTrue);
-  });
-
-  test('falls back to single-stream download when parallel range fails', () async {
-    var singleStreamRequests = 0;
-    final downloader = UpdateDownloader(
-      rangeThreshold: 1,
-      clientFactory: () => MockClient((request) async {
-        if (request.headers.containsKey('Range')) {
-          return http.Response('Service Unavailable', 503);
-        }
-        singleStreamRequests++;
-        return http.Response.bytes(bytes, 200);
-      }),
+    expect(
+      requestedRanges.any(
+        (r) => r.startsWith('bytes=${(bytes.length ~/ 2) ~/ 2}-'),
+      ),
+      isTrue,
     );
-
-    await download(downloader);
-    expect(singleStreamRequests, 1);
-    expect(await destination.readAsBytes(), bytes);
   });
+
+  test(
+    'falls back to single-stream download when parallel range fails',
+    () async {
+      var singleStreamRequests = 0;
+      final downloader = UpdateDownloader(
+        rangeThreshold: 1,
+        clientFactory: () => MockClient((request) async {
+          if (request.headers.containsKey('Range')) {
+            return http.Response('Service Unavailable', 503);
+          }
+          singleStreamRequests++;
+          return http.Response.bytes(bytes, 200);
+        }),
+      );
+
+      await download(downloader);
+      expect(singleStreamRequests, 1);
+      expect(await destination.readAsBytes(), bytes);
+    },
+  );
 }

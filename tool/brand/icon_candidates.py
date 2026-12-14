@@ -10,12 +10,12 @@ import os
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SS = 4  # 超采样
+SS = 4  # supersampling
 
 GREEN = (0x1E, 0xD7, 0x60)
 MINT = (0x63, 0xEA, 0x8E)
 DEEP = (0x0B, 0x7A, 0x3E)
-INK = (0x0E, 0x14, 0x10)  # 近黑深绿
+INK = (0x0E, 0x14, 0x10)  # near-black deep green
 
 
 def superellipse(size, n=5.0, steps=720):
@@ -68,7 +68,8 @@ def rrect(draw, box, r, fill):
 
 
 # ---------------------------------------------------------------------------
-# A. 极光声波：深空底板 + 绿渐变均衡器三条竖波 + 圆点
+# A. Aurora sound wave: deep-space base + three green-gradient equalizer bars
+#    + a dot
 # ---------------------------------------------------------------------------
 def concept_wave(s):
     img = with_plate(s, diag_gradient(s, (0x10, 0x1B, 0x14), (0x05, 0x08, 0x06)))
@@ -90,20 +91,21 @@ def concept_wave(s):
 
 
 # ---------------------------------------------------------------------------
-# B. 轨道播放：绿渐变底板 + 白色播放三角 + 环绕声弧
+# B. Orbit play: green-gradient base + white play triangle + surround arcs
 # ---------------------------------------------------------------------------
 def concept_orbit(s):
     img = with_plate(s, diag_gradient(s, MINT, DEEP, mid=GREEN))
     d = ImageDraw.Draw(img)
     white = (255, 255, 255, 255)
-    # 播放三角（圆角，用多边形 + 圆角近似：三个顶点圆盘 + 三角形）
+    # Play triangle (rounded, approximated with polygon + rounding: a disc at each
+    # of the three vertices + a triangle)
     cx, cy, r = 0.47 * s, 0.52 * s, 0.20 * s
     pts = [(cx - r * 0.75, cy - r), (cx - r * 0.75, cy + r), (cx + r, cy)]
     d.polygon(pts, fill=white)
     pr = 0.055 * s
     for p in pts:
         d.ellipse((p[0] - pr, p[1] - pr, p[0] + pr, p[1] + pr), fill=white)
-    # 两条环绕声弧（右上方）
+    # Two surround-sound arcs (top-right)
     for i, rr in enumerate((0.30, 0.40)):
         bbox = (cx - rr * s, cy - rr * s, cx + rr * s, cy + rr * s)
         d.arc(bbox, start=-70, end=20, fill=white, width=int(0.045 * s))
@@ -111,7 +113,7 @@ def concept_orbit(s):
 
 
 # ---------------------------------------------------------------------------
-# C. 黑胶：近黑底板 + 同心纹 + 极光绿芯
+# C. Vinyl: near-black base + concentric grooves + aurora-green center
 # ---------------------------------------------------------------------------
 def concept_vinyl(s):
     img = with_plate(s, diag_gradient(s, (0x14, 0x1A, 0x16), (0x06, 0x09, 0x07)))
@@ -129,19 +131,21 @@ def concept_vinyl(s):
 
 
 # ---------------------------------------------------------------------------
-# D. 声波 F：深底 + 一条连续声波曲线勾出的 f（极光绿发光）
+# D. Sound-wave F: dark base + an f traced by one continuous sound-wave curve
+#    (glowing aurora green)
 # ---------------------------------------------------------------------------
 def concept_pulse(s):
     img = with_plate(s, diag_gradient(s, (0x0D, 0x18, 0x11), (0x04, 0x0A, 0x06)))
     layer = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    # f 曲线：底部竖笔上行 → 顶部向右弯钩，中间一道横
+    # f curve: bottom stem rises → hooks right at the top, with a crossbar in the
+    # middle
     pts = []
     for i in range(101):
         t = i / 100
         y = 0.80 - 0.52 * t
         x = 0.42 + 0.06 * math.sin(t * math.pi * 0.9)
-        if t > 0.86:  # 顶部弯钩
+        if t > 0.86:  # top hook
             u = (t - 0.86) / 0.14
             x += 0.20 * math.sin(u * math.pi / 2)
             y += 0.10 * (1 - math.cos(u * math.pi / 2))

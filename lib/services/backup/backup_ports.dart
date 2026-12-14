@@ -4,11 +4,14 @@ import '../../models/app_preferences.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
 
-/// 歌单备份服务所需的本地媒体库读写端口（解耦 `services/backup` 对 `LibraryProvider` 的依赖）。
+/// Local library read/write port needed by the playlist backup service
+/// (decouples `services/backup` from `LibraryProvider`).
 abstract interface class BackupLibraryPort implements Listenable {
   static const String likedSongsId = 'liked_songs_collection';
 
-  /// 合并两张重合的歌单（同 ID 或同名）：保留主歌单的 ID 与封面元数据，曲目按 ID / URI 去重合并。
+  /// Merges two overlapping playlists (same ID or same name): keeps the
+  /// primary playlist's ID and cover metadata, and merges tracks deduplicated
+  /// by ID / URI.
   static SpotifyPlaylist mergePlaylists(
     SpotifyPlaylist base,
     SpotifyPlaylist incoming,
@@ -46,7 +49,8 @@ abstract interface class BackupLibraryPort implements Listenable {
   void upsertLocalPlaylists(List<SpotifyPlaylist> playlists);
 }
 
-/// 歌单备份服务所需的偏好读取端口（解耦 `services/backup` 对 `PreferencesProvider` 的依赖）。
+/// Preference read port needed by the playlist backup service (decouples
+/// `services/backup` from `PreferencesProvider`).
 abstract interface class BackupPreferencesPort implements Listenable {
   AppPreferences get prefs;
 }

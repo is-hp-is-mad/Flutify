@@ -8,33 +8,34 @@ import '../../models/lyrics_query.dart';
 import '../media_controls/system_media_controls.dart';
 import 'lyric_bridge_channel.dart';
 
-/// 把当前歌词行送到系统媒体信息之外的地方（Android）：
+/// Sends the current lyric line to places beyond the system media info
+/// (Android):
 ///
-/// - **蓝牙歌词**：连接符合条件的蓝牙音频设备（车载 / 手动加入 / 全部，见 [BluetoothLyricsMode]）时，
-///   交给系统的标题换成当前歌词行（可附译文），艺人 / 专辑换成「歌名 - 艺人」。
-///   车机通过 AVRCP 读媒体信息，屏幕上就会逐句显示歌词。
-/// - **Flyme 状态栏歌词**：在魅族 Flyme 上把当前歌词行写进播放通知的 ticker。
+/// - **Bluetooth lyrics**: while a qualifying Bluetooth audio device is
+///   connected (car / manually added / all, see [BluetoothLyricsMode]), the
+///   title handed to the system is replaced with the current lyric line
+///   (optionally with its translation), and the artist / album with "title -
+///   artist". Car head units read the media info over AVRCP, so the lyrics
+///   show line by line on screen.
+/// - **Flyme status bar lyrics**: on Meizu Flyme, writes the current lyric
+///   line into the playback notification's ticker.
 ///
-/// 包在真正的系统媒体控制（audio_service）外面：曲目 / 播放状态照常转发，
-/// 只在需要时把曲目信息改写后再交给内层。歌词与任务栏歌词同源（[lyricsLoader]）。
+/// Wraps the real system media controls (audio_service): tracks / playback
+/// state are forwarded as usual, and the track info is only rewritten before
+/// being handed to the inner layer when needed. Lyrics come from the same
+/// source as taskbar lyrics ([lyricsLoader]).
 class LyricMetadataControls implements SystemMediaControls {
   final SystemMediaControls _inner;
   final LyricBridgePlatform _platform;
   final DateTime Function() _now;
 
-  LyricMetadataControls(
-    this._inner,
-    this._platform, {
-    DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
-    _deviceSub = _platform.devices.listen(
-      _onDevices,
-      onError: (Object _) {},
-    );
+  LyricMetadataControls(this._inner, this._platform, {DateTime Function()? now})
+    : _now = now ?? DateTime.now {
+    _deviceSub = _platform.devices.listen(_onDevices, onError: (Object _) {});
     unawaited(_detectFlyme());
   }
 
-  /// 取歌词（由界面层接到 SpotifyProvider）。
+  /// Fetches lyrics (wired to SpotifyProvider by the UI layer).
   Future<SpotifyLyrics> Function(LyricsQuery query)? lyricsLoader;
 
   StreamSubscription<List<BluetoothAudioDevice>>? _deviceSub;
@@ -53,18 +54,20 @@ class LyricMetadataControls implements SystemMediaControls {
   int _generation = 0;
   Timer? _tick;
 
-  /// 最近一次交给内层的曲目信息 / 状态栏文字，避免重复下发。
+  /// The last track info / status bar text handed to the inner layer, to
+  /// avoid sending duplicates.
   MediaTrackInfo? _sentTrack;
   bool _trackSent = false;
   String? _sentTicker;
   Timer? _tickerRepost;
   bool _tickerShown = false;
 
-  /// 当前连接的蓝牙音频设备（设置页显示 / 手动加入用）。
+  /// Currently connected Bluetooth audio devices (shown in settings / used
+  /// for manually adding).
   final ValueNotifier<List<BluetoothAudioDevice>> connectedDevices =
       ValueNotifier(const []);
 
-  /// 是否运行在 Flyme 上（设置页据此显示开关）。
+  /// Whether running on Flyme (settings uses this to show the toggle).
   final ValueNotifier<bool> flyme = ValueNotifier(false);
 
   Future<void> _detectFlyme() async {
@@ -74,12 +77,13 @@ class LyricMetadataControls implements SystemMediaControls {
       _isFlyme = false;
     }
     flyme.value = _isFlyme;
-    // 检测是异步的：开着 Flyme 状态栏歌词时，检测完成才知道需要歌词，这里补取
+    // Detection is async: with Flyme status bar lyrics on, we only know
+    // lyrics are needed once detection finishes, so fetch them here
     _loadLyrics();
     _refresh();
   }
 
-  /// 界面层在偏好变化时调用。
+  /// Called by the UI layer when preferences change.
   void configure({
     required BluetoothLyricsMode mode,
     required bool withTranslation,
@@ -102,11 +106,11 @@ class LyricMetadataControls implements SystemMediaControls {
     _refresh();
   }
 
-  /// 有任何一个出口需要歌词时才去取。
+  /// Only fetches lyrics when at least one output needs them.
   bool get _needsLyrics =>
       _mode != BluetoothLyricsMode.off || (_flymeEnabled && _isFlyme);
 
-  /// 当前是否把媒体信息换成歌词。
+  /// Whether the media info is currently replaced with lyrics.
   @visibleForTesting
   bool get bluetoothActive {
     switch (_mode) {
@@ -127,7 +131,8 @@ class LyricMetadataControls implements SystemMediaControls {
     _refresh();
   }
 
-  /// Android 12+ 读取蓝牙设备名称 / 类别需要「附近的设备」权限。
+  /// On Android 12+, reading Bluetooth device names / classes needs the
+  /// "Nearby devices" permission.
   Future<bool> hasBluetoothPermission() async {
     try {
       return await _platform.hasBluetoothPermission();
@@ -142,17 +147,21 @@ class LyricMetadataControls implements SystemMediaControls {
     } catch (_) {}
   }
 
-  /// 刷新已连接设备（设置页授权后调用）。
+  /// Refreshes connected devices (called after permission is granted in
+  /// settings).
   Future<void> reloadDevices() async {
     try {
       _onDevices(await _platform.connectedDevices());
     } catch (_) {}
   }
 
-  /// 歌词加载器就绪（界面层首次绑定）后补取当前曲目的歌词。
+  /// Fetches lyrics for the current track once the lyrics loader is ready
+  /// (first bound by the UI layer).
   void lyricsSourceReady() => _loadLyrics();
 
-  /// App 内取到某首歌的歌词（含后台富同步 / 双语译文升级）时调用：同步当前曲目最新歌词。
+  /// Called when the app gets lyrics for a song (including background rich
+  /// sync / bilingual translation upgrades): syncs the current track's latest
+  /// lyrics.
   void lyricsCached(String trackId) {
     if (_track?.id == trackId) _loadLyrics(force: true);
   }
@@ -186,8 +195,9 @@ class LyricMetadataControls implements SystemMediaControls {
     _repostTicker();
   }
 
-  /// audio_service 每次更新状态都会重建播放通知，ticker 与 Flyme 标志随之丢失：
-  /// 等它发完通知后再补写一次当前歌词。
+  /// audio_service rebuilds the playback notification on every state update,
+  /// which loses the ticker and the Flyme flag: write the current lyric again
+  /// after it has posted the notification.
   void _repostTicker() {
     if (!_tickerShown) return;
     _tickerRepost?.cancel();
@@ -209,7 +219,7 @@ class LyricMetadataControls implements SystemMediaControls {
   }
 
   // ---------------------------------------------------------------------------
-  // 歌词
+  // Lyrics
   // ---------------------------------------------------------------------------
 
   void _loadLyrics({bool force = false}) {
@@ -254,7 +264,8 @@ class LyricMetadataControls implements SystemMediaControls {
     return info.position + _now().difference(_playbackAt);
   }
 
-  /// 当前歌词行下标；前奏（第一句之前）为 -1。
+  /// Index of the current lyric line; -1 during the intro (before the first
+  /// line).
   int _lineIndex(List<LyricLine> lines, int posMs) {
     var index = -1;
     for (var i = 0; i < lines.length; i++) {
@@ -268,7 +279,7 @@ class LyricMetadataControls implements SystemMediaControls {
     _tick?.cancel();
     _tick = null;
     unawaited(_push());
-    // 播放中：在下一句开始时再刷新一次
+    // While playing: refresh again when the next line starts
     final lines = _lines;
     final info = _playback;
     if (lines == null || info == null || !info.playing || info.buffering) {
@@ -281,7 +292,8 @@ class LyricMetadataControls implements SystemMediaControls {
     _tick = Timer(wait, _refresh);
   }
 
-  /// 当前行文字；没有同步歌词 / 前奏 / 空行时为 null。
+  /// Text of the current line; null when there are no synced lyrics / during
+  /// the intro / on empty lines.
   LyricLine? _currentLine() {
     final lines = _lines;
     if (lines == null) return null;
@@ -295,7 +307,8 @@ class LyricMetadataControls implements SystemMediaControls {
     final track = _track;
     final line = _currentLine();
 
-    // 蓝牙：换标题；条件不满足时还原为原始曲目信息
+    // Bluetooth: replace the title; restore the original track info when the
+    // conditions aren't met
     MediaTrackInfo? outgoing = track;
     if (track != null && line != null && bluetoothActive) {
       final translation = line.translation.trim();
@@ -321,7 +334,8 @@ class LyricMetadataControls implements SystemMediaControls {
       _repostTicker();
     }
 
-    // Flyme：只在播放中显示状态栏歌词，暂停 / 无歌词时清除
+    // Flyme: only show status bar lyrics while playing; clear them when
+    // paused / without lyrics
     final playing = _playback?.playing == true;
     final ticker = _flymeEnabled && _isFlyme && playing
         ? line?.words.trim()

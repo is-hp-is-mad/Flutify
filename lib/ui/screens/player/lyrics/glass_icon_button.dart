@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/liquid_glass.dart';
 
-/// 圆形液态玻璃图标按钮：歌词界面上的「全屏 / 关闭 / 退出」等浮动操作。
+/// Round liquid-glass icon button: floating actions on the lyrics screen such
+/// as "Full screen / Close / Exit".
 class GlassIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;

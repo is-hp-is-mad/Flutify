@@ -1,4 +1,5 @@
-//! 轻量级 Protobuf 编解码与树形只读解析器（供 collection、watchfeed、AP/Mercury、storage-resolve 共用）。
+//! Lightweight Protobuf encoding / decoding and a read-only tree parser
+//! (shared by collection, watchfeed, AP/Mercury and storage-resolve).
 
 use std::collections::HashMap;
 
@@ -8,7 +9,8 @@ pub enum ProtoVal<'a> {
     Bytes(&'a [u8]),
 }
 
-/// 只读 Protobuf 消息树：宽松解析，损坏字节处截断，绝不 panic。
+/// Read-only Protobuf message tree: lenient parsing that truncates at
+/// corrupt bytes and never panics.
 #[derive(Debug, Clone, Default)]
 pub struct ProtoMsg<'a> {
     fields: HashMap<u32, Vec<ProtoVal<'a>>>,

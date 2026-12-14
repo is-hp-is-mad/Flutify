@@ -13,8 +13,9 @@ import '../../../services/auth/webview_error_logger.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
 
-/// 独立 WebView 资料登录页的结果：直接从 `open.spotify.com` WebView 会话里拿到的
-/// 登录凭据与账号唯一识别符（邮箱 / 唯一用户名 ID），不手动铸造 token。
+/// Result of the standalone WebView profile sign-in page: credentials and the
+/// account's unique identifier (email / unique user ID) taken directly from
+/// the `open.spotify.com` WebView session, without minting a token by hand.
 class BackupLoginResult {
   final String spDc;
   final String accessToken;
@@ -37,13 +38,16 @@ class BackupLoginResult {
   });
 }
 
-/// 独立 WebView 资料登录页（供歌单备份添加额外账号使用）：
+/// Standalone WebView profile sign-in page (used to add extra accounts for
+/// playlist backup):
 ///
-/// - 每个备份账号使用独立的 `userDataFolder`（Windows `WebViewEnvironment`）或独立无痕存储，
-///   与主账号的 `EmePlayer.cachedEnvironment` 完全隔离，互不串号；
-/// - 登录 `open.spotify.com` 后直接从页面会话拦截 / 读取 `open.spotify.com` 自身的
-///   `accessToken`、`clientToken`、`sp_dc` 以及账户唯一识别符（邮箱 `email` 与唯一 `id`），
-///   **不手动铸造 token**。
+/// - Each backup account uses its own `userDataFolder` (Windows
+///   `WebViewEnvironment`) or its own incognito storage, fully isolated from
+///   the main account's `EmePlayer.cachedEnvironment` so accounts never mix;
+/// - After signing in to `open.spotify.com`, intercepts / reads
+///   `open.spotify.com`'s own `accessToken`, `clientToken`, `sp_dc`, and the
+///   account's unique identifiers (`email` and unique `id`) directly from the
+///   page session, **without minting a token by hand**.
 class BackupAccountLoginScreen extends StatefulWidget {
   const BackupAccountLoginScreen({super.key, this.regionProbe});
 
@@ -67,8 +71,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
   static const String _loginUrl =
       'https://accounts.spotify.com/zh-CN/login?continue=https%3A%2F%2Fopen.spotify.com%2F';
 
-  /// 注入 `open.spotify.com` 的前置脚本：直接捕获网页自身请求携带的 Bearer token /
-  /// client-token 或页面内嵌的 `#session` JSON，绝不手动拼 TOTP 铸造 token。
+  /// Pre-script injected into `open.spotify.com`: captures the Bearer token /
+  /// client-token carried by the page's own requests, or the `#session` JSON
+  /// embedded in the page; never builds a TOTP to mint a token by hand.
   static const String _sessionHookScript = r'''
 (function() {
   if (window.__flutifyBackupHooked) return;
@@ -195,7 +200,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
       } catch (_) {
         raw = null;
       }
-      _webViewUserAgent = SpotifyAuthConstants.cleanAndroidWebViewUserAgent(raw);
+      _webViewUserAgent = SpotifyAuthConstants.cleanAndroidWebViewUserAgent(
+        raw,
+      );
       if (!mounted || _done) return;
     }
 
@@ -229,7 +236,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
     return null;
   }
 
-  /// 直接从 `open.spotify.com` 页面读取已就绪的会话与账户唯一识别符（邮箱 / 用户名 ID），不手动铸造 token。
+  /// Reads the ready session and the account's unique identifier (email /
+  /// user ID) directly from the `open.spotify.com` page, without minting a
+  /// token by hand.
   Future<void> _pollSession() async {
     if (_busy || _done || !_envReady || !mounted) return;
     _busy = true;
@@ -241,7 +250,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
       if (controller == null) return;
 
       final currentUrl = (await controller.getUrl())?.toString() ?? '';
-      // 若刚在 accounts.spotify.com 完成登录但尚未跳转到 open.spotify.com，主动进一次以拿到页面会话
+      // If sign-in just finished on accounts.spotify.com but has not yet
+      // redirected to open.spotify.com, go there once to get the page
+      // session
       if (!currentUrl.startsWith('https://open.spotify.com')) {
         await controller.loadUrl(
           urlRequest: URLRequest(url: WebUri('https://open.spotify.com/')),
@@ -282,8 +293,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
         } catch (_) {}
       }
 
-      // 给 open.spotify.com 最多 3 个轮询周期（约 6 秒）完成自身初始化并捕获 token；
-      // 若已拿到 token 或达到上限则立即结束登录页。
+      // Give open.spotify.com up to 3 polling cycles (about 6 seconds) to
+      // finish its own initialization and capture the token; end the sign-in
+      // page as soon as a token is obtained or the limit is reached.
       if (accessToken.isEmpty && _openSpotifyTicks < 3) {
         return;
       }

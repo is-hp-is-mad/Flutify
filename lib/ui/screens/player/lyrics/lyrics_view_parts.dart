@@ -3,10 +3,13 @@ import 'package:flutter/rendering.dart';
 
 import '../../../widgets/skeleton.dart';
 
-/// 一段无人声片段：[entry] 为显示呼吸点的行（-1 为第一句之前的前奏）。
+/// An instrumental section: [entry] is the line that shows the breathing dots
+/// (-1 for the intro before the first line).
 ///
-/// 当 [beforeLine] 为 true 时，表示该间隙由 `endTimeMs` 真实区间空隙触发，
-/// 呼吸点插在索引为 [entry] 的下一句正文之前（不依赖歌词文本中的空行占位）。
+/// When [beforeLine] is true, the gap was triggered by a real gap between
+/// `endTimeMs` ranges, and the breathing dots are inserted before the next sung
+/// line at index [entry] (not relying on blank placeholder lines in the lyrics
+/// text).
 @immutable
 class LyricsGap {
   final int entry;
@@ -21,7 +24,8 @@ class LyricsGap {
     this.beforeLine = false,
   });
 
-  /// 稳定的行级唯一标识，区分 `beforeLine` 动态间隙与空行占位。
+  /// Stable unique row ID that tells `beforeLine` dynamic gaps apart from blank
+  /// placeholder lines.
   int get rowId => beforeLine ? -(entry + 2) : entry;
 }
 
@@ -68,7 +72,8 @@ class _LyricsReflowScrollPosition extends ScrollPositionWithSingleContext {
   }
 }
 
-/// 歌词加载中的骨架（白色半透明横条，适配深色流动背景）。
+/// Skeleton shown while lyrics load (translucent white bars, suited to the dark
+/// flowing background).
 class LyricsLoadingLines extends StatelessWidget {
   final double topInset;
 
@@ -104,14 +109,19 @@ class LyricsLoadingLines extends StatelessWidget {
   }
 }
 
-/// 歌词区上下边缘渐隐用的单层离屏合成遮罩；可选启用 [additive]（`BlendMode.plus`，
-/// 复刻 Apple Music 7.0 `AlphaGradientFrameLayout` 的 `PorterDuff.Mode.ADD` 提亮混合），
-/// 与 `dstIn` 边缘遮罩共享同一块 `saveLayer`，零额外离屏层开销。
+/// Single-layer offscreen compositing mask for fading out the top and bottom
+/// edges of the lyrics area; optionally enables [additive] (`BlendMode.plus`,
+/// reproducing the `PorterDuff.Mode.ADD` brightening blend of Apple Music 7.0
+/// `AlphaGradientFrameLayout`), sharing the same `saveLayer` with the `dstIn`
+/// edge mask, with zero extra offscreen layers.
 ///
-/// [topClip] 指定顶部标题/控件排除区高度：所有绘制路径（含 `ShaderMaskLayer` 回落
-/// 与省电降级路径）均硬裁剪到 `[topClip, height]`，杜绝滚动后的歌词穿透顶部标题块。
+/// [topClip] sets the height of the excluded area for the top title / controls:
+/// every paint path (including the `ShaderMaskLayer` fallback and the
+/// battery-saver degraded path) is hard-clipped to `[topClip, height]`, so
+/// scrolled lyrics never bleed through the top title block.
 ///
-/// [enabled] 为 false 时不套边缘渐隐（仅诊断 / 省电降级用）。
+/// When [enabled] is false no edge fade is applied (only for diagnostics / the
+/// battery-saver degraded path).
 class LyricsEdgeMask extends SingleChildRenderObjectWidget {
   const LyricsEdgeMask({
     super.key,
@@ -128,12 +138,13 @@ class LyricsEdgeMask extends SingleChildRenderObjectWidget {
   final double topClip;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderLyricsEdgeMask(
-    enabled: enabled,
-    shaderCallback: shaderCallback,
-    additive: additive,
-    topClip: topClip,
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLyricsEdgeMask(
+        enabled: enabled,
+        shaderCallback: shaderCallback,
+        additive: additive,
+        topClip: topClip,
+      );
 
   @override
   void updateRenderObject(

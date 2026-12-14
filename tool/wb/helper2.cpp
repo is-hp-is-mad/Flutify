@@ -1,5 +1,6 @@
-// helper2: LoadLibrary 真装载 Spotify.dll(系统loader处理重定位+IAT),复现白盒core调用。
-// 用法: helper2.exe <R1hex32> <OUT_EXPECT32>
+// helper2: loads Spotify.dll for real with LoadLibrary (the system loader
+// handles relocations + IAT) and reproduces the white-box core call.
+// Usage: helper2.exe <R1hex32> <OUT_EXPECT32>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
@@ -27,7 +28,7 @@ int main(int argc, char** argv){
     uint8_t* obj=(uint8_t*)VirtualAlloc(NULL,0x200,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint64_t* arr=(uint64_t*)VirtualAlloc(NULL,9*16,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint32_t vts[]={0x154a580,0x154a216,0x153a292,0x154a316,0x154a422,0x153a5be,0x153a6cb,0x153a6cb,0x153a7d8};
-    // 注意第6/7槽: emu用 0x153a5be,0x153a6cb,0x153a7d8,0x153a8e5 (9个)
+    // Note slots 6/7: emu uses 0x153a5be,0x153a6cb,0x153a7d8,0x153a8e5 (9 of them)
     uint32_t vts9[]={0x154a580,0x154a216,0x153a292,0x154a316,0x154a422,0x153a5be,0x153a6cb,0x153a7d8,0x153a8e5};
     for(int i=0;i<9;i++){ arr[i*2]=R(vts9[i]); arr[i*2+1]=0; }
     memset(obj,0,0x200);
@@ -43,7 +44,8 @@ int main(int argc, char** argv){
     const char* tf=getenv("HELPER_TAILFILE");
     if(tf){ FILE* fp=fopen(tf,"rb"); if(fp){ size_t n=fread(scratch,1,4096,fp); fclose(fp); printf("tailfile %zuB\n",n);} }
     memcpy(ib,r1.data(),16);
-    // IN mid8: 用录制的常量 965da8f4e1a80000(多组出现); ptr->scratch
+    // IN mid8: use the recorded constant 965da8f4e1a80000 (seen in several sets);
+    // ptr->scratch
     uint8_t mid8[]={0x96,0x5d,0xa8,0xf4,0xe1,0xa8,0x00,0x00};
     memcpy(ib+16,mid8,8); memcpy(ib+24,&scratch,8);
     std::vector<uint8_t> dev=hx("5da465b8839ee9448a032eb488926122");

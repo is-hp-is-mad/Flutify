@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/playback_context.dart';
@@ -11,6 +10,7 @@ import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/player/android_player_scene.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/breathing_dots.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/karaoke_line_view.dart';
@@ -92,8 +92,9 @@ void main() {
           final prevLum = LiquidArtworkBackground.luminance.value;
           addTearDown(() => LiquidArtworkBackground.luminance.value = prevLum);
           // Bright luminance forces ShaderMaskLayer fallback even with karaoke.
-          LiquidArtworkBackground.luminance.value =
-              mode == 'shaderMaskFallback' ? 0.85 : 0.15;
+          LiquidArtworkBackground.luminance.value = mode == 'shaderMaskFallback'
+              ? 0.85
+              : 0.15;
 
           const track = SpotifyTrack(
             id: 'mask-track',
@@ -202,8 +203,7 @@ void main() {
           expect(
             headerAlpha,
             0,
-            reason:
-                'No lyric pixel may bleed into [0, topInset] in $mode mode',
+            reason: 'No lyric pixel may bleed into [0, topInset] in $mode mode',
           );
 
           final bodyAlpha = await _maxAlphaInRect(
@@ -298,9 +298,8 @@ void main() {
                   title: const SizedBox(height: 44),
                   controls: const SizedBox(height: 80),
                   footer: const SizedBox(height: 48),
-                  artworkBuilder: (_, size, _) => SizedBox.square(
-                    dimension: size,
-                  ),
+                  artworkBuilder: (_, size, _) =>
+                      SizedBox.square(dimension: size),
                   lyrics: const LyricsView(
                     track: track,
                     appleMusicStyle: true,
@@ -549,10 +548,7 @@ void main() {
               extensions: [FlutifyTokens.fallback],
             ),
             home: Scaffold(
-              body: LyricsView(
-                track: track,
-                appleMusicStyle: true,
-              ),
+              body: LyricsView(track: track, appleMusicStyle: true),
             ),
           ),
         ),
@@ -569,7 +565,11 @@ void main() {
         // by 380ms even when positionNotifier never ticks after 0ms.
         final lyrics = _syllableLyrics([
           (start: 0, end: 1600, text: 'First lyric line singing now'),
-          (start: 1600, end: 3600, text: 'Second lyric line enters right on cue'),
+          (
+            start: 1600,
+            end: 3600,
+            text: 'Second lyric line enters right on cue',
+          ),
           (start: 3600, end: 5600, text: 'Third lyric line follows after'),
         ]);
         final (audio, playback) = await pumpKaraokeLyrics(
@@ -783,7 +783,11 @@ void main() {
         // Line 2 lead = 480ms -> triggers at 2520ms while Line 1 still has 2.48s left.
         final lyrics = _syllableLyrics([
           (start: 0, end: 5000, text: 'Long overlapping first vocal line'),
-          (start: 3000, end: 7000, text: 'Second overlapping vocal line enters'),
+          (
+            start: 3000,
+            end: 7000,
+            text: 'Second overlapping vocal line enters',
+          ),
           (start: 7000, end: 10000, text: 'Third vocal line'),
         ]);
         final (_, playback) = await pumpKaraokeLyrics(

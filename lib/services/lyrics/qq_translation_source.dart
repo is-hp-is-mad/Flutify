@@ -21,11 +21,14 @@ typedef QrcDecoder =
       String? romaHexOrText,
     );
 
-/// QQ 音乐富歌词与中文译词 / 罗马音来源。
+/// QQ Music source for rich lyrics, Chinese translations and romanization.
 ///
-/// 优先请求加密 QRC + 译文 + 逐词罗马音（`GetPlayLyricInfo` `crypt:1, qrc:1, roma:1`），
-/// 经 Rust `decryptAndParseQrc` 解密解析为 `SYLLABLE_SYNCED`；缺失或无法解密时平滑回退到
-/// `crypt:0` 明文 Base64 LRC。严格执行歌手 + 曲名 + `±5s` 时长与文本锚定门禁防串歌。
+/// Prefers encrypted QRC + translation + per-word romanization
+/// (`GetPlayLyricInfo` `crypt:1, qrc:1, roma:1`), decrypted and parsed into
+/// `SYLLABLE_SYNCED` by Rust `decryptAndParseQrc`; when that's missing or
+/// can't be decrypted, falls back cleanly to `crypt:0` plain Base64 LRC.
+/// Artist + title + `±5s` duration and text-anchoring gates are strictly
+/// enforced to avoid matching the wrong song.
 class QqTranslationSource
     implements TranslationSource, OriginalLyricsSource, PronunciationSource {
   final QqMusicClient _client;
@@ -33,27 +36,27 @@ class QqTranslationSource
   final LyricsDiskCache? cache;
   final QrcDecoder? qrcDecoder;
 
-  /// 最近一次加载的会话内包体，仅用于 [cachedPronunciation] 零额外请求复用；
-  /// 缓存清空（generation 变化）或 [forget] 时立即失效。
+  /// Bundles loaded in this session, used only so [cachedPronunciation] can
+  /// reuse them without extra requests; invalidated immediately when the cache
+  /// is cleared (generation changes) or on [forget].
   final Map<String, ({int? generation, QqMusicLyrics bundle})> _recentBundles =
       {};
 
-  /// 解密 + 解压 + 解析 QRC 结果，按密文载荷（主 QRC / 译文 / 罗马音）缓存：
-  /// 同一首歌的匹配（[_findBundle]）、原文（[findLyrics]）、译文（[find]）与发音
-  /// 各自要用一次，只在 UI isolate 上同步跑一次 FFI。
+  /// Decrypted + decompressed + parsed QRC results, keyed by ciphertext
+  /// payload (main QRC / translation / romanization): matching ([_findBundle]),
+  /// originals ([findLyrics]), translations ([find]) and pronunciation each
+  /// need it once for the same track, so the FFI runs synchronously only once
+  /// on the UI isolate.
   final Map<(String, String, String), rust.RichLyricsDto?> _decodedQrc = {};
   static const int _maxDecodedQrc = 8;
 
-  QqTranslationSource(
-    this._client, {
-    this.cache,
-    this.qrcDecoder,
-  });
+  QqTranslationSource(this._client, {this.cache, this.qrcDecoder});
 
   @override
   LyricsProvider get provider => LyricsProvider.qqMusic;
 
-  /// v5：缓存里带上 QQ songmid，供 AMLL TTML DB 按 QQ 曲目补查。
+  /// v5: the cache includes the QQ songmid so AMLL TTML DB can look up by QQ
+  /// track.
   static String cacheKey(LyricsQuery query) =>
       'qqmusic|v5|${query.trackId.isNotEmpty ? query.trackId : jsonEncode([query.title, query.artist, query.durationMs])}';
 
@@ -72,7 +75,8 @@ class QqTranslationSource
       _decodedQrc[key] = hit;
       return hit;
     }
-    // Rust 尚未就绪时的失败不缓存，就绪后还能解密
+    // Failures while Rust isn't ready aren't cached, so decryption can still
+    // work once it is
     if (qrcDecoder == null && !RustCore.ready) return null;
     final decoded = _decodeQrcUncached(bundle);
     _decodedQrc[key] = decoded;
@@ -110,7 +114,9 @@ class QqTranslationSource
     final full = invoke(trans, roma);
     if (full != null) return full;
     if (trans != null || roma != null) {
-      // 隔离损坏的 trans/roma 辅助轨：优先保留健康的辅助轨，最差仅解密主 QRC，避免丢弃有效逐字原文
+      // Isolate a corrupted trans/roma auxiliary track: keep the healthy
+      // auxiliary track if possible, at worst decrypt only the main QRC, so
+      // valid word-synced originals aren't discarded
       if (trans != null && roma != null) {
         final withTrans = invoke(trans, null);
         if (withTrans != null) return withTrans;
@@ -246,7 +252,8 @@ class QqTranslationSource
     return PronunciationSourceLookup(_extractPronunciation(bundle, originals));
   }
 
-  /// 读缓存，未命中则搜歌取词并写缓存；[bundle] 为 null 表示没有可用结果。
+  /// Reads the cache; on a miss, searches and fetches lyrics and writes the
+  /// cache. A null [bundle] means no usable result.
   Future<({QqMusicLyrics? bundle, bool networkError})> _loadBundle(
     LyricsQuery query,
   ) async {
@@ -273,7 +280,8 @@ class QqTranslationSource
     return (bundle: result.value!, networkError: false);
   }
 
-  /// QQ 音乐自带的原文（含 QRC 逐字、译文与逐词罗马音）：与译文查询共用同一份缓存。
+  /// QQ Music's own original lyrics (with word-synced QRC, translation and
+  /// per-word romanization); shares the cache with translation lookups.
   @override
   Future<SourceLyricsLookup> findLyrics(LyricsQuery query) async {
     if (query.title.trim().isEmpty || query.artist.trim().isEmpty) {
@@ -346,7 +354,9 @@ class QqTranslationSource
       return const QqMusicResult(null, networkError: true);
     }
     final song = detail.value!;
-    // 详情接口会给日韩等外语歌名附上中文译名（「アイドル (偶像)」），曲名已在搜索结果上比对过
+    // The details API appends Chinese translated names to Japanese, Korean and
+    // other foreign titles (`アイドル (偶像)`); the title was already compared
+    // against the search results
     if (ArtistMatcher.compare(query.artist, song.artists) ==
             ArtistMatch.mismatch ||
         (query.durationMs > 0 &&
@@ -357,7 +367,8 @@ class QqTranslationSource
     var rich = await _client.lyricRich(song.id, songType: song.songType);
     if (rich.value case final bundle?
         when bundle.hasQrc && _decodeQrc(bundle) == null) {
-      // QRC 密文存在但当前无法解密（损坏或 Rust 未就绪）：回退到明文 Base64 LRC
+      // QRC ciphertext exists but can't be decrypted right now (corrupted or
+      // Rust not ready): fall back to plain Base64 LRC
       rich = await _client.lyric(song.id, songType: song.songType);
     }
     final bundle = rich.value;

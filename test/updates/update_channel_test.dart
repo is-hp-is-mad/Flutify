@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutify_app/models/update_release.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/services/updates/update_installer.dart';
-import 'package:flutify_app/models/update_release.dart';
 import 'package:flutify_app/services/updates/update_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -54,7 +54,8 @@ void main() {
 
   UpdateVersion v(String tag) => UpdateVersion.parse(tag)!;
 
-  /// 切换通道后服务会自己在后台重新检查一次，等它结束。
+  /// After a channel switch the service re-checks once in the background on its
+  /// own; wait for it to finish.
   Future<void> settle(UpdateService updates) async {
     for (var i = 0; i < 200 && updates.busy; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -69,7 +70,7 @@ void main() {
       expect(v('v0.18.140-beta').build, 140);
       expect(v('v0.18.135-selftest').channel, UpdateChannel.selfTest);
       expect(v('v0.18.135-selftest').build, 135);
-      // 旧标签：没有实质版本号
+      // Old tag: no meaningful version number
       expect(v('v0.18').build, 0);
       expect(v('v0.14-beta').channel, UpdateChannel.beta);
     });
@@ -77,14 +78,15 @@ void main() {
     test('只能从低的实质版本号更新到高的，跨通道也一样', () {
       expect(v('v0.18.151').isUpgradeFrom(v('v0.18.140-beta')), isTrue);
       expect(v('v0.18.160-selftest').isUpgradeFrom(v('v0.18.151')), isTrue);
-      // 正式版的号更低：不降级
+      // The stable build has a lower number: no downgrade
       expect(v('v0.18.151').isUpgradeFrom(v('v0.18.160-selftest')), isFalse);
       expect(v('v0.18.151').isUpgradeFrom(v('v0.18.151')), isFalse);
-      // 现有的旧版本（v0.18）能更新到带实质版本号的新版本
+      // Existing old builds (v0.18) can update to a new build with a meaningful
+      // version number
       expect(v('v0.18.135').isUpgradeFrom(v('v0.18')), isTrue);
-      // 基础版本更低的不算更新，哪怕第三段更大
+      // A lower base version is not an update, even if the third part is larger
       expect(v('v0.17.1').isUpgradeFrom(v('v0.18')), isFalse);
-      // 旧标签之间沿用原来的比较
+      // Old tags keep the original comparison
       expect(v('v0.14').isUpgradeFrom(v('v0.14-beta')), isTrue);
       expect(v('v0.14-beta').isUpgradeFrom(v('v0.14')), isFalse);
     });
@@ -131,7 +133,7 @@ void main() {
       await updates.setChannel(UpdateChannel.release);
       expect(updates.release, isNull);
       await settle(updates);
-      // 正式版 140 < 当前 155：不更新
+      // Stable 140 < current 155: no update
       expect(updates.release, isNull);
       expect(updates.status, UpdateStatus.idle);
     });

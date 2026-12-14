@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// 带整窗帧率上限的 binding（设置页「帧率上限」）。
+/// A binding with a window-wide frame rate cap (settings "Frame rate cap").
 ///
-/// 所有重绘最终都经 [scheduleFrame] 向引擎申请 vsync；这里在申请前按上限推迟：
-/// 距上一帧不足一个间隔时，用定时器等到「间隔 - 半个屏幕帧」再申请，
-/// 让随后到来的 vsync 平均落在间隔附近。动画、滚动都按帧时间戳推进，
-/// 所以速度不变、只是出帧更少；上限不低于屏幕刷新率时完全不介入。
+/// Every repaint ends up asking the engine for a vsync via [scheduleFrame];
+/// this delays the request according to the cap: when less than one interval
+/// has passed since the last frame, a timer waits until "interval - half a
+/// display frame" before requesting, so the following vsync lands near the
+/// interval on average. Animations and scrolling advance by frame timestamps,
+/// so their speed is unchanged and only fewer frames are produced; when the
+/// cap is at or above the display refresh rate it does not intervene at all.
 class FrameRateBinding extends WidgetsFlutterBinding {
   static FrameRateBinding ensureInitialized() {
     if (_instance == null) FrameRateBinding();
@@ -16,7 +19,7 @@ class FrameRateBinding extends WidgetsFlutterBinding {
 
   static FrameRateBinding? _instance;
 
-  /// 测试等环境下 binding 不是本类时返回 null。
+  /// Returns null when the binding is not this class (e.g. in tests).
   static FrameRateBinding? get maybeInstance => _instance;
 
   @override
@@ -30,12 +33,13 @@ class FrameRateBinding extends WidgetsFlutterBinding {
   Timer? _deferred;
   int _limit = 0;
 
-  /// 帧率上限（fps）；0 = 跟随屏幕。
+  /// Frame rate cap (fps); 0 = follow the display.
   int get frameRateLimit => _limit;
   set frameRateLimit(int value) {
     if (value == _limit) return;
     _limit = value;
-    // 改档时立即放行积压的申请，新间隔从下一帧起生效
+    // On a setting change, release any pending request right away; the new
+    // interval applies from the next frame
     if (_deferred != null) {
       _deferred!.cancel();
       _deferred = null;
@@ -43,14 +47,15 @@ class FrameRateBinding extends WidgetsFlutterBinding {
     }
   }
 
-  /// 屏幕刷新率；部分平台报 0 时按 60 处理。
+  /// Display refresh rate; treated as 60 on platforms that report 0.
   double get _displayHz {
     final displays = platformDispatcher.displays;
     final hz = displays.isEmpty ? 0.0 : displays.first.refreshRate;
     return hz > 1 ? hz : 60;
   }
 
-  /// 生效的最小帧间隔；不限或上限不低于屏幕刷新率时为 null。
+  /// Effective minimum frame interval; null when uncapped or when the cap is
+  /// at or above the display refresh rate.
   Duration? get _interval {
     if (_limit <= 0 || _limit >= _displayHz - 0.5) return null;
     return Duration(microseconds: 1000000 ~/ _limit);

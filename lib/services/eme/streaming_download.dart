@@ -1,47 +1,52 @@
 import 'dart:async';
 
-/// 流式下载的进度登记：EME 播放器按 BYTERANGE 取段时，若要的区间还没下完就等它。
+/// Progress registry for streaming downloads: when the EME player fetches a
+/// segment by BYTERANGE and the range isn't downloaded yet, it waits for it.
 ///
-/// 数据源（EmeTrackAudioSource）写入进度；播放器（EmePlayer 的本地 HTTP 服务）按需等待。
-/// 键 = 缓存文件路径。
+/// The data source (EmeTrackAudioSource) writes progress; the player (the
+/// EmePlayer's local HTTP server) waits as needed.
+/// Key = cache file path.
 class StreamingDownload {
-  /// 已落盘字节数（从 0 顺序增长）。
+  /// Bytes on disk (growing sequentially from 0).
   int available = 0;
 
-  /// 下载完成（或失败）标记。
+  /// Download finished (or failed) flag.
   bool done = false;
 
-  /// 失败原因（done=true 且 error 非空）。
+  /// Failure reason (done=true and error is non-null).
   Object? error;
 
-  /// 预计总字节数（未知为 0）。
+  /// Expected total bytes (0 when unknown).
   int expectedTotal = 0;
 
   final _progress = StreamController<void>.broadcast();
 
-  /// 报告进度（每写一个数据块调用）。
+  /// Reports progress (called for every chunk written).
   void report(int availableBytes) {
     available = availableBytes;
     if (!_progress.hasListener) return;
     _progress.add(null);
   }
 
-  /// 标记完成（[err] 非空表示失败）。
+  /// Marks as done (a non-null [err] means failure).
   void finish([Object? err]) {
     done = true;
     error = err;
     if (_progress.hasListener) _progress.add(null);
   }
 
-  /// 等待至少有 [bytes] 字节可用（或下载结束）。超时 30s 视为失败。
+  /// Waits until at least [bytes] bytes are available (or the download
+  /// ends). A 30s timeout counts as failure.
   Future<void> waitFor(int bytes) async {
     final deadline = DateTime.now().add(const Duration(seconds: 30));
     while (available < bytes && !done) {
       if (DateTime.now().isAfter(deadline)) {
         throw TimeoutException('流式下载等待超时（需要 $bytes，现有 $available）');
       }
-      await _progress.stream.first
-          .timeout(const Duration(seconds: 5), onTimeout: () {});
+      await _progress.stream.first.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {},
+      );
     }
     if (available < bytes && done && error != null) {
       throw StateError('流式下载失败：$error');
@@ -53,7 +58,7 @@ class StreamingDownload {
   }
 }
 
-/// 进行中的流式下载（按文件路径登记）。
+/// Streaming downloads in progress (registered by file path).
 class StreamingDownloads {
   StreamingDownloads._();
 
@@ -65,7 +70,7 @@ class StreamingDownloads {
     return d;
   }
 
-  /// 读取（无登记返回 null = 非流式 / 已完成）。
+  /// Looks one up (null if not registered = not streaming / already done).
   static StreamingDownload? of(String path) => _active[path];
 
   static void end(String path) {

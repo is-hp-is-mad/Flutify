@@ -1,4 +1,5 @@
-//! 解析分享页复制出的 `spotify:track:xxx`（及 `album` / `playlist` / `artist`）URI 与 `open.spotify.com` 分享链接。
+//! Parses `spotify:track:xxx` URIs (and `album` / `playlist` / `artist`)
+//! copied from share sheets, as well as `open.spotify.com` share links.
 
 use crate::spotify_id::SpotifyId;
 
@@ -6,9 +7,9 @@ use crate::spotify_id::SpotifyId;
 pub struct SpotifyLink {
     /// `"track"` | `"album"` | `"playlist"` | `"artist"`
     pub kind: String,
-    /// 22 位 base62 ID
+    /// 22-character base62 ID
     pub id: String,
-    /// 规范化 URI：`spotify:{kind}:{id}`
+    /// Normalized URI: `spotify:{kind}:{id}`
     pub uri: String,
 }
 
@@ -18,7 +19,8 @@ fn build_link(kind: &str, raw_id: &str) -> Option<SpotifyLink> {
     if !SUPPORTED_KINDS.contains(&kind) {
         return None;
     }
-    // 截取开头的连续 ASCII 字母数字（去掉 ?si=...、#、空白、标点等后缀）
+    // Take the leading run of ASCII alphanumerics (dropping suffixes such as
+    // ?si=..., #, whitespace and punctuation)
     let id_len = raw_id
         .bytes()
         .take_while(|b| b.is_ascii_alphanumeric())
@@ -34,20 +36,22 @@ fn build_link(kind: &str, raw_id: &str) -> Option<SpotifyLink> {
     })
 }
 
-/// 从任意输入文本（搜索框输入、剪贴板分享文案、URI、网页链接）中提取 Spotify 资源目标。
+/// Extracts a Spotify resource target from arbitrary input text (search box
+/// input, clipboard share text, URIs, web links).
 pub fn parse_spotify_link(input: &str) -> Option<SpotifyLink> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return None;
     }
 
-    // 1. 匹配 `spotify:...` URI（支持 `spotify:track:ID`、`spotify:user:xxx:playlist:ID`，以及混合在分享文本中的 URI）
+    // 1. Match a `spotify:...` URI (supports `spotify:track:ID`,
+    // `spotify:user:xxx:playlist:ID`, and URIs embedded in share text)
     let lower = trimmed.to_ascii_lowercase();
     if let Some(pos) = lower.find("spotify:") {
         let tail = &trimmed[pos + "spotify:".len()..];
         let parts: Vec<&str> = tail.split(':').collect();
         if parts.len() >= 2 {
-            // 处理 `spotify:user:xxx:playlist:ID`
+            // Handle `spotify:user:xxx:playlist:ID`
             if parts.len() >= 4 && parts[0].eq_ignore_ascii_case("user") {
                 let kind = parts[2].to_ascii_lowercase();
                 if let Some(link) = build_link(&kind, parts[3]) {
@@ -61,7 +65,8 @@ pub fn parse_spotify_link(input: &str) -> Option<SpotifyLink> {
         }
     }
 
-    // 2. 匹配 `open.spotify.com` / `play.spotify.com` 分享链接（含 `/intl-xx/`、`/embed/`）
+    // 2. Match `open.spotify.com` / `play.spotify.com` share links (including
+    // `/intl-xx/` and `/embed/`)
     for host in ["open.spotify.com/", "play.spotify.com/"] {
         if let Some(pos) = lower.find(host) {
             let path = &trimmed[pos + host.len()..];

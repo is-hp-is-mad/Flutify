@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../screens/player/queue_list.dart';
 import '../../widgets/connect/now_playing_source.dart';
 import '../../widgets/empty_state.dart';
@@ -11,20 +11,25 @@ import '../shell_layout_controller.dart';
 import 'now_playing_details.dart';
 import 'panel_lyrics_card.dart';
 
-/// 桌面端右栏：顶部是当前面板的标题 + 关闭按钮，下面是面板内容。没有标签切换——
-/// 「正在播放」与「播放队列」分别由播放栏上的「播放状态」键和队列键打开（见 [ShellLayoutController]）。
+/// Desktop right panel: the current panel's title + close button at the top,
+/// panel content below. There are no tabs: "Now playing" and "Queue" are opened
+/// by the player bar's now-playing button and queue button respectively (see
+/// [ShellLayoutController]).
 ///
-/// - 正在播放：详情列表里内嵌歌词卡；歌词卡放大后撑满整个面板，再点收起回到详情；
-/// - 播放队列：完整队列。
+/// - Now playing: the lyrics card is embedded in the details list; once
+///   expanded it fills the whole panel, and collapsing returns to the details;
+/// - Queue: the full queue.
 ///
-/// 无播放内容时「正在播放」显示空状态，「播放队列」照常可用。
+/// With nothing playing, "Now playing" shows an empty state while "Queue" works
+/// as usual.
 class NowPlayingPanel extends StatelessWidget {
   const NowPlayingPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final layout = context.watch<ShellLayoutController>();
-    // 遥控远程设备时展示远程曲目（歌词按远程进度滚动）
+    // When controlling a remote device, show the remote track (lyrics scroll by
+    // the remote position).
     final remote = NowPlayingSource.isRemote(context);
     final track = NowPlayingSource.track(context);
     final l10n = context.l10n;
@@ -45,8 +50,14 @@ class NowPlayingPanel extends StatelessWidget {
       );
     } else if (expanded) {
       body = Padding(
-        // 底部留白随播放栏占位：放大歌词不被悬浮胶囊压住最后一行
-        padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + MediaQuery.paddingOf(context).bottom),
+        // Bottom padding follows the player bar's reserved space so the
+        // floating capsule doesn't cover the last line of the expanded lyrics.
+        padding: EdgeInsets.fromLTRB(
+          12,
+          0,
+          12,
+          12 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: PanelLyricsCard(track: track, remote: remote, expanded: true),
       );
     } else {
@@ -65,10 +76,13 @@ class NowPlayingPanel extends StatelessWidget {
           Expanded(
             child: AnimatedSwitcher(
               duration: context.motion(const Duration(milliseconds: 320)),
-              reverseDuration: context.motion(const Duration(milliseconds: 160)),
+              reverseDuration: context.motion(
+                const Duration(milliseconds: 160),
+              ),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
-              // 歌词放大 / 收起：从顶部轻微放大淡入，像卡片「长」满面板
+              // Expanding / collapsing the lyrics: a slight scale-up and fade
+              // from the top, so the card appears to grow to fill the panel.
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,
                 child: ScaleTransition(
@@ -77,7 +91,10 @@ class NowPlayingPanel extends StatelessWidget {
                   child: child,
                 ),
               ),
-              child: KeyedSubtree(key: ValueKey((layout.panel, expanded)), child: body),
+              child: KeyedSubtree(
+                key: ValueKey((layout.panel, expanded)),
+                child: body,
+              ),
             ),
           ),
         ],
@@ -86,13 +103,18 @@ class NowPlayingPanel extends StatelessWidget {
   }
 }
 
-/// 面板标题栏：粗体标题（随面板切换淡入淡出）+ 右侧关闭按钮。
+/// Panel title bar: bold title (cross-fading when the panel changes) + close
+/// button on the right.
 class _PanelHeader extends StatelessWidget {
   final String title;
   final String closeTooltip;
   final VoidCallback onClose;
 
-  const _PanelHeader({required this.title, required this.closeTooltip, required this.onClose});
+  const _PanelHeader({
+    required this.title,
+    required this.closeTooltip,
+    required this.onClose,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -104,14 +126,19 @@ class _PanelHeader extends StatelessWidget {
           Expanded(
             child: AnimatedSwitcher(
               duration: context.motion(const Duration(milliseconds: 200)),
-              layoutBuilder: (current, previous) =>
-                  Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [...previous, ?current],
+              ),
               child: Text(
                 title,
                 key: ValueKey(title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ),

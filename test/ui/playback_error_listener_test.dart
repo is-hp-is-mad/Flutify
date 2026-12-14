@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/playback_context.dart';
+import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/auth/login_region_check.dart';
 import 'package:flutify_app/services/playback/playback_region_gate.dart';
-import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/navigation/app_routes.dart';
 import 'package:flutify_app/ui/widgets/playback_error_listener.dart';
@@ -17,9 +18,12 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_catalog.dart';
 
-/// 地区拦截提示（播放错误监听）：
-/// - 全屏播放器盖在根 Navigator 上会遮住底部提示——弹提示前先退出播放器页面；
-/// - 文案与按钮都较长：按钮放文字下方靠右（不走 SnackBar.action 的折行留白），文字铺满整行。
+/// Region-block notice (playback error listener):
+/// - The fullscreen player on the root Navigator would cover the bottom
+///   notice, so the player screen is closed before showing it;
+/// - The copy and button are both long: the button sits below the text on
+///   the right (avoiding SnackBar.action's wrapped whitespace), and the text
+///   fills the row.
 void main() {
   const track = SampleCatalog.track1;
   const ctx = PlaybackContext.playlist('Test', uri: 'spotify:playlist:test');
@@ -34,7 +38,9 @@ void main() {
     final storage = await StorageService.init();
     code = 'CN';
     loader = FakeTrackAudioSource();
-    playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+    playback = PlaybackProvider(
+      FakeAudioPlayerService(),
+      storage.playback,
       audioLoader: loader,
       regionGate: PlaybackRegionGate(probe: () async => LoginRegion(code)),
     );
@@ -71,10 +77,12 @@ void main() {
   }
 
   Future<void> pushFullPlayer(BuildContext host, WidgetTester tester) async {
-    Navigator.of(host).push(
-      PageRouteBuilder<void>(
-        settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
-        pageBuilder: (_, _, _) => const Scaffold(body: Text('播放器')),
+    unawaited(
+      Navigator.of(host).push(
+        PageRouteBuilder<void>(
+          settings: const RouteSettings(name: AppRoutes.fullPlayerRouteName),
+          pageBuilder: (_, _, _) => const Scaffold(body: Text('播放器')),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -89,10 +97,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('播放器'), findsNothing, reason: '先退出播放器页面，提示才看得见');
-    expect(
-      find.text('当前网络出口在中国大陆，Spotify 无法播放。请切换节点后重试'),
-      findsOneWidget,
-    );
+    expect(find.text('当前网络出口在中国大陆，Spotify 无法播放。请切换节点后重试'), findsOneWidget);
     expect(find.text('跳过本次'), findsOneWidget);
     expect(
       tester.widget<ToastContent>(find.byType(ToastContent)).maxLines,
@@ -117,17 +122,15 @@ void main() {
 
     await tester.tap(find.text('跳过本次'));
     await tester.pumpAndSettle();
-    expect(
-      LoginRegionCheck.skippedThisRun,
-      isTrue,
-      reason: '点按后跳过本次检测',
-    );
+    expect(LoginRegionCheck.skippedThisRun, isTrue, reason: '点按后跳过本次检测');
     expect(find.text('跳过本次'), findsNothing, reason: '点按后提示收起');
   });
 
   testWidgets('普通播放错误：不动播放器页面，提示维持默认行数', (tester) async {
     final host = await pumpApp(tester);
-    code = 'JP'; // 地区门控放行，才会走到加载失败的分支
+    code =
+        'JP'; // Only when the region gate lets it through does it reach the load-failure
+    // branch
     loader.failures[track.id] = const TrackPlaybackException(
       TrackPlaybackFailure.unavailable,
       '这首歌仅提供 DRM 加密格式',

@@ -10,11 +10,12 @@ import '../../../l10n/l10n.dart';
 import '../../../models/share_target.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/eme/eme_player.dart';
+import '../app_button.dart';
 import '../flutify_progress.dart';
 import '../route_settled.dart';
-import '../app_button.dart';
 
-/// 系统 WebView 中加载官方嵌入页。不可用时明确提示，iframe 代码仍可复制。
+/// Loads the official embed page in the system WebView. When unavailable,
+/// says so clearly; the iframe code can still be copied.
 class EmbedWebView extends StatefulWidget {
   final ShareTarget target;
   final EmbedSize size;
@@ -35,8 +36,11 @@ class EmbedWebView extends StatefulWidget {
           Platform.isMacOS) &&
       !Platform.environment.containsKey('FLUTTER_TEST');
 
-  /// 嵌入页 WebView 的设置。安卓上默认走混合合成：WebView 在界面里时整个 Flutter 画面都改由主线程合成，
-  /// 分享面板的背景模糊、拖动和滚动每帧都慢，所以改画进纹理，与其余界面一起合成。
+  /// Settings for the embed page WebView. Android defaults to hybrid
+  /// composition: while the WebView is on screen, the whole Flutter frame is
+  /// composited on the main thread, and the share sheet's background blur,
+  /// dragging and scrolling all slow down every frame, so it renders into a
+  /// texture instead and is composited with the rest of the UI.
   static InAppWebViewSettings settings() => InAppWebViewSettings(
     transparentBackground: true,
     disableContextMenu: true,
@@ -76,7 +80,8 @@ class _EmbedWebViewState extends State<EmbedWebView> {
         if (mounted) setState(() => _unavailable = true);
         return;
       }
-      // 分享可以先于播放器打开：等待共享环境，避免与默认环境争用数据目录。
+      // Sharing can open before the player: wait for the shared environment
+      // so it does not fight the default environment for the data directory.
       await EmePlayer.ensureEnvironment();
       if (!mounted || attempt != _attempt) return;
       setState(() => _ready = true);
@@ -115,8 +120,9 @@ class _EmbedWebViewState extends State<EmbedWebView> {
       (uri.host == 'open.spotify.com' && uri.path.startsWith('/embed/'));
 
   void _openExternally(WebUri? uri) {
-    if (uri == null || !['https', 'http', 'spotify'].contains(uri.scheme))
+    if (uri == null || !['https', 'http', 'spotify'].contains(uri.scheme)) {
       return;
+    }
     unawaited(
       launchUrl(
         uri,
@@ -163,7 +169,9 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                 fit: StackFit.expand,
                 children: [
                   if (_ready)
-                    // 分享面板停稳后再放 WebView，收起前先拿掉，滑动时不掉帧
+                    // Add the WebView only after the share sheet settles and
+                    // remove it before closing, so sliding does not drop
+                    // frames
                     RouteSettled(
                       child: InAppWebView(
                         key: ValueKey(attempt),
@@ -180,8 +188,9 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                         },
                         onReceivedHttpError: (_, request, response) {
                           if ((request.isForMainFrame ?? true) &&
-                              (response.statusCode ?? 0) >= 400)
+                              (response.statusCode ?? 0) >= 400) {
                             _fail(attempt);
+                          }
                         },
                         shouldOverrideUrlLoading: (_, action) async {
                           if (action.isForMainFrame == false ||
@@ -197,7 +206,8 @@ class _EmbedWebViewState extends State<EmbedWebView> {
                         },
                       ),
                     ),
-                  // 保持 WebView 绘制，加载条仅覆盖顶部。
+                  // Keep the WebView drawing; the loading bar only covers the
+                  // top.
                   if (!_loaded)
                     const Align(
                       alignment: Alignment.topCenter,

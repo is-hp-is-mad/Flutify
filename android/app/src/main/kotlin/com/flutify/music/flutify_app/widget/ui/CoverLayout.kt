@@ -27,10 +27,11 @@ import com.flutify.music.flutify_app.widget.WidgetState
 import com.flutify.music.flutify_app.widget.actions.OpenAppAction
 
 /**
- * 方形封面：封面满幅铺底，底部主色渐变托住文字。
- * - 1×1（<110）：只有封面 + 右下角小播放键；
- * - 2×2：歌名 / 艺人 + 播放键；
- * - 3×3 及以上：再加一行三键。
+ * Square cover: full-bleed cover with a dominant-color gradient at the bottom
+ * backing the text.
+ * - 1×1 (<110): cover only + small play button in the bottom-right corner;
+ * - 2×2: title / artist + play button;
+ * - 3×3 and up: plus a row of three buttons.
  */
 @Composable
 fun CoverLayout(state: WidgetState, art: Artwork?) {

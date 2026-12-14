@@ -10,25 +10,27 @@ import 'dealer_message.dart';
 export 'dealer_channel.dart';
 export 'dealer_message.dart';
 
-/// dealer 连接状态。
+/// Dealer connection status.
 enum DealerStatus {
-  /// 未连接，也不会自动重连（尚未 [DealerClient.connect] 或已 [DealerClient.close]）。
+  /// Not connected, and won't reconnect automatically (not yet
+  /// [DealerClient.connect]ed, or already [DealerClient.close]d).
   idle,
 
-  /// 正在建立连接 / 等待连接 id。
+  /// Connecting / waiting for the connection id.
   connecting,
 
-  /// 已拿到连接 id，心跳正常。
+  /// Has a connection id and the heartbeat is healthy.
   online,
 
-  /// 连接失败或中断，等待自动重连。
+  /// Connection failed or dropped; waiting to reconnect automatically.
   offline,
 }
 
 class DealerException implements Exception {
   final String message;
 
-  /// 自动重连是否有意义（未登录这类问题重试也没用）。
+  /// Whether reconnecting automatically makes sense (retrying won't help with
+  /// problems like not being logged in).
   final bool retryable;
 
   const DealerException(this.message, {this.retryable = true});
@@ -37,21 +39,32 @@ class DealerException implements Exception {
   String toString() => message;
 }
 
-/// Spotify dealer 长连接（`wss://{dealer}/?access_token=…`）：连接 id、推送消息与心跳。
+/// Long-lived Spotify dealer connection (`wss://{dealer}/?access_token=…`):
+/// connection id, pushed messages and heartbeat.
 ///
-/// 约定：
-/// - 接入点来自 apresolve，取第一个并去掉 `:443`；失败时用 [defaultDealerHost] / [defaultSpclientHost]。
-///   [spclientHost] 一并带出，供 connect-state 请求使用。
-/// - 连接后服务端先推一条 `hm://pusher/v1/connections/…`，其 `Spotify-Connection-Id` 头就是连接 id；
-///   每次（重）连成功都会从 [connectionIds] 发出新 id，旧 id 随连接作废。
-/// - 每 [pingInterval] 发 `{"type":"ping"}`，发出后 [pongTimeout] 内没收到 pong 就当作断线。
-/// - 断线 / 出错后自动重连，退避 [initialBackoff] 起每次翻倍、上限 [maxBackoff]；每次重连前重新取 headers
-///   （令牌可能已续期）。[close] 之后不再重连，但再次 [connect] 可重新启用。
-/// - 令牌取自 headers 的 `Authorization: Bearer …`，没有令牌时不重试（见 [DealerException.retryable]）。
+/// Contract:
+/// - The endpoint comes from apresolve: take the first one and strip `:443`;
+///   on failure use [defaultDealerHost] / [defaultSpclientHost].
+///   [spclientHost] is resolved alongside, for connect-state requests.
+/// - After connecting, the server first pushes
+///   `hm://pusher/v1/connections/…`, whose `Spotify-Connection-Id` header is
+///   the connection id; every successful (re)connect emits the new id on
+///   [connectionIds], and the old id dies with its connection.
+/// - Sends `{"type":"ping"}` every [pingInterval]; if no pong arrives within
+///   [pongTimeout] after sending, the connection is treated as dropped.
+/// - Reconnects automatically after a disconnect / error, with backoff
+///   starting at [initialBackoff] and doubling each time up to [maxBackoff];
+///   headers are fetched again before each reconnect (the token may have been
+///   renewed). No reconnects after [close], but calling [connect] again
+///   re-enables them.
+/// - The token is taken from the headers' `Authorization: Bearer …`; without
+///   a token there are no retries (see [DealerException.retryable]).
 class DealerClient {
   static const String defaultDealerHost = 'dealer.spotify.com';
   static const String defaultSpclientHost = 'spclient.wg.spotify.com';
-  static final Uri defaultApresolve = Uri.parse('https://apresolve.spotify.com/?type=dealer&type=spclient');
+  static final Uri defaultApresolve = Uri.parse(
+    'https://apresolve.spotify.com/?type=dealer&type=spclient',
+  );
   static String get _defaultUserAgent => SpotifyAuthConstants.webUserAgent;
 
   final http.Client _client;
@@ -77,10 +90,12 @@ class DealerClient {
   Future<void>? _connecting;
   Timer? _retryTimer;
 
-  /// 是否需要保持连接；[connect] 置 true，[close] 置 false。
+  /// Whether the connection should be kept alive; [connect] sets it to true,
+  /// [close] to false.
   bool _wanted = false;
 
-  /// 每次 [connect] 尝试 / [close] 递增，用来丢弃已被取代的异步结果。
+  /// Incremented on every [connect] attempt / [close], to discard async
+  /// results that have been superseded.
   int _epoch = 0;
   int _attempts = 0;
 
@@ -97,32 +112,35 @@ class DealerClient {
   }) : _connector = connector ?? RustDealerChannel.connect,
        _apresolve = apresolve ?? defaultApresolve;
 
-  /// 除连接握手消息外的全部推送（广播）。
+  /// All pushes except the connection handshake message (broadcast).
   Stream<DealerMessage> get messages => _messages.stream;
 
-  /// 每次（重）连成功拿到新连接 id 时发出。
+  /// Emits the new connection id after every successful (re)connect.
   Stream<String> get connectionIds => _connectionIds.stream;
 
   Stream<DealerStatus> get statusChanges => _statusChanges.stream;
 
   DealerStatus get status => _status;
 
-  /// 当前连接 id；未在线时为 null。
+  /// The current connection id; null when not online.
   String? get connectionId => _connectionId;
 
-  /// apresolve 解析出的 spclient 接入点；第一次连接尝试结束前为 null。
+  /// The spclient endpoint resolved by apresolve; null until the first
+  /// connection attempt finishes.
   String? get spclientHost => _spclientHost;
 
-  /// 建立连接并等到连接 id；幂等（已在线直接返回，正在连接则复用同一次尝试）。
+  /// Connects and waits for the connection id; idempotent (returns right away
+  /// if already online, and reuses the same attempt if one is in progress).
   ///
-  /// 首次尝试失败时抛出，同时后台仍会按退避自动重连（未登录除外）。
+  /// Throws if the first attempt fails, while still reconnecting with backoff
+  /// in the background (except when not logged in).
   Future<void> connect() {
     _wanted = true;
     if (_status == DealerStatus.online) return Future.value();
     final pending = _connecting;
     if (pending != null) return pending;
 
-    // 手动重试：不等退避计时
+    // Manual retry: don't wait for the backoff timer
     _retryTimer?.cancel();
     _retryTimer = null;
     final attempt = _open();
@@ -133,7 +151,7 @@ class DealerClient {
     return attempt;
   }
 
-  /// 主动断开并停止重连。
+  /// Disconnects and stops reconnecting.
   Future<void> close() async {
     _wanted = false;
     _epoch++;
@@ -147,7 +165,7 @@ class DealerClient {
     await session?.dispose();
   }
 
-  /// 释放流控制器；之后不可再用。
+  /// Releases the stream controllers; unusable afterwards.
   Future<void> dispose() async {
     await close();
     await _messages.close();
@@ -162,7 +180,9 @@ class DealerClient {
     try {
       final headers = await _headers();
       final token = _bearerToken(headers);
-      if (token == null) throw const DealerException('未登录，无法连接 dealer', retryable: false);
+      if (token == null) {
+        throw const DealerException('未登录，无法连接 dealer', retryable: false);
+      }
       await _resolveHosts();
       _ensureCurrent(epoch);
 
@@ -172,7 +192,9 @@ class DealerClient {
         path: '/',
         queryParameters: {'access_token': token},
       );
-      final channel = await _connector(uri, {'User-Agent': _headerValue(headers, 'user-agent') ?? _defaultUserAgent});
+      final channel = await _connector(uri, {
+        'User-Agent': _headerValue(headers, 'user-agent') ?? _defaultUserAgent,
+      });
       if (epoch != _epoch) {
         unawaited(channel.close().catchError((Object _) {}));
         throw const DealerException('连接已取消', retryable: false);
@@ -207,22 +229,26 @@ class DealerClient {
         if (identical(_session, session)) _session = null;
         unawaited(session.dispose());
       }
-      // 被 close() / 新一轮尝试取代时，状态已由对方负责
+      // When superseded by close() / a new attempt, the state is handled by
+      // that side
       if (epoch == _epoch) {
         _connectionId = null;
         _setStatus(DealerStatus.offline);
-        if (_wanted && !(e is DealerException && !e.retryable)) _scheduleReconnect();
+        if (_wanted && !(e is DealerException && !e.retryable)) {
+          _scheduleReconnect();
+        }
       }
       rethrow;
     }
   }
 
-  /// 抛出表示本次尝试已被 [close] 取代。
+  /// Throwing means this attempt has been superseded by [close].
   void _ensureCurrent(int epoch) {
     if (epoch != _epoch) throw const DealerException('连接已取消', retryable: false);
   }
 
-  /// apresolve 取接入点；失败保留上一次的结果，仍没有就用默认域名。
+  /// Gets the endpoint from apresolve; on failure keeps the previous result,
+  /// and falls back to the default domains if there is none.
   Future<void> _resolveHosts() async {
     try {
       final res = await _client
@@ -273,7 +299,8 @@ class DealerClient {
     }
   }
 
-  /// 连接握手消息：首次交给 [_open]；同一连接上之后换了 id 就直接更新并通知。
+  /// Connection handshake message: the first one goes to [_open]; if the id
+  /// later changes on the same connection, update it and notify directly.
   void _onConnectionId(_Session s, String id) {
     if (!s.idCompleter.isCompleted) {
       s.idCompleter.complete(id);
@@ -293,17 +320,18 @@ class DealerClient {
         _onLost(s);
         return;
       }
-      // 上一个 ping 还没等到 pong 时沿用旧的计时，不重置
+      // If the previous ping hasn't got its pong yet, keep the old timer
+      // instead of resetting it
       s.pongTimer ??= Timer(pongTimeout, () => _onLost(s));
     });
   }
 
-  /// 连接中断（流结束 / 出错 / pong 超时）。
+  /// Connection lost (stream ended / error / pong timeout).
   void _onLost(_Session s) {
     if (s.lost) return;
     final connecting = !s.idCompleter.isCompleted;
     unawaited(s.dispose());
-    // 还在等连接 id：由 _open 的 catch 统一处理
+    // Still waiting for the connection id: handled by the catch in _open
     if (connecting || !identical(s, _session)) return;
     _session = null;
     _connectionId = null;
@@ -338,12 +366,15 @@ class DealerClient {
   static String? _bearerToken(Map<String, String> headers) {
     final auth = _headerValue(headers, 'authorization');
     if (auth == null) return null;
-    final token = auth.replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '').trim();
+    final token = auth
+        .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
+        .trim();
     return token.isEmpty ? null : token;
   }
 }
 
-/// 一次 WebSocket 连接的运行时状态：通道、订阅与心跳计时器。
+/// Runtime state of one WebSocket connection: channel, subscription and
+/// heartbeat timers.
 class _Session {
   final DealerChannel channel;
   final Completer<String> idCompleter = Completer<String>();
@@ -353,7 +384,8 @@ class _Session {
   bool lost = false;
 
   _Session(this.channel) {
-    // 失败由 _open 的 await 处理；这里避免没人等待时报未处理异常
+    // Failures are handled by _open's await; this avoids an unhandled error
+    // when nobody is waiting
     idCompleter.future.ignore();
   }
 
@@ -362,10 +394,15 @@ class _Session {
     lost = true;
     pingTimer?.cancel();
     pongTimer?.cancel();
-    if (!idCompleter.isCompleted) idCompleter.completeError(const DealerException('dealer 连接已关闭'));
+    if (!idCompleter.isCompleted) {
+      idCompleter.completeError(const DealerException('dealer 连接已关闭'));
+    }
     try {
       await sub?.cancel();
-      await channel.close().timeout(const Duration(seconds: 2), onTimeout: () {});
+      await channel.close().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
     } catch (_) {}
   }
 }

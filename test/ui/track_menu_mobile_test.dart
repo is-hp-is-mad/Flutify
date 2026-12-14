@@ -1,10 +1,10 @@
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/album.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
 import 'package:flutify_app/ui/widgets/track_menu.dart';
 import 'package:flutter/material.dart';
@@ -80,7 +80,7 @@ void main() {
     }
     expect(find.text('加入歌单'), findsOneWidget);
     expect(find.text('转至专辑'), findsOneWidget);
-    // 副标题
+    // Subtitle
     expect(find.text('Seven Swans'), findsOneWidget);
     expect(find.text('Sufjan Stevens'), findsOneWidget);
     expect(find.text('Dancing in Starlight'), findsOneWidget);

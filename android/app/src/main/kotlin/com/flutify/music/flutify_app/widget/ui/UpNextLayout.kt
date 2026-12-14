@@ -35,8 +35,10 @@ private val ROW_HEIGHT = 36.dp
 private const val MAX_ROWS = 6
 
 /**
- * 待播清单（对标 Apple Music「最近播放」的列表型小组件，内容换成本机队列）：
- * 顶部当前曲目 + 播放 / 下一首，下面按高度能放几行放几行，点一行直接跳到那首。
+ * Up next list (a list widget modeled on Apple Music's "Recently Played", with
+ * the local queue as its content):
+ * current track + play / next at the top, then as many rows as fit the height
+ * below; tapping a row jumps straight to that track.
  */
 @Composable
 fun UpNextLayout(state: WidgetState, art: Artwork?) {

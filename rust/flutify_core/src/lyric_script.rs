@@ -1,6 +1,8 @@
-//! 文种识别：按字符所属文字（汉字 / 假名 / 谚文 / 拉丁 …）判断一段文本是哪种语言的歌词。
+//! Script detection: decides which language a piece of lyrics text is in by
+//! the script each character belongs to (Han / kana / Hangul / Latin ...).
 //!
-//! 行为与 `lib/services/lyrics/lyric_script.dart` 保持一致（按 UTF-16 码元统计）。
+//! Behavior matches `lib/services/lyrics/lyric_script.dart` (counting UTF-16
+//! code units).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]

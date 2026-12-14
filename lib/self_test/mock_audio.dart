@@ -12,8 +12,11 @@ import '../services/protocol/track_audio_loader.dart';
 import '../services/protocol/track_metadata.dart';
 import 'mock_catalog.dart';
 
-/// Mock 模式无声频引擎：不初始化 libmpv/ExoPlayer/WebView2，仅以计时器模拟流畅播放进度，
-/// 让 CI 无声卡环境下也能完整测试播放条、全屏播放器、进度拖拽与同步歌词动画。
+/// Silent audio engine for mock mode: does not initialize
+/// libmpv/ExoPlayer/WebView2 and only simulates smooth playback progress with
+/// a timer, so the playback bar, full-screen player, seeking and synced
+/// lyrics animations can be fully tested in CI environments without a sound
+/// card.
 class MockAudioEngine implements AudioEngine {
   final _positionCtrl = StreamController<Duration>.broadcast();
   final _durationCtrl = StreamController<Duration?>.broadcast();
@@ -167,7 +170,8 @@ class MockAudioEngine implements AudioEngine {
   }
 }
 
-/// Mock 曲目音源加载器：零网络、零解密，立即返回曲目元数据对应的 [LoadedAudio]。
+/// Mock track source loader: no network, no decryption; immediately returns
+/// the [LoadedAudio] matching the track metadata.
 class MockTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   final MockCatalog catalog;
   int _maxCacheBytes = 512 * 1024 * 1024;
@@ -185,7 +189,9 @@ class MockTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     final id = track?.id ?? trackIdOrUri.split(':').last;
     return LoadedAudio(
       playbackInfo: const AudioPlaybackInfo(bitrate: 320000, format: 'ogg'),
-      file: File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify_mock_$id.ogg'),
+      file: File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}flutify_mock_$id.ogg',
+      ),
       source: TrackAudioFile(
         fileId: Uint8List(20),
         format: AudioFileFormat.oggVorbis320,
@@ -223,7 +229,8 @@ class MockTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   }
 }
 
-/// Mock 音频输出后端，用于 CI 无声卡环境下渲染「畅联本机音频设备」UI。
+/// Mock audio output backend, used to render the local audio device UI in CI
+/// environments without a sound card.
 class MockAudioOutputBackend implements AudioOutputBackend {
   String selectedId = '';
 

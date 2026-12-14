@@ -4,9 +4,11 @@ import 'package:flutify_app/models/image.dart';
 import 'package:flutify_app/models/playlist.dart';
 import 'package:flutify_app/models/track.dart';
 
-/// 测试专用的合成曲库：全部是虚构数据，不含任何真实账号 / 探测输出。
+/// Synthetic catalog for tests only: all data is made up, with no real
+/// account data or probe output.
 ///
-/// 只用于 `test/` 下的单元测试；App 本身不再携带任何示例数据。
+/// Used only by unit tests under `test/`; the app itself no longer ships any
+/// sample data.
 class SampleCatalog {
   SampleCatalog._();
 
@@ -65,7 +67,7 @@ class SampleCatalog {
     durationMs: 190000,
   );
 
-  /// 账号歌单（模拟 rootlist 返回的远端歌单）。
+  /// Account playlists (simulating remote playlists returned by rootlist).
   static const SpotifyPlaylist remotePlaylist = SpotifyPlaylist(
     id: 'playlist00000000000001',
     name: 'Remote Mix',

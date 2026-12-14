@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 import 'hover_builder.dart';
 
-/// 胶囊筛选标签（音乐库类型、主页分类、右栏标签）。
+/// Pill-shaped filter chip (library types, home categories, right panel tabs).
 ///
-/// 遵循小米 HyperOS / Material 规范：
-/// 选中态为通透呼吸蓝与粗体主题字，未选中态为柔光半透卡片底；圆角随「圆角风格」或 HyperOS 药丸变化。
+/// Follows Xiaomi HyperOS / Material guidelines: the selected state uses a
+/// clear "breathing" blue with bold accent text, the unselected state a soft
+/// translucent card background; the corner radius follows the "corner style" or
+/// the HyperOS pill shape.
 class FilterPill extends StatelessWidget {
   final String label;
   final bool isSelected;
@@ -93,15 +95,9 @@ class FilterPill extends StatelessWidget {
         );
 
         if (hyper) {
-          return Pressable(
-            onTap: onTap,
-            child: pillWidget,
-          );
+          return Pressable(onTap: onTap, child: pillWidget);
         }
-        return GestureDetector(
-          onTap: onTap,
-          child: pillWidget,
-        );
+        return GestureDetector(onTap: onTap, child: pillWidget);
       },
     );
   }

@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:flutify_app/services/connect/dealer_client.dart';
 
-/// 内存版 dealer 通道：测试里手动推送服务端消息、观察客户端发出的帧。
+/// In-memory dealer channel: tests push server messages manually and observe
+/// the frames the client sends.
 class FakeDealerChannel implements DealerChannel {
   final StreamController<String> _incoming = StreamController<String>();
   final List<String> sent = [];
@@ -24,18 +25,19 @@ class FakeDealerChannel implements DealerChannel {
   @override
   Future<void> close() async {
     closed = true;
-    // 不等待：没人监听时 close 的 Future 不会完成
+    // Don't await: close's Future never completes when nobody is listening
     unawaited(_incoming.close());
   }
 
   int get pingCount => sent.where((s) => s.contains('"ping"')).length;
 
-  /// 服务端推一帧原始文本。
+  /// The server pushes one raw text frame.
   void push(String text) {
     if (!_incoming.isClosed) _incoming.add(text);
   }
 
-  /// 服务端在连接建立后推的第一条消息，带连接 id。
+  /// The first message the server pushes after connecting, carrying the
+  /// connection id.
   void pushConnectionId(String id) => push(
     jsonEncode({
       'type': 'message',
@@ -44,7 +46,7 @@ class FakeDealerChannel implements DealerChannel {
     }),
   );
 
-  /// 服务端推一条 JSON 对象 payload 的消息。
+  /// The server pushes a message with a JSON object payload.
   void pushJson(String uri, Map<String, Object?> payload) => push(
     jsonEncode({
       'type': 'message',
@@ -54,24 +56,26 @@ class FakeDealerChannel implements DealerChannel {
     }),
   );
 
-  /// 模拟服务端关闭连接。
+  /// Simulates the server closing the connection.
   void drop() => unawaited(_incoming.close());
 }
 
-/// 假的 dealer 服务端：每次连接新建一个通道，并按序号发出连接 id（`conn-id-1`、`conn-id-2`…）。
+/// Fake dealer server: creates a new channel per connection and issues
+/// connection ids in sequence (`conn-id-1`, `conn-id-2`, ...).
 class FakeDealerServer {
   final List<FakeDealerChannel> channels = [];
   final List<Uri> uris = [];
   final List<Map<String, String>> handshakeHeaders = [];
   final bool autoPong;
 
-  /// 为 true 时连接成功后立即推连接 id。
+  /// When true, push the connection id right after connecting.
   bool sendConnectionId = true;
 
-  /// 为 true 时连接直接失败（模拟网络不可达）。
+  /// When true, connections fail outright (simulating an unreachable
+  /// network).
   bool failConnect = false;
 
-  /// 每次连接尝试的时刻，用来检查退避间隔。
+  /// Time of each connection attempt, used to check backoff intervals.
   final List<DateTime> attemptTimes = [];
 
   FakeDealerServer({this.autoPong = true});
@@ -83,13 +87,19 @@ class FakeDealerServer {
     handshakeHeaders.add(headers);
     final channel = FakeDealerChannel(autoPong: autoPong);
     channels.add(channel);
-    if (sendConnectionId) channel.pushConnectionId('conn-id-${channels.length}');
+    if (sendConnectionId) {
+      channel.pushConnectionId('conn-id-${channels.length}');
+    }
     return channel;
   }
 }
 
-/// 轮询等待条件成立（测试里的计时都很短，轮询比固定 sleep 稳）。
-Future<void> until(bool Function() condition, {Duration timeout = const Duration(seconds: 5)}) async {
+/// Polls until the condition holds (timings in tests are short, so polling
+/// is more reliable than a fixed sleep).
+Future<void> until(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
   final deadline = DateTime.now().add(timeout);
   while (!condition()) {
     if (DateTime.now().isAfter(deadline)) throw TimeoutException('等待条件超时');

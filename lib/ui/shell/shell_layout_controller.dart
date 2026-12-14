@@ -3,23 +3,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shell_breakpoints.dart';
 
-/// 右栏当前显示的面板。没有标签切换：两个面板分别由播放栏上各自的按钮打开。
+/// Panel currently shown in the right panel. There are no tabs: each panel is
+/// opened by its own button on the player bar.
 enum RightPanel {
-  /// 正在播放：封面、歌名、内嵌歌词卡（可放大撑满面板）、关于艺人、接下来播放。
+  /// Now playing: cover, track title, inline lyrics card (can expand to fill
+  /// the panel), about the artist, next up.
   nowPlaying,
 
-  /// 播放队列。
+  /// The playback queue.
   queue,
 }
 
-/// 桌面端布局状态：音乐库栏宽度 / 是否收起、右栏是否打开、显示哪个面板，以及歌词卡是否放大。
+/// Desktop layout state: library sidebar width / collapsed, whether the right
+/// panel is open and which panel it shows, and whether the lyrics card is
+/// expanded.
 ///
-/// 右栏有两种形态，开关状态分开记：
-/// - 停靠（窗口 ≥ [ShellBreakpoints.threeColumn]）：用户的开关偏好写入 SharedPreferences，下次启动恢复；
-/// - 浮层（更窄的窗口）：会遮住内容，所以默认关闭、只在用户点击时临时打开，不落盘；
-///   跨越断点时浮层自动收起。
+/// The right panel has two forms, and their open states are tracked separately:
+/// - Docked (window >= [ShellBreakpoints.threeColumn]): the user's open/close
+///   preference is saved to SharedPreferences and restored on next launch;
+/// - Overlay (narrower windows): it covers the content, so it is closed by
+///   default, only opened temporarily on a user tap, and never persisted. The
+///   overlay closes automatically when crossing the breakpoint.
 ///
-/// 窗口过窄时的「强制收起音乐库」由 DesktopShell 按分档计算，不写回这里。
+/// "Force-collapse the library" for overly narrow windows is computed by
+/// DesktopShell from the breakpoints and isn't written back here.
 class ShellLayoutController extends ChangeNotifier {
   static const String _keySidebarWidth = 'shell_sidebar_width';
   static const String _keySidebarCollapsed = 'shell_sidebar_collapsed';
@@ -44,16 +51,20 @@ class ShellLayoutController extends ChangeNotifier {
   bool get sidebarCollapsed => _sidebarCollapsed;
   RightPanel get panel => _panel;
 
-  /// 「正在播放」面板里的歌词卡是否放大撑满面板（记住偏好，下次启动沿用）。
+  /// Whether the lyrics card in the "Now playing" panel is expanded to fill the
+  /// panel (remembered as a preference for the next launch).
   bool get lyricsExpanded => _lyricsExpanded;
 
-  /// 右栏是否停靠为第三栏（否则以浮层显示）。
+  /// Whether the right panel is docked as a third column (otherwise shown as an
+  /// overlay).
   bool get docked => _docked;
 
-  /// 右栏当前是否可见（按当前形态取对应的开关）。
+  /// Whether the right panel is currently visible (using the open state of the
+  /// current form).
   bool get rightPanelVisible => _docked ? _dockedOpen : _overlayOpen;
 
-  /// 由 MainShell 在构建时按窗口宽度同步，不触发通知（子树随后会一起重建）。
+  /// Synced from the window width by MainShell during build; doesn't notify
+  /// (the subtree rebuilds along with it anyway).
   set docked(bool value) {
     if (value == _docked) return;
     _docked = value;
@@ -66,15 +77,20 @@ class ShellLayoutController extends ChangeNotifier {
       ShellBreakpoints.sidebarMin,
       ShellBreakpoints.sidebarMax,
     );
-    _sidebarCollapsed = prefs.getBool(_keySidebarCollapsed) ?? _sidebarCollapsed;
+    _sidebarCollapsed =
+        prefs.getBool(_keySidebarCollapsed) ?? _sidebarCollapsed;
     _dockedOpen = prefs.getBool(_keyRightPanelOpen) ?? _dockedOpen;
     _lyricsExpanded = prefs.getBool(_keyLyricsExpanded) ?? _lyricsExpanded;
     notifyListeners();
   }
 
-  /// 拖动过程中实时更新；[persist] 为 true（松手）时才落盘。
+  /// Updated live while dragging; persisted only when [persist] is true (on
+  /// release).
   void setSidebarWidth(double width, {bool persist = false}) {
-    _sidebarWidth = width.clamp(ShellBreakpoints.sidebarMin, ShellBreakpoints.sidebarMax);
+    _sidebarWidth = width.clamp(
+      ShellBreakpoints.sidebarMin,
+      ShellBreakpoints.sidebarMax,
+    );
     if (persist) _prefs?.setDouble(_keySidebarWidth, _sidebarWidth);
     notifyListeners();
   }
@@ -85,30 +101,35 @@ class ShellLayoutController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 指定面板当前是否正显示。
+  /// Whether the given panel is currently showing.
   bool isShowing(RightPanel panel) => rightPanelVisible && _panel == panel;
 
-  /// 播放栏上的面板按钮：该面板正显示时再点关闭；否则打开右栏并切到该面板。
+  /// Panel buttons on the player bar: tapping again while that panel is showing
+  /// closes it; otherwise opens the right panel and switches to that panel.
   void togglePanel(RightPanel panel) {
     final open = !isShowing(panel);
     _panel = panel;
     _setVisible(open);
   }
 
-  /// 「正在播放」面板是否正显示（播放栏「播放状态」键与封面的高亮依据）。
+  /// Whether the "Now playing" panel is showing (drives the highlight of the
+  /// player bar's now-playing button and the cover).
   bool get playbackStatusVisible => isShowing(RightPanel.nowPlaying);
 
-  /// 播放栏「播放状态」键 / 点击封面：开关「正在播放」面板（队列显示中时切过去而不是关闭）。
+  /// Player bar now-playing button / tapping the cover: toggles the "Now
+  /// playing" panel (switches to it instead of closing when the queue is
+  /// showing).
   void togglePlaybackStatus() => togglePanel(RightPanel.nowPlaying);
 
-  /// 在右栏内部切换面板（如「接下来播放」卡片上的「播放队列」入口），右栏保持打开。
+  /// Switches panels within the right panel (e.g. the "Queue" link on the "Next
+  /// up" card); the right panel stays open.
   void switchPanel(RightPanel panel) {
     if (_panel == panel && rightPanelVisible) return;
     _panel = panel;
     _setVisible(true);
   }
 
-  /// 歌词卡放大 / 收起。
+  /// Expands / collapses the lyrics card.
   void toggleLyricsExpanded() {
     _lyricsExpanded = !_lyricsExpanded;
     _prefs?.setBool(_keyLyricsExpanded, _lyricsExpanded);

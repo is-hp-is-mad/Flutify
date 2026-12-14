@@ -69,9 +69,7 @@ void main() {
     }
     expect(
       spans.any(
-        (s) =>
-            s.text == '自动播放相似歌曲' &&
-            s.style?.fontWeight == FontWeight.w600,
+        (s) => s.text == '自动播放相似歌曲' && s.style?.fontWeight == FontWeight.w600,
       ),
       isTrue,
     );
@@ -79,7 +77,7 @@ void main() {
       (s) => s.text == 'https://github.com/is-hp-is-mad/Flutify/pull/38',
     );
     expect(link.recognizer, isNotNull);
-    // 句末标点不算进链接
+    // Sentence-ending punctuation is not part of the link
     expect(
       spans.any(
         (s) =>

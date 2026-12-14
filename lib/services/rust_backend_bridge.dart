@@ -16,14 +16,20 @@ import 'lyrics/lrclib_client.dart';
 import 'network/rust_route.dart';
 import 'storage/auth_session_store.dart';
 
-/// Dart 与 `flutify_core` Rust 后端之间的会话同步与 DTO 转换桥。
+/// Bridge for session sync and DTO conversion between Dart and the
+/// `flutify_core` Rust backend.
 class RustBackendBridge {
   RustBackendBridge._();
 
-  /// 返回 Rust 请求使用的代理地址（`''` 为直连）；网关配置无效时返回 null（交给 Dart，按无效配置报错）。
+  /// Returns the proxy address for Rust requests (`''` for direct); returns
+  /// null when the gateway config is invalid (handed to Dart, which reports
+  /// the invalid config).
   ///
-  /// 需要走自建网关的地址也交给 Rust：先确保 Rust 拿到最新的网关配置，由 Rust 的统一出口改写到网关、
-  /// 带上网关凭据并按网关主机的代理发出（返回值此时就是网关主机的代理）。
+  /// Addresses that need the self-hosted gateway also go to Rust: first make
+  /// sure Rust has the latest gateway config; Rust's unified egress then
+  /// rewrites them to the gateway, adds the gateway credentials and sends them
+  /// through the gateway host's proxy (the return value is then the gateway
+  /// host's proxy).
   static Future<String?> proxyForUrl(String url) async {
     final route = await rustRouteFor(Uri.parse(url));
     if (route == null) return null;
@@ -57,8 +63,10 @@ class RustBackendBridge {
     rust.rustSessionClear();
   }
 
-  /// 把界面语言（[AppLocale.spotifyLanguage]）同步给 Rust：Rust 发出的 Pathfinder / spclient
-  /// 请求据此带 Accept-Language，主页分区标题、电台名等服务端文案才会跟随界面语言。
+  /// Syncs the UI language ([AppLocale.spotifyLanguage]) to Rust: Pathfinder /
+  /// spclient requests sent by Rust carry Accept-Language from it, so
+  /// server-side text like home section titles and radio names follows the UI
+  /// language.
   static void syncLanguage() {
     if (!RustCore.ready) return;
     rust.rustSetAcceptLanguage(language: AppLocale.spotifyLanguage);
@@ -106,7 +114,9 @@ class RustBackendBridge {
     final images = baseImages.isNotEmpty
         ? baseImages
         : PlaylistCover.fromAlbumCovers(
-            tracks.take(12).map((t) => t.album?.images ?? const <SpotifyImage>[]),
+            tracks
+                .take(12)
+                .map((t) => t.album?.images ?? const <SpotifyImage>[]),
           );
     return SpotifyPlaylist(
       id: dto.id,

@@ -1,7 +1,8 @@
-/// 字节数的人类可读格式（设置页缓存占用）。
+/// Human-readable byte counts (cache usage on the settings page).
 ///
-/// 规则：1024 进制；< 1 MB 显示 KB（取整），< 1 GB 显示 MB（取整），否则 GB（一位小数，整数时省略小数）。
-/// 单位用 KB / MB / GB，中英文界面通用。
+/// Rules: base 1024; < 1 MB shows KB (rounded), < 1 GB shows MB (rounded),
+/// otherwise GB (one decimal, omitted for whole numbers).
+/// Units are KB / MB / GB, shared by the Chinese and English UIs.
 class ByteSize {
   ByteSize._();
 
@@ -13,7 +14,9 @@ class ByteSize {
     if (bytes < mb) return '${(bytes / kb).round()} KB';
     if (bytes < gb) return '${(bytes / mb).round()} MB';
     final value = bytes / gb;
-    final text = value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    final text = value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(1);
     return '$text GB';
   }
 }

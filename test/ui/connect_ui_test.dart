@@ -3,34 +3,34 @@ import 'dart:async';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/connect_cluster.dart';
+import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/connect_provider.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
-import 'package:flutify_app/services/connect/connect_service.dart';
 import 'package:flutify_app/services/connect/connect_play_request.dart';
-import 'package:flutify_app/ui/widgets/connect/connect_actions.dart';
+import 'package:flutify_app/services/connect/connect_service.dart';
 import 'package:flutify_app/services/media_controls/connect_media_source.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
-import 'package:flutify_app/ui/widgets/connect/playback_shortcuts.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/player/device_picker_sheet.dart';
-import 'package:flutify_app/ui/screens/player/immersive_lyrics_screen.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
+import 'package:flutify_app/ui/screens/player/immersive_lyrics_screen.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/player_scene_chrome.dart';
+import 'package:flutify_app/ui/screens/player/queue_list.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
+import 'package:flutify_app/ui/widgets/connect/connect_actions.dart';
+import 'package:flutify_app/ui/widgets/connect/playback_shortcuts.dart';
 import 'package:flutify_app/ui/widgets/connect/remote_mini_player.dart';
 import 'package:flutify_app/ui/widgets/connect/remote_player_bar.dart';
-import 'package:flutify_app/ui/widgets/desktop_player_bar.dart';
-import 'package:flutify_app/ui/widgets/mini_player.dart';
-import 'package:flutify_app/ui/widgets/marquee_text.dart';
 import 'package:flutify_app/ui/widgets/cover_image.dart';
-import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
-import 'package:flutify_app/ui/screens/player/queue_list.dart';
+import 'package:flutify_app/ui/widgets/desktop_player_bar.dart';
+import 'package:flutify_app/ui/widgets/marquee_text.dart';
+import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutify_app/ui/widgets/track_tile.dart';
 import 'package:flutify_app/ui/widgets/waveform_visualizer.dart';
-import 'package:flutify_app/models/track.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,7 +41,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// 假 Connect 服务：手动推送 cluster，记录收到的命令；[fail] 为 true 时命令全部失败。
+/// Fake Connect service: pushes clusters manually and records received
+/// commands; when [fail] is true every command fails.
 class FakeConnectService implements ConnectService {
   final _clusters = StreamController<ConnectCluster>.broadcast();
   final _statuses = StreamController<ConnectStatus>.broadcast();
@@ -150,7 +151,8 @@ class FakeConnectService implements ConnectService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// 只使用合成数据的 cluster：一台正在播放的音箱 + 一台空闲手机。
+/// Cluster with synthetic data only: one speaker that is playing + one idle
+/// phone.
 ConnectCluster syntheticCluster({
   bool playing = true,
   bool withActive = true,
@@ -223,13 +225,20 @@ void main() {
           Provider<StorageService>.value(value: storage),
           Provider<PreferencesStore>.value(value: storage.preferences),
           Provider<CachePrefsStore>.value(value: storage.cache),
-          // 未登录：歌词请求直接返回空，不联网
+          // Signed out: lyrics requests return empty right away, without network
           ChangeNotifierProvider(
-            create: (_) => SpotifyProvider(SpotifyApiService(storage.auth), storage.library),
+            create: (_) => SpotifyProvider(
+              SpotifyApiService(storage.auth),
+              storage.library,
+            ),
           ),
-          ChangeNotifierProvider(create: (_) => LibraryProvider(storage.library)),
           ChangeNotifierProvider(
-            create: (_) => PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+            create: (_) => LibraryProvider(storage.library),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => PlaybackProvider(
+              FakeAudioPlayerService(),
+              storage.playback,
               audioLoader: FakeTrackAudioSource(),
             ),
           ),
@@ -261,12 +270,14 @@ void main() {
       service.setStatus(ConnectStatus.online);
       service.push(cluster);
     }
-    // 音柱持续动画：只推进固定时长，不等 settle
+    // The level bars animate continuously: advance by a fixed duration only,
+    // without waiting to settle
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  /// 卸载组件树，让进度定时器与动画随之释放。
+  /// Unmounts the widget tree so the progress timer and animations are
+  /// released with it.
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
   }
@@ -372,7 +383,8 @@ void main() {
   });
 
   group('keyboard shortcuts and media keys', () {
-    // 与主窗口一致：Ctrl 组合键走 CallbackShortcuts，空格走 Focus.onKeyEvent（见 PlaybackShortcuts.onSpaceKey）
+    // Same as the main window: Ctrl shortcuts go through CallbackShortcuts and
+    // Space through Focus.onKeyEvent (see PlaybackShortcuts.onSpaceKey)
     final host = Builder(
       builder: (context) => CallbackShortcuts(
         bindings: PlaybackShortcuts.bindings(context),
@@ -405,7 +417,9 @@ void main() {
       await ctrl(tester, LogicalKeyboardKey.arrowLeft);
       await ctrl(tester, LogicalKeyboardKey.keyS);
       await ctrl(tester, LogicalKeyboardKey.arrowUp);
-      await tester.pump(const Duration(milliseconds: 200)); // 音量请求节流 150ms
+      await tester.pump(
+        const Duration(milliseconds: 200),
+      ); // Volume requests are throttled to 150ms
       expect(service.commands, [
         'pause:synthetic-speaker',
         'next:synthetic-speaker',
@@ -465,13 +479,14 @@ void main() {
 
         service.push(syntheticCluster());
         await Future<void>.delayed(Duration.zero);
-        // 远程出声、本机静默 → 远程
+        // Remote playing, this device silent → remote
         expect(
           connect.controlsRemote(localPlaying: false, localHasTrack: true),
           isTrue,
         );
 
-        // 远程被暂停：集群里仍有活动设备和曲目，控制权留在远程
+        // Remote paused: the cluster still has an active device and track, so
+        // control stays with the remote
         service.push(syntheticCluster(playing: false));
         await Future<void>.delayed(Duration.zero);
         expect(
@@ -479,7 +494,7 @@ void main() {
           isTrue,
         );
 
-        // 本机正在出声 → 本机优先；本机停下后回到远程
+        // This device playing → this device first; once it stops, back to remote
         expect(
           connect.controlsRemote(localPlaying: true, localHasTrack: true),
           isFalse,
@@ -489,7 +504,7 @@ void main() {
           isTrue,
         );
 
-        // 远程会话结束（无活动设备）→ 本机
+        // Remote session ended (no active device) → this device
         service.push(syntheticCluster(withActive: false));
         await Future<void>.delayed(Duration.zero);
         expect(
@@ -529,7 +544,7 @@ void main() {
         expect(
           source.handle(const MediaButtonEvent(MediaButton.play)),
           isTrue,
-        ); // 已在播放：不重复发送
+        ); // Already playing: not sent again
         expect(source.handle(const MediaButtonEvent(MediaButton.next)), isTrue);
         await tester.pump();
         expect(service.commands, [
@@ -571,40 +586,37 @@ void main() {
     Color? titleColor(WidgetTester tester, String name) =>
         tester.widget<Text>(find.text(name)).style?.color;
 
-    testWidgets('TrackTile actions strictly align on narrow screens across long titles', (
-      tester,
-    ) async {
-      const longTrack = SpotifyTrack(
-        id: 'synthetic0000000000000c',
-        name: 'Ignite - Different Heaven Remix With Very Long Title',
-        durationMs: 191000,
-      );
-      const testList = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TrackTile(track: remote),
-          TrackTile(track: longTrack),
-        ],
-      );
-      await pumpHost(
-        tester,
-        const Size(420, 700),
-        testList,
-      );
-      final buttons = find.byType(IconButton);
-      expect(buttons, findsNWidgets(4));
-      final heart1 = tester.getRect(buttons.at(0));
-      final heart2 = tester.getRect(buttons.at(2));
-      expect(heart1.left, equals(heart2.left));
-      expect(heart1.width, equals(heart2.width));
-      expect(heart1.center.dx, equals(heart2.center.dx));
+    testWidgets(
+      'TrackTile actions strictly align on narrow screens across long titles',
+      (tester) async {
+        const longTrack = SpotifyTrack(
+          id: 'synthetic0000000000000c',
+          name: 'Ignite - Different Heaven Remix With Very Long Title',
+          durationMs: 191000,
+        );
+        const testList = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TrackTile(track: remote),
+            TrackTile(track: longTrack),
+          ],
+        );
+        await pumpHost(tester, const Size(420, 700), testList);
+        final buttons = find.byType(IconButton);
+        expect(buttons, findsNWidgets(4));
+        final heart1 = tester.getRect(buttons.at(0));
+        final heart2 = tester.getRect(buttons.at(2));
+        expect(heart1.left, equals(heart2.left));
+        expect(heart1.width, equals(heart2.width));
+        expect(heart1.center.dx, equals(heart2.center.dx));
 
-      final more1 = tester.getRect(buttons.at(1));
-      final more2 = tester.getRect(buttons.at(3));
-      expect(more1.left, equals(more2.left));
-      expect(more1.center.dx, equals(more2.center.dx));
-      await unmount(tester);
-    });
+        final more1 = tester.getRect(buttons.at(1));
+        final more2 = tester.getRect(buttons.at(3));
+        expect(more1.left, equals(more2.left));
+        expect(more1.center.dx, equals(more2.center.dx));
+        await unmount(tester);
+      },
+    );
 
     testWidgets('highlights the remote track, not the local one', (
       tester,
@@ -879,7 +891,8 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        // 全屏播放器的播放键发给远程设备，而不是本机
+        // The fullscreen player's play button goes to the remote device, not this
+        // device
         await tester.tap(
           find.descendant(
             of: player,
@@ -911,7 +924,10 @@ void main() {
         final header = find.byType(PlayerContextHeader);
         expect(header, findsOneWidget);
         expect(
-          find.descendant(of: header, matching: find.text(zh.playingFromPlaylist)),
+          find.descendant(
+            of: header,
+            matching: find.text(zh.playingFromPlaylist),
+          ),
           findsOneWidget,
         );
         expect(
@@ -943,7 +959,8 @@ void main() {
         tester.element(find.byType(Scaffold)),
         listen: false,
       );
-      // 快照：30s @ 服务端 1000000；服务端时间以快照为准，推算结果即快照进度
+      // Snapshot: 30s @ server 1000000; server time follows the snapshot, so the
+      // estimate equals the snapshot position
       expect(connect.position.value, const Duration(seconds: 30));
       expect(connect.displayTrack?.name, remoteTitle);
       await unmount(tester);
@@ -1012,7 +1029,7 @@ void main() {
           findsOneWidget,
         );
 
-        // 切到播放队列
+        // Switch to the play queue
         await tester.tap(
           find.descendant(
             of: screen,
@@ -1030,11 +1047,12 @@ void main() {
           findsOneWidget,
         );
 
-        // 打开队列后控制卡片会自动收起。悬停和滚轮不再展开，要点卡片本身。
+        // Opening the queue collapses the control card automatically. Hover and the
+        // scroll wheel no longer expand it; tap the card itself.
         await tester.tap(find.byKey(const ValueKey('lyrics-control-card')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 800));
-        // 再点一次回到封面
+        // Tap again to go back to the cover
         await tester.tap(
           find.descendant(
             of: screen,
@@ -1053,7 +1071,8 @@ void main() {
         final art = tester.getCenter(
           find.descendant(of: screen, matching: find.byType(CoverImage)).first,
         );
-        // 沉浸页控制卡片在左，大封面在右侧内容区居中（与卡片间隔 48）
+        // On the immersive screen the control card is on the left, and the large
+        // cover is centered in the content area on the right (48 from the card)
         expect(art.dx, greaterThan(card.right));
         expect(art.dx, closeTo((card.right + 48 + 1280) / 2, 2));
         expect(tester.takeException(), isNull);

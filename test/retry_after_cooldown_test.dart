@@ -10,11 +10,7 @@ void main() {
         var now = DateTime.utc(2026, 10, 4);
         final cooldown = RetryAfterCooldown(now: () => now);
         cooldown.observe(
-          http.Response(
-            '',
-            429,
-            headers: {if (header != null) 'retry-after': header},
-          ),
+          http.Response('', 429, headers: {'retry-after': ?header}),
         );
         now = now.add(const Duration(seconds: 59));
         expect(cooldown.active, isTrue);

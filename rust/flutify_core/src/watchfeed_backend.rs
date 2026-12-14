@@ -1,8 +1,12 @@
-//! WatchFeed（竖滑发现流）spclient Protobuf 请求编码、Android 身份请求与二进制响应解析，
-//! 以及桌面版 Pathfinder（`watchFeedEntity` / `watchFeedView`）JSON 响应解析。
+//! WatchFeed (vertical-swipe discovery feed): spclient Protobuf request
+//! encoding, Android-identity requests and binary response parsing,
+//! plus JSON response parsing for desktop Pathfinder (`watchFeedEntity` /
+//! `watchFeedView`).
 //!
-//! 字段号来自 Spotify Android 9.2.0.26 反编译与线上实测，见 docs/DISCOVERY_FEED_ANALYSIS.md。
-//! 全部宽松解析：不认识的组件跳过，缺字段给空值，不报错。
+//! Field numbers come from decompiling Spotify Android 9.2.0.26 and live
+//! testing; see docs/DISCOVERY_FEED_ANALYSIS.md.
+//! Everything is parsed leniently: unknown components are skipped, missing
+//! fields get empty values, and no errors are raised.
 
 use serde_json::Value;
 
@@ -55,7 +59,7 @@ pub struct BackendWatchFeedCreator {
     pub name: String,
     pub subtitle: String,
     pub image_url: String,
-    /// 月度听众（仅桌面版 Pathfinder 实体 feed 有）。
+    /// Monthly listeners (only in the desktop Pathfinder entity feed).
     pub monthly_listeners: Option<i64>,
     pub follow_uri: String,
     pub follow_text: String,
@@ -90,7 +94,8 @@ pub struct BackendWatchFeedItem {
     pub entity_row: Option<BackendWatchFeedEntityRow>,
     pub texts: Vec<String>,
     pub track: Option<BackendTrack>,
-    /// 不透明 ARGB 背景色（仅桌面版 Pathfinder：专辑封面 extractedColors.colorDark）。
+    /// Opaque ARGB background color (desktop Pathfinder only: the album cover's
+    /// extractedColors.colorDark).
     pub background_color: Option<i64>,
     pub can_share: bool,
     pub has_menu: bool,
@@ -108,7 +113,7 @@ pub struct BackendWatchFeedPage {
     pub associated_onboarding_text: String,
 }
 
-/// 桌面版实体 feed（`watchFeedEntity`）的一页。
+/// One page of the desktop entity feed (`watchFeedEntity`).
 #[derive(Debug, Clone)]
 pub struct BackendWatchFeedEntityPage {
     pub items: Vec<BackendWatchFeedItem>,
@@ -116,7 +121,8 @@ pub struct BackendWatchFeedEntityPage {
     pub next_offset: Option<i64>,
 }
 
-/// 只接受 https 地址；VideoFile 等字段偶尔是 manifest id。
+/// Accepts only https URLs; fields such as VideoFile are occasionally a
+/// manifest id.
 fn http_url(raw: &str) -> String {
     if raw.starts_with("https://") {
         raw.to_string()
@@ -125,8 +131,11 @@ fn http_url(raw: &str) -> String {
     }
 }
 
-/// 嵌套消息里的第一个非空字符串（Heading 的结构是多层 oneof，只关心标题文字）：
-/// 依次看字段 1..=4，本层是不含控制字符的字符串就返回，否则（深度 < 3 时）递归进该字段的子消息。
+/// The first non-empty string in a nested message (Heading is a multi-level
+/// oneof, and only the title text matters):
+/// checks fields 1..=4 in turn and returns a string at this level if it has
+/// no control characters, otherwise (when depth < 3) recurses into that
+/// field's submessage.
 fn first_string(msg: &ProtoMsg<'_>, depth: u32) -> String {
     for field in 1..=4 {
         if let Some(b) = msg.bytes(field) {
@@ -647,27 +656,29 @@ pub fn parse_feed(bytes: &[u8]) -> BackendWatchFeedPage {
 }
 
 // ---------------------------------------------------------------------------
-// 桌面版：Pathfinder JSON（watchFeedEntity / watchFeedView）
+// Desktop: Pathfinder JSON (watchFeedEntity / watchFeedView)
 // ---------------------------------------------------------------------------
 
 static JSON_NULL: Value = Value::Null;
 
-/// `v[key]`；`v` 不是对象或没有该键时为 null（对应 Dart `_map(v)[key]`）。
+/// `v[key]`; null when `v` is not an object or lacks the key (matches Dart
+/// `_map(v)[key]`).
 fn jget<'a>(v: &'a Value, key: &str) -> &'a Value {
     v.get(key).unwrap_or(&JSON_NULL)
 }
 
-/// 数组元素；不是数组时为空。
+/// Array elements; empty when not an array.
 fn jlist(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or(&[])
 }
 
-/// 字符串值；不是字符串时为空串。
+/// String value; an empty string when not a string.
 fn jstr(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-/// 数字 → 整数（浮点截断，同 Dart `num.toInt()`）；不是数字时为 None。
+/// Number → integer (floats truncated, like Dart `num.toInt()`); None when
+/// not a number.
 fn jint(v: &Value) -> Option<i64> {
     if let Some(i) = v.as_i64() {
         return Some(i);
@@ -678,7 +689,8 @@ fn jint(v: &Value) -> Option<i64> {
     v.as_f64().map(|f| f as i64)
 }
 
-/// 图片源里最大（或 `smallest` 时最小）的一张；尺寸取 `width`，没有再取 `maxWidth`，都没有为 0。
+/// The largest (or, with `smallest`, the smallest) image in the sources; the
+/// size is `width`, else `maxWidth`, else 0.
 fn pick_source(sources: &[Value], smallest: bool) -> String {
     let mut best = "";
     let mut best_size = if smallest { f64::INFINITY } else { -1.0 };
@@ -705,7 +717,7 @@ fn pick_source(sources: &[Value], smallest: bool) -> String {
     best.to_string()
 }
 
-/// `#RRGGBB` → 不透明 ARGB；格式不对返回 None。
+/// `#RRGGBB` → opaque ARGB; None when malformed.
 fn hex_color(hex: &str) -> Option<i64> {
     let v = hex.strip_prefix('#').unwrap_or(hex);
     if v.chars().map(char::len_utf16).sum::<usize>() != 6 {
@@ -716,8 +728,10 @@ fn hex_color(hex: &str) -> Option<i64> {
         .map(|rgb| 0xFF00_0000 | rgb)
 }
 
-/// Pathfinder `Track` → 条目。canvas（有则播视频）、previews.audioPreviews（试听）、
-/// discoveryFeedHashtags（#标签，标题不带 #）、albumOfTrack.coverArt.extractedColors.colorDark（背景色）。
+/// Pathfinder `Track` → item. canvas (plays video if present),
+/// previews.audioPreviews (preview clips),
+/// discoveryFeedHashtags (hashtags, titles without #),
+/// albumOfTrack.coverArt.extractedColors.colorDark (background color).
 fn entity_track(t: &Value) -> Option<BackendWatchFeedItem> {
     let uri = jstr(jget(t, "uri"));
     if !uri.starts_with("spotify:track:") {
@@ -872,7 +886,8 @@ fn entity_track(t: &Value) -> Option<BackendWatchFeedItem> {
 }
 
 /// `data.getWatchFeedForEntity{items[TrackResponseWrapper{data: Track}], totalCount,
-/// pagingInfo{nextOffset}}` → 条目。`data` 为 Pathfinder 响应的 `data` 对象。
+/// pagingInfo{nextOffset}}` → items. `data` is the `data` object of the
+/// Pathfinder response.
 pub fn parse_entity_feed(data: &Value) -> BackendWatchFeedEntityPage {
     let feed = jget(data, "getWatchFeedForEntity");
     let items: Vec<BackendWatchFeedItem> = jlist(jget(feed, "items"))
@@ -889,10 +904,13 @@ pub fn parse_entity_feed(data: &Value) -> BackendWatchFeedEntityPage {
     }
 }
 
-/// open.spotify.com Web 端 `watchFeedView`（#标签发现流）→ 一页。
+/// open.spotify.com web `watchFeedView` (hashtag discovery feed) → one page.
 ///
-/// 下一页令牌为 `web:{"offset":N,"previousItems":[…]}` 的 UTF-8 字节（previousItems 累加本页条目 uri），
-/// 由 Dart 端 `WatchFeedService` 识别后继续走 Web 端翻页。
+/// The next-page token is the UTF-8 bytes of
+/// `web:{"offset":N,"previousItems":[…]}` (previousItems accumulates the
+/// item URIs of this page),
+/// which Dart's `WatchFeedService` recognizes to keep paging via the web
+/// endpoint.
 pub fn parse_discovery_feed_view(data: &Value, previous_items: &[String]) -> BackendWatchFeedPage {
     let mut items = Vec::new();
     let mut title = "";

@@ -9,7 +9,8 @@ import '../models/lyrics.dart';
 import '../src/rust/api/backend.dart' as rust;
 import 'rust_backend_bridge.dart';
 
-/// 取歌词失败（网络 / 鉴权 / 服务端错误）。无歌词不是失败，见 [LyricsService.fetch]。
+/// Failed to fetch lyrics (network / auth / server error). Having no lyrics is
+/// not a failure; see [LyricsService.fetch].
 class LyricsException implements Exception {
   final String message;
   final int? statusCode;
@@ -21,22 +22,26 @@ class LyricsException implements Exception {
       statusCode == null ? message : '$message（HTTP $statusCode）';
 }
 
-/// 歌词服务：spclient `GET /color-lyrics/v2/track/{trackId}`（Spotify 官方客户端的同步歌词接口）。
+/// Lyrics service: spclient `GET /color-lyrics/v2/track/{trackId}` (the synced
+/// lyrics API used by Spotify's official clients).
 ///
-/// 请求头沿用会话身份（[headers]：Bearer、client-token，以及与 `client_profile.dart` 一致的
-/// User-Agent / app-platform / spotify-app-version，即桌面版会话带桌面端头）。
-/// 开发者应用 OAuth 会话没有官方客户端身份，此时按 Web 播放器声明 `app-platform: WebPlayer`。
+/// Request headers reuse the session identity ([headers]: Bearer,
+/// client-token, and the User-Agent / app-platform / spotify-app-version
+/// matching `client_profile.dart`, so a desktop session sends desktop headers).
+/// Developer-app OAuth sessions have no official client identity, so they
+/// declare the web player with `app-platform: WebPlayer`.
 class LyricsService {
   final http.Client _client;
   final Future<Map<String, String>> Function() _headers;
 
   LyricsService(this._client, {required this._headers});
 
-  /// 取 [trackId]（base62）的歌词。
+  /// Fetches lyrics for [trackId] (base62).
   ///
-  /// - 200：解析歌词（按行同步或未同步）；
-  /// - 404：这首歌没有歌词，返回空歌词（可缓存）；
-  /// - 其他状态码 / 网络错误：抛 [LyricsException]（调用方不应缓存）。
+  /// - 200: parse the lyrics (line-synced or unsynced);
+  /// - 404: this track has no lyrics; returns empty lyrics (cacheable);
+  /// - other status codes / network errors: throws [LyricsException] (callers
+  ///   should not cache).
   Future<SpotifyLyrics> fetch(String trackId) async {
     if (trackId.isEmpty) return const SpotifyLyrics(lines: []);
 
@@ -70,12 +75,14 @@ class LyricsService {
     final http.Response res;
     try {
       res = await _client.get(
-        // 官方播放器的 ALL_LANGUAGES 模式：一次取回来源已有的译词。
+        // The official player's ALL_LANGUAGES mode: fetch the translations the
+        // source already has in one request.
         Uri.parse(
           '${SpotifyEndpoints.defaultSpClientBase}$path?format=json&vocalRemoval=false&market=from_token&clientLanguage=all',
         ),
         headers: {
-          // 没有官方客户端身份（头里没有 app-platform）时按 Web 播放器声明
+          // Without an official client identity (no app-platform header),
+          // declare as the web player
           if (!headers.containsKey('app-platform')) 'app-platform': 'WebPlayer',
           ...headers,
           'Accept': 'application/json',
@@ -90,12 +97,15 @@ class LyricsService {
     return parse(res.bodyBytes);
   }
 
-  /// 解析 color-lyrics 响应（`{lyrics: {syncType, lines[{startTimeMs, words}]}, colors, ...}`）；
-  /// 结构异常时返回空歌词，不抛错。
+  /// Parses a color-lyrics response
+  /// (`{lyrics: {syncType, lines[{startTimeMs, words}]}, colors, ...}`);
+  /// returns empty lyrics instead of throwing on malformed structure.
   static SpotifyLyrics parse(List<int> body) {
     if (RustCore.ready) {
       try {
-        final dto = rust.rustParseColorLyricsJson(body: Uint8List.fromList(body));
+        final dto = rust.rustParseColorLyricsJson(
+          body: Uint8List.fromList(body),
+        );
         if (dto != null) return _lyricsFromDto(dto);
       } catch (_) {}
     }
@@ -103,9 +113,12 @@ class LyricsService {
       final json = jsonDecode(utf8.decode(body));
       if (json is! Map<String, dynamic>) return const SpotifyLyrics(lines: []);
       final lyrics = SpotifyLyrics.fromJson(json);
-      // 同步歌词里的空行表示间奏 / 停顿（用于切换当前行），需要保留；但全是空行等同于没有歌词
-      if (lyrics.lines.every((l) => l.words.trim().isEmpty))
+      // Blank lines in synced lyrics mark instrumental breaks / pauses (used to
+      // advance the current line) and must be kept; but all-blank lyrics are
+      // the same as no lyrics
+      if (lyrics.lines.every((l) => l.words.trim().isEmpty)) {
         return const SpotifyLyrics(lines: []);
+      }
       return lyrics;
     } catch (_) {
       return const SpotifyLyrics(lines: []);

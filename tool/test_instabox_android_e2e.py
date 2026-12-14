@@ -210,17 +210,21 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("adb disconnect 127.0.0.1:5555", boot_cmd)
         self.assertIn("[[:space:]]device$", boot_cmd)
         self.assertNotIn("\\tdevice$", boot_cmd)
-        # 两条记录都离线时重启 adb 服务，而不是 wait-for-device 卡住或报 more than one device
+        # When both entries are offline, restart the adb server instead of hanging in
+        # wait-for-device or failing with "more than one device"
         self.assertIn("adb kill-server", boot_cmd)
         self.assertIn("adb_heal", boot_cmd)
         self.assertNotIn("wait-for-device", boot_cmd)
-        # 只重启宿主机 adb 救不回卡死的 adbd：后两轮在 box 里重启 adbd，再不行重启模拟器容器并等开机
+        # Restarting only the host adb cannot rescue a hung adbd: the last two rounds
+        # restart adbd inside the box, and failing that restart the emulator container
+        # and wait for boot
         self.assertIn("setprop ctl.restart adbd", boot_cmd)
         self.assertIn("docker restart instabox-android", boot_cmd)
         self.assertIn('adb_kick_device "$attempt"', boot_cmd)
 
     def test_adb_heal_escalates_to_adbd_and_container_restart(self) -> None:
-        # 用假的 adb / docker 跑真实的 adb_heal：设备一直离线，直到容器重启后才上线
+        # Run the real adb_heal with fake adb / docker: the device stays offline until
+        # the container restarts
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -255,7 +259,8 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
                     env=env, capture_output=True, text=True, timeout=60,
                 )
 
-            # 运行中的步骤不重启容器：只重启 adbd，救不回就失败
+            # A running step does not restart the container: only restart adbd, and fail if
+            # that does not help
             proc = heal(ib.adb_budget_sh(600))
             self.assertEqual(proc.returncode, 1, proc.stderr)
             calls = log.read_text()
@@ -263,14 +268,14 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             self.assertNotIn("docker restart", calls)
             log.unlink()
 
-            # 剩余时间不够一次开机：也不重启容器
+            # Not enough time left for a boot: don't restart the container either
             proc = heal(ib.adb_budget_sh(200, allow_container_restart=True))
             self.assertEqual(proc.returncode, 1, proc.stderr)
             self.assertNotIn("docker restart", log.read_text())
             self.assertIn("not enough time left", proc.stderr)
             log.unlink()
 
-            # 开机 / 安装步骤时间充足：先重启 adbd，再重启容器
+            # Boot / install steps with enough time: restart adbd first, then the container
             proc = heal(ib.adb_budget_sh(600, allow_container_restart=True))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             calls = log.read_text()
@@ -362,10 +367,12 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             script = exec_calls[0][-1]
             self.assertIn("service check activity", script)
             self.assertIn("Retrying am start", script)
-            # 设备掉线时用有上限的 adb_heal 恢复，不再用离线时永不返回的 wait-for-device
+            # When the device drops, recover with the bounded adb_heal instead of
+            # wait-for-device, which never returns while offline
             self.assertIn("adb_heal || true", script)
             self.assertNotIn("wait-for-device", script)
-            # 测试跑起来以后不重启容器，自愈给后面的 E2E 等待留足时间
+            # Don't restart the container once tests are running; self-healing leaves
+            # enough time for the later E2E waits
             self.assertIn("ADB_HEAL_CONTAINER_RESTART=0", script)
             self.assertIn(f"+ {ib.BOX_EXEC_MAX_TIMEOUT - 380} ))", script)
 

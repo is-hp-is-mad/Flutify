@@ -1,5 +1,6 @@
-# 逆向全链路一键下载：track URI → track-playback/v1/media → sneaktables/hls/3 → fMP4 拼装。
-# 用法：python tool/fetch_track.py <trackId|spotify:track:...> [out.m4a]
+# One-step download through the reverse-engineered chain: track URI →
+# track-playback/v1/media → sneaktables/hls/3 → fMP4 assembly.
+# Usage: python tool/fetch_track.py <trackId|spotify:track:...> [out.m4a]
 import json, os, re, sys, urllib.request
 
 def get(url, headers):
@@ -25,7 +26,7 @@ def main():
         'Accept': 'application/json',
     }
 
-    # 1) 文件清单
+    # 1) File list
     media = json.loads(get(
         'https://spclient.wg.spotify.com/track-playback/v1/media/%s?manifestFileFormat=file_ids_mp4&manifestFileFormat=file_ids_mp4_cbcs&manifestFileFormat=file_urls_mp3' % uri, H))
     item = media['media'][uri]['item']
@@ -39,7 +40,8 @@ def main():
     for k, fmt, br, fid, url in files:
         print('  [%s] fmt=%s br=%s fid=%s url=%s' % (k, fmt, br, (fid or '')[:16], bool(url)))
 
-    # 2) 选最高码率的 MP4 文件（格式 11=MP4_256, 10=MP4_128），无 DRM 直链优先
+    # 2) Pick the highest-bitrate MP4 file (format 11=MP4_256, 10=MP4_128),
+    # preferring DRM-free direct links
     direct = [f for f in files if f[4]]
     if direct:
         print('直链文件（免密钥）:', direct[0][4][:80])
@@ -55,13 +57,13 @@ def main():
     fid = cands[0][3]
     print('chosen: %s br=%s fid=%s' % (cands[0][0], cands[0][2], fid))
 
-    # 3) HLS 清单（policy 3 = METHOD=NONE）
+    # 3) HLS manifest (policy 3 = METHOD=NONE)
     m3u8 = get('https://spclient.wg.spotify.com/sneaktables/v2/hls/3/%s/audio.m3u8' % fid,
                {**H, 'Accept': 'application/vnd.apple.mpegurl'}).decode()
     if 'METHOD=NONE' not in m3u8:
         print('!! 清单带加密，需密钥流程'); print(m3u8[:400]); return
 
-    # 4) 按 byterange 下载拼装
+    # 4) Download by byterange and assemble
     entries = []
     pending = None
     for line in m3u8.splitlines():

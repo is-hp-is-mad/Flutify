@@ -1,9 +1,14 @@
-//! Spotify 会话与令牌生命周期管理（Rust 统一网络核心）。
+//! Spotify session and token lifecycle management (the unified Rust network
+//! core).
 //!
-//! 集中维护 `sp_dc`、Web `access_token`、`client-token` 与当前代理地址：
-//! - 单飞互斥锁（`tokio::sync::Mutex`）防止并发请求同时触发重复铸造；
-//! - `authorized_get` / `authorized_post` / `pathfinder_query` 自动附带鉴权头与代理，
-//!   遇到 401 时自动单飞续期并重试一次，遇到 429/503 时按退避策略重试。
+//! Centrally holds `sp_dc`, the Web `access_token`, `client-token` and the
+//! current proxy address:
+//! - A single-flight mutex (`tokio::sync::Mutex`) stops concurrent requests
+//!   from minting duplicate tokens;
+//! - `authorized_get` / `authorized_post` / `pathfinder_query` attach auth
+//!   headers and the proxy automatically,
+//!   renew once via single flight and retry on 401, and back off and retry on
+//!   429/503.
 
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -30,7 +35,8 @@ const LINUX_WEB_USER_AGENT: &str =
 const ANDROID_WEB_USER_AGENT: &str =
     "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
-/// 按当前编译目标平台返回对应的 Web 浏览器 UA（与 Dart `SpotifyAuthConstants.webUserAgent` 对齐）。
+/// Returns the web browser UA for the current compile target (aligned with
+/// Dart `SpotifyAuthConstants.webUserAgent`).
 pub fn web_user_agent() -> &'static str {
     if cfg!(target_os = "android") {
         ANDROID_WEB_USER_AGENT
@@ -43,8 +49,10 @@ pub fn web_user_agent() -> &'static str {
     }
 }
 
-/// Connect 播放端（track-playback）用的 UA：安卓以桌面网页播放器身份注册（手机网页播放器
-/// 不会出现在其他设备的设备列表里），与 Dart `SpotifyAuthConstants.connectReceiverOs` 对齐。
+/// UA for the Connect playback side (track-playback): Android registers as
+/// the desktop web player (the mobile web player
+/// does not show up in other devices' device lists); aligned with Dart
+/// `SpotifyAuthConstants.connectReceiverOs`.
 pub fn connect_receiver_user_agent() -> &'static str {
     if cfg!(target_os = "android") {
         WINDOWS_WEB_USER_AGENT
@@ -53,7 +61,9 @@ pub fn connect_receiver_user_agent() -> &'static str {
     }
 }
 
-/// 精简非 Chrome UA（用于 `open.spotify.com` 播客 SSR 页面内嵌 `initialState`），按当前平台匹配 OS。
+/// Minimal non-Chrome UA (for the `initialState` embedded in
+/// `open.spotify.com` podcast SSR pages), with the OS matched to the current
+/// platform.
 pub fn podcast_user_agent() -> &'static str {
     if cfg!(target_os = "android") {
         "Mozilla/5.0 (Linux; Android 14; Mobile)"
@@ -66,7 +76,8 @@ pub fn podcast_user_agent() -> &'static str {
     }
 }
 
-/// `clienttoken` 的 `js_sdk_data` 平台字段，与当前 OS 及 UA 保持一致。
+/// Platform field of `clienttoken`'s `js_sdk_data`, kept consistent with the
+/// current OS and UA.
 fn js_sdk_platform() -> (&'static str, &'static str, &'static str) {
     if cfg!(target_os = "android") {
         ("android", "14", "smartphone")
@@ -79,12 +90,14 @@ fn js_sdk_platform() -> (&'static str, &'static str, &'static str) {
     }
 }
 const WEB_CLIENT_ID: &str = "d8a5ed958d274c2e8ee717e6a4b0971d";
-/// 与 Dart `SpotifyAuthConstants.webClientVersion` 保持一致：client-token 与业务请求头须同一身份。
+/// Kept in sync with Dart `SpotifyAuthConstants.webClientVersion`: the
+/// client-token and the API request headers must share one identity.
 const WEB_CLIENT_VERSION: &str = "1.3.8.509.g26b6eac7300d";
 const TOTP_VERSION: u32 = 61;
 const OBFUSCATED_SECRET_V61: &str = r#",7/*F("rLJ2oxaKL^f+E1xvP@N"#;
 
-/// 提前 60 秒视为过期，避免临界点发出 401 请求。
+/// Treat tokens as expired 60 seconds early to avoid sending requests that
+/// 401 right at the boundary.
 const EXPIRY_LEEWAY_MS: i64 = 60_000;
 
 #[derive(Clone, Debug, Default)]
@@ -137,10 +150,12 @@ fn is_fresh(expiry_ms: i64) -> bool {
     expiry_ms > now_ms() + EXPIRY_LEEWAY_MS
 }
 
-/// 更新或初始化 Rust 会话状态（Dart 登录 / 启动恢复 / 刷新后同步）。
+/// Updates or initializes the Rust session state (synced after Dart sign-in,
+/// startup restore, or refresh).
 ///
-/// 代理的唯一来源是 `net_config`（Dart 经 `rust_net_configure` 推送）：[next] 的 `proxy` 为空时
-/// 保留当前代理，不会把已推送的配置冲掉。
+/// The only source of the proxy is `net_config` (pushed by Dart via
+/// `rust_net_configure`): when [next]'s `proxy` is empty
+/// the current proxy is kept, so the pushed configuration is not wiped out.
 pub fn configure_session(mut next: SessionState) {
     let mut guard = runtime_state()
         .state
@@ -152,7 +167,7 @@ pub fn configure_session(mut next: SessionState) {
     *guard = next;
 }
 
-/// 仅更新代理地址（由 `net_config::set` 调用）。
+/// Updates only the proxy address (called by `net_config::set`).
 pub fn set_proxy(proxy: String) {
     let mut guard = runtime_state()
         .state
@@ -161,7 +176,7 @@ pub fn set_proxy(proxy: String) {
     guard.proxy = proxy;
 }
 
-/// 清空会话凭证（保留代理配置）。
+/// Clears the session credentials (keeps the proxy configuration).
 pub fn clear_session() {
     let mut guard = runtime_state()
         .state
@@ -181,10 +196,13 @@ fn accept_language_slot() -> &'static RwLock<String> {
     SLOT.get_or_init(|| RwLock::new(String::new()))
 }
 
-/// 设置鉴权请求默认的 Accept-Language（Dart 按界面语言推送，如 `zh-CN` / `zh-TW` / `en` / `ja`）。
+/// Sets the default Accept-Language for authorized requests (pushed by Dart
+/// from the UI language, e.g. `zh-CN` / `zh-TW` / `en` / `ja`).
 ///
-/// 服务端据此本地化主页分区标题、电台名与副标题等文案；空串表示不带该头。
-/// 与会话凭证分开存放：登出 / 切换账号不影响界面语言。
+/// The server uses it to localize home section titles, radio names,
+/// subtitles and other copy; an empty string means the header is omitted.
+/// Stored separately from the session credentials: signing out or switching
+/// accounts does not affect the UI language.
 pub fn set_accept_language(language: String) {
     *accept_language_slot()
         .write()
@@ -218,12 +236,16 @@ where
 }
 
 tokio::task_local! {
-    /// 任务级会话覆盖（多账号备份）：作用域内的鉴权请求改用这份凭据，续期结果也只写回这里，不影响主会话。
+    /// Task-scoped session override (multi-account backup): authorized requests
+    /// in scope use these credentials instead, and renewals are written back
+    /// only here, leaving the main session untouched.
     static REQUEST_SESSION: Arc<std::sync::Mutex<SessionState>>;
 }
 
-/// 在 [state] 这份会话凭据下执行 [f]（见 [`REQUEST_SESSION`]）。
-/// `access_token_expiry_ms` 为 0 时视为已过期，首个请求前用 `sp_dc` 铸造。
+/// Runs [f] under the session credentials in [state] (see
+/// [`REQUEST_SESSION`]).
+/// An `access_token_expiry_ms` of 0 counts as expired; the token is minted
+/// from `sp_dc` before the first request.
 pub(crate) async fn with_session<F, T>(state: SessionState, f: F) -> T
 where
     F: std::future::Future<Output = T>,
@@ -237,7 +259,7 @@ fn session_override() -> Option<Arc<std::sync::Mutex<SessionState>>> {
     REQUEST_SESSION.try_with(Arc::clone).ok()
 }
 
-/// 当前生效的会话（任务级覆盖优先）。
+/// The session currently in effect (the task-scoped override wins).
 fn current_session() -> SessionState {
     match session_override() {
         Some(s) => s.lock().unwrap_or_else(|e| e.into_inner()).clone(),
@@ -245,7 +267,9 @@ fn current_session() -> SessionState {
     }
 }
 
-/// `tokio::spawn`，但把当前任务的请求级代理与会话覆盖带进新任务（task-local 不会自动继承）。
+/// `tokio::spawn`, but carries the current task's request-scoped proxy and
+/// session override into the new task (task-locals are not inherited
+/// automatically).
 pub(crate) fn spawn_scoped<F, T>(f: F) -> tokio::task::JoinHandle<T>
 where
     F: std::future::Future<Output = T> + Send + 'static,
@@ -278,7 +302,8 @@ pub(crate) fn client_for_url(_url: &str) -> Result<reqwest::Client, String> {
     http_client::client_for(&proxy)
 }
 
-/// 使用给定的 `sp_dc` 与 `proxy` 独立铸造 Web `access_token`（供登录与多账号备份复用）。
+/// Mints a Web `access_token` independently from the given `sp_dc` and
+/// `proxy` (shared by sign-in and multi-account backup).
 pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, String> {
     if sp_dc.is_empty() {
         return Err("auth:missing sp_dc".to_string());
@@ -355,7 +380,8 @@ pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, Str
     Ok(MintedToken { token, expiry_ms })
 }
 
-/// 单飞获取有效 `access_token`；若缓存有效直接返回，否则加锁用 `sp_dc` 刷新。
+/// Gets a valid `access_token` via single flight; returns the cached one if
+/// still valid, otherwise takes the lock and refreshes with `sp_dc`.
 pub async fn ensure_web_access_token(force_refresh: bool) -> Result<MintedToken, String> {
     if let Some(ov) = session_override() {
         return ensure_override_access_token(&ov, force_refresh).await;
@@ -388,7 +414,7 @@ pub async fn ensure_web_access_token(force_refresh: bool) -> Result<MintedToken,
     Ok(minted)
 }
 
-/// 申请 Web `client-token`（对齐 `open.spotify.com`）。
+/// Requests a Web `client-token` (matching `open.spotify.com`).
 pub async fn request_web_client_token(
     device_id: &str,
     proxy: &str,
@@ -457,7 +483,7 @@ pub async fn request_web_client_token(
     })
 }
 
-/// 单飞获取有效 `client-token`。
+/// Gets a valid `client-token` via single flight.
 pub async fn ensure_client_token(force_refresh: bool) -> Result<GrantedClientToken, String> {
     if let Some(ov) = session_override() {
         return ensure_override_client_token(&ov, force_refresh).await;
@@ -493,7 +519,9 @@ pub async fn ensure_client_token(force_refresh: bool) -> Result<GrantedClientTok
     Ok(granted)
 }
 
-/// 任务级会话的 access_token：未过期直接用，否则用它自己的 `sp_dc` 铸造并写回覆盖（备份任务串行执行，不需要单飞）。
+/// access_token for a task-scoped session: used as is if not expired,
+/// otherwise minted from its own `sp_dc` and written back to the override
+/// (backup tasks run serially, so no single flight is needed).
 async fn ensure_override_access_token(
     ov: &Arc<std::sync::Mutex<SessionState>>,
     force_refresh: bool,
@@ -512,7 +540,8 @@ async fn ensure_override_access_token(
     Ok(minted)
 }
 
-/// 任务级会话的 client-token：有就用；没有且给了 device_id 时申请一次。
+/// client-token for a task-scoped session: used if present; if absent and a
+/// device_id is given, requested once.
 async fn ensure_override_client_token(
     ov: &Arc<std::sync::Mutex<SessionState>>,
     force_refresh: bool,
@@ -534,11 +563,15 @@ async fn ensure_override_client_token(
     Ok(granted)
 }
 
-/// 鉴权请求的请求头：默认以 Web 播放器身份发出，[extra] 中的同名头（不分大小写）**覆盖**默认值。
-/// [accept_language] 非空时作为默认的 Accept-Language（见 [set_accept_language]）。
+/// Headers for authorized requests: sent as the Web Player by default;
+/// same-named headers in [extra] (case-insensitive) *override* the defaults.
+/// When [accept_language] is non-empty it is the default Accept-Language
+/// (see [set_accept_language]).
 ///
-/// 不能用 `RequestBuilder::header` 逐个追加：同名头会变成两份（如 `app-platform: WebPlayer` 与
-/// `app-platform: Android` 并存），服务端按 WebPlayer 处理，Android 身份的 Watch Feed 接口因此返回空内容。
+/// We cannot append with `RequestBuilder::header` one by one: a same-named
+/// header would appear twice (e.g. `app-platform: WebPlayer` and
+/// `app-platform: Android` side by side), the server treats it as WebPlayer,
+/// and the Android-identity Watch Feed endpoint then returns empty content.
 fn request_headers(
     access_token: &str,
     client_token: Option<&str>,
@@ -569,7 +602,8 @@ fn request_headers(
     Ok(map)
 }
 
-/// 发送带鉴权的 HTTP 请求，自动处理 401 单飞续期与 429/503 退避重试。
+/// Sends an authorized HTTP request, handling single-flight renewal on 401
+/// and backoff retries on 429/503 automatically.
 pub async fn authorized_request(
     method: reqwest::Method,
     url: &str,
@@ -634,7 +668,8 @@ pub async fn authorized_request(
     Err(format!("http:429:{url}"))
 }
 
-/// 执行 Pathfinder GraphQL POST 查询并返回原始 JSON `data` 对象。
+/// Runs a Pathfinder GraphQL POST query and returns the raw JSON `data`
+/// object.
 pub async fn pathfinder_query(
     operation_name: &str,
     sha256_hash: &str,
@@ -717,7 +752,7 @@ mod tests {
             spawned,
             ("backup-at".to_string(), "backup-ct".to_string(), "backup-dc".to_string())
         );
-        // 作用域外不受影响
+        // Unaffected outside the scope
         assert!(outside);
     }
 
@@ -741,7 +776,8 @@ mod tests {
         let no_ct = request_headers("tok", Some(""), "", &[]).unwrap();
         assert!(no_ct.get("client-token").is_none());
         assert!(no_ct.get("accept-language").is_none());
-        // 调用方显式给出的 Accept-Language 优先，且只有一份
+        // An Accept-Language given explicitly by the caller wins, and only one copy
+        // is sent
         let own = request_headers("tok", None, "zh-CN", &[("Accept-Language", "en")]).unwrap();
         assert_eq!(own.get_all("accept-language").iter().count(), 1);
         assert_eq!(own.get("accept-language").unwrap(), "en");

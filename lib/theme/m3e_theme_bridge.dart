@@ -4,11 +4,15 @@ import 'package:material_3_expressive/material_3_expressive.dart'
 
 import 'md3e_typography.dart';
 
-/// 把 App 的 Flutter [ThemeData] 转成 material_3_expressive 用的 [M3EThemeData]。
+/// Converts the app's Flutter [ThemeData] into the [M3EThemeData] used by
+/// material_3_expressive.
 ///
-/// 该包内部基于独立的 `material_ui` 包，它的 `Theme.of` 找不到 Flutter Material 的主题，
-/// 没有显式提供 `M3ETheme` 时会退回默认的基准紫色与 Roboto 字体——按钮 / 开关 / 对话框
-/// 都会脱离用户选择的强调色和 MiSans。这里逐项拷贝颜色与字体，由 App 根部注入。
+/// That package is built on the separate `material_ui` package, whose
+/// `Theme.of` cannot see Flutter Material's theme. Without an explicit
+/// `M3ETheme` it falls back to the default baseline purple and Roboto, so
+/// buttons / switches / dialogs would ignore the user's accent color and
+/// MiSans. Here colors and fonts are copied over one by one and injected at
+/// the app root.
 M3EThemeData m3eThemeFrom(ThemeData theme) {
   final cached = _cache[theme];
   if (cached != null) return cached;
@@ -51,7 +55,8 @@ M3EThemeData m3eThemeFrom(ThemeData theme) {
     shadow: c.shadow,
     scrim: c.scrim,
     surfaceTint: c.surfaceTint,
-    // 扩展角色：与包内 fromColorScheme 的取法一致
+    // Extended roles: derived the same way as the package's
+    // fromColorScheme.
     emphasis: c.primary,
     onEmphasis: c.onPrimary,
     info: c.tertiary,
@@ -88,7 +93,8 @@ M3EThemeData m3eThemeFrom(ThemeData theme) {
     typography: M3ETypography(
       baseline: baseline,
       emphasized: M3ETypeScale.emphasized().apply(
-        fontFamily: theme.textTheme.bodyMedium?.fontFamily ?? MD3ETypography.fontFamily,
+        fontFamily:
+            theme.textTheme.bodyMedium?.fontFamily ?? MD3ETypography.fontFamily,
       ),
     ),
     iconTheme: theme.iconTheme,

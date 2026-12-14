@@ -1,6 +1,7 @@
-//! Shannon 流密码（Spotify Access Point 通道加密）。
+//! Shannon stream cipher (Spotify Access Point channel encryption).
 //!
-//! 行为与 `lib/services/protocol/shannon.dart` 保持一致（取 C/Java 完整字折入 MAC 语义）。
+//! Behavior matches `lib/services/protocol/shannon.dart` (using the C/Java
+//! semantics of folding full words into the MAC).
 
 const N: usize = 16;
 const FOLD: usize = 16;
@@ -96,7 +97,7 @@ impl Shannon {
         }
     }
 
-    /// 以 4 字节大端 nonce 重新播种（每包调用一次）。
+    /// Reseeds with a 4-byte big-endian nonce (called once per packet).
     pub fn nonce_u32(&mut self, nonce: u32) {
         self.r = self.init_r;
         self.konst = INIT_KONST;
@@ -121,12 +122,14 @@ impl Shannon {
         self.r[KEY_P] ^= word;
     }
 
-    /// 加密 + 累积 MAC（明文计入 MAC）。原地修改 `buf`。
+    /// Encrypt + accumulate MAC (plaintext goes into the MAC). Modifies `buf`
+    /// in place.
     pub fn encrypt(&mut self, buf: &mut [u8]) {
         self.process(buf, true);
     }
 
-    /// 解密 + 累积 MAC（明文计入 MAC）。原地修改 `buf`。
+    /// Decrypt + accumulate MAC (plaintext goes into the MAC). Modifies `buf`
+    /// in place.
     pub fn decrypt(&mut self, buf: &mut [u8]) {
         self.process(buf, false);
     }
@@ -135,7 +138,8 @@ impl Shannon {
         let mut i = 0;
         let n = buf.len();
 
-        // 1) 上次调用遗留的半个字：补齐后折一次 MAC（LFSR 无需再 cycle）
+        // 1) Half a word left over from the last call: complete it and fold
+        // the MAC once (the LFSR need not cycle again)
         if self.nbuf != 0 {
             while self.nbuf > 0 {
                 if i >= n {
@@ -158,7 +162,7 @@ impl Shannon {
             self.macfunc(self.mbuf);
         }
 
-        // 2) 整字
+        // 2) Whole words
         let whole_end = i + ((n - i) & !0x3);
         while i < whole_end {
             self.cycle();
@@ -175,7 +179,8 @@ impl Shannon {
             i += 4;
         }
 
-        // 3) 尾部不足一个字：先 cycle，等凑齐再折 MAC
+        // 3) Trailing partial word: cycle first, fold the MAC once it is
+        // complete
         if i < n {
             self.cycle();
             self.mbuf = 0;
@@ -198,7 +203,7 @@ impl Shannon {
         }
     }
 
-    /// 结束当前包：产出 `length` 字节 MAC。
+    /// Ends the current packet: produces `length` bytes of MAC.
     pub fn finish(&mut self, length: usize) -> Vec<u8> {
         if self.nbuf != 0 {
             self.macfunc(self.mbuf);
@@ -227,7 +232,7 @@ impl Shannon {
     }
 }
 
-/// 编码单帧 AP 数据包：`cmd(1) + len(2 BE) + payload + mac(4)`。
+/// Encodes a single AP packet frame: `cmd(1) + len(2 BE) + payload + mac(4)`.
 pub fn encode_ap_packet(key: &[u8], nonce: u32, cmd: u8, payload: &[u8]) -> Vec<u8> {
     let mut s = Shannon::new(key);
     s.nonce_u32(nonce);
@@ -243,7 +248,8 @@ pub fn encode_ap_packet(key: &[u8], nonce: u32, cmd: u8, payload: &[u8]) -> Vec<
     frame
 }
 
-/// 解密 AP 包的 3 字节头 `cmd + len(BE)`（先于包体到达，用来得知包体长度）。
+/// Decrypts an AP packet's 3-byte header `cmd + len(BE)` (arrives before the
+/// body and gives the body length).
 pub fn decrypt_ap_header(key: &[u8], nonce: u32, header: &[u8]) -> Result<Vec<u8>, String> {
     if header.len() != 3 {
         return Err("AP header must be 3 bytes".to_string());
@@ -255,7 +261,9 @@ pub fn decrypt_ap_header(key: &[u8], nonce: u32, header: &[u8]) -> Result<Vec<u8
     Ok(out)
 }
 
-/// 解密并校验一个完整 AP 包（头、体按收包时的两次调用解密，MAC 不符返回错误），返回包体明文。
+/// Decrypts and verifies a complete AP packet (header and body decrypted in
+/// the two calls made on receipt; a MAC mismatch returns an error), returning
+/// the plaintext body.
 pub fn decode_ap_packet(
     key: &[u8],
     nonce: u32,

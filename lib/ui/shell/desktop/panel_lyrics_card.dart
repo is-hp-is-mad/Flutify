@@ -2,24 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/track.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../screens/player/immersive_lyrics_screen.dart';
 import '../../screens/player/lyrics/glass_icon_button.dart';
 import '../../screens/player/lyrics/lyrics_backdrop.dart';
-import '../../screens/player/lyrics/lyrics_view.dart';
 import '../../screens/player/lyrics/lyrics_translation_controls.dart';
+import '../../screens/player/lyrics/lyrics_view.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/marquee_text.dart';
 import '../shell_layout_controller.dart';
 
-/// 右栏「正在播放」面板里的歌词卡：与全屏歌词同一套液态玻璃观感（流动封面背景 + 白色对焦歌词）。
+/// Lyrics card in the right panel's "Now playing" view: the same glass look as
+/// full-screen lyrics (flowing cover background + white focused lyrics).
 ///
-/// - 内嵌（[expanded] 为 false）：固定高度，夹在歌名与「关于艺人」之间，左上角标「歌词」；
-/// - 放大（[expanded] 为 true）：撑满整个面板，左上角改为小封面 + 歌名 / 艺人，方便确认在听什么。
+/// - Inline ([expanded] false): fixed height, between the track title and
+///   "About the artist", labeled "Lyrics" at the top left;
+/// - Expanded ([expanded] true): fills the whole panel, and the top left shows
+///   a small cover + track title / artist instead, so it's clear what's
+///   playing.
 ///
-/// 右上角两枚玻璃按钮：放大 / 收起（切换 [ShellLayoutController.lyricsExpanded]）与进入沉浸式歌词。
+/// Two glass buttons at the top right: expand / collapse (toggles
+/// [ShellLayoutController.lyricsExpanded]) and enter immersive lyrics.
 class PanelLyricsCard extends StatelessWidget {
   final SpotifyTrack track;
   final bool remote;
@@ -32,7 +37,8 @@ class PanelLyricsCard extends StatelessWidget {
     required this.expanded,
   });
 
-  /// 顶部按钮条的高度：歌词从它下方开始滚动，避免第一行被按钮压住。
+  /// Height of the top button strip: lyrics scroll from below it so the first
+  /// line isn't covered by the buttons.
   static const double _barHeight = 56;
 
   @override
@@ -57,13 +63,15 @@ class PanelLyricsCard extends StatelessWidget {
                   remote: remote,
                   topInset: _barHeight + (expanded ? 8 : 0),
                   bottomInset: 16,
-                  // 与全屏歌词同一套 Apple 样式（对焦模糊、逐行滚动、翻译小字），
-                  // 只是字号 / 留白按右栏宽度缩小
+                  // The same Apple style as full-screen lyrics (focus blur,
+                  // line-by-line scrolling, small translation text), just with
+                  // smaller font size and spacing for the right panel width.
                   appleMusicStyle: true,
                   appleFontSize: expanded ? 28 : 24,
                   applePadding: 22,
                 ),
-                // 顶部渐暗：保证按钮与标题在任何封面色上都清晰
+                // Darken the top so the buttons and title stay readable on any
+                // cover color.
                 const Positioned(
                   left: 0,
                   right: 0,
@@ -124,7 +132,7 @@ class PanelLyricsCard extends StatelessWidget {
   }
 }
 
-/// 内嵌态左上角的「歌词」标签。
+/// The "Lyrics" label at the top left in the inline state.
 class _CardLabel extends StatelessWidget {
   final String text;
 
@@ -145,7 +153,8 @@ class _CardLabel extends StatelessWidget {
   }
 }
 
-/// 放大态左上角：小封面 + 歌名 / 艺人（白字）。
+/// Top left in the expanded state: small cover + track title / artist (white
+/// text).
 class _TrackLabel extends StatelessWidget {
   final SpotifyTrack track;
 
@@ -193,8 +202,10 @@ class _TrackLabel extends StatelessWidget {
   }
 }
 
-/// 材质为「柔光玻璃」时以歌词背景为 [HyperGlassScene] 的采样源，右上角的玻璃按钮
-/// 画成真正的柔光玻璃（与全屏歌词同一套）；否则保持原来的背景 + 内容叠放。
+/// With the "soft glass" material, uses the lyrics background as the sampling
+/// source of a [HyperGlassScene] so the top-right glass buttons are drawn as
+/// real soft glass (same as full-screen lyrics); otherwise keeps the plain
+/// background + content stack.
 Widget _withBackdrop(BuildContext context, Widget backdrop, Widget content) {
   final tokens = context.tokens;
   if (tokens.hyperMaterial && !tokens.powerSaving) {

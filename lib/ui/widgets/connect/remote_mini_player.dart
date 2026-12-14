@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/artwork_palette.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/connect_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../screens/player/device_picker_sheet.dart';
 import '../../screens/player/full_player_sheet.dart';
 import '../../screens/player/player_expansion.dart';
@@ -15,11 +15,16 @@ import 'connect_actions.dart';
 import 'connect_device_icon.dart';
 import 'remote_progress.dart';
 
-/// 移动端迷你播放器的远程模式：外观与本机胶囊一致，内容与按钮作用于远程设备。
+/// Remote mode of the mobile mini player: looks the same as the local capsule,
+/// but its content and buttons act on the remote device.
 ///
-/// - 第二行改为强调色「正在 {设备} 上播放」（与官方移动端一致）；
-/// - 点按打开全屏播放器（远程曲目、远程进度、远程控制台与本机模式一致）；设备键打开设备面板；左右滑动切歌；
-/// - 底部细进度线按服务端快照推算。
+/// - The second line becomes accent-colored "Playing on {device}" (as in the
+///   official mobile app);
+/// - Tapping opens the full-screen player (remote track, remote position and
+///   remote controls behave as in local mode); the device button opens the
+///   device panel; swiping left/right changes track;
+/// - The thin progress line at the bottom is extrapolated from the server
+///   snapshot.
 class RemoteMiniPlayer extends StatelessWidget {
   const RemoteMiniPlayer({super.key});
 
@@ -54,7 +59,8 @@ class RemoteMiniPlayer extends StatelessWidget {
             color: background,
             translucent: tokens.hyperMaterial,
             borderRadius: MiniPlayerStyle.surfaceRadius(context),
-            // 展开外壳里的两份副本（不含封面）：封面色上的白字、玻璃上的原样
+            // Two copies inside the expanding shell (without the cover): white
+            // text on the cover color, and the plain one on glass.
             compactChild: MiniPlayerDock.carry(context, face(onSurface: false)),
             material: MiniPlayerStyle.expansionMaterial(
               context,
@@ -65,7 +71,9 @@ class RemoteMiniPlayer extends StatelessWidget {
               shape: shape,
               child: Material(
                 type: MaterialType.transparency,
-                // 上滑跟手打开播放页（Apple Music 迷你条行为）；横滑切歌、点按照旧
+                // Swipe up to open the player screen following the finger
+                // (Apple Music mini bar behavior); horizontal swipes change
+                // track and tapping works as before.
                 child: PlayerOpenDrag(
                   child: InkWell(
                     customBorder: shape,
@@ -93,7 +101,8 @@ class RemoteMiniPlayer extends StatelessWidget {
   }
 }
 
-/// 远程迷你条上画的全部内容：那一行 + 底部细进度线（展开外壳用不含封面的副本）。
+/// Everything drawn on the remote mini bar: the row + the thin progress line at
+/// the bottom (the expanding shell uses a copy without the cover).
 class _RemoteMiniFace extends StatelessWidget {
   final String imageUrl;
   final String title;
@@ -124,7 +133,8 @@ class _RemoteMiniFace extends StatelessWidget {
           showArtwork: showArtwork,
           onSurface: onSurface,
         ),
-        // 细进度线：左右内缩到胶囊直线段内
+        // Thin progress line: inset left and right to stay within the capsule's
+        // straight section.
         Positioned(
           left: 28,
           right: 28,
@@ -238,7 +248,8 @@ class _RemoteMiniRow extends StatelessWidget {
               ),
             ),
           ),
-          // Android 悬浮栏收起后让出宽度给歌名
+          // When the Android floating bar collapses, give its width to the
+          // track title.
           MiniPlayerFoldAway(
             fold: MiniPlayerDock.maybeOf(context),
             collapse: true,

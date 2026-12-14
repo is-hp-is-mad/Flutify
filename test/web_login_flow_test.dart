@@ -5,9 +5,10 @@ import 'package:flutify_app/services/auth/web_login_flow.dart';
 import 'package:flutify_app/services/auth/web_token_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 统一登录流程：Web 登录 → 自动取凭据（铸 Web token 并建立登录态）。
+/// Unified sign-in flow: web sign-in → fetch credentials automatically (mint a
+/// web token and establish the signed-in state).
 void main() {
-  /// 造一个可编排的流程：cookie / 保存 / 铸 token 都用桩。
+  /// Builds a scriptable flow: cookies / saving / token minting are all stubs.
   ({
     WebLoginFlow flow,
     List<String> saved,
@@ -87,10 +88,7 @@ void main() {
     );
     expect(notice, contains('TLS'));
     expect(notice, contains('拦截 HTTPS'));
-    expect(
-      webTokenMintNotice(StateError('铸造失败')),
-      contains('稍后会自动重试'),
-    );
+    expect(webTokenMintNotice(StateError('铸造失败')), contains('稍后会自动重试'));
   });
 
   test('Web token 401 显示原因，重试从 Web 登录开始', () async {

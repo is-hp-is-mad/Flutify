@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/md3e_shapes.dart';
 import '../../../l10n/l10n.dart';
-import 'queue_list.dart';
-import '../../widgets/app_modal.dart';
+import '../../../theme/md3e_shapes.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_modal.dart';
+import 'queue_list.dart';
 
-/// 播放队列底部面板（移动端）：拖拽把手 + 标题「播放队列 / 完成」+ [QueueList]。
+/// Queue bottom sheet (mobile): drag handle + "Queue / Done" title +
+/// [QueueList].
 class QueueSheet extends StatelessWidget {
   const QueueSheet({super.key});
 
@@ -26,7 +27,8 @@ class QueueSheet extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
 
-    // 背景必须是 Material 而不是带颜色的 DecoratedBox，否则 ListTile 的水波纹会被遮住
+    // The background must be a Material rather than a colored DecoratedBox,
+    // otherwise ListTile ripples are hidden
     return Material(
       color: colorScheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(borderRadius: MD3EShapes.topSheet),

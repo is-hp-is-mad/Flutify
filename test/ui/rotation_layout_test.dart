@@ -29,8 +29,11 @@ import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_home.dart';
 import '../support/open_settings.dart';
 
-/// 平板、折叠屏、Windows 窗口转向时宽度跨过 800 断点，主界面在手机布局和桌面布局之间切换。
-/// 这里模拟转屏，确认已经打开的页面跟着换好，不会错位或丢掉返回路径。
+/// When tablets, foldables and Windows windows rotate, the width crosses the
+/// 800 breakpoint and the main UI switches between the phone and desktop
+/// layouts.
+/// This simulates rotation to confirm that open pages switch along, without
+/// misplacement or losing the back path.
 void main() {
   const portrait = Size(720, 1100);
   const landscape = Size(1100, 720);
@@ -105,7 +108,8 @@ void main() {
   BuildContext shell(WidgetTester tester) =>
       tester.element(find.byType(MainShell, skipOffstage: false));
 
-  /// 播放一首歌并在当前窗口里打开播放页，切到歌词。
+  /// Plays a track, opens the player screen in the current window, and
+  /// switches to lyrics.
   Future<void> openPlayerOnLyrics(WidgetTester tester) async {
     await shell(
       tester,
@@ -135,7 +139,8 @@ void main() {
     expect(appBar, findsOneWidget);
 
     await rotate(tester, landscape);
-    // 根导航器上的设置页盖住整个窗口，没有桌面侧栏可回：仍是带返回的手机排版
+    // The settings page on the root navigator covers the whole window with no
+    // desktop sidebar to return to: still the phone layout with a back button
     expect(appBar, findsOneWidget);
     expect(
       tester.getTopLeft(appBar).dy + tester.getSize(appBar).height,
@@ -182,7 +187,8 @@ void main() {
 
     await rotate(tester, portrait);
     expect(find.byType(PlaylistDetailScreen), findsOneWidget);
-    // 换布局后返回键要先退回主页，而不是直接退出 App
+    // After the layout switch, back must return to home first rather than exit
+    // the app
     final handled = await tester.binding.handlePopRoute();
     await settle(tester);
     expect(handled, isTrue);
@@ -213,17 +219,19 @@ void main() {
     final sheet = tester.widget<FullPlayerSheet>(find.byType(FullPlayerSheet));
     expect(sheet.fullscreen, isTrue);
     expect(tester.getSize(find.byType(FullPlayerSheet)), portrait);
-    // 接着显示转屏前正在看的歌词
+    // Then show the lyrics being viewed before the rotation
     expect(find.byType(LyricsView), findsWidgets);
 
-    // 转回横屏后仍是同一个全屏播放页（场景自己换横屏排版），收起后回到主界面
+    // After rotating back to landscape it is still the same fullscreen player
+    // screen (the scene switches to its landscape layout), and collapsing
+    // returns to the main UI
     await rotate(tester, landscape);
     expect(find.byType(FullPlayerSheet), findsOneWidget);
     await tester.binding.handlePopRoute();
     await settle(tester, 15);
     expect(find.byType(FullPlayerSheet), findsNothing);
 
-    // 收起后能正常再打开
+    // It reopens fine after collapsing
     unawaited(FullPlayerSheet.show(shell(tester)));
     await settle(tester);
     expect(find.byType(Dialog), findsOneWidget);
@@ -245,13 +253,14 @@ void main() {
       await rotate(tester, portrait);
       expect(find.byType(ImmersiveLyricsScreen), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
-      // 关闭胶囊让开状态栏
+      // Close the capsule to clear the status bar
       expect(tester.getTopLeft(close).dy, greaterThanOrEqualTo(statusBar.top));
 
       await tester.binding.handlePopRoute();
       await settle(tester, 15);
       expect(find.byType(ImmersiveLyricsScreen), findsNothing);
-      // 退出沉浸后，底下是换好的全屏播放页
+      // After leaving immersive mode, the switched fullscreen player screen is
+      // underneath
       final sheet = tester.widget<FullPlayerSheet>(
         find.byType(FullPlayerSheet),
       );

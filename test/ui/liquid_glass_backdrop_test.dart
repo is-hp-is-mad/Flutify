@@ -17,10 +17,13 @@ void main() {
     expect(find.byType(BackdropFilter), findsOneWidget);
   });
 
-  testWidgets('skips the backdrop copy but keeps shape and size when disabled', (tester) async {
-    await tester.pumpWidget(host(backdrop: false));
-    expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.byType(ClipRRect), findsOneWidget);
-    expect(tester.getSize(find.byType(LiquidGlass)), const Size(120, 48));
-  });
+  testWidgets(
+    'skips the backdrop copy but keeps shape and size when disabled',
+    (tester) async {
+      await tester.pumpWidget(host(backdrop: false));
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(find.byType(ClipRRect), findsOneWidget);
+      expect(tester.getSize(find.byType(LiquidGlass)), const Size(120, 48));
+    },
+  );
 }

@@ -1,9 +1,13 @@
-//! 网易云音乐 YRC 逐字歌词解析器。
+//! NetEase Cloud Music YRC word-synced lyrics parser.
 //!
-//! 协议说明（`/api/song/lyric/v1`）：
-//! - 头部/尾部 JSON 元数据行：`{"t":0,"c":[{"tx":"作词: "},{"tx":"唐恬",...}]}` -> 提取词曲作者署名；
-//! - 逐字歌词行：`[lineStartMs,lineDurMs](wordStartMs,wordDurMs,0)词1(wordStartMs2,wordDurMs2,0)词2...`；
-//! - 配套译文（`ytlrc` / `tlyric`）与罗马音（`yromalrc` / `romalrc`）为标准 LRC 格式，按行起点对齐。
+//! Protocol notes (`/api/song/lyric/v1`):
+//! - Leading/trailing JSON metadata lines:
+//!   `{"t":0,"c":[{"tx":"作词: "},{"tx":"唐恬",...}]}` -> songwriter credits
+//!   are extracted;
+//! - Word-synced lyric lines:
+//!   `[lineStartMs,lineDurMs](wordStartMs,wordDurMs,0)词1(wordStartMs2,wordDurMs2,0)词2...`;
+//! - The accompanying translation (`ytlrc` / `tlyric`) and romanization
+//!   (`yromalrc` / `romalrc`) are standard LRC, aligned by line start time.
 
 use crate::lrc;
 use crate::rich_lyrics::{
@@ -23,7 +27,8 @@ fn scan_u64(b: &[u8], start: usize) -> Option<(usize, i64)> {
     Some((p, val))
 }
 
-/// 解析 `[lineStartMs,lineDurMs]` 行头，返回 `(正文起点, start_ms, dur_ms)`。
+/// Parses the `[lineStartMs,lineDurMs]` line header and returns
+/// `(body start, start_ms, dur_ms)`.
 fn parse_yrc_line_header(line: &str) -> Option<(usize, i64, i64)> {
     let b = line.as_bytes();
     if b.first() != Some(&b'[') {
@@ -40,7 +45,8 @@ fn parse_yrc_line_header(line: &str) -> Option<(usize, i64, i64)> {
     Some((p2 + 1, start_ms, dur_ms))
 }
 
-/// 在 `b[pos..]` 处匹配 YRC 词标签 `(startMs,durMs,0)`（兼容 2 段 `(startMs,durMs)`）。
+/// Matches a YRC word tag `(startMs,durMs,0)` at `b[pos..]` (the two-part
+/// `(startMs,durMs)` is also accepted).
 fn match_yrc_word_tag(b: &[u8], pos: usize) -> Option<(usize, i64, i64)> {
     if b.get(pos) != Some(&b'(') {
         return None;
@@ -60,7 +66,7 @@ fn match_yrc_word_tag(b: &[u8], pos: usize) -> Option<(usize, i64, i64)> {
     Some((p2 + 1, start_ms, dur_ms))
 }
 
-/// 解析 `{"t":0,"c":[{"tx":"作词: "},{"tx":"唐恬"}]}` 元数据行。
+/// Parses a `{"t":0,"c":[{"tx":"作词: "},{"tx":"唐恬"}]}` metadata line.
 fn try_parse_json_credit_line(trimmed: &str, songwriters: &mut Vec<String>) -> bool {
     if !(trimmed.starts_with('{') && trimmed.ends_with('}')) {
         return false;
@@ -69,7 +75,8 @@ fn try_parse_json_credit_line(trimmed: &str, songwriters: &mut Vec<String>) -> b
         return false;
     };
     let Some(arr) = val.get("c").and_then(|c| c.as_array()) else {
-        return true; // 确认为 JSON 元数据行，忽略不进入正文
+        return true; // Confirmed as a JSON metadata line; skip it rather than adding it to the
+        // body
     };
     let mut text = String::new();
     for item in arr {
@@ -81,7 +88,9 @@ fn try_parse_json_credit_line(trimmed: &str, songwriters: &mut Vec<String>) -> b
     true
 }
 
-/// 解析网易云 YRC 逐字歌词，并可选对齐 `translation_lrc`（`ytlrc`/`tlyric`）与 `roma_lrc`（`yromalrc`/`romalrc`）。
+/// Parses NetEase YRC word-synced lyrics, optionally aligning
+/// `translation_lrc` (`ytlrc`/`tlyric`) and `roma_lrc`
+/// (`yromalrc`/`romalrc`).
 pub fn parse_yrc(
     yrc: &str,
     translation_lrc: Option<&str>,
@@ -105,7 +114,7 @@ pub fn parse_yrc(
         let rest = &trimmed[rest_start..];
         let b = rest.as_bytes();
 
-        // 扫描该行内所有 `(start,dur,0)` 标签位置
+        // Scan the positions of every `(start,dur,0)` tag in this line
         let mut tags: Vec<(usize, usize, i64, i64)> = Vec::new();
         let mut cursor = 0usize;
         while cursor < b.len() {
@@ -120,7 +129,8 @@ pub fn parse_yrc(
         }
 
         let mut word_timings: Vec<RichLyricWord> = Vec::new();
-        // 保留首个 `(start,dur,0)` 标签之前的未计时前缀文本（如演唱者标注 `女: `）
+        // Keep the untimed prefix text before the first `(start,dur,0)` tag (such
+        // as a singer label `女: `)
         if let Some(&(first_tag_start, _, first_w_start, _)) = tags.first() {
             if first_tag_start > 0 {
                 let leading = rest[..first_tag_start].trim_start();
@@ -190,7 +200,8 @@ pub fn parse_yrc(
     }
 
     if lines.is_empty() {
-        // 若输入实际为带 JSON 头的标准 LRC（网易云某些歌曲 `lrc` 也带 `{"t":0,"c":[...]}` 头）
+        // If the input is actually standard LRC with a JSON header (some NetEase
+        // songs' `lrc` also has a `{"t":0,"c":[...]}` header)
         let mut fallback = lrc::parse_enhanced_lrc(yrc);
         fallback.songwriters = songwriters;
         if let Some(t) = translation_lrc {
@@ -283,7 +294,7 @@ mod tests {
         assert!(parse_yrc("{not json}\n[bad,line](x,y,z)abc", None, None)
             .lines
             .is_empty());
-        // 含未闭合括号和 emoji 边界
+        // Unclosed brackets and an emoji boundary
         let weird = "[1000,500](1000,500,0)🌟(unclosed";
         let res = parse_yrc(weird, None, None);
         assert_eq!(res.lines.len(), 1);

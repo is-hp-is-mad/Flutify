@@ -25,7 +25,9 @@ constexpr wchar_t kStateKey[] = L"Software\\Flutify\\Protocol";
 constexpr wchar_t kUserChoiceKey[] =
     L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\"
     L"spotify\\UserChoice";
-// 备份里表示「接管前 HKCU 没有 spotify 键」（恢复时删掉即可，HKLM 的官方注册重新生效）
+// Marks in the backup that "HKCU had no spotify key before the takeover" (just
+// delete it on restore, and the official registration in HKLM takes effect
+// again)
 constexpr wchar_t kNoPrevious[] = L"<none>";
 
 std::wstring Widen(const std::string& utf8) {
@@ -95,7 +97,8 @@ bool WriteString(const std::wstring& key, const wchar_t* value,
   return ok;
 }
 
-/// 命令行的可执行文件部分（带引号取引号内，否则取到第一个空格）。
+/// The executable part of a command line (the text inside the quotes if
+/// quoted, otherwise up to the first space).
 std::wstring CommandExe(const std::wstring& command) {
   if (command.empty()) return std::wstring();
   if (command[0] == L'"') {
@@ -112,14 +115,16 @@ bool IsOurCommand(const std::wstring& command) {
   return !exe.empty() && Lower(exe) == Lower(ExePath());
 }
 
-/// 用户在 Windows「默认应用」里选过的 ProgId（有它时 Classes\spotify 不生效）。
+/// The ProgId the user picked in Windows "Default apps" (when set,
+/// Classes\spotify has no effect).
 std::optional<std::wstring> UserChoiceProgId() {
   auto prog_id = ReadString(HKEY_CURRENT_USER, kUserChoiceKey, L"ProgId");
   if (!prog_id || prog_id->empty()) return std::nullopt;
   return prog_id;
 }
 
-/// 系统点开 `spotify:` 时实际运行的命令（HKCR 是 HKCU 覆盖 HKLM 的合并视图）。
+/// The command the system actually runs when opening `spotify:` (HKCR is the
+/// merged view where HKCU overrides HKLM).
 std::wstring EffectiveCommand() {
   if (auto prog_id = UserChoiceProgId()) {
     return ReadString(HKEY_CLASSES_ROOT, *prog_id + L"\\shell\\open\\command",
@@ -140,7 +145,8 @@ bool WriteSpotifyClass() {
          WriteString(key + L"\\shell\\open\\command", nullptr, OpenCommand());
 }
 
-/// 设为默认：备份 HKCU 里原来的命令（只备份一次，不会把自己备份进去），再写成 Flutify。
+/// Set as default: back up the original command in HKCU (only once, never
+/// backing up ourselves), then write Flutify's.
 std::string SetDefault() {
   if (auto prog_id = UserChoiceProgId()) {
     if (*prog_id != kProgId) return "userChoice";
@@ -155,7 +161,9 @@ std::string SetDefault() {
   return WriteSpotifyClass() ? "ok" : "failed";
 }
 
-/// 恢复：把备份的命令写回；接管前 HKCU 没有这个键就整个删掉（交还给 HKLM 的官方注册）。
+/// Restore: write the backed-up command back; if HKCU had no such key before
+/// the takeover, delete it entirely (handing it back to the official
+/// registration in HKLM).
 std::string RestoreDefault() {
   const auto previous = ReadString(HKEY_CURRENT_USER, kStateKey, L"Previous");
   if (!previous || *previous == kNoPrevious) {
@@ -196,11 +204,13 @@ std::string FindLinkArgument(const std::vector<std::string>& args) {
 }
 
 bool ForwardToRunningInstance(const std::string& link) {
-  // 句柄故意不关：进程存活期间持有，退出时由系统释放
+  // The handle is deliberately left open: held while the process lives and
+  // released by the system on exit
   ::CreateMutexW(nullptr, FALSE, kMutexName);
   if (::GetLastError() != ERROR_ALREADY_EXISTS) return false;
 
-  // 另一个实例可能还在创建窗口：最多等约 3 秒
+  // The other instance may still be creating its window: wait up to about 3
+  // seconds
   FindContext context;
   for (int i = 0; i < 30 && context.found == nullptr; ++i) {
     ::EnumWindows(FindMainWindow, reinterpret_cast<LPARAM>(&context));
@@ -237,7 +247,8 @@ void RegisterHandler() {
   WriteString(L"Software\\RegisteredApplications", L"Flutify",
               kCapabilitiesPath);
 
-  // 已接管过（用户设为默认 / 之前没有处理程序）：路径跟着当前 exe 更新
+  // Already taken over (the user set it as default / there was no handler
+  // before): the path follows the current exe
   const auto ours = ReadString(
       HKEY_CURRENT_USER, std::wstring(kSpotifyKey) + L"\\shell\\open\\command",
       nullptr);
@@ -245,7 +256,8 @@ void RegisterHandler() {
     WriteSpotifyClass();
     return;
   }
-  // 系统里没有可用的处理程序（从未安装 / 已卸载官方客户端）：直接接管
+  // The system has no usable handler (the official client was never installed /
+  // has been uninstalled): take over directly
   const auto exe = CommandExe(EffectiveCommand());
   if (exe.empty() || ::GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
     if (!UserChoiceProgId()) SetDefault();

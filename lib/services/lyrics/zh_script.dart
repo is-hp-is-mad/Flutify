@@ -2,7 +2,9 @@ import '../../core/rust_core.dart';
 import '../../src/rust/api/lyrics.dart' as rust;
 import 'zh_script_table.dart';
 
-/// 简繁字形：判定一段中文偏简体还是繁体，并在两者之间转换（Rust 端走 OpenCC `zhconv` 词组级消歧）。
+/// Simplified/Traditional Chinese: decides whether a piece of Chinese text
+/// leans Simplified or Traditional, and converts between them (the Rust side
+/// uses OpenCC `zhconv` phrase-level disambiguation).
 class ZhScript {
   ZhScript._();
 
@@ -14,7 +16,8 @@ class ZhScript {
     return {for (var i = 0; i < a.length && i < b.length; i++) a[i]: b[i]};
   }
 
-  /// 繁体专用字的个数（转简体后会变的字）。
+  /// Number of Traditional-only characters (ones that change when converted to
+  /// Simplified).
   static int countTraditional(String text) {
     if (RustCore.ready) {
       return rust.zhCountTraditional(text: text);
@@ -22,7 +25,8 @@ class ZhScript {
     return _count(text, _toSimp);
   }
 
-  /// 简体专用字的个数（转繁体后会变的字）。
+  /// Number of Simplified-only characters (ones that change when converted to
+  /// Traditional).
   static int countSimplified(String text) {
     if (RustCore.ready) {
       return rust.zhCountSimplified(text: text);
@@ -38,7 +42,8 @@ class ZhScript {
     return n;
   }
 
-  /// 转为简体（[toSimplified] 为 true）或繁体（Rust 端使用 OpenCC 词组级消歧）。
+  /// Converts to Simplified ([toSimplified] true) or Traditional (the Rust side
+  /// uses OpenCC phrase-level disambiguation).
   static String convert(String text, {required bool toSimplified}) {
     if (RustCore.ready) {
       return rust.zhConvert(text: text, toSimplified: toSimplified);

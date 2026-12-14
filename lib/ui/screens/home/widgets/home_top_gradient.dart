@@ -1,16 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// 主页顶部渐变（官方桌面端效果）：顶部一团柔和的色彩铺底，随悬停的卡片封面取色变化。
+/// Home top gradient (official desktop effect): a soft wash of color at the
+/// top that changes with the color of the hovered card's cover.
 ///
-/// 只是背景装饰：由父级 `Positioned` 固定在内容顶部（不随滚动），盖在 Scaffold 背景之上、
-/// 卡片之下；颜色变化用 [AnimatedContainer] 平滑过渡；无悬停时用主题色的低透明度铺底。
+/// Purely background decoration: pinned to the top of the content by the
+/// parent `Positioned` (does not scroll), above the Scaffold background and
+/// below the cards; color changes transition smoothly via
+/// [AnimatedContainer]; with no hover it uses a low-opacity wash of the
+/// theme color.
 class HomeTopGradient extends StatelessWidget {
-  /// 悬停封面的主色；null 表示没有悬停（用默认铺底色）。
+  /// Dominant color of the hovered cover; null means nothing is hovered (the
+  /// default wash color is used).
   final ValueListenable<Color?> tint;
   static const double extent = 360;
 
-  /// 吸顶栏重绘其所在的渐变切片，遮住滚动内容且与页面背景连续。
+  /// The pinned bar repaints the gradient slice it sits on, covering the
+  /// scrolling content while staying continuous with the page background.
   final double topOffset;
   final Color? background;
 

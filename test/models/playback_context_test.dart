@@ -68,7 +68,7 @@ void main() {
         expect(c.kind, PlaybackContextKind.autoplay, reason: provider);
         expect(c.name, isEmpty, reason: '续播只写「为你推荐」，不带歌单名');
       }
-      // 换上下文 / 预填充不算推荐
+      // Switching context / prefilling does not count as a recommendation
       final switched = PlaybackContext.fromPlayer(
         contextUri: 'spotify:playlist:abc',
         provider: 'mft/context_switch',
@@ -161,10 +161,12 @@ void main() {
       PlaybackContext.fromType('collection', uri: 'spotify:episode:e').kind,
       PlaybackContextKind.podcast,
     );
-    // 真正的音乐库不受影响
+    // The real library is unaffected
     expect(
-      PlaybackContext.fromType('collection', uri: 'spotify:user:me:collection')
-          .kind,
+      PlaybackContext.fromType(
+        'collection',
+        uri: 'spotify:user:me:collection',
+      ).kind,
       PlaybackContextKind.collection,
     );
   });

@@ -3,16 +3,20 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/lyrics_source.dart';
 
-/// 歌词来源优先级：整行列表，拖动右侧手柄调整顺序（越靠前越优先）。
+/// Lyrics source priority: a full-row list; drag the handle on the right to
+/// reorder (higher means preferred).
 ///
-/// 辅助功能由 [ReorderableListView] 自带的「上移 / 下移」语义操作提供。
+/// Accessibility is provided by the "Move up / Move down" semantic actions
+/// built into [ReorderableListView].
 class LyricsSourceOrderTile extends StatelessWidget {
   final List<LyricsSource> order;
 
-  /// 「补全歌词」关闭时 LRCLIB 不参与查询，行内置灰并说明原因。
+  /// When "Fill in lyrics" is off, LRCLIB isn't queried, so its row is greyed
+  /// out with the reason explained.
   final bool lrclibEnabled;
 
-  /// 关闭 Apple Music 逐句 / 逐字富歌词时隐藏 AMLL TTML，但在拖拽其他来源时保留其原槽位。
+  /// When Apple Music line / word-synced rich lyrics are off, AMLL TTML is
+  /// hidden, but its original slot is kept while other sources are dragged.
   final bool showAmllTtml;
   final ValueChanged<List<LyricsSource>> onChanged;
 
@@ -53,8 +57,10 @@ class LyricsSourceOrderTile extends StatelessWidget {
     };
   }
 
-  /// onReorderItem 已按「先移除旧项」修正过 newIndex，这里直接插入；
-  /// 当 AMLL TTML 被隐藏时保留其在完整顺序中的原槽位，重新开启后不丢顺序。
+  /// onReorderItem has already adjusted newIndex for "remove the old item
+  /// first", so insert directly here; when AMLL TTML is hidden its original
+  /// slot in the full order is kept, so the order isn't lost when it is turned
+  /// back on.
   void _move(int oldIndex, int newIndex) {
     if (oldIndex == newIndex) return;
     final visible = _visibleOrder;

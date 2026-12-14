@@ -5,16 +5,25 @@ import 'package:flutter/widgets.dart';
 
 import 'orientation_policy.dart';
 
-/// 启动时的系统界面设置：内容铺满（edge-to-edge）与手机竖屏锁定。
+/// System UI setup at startup: edge-to-edge content and the phone portrait
+/// lock.
 ///
-/// 安卓上这两条消息由 Activity 上的 PlatformPlugin 处理。audio_service 让 Activity 和后台媒体服务
-/// 共用一个引擎：系统（HyperOS 控制中心、蓝牙 / 车机、桌面小组件等）绑定媒体服务时，会先在后台
-/// 把 Dart `main` 跑起来，这时还没有 Activity，Flutter 的 PlatformChannel 收到消息直接丢掉、不回复，
-/// `await` 永远等不到结果，启动就停在「Preparing runtime」。之后再点开应用，Activity 接上的是同一个
-/// 缓存引擎，main 不会重跑，只能等看门狗报超时。
+/// On Android these two messages are handled by the PlatformPlugin on the
+/// activity. audio_service makes the activity and the background media
+/// service share one engine: when the system (HyperOS control center,
+/// Bluetooth / car head unit, home-screen widgets, etc.) binds the media
+/// service, Dart `main` is run in the background first, before any activity
+/// exists; Flutter's PlatformChannel then drops the message without replying,
+/// the `await` never completes, and startup hangs at "Preparing runtime".
+/// When the app is opened later, the activity attaches to the same cached
+/// engine and main does not re-run, so all that's left is waiting for the
+/// watchdog to time out.
 ///
-/// 所以这里每次调用都限时，等不到就不再挡住启动；界面真正回到前台（resumed）时再设一次，
-/// 后台也按退避间隔补几次。之后每次回到前台都重设：缓存引擎换了新 Activity 时这两项会被重置。
+/// So every call here has a time limit and stops blocking startup if no reply
+/// comes; it is set again when the UI actually returns to the foreground
+/// (resumed), with a few backoff retries in the background as well. After
+/// that it is reapplied on every return to the foreground: both settings are
+/// reset when the cached engine gets a new activity.
 class SystemUiSetup {
   SystemUiSetup({
     Future<void> Function()? enableEdgeToEdge,
@@ -33,17 +42,20 @@ class SystemUiSetup {
        _applyOrientation = applyOrientation ?? OrientationPolicy.apply,
        _log = log ?? debugPrint;
 
-  /// 应用里用的那一份。
+  /// The instance used by the app.
   static final SystemUiSetup instance = SystemUiSetup();
 
   final Future<void> Function() _enableEdgeToEdge;
   final Future<bool> Function() _applyOrientation;
   final void Function(String message) _log;
 
-  /// 单条平台消息最多等多久。正常有 Activity 时几毫秒就回来了。
+  /// How long to wait for a single platform message at most. With an activity
+  /// it normally returns within a few milliseconds.
   final Duration callTimeout;
 
-  /// 第一次没设上时，后台补设的间隔（依次等待，全部用完就只靠回到前台时再设）。
+  /// Intervals for background retries when the first attempt did not stick
+  /// (waited in turn; once used up, only returning to the foreground sets it
+  /// again).
   final List<Duration> retryDelays;
 
   bool _applied = false;
@@ -53,10 +65,12 @@ class SystemUiSetup {
   int _retryIndex = 0;
   AppLifecycleListener? _lifecycle;
 
-  /// 两项都已确认设上。
+  /// Both settings are confirmed applied.
   bool get applied => _applied;
 
-  /// 启动时调用：最多等 [callTimeout]，返回是否已经设上。没设上也不抛错，交给后台补设和回到前台时重设。
+  /// Called at startup: waits at most [callTimeout] and returns whether both
+  /// are applied. Does not throw if not; background retries and the
+  /// return-to-foreground reapply take over.
   Future<bool> apply() async {
     _listenForResume();
     final ok = await _attemptOnce('startup');
@@ -96,7 +110,8 @@ class SystemUiSetup {
     return ok;
   }
 
-  /// `true` 成功，`false` 失败或暂时做不了（例如还没有界面尺寸），`null` 超时没回复。
+  /// `true` on success, `false` on failure or when it cannot be done yet (e.g.
+  /// no UI size yet), `null` on timeout with no reply.
   Future<bool?> _timed(Future<bool> call) => call
       .then<bool?>((value) => value)
       .timeout(callTimeout, onTimeout: () => null)

@@ -3,8 +3,9 @@ import 'package:flutify_app/ui/screens/settings/widgets/proxy_auth_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 代理认证输入框：未改动不提交；离开页面补交未提交的改动；外部值变化时同步；
-/// 用户名含冒号时给出提示。
+/// Proxy auth fields: no commit when unchanged; uncommitted changes are
+/// committed when leaving the page; sync when the external value changes;
+/// a hint when the username contains a colon.
 void main() {
   Widget host(Widget child) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -75,7 +76,8 @@ void main() {
     );
     final warning = find.byKey(const ValueKey('proxy-username-invalid'));
     expect(warning, findsNothing);
-    // HTTPS 经自建隧道认证，密码里的分号 / 空白都能带上
+    // HTTPS authenticates through the self-built tunnel, so semicolons /
+    // whitespace in the password get through
     await tester.enterText(password, 'a; b');
     await tester.pump();
     expect(warning, findsNothing);

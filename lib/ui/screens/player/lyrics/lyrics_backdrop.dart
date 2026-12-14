@@ -1,18 +1,22 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../core/debug_toggles.dart';
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../providers/appearance_provider.dart';
-import '../../../widgets/liquid_artwork_background.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/apple_music_background.dart';
+import '../../../widgets/liquid_artwork_background.dart';
 
-/// 所有歌词界面共用的液态背景：封面流动模糊 + 压暗层。
+/// The liquid background shared by every lyrics screen: flowing blurred
+/// artwork + a dimming layer.
 ///
-/// 全屏歌词、全屏播放器的歌词视图、桌面右栏歌词、沉浸式歌词都使用它，观感一致。
-/// 与 Android 原生背景一致：暂停时背景仍缓慢流动；仅在「减弱动效」或省电模式下停止流动。
-/// 压暗层跟应用的深色 / 浅色走（浅色压得更轻、背景更亮），前景文字始终是白色，
-/// 与 Apple Music 7.0 相同；所在页面强制深色主题也不影响。
+/// Full-screen lyrics, the full-screen player's lyrics view, the desktop
+/// right-pane lyrics and immersive lyrics all use it, so they look the same.
+/// Like the native Android background, it keeps flowing slowly while paused; it
+/// stops only under "Reduce motion" or battery saver. The dimming layer follows
+/// the app's dark / light mode (lighter dimming and a brighter background in
+/// light mode), while foreground text is always white, as in Apple Music 7.0;
+/// this holds even when the host page forces a dark theme.
 class LyricsBackdrop extends StatelessWidget {
   final String imageUrl;
   final bool reducedEffects;
@@ -33,14 +37,16 @@ class LyricsBackdrop extends StatelessWidget {
         dark: dark,
       );
     }
-    // 非歌词视图（封面/队列）只显示静态模糊封面，与 Android 的 reducedEffects 一致，
-    // 切到歌词时再恢复流动，避免在 Windows 上整个播放器持续重绘。
+    // Non-lyrics views (artwork / queue) show only the static blurred artwork,
+    // matching reducedEffects on Android; flowing resumes when switching to
+    // lyrics, which avoids constant repainting of the whole player on Windows.
     final animate =
         !context.reduceMotion &&
         !context.tokens.powerSaving &&
         !reducedEffects &&
         !DebugToggles.of(context).isOff(DebugToggle.flowingBackground);
-    // 与 Android 原生背景同一配方：黑底、同样的旋转/饱和度/压暗/模糊
+    // Same recipe as the native Android background: black base, same rotation /
+    // saturation / dimming / blur
     return LiquidArtworkBackground(
       imageUrl: imageUrl,
       animate: animate,

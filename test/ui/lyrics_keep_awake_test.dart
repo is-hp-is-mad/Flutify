@@ -1,9 +1,9 @@
-import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/screen_awake/screen_awake.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/screens/settings/sections/custom_features_section.dart';
 import 'package:flutify_app/ui/widgets/lyrics_keep_awake.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +105,8 @@ void main() {
         app(
           ValueListenableBuilder<bool>(
             valueListenable: shown,
-            // 与 Android 播放页一致：收起后歌词视图不卸载，只关掉 TickerMode
+            // Same as the Android player screen: after collapsing, the lyrics view is
+            // not unmounted, only TickerMode is turned off
             builder: (_, visible, _) => Offstage(
               offstage: !visible,
               child: TickerMode(
@@ -155,7 +156,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.prefs.lyricsKeepScreenOn, isTrue);
 
-    // 关闭不再确认
+    // Turning it off no longer asks for confirmation
     await tester.tap(find.text('Keep screen on for lyrics'));
     await tester.pumpAndSettle();
     expect(find.text('Turn on anyway'), findsNothing);

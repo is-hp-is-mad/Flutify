@@ -5,7 +5,8 @@ import 'package:flutify_app/services/network/system_proxy.dart';
 import 'package:flutify_app/services/network/system_proxy_macos.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// macOS 系统代理：原生通道地图（CFNetworkCopySystemProxySettings 快照）的解析。
+/// macOS system proxy: parsing the native channel map (a
+/// CFNetworkCopySystemProxySettings snapshot).
 void main() {
   group('systemProxySettingsFromMacOS', () {
     test('HTTP 代理单独开启时，HTTPS 回退到同一地址', () {
@@ -42,7 +43,7 @@ void main() {
         'httpsPort': 443,
       });
       expect(s.http, const ProxyEndpoint('10.0.0.2', 3128));
-      // https 未开 → 回退 http
+      // https not enabled → fall back to http
       expect(s.https, const ProxyEndpoint('10.0.0.2', 3128));
     });
 
@@ -126,7 +127,7 @@ void main() {
         }).isEmpty,
         isTrue,
       );
-      // 缺端口 / 端口越界 / 空主机名 → 该条忽略
+      // Missing port / port out of range / empty hostname → that entry is ignored
       expect(
         systemProxySettingsFromMacOS({
           'httpEnabled': true,
@@ -167,7 +168,9 @@ void main() {
     tearDown(() => SystemProxyReader.macOSSettingsReader = null);
 
     test('通道有数据时优先用通道结果', () async {
-      if (!Platform.isMacOS) return; // 分支只在 macOS 宿主上可达
+      if (!Platform.isMacOS) {
+        return; // The branch is only reachable on a macOS host
+      }
       SystemProxyReader.macOSSettingsReader = () async => {
         'httpEnabled': true,
         'httpHost': '192.168.1.8',
@@ -184,7 +187,9 @@ void main() {
       final a = await SystemProxyReader.read();
       SystemProxyReader.macOSSettingsReader = () async => null;
       final b = await SystemProxyReader.read();
-      // 两个结果都来自宿主环境变量，彼此一致且可用即可（值随宿主而定，不断言具体地址）
+      // Both results come from the host's environment variables; it is enough
+      // that they agree and are usable (values depend on the host, so no specific
+      // address is asserted)
       expect(a.http, b.http);
       expect(a.https, b.https);
     });

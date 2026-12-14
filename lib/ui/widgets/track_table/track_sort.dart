@@ -3,16 +3,22 @@ import 'package:flutter/foundation.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 
-/// 曲目列表的排序字段；[custom] 为歌单原始顺序。
+/// Sort field for a track list; [custom] is the playlist's original order.
 enum TrackSortKey { custom, title, artist, album, addedAt, duration }
 
-/// 曲目列表的排序与筛选（歌单页「排序方式」菜单、列表头点击、歌单内搜索）。
-/// 歌单页的选择按歌单记在偏好里，经 [encode] / [decode] 持久化。
+/// Sorting and filtering of a track list (the playlist page's `排序方式`
+/// menu, column header taps, search within the playlist).
+/// The playlist page's choice is stored per playlist in preferences,
+/// persisted via [encode] / [decode].
 ///
-/// 规则：
-/// - 点列表头：首次按该列的自然方向（文字 A→Z、添加日期新→旧、时长短→长），再点反向，第三次回到自定义顺序；
-/// - 排序稳定：相同值保持原始顺序（Dart 的 sort 不稳定，用下标兜底）；
-/// - 文字比较忽略大小写；缺少添加日期的曲目总排在最后。
+/// Rules:
+/// - Column header taps: the first tap uses the column's natural direction
+///   (text A→Z, date added newest→oldest, duration short→long), the second
+///   reverses it, the third goes back to custom order;
+/// - Stable sort: equal values keep their original order (Dart's sort is not
+///   stable, so the index is the tiebreaker);
+/// - Text comparison ignores case; tracks without a date added always sort
+///   last.
 @immutable
 class TrackSort {
   final TrackSortKey key;
@@ -22,17 +28,20 @@ class TrackSort {
 
   static const TrackSort custom = TrackSort(TrackSortKey.custom);
 
-  /// 该字段第一次被选中时的方向。
-  static TrackSort initial(TrackSortKey key) => TrackSort(key, descending: key == TrackSortKey.addedAt);
+  /// Direction used the first time this field is selected.
+  static TrackSort initial(TrackSortKey key) =>
+      TrackSort(key, descending: key == TrackSortKey.addedAt);
 
-  /// 持久化形式：字段名，降序再加 `:desc`（如 `addedAt:desc`）；自定义顺序不存，返回 null。
+  /// Persisted form: the field name, with `:desc` appended for descending
+  /// (e.g. `addedAt:desc`); custom order is not stored and returns null.
   String? encode() => key == TrackSortKey.custom
       ? null
       : descending
       ? '${key.name}:desc'
       : key.name;
 
-  /// [encode] 的逆过程；null、未知字段等坏数据一律回到自定义顺序。
+  /// The inverse of [encode]; null, unknown fields and other bad data all
+  /// fall back to custom order.
   static TrackSort decode(String? raw) {
     final parts = (raw ?? '').split(':');
     final key = TrackSortKey.values.asNameMap()[parts.first];
@@ -40,30 +49,48 @@ class TrackSort {
     return TrackSort(key, descending: parts.length > 1 && parts[1] == 'desc');
   }
 
-  /// 点击列表头 [tapped] 后的排序。
+  /// The sort after tapping the column header [tapped].
   TrackSort tap(TrackSortKey tapped) {
     if (tapped != key) return initial(tapped);
-    if (descending == initial(tapped).descending) return TrackSort(key, descending: !descending);
+    if (descending == initial(tapped).descending) {
+      return TrackSort(key, descending: !descending);
+    }
     return custom;
   }
 
-  /// 这个排序在官方客户端里的写法（Connect 点歌带给远程的 `sorting.criteria`）。
+  /// How the official client writes this sort (the `sorting.criteria` sent to
+  /// the remote device when picking a track over Connect).
   ///
-  /// 只写和本机排出来的顺序完全一致的：按标题（相同标题保持原顺序，正是官方的 `title,original_index`）。
-  /// 官方按艺人 / 专辑排还会再按专辑、碟号、曲号细分，本机没有这些字段，顺序对不上；添加日期、时长没有抓到过官方写法。
-  /// 这些都返回空串，远程照发过去的列表顺序播。
+  /// Only sorts that match the local order exactly are written: by title
+  /// (equal titles keep the original order, which is exactly the official
+  /// `title,original_index`). The official artist / album sorts also break
+  /// ties by album, disc and track number, fields we do not have locally, so
+  /// the orders would differ; for date added and duration we have never
+  /// captured the official form.
+  /// Those all return an empty string, and the remote plays the list in the
+  /// order it was sent.
   String get spotifySortingCriteria => switch (key) {
-    TrackSortKey.title => descending ? 'title DESC,original_index' : 'title,original_index',
+    TrackSortKey.title =>
+      descending ? 'title DESC,original_index' : 'title,original_index',
     _ => '',
   };
 
-  /// 给按本排序播放的上下文打标记：[original] 是排序前的列表（歌单自己的顺序）。
+  /// Tags a context played in this sort: [original] is the list before
+  /// sorting (the playlist's own order).
   PlaybackContext mark(PlaybackContext context, List<SpotifyTrack> original) =>
-      context.withReordered(this != custom, sortingCriteria: spotifySortingCriteria, originalOrder: original);
+      context.withReordered(
+        this != custom,
+        sortingCriteria: spotifySortingCriteria,
+        originalOrder: original,
+      );
 
-  /// 在 [tracks] 上实际生效的排序：按「添加日期」排但曲目都没有加入时间（自动生成的歌单 / 还没拉到）时退回自定义顺序。
+  /// The sort actually applied to [tracks]: sorting by date added falls back
+  /// to custom order when no track has an added time (generated playlists /
+  /// not fetched yet).
   TrackSort availableFor(List<SpotifyTrack> tracks) =>
-      key == TrackSortKey.addedAt && !tracks.any((t) => t.addedAt != null) ? custom : this;
+      key == TrackSortKey.addedAt && !tracks.any((t) => t.addedAt != null)
+      ? custom
+      : this;
 
   List<SpotifyTrack> apply(List<SpotifyTrack> tracks) {
     if (key == TrackSortKey.custom) return tracks;
@@ -90,14 +117,18 @@ class TrackSort {
         return sign * a.durationMs.compareTo(b.durationMs);
       case TrackSortKey.addedAt:
         final (x, y) = (a.addedAt, b.addedAt);
-        if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
+        if (x == null || y == null) {
+          return (x == null ? 1 : 0) - (y == null ? 1 : 0);
+        }
         return sign * x.compareTo(y);
     }
   }
 
-  static int _text(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+  static int _text(String a, String b) =>
+      a.toLowerCase().compareTo(b.toLowerCase());
 
-  /// 歌单内搜索：歌名 / 艺人 / 专辑包含 [query]（忽略大小写与首尾空白）。
+  /// Search within the playlist: title / artist / album contains [query]
+  /// (ignoring case and surrounding whitespace).
   static List<SpotifyTrack> filter(List<SpotifyTrack> tracks, String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return tracks;
@@ -112,7 +143,8 @@ class TrackSort {
   }
 
   @override
-  bool operator ==(Object other) => other is TrackSort && other.key == key && other.descending == descending;
+  bool operator ==(Object other) =>
+      other is TrackSort && other.key == key && other.descending == descending;
 
   @override
   int get hashCode => Object.hash(key, descending);

@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 void main() {
   final uris = [for (var i = 0; i < 120; i++) 'spotify:track:t$i'];
 
-  /// 第 2 批（第 51–100 首）前 [failures] 次请求返回 500。
+  /// The first [failures] requests of batch 2 (tracks 51–100) return 500.
   DesktopDataSource source(int failures, List<int> calls) => DesktopDataSource(
     MockClient((request) async {
       final batch = (jsonDecode(request.body)['variables']['uris'] as List)

@@ -1,28 +1,33 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/auth/web_token_service.dart';
 import '../../../services/eme/chrome/linux_chrome.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/flutify_progress.dart';
 import '../../widgets/toast/app_toast.dart';
 import 'web_login_screen.dart' show WebLoginResult;
-import '../../widgets/flutify_progress.dart';
-import '../../widgets/app_button.dart';
 
-/// Linux 全曲播放 Web 登录：没有内嵌 WebView，改用一个受管理的系统 Chrome
-/// 打开 Spotify 官方登录页，用户在窗口里登录后，App 经 CDP 读取 HttpOnly 的
-/// `sp_dc` cookie（Widevine 真密钥所需），随后窗口自动隐藏、登录态持久化。
+/// Linux web sign-in for full-track playback: there is no embedded WebView,
+/// so a managed system Chrome opens the official Spotify sign-in page. After
+/// the user signs in in that window, the app reads the HttpOnly `sp_dc`
+/// cookie over CDP (needed for the real Widevine keys), then the window hides
+/// itself and the sign-in state is persisted.
 class LinuxWebLoginScreen extends StatefulWidget {
   const LinuxWebLoginScreen({super.key});
 
   static Future<WebLoginResult?> open(BuildContext context) {
     return Navigator.of(context, rootNavigator: true).push<WebLoginResult?>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const LinuxWebLoginScreen()),
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const LinuxWebLoginScreen(),
+      ),
     );
   }
 
@@ -98,7 +103,8 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
         await _tokens.mintAccessToken().timeout(const Duration(seconds: 15));
         await _auth?.completeWebSignIn();
       } catch (_) {}
-      // 登录完成：关掉可见的 Chrome 窗口；之后全曲播放会以无窗口（headless）模式重新拉起。
+      // Sign-in done: close the visible Chrome window; full-track playback
+      // will relaunch it later in windowless (headless) mode.
       await LinuxChromeManager.instance.dispose();
       _finish(spDc);
     } catch (_) {}
@@ -108,22 +114,24 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
     if (_done || !mounted) return;
     _done = true;
     _poll?.cancel();
-    Navigator.of(context, rootNavigator: true).pop(
-      WebLoginResult(spDc: spDc),
-    );
+    Navigator.of(context, rootNavigator: true).pop(WebLoginResult(spDc: spDc));
   }
 
-  /// 重新拉起受管理的 Chrome 登录窗口，失败照常显示原因。
+  /// Relaunches the managed Chrome sign-in window; on failure the reason is
+  /// shown as usual.
   ///
-  /// 不改用系统默认浏览器打开：那里登录后 App 读不到 `sp_dc`，已登录的浏览器还会
-  /// 直接跳到 open.spotify.com，看起来像没打开登录页（issue #111）。
+  /// It does not fall back to the system default browser: after signing in
+  /// there the app cannot read `sp_dc`, and an already signed-in browser
+  /// jumps straight to open.spotify.com, which looks as if the sign-in page
+  /// never opened (issue #111).
   Future<void> _reopen() async {
     if (_busy && _error == null) {
       try {
         await LinuxChromeManager.instance.page(_loginUrl, visible: true);
         return;
       } catch (_) {
-        // 共享 Chrome 已经不在了：走完整的启动流程，把错误显示出来。
+        // The shared Chrome is gone: run the full launch flow and show the
+        // error.
       }
     }
     await _start();
@@ -155,7 +163,7 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                       const SizedBox(
                         width: 64,
                         height: 64,
-                        child: const FlutifyLoadingIndicator(),
+                        child: FlutifyLoadingIndicator(),
                       ),
                       const SizedBox(height: 24),
                       Text(
@@ -176,7 +184,10 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                         size: 48,
                       ),
                       const SizedBox(height: 16),
-                      Text('${l10n.loginFailed}：$_error', textAlign: TextAlign.center),
+                      Text(
+                        '${l10n.loginFailed}：$_error',
+                        textAlign: TextAlign.center,
+                      ),
                     ],
                     const SizedBox(height: 24),
                     Wrap(
@@ -188,9 +199,12 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                           icon: const Icon(Icons.open_in_new_rounded),
                           label: Text(l10n.loginReopen),
                         ),
-                        AppButton.icon(style: M3EButtonStyle.outlined, 
+                        AppButton.icon(
+                          style: M3EButtonStyle.outlined,
                           onPressed: () async {
-                            final messenger = ScaffoldMessenger.maybeOf(context);
+                            final messenger = ScaffoldMessenger.maybeOf(
+                              context,
+                            );
                             await Clipboard.setData(
                               ClipboardData(text: _loginUrl.toString()),
                             );

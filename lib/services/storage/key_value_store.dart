@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 轻量键值存储抽象（解耦业务 Store 与具体磁盘实现 / 测试内存实现）。
+/// Lightweight key-value store abstraction (decouples the business stores
+/// from the concrete on-disk implementation / in-memory test implementation).
 abstract interface class KeyValueStore {
   String? getString(String key);
   Future<bool> setString(String key, String value);
@@ -16,7 +17,7 @@ abstract interface class KeyValueStore {
   Future<bool> remove(String key);
 }
 
-/// 基于 [SharedPreferences] 的磁盘键值实现。
+/// On-disk key-value implementation backed by [SharedPreferences].
 class SharedPreferencesStore implements KeyValueStore {
   final SharedPreferences _inner;
 
@@ -62,7 +63,7 @@ class SharedPreferencesStore implements KeyValueStore {
   Future<bool> remove(String key) => _inner.remove(key);
 }
 
-/// 纯内存隔离键值存储，用于 Mock / 自测 / 单元测试。
+/// Isolated in-memory key-value store, for mock / self-test / unit tests.
 class MemoryKeyValueStore implements KeyValueStore {
   final Map<String, Object> _store = {};
 

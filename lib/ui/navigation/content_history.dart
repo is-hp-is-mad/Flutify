@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// 内容区的「后退 / 前进」历史（桌面顶栏的 ‹ › 按钮）。
+/// Back / forward history of the content area (the ‹ › buttons in the
+/// desktop top bar).
 ///
-/// Navigator 本身只有后退栈；这里作为 [NavigatorObserver] 记录被「后退」弹出的页面，
-/// 前进时用原来的 builder 重新压栈。规则与浏览器一致：
-/// - 后退：弹出当前页，并把它放入前进栈；
-/// - 前进：从前进栈取出页面重新打开；
-/// - 用户打开任何新页面：清空前进栈。
+/// Navigator itself only has a back stack; as a [NavigatorObserver] this
+/// records pages popped by "back" and re-pushes them with their original
+/// builder on forward. The rules match a browser:
+/// - Back: pop the current page and put it on the forward stack;
+/// - Forward: take a page off the forward stack and reopen it;
+/// - The user opens any new page: clear the forward stack.
 class ContentHistory extends NavigatorObserver with ChangeNotifier {
   final List<WidgetBuilder> _forward = [];
   bool _replaying = false;
@@ -32,7 +34,8 @@ class ContentHistory extends NavigatorObserver with ChangeNotifier {
     _replaying = false;
   }
 
-  /// 回到根页面（点击「主页」或再次点击当前导航项），前进栈一并清空。
+  /// Returns to the root page (tapping "Home" or tapping the current
+  /// navigation item again), clearing the forward stack as well.
   void popToRoot() {
     navigator?.popUntil((route) => route.isFirst);
     _forward.clear();
@@ -52,11 +55,15 @@ class ContentHistory extends NavigatorObserver with ChangeNotifier {
   }
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _notifyLater();
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _notifyLater();
 
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _notifyLater();
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _notifyLater();
 
-  /// 观察回调发生在 Navigator 构建 / 布局期间，推迟到帧末再通知监听者重建。
-  void _notifyLater() => WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  /// Observer callbacks happen during Navigator build / layout, so notifying
+  /// listeners to rebuild is deferred to the end of the frame.
+  void _notifyLater() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
 }

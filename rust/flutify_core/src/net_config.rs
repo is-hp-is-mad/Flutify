@@ -1,25 +1,34 @@
-//! Rust 网络的统一路由配置（单一事实来源）。
+//! Unified routing config for Rust networking (the single source of truth).
 //!
-//! Dart 只负责需要平台能力的部分（读系统代理 / PAC 求值、设置页、网关地区检测），把**解析后**的结果
-//! 在启动时与每次变化时经 `rust_net_configure` 推送到这里；Rust 内所有不带逐请求代理的网络调用
-//! （会话令牌续期、AP 长连接等）都按这里的配置选路：
-//! - [NetConfig::proxy]：Spotify 主机应走的代理（`''` 直连，`http://[user:pass@]h:p` / `socks5h://h:p`），
-//!   同时写入会话状态（`spotify_session::set_proxy`），作为 `effective_proxy()` 的默认值；
-//! - [NetConfig::gateway]：用户自建的 Spotify 网关（HTTPS 反向代理 + `/__tunnel/` WebSocket 隧道）。
-//!   启用时 AP 连接经网关隧道建立，apresolve 也经网关请求。
+//! Dart only handles the parts that need platform capabilities (reading the
+//! system proxy / evaluating PAC, the settings page, gateway region checks)
+//! and pushes the **resolved** result here via `rust_net_configure` at
+//! startup and on every change; every network call in Rust without a
+//! per-request proxy (session token renewal, AP persistent connections,
+//! etc.) routes by this config:
+//! - [NetConfig::proxy]: the proxy for Spotify hosts (`''` for direct,
+//!   `http://[user:pass@]h:p` / `socks5h://h:p`), also written into the
+//!   session state (`spotify_session::set_proxy`) as the default for
+//!   `effective_proxy()`;
+//! - [NetConfig::gateway]: the user's self-hosted Spotify gateway (HTTPS
+//!   reverse proxy + `/__tunnel/` WebSocket tunnel). When enabled, AP
+//!   connections go through the gateway tunnel and apresolve is requested
+//!   through the gateway too.
 
 use std::sync::{OnceLock, RwLock};
 
 use crate::spotify_session;
 
-/// 自建网关（对照 Dart `SpotifyGateway`）。
+/// Self-hosted gateway (mirrors Dart `SpotifyGateway`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GatewayConfig {
-    /// 已校验的网关前缀，如 `https://gateway.example/assets`（无结尾斜杠）。
+    /// The validated gateway prefix, e.g. `https://gateway.example/assets`
+    /// (no trailing slash).
     pub base: String,
     pub username: String,
     pub password: String,
-    /// 连接**网关主机**时使用的代理（按网关主机选取，可能与 [NetConfig::proxy] 不同）。
+    /// Proxy used to reach the **gateway host** (chosen for the gateway host,
+    /// may differ from [NetConfig::proxy]).
     pub proxy: String,
 }
 
@@ -28,7 +37,7 @@ impl GatewayConfig {
         self.base.trim_end_matches('/')
     }
 
-    /// 网关凭据头（`X-Proxy-User` / `X-Proxy-Pass`）。
+    /// Gateway credential headers (`X-Proxy-User` / `X-Proxy-Pass`).
     pub fn headers(&self) -> Vec<(String, String)> {
         vec![
             ("X-Proxy-User".to_string(), self.username.clone()),
@@ -36,13 +45,14 @@ impl GatewayConfig {
         ]
     }
 
-    /// 与 Dart `SpotifyGateway.route` 一致：`{base}/{host}{path}?{query}`。
+    /// Same as Dart `SpotifyGateway.route`: `{base}/{host}{path}?{query}`.
     pub fn route(&self, host: &str, path_and_query: &str) -> String {
         let rest = if path_and_query.is_empty() { "/" } else { path_and_query };
         format!("{}/{host}{rest}", self.prefix())
     }
 
-    /// 与 Dart `SpotifyGateway.tunnel` 一致：`wss://…/__tunnel/{host}:{port}`。
+    /// Same as Dart `SpotifyGateway.tunnel`:
+    /// `wss://…/__tunnel/{host}:{port}`.
     pub fn tunnel_url(&self, host: &str, port: u16) -> Result<String, String> {
         if !gateway_supports_ap(host, port) {
             return Err(format!("gateway:unsupported access point {host}:{port}"));
@@ -55,8 +65,10 @@ impl GatewayConfig {
     }
 }
 
-/// 网关隧道只接受 Spotify 接入点（与 Dart `SpotifyGateway.tunnel` 的白名单一致）：
-/// `ap.spotify.com` / `ap-xxx.spotify.com` / `*accesspoint*.spotify.com` / `*.ap.spotify.com`，端口 80 / 443 / 4070。
+/// The gateway tunnel only accepts Spotify access points (same allowlist as
+/// Dart `SpotifyGateway.tunnel`):
+/// `ap.spotify.com` / `ap-xxx.spotify.com` / `*accesspoint*.spotify.com` /
+/// `*.ap.spotify.com`, ports 80 / 443 / 4070.
 pub fn gateway_supports_ap(host: &str, port: u16) -> bool {
     if ![80, 443, 4070].contains(&port) {
         return false;
@@ -77,11 +89,14 @@ pub fn gateway_supports_ap(host: &str, port: u16) -> bool {
         || prefix.strip_suffix(".ap").is_some_and(|s| !s.is_empty())
 }
 
-/// 与 Dart `SpotifyGateway.supports` 一致：哪些 HTTP(S) 地址经网关转发。
+/// Same as Dart `SpotifyGateway.supports`: which HTTP(S) URLs are forwarded
+/// through the gateway.
 ///
-/// 只认默认端口、无用户信息；`accounts.spotify.com` 只转 `/api/token`，`open.spotify.com` 只转
-/// `/api/token` 与 `/api/server-time`（浏览器登录流程不经网关）；另含 Widevine provisioning、
-/// Spotify API / CDN 主机与 `*spotify*.*akamaized.net`。
+/// Only default ports and no user info; `accounts.spotify.com` forwards only
+/// `/api/token`, and `open.spotify.com` only `/api/token` and
+/// `/api/server-time` (the browser sign-in flow does not use the gateway);
+/// also covers Widevine provisioning, Spotify API / CDN hosts and
+/// `*spotify*.*akamaized.net`.
 pub fn gateway_supports(url: &reqwest::Url) -> bool {
     let scheme = url.scheme();
     if !matches!(scheme, "http" | "https") || !url.username().is_empty() || url.password().is_some() {
@@ -173,7 +188,7 @@ fn store() -> &'static RwLock<NetConfig> {
     CONFIG.get_or_init(|| RwLock::new(NetConfig::default()))
 }
 
-/// 替换当前配置（同时更新会话默认代理）。
+/// Replaces the current config (also updates the session's default proxy).
 pub fn set(config: NetConfig) {
     spotify_session::set_proxy(config.proxy.clone());
     *store().write().unwrap_or_else(|e| e.into_inner()) = config;

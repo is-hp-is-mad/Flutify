@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// 加载占位（骨架屏）。
+/// Loading placeholder (skeleton screen).
 ///
-/// [SkeletonPulse] 驱动一次呼吸动画，子树中所有 [SkeletonBox] 共享同一个
-/// 动画值，避免每个方块各自创建 AnimationController。
+/// [SkeletonPulse] drives one breathing animation, and every [SkeletonBox] in
+/// the subtree shares the same animation value, so each box does not create
+/// its own AnimationController.
 class SkeletonPulse extends StatefulWidget {
   final Widget child;
 
@@ -13,7 +14,8 @@ class SkeletonPulse extends StatefulWidget {
   State<SkeletonPulse> createState() => _SkeletonPulseState();
 }
 
-class _SkeletonPulseState extends State<SkeletonPulse> with SingleTickerProviderStateMixin {
+class _SkeletonPulseState extends State<SkeletonPulse>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
@@ -29,12 +31,13 @@ class _SkeletonPulseState extends State<SkeletonPulse> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    // FadeTransition 只改合成层透明度，不会重建子树
+    // FadeTransition only changes the compositing layer's opacity and does
+    // not rebuild the subtree
     return FadeTransition(opacity: _controller, child: widget.child);
   }
 }
 
-/// 骨架方块。
+/// A skeleton box.
 class SkeletonBox extends StatelessWidget {
   final double? width;
   final double height;
@@ -55,7 +58,9 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
         shape: circular ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: circular ? null : borderRadius,
       ),
@@ -63,7 +68,8 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-/// 横向卡架的骨架（与主页卡架 + ExpressiveCard 尺寸一致，加载完成时不跳动）。
+/// Skeleton for a horizontal card shelf (same size as the home shelf +
+/// ExpressiveCard, so nothing jumps when loading finishes).
 class SkeletonShelf extends StatelessWidget {
   final int count;
   final bool circular;
@@ -113,7 +119,7 @@ class SkeletonShelf extends StatelessWidget {
   }
 }
 
-/// 网格骨架（搜索页流派卡等）。
+/// Grid skeleton (search page genre cards, etc.).
 class SkeletonGrid extends StatelessWidget {
   final int count;
   final double aspectRatio;
@@ -126,7 +132,11 @@ class SkeletonGrid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final columns = width >= 1000 ? 4 : width >= 640 ? 3 : 2;
+          final columns = width >= 1000
+              ? 4
+              : width >= 640
+              ? 3
+              : 2;
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

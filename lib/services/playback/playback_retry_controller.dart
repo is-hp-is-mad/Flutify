@@ -5,11 +5,14 @@ import 'package:flutter/foundation.dart';
 import '../../models/playback_retry.dart';
 import '../network/network_failure.dart';
 
-/// 播放网络重试预算与退避状态机（从 `PlaybackProvider` 拆出，保持高内聚）。
+/// Playback network retry budget and backoff state machine (split out of
+/// `PlaybackProvider` to keep it cohesive).
 ///
-/// 规则：
-/// - 一次手动播放尝试或一次自动跳过给 [PlaybackRetry.limit] 次重试；
-/// - 网络类失败允许将预算还回去重放一次（[canReplayOnce] / [runReplay]），重放再失败则不再循环。
+/// Rules:
+/// - one manual play attempt or one auto skip gets [PlaybackRetry.limit]
+///   retries;
+/// - network failures may refund the budget to replay once ([canReplayOnce] /
+///   [runReplay]); if the replay fails too, it doesn't loop again.
 class PlaybackRetryController {
   bool _retryingTrack = false;
   int _retriesUsed = 0;
@@ -20,23 +23,26 @@ class PlaybackRetryController {
 
   bool get _budgetExhausted => _retriesUsed >= PlaybackRetry.limit;
 
-  /// 是否允许把预算还回去同曲重放一次。
+  /// Whether the budget may be refunded to replay the same track once.
   bool get canReplayOnce => !_transientRetried && !_retryingTrack;
 
-  /// 新的手动播放尝试或成功开播后：完全重置重试状态。
+  /// After a new manual play attempt or a successful start: fully resets the
+  /// retry state.
   void resetAll() {
     _retryingTrack = false;
     _retriesUsed = 0;
     _transientRetried = false;
   }
 
-  /// 自动跳过到下一首或重放彻底放弃后：重置计数与重放标记。
+  /// After auto skipping to the next track or giving up on a replay: resets the
+  /// count and the replay flag.
   void resetBudget() {
     _retriesUsed = 0;
     _transientRetried = false;
   }
 
-  /// 开始一首歌时更新预算（[isRetry] 为 true 且不在同曲重放中时，说明是自动跳过到下一首）。
+  /// Updates the budget when a track starts ([isRetry] true while not replaying
+  /// the same track means an auto skip to the next track).
   void onStartTrack({required bool isRetry}) {
     if (!isRetry) {
       resetAll();
@@ -45,7 +51,7 @@ class PlaybackRetryController {
     }
   }
 
-  /// 取消当前正在等待的退避。
+  /// Cancels the backoff currently being waited on.
   void cancel() {
     final wait = _retryWait;
     _retryWait = null;
@@ -53,7 +59,8 @@ class PlaybackRetryController {
     notifier.value = null;
   }
 
-  /// 执行一次同曲重放（重置预算并立起 `_retryingTrack` 闸门，防止重放失败时再次循环）。
+  /// Runs one same-track replay (resets the budget and raises the
+  /// `_retryingTrack` gate so a failed replay doesn't loop again).
   Future<void> runReplay(Future<void> Function() action) async {
     _retriesUsed = 0;
     _transientRetried = true;
@@ -65,7 +72,9 @@ class PlaybackRetryController {
     }
   }
 
-  /// 若 [error] 是可重试的网络故障且尚有预算，则按递增秒数退避等待；返回 true 表示应继续重试。
+  /// If [error] is a retryable network failure and budget remains, waits with
+  /// an increasing backoff in seconds; returns true if retrying should
+  /// continue.
   Future<bool> waitForRetry(
     Object error, {
     required bool Function() isCurrentGeneration,

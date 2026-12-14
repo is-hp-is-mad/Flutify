@@ -13,7 +13,10 @@ class SpotifyCategory {
     required this.color,
   });
 
-  factory SpotifyCategory.fromJson(Map<String, dynamic> json, [Color defaultColor = const Color(0xFF1DB954)]) {
+  factory SpotifyCategory.fromJson(
+    Map<String, dynamic> json, [
+    Color defaultColor = const Color(0xFF1DB954),
+  ]) {
     String icon = '';
     if (json['icons'] is List && (json['icons'] as List).isNotEmpty) {
       icon = json['icons'][0]['url'] as String? ?? '';

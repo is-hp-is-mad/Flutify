@@ -1,31 +1,30 @@
-import '../core/constants/app_info.dart';
+import '../models/update_release.dart';
 
-/// 自测版（self-test）专用启动参数。
+/// Launch arguments specific to self-test builds.
 ///
-/// 非 self-test 版本（如正式版 / beta 版）会自动忽略所有测试参数，
-/// 确保用户即使在桌面端或 Android Intent 传入 `--mock` 也不会误入 Mock 模式。
+/// Non-self-test builds (e.g. stable / beta) ignore all test arguments, so
+/// even if a user passes `--mock` on desktop or via an Android Intent, they
+/// never end up in mock mode by accident.
 class LaunchArgs {
-  /// 进入免登录 Mock 模式，可随意浏览与操作除真音频流外的全部功能。
+  /// Enters sign-in-free mock mode, where every feature except real audio
+  /// streams can be browsed and used freely.
   final bool mockMode;
 
-  /// 当传入 `--self-test-e2e=<dir>` 时自动运行全功能 UI + 性能 E2E 测试套件。
+  /// With `--self-test-e2e=<dir>`, automatically runs the full UI +
+  /// performance E2E test suite.
   final String? e2eOutputDir;
 
-  const LaunchArgs({
-    this.mockMode = false,
-    this.e2eOutputDir,
-  });
+  const LaunchArgs({this.mockMode = false, this.e2eOutputDir});
 
   static const LaunchArgs none = LaunchArgs();
 
-  /// 解析命令行参数（或 Android Intent 转换而来的入口参数）。
+  /// Parses command-line arguments (or entry arguments converted from an
+  /// Android Intent).
   ///
-  /// [isSelfTest] 默认读取编译期通道 `AppInfo.isSelfTest`（可通过单元测试覆盖）。
-  factory LaunchArgs.parse(
-    List<String> args, {
-    bool? isSelfTest,
-  }) {
-    final allowed = isSelfTest ?? AppInfo.isSelfTest;
+  /// [isSelfTest] defaults to the compile-time channel
+  /// `UpdateVersion.isSelfTestBuild` (can be overridden in unit tests).
+  factory LaunchArgs.parse(List<String> args, {bool? isSelfTest}) {
+    final allowed = isSelfTest ?? UpdateVersion.isSelfTestBuild;
     if (!allowed || args.isEmpty) return LaunchArgs.none;
 
     var mock = false;
@@ -34,7 +33,8 @@ class LaunchArgs {
     for (var i = 0; i < args.length; i++) {
       final raw = args[i].trim();
       if (raw.isEmpty) continue;
-      // macOS Finder / Xcode 注入的无关系统参数，忽略之
+      // Unrelated system arguments injected by macOS Finder / Xcode; ignore
+      // them.
       if (raw.startsWith('-psn_') || raw == '-NSDocumentRevisionsDebugMode') {
         continue;
       }

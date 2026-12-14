@@ -9,24 +9,28 @@ import 'package:flutify_app/models/user_profile.dart';
 import 'package:flutify_app/services/library/library_source.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 
-/// UI 测试用的数据服务：媒体库、歌词与专辑曲目来自内存，其余方法沿用真实实现
-/// （未登录时返回空列表 / 抛 [SpotifyDataException.notSignedIn]，不会发网络请求）。
+/// Data service for UI tests: library, lyrics and album tracks come from
+/// memory; other methods keep the real implementation
+/// (when signed out they return empty lists / throw
+/// [SpotifyDataException.notSignedIn], without making network requests).
 ///
-/// 传入 [homeFeed] 时视为已登录：主页返回该数据，用户 / 分类 / 设备返回空值，同样不发网络请求。
+/// Passing [homeFeed] counts as signed in: home returns that data, while
+/// user / category / device return empty values, again with no network
+/// requests.
 class FakeSpotifyApiService extends SpotifyApiService {
-  /// 为空时沿用真实的会话媒体库（未登录即为空）。
+  /// When empty, the real session library is used (empty when signed out).
   final LibrarySource? librarySource;
 
-  /// 曲目 id → 歌词。
+  /// Track id → lyrics.
   final Map<String, SpotifyLyrics> lyricsById;
 
-  /// 专辑 id → 曲目。
+  /// Album id → tracks.
   final Map<String, List<SpotifyTrack>> albumTracks;
 
-  /// 歌单 id → 歌单（曲目含详情）。
+  /// Playlist id → playlist (tracks include details).
   final Map<String, SpotifyPlaylist> playlists;
 
-  /// 主页数据；非空时视为已登录。
+  /// Home data; non-null counts as signed in.
   final HomeFeed? homeFeed;
 
   FakeSpotifyApiService(
@@ -47,22 +51,28 @@ class FakeSpotifyApiService extends SpotifyApiService {
   LibrarySource get library => librarySource ?? super.library;
 
   @override
-  Future<HomeFeed> getHome({String facet = ''}) async => homeFeed ?? await super.getHome(facet: facet);
+  Future<HomeFeed> getHome({String facet = ''}) async =>
+      homeFeed ?? await super.getHome(facet: facet);
 
   @override
-  Future<SpotifyUser> getCurrentUser() async => _signedIn ? SpotifyUser.guest : await super.getCurrentUser();
+  Future<SpotifyUser> getCurrentUser() async =>
+      _signedIn ? SpotifyUser.guest : await super.getCurrentUser();
 
   @override
-  Future<List<SpotifyCategory>> getCategories() async => _signedIn ? const [] : await super.getCategories();
+  Future<List<SpotifyCategory>> getCategories() async =>
+      _signedIn ? const [] : await super.getCategories();
 
   @override
-  Future<List<SpotifyDevice>> getDevices() async => _signedIn ? const [] : await super.getDevices();
+  Future<List<SpotifyDevice>> getDevices() async =>
+      _signedIn ? const [] : await super.getDevices();
 
   @override
-  Future<SpotifyLyrics> getLyrics(String trackId) async => lyricsById[trackId] ?? const SpotifyLyrics();
+  Future<SpotifyLyrics> getLyrics(String trackId) async =>
+      lyricsById[trackId] ?? const SpotifyLyrics();
 
   @override
-  Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async => albumTracks[album.id] ?? const [];
+  Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async =>
+      albumTracks[album.id] ?? const [];
 
   @override
   Future<SpotifyPlaylist> getPlaylist(String id) async =>

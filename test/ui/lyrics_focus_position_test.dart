@@ -74,7 +74,9 @@ void main() {
       await tester.tapAt(tester.getCenter(slider));
       await tester.pumpAndSettle();
       expect(prefs.prefs.lyricsFocusPosition, closeTo(0.40, 0.02));
-      final restored = PreferencesProvider((await StorageService.init()).preferences);
+      final restored = PreferencesProvider(
+        (await StorageService.init()).preferences,
+      );
       addTearDown(restored.dispose);
       expect(restored.prefs, prefs.prefs);
       expect(restored.prefs.hashCode, prefs.prefs.hashCode);
@@ -89,11 +91,14 @@ void main() {
       final storage = await StorageService.init();
       final prefs = PreferencesProvider(storage.preferences);
       prefs.update(prefs.prefs.copyWith(lyricsAutoTranslate: false));
-      final playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+      final playback = PlaybackProvider(
+        FakeAudioPlayerService(),
+        storage.playback,
         audioLoader: FakeTrackAudioSource(),
       );
       final spotify = SpotifyProvider(
-        FakeSpotifyApiService(storage.auth,
+        FakeSpotifyApiService(
+          storage.auth,
           lyricsById: {
             'position-test': SpotifyLyrics(
               lines: [

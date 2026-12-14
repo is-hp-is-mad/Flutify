@@ -28,7 +28,8 @@ class MainFlutterWindow: NSWindow {
     MouseNavigationChannel.register(messenger: messenger)
     SpotifyLinks.shared.attach(messenger: messenger)
 
-    // 交通灯垂直居中到自绘顶栏（高 56），窗口缩放 / 退出全屏后重新对齐
+    // Vertically center the traffic lights on the custom top bar (56 tall),
+    // and realign after window resize / leaving full screen
     trafficLightAligner = TrafficLightAligner(window: self)
 
     super.awakeFromNib()
@@ -97,9 +98,12 @@ private class CacheDirectories {
   }
 }
 
-/// 「编辑」菜单（Dart 侧 MacMenuBar._EditMenu）的原生半边：焦点在原生视图（登录页
-/// WKWebView 等）时把 `copy:` 这类标准 selector 发给响应链。第一响应者属于 Flutter
-///（FlutterView / 文本输入插件）或没有响应者时回 false，由 Dart 对 Flutter 焦点调用 Intent。
+/// The native half of the Edit menu (MacMenuBar._EditMenu on the Dart side):
+/// when focus is in a native view (e.g. the sign-in page's WKWebView), sends
+/// standard selectors like `copy:` down the responder chain. Returns false
+/// when the first responder belongs to Flutter (FlutterView / the text input
+/// plugin) or there is no responder, and Dart invokes the Intent on the
+/// Flutter focus.
 enum EditMenuChannel {
   private static let allowed: Set<String> = ["undo:", "redo:", "cut:", "copy:", "paste:", "selectAll:"]
 
@@ -121,43 +125,51 @@ enum EditMenuChannel {
     }
   }
 
-  /// 响应者是否属于 Flutter 自身（类名以 Flutter 开头，或者是 Flutter 视图里的非平台视图）。
+  /// Whether the responder belongs to Flutter itself (class name starts with
+  /// Flutter, or a non-platform view inside the Flutter view).
   private static func isFlutterResponder(_ target: AnyObject) -> Bool {
     if NSStringFromClass(type(of: target)).hasPrefix("Flutter") { return true }
-    // undo: / redo: 无视图响应时会落到窗口 / 应用本身：交给 Flutter 处理
+    // undo: / redo: with no responding view fall through to the window / app
+    // itself: let Flutter handle them
     return target is NSWindow || target is NSApplication || target is NSWindowController
   }
 }
-/// 鼠标侧键前进 / 后退的原生兜底。
+/// Native fallback for the mouse's forward / back side buttons.
 ///
-/// Logi Options+ 等鼠标驱动在 macOS 上把 MX 系列侧键作为「页面滑动」(NSEventTypeSwipe) 发送，
-/// 只有实现了 `swipeWithEvent:` 的应用（Safari、Finder 等）能收到；Flutter 引擎不处理 swipe 事件，
-/// 因此这里统一监听并转成 Dart 侧的内容历史导航（与顶栏 ‹ › 一致）。
+/// Mouse drivers such as Logi Options+ send the MX series side buttons on
+/// macOS as a "page swipe" (NSEventTypeSwipe), which only apps implementing
+/// `swipeWithEvent:` (Safari, Finder, etc.) receive; the Flutter engine does
+/// not handle swipe events, so we listen here and turn them into the Dart
+/// side's content history navigation (same as the top bar's ‹ ›).
 enum MouseNavigationChannel {
   private static var monitor: Any?
 
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "flutify/mouse_navigation", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      // 只有原生 -> Dart 推送，没有 Dart -> 原生方法
+      // Native -> Dart pushes only; there are no Dart -> native methods
       result(FlutterMethodNotImplemented)
     }
     monitor = NSEvent.addLocalMonitorForEvents(matching: [.swipe]) { event in
-      // Logi Options+ 的「后退」发送左滑（deltaX +1），「前进」发送右滑（deltaX -1）；
-      // 与 NSEvent.deltaX 的原始定义（-1 右滑 / +1 左滑）方向相反。
+      // Logi Options+ sends "back" as a left swipe (deltaX +1) and "forward"
+      // as a right swipe (deltaX -1), the opposite of NSEvent.deltaX's
+      // original definition (-1 right swipe / +1 left swipe).
       if event.deltaX < 0 {
         channel.invokeMethod("forward", arguments: nil)
       } else if event.deltaX > 0 {
         channel.invokeMethod("back", arguments: nil)
       }
-      // 消费事件：避免系统再对「页面滑动」做一次处理
+      // Consume the event so the system does not handle the "page swipe"
+      // again
       return nil
     }
   }
 }
 
-/// 静音循环视频原生纹理（艺人动态头图、发现流短视频、播放页 Canvas 封面）：
-/// AVPlayer + AVPlayerItemVideoOutput 硬解输出 CVPixelBuffer 到 FlutterTexture。
+/// Native texture for muted looping video (artist header motion, discover
+/// feed clips, player screen Canvas cover):
+/// AVPlayer + AVPlayerItemVideoOutput hardware-decode CVPixelBuffers into a
+/// FlutterTexture.
 final class MotionVideoChannel {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel

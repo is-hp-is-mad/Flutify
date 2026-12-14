@@ -1,11 +1,14 @@
-// 开发工具：在当前活动的 Connect 设备上实测 `play` 命令（会让那台设备开始播放！）。
+// Dev tool: tests the `play` command for real on the currently active Connect
+// device (this makes that device start playing!).
 //
-// 用法（在 app 目录）：dart run tool/connect_play_probe.dart <方式>
-//   album   以专辑为上下文，从第 2 首开始（skip_to track_uri）
-//   liked   以「已点赞的歌曲」为上下文（spotify:user:{用户名}:collection）
-//   tracks  没有上下文，以临时列表（pages）播放 3 首，从第 2 首开始
-//   uri <track_uri>  单曲临时列表播放指定曲目
-// 终端只打印状态码与远程播放器的曲目 / 上下文 URI，不打印令牌。
+// Usage (in the app directory): dart run tool/connect_play_probe.dart <mode>
+//   album   album as context, starting from track 2 (skip_to track_uri)
+//   liked   `已点赞的歌曲` as context (spotify:user:{username}:collection)
+//   tracks  no context; plays 3 tracks as an ad-hoc list (pages), starting
+//           from track 2
+//   uri <track_uri>  plays the given track as a single-track ad-hoc list
+// The terminal shows only status codes and the remote player's track /
+// context URI, never tokens.
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,7 +18,7 @@ import 'package:http/http.dart' as http;
 const _ua = 'Spotify/130100234 Win32_x86_64/0 (PC desktop)';
 const _appVersion = '1.3.1.234.g59d6bf59';
 
-// 样本：After Hours 专辑的前三首
+// Sample: the first three tracks of the After Hours album
 const _album = 'spotify:album:4yP0hdKOZPNshxUOjY0cZj';
 const _tracks = [
   'spotify:track:7szuecWAPwGoV1e5vGu8tl', // Alone Again
@@ -44,7 +47,11 @@ Future<void> main(List<String> args) async {
     'Spotify-App-Version': _appVersion,
   };
 
-  final service = ConnectService(client: http.Client(), headers: () async => headers, deviceId: () => deviceId);
+  final service = ConnectService(
+    client: http.Client(),
+    headers: () async => headers,
+    deviceId: () => deviceId,
+  );
   await service.start();
   for (var i = 0; i < 30 && service.status != ConnectStatus.online; i++) {
     await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -53,7 +60,9 @@ Future<void> main(List<String> args) async {
   for (final d in service.current.devices) {
     stdout.writeln('device: ${d.name} (${d.type.name}) canPlay=${d.canPlay}');
   }
-  final active = service.current.activeDevice ?? service.current.devices.where((d) => d.canPlay).firstOrNull;
+  final active =
+      service.current.activeDevice ??
+      service.current.devices.where((d) => d.canPlay).firstOrNull;
   if (active == null) {
     stdout.writeln('没有活动的 Connect 设备');
     service.dispose();
@@ -65,11 +74,24 @@ Future<void> main(List<String> args) async {
     switch (mode) {
       case 'uri':
         final uri = args[1];
-        await service.play(active.id, trackUris: [uri], trackUri: uri, trackIndex: 0);
+        await service.play(
+          active.id,
+          trackUris: [uri],
+          trackUri: uri,
+          trackIndex: 0,
+        );
       case 'liked':
-        await service.play(active.id, contextUri: 'spotify:user:$username:collection');
+        await service.play(
+          active.id,
+          contextUri: 'spotify:user:$username:collection',
+        );
       case 'tracks':
-        await service.play(active.id, trackUris: _tracks, trackUri: _tracks[1], trackIndex: 1);
+        await service.play(
+          active.id,
+          trackUris: _tracks,
+          trackUri: _tracks[1],
+          trackIndex: 1,
+        );
       default:
         await service.play(active.id, contextUri: _album, trackUri: _tracks[1]);
     }
@@ -80,7 +102,9 @@ Future<void> main(List<String> args) async {
 
   await Future<void>.delayed(const Duration(seconds: 3));
   final player = service.current.player;
-  stdout.writeln('remote now: track=${player.trackUri}  context=${player.contextUri}  audible=${player.isAudible}');
+  stdout.writeln(
+    'remote now: track=${player.trackUri}  context=${player.contextUri}  audible=${player.isAudible}',
+  );
   await service.stop();
   service.dispose();
   exit(0);

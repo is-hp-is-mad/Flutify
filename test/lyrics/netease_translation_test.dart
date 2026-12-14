@@ -2,24 +2,27 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
 import 'package:flutify_app/services/lyrics/community_lyrics.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
 import 'package:flutify_app/services/lyrics/lyrics_resolver.dart';
 import 'package:flutify_app/services/lyrics/lyrics_translation.dart';
-import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/services/lyrics/netease_client.dart';
 import 'package:flutify_app/services/lyrics/netease_translation_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// 网易云译文源：搜歌、挑歌、对齐到现有歌词、磁盘缓存、与 LyricsResolver 的集成。网络全部用内存替身。
+/// NetEase translation source: song search, song picking, alignment to
+/// existing lyrics, disk cache, integration with LyricsResolver. All
+/// networking uses in-memory stand-ins.
 void main() {
   Future<void> noSleep(Duration _) async {}
 
-  // 网易云自己的原文时间轴（与我们的 Spotify 时间轴刻意不同，验证文本锚定）
+  // NetEase's own timeline for the original lyrics (deliberately different
+  // from our Spotify timeline, to verify text anchoring)
   const refLrc =
       '[00:00.000] 作词 : Sufjan Stevens\n'
       '[00:18.150]Oh, to see without my eyes\n'
@@ -216,8 +219,9 @@ void main() {
         final src = NeteaseTranslationSource(
           NeteaseClient(
             MockClient((request) async {
-              if (request.url.path.contains('search'))
+              if (request.url.path.contains('search')) {
                 return searchJson([song()]);
+              }
               requested.complete();
               await response.future;
               return lyricJson();
@@ -275,10 +279,13 @@ void main() {
       final src = source(
         (req) => req.url.path.contains('search')
             ? searchJson([song()])
-            : lyricJson(lrc: '[00:18.150]Oh, to see without my eyes'), // 只剩一句原文
+            : lyricJson(
+                lrc: '[00:18.150]Oh, to see without my eyes',
+              ), // Only one original line left
       );
       final lookup = await src.find(query, originals);
-      // 只有第一句能文本锚定，其余按时间就近贴上：4/4 覆盖
+      // Only the first line can be text-anchored; the rest attach to the nearest
+      // time: 4/4 coverage
       expect(lookup.lines, hasLength(4));
       expect(lookup.lines?.first.words, '闭上双眼 仍能清晰回忆起彼时');
     });
@@ -306,7 +313,7 @@ void main() {
         LyricLine(startTimeMs: 40000, words: 'Second verse'),
         LyricLine(startTimeMs: 50000, words: 'Hold me close'),
       ];
-      // 网易云的时间轴整体早 8 秒
+      // NetEase's timeline is 8 seconds early overall
       const lrc =
           '[00:12.00]First verse\n[00:22.00]Hold me close\n[00:32.00]Second verse\n[00:42.00]Hold me close';
       const tly = '[00:12.00]第一段\n[00:32.00]第二段\n[00:42.00]抱紧我';
@@ -328,7 +335,8 @@ void main() {
         ),
         const LyricLine(startTimeMs: 95000, words: 'the last extra line'),
       ];
-      // 可贴的译文只有 4 行：4 / 11 < 0.4，低于覆盖率阈值
+      // Only 4 translation lines can attach: 4 / 11 < 0.4, below the coverage
+      // threshold
       final lookup = await source(mysteryOfLove).find(query, manyLines);
       expect(lookup.lines, isNull);
     });
@@ -477,7 +485,8 @@ void main() {
       expect(lookup.networkError, isTrue);
       expect(await cache.count(), 0);
 
-      // 风控解除后能正常取到（没被当成确定结果缓存）
+      // Fetches normally once the rate limit lifts (it was not cached as a
+      // definitive result)
       final ok = await source(
         mysteryOfLove,
         cache: cache,

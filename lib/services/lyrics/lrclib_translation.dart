@@ -46,14 +46,16 @@ class LrclibTranslation {
     var bestScore = -1;
     for (final candidate in candidates) {
       if (candidate.instrumental ||
-          _title(candidate.trackName) != _title(query.title))
+          _title(candidate.trackName) != _title(query.title)) {
         continue;
+      }
       final artist = ArtistMatcher.compare(query.artist, candidate.artistName);
       if (artist == ArtistMatch.mismatch) continue;
       if (query.durationMs > 0 &&
           candidate.duration > 0 &&
-          (candidate.duration * 1000 - query.durationMs).abs() > 3000)
+          (candidate.duration * 1000 - query.durationMs).abs() > 3000) {
         continue;
+      }
       final groups = <int, List<String>>{};
       for (final line in candidate.lines) {
         if (line.words.trim().isNotEmpty) {
@@ -107,8 +109,9 @@ class LrclibTranslation {
             candidate.duration <= 0 ||
             matched != nonempty ||
             groups.length != nonempty ||
-            groups.values.any((g) => g.length != 1))
+            groups.values.any((g) => g.length != 1)) {
           continue;
+        }
       }
       final language = LyricsLanguage.of(
         wanted.startsWith('zh')

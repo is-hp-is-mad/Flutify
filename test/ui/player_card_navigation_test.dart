@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
-import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/models/album.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/image.dart';
@@ -21,10 +20,11 @@ import 'package:flutify_app/ui/screens/player/android_player_scene.dart';
 import 'package:flutify_app/ui/screens/player/device_picker_sheet.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
 import 'package:flutify_app/ui/screens/player/player_destinations_sheet.dart';
-import 'package:flutify_app/ui/widgets/marquee_text.dart';
+import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/ui/widgets/cover_image.dart';
-import 'package:flutify_app/ui/widgets/player_controls.dart';
+import 'package:flutify_app/ui/widgets/marquee_text.dart';
 import 'package:flutify_app/ui/widgets/playback_scrubber.dart';
+import 'package:flutify_app/ui/widgets/player_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,7 +130,7 @@ _open(
   audio.stateController.add(PlayerState(true, ProcessingState.ready));
   AppRoutes.openAlbum(context, _previousAlbum);
   await _frames(tester);
-  FullPlayerSheet.show(tester.element(find.byType(MainShell)));
+  unawaited(FullPlayerSheet.show(tester.element(find.byType(MainShell))));
   await _frames(tester);
   if (lyrics) {
     await tester.tap(_inPlayer(find.byTooltip('歌词')));
@@ -151,7 +151,8 @@ Future<void> _unmount(WidgetTester tester) async {
   debugDefaultTargetPlatformOverride = null;
 }
 
-/// 歌名的跑马灯（顶栏来源说明没有名字时也是一个 MarqueeText）。
+/// The track title's marquee (the top bar's source label is also a
+/// MarqueeText when it has no name).
 final _titleMarquee = find.byWidgetPredicate(
   (w) => w is MarqueeText && w.text == _track.name,
 );
@@ -282,8 +283,9 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await _frames(tester, 4);
         expect(header.hitTestable(), findsNothing);
-        // 空白区在设备胶囊和右边第一个按钮之间；图钉在歌词按钮左边，
-        // 它的点按区是图标左右各 24
+        // The blank area is between the device capsule and the first button on the
+        // right; the pin is left of the lyrics button,
+        // and its hit area extends 24 to each side of the icon
         final pill = tester.getRect(
           find.ancestor(of: device, matching: find.byType(InkWell)).first,
         );
@@ -327,10 +329,12 @@ void main() {
     await _frames(tester, 4);
     await tester.tap(device);
     await _frames(tester, 4);
-    // 设备列表（畅联）就地嵌在卡片底部，不再弹出浮层
+    // The device list (Connect) is embedded in place at the bottom of the card,
+    // no longer a popup overlay
     expect(find.byType(InlineDevicePanel), findsOneWidget);
     expect(find.byType(DevicePickerSheet), findsNothing);
-    // 设备列表在底栏下方，底栏的设备按钮是第一个
+    // The device list is below the bottom bar, and the device button is the
+    // bottom bar's first
     await tester.tap(device.first);
     await _frames(tester, 8);
     expect(find.byType(InlineDevicePanel), findsNothing);

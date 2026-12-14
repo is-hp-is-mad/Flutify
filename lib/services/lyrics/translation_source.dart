@@ -12,8 +12,10 @@ class TranslationSourceLookup {
   const TranslationSourceLookup(this.lines, {this.networkError = false});
 }
 
-/// 一次行级发音 / 罗马音查询结果：[lines] 与原文等长（缺失行为空串）；
-/// [networkError] 区分瞬时网络错误与确定无发音。
+/// Result of one line-level pronunciation / romanization lookup: [lines] has
+/// the same length as the original (empty string for missing lines);
+/// [networkError] distinguishes transient network errors from a definite "no
+/// pronunciation".
 class PronunciationSourceLookup {
   final List<String>? lines;
   final bool networkError;
@@ -31,17 +33,20 @@ abstract interface class TranslationSource {
   Future<void> forget(LyricsQuery query);
 }
 
-/// 可提供外部行级发音 / 罗马音（如 QQ `roma`、网易云 `romalrc`/`yromalrc`）的来源。
+/// A source that can provide external line-level pronunciation / romanization
+/// (e.g. QQ `roma`, NetEase `romalrc`/`yromalrc`).
 abstract interface class PronunciationSource {
   LyricsProvider get provider;
 
-  /// 仅从刚命中的会话缓存里对齐发音，绝不发起额外网络请求。
+  /// Aligns pronunciation only from the just-hit session cache; never makes an
+  /// extra network request.
   List<String>? cachedPronunciation(
     LyricsQuery query,
     List<LyricLine> originals,
   );
 
-  /// 主动查询并对齐行级发音（复用来回本地缓存）。
+  /// Actively looks up and aligns line-level pronunciation (reusing the local
+  /// cache).
   Future<PronunciationSourceLookup> findPronunciation(
     LyricsQuery query,
     List<LyricLine> originals,

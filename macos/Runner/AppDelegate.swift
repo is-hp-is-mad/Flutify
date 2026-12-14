@@ -5,8 +5,10 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
   override init() {
     super.init()
-    // spotify: 链接（Info.plist 的 CFBundleURLTypes）。用 Apple Event 接收，不依赖
-    // FlutterAppDelegate 是否实现 application(_:open:)；冷启动时链接也会先于窗口到达
+    // spotify: links (CFBundleURLTypes in Info.plist). Received via Apple
+    // Event, so it does not depend on whether FlutterAppDelegate implements
+    // application(_:open:); on cold start the link also arrives before the
+    // window
     NSAppleEventManager.shared().setEventHandler(
       self,
       andSelector: #selector(handleGetURL(_:withReplyEvent:)),
@@ -26,16 +28,20 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    // 关掉最后一个窗口不退出：⌘W / 红色关闭按钮只是隐藏主窗口（音乐继续播放），
-    // 应用与 Dock 图标保留，点 Dock 图标由 applicationShouldHandleReopen 恢复窗口。
-    // 真正退出走 ⌘Q / 菜单「退出 Flutify」。
+    // Closing the last window does not quit: ⌘W / the red close button only
+    // hides the main window (music keeps playing), the app and Dock icon
+    // stay, and clicking the Dock icon restores the window via
+    // applicationShouldHandleReopen.
+    // Actually quitting goes through ⌘Q / the `退出 Flutify` menu item.
     return false
   }
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
     -> Bool
   {
-    // macOS 约定点窗口红灯只隐藏窗口（音乐继续在后台播放），点 Dock 图标恢复主窗口
+    // macOS convention: the red traffic light only hides the window (music
+    // keeps playing in the background); clicking the Dock icon restores the
+    // main window
     if !flag {
       sender.windows.first(where: { $0 is MainFlutterWindow })?.makeKeyAndOrderFront(self)
     }
@@ -47,8 +53,10 @@ class AppDelegate: FlutterAppDelegate {
   }
 }
 
-/// 系统里点开的 spotify: 链接（通道 `flutify/protocol`，与 Windows / Android 同一套 Dart 逻辑）。
-/// Dart 侧取过 initialLink 才算就绪，之前到达的链接先存着。
+/// spotify: links opened in the system (channel `flutify/protocol`, same Dart
+/// logic as Windows / Android).
+/// Ready only once the Dart side has read initialLink; links that arrive
+/// before then are held.
 final class SpotifyLinks {
   static let shared = SpotifyLinks()
 

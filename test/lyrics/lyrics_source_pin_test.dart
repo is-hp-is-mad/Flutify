@@ -44,7 +44,8 @@ class _FakeLrclib extends LrclibLyricsSource {
   bool networkError = false;
   int findCalls = 0;
 
-  /// 非空时查询挂起到它完成（模拟很慢的来源，例如超时的镜像）。
+  /// When non-null, queries hang until it completes (simulating a very slow
+  /// source, such as a mirror that times out).
   Future<void>? gate;
 
   _FakeLrclib({this.original})
@@ -155,7 +156,8 @@ void main() {
       for (var i = 0; i < 100 && preliminaries.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      // 选定来源还没返回：先交出自动解析的结果，不让视图一直停在加载中
+      // The pinned source has not returned yet: hand over the auto-resolved result
+      // first so the view doesn't stay stuck loading
       expect(preliminaries.map((l) => l.provider), [LyricsProvider.spotify]);
       gate.complete();
       final resolved = await future;
@@ -327,7 +329,7 @@ void main() {
         );
         await provider.smartCacheReady;
         await provider.fetchLyrics(_query);
-        // 下一首正在预取
+        // The next track is being prefetched
         final pending = provider.fetchLyrics(other);
         final otherGeneration = provider.lyricsGenerationFor(other.trackId);
 
@@ -341,7 +343,8 @@ void main() {
         gate.complete();
         final lyrics = await pending;
         expect(lyrics.lines, isNotEmpty);
-        // 别的曲目的请求没被作废：结果照常进缓存，下次打开不再联网
+        // Requests for other tracks were not invalidated: results go into the cache
+        // as usual and the next open needs no network
         expect(provider.cachedLyrics(other.trackId), same(lyrics));
       });
     }
@@ -374,7 +377,8 @@ void main() {
           LyricsSource.lrclib,
         );
         expect(shown.provider, LyricsProvider.spotify);
-        // 不落盘也不进长期内存缓存，只在限时内存里保留，视图重建时不重新联网
+        // Not written to disk or the long-term memory cache, only kept in the
+        // time-limited memory cache, so rebuilding the view does not refetch
         expect(provider.cachedLyricsCount, 0);
         expect(provider.cachedLyrics(_query.trackId), same(shown));
         final calls = lrclib.findCalls;
@@ -406,7 +410,8 @@ void main() {
       provider.clearLyricsSourcePins();
       expect(provider.lyricsSourceFor(_query.trackId), isNull);
       expect(storage.library.lyricsSourcePins, isEmpty);
-      // 选过来源的曲目重新按优先级解析，别的曲目不受影响
+      // Tracks with a pinned source are re-resolved by priority; other tracks are
+      // unaffected
       expect(provider.cachedLyrics(_query.trackId), isNull);
       expect(
         provider.lyricsGenerationFor(_query.trackId),

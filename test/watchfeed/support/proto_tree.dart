@@ -2,16 +2,19 @@ import 'dart:typed_data';
 
 import 'package:flutify_app/services/auth/proto_codec.dart';
 
-/// 只读的 protobuf 消息树：一次性拆出所有字段，按字段号取值。
+/// A read-only protobuf message tree: splits out all fields once and looks
+/// values up by field number.
 ///
-/// 服务端驱动的 Watch Feed 组件多、字段会漂移，这里一律宽松处理：
-/// 缺失字段返回空值，损坏的字节在出错处截断（已解析的字段保留），绝不抛错。
+/// Server-driven Watch Feed components are numerous and their fields drift, so
+/// everything is lenient: missing fields return empty values, corrupt bytes are
+/// truncated where the error occurs (fields parsed so far are kept), and
+/// nothing ever throws.
 class ProtoMsg {
   final Map<int, List<ProtoField>> _fields;
 
   const ProtoMsg._(this._fields);
 
-  /// 空消息：所有取值都返回空。
+  /// Empty message: every lookup returns empty.
   static const ProtoMsg empty = ProtoMsg._({});
 
   factory ProtoMsg.parse(List<int> bytes) {
@@ -25,7 +28,7 @@ class ProtoMsg {
         (fields[field!.number] ??= []).add(field);
       }
     } catch (_) {
-      // 长度越界等损坏：保留已读到的字段。
+      // Corruption such as an out-of-range length: keep the fields read so far.
     }
     return ProtoMsg._(fields);
   }
@@ -46,49 +49,49 @@ class ProtoMsg {
         (f) => f.wireType == wireType,
       );
 
-  /// 字符串字段；缺失为空串。
+  /// String field; empty string when missing.
   String str(int number) => _last(number, 2)?.asString ?? '';
 
-  /// 重复字符串字段。
+  /// Repeated string field.
   List<String> strs(int number) => [
     for (final f in _all(number, 2)) f.asString,
   ];
 
-  /// varint 字段（int / enum）；缺失为 0。
+  /// Varint field (int / enum); 0 when missing.
   int integer(int number) => _last(number, 0)?.varintValue ?? 0;
 
-  /// bool 字段；缺失为 false。
+  /// Bool field; false when missing.
   bool flag(int number) => integer(number) != 0;
 
-  /// 原始字节字段；缺失为 null。
+  /// Raw bytes field; null when missing.
   Uint8List? bytes(int number) => _last(number, 2)?.bytesValue;
 
-  /// 嵌套消息；缺失为 [empty]。
+  /// Nested message; [empty] when missing.
   ProtoMsg msg(int number) {
     final f = _last(number, 2);
     return f == null ? empty : ProtoMsg.parse(f.bytesValue);
   }
 
-  /// 重复嵌套消息。
+  /// Repeated nested message.
   List<ProtoMsg> msgs(int number) => [
     for (final f in _all(number, 2)) ProtoMsg.parse(f.bytesValue),
   ];
 
-  /// google.protobuf.Any 字段（type_url = 1，value = 2）；缺失为 null。
+  /// google.protobuf.Any field (type_url = 1, value = 2); null when missing.
   ProtoAny? any(int number) {
     if (!has(number)) return null;
     final any = ProtoAny.fromMsg(msg(number));
     return any.typeUrl.isEmpty ? null : any;
   }
 
-  /// 重复的 Any 字段；没有 type_url 的条目跳过。
+  /// Repeated Any field; entries without a type_url are skipped.
   List<ProtoAny> anys(int number) => [
     for (final m in msgs(number))
       if (m.str(1).isNotEmpty) ProtoAny.fromMsg(m),
   ];
 }
 
-/// google.protobuf.Any：类型地址 + 内层消息。
+/// google.protobuf.Any: type URL + inner message.
 class ProtoAny {
   final String typeUrl;
   final ProtoMsg value;
@@ -97,7 +100,9 @@ class ProtoAny {
 
   factory ProtoAny.fromMsg(ProtoMsg msg) => ProtoAny(msg.str(1), msg.msg(2));
 
-  /// 类型短名，如 `type.googleapis.com/spotify.watchfeed.component.item.v1.Hashtag` → `Hashtag`。
+  /// Short type name, e.g.
+  /// `type.googleapis.com/spotify.watchfeed.component.item.v1.Hashtag` →
+  /// `Hashtag`.
   String get typeName {
     final dot = typeUrl.lastIndexOf('.');
     return dot < 0 ? typeUrl : typeUrl.substring(dot + 1);

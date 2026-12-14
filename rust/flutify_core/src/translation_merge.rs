@@ -1,6 +1,8 @@
-//! 双语对照 LRC 拆分成「原文 + 译文」单行，以及双语整体混排判定。
+//! Splits bilingual LRC into single "original + translation" lines, and
+//! detects whole-song bilingual mixing.
 //!
-//! 行为与 `lib/services/lyrics/translation_merge.dart` 及 `translation_filter.dart` 完全一致。
+//! Behaves exactly like `lib/services/lyrics/translation_merge.dart` and
+//! `translation_filter.dart`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -194,7 +196,8 @@ fn merge_group(
     out
 }
 
-/// 尝试将双语对照 LRC 行拆分为「原文 + 译文」；不是对照结构时返回 `None`。
+/// Tries to split a bilingual LRC line into "original + translation";
+/// returns `None` when it is not a paired structure.
 pub fn try_merge(lines: &[ParsedLine]) -> Option<Vec<MergedLyricLine>> {
     let mut groups: Vec<Vec<ParsedLine>> = Vec::new();
     let mut empties: Vec<MergedLyricLine> = Vec::new();
@@ -265,7 +268,8 @@ pub fn try_merge(lines: &[ParsedLine]) -> Option<Vec<MergedLyricLine>> {
     }
 }
 
-/// 整首双语混排（非逐句对照，两种文字大类各占 40% 以上）。
+/// The whole song mixes two languages (not line-by-line pairs; each of the
+/// two script classes makes up over 40%).
 pub fn is_mixed_lines(lines: &[String]) -> bool {
     let mut n = 0usize;
     let mut cjk = 0usize;

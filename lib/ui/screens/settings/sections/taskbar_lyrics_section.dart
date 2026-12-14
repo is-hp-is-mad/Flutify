@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EButtonStyle;
 import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
@@ -6,17 +8,18 @@ import '../../../../models/app_preferences.dart';
 import '../../../../providers/appearance_provider.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
+import '../../../widgets/app_button.dart';
 import '../widgets/custom_color_dialog.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 import '../widgets/taskbar_lyrics_preview.dart';
-import 'package:material_3_expressive/material_3_expressive.dart' show M3EButtonStyle;
-import '../../../widgets/app_button.dart';
 
-/// 任务栏歌词（Windows）：开关、文字颜色（自动 / 白 / 黑 / 强调色 / 自定义）、不透明度，顶部带实时预览。
+/// Taskbar lyrics (Windows): switch, text color (auto / white / black /
+/// accent / custom), opacity, with a live preview at the top.
 ///
-/// 没有任务栏歌词能力（非 Windows、测试）时不显示整个分组。
+/// The whole group is hidden without taskbar lyrics support (non-Windows,
+/// tests).
 class TaskbarLyricsSection extends StatelessWidget {
   const TaskbarLyricsSection({super.key});
 
@@ -33,14 +36,19 @@ class TaskbarLyricsSection extends StatelessWidget {
     if (!_available(context)) return const SizedBox.shrink();
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
-    void update(AppPreferences Function(AppPreferences p) change) => provider.update(change(provider.prefs));
+    final prefs = context.select<PreferencesProvider, AppPreferences>(
+      (p) => p.prefs,
+    );
+    void update(AppPreferences Function(AppPreferences p) change) =>
+        provider.update(change(provider.prefs));
 
-    // 设置页预览跟随应用当前主题；实际任务栏仍由原生端跟随系统。
+    // The settings preview follows the app's current theme; the real taskbar
+    // still follows the system on the native side.
     final lightTaskbar = Theme.of(context).brightness == Brightness.light;
     final accent = context.select<AppearanceProvider, Color>((a) => a.accent);
     final color = switch (prefs.taskbarLyricsColor) {
-      TaskbarLyricsColor.auto => lightTaskbar ? const Color(0xFF141414) : Colors.white,
+      TaskbarLyricsColor.auto =>
+        lightTaskbar ? const Color(0xFF141414) : Colors.white,
       TaskbarLyricsColor.white => Colors.white,
       TaskbarLyricsColor.black => const Color(0xFF141414),
       TaskbarLyricsColor.accent => _accentFor(context, accent, lightTaskbar),
@@ -83,7 +91,8 @@ class TaskbarLyricsSection extends StatelessWidget {
                 TaskbarLyricsColor.custom => l10n.taskbarLyricsColorCustom,
               },
               selected: prefs.taskbarLyricsColor,
-              onChanged: (v) => update((p) => p.copyWith(taskbarLyricsColor: v)),
+              onChanged: (v) =>
+                  update((p) => p.copyWith(taskbarLyricsColor: v)),
             ),
           ),
           if (prefs.taskbarLyricsColor == TaskbarLyricsColor.custom)
@@ -93,8 +102,17 @@ class TaskbarLyricsSection extends StatelessWidget {
                 color: Color(prefs.taskbarLyricsCustomColor),
                 label: l10n.settingsTaskbarLyricsChangeColor,
                 onTap: () async {
-                  final picked = await CustomColorDialog.show(context, initial: Color(prefs.taskbarLyricsCustomColor));
-                  if (picked != null) update((p) => p.copyWith(taskbarLyricsCustomColor: picked.toARGB32()));
+                  final picked = await CustomColorDialog.show(
+                    context,
+                    initial: Color(prefs.taskbarLyricsCustomColor),
+                  );
+                  if (picked != null) {
+                    update(
+                      (p) => p.copyWith(
+                        taskbarLyricsCustomColor: picked.toARGB32(),
+                      ),
+                    );
+                  }
                 },
               ),
             ),
@@ -107,7 +125,8 @@ class TaskbarLyricsSection extends StatelessWidget {
             minIcon: Icons.opacity_rounded,
             maxIcon: Icons.circle,
             labelOf: (v) => '${v.round()}%',
-            onChanged: (v) => update((p) => p.copyWith(taskbarLyricsOpacity: v.round())),
+            onChanged: (v) =>
+                update((p) => p.copyWith(taskbarLyricsOpacity: v.round())),
           ),
           SettingsSliderTile(
             title: l10n.settingsTaskbarLyricsFontSize,
@@ -118,32 +137,46 @@ class TaskbarLyricsSection extends StatelessWidget {
             minIcon: Icons.text_decrease_rounded,
             maxIcon: Icons.text_increase_rounded,
             labelOf: (v) => '${v.round()}%',
-            onChanged: (v) => update((p) => p.copyWith(taskbarLyricsFontScale: v.round())),
+            onChanged: (v) =>
+                update((p) => p.copyWith(taskbarLyricsFontScale: v.round())),
           ),
         ],
       ],
     );
   }
 
-  /// 与原生一致：深色任务栏用强调色的亮色调，浅色任务栏用暗色调。
-  static Color _accentFor(BuildContext context, Color accent, bool lightTaskbar) {
+  /// Same as native: a dark taskbar uses a light tint of the accent, a light
+  /// taskbar a dark shade.
+  static Color _accentFor(
+    BuildContext context,
+    Color accent,
+    bool lightTaskbar,
+  ) {
     final appearance = context.read<AppearanceProvider>();
-    return appearance.theme(lightTaskbar ? Brightness.light : Brightness.dark).colorScheme.primary;
+    return appearance
+        .theme(lightTaskbar ? Brightness.light : Brightness.dark)
+        .colorScheme
+        .primary;
   }
 }
 
-/// 当前自定义色的圆点 + 「更改」。
+/// A dot of the current custom color + "Change".
 class _ColorButton extends StatelessWidget {
   final Color color;
   final String label;
   final VoidCallback onTap;
 
-  const _ColorButton({required this.color, required this.label, required this.onTap});
+  const _ColorButton({
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return AppButton.icon(style: M3EButtonStyle.text,
+    return AppButton.icon(
+      style: M3EButtonStyle.text,
       onPressed: onTap,
       icon: Container(
         width: 20,

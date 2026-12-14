@@ -17,7 +17,7 @@ test('macOS builds using the validated build label; its tests run as a parallel 
   const macos = job('macos');
   assert.match(macos, /needs: prepare/);
   assert.match(macos, /BUILD_LABEL: \$\{\{ needs\.prepare\.outputs\.label \}\}/);
-  // flutter test 不在打包 job 的关键路径上，见 macos-tests
+  // flutter test is not on the packaging job's critical path; see macos-tests
   assert.doesNotMatch(macos, /flutter test/);
   const tests = job('macos-tests');
   assert.match(tests, /needs: prepare/);

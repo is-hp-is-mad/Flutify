@@ -1,58 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../hyper_surface.dart';
 
-/// 提示的语气：决定左侧图标容器的表现力形状与强调色。
+/// The tone of a toast: sets the expressive shape and accent color of the
+/// icon container on the left.
 enum ToastTone {
-  /// 一般说明（设置已更改、链接已复制…）。
+  /// General info (setting changed, link copied...).
   info(M3EShapeKind.cookie6Sided),
 
-  /// 操作完成（已登录、已清除、已添加…）。
+  /// Action completed (signed in, cleared, added...).
   success(M3EShapeKind.cookie9Sided),
 
-  /// 需要留意但不是错误（暂不支持、设备不支持音量…）。
+  /// Needs attention but is not an error (not supported yet, device does not
+  /// support volume...).
   warning(M3EShapeKind.pentagon),
 
-  /// 失败（播放出错、网络问题…）。
+  /// Failure (playback error, network problem...).
   error(M3EShapeKind.softBurst);
 
   final M3EShapeKind shape;
   const ToastTone(this.shape);
 }
 
-/// 操作按钮的位置。
+/// Where the action button goes.
 enum ToastActionPlacement {
-  /// 跟在文字行末尾（SnackBar 默认布局）；按钮较长折行时，框架会给文字右侧留 40% 空白。
+  /// At the end of the text row (the SnackBar default layout); when a long
+  /// button wraps, the framework leaves 40% blank space to the right of the
+  /// text.
   end,
 
-  /// 文字下方独占一行、靠右对齐：文字铺满整行宽度，适合文案与按钮都较长的提示（如地区拦截）。
+  /// On its own row below the text, right-aligned: the text fills the full
+  /// width, suited to toasts where both text and button are long (e.g. region
+  /// blocks).
   bottomEnd,
 }
 
-/// 全 App 统一的底部提示（Material 3 Expressive）。
+/// App-wide bottom toast (Material 3 Expressive).
 ///
-/// - 外观：反色悬浮胶囊（见 `md3e_theme.dart` 的 snackBarTheme），左侧为按语气区分形状的
-///   表现力图标块（入场时弹簧缩放 + 回转），文字默认最多两行（可用 [maxLines] 放宽），
-///   操作按钮为浅色调胶囊（默认跟在文字末尾，[ToastActionPlacement.bottomEnd] 改为
-///   文字下方靠右、文字铺满整行）；
-/// - 位置与宽度交给当前外壳：桌面端播放栏上方、水平居中限宽（DesktopShell），手机端底部铺满；
-/// - 新提示默认替换正在显示的那条，不排队刷屏；带操作按钮的停留更久，且到时自动收起。
+/// - Look: an inverse-colored floating capsule (see snackBarTheme in
+///   `md3e_theme.dart`), with an expressive icon block on the left whose
+///   shape depends on the tone (spring scale + spin on entry); text is at
+///   most two lines by default (raise with [maxLines]); the action button is
+///   a light tonal capsule (at the end of the text by default;
+///   [ToastActionPlacement.bottomEnd] puts it below the text on the right,
+///   with the text filling the row);
+/// - Position and width are up to the current shell: above the player bar,
+///   centered with a max width on desktop (DesktopShell); full width at the
+///   bottom on phones;
+/// - A new toast replaces the one showing by default instead of queueing;
+///   toasts with an action stay longer and still dismiss automatically.
 ///
-/// 所有提示都应走这里，不要直接 `showSnackBar(SnackBar(...))`。
+/// All toasts should go through here; do not call
+/// `showSnackBar(SnackBar(...))` directly.
 class AppToast {
   AppToast._();
 
-  /// 纯提示的停留时长；带按钮的多给几秒，留出点按的时间。
+  /// How long a plain toast stays; toasts with a button get a few more
+  /// seconds to allow a tap.
   static const Duration duration = Duration(seconds: 4);
   static const Duration durationWithAction = Duration(seconds: 7);
 
-  /// 在 [context] 最近的 ScaffoldMessenger 上显示。
+  /// Shows on the nearest ScaffoldMessenger of [context].
   ///
-  /// [maxLines] 放宽文字行数上限（默认两行）。[actionPlacement] 为
-  /// [ToastActionPlacement.bottomEnd] 时按钮放在文字下方靠右、文字铺满整行，
-  /// 适合文案与按钮都较长的提示（如地区拦截）。
+  /// [maxLines] raises the text line limit (two by default). When
+  /// [actionPlacement] is [ToastActionPlacement.bottomEnd], the button goes
+  /// below the text on the right and the text fills the row, suited to
+  /// toasts where both text and button are long (e.g. region blocks).
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? show(
     BuildContext context,
     String message, {
@@ -77,7 +92,8 @@ class AppToast {
     );
   }
 
-  /// 在已取得的 [messenger] 上显示（异步操作完成时 context 可能已失效，先取 messenger 再 await）。
+  /// Shows on an already obtained [messenger] (the context may be invalid
+  /// when an async operation finishes, so get the messenger before awaiting).
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showOn(
     ScaffoldMessengerState? messenger,
     String message, {
@@ -91,8 +107,9 @@ class AppToast {
   }) {
     if (messenger == null) return null;
     final hasAction = actionLabel != null && onAction != null;
-    // 底部靠右的按钮由 ToastContent 自己渲染：SnackBar.action 一旦非空，
-    // 折行时框架会给文字右侧留 40% 宽度的空白，这里绕开它让文字铺满整行。
+    // The bottom-right button is rendered by ToastContent itself: once
+    // SnackBar.action is non-null, the framework leaves 40% blank width to
+    // the right of wrapped text; this avoids that so the text fills the row.
     final actionBelow =
         hasAction && actionPlacement == ToastActionPlacement.bottomEnd;
     messenger.hideCurrentSnackBar();
@@ -133,7 +150,8 @@ class AppToast {
         action: hasAction && !actionBelow
             ? SnackBarAction(label: actionLabel, onPressed: onAction)
             : null,
-        // 带按钮的提示在新版 Flutter 默认常驻不消失，这里显式设为到时自动收起
+        // Toasts with an action stay forever by default in newer Flutter;
+        // explicitly make them dismiss automatically here
         persist: false,
         duration:
             duration ?? (hasAction ? durationWithAction : AppToast.duration),
@@ -142,14 +160,15 @@ class AppToast {
     );
   }
 
-  /// 一句话提示：柔光玻璃时走 [show]；MD3E 时是原来的纯文字 SnackBar，样式不变。
+  /// One-line toast: soft glass goes through [show]; MD3E keeps the original
+  /// plain-text SnackBar with its style unchanged.
   static void plain(BuildContext context, String message) {
     if (context.tokens.hyperMaterial) {
       show(context, message);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -161,7 +180,8 @@ class AppToast {
   };
 }
 
-/// 柔光玻璃的提示：浮动控件材质的胶囊，文字用表面色（不再是反色），按钮放在胶囊里面。
+/// Soft-glass toast: a capsule with the floating-control material, text in
+/// the surface color (no longer inverse), and the button inside the capsule.
 class _HyperToast extends StatelessWidget {
   final String message;
   final IconData icon;
@@ -213,17 +233,20 @@ class _HyperToast extends StatelessWidget {
   }
 }
 
-/// 提示内容：表现力形状的图标块 + 文字。公开以便测试按类型查找。
+/// Toast content: an expressive-shape icon block + text. Public so tests can
+/// find it by type.
 class ToastContent extends StatelessWidget {
   final String message;
   final IconData icon;
   final ToastTone tone;
 
-  /// 文字行数上限，默认两行；长文案（配合折行的操作按钮）可放宽。
+  /// Max text lines, two by default; can be raised for long text (together
+  /// with a wrapping action button).
   final int? maxLines;
 
-  /// 文字下方靠右的按钮（[ToastActionPlacement.bottomEnd]）：文字铺满整行，按钮独占一行。
-  /// 与 [SnackBarAction] 一致：点击后执行动作并收起提示。
+  /// Button below the text on the right ([ToastActionPlacement.bottomEnd]):
+  /// the text fills the row and the button gets its own row.
+  /// Like [SnackBarAction]: tapping runs the action and dismisses the toast.
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -237,14 +260,16 @@ class ToastContent extends StatelessWidget {
     this.onAction,
   });
 
-  /// 可用宽度低于此值时收起图标，把空间全部留给文字（兜底，正常布局不会触发）。
+  /// Below this available width the icon is hidden and all space goes to the
+  /// text (a fallback; normal layouts never trigger it).
   static const double _iconMinWidth = 160;
   static const double _badgeSize = 38;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    // 提示底色是反色表面：浅色主题下为深色，强调色需取对应的「深色方案」取值才够亮
+    // The toast background is an inverse surface (dark in light themes), so
+    // the accent must use the dark-scheme value to be bright enough
     final darkSurface =
         ThemeData.estimateBrightnessForColor(colorScheme.inverseSurface) ==
         Brightness.dark;
@@ -296,7 +321,8 @@ class ToastContent extends StatelessWidget {
   }
 }
 
-/// 图标块入场：从 0.5 倍弹簧放大、带一点回转，呼应 MD3E 的形状动效。减弱动效时直接显示。
+/// Icon block entry: springs up from 0.5x with a slight spin, echoing MD3E
+/// shape motion. Shown directly when reduced motion is on.
 class _SpringIn extends StatelessWidget {
   final Widget child;
 

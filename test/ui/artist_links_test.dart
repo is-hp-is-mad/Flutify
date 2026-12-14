@@ -3,7 +3,8 @@ import 'package:flutify_app/ui/widgets/artist_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// #113：多位艺人的歌，播放页点哪位艺人就打开哪位，而不是永远打开第一位。
+/// #113: for tracks with several artists, tapping an artist on the player
+/// screen opens that artist, not always the first one.
 void main() {
   const jay = SpotifyArtist(id: 'jay', name: 'Jay Chou');
   const lara = SpotifyArtist(id: 'lara', name: 'Lara Liang');

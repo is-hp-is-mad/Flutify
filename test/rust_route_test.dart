@@ -1,7 +1,7 @@
-import 'package:flutify_app/services/network/network_proxy.dart';
 import 'package:flutify_app/models/proxy_mode.dart';
-import 'package:flutify_app/services/network/rust_route.dart';
 import 'package:flutify_app/models/spotify_gateway.dart';
+import 'package:flutify_app/services/network/network_proxy.dart';
+import 'package:flutify_app/services/network/rust_route.dart';
 import 'package:flutify_app/services/network/system_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,7 +69,10 @@ void main() {
       baseUrl: 'https://gateway.example/prefix',
     );
     expect(
-      await rustRouteFor(Uri.parse('https://spclient.wg.spotify.com/'), proxy: proxy),
+      await rustRouteFor(
+        Uri.parse('https://spclient.wg.spotify.com/'),
+        proxy: proxy,
+      ),
       isNull,
     );
   });

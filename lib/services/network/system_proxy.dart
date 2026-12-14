@@ -3,32 +3,39 @@ import 'dart:io';
 import 'proxy_endpoint.dart';
 import 'system_proxy_macos.dart';
 
-/// 系统代理设置的快照。
+/// Snapshot of the system proxy settings.
 ///
-/// - Windows：静态部分读取「设置 → 网络 → 代理 → 手动设置代理」（注册表 `Internet Settings`
-///   的 ProxyEnable / ProxyServer / ProxyOverride），Clash、v2rayN 等「系统代理」开关写的就是这里；
-///   PAC / 自动检测另外经原生 WinHTTP 逐 URL 求值（[SystemProxyReader.windowsProxyResolver]），
-///   SOCKS 由 ProxyTunnel 自建握手；
-/// - macOS：GUI 应用不继承 shell 环境变量，优先走原生通道
-///   （CFNetworkCopySystemProxySettings，见 [SystemProxyReader.macOSSettingsReader]）；
-/// - 其他平台（及 macOS 通道不可用时的回退）：环境变量
-///   `https_proxy` / `http_proxy` / `no_proxy`（大小写均可）。
+/// - Windows: the static part is read from "Settings → Network → Proxy →
+///   Manual proxy setup" (registry `Internet Settings` ProxyEnable /
+///   ProxyServer / ProxyOverride), which is what the "system proxy" switch in
+///   Clash, v2rayN etc. writes; PAC / auto-detect is evaluated per URL via
+///   native WinHTTP ([SystemProxyReader.windowsProxyResolver]), and SOCKS uses
+///   ProxyTunnel's own handshake;
+/// - macOS: GUI apps don't inherit shell environment variables, so the native
+///   channel is preferred (CFNetworkCopySystemProxySettings, see
+///   [SystemProxyReader.macOSSettingsReader]);
+/// - Other platforms (and the fallback when the macOS channel is unavailable):
+///   environment variables `https_proxy` / `http_proxy` / `no_proxy` (either
+///   case).
 class SystemProxySettings {
-  /// http:// 请求用的代理。
+  /// Proxy for http:// requests.
   final ProxyEndpoint? http;
 
-  /// https:// 请求与原始 TCP 隧道用的代理。
+  /// Proxy for https:// requests and raw TCP tunnels.
   final ProxyEndpoint? https;
 
-  /// SOCKS5 代理（Windows 注册表 `socks=…` / macOS 的 SOCKS 代理）：
-  /// dart:io 不支持，由 [ProxyTunnel] 自建握手，http/https 都回退到它。
+  /// SOCKS5 proxy (Windows registry `socks=…` / macOS SOCKS proxy): not
+  /// supported by dart:io, so [ProxyTunnel] does its own handshake; http/https
+  /// both fall back to it.
   final ProxyEndpoint? socks;
 
-  /// 系统启用了 PAC / 自动检测（Windows）：静态条目可能不完整，
-  /// 需要按 URL 用原生 WinHTTP 求值（见 [SystemProxyReader.windowsProxyResolver]）。
+  /// The system has PAC / auto-detect enabled (Windows): static entries may be
+  /// incomplete and need per-URL evaluation via native WinHTTP (see
+  /// [SystemProxyReader.windowsProxyResolver]).
   final bool autoProxy;
 
-  /// 不走代理的主机规则（`*.example.com`、`10.*`、`<local>` 表示不带点的内网主机名）。
+  /// Host rules that bypass the proxy (`*.example.com`, `10.*`; `<local>`
+  /// means intranet host names without a dot).
   final List<String> bypass;
 
   const SystemProxySettings({
@@ -43,10 +50,10 @@ class SystemProxySettings {
 
   bool get isEmpty => http == null && https == null && socks == null;
 
-  /// 展示用：优先 https 的代理。
+  /// For display: prefers the https proxy.
   ProxyEndpoint? get primary => https ?? http ?? socks;
 
-  /// [host] 是否命中绕过规则。
+  /// Whether [host] matches a bypass rule.
   bool bypasses(String host) {
     final h = host.toLowerCase();
     for (final raw in bypass) {
@@ -56,25 +63,30 @@ class SystemProxySettings {
         if (!h.contains('.')) return true;
         continue;
       }
-      // CIDR 网段（macOS 默认的 169.254/16、Clash 写入的 192.168.0.0/16 等）
+      // CIDR ranges (macOS default 169.254/16, 192.168.0.0/16 written by Clash,
+      // etc.)
       final cidr = _Ipv4Cidr.tryParse(rule);
       if (cidr != null) {
         if (cidr.contains(h)) return true;
         continue;
       }
-      // 环境变量常见写法「.example.com」：匹配其子域名与自身
+      // Common environment variable form ".example.com": matches the domain
+      // itself and its subdomains
       final pattern = rule.startsWith('.') ? '*$rule' : rule;
       final regex = RegExp(
         '^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$',
       );
-      if (regex.hasMatch(h) || (rule.startsWith('.') && h == rule.substring(1)))
+      if (regex.hasMatch(h) ||
+          (rule.startsWith('.') && h == rule.substring(1))) {
         return true;
+      }
     }
     return false;
   }
 
-  /// 解析 Windows 的 ProxyServer：`host:port`（所有协议）或 `http=h:p;https=h:p;socks=h:p`。
-  /// SOCKS 由 [ProxyTunnel] 自建握手（dart:io 的 HttpClient 只能走 HTTP 代理）。
+  /// Parses Windows ProxyServer: `host:port` (all protocols) or
+  /// `http=h:p;https=h:p;socks=h:p`. SOCKS uses [ProxyTunnel]'s own handshake
+  /// (dart:io's HttpClient only supports HTTP proxies).
   static SystemProxySettings fromWindows({
     required bool enabled,
     required String server,
@@ -123,26 +135,31 @@ class SystemProxySettings {
   }
 }
 
-/// 读取当前系统代理。读失败（无权限、命令不可用）时按「系统未设置代理」处理。
+/// Reads the current system proxy. Read failures (no permission, command
+/// unavailable) are treated as "no system proxy set".
 class SystemProxyReader {
   SystemProxyReader._();
 
   static const String _registryKey =
       r'HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings';
 
-  /// macOS 原生通道的系统代理快照来源（MethodChannel `flutify/system_proxy`）。
+  /// Source of system proxy snapshots via the macOS native channel
+  /// (MethodChannel `flutify/system_proxy`).
   ///
-  /// 保持本文件纯 Dart（命令行探针经 network_proxy 复用），由 Flutter 侧在启动时
-  /// 注入（`system_proxy_channel.dart` 的 installMacOSSystemProxyReader）；
-  /// 纯 Dart 环境下为 null，macOS 走 [read] 里的环境变量回退即可。
+  /// Keeps this file pure Dart (the CLI probe reuses it via network_proxy); the
+  /// Flutter side injects it at startup (installMacOSSystemProxyReader in
+  /// `system_proxy_channel.dart`). It's null in pure Dart environments, where
+  /// macOS just uses the environment variable fallback in [read].
   static Future<Map<dynamic, dynamic>?> Function()? macOSSettingsReader;
 
-  /// Windows 自动配置（PAC / 自动检测）探测（原生通道注入，见
-  /// `system_proxy_channel.dart` 的 installWindowsSystemProxyReader）。
+  /// Windows automatic configuration (PAC / auto-detect) detection (injected by
+  /// the native channel; see installWindowsSystemProxyReader in
+  /// `system_proxy_channel.dart`).
   static Future<bool> Function()? windowsAutoProxyReader;
 
-  /// Windows 按 URL 求值 PAC / 自动检测返回的代理串（原生通道注入）；
-  /// 空串表示直连。仅在 [windowsAutoProxyReader] 为真时被调用。
+  /// Proxy string returned by Windows per-URL PAC / auto-detect evaluation
+  /// (injected by the native channel); empty means direct. Only called when
+  /// [windowsAutoProxyReader] is true.
   static Future<String> Function(String url)? windowsProxyResolver;
 
   static Future<SystemProxySettings> read() async {
@@ -157,7 +174,8 @@ class SystemProxyReader {
           settings = parseRegQuery(result.stdout as String);
         }
       } catch (_) {
-        // 读不到注册表时按「没有静态代理」处理，自动配置仍单独探测
+        // If the registry can't be read, treat it as "no static proxy";
+        // automatic configuration is still probed separately
       }
       final autoReader = windowsAutoProxyReader;
       if (autoReader != null) {
@@ -176,21 +194,23 @@ class SystemProxyReader {
       return settings;
     }
     if (Platform.isMacOS) {
-      // 原生通道未接入 / 超时 / 失败：退回环境变量（开发期命令行启动仍可生效）
+      // Native channel not wired / timed out / failed: fall back to environment
+      // variables (still works when launched from the command line during
+      // development)
       final reader = macOSSettingsReader;
       if (reader != null) {
         try {
           final map = await reader().timeout(const Duration(seconds: 2));
           if (map != null) return systemProxySettingsFromMacOS(map);
         } catch (_) {
-          // 落到环境变量
+          // Fall through to environment variables
         }
       }
     }
     return SystemProxySettings.fromEnvironment(Platform.environment);
   }
 
-  /// `reg query` 的输出：每行「    名称    类型    值」。
+  /// `reg query` output: each line is "    name    type    value".
   static SystemProxySettings parseRegQuery(String output) {
     final values = <String, String>{};
     for (final line in output.split(RegExp(r'\r?\n'))) {
@@ -206,7 +226,8 @@ class SystemProxyReader {
   }
 }
 
-/// IPv4 网段规则：`a.b.c.d/n`，以及 macOS 例外列表里的省略写法 `169.254/16`（缺的段补 0）。
+/// IPv4 range rule: `a.b.c.d/n`, plus the abbreviated `169.254/16` form from
+/// the macOS exceptions list (missing octets are filled with 0).
 class _Ipv4Cidr {
   final int network;
   final int mask;
@@ -230,8 +251,11 @@ class _Ipv4Cidr {
 
   static int? _parse(String text, {required bool allowShort}) {
     final parts = text.split('.');
-    if (parts.isEmpty || parts.length > 4 || (!allowShort && parts.length != 4))
+    if (parts.isEmpty ||
+        parts.length > 4 ||
+        (!allowShort && parts.length != 4)) {
       return null;
+    }
     var value = 0;
     for (var i = 0; i < 4; i++) {
       final octet = i < parts.length ? int.tryParse(parts[i]) : 0;

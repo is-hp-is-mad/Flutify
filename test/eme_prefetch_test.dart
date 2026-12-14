@@ -470,7 +470,8 @@ void main() {
       final f = await fixture(gate: gate);
       final audio = FakeAudioPlayerService();
       final playback = PlaybackProvider(
-        audio, (await StorageService.init()).playback,
+        audio,
+        (await StorageService.init()).playback,
         audioLoader: f.source,
       );
       addTearDown(playback.dispose);

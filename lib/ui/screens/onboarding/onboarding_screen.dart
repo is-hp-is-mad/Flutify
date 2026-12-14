@@ -30,17 +30,23 @@ import '../settings/widgets/settings_section.dart';
 import '../settings/widgets/settings_segmented.dart';
 import '../settings/widgets/settings_slider_tile.dart';
 
-/// 入门引导：登录后第一次自动弹出（见 `OnboardingPromptBinding`），设置页「启动 › 入门引导」可重新打开。
+/// Onboarding: pops up automatically the first time after sign-in (see
+/// `OnboardingPromptBinding`), and can be reopened from Settings "Startup ›
+/// Onboarding".
 ///
-/// 每页一组常用开关，改动即时生效、和设置页写同一份偏好；页面顺序：
-/// 外观 → Spotify 畅联 → 播放 → 歌词 →（有平台专属功能时）这台设备 → 完成。
-/// 任何方式离开（跳过、走完、返回键）都记为已走过，之后登录不再自动弹出。
+/// Each page has a group of common toggles that take effect immediately and
+/// write the same preferences as Settings; page order:
+/// Appearance -> Spotify Connect -> Playback -> Lyrics -> (when there are
+/// platform-specific features) This device -> Done.
+/// Leaving in any way (skip, finish, back button) counts as done, and it no
+/// longer pops up automatically after sign-in.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
   static const String routeName = '/onboarding';
 
-  /// 以全屏对话框形式打开（根导航，盖住整个主框架）。
+  /// Opens as a full-screen dialog (on the root navigator, covering the whole
+  /// main frame).
   static Future<void> open(BuildContext context) {
     return Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
@@ -51,7 +57,8 @@ class OnboardingScreen extends StatefulWidget {
     );
   }
 
-  /// 测试用：覆盖平台判断（默认取 [defaultTargetPlatform]）。
+  /// For tests: overrides the platform check (defaults to
+  /// [defaultTargetPlatform]).
   @visibleForTesting
   static TargetPlatform? debugPlatform;
 
@@ -61,7 +68,9 @@ class OnboardingScreen extends StatefulWidget {
 
   static bool get _isDesktop =>
       !kIsWeb &&
-      (_platform == TargetPlatform.windows || _platform == TargetPlatform.macOS || _platform == TargetPlatform.linux);
+      (_platform == TargetPlatform.windows ||
+          _platform == TargetPlatform.macOS ||
+          _platform == TargetPlatform.linux);
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -84,19 +93,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  Duration get _pageDuration =>
-      MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 320);
+  Duration get _pageDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 320);
 
   void _go(int index, int count) {
     final target = index.clamp(0, count - 1);
     if (_pageDuration == Duration.zero) {
       _pages.jumpToPage(target);
     } else {
-      unawaited(_pages.animateToPage(target, duration: _pageDuration, curve: Curves.easeOutCubic));
+      unawaited(
+        _pages.animateToPage(
+          target,
+          duration: _pageDuration,
+          curve: Curves.easeOutCubic,
+        ),
+      );
     }
   }
 
-  /// 跳过、走完、返回键都算走过：之后登录不再自动弹出。
+  /// Skipping, finishing, and the back button all count as done: it no
+  /// longer pops up automatically after sign-in.
   void _markDone() => _preferences.setOnboardingDone(true);
 
   void _close() {
@@ -113,14 +130,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         icon: Icons.palette_rounded,
         title: l10n.onboardingAppearanceTitle,
         body: l10n.onboardingAppearanceBody,
-        tiles: const [_ThemeTile(), _MaterialTile(), _AccentTile(), _DynamicAccentTile()],
+        tiles: const [
+          _ThemeTile(),
+          _MaterialTile(),
+          _AccentTile(),
+          _DynamicAccentTile(),
+        ],
       ),
       _OnboardingStep(
         key: 'connect',
         icon: Icons.devices_rounded,
         title: l10n.onboardingConnectTitle,
         body: l10n.onboardingConnectBody,
-        tiles: const [ConnectEnabledTile(), _ConnectStatusTile(), _ConnectNameTile()],
+        tiles: const [
+          ConnectEnabledTile(),
+          _ConnectStatusTile(),
+          _ConnectNameTile(),
+        ],
       ),
       _OnboardingStep(
         key: 'playback',
@@ -132,7 +158,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const _AutoplayTile(),
           const _NormalizeTile(),
           const _CanvasTile(),
-          if (OnboardingScreen._isAndroid) ...const [_SwipePlayNextTile(), _SwipeLibraryTile()],
+          if (OnboardingScreen._isAndroid) ...const [
+            _SwipePlayNextTile(),
+            _SwipeLibraryTile(),
+          ],
         ],
       ),
       _OnboardingStep(
@@ -168,7 +197,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ];
   }
 
-  /// 只在这台设备上有的功能：Windows 任务栏歌词 / 托盘，桌面记住窗口，Android 蓝牙（车机）歌词。
+  /// Features only available on this device: Windows taskbar lyrics / tray,
+  /// desktop window position memory, Android Bluetooth (car) lyrics.
   static List<Widget> _deviceTiles(BuildContext context) {
     TaskbarLyricsControls? taskbar;
     LyricMetadataControls? bluetooth;
@@ -197,9 +227,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final count = steps.length;
     final index = _index.clamp(0, count - 1);
     final last = index == count - 1;
-    final wideWindow = DesktopWindow.enabled && ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
-    // macOS：左上角原生交通灯，步骤点让开它；Windows / Linux 宽窗口右上角浮着自绘的窗口按钮（见 WindowFrame），
-    // 所以顶栏右侧不放任何按钮，「跳过」放在左下角
+    final wideWindow =
+        DesktopWindow.enabled &&
+        ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    // macOS: native traffic lights in the top-left, so the step dots stay
+    // clear of them; on Windows / Linux, wide windows have custom-drawn
+    // window buttons floating in the top-right (see WindowFrame), so nothing
+    // goes on the right of the top bar and "Skip" sits in the bottom-left
     final macTitlebar = wideWindow && DesktopWindow.macNativeWindow;
 
     return PopScope(
@@ -222,7 +256,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(macTitlebar ? DesktopWindow.macTrafficLightsInset : 20, 8, 20, 0),
+                    padding: EdgeInsets.fromLTRB(
+                      macTitlebar ? DesktopWindow.macTrafficLightsInset : 20,
+                      8,
+                      20,
+                      0,
+                    ),
                     child: SizedBox(
                       height: 48,
                       child: Align(
@@ -248,10 +287,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: _StepPage.maxWidth),
+                        constraints: const BoxConstraints(
+                          maxWidth: _StepPage.maxWidth,
+                        ),
                         child: Row(
                           children: [
-                            // 左下角「跳过」，右下角「上一步 / 下一步」；最后一页不再显示跳过
+                            // "Skip" in the bottom-left, "Back / Next" in the
+                            // bottom-right; no Skip on the last page
                             if (!last)
                               AppButton.text(
                                 key: const ValueKey('onboarding-skip'),
@@ -269,8 +311,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ],
                             AppButton.filled(
                               key: const ValueKey('onboarding-next'),
-                              onPressed: last ? _close : () => _go(index + 1, count),
-                              child: Text(last ? l10n.onboardingStart : l10n.onboardingNext),
+                              onPressed: last
+                                  ? _close
+                                  : () => _go(index + 1, count),
+                              child: Text(
+                                last
+                                    ? l10n.onboardingStart
+                                    : l10n.onboardingNext,
+                              ),
                             ),
                           ],
                         ),
@@ -303,7 +351,8 @@ class _OnboardingStep {
   });
 }
 
-/// 一页：图标 + 大标题 + 说明 + 一组设置行（与设置页同一套行组件，两种材质下观感一致）。
+/// One page: icon + large title + description + a group of setting rows (the
+/// same row components as Settings, looking the same under both materials).
 class _StepPage extends StatelessWidget {
   final _OnboardingStep step;
 
@@ -329,19 +378,35 @@ class _StepPage extends StatelessWidget {
                 child: Container(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(color: colorScheme.primaryContainer, shape: BoxShape.circle),
-                  child: Icon(step.icon, size: 28, color: colorScheme.onPrimaryContainer),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    step.icon,
+                    size: 28,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
               Text(
                 step.title,
-                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
               ),
               const SizedBox(height: 8),
-              Text(step.body, style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant)),
+              Text(
+                step.body,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 24),
-              if (step.tiles.isNotEmpty) SettingsSection(title: '', children: step.tiles),
+              if (step.tiles.isNotEmpty)
+                SettingsSection(title: '', children: step.tiles),
             ],
           ),
         ),
@@ -350,7 +415,7 @@ class _StepPage extends StatelessWidget {
   }
 }
 
-/// 顶部进度点：当前页拉长成胶囊。
+/// Progress dots at the top: the current page stretches into a capsule.
 class _StepDots extends StatelessWidget {
   final int count;
   final int index;
@@ -360,7 +425,9 @@ class _StepDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -372,7 +439,9 @@ class _StepDots extends StatelessWidget {
             width: i == index ? 20 : 6,
             height: 6,
             decoration: BoxDecoration(
-              color: i == index ? colorScheme.primary : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+              color: i == index
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -381,7 +450,7 @@ class _StepDots extends StatelessWidget {
   }
 }
 
-// ── 外观 ────────────────────────────────────────────────────────────────
+// ── Appearance ────────────────────────────────────────────────────────────
 
 class _ThemeTile extends StatelessWidget {
   const _ThemeTile();
@@ -390,7 +459,9 @@ class _ThemeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<AppearanceProvider>();
-    final mode = context.select<AppearanceProvider, ThemeMode>((p) => p.settings.themeMode);
+    final mode = context.select<AppearanceProvider, ThemeMode>(
+      (p) => p.settings.themeMode,
+    );
     return SettingsTile(
       title: l10n.settingsThemeMode,
       below: SettingsSegmented<ThemeMode>(
@@ -401,7 +472,8 @@ class _ThemeTile extends StatelessWidget {
           ThemeMode.light => l10n.settingsThemeLight,
           ThemeMode.dark => l10n.settingsThemeDark,
         },
-        onChanged: (m) => provider.update(provider.settings.copyWith(themeMode: m)),
+        onChanged: (m) =>
+            provider.update(provider.settings.copyWith(themeMode: m)),
       ),
     );
   }
@@ -414,7 +486,9 @@ class _MaterialTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<AppearanceProvider>();
-    final material = context.select<AppearanceProvider, GlassMaterial>((p) => p.settings.glassMaterial);
+    final material = context.select<AppearanceProvider, GlassMaterial>(
+      (p) => p.settings.glassMaterial,
+    );
     return SettingsTile(
       title: l10n.settingsGlassMaterial,
       below: SettingsSegmented<GlassMaterial>(
@@ -424,27 +498,32 @@ class _MaterialTile extends StatelessWidget {
           GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
           GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
         },
-        onChanged: (m) => provider.update(provider.settings.copyWith(glassMaterial: m)),
+        onChanged: (m) =>
+            provider.update(provider.settings.copyWith(glassMaterial: m)),
       ),
     );
   }
 }
 
-/// 强调色：和设置「强调色」同一个色板；跟随封面取色打开时色板变淡。
+/// Accent color: the same palette as the Settings "Accent color"; the
+/// palette fades when following the cover color is on.
 class _AccentTile extends StatelessWidget {
   const _AccentTile();
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppearanceProvider>();
-    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    final settings = context.select<AppearanceProvider, AppearanceSettings>(
+      (p) => p.settings,
+    );
     return SettingsTile(
       key: const ValueKey('onboarding-accent'),
       title: context.l10n.settingsAccentSection,
       below: AccentPicker(
         selected: settings.accent,
         dimmed: settings.dynamicAccent,
-        onChanged: (color) => provider.update(provider.settings.copyWith(accent: color)),
+        onChanged: (color) =>
+            provider.update(provider.settings.copyWith(accent: color)),
       ),
     );
   }
@@ -457,19 +536,23 @@ class _DynamicAccentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<AppearanceProvider>();
-    final value = context.select<AppearanceProvider, bool>((p) => p.settings.dynamicAccent);
+    final value = context.select<AppearanceProvider, bool>(
+      (p) => p.settings.dynamicAccent,
+    );
     return SettingsSwitchTile(
       title: l10n.settingsDynamicAccent,
       subtitle: l10n.settingsDynamicAccentSubtitle,
       value: value,
-      onChanged: (v) => provider.update(provider.settings.copyWith(dynamicAccent: v)),
+      onChanged: (v) =>
+          provider.update(provider.settings.copyWith(dynamicAccent: v)),
     );
   }
 }
 
-// ── Spotify 畅联 ─────────────────────────────────────────────────────────
+// ── Spotify Connect ───────────────────────────────────────────────────────
 
-/// 本机播放端此刻是否已出现在账号的设备列表里，开关打开后就能看到它变化。
+/// Whether this device's player currently appears in the account's device
+/// list; you can watch it change after turning the toggle on.
 class _ConnectStatusTile extends StatelessWidget {
   const _ConnectStatusTile();
 
@@ -477,20 +560,45 @@ class _ConnectStatusTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
-    final enabled = context.select<PreferencesProvider, bool>((p) => p.prefs.connectEnabled);
-    final signedIn = _select<AuthProvider, bool>(context, (a) => a.isSignedIn) ?? false;
-    final state = _select<ConnectProvider, (ConnectStatus, bool)>(context, (c) => (c.status, c.receiverOnline));
-    final (String text, IconData icon, Color color) = switch ((enabled, signedIn, state)) {
-      (false, _, _) => (l10n.onboardingConnectOff, Icons.portable_wifi_off_rounded, colorScheme.onSurfaceVariant),
-      (true, false, _) ||
-      (true, true, null) => (l10n.onboardingConnectSignedOut, Icons.login_rounded, colorScheme.onSurfaceVariant),
-      (true, true, (_, true)) => (l10n.onboardingConnectOnline, Icons.check_circle_rounded, colorScheme.primary),
+    final enabled = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.connectEnabled,
+    );
+    final signedIn =
+        _select<AuthProvider, bool>(context, (a) => a.isSignedIn) ?? false;
+    final state = _select<ConnectProvider, (ConnectStatus, bool)>(
+      context,
+      (c) => (c.status, c.receiverOnline),
+    );
+    final (String text, IconData icon, Color color) = switch ((
+      enabled,
+      signedIn,
+      state,
+    )) {
+      (false, _, _) => (
+        l10n.onboardingConnectOff,
+        Icons.portable_wifi_off_rounded,
+        colorScheme.onSurfaceVariant,
+      ),
+      (true, false, _) || (true, true, null) => (
+        l10n.onboardingConnectSignedOut,
+        Icons.login_rounded,
+        colorScheme.onSurfaceVariant,
+      ),
+      (true, true, (_, true)) => (
+        l10n.onboardingConnectOnline,
+        Icons.check_circle_rounded,
+        colorScheme.primary,
+      ),
       (true, true, (ConnectStatus.offline, false)) => (
         l10n.onboardingConnectOffline,
         Icons.cloud_off_rounded,
         colorScheme.error,
       ),
-      (true, true, (_, false)) => (l10n.onboardingConnectPending, Icons.sync_rounded, colorScheme.onSurfaceVariant),
+      (true, true, (_, false)) => (
+        l10n.onboardingConnectPending,
+        Icons.sync_rounded,
+        colorScheme.onSurfaceVariant,
+      ),
     };
     return SettingsTile(
       key: const ValueKey('onboarding-connect-status'),
@@ -500,7 +608,8 @@ class _ConnectStatusTile extends StatelessWidget {
     );
   }
 
-  /// 测试或精简装配里可能没有对应 Provider：取不到就当作未知。
+  /// Tests or slimmed-down setups may lack the matching Provider: if it
+  /// cannot be found, treat it as unknown.
   static R? _select<T, R>(BuildContext context, R Function(T value) selector) {
     try {
       return context.select<T, R>(selector);
@@ -515,12 +624,14 @@ class _ConnectNameTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = context.select<PreferencesProvider, bool>((p) => p.prefs.connectEnabled);
+    final enabled = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.connectEnabled,
+    );
     return enabled ? const ConnectDeviceNameTile() : const SizedBox.shrink();
   }
 }
 
-// ── 播放 ────────────────────────────────────────────────────────────────
+// ── Playback ──────────────────────────────────────────────────────────────
 
 class _AutoplayTile extends StatelessWidget {
   const _AutoplayTile();
@@ -546,7 +657,9 @@ class _NormalizeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final playback = context.read<PlaybackProvider>();
-    final value = context.select<PlaybackProvider, bool>((p) => p.normalizeVolume);
+    final value = context.select<PlaybackProvider, bool>(
+      (p) => p.normalizeVolume,
+    );
     return SettingsSwitchTile(
       title: l10n.settingsNormalize,
       subtitle: l10n.settingsNormalizeSubtitle,
@@ -556,19 +669,27 @@ class _NormalizeTile extends StatelessWidget {
   }
 }
 
-/// 偏好里的一个布尔开关（读写 [AppPreferences] 同名字段）。
+/// A boolean toggle in the preferences (reads and writes the [AppPreferences]
+/// field of the same name).
 class _PrefSwitch extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool Function(AppPreferences p) read;
   final AppPreferences Function(AppPreferences p, bool v) write;
 
-  const _PrefSwitch({required this.title, this.subtitle, required this.read, required this.write});
+  const _PrefSwitch({
+    required this.title,
+    this.subtitle,
+    required this.read,
+    required this.write,
+  });
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<PreferencesProvider>();
-    final value = context.select<PreferencesProvider, bool>((p) => read(p.prefs));
+    final value = context.select<PreferencesProvider, bool>(
+      (p) => read(p.prefs),
+    );
     return SettingsSwitchTile(
       title: title,
       subtitle: subtitle,
@@ -614,7 +735,7 @@ class _SwipeLibraryTile extends StatelessWidget {
   );
 }
 
-// ── 歌词 ────────────────────────────────────────────────────────────────
+// ── Lyrics ────────────────────────────────────────────────────────────────
 
 class _RichLyricsTile extends StatelessWidget {
   const _RichLyricsTile();
@@ -628,13 +749,16 @@ class _RichLyricsTile extends StatelessWidget {
   );
 }
 
-/// 逐字扫光只在富歌词打开时有意义，跟设置页一样随总开关出现。
+/// The word sweep only matters when rich lyrics are on, so as in Settings it
+/// appears with the master toggle.
 class _KaraokeTile extends StatelessWidget {
   const _KaraokeTile();
 
   @override
   Widget build(BuildContext context) {
-    final rich = context.select<PreferencesProvider, bool>((p) => p.prefs.richLyricsEnabled);
+    final rich = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.richLyricsEnabled,
+    );
     if (!rich) return const SizedBox.shrink();
     return _PrefSwitch(
       title: context.l10n.lyricsKaraokeTitle,
@@ -669,7 +793,7 @@ class _AutoTranslateTile extends StatelessWidget {
   );
 }
 
-// ── 这台设备 ────────────────────────────────────────────────────────────
+// ── This device ───────────────────────────────────────────────────────────
 
 class _TaskbarLyricsTile extends StatelessWidget {
   const _TaskbarLyricsTile();
@@ -707,8 +831,10 @@ class _RememberWindowTile extends StatelessWidget {
   );
 }
 
-/// 蓝牙（车机）歌词：选了「车载设备 / 所有设备」而还没有蓝牙权限时，顺手请求一次。
-/// 手动加入设备、附带译文等细项留在设置页。
+/// Bluetooth (car) lyrics: when "Car devices / All devices" is chosen but
+/// Bluetooth permission is missing, request it once along the way.
+/// Finer options such as adding devices manually or including translations
+/// stay in Settings.
 class _BluetoothLyricsTile extends StatelessWidget {
   final LyricMetadataControls controls;
 
@@ -718,7 +844,9 @@ class _BluetoothLyricsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final mode = context.select<PreferencesProvider, BluetoothLyricsMode>((p) => p.prefs.bluetoothLyrics);
+    final mode = context.select<PreferencesProvider, BluetoothLyricsMode>(
+      (p) => p.prefs.bluetoothLyrics,
+    );
     return SettingsTile(
       title: l10n.settingsBluetoothLyrics,
       subtitle: l10n.settingsBluetoothLyricsSubtitle,
@@ -727,9 +855,18 @@ class _BluetoothLyricsTile extends StatelessWidget {
         icon: Icons.bluetooth_audio_rounded,
         value: mode,
         options: [
-          SettingsMenuOption(value: BluetoothLyricsMode.off, label: l10n.bluetoothLyricsOff),
-          SettingsMenuOption(value: BluetoothLyricsMode.car, label: l10n.bluetoothLyricsCar),
-          SettingsMenuOption(value: BluetoothLyricsMode.all, label: l10n.bluetoothLyricsAll),
+          SettingsMenuOption(
+            value: BluetoothLyricsMode.off,
+            label: l10n.bluetoothLyricsOff,
+          ),
+          SettingsMenuOption(
+            value: BluetoothLyricsMode.car,
+            label: l10n.bluetoothLyricsCar,
+          ),
+          SettingsMenuOption(
+            value: BluetoothLyricsMode.all,
+            label: l10n.bluetoothLyricsAll,
+          ),
         ],
         onChanged: (v) async {
           provider.update(provider.prefs.copyWith(bluetoothLyrics: v));
@@ -743,7 +880,7 @@ class _BluetoothLyricsTile extends StatelessWidget {
   }
 }
 
-/// 歌词对齐：左对齐 / 居中，和设置「歌词」里同一项。
+/// Lyrics alignment: left / centered, the same item as in Settings "Lyrics".
 class _LyricsAlignTile extends StatelessWidget {
   const _LyricsAlignTile();
 
@@ -751,27 +888,34 @@ class _LyricsAlignTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final align = context.select<PreferencesProvider, LyricsAlign>((p) => p.prefs.lyricsAlign);
+    final align = context.select<PreferencesProvider, LyricsAlign>(
+      (p) => p.prefs.lyricsAlign,
+    );
     return SettingsTile(
       title: l10n.settingsLyricsAlign,
       below: SettingsSegmented<LyricsAlign>(
         values: LyricsAlign.values,
-        labelOf: (v) => v == LyricsAlign.left ? l10n.settingsLyricsAlignLeft : l10n.settingsLyricsAlignCenter,
+        labelOf: (v) => v == LyricsAlign.left
+            ? l10n.settingsLyricsAlignLeft
+            : l10n.settingsLyricsAlignCenter,
         selected: align,
-        onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsAlign: v)),
+        onChanged: (v) =>
+            provider.update(provider.prefs.copyWith(lyricsAlign: v)),
       ),
     );
   }
 }
 
-/// 歌词字号：和设置「歌词」里同一个滑块。
+/// Lyrics font size: the same slider as in Settings "Lyrics".
 class _LyricsSizeTile extends StatelessWidget {
   const _LyricsSizeTile();
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<PreferencesProvider>();
-    final scale = context.select<PreferencesProvider, double>((p) => p.prefs.lyricsScale);
+    final scale = context.select<PreferencesProvider, double>(
+      (p) => p.prefs.lyricsScale,
+    );
     return SettingsSliderTile(
       title: context.l10n.settingsLyricsSize,
       value: scale,
@@ -781,25 +925,30 @@ class _LyricsSizeTile extends StatelessWidget {
       minIcon: Icons.text_decrease_rounded,
       maxIcon: Icons.text_increase_rounded,
       labelOf: (v) => '${(v * 100).round()}%',
-      onChanged: (v) => provider.update(provider.prefs.copyWith(lyricsScale: v)),
+      onChanged: (v) =>
+          provider.update(provider.prefs.copyWith(lyricsScale: v)),
     );
   }
 }
 
-/// 歌词来源排序：和设置「歌词」里同一个拖动列表，越靠前越优先。
+/// Lyrics source order: the same draggable list as in Settings "Lyrics";
+/// higher means higher priority.
 class _LyricsSourceOrderTile extends StatelessWidget {
   const _LyricsSourceOrderTile();
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<PreferencesProvider>();
-    final prefs = context.select<PreferencesProvider, AppPreferences>((p) => p.prefs);
+    final prefs = context.select<PreferencesProvider, AppPreferences>(
+      (p) => p.prefs,
+    );
     return LyricsSourceOrderTile(
       key: const ValueKey('onboarding-lyrics-source-order'),
       order: prefs.lyricsSourceOrder,
       lrclibEnabled: prefs.lyricsFallback,
       showAmllTtml: prefs.richLyricsEnabled,
-      onChanged: (order) => provider.update(provider.prefs.copyWith(lyricsSourceOrder: order)),
+      onChanged: (order) =>
+          provider.update(provider.prefs.copyWith(lyricsSourceOrder: order)),
     );
   }
 }

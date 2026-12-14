@@ -5,10 +5,10 @@ import 'dart:math';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/playback_retry.dart';
 import 'package:flutify_app/models/playback_state.dart';
+import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/auth/login_region_check.dart';
 import 'package:flutify_app/services/playback/playback_region_gate.dart';
-import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
@@ -35,7 +35,8 @@ void main() {
     audio = FakeAudioPlayerService();
     loader = FakeTrackAudioSource();
     playback = PlaybackProvider(
-      audio, storage.playback,
+      audio,
+      storage.playback,
       random: Random(42),
       audioLoader: loader,
     );
@@ -115,7 +116,9 @@ void main() {
 
     test('经 Connect 点歌时随请求带上默认循环方式（切换歌单 / 从头播放），同一歌单内点歌沿用当前', () async {
       playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
-      playback.setRepeatMode(SpotifyRepeatMode.off); // 例如被服务端上一次的状态改掉
+      playback.setRepeatMode(
+        SpotifyRepeatMode.off,
+      ); // E.g. changed by the server's previous state
       final seen = <SpotifyRepeatMode>[];
       playback.remotePlay = (_, _, _) async {
         seen.add(playback.repeatModeForNextPlay);
@@ -125,10 +128,12 @@ void main() {
       await playback.playTrack(b, contextQueue: [a, b, c], context: ctx);
       await playback.playContext([a, b, c], ctx);
       expect(seen, [SpotifyRepeatMode.context, SpotifyRepeatMode.context]);
-      // 交给远程后不残留：之后读到的是当前循环方式
+      // Nothing lingers after handing over to remote: reads afterwards return the
+      // current repeat mode
       expect(playback.repeatModeForNextPlay, SpotifyRepeatMode.off);
 
-      // 同一歌单内换歌（本机在播 ctx）不重置为默认
+      // Switching tracks within the same playlist (this device playing ctx) does
+      // not reset to the default
       playback.remotePlay = null;
       await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
       playback.setRepeatMode(SpotifyRepeatMode.track);
@@ -191,7 +196,8 @@ void main() {
       expect(playback.smartPrevious, isFalse);
       playback.setSmartPrevious(true);
       final reloaded = PlaybackProvider(
-        audio, (await StorageService.init()).playback,
+        audio,
+        (await StorageService.init()).playback,
         audioLoader: loader,
       );
       addTearDown(reloaded.dispose);
@@ -259,28 +265,31 @@ void main() {
     expect(playback.playbackContext.name, isEmpty);
   });
 
-  test('receiver context name arriving later fills in without switching context', () async {
-    await playback.playLocal(a, contextQueue: [a, b]);
-    playback.adoptReceiverContext(PlaybackContext.fromUri('spotify:album:z'));
-    var notified = 0;
-    playback.addListener(() => notified++);
-    playback.adoptReceiverContext(
-      PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
-    );
-    expect(playback.playbackContext.name, 'Album Z');
-    expect(notified, 1);
-    // 同名再来一次不通知
-    playback.adoptReceiverContext(
-      PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
-    );
-    expect(notified, 1);
-    // 换上下文时直接带上新名字
-    playback.adoptReceiverContext(
-      PlaybackContext.fromUri('spotify:playlist:p', name: 'List P'),
-    );
-    expect(playback.playbackContext.type, 'playlist');
-    expect(playback.playbackContext.name, 'List P');
-  });
+  test(
+    'receiver context name arriving later fills in without switching context',
+    () async {
+      await playback.playLocal(a, contextQueue: [a, b]);
+      playback.adoptReceiverContext(PlaybackContext.fromUri('spotify:album:z'));
+      var notified = 0;
+      playback.addListener(() => notified++);
+      playback.adoptReceiverContext(
+        PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
+      );
+      expect(playback.playbackContext.name, 'Album Z');
+      expect(notified, 1);
+      // The same name again does not notify
+      playback.adoptReceiverContext(
+        PlaybackContext.fromUri('spotify:album:z', name: 'Album Z'),
+      );
+      expect(notified, 1);
+      // Switching context carries the new name directly
+      playback.adoptReceiverContext(
+        PlaybackContext.fromUri('spotify:playlist:p', name: 'List P'),
+      );
+      expect(playback.playbackContext.type, 'playlist');
+      expect(playback.playbackContext.name, 'List P');
+    },
+  );
 
   test('display context shows the queue while a queued track plays', () async {
     await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
@@ -303,68 +312,79 @@ void main() {
     expect(playback.displayContext, ctx);
   });
 
-  test('as a Connect receiver the cluster decides queue / autoplay in the header', () async {
-    await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
-    // 本机按服务端窗口顺序播放，插播的歌在本机列表里也「在上下文位置上」，只能靠集群标记
-    playback.adoptReceiverContext(ctx, fromQueue: true);
-    expect(playback.displayContext.kind, PlaybackContextKind.queue);
-    expect(playback.playbackContext, ctx);
+  test(
+    'as a Connect receiver the cluster decides queue / autoplay in the header',
+    () async {
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      // This device plays in the server window's order, and inserted tracks are
+      // also "at the context position" in the local list, so only the cluster
+      // marker can tell
+      playback.adoptReceiverContext(ctx, fromQueue: true);
+      expect(playback.displayContext.kind, PlaybackContextKind.queue);
+      expect(playback.playbackContext, ctx);
 
-    playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
-    expect(playback.displayContext.kind, PlaybackContextKind.autoplay);
-    expect(
-      playback.playbackContext,
-      ctx,
-      reason: '续播只是展示，交接回 Connect 仍按原上下文',
-    );
+      playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
+      expect(playback.displayContext.kind, PlaybackContextKind.autoplay);
+      expect(
+        playback.playbackContext,
+        ctx,
+        reason: '续播只是展示，交接回 Connect 仍按原上下文',
+      );
 
-    playback.adoptReceiverContext(ctx);
-    expect(playback.displayContext, ctx);
+      playback.adoptReceiverContext(ctx);
+      expect(playback.displayContext, ctx);
 
-    // 换到下一首后旧标记不再沿用，等集群再说
-    playback.adoptReceiverContext(ctx, fromQueue: true);
-    await playback.nextTrack();
-    expect(playback.displayContext, ctx);
+      // After moving to the next track the old marker no longer applies; wait for
+      // the cluster
+      playback.adoptReceiverContext(ctx, fromQueue: true);
+      await playback.nextTrack();
+      expect(playback.displayContext, ctx);
 
-    // 远程把播放转走后续播标记清掉
-    playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
-    playback.endReceiverSession();
-    expect(playback.displayContext, ctx);
-  });
+      // The continuation marker is cleared after a remote transfer away
+      playback.adoptReceiverContext(PlaybackContext.autoplay(uri: ctx.uri));
+      playback.endReceiverSession();
+      expect(playback.displayContext, ctx);
+    },
+  );
 
-  test('receiver window from another device ignores a cluster still on the previous track', () async {
-    const ctxA = PlaybackContext.playlist('A', uri: 'spotify:playlist:a');
-    playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
-    // 集群快照：只认它此刻正在说的那首（a 在 A 里）
-    var clusterTrack = a.uri;
-    playback.receiverContext = (trackUri) =>
-        trackUri == clusterTrack ? ctxA : PlaybackContext.none;
-    await playback.playReceiverQueue(
-      [a, b],
-      startAt: Duration.zero,
-      paused: true,
-    );
-    expect(playback.playbackContext, ctxA);
-    playback.setRepeatMode(SpotifyRepeatMode.off);
+  test(
+    'receiver window from another device ignores a cluster still on the previous track',
+    () async {
+      const ctxA = PlaybackContext.playlist('A', uri: 'spotify:playlist:a');
+      playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
+      // Cluster snapshot: only trust the track it is currently describing (a in
+      // A)
+      var clusterTrack = a.uri;
+      playback.receiverContext = (trackUri) =>
+          trackUri == clusterTrack ? ctxA : PlaybackContext.none;
+      await playback.playReceiverQueue(
+        [a, b],
+        startAt: Duration.zero,
+        paused: true,
+      );
+      expect(playback.playbackContext, ctxA);
+      playback.setRepeatMode(SpotifyRepeatMode.off);
 
-    // 别的设备把本机换到 B：命令先到，集群还停在 A 的 a
-    await playback.playReceiverQueue(
-      [c, x],
-      startAt: Duration.zero,
-      paused: true,
-    );
-    expect(playback.playbackContext.uri, isNot(ctxA.uri));
-    expect(
-      playback.repeatMode,
-      SpotifyRepeatMode.context,
-      reason: '换了上下文，默认循环方式生效',
-    );
-    clusterTrack = c.uri;
-    playback.adoptReceiverContext(
-      const PlaybackContext.playlist('B', uri: 'spotify:playlist:b'),
-    );
-    expect(playback.playbackContext.name, 'B');
-  });
+      // Another device switches this device to B: the command arrives first while
+      // the cluster still says a in A
+      await playback.playReceiverQueue(
+        [c, x],
+        startAt: Duration.zero,
+        paused: true,
+      );
+      expect(playback.playbackContext.uri, isNot(ctxA.uri));
+      expect(
+        playback.repeatMode,
+        SpotifyRepeatMode.context,
+        reason: '换了上下文，默认循环方式生效',
+      );
+      clusterTrack = c.uri;
+      playback.adoptReceiverContext(
+        const PlaybackContext.playlist('B', uri: 'spotify:playlist:b'),
+      );
+      expect(playback.playbackContext.name, 'B');
+    },
+  );
 
   test('without a receiver window the queue end still wraps', () async {
     await playback.playLocal(a, contextQueue: [a, b]);
@@ -410,13 +430,13 @@ void main() {
     'shuffle keeps the current track and queues every other track once',
     () async {
       await playback.playTrack(b, contextQueue: [a, b, c, x], context: ctx);
-      playback.toggleShuffle();
+      unawaited(playback.toggleShuffle());
 
       expect(playback.currentTrack?.id, b.id);
       final upNextIds = playback.upNext.map((e) => e.track.id).toSet();
       expect(upNextIds, {a.id, c.id, x.id});
 
-      playback.toggleShuffle();
+      unawaited(playback.toggleShuffle());
       expect(playback.upNext.map((e) => e.track.id), [c.id, x.id]);
     },
   );
@@ -432,7 +452,7 @@ void main() {
       reason: 'repeat off: stays on last track',
     );
 
-    playback.cycleRepeatMode();
+    unawaited(playback.cycleRepeatMode());
     expect(playback.repeatMode, SpotifyRepeatMode.context);
     expect(
       playback.canSkipNext,
@@ -454,7 +474,7 @@ void main() {
       seeds.clear();
       playback.autoplaySource = (seed) async {
         seeds.add(seed.id);
-        // 电台里常带种子曲目本身，应被去掉
+        // Radio often includes the seed track itself, which should be removed
         return (tracks: [seed, x, a], context: radio);
       };
     });
@@ -497,7 +517,7 @@ void main() {
       await playback.nextTrack();
       expect(playback.currentTrack?.id, c.id);
 
-      playback.cycleRepeatMode();
+      unawaited(playback.cycleRepeatMode());
       await playback.nextTrack();
       expect(playback.currentTrack?.id, a.id);
       expect(seeds, isEmpty);
@@ -563,25 +583,29 @@ void main() {
     expect(playback.isPlayingContext('spotify:album:other'), isFalse);
   });
 
-  test('switching playlists applies defaultRepeatMode even after manual repeat change', () async {
-    const otherCtx = PlaybackContext.playlist(
-      'Other',
-      uri: 'spotify:playlist:other',
-    );
-    playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
-    await playback.playTrack(a, contextQueue: [a, b], context: ctx);
-    expect(playback.repeatMode, SpotifyRepeatMode.context);
+  test(
+    'switching playlists applies defaultRepeatMode even after manual repeat change',
+    () async {
+      const otherCtx = PlaybackContext.playlist(
+        'Other',
+        uri: 'spotify:playlist:other',
+      );
+      playback.updateDefaultRepeatMode(SpotifyRepeatMode.context);
+      await playback.playTrack(a, contextQueue: [a, b], context: ctx);
+      expect(playback.repeatMode, SpotifyRepeatMode.context);
 
-    // 在当前歌单内手动切到单曲循环：同歌单内点歌保留单曲循环
-    playback.cycleRepeatMode();
-    expect(playback.repeatMode, SpotifyRepeatMode.track);
-    await playback.playTrack(b, contextQueue: [a, b], context: ctx);
-    expect(playback.repeatMode, SpotifyRepeatMode.track);
+      // Manually switching to repeat-one within the current playlist: picking a
+      // track in the same playlist keeps repeat-one
+      unawaited(playback.cycleRepeatMode());
+      expect(playback.repeatMode, SpotifyRepeatMode.track);
+      await playback.playTrack(b, contextQueue: [a, b], context: ctx);
+      expect(playback.repeatMode, SpotifyRepeatMode.track);
 
-    // 切换到新歌单：默认循环方式重新生效
-    await playback.playTrack(c, contextQueue: [c, x], context: otherCtx);
-    expect(playback.repeatMode, SpotifyRepeatMode.context);
-  });
+      // Switching to a new playlist: the default repeat mode applies again
+      await playback.playTrack(c, contextQueue: [c, x], context: otherCtx);
+      expect(playback.repeatMode, SpotifyRepeatMode.context);
+    },
+  );
 
   group('播放错误', () {
     testWidgets('offline backs off, replays once, then stops', (tester) async {
@@ -595,7 +619,7 @@ void main() {
       await tester.pump();
       expect(loader.loaded, [a.id]);
 
-      // 第一轮：退避等待逐次加长（1+2+…+limit 秒）。
+      // Round one: backoff waits grow each time (1+2+...+limit seconds).
       for (var i = 1; i <= PlaybackRetry.limit; i++) {
         expect(playback.retryNotifier.value?.attempt, i);
         expect(playback.retryNotifier.value?.delay, Duration(seconds: i));
@@ -603,14 +627,16 @@ void main() {
         expect(loader.loaded.length, i);
         await tester.pump(const Duration(milliseconds: 1));
       }
-      // 预算用光：整首歌重放一次（第 limit+2 次加载），它接着的那次退避
-      // 也已经开始计时（此时读到的 attempt 是第二轮退避的第 1 拍）。
+      // Budget used up: the whole track is replayed once (load number limit+2),
+      // and the backoff after it
+      // has already started timing too (the attempt read now is beat 1 of the
+      // second round of backoff).
       expect(loader.loaded.length, PlaybackRetry.limit + 2);
       expect(playback.retryNotifier.value?.attempt, 1);
       expect(playback.retryNotifier.value?.waiting, isTrue);
       expect(playback.currentTrack?.id, a.id);
 
-      // 第二轮：重放的这一轮退避（1+2+…+limit 秒）。
+      // Round two: the backoff of this replay round (1+2+...+limit seconds).
       for (var i = 1; i <= PlaybackRetry.limit; i++) {
         expect(playback.retryNotifier.value?.attempt, i);
         expect(playback.retryNotifier.value?.delay, Duration(seconds: i));
@@ -620,7 +646,8 @@ void main() {
       }
       await pending;
 
-      // 两轮后收手（每轮 1 次首载 + limit 次退避重试）：不再自己重放，把预算留给用户点「重试」。
+      // Stop after two rounds (each round is 1 initial load + limit backoff
+      // retries): no more self-replay, leaving it to the user to tap "Retry".
       expect(
         loader.loaded.length,
         (1 + PlaybackRetry.limit) * 2,
@@ -725,7 +752,8 @@ void main() {
 
       expect(playback.currentTrack?.id, b.id);
       expect(audio.playedFiles, hasLength(1));
-      // 自动跳过时保留错误，UI 能读到「哪首被跳过、为什么」
+      // The error is kept on auto-skip so the UI can read which track was skipped
+      // and why
       final error = playback.playbackError!;
       expect(error.track.id, a.id);
       expect(error.kind, TrackPlaybackFailure.unavailable);
@@ -736,7 +764,8 @@ void main() {
     });
 
     test('自动跳过不可播放的曲目时，顶栏来源跟着新曲目走', () async {
-      // 队列里的歌放不了 → 自动跳回上下文：不再显示「正在播放队列」
+      // A queued track cannot play → auto-jump back to the context: "Playing from
+      // queue" is no longer shown
       await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
       loader.failures[x.id] = unavailable;
       playback.addToQueue(x);
@@ -745,7 +774,8 @@ void main() {
       expect(playback.currentTrack?.id, b.id);
       expect(playback.displayContext, ctx);
 
-      // 上下文里的歌放不了 → 自动跳到队列插播的歌：显示「正在播放队列」
+      // A context track cannot play → auto-jump to the track inserted into the
+      // queue: "Playing from queue" is shown
       loader.failures[c.id] = unavailable;
       playback.addToQueue(x);
       loader.failures.remove(x.id);
@@ -770,7 +800,9 @@ void main() {
       for (final t in [a, b, c]) {
         loader.failures[t.id] = unavailable;
       }
-      playback.cycleRepeatMode(); // 循环播放上下文：本可以无限绕圈
+      unawaited(
+        playback.cycleRepeatMode(),
+      ); // Repeating the context: it could loop forever
 
       await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
 
@@ -815,7 +847,8 @@ void main() {
       expect(playback.currentTrack?.id, x.id);
       expect(audio.playedFiles, hasLength(1));
       final reloaded = PlaybackProvider(
-        audio, (await StorageService.init()).playback,
+        audio,
+        (await StorageService.init()).playback,
         audioLoader: loader,
       );
       addTearDown(reloaded.dispose);
@@ -824,7 +857,10 @@ void main() {
 
     test('未登录（无加载器）：提示请先登录，不跳歌', () async {
       SharedPreferences.setMockInitialValues({});
-      final bare = PlaybackProvider(audio, (await StorageService.init()).playback);
+      final bare = PlaybackProvider(
+        audio,
+        (await StorageService.init()).playback,
+      );
       addTearDown(bare.dispose);
 
       await bare.playTrack(a, contextQueue: [a, b], context: ctx);
@@ -893,11 +929,10 @@ void main() {
       LoginRegionCheck.resetForTest();
       addTearDown(LoginRegionCheck.resetForTest);
       var code = 'CN';
-      final gate = PlaybackRegionGate(
-        probe: () async => LoginRegion(code),
-      );
+      final gate = PlaybackRegionGate(probe: () async => LoginRegion(code));
       final gated = PlaybackProvider(
-        audio, (await StorageService.init()).playback,
+        audio,
+        (await StorageService.init()).playback,
         audioLoader: loader,
         regionGate: gate,
       );
@@ -909,7 +944,7 @@ void main() {
       expect(gated.playbackError?.kind, TrackPlaybackFailure.regionBlocked);
       expect(gated.isPlaybackActive, isFalse);
 
-      // 切换节点到海外：点播放正常加载并出声
+      // Switching the node to overseas: tapping play loads and plays normally
       code = 'JP';
       gate.markNetworkChanged();
       await gated.togglePlayPause();
@@ -917,7 +952,8 @@ void main() {
       expect(gated.playbackError, isNull);
       expect(gated.isPlaybackActive, isTrue);
 
-      // 播放中途网络变动切回 CN：实时复检并自动暂停
+      // A network change back to CN mid-playback: re-checked live and paused
+      // automatically
       code = 'CN';
       gate.markNetworkChanged();
       await Future<void>.delayed(Duration.zero);

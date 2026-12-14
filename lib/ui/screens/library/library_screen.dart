@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../core/theme/md3e_shapes.dart';
 import '../../../core/utils/pinyin_sort.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
@@ -11,6 +9,8 @@ import '../../../models/artist.dart';
 import '../../../models/playlist.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/preferences_provider.dart';
+import '../../../theme/flutify_tokens.dart';
+import '../../../theme/md3e_shapes.dart';
 import '../../navigation/app_routes.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/create_playlist_dialog.dart';
@@ -21,7 +21,7 @@ import '../../widgets/user_avatar.dart';
 
 enum _LibraryFilter { playlists, artists, albums }
 
-/// 媒体库条目的统一视图模型（歌单 / 艺人 / 专辑）。
+/// Unified view model for library items (playlists / artists / albums).
 class _LibraryItem {
   final String id;
   final String title;
@@ -44,7 +44,8 @@ class _LibraryItem {
   });
 }
 
-/// Your Library：筛选、排序、列表/网格切换、库内搜索与新建歌单。
+/// Your Library: filters, sorting, list/grid toggle, in-library search, and
+/// creating playlists.
 class LibraryScreen extends StatefulWidget {
   final VoidCallback onOpenSettings;
 
@@ -57,7 +58,8 @@ class LibraryScreen extends StatefulWidget {
 class _LibraryScreenState extends State<LibraryScreen> {
   _LibraryFilter? _filter;
 
-  /// 没有 PreferencesProvider（部分测试）时只在内存里记排序。
+  /// Without a PreferencesProvider (some tests), sorting is only remembered
+  /// in memory.
   LibrarySort _unsavedSort = LibrarySort.recent;
   bool _isGridView = false;
   bool _searching = false;
@@ -73,7 +75,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final library = context.read<LibraryProvider>();
     final name = await CreatePlaylistDialog.show(
       context,
-      initialName: context.l10n.libraryNewPlaylistName(library.ownPlaylists.length + 1),
+      initialName: context.l10n.libraryNewPlaylistName(
+        library.ownPlaylists.length + 1,
+      ),
     );
     if (name == null || !mounted) return;
     AppRoutes.openPlaylist(context, library.createPlaylist(name));
@@ -97,47 +101,71 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final items = <_LibraryItem>[];
 
     if (_filter == null || _filter == _LibraryFilter.playlists) {
-      items.add(_LibraryItem(
-        id: LibraryProvider.likedSongsId,
-        title: l10n.likedSongs,
-        subtitle: l10n.subtitleJoin(l10n.typePlaylist, l10n.songCount(likedCount)),
-        imageUrl: '',
-        pinned: true,
-        isLikedSongs: true,
-        onTap: () => AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
-      ));
-      items.addAll(playlists.map((p) => _LibraryItem(
+      items.add(
+        _LibraryItem(
+          id: LibraryProvider.likedSongsId,
+          title: l10n.likedSongs,
+          subtitle: l10n.subtitleJoin(
+            l10n.typePlaylist,
+            l10n.songCount(likedCount),
+          ),
+          imageUrl: '',
+          pinned: true,
+          isLikedSongs: true,
+          onTap: () =>
+              AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
+        ),
+      );
+      items.addAll(
+        playlists.map(
+          (p) => _LibraryItem(
             id: p.id,
             title: p.name,
             subtitle: l10n.subtitleJoin(l10n.typePlaylist, p.ownerName),
             imageUrl: p.coverUrl,
             onTap: () => AppRoutes.openPlaylist(context, p),
-          )));
+          ),
+        ),
+      );
     }
     if (_filter == null || _filter == _LibraryFilter.artists) {
-      items.addAll(artists.map((a) => _LibraryItem(
+      items.addAll(
+        artists.map(
+          (a) => _LibraryItem(
             id: a.id,
             title: a.name,
             subtitle: l10n.typeArtist,
             imageUrl: a.avatarUrl,
             circular: true,
             onTap: () => AppRoutes.openArtist(context, a),
-          )));
+          ),
+        ),
+      );
     }
     if (_filter == null || _filter == _LibraryFilter.albums) {
-      items.addAll(albums.map((a) => _LibraryItem(
+      items.addAll(
+        albums.map(
+          (a) => _LibraryItem(
             id: a.id,
             title: a.name,
             subtitle: l10n.subtitleJoin(l10n.typeAlbum, a.artistNames),
             imageUrl: a.coverUrl,
             onTap: () => AppRoutes.openAlbum(context, a),
-          )));
+          ),
+        ),
+      );
     }
 
     final query = _queryController.text.trim().toLowerCase();
     var result = query.isEmpty
         ? items
-        : items.where((i) => i.title.toLowerCase().contains(query) || i.subtitle.toLowerCase().contains(query)).toList();
+        : items
+              .where(
+                (i) =>
+                    i.title.toLowerCase().contains(query) ||
+                    i.subtitle.toLowerCase().contains(query),
+              )
+              .toList();
 
     if (sort == LibrarySort.alphabetical) {
       final pinned = result.where((i) => i.pinned);
@@ -153,11 +181,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
-    final playlists = context.select<LibraryProvider, List<SpotifyPlaylist>>((l) => l.playlists);
-    final artists = context.select<LibraryProvider, List<SpotifyArtist>>((l) => l.artists);
-    final albums = context.select<LibraryProvider, List<SpotifyAlbum>>((l) => l.albums);
-    final likedCount = context.select<LibraryProvider, int>((l) => l.likedTracks.length);
-    final sort = context.select<PreferencesProvider?, LibrarySort?>((p) => p?.prefs.librarySort) ?? _unsavedSort;
+    final playlists = context.select<LibraryProvider, List<SpotifyPlaylist>>(
+      (l) => l.playlists,
+    );
+    final artists = context.select<LibraryProvider, List<SpotifyArtist>>(
+      (l) => l.artists,
+    );
+    final albums = context.select<LibraryProvider, List<SpotifyAlbum>>(
+      (l) => l.albums,
+    );
+    final likedCount = context.select<LibraryProvider, int>(
+      (l) => l.likedTracks.length,
+    );
+    final sort =
+        context.select<PreferencesProvider?, LibrarySort?>(
+          (p) => p?.prefs.librarySort,
+        ) ??
+        _unsavedSort;
     final items = _buildItems(playlists, artists, albums, likedCount, sort);
 
     return Scaffold(
@@ -165,7 +205,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         bottom: false,
         child: Column(
           children: [
-            // 顶栏
+            // Top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
               child: Row(
@@ -191,17 +231,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             decoration: InputDecoration(
                               hintText: l10n.librarySearchHint,
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
                             ),
                           )
                         : Text(
                             l10n.navLibrary,
-                            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                   ),
                   IconButton(
-                    icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
-                    tooltip: _searching ? l10n.libraryCloseSearch : l10n.librarySearchHint,
+                    icon: Icon(
+                      _searching ? Icons.close_rounded : Icons.search_rounded,
+                    ),
+                    tooltip: _searching
+                        ? l10n.libraryCloseSearch
+                        : l10n.librarySearchHint,
                     onPressed: () => setState(() {
                       _searching = !_searching;
                       if (!_searching) _queryController.clear();
@@ -216,7 +265,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
 
-            // 筛选药丸（再次点击取消筛选）
+            // Filter pills (tap again to clear the filter)
             SizedBox(
               height: 40,
               child: ListView(
@@ -243,14 +292,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             _LibraryFilter.albums => l10n.filterAlbums,
                           },
                           isSelected: _filter == f,
-                          onTap: () => setState(() => _filter = _filter == f ? null : f),
+                          onTap: () =>
+                              setState(() => _filter = _filter == f ? null : f),
                         ),
                       ),
                 ],
               ),
             ),
 
-            // 排序与视图切换
+            // Sorting and view toggle
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
               child: Row(
@@ -259,19 +309,35 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     initialValue: sort,
                     onSelected: _setSort,
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: LibrarySort.recent, child: Text(l10n.librarySortRecent)),
-                      PopupMenuItem(value: LibrarySort.alphabetical, child: Text(l10n.librarySortAlphabetical)),
+                      PopupMenuItem(
+                        value: LibrarySort.recent,
+                        child: Text(l10n.librarySortRecent),
+                      ),
+                      PopupMenuItem(
+                        value: LibrarySort.alphabetical,
+                        child: Text(l10n.librarySortAlphabetical),
+                      ),
                     ],
                     child: Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.swap_vert_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.swap_vert_rounded,
+                            size: 18,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 4),
                           Text(
-                            sort == LibrarySort.recent ? l10n.librarySortRecent : l10n.librarySortAlphabetical,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorScheme.onSurfaceVariant),
+                            sort == LibrarySort.recent
+                                ? l10n.librarySortRecent
+                                : l10n.librarySortAlphabetical,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -280,11 +346,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   const Spacer(),
                   IconButton(
                     icon: Icon(
-                      _isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+                      _isGridView
+                          ? Icons.view_list_rounded
+                          : Icons.grid_view_rounded,
                       size: 20,
                       color: colorScheme.onSurfaceVariant,
                     ),
-                    tooltip: _isGridView ? l10n.libraryListView : l10n.libraryGridView,
+                    tooltip: _isGridView
+                        ? l10n.libraryListView
+                        : l10n.libraryGridView,
                     onPressed: () => setState(() => _isGridView = !_isGridView),
                   ),
                 ],
@@ -302,8 +372,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     )
                   : _isGridView
-                      ? _LibraryGrid(items: items)
-                      : _LibraryList(items: items),
+                  ? _LibraryGrid(items: items)
+                  : _LibraryList(items: items),
             ),
           ],
         ),
@@ -322,13 +392,18 @@ class _LibraryList extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return ListView.builder(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 32,
+      ),
       itemCount: items.length,
       itemBuilder: (context, i) {
         final item = items[i];
         return ListTile(
           key: ValueKey(item.id),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: 4.0,
+          ),
           leading: _ItemCover(item: item, size: 56),
           title: Text(
             item.title,
@@ -339,13 +414,20 @@ class _LibraryList extends StatelessWidget {
           subtitle: Row(
             children: [
               if (item.pinned) ...[
-                Icon(Icons.push_pin_rounded, color: colorScheme.primary, size: 14),
+                Icon(
+                  Icons.push_pin_rounded,
+                  color: colorScheme.primary,
+                  size: 14,
+                ),
                 const SizedBox(width: 4),
               ],
               Expanded(
                 child: Text(
                   item.subtitle,
-                  style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -369,7 +451,12 @@ class _LibraryGrid extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return GridView.builder(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 32),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        MediaQuery.paddingOf(context).bottom + 32,
+      ),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 180,
         mainAxisSpacing: 16,
@@ -385,19 +472,27 @@ class _LibraryGrid extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           onTap: item.onTap,
           child: Column(
-            crossAxisAlignment: item.circular ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            crossAxisAlignment: item.circular
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               AspectRatio(aspectRatio: 1, child: _ItemCover(item: item)),
               const SizedBox(height: 8),
               Text(
                 item.title,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 item.subtitle,
-                style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -425,15 +520,23 @@ class _ItemCover extends StatelessWidget {
           gradient: kLikedSongsGradient,
           borderRadius: context.tokens.radius(MD3EShapes.radiusSmall),
         ),
-        child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 28),
+        child: const Icon(
+          Icons.favorite_rounded,
+          color: Colors.white,
+          size: 28,
+        ),
       );
     }
     return CoverImage(
       url: item.imageUrl,
       size: size,
       circular: item.circular,
-      borderRadius: item.circular ? null : context.tokens.radius(MD3EShapes.radiusSmall),
-      placeholderIcon: item.circular ? Icons.person_rounded : Icons.music_note_rounded,
+      borderRadius: item.circular
+          ? null
+          : context.tokens.radius(MD3EShapes.radiusSmall),
+      placeholderIcon: item.circular
+          ? Icons.person_rounded
+          : Icons.music_note_rounded,
     );
   }
 }

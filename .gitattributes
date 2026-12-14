@@ -1,0 +1,4 @@
+# Dart sources in this app use LF line endings (see docs/CODE_STANDARDS.md).
+/lib/**/*.dart text eol=lf
+/test/**/*.dart text eol=lf
+/tool/**/*.dart text eol=lf

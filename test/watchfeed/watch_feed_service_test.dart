@@ -9,7 +9,8 @@ import 'support/dart_watch_feed_parser.dart';
 import 'support/proto_tree.dart';
 import 'watch_feed_fixtures.dart';
 
-/// 会话头（Web 播放器身份）→ 请求时换成 Android 身份；其余鉴权头原样保留。
+/// Session headers (web player identity) → swapped for an Android identity on
+/// request; other auth headers are kept as they are.
 Future<Map<String, String>> _webSession() async => {
   'Authorization': 'Bearer token',
   'client-token': 'ct',
@@ -210,9 +211,8 @@ void main() {
     expect(page2.nextPageToken, isNull);
     expect(calls[0]['operationName'], 'watchFeedView');
     expect((calls[1]['variables'] as Map)['offset'], 40);
-    expect(
-      (calls[1]['variables'] as Map)['previousItems'],
-      ['spotify:track:aaa'],
-    );
+    expect((calls[1]['variables'] as Map)['previousItems'], [
+      'spotify:track:aaa',
+    ]);
   });
 }

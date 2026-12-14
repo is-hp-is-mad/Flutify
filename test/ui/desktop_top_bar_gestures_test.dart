@@ -238,18 +238,18 @@ void main() {
             kind: PointerDeviceKind.mouse,
           );
           await tester.pumpAndSettle();
-          // window_manager 在 Windows 主机上拖动前先查一次全屏（isFullScreen 保护），
-          // 与 TargetPlatform 变体无关；除它之外不应有 maximize 等其它调用。
+          // On Windows hosts window_manager checks fullscreen once before dragging
+          // (isFullScreen guard),
+          // regardless of the TargetPlatform variant; apart from that there should be
+          // no other calls such as maximize.
           expect(
             calls.where((m) => m == 'startDragging'),
             hasLength(1),
             reason: 'blank area at $point',
           );
-          expect(
-            calls.where((m) => m != 'isFullScreen'),
-            ['startDragging'],
-            reason: 'blank area at $point',
-          );
+          expect(calls.where((m) => m != 'isFullScreen'), [
+            'startDragging',
+          ], reason: 'blank area at $point');
         }
         expect(tester.getSize(find.byType(DesktopTopBar)).height, 56);
       },

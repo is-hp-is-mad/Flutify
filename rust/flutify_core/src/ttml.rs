@@ -1,14 +1,23 @@
-//! Apple Music 7.0 & `amll-ttml-db` TTML 富歌词解析器（基于 `roxmltree`）。
+//! TTML rich-lyrics parser for Apple Music 7.0 and `amll-ttml-db` (built on
+//! `roxmltree`).
 //!
-//! 完整支持：
-//! - `<tt itunes:timing="Word|Line|None" xml:lang="...">`；
-//! - `<ttm:agent type="person|group|other" xml:id="..."/>` 对唱声部解析（与 Apple Music 7.0 `C4011x.s0` 完全对齐）；
-//! - `<itunes:songwriters>` 及 `<iTunesMetadata><songwriters>` 词曲作者署名；
-//! - Apple Music 7.0 `<iTunesMetadata>` `<translations>` 与 `<transliterations>`（支持主唱与 `x-bg` 伴唱的逐词发音对齐）；
-//! - `<p begin end ttm:agent itunes:key>` 主唱逐词 `<span>`（保留词间空白符 `is_whitespace`）；
-//! - `<span ttm:role="x-bg">` 背景伴唱（自动剥离外层平衡括号，含伴唱逐词、伴唱译文与伴唱发音）；
-//! - 内联 `<span ttm:role="x-translation">` 与 `<span ttm:role="x-roman">`；
-//! - 全量 TTML 时间格式：`hh:mm:ss.xxx`、`mm:ss.xxx`、`12.34s`、`1234ms`、`2.5m`、`1h` 及裸秒数。
+//! Fully supports:
+//! - `<tt itunes:timing="Word|Line|None" xml:lang="...">`;
+//! - `<ttm:agent type="person|group|other" xml:id="..."/>` duet voice parsing
+//!   (fully aligned with Apple Music 7.0 `C4011x.s0`);
+//! - `<itunes:songwriters>` and `<iTunesMetadata><songwriters>` songwriter
+//!   credits;
+//! - Apple Music 7.0 `<iTunesMetadata>` `<translations>` and
+//!   `<transliterations>` (with per-word pronunciation alignment for both
+//!   lead and `x-bg` backing vocals);
+//! - `<p begin end ttm:agent itunes:key>` lead per-word `<span>`s (keeping
+//!   inter-word whitespace as `is_whitespace`);
+//! - `<span ttm:role="x-bg">` backing vocals (outer balanced brackets are
+//!   stripped automatically; includes backing per-word timings, backing
+//!   translations and backing pronunciations);
+//! - Inline `<span ttm:role="x-translation">` and `<span ttm:role="x-roman">`;
+//! - Every TTML time format: `hh:mm:ss.xxx`, `mm:ss.xxx`, `12.34s`, `1234ms`,
+//!   `2.5m`, `1h` and bare seconds.
 
 use std::collections::HashMap;
 
@@ -19,7 +28,8 @@ use crate::rich_lyrics::{
     RichLyricLine, RichLyricWord, RichLyrics,
 };
 
-/// 输入 TTML 文本硬上限（4 MiB），防范超大恶意 XML 耗尽内存。
+/// Hard cap on input TTML text (4 MiB), guarding against huge malicious XML
+/// exhausting memory.
 const MAX_TTML_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,23 +58,25 @@ enum RawToken {
     Text(String),
 }
 
-/// 按本地名读取元素属性（忽略命名空间前缀差异，兼容 `xml:id` / `ttm:agent` / `itunes:key` 等）。
+/// Reads an element attribute by local name (ignoring namespace prefix
+/// differences; works for `xml:id` / `ttm:agent` / `itunes:key` etc.).
 fn attr_local<'a>(node: Node<'a, 'a>, local_name: &str) -> Option<&'a str> {
     node.attributes()
         .find(|a| a.name() == local_name)
         .map(|a| a.value())
 }
 
-/// 解析全部 TTML 时间表达式，返回毫秒值（非负）。
+/// Parses every TTML time expression and returns milliseconds (non-negative).
 ///
-/// 支持：`hh:mm:ss.xxx`、`mm:ss.xxx`、`hh:mm:ss`、`mm:ss`、`12.34s`、`1234ms`、`2.5m`、`1h`、裸秒数 `12.34`。
+/// Supports: `hh:mm:ss.xxx`, `mm:ss.xxx`, `hh:mm:ss`, `mm:ss`, `12.34s`,
+/// `1234ms`, `2.5m`, `1h`, and bare seconds `12.34`.
 pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
     let s = raw.trim();
     if s.is_empty() || s.starts_with('-') {
         return None;
     }
 
-    // 1. 偏移量单位后缀：`ms` / `s` / `m` / `h`
+    // 1. Offset with a unit suffix: `ms` / `s` / `m` / `h`
     if let Some(num) = s.strip_suffix("ms") {
         let v: f64 = num.trim().parse().ok()?;
         if !v.is_finite() || !(0.0..=86_400_000.0 * 7.0).contains(&v) {
@@ -94,7 +106,7 @@ pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
         return Some((v * 3_600_000.0).round() as i64);
     }
 
-    // 2. 时钟格式：`hh:mm:ss.xxx` 或 `mm:ss.xxx`
+    // 2. Clock format: `hh:mm:ss.xxx` or `mm:ss.xxx`
     if s.contains(':') {
         let parts: Vec<&str> = s.split(':').collect();
         match parts.as_slice() {
@@ -123,7 +135,7 @@ pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
             _ => None,
         }
     } else {
-        // 3. 裸秒数（如 Apple Music TTML 中偶见的 `begin="12.345"`）
+        // 3. Bare seconds (e.g. the occasional `begin="12.345"` in Apple Music TTML)
         let secs: f64 = s.parse().ok()?;
         if !secs.is_finite() || !(0.0..=86_400.0 * 7.0).contains(&secs) {
             return None;
@@ -132,7 +144,8 @@ pub fn parse_ttml_time_ms(raw: &str) -> Option<i64> {
     }
 }
 
-/// 收集节点内部全部纯文本（跳过指定 role 的子 `<span>`）。
+/// Collects all plain text inside a node (skipping child `<span>`s with the
+/// given role).
 fn collect_text_excluding_roles(node: Node<'_, '_>, skip_roles: &[&str], out: &mut String) {
     for child in node.children() {
         if child.is_text() {
@@ -150,7 +163,8 @@ fn collect_text_excluding_roles(node: Node<'_, '_>, skip_roles: &[&str], out: &m
     }
 }
 
-/// 折叠 XML 格式化缩进换行（保留正常词间单空格），不丢失有效文本。
+/// Collapses XML formatting indentation and newlines (keeping normal single
+/// spaces between words) without losing meaningful text.
 fn normalize_xml_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut prev_ws = false;
@@ -168,7 +182,9 @@ fn normalize_xml_text(raw: &str) -> String {
     out.trim().to_string()
 }
 
-/// 将一段可能含 `\n  ` 的词间空白归一化为单个 `" "`（若含非空白字符则仅压缩内部换行空白）。
+/// Normalizes inter-word whitespace that may contain `\n  ` to a single
+/// `" "` (if it contains non-whitespace characters, only the inner newline
+/// whitespace is compressed).
 fn normalize_inter_token_text(raw: &str) -> String {
     if raw.chars().all(|c| c.is_whitespace()) {
         return " ".to_string();
@@ -189,11 +205,13 @@ fn normalize_inter_token_text(raw: &str) -> String {
     out
 }
 
-/// 将 `RawToken` 列表固化为 `(full_text, word_timings)`，精确保留词间空白并丢弃 XML 首尾缩进。
+/// Turns the `RawToken` list into `(full_text, word_timings)`, preserving
+/// inter-word whitespace exactly and dropping leading/trailing XML
+/// indentation.
 fn finalize_tokens(tokens: Vec<RawToken>) -> (String, Vec<RichLyricWord>) {
     let first_word_idx = tokens.iter().position(|t| matches!(t, RawToken::Word(_)));
     let Some(first_idx) = first_word_idx else {
-        // 无逐词时间片：纯逐行模式
+        // No per-word timings: plain line-by-line mode
         let mut combined = String::new();
         for tok in tokens {
             if let RawToken::Text(t) = tok {
@@ -213,7 +231,7 @@ fn finalize_tokens(tokens: Vec<RawToken>) -> (String, Vec<RichLyricWord>) {
             RawToken::Word(w) => words.push(w.clone()),
             RawToken::Text(raw_txt) => {
                 let all_ws = raw_txt.chars().all(|c| c.is_whitespace());
-                // 跳过首词之前和尾词之后的 XML 缩进空白
+                // Skip XML indentation whitespace before the first word and after the last
                 if all_ws && (idx < first_idx || idx > last_idx) {
                     continue;
                 }
@@ -232,7 +250,7 @@ fn finalize_tokens(tokens: Vec<RawToken>) -> (String, Vec<RichLyricWord>) {
                     (None, Some(ns)) => (ns, ns),
                     (None, None) => (0, 0),
                 };
-                // 避免连续两个纯空白 token
+                // Avoid two consecutive whitespace-only tokens
                 if all_ws && words.last().is_some_and(|w| w.is_whitespace) {
                     continue;
                 }
@@ -254,10 +272,12 @@ fn finalize_tokens(tokens: Vec<RawToken>) -> (String, Vec<RichLyricWord>) {
     (full.trim().to_string(), words)
 }
 
-/// 判断非空文本是否被一对完整的最外层平衡括号 `open ... close` 包裹。
+/// Whether non-empty text is wrapped in one complete outermost balanced pair
+/// of brackets `open ... close`.
 ///
-/// 要求从首字符之后到末字符之前的任意位置括号深度始终 `> 0`，从而避免将
-/// `"(ooh) (yeah)"` 误剥为破坏平衡的 `"ooh) (yeah"`。
+/// Requires the bracket depth to stay `> 0` everywhere from after the first
+/// character to before the last, which avoids
+/// wrongly stripping `"(ooh) (yeah)"` into the unbalanced `"ooh) (yeah"`.
 fn has_wrapping_parens(t: &str, open: char, close: char) -> bool {
     let mut iter = t.chars().peekable();
     if iter.next() != Some(open) {
@@ -283,7 +303,8 @@ fn has_wrapping_parens(t: &str, open: char, close: char) -> bool {
     saw_any && depth == 0
 }
 
-/// 剥离伴唱文本首尾成对平衡括号 `(...)` 或 `（...）`。
+/// Strips a matching balanced pair of brackets `(...)` or `（...）` from the
+/// ends of backing-vocal text.
 fn strip_outer_parens(s: &str) -> String {
     let t = s.trim();
     for (open, close) in [('(', ')'), ('（', '）')] {
@@ -296,9 +317,11 @@ fn strip_outer_parens(s: &str) -> String {
     t.to_string()
 }
 
-/// 剥离伴唱 `word_timings` 首尾成对平衡括号（支持独立括号 token 或附着在首尾词上的括号）。
+/// Strips a matching balanced pair of brackets from the ends of backing
+/// `word_timings` (brackets may be standalone tokens or attached to the
+/// first/last word).
 fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
-    // 先清理首尾纯空白 token
+    // First drop leading/trailing whitespace-only tokens
     while words.first().is_some_and(|w| w.is_whitespace) {
         words.remove(0);
     }
@@ -321,7 +344,7 @@ fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
         return;
     };
 
-    // 剥离左侧开括号
+    // Strip the opening bracket on the left
     if let Some(first) = words.first_mut() {
         let trimmed = first.text.trim_start();
         if let Some(rest) = trimmed.strip_prefix(open) {
@@ -333,7 +356,7 @@ fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
         words.remove(0);
     }
 
-    // 剥离右侧闭括号
+    // Strip the closing bracket on the right
     if let Some(last) = words.last_mut() {
         let trimmed = last.text.trim_end();
         if let Some(rest) = trimmed.strip_suffix(close) {
@@ -345,7 +368,7 @@ fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
         words.pop();
     }
 
-    // 再次清理剥离括号后暴露出的首尾空白
+    // Drop leading/trailing whitespace exposed again by stripping the brackets
     while words.first().is_some_and(|w| w.is_whitespace) {
         words.remove(0);
     }
@@ -354,7 +377,9 @@ fn strip_outer_parens_from_words(words: &mut Vec<RichLyricWord>) {
     }
 }
 
-/// 递归采集 `<span>` 容器内的主词或伴唱词 token（自动跳过指定 role 的子元素）。
+/// Recursively collects lead or backing word tokens inside a `<span>`
+/// container (child elements with the given role are skipped
+/// automatically).
 fn collect_span_tokens(node: Node<'_, '_>, skip_roles: &[&str], tokens: &mut Vec<RawToken>) {
     for child in node.children() {
         if child.is_text() {
@@ -378,7 +403,8 @@ fn collect_span_tokens(node: Node<'_, '_>, skip_roles: &[&str], tokens: &mut Vec
                 let begin = attr_local(child, "begin").and_then(parse_ttml_time_ms);
                 let end = attr_local(child, "end").and_then(parse_ttml_time_ms);
                 if let (Some(b), Some(e)) = (begin, end) {
-                    // 若该 span 内部还有带 begin/end 的子 span，则继续下钻；否则作为词叶子
+                    // If this span has child spans with begin/end, keep descending; otherwise
+                    // treat it as a word leaf
                     let has_timed_child = child.children().any(|gc| {
                         gc.is_element()
                             && gc.tag_name().name() == "span"
@@ -408,7 +434,8 @@ fn collect_span_tokens(node: Node<'_, '_>, skip_roles: &[&str], tokens: &mut Vec
     }
 }
 
-/// 解析 `<span ttm:role="x-bg">` 背景伴唱节点（含伴唱词、伴唱译文与伴唱发音）。
+/// Parses a `<span ttm:role="x-bg">` backing-vocal node (including backing
+/// words, backing translations and backing pronunciations).
 fn parse_bg_span(bg_node: Node<'_, '_>) -> (String, Vec<RichLyricWord>, String, String) {
     let mut bg_translation = String::new();
     let mut bg_pronunciation = String::new();
@@ -442,7 +469,8 @@ fn parse_bg_span(bg_node: Node<'_, '_>) -> (String, Vec<RichLyricWord>, String, 
     collect_span_tokens(bg_node, &["x-translation", "x-roman"], &mut toks);
     let (raw_text, mut words) = finalize_tokens(toks);
 
-    // 若 `<span ttm:role="x-bg" begin="..." end="...">` 本身带时间但内部无子 span
+    // If `<span ttm:role="x-bg" begin="..." end="...">` carries timing itself
+    // but has no child spans inside
     if words.is_empty() {
         if let (Some(b), Some(e)) = (
             attr_local(bg_node, "begin").and_then(parse_ttml_time_ms),
@@ -494,7 +522,7 @@ fn lang_preference_score(lang: Option<&str>) -> u8 {
     }
 }
 
-/// 解析 `<iTunesMetadata>` 中的 `<translations>` 与 `<transliterations>`。
+/// Parses `<translations>` and `<transliterations>` in `<iTunesMetadata>`.
 fn parse_itunes_metadata(
     head: Node<'_, '_>,
     songwriters: &mut Vec<String>,
@@ -516,7 +544,8 @@ fn parse_itunes_metadata(
                 }
             }
             "translations" => {
-                // 选择最优先的 `<translation>` 轨道（优先简体中文，否则取首条非空轨道）
+                // Pick the preferred `<translation>` track (Simplified Chinese first,
+                // otherwise the first non-empty track)
                 let mut best_node: Option<Node<'_, '_>> = None;
                 let mut best_score = 0u8;
                 for tr in node.children().filter(|c| c.is_element() && c.tag_name().name() == "translation") {
@@ -593,7 +622,8 @@ fn parse_itunes_metadata(
     (translations, transliterations)
 }
 
-/// 解析 `<ttm:agent>` 声部表，并按 Apple Music 7.0 `C4011x.s0` 规则计算每行的对唱对齐方式。
+/// Parses the `<ttm:agent>` voice table and computes each line's duet
+/// alignment using the Apple Music 7.0 `C4011x.s0` rules.
 fn resolve_duet_alignments(
     agents: &HashMap<String, AgentType>,
     lines: &mut [RichLyricLine],
@@ -608,7 +638,8 @@ fn resolve_duet_alignments(
         }
     }
 
-    // 兼容未在 `<head>` 声明 `<ttm:agent>` 但 `<p ttm:agent="v1/v2">` 出现多声部的情况
+    // Handle files that declare no `<ttm:agent>` in `<head>` but use multiple
+    // voices via `<p ttm:agent="v1/v2">`
     let mut fallback_agents = agents.clone();
     if person_count + other_count <= 1 {
         for line in lines.iter() {
@@ -642,7 +673,8 @@ fn resolve_duet_alignments(
             continue;
         }
 
-        // 回溯最近一条非 Full 行（等价于 `C4011x.s0` 遇到 `alignment == 1` 时的递归）
+        // Walk back to the nearest non-Full line (equivalent to the recursion in
+        // `C4011x.s0` when it hits `alignment == 1`)
         let prev_non_full = resolved
             .iter()
             .rev()
@@ -671,7 +703,8 @@ fn resolve_duet_alignments(
         resolved.push((Some(agent_id.to_string()), alignment));
     }
 
-    // 与 Apple Music 7.0 `C4011x` 一致：若整首歌从未出现右声部（例如只唱了 `v1`），恢复全部全宽。
+    // Same as Apple Music 7.0 `C4011x`: if the song never has a right-side voice
+    // (e.g. only `v1` sings), restore full width everywhere.
     if !has_end_alignment {
         for line in lines.iter_mut() {
             line.alignment = RichLyricAlignment::Full;
@@ -683,7 +716,7 @@ fn resolve_duet_alignments(
     }
 }
 
-/// 解析 Apple Music / `amll-ttml-db` TTML XML 字符串。
+/// Parses an Apple Music / `amll-ttml-db` TTML XML string.
 pub fn parse_ttml(xml: &str) -> Result<RichLyrics, String> {
     if xml.len() > MAX_TTML_BYTES {
         return Err(format!("ttml: input exceeds {} byte limit", MAX_TTML_BYTES));
@@ -746,12 +779,12 @@ pub fn parse_ttml(xml: &str) -> Result<RichLyrics, String> {
             .map(str::to_string);
         let line_key = attr_local(p, "key").map(str::trim).filter(|s| !s.is_empty());
 
-        // 1. 提取主唱词时间片（跳过 x-bg / x-translation / x-roman）
+        // 1. Extract lead word timings (skipping x-bg / x-translation / x-roman)
         let mut main_toks = Vec::new();
         collect_span_tokens(p, &["x-bg", "x-translation", "x-roman"], &mut main_toks);
         let (main_text, mut word_timings) = finalize_tokens(main_toks);
 
-        // 2. 提取内联 x-bg / x-translation / x-roman
+        // 2. Extract inline x-bg / x-translation / x-roman
         let mut bg_text = String::new();
         let mut bg_words: Vec<RichLyricWord> = Vec::new();
         let mut bg_translation = String::new();
@@ -819,7 +852,8 @@ pub fn parse_ttml(xml: &str) -> Result<RichLyrics, String> {
             align_word_pronunciations(&mut word_timings, &inline_pron_words);
         }
 
-        // 3. 挂载 Apple Music 7.0 `<iTunesMetadata>` 中的译文与发音轨（按 `itunes:key` 匹配）
+        // 3. Attach the translation and pronunciation tracks from Apple Music 7.0
+        // `<iTunesMetadata>` (matched by `itunes:key`)
         if let Some(key) = line_key {
             if let Some(tr) = meta_translations.get(key) {
                 if translation.is_empty() && !tr.main.is_empty() {
@@ -979,7 +1013,8 @@ mod tests {
         assert_eq!(parsed.songwriters, vec!["Kenshi Yonezu", "Guest Writer"]);
         assert_eq!(parsed.lines.len(), 3);
 
-        // Line 1: v1 -> Start, 保留词间空白, 伴唱去括号 + metadata 译文/逐词发音对齐
+        // Line 1: v1 -> Start, inter-word whitespace kept, backing brackets
+        // stripped + metadata translation / per-word pronunciation aligned
         let l1 = &parsed.lines[0];
         assert_eq!(l1.alignment, RichLyricAlignment::Start);
         assert_eq!(l1.agent_id.as_deref(), Some("v1"));
@@ -1043,7 +1078,7 @@ mod tests {
         assert_eq!(parsed.songwriters, vec!["Solo Artist"]);
         assert_eq!(parsed.lines.len(), 1);
         let l = &parsed.lines[0];
-        // 单人声部保持 Full
+        // A single voice stays Full
         assert_eq!(l.alignment, RichLyricAlignment::Full);
         assert_eq!(l.words, "上天");
         assert_eq!(l.translation, "Heaven");
@@ -1088,11 +1123,11 @@ mod tests {
         assert_eq!(parsed.lines.len(), 5);
         assert_eq!(parsed.lines[0].alignment, RichLyricAlignment::Start);
         assert_eq!(parsed.lines[1].alignment, RichLyricAlignment::Full);
-        // 跨越 Group 后与前一个非 Full 行同为 v1 -> 保持 Start
+        // After a Group, same v1 as the previous non-Full line -> stays Start
         assert_eq!(parsed.lines[2].alignment, RichLyricAlignment::Start);
-        // 切换为 v2 -> End
+        // Switch to v2 -> End
         assert_eq!(parsed.lines[3].alignment, RichLyricAlignment::End);
-        // 空 agent -> Full
+        // Empty agent -> Full
         assert_eq!(parsed.lines[4].alignment, RichLyricAlignment::Full);
     }
 
@@ -1143,7 +1178,8 @@ mod tests {
         let parsed = parse_ttml(xml).unwrap();
         assert_eq!(parsed.lines.len(), 3);
 
-        // 多组括号 `(ooh) (yeah)` 不能被误剥成 `ooh) (yeah`
+        // Multiple bracket groups `(ooh) (yeah)` must not be stripped into
+        // `ooh) (yeah`
         assert_eq!(parsed.lines[0].background_text, "(ooh) (yeah)");
         assert_eq!(parsed.lines[0].background_words.len(), 3);
         assert_eq!(parsed.lines[0].background_words[0].text, "(ooh)");
@@ -1152,7 +1188,8 @@ mod tests {
 
         assert_eq!(parsed.lines[1].background_text, "(ooh) (yeah)");
 
-        // 真正包裹整段的外层括号（即使内部含嵌套括号）仍正常剥离
+        // Outer brackets that really wrap the whole text are still stripped (even
+        // with nested brackets inside)
         assert_eq!(parsed.lines[2].background_text, "ooh (yeah)");
         assert_eq!(parsed.lines[2].background_words.len(), 3);
         assert_eq!(parsed.lines[2].background_words[0].text, "ooh");

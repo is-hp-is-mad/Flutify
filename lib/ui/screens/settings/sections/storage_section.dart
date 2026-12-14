@@ -1,37 +1,44 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 
-import '../../../../core/utils/byte_size.dart';
-import '../../../../core/theme/flutify_tokens.dart';
-import '../../../../l10n/l10n.dart';
-import '../../../../services/protocol/audio_cache_store.dart';
-import '../../../../services/cache/cache_location.dart';
-import '../../../../providers/spotify_provider.dart';
-import '../../../../services/eme/eme_player.dart';
 import '../../../../core/utils/artwork_palette.dart';
+import '../../../../core/utils/byte_size.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../../providers/spotify_provider.dart';
+import '../../../../services/cache/cache_location.dart';
+import '../../../../services/eme/eme_player.dart';
+import '../../../../services/protocol/audio_cache_store.dart';
 import '../../../../services/storage/cache_prefs_store.dart';
+import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_modal.dart';
+import '../../../widgets/flutify_dialog.dart';
+import '../../../widgets/flutify_progress.dart';
+import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
-import '../../../widgets/toast/app_toast.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import '../../../widgets/flutify_dialog.dart';
-import '../../../widgets/flutify_progress.dart';
-import '../../../widgets/app_modal.dart';
-import '../../../widgets/app_button.dart';
 
-/// 存储：音频缓存占用、缓存上限、一键清除。
+/// Storage: audio cache usage, cache limit, one-tap clear.
 ///
-/// - 占用在进入设置页、改上限、清除后重新统计（目录遍历放在异步里，不卡界面）；
-/// - 上限改小后立即按「最久没播放先删」淘汰；正在播放与预取的下一首始终保留；
-/// - 没有接入协议链路（[AudioCacheStore] 为 null，例如部分测试）时只显示上限。
+/// - Usage is recounted when entering the settings page, changing the limit and
+///   after clearing (the directory walk runs asynchronously so the UI doesn't
+///   stall);
+/// - After lowering the limit, entries are evicted immediately, least recently
+///   played first; the track playing and the prefetched next track are always
+///   kept;
+/// - Without the protocol pipeline ([AudioCacheStore] is null, e.g. in some
+///   tests) only the limit is shown.
 class StorageSection extends StatefulWidget {
   const StorageSection({super.key});
 
-  /// 可选上限（MB）：256 MB 约 30 首，5 GB 约 600 首（按 160 kbps、4 分钟一首估算）。
+  /// Available limits (MB): 256 MB is about 30 tracks, 5 GB about 600
+  /// (estimated at 160 kbps and 4 minutes per track).
   static const List<int> limitsMb = [256, 512, 1024, 2048, 5120];
 
   @override
@@ -59,7 +66,7 @@ class _StorageSectionState extends State<StorageSection> {
       final migrated = await location.change(category, result);
       if (!mounted) return;
       setState(() => _usedBytes = null);
-      _refreshUsage();
+      unawaited(_refreshUsage());
       AppToast.show(
         context,
         l10n.settingsCacheMigrated(
@@ -70,12 +77,13 @@ class _StorageSectionState extends State<StorageSection> {
         tone: migrated.failed > 0 ? ToastTone.error : ToastTone.success,
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(
           context,
           l10n.settingsCacheLocationInvalid,
           tone: ToastTone.error,
         );
+      }
     } finally {
       if (mounted) setState(() => _clearing = false);
     }
@@ -87,7 +95,10 @@ class _StorageSectionState extends State<StorageSection> {
       context: context,
       builder: (dialogContext) => FlutifyDialog(
         title: l10n.settingsClearAllCache,
-        content: Material(type: MaterialType.transparency, child: Text(l10n.settingsClearAllCacheHelp)),
+        content: Material(
+          type: MaterialType.transparency,
+          child: Text(l10n.settingsClearAllCacheHelp),
+        ),
         actions: [
           AppButton.text(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -97,7 +108,8 @@ class _StorageSectionState extends State<StorageSection> {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(l10n.commonClear),
           ),
-        ]),
+        ],
+      ),
     );
     if (confirmed != true || !mounted) return;
     final spotify = context.read<SpotifyProvider>();
@@ -126,7 +138,7 @@ class _StorageSectionState extends State<StorageSection> {
       } catch (_) {
         result.failed++;
       }
-      if (mounted)
+      if (mounted) {
         AppToast.show(
           context,
           l10n.settingsCacheCleared(
@@ -136,10 +148,11 @@ class _StorageSectionState extends State<StorageSection> {
           ),
           tone: result.failed > 0 ? ToastTone.error : ToastTone.success,
         );
+      }
     } finally {
       if (mounted) {
         setState(() => _clearing = false);
-        _refreshUsage();
+        unawaited(_refreshUsage());
       }
     }
   }
@@ -149,7 +162,8 @@ class _StorageSectionState extends State<StorageSection> {
     super.initState();
     _store = Provider.of<AudioCacheStore?>(context, listen: false);
     final saved = context.read<CachePrefsStore>().audioCacheLimitMb;
-    // 存储里的值不在可选档位中（旧版本 / 手改）时取最接近的一档
+    // If the stored value isn't one of the available steps (older version /
+    // edited by hand), use the closest step
     _limitMb = StorageSection.limitsMb.reduce(
       (a, b) => (a - saved).abs() <= (b - saved).abs() ? a : b,
     );
@@ -176,7 +190,10 @@ class _StorageSectionState extends State<StorageSection> {
       context: context,
       builder: (dialogContext) => FlutifyDialog(
         title: l10n.settingsClearAudioCacheTitle,
-        content: Material(type: MaterialType.transparency, child: Text(l10n.settingsClearAudioCacheMessage)),
+        content: Material(
+          type: MaterialType.transparency,
+          child: Text(l10n.settingsClearAudioCacheMessage),
+        ),
         actions: [
           AppButton.text(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -186,7 +203,8 @@ class _StorageSectionState extends State<StorageSection> {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(l10n.commonClear),
           ),
-        ]),
+        ],
+      ),
     );
     if (confirmed != true || !mounted) return;
     setState(() => _clearing = true);
@@ -208,16 +226,17 @@ class _StorageSectionState extends State<StorageSection> {
         tone: (result?.failed ?? 0) > 0 ? ToastTone.error : ToastTone.success,
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(
           context,
           l10n.settingsCacheLocationInvalid,
           tone: ToastTone.error,
         );
+      }
     } finally {
       if (mounted) {
         setState(() => _clearing = false);
-        _refreshUsage();
+        unawaited(_refreshUsage());
       }
     }
   }
@@ -307,7 +326,7 @@ class _StorageSectionState extends State<StorageSection> {
   }
 }
 
-/// 占用条：细长胶囊，接近上限时转为警示色。
+/// Usage bar: a thin capsule that turns to a warning color near the limit.
 class _LocationDialog extends StatefulWidget {
   final CacheSelection selection;
   const _LocationDialog({required this.selection});
@@ -354,134 +373,138 @@ class _LocationDialogState extends State<_LocationDialog> {
     final l10n = context.l10n;
     return FlutifyDialog(
       title: l10n.settingsCacheLocation,
-      content: Material(type: MaterialType.transparency, child: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.settingsCacheLocationHelp),
-              const SizedBox(height: 16),
-              // 柔光玻璃：用设置页同款下拉，菜单走澎湃 OS 4 弹出动画
-              if (context.tokens.hyperMaterial)
-                SettingsMenuField<CachePreset>(
-                  buttonKey: const ValueKey('cache-preset'),
-                  value: _preset,
-                  semanticLabel: l10n.settingsCacheLocation,
-                  onChanged: _picking
-                      ? null
-                      : (value) => setState(() => _preset = value),
-                  options: [
-                    SettingsMenuOption(
-                      value: CachePreset.appData,
-                      label: l10n.settingsCacheAppData,
-                      icon: Icons.storage_rounded,
-                    ),
-                    SettingsMenuOption(
-                      value: CachePreset.application,
-                      label: l10n.settingsCacheApplication,
-                      icon: Icons.apps_rounded,
-                    ),
-                    SettingsMenuOption(
-                      value: CachePreset.custom,
-                      label: l10n.settingsCacheCustom,
-                      icon: Icons.folder_open_rounded,
-                    ),
-                  ],
-                )
-              else
-              DropdownMenu<CachePreset>(
-                key: const ValueKey('cache-preset'),
-                initialSelection: _preset,
-                expandedInsets: EdgeInsets.zero,
-                enabled: !_picking,
-                requestFocusOnTap: false,
-                label: Text(l10n.settingsCacheLocation),
-                inputDecorationTheme: InputDecorationThemeData(
-                  filled: true,
-                  fillColor: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest,
-                  border: OutlineInputBorder(
-                    borderRadius: context.tokens.radius(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: context.tokens.radius(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: context.tokens.radius(16),
-                    borderSide: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 2,
-                    ),
-                  ),
-                ),
-                menuStyle: MenuStyle(
-                  backgroundColor: WidgetStatePropertyAll(
-                    Theme.of(context).colorScheme.surfaceContainer,
-                  ),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(
-                      borderRadius: context.tokens.radius(16),
-                    ),
-                  ),
-                  padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-                ),
-                dropdownMenuEntries: [
-                  DropdownMenuEntry(
-                    value: CachePreset.appData,
-                    label: l10n.settingsCacheAppData,
-                    leadingIcon: const Icon(Icons.storage_rounded),
-                  ),
-                  DropdownMenuEntry(
-                    value: CachePreset.application,
-                    label: l10n.settingsCacheApplication,
-                    leadingIcon: const Icon(Icons.apps_rounded),
-                  ),
-                  DropdownMenuEntry(
-                    value: CachePreset.custom,
-                    label: l10n.settingsCacheCustom,
-                    leadingIcon: const Icon(Icons.folder_open_rounded),
-                  ),
-                ],
-                onSelected: (value) {
-                  if (value != null) setState(() => _preset = value);
-                },
-              ),
-              if (_preset == CachePreset.custom) ...[
+      content: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.settingsCacheLocationHelp),
                 const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('cache-custom-path'),
-                  controller: _controller,
-                  autocorrect: false,
-                  enabled: !_picking,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: l10n.settingsCacheLocationHint,
+                // Soft glass: use the same dropdown as the settings page, with
+                // the menu using the HyperOS 4 pop-up animation
+                if (context.tokens.hyperMaterial)
+                  SettingsMenuField<CachePreset>(
+                    buttonKey: const ValueKey('cache-preset'),
+                    value: _preset,
+                    semanticLabel: l10n.settingsCacheLocation,
+                    onChanged: _picking
+                        ? null
+                        : (value) => setState(() => _preset = value),
+                    options: [
+                      SettingsMenuOption(
+                        value: CachePreset.appData,
+                        label: l10n.settingsCacheAppData,
+                        icon: Icons.storage_rounded,
+                      ),
+                      SettingsMenuOption(
+                        value: CachePreset.application,
+                        label: l10n.settingsCacheApplication,
+                        icon: Icons.apps_rounded,
+                      ),
+                      SettingsMenuOption(
+                        value: CachePreset.custom,
+                        label: l10n.settingsCacheCustom,
+                        icon: Icons.folder_open_rounded,
+                      ),
+                    ],
+                  )
+                else
+                  DropdownMenu<CachePreset>(
+                    key: const ValueKey('cache-preset'),
+                    initialSelection: _preset,
+                    expandedInsets: EdgeInsets.zero,
+                    enabled: !_picking,
+                    requestFocusOnTap: false,
+                    label: Text(l10n.settingsCacheLocation),
+                    inputDecorationTheme: InputDecorationThemeData(
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      border: OutlineInputBorder(
+                        borderRadius: context.tokens.radius(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: context.tokens.radius(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: context.tokens.radius(16),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    menuStyle: MenuStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        Theme.of(context).colorScheme.surfaceContainer,
+                      ),
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: context.tokens.radius(16),
+                        ),
+                      ),
+                      padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+                    ),
+                    dropdownMenuEntries: [
+                      DropdownMenuEntry(
+                        value: CachePreset.appData,
+                        label: l10n.settingsCacheAppData,
+                        leadingIcon: const Icon(Icons.storage_rounded),
+                      ),
+                      DropdownMenuEntry(
+                        value: CachePreset.application,
+                        label: l10n.settingsCacheApplication,
+                        leadingIcon: const Icon(Icons.apps_rounded),
+                      ),
+                      DropdownMenuEntry(
+                        value: CachePreset.custom,
+                        label: l10n.settingsCacheCustom,
+                        leadingIcon: const Icon(Icons.folder_open_rounded),
+                      ),
+                    ],
+                    onSelected: (value) {
+                      if (value != null) setState(() => _preset = value);
+                    },
                   ),
-                ),
-                const SizedBox(height: 8),
-                AppButton.icon(
-                      style: M3EButtonStyle.tonal,
-                  onPressed: _picking ? null : _pickDirectory,
-                  icon: const Icon(Icons.folder_open_rounded),
-                  label: Text(l10n.settingsCacheChooseDirectory),
-                ),
-                if (_pickerFailed)
-                  Text(
-                    l10n.settingsCachePickerFailed,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                if (_preset == CachePreset.custom) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('cache-custom-path'),
+                    controller: _controller,
+                    autocorrect: false,
+                    enabled: !_picking,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: l10n.settingsCacheLocationHint,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  AppButton.icon(
+                    style: M3EButtonStyle.tonal,
+                    onPressed: _picking ? null : _pickDirectory,
+                    icon: const Icon(Icons.folder_open_rounded),
+                    label: Text(l10n.settingsCacheChooseDirectory),
+                  ),
+                  if (_pickerFailed)
+                    Text(
+                      l10n.settingsCachePickerFailed,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      )),
+      ),
       actions: [
         AppButton.text(
           onPressed: _picking ? null : () => Navigator.pop(context),
@@ -499,7 +522,8 @@ class _LocationDialogState extends State<_LocationDialog> {
                 ),
           child: Text(l10n.settingsApply),
         ),
-      ]);
+      ],
+    );
   }
 }
 

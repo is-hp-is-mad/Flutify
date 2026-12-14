@@ -2,7 +2,8 @@ import 'package:flutify_app/models/home_feed.dart';
 import 'package:flutify_app/services/pathfinder/home_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// HomeParser：结构与线上 home 查询一致的合成响应（名称 / ID 均为虚构）。
+/// HomeParser: synthetic responses structured like the live home query (all
+/// names / IDs are made up).
 void main() {
   Map<String, dynamic> label(String text) => {
     'transformedLabel': text,
@@ -169,7 +170,7 @@ void main() {
       'sectionContainer': {
         'sections': {
           'items': [
-            // 7 个快捷入口（奇数）→ 去掉最后一个
+            // 7 shortcuts (odd) → drop the last one
             section('HomeShortsSectionData', 'spotify:section:shorts', [
               liked,
               for (var i = 0; i < 6; i++) playlistItem('s$i'),
@@ -198,7 +199,8 @@ void main() {
               [recentsList()],
               extra: {'title': label('最近播放')},
             ),
-            // 连续的推荐流分区合并为一个；艺人条目不进推荐流
+            // Consecutive recommendation feed sections merge into one; artist items do
+            // not go into the feed
             section(
               'HomeFeedBaselineSectionData',
               'spotify:section:f1',
@@ -228,7 +230,7 @@ void main() {
                 'headerEntity': artistEntity('y', 'Artist Y'),
               },
             ),
-            // 不展示的类型
+            // Types that are not shown
             section('HomeNativeAdsSectionData', 'spotify:section:ads', [
               playlistItem('ad'),
             ]),
@@ -304,7 +306,7 @@ void main() {
     final podcast = feed.sections.last.items.single;
     expect(podcast.kind, HomeItemKind.podcast);
     expect(podcast.subtitle, 'Publisher');
-    expect(podcast.isOpenable, isTrue); // 播客节目页已支持
+    expect(podcast.isOpenable, isTrue); // Podcast show pages are supported
   });
 
   test('recently played reads trait-based entities', () {

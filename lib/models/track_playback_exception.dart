@@ -1,34 +1,44 @@
-/// 完整曲目加载失败的原因分类，供播放器决定「提示并跳过」还是「提示重试」。
+/// Categories of full-track load failures, so the player can decide between
+/// "notify and skip" and "notify and retry".
 enum TrackPlaybackFailure {
-  /// 未登录或会话失效：需要重新登录，跳过也无意义。
+  /// Not logged in or the session expired: a new login is needed, and
+  /// skipping is pointless.
   notSignedIn,
 
-  /// 缺少 Web 登录态（sp_dc）：DRM 全曲播放的 Widevine 真密钥依赖 Web token，
-  /// 需要用户完成一次 Web 登录；跳过无意义。
+  /// Missing web login state (sp_dc): the real Widevine key for DRM full-track
+  /// playback depends on the web token, so the user has to complete a web
+  /// login once; skipping is pointless.
   webSignInRequired,
 
-  /// 曲目在当前地区 / 账号下不可播放（无音频文件、版权限制、仅 Premium 音质等）：提示并跳过。
+  /// The track cannot be played in the current region / account (no audio
+  /// file, licensing restrictions, Premium-only quality, etc.): notify and
+  /// skip.
   unavailable,
 
-  /// 网络或服务端临时错误：提示，可重试。
+  /// Temporary network or server error: notify; can be retried.
   network,
 
-  /// 当前网络出口在中国大陆：Spotify 在这里不可用，提示用户换节点（见 PlaybackRegionGate）。
-  /// 和 [unavailable] 分开：这不是这首歌的问题，跳到下一首也没用。
+  /// The current network egress is in mainland China: Spotify is not
+  /// available there, so tell the user to switch nodes (see
+  /// PlaybackRegionGate).
+  /// Kept separate from [unavailable]: it is not a problem with this track,
+  /// and skipping to the next one will not help.
   regionBlocked,
 }
 
-/// 完整曲目加载失败。[message] 为可直接展示给用户的简体中文说明。
+/// Full-track load failure. [message] is a Simplified Chinese description
+/// that can be shown to the user directly.
 class TrackPlaybackException implements Exception {
   final TrackPlaybackFailure kind;
   final String message;
 
-  /// 原始错误，仅用于日志排查。
+  /// The original error, for log debugging only.
   final Object? cause;
 
   const TrackPlaybackException(this.kind, this.message, [this.cause]);
 
-  /// 「不可播放」类错误：播放器应自动跳到下一首。
+  /// "Unplayable" errors: the player should skip to the next track
+  /// automatically.
   bool get shouldSkip => kind == TrackPlaybackFailure.unavailable;
 
   @override

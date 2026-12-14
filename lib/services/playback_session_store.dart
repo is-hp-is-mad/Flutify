@@ -4,9 +4,11 @@ import 'dart:io';
 
 import '../models/playback_session.dart';
 
-/// 上次播放会话的持久化。PlaybackProvider 只依赖这个接口，测试可用内存实现。
+/// Persistence for the last playback session. PlaybackProvider depends only on
+/// this interface; tests can use an in-memory implementation.
 abstract class PlaybackSessionStore {
-  /// 启动时同步读取（在第一帧之前还原播放栏，避免闪一下空状态）。
+  /// Read synchronously at startup (restores the playback bar before the first
+  /// frame, avoiding a flash of empty state).
   PlaybackSession? read();
 
   Future<void> write(PlaybackSession session);
@@ -14,11 +16,14 @@ abstract class PlaybackSessionStore {
   Future<void> clear();
 }
 
-/// 存成应用数据目录下的一个 JSON 文件。
+/// Stored as a JSON file in the app data directory.
 ///
-/// 不放进 SharedPreferences：它在桌面端每次写入都会重写整个偏好文件（含媒体库缓存），
-/// 而播放进度需要定期保存。写入先落到 `.tmp` 再改名，进程中途被杀也不会留下半截文件；
-/// 连续多次写入只保留最新一次（前一次写完后再写最新内容）。
+/// Not in SharedPreferences: on desktop every write rewrites the whole
+/// preferences file (including the library cache), while playback progress
+/// needs saving periodically. Writes go to `.tmp` first and are then renamed,
+/// so a process killed midway never leaves a half-written file; for several
+/// writes in a row only the latest is kept (once the previous write finishes,
+/// the latest content is written).
 class FilePlaybackSessionStore implements PlaybackSessionStore {
   final File file;
 
@@ -51,10 +56,13 @@ class FilePlaybackSessionStore implements PlaybackSessionStore {
         await file.parent.create(recursive: true);
         final tmp = File('${file.path}.tmp');
         await tmp.writeAsString(jsonEncode(session.toJson()), flush: true);
-        if (file.existsSync()) await file.delete(); // Windows 上 rename 不覆盖已有文件
+        if (file.existsSync()) {
+          await file.delete(); // Windows rename won't overwrite
+        }
         await tmp.rename(file.path);
       } catch (_) {
-        // 写失败（磁盘满 / 被占用）只影响下次启动能否还原，不打断播放
+        // A failed write (disk full / file locked) only affects restoring on
+        // the next launch; it doesn't interrupt playback
       }
     }
   }
@@ -69,7 +77,7 @@ class FilePlaybackSessionStore implements PlaybackSessionStore {
   }
 }
 
-/// 内存实现（测试 / 未提供存储目录时）。
+/// In-memory implementation (for tests / when no storage directory is given).
 class MemoryPlaybackSessionStore implements PlaybackSessionStore {
   PlaybackSession? session;
 

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/theme/flutify_tokens.dart';
 import '../../core/utils/artwork_palette.dart';
 import '../../l10n/l10n.dart';
 import '../../models/track.dart';
 import '../../providers/connect_provider.dart';
 import '../../providers/playback_provider.dart';
+import '../../theme/flutify_tokens.dart';
 import '../screens/player/device_picker_sheet.dart';
 import '../screens/player/full_player_sheet.dart';
 import '../screens/player/player_expansion.dart';
@@ -18,26 +18,33 @@ import 'mini_player_frame.dart';
 import 'playback_scrubber.dart';
 import 'player_controls.dart';
 
-/// 移动端悬浮胶囊迷你播放器（位于毛玻璃底部导航上方）。
+/// Floating capsule mini player on mobile (above the frosted-glass bottom
+/// navigation).
 ///
-/// - 胶囊形、背景色取自专辑封面并压暗（与 Spotify 一致），切歌时平滑过渡；
-/// - 底部内缩的 2px 细进度线；
-/// - 左右滑动切换上一首 / 下一首，点击展开全屏播放器；
-/// - 只在切歌时重建；进度线与播放按钮各自局部订阅。
+/// - Capsule shaped, with a background color taken from the album cover and
+///   darkened (as in Spotify), transitioning smoothly on track change;
+/// - A 2px thin progress line inset at the bottom;
+/// - Swipe left / right for previous / next track; tap to expand the
+///   full-screen player;
+/// - Rebuilds only on track change; the progress line and play button each
+///   subscribe locally.
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // 正在遥控其他设备时换成远程胶囊
+    // Switch to the remote capsule while controlling another device
     if (ConnectActions.showRemote(context)) return const RemoteMiniPlayer();
     final track = context.select<PlaybackProvider, SpotifyTrack?>(
       (p) => p.currentTrack,
     );
-    // T1.2 出现/消失：尺寸收放（AnimatedSize）+ 滑入淡出（AnimatedSwitcher）。
-    // Apple 观感：滑入 ~0.5s、几乎无过冲（临界阻尼量级）。
-    // Reduce Motion / 动效禁用：零时长动画会在布局期瞬时换子
-    // （RenderAnimatedSize mutated in its own performLayout），直接旁路。
+    // T1.2 appear/disappear: size grow/shrink (AnimatedSize) + slide in /
+    // fade out (AnimatedSwitcher).
+    // Apple feel: ~0.5s slide in, almost no overshoot (near critical
+    // damping).
+    // Reduce Motion / animations disabled: a zero-duration animation swaps the
+    // child instantly during layout (RenderAnimatedSize mutated in its own
+    // performLayout), so bypass it entirely.
     final appearDuration = context.motion(const Duration(milliseconds: 420));
     final fadeDuration = context.motion(const Duration(milliseconds: 380));
     if (appearDuration <= Duration.zero || fadeDuration <= Duration.zero) {
@@ -82,7 +89,8 @@ class MiniPlayer extends StatelessWidget {
   }
 
   Widget _buildPill(BuildContext context, SpotifyTrack track) {
-    // 方正风格下胶囊换成 16px 圆角矩形，其余风格保持胶囊
+    // In the square style the capsule becomes a 16px rounded rectangle; other
+    // styles keep the capsule
     final tokens = context.tokens;
     final ShapeBorder shape = tokens.squareCorners
         ? RoundedRectangleBorder(borderRadius: tokens.radius(16))
@@ -90,7 +98,8 @@ class MiniPlayer extends StatelessWidget {
 
     return ArtworkColorBuilder(
       imageUrl: track.coverUrl,
-      // 前景固定为白色，取色前 / 无封面时用深石墨色兜底（inverseSurface 在深色主题下是浅色）
+      // Foreground is always white; before color extraction / without a cover,
+      // fall back to a dark graphite (inverseSurface is light in dark themes)
       fallback: const Color(0xFF3A3A42),
       builder: (context, artColor) {
         final background = Color.lerp(artColor, Colors.black, 0.35)!;
@@ -100,7 +109,9 @@ class MiniPlayer extends StatelessWidget {
             color: background,
             translucent: tokens.hyperMaterial,
             borderRadius: MiniPlayerStyle.surfaceRadius(context),
-            // 展开外壳里的两份副本（不含封面，封面单独飞行）：封面色上的白字、玻璃上的原样
+            // Two copies inside the expanding shell (without the cover, which
+            // flies separately): white text on the cover color, and the
+            // as-is version on glass
             compactChild: MiniPlayerDock.carry(
               context,
               _MiniPlayerFace(
@@ -121,7 +132,9 @@ class MiniPlayer extends StatelessWidget {
               shape: shape,
               child: Material(
                 type: MaterialType.transparency,
-                // 上滑跟手打开播放页（Apple Music 迷你条行为）；横滑切歌、点按照旧
+                // Swipe up to open the player screen following the finger
+                // (Apple Music mini bar behavior); horizontal swipe changes
+                // track and tap works as before
                 child: PlayerOpenDrag(
                   child: InkWell(
                     customBorder: shape,
@@ -147,10 +160,13 @@ class MiniPlayer extends StatelessWidget {
   }
 }
 
-/// 迷你条上画的全部内容：那一行 + 底部细进度线。
+/// Everything drawn on the mini bar: the row + the thin progress line at the
+/// bottom.
 ///
-/// 展开外壳用的是不含封面的副本（[showArtwork] 为 false），和真身同一套布局，
-/// 外壳落回迷你条时逐像素对上；[onSurface] 为 false 时画在封面色上（白字）。
+/// The expanding shell uses a copy without the cover ([showArtwork] is
+/// false), with the same layout as the real one, so it lines up pixel for
+/// pixel when the shell lands back on the mini bar; when [onSurface] is
+/// false it is drawn on the cover color (white text).
 class _MiniPlayerFace extends StatelessWidget {
   final SpotifyTrack track;
   final bool showArtwork;
@@ -175,7 +191,8 @@ class _MiniPlayerFace extends StatelessWidget {
           showArtwork: showArtwork,
           onSurface: onSurface,
         ),
-        // 细进度线：左右内缩到胶囊直线段内，避开两端圆弧
+        // Thin progress line: inset into the capsule's straight segment,
+        // clear of the rounded ends
         Positioned(
           left: 28,
           right: 28,
@@ -212,7 +229,8 @@ class _MiniPlayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    // 有远程会话（已暂停）时设备键高亮，提示可以转回去
+    // With a remote session (paused), highlight the device button as a hint
+    // that playback can be moved back
     final activeDeviceName = context.select<ConnectProvider?, String?>(
       (c) => (c?.hasRemoteSession ?? false) ? c?.activeDevice?.name : null,
     );
@@ -220,7 +238,8 @@ class _MiniPlayerRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Android 悬浮栏：与导航同宽、不放设备键；心形随下沉收起，不看此刻的宽度
+        // Android floating bar: as wide as the navigation, no device button;
+        // the heart folds away as it sinks, regardless of the current width
         final dock = MiniPlayerDock.maybeOf(context);
         final showDevice = dock == null && width >= 340;
         final showLike = dock != null || width >= 260;
@@ -251,8 +270,10 @@ class _MiniPlayerRow extends StatelessWidget {
                 SizedBox(width: artwork, height: artwork),
               const SizedBox(width: 12),
 
-              // 歌名 / 艺人（或当前 Connect 设备）
-              // 胶囊高度固定，系统字体调大时两行字会撑出胶囊；这里字号最多放大到 1.15 倍
+              // Track title / artist (or the current Connect device)
+              // The capsule height is fixed, and two lines of text would
+              // overflow it when the system font is enlarged; cap the text
+              // scale at 1.15x here
               Expanded(
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.15,

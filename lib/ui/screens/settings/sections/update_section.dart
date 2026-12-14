@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/app_info.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/update_release.dart';
 import '../../../../services/updates/update_service.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../../../widgets/update_prompt.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import '../../../widgets/app_button.dart';
 
 class UpdateSection extends StatelessWidget {
   const UpdateSection({super.key});
 
-  /// 切到自测版前必须先确认：那是开发者自测用的，不能拿来正常使用。
+  /// Switching to the self-test build requires confirmation first: it's for the
+  /// developer's own testing and isn't meant for normal use.
   static Future<void> _changeChannel(
     BuildContext context,
     UpdateService service,
@@ -71,11 +72,22 @@ class UpdateSection extends StatelessWidget {
             icon: Icons.update_rounded,
             value: service.mode,
             options: [
-              SettingsMenuOption(value: UpdateMode.manual, label: l.updatesManual),
-              SettingsMenuOption(value: UpdateMode.automatic, label: l.updatesAutomatic),
-              SettingsMenuOption(value: UpdateMode.disabled, label: l.updatesDisabled),
+              SettingsMenuOption(
+                value: UpdateMode.manual,
+                label: l.updatesManual,
+              ),
+              SettingsMenuOption(
+                value: UpdateMode.automatic,
+                label: l.updatesAutomatic,
+              ),
+              SettingsMenuOption(
+                value: UpdateMode.disabled,
+                label: l.updatesDisabled,
+              ),
             ],
-            onChanged: service.status == UpdateStatus.installing ? null : (mode) => service.setMode(mode),
+            onChanged: service.status == UpdateStatus.installing
+                ? null
+                : (mode) => service.setMode(mode),
           ),
         ),
         SettingsTile(
@@ -86,9 +98,18 @@ class UpdateSection extends StatelessWidget {
             icon: Icons.alt_route_rounded,
             value: service.channel,
             options: [
-              SettingsMenuOption(value: UpdateChannel.release, label: l.updatesChannelRelease),
-              SettingsMenuOption(value: UpdateChannel.beta, label: l.updatesChannelBeta),
-              SettingsMenuOption(value: UpdateChannel.selfTest, label: l.updatesChannelSelfTest),
+              SettingsMenuOption(
+                value: UpdateChannel.release,
+                label: l.updatesChannelRelease,
+              ),
+              SettingsMenuOption(
+                value: UpdateChannel.beta,
+                label: l.updatesChannelBeta,
+              ),
+              SettingsMenuOption(
+                value: UpdateChannel.selfTest,
+                label: l.updatesChannelSelfTest,
+              ),
             ],
             onChanged: service.status == UpdateStatus.installing
                 ? null
@@ -96,36 +117,65 @@ class UpdateSection extends StatelessWidget {
           ),
         ),
         SettingsTile(
-          title: '${l.updatesCurrent} · ${AppInfo.releaseTag}'
+          title:
+              '${l.updatesCurrent} · ${AppInfo.releaseTag}'
               '${service.currentVersion.build > 0 ? ' · ${l.updatesBuild(service.currentVersion.build)}' : ''}',
-          subtitle: service.release == null ? null : '${l.updatesAvailable} ${service.release!.tag}',
-          below: Wrap(spacing: 8, runSpacing: 8, children: [
-            AppButton.icon(
-                      style: M3EButtonStyle.tonal,
-              onPressed: service.busy ? null : () async {
-                if (service.release != null && service.status == UpdateStatus.ready) {
-                  await showUpdateDialog(context, service);
-                  return;
-                }
-                await service.check(manual: true);
-                if (!context.mounted) return;
-                if (service.release != null) {
-                  await showUpdateDialog(context, service);
-                } else {
-                  AppToast.plain(context, service.error == null ? l.updatesUpToDate : l.updatesFailed);
-                }
-              },
-              icon: const Icon(Icons.system_update_rounded),
-              label: Text(service.status == UpdateStatus.checking ? l.updatesChecking : l.updatesCheck),
-            ),
-            if (service.release != null)
-              AppButton.text(onPressed: () => showUpdateDialog(context, service), child: Text(l.updatesDetails)),
-          ]),
+          subtitle: service.release == null
+              ? null
+              : '${l.updatesAvailable} ${service.release!.tag}',
+          below: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              AppButton.icon(
+                style: M3EButtonStyle.tonal,
+                onPressed: service.busy
+                    ? null
+                    : () async {
+                        if (service.release != null &&
+                            service.status == UpdateStatus.ready) {
+                          await showUpdateDialog(context, service);
+                          return;
+                        }
+                        await service.check(manual: true);
+                        if (!context.mounted) return;
+                        if (service.release != null) {
+                          await showUpdateDialog(context, service);
+                        } else {
+                          AppToast.plain(
+                            context,
+                            service.error == null
+                                ? l.updatesUpToDate
+                                : l.updatesFailed,
+                          );
+                        }
+                      },
+                icon: const Icon(Icons.system_update_rounded),
+                label: Text(
+                  service.status == UpdateStatus.checking
+                      ? l.updatesChecking
+                      : l.updatesCheck,
+                ),
+              ),
+              if (service.release != null)
+                AppButton.text(
+                  onPressed: () => showUpdateDialog(context, service),
+                  child: Text(l.updatesDetails),
+                ),
+            ],
+          ),
         ),
-        if (service.status == UpdateStatus.downloading || service.status == UpdateStatus.installing)
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: UpdateProgress(service: service)),
+        if (service.status == UpdateStatus.downloading ||
+            service.status == UpdateStatus.installing)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: UpdateProgress(service: service),
+          ),
         if (service.error != null)
-          SettingsTile(title: l.updatesFailed, onTap: () => openUpdatePage(context, service)),
+          SettingsTile(
+            title: l.updatesFailed,
+            onTap: () => openUpdatePage(context, service),
+          ),
       ],
     );
   }

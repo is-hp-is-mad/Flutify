@@ -5,29 +5,34 @@ import 'artist.dart';
 import 'image.dart';
 import 'track.dart';
 
-/// 官方竖滑发现流（Watch Feed）的内存模型：全部由服务端组件解析而来，不做 JSON 序列化。
-/// 协议与字段来源见 docs/DISCOVERY_FEED_ANALYSIS.md。
+/// In-memory model of the official vertical-swipe discovery feed (Watch
+/// Feed): parsed entirely from server components, with no JSON
+/// serialization.
+/// See docs/DISCOVERY_FEED_ANALYSIS.md for the protocol and field sources.
 
-/// 入口卡片：搜索页「Discover something new」或「Explore 某艺人」里的一张竖版视频卡。
+/// Entry card: a portrait video card under "Discover something new" or
+/// `Explore <artist>` on the search page.
 class WatchFeedEntry {
-  /// 卡片标题，通常就是标签，如「#mellow indie」「Similar to Rick Astley」。
+  /// Card title, usually the tag itself, e.g. "#mellow indie", "Similar to
+  /// Rick Astley".
   final String title;
   final String subtitle;
   final String overline;
 
-  /// 点击后进入的 feed，如 `spotify:watch-feed:discovery-feed:<id>?firstItemUris=…`。
+  /// The feed opened on tap, e.g.
+  /// `spotify:watch-feed:discovery-feed:<id>?firstItemUris=…`.
   final String feedUri;
 
-  /// feed 的首条曲目（进入后先播它）。
+  /// The feed's first track (played first on entry).
   final String firstItemUri;
 
-  /// 视频首帧缩略图。
+  /// Thumbnail of the video's first frame.
   final String thumbnailUrl;
 
-  /// 卡片上静音循环的 Canvas 视频（可能为空）。
+  /// Muted looping Canvas video on the card (may be empty).
   final String videoUrl;
 
-  /// 首条曲目的专辑封面（缩略图缺失时兜底）。
+  /// Album cover of the first track (fallback when the thumbnail is missing).
   final String coverUrl;
 
   final String accessibilityText;
@@ -44,11 +49,11 @@ class WatchFeedEntry {
     this.accessibilityText = '',
   });
 
-  /// 卡片画面：优先视频首帧，其次封面。
+  /// Card image: the video's first frame if available, otherwise the cover.
   String get imageUrl => thumbnailUrl.isNotEmpty ? thumbnailUrl : coverUrl;
 }
 
-/// 一组入口卡片（一行横滑）。
+/// A group of entry cards (one horizontally scrolling row).
 class WatchFeedShelf {
   final String title;
   final List<WatchFeedEntry> entries;
@@ -56,35 +61,37 @@ class WatchFeedShelf {
   const WatchFeedShelf({required this.title, required this.entries});
 }
 
-/// 条目画面类型。
+/// Item visual type.
 enum WatchFeedVisualKind {
-  /// 官方 Canvas 竖版循环视频。
+  /// Official Canvas portrait looping video.
   canvas,
 
-  /// 无视频：专辑封面卡 + 取色底 + 波形动画。
+  /// No video: album cover card + dominant-color background + waveform
+  /// animation.
   trackPreview,
 
-  /// 静态图片铺满。
+  /// Static image filling the card.
   image,
 
-  /// 纵向渐变。
+  /// Vertical gradient.
   gradient,
 }
 
-/// 条目画面。
+/// Item visual.
 class WatchFeedVisual {
   final WatchFeedVisualKind kind;
 
-  /// Canvas 视频地址（[WatchFeedVisualKind.canvas]）。
+  /// Canvas video URL ([WatchFeedVisualKind.canvas]).
   final String videoUrl;
 
-  /// 视频首帧 / 专辑封面 / 图片。
+  /// Video first frame / album cover / image.
   final String imageUrl;
 
-  /// 服务端下发的 Lottie 地址（TrackPreview 的波形动画），仅用来判断是否显示波形。
+  /// Lottie URL sent by the server (TrackPreview's waveform animation), only
+  /// used to decide whether to show the waveform.
   final String animationUrl;
 
-  /// 渐变色（#RRGGBB / #AARRGGBB）。
+  /// Gradient colors (#RRGGBB / #AARRGGBB).
   final List<String> colors;
 
   const WatchFeedVisual({
@@ -96,12 +103,13 @@ class WatchFeedVisual {
   });
 }
 
-/// 条目试听音频（约 30 秒的副歌片段，公开 CDN 地址）。
+/// Item preview audio (a roughly 30-second chorus clip at a public CDN URL).
 class WatchFeedAudio {
   final String url;
   final bool shouldLoop;
 
-  /// 是否 5 秒淡入（官方 increase_volume_gradually）。
+  /// Whether to fade in over 5 seconds (the official
+  /// increase_volume_gradually).
   final bool fadeIn;
 
   const WatchFeedAudio({
@@ -111,17 +119,19 @@ class WatchFeedAudio {
   });
 }
 
-/// 艺人行：头像 + 名字 + 粉丝数 + 关注。
+/// Artist row: avatar + name + follower count + follow.
 class WatchFeedCreator {
   final String uri;
   final String name;
   final String subtitle;
   final String imageUrl;
 
-  /// 月度听众数（桌面版实体 feed 才有；spclient feed 用 [subtitle] 里的粉丝数）。
+  /// Monthly listeners (only in desktop entity feeds; spclient feeds use the
+  /// follower count in [subtitle]).
   final int? monthlyListeners;
 
-  /// 关注目标（通常与 [uri] 相同）；为空时不显示关注按钮。
+  /// Follow target (usually the same as [uri]); the follow button is hidden
+  /// when empty.
   final String followUri;
   final String followText;
   final String followingText;
@@ -140,7 +150,7 @@ class WatchFeedCreator {
   String get artistId => uri.split(':').last;
 }
 
-/// #标签：点击进入该标签的 discovery feed。
+/// #tag: tapping opens that tag's discovery feed.
 class WatchFeedHashtag {
   final String id;
   final String title;
@@ -155,13 +165,13 @@ class WatchFeedHashtag {
   });
 }
 
-/// 曲目行（「播放完整歌曲」）：封面 + 歌名 + 艺人 + 保存按钮。
+/// Track row ("Play full song"): cover + title + artist + save button.
 class WatchFeedEntityRow {
   final String title;
   final String subtitle;
   final String imageUrl;
 
-  /// 点击播放的 uri（曲目）。
+  /// The uri played on tap (a track).
   final String playUri;
 
   final String accessibilityText;
@@ -175,12 +185,12 @@ class WatchFeedEntityRow {
   });
 }
 
-/// feed 中的一条（一页竖滑卡片）。
+/// One entry in the feed (one page of vertical-swipe cards).
 class WatchFeedItem {
-  /// 服务端条目 id（base64 的曲目 uri）。
+  /// Server item id (base64 of the track uri).
   final String id;
 
-  /// 条目对应的实体（通常是曲目 uri）。
+  /// The entity this item refers to (usually a track uri).
   final String uri;
 
   final WatchFeedVisual visual;
@@ -189,16 +199,19 @@ class WatchFeedItem {
   final List<WatchFeedHashtag> hashtags;
   final WatchFeedEntityRow? entityRow;
 
-  /// 额外文字行（TextHeaderBody / StyledTextRow 的标题）。
+  /// Extra text lines (titles of TextHeaderBody / StyledTextRow).
   final List<String> texts;
 
-  /// 曲目信息（来自曲目菜单组件），用于保存 / 菜单 / 播放完整歌曲。
+  /// Track info (from the track menu component), used for save / menu / play
+  /// full song.
   final SpotifyTrack? track;
 
-  /// 封面深色取色（ARGB，桌面版弹窗背景）；null 时由界面自行从封面取色。
+  /// Dark color extracted from the cover (ARGB, the desktop dialog
+  /// background); when null the UI extracts it from the cover itself.
   final int? backgroundColor;
 
-  /// 是否有分享按钮 / 菜单按钮 / 保存按钮 / 进度条（均由服务端决定）。
+  /// Whether there is a share button / menu button / save button / progress
+  /// bar (all decided by the server).
   final bool canShare;
   final bool hasMenu;
   final bool canSave;
@@ -221,7 +234,8 @@ class WatchFeedItem {
     this.hasProgressBar = false,
   });
 
-  /// 用于保存 / 播放的曲目：优先菜单组件给的完整信息，其次由曲目行拼一个最小曲目。
+  /// The track used for save / play: prefers the full info from the menu
+  /// component, otherwise builds a minimal track from the track row.
   SpotifyTrack? get playableTrack {
     if (track != null) return track;
     final row = entityRow;
@@ -250,12 +264,12 @@ class WatchFeedItem {
   }
 }
 
-/// 实体 feed 的一页（Pathfinder watchFeedEntity，按 offset 分页）。
+/// One page of an entity feed (Pathfinder watchFeedEntity, paged by offset).
 class WatchFeedEntityPage {
   final List<WatchFeedItem> items;
   final int totalCount;
 
-  /// 下一页起点；null 表示没有更多。
+  /// Start of the next page; null means there is no more.
   final int? nextOffset;
 
   const WatchFeedEntityPage({
@@ -265,23 +279,25 @@ class WatchFeedEntityPage {
   });
 }
 
-/// 一页 feed（含分页、关联 feed、引导）。
+/// One page of the feed (with paging, related feeds and onboarding hints).
 class WatchFeedPage {
-  /// 头部轮换标题（第 i 个对应第 i 个横向 feed），如「Similar to X」「#folk」。
+  /// Rotating header titles (the i-th corresponds to the i-th horizontal
+  /// feed), e.g. "Similar to X", "#folk".
   final List<String> headerTitles;
 
   final List<WatchFeedItem> items;
 
-  /// 下一页令牌（原始字节）；为 null 表示没有更多。
+  /// Next page token (raw bytes); null means there is no more.
   final Uint8List? nextPageToken;
 
-  /// 可左右切换的关联 feed。
+  /// Related feeds that can be switched left and right.
   final List<String> associatedFeedUris;
 
-  /// 竖滑引导文案（如「Swipe up to see more」）；为空表示服务端没下发。
+  /// Vertical-swipe hint text (e.g. "Swipe up to see more"); empty means the
+  /// server did not send one.
   final String verticalOnboardingText;
 
-  /// 横滑引导文案（如「Swipe for more feeds」）。
+  /// Horizontal-swipe hint text (e.g. "Swipe for more feeds").
   final String associatedOnboardingText;
 
   const WatchFeedPage({

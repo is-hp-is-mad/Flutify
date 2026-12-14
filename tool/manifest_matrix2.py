@@ -1,4 +1,4 @@
-# ResolveAudioManifest 参数定位第二轮：media_id 语义探测。
+# ResolveAudioManifest parameter hunt, round two: probing what media_id means.
 import base64, json, os, sys, urllib.request
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

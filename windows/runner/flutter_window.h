@@ -23,7 +23,8 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
-  // 启动参数里的 `spotify:` 链接，Dart 侧就绪后经 `flutify/protocol` 取走。
+  // The `spotify:` link from the launch arguments; the Dart side picks it up via
+  // `flutify/protocol` once ready.
   void SetInitialLink(std::string link) { initial_link_ = std::move(link); }
 
  protected:
@@ -40,20 +41,21 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // 系统媒体控制（SMTC）。
+  // System media controls (SMTC).
   std::unique_ptr<MediaControls> media_controls_;
 
-  // Windows 11 分屏布局：自绘最大化按钮的命中测试。
+  // Windows 11 snap layouts: hit testing for the custom-drawn maximize button.
   std::unique_ptr<SnapLayout> snap_layout_;
 
-  // 任务栏歌词（嵌入 Windows 任务栏的歌词窗口）。
+  // Taskbar lyrics (a lyrics window embedded in the Windows taskbar).
   std::unique_ptr<TaskbarLyrics> taskbar_lyrics_;
   std::unique_ptr<MotionVideoPlugin> motion_video_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> trust_store_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       system_proxy_;
 
-  // `spotify:` 链接：启动参数与其他实例转发来的链接。
+  // `spotify:` links: from the launch arguments and forwarded from other
+  // instances.
   std::unique_ptr<protocol_handler::ProtocolChannel> protocol_;
   std::string initial_link_;
 };

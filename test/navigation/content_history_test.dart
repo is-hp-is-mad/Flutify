@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutify_app/ui/navigation/content_history.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 内容区「后退 / 前进」历史（顶栏 ‹ › 与鼠标侧键共用）的浏览器语义。
+/// Browser semantics of the content area's back / forward history (shared by
+/// the top bar's ‹ › and the mouse side buttons).
 void main() {
   late ContentHistory history;
   late GlobalKey<NavigatorState> navigatorKey;
@@ -20,8 +22,10 @@ void main() {
   }
 
   Future<void> pushPage(WidgetTester tester, String label) async {
-    navigatorKey.currentState!.push(
-      MaterialPageRoute<void>(builder: (_) => Scaffold(body: Text(label))),
+    unawaited(
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => Scaffold(body: Text(label))),
+      ),
     );
     await tester.pumpAndSettle();
   }

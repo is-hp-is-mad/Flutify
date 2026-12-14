@@ -1,4 +1,5 @@
-//! Spotify AccessPoint (AP) 长连接、DH+Shannon 握手、登录、音频密钥、Mercury 与 StorageResolve/ExtendedMetadata。
+//! Spotify AccessPoint (AP) persistent connection, DH+Shannon handshake,
+//! login, audio keys, Mercury and StorageResolve/ExtendedMetadata.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -109,25 +110,28 @@ pub async fn resolve_audio_storage(
 }
 
 // ---------------------------------------------------------------------------
-// AP 长连接池与会话实现
+// AP connection pool and session implementation
 // ---------------------------------------------------------------------------
 
-/// AP 字节流：直连 / 代理隧道上的 TCP，或经网关 WebSocket 隧道桥接的内存管道。
+/// AP byte stream: TCP over a direct / proxy tunnel connection, or an
+/// in-memory pipe bridged over the gateway WebSocket tunnel.
 pub(crate) trait ApIo: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> ApIo for T {}
 pub(crate) type ApStream = Box<dyn ApIo>;
 
-/// AP 连接的路线。
+/// Route for the AP connection.
 #[derive(Clone, Debug)]
 pub(crate) enum ApRoute {
-    /// 直连（`proxy` 为空）或经 HTTP CONNECT / SOCKS5 代理（见 `ws::open_tcp`）。
+    /// Direct (`proxy` is empty) or via an HTTP CONNECT / SOCKS5 proxy (see
+    /// `ws::open_tcp`).
     Direct { proxy: String },
-    /// 经自建网关：apresolve 走网关 HTTPS，AP 字节流走网关的 `/__tunnel/` WebSocket。
+    /// Via a self-hosted gateway: apresolve goes over the gateway's HTTPS,
+    /// and the AP byte stream over the gateway's `/__tunnel/` WebSocket.
     Gateway(GatewayConfig),
 }
 
 impl ApRoute {
-    /// 当前统一网络配置（`net_config`）下的路线。
+    /// The route under the current unified network config (`net_config`).
     pub(crate) fn configured() -> Self {
         let config = net_config::get();
         match config.gateway {
@@ -147,8 +151,12 @@ async fn open_ap_stream(route: &ApRoute, host: &str, port: u16) -> Result<ApStre
     }
 }
 
-/// 网关 WebSocket 隧道：二进制帧双向透传 AP 字节，返回一端可当作普通字节流读写的内存管道。
-/// 每 30 秒发一次 Ping 保活（与原 Dart 实现一致）；收到文本帧视为协议错误并断开。
+/// Gateway WebSocket tunnel: relays AP bytes both ways in binary frames and
+/// returns an in-memory pipe whose end can be read and written like a normal
+/// byte stream.
+/// Sends a Ping every 30 seconds as keepalive (same as the original Dart
+/// implementation); a text frame is treated as a protocol error and closes
+/// the connection.
 pub(crate) async fn open_ws_tunnel(
     proxy: &str,
     url: &str,
@@ -307,7 +315,8 @@ fn last_good_ap() -> &'static Mutex<Option<(String, u16)>> {
     LAST.get_or_init(|| Mutex::new(None))
 }
 
-/// DH 私钥与 nonce 用的密码学安全随机数（rustls/ring 的系统随机源）。
+/// Cryptographically secure randomness for the DH private key and nonce (the
+/// system random source of rustls/ring).
 fn random_bytes(len: usize) -> Result<Vec<u8>, String> {
     let mut out = vec![0u8; len];
     let provider = rustls::crypto::ring::default_provider();
@@ -354,7 +363,8 @@ async fn resolve_access_points(route: &ApRoute) -> Result<Vec<(String, u16)>, St
         }
     }
     if matches!(route, ApRoute::Gateway(_)) {
-        // 网关隧道只放行接入点白名单内的主机 / 端口
+        // The gateway tunnel only allows hosts / ports on the access point
+        // allowlist
         out.retain(|(h, p)| net_config::gateway_supports_ap(h, *p));
     }
     if out.is_empty() {
@@ -369,7 +379,9 @@ async fn resolve_access_points(route: &ApRoute) -> Result<Vec<(String, u16)>, St
     Ok(out)
 }
 
-/// 同端口内随机打散（稳定排序后保留随机顺序），分摊接入点负载（与原 Dart 实现一致）。
+/// Shuffles randomly within each port (keeping the random order after a
+/// stable sort) to spread load across access points (same as the original
+/// Dart implementation).
 fn shuffle<T>(items: &mut [T]) {
     let Ok(random) = random_bytes(items.len() * 4) else {
         return;
@@ -380,8 +392,9 @@ fn shuffle<T>(items: &mut [T]) {
     }
 }
 
-/// AP 登录包（authentication.proto ClientResponseEncrypted）：LoginCredentials + SystemInfo + version。
-/// 不发送 system_information_string 等应用专用标识。
+/// AP login packet (authentication.proto ClientResponseEncrypted):
+/// LoginCredentials + SystemInfo + version.
+/// App-specific identifiers such as system_information_string are not sent.
 fn encode_login_request(username: &str, auth_type: i32, auth_data: &[u8], device_id: &str) -> Vec<u8> {
     let mut creds = Vec::new();
     write_string(&mut creds, 10, username);
@@ -531,7 +544,7 @@ async fn handshake_and_login_one(
         .await
         .map_err(|e| format!("ap:flush plain:{e}"))?;
 
-    // 4) 发送 AP Login 包
+    // 4) Send the AP Login packet
     let (reader, writer) = tokio::io::split(stream);
     let mut send_state = SendState {
         writer,
@@ -542,7 +555,7 @@ async fn handshake_and_login_one(
     let login_req = encode_login_request(username, auth_type, auth_data, device_id);
     send_state.send_packet(CMD_LOGIN, &login_req).await?;
 
-    // 5) 读取 apWelcome / authFailure
+    // 5) Read apWelcome / authFailure
     let mut recv_reader = reader;
     let recv_key = keys.recv_key;
     let mut recv_nonce = 0u32;
@@ -584,7 +597,7 @@ async fn handshake_and_login_one(
 
     sessions().lock().unwrap().insert(session_id, session.clone());
 
-    // 启动后台包分发循环
+    // Start the background packet dispatch loop
     let bg_session = session.clone();
     tokio::spawn(async move {
         let mut r = recv_reader;
@@ -712,7 +725,8 @@ async fn handle_ap_packet(session: &Arc<ApSession>, cmd: u8, payload: Vec<u8>) {
     }
 }
 
-/// 经显式代理连接（旧接口 `rust_ap_connect_and_login`；不支持网关）。
+/// Connects through an explicit proxy (legacy `rust_ap_connect_and_login`
+/// interface; no gateway support).
 pub async fn ap_connect_and_login(
     host: Option<String>,
     port: Option<u16>,
@@ -726,7 +740,8 @@ pub async fn ap_connect_and_login(
     ap_connect_routed(&route, host, port, username, auth_type, auth_data, device_id).await
 }
 
-/// 按统一网络配置（`net_config`：代理 / 自建网关）连接并登录。
+/// Connects and logs in per the unified network config (`net_config`: proxy /
+/// self-hosted gateway).
 pub async fn ap_connect_configured(
     host: Option<String>,
     port: Option<u16>,
@@ -775,7 +790,8 @@ async fn ap_connect_routed(
                 return Ok(welcome);
             }
             Err(e) => {
-                // 非 TryAnotherAP 的明确登录拒绝不重试其它接入点
+                // An explicit login rejection other than TryAnotherAP does
+                // not retry other access points
                 if e.starts_with("ap_login:") && !e.starts_with("ap_login:2:") && e != "ap_login:2" {
                     return Err(e);
                 }
@@ -902,7 +918,8 @@ mod tests {
         assert_eq!(sys.str(100), "device-id");
         assert_eq!(m.str(70), DESKTOP_VERSION);
 
-        // 密码登录的 auth_type=0 必须照样写出（proto2 required）
+        // Password login's auth_type=0 must still be written (proto2
+        // required)
         let password = encode_login_request("alice", 0, &[1], "");
         let creds = ProtoMsg::parse(&password).msg(10);
         assert!(creds.has(20));
@@ -917,9 +934,12 @@ mod tests {
         assert_ne!(a, b);
     }
 
-    /// 网关隧道：二进制字节原样往返、请求路径与凭据头正确（替代原 Dart ProxyTunnel 网关测试）。
+    /// Gateway tunnel: binary bytes round-trip unchanged, and the request
+    /// path and credential headers are correct (replaces the original Dart
+    /// ProxyTunnel gateway test).
     #[test]
-    // tungstenite 的握手回调签名固定返回 Result<Response, ErrorResponse>
+    // tungstenite's handshake callback signature is fixed to return
+    // Result<Response, ErrorResponse>
     #[allow(clippy::result_large_err)]
     fn gateway_tunnel_carries_binary_bytes() {
         block(async {

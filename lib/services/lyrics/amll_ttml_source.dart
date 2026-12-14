@@ -15,15 +15,25 @@ import 'community_lyrics.dart';
 import 'lyrics_disk_cache.dart';
 import 'rich_lyrics_mapper.dart';
 
-/// 从开源 `AMLL TTML DB` 按 Spotify 曲目 ID 直查精校逐字 TTML 富歌词：
-/// 默认经 AMLL 作者在仓库 README 中提供的第三方镜像 `https://amll-ttml-db.stevexmh.net/spotify/{trackId}` 拉取
-///（`raw.githubusercontent.com` 在中国大陆常被阻断；jsDelivr 因仓库超过 50 MB 返回 403），
-/// 默认镜像网络失败时退回 GitHub 原始仓库；支持在设置中配置自定义镜像前缀或 `{trackId}` 模板地址。
-/// Spotify ID 没有收录时，还可以按 QQ 音乐 / 网易云匹配到的曲目 ID 补查（[findByPlatformId]）。
+/// Looks up hand-tuned word-synced TTML rich lyrics in the open-source
+/// `AMLL TTML DB` directly by Spotify track ID: by default fetched through
+/// the third-party mirror the AMLL author lists in the repo README,
+/// `https://amll-ttml-db.stevexmh.net/spotify/{trackId}`
+/// (`raw.githubusercontent.com` is often blocked in mainland China, and
+/// jsDelivr returns 403 because the repo is over 50 MB); when the default
+/// mirror fails at the network level, falls back to the original GitHub repo.
+/// A custom mirror prefix or `{trackId}` template URL can be configured in
+/// settings.
+/// When the Spotify ID isn't indexed, it can also look up by the track ID
+/// matched on QQ Music / NetEase Cloud Music ([findByPlatformId]).
 ///
-/// - 命中结果按 `'amll|v1|{trackId}'` 写入本地 [LyricsDiskCache]；
-/// - HTTP 404 记入会话级内存负缓存（按镜像前缀 + trackId 分桶），避免重复请求缺失曲目；
-/// - 超时 / 5xx / 429 / 断网 / 超体积上限一律不写负缓存，返回 `networkError: true` 以便后续重试。
+/// - Hits are written to the local [LyricsDiskCache] as
+///   `'amll|v1|{trackId}'`;
+/// - HTTP 404 goes into a session-level in-memory negative cache (bucketed by
+///   mirror prefix + trackId), to avoid re-requesting missing tracks;
+/// - Timeouts / 5xx / 429 / offline / over the size limit never write the
+///   negative cache, and return `networkError: true` so it can be retried
+///   later.
 class AmllTtmlLyricsSource implements OriginalLyricsSource {
   static const String _defaultMirrorRoot = 'https://amll-ttml-db.stevexmh.net';
   static const String defaultBaseUrl = '$_defaultMirrorRoot/spotify/{trackId}';
@@ -43,7 +53,8 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
   final SpotifyLyrics? Function(String xml)? parser;
   String Function() _mirrorUrl;
 
-  /// 会话级 404 负缓存（有序去重，满额淘汰最旧条目，防止长会话内存膨胀）。
+  /// Session-level 404 negative cache (ordered and de-duplicated; evicts the
+  /// oldest entry when full, so memory doesn't balloon in long sessions).
   final LinkedHashSet<String> _notFound = LinkedHashSet<String>();
 
   AmllTtmlLyricsSource(
@@ -59,15 +70,19 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
 
   LyricsProvider get provider => LyricsProvider.amllTtml;
 
-  /// 运行期绑定偏好读取器（例如在 `FlutifyApp` 里接入 `prefs.amllMirrorUrl`）。
+  /// Binds a preference reader at runtime (e.g. hooking up
+  /// `prefs.amllMirrorUrl` in `FlutifyApp`).
   set mirrorUrlProvider(String Function() provider) => _mirrorUrl = provider;
 
-  /// 当前生效的 AMLL 基础前缀（用于计算智能歌词缓存配置签名）。
+  /// The AMLL base prefix currently in effect (used to compute the smart
+  /// lyrics cache config signature).
   String get effectiveMirrorUrl => effectiveBaseUrl(_mirrorUrl());
 
-  static String cacheKey(LyricsQuery query) => 'amll|v1|${query.trackId.trim()}';
+  static String cacheKey(LyricsQuery query) =>
+      'amll|v1|${query.trackId.trim()}';
 
-  /// 校验用户输入的 AMLL 镜像地址：空串表示恢复默认源，非空须为合法 http(s) 地址。
+  /// Validates the AMLL mirror URL the user typed: an empty string means
+  /// restoring the default source; otherwise it must be a valid http(s) URL.
   static bool isValidMirrorUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return true;
@@ -78,7 +93,8 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
         uri.host.isNotEmpty;
   }
 
-  /// 规范化基础前缀；自定义地址无效时安全回退到默认镜像。
+  /// Normalizes the base prefix; safely falls back to the default mirror
+  /// when the custom URL is invalid.
   static String effectiveBaseUrl(String rawMirrorUrl) {
     final trimmed = rawMirrorUrl.trim();
     if (trimmed.isEmpty || !isValidMirrorUrl(trimmed)) {
@@ -87,7 +103,8 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     return trimmed.replaceFirst(RegExp(r'/+$'), '');
   }
 
-  /// 为指定 Spotify [trackId] 构造安全的 TTML 请求 URL；非法 trackId 返回 null。
+  /// Builds a safe TTML request URL for Spotify [trackId]; returns null for
+  /// an invalid trackId.
   static Uri? buildTrackUri(String trackId, {String mirrorUrl = ''}) {
     final id = trackId.trim();
     if (id.isEmpty || !_safeTrackId.hasMatch(id)) return null;
@@ -105,9 +122,11 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     return uri;
   }
 
-  /// 按平台曲目 ID 构造 TTML 请求 URL：默认镜像为 `…/qq/{id}`、`…/ncm/{id}`，
-  /// GitHub 布局的前缀镜像为 `{base}/qq-lyrics/{id}.ttml`、`{base}/ncm-lyrics/{id}.ttml`。
-  /// 自定义 `{trackId}` 模板只描述 Spotify ID，返回 null；非法 ID 同样返回 null。
+  /// Builds a TTML request URL by platform track ID: `…/qq/{id}` and
+  /// `…/ncm/{id}` for the default mirror, and `{base}/qq-lyrics/{id}.ttml`
+  /// and `{base}/ncm-lyrics/{id}.ttml` for prefix mirrors with the GitHub
+  /// layout. A custom `{trackId}` template only describes Spotify IDs, so it
+  /// returns null; invalid IDs also return null.
   static Uri? buildPlatformUri(PlatformTrackId ref, {String mirrorUrl = ''}) {
     final id = ref.id.trim();
     if (id.isEmpty || !_safeTrackId.hasMatch(id)) return null;
@@ -127,10 +146,12 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     return uri;
   }
 
-  /// 清除本会话内的 404 负缓存（清歌词缓存时调用）。
+  /// Clears this session's 404 negative cache (called when clearing the
+  /// lyrics cache).
   void clearNegativeCache() => _notFound.clear();
 
-  /// 删除单曲的磁盘缓存与会话负缓存（「重新获取歌词」）。
+  /// Deletes a single track's disk cache and session negative cache
+  /// ("re-fetch lyrics").
   Future<void> forget(LyricsQuery query) async {
     final id = query.trackId.trim();
     if (id.isNotEmpty) {
@@ -155,8 +176,9 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     );
   }
 
-  /// Spotify ID 没有收录时，按 QQ 音乐 / 网易云匹配到的曲目 [ref] 补查；命中按 [query] 的
-  /// Spotify 曲目缓存，下次 [findLyrics] 直接读盘。
+  /// When the Spotify ID isn't indexed, looks up by the track [ref] matched
+  /// on QQ Music / NetEase Cloud Music; a hit is cached under [query]'s
+  /// Spotify track, so the next [findLyrics] reads it from disk directly.
   Future<SourceLyricsLookup> findByPlatformId(
     LyricsQuery query,
     PlatformTrackId ref,
@@ -297,8 +319,11 @@ class AmllTtmlLyricsSource implements OriginalLyricsSource {
     final abort = Completer<void>();
     try {
       return await (() async {
-        final req = http.AbortableRequest('GET', url, abortTrigger: abort.future)
-          ..headers.addAll(headers);
+        final req = http.AbortableRequest(
+          'GET',
+          url,
+          abortTrigger: abort.future,
+        )..headers.addAll(headers);
         final res = await _client.send(req);
         if (_rateLimit.observe(
           http.Response.bytes(const [], res.statusCode, headers: res.headers),

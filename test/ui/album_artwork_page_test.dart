@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutify_app/core/theme/album_artwork_scheme.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/models/album.dart';
@@ -17,6 +17,7 @@ import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/backup/playlist_backup_service.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/album_artwork_scheme.dart';
 import 'package:flutify_app/ui/screens/detail/album_detail_screen.dart';
 import 'package:flutify_app/ui/screens/detail/playlist_detail_screen.dart';
 import 'package:flutify_app/ui/screens/detail/widgets/collection_hero.dart';
@@ -55,12 +56,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
     if (increaseContrast || pureBlack) {
-      storage.preferences.setAppearanceJson(
-        jsonEncode(
-          AppearanceSettings(
-            increaseContrast: increaseContrast,
-            pureBlack: pureBlack,
-          ).toJson(),
+      unawaited(
+        storage.preferences.setAppearanceJson(
+          jsonEncode(
+            AppearanceSettings(
+              increaseContrast: increaseContrast,
+              pureBlack: pureBlack,
+            ).toJson(),
+          ),
         ),
       );
     }

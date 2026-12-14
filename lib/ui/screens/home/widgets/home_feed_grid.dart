@@ -8,12 +8,16 @@ import '../../../widgets/expressive_card.dart';
 import '../../../widgets/text_metrics.dart';
 import 'home_item_card.dart';
 
-/// 推荐流网格（官方桌面端的 HomeFeedBaselineUnifiedShelf）：
-/// 所有 FeedBaseline 分区合并成一个网格，每张卡上方一行推荐理由（可带艺人头像），
-/// 如「为你推荐」「与 Vicetone 相似的更多艺人」。
+/// Recommendation feed grid (the official desktop
+/// HomeFeedBaselineUnifiedShelf): all FeedBaseline sections merge into one
+/// grid, each card with a line of recommendation reason above it (optionally
+/// with an artist avatar), such as "Recommended for you" or "More artists
+/// like Vicetone".
 ///
-/// 列数随宽度（每列不小于 [_minCellDesktop] / [_minCellMobile]，至少 2 列），
-/// 与官方一样只显示整行（多出来不满一行的卡片不显示）。行高按当前字号实测。
+/// The column count follows the width (each column at least
+/// [_minCellDesktop] / [_minCellMobile], at least 2 columns), and as in the
+/// official app only full rows are shown (leftover cards that do not fill a
+/// row are hidden). Row height is measured at the current font size.
 class HomeFeedGrid extends StatelessWidget {
   final HomeSection section;
   final bool desktop;
@@ -29,7 +33,10 @@ class HomeFeedGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reasonStyle = _reasonStyle(context);
-    final reasonRow = math.max(_avatarSize, TextMetrics.lineHeight(context, reasonStyle));
+    final reasonRow = math.max(
+      _avatarSize,
+      TextMetrics.lineHeight(context, reasonStyle),
+    );
 
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(10, 24, 10, 0),
@@ -37,21 +44,33 @@ class HomeFeedGrid extends StatelessWidget {
         builder: (context, constraints) {
           final width = constraints.crossAxisExtent;
           final minCell = desktop ? _minCellDesktop : _minCellMobile;
-          final columns = math.max(2, ((width + _spacing) / (minCell + _spacing)).floor());
+          final columns = math.max(
+            2,
+            ((width + _spacing) / (minCell + _spacing)).floor(),
+          );
           final cellWidth = (width - _spacing * (columns - 1)) / columns;
           final items = section.items;
-          final count = items.length >= columns ? items.length - items.length % columns : items.length;
+          final count = items.length >= columns
+              ? items.length - items.length % columns
+              : items.length;
 
           return SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               crossAxisSpacing: _spacing,
               mainAxisSpacing: 12,
-              mainAxisExtent: reasonRow + _reasonGap + ExpressiveCard.heightFor(context, cellWidth),
+              mainAxisExtent:
+                  reasonRow +
+                  _reasonGap +
+                  ExpressiveCard.heightFor(context, cellWidth),
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) =>
-                  _FeedCell(item: items[index], width: cellWidth, reasonStyle: reasonStyle, reasonRow: reasonRow),
+              (context, index) => _FeedCell(
+                item: items[index],
+                width: cellWidth,
+                reasonStyle: reasonStyle,
+                reasonRow: reasonRow,
+              ),
               childCount: count,
             ),
           );
@@ -74,10 +93,16 @@ class _FeedCell extends StatelessWidget {
   final double width;
   final TextStyle? reasonStyle;
 
-  /// 推荐理由行高（头像与当前字号下文字行高取大者）。
+  /// Height of the recommendation reason line (the larger of the avatar and
+  /// the text line height at the current font size).
   final double reasonRow;
 
-  const _FeedCell({required this.item, required this.width, required this.reasonStyle, required this.reasonRow});
+  const _FeedCell({
+    required this.item,
+    required this.width,
+    required this.reasonStyle,
+    required this.reasonRow,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +111,7 @@ class _FeedCell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          // 与卡片内封面左缘对齐
+          // Aligned with the left edge of the cover inside the card
           padding: const EdgeInsets.fromLTRB(6, 0, 6, HomeFeedGrid._reasonGap),
           child: SizedBox(
             height: reasonRow,
@@ -102,14 +127,23 @@ class _FeedCell extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Expanded(
-                  child: Text(item.reason, style: reasonStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    item.reason,
+                    style: reasonStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
           ),
         ),
         Expanded(
-          child: HomeItemCard(item: item, width: width, margin: EdgeInsets.zero),
+          child: HomeItemCard(
+            item: item,
+            width: width,
+            margin: EdgeInsets.zero,
+          ),
         ),
       ],
     );

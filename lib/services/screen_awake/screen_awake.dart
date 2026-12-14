@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 保持屏幕常亮（Android：窗口 FLAG_KEEP_SCREEN_ON，见 ScreenAwakePlugin.kt）。
+/// Keeps the screen on (Android: window FLAG_KEEP_SCREEN_ON, see
+/// ScreenAwakePlugin.kt).
 ///
-/// 按持有者计数：切换动画里新旧两个歌词界面会短暂同时存在，最后一个释放才恢复自动熄屏。
-/// 其他平台什么都不做。
+/// Counted per holder: during transition animations the old and new lyrics
+/// screens briefly coexist, and auto screen-off resumes only when the last one
+/// releases. Does nothing on other platforms.
 class ScreenAwake {
   ScreenAwake._();
 

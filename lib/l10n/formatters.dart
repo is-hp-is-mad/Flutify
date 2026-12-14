@@ -1,8 +1,9 @@
 import 'package:intl/intl.dart';
 
-import '../../l10n/app_localizations.dart';
+import 'app_localizations.dart';
 
-/// 时间、数字与问候语的格式化。带单位的文案通过 [AppLocalizations] 取当前语言。
+/// Formatting for times, numbers and greetings. Strings with units come from
+/// [AppLocalizations] in the current language.
 class Formatters {
   Formatters._();
 
@@ -24,7 +25,8 @@ class Formatters {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
-  /// 歌单 / 专辑总时长：满 1 小时显示「1 小时 23 分钟」，否则「23 分 12 秒」（Spotify 格式）。
+  /// Total playlist / album duration: `1 小时 23 分钟` once it reaches an
+  /// hour, otherwise `23 分 12 秒` (Spotify format).
   static String formatLongDuration(AppLocalizations l10n, int milliseconds) {
     final d = Duration(milliseconds: milliseconds);
     final hours = d.inHours;
@@ -33,32 +35,41 @@ class Formatters {
     return l10n.durationMinutesSeconds(minutes, d.inSeconds.remainder(60));
   }
 
-  /// 紧凑数字（粉丝数等）。
+  /// Compact numbers (follower counts, etc.).
   ///
-  /// 中文按万 / 亿进位，数字与单位间留半角空格（1.2 万、3.4 亿），不足一万显示千分位（8,532）；
-  /// 其它语言使用 intl 的紧凑格式（1.2M）。
+  /// Chinese rolls over at `万` / `亿` with a half-width space between number
+  /// and unit (`1.2 万`, `3.4 亿`), and uses thousands separators below ten
+  /// thousand (8,532); other languages use intl's compact format (1.2M).
   static String formatCompactNumber(AppLocalizations l10n, int? number) {
     final n = number ?? 0;
     if (!l10n.localeName.startsWith('zh')) {
       return NumberFormat.compact(locale: l10n.localeName).format(n);
     }
     if (n < 10000) return NumberFormat.decimalPattern('zh').format(n);
-    // 繁体用「萬 / 億」
+    // Traditional Chinese uses `萬 / 億`
     final hant = l10n.localeName.contains('Hant');
     final (value, unit) = n < 100000000
         ? (n / 10000, hant ? '萬' : '万')
         : (n / 100000000, hant ? '億' : '亿');
-    // 保留一位小数，整数时省略「.0」
-    final text = value >= 100 ? value.round().toString() : value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+    // Keep one decimal place, dropping ".0" for whole numbers
+    final text = value >= 100
+        ? value.round().toString()
+        : value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
     return '$text $unit';
   }
 
-  /// Spotify 发行日期（精度可能为 年 / 年-月 / 年-月-日）→ 当前语言的日期，如「2020年3月20日」。
-  /// 无法解析时原样返回。日期符号由 GlobalMaterialLocalizations 加载。
+  /// Spotify release date (precision may be year / year-month /
+  /// year-month-day) -> a date in the current language, e.g. `2020年3月20日`.
+  /// Returned unchanged if it cannot be parsed. Date symbols are loaded by
+  /// GlobalMaterialLocalizations.
   static String formatReleaseDate(AppLocalizations l10n, String raw) {
     final parts = raw.split('-').map(int.tryParse).toList();
     if (parts.isEmpty || parts.contains(null)) return raw;
-    final date = DateTime(parts[0]!, parts.length > 1 ? parts[1]! : 1, parts.length > 2 ? parts[2]! : 1);
+    final date = DateTime(
+      parts[0]!,
+      parts.length > 1 ? parts[1]! : 1,
+      parts.length > 2 ? parts[2]! : 1,
+    );
     try {
       return switch (parts.length) {
         1 => DateFormat.y(l10n.localeName).format(date),
@@ -70,7 +81,8 @@ class Formatters {
     }
   }
 
-  /// 主页问候语：12 点前早上好，18 点前下午好，其余晚上好。
+  /// Home greeting: good morning before 12:00, good afternoon before 18:00,
+  /// good evening otherwise.
   static String getGreeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
     if (hour < 12) return l10n.greetingMorning;

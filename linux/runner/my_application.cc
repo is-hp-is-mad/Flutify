@@ -13,9 +13,11 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
-  // 主窗口：再次 activate（第二个实例 / 再次启动）时只把它提到前台，不新建窗口
+  // Main window: activating again (second instance / relaunch) only brings it
+  // to the front instead of creating a new window
   GtkWindow* window;
-  // spotify: 链接（通道 flutify/protocol，与其他平台同一套 Dart 逻辑）
+  // spotify: links (channel flutify/protocol, same Dart logic as the other
+  // platforms)
   FlMethodChannel* protocol_channel;
   gchar* pending_link;
   gboolean dart_ready;
@@ -33,7 +35,8 @@ static gboolean is_spotify_link(const gchar* arg) {
                             strstr(arg, "open.spotify.com/") != nullptr);
 }
 
-// Dart 侧取过 initialLink 才算就绪，之前到达的链接先存着（只保留最新一条）。
+// Ready only once the Dart side has read initialLink; links that arrive
+// before then are held (only the latest one is kept).
 static void deliver_link(MyApplication* self, const gchar* link) {
   if (!self->dart_ready || self->protocol_channel == nullptr) {
     g_free(self->pending_link);
@@ -116,7 +119,8 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::open：第二个实例转发来的链接（主实例里执行）。
+// Implements GApplication::open: links forwarded from a second instance (runs
+// in the primary instance).
 static void my_application_open(GApplication* application, GFile** files,
                                 gint n_files, const gchar* hint) {
   MyApplication* self = MY_APPLICATION(application);
@@ -150,7 +154,8 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  // 已有实例在运行（经 D-Bus 注册为远端）：把链接 / 激活请求交给它，本进程退出
+  // An instance is already running (registered as remote via D-Bus): hand the
+  // link / activation request to it and exit this process
   if (g_application_get_is_remote(application)) {
     if (link != nullptr) {
       g_autoptr(GFile) file = g_file_new_for_uri(link);

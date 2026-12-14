@@ -41,7 +41,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
-# 源文件含中文注释（UTF-8 无 BOM）；不加时中文系统按 GBK 读取，C4819 在 /WX 下变成错误
+# Source files contain Chinese comments (UTF-8 without BOM); without this a
+# Chinese-locale system reads them as GBK, and C4819 becomes an error under /WX
 target_compile_options(${BINARY_NAME} PRIVATE "/utf-8")
 
 # Add dependency libraries and include directories. Add any application-specific
@@ -52,9 +53,10 @@ target_link_libraries(${BINARY_NAME} PRIVATE "crypt32.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "winhttp.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "advapi32.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib" "propsys.lib")
-# 系统媒体控制（SMTC）使用 C++/WinRT
+# System media controls (SMTC) use C++/WinRT
 target_link_libraries(${BINARY_NAME} PRIVATE "windowsapp.lib")
-# 任务栏歌词：GDI+ 绘制、SHCreateMemStream 解码封面、UI Automation 定位小组件
+# Taskbar lyrics: GDI+ drawing, SHCreateMemStream for decoding covers, UI
+# Automation for locating the widget
 target_link_libraries(${BINARY_NAME} PRIVATE "gdiplus.lib" "shlwapi.lib" "ole32.lib" "oleaut32.lib" "uiautomationcore.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

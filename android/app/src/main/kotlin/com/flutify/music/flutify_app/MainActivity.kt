@@ -9,7 +9,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 
-// audio_service 要求：Activity 与后台媒体服务共用同一个 Flutter 引擎（通知栏 / 锁屏控件）
+// Required by audio_service: the activity and the background media service
+// share the same Flutter engine (notification / lock screen controls)
 class MainActivity : AudioServiceActivity() {
     override fun provideFlutterEngine(context: Context): FlutterEngine? {
         val engineId = AudioServicePlugin.getFlutterEngineId()
@@ -20,8 +21,10 @@ class MainActivity : AudioServiceActivity() {
             return super.provideFlutterEngine(context)
         }
 
-        // AudioServicePlugin.getFlutterEngine() 不转发 Dart 入口参数，
-        // 在带启动参数时提前创建并缓存同一个引擎，使 main(List<String> args) 在全平台一致生效。
+        // AudioServicePlugin.getFlutterEngine() does not forward Dart
+        // entrypoint args, so when launch args are present, create and cache
+        // the same engine up front so main(List<String> args) behaves the same
+        // on every platform.
         val engine = FlutterEngine(context.applicationContext)
         var route = initialRoute
         if (route == null && shouldHandleDeeplinking()) {
@@ -79,28 +82,35 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // Android 原生 DRM 播放引擎（该机型 WebView EME 不可用，走 ExoPlayer + MediaDrm）
+        // Native Android DRM playback engine (WebView EME is unusable on some
+        // devices, so use ExoPlayer + MediaDrm)
         NativeDrmPlugin.register(flutterEngine, this)
         UpdatePlugin.register(flutterEngine, this)
-        // 歌词外显：Flyme 状态栏歌词、蓝牙（车机）媒体信息换歌词
+        // Lyrics outside the app: Flyme status bar lyrics, Bluetooth (car)
+        // media info replaced with lyrics
         LyricBridgePlugin.register(flutterEngine, this)
         AudioOutputPlugin.register(flutterEngine, this)
-        // 自定义功能「歌词界面常亮」
+        // Custom feature "keep screen on for lyrics"
         ScreenAwakePlugin.register(flutterEngine, this)
-        // 启动失败页「重新启动」：结束整个进程再打开（缓存引擎卡住时划掉重开没用）
+        // "Restart" on the startup failure page: kills the whole process and
+        // reopens (swiping away and reopening does not help when the cached
+        // engine is stuck)
         AppRestartPlugin.register(flutterEngine, this)
-        // 系统里点开的 spotify: / open.spotify.com 链接
+        // spotify: / open.spotify.com links opened from the system
         SpotifyLinkPlugin.register(flutterEngine, this)
-        // 桌面小组件：Dart 播放状态 → WidgetStateStore → 刷新 Now Playing
+        // Home-screen widgets: Dart playback state -> WidgetStateStore ->
+        // refresh Now Playing
         WidgetBridgePlugin.register(flutterEngine, applicationContext)
-        // 艺人页头部动态视频：ExoPlayer 画进 Flutter 纹理
+        // Animated video in the artist page header: ExoPlayer draws into a
+        // Flutter texture
         MotionVideoPlugin.register(flutterEngine, this)
         if (!flutterEngine.plugins.has(AppleMusicBackgroundPlugin::class.java)) {
             flutterEngine.plugins.add(AppleMusicBackgroundPlugin())
         }
     }
 
-    // singleTask：已在运行时点开链接走这里，不再开第二个界面
+    // singleTask: links opened while already running land here instead of
+    // opening a second screen
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

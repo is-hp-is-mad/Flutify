@@ -1,9 +1,12 @@
-// 开发工具：用 App 已保存的桌面版会话探测账号 / 个人主页相关接口（只读），记录响应结构。
+// Dev tool: probes the account / profile endpoints (read-only) with the
+// desktop session saved by the app, and records the response structure.
 //
-// 用法（在 app 目录）：dart run tool/account_probe.dart [用户名]
-//   不带参数时探测当前账号；带用户名时额外探测该用户的主页（他人主页视角）。
-// 响应完整写入 tool/probe_out/account_*.json / .bin（已 gitignore，含账号数据）；终端只打印状态码与字段结构，
-// 不打印任何令牌。
+// Usage (in the app directory): dart run tool/account_probe.dart [username]
+//   Without arguments it probes the current account; with a username it also
+//   probes that user's profile (viewed as another user).
+// Full responses go to tool/probe_out/account_*.json / .bin (gitignored,
+// contain account data); the terminal shows only status codes and field
+// structure, never any token.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,9 +16,13 @@ const _appVersion = '1.3.1.234.g59d6bf59';
 const _spclient = 'https://spclient.wg.spotify.com';
 
 Future<void> main(List<String> args) async {
-  final prefs = jsonDecode(
-    File('${Platform.environment['APPDATA']}\\com.flutify.music\\flutify_app\\shared_preferences.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final prefs =
+      jsonDecode(
+            File(
+              '${Platform.environment['APPDATA']}\\com.flutify.music\\flutify_app\\shared_preferences.json',
+            ).readAsStringSync(),
+          )
+          as Map<String, dynamic>;
   final token = prefs['flutter.sp_access_token'] as String;
   final clientToken = prefs['flutter.sp_client_token'] as String? ?? '';
   final me = prefs['flutter.sp_username'] as String? ?? '';
@@ -41,21 +48,41 @@ Future<void> main(List<String> args) async {
   final client = HttpClient();
   final u = Uri.encodeComponent(me);
 
-  Future<void> getJson(String label, String path) => _get(client, label, Uri.parse('$_spclient/$path'),
-      {...headers, 'accept': 'application/json'}, out);
+  Future<void> getJson(String label, String path) => _get(
+    client,
+    label,
+    Uri.parse('$_spclient/$path'),
+    {...headers, 'accept': 'application/json'},
+    out,
+  );
 
-  await getJson('account_profile', 'user-profile-view/v3/profile/$u?playlist_limit=10&artist_limit=10&episode_limit=10');
-  await getJson('account_followers', 'user-profile-view/v3/profile/$u/followers');
-  await getJson('account_following', 'user-profile-view/v3/profile/$u/following');
-  await getJson('account_playlists', 'user-profile-view/v3/profile/$u/playlists?offset=0&limit=50');
+  await getJson(
+    'account_profile',
+    'user-profile-view/v3/profile/$u?playlist_limit=10&artist_limit=10&episode_limit=10',
+  );
+  await getJson(
+    'account_followers',
+    'user-profile-view/v3/profile/$u/followers',
+  );
+  await getJson(
+    'account_following',
+    'user-profile-view/v3/profile/$u/following',
+  );
+  await getJson(
+    'account_playlists',
+    'user-profile-view/v3/profile/$u/playlists?offset=0&limit=50',
+  );
   await getJson('account_artists', 'user-profile-view/v3/profile/$u/artists');
   await getJson('account_identity', 'identity/v3/user/username/$u');
 
-  // 隐私设置：请求体为 protobuf GetProfilePrivacyRequest { string username = 1; }
+  // Privacy settings: the request body is protobuf GetProfilePrivacyRequest
+  // { string username = 1; }
   final body = _pbString(1, me);
   for (final accept in ['application/json', 'application/x-protobuf']) {
     final label = 'account_privacy_${accept.endsWith('json') ? 'json' : 'pb'}';
-    final req = await client.postUrl(Uri.parse('$_spclient/profile-privacy/v2/read-settings'));
+    final req = await client.postUrl(
+      Uri.parse('$_spclient/profile-privacy/v2/read-settings'),
+    );
     headers.forEach(req.headers.set);
     req.headers.set('accept', accept);
     req.headers.set('content-type', 'application/x-protobuf');
@@ -65,17 +92,33 @@ Future<void> main(List<String> args) async {
 
   if (args.isNotEmpty) {
     final other = Uri.encodeComponent(args.first);
-    await getJson('account_other_profile', 'user-profile-view/v3/profile/$other?playlist_limit=10&artist_limit=10');
-    await getJson('account_other_followers', 'user-profile-view/v3/profile/$other/followers');
-    await getJson('account_other_following', 'user-profile-view/v3/profile/$other/following');
-    await getJson('account_other_playlists', 'user-profile-view/v3/profile/$other/playlists?offset=0&limit=5');
+    await getJson(
+      'account_other_profile',
+      'user-profile-view/v3/profile/$other?playlist_limit=10&artist_limit=10',
+    );
+    await getJson(
+      'account_other_followers',
+      'user-profile-view/v3/profile/$other/followers',
+    );
+    await getJson(
+      'account_other_following',
+      'user-profile-view/v3/profile/$other/following',
+    );
+    await getJson(
+      'account_other_playlists',
+      'user-profile-view/v3/profile/$other/playlists?offset=0&limit=5',
+    );
   }
   client.close();
 }
 
 Uint8List _pbString(int field, String value) {
   final bytes = utf8.encode(value);
-  return Uint8List.fromList([(field << 3) | 2, ..._varint(bytes.length), ...bytes]);
+  return Uint8List.fromList([
+    (field << 3) | 2,
+    ..._varint(bytes.length),
+    ...bytes,
+  ]);
 }
 
 List<int> _varint(int v) {
@@ -88,39 +131,63 @@ List<int> _varint(int v) {
   return out;
 }
 
-Future<void> _get(HttpClient c, String label, Uri uri, Map<String, String> h, Directory out) async {
+Future<void> _get(
+  HttpClient c,
+  String label,
+  Uri uri,
+  Map<String, String> h,
+  Directory out,
+) async {
   final req = await c.getUrl(uri);
   h.forEach(req.headers.set);
   await _report(label, await req.close(), out);
 }
 
-Future<void> _report(String label, HttpClientResponse res, Directory out) async {
+Future<void> _report(
+  String label,
+  HttpClientResponse res,
+  Directory out,
+) async {
   final bytes = await res.fold<List<int>>([], (a, b) => a..addAll(b));
   final type = res.headers.contentType?.mimeType ?? '';
   dynamic json;
   try {
     json = jsonDecode(utf8.decode(bytes));
   } catch (_) {}
-  File('${out.path}/$label.${json == null ? 'bin' : 'json'}').writeAsBytesSync(bytes);
-  stdout.writeln('[$label] HTTP ${res.statusCode}  $type  ${bytes.length} bytes');
+  File(
+    '${out.path}/$label.${json == null ? 'bin' : 'json'}',
+  ).writeAsBytesSync(bytes);
+  stdout.writeln(
+    '[$label] HTTP ${res.statusCode}  $type  ${bytes.length} bytes',
+  );
   if (json != null) {
     stdout.writeln(_shape(json, 0, 4));
   } else if (bytes.isNotEmpty && bytes.length < 200) {
-    stdout.writeln('  hex: ${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}');
+    stdout.writeln(
+      '  hex: ${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}',
+    );
   }
 }
 
-/// 打印 JSON 结构（键名与类型），数组只展开第一个元素；字符串只显示长度，避免把资料内容打到终端。
+/// Prints the JSON structure (key names and types), expanding only the first
+/// element of arrays; strings show only their length, so profile data never
+/// reaches the terminal.
 String _shape(dynamic v, int depth, int maxDepth) {
   final pad = '  ' * (depth + 1);
   if (v is Map) {
     if (depth >= maxDepth) return '{…${v.length} keys}';
-    return v.entries.map((e) => '\n$pad${e.key}: ${_shape(e.value, depth + 1, maxDepth)}').join();
+    return v.entries
+        .map((e) => '\n$pad${e.key}: ${_shape(e.value, depth + 1, maxDepth)}')
+        .join();
   }
   if (v is List) {
     if (v.isEmpty) return '[]';
     return '[${v.length}] ${_shape(v.first, depth + 1, maxDepth)}';
   }
-  if (v is String) return v.startsWith('spotify:') ? 'uri(${v.split(':')[1]})' : 'str(${v.length})';
+  if (v is String) {
+    return v.startsWith('spotify:')
+        ? 'uri(${v.split(':')[1]})'
+        : 'str(${v.length})';
+  }
   return '${v.runtimeType}($v)';
 }

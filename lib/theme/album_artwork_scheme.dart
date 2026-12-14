@@ -2,14 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 专辑页封面配色，按 Apple Music Android 7.0.0 的调整来。
+/// Album page cover colors, following the adjustments in Apple Music Android
+/// 7.0.0.
 ///
-/// 官方在 `p260m7/f.java` 把 artwork `bgColor` 转成 OKLCH
-/// （`com.apple.android.music.utils.F` 的 `m` / `k`），再压色度、限制明度。
-/// Spotify 没有服务端颜色字段，这里的输入是本地聚类得到的主色，调色系数与官方一致。
+/// The official app converts the artwork `bgColor` to OKLCH in
+/// `p260m7/f.java` (`m` / `k` of `com.apple.android.music.utils.F`), then
+/// reduces chroma and clamps lightness. Spotify has no server-side color
+/// field, so the input here is the dominant color from local clustering; the
+/// adjustment coefficients match the official ones.
 @immutable
 class AlbumArtworkScheme {
-  /// 相对亮度低于此值视为深色封面，前景用白色。
+  /// Relative luminance below this counts as a dark cover, with a white
+  /// foreground.
   static const darkLuminance = 0.43;
 
   final bool isDark;
@@ -36,18 +40,22 @@ class AlbumArtworkScheme {
     );
   }
 
-  /// 深色主题用压暗后的封面色，浅色主题用另一档，两档都从同一张封面来。
+  /// The dark theme uses the darkened cover color and the light theme another
+  /// tier; both come from the same cover.
   Color forBrightness(Brightness brightness) =>
       brightness == Brightness.dark ? darkBackground : lightBackground;
 
-  /// 页面文字颜色：按实际铺上的底色选白或黑，取对比度更高的一个。
+  /// Page text color: picks white or black based on the background actually
+  /// laid down, whichever has higher contrast.
   ///
-  /// [foreground] 只看封面原色；同一张浅色封面在深色主题下会被压暗，
-  /// 那时必须换成白字，所以页面上用这个。
+  /// [foreground] only looks at the original cover color; the same light
+  /// cover gets darkened in the dark theme, which then requires white text,
+  /// so the page uses this one.
   Color foregroundFor(Brightness brightness) =>
       onColor(forBrightness(brightness));
 
-  /// [background] 上白字与黑字的 WCAG 对比度，取更高的那个。
+  /// WCAG contrast of white and black text on [background], whichever is
+  /// higher.
   static Color onColor(Color background) {
     final l = background.computeLuminance();
     final whiteContrast = 1.05 / (l + 0.05);
@@ -57,7 +65,8 @@ class AlbumArtworkScheme {
         : const Color(0xFF000000);
   }
 
-  /// 非首块区域：每个通道减去 0.04 后截断，对应官方 `F.l(0.04, color, black)`。
+  /// Non-first sections: subtract 0.04 from each channel and clamp, matching
+  /// the official `F.l(0.04, color, black)`.
   Color sectionBackground(Color page) => mixTowardBlack(page);
 
   static Color mixTowardBlack(Color page) {
@@ -75,11 +84,11 @@ class AlbumArtworkScheme {
   }
 }
 
-/// OKLCH 明度。测试用来核对 0.18 下限和 0.30 封顶。
+/// OKLCH lightness. Tests use it to check the 0.18 floor and 0.30 cap.
 @visibleForTesting
 double albumOklchLightness(Color color) => _toOklch(color).l;
 
-/// OKLCH 色度。测试用来核对深色主题 0.125 封顶。
+/// OKLCH chroma. Tests use it to check the 0.125 cap in the dark theme.
 @visibleForTesting
 double albumOklchChroma(Color color) => _toOklch(color).c;
 
@@ -98,7 +107,8 @@ double _linear(double channel) => channel <= 0.04045
     ? channel / 12.92
     : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
 
-/// 官方 `D.b`：线性 RGB 的加权和，系数与 WCAG 略有差别。
+/// Official `D.b`: weighted sum of linear RGB, with coefficients slightly
+/// different from WCAG.
 double _luminance(Color color) =>
     _linear(color.b) * 0.060609758 +
     _linear(color.g) * 0.71689504 +
@@ -186,7 +196,8 @@ Color _lightBackground(Color source, bool isDark) {
 
 Color _darkBackground(Color source) {
   var oklch = _toOklch(source);
-  // Apple Music 7.0 先抬极暗色，再限制亮色和高色度，避免背景塌成纯黑。
+  // Apple Music 7.0 first lifts very dark colors, then limits bright and
+  // high-chroma colors, so the background does not collapse to pure black.
   if (oklch.l < 0.18) oklch = oklch.copyWith(l: 0.18);
   return _fromOklch(
     oklch.copyWith(l: math.min(oklch.l, 0.3), c: math.min(oklch.c, 0.125)),

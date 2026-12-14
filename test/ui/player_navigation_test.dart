@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/album.dart';
@@ -95,13 +96,15 @@ Future<PlaybackProvider> _pumpPlaying(
 
 Future<void> _openPlayer(WidgetTester tester, _Player player) async {
   if (player != _Player.immersive) {
-    FullPlayerSheet.show(tester.element(find.byType(MainShell)));
+    unawaited(FullPlayerSheet.show(tester.element(find.byType(MainShell))));
     await _settle(tester);
   }
   if (player != _Player.full) {
-    ImmersiveLyricsScreen.open(
-      tester.element(
-        find.byType(player == _Player.stacked ? FullPlayerSheet : MainShell),
+    unawaited(
+      ImmersiveLyricsScreen.open(
+        tester.element(
+          find.byType(player == _Player.stacked ? FullPlayerSheet : MainShell),
+        ),
       ),
     );
     await _settle(tester);
@@ -276,14 +279,15 @@ void main() {
   testWidgets('手机上播放页完全展开后不再画下面的主界面，收回时主界面照常露出', (tester) async {
     await _pumpPlaying(tester, TargetPlatform.android);
     await _openPlayer(tester, _Player.full);
-    // 展开落定：路由不透明，主界面（顶栏模糊、悬浮底栏玻璃）不再每帧跟着画
+    // Expansion settled: the route is opaque, and the main UI (top bar blur,
+    // floating bottom bar glass) no longer paints along every frame
     expect(find.byType(MainShell), findsNothing);
     expect(find.byType(MainShell, skipOffstage: false), findsOneWidget);
 
-    Navigator.maybePop(tester.element(find.byType(FullPlayerSheet)));
+    unawaited(Navigator.maybePop(tester.element(find.byType(FullPlayerSheet))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
-    // 收回途中主界面和迷你条要露出来
+    // While collapsing, the main UI and mini bar must show through
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(FullPlayerSheet), findsOneWidget);
     await _settle(tester);

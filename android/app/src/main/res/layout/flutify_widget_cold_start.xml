@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glance 首次组合完成前的冷启动占位（initialLayout 是传统 RemoteViews，不支持 Glance 布局） -->
+<!-- Cold-start placeholder until Glance's first composition finishes
+     (initialLayout is a classic RemoteViews and does not support Glance
+     layouts) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"

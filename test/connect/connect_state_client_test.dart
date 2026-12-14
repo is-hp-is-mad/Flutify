@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// 合成 cluster：一台活动设备 + 一台隐藏观察者（后者不应出现在设备列表）。
+/// Synthetic cluster: one active device + one hidden observer (which should
+/// not appear in the device list).
 const _clusterJson = {
   'timestamp': '1700000000000',
   'active_device_id': 'dev-1',
@@ -37,7 +38,10 @@ const _clusterJson = {
   });
   final client = ConnectStateClient(
     client: mock,
-    headers: () async => {'Authorization': 'Bearer test-token', 'Accept': 'application/json'},
+    headers: () async => {
+      'Authorization': 'Bearer test-token',
+      'Accept': 'application/json',
+    },
     spclientHost: () => 'spclient.test',
     connectionId: () => connectionId,
   );
@@ -45,44 +49,60 @@ const _clusterJson = {
 }
 
 void main() {
-  test('429 blocks repeated controls and registration until Retry-After, without minting tokens', () async {
-    var now = DateTime.utc(2026, 10, 4);
-    var requests = 0;
-    var headers = 0;
-    final client = ConnectStateClient(
-      client: MockClient((_) async {
-        requests++;
-        return requests == 1
-            ? http.Response('', 429, headers: {'retry-after': '120'})
-            : http.Response('', 204);
-      }),
-      headers: () async { headers++; return {}; },
-      spclientHost: () => 'spclient.test',
-      connectionId: () => 'connection',
-      now: () => now,
-    );
-    final limited = throwsA(isA<ConnectException>().having((e) => e.statusCode, 'status', 429));
-    await expectLater(client.command('from', 'to', 'resume'), limited);
-    now = now.add(const Duration(seconds: 119));
-    await expectLater(client.registerObserver('observer', 'connection'), limited);
-    await expectLater(client.setVolume('from', 'to', 42), limited);
-    expect(requests, 1);
-    expect(headers, 1);
-    now = now.add(const Duration(seconds: 1));
-    await client.command('from', 'to', 'pause');
-    expect(requests, 2);
-    expect(headers, 2);
-  });
+  test(
+    '429 blocks repeated controls and registration until Retry-After, without minting tokens',
+    () async {
+      var now = DateTime.utc(2026, 10, 4);
+      var requests = 0;
+      var headers = 0;
+      final client = ConnectStateClient(
+        client: MockClient((_) async {
+          requests++;
+          return requests == 1
+              ? http.Response('', 429, headers: {'retry-after': '120'})
+              : http.Response('', 204);
+        }),
+        headers: () async {
+          headers++;
+          return {};
+        },
+        spclientHost: () => 'spclient.test',
+        connectionId: () => 'connection',
+        now: () => now,
+      );
+      final limited = throwsA(
+        isA<ConnectException>().having((e) => e.statusCode, 'status', 429),
+      );
+      await expectLater(client.command('from', 'to', 'resume'), limited);
+      now = now.add(const Duration(seconds: 119));
+      await expectLater(
+        client.registerObserver('observer', 'connection'),
+        limited,
+      );
+      await expectLater(client.setVolume('from', 'to', 42), limited);
+      expect(requests, 1);
+      expect(headers, 1);
+      now = now.add(const Duration(seconds: 1));
+      await client.command('from', 'to', 'pause');
+      expect(requests, 2);
+      expect(headers, 2);
+    },
+  );
 
   group('registerObserver', () {
     test('PUT 路径 / 请求头 / body 正确，无 content-type 的 JSON 响应能解析', () async {
-      final h = _build((_) => http.Response.bytes(utf8.encode(jsonEncode(_clusterJson)), 200));
+      final h = _build(
+        (_) => http.Response.bytes(utf8.encode(jsonEncode(_clusterJson)), 200),
+      );
 
       final cluster = await h.client.registerObserver('hobs_abc', 'conn-xyz');
 
       final req = h.requests.single;
       expect(req.method, 'PUT');
-      expect(req.url.toString(), 'https://spclient.test/connect-state/v1/devices/hobs_abc');
+      expect(
+        req.url.toString(),
+        'https://spclient.test/connect-state/v1/devices/hobs_abc',
+      );
       expect(req.headers['X-Spotify-Connection-Id'], 'conn-xyz');
       expect(req.headers['Authorization'], 'Bearer test-token');
       expect(req.headers['Content-Type'], startsWith('application/json'));
@@ -90,7 +110,11 @@ void main() {
         'member_type': 'CONNECT_STATE',
         'device': {
           'device_info': {
-            'capabilities': {'can_be_player': false, 'hidden': true, 'needs_full_player_state': true},
+            'capabilities': {
+              'can_be_player': false,
+              'hidden': true,
+              'needs_full_player_state': true,
+            },
           },
         },
       });
@@ -105,7 +129,13 @@ void main() {
       final h = _build((_) => http.Response.bytes([1, 2, 3], 200));
       await expectLater(
         h.client.registerObserver('hobs_abc', 'c'),
-        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', 200)),
+        throwsA(
+          isA<ConnectException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            200,
+          ),
+        ),
       );
     });
   });
@@ -146,10 +176,18 @@ void main() {
       final h = _build((_) => http.Response('', 200));
 
       await h.client.command('hobs_me', 'dev-1', 'pause');
-      await h.client.command('hobs_me', 'dev-1', 'seek_to', extra: {'value': 4200});
+      await h.client.command(
+        'hobs_me',
+        'dev-1',
+        'seek_to',
+        extra: {'value': 4200},
+      );
 
       expect(h.requests[0].method, 'POST');
-      expect(h.requests[0].url.path, '/connect-state/v1/player/command/from/hobs_me/to/dev-1');
+      expect(
+        h.requests[0].url.path,
+        '/connect-state/v1/player/command/from/hobs_me/to/dev-1',
+      );
       expect(jsonDecode(h.requests[0].body), {
         'command': {'endpoint': 'pause'},
       });
@@ -166,21 +204,44 @@ void main() {
       await h.client.setVolume('hobs_me', 'dev-1', -5);
 
       expect(h.requests[0].method, 'PUT');
-      expect(h.requests[0].url.path, '/connect-state/v1/connect/volume/from/hobs_me/to/dev-1');
-      expect(h.requests.map((r) => jsonDecode(r.body)['volume']), [30000, 65535, 0]);
+      expect(
+        h.requests[0].url.path,
+        '/connect-state/v1/connect/volume/from/hobs_me/to/dev-1',
+      );
+      expect(h.requests.map((r) => jsonDecode(r.body)['volume']), [
+        30000,
+        65535,
+        0,
+      ]);
     });
 
     test('没有连接 id：抛 ConnectException 且不发请求', () async {
       final h = _build((_) => http.Response('', 200), connectionId: null);
-      await expectLater(h.client.command('a', 'b', 'pause'), throwsA(isA<ConnectException>()));
-      await expectLater(h.client.transfer('a', 'b'), throwsA(isA<ConnectException>()));
-      await expectLater(h.client.setVolume('a', 'b', 1), throwsA(isA<ConnectException>()));
+      await expectLater(
+        h.client.command('a', 'b', 'pause'),
+        throwsA(isA<ConnectException>()),
+      );
+      await expectLater(
+        h.client.transfer('a', 'b'),
+        throwsA(isA<ConnectException>()),
+      );
+      await expectLater(
+        h.client.setVolume('a', 'b', 1),
+        throwsA(isA<ConnectException>()),
+      );
       expect(h.requests, isEmpty);
     });
   });
 
   group('错误处理', () {
-    for (final entry in {401: '登录已过期', 403: '免费账号', 404: '离线', 429: '频繁', 503: '暂时不可用', 400: '失败'}.entries) {
+    for (final entry in {
+      401: '登录已过期',
+      403: '免费账号',
+      404: '离线',
+      429: '频繁',
+      503: '暂时不可用',
+      400: '失败',
+    }.entries) {
       test('HTTP ${entry.key} → ConnectException(${entry.key})', () async {
         final h = _build((_) => http.Response('nope', entry.key));
         await expectLater(
@@ -203,7 +264,13 @@ void main() {
       );
       await expectLater(
         client.unregister('a', 'c'),
-        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', isNull)),
+        throwsA(
+          isA<ConnectException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            isNull,
+          ),
+        ),
       );
     });
   });

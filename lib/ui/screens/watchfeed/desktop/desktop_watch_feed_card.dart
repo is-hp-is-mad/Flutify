@@ -10,11 +10,15 @@ import '../../../../services/watchfeed/preview_player.dart';
 import '../../../widgets/cover_image.dart';
 import '../../../widgets/looping_video.dart';
 
-/// 对话框底：当前曲目封面的深色（0.5s 过渡），叠一层从右侧中心透明、35% 处变为页面底色的径向渐变；
-/// 1px 描边、圆角 8。
+/// Dialog background: the current track's dark artwork color (0.5s transition),
+/// overlaid with a radial gradient that is transparent at the right-side center
+/// and becomes the page background color at 35%; 1px border, corner radius 8.
 ///
-/// 颜色优先用服务端给的封面深色，没有时从封面取色。无论哪种来源，组件结构都保持不变——
-/// 结构一变，里面的轮播会被整个重建并回到初始页（曾导致翻几首后跳回第一首、封面对不上）。
+/// The color prefers the dark artwork color provided by the server, and falls
+/// back to extracting it from the artwork. Either way the widget structure
+/// stays the same: if the structure changed, the carousel inside would be
+/// rebuilt entirely and go back to the first page (this once caused jumping
+/// back to the first track after paging a few, with mismatched artwork).
 class DesktopWatchFeedDialogBackground extends StatefulWidget {
   const DesktopWatchFeedDialogBackground({
     super.key,
@@ -41,7 +45,7 @@ class _DesktopWatchFeedDialogBackgroundState
 
   Color _color = _base;
 
-  /// 正在取色的封面；过期结果丢弃。
+  /// The artwork whose color is being extracted; stale results are discarded.
   String? _resolving;
 
   @override
@@ -100,7 +104,8 @@ class _DesktopWatchFeedDialogBackgroundState
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: Alignment.centerRight,
-              // CSS 圆的半径是到最远角的距离；Flutter 的 radius 以短边为单位。
+              // A CSS circle's radius is the distance to the farthest corner;
+              // Flutter's radius is in units of the shorter side.
               radius: math.sqrt(w * w + h * h / 4) / math.min(w, h),
               colors: const [Color(0x00121212), _base],
               stops: const [0, 0.35],
@@ -113,11 +118,15 @@ class _DesktopWatchFeedDialogBackgroundState
   }
 }
 
-/// 一张 9:16 卡片。
-/// - 有 Canvas：首帧图垫底，当前卡片播放静音循环视频；
-/// - 无 Canvas：只有正方形封面居中（不画 9:16 底色块，滑动时封面周围不会出现灰色方块），
-///   当前卡片封面缩到 0.85，背后跳动均衡器竖条。
-/// 当前卡片外加 0.5s 淡入的投影；点非当前卡片跳到它。
+/// A 9:16 card.
+/// - With a Canvas: the first-frame image underneath, and the current card
+///   plays a muted looping video;
+/// - Without a Canvas: only a centered square artwork (no 9:16 background
+///   block, so no grey square appears around the artwork while swiping), and on
+///   the current card the artwork shrinks to 0.85 with bouncing equalizer bars
+///   behind it.
+/// The current card also gets a drop shadow that fades in over 0.5s; tapping a
+/// non-current card jumps to it.
 class DesktopWatchFeedCard extends StatelessWidget {
   const DesktopWatchFeedCard({
     super.key,
@@ -251,8 +260,10 @@ class _CoverCard extends StatelessWidget {
   }
 }
 
-/// 无 Canvas 卡片背后的均衡器：左 4 根 + 中间留白（被封面挡住）+ 右 4 根，白色 30%，
-/// 每根 0.85s 循环上下伸缩、相位错开；激活 200ms 后出现，两端渐隐。
+/// The equalizer behind cards without a Canvas: 4 bars on the left + a gap in
+/// the middle (hidden by the artwork) + 4 bars on the right, 30% white, each
+/// bar stretching up and down in a 0.85s loop with staggered phases; it appears
+/// 200ms after activation, with both ends fading out.
 class _EqualizerBars extends StatefulWidget {
   const _EqualizerBars({
     required this.width,
@@ -277,7 +288,7 @@ class _EqualizerBarsState extends State<_EqualizerBars>
   bool _visible = false;
   Timer? _delay;
 
-  /// 各根的峰值缩放（官方关键帧在 0.8 ~ 1.4 之间）。
+  /// Peak scale of each bar (the official keyframes range from 0.8 to 1.4).
   static const _peaks = [1.2, 0.8, 1.4, 1.0, 1.0, 1.4, 0.8, 1.2];
 
   @override

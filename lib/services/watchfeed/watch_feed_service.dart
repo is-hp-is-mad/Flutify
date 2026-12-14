@@ -14,7 +14,7 @@ import '../rust_backend_bridge.dart';
 import 'watch_feed_decoder.dart';
 import 'watch_feed_request_spec.dart';
 
-/// Watch Feed 接口失败（含未登录）。
+/// Watch Feed API failure (including not signed in).
 class WatchFeedException implements Exception {
   final String message;
   final int? statusCode;
@@ -25,34 +25,40 @@ class WatchFeedException implements Exception {
   String toString() => 'WatchFeedException($statusCode): $message';
 }
 
-/// 官方竖滑发现流（Watch Feed）的数据通道：spclient protobuf 接口。
+/// Data channel for the official vertical-swipe discovery feed (Watch Feed):
+/// spclient protobuf APIs.
 ///
-/// 会话头（Bearer、client-token、语言）沿用 [SpotifyApiService] 的 `_headers`，
-/// 但平台身份必须声明为 Android：实测同一令牌带 `app-platform: WebPlayer` 时这些接口
-/// 返回空内容（204 / 空 200），声明 Android 后返回完整数据。
+/// Session headers (Bearer, client-token, language) reuse the `_headers` of
+/// [SpotifyApiService], but the platform identity must be declared as
+/// Android: in testing, the same token with `app-platform: WebPlayer` makes
+/// these APIs return empty content (204 / empty 200), while declaring Android
+/// returns full data.
 class WatchFeedService {
   final http.Client _client;
   final Future<Map<String, String>> Function() _headers;
   final bool useRustBackend;
 
-  /// 响应解析（生产为 Rust，测试可注入替身）。
+  /// Response parsing (Rust in production; tests can inject a stand-in).
   final WatchFeedDecoder _decoder;
 
   WatchFeedService(
     this._client, {
     required this._headers,
     this.useRustBackend = false,
-    WatchFeedDecoder decoder = const RustWatchFeedDecoder(),
-  }) : _decoder = decoder;
+    this._decoder = const RustWatchFeedDecoder(),
+  });
 
-  /// 桌面版实体 feed 走 Pathfinder（Web 播放器身份，用会话原本的头，不改平台）。
+  /// The desktop entity feed goes through Pathfinder (web player identity,
+  /// using the session's original headers without changing the platform).
   late final PathfinderClient _pathfinder = PathfinderClient(
     _client,
     headers: _headers,
     useRustBackend: useRustBackend,
   );
 
-  /// 实体 feed（`spotify:watch-feed:{artist|album|playlist}:<id>`）的一页；官方网页版每页 25 条。
+  /// One page of an entity feed
+  /// (`spotify:watch-feed:{artist|album|playlist}:<id>`); the official web
+  /// player uses 25 items per page.
   Future<WatchFeedEntityPage> fetchEntityFeed(
     String feedUri, {
     int offset = 0,
@@ -69,7 +75,8 @@ class WatchFeedService {
     }
   }
 
-  /// 声明的 Android 客户端版本（与逆向所用安装包一致）。
+  /// Declared Android client version (same as the package used for reverse
+  /// engineering).
   static const String androidAppVersion = '9.2.0.26';
 
   Future<Map<String, String>> _protoHeaders() async {
@@ -77,7 +84,8 @@ class WatchFeedService {
     if (!session.keys.any((k) => k.toLowerCase() == 'authorization')) {
       throw const WatchFeedException('未登录');
     }
-    // 去掉会话里的客户端身份头（键大小写不一），换成 Android 身份。
+    // Strip the client identity headers from the session (key casing
+    // varies) and replace them with the Android identity.
     const overridden = {
       'content-type',
       'accept',
@@ -114,7 +122,8 @@ class WatchFeedService {
     return res.bodyBytes;
   }
 
-  /// 搜索页「Discover something new」：browse 页里的 WatchFeed 区块；没有返回 null。
+  /// Search page "Discover something new": the WatchFeed section in the
+  /// browse page; null if there is none.
   Future<WatchFeedShelf?> fetchBrowseShelf({String? timezone}) async {
     if (useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl(
@@ -126,14 +135,17 @@ class WatchFeedService {
           timezone: timezone,
           proxy: proxy,
         );
-        return dto == null ? null : RustBackendBridge.watchFeedShelfFromDto(dto);
+        return dto == null
+            ? null
+            : RustBackendBridge.watchFeedShelfFromDto(dto);
       }
     }
     final body = await _get('browsita/v1/browse', {'timezone': ?timezone});
     return body == null ? null : _decoder.browseShelf(body);
   }
 
-  /// 以曲目为种子的入口卡片（「Explore 某艺人」）；服务端无内容时返回 null。
+  /// Track-seeded entry card (`Explore <artist>`); null when the server has
+  /// no content.
   Future<WatchFeedShelf?> fetchSeedShelf({
     required String trackUri,
     required String creatorUri,
@@ -151,7 +163,9 @@ class WatchFeedService {
           contextUri: contextUri,
           proxy: proxy,
         );
-        return dto == null ? null : RustBackendBridge.watchFeedShelfFromDto(dto);
+        return dto == null
+            ? null
+            : RustBackendBridge.watchFeedShelfFromDto(dto);
       }
     }
     final body = await _get('watch-feed-entrypoints/v1/discovery-from-seed', {
@@ -163,7 +177,8 @@ class WatchFeedService {
     return body == null ? null : _decoder.seedShelf(body);
   }
 
-  /// open.spotify.com Web 端 `watchFeedView`：拉一页发现流（#标签）。
+  /// open.spotify.com web `watchFeedView`: fetches one page of the discovery
+  /// feed (#tags).
   Future<WatchFeedPage> fetchDiscoveryFeedView(
     String discoveryFeedUri, {
     String firstItemUri = '',
@@ -213,10 +228,12 @@ class WatchFeedService {
     }
   }
 
-  /// 拉一页 feed。[feedUri] 为 `spotify:watch-feed:…`；[pageToken] 为上一页的 nextPageToken。
+  /// Fetches one page of a feed. [feedUri] is `spotify:watch-feed:…`;
+  /// [pageToken] is the previous page's nextPageToken.
   ///
-  /// 对 `discovery-feed` 优先走 open.spotify.com Web 端 `watchFeedView` Pathfinder 查询；
-  /// 失败或无结果时回退至 spclient protobuf 接口。
+  /// For `discovery-feed`, the open.spotify.com web `watchFeedView`
+  /// Pathfinder query is tried first; on failure or no results it falls back
+  /// to the spclient protobuf API.
   Future<WatchFeedPage> fetchFeed(
     String feedUri, {
     Uint8List? pageToken,
@@ -267,7 +284,8 @@ class WatchFeedService {
     return _decoder.feed(res.bodyBytes);
   }
 
-  /// WatchFeedRequest{1 feed_id, 2 entity_id, 99 map parameters, 101 pagination{1 token}}。
+  /// WatchFeedRequest{1 feed_id, 2 entity_id, 99 map parameters,
+  /// 101 pagination{1 token}}.
   static Uint8List encodeRequest(
     WatchFeedRequestSpec spec, {
     Uint8List? pageToken,

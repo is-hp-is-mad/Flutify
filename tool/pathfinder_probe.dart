@@ -1,25 +1,31 @@
-// 开发工具：用 App 已保存的桌面版会话探测 Pathfinder / spclient 接口，记录入参是否被接受与响应结构。
+// Dev tool: probes Pathfinder / spclient endpoints with the desktop session
+// saved by the app, recording whether the inputs are accepted and the
+// response structure.
 //
-// 用途：逆向新的 persisted query 时确认入参与响应结构（需本机已登录桌面版会话）。
-// 用法（在 app 目录）：dart run tool/pathfinder_probe.dart [操作名 ...]
-// 响应完整写入 tool/probe_out/<操作名>.json（已 gitignore，含账号数据）；终端只打印状态码与字段结构，
-// 不打印任何令牌。
+// Purpose: confirm inputs and response structure when reverse-engineering a
+// new persisted query (needs a signed-in desktop session on this machine).
+// Usage (in the app directory): dart run tool/pathfinder_probe.dart
+//   [operation name ...]
+// Full responses go to tool/probe_out/<operation name>.json (gitignored,
+// contain account data); the terminal shows only status codes and field
+// structure, never any token.
 import 'dart:convert';
 import 'dart:io';
 
-// 业务请求统一用 Web 播放器身份（见 lib/services/auth/client_profile.dart）
+// All feature requests use the web player identity (see
+// lib/services/auth/client_profile.dart)
 const _ua =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36';
 const _appVersion = '1.3.8.509.g26b6eac7300d';
 
-// 探测用样本实体
+// Sample entities for probing
 const _album = 'spotify:album:4yP0hdKOZPNshxUOjY0cZj'; // After Hours
 const _artist = 'spotify:artist:1Xyo4u8uXC1ZmMpatF05PJ'; // The Weeknd
 const _playlistId = '37i9dQZF1DXcBWIGoYBM5M'; // Today's Top Hits
 const _track = 'spotify:track:0VjIjW4GlUZAMYd2vXMi3b'; // Blinding Lights
 const _show = 'spotify:show:4rOoJ6Egrf8K2IrywzwOMk'; // The Joe Rogan Experience
 const _episode =
-    'spotify:episode:4ar2L3XOkq9IT8ezkHd8vP'; // 来自 searchEpisodes 探测结果
+    'spotify:episode:4ar2L3XOkq9IT8ezkHd8vP'; // from the searchEpisodes probe results
 
 final Map<String, _Op> _ops = {
   'home':
@@ -63,7 +69,7 @@ final Map<String, _Op> _ops = {
         'includeLocalConcertsField': false,
         'includeAuthors': false,
       }),
-  // 右栏「正在播放」（NPV）：艺人卡 / 提供者 / 巡演
+  // Right pane `正在播放` (NPV): artist card / providers / tours
   'queryNpvArtist':
       _Op('604b3771fc8c748bd344d8db8eb1bf2d9cb4f381556cdc0879ddb17a97c80546', {
         'artistUri': _artist,
@@ -85,7 +91,7 @@ final Map<String, _Op> _ops = {
     'ef53c43b865496b9890b7167eab1dc614a8949ef9451b3c41184ea888de8bd2b',
     {'artistId': _artist},
   ),
-  // ---- 播客 ----
+  // ---- Podcasts ----
   'searchPodcasts':
       _Op('0195d9f61b43606d490bca64c3456e3593528cea6cc05c7e822c7c42beed0f4e', {
         'searchTerm': 'podcast',
@@ -110,36 +116,38 @@ final Map<String, _Op> _ops = {
         'includeLocalConcertsField': false,
         'includeAuthors': false,
       }),
-  // 节目名称（顺带验证播客实体查询的入参形式）
+  // Show name (also checks the input format for podcast entity queries)
   'getPodcastOrBookName': _Op(
     '631676b4cf1eb7c93d1133e3f1f17e5bfe8d6a5e2fb9560148bac61f1531f267',
     {'uri': _show},
   ),
-  // 子实体列表（猜：节目的单集列表）
+  // Child entity list (guess: the show's episode list)
   'lookupChildEntities': _Op(
     '91ce02e32b19123de231dc8de91fe4b9ab84eca087d4c015549308d77fbb6d10',
     {
       'uris': [_show],
     },
   ),
-  // 单集元数据（与 decorateContextTracks 同一文档，喂 episode URI）
+  // Episode metadata (same document as decorateContextTracks, fed an episode
+  // URI)
   'decorateContextEpisodesOrChapters': _Op(
     '383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7',
     {
       'uris': [_episode],
     },
   ),
-  // 单集播放状态（猜入参为节目 uri + 分页）
+  // Episode playback state (guess: the input is the show uri + paging)
   'showItemsPlayedState': _Op(
     '4a070b9bfab2e8537a5271e6839bc3ef51501dcac8170b5fb69a98f967c5fb60',
     {'uri': _show, 'offset': 0, 'limit': 10},
   ),
-  // NPV 单集信息
+  // NPV episode info
   'queryNpvEpisode': _Op(
     'b1cb5ba81403b81628bd4b73e4b15cabde1898a2ed63667b30bfd053f82a281f',
     {'uri': _episode},
   ),
-  // 「添加到歌单」可选的歌单（当前账号可编辑的）；哈希取自 open.spotify.com web-player.632a438d.js
+  // Playlists offered by `添加到歌单` (ones the current account can edit); the
+  // hash is taken from open.spotify.com web-player.632a438d.js
   'editablePlaylists': _Op(
     'd5c4b8096437dcc2ac9528c91dfcd299e35b747cda2f8f75d28f41f49c5092ba',
     {
@@ -150,7 +158,7 @@ final Map<String, _Op> _ops = {
       'uris': [_track],
     },
   ),
-  // 播客实体配图与提取色
+  // Podcast entity artwork and extracted colors
   'fetchExtractedColorAndImageForPodcastEntity': _Op(
     'b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f',
     {'uri': _show},
@@ -158,7 +166,8 @@ final Map<String, _Op> _ops = {
 };
 
 Future<void> main(List<String> args) async {
-  // 当前版本的设置在 %APPDATA%\Flutify\Flutify；旧版本在 com.flutify.music\flutify_app
+  // Current settings live in %APPDATA%\Flutify\Flutify; older versions used
+  // com.flutify.music\flutify_app
   final appData = Platform.environment['APPDATA'];
   final prefsFile = [
     File('$appData\\Flutify\\Flutify\\shared_preferences.json'),
@@ -188,7 +197,7 @@ Future<void> main(List<String> args) async {
   final out = Directory('tool/probe_out')..createSync(recursive: true);
   final client = HttpClient();
 
-  // 用歌单探测结果中的曲目 URI 批量补全曲目信息
+  // Batch-fill track info using the track URIs from the playlist probe results
   final playlistDump = File('${out.path}/playlist.json');
   if (playlistDump.existsSync()) {
     final items =
@@ -205,7 +214,7 @@ Future<void> main(List<String> args) async {
 
   final names = args.isEmpty ? [..._ops.keys, 'playlist'] : args;
   for (final name in names) {
-    // playlist:<id>：取任意歌单（例如 daylist 等动态歌单）
+    // playlist:<id>: fetch any playlist (e.g. dynamic playlists such as daylist)
     if (name.startsWith('playlist:')) {
       final id = name.substring(9);
       await _get(
@@ -219,7 +228,7 @@ Future<void> main(List<String> args) async {
       );
       continue;
     }
-    // 歌曲电台：种子曲目 → 电台歌单
+    // Song radio: seed track → radio playlist
     if (name == 'radio') {
       await _get(
         client,
@@ -232,7 +241,8 @@ Future<void> main(List<String> args) async {
       );
       continue;
     }
-    // 移动端的节目详情（cosmos sp:// 对应的 spclient REST 路径，探测 HTTPS 是否可用）
+    // Mobile show details (the spclient REST path matching cosmos sp://; checks
+    // whether HTTPS works)
     if (name == 'coreshow') {
       await _get(
         client,
@@ -245,7 +255,7 @@ Future<void> main(List<String> args) async {
       );
       continue;
     }
-    // 制作人员（REST 版本）
+    // Credits (REST version)
     if (name == 'credits_rest') {
       await _get(
         client,
@@ -272,7 +282,7 @@ Future<void> main(List<String> args) async {
     }
     final op = _ops[name];
     if (op == null) continue;
-    // 先试 v2（POST JSON），失败再试 v1（GET 查询参数）
+    // Try v2 first (POST JSON), then fall back to v1 (GET query parameters)
     final body = jsonEncode({
       'variables': op.variables,
       'operationName': name,
@@ -359,7 +369,8 @@ Future<bool> _report(
 
 String _short(String s) => s.length > 300 ? '${s.substring(0, 300)}…' : s;
 
-/// 打印 JSON 结构（键名与类型），数组只展开第一个元素。
+/// Prints the JSON structure (key names and types), expanding only the first
+/// element of arrays.
 String _shape(dynamic v, int depth, int maxDepth) {
   final pad = '  ' * (depth + 1);
   if (v is Map) {
@@ -372,8 +383,9 @@ String _shape(dynamic v, int depth, int maxDepth) {
     if (v.isEmpty) return '[]';
     return '[${v.length}] ${_shape(v.first, depth + 1, maxDepth)}';
   }
-  if (v is String)
+  if (v is String) {
     return 'str(${v.length > 40 ? '${v.substring(0, 40)}…' : v})';
+  }
   return v.runtimeType.toString();
 }
 

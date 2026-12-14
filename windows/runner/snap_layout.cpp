@@ -43,7 +43,8 @@ SnapLayout::SnapLayout(HWND top_level, HWND flutter_view, flutter::BinaryMesseng
     result->Success();
   });
 
-  // 子类化 Flutter 视图窗口：只改 WM_NCHITTEST，其余原样交回
+  // Subclass the Flutter view window: change only WM_NCHITTEST and pass
+  // everything else through unchanged
   SetProp(view_, kInstanceProp, this);
   view_proc_ = reinterpret_cast<WNDPROC>(
       SetWindowLongPtr(view_, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&SnapLayout::ViewProc)));
@@ -62,7 +63,8 @@ LRESULT CALLBACK SnapLayout::ViewProc(HWND hwnd, UINT message, WPARAM wparam, LP
   if (!self) return DefWindowProc(hwnd, message, wparam, lparam);
   if (message == WM_NCHITTEST) {
     POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-    // 交给顶层窗口判定（同一线程的窗口才能用 HTTRANSPARENT 穿透）
+    // Let the top-level window decide (HTTRANSPARENT only passes through to
+    // windows on the same thread)
     if (self->HitTest(pt)) return HTTRANSPARENT;
   }
   return CallWindowProc(self->view_proc_, hwnd, message, wparam, lparam);
@@ -99,7 +101,7 @@ std::optional<LRESULT> SnapLayout::HandleTopLevel(HWND hwnd, UINT message, WPARA
     case WM_NCMOUSEMOVE:
       if (wparam == HTMAXBUTTON) {
         if (!hovered_) {
-          // 离开非客户区按钮时收到 WM_NCMOUSELEAVE
+          // WM_NCMOUSELEAVE arrives when leaving a non-client-area button
           TRACKMOUSEEVENT track{sizeof(TRACKMOUSEEVENT), TME_LEAVE | TME_NONCLIENT, hwnd, 0};
           TrackMouseEvent(&track);
         }
@@ -114,7 +116,8 @@ std::optional<LRESULT> SnapLayout::HandleTopLevel(HWND hwnd, UINT message, WPARA
     case WM_NCLBUTTONDOWN:
     case WM_NCLBUTTONDBLCLK:
       if (wparam == HTMAXBUTTON) {
-        // 不交给 DefWindowProc：它会进入经典标题栏按钮的跟踪循环
+        // Don't pass it to DefWindowProc: that would enter the classic caption button
+        // tracking loop
         SetState(true, true);
         return 0;
       }

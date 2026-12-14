@@ -58,11 +58,14 @@ Future<PlaybackProvider> _pumpScreen(
         Provider<PreferencesStore>.value(value: storage.preferences),
         Provider<CachePrefsStore>.value(value: storage.cache),
         ChangeNotifierProvider(
-          create: (_) => SpotifyProvider(SpotifyApiService(storage.auth), storage.library),
+          create: (_) =>
+              SpotifyProvider(SpotifyApiService(storage.auth), storage.library),
         ),
         ChangeNotifierProvider(create: (_) => LibraryProvider(storage.library)),
         ChangeNotifierProvider(
-          create: (_) => playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+          create: (_) => playback = PlaybackProvider(
+            FakeAudioPlayerService(),
+            storage.playback,
             audioLoader: FakeTrackAudioSource(),
           ),
         ),
@@ -195,7 +198,8 @@ void main() {
   testWidgets('switching tracks with the same title restarts the pause', (
     tester,
   ) async {
-    // 固定控制区：不让卡片在等待期间收成迷你栏，标题布局保持稳定
+    // Pin the control area: keep the card from collapsing into the mini bar
+    // while waiting, so the title layout stays stable
     final playback = await _pumpScreen(tester, 1280, pinned: true);
     expect(_title, findsOneWidget);
     await tester.pump(const Duration(seconds: 5));

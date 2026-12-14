@@ -3,14 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutify_app/models/proxy_mode.dart';
+import 'package:flutify_app/models/spotify_gateway.dart';
 import 'package:flutify_app/services/network/network_proxy.dart';
 import 'package:flutify_app/services/network/proxy_endpoint.dart';
 import 'package:flutify_app/services/network/proxy_tunnel.dart';
-import 'package:flutify_app/models/spotify_gateway.dart';
 import 'package:flutify_app/services/network/system_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 网络代理：系统代理解析、绕过规则、按模式选路、CONNECT 隧道。
+/// Network proxy: system proxy parsing, bypass rules, per-mode routing,
+/// CONNECT tunnels.
 void main() {
   group('ProxyEndpoint.tryParse', () {
     test('accepts host:port, scheme prefix and IPv6', () {
@@ -86,7 +87,10 @@ void main() {
       );
       expect(s.http, isNull);
       expect(s.https, isNull);
-      expect(s.socks, const ProxyEndpoint('127.0.0.1', 1080, type: ProxyType.socks5));
+      expect(
+        s.socks,
+        const ProxyEndpoint('127.0.0.1', 1080, type: ProxyType.socks5),
+      );
       expect(s.primary, s.socks);
       expect(s.isEmpty, isFalse);
     });
@@ -176,19 +180,21 @@ void main() {
           proxyPassword: 'pa:ss',
         );
         expect(proxy.manualHasCredentials, isTrue);
-        // HTTPS / WSS：dart:io 只看到直连，凭据只在自建隧道的 CONNECT 上（见 ProxyHttpOverrides）
+        // HTTPS / WSS: dart:io only sees a direct connection; credentials are only
+        // on the self-built tunnel's CONNECT (see ProxyHttpOverrides)
         expect(proxy.tunnelsSecure(spotify), isTrue);
         expect(proxy.findProxy(spotify), 'DIRECT');
         expect(
           proxy.findProxy(Uri.parse('wss://dealer.spotify.com/')),
           'DIRECT',
         );
-        // 明文 HTTP 的请求本来就发给代理：凭据嵌进代理串
+        // Plaintext HTTP requests are sent to the proxy anyway: credentials are
+        // embedded in the proxy string
         final plain = Uri.parse('http://example.com/');
         expect(proxy.tunnelsSecure(plain), isFalse);
         expect(proxy.findProxy(plain), 'PROXY user:pa:ss@10.1.1.1:8888');
 
-        // 只有手动模式的代理才携带凭据
+        // Only proxies in manual mode carry credentials
         await proxy.configure(mode: ProxyMode.none);
         expect(proxy.tunnelsSecure(spotify), isFalse);
         expect(proxy.findProxy(spotify), 'DIRECT');
@@ -210,20 +216,24 @@ void main() {
           proxyPassword: pass,
         );
 
-        // dart:io 拒绝空半边的 PROXY user:@host 格式；HTTPS 隧道仍能携带单边凭据，
-        // 明文 HTTP 则退化为无凭据，设置界面会明确提示需要补全
+        // dart:io rejects the PROXY user:@host form with an empty half; HTTPS
+        // tunnels can still carry one-sided credentials,
+        // while plaintext HTTP degrades to no credentials, and the settings UI
+        // clearly asks to complete them
         await credentials('user', '');
         expect(proxy.manualHasCredentials, isTrue);
         expect(proxy.findProxy(spotify), 'DIRECT');
         expect(proxy.findProxy(plain), 'PROXY 10.1.1.1:8888');
 
-        // ';' 会把代理串拆断、首尾空白会被 trim 掉：不嵌入，代理回 407 暴露问题
+        // ';' would break the proxy string and leading/trailing whitespace would be
+        // trimmed: not embedded, so the proxy's 407 exposes the problem
         await credentials('user', 'pa;ss');
         expect(proxy.findProxy(plain), 'PROXY 10.1.1.1:8888');
         await credentials('user', ' pass');
         expect(proxy.findProxy(plain), 'PROXY 10.1.1.1:8888');
 
-        // 中间的空格与 @ 都能被 dart:io 正确拆出来（按最后一个 @ 分隔代理地址）
+        // Inner spaces and @ are split out correctly by dart:io (the proxy address
+        // is split at the last @)
         await credentials('user', 'pa ss@1');
         expect(proxy.findProxy(plain), 'PROXY user:pa ss@1@10.1.1.1:8888');
 
@@ -239,7 +249,8 @@ void main() {
         Uri.parse('https://interface.music.163.com/api/search/get'),
         Uri.parse('http://music.163.com/'),
       ];
-      // 不经代理、也不走自建隧道（ProxyTunnel 与 connectionFactory 都按 endpointFor / tunnelsSecure 选路）
+      // Neither via the proxy nor the self-built tunnel (ProxyTunnel and
+      // connectionFactory both route by endpointFor / tunnelsSecure)
       void expectDirect(String mode) {
         for (final uri in netease) {
           expect(proxy.endpointFor(uri), isNull, reason: '$mode $uri');
@@ -248,7 +259,8 @@ void main() {
         }
       }
 
-      // 手动代理 + 凭据：Spotify 照常经自建隧道 / 嵌入凭据
+      // Manual proxy + credentials: Spotify goes through the self-built tunnel /
+      // embedded credentials as usual
       await proxy.configure(
         mode: ProxyMode.manual,
         proxyHost: '10.1.1.1',
@@ -271,7 +283,8 @@ void main() {
       expectDirect('manual');
       expect(proxy.findProxy(spotify), 'PROXY 10.1.1.1:8888');
 
-      // 系统代理的例外列表里没有网易云，也照样直连
+      // NetEase is not in the system proxy's exception list but still connects
+      // directly
       await proxy.configure(mode: ProxyMode.system);
       expectDirect('system');
       expect(proxy.findProxy(spotify), 'PROXY 127.0.0.1:7890');
@@ -292,34 +305,38 @@ void main() {
       expect(proxy.usesSelfTunnel(spotify), isTrue);
     });
 
-    test('PAC resolves per URL through the injected resolver and caches', () async {
-      var calls = 0;
-      final proxy = NetworkProxy(
-        systemReader: () async => const SystemProxySettings(autoProxy: true),
-        autoProxyResolver: (url) async {
-          calls++;
-          return url.contains('spotify') ? '127.0.0.1:7890' : '';
-        },
-      );
-      await proxy.configure(mode: ProxyMode.system);
-      // 自动配置无法同步求值：findProxy 一律 DIRECT，实际选路在 endpointForAsync
-      expect(proxy.findProxy(spotify), 'DIRECT');
-      expect(proxy.usesSelfTunnel(spotify), isTrue);
-      expect(
-        await proxy.endpointForAsync(spotify),
-        const ProxyEndpoint('127.0.0.1', 7890),
-      );
-      expect(
-        await proxy.endpointForAsync(spotify),
-        const ProxyEndpoint('127.0.0.1', 7890),
-      );
-      expect(calls, 1, reason: '同一主机的解析结果应缓存');
-      expect(
-        await proxy.endpointForAsync(Uri.parse('https://example.com/x')),
-        isNull,
-        reason: 'PAC 返回直连',
-      );
-    });
+    test(
+      'PAC resolves per URL through the injected resolver and caches',
+      () async {
+        var calls = 0;
+        final proxy = NetworkProxy(
+          systemReader: () async => const SystemProxySettings(autoProxy: true),
+          autoProxyResolver: (url) async {
+            calls++;
+            return url.contains('spotify') ? '127.0.0.1:7890' : '';
+          },
+        );
+        await proxy.configure(mode: ProxyMode.system);
+        // Auto-config cannot be evaluated synchronously: findProxy is always
+        // DIRECT, and the real routing happens in endpointForAsync
+        expect(proxy.findProxy(spotify), 'DIRECT');
+        expect(proxy.usesSelfTunnel(spotify), isTrue);
+        expect(
+          await proxy.endpointForAsync(spotify),
+          const ProxyEndpoint('127.0.0.1', 7890),
+        );
+        expect(
+          await proxy.endpointForAsync(spotify),
+          const ProxyEndpoint('127.0.0.1', 7890),
+        );
+        expect(calls, 1, reason: '同一主机的解析结果应缓存');
+        expect(
+          await proxy.endpointForAsync(Uri.parse('https://example.com/x')),
+          isNull,
+          reason: 'PAC 返回直连',
+        );
+      },
+    );
 
     test('PAC failures fall back to the static proxy', () async {
       final proxy = NetworkProxy(
@@ -386,60 +403,56 @@ void main() {
   });
 
   group('ProxyTunnel', () {
-    test(
-      'CONNECT through an HTTP proxy, then relays bytes both ways',
-      () async {
-        // 假代理：回 200 并在同一个包里带上目标服务器的首批字节，之后原样回显
-        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-        final requests = <String>[];
-        server.listen((client) {
-          var connected = false;
-          client.listen((data) {
-            if (!connected) {
-              connected = true;
-              requests.add(latin1.decode(data));
-              client.add(
-                latin1.encode(
-                  'HTTP/1.1 200 Connection established\r\n\r\nHELLO',
-                ),
-              );
-            } else {
-              client.add(data);
-            }
-          });
+    test('CONNECT through an HTTP proxy, then relays bytes both ways', () async {
+      // Fake proxy: replies 200 with the target server's first bytes in the same
+      // packet, then echoes everything back as is
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final requests = <String>[];
+      server.listen((client) {
+        var connected = false;
+        client.listen((data) {
+          if (!connected) {
+            connected = true;
+            requests.add(latin1.decode(data));
+            client.add(
+              latin1.encode('HTTP/1.1 200 Connection established\r\n\r\nHELLO'),
+            );
+          } else {
+            client.add(data);
+          }
         });
-        addTearDown(server.close);
+      });
+      addTearDown(server.close);
 
-        final proxy = NetworkProxy(
-          systemReader: () async => SystemProxySettings.none,
-        );
-        await proxy.configure(
-          mode: ProxyMode.manual,
-          proxyHost: '127.0.0.1',
-          proxyPort: server.port,
-        );
-        final conn = await ProxyTunnel.connect(
-          'ap.spotify.com',
-          4070,
-          timeout: const Duration(seconds: 5),
-          proxy: proxy,
-        );
-        final received = StringBuffer();
-        final done = Completer<void>();
-        conn.input.listen((d) {
-          received.write(latin1.decode(d));
-          if (received.toString() == 'HELLOping') done.complete();
-        });
-        conn.socket.add(latin1.encode('ping'));
-        await done.future.timeout(const Duration(seconds: 5));
-        conn.socket.destroy();
+      final proxy = NetworkProxy(
+        systemReader: () async => SystemProxySettings.none,
+      );
+      await proxy.configure(
+        mode: ProxyMode.manual,
+        proxyHost: '127.0.0.1',
+        proxyPort: server.port,
+      );
+      final conn = await ProxyTunnel.connect(
+        'ap.spotify.com',
+        4070,
+        timeout: const Duration(seconds: 5),
+        proxy: proxy,
+      );
+      final received = StringBuffer();
+      final done = Completer<void>();
+      conn.input.listen((d) {
+        received.write(latin1.decode(d));
+        if (received.toString() == 'HELLOping') done.complete();
+      });
+      conn.socket.add(latin1.encode('ping'));
+      await done.future.timeout(const Duration(seconds: 5));
+      conn.socket.destroy();
 
-        expect(
-          requests.single,
-          startsWith('CONNECT ap.spotify.com:4070 HTTP/1.1\r\n'),
-        );
-      },
-    );
+      expect(
+        requests.single,
+        startsWith('CONNECT ap.spotify.com:4070 HTTP/1.1\r\n'),
+      );
+    });
 
     test('a non-2xx proxy response fails the connection', () async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -467,7 +480,8 @@ void main() {
           timeout: const Duration(seconds: 5),
           proxy: proxy,
         ),
-        // 407 要单独提示认证失败，而不是笼统的 “Proxy refused the connection”
+        // A 407 needs its own authentication-failure message, not the generic
+        // "Proxy refused the connection"
         throwsA(
           isA<ProxyTunnelException>().having(
             (e) => e.toString(),
@@ -511,7 +525,8 @@ void main() {
         );
         conn.socket.destroy();
 
-        // 隧道是自己拼头的，任意字符的用户名 / 密码（空格、@、:）都安全
+        // The tunnel builds its own headers, so usernames / passwords with any
+        // characters (spaces, @, :) are safe
         final expected = base64Encode(utf8.encode('user:p@ss word'));
         expect(
           requests.single,
@@ -539,7 +554,7 @@ void main() {
           if (phase == 0 && buffer.length >= 3) {
             handshake.addAll(buffer);
             buffer.clear();
-            client.add([5, 0]); // 免认证
+            client.add([5, 0]); // No authentication
             phase = 1;
           }
           if (phase == 1 && buffer.length >= 5) {
@@ -589,10 +604,7 @@ void main() {
         utf8.decode(request.sublist(5, 5 + hostLength)),
         'api.spotify.com',
       );
-      expect(
-        (request[5 + hostLength] << 8) | request[6 + hostLength],
-        443,
-      );
+      expect((request[5 + hostLength] << 8) | request[6 + hostLength], 443);
     });
 
     test('a rejected reply surfaces a readable error', () async {
@@ -606,7 +618,7 @@ void main() {
           if (!greeted && buffer.length >= 3) {
             greeted = true;
             buffer.clear();
-            client.add([5, 0]); // 免认证
+            client.add([5, 0]); // No authentication
           } else if (greeted && buffer.length >= 4) {
             buffer.clear();
             client.add([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]); // connection refused
@@ -641,7 +653,8 @@ void main() {
   });
 
   group('ProxyHttpOverrides', () {
-    /// 起一台要求认证的假代理：凭据对就回 200，否则回 407（带 Basic 质询头）。
+    /// Starts a fake proxy that requires authentication: replies 200 for the
+    /// right credentials, otherwise 407 (with a Basic challenge header).
     Future<ServerSocket> startAuthProxy({
       String credentials = 'user:pass',
     }) async {
@@ -649,7 +662,8 @@ void main() {
       addTearDown(server.close);
       server.listen((client) {
         client.listen((data) {
-          // dart:io 发出的头名是小写的（比对值一并小写，base64 内容不受影响）
+          // Header names sent by dart:io are lowercase (compare values lowercased too;
+          // base64 content is unaffected)
           final request = latin1.decode(data).toLowerCase();
           final token = base64Encode(utf8.encode(credentials)).toLowerCase();
           final ok = request.contains('proxy-authorization: basic $token');
@@ -692,35 +706,31 @@ void main() {
       await response.drain<void>();
     });
 
-    test(
-      'a wrong password surfaces a 407 instead of retrying forever',
-      () async {
-        final server = await startAuthProxy();
-        final proxy = NetworkProxy(
-          systemReader: () async => SystemProxySettings.none,
-        );
-        await proxy.configure(
-          mode: ProxyMode.manual,
-          proxyHost: '127.0.0.1',
-          proxyPort: server.port,
-          proxyUsername: 'user',
-          proxyPassword: 'wrong',
-        );
-        final client = ProxyHttpOverrides(proxy).createHttpClient(null);
-        addTearDown(() => client.close(force: true));
+    test('a wrong password surfaces a 407 instead of retrying forever', () async {
+      final server = await startAuthProxy();
+      final proxy = NetworkProxy(
+        systemReader: () async => SystemProxySettings.none,
+      );
+      await proxy.configure(
+        mode: ProxyMode.manual,
+        proxyHost: '127.0.0.1',
+        proxyPort: server.port,
+        proxyUsername: 'user',
+        proxyPassword: 'wrong',
+      );
+      final client = ProxyHttpOverrides(proxy).createHttpClient(null);
+      addTearDown(() => client.close(force: true));
 
-        final request = await client.getUrl(
-          Uri.parse('http://api.spotify.com/'),
-        );
-        final response = await request.close().timeout(
-          const Duration(seconds: 5),
-        );
-        // 关键回归保护：dart:io 的 authenticateProxy 路线在密码错误时会无限重试，
-        // 这里必须干脆地拿到 407 响应
-        expect(response.statusCode, 407);
-        await response.drain<void>();
-      },
-    );
+      final request = await client.getUrl(Uri.parse('http://api.spotify.com/'));
+      final response = await request.close().timeout(
+        const Duration(seconds: 5),
+      );
+      // Key regression guard: dart:io's authenticateProxy path retries forever on
+      // a wrong password,
+      // so here we must get a clean 407 response
+      expect(response.statusCode, 407);
+      await response.drain<void>();
+    });
 
     test(
       'a password with spaces and @ still authenticates plain HTTP',
@@ -750,8 +760,9 @@ void main() {
       },
     );
 
-    /// 假的 CONNECT 代理：记下每个 CONNECT 请求头；[target] 非空时把隧道接到本机这个端口，
-    /// 否则回 200 后立即断开。
+    /// Fake CONNECT proxy: records every CONNECT request's headers; when
+    /// [target] is non-null it connects the tunnel to this local port,
+    /// otherwise it replies 200 and disconnects immediately.
     Future<(ServerSocket, List<String>)> startConnectProxy({
       int? target,
     }) async {
@@ -819,7 +830,8 @@ void main() {
       final client = ProxyHttpOverrides(proxy).createHttpClient(null);
       addTearDown(() => client.close(force: true));
 
-      // 代理回 200 后就断开，TLS 握手随之失败；这里只关心 CONNECT 怎么发的
+      // The proxy disconnects after replying 200 and the TLS handshake fails;
+      // only how CONNECT is sent matters here
       await expectLater(
         client
             .getUrl(Uri.parse('https://api.spotify.com/v1/me'))
@@ -831,7 +843,8 @@ void main() {
         connects.single,
         startsWith('CONNECT api.spotify.com:443 HTTP/1.1\r\n'),
       );
-      // 头名大小写出自 ProxyTunnel（dart:io 自己发的 CONNECT 头名是小写的），且 ';' 等任意字符都能带上
+      // Header name casing comes from ProxyTunnel (dart:io's own CONNECT header
+      // names are lowercase), and any characters such as ';' get through
       expect(
         connects.single,
         contains(
@@ -887,7 +900,8 @@ void main() {
     test(
       'the target server never sees Proxy-Authorization through the tunnel',
       () async {
-        // 目标：本机明文 HTTP 服务；直接走 ProxyTunnel，避免 macOS 的测试证书策略掩盖回归
+        // Target: a local plaintext HTTP server; use ProxyTunnel directly so macOS
+        // test certificate policy doesn't mask a regression
         final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(origin.close);
         final originHeaders = <String>[];
@@ -944,7 +958,8 @@ void main() {
           ),
         );
         expect(originHeaders, isNotEmpty);
-        // 回归保护：dart:io 自带的代理认证会把这个头也发进隧道，交给目标服务器
+        // Regression guard: dart:io's built-in proxy auth would also send this
+        // header through the tunnel to the target server
         expect(
           originHeaders.single.toLowerCase(),
           isNot(contains('proxy-authorization:')),

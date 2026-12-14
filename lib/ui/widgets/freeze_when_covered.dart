@@ -3,23 +3,36 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-/// 所在页面被菜单、底部面板这类弹层盖住时，把 [child] 定格成一张图，之后每帧只画这张图。
+/// When the page is covered by a sheet such as a menu or bottom panel, freezes
+/// [child] into a single image and only paints that image every frame
+/// afterwards.
 ///
-/// 安卓用 Impeller，没有光栅缓存：弹层的背景模糊每帧都要先把下面整页重画一遍，
-/// 播放页的柔光玻璃、歌词、封面全都跟着重算，菜单和分享面板滑动时每帧都超时。
-/// 盖住的这段时间下面的内容反正看不清，定格后只多付一帧截图的开销。
+/// Android uses Impeller, which has no raster cache: the sheet's background
+/// blur has to repaint the whole page underneath every frame, recomputing the
+/// player screen's soft glass, lyrics and cover, so every frame overruns while
+/// the menu or share panel slides. While covered the content underneath can't
+/// be seen clearly anyway, and freezing only costs one frame of snapshotting.
 ///
-/// 弹层关掉后，只在它的退场动画还在播时继续定格（下面不跟着每帧重画），动画一停就恢复实时绘制；
-/// 下面这些情况不等退场动画，立刻恢复，免得露出盖上时那张旧图：
-/// - 根 Navigator 没装 [createObserver] 建的观察者，不知道退场还要多久；
-/// - 子树里的 Navigator 换了页面（从播放页、菜单点进专辑 / 艺人：先关弹层再在 Tab 里压栈）；
-/// - 用户又按下了屏幕（切 Tab、滚动列表）；
-/// - 最长等 [maxHold]，以防退场动画迟迟不停。
+/// After the sheet closes, the freeze continues only while its exit animation
+/// is still playing (so what's underneath doesn't repaint every frame), and
+/// live painting resumes as soon as the animation stops. In these cases it
+/// resumes immediately without waiting for the exit animation, so the stale
+/// image from when it was covered never shows:
+/// - The root Navigator has no observer from [createObserver] installed, so
+///   there is no way to know how long the exit will take;
+/// - A Navigator in the subtree changed pages (going to an album / artist from
+///   the player screen or a menu: the sheet closes first, then the page is
+///   pushed in the tab);
+/// - The user touched the screen again (switching tabs, scrolling a list);
+/// - At most [maxHold] has passed, in case the exit animation never stops.
 ///
-/// 从「⋯」菜单点「分享」时菜单关掉、面板弹出在同一帧，中间不会解冻。
-/// 定格期间子树里要变样的东西（「⋯」按钮随菜单淡出 / 淡入）调用 [refresh] 重截一张。
-/// 被不透明的页面整个盖住（播放页全屏）时丢掉截图，再露出来时按当时的样子重截。
-/// 子树里有平台视图时截不了图，照常绘制。
+/// When tapping "Share" in the "⋯" menu, the menu closes and the panel pops up
+/// in the same frame, so there is no unfreeze in between. Anything in the
+/// subtree that needs to change while frozen (the "⋯" button fading out / in
+/// with the menu) calls [refresh] to retake the snapshot. When fully covered by
+/// an opaque page (the full-screen player screen) the snapshot is dropped and
+/// retaken as things look when it is uncovered again. Subtrees containing
+/// platform views can't be snapshotted and paint normally.
 class FreezeWhenCovered extends StatefulWidget {
   const FreezeWhenCovered({
     super.key,
@@ -31,14 +44,19 @@ class FreezeWhenCovered extends StatefulWidget {
   final Widget child;
   final bool enabled;
 
-  /// 弹层关掉后最多再定格多久（等它的退场动画）。
+  /// How much longer to stay frozen after the sheet closes (waiting for its
+  /// exit animation).
   final Duration maxHold;
 
-  /// 建一个装在根 Navigator 上的观察者（`MaterialApp.navigatorObservers`，每个 Navigator 一个，
-  /// 在 State 里建一次）：记下正在退场的弹层，下面的页面据此只在退场动画期间保持定格。
+  /// Creates an observer to install on the root Navigator
+  /// (`MaterialApp.navigatorObservers`, one per Navigator, created once in a
+  /// State): it records sheets that are exiting, so pages underneath stay
+  /// frozen only during the exit animation.
   static NavigatorObserver createObserver() => _ExitObserver();
 
-  /// 定格期间子树里有东西要变样：按 [context] 所在处当前的样子重截一张。没在定格时什么都不做。
+  /// Something in the subtree needs to change while frozen: retakes the
+  /// snapshot as things currently look where [context] is. Does nothing when
+  /// not frozen.
   static void refresh(BuildContext context) {
     var state = context.findAncestorStateOfType<_FreezeWhenCoveredState>();
     while (state != null) {
@@ -51,10 +69,14 @@ class FreezeWhenCovered extends StatefulWidget {
   State<FreezeWhenCovered> createState() => _FreezeWhenCoveredState();
 }
 
-/// 定格页面里随弹层变化的不透明度（「⋯」按钮、艺人页「i」按钮在弹层展开时淡出、收回时淡入）。
+/// Opacity that changes with a sheet inside a frozen page (the "⋯" button and
+/// the artist page's "i" button fade out when a sheet opens and fade in when it
+/// closes).
 ///
-/// 每帧都重截会把整页又画回去，这里只在变化够大（[step]）或到头（0 / 1）时重截，
-/// 一次淡入淡出最多重截三四次，定格的图里不会留下按钮的残影或按下的样子。
+/// Retaking the snapshot every frame would repaint the whole page again, so
+/// this only retakes it when the change is large enough ([step]) or reaches an
+/// end (0 / 1). A fade in or out retakes at most three or four times, and the
+/// frozen image never keeps a ghost of the button or its pressed look.
 class FreezeOpacityFollower {
   FreezeOpacityFollower({this.step = 0.3});
 
@@ -70,9 +92,11 @@ class FreezeOpacityFollower {
   }
 }
 
-/// 记下根 Navigator 上被弹出、退场动画还在播的路由。
+/// Records routes popped from the root Navigator whose exit animation is still
+/// playing.
 class _ExitObserver extends NavigatorObserver with ChangeNotifier {
-  /// 每个 Navigator 上装的那一个；任何回调里登记，弹层出栈时一定已经登记过。
+  /// The single observer installed on each Navigator; it registers itself in
+  /// any callback, so it is always registered by the time a sheet is popped.
   static final _byNavigator = Expando<_ExitObserver>();
 
   static _ExitObserver? of(NavigatorState nav) {
@@ -117,9 +141,10 @@ class _ExitObserver extends NavigatorObserver with ChangeNotifier {
     animation.addStatusListener(onStatus);
   }
 
-  /// 是否还有弹层在退场。
+  /// Whether any sheet is still exiting.
   bool get exiting {
-    // 已经销毁的路由（navigator 变成 null）顺手清掉
+    // Clean up routes that have already been disposed (navigator became null)
+    // while at it.
     _exiting.removeWhere((r) => !identical(r.navigator, navigator));
     return _exiting.isNotEmpty;
   }
@@ -128,11 +153,12 @@ class _ExitObserver extends NavigatorObserver with ChangeNotifier {
 class _FreezeWhenCoveredState extends State<FreezeWhenCovered> {
   final _controller = SnapshotController();
 
-  /// 弹层已关、正在等它退场。
+  /// The sheet has closed and we're waiting for it to finish exiting.
   bool _holding = false;
   Timer? _holdLimit;
 
-  /// 定格期间子树里的 Navigator 换过页面：截图已经过时，露出来时不再等。
+  /// A Navigator in the subtree changed pages while frozen: the snapshot is
+  /// stale, so don't wait when uncovered.
   bool _stale = false;
   bool _shown = true;
   _ExitObserver? _observer;
@@ -143,8 +169,11 @@ class _FreezeWhenCoveredState extends State<FreezeWhenCovered> {
     final shown = TickerMode.valuesOf(context).enabled;
     if (shown != _shown) {
       _shown = shown;
-      // 被不透明的页面整个盖住时不画；再露出来时重截，不拿盖上那一刻的旧图顶着。
-      // 盖上时不清：那一帧旧图层还挂着，清了会白白把整页重截一遍
+      // Don't paint while fully covered by an opaque page; retake when
+      // uncovered instead of showing the stale image from when it was covered.
+      // Don't clear when covered: the old layer from that frame is still
+      // attached, and clearing would just retake a snapshot of the whole page
+      // for nothing.
       if (shown && _controller.allowSnapshotting) _controller.clear();
     }
     _update();

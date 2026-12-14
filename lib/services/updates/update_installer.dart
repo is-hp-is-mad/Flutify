@@ -14,6 +14,7 @@ import 'windows_update_runner.dart';
 abstract class UpdateInstaller {
   Future<UpdateTarget> target();
   Future<Directory> downloadDirectory();
+
   /// Returns false when Android has opened the unknown-source settings page.
   Future<bool> install(File package, String checksum);
 }
@@ -26,9 +27,16 @@ class PlatformUpdateInstaller implements UpdateInstaller {
   @override
   Future<UpdateTarget> target() async {
     if (Platform.isWindows) {
-      final installed = await File(p.join(p.dirname(Platform.resolvedExecutable), 'unins000.exe')).exists();
+      final installed = await File(
+        p.join(p.dirname(Platform.resolvedExecutable), 'unins000.exe'),
+      ).exists();
       final arch = Abi.current() == Abi.windowsArm64 ? 'arm64' : 'x64';
-      return UpdateTarget(installed ? UpdatePlatform.windowsInstaller : UpdatePlatform.windowsPortable, arch);
+      return UpdateTarget(
+        installed
+            ? UpdatePlatform.windowsInstaller
+            : UpdatePlatform.windowsPortable,
+        arch,
+      );
     }
     if (Platform.isAndroid) {
       final info = await DeviceInfoPlugin().androidInfo;
@@ -44,7 +52,9 @@ class PlatformUpdateInstaller implements UpdateInstaller {
   @override
   Future<Directory> downloadDirectory() async {
     // Android's FileProvider exposes only cache/flutify-updates/.
-    final base = Platform.isAndroid ? await getTemporaryDirectory() : await getApplicationSupportDirectory();
+    final base = Platform.isAndroid
+        ? await getTemporaryDirectory()
+        : await getApplicationSupportDirectory();
     return Directory(p.join(base.path, 'flutify-updates'));
   }
 
@@ -52,22 +62,32 @@ class PlatformUpdateInstaller implements UpdateInstaller {
   Future<bool> install(File package, String checksum) async {
     // Recheck after any time spent waiting for the user's confirmation.
     final actual = await sha256.bind(package.openRead()).first;
-    if (actual.toString() != checksum) throw const FormatException('Update SHA-256 mismatch');
+    if (actual.toString() != checksum) {
+      throw const FormatException('Update SHA-256 mismatch');
+    }
     if (Platform.isAndroid) {
-      return await _channel.invokeMethod<bool>('installApk', {'path': package.path}) ?? false;
+      return await _channel.invokeMethod<bool>('installApk', {
+            'path': package.path,
+          }) ??
+          false;
     }
     if (!Platform.isWindows) throw UnsupportedError('Use the release page');
     final operation = await (await downloadDirectory()).createTemp('apply-');
     final script = File(p.join(operation.path, 'update.ps1'));
-    await script.writeAsString(await rootBundle.loadString('assets/updates/windows_update.ps1'));
+    await script.writeAsString(
+      await rootBundle.loadString('assets/updates/windows_update.ps1'),
+    );
     final plan = File(p.join(operation.path, 'plan.json'));
-    await plan.writeAsString(jsonEncode({
-      'target': p.dirname(Platform.resolvedExecutable),
-      'package': package.absolute.path,
-      'checksum': checksum,
-      'processId': pid,
-      'installer': (await target()).platform == UpdatePlatform.windowsInstaller,
-    }));
+    await plan.writeAsString(
+      jsonEncode({
+        'target': p.dirname(Platform.resolvedExecutable),
+        'package': package.absolute.path,
+        'checksum': checksum,
+        'processId': pid,
+        'installer':
+            (await target()).platform == UpdatePlatform.windowsInstaller,
+      }),
+    );
     await launchWindowsUpdateHelper(script: script, plan: plan);
     await closeWindows();
     return true;

@@ -1,4 +1,5 @@
-//! 高并发 / 重解析 Spotify 后端操作（歌单并发分页 + 批量曲目补全 + 收藏 Protobuf 分页）。
+//! High-concurrency / parse-heavy Spotify backend operations (concurrent
+//! playlist paging + batch track decoration + collection Protobuf paging).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -128,7 +129,8 @@ pub(crate) fn id_from_uri(uri: &str) -> String {
     uri.rsplit(':').next().unwrap_or("").to_string()
 }
 
-/// 解开 `{__typename: XxxResponseWrapper | XxxWrapper, data: {...}}` 包装；非包装对象原样返回。
+/// Unwraps `{__typename: XxxResponseWrapper | XxxWrapper, data: {...}}`;
+/// non-wrapper objects are returned as is.
 pub(crate) fn unwrap_wrapper(val: &Value) -> Option<&Value> {
     let obj = val.as_object()?;
     if let Some(typename) = obj.get("__typename").and_then(|v| v.as_str()) {
@@ -139,22 +141,24 @@ pub(crate) fn unwrap_wrapper(val: &Value) -> Option<&Value> {
     Some(val)
 }
 
-/// Dart `x as String? ?? ''` 的对应：非字符串（含 null / 缺失）一律视为缺失。
+/// Counterpart of Dart `x as String? ?? ''`: anything that is not a string
+/// (including null / missing) counts as missing.
 pub(crate) fn json_str(v: Option<&Value>) -> Option<&str> {
     v.and_then(Value::as_str)
 }
 
-/// Dart `a ?? b` 的对应：JSON null 与缺失等价。
+/// Counterpart of Dart `a ?? b`: JSON null is the same as missing.
 fn non_null(v: Option<&Value>) -> Option<&Value> {
     v.filter(|x| !x.is_null())
 }
 
-/// Dart `v is Map<String, dynamic> ? v : null`。
+/// Dart `v is Map<String, dynamic> ? v : null`.
 fn json_map(v: Option<&Value>) -> Option<&Value> {
     v.filter(|x| x.is_object())
 }
 
-/// Dart `int.tryParse`：允许首尾空白、正负号与 `0x` 前缀。
+/// Dart `int.tryParse`: allows surrounding whitespace, a sign and a `0x`
+/// prefix.
 pub(crate) fn dart_int_parse(s: &str) -> Option<i64> {
     let t = s.trim();
     let (neg, body) = match t.as_bytes().first() {
@@ -180,7 +184,8 @@ pub(crate) fn dart_int_parse(s: &str) -> Option<i64> {
     i64::try_from(value).ok()
 }
 
-/// `PathfinderParsers._int`：数字取整，字符串按 `int.tryParse`。
+/// `PathfinderParsers._int`: numbers are truncated, strings go through
+/// `int.tryParse`.
 pub(crate) fn dart_int(v: Option<&Value>) -> Option<i64> {
     match v? {
         Value::String(s) => dart_int_parse(s),
@@ -188,7 +193,7 @@ pub(crate) fn dart_int(v: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// `HomeParser._int`：只认数字（字符串视为缺失）。
+/// `HomeParser._int`: only accepts numbers (strings count as missing).
 pub(crate) fn dart_num_int(v: Option<&Value>) -> Option<i64> {
     match v? {
         Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
@@ -196,7 +201,8 @@ pub(crate) fn dart_num_int(v: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// Dart 字符串插值 `'${v ?? ''}'` 的对应（只覆盖 JSON 标量）。
+/// Counterpart of Dart string interpolation `'${v ?? ''}'` (covers JSON
+/// scalars only).
 fn dart_display(v: Option<&Value>) -> String {
     match v {
         None | Some(Value::Null) => String::new(),
@@ -218,7 +224,8 @@ fn dart_display(v: Option<&Value>) -> String {
     }
 }
 
-/// 图片 sources：[{url, width|maxWidth, height|maxHeight}]，按宽度从大到小排列。
+/// Image sources: [{url, width|maxWidth, height|maxHeight}], sorted by width
+/// from largest to smallest.
 pub(crate) fn parse_images(sources: Option<&Value>) -> Vec<BackendImage> {
     let Some(arr) = sources.and_then(|v| v.as_array()) else {
         return Vec::new();
@@ -236,7 +243,7 @@ pub(crate) fn parse_images(sources: Option<&Value>) -> Vec<BackendImage> {
             height: height.map(|v| v as i32),
         });
     }
-    // 稳定排序，与 Dart 小列表的插入排序一致
+    // Stable sort, matching Dart's insertion sort for small lists
     out.sort_by_key(|a| std::cmp::Reverse(a.width.unwrap_or(0)));
     out
 }
@@ -254,7 +261,8 @@ fn parse_artist_list(page: Option<&Value>) -> Vec<BackendArtist> {
         .unwrap_or_default()
 }
 
-/// Artist（精简：profile.name + uri，可带 visuals.avatarImage 与 stats）。
+/// Artist (minimal: profile.name + uri, optionally with
+/// visuals.avatarImage and stats).
 pub(crate) fn parse_artist(val: &Value) -> Option<BackendArtist> {
     let m = unwrap_wrapper(val)?;
     let uri = json_str(m.get("uri"))?;
@@ -276,7 +284,8 @@ pub(crate) fn parse_artist(val: &Value) -> Option<BackendArtist> {
     })
 }
 
-/// 曲目所属专辑的引用（`albumOfTrack`，不解包装、uri 可缺失；只有名称、封面与艺人）。
+/// Reference to the track's album (`albumOfTrack`, not unwrapped, uri may be
+/// missing; only name, cover and artists).
 fn parse_album_ref(val: &Value) -> Option<BackendAlbum> {
     let m = json_map(Some(val))?;
     let uri = json_str(m.get("uri")).unwrap_or("");
@@ -292,7 +301,8 @@ fn parse_album_ref(val: &Value) -> Option<BackendAlbum> {
     })
 }
 
-/// Track（decorateContextTracks / 搜索 / 专辑曲目 / 艺人热门曲目共用）。
+/// Track (shared by decorateContextTracks / search / album tracks / artist
+/// top tracks).
 pub fn parse_track(val: &Value) -> Option<BackendTrack> {
     let m = unwrap_wrapper(val)?;
     let uri = json_str(m.get("uri"))?;
@@ -321,8 +331,9 @@ pub fn parse_track(val: &Value) -> Option<BackendTrack> {
     })
 }
 
-/// 与 Dart `PathfinderParsers.stripHtml` 一致：去掉 `<...>` 标签（未闭合的 `<` 保留），
-/// 依次还原 `&amp;` `&quot;` `&#x27;` `&#39;`，再去首尾空白。
+/// Same as Dart `PathfinderParsers.stripHtml`: removes `<...>` tags (an
+/// unclosed `<` is kept), unescapes `&amp;` `&quot;` `&#x27;` `&#39;` in
+/// order, then trims surrounding whitespace.
 pub(crate) fn strip_html(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut rest = input;
@@ -345,8 +356,9 @@ pub(crate) fn strip_html(input: &str) -> String {
         .to_string()
 }
 
-/// 与 Dart `PlaylistCover.fromAttributes` 一致：pictureSize large → default → small，
-/// 其次 `picture`（Base64 / URL-safe Base64 图片 ID，补齐填充后解码）。
+/// Same as Dart `PlaylistCover.fromAttributes`: pictureSize large → default
+/// → small, then `picture` (a Base64 / URL-safe Base64 image ID, decoded
+/// after restoring padding).
 pub(crate) fn playlist_images_from_attributes(attributes: &Value) -> Vec<BackendImage> {
     if let Some(sizes) = attributes.get("pictureSize").and_then(|v| v.as_array()) {
         for target in ["large", "default", "small"] {
@@ -385,7 +397,8 @@ pub(crate) fn playlist_images_from_attributes(attributes: &Value) -> Vec<Backend
     Vec::new()
 }
 
-/// 毫秒时间戳（整数或字符串）；不合理的值（≤ 0）视为缺失。
+/// Millisecond timestamp (integer or string); unreasonable values (≤ 0)
+/// count as missing.
 fn parse_timestamp_ms(val: Option<&Value>) -> Option<i64> {
     let ms = match val? {
         Value::Number(n) => n.as_i64(),
@@ -423,7 +436,8 @@ fn extract_page_items(page: &Value) -> (usize, Vec<String>, Vec<(String, i64)>) 
     (raw_len, uris, timestamps)
 }
 
-/// 并发按 URI 批量补全曲目（Pathfinder `decorateContextTracks`，每批 50 首，有界并发）。
+/// Decorates tracks by URI in concurrent batches (Pathfinder
+/// `decorateContextTracks`, 50 tracks per batch, bounded concurrency).
 pub async fn fetch_tracks_by_uris(
     uris: Vec<String>,
     decorate_hash: &str,
@@ -494,7 +508,9 @@ async fn fetch_playlist_page(
     Ok(extract_page_items(&page))
 }
 
-/// 并发拉取完整歌单：第一页获取元信息与总曲目数，剩余分页与 `decorateContextTracks` 均并发执行。
+/// Fetches a full playlist concurrently: the first page gets metadata and the
+/// total track count, then the remaining pages and `decorateContextTracks`
+/// all run concurrently.
 pub async fn fetch_playlist_full(
     spclient_base: &str,
     playlist_id: &str,
@@ -559,7 +575,8 @@ pub async fn fetch_playlist_full(
 
     if first_len > 0 && first_len < total_tracks {
         if first_len < PLAYLIST_PAGE_LIMIT {
-            // 服务端返回短页时按实际条数顺序步进，避免跳过中间偏移。
+            // When the server returns a short page, step by the actual count
+            // so no offsets in between are skipped.
             let mut offset = first_len;
             while offset < total_tracks {
                 let (raw, uris, ts) = fetch_playlist_page(base, playlist_id, offset).await?;
@@ -624,7 +641,7 @@ pub async fn fetch_playlist_full(
 }
 
 // ---------------------------------------------------------------------------
-// collection/v2/paging Protobuf 编解码（无 500 首上限）
+// collection/v2/paging Protobuf encoding / decoding (no 500-track limit)
 // ---------------------------------------------------------------------------
 
 fn encode_varint(out: &mut Vec<u8>, mut val: u64) {
@@ -796,7 +813,8 @@ pub fn decode_collection_page(data: &[u8]) -> (Vec<(String, i64)>, String) {
     (items, next_token)
 }
 
-/// 分页读取 `collection/v2/paging`（已过滤 `is_removed` 与非目标类型，按 `added_at` 倒序）。
+/// Reads `collection/v2/paging` page by page (with `is_removed` and
+/// non-target types filtered out, sorted by `added_at` descending).
 pub async fn fetch_collection_entries(
     spclient_base: &str,
     username: &str,
@@ -877,9 +895,11 @@ pub struct BackendTrackCredits {
     pub sources: Vec<String>,
 }
 
-/// 流式/懒加载拉取歌单：
-/// 第一页（最多 100 首）装饰完立刻通过 `on_snapshot` 回调发给 UI 渲染，
-/// 后续分页并发拉取并分块装饰，每完成一批增量回调一次，直至全量完成。
+/// Streaming / lazy playlist fetch:
+/// the first page (up to 100 tracks) is decorated and sent to the UI right
+/// away through the `on_snapshot` callback; later pages are fetched
+/// concurrently and decorated in chunks, with an incremental callback after
+/// each batch until everything is done.
 pub async fn fetch_playlist_stream<F>(
     spclient_base: &str,
     playlist_id: &str,
@@ -946,7 +966,8 @@ where
         added_at.entry(u).or_insert(ms);
     }
 
-    // 1) 第一批（首 100 首）立刻装饰并先吐出，方便 UI 秒开展示。
+    // 1) Decorate the first batch (first 100 tracks) right away and emit it
+    // first, so the UI can show it instantly.
     let mut loaded_tracks = fetch_tracks_by_uris(first_uris, decorate_hash).await?;
     for track in &mut loaded_tracks {
         if let Some(&ms) = added_at.get(&track.uri) {
@@ -970,7 +991,7 @@ where
         return Ok(Some(snapshot));
     }
 
-    // 2) 拉取剩余分页 URI 列表
+    // 2) Fetch the URI lists of the remaining pages
     let mut remaining_uris: Vec<String> = Vec::new();
     if first_len < PLAYLIST_PAGE_LIMIT {
         let mut offset = first_len;
@@ -1015,7 +1036,8 @@ where
         }
     }
 
-    // 3) 分块并发装饰剩余曲目（每块最多 200 首 = 4 批），每完成一块通知 UI 增量追加。
+    // 3) Decorate the remaining tracks concurrently in chunks (up to 200
+    // tracks = 4 batches each), notifying the UI to append after each chunk.
     const STREAM_CHUNK_SIZE: usize = DECORATE_BATCH_SIZE * 4;
     for chunk in remaining_uris.chunks(STREAM_CHUNK_SIZE) {
         let mut batch_tracks = fetch_tracks_by_uris(chunk.to_vec(), decorate_hash).await?;
@@ -1031,7 +1053,7 @@ where
     Ok(Some(snapshot))
 }
 
-/// 解析 spclient `playlist/v2/user/{username}/rootlist` JSON。
+/// Parses spclient `playlist/v2/user/{username}/rootlist` JSON.
 pub fn parse_rootlist_value(json: &Value) -> Vec<BackendPlaylistSummary> {
     let contents = json.get("contents");
     let items = contents
@@ -1111,7 +1133,7 @@ pub async fn fetch_rootlist(
     Ok(parse_rootlist_value(&val))
 }
 
-/// 解析 `queryTrackCreditsGroupedModal` JSON。
+/// Parses `queryTrackCreditsGroupedModal` JSON.
 pub fn parse_credits_value(data: &Value) -> Option<BackendTrackCredits> {
     let track = data
         .get("trackUnion")
@@ -1125,7 +1147,8 @@ pub fn parse_credits_value(data: &Value) -> Option<BackendTrackCredits> {
         .and_then(|c| c.get("items"))
         .and_then(|v| v.as_array());
 
-    // 保持分组首次出现顺序与组内人员顺序
+    // Keep groups in order of first appearance and people in their order
+    // within each group
     let mut group_order: Vec<String> = Vec::new();
     let mut group_people: HashMap<String, Vec<BackendCreditPerson>> = HashMap::new();
 
@@ -1233,13 +1256,16 @@ pub async fn fetch_track_credits(
 }
 
 // ---------------------------------------------------------------------------
-// Pathfinder 页面解析：Home / Browse / Search / Album / Artist / Library
+// Pathfinder page parsing: Home / Browse / Search / Album / Artist / Library
 //
-// 与 Dart 端 `PathfinderParsers` / `HomeParser` 逐字段对齐（字段缺失一律宽松处理，
-// 单个条目解析失败只跳过该条目）；分页协议错误以 `format:` 前缀返回，Dart 侧还原为 FormatException。
+// Aligned field by field with the Dart `PathfinderParsers` / `HomeParser`
+// (missing fields are always handled leniently, and an entry that fails to
+// parse is just skipped); paging protocol errors are returned with a
+// `format:` prefix, which the Dart side turns back into a FormatException.
 // ---------------------------------------------------------------------------
 
-/// `{transformedLabel, translatedBaseText}` → 本地化后的文本（与 Dart `HomeParser._label` 一致）。
+/// `{transformedLabel, translatedBaseText}` → the localized text (same as
+/// Dart `HomeParser._label`).
 fn label_text(v: Option<&Value>) -> String {
     let Some(obj) = json_map(v) else {
         return String::new();
@@ -1251,7 +1277,8 @@ fn label_text(v: Option<&Value>) -> String {
         .unwrap_or_default()
 }
 
-/// Dart `iso.substring(0, 10)`（按字符截取，避免非 ASCII 时按字节切片 panic）。
+/// Dart `iso.substring(0, 10)` (slices by character to avoid a panic from
+/// byte slicing on non-ASCII text).
 fn first_chars(s: &str, n: usize) -> Option<String> {
     let mut it = s.char_indices();
     let end = match it.nth(n) {
@@ -1262,7 +1289,8 @@ fn first_chars(s: &str, n: usize) -> Option<String> {
     Some(s[..end].to_string())
 }
 
-/// Album（getAlbum 的 albumUnion、搜索结果、唱片目录的 release 共用）。
+/// Album (shared by getAlbum's albumUnion, search results and discography
+/// releases).
 pub fn parse_album(val: &Value, fallback_artists: Option<&[BackendArtist]>) -> Option<BackendAlbum> {
     let m = unwrap_wrapper(val)?;
     let uri = json_str(m.get("uri"))?;
@@ -1296,7 +1324,7 @@ pub fn parse_album(val: &Value, fallback_artists: Option<&[BackendArtist]>) -> O
     })
 }
 
-/// Playlist（home 卡片、搜索结果）。
+/// Playlist (home cards, search results).
 pub fn parse_playlist_summary(val: &Value) -> Option<BackendPlaylistSummary> {
     let m = unwrap_wrapper(val)?;
     let uri = json_str(m.get("uri"))?;
@@ -1327,7 +1355,8 @@ pub fn parse_playlist_summary(val: &Value) -> Option<BackendPlaylistSummary> {
     })
 }
 
-/// 曲目列表中的 `{track: {...}}` / `{item: {...}}` / 直接的 Track；[album_override] 用于专辑页回填。
+/// `{track: {...}}` / `{item: {...}}` / a bare Track in a track list;
+/// [album_override] is used to backfill on album pages.
 fn parse_track_item(item: &Value, album_override: Option<&BackendAlbum>) -> Option<BackendTrack> {
     let m = json_map(Some(item))?;
     let target = non_null(m.get("track"))
@@ -1340,7 +1369,8 @@ fn parse_track_item(item: &Value, album_override: Option<&BackendAlbum>) -> Opti
     Some(track)
 }
 
-/// 「已点赞的歌曲」的两种写法：快捷入口 `spotify:user:{用户名}:collection`，最近播放 `spotify:collection:tracks`。
+/// The two forms of "Liked Songs": the shortcut `spotify:user:{username}:collection`
+/// and the recently played `spotify:collection:tracks`.
 fn is_liked_songs_uri(uri: &str) -> bool {
     uri == "spotify:collection:tracks"
         || (uri.starts_with("spotify:user:") && uri.ends_with(":collection"))
@@ -1381,7 +1411,8 @@ fn home_item(kind: i32, uri: &str, title: String) -> BackendHomeItem {
     }
 }
 
-/// 播客 / 单集卡片（与 Dart `HomeParser._media` 一致：uri 必须非空）。
+/// Podcast / episode card (same as Dart `HomeParser._media`: uri must be
+/// non-empty).
 fn home_media(kind: i32, m: &Value, subtitle: Option<&str>, parent_uri: Option<&str>) -> Option<BackendHomeItem> {
     let uri = json_str(m.get("uri")).filter(|s| !s.is_empty())?;
     let mut item = home_item(kind, uri, json_str(m.get("name")).unwrap_or("").to_string());
@@ -1391,7 +1422,8 @@ fn home_media(kind: i32, m: &Value, subtitle: Option<&str>, parent_uri: Option<&
     Some(item)
 }
 
-/// 分区条目 `{uri, content: {__typename: XxxResponseWrapper | UnknownType, data}}`。
+/// Section item
+/// `{uri, content: {__typename: XxxResponseWrapper | UnknownType, data}}`.
 fn parse_home_item(raw: &Value) -> Option<BackendHomeItem> {
     let m = raw.as_object()?;
     let content = json_map(m.get("content"));
@@ -1418,7 +1450,7 @@ fn parse_home_item(raw: &Value) -> Option<BackendHomeItem> {
         "Album" => {
             let a = parse_album(entity, None)?;
             let mut item = home_item(1, &a.uri, a.name.clone());
-            // SpotifyAlbum.artistNames：空名字也参与拼接
+            // SpotifyAlbum.artistNames: empty names are joined too
             item.subtitle = a
                 .artists
                 .iter()
@@ -1455,7 +1487,8 @@ fn parse_home_item(raw: &Value) -> Option<BackendHomeItem> {
     }
 }
 
-/// 最近播放条目（trait 结构：identityTrait 名称 / 描述 / 作者，visualIdentityTrait 封面）。
+/// Recently played item (trait structure: identityTrait name / description /
+/// author, visualIdentityTrait cover).
 fn parse_recent_entity(entity: Option<&Value>) -> Option<BackendHomeItem> {
     let entity = json_map(entity)?;
     let data = json_map(entity.get("data"));
@@ -1571,7 +1604,8 @@ fn parse_recent_entity(entity: Option<&Value>) -> Option<BackendHomeItem> {
     }
 }
 
-/// 快捷入口最多显示的数量（官方：最多 8 个，不足 8 个且为奇数时去掉最后一个凑成整行）。
+/// Max number of shortcuts shown (official: at most 8; when fewer than 8 and
+/// odd, the last one is dropped to fill whole rows).
 const MAX_SHORTCUTS: usize = 8;
 
 fn section_items(section: &Value) -> (Option<&Value>, &[Value]) {
@@ -1584,7 +1618,7 @@ fn section_items(section: &Value) -> (Option<&Value>, &[Value]) {
     (items, raw)
 }
 
-/// 解析 Pathfinder `home` 响应（与 Dart `HomeParser.parse` 一致）。
+/// Parses the Pathfinder `home` response (same as Dart `HomeParser.parse`).
 pub fn parse_home_feed(data: &Value) -> BackendHomeFeed {
     let Some(home) = json_map(data.get("home")) else {
         return BackendHomeFeed {
@@ -1597,7 +1631,8 @@ pub fn parse_home_feed(data: &Value) -> BackendHomeFeed {
 
     let mut shortcuts = Vec::new();
     let mut sections: Vec<BackendHomeSection> = Vec::new();
-    // 正在累积的推荐流（遇到非 FeedBaseline 分区即结束）
+    // The recommendation feed being accumulated (ends at any section that is
+    // not FeedBaseline)
     let mut feed_idx: Option<usize> = None;
 
     let raw_sections = json_map(json_map(home.get("sectionContainer")).and_then(|c| c.get("sections")))
@@ -1629,7 +1664,7 @@ pub fn parse_home_feed(data: &Value) -> BackendHomeFeed {
             let reason_artist = sec_data.and_then(|d| d.get("headerEntity")).and_then(parse_artist);
             for mut item in raw_items.iter().filter_map(parse_home_item) {
                 if item.kind == 2 {
-                    continue; // 官方推荐流只展示专辑 / 歌单 / 单集
+                    continue; // official feed: albums / playlists / episodes only
                 }
                 item.reason = reason.clone();
                 item.reason_artist = reason_artist.clone();
@@ -1695,7 +1730,7 @@ pub fn parse_home_feed(data: &Value) -> BackendHomeFeed {
         }
     }
 
-    // 推荐流若一张卡都没解析出来就去掉
+    // Drop the recommendation feed if not a single card was parsed
     sections.retain(|s| !(s.kind == 2 && s.items.is_empty()));
 
     BackendHomeFeed {
@@ -1710,7 +1745,8 @@ pub fn parse_home_feed(data: &Value) -> BackendHomeFeed {
     }
 }
 
-/// 根字段名对不上时兜底：在响应里找第一个带 `sections` 的对象（最多下探两层）。
+/// Fallback when the root field name does not match: finds the first object
+/// in the response that has `sections` (at most two levels deep).
 fn find_first_sections_container(data: &Value, depth: usize) -> Option<&Value> {
     let map = data.as_object()?;
     for val in map.values() {
@@ -1729,7 +1765,8 @@ fn find_first_sections_container(data: &Value, depth: usize) -> Option<&Value> {
     None
 }
 
-/// 解析 Pathfinder `browsePage` 分类页分区列表（与 Dart `HomeParser.browseSections` 一致）。
+/// Parses the section list of a Pathfinder `browsePage` category page (same
+/// as Dart `HomeParser.browseSections`).
 pub fn parse_browse_sections(data: &Value) -> Vec<BackendHomeSection> {
     let root = json_map(data.get("browse"))
         .or_else(|| json_map(data.get("browsePage")))
@@ -1766,7 +1803,9 @@ pub fn parse_browse_sections(data: &Value) -> Vec<BackendHomeSection> {
     sections
 }
 
-/// 解析 Pathfinder `browseAll` 分类列表；颜色保留原始 hex，由 Dart 转换（缺失 / 非法时回落默认色）。
+/// Parses the Pathfinder `browseAll` category list; colors keep the raw hex
+/// for Dart to convert (falling back to a default color when missing /
+/// invalid).
 pub fn parse_categories(data: &Value) -> Vec<BackendCategory> {
     let mut result = Vec::new();
     let sections = json_map(json_map(data.get("browseStart")).and_then(|b| b.get("sections")))
@@ -1803,7 +1842,9 @@ pub fn parse_categories(data: &Value) -> Vec<BackendCategory> {
     result
 }
 
-/// 一页目录结果（items 已过滤；offset / total / next_offset 按原始条目推导，见 Dart `CatalogPage.fromSlice`）。
+/// One page of catalog results (items already filtered; offset / total /
+/// next_offset derived from the raw entries, see Dart
+/// `CatalogPage.fromSlice`).
 #[derive(Clone, Debug)]
 pub struct BackendCatalogPage<T> {
     pub items: Vec<T>,
@@ -1812,7 +1853,8 @@ pub struct BackendCatalogPage<T> {
     pub next_offset: Option<i32>,
 }
 
-/// 分页元数据（与 Dart `PathfinderParsers._catalogPage` + `CatalogPage.fromSlice` 一致）。
+/// Paging metadata (same as Dart `PathfinderParsers._catalogPage` +
+/// `CatalogPage.fromSlice`).
 fn page_meta(page: &Value, offset: i32, limit: i32, raw_count: i32) -> Result<(Option<i32>, Option<i32>), String> {
     let total = dart_int(page.get("totalCount"));
     let paging = json_map(page.get("pagingInfo")).or_else(|| json_map(page.get("pageInfo")));
@@ -1865,7 +1907,8 @@ pub struct BackendSearchPage {
     pub playlists: BackendCatalogPage<BackendPlaylistSummary>,
 }
 
-/// 解析 Pathfinder `searchDesktop` 分页结果。缺少集合是协议错误，不是「空结果 / 到底」。
+/// Parses a Pathfinder `searchDesktop` page. A missing collection is a
+/// protocol error, not "empty result / end reached".
 pub fn parse_search_page(data: &Value, offset: i32, limit: i32) -> Result<BackendSearchPage, String> {
     let search = json_map(data.get("searchV2")).ok_or_else(|| "format:Missing search results".to_string())?;
     Ok(BackendSearchPage {
@@ -1875,18 +1918,21 @@ pub fn parse_search_page(data: &Value, offset: i32, limit: i32) -> Result<Backen
     })
 }
 
-/// `getAlbum` 一次响应同时服务专辑页（[album] + [tracks]）与分页曲目（[page_error] 为空时的分页信息）。
+/// One `getAlbum` response serves both the album page ([album] + [tracks])
+/// and track paging (the paging info when [page_error] is empty).
 #[derive(Clone, Debug)]
 pub struct BackendAlbumQuery {
     pub album: Option<BackendAlbum>,
     pub tracks: Vec<BackendTrack>,
     pub total: Option<i32>,
     pub next_offset: Option<i32>,
-    /// 分页解析失败的原因（`format:` 前缀）；专辑缺失时为 `format:Missing album`。
+    /// Why paging failed to parse (`format:` prefix); `format:Missing album`
+    /// when the album is missing.
     pub page_error: Option<String>,
 }
 
-/// 解析 Pathfinder `getAlbum`：专辑信息与曲目（曲目回填专辑，保证封面可用）。
+/// Parses Pathfinder `getAlbum`: album info and tracks (tracks are
+/// backfilled with the album so the cover is available).
 pub fn parse_album_query(data: &Value, offset: i32, limit: i32) -> BackendAlbumQuery {
     let union = json_map(data.get("albumUnion"));
     let Some(album) = union.and_then(|u| parse_album(u, None)) else {
@@ -1926,7 +1972,7 @@ pub struct BackendArtistPage {
     pub top_tracks: Vec<BackendTrack>,
 }
 
-/// 解析 Pathfinder `queryArtistOverview`：艺人信息与热门曲目。
+/// Parses Pathfinder `queryArtistOverview`: artist info and top tracks.
 pub fn parse_artist_overview(data: &Value) -> Option<BackendArtistPage> {
     let union = json_map(data.get("artistUnion"))?;
     let artist = parse_artist(union)?;
@@ -1938,7 +1984,8 @@ pub fn parse_artist_overview(data: &Value) -> Option<BackendArtistPage> {
     Some(BackendArtistPage { artist, top_tracks })
 }
 
-/// 解析 Pathfinder `queryArtistDiscographyAll`：每个条目取 releases 的首个版本，缺艺人时回填。
+/// Parses Pathfinder `queryArtistDiscographyAll`: takes the first version of
+/// each entry's releases, backfilling the artist when missing.
 pub fn parse_artist_discography_page(
     data: &Value,
     fallback_artist: Option<BackendArtist>,
@@ -1957,7 +2004,8 @@ pub fn parse_artist_discography_page(
     })
 }
 
-/// decorateContextTracks：按 URI 批量补全的曲目（服务端顺序，解析失败的条目跳过）。
+/// decorateContextTracks: tracks decorated in bulk by URI (in server order;
+/// entries that fail to parse are skipped).
 pub fn parse_decorated_tracks(data: &Value) -> Vec<BackendTrack> {
     data.get("tracks")
         .and_then(Value::as_array)
@@ -1968,7 +2016,8 @@ pub fn parse_decorated_tracks(data: &Value) -> Vec<BackendTrack> {
 #[derive(Clone, Debug)]
 pub struct BackendLibraryTrack {
     pub track: BackendTrack,
-    /// `addedAt.isoString`（或直接的字符串）；原样交给 Dart `DateTime.tryParse`，保留时区语义。
+    /// `addedAt.isoString` (or a bare string); passed as is to Dart
+    /// `DateTime.tryParse`, keeping its time zone semantics.
     pub added_at_iso: Option<String>,
 }
 
@@ -1978,7 +2027,7 @@ pub struct BackendLibraryTracksPage {
     pub total_count: i32,
 }
 
-/// fetchLibraryTracks：open.spotify.com「已点赞的歌曲」单页。
+/// fetchLibraryTracks: one page of "Liked Songs" from open.spotify.com.
 pub fn parse_library_tracks_page(data: &Value) -> BackendLibraryTracksPage {
     let page = json_map(data.get("me"))
         .and_then(|m| json_map(m.get("library")))
@@ -2086,8 +2135,9 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 以下移植自 Dart test/pathfinder_parsers_test.dart、home_parser_test.dart、
-    // browse_page_parser_test.dart、desktop_catalog_pagination_test.dart（同一组合成夹具）。
+    // Ported from the Dart test/pathfinder_parsers_test.dart,
+    // home_parser_test.dart, browse_page_parser_test.dart and
+    // desktop_catalog_pagination_test.dart (the same synthetic fixtures).
     // -----------------------------------------------------------------------
 
     fn pf_track(id: &str, album_of_track: Option<Value>) -> Value {
@@ -2281,7 +2331,7 @@ mod tests {
         });
         assert_eq!(playlist_images_from_attributes(&attrs)[0].url, "https://img/large");
         assert_eq!(strip_html(attrs["description"].as_str().unwrap()), "Fresh & new");
-        // URL-safe、无填充的 picture 也能解码
+        // A URL-safe, unpadded picture decodes too
         let pic = playlist_images_from_attributes(&json!({ "picture": "q83_" }));
         assert_eq!(pic[0].url, "https://i.scdn.co/image/abcdff");
         let (_, uris, ts) = extract_page_items(&json!({ "contents": { "items": [

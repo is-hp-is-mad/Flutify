@@ -10,12 +10,17 @@ import 'package:flutify_app/services/watchfeed/watch_feed_decoder.dart';
 
 import 'proto_tree.dart';
 
-/// Watch Feed 各接口响应 → 内存模型。字段号来自 Spotify Android 9.2.0.26 反编译与线上实测，
-/// 见 docs/DISCOVERY_FEED_ANALYSIS.md。全部宽松解析：不认识的组件跳过，缺字段给空值，不抛错。
-/// 测试用 [WatchFeedDecoder]：把夹具（Protobuf / Pathfinder JSON）转成模型，供 widget / 服务测试使用。
+/// Watch Feed endpoint responses → in-memory model. Field numbers come from
+/// decompiling Spotify Android 9.2.0.26 and from live testing; see
+/// docs/DISCOVERY_FEED_ANALYSIS.md. Parsing is lenient throughout: unknown
+/// components are skipped, missing fields get empty values, nothing throws.
+/// [WatchFeedDecoder] for tests: turns fixtures (Protobuf / Pathfinder JSON)
+/// into models for widget and service tests.
 ///
-/// 生产环境由 Rust 解析（[RustWatchFeedDecoder]），解析本身的正确性由
-/// `rust/flutify_core/src/watchfeed_backend_tests.rs` 用同样的夹具覆盖；这里是从原 Dart 实现搬来的副本。
+/// In production Rust does the parsing ([RustWatchFeedDecoder]), and its
+/// correctness is covered with the same fixtures by
+/// `rust/flutify_core/src/watchfeed_backend_tests.rs`; this is a copy of the
+/// original Dart implementation.
 class DartWatchFeedDecoder implements WatchFeedDecoder {
   const DartWatchFeedDecoder();
 
@@ -47,13 +52,14 @@ class DartWatchFeedDecoder implements WatchFeedDecoder {
 
 abstract final class WatchFeedParser {
   // ---------------------------------------------------------------------------
-  // 入口：搜索页 Browse
+  // Entry point: search page Browse
   // ---------------------------------------------------------------------------
 
-  /// `browsita/v1/browse` → 第一个 WatchFeed 区块（「Discover something new」）；没有则 null。
+  /// `browsita/v1/browse` → the first WatchFeed section (`Discover something
+  /// new`); null if there is none.
   ///
-  /// ResolvedBrowse{1 BrowseStructure{1 repeated Section}}，
-  /// Section{4 WatchFeed{1 Heading, 2 repeated WatchFeedItem{2 DecoratedEntrypointMetadata}}}。
+  /// ResolvedBrowse{1 BrowseStructure{1 repeated Section}},
+  /// Section{4 WatchFeed{1 Heading, 2 repeated WatchFeedItem{2 DecoratedEntrypointMetadata}}}.
   static WatchFeedShelf? parseBrowseShelf(List<int> bytes) {
     final sections = ProtoMsg.parse(bytes).msg(1).msgs(1);
     for (final section in sections) {
@@ -72,7 +78,7 @@ abstract final class WatchFeedParser {
   }
 
   /// DecoratedEntrypointMetadata{1 uri, 2 first_item_uri, 3 overline, 4 title, 5 subtitle,
-  /// 6 thumbnail{1 url}, 7 video_file{1 url}, 8 navigation_uri, 9 accessibility, 10 cover{1 url}}。
+  /// 6 thumbnail{1 url}, 7 video_file{1 url}, 8 navigation_uri, 9 accessibility, 10 cover{1 url}}.
   static WatchFeedEntry? _decoratedEntry(ProtoMsg m) {
     final navigation = m.str(8).isNotEmpty ? m.str(8) : m.str(1);
     if (!navigation.startsWith('spotify:watch-feed')) return null;
@@ -90,11 +96,11 @@ abstract final class WatchFeedParser {
   }
 
   // ---------------------------------------------------------------------------
-  // 入口：以曲目为种子（「Explore 某艺人」）
+  // Entry point: seeded by a track (`Explore <artist>`)
   // ---------------------------------------------------------------------------
 
   /// `discovery-from-seed` → DiscoveryFromSeedResponse{1 Any WatchFeedVideoCarouselComponent
-  /// {1 title, 2 repeated Any WatchFeedVideoCardComponent}}；没有内容返回 null。
+  /// {1 title, 2 repeated Any WatchFeedVideoCardComponent}}; null when empty.
   static WatchFeedShelf? parseSeedShelf(List<int> bytes) {
     final carousel = ProtoMsg.parse(bytes).any(1);
     if (carousel == null ||
@@ -125,11 +131,11 @@ abstract final class WatchFeedParser {
   }
 
   // ---------------------------------------------------------------------------
-  // feed 本体
+  // The feed itself
   // ---------------------------------------------------------------------------
 
   /// `watch-feed-view/v1/feed` → WatchFeedResponse{1 Any header, 2 repeated Any items,
-  /// 3 Any onboarding, 99 pivoting{1 repeated uri}, 100 pagination{2 next_page_token}}。
+  /// 3 Any onboarding, 99 pivoting{1 repeated uri}, 100 pagination{2 next_page_token}}.
   static WatchFeedPage parseFeed(List<int> bytes) {
     final response = ProtoMsg.parse(bytes);
     final items = <WatchFeedItem>[
@@ -160,8 +166,9 @@ abstract final class WatchFeedParser {
     );
   }
 
-  /// FeedHeaderComponent{2 title, 6 Any body}；body 为 PivotingHeaderBody{1 repeated Any bodies}
-  /// 时每个 body 的标题对应一个横向 feed。
+  /// FeedHeaderComponent{2 title, 6 Any body}; when body is
+  /// PivotingHeaderBody{1 repeated Any bodies}, each body's title maps to one
+  /// horizontal feed.
   static List<String> _headerTitles(ProtoAny? header) {
     if (header == null) return const [];
     final m = header.value;
@@ -177,7 +184,8 @@ abstract final class WatchFeedParser {
     return [if (m.str(2).isNotEmpty) m.str(2)];
   }
 
-  /// 头部 body 的标题：TextHeaderBody{2 title} / NavigationHeaderBody{1 title} / AnimationHeaderBody{2 subtitle}。
+  /// Title of a header body: TextHeaderBody{2 title} /
+  /// NavigationHeaderBody{1 title} / AnimationHeaderBody{2 subtitle}.
   static String _bodyTitle(ProtoAny body) => switch (body.typeName) {
     'TextHeaderBodyComponent' => body.value.str(2),
     'NavigationHeaderBodyComponent' => body.value.str(1),
@@ -185,7 +193,8 @@ abstract final class WatchFeedParser {
     _ => '',
   };
 
-  /// 一个布局 → 条目；只认 TwoColumns / StorytellingDefault，其余（调查页、标签云结尾页等）跳过。
+  /// One layout → item; only TwoColumns / StorytellingDefault are recognized,
+  /// others (survey pages, tag-cloud end pages, etc.) are skipped.
   static WatchFeedItem? _item(ProtoAny layout) {
     final m = layout.value;
     final ProtoAny? content;
@@ -232,7 +241,8 @@ abstract final class WatchFeedParser {
         case 'CreatorRowComponent':
           creator ??= _creator(o);
         case 'HashtagRowComponent':
-          // {1 repeated Any<Hashtag>}：官方客户端不校验内层 type_url，这里也一样。
+          // {1 repeated Any<Hashtag>}: the official client does not check the inner
+          // type_url, and neither do we.
           for (final h in o.anys(1)) {
             if (_hashtag(h.value) case final tag?) hashtags.add(tag);
           }
@@ -279,7 +289,8 @@ abstract final class WatchFeedParser {
     );
   }
 
-  /// 画面 + 试听 + 内容实体 uri；不支持的内容类型返回 null（整条跳过）。
+  /// Visual + preview + content entity uri; unsupported content types return
+  /// null (the whole item is skipped).
   static (WatchFeedVisual, WatchFeedAudio?, String)? _content(
     ProtoAny content,
   ) {
@@ -311,7 +322,8 @@ abstract final class WatchFeedParser {
           m.str(1),
         );
       case 'VideoContent':
-        // {1 video_uri, 2 video_file{1 uri, 2 type}, 3 thumbnail}；只支持直链（type URL=0）。
+        // {1 video_uri, 2 video_file{1 uri, 2 type}, 3 thumbnail}; only direct links
+        // (type URL=0) are supported.
         final file = m.msg(2);
         final video = file.integer(2) == 0 ? _httpUrl(file.str(1)) : '';
         return (
@@ -337,7 +349,8 @@ abstract final class WatchFeedParser {
           bg.str(3),
         );
       case 'LinearGradientContent' || 'LottieAnimationContent':
-        // Gradient{1 repeated colors, 2 bg audio, 3 increase}；Lottie{1 url, 2 bg audio, 3 increase} 按默认渐变画。
+        // Gradient{1 repeated colors, 2 bg audio, 3 increase}; Lottie{1 url, 2 bg
+        // audio, 3 increase} is drawn as the default gradient.
         final bg = m.msg(2);
         return (
           WatchFeedVisual(
@@ -354,7 +367,7 @@ abstract final class WatchFeedParser {
     }
   }
 
-  /// AudioFile{1 cdn_url, 2 file_id}：完整地址 = cdn_url + file_id。
+  /// AudioFile{1 cdn_url, 2 file_id}: full URL = cdn_url + file_id.
   static WatchFeedAudio? _audio(
     ProtoMsg file, {
     required bool loop,
@@ -366,7 +379,7 @@ abstract final class WatchFeedParser {
   }
 
   /// CreatorRow{1 repeated creator_uris, 2 repeated Visual{1 Artwork{1 uri}}, 3 title, 4 subtitle,
-  /// 5 FollowAction{1 follow_uri, 2 follow_text, 3 following_text}}。
+  /// 5 FollowAction{1 follow_uri, 2 follow_text, 3 following_text}}.
   static WatchFeedCreator? _creator(ProtoMsg m) {
     final uris = m.strs(1);
     final name = m.str(3);
@@ -384,7 +397,7 @@ abstract final class WatchFeedParser {
     );
   }
 
-  /// Hashtag{1 id, 2 title, 3 seed_item_uri, 4 navigation_uri}。
+  /// Hashtag{1 id, 2 title, 3 seed_item_uri, 4 navigation_uri}.
   static WatchFeedHashtag? _hashtag(ProtoMsg m) {
     final title = m.str(2);
     final navigation = m.str(4);
@@ -399,7 +412,7 @@ abstract final class WatchFeedParser {
     );
   }
 
-  /// BoxedEntityRowV2{1 title, 2 subtitle, 3 image{1 url}, 6 tap_action{1 navigation{1 uri} | 2 play{1 uri}}, 7 a11y}。
+  /// BoxedEntityRowV2{1 title, 2 subtitle, 3 image{1 url}, 6 tap_action{1 navigation{1 uri} | 2 play{1 uri}}, 7 a11y}.
   static WatchFeedEntityRow? _entityRow(ProtoMsg m) {
     final tap = m.msg(6);
     final play = tap.msg(2).str(1).isNotEmpty
@@ -416,7 +429,7 @@ abstract final class WatchFeedParser {
   }
 
   /// TrackContextMenuButton{1 Track{1 uri, 2 name}, 2 Album{1 uri, 2 name, 3 image{1 url}},
-  /// 3 repeated Artist{1 uri, 2 name}} → 最小可用曲目。
+  /// 3 repeated Artist{1 uri, 2 name}} → a minimal usable track.
   static SpotifyTrack? _menuTrack(ProtoMsg m) {
     final t = m.msg(1);
     final uri = t.str(1);
@@ -444,12 +457,14 @@ abstract final class WatchFeedParser {
   }
 
   // ---------------------------------------------------------------------------
-  // 实体 feed（桌面版：Pathfinder watchFeedEntity，JSON）
+  // Entity feed (desktop: Pathfinder watchFeedEntity, JSON)
   // ---------------------------------------------------------------------------
 
   /// `data.getWatchFeedForEntity{items[TrackResponseWrapper{data: Track}], totalCount,
-  /// pagingInfo{nextOffset}}` → 条目。Track 里：canvas（有则播视频）、previews.audioPreviews（试听）、
-  /// discoveryFeedHashtags（#标签，标题不带 #）、albumOfTrack.coverArt.extractedColors.colorDark（背景色）。
+  /// pagingInfo{nextOffset}}` → items. From each Track: canvas (play the video
+  /// if present), previews.audioPreviews (preview audio), discoveryFeedHashtags
+  /// (#tags, titles without the #), albumOfTrack.coverArt.extractedColors
+  /// .colorDark (background color).
   static WatchFeedEntityPage parseEntityFeed(Map<String, dynamic> data) {
     final feed = _map(data['getWatchFeedForEntity']);
     final items = <WatchFeedItem>[];
@@ -467,7 +482,8 @@ abstract final class WatchFeedParser {
     );
   }
 
-  /// open.spotify.com Web 端 `watchFeedView`（#标签发现流，见 dwp-watch-feed-view-container）→ [WatchFeedPage]。
+  /// open.spotify.com web `watchFeedView` (the #tag discovery feed, see
+  /// dwp-watch-feed-view-container) → [WatchFeedPage].
   static WatchFeedPage parseDiscoveryFeedView(
     Map<String, dynamic> data, {
     List<String> previousItems = const [],
@@ -503,7 +519,10 @@ abstract final class WatchFeedParser {
         ? null
         : Uint8List.fromList(
             utf8.encode(
-              'web:${jsonEncode({'offset': nextOffset, 'previousItems': [...previousItems, ...items.map((i) => i.uri)]})}',
+              'web:${jsonEncode({
+                'offset': nextOffset,
+                'previousItems': [...previousItems, ...items.map((i) => i.uri)],
+              })}',
             ),
           );
     return WatchFeedPage(
@@ -612,7 +631,7 @@ abstract final class WatchFeedParser {
 
   static String _str(Object? v) => v is String ? v : '';
 
-  /// 图片源里最大（或 [smallest] 时最小）的一张。
+  /// The largest image among the sources (or the smallest with [smallest]).
   static String _largest(List<Object?> sources, {bool smallest = false}) {
     String best = '';
     num bestSize = smallest ? double.infinity : -1;
@@ -629,7 +648,7 @@ abstract final class WatchFeedParser {
     return best;
   }
 
-  /// `#RRGGBB` → 不透明 ARGB；格式不对返回 null。
+  /// `#RRGGBB` → opaque ARGB; null if the format is wrong.
   static int? _hexColor(String hex) {
     final v = hex.startsWith('#') ? hex.substring(1) : hex;
     if (v.length != 6) return null;
@@ -638,16 +657,18 @@ abstract final class WatchFeedParser {
   }
 
   // ---------------------------------------------------------------------------
-  // 工具
+  // Helpers
   // ---------------------------------------------------------------------------
 
   static String _id(String uri) => uri.split(':').last;
 
-  /// 只接受 https 地址；VideoFile 等字段偶尔是 manifest id。
+  /// Accepts https URLs only; fields such as VideoFile are sometimes a manifest
+  /// id.
   static String _httpUrl(String value) =>
       value.startsWith('https://') ? value : '';
 
-  /// 嵌套消息里的第一个非空字符串（Heading 的结构是多层 oneof，只关心标题文字）。
+  /// The first non-empty string in a nested message (Heading is several levels
+  /// of oneof; only the title text matters).
   static String _firstString(ProtoMsg m, [int depth = 0]) {
     for (var field = 1; field <= 4; field++) {
       final s = m.str(field);

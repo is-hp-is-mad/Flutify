@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 默认语言与 App 一致：简体中文（App 内不支持的系统语言也回退到简体中文）；英文见 values-en -->
+<!-- Default language matches the app: Simplified Chinese (system languages
+     the app does not support also fall back to Simplified Chinese); English is
+     in values-en -->
 <resources>
     <string name="app_name">Flutify</string>
     <string name="widget_name_now_playing">Flutify 播放条</string>

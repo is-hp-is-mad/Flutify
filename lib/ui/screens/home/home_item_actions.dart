@@ -13,11 +13,16 @@ import '../../navigation/app_routes.dart';
 import '../../widgets/toast/app_toast.dart';
 import '../../widgets/track_table/track_sort.dart';
 
-/// 主页条目（卡片 / 快捷入口 / 推荐流）的点击与播放。
+/// Taps and playback for home items (cards / shortcuts / recommendation
+/// feed).
 ///
-/// - 点击：打开对应详情页；播客打开节目页，单集打开所属节目（缺节目 URI 时先经单集页解析）；
-/// - 播放键：先取曲目再整张播放；歌单 / 已点赞的歌曲按用户在歌单页选的排序播放；
-///   取不到曲目（未登录 / 网络失败）时退回打开详情页，由详情页说明原因。
+/// - Tap: opens the matching detail page; a podcast opens its show page, an
+///   episode opens its show (resolving through the episode page first when
+///   the show URI is missing);
+/// - Play button: fetches the tracks first, then plays the whole thing;
+///   playlists / Liked Songs play in the sort the user picked on the playlist
+///   page; when tracks cannot be fetched (not signed in / network failure),
+///   falls back to opening the detail page, which explains why.
 class HomeItemActions {
   HomeItemActions._();
 
@@ -46,7 +51,9 @@ class HomeItemActions {
     }
   }
 
-  /// 单集 → 所属节目页。主页解析已带节目 URI 时直接打开；否则先拉单集页解析。
+  /// Episode -> its show page. Opens directly when home parsing already
+  /// carries the show URI; otherwise fetches the episode page to resolve it
+  /// first.
   static void _openEpisode(BuildContext context, HomeItem item) {
     if (item.parentUri.isNotEmpty) {
       AppRoutes.openPodcast(
@@ -84,7 +91,8 @@ class HomeItemActions {
         });
   }
 
-  /// 卡片上是否显示播放键（播客 / 单集没有可预取的曲目队列，不显示）。
+  /// Whether the card shows a play button (podcasts / episodes have no
+  /// prefetchable track queue, so it is hidden).
   static bool canPlay(HomeItem item) =>
       item.kind != HomeItemKind.podcast && item.kind != HomeItemKind.episode;
 
@@ -94,8 +102,10 @@ class HomeItemActions {
     final library = context.read<LibraryProvider>();
     final prefs = context.read<PreferencesProvider?>();
 
-    // 已点赞的歌曲取自媒体库：媒体库正在从账号刷新时先等它读完，
-    // 免得按刷新前的旧列表播放（失败时照常用缓存）。歌单当场从服务端拉，本身就是最新的。
+    // Liked Songs come from the library: if the library is refreshing from
+    // the account, wait for it to finish so playback does not use the old
+    // pre-refresh list (the cache is used as usual on failure). Playlists
+    // are fetched from the server on the spot, so they are already current.
     if (item.kind == HomeItemKind.likedSongs) {
       await library.whenLoaded();
       if (!context.mounted) return;
@@ -135,7 +145,8 @@ class HomeItemActions {
       open(context, item);
       return;
     }
-    // 歌单 / 已点赞的歌曲：按用户在歌单页记下的排序播放（与进歌单页点播放一致）
+    // Playlists / Liked Songs: play in the sort the user saved on the
+    // playlist page (same as tapping play inside the playlist page)
     final playlistId = switch (item.kind) {
       HomeItemKind.likedSongs => LibraryProvider.likedSongsId,
       HomeItemKind.playlist => item.playlist!.id,

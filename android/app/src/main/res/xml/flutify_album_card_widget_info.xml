@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 专辑卡片：默认 4×2，可缩到 2×2 -->
+<!-- Album card: 4×2 by default, can shrink to 2×2 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"

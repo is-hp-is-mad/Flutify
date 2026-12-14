@@ -1,5 +1,5 @@
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/models/appearance.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_slider_tile.dart';
 import 'package:flutify_app/ui/widgets/mini_player_frame.dart';
 import 'package:flutter/material.dart';

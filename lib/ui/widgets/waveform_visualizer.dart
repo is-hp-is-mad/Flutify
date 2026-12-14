@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 正在播放曲目的均衡器跳动动画。
+/// Bouncing equalizer animation for the track now playing.
 ///
-/// 使用 CustomPainter 并把 AnimationController 作为 repaint 源：
-/// 每帧只重绘，不触发 build / layout；暂停时停止 Ticker，零开销。
+/// Uses a CustomPainter with the AnimationController as its repaint source:
+/// each frame only repaints, without build / layout; the Ticker stops while
+/// paused, so it costs nothing.
 class WaveformVisualizer extends StatefulWidget {
   final bool isPlaying;
   final Color color;
@@ -24,7 +25,8 @@ class WaveformVisualizer extends StatefulWidget {
   State<WaveformVisualizer> createState() => _WaveformVisualizerState();
 }
 
-class _WaveformVisualizerState extends State<WaveformVisualizer> with SingleTickerProviderStateMixin {
+class _WaveformVisualizerState extends State<WaveformVisualizer>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
@@ -58,7 +60,10 @@ class _WaveformVisualizerState extends State<WaveformVisualizer> with SingleTick
     const gap = 3.0;
     return RepaintBoundary(
       child: CustomPaint(
-        size: Size(widget.barCount * barWidth + (widget.barCount - 1) * gap, widget.height),
+        size: Size(
+          widget.barCount * barWidth + (widget.barCount - 1) * gap,
+          widget.height,
+        ),
         painter: _WaveformPainter(
           animation: _controller,
           color: widget.color,
@@ -94,9 +99,11 @@ class _WaveformPainter extends CustomPainter {
     final paint = Paint()..color = color;
     final radius = Radius.circular(barWidth / 2);
     for (var i = 0; i < barCount; i++) {
-      // 每根柱子相位错开，得到自然的起伏效果
+      // Each bar has an offset phase for a natural rise and fall
       final phase = (animation.value * 2 * math.pi) + i * 1.7;
-      final factor = active ? 0.3 + 0.7 * (0.5 + 0.5 * math.sin(phase * (1 + i * 0.15))) : 0.25;
+      final factor = active
+          ? 0.3 + 0.7 * (0.5 + 0.5 * math.sin(phase * (1 + i * 0.15)))
+          : 0.25;
       final h = size.height * factor;
       final x = i * (barWidth + gap);
       canvas.drawRRect(

@@ -8,11 +8,14 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 启动失败页的「重新启动」：结束整个进程再打开应用。
+ * "Restart" on the startup failure page: kills the whole process and reopens
+ * the app.
  *
- * Activity 和后台媒体服务共用一个缓存引擎，划掉界面后进程常常还活着，重新点开接上的还是那个
- * 卡住的引擎，Dart main 不会重跑。这里借一个独立进程里的 [RestartActivity] 结束主进程、
- * 再拉起启动页，保证下一次是真正的冷启动。
+ * The activity and the background media service share one cached engine, so
+ * after swiping the UI away the process is often still alive, and reopening
+ * reattaches to the same stuck engine without re-running Dart main. This uses
+ * [RestartActivity] in a separate process to kill the main process and then
+ * relaunch the launcher activity, guaranteeing a true cold start next time.
  */
 object AppRestartPlugin {
     fun register(engine: FlutterEngine, activity: MainActivity) {
@@ -34,7 +37,10 @@ object AppRestartPlugin {
     }
 }
 
-/** 运行在 `:restart` 进程（见 AndroidManifest）：结束主进程后重新打开应用，然后自己退出。 */
+/**
+ * Runs in the `:restart` process (see AndroidManifest): kills the main
+ * process, reopens the app, then exits itself.
+ */
 class RestartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

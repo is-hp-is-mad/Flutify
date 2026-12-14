@@ -1,5 +1,6 @@
-// 扫描 Spotify 进程内存：找 OggS/SpAC 明文音频区 + playplay 响应字节（R1）邻域。
-// 用法: memscan.exe <pid> <r1_hex> [dump_dir]
+// Scans Spotify process memory: finds OggS/SpAC plaintext audio regions + the
+// neighborhood of the playplay response bytes (R1).
+// Usage: memscan.exe <pid> <r1_hex> [dump_dir]
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdint>
@@ -37,7 +38,7 @@ int wmain(int argc, wchar_t** argv) {
     if (!h) { printf("OpenProcess failed %lu\n", GetLastError()); return 2; }
     CreateDirectoryA(dumpdir.c_str(), NULL);
 
-    // 额外搜索：密文前缀（下载缓冲）与 R1
+    // Extra searches: ciphertext prefix (download buffer) and R1
     std::vector<std::pair<std::string, std::vector<uint8_t>>> pats;
     pats.push_back({"ciph574", hex2bin("c94c585c3551206cda9ec22950050846")});
     pats.push_back({"ciph5353", hex2bin("45833ef41fcd99782a32a28c29cc2b0d")});
@@ -55,7 +56,7 @@ int wmain(int argc, wchar_t** argv) {
                 SIZE_T got = 0;
                 if (ReadProcessMemory(h, mbi.BaseAddress, buf.data(), size, &got) && got > 0) {
                     nregions++;
-                    // 1) OggS / SpAC 大区域
+                    // 1) Large OggS / SpAC regions
                     size_t i = 0;
                     while (i + 4 < got) {
                         uint8_t* found = (uint8_t*)memmem(buf.data() + i, got - i, "OggS", 4);
@@ -64,7 +65,8 @@ int wmain(int argc, wchar_t** argv) {
                             if (!found) break;
                         }
                         size_t off = found - buf.data();
-                        // 估算后续长度：找下一个非 OggS 连续大块（粗略：统计 OggS 出现次数）
+                        // Estimate the following length: find the next large contiguous non-OggS
+                        // block (rough: count OggS occurrences)
                         size_t cnt = 0;
                         for (size_t j = off; j + 4 < got; j++) {
                             uint8_t* f2 = (uint8_t*)memmem(buf.data() + j, got - j, "OggS", 4);
@@ -81,7 +83,8 @@ int wmain(int argc, wchar_t** argv) {
                         i = off + 4;
                         if (hits > 40) break;
                     }
-                    // 2) R1 邻域：打印前后 + 落盘前后各2KB供离线分析
+                    // 2) R1 neighborhood: print the surroundings + dump 2KB on each side to disk
+                    // for offline analysis
                     if (!r1.empty()) {
                         i = 0;
                         int ndump = 0;
@@ -103,7 +106,7 @@ int wmain(int argc, wchar_t** argv) {
                             i = off + r1.size();
                         }
                     }
-                    // 3) 自定义模式：密文前缀 / R1
+                    // 3) Custom patterns: ciphertext prefix / R1
                     for (auto& pp : pats) {
                         const std::string& pname = pp.first;
                         const std::vector<uint8_t>& pat = pp.second;

@@ -7,14 +7,17 @@
 #include <mutex>
 #include <thread>
 
-// 在后台 MTA 线程读取任务栏实际按钮边界，避免跨进程 UIA 阻塞绘制。
-// Win11 的 ReBarWindow32 并不包含所有应用图标，不能用于判断空白区域。
-// 每秒以一次缓存请求读取新快照，应用打开/关闭后会重新测量；不依赖本地化名称。
+// Reads the taskbar's actual button bounds on a background MTA thread, so
+// cross-process UIA never blocks painting.
+// Win11's ReBarWindow32 doesn't contain all app icons, so it can't be used to
+// find the empty area.
+// Takes a new snapshot once per second with one cached request, so it
+// re-measures after apps open / close; it doesn't depend on localized names.
 class TaskbarWidgetLocator {
  public:
-  // 不可用（UIA 失败 / 尚未测到）
+  // Unavailable (UIA failed / not measured yet)
   static constexpr int kUnknown = -1;
-  // 确认没有小组件
+  // Confirmed there is no widget
   static constexpr int kNone = 0;
 
   TaskbarWidgetLocator() = default;
@@ -30,7 +33,7 @@ class TaskbarWidgetLocator {
     HWND taskbar = nullptr;
     int width = 0;
     int height = 0;
-    // 物理像素，相对任务栏左缘。
+    // Physical pixels, relative to the taskbar's left edge.
     int widget_left = kUnknown;
     int widget_right = kUnknown;
     int icons_left = kUnknown;

@@ -16,7 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fakes/fake_library_source.dart';
 import 'fixtures/sample_catalog.dart';
 
-Map<String, Object?> _playlist(String id, String name, {bool curates = false}) => {
+Map<String, Object?> _playlist(
+  String id,
+  String name, {
+  bool curates = false,
+}) => {
   'curates': curates,
   'pinned': false,
   'item': {
@@ -106,7 +110,9 @@ void main() {
       expect(playlists.last.containsTrack, isFalse);
       expect(requests, hasLength(2));
       expect(requests.first['operationName'], 'editablePlaylists');
-      expect((requests.first['variables'] as Map)['uris'], ['spotify:track:t1']);
+      expect((requests.first['variables'] as Map)['uris'], [
+        'spotify:track:t1',
+      ]);
       expect(
         (requests.last['variables'] as Map)['folderUri'],
         'spotify:user:me:folder:f1',
@@ -156,24 +162,34 @@ void main() {
   group('歌单进出音乐库（rootlist/changes，与 open.spotify.com 一致）', () {
     late List<http.Request> requests;
     late DesktopLibrarySource source;
-    // 依次返回给 rootlist/changes 的响应；为空时返回 200
+    // Responses returned to rootlist/changes in order; returns 200 when empty
     late List<http.Response> changeResponses;
-    // POST /playlist/v2/playlist 的响应
+    // Response for POST /playlist/v2/playlist
     late http.Response createResponse;
     const id22 = '37i9dQZF1DXcBWIGoYBM5M';
-    const p = SpotifyPlaylist(id: id22, name: 'x', uri: 'spotify:playlist:$id22');
+    const p = SpotifyPlaylist(
+      id: id22,
+      name: 'x',
+      uri: 'spotify:playlist:$id22',
+    );
 
     setUp(() {
       requests = [];
       changeResponses = [];
-      createResponse = http.Response(jsonEncode({'uri': 'spotify:playlist:new1'}), 200);
+      createResponse = http.Response(
+        jsonEncode({'uri': 'spotify:playlist:new1'}),
+        200,
+      );
       final client = MockClient((r) async {
         requests.add(r);
         if (r.url.path == '/playlist/v2/playlist') return createResponse;
         if (r.url.path.endsWith('/rootlist/changes')) {
-          return changeResponses.isEmpty ? http.Response('{}', 200) : changeResponses.removeAt(0);
+          return changeResponses.isEmpty
+              ? http.Response('{}', 200)
+              : changeResponses.removeAt(0);
         }
-        if (r.url.path.endsWith('/pathfinder/v2/query') || r.url.path.contains('pathfinder')) {
+        if (r.url.path.endsWith('/pathfinder/v2/query') ||
+            r.url.path.contains('pathfinder')) {
           return http.Response(jsonEncode({'data': {}}), 200);
         }
         return http.Response('{}', 200);
@@ -187,9 +203,13 @@ void main() {
       );
     });
 
-    List<String> calls() => [for (final r in requests) '${r.method} ${r.url.path}'];
-    Map<String, dynamic> body(http.Request r) => jsonDecode(r.body) as Map<String, dynamic>;
-    Map<dynamic, dynamic> op(http.Request r) => (body(r)['deltas'] as List).single['ops'].single as Map;
+    List<String> calls() => [
+      for (final r in requests) '${r.method} ${r.url.path}',
+    ];
+    Map<String, dynamic> body(http.Request r) =>
+        jsonDecode(r.body) as Map<String, dynamic>;
+    Map<dynamic, dynamic> op(http.Request r) =>
+        (body(r)['deltas'] as List).single['ops'].single as Map;
 
     test('收藏：ADD 到 rootlist 最前；取消收藏：REM；请求体与网页版序列化后的一致', () async {
       await source.setPlaylistSaved(p, true);
@@ -199,7 +219,8 @@ void main() {
         'POST /playlist/v2/user/user1/rootlist/changes',
         'POST /playlist/v2/user/user1/rootlist/changes',
       ]);
-      // 网页版按 URI 增删不带 baseRevision，值为默认的字段（false / 空数组）序列化时被丢掉
+      // The web client adds/removes by URI without baseRevision; fields holding
+      // default values (false / empty arrays) are dropped when serialized
       expect(body(requests[0]).keys.toSet(), {'deltas'});
       final add = op(requests[0]);
       expect(add['kind'], 'ADD');
@@ -207,7 +228,10 @@ void main() {
       final item = (add['add']['items'] as List).single as Map;
       expect(item['uri'], 'spotify:playlist:$id22');
       expect((item['attributes'] as Map).keys.toSet(), {'timestamp'});
-      expect(int.tryParse(item['attributes']['timestamp'] as String), isNotNull);
+      expect(
+        int.tryParse(item['attributes']['timestamp'] as String),
+        isNotNull,
+      );
       expect((body(requests[0])['deltas'] as List).single['info'], {
         'source': {'client': 'WEBPLAYER'},
       });
@@ -225,7 +249,10 @@ void main() {
       changeResponses = [
         http.Response(
           jsonEncode({
-            'error': {'status': 400, 'message': 'Invalid request Bearer secret-token'},
+            'error': {
+              'status': 400,
+              'message': 'Invalid request Bearer secret-token',
+            },
           }),
           400,
         ),
@@ -243,17 +270,31 @@ void main() {
 
     test('旧式歌单 URI 规范成 spotify:playlist:ID', () async {
       await source.setPlaylistSaved(
-        const SpotifyPlaylist(id: id22, name: 'x', uri: 'spotify:user:someone:playlist:$id22'),
+        const SpotifyPlaylist(
+          id: id22,
+          name: 'x',
+          uri: 'spotify:user:someone:playlist:$id22',
+        ),
         true,
       );
-      expect((op(requests[0])['add']['items'] as List).single['uri'], 'spotify:playlist:$id22');
+      expect(
+        (op(requests[0])['add']['items'] as List).single['uri'],
+        'spotify:playlist:$id22',
+      );
     });
 
     test('不是 Spotify 歌单的 ID 不发请求，直接报加入音乐库失败', () async {
       await expectLater(
-        source.setPlaylistSaved(const SpotifyPlaylist(id: '12345', name: 'x'), true),
+        source.setPlaylistSaved(
+          const SpotifyPlaylist(id: '12345', name: 'x'),
+          true,
+        ),
         throwsA(
-          isA<LibrarySourceException>().having((e) => e.step, 'step', LibraryWriteStep.saveToLibrary),
+          isA<LibrarySourceException>().having(
+            (e) => e.step,
+            'step',
+            LibraryWriteStep.saveToLibrary,
+          ),
         ),
       );
       expect(requests, isEmpty);
@@ -266,7 +307,8 @@ void main() {
       final create = body(requests[0]);
       final createOp = (create['ops'] as List).single as Map;
       expect(createOp['kind'], 'UPDATE_LIST_ATTRIBUTES');
-      // 与网页版一致：只有 ops，名称之外的空字段都不发
+      // Same as the web client: only ops are sent, and empty fields other than the
+      // name are omitted
       expect(create.keys.toSet(), {'ops'});
       expect(createOp['updateListAttributes'], {
         'newAttributes': {
@@ -274,7 +316,10 @@ void main() {
         },
       });
       expect(calls()[1], 'POST /playlist/v2/user/user1/rootlist/changes');
-      expect((op(requests[1])['add']['items'] as List).single['uri'], 'spotify:playlist:new1');
+      expect(
+        (op(requests[1])['add']['items'] as List).single['uri'],
+        'spotify:playlist:new1',
+      );
       expect(requests.length, 3, reason: '第三个请求写入曲目');
     });
 
@@ -304,10 +349,7 @@ void main() {
   });
 
   group('LibraryProvider 账号歌单', () {
-    const playlist = EditablePlaylist(
-      uri: 'spotify:playlist:aaa',
-      name: '通勤',
-    );
+    const playlist = EditablePlaylist(uri: 'spotify:playlist:aaa', name: '通勤');
 
     test('添加成功后写入账号，媒体库里的曲目数加一', () async {
       final source = FakeLibrarySource(
@@ -315,7 +357,8 @@ void main() {
           SpotifyPlaylist(id: 'aaa', name: '通勤', totalTracks: 3),
         ],
       )..editable = const [playlist];
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       await library.refresh();
@@ -328,7 +371,9 @@ void main() {
         await library.addTrackToAccountPlaylist(playlist, SampleCatalog.track4),
         isTrue,
       );
-      expect(source.writes, ['add:spotify:playlist:aaa:${SampleCatalog.track4.id}']);
+      expect(source.writes, [
+        'add:spotify:playlist:aaa:${SampleCatalog.track4.id}',
+      ]);
       expect(library.findPlaylist('aaa')?.totalTracks, 4);
     });
 
@@ -336,7 +381,8 @@ void main() {
       final source = FakeLibrarySource()
         ..editableError = StateError('offline')
         ..writeError = StateError('offline');
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
 
@@ -351,7 +397,8 @@ void main() {
     test('收藏 / 取消收藏别人的歌单同步到账号音乐库', () async {
       const other = SpotifyPlaylist(id: 'bbb', name: '别人的歌单');
       final source = FakeLibrarySource();
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       await library.refresh();
@@ -361,7 +408,7 @@ void main() {
       expect(library.isPlaylistSaved('bbb'), isTrue);
       expect(source.writes, ['savePlaylist:bbb']);
 
-      // 账号里有了这张歌单后取消收藏：发 REM
+      // Unsaving once the account has this playlist: send REM
       source.playlists = const [other];
       await library.refresh();
       library.togglePlaylistSaved(other);
@@ -372,17 +419,22 @@ void main() {
 
     test('只在本机的歌单不发 REM；本机新建歌单的收藏状态不同步', () async {
       final source = FakeLibrarySource();
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       await library.refresh();
       source.writeError = StateError('offline');
-      library.togglePlaylistSaved(const SpotifyPlaylist(id: 'ccc', name: '旧收藏'));
+      library.togglePlaylistSaved(
+        const SpotifyPlaylist(id: 'ccc', name: '旧收藏'),
+      );
       await Future<void>.delayed(Duration.zero);
       source.writeError = null;
       library.clearSyncError();
 
-      library.togglePlaylistSaved(const SpotifyPlaylist(id: 'ccc', name: '旧收藏'));
+      library.togglePlaylistSaved(
+        const SpotifyPlaylist(id: 'ccc', name: '旧收藏'),
+      );
       final own = library.createPlaylist('我的');
       library.togglePlaylistSaved(own);
       await Future<void>.delayed(Duration.zero);
@@ -393,24 +445,33 @@ void main() {
       final source = FakeLibrarySource(
         playlists: const [SpotifyPlaylist(id: 'aaa', name: '通勤')],
       );
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       library.upsertLocalPlaylists([
-        SpotifyPlaylist(id: 'bak', name: '备份歌单', tracks: [SampleCatalog.track4]),
+        SpotifyPlaylist(
+          id: 'bak',
+          name: '备份歌单',
+          tracks: [SampleCatalog.track4],
+        ),
       ]);
       final own = library.createPlaylist('本机歌单');
       library.addTrackToPlaylist(own.id, SampleCatalog.track4);
       expect(library.unsyncedPlaylists, isEmpty, reason: '还没读到账号歌单列表');
 
       await library.refresh();
-      expect(library.unsyncedPlaylists.map((p) => p.name).toSet(), {'备份歌单', '本机歌单'});
+      expect(library.unsyncedPlaylists.map((p) => p.name).toSet(), {
+        '备份歌单',
+        '本机歌单',
+      });
 
-      // 别人的歌单：加入音乐库，本机那份保留
+      // Someone else's playlist: add it to the library and keep the local copy
       await library.syncPlaylistToAccount(
         library.unsyncedPlaylists.firstWhere((p) => p.id == 'bak'),
       );
-      // 本机新建：在账号里新建同名歌单并写入曲目，本机那份换成账号歌单
+      // Created locally: create a playlist with the same name in the account and
+      // write the tracks, then replace the local copy with the account playlist
       await library.syncPlaylistToAccount(
         library.unsyncedPlaylists.firstWhere((p) => p.id == own.id),
       );
@@ -426,11 +487,16 @@ void main() {
     test('别人的歌单加不进音乐库且本机有曲目时，新建同名副本', () async {
       final source = FakeLibrarySource()
         ..playlistSaveError = const LibrarySourceException('forbidden', 403);
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       library.upsertLocalPlaylists([
-        SpotifyPlaylist(id: 'priv', name: '私密歌单', tracks: [SampleCatalog.track4]),
+        SpotifyPlaylist(
+          id: 'priv',
+          name: '私密歌单',
+          tracks: [SampleCatalog.track4],
+        ),
       ]);
       await library.refresh();
 
@@ -455,18 +521,27 @@ void main() {
           'HTTP 400',
           LibraryWriteStep.createPlaylist,
         );
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
       library.upsertLocalPlaylists([
-        SpotifyPlaylist(id: 'priv', name: '私密歌单', tracks: [SampleCatalog.track4]),
+        SpotifyPlaylist(
+          id: 'priv',
+          name: '私密歌单',
+          tracks: [SampleCatalog.track4],
+        ),
       ]);
       await library.refresh();
 
       await expectLater(
         library.syncPlaylistToAccount(library.unsyncedPlaylists.single),
         throwsA(
-          isA<LibrarySourceException>().having((e) => e.step, 'step', LibraryWriteStep.createPlaylist),
+          isA<LibrarySourceException>().having(
+            (e) => e.step,
+            'step',
+            LibraryWriteStep.createPlaylist,
+          ),
         ),
       );
       expect(library.unsyncedPlaylists.single.id, 'priv');
@@ -475,7 +550,8 @@ void main() {
     test('未登录时不发请求', () async {
       final source = FakeLibrarySource(isSignedIn: false)
         ..editable = const [playlist];
-      final library = LibraryProvider((await StorageService.init()).library,
+      final library = LibraryProvider(
+        (await StorageService.init()).library,
         source: source,
       );
 

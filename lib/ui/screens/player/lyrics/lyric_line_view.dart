@@ -4,59 +4,73 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../../core/debug_toggles.dart';
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../models/lyrics.dart';
+import '../../../../theme/flutify_tokens.dart';
 import 'apple_music_motion.dart';
 
-/// 单行歌词（Apple Music 7.0 `S0` 逐行模式与经典模糊模式）。
+/// A single lyric line (Apple Music 7.0 `S0` line-by-line mode and the classic
+/// blur mode).
 ///
-/// Apple Music 7.0 模式下：
-/// - 激活 / 失活的 Scale 与 Alpha 完全解耦（严格对齐 `S0.V` + `BR`）；
-/// - 浏览态（[isBrowsing]）将非焦点行抬升至 `0.45` 透明度与 `0.98` 缩放，
-///   当前行保持 `0.94` + `1.0`；仅非同步歌词（[unsynced]）才全行 `0.94` + `1.0`；
-/// - 支持对唱左右声部（`85%` 最大宽度，右声部右对齐及右下角缩放枢轴）；
-/// - 支持发音轨、背景伴唱折叠展开（`height = 0` → `500ms` 展开）与无跳变译文轨；
-/// - 配备 `16dp` 圆角 `#14FFFFFF` 按压涟漪与桌面轻悬停高光。
+/// In Apple Music 7.0 mode:
+/// - Scale and alpha for activation / deactivation are fully decoupled
+///   (strictly matching `S0.V` + `BR`);
+/// - While browsing ([isBrowsing]), unfocused lines are raised to `0.45`
+///   opacity and `0.98` scale, while the current line stays at `0.94` + `1.0`;
+///   only unsynced lyrics ([unsynced]) use `0.94` + `1.0` for every line;
+/// - Supports the left and right voices of a duet (`85%` max width; the right
+///   voice is right-aligned and scales around the bottom-right pivot);
+/// - Supports a pronunciation track, a collapsible background-vocals track
+///   (`height = 0` → expands over `500ms`) and a jump-free translation track;
+/// - Comes with a `16dp` rounded `#14FFFFFF` press ripple and a light hover
+///   highlight on desktop.
 class LyricLineView extends StatefulWidget {
   final String text;
 
-  /// 译文（双语歌词）：非空时以小字显示在原文下方。
+  /// Translation (bilingual lyrics): when non-empty, shown in smaller text
+  /// below the original.
   final String? translation;
   final double translationProgress;
 
-  /// 发音 / 罗马音（Apple Music 7.0）：非空时紧贴主歌词下方，随主行同步高亮。
+  /// Pronunciation / romanization (Apple Music 7.0): when non-empty, sits right
+  /// below the main lyric and highlights in sync with it.
   final String? pronunciation;
   final double pronunciationProgress;
 
-  /// 伴唱纯文本（`x-bg` 逐行回退）：非当前行折叠高度为 `0`，激活时 `500ms` 平滑展开。
+  /// Background vocals as plain text (`x-bg` line-by-line fallback): collapsed
+  /// to height `0` on non-current lines, smoothly expands over `500ms` when
+  /// active.
   final String? backgroundText;
   final String? backgroundTranslation;
   final String? backgroundPronunciation;
 
   final int distance;
 
-  /// 兼容旧调用与测试：手动浏览或非同步歌词时为 true。
+  /// Kept for older callers and tests: true while browsing manually or for
+  /// unsynced lyrics.
   final bool focusAll;
 
-  /// 用户正在手动拖动浏览（Apple 样式下非焦点行使用 `0.45` 透明度 + `0.98` 缩放）。
+  /// The user is manually dragging to browse (in Apple style, unfocused lines
+  /// use `0.45` opacity + `0.98` scale).
   final bool isBrowsing;
 
-  /// 非同步纯文本歌词（全行 `0.94` + `1.0`）。
+  /// Unsynced plain-text lyrics (every line at `0.94` + `1.0`).
   final bool unsynced;
 
-  /// 对唱声部对齐方式。
+  /// Alignment of the duet voice.
   final LyricAlignment alignment;
 
   final VoidCallback? onTap;
   final VoidCallback? onBackgroundReflow;
 
-  /// 可跳转时显示的鼠标指针；沉浸式歌词传 [MouseCursor.defer]，交给外层控制隐藏光标。
+  /// Mouse cursor shown when the line can be seeked to; immersive lyrics pass
+  /// [MouseCursor.defer] so the outer layer controls hiding the cursor.
   final MouseCursor cursor;
 
-  /// 字号；行距随字号等比放大。
+  /// Font size; the line height scales proportionally with it.
   final double fontSize;
 
-  /// 居中对齐时文字居中、缩放以中心为基准；默认左对齐（Apple Music）。
+  /// When centered, the text is centered and scales around the center;
+  /// left-aligned by default (Apple Music).
   final bool centered;
 
   final bool appleMusicStyle;
@@ -394,7 +408,8 @@ class _LyricLineViewState extends State<LyricLineView>
           padding: EdgeInsets.symmetric(vertical: widget.fontSize * 0.4),
           child: TweenAnimationBuilder<_LineVisual>(
             tween: _LineVisualTween(end: _LineVisual(blur, opacity, scale)),
-            duration: DebugToggles.of(context).isOff(DebugToggle.lyricsLineMotion)
+            duration:
+                DebugToggles.of(context).isOff(DebugToggle.lyricsLineMotion)
                 ? Duration.zero
                 : context.motion(_legacyDuration),
             curve: const Cubic(0.22, 1.0, 0.36, 1.0),
@@ -457,7 +472,9 @@ class _LineRipplePainter extends CustomPainter {
       oldDelegate.hovered != hovered;
 }
 
-/// Apple Music 7.0 逐行排版：主歌词（Bold 无上跳偏移）+ 发音轨 + 伴唱折叠轨 + 译文轨。
+/// Apple Music 7.0 line-by-line layout: main lyric (bold, no upward offset) +
+/// pronunciation track + collapsible background-vocals track + translation
+/// track.
 class _AppleLineText extends StatelessWidget {
   final String text;
   final String? pronunciation;
@@ -523,8 +540,7 @@ class _AppleLineText extends StatelessWidget {
 
     final focusRatio =
         ((opacity - AppleMusicMotion.inactiveAlpha) /
-                (AppleMusicMotion.activeAlpha -
-                    AppleMusicMotion.inactiveAlpha))
+                (AppleMusicMotion.activeAlpha - AppleMusicMotion.inactiveAlpha))
             .clamp(0.0, 1.0);
     final bgAlpha = lerpDouble(
       AppleMusicMotion.inactiveAlpha,
@@ -661,7 +677,8 @@ class _AppleLineText extends StatelessWidget {
   }
 }
 
-/// 经典模式（`appleMusicStyle: false`）歌词文字，完整保留既有双语位移动画与测试契约。
+/// Lyric text for the classic mode (`appleMusicStyle: false`), keeping the
+/// existing bilingual shift animation and test contract intact.
 class _LegacyLineText extends StatelessWidget {
   final String text;
   final String? translation;
@@ -742,7 +759,7 @@ class _LegacyLineText extends StatelessWidget {
   }
 }
 
-/// 动画插值所需的三元组（经典模式）。
+/// The triple of values the animation interpolates (classic mode).
 @immutable
 class _LineVisual {
   final double blur;

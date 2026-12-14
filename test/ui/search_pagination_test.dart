@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/playlist.dart';
@@ -13,13 +14,14 @@ import 'package:flutify_app/ui/widgets/filter_pill.dart';
 import 'package:flutify_app/ui/widgets/track_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EButton;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/controlled_search_api.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fixtures/search_pages.dart';
-import 'package:material_3_expressive/material_3_expressive.dart' show M3EButton;
 
 void main() {
   for (final width in [390.0, 1280.0]) {
@@ -183,7 +185,9 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   });
 
-  // 返回搜索页时路由会把焦点还给上次聚焦的输入框，若输入框仍持有焦点，输入法会再次弹出。
+  // When returning to the search page, the route gives focus back to the last
+  // focused input; if the input still held focus, the keyboard would pop up
+  // again.
   testWidgets('opening a result does not bring the keyboard back on return', (
     tester,
   ) async {
@@ -223,7 +227,9 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    unawaited(
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     navigator.pop();
@@ -263,10 +269,11 @@ void main() {
     await tester.pump();
     expect(tester.testTextInput.isVisible, isFalse);
 
-    // 播放后打开其他页面（如全屏播放器）再返回，输入法也不会再弹出
+    // After playing, opening another page (such as the fullscreen player) and
+    // coming back, the keyboard doesn't pop up again either
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.push(
-      MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+    unawaited(
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
     );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

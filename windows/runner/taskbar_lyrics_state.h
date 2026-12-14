@@ -8,13 +8,18 @@
 #include <string>
 #include <vector>
 
-// 任务栏歌词：Flutter 平台线程（写）与任务栏窗口线程（读）之间共享的状态。
+// Taskbar lyrics: state shared between the Flutter platform thread (writer)
+// and the taskbar window thread (reader).
 //
-// 平台线程收到 Dart 的推送后加锁改写并递增对应的版本号，再通知窗口线程；
-// 窗口线程每帧加锁比对版本号，只在变化时拷走大块数据（歌词行、封面字节）。
+// When the platform thread receives a push from Dart, it updates the state
+// under the lock, bumps the matching version number, then notifies the window
+// thread; every frame the window thread compares version numbers under the
+// lock and copies the large data (lyric lines, cover bytes) only when it
+// changed.
 namespace taskbar_lyrics {
 
-// 逐字时间轴里的一个词：时间 + 在整行原文里的 UTF-16 下标范围 [begin, end)。
+// One word in the word timing: times + its UTF-16 index range [begin, end) in
+// the full original line.
 struct Word {
   int64_t start_ms = 0;
   int64_t end_ms = 0;
@@ -25,26 +30,31 @@ struct Word {
 struct LyricLine {
   int64_t start_ms = 0;
   std::wstring text;
-  // 译文（双语歌词）；为空则当前句只画原文一行
+  // Translation (bilingual lyrics); when empty the current line draws only the
+  // original text
   std::wstring translation;
-  // 逐字时间轴（富歌词）；为空则整行一次点亮（逐行歌词）。只在平台线程解析时校验过下标
+  // Word timing (rich lyrics); when empty the whole line lights up at once
+  // (line-synced lyrics). Indices are validated only when parsed on the platform
+  // thread
   std::vector<Word> words;
 };
 
-// 文字颜色：自动（按任务栏背景明暗取黑 / 白）、白、黑、跟随强调色、自定义。
+// Text color: automatic (black / white based on how light the taskbar
+// background is), white, black, follow the accent color, custom.
 enum class ColorMode { kAuto, kWhite, kBlack, kAccent, kCustom };
 
 struct Style {
   ColorMode mode = ColorMode::kAuto;
   uint32_t custom = 0xFF1ED760;
-  // 强调色分两档：深色任务栏上用亮的一档，浅色任务栏上用暗的一档，保证对比度
+  // The accent color has two levels: the light one on a dark taskbar and the
+  // dark one on a light taskbar, to keep contrast
   uint32_t accent_on_dark = 0xFF1ED760;
   uint32_t accent_on_light = 0xFF1DB954;
-  int font_scale = 100;  // 歌词字号百分比（80 ~ 130）
-  int opacity = 100;  // 文字整体不透明度（15 ~ 100）
+  int font_scale = 100;  // lyrics font size percentage (80 ~ 130)
+  int opacity = 100;  // overall text opacity (15 ~ 100)
 };
 
-// 右键菜单与占位文案（随 App 界面语言）。
+// Context menu and placeholder text (in the app's UI language).
 struct Labels {
   std::wstring open = L"Open Flutify";
   std::wstring refetch = L"Reload lyrics";
@@ -54,23 +64,25 @@ struct Labels {
 struct Shared {
   std::mutex mutex;
 
-  // 曲目（标题 / 歌手）；has_track 为 false 时窗口隐藏
+  // Track (title / artist); the window is hidden when has_track is false
   uint64_t track_version = 0;
   bool has_track = false;
   std::wstring title;
   std::wstring artist;
 
-  // 封面原始字节（JPEG / PNG），窗口线程自行解码
+  // Raw cover bytes (JPEG / PNG), decoded by the window thread itself
   uint64_t art_version = 0;
   std::vector<uint8_t> art;
 
-  // 逐行同步歌词；为空时显示控制条（封面 + 歌名 + 切歌按钮）
+  // Line-synced lyrics; when empty the control bar is shown (cover + title +
+  // skip buttons)
   uint64_t lyrics_version = 0;
   std::vector<LyricLine> lines;
 
-  // 播放进度锚点：position = anchor_ms + (now - anchor_tick)（播放中）
+  // Playback position anchor: position = anchor_ms + (now - anchor_tick) (while
+  // playing)
   bool playing = false;
-  bool mute_button = false;  // true 时控制条中间按钮改为静音/取消静音（发现流试听）
+  bool mute_button = false;  // when true the middle control-bar button becomes mute/unmute (discovery feed preview)
   bool muted = false;
   int64_t anchor_ms = 0;
   ULONGLONG anchor_tick = 0;
@@ -80,10 +92,12 @@ struct Shared {
   Labels labels;
 };
 
-// 窗口线程投递给 Flutter 主窗口的事件（wparam），由 TaskbarLyrics::HandleMessage 转给 Dart。
+// Events (wparam) the window thread posts to the Flutter main window,
+// forwarded to Dart by TaskbarLyrics::HandleMessage.
 enum class Event : WPARAM { kPrevious = 1, kToggle, kNext, kOpen, kRefetch, kDisable };
 
-// 窗口线程 → Flutter 主窗口的私有消息（WM_APP 段，避开 media_controls 的 0x51 / 0x52）。
+// Private message from the window thread → the Flutter main window (WM_APP
+// range, avoiding media_controls' 0x51 / 0x52).
 constexpr UINT kEventMessage = WM_APP + 0x61;
 
 }  // namespace taskbar_lyrics

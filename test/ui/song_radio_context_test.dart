@@ -22,7 +22,8 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// 「前往歌曲电台」打开的歌单页：从这里播放时来源是歌曲电台，不是普通歌单。
+/// The playlist page opened by `前往歌曲电台`: playing from here reports song
+/// radio as the source, not a regular playlist.
 void main() {
   setUp(() => ArtworkPalette.enabled = false);
   tearDown(ArtworkPalette.clear);

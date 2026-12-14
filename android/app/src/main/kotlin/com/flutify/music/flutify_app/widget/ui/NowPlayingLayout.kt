@@ -18,12 +18,13 @@ import com.flutify.music.flutify_app.widget.Artwork
 import com.flutify.music.flutify_app.widget.WidgetState
 
 /**
- * 播放条，按桌面给的尺寸档分五种：
- * - 窄而高（2×2 / 3×2）：左上封面、右上播放键、底部歌名；
- * - 2×1（宽 <180）：封面 + 播放键；
- * - 3×1（宽 <250）：封面 + 歌名 + 播放键；
- * - 4×1（高 <100）：封面 + 歌名 + 上一首 / 播放 / 下一首；
- * - 4×2：大封面，右侧歌名在上、按键在下。
+ * Playback bar, in five variants by the size step the launcher gives:
+ * - narrow and tall (2×2 / 3×2): cover top-left, play button top-right, title
+ *   at the bottom;
+ * - 2×1 (width <180): cover + play button;
+ * - 3×1 (width <250): cover + title + play button;
+ * - 4×1 (height <100): cover + title + previous / play / next;
+ * - 4×2: large cover, with the title on top and buttons below on the right.
  */
 @Composable
 fun NowPlayingLayout(state: WidgetState, art: Artwork?) {

@@ -987,7 +987,7 @@ def drive_settings_upgrade(
 
     # Scroll inside Settings until UpdateSection is visible (unless already inside UpdateDialog).
     # Note: Do not match LABELS_UPDATE_VIEW here because the 15s startup AppToast also has
-    # a "查看更新" / "View update" button while the screen is still at the top of Settings.
+    # a `查看更新` / "View update" button while the screen is still at the top of Settings.
     for step in range(35):
         nodes = dump_ui_nodes(runner, box_name)
         if (

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// 「已复制」就地反馈：复制后按钮短暂变为对勾 + 「已复制」，再自动恢复。
+/// In-place "copied" feedback: after copying, the button briefly turns into a
+/// check mark + `已复制`, then restores itself.
 ///
-/// 分享面板内的复制都用它代替 SnackBar——反馈出现在用户刚点的位置，
-/// 不会被弹窗遮住，也不会和底部播放栏争位置。
+/// All copy actions in the share sheet use this instead of a SnackBar: the
+/// feedback appears where the user just tapped, is not hidden by the dialog,
+/// and does not fight the bottom player bar for space.
 mixin CopiedFlash<T extends StatefulWidget> on State<T> {
-  /// 反馈持续时间。
+  /// How long the feedback lasts.
   static const Duration hold = Duration(milliseconds: 1800);
 
   bool _copied = false;
@@ -16,11 +18,12 @@ mixin CopiedFlash<T extends StatefulWidget> on State<T> {
 
   bool get copied => _copied;
 
-  /// 写入剪贴板并进入「已复制」状态；连续点击会重新计时。
+  /// Writes to the clipboard and enters the "copied" state; repeated taps
+  /// restart the timer.
   Future<void> copyAndFlash(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     _timer?.cancel();
     setState(() => _copied = true);
     _timer = Timer(hold, () {

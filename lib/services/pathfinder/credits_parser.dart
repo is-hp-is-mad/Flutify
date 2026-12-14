@@ -1,33 +1,46 @@
 import '../../models/track_credits.dart';
 
-/// `queryTrackCreditsGroupedModal` 响应 → [TrackCredits]。
+/// `queryTrackCreditsGroupedModal` response → [TrackCredits].
 ///
-/// 响应是扁平的「人 × 角色」列表（`creditsTrait.contributors.items`，每项含 roleGroup / role / name / uri），
-/// 这里按 roleGroup 分组（保持首次出现的顺序），同组内同一人的多个角色合并（如「作曲者、作词者」）。
+/// The response is a flat "person × role" list
+/// (`creditsTrait.contributors.items`, each with roleGroup / role / name /
+/// uri); this groups by roleGroup (keeping first-seen order) and merges
+/// multiple roles of the same person within a group (e.g. "composer,
+/// lyricist").
 class CreditsParser {
   CreditsParser._();
 
   static TrackCredits? parse(Map<String, dynamic> data) {
-    // PathfinderClient.query 已解包外层 data，直接传入内层字段；兼容保留外层 data 的调用。
+    // PathfinderClient.query already unwraps the outer data, so the inner field
+    // is passed directly; calls that keep the outer data are still supported.
     final track = data['trackUnion'] ?? (data['data'] as Map?)?['trackUnion'];
     if (track is! Map) return null;
     final trait = track['creditsTrait'];
     final items = _items(trait, 'contributors');
 
-    // 分组名 → (人员键 → 合并中的人员)；LinkedHashMap 保序
+    // Group name → (person key → person being merged); LinkedHashMap keeps
+    // order
     final groups = <String, Map<String, _PersonBuilder>>{};
     if (items is List) {
       for (final item in items.whereType<Map>()) {
         final name = (item['name'] as String? ?? '').trim();
         if (name.isEmpty) continue;
-        final group = ((item['roleGroup'] as Map?)?['name'] as String? ?? '').trim();
+        final group = ((item['roleGroup'] as Map?)?['name'] as String? ?? '')
+            .trim();
         final role = (item['role'] as String? ?? '').trim();
         final uri = item['uri'] as String? ?? '';
-        final artistId = uri.startsWith('spotify:artist:') ? uri.substring('spotify:artist:'.length) : '';
+        final artistId = uri.startsWith('spotify:artist:')
+            ? uri.substring('spotify:artist:'.length)
+            : '';
 
         final people = groups.putIfAbsent(group, () => {});
-        final person = people.putIfAbsent(artistId.isNotEmpty ? artistId : name, () => _PersonBuilder(name, artistId));
-        if (role.isNotEmpty && !person.roles.contains(role)) person.roles.add(role);
+        final person = people.putIfAbsent(
+          artistId.isNotEmpty ? artistId : name,
+          () => _PersonBuilder(name, artistId),
+        );
+        if (role.isNotEmpty && !person.roles.contains(role)) {
+          person.roles.add(role);
+        }
       }
     }
 
@@ -36,17 +49,21 @@ class CreditsParser {
       trackName: track['name'] as String? ?? '',
       groups: [
         for (final entry in groups.entries)
-          CreditGroup(name: entry.key, people: [for (final p in entry.value.values) p.build()]),
+          CreditGroup(
+            name: entry.key,
+            people: [for (final p in entry.value.values) p.build()],
+          ),
       ],
       sources: [
         if (sourceItems is List)
           for (final s in sourceItems.whereType<Map>())
-            if ((s['name'] as String? ?? '').trim().isNotEmpty) (s['name'] as String).trim(),
+            if ((s['name'] as String? ?? '').trim().isNotEmpty)
+              (s['name'] as String).trim(),
       ],
     );
   }
 
-  /// `creditsTrait.<field>.items`；结构不符时返回 null。
+  /// `creditsTrait.<field>.items`; null if the structure doesn't match.
   static Object? _items(Object? trait, String field) {
     if (trait is! Map) return null;
     final section = trait[field];
@@ -61,5 +78,9 @@ class _PersonBuilder {
 
   _PersonBuilder(this.name, this.artistId);
 
-  CreditPerson build() => CreditPerson(name: name, roles: List.unmodifiable(roles), artistId: artistId);
+  CreditPerson build() => CreditPerson(
+    name: name,
+    roles: List.unmodifiable(roles),
+    artistId: artistId,
+  );
 }

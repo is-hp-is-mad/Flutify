@@ -4,16 +4,21 @@ import 'package:flutter/services.dart';
 
 import 'system_media_controls.dart';
 
-/// Windows SMTC（SystemMediaTransportControls）。
+/// Windows SMTC (SystemMediaTransportControls).
 ///
-/// 原生实现在 `windows/runner/media_controls.cpp`，通过 MethodChannel `flutify/media_controls` 通信：
-/// - Dart → 原生：`setTrack`（null 清除）、`setPlayback`（状态、能否切歌、进度）；
-/// - 原生 → Dart：`button`（play / pause / toggle / next / previous / stop）、`seek`（毫秒）。
-/// 键盘媒体键由系统路由给 SMTC，因此也走这里。
+/// The native side is in `windows/runner/media_controls.cpp`, talking over
+/// MethodChannel `flutify/media_controls`:
+/// - Dart → native: `setTrack` (null clears), `setPlayback` (state, whether
+///   skipping is allowed, progress);
+/// - native → Dart: `button` (play / pause / toggle / next / previous / stop),
+///   `seek` (milliseconds).
+/// The system routes keyboard media keys to SMTC, so they come through here
+/// too.
 class WindowsMediaControls implements SystemMediaControls {
   static const MethodChannel _channel = MethodChannel('flutify/media_controls');
 
-  final StreamController<MediaControlEvent> _events = StreamController.broadcast();
+  final StreamController<MediaControlEvent> _events =
+      StreamController.broadcast();
 
   WindowsMediaControls() {
     _channel.setMethodCallHandler(_onCall);
@@ -28,7 +33,9 @@ class WindowsMediaControls implements SystemMediaControls {
   Future<void> _onCall(MethodCall call) async {
     switch (call.method) {
       case 'button':
-        final button = MediaButton.values.where((b) => b.name == call.arguments).firstOrNull;
+        final button = MediaButton.values
+            .where((b) => b.name == call.arguments)
+            .firstOrNull;
         if (button != null) _events.add(MediaButtonEvent(button));
       case 'seek':
         final ms = call.arguments;
@@ -37,15 +44,18 @@ class WindowsMediaControls implements SystemMediaControls {
   }
 
   @override
-  Future<void> setTrack(MediaTrackInfo? track) => _invoke('setTrack', track == null
-      ? null
-      : {
-          'title': track.title,
-          'artist': track.artist,
-          'album': track.album,
-          'artUrl': track.artUrl,
-          'durationMs': track.duration.inMilliseconds,
-        });
+  Future<void> setTrack(MediaTrackInfo? track) => _invoke(
+    'setTrack',
+    track == null
+        ? null
+        : {
+            'title': track.title,
+            'artist': track.artist,
+            'album': track.album,
+            'artUrl': track.artUrl,
+            'durationMs': track.duration.inMilliseconds,
+          },
+  );
 
   @override
   Future<void> setPlayback(MediaPlaybackInfo info) => _invoke('setPlayback', {
@@ -56,14 +66,15 @@ class WindowsMediaControls implements SystemMediaControls {
     'canPrevious': info.canPrevious,
   });
 
-  /// 原生端不可用（如测试环境、旧版 runner）时静默忽略：媒体控制只是锦上添花，不能影响播放。
+  /// Silently ignored when the native side is unavailable (e.g. tests, older
+  /// runner): media controls are a nice-to-have and must not affect playback.
   Future<void> _invoke(String method, Object? args) async {
     try {
       await _channel.invokeMethod<void>(method, args);
     } on MissingPluginException {
-      // 忽略
+      // Ignore
     } on PlatformException {
-      // 忽略
+      // Ignore
     }
   }
 

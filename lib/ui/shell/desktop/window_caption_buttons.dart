@@ -5,25 +5,31 @@ import '../../../l10n/l10n.dart';
 import 'desktop_window.dart';
 import 'snap_layout_bridge.dart';
 
-/// Windows 11 风格的窗口按钮组：最小化 / 最大化（还原）/ 关闭。
+/// Windows 11 style window buttons: minimize / maximize (restore) / close.
 ///
-/// - 每个按钮 46 宽（默认 40 高），图形用 CustomPainter 以 1px 细线绘制（对齐 Segoe Fluent Icons 的比例）；
-/// - 悬停为半透明底色，关闭按钮悬停为系统红 #C42B1C、图形变白；
-/// - 监听窗口最大化状态，切换「最大化 / 向下还原」图形。
+/// - Each button is 46 wide (40 high by default); glyphs are drawn with 1px
+///   lines by a CustomPainter (matching Segoe Fluent Icons proportions);
+/// - Hover shows a translucent background; the close button turns system red
+///   #C42B1C on hover with a white glyph;
+/// - Listens to the window's maximized state to switch between the "maximize"
+///   and "restore down" glyphs.
 class WindowCaptionButtons extends StatefulWidget {
-  /// 按钮高度：桌面顶栏用 40，窄窗口标题条用更矮的 32。
+  /// Button height: 40 for the desktop top bar, a shorter 32 for the
+  /// narrow-window title strip.
   final double height;
 
   const WindowCaptionButtons({super.key, this.height = 40});
 
-  /// 三个按钮的总宽度，顶栏据此在右侧留出空位。
+  /// Total width of the three buttons; the top bar reserves this much space on
+  /// the right.
   static const double width = _CaptionButton.width * 3;
 
   @override
   State<WindowCaptionButtons> createState() => _WindowCaptionButtonsState();
 }
 
-class _WindowCaptionButtonsState extends State<WindowCaptionButtons> with WindowListener {
+class _WindowCaptionButtonsState extends State<WindowCaptionButtons>
+    with WindowListener {
   bool _maximized = false;
 
   @override
@@ -59,7 +65,8 @@ class _WindowCaptionButtonsState extends State<WindowCaptionButtons> with Window
           height: widget.height,
           onPressed: windowManager.minimize,
         ),
-        // Windows 11：悬停弹出分屏布局，悬停 / 按下 / 点击由原生端接管（见 SnapLayoutBridge）
+        // Windows 11: hovering pops up snap layouts; hover / press / click are
+        // taken over by the native side (see SnapLayoutBridge).
         SnapLayoutAnchor(
           child: _CaptionButton(
             tooltip: _maximized ? l10n.windowRestore : l10n.windowMaximize,
@@ -90,7 +97,8 @@ class _CaptionButton extends StatefulWidget {
   final double height;
   final VoidCallback onPressed;
 
-  /// 悬停 / 按下状态同时取原生端报告的值（最大化按钮在分屏布局区域内收不到指针事件）。
+  /// Hover / pressed state also takes the value reported by the native side
+  /// (the maximize button gets no pointer events inside the snap layout area).
   final bool nativeState;
 
   const _CaptionButton({
@@ -118,7 +126,10 @@ class _CaptionButtonState extends State<_CaptionButton> {
   Widget build(BuildContext context) {
     if (!widget.nativeState) return _build(context, _hover, _pressed);
     return ListenableBuilder(
-      listenable: Listenable.merge([SnapLayoutBridge.hovered, SnapLayoutBridge.pressed]),
+      listenable: Listenable.merge([
+        SnapLayoutBridge.hovered,
+        SnapLayoutBridge.pressed,
+      ]),
       builder: (context, _) => _build(
         context,
         _hover || SnapLayoutBridge.hovered.value,
@@ -138,8 +149,8 @@ class _CaptionButtonState extends State<_CaptionButton> {
       background = pressed
           ? colorScheme.onSurface.withAlpha(20)
           : hover
-              ? colorScheme.onSurface.withAlpha(14)
-              : Colors.transparent;
+          ? colorScheme.onSurface.withAlpha(14)
+          : Colors.transparent;
       foreground = colorScheme.onSurface.withAlpha(hover ? 255 : 210);
     }
 
@@ -159,7 +170,9 @@ class _CaptionButtonState extends State<_CaptionButton> {
             width: _CaptionButton.width,
             height: widget.height,
             color: background,
-            child: CustomPaint(painter: _GlyphPainter(widget.glyph, foreground)),
+            child: CustomPaint(
+              painter: _GlyphPainter(widget.glyph, foreground),
+            ),
           ),
         ),
       ),
@@ -167,7 +180,8 @@ class _CaptionButtonState extends State<_CaptionButton> {
   }
 }
 
-/// 10×10 的线性图形，居中绘制在按钮内；坐标取 .5 使 1px 线条落在像素中心。
+/// A 10x10 line glyph drawn centered in the button; coordinates use .5 so 1px
+/// lines land on pixel centers.
 class _GlyphPainter extends CustomPainter {
   final _Glyph glyph;
   final Color color;
@@ -181,20 +195,29 @@ class _GlyphPainter extends CustomPainter {
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke
       ..isAntiAlias = glyph == _Glyph.close;
-    final o = Offset((size.width / 2).floorToDouble() - 5 + 0.5, (size.height / 2).floorToDouble() - 5 + 0.5);
+    final o = Offset(
+      (size.width / 2).floorToDouble() - 5 + 0.5,
+      (size.height / 2).floorToDouble() - 5 + 0.5,
+    );
 
     switch (glyph) {
       case _Glyph.minimize:
         canvas.drawLine(o + const Offset(0, 5), o + const Offset(10, 5), paint);
       case _Glyph.maximize:
         canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(o.dx, o.dy, 10, 10), const Radius.circular(1.5)),
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(o.dx, o.dy, 10, 10),
+            const Radius.circular(1.5),
+          ),
           paint..isAntiAlias = true,
         );
       case _Glyph.restore:
         paint.isAntiAlias = true;
         canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(o.dx, o.dy + 2, 8, 8), const Radius.circular(1.5)),
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(o.dx, o.dy + 2, 8, 8),
+            const Radius.circular(1.5),
+          ),
           paint,
         );
         final back = Path()
@@ -209,10 +232,15 @@ class _GlyphPainter extends CustomPainter {
         canvas.drawPath(back, paint);
       case _Glyph.close:
         canvas.drawLine(o, o + const Offset(10, 10), paint);
-        canvas.drawLine(o + const Offset(10, 0), o + const Offset(0, 10), paint);
+        canvas.drawLine(
+          o + const Offset(10, 0),
+          o + const Offset(0, 10),
+          paint,
+        );
     }
   }
 
   @override
-  bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.color != color;
+  bool shouldRepaint(_GlyphPainter old) =>
+      old.glyph != glyph || old.color != color;
 }

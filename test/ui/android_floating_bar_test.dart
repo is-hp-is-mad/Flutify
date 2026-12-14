@@ -24,14 +24,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// Android 与桌面窄窗口柔光玻璃的悬浮底栏：尺寸、随滚动收放、切换 Tab；iOS 保持原底栏。
+/// Soft-glass floating bottom bar on Android and narrow desktop windows:
+/// size, collapsing/expanding with scroll, switching tabs; iOS keeps the
+/// original bottom bar.
 void main() {
   const tracks = [
     SpotifyTrack(id: 'synthetic-1', name: 'Synthetic One', durationMs: 180000),
     SpotifyTrack(id: 'synthetic-2', name: 'Synthetic Two', durationMs: 200000),
   ];
 
-  // 平台覆盖要在测试体结束前复位，否则框架报调试变量未还原
+  // The platform override must be reset before the test body ends, or the
+  // framework reports an unrestored debug variable
   void shellTest(String description, Future<void> Function(WidgetTester) body) {
     testWidgets(description, (tester) async {
       try {
@@ -98,7 +101,7 @@ void main() {
   Rect rectOf(WidgetTester tester, String key) =>
       tester.getRect(find.byKey(ValueKey(key)));
 
-  // 弹簧停在目标的容差内，不是精确等于目标
+  // The spring settles within tolerance of the target, not exactly on it
   void expectRect(Rect actual, Rect expected) {
     for (final (a, e) in [
       (actual.left, expected.left),
@@ -151,7 +154,8 @@ void main() {
     fold(tester).value = true;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    // 途中：药丸正在变窄，搜索圆钮已经分裂出来
+    // Midway: the pill is narrowing and the round search button has already
+    // split off
     final moving = rectOf(tester, 'floating-bar-nav');
     expect(moving.width, inExclusiveRange(56, open.width));
     expect(find.byKey(const ValueKey('floating-bar-search')), findsOneWidget);
@@ -169,7 +173,8 @@ void main() {
       player,
       Rect.fromLTRB(left.right + 8, left.top, search.left - 8, left.bottom),
     );
-    // 标签、心形与进度线收起；当前 Tab 图标与播放键留着
+    // Labels, heart and progress line collapse; the current tab icon and play
+    // button stay
     expect(find.text('主页'), findsNothing);
     expect(heart(), findsNothing);
     expect(find.byIcon(Icons.home_filled), findsOneWidget);
@@ -211,7 +216,8 @@ void main() {
     );
     expect(fold(tester).value, isFalse);
 
-    // 在搜索页收起时，左钮仍是上一个非搜索 Tab
+    // When collapsed on the search page, the left button is still the last
+    // non-search tab
     fold(tester).value = true;
     await settle(tester);
     expect(
@@ -234,7 +240,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(selected(), 2);
-    // 移动中：胶囊浮起，镜片（放大 + 边缘高光）出现
+    // While moving: the capsule lifts and the lens (magnification + edge
+    // highlight) appears
     expect(find.byKey(const ValueKey('floating-bar-lens')), findsOneWidget);
     await settle(tester);
     expect(find.byKey(const ValueKey('floating-bar-lens')), findsNothing);
@@ -245,7 +252,7 @@ void main() {
     );
     await gesture.moveBy(const Offset(-40, 0));
     await gesture.moveBy(const Offset(-200, 0));
-    // 第一帧只记下弹簧的起始时间
+    // The first frame only records the spring's start time
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.byKey(const ValueKey('floating-bar-lens')), findsOneWidget);
@@ -342,10 +349,7 @@ void main() {
     final center = tester.getCenter(find.byType(ListView));
     for (var i = 0; i < 3; i++) {
       tester.binding.handlePointerEvent(
-        PointerScrollEvent(
-          position: center,
-          scrollDelta: const Offset(0, 15),
-        ),
+        PointerScrollEvent(position: center, scrollDelta: const Offset(0, 15)),
       );
       await tester.pump();
     }

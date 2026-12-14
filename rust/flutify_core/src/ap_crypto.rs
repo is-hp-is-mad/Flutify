@@ -1,29 +1,31 @@
-//! Access Point 握手的密钥学原语（对照 librespot `handshake.rs` / `diffie_hellman.rs`）：
-//! - DH（768 位 Oakley Group 1，generator 2）；
-//! - 握手密钥推导（HMAC-SHA1 链）；
-//! - 服务端 DH 公钥签名验证（RSA PKCS#1 v1.5 + SHA-1）。
+//! Cryptographic primitives for the Access Point handshake (after
+//! librespot's `handshake.rs` / `diffie_hellman.rs`):
+//! - DH (768-bit Oakley Group 1, generator 2);
+//! - Handshake key derivation (HMAC-SHA1 chain);
+//! - Server DH public key signature verification (RSA PKCS#1 v1.5 + SHA-1).
 //!
-//! 行为与 `lib/services/protocol/ap_crypto.dart` 逐字节一致（见 tests/fixtures/ap_vectors.txt）。
+//! Behavior matches `lib/services/protocol/ap_crypto.dart` byte for byte (see
+//! tests/fixtures/ap_vectors.txt).
 
 use num_bigint::BigUint;
 
 use crate::web_totp::{hmac_sha1, sha1};
 
-/// RFC 2409 Oakley Group 1（768 位 / 96 字节）。
+/// RFC 2409 Oakley Group 1 (768 bits / 96 bytes).
 const DH_PRIME_HEX: &str = concat!(
     "ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74",
     "020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f1437",
     "4fe1356d6d51c245e485b576625e7ec6f44c42e9a63a3620ffffffffffffffff",
 );
 
-/// DH 公钥固定长度（字节），按大端补齐发送。
+/// Fixed length of the DH public key (bytes), sent big-endian and padded.
 pub const DH_KEY_LENGTH: usize = 96;
 
 fn dh_prime() -> BigUint {
     BigUint::parse_bytes(DH_PRIME_HEX.as_bytes(), 16).expect("valid prime")
 }
 
-/// 大端补齐到 [length] 字节；超长返回错误。
+/// Pads big-endian to [length] bytes; errors if too long.
 fn to_be_padded(value: &BigUint, length: usize) -> Result<Vec<u8>, String> {
     let bytes = value.to_bytes_be();
     if bytes.len() > length {
@@ -34,19 +36,21 @@ fn to_be_padded(value: &BigUint, length: usize) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// 最小大端字节（无前导零；0 为单个 0 字节），与 librespot `to_bytes_be` 一致。
+/// Minimal big-endian bytes (no leading zeros; 0 is a single 0 byte), same as
+/// librespot's `to_bytes_be`.
 fn to_be_minimal(value: &BigUint) -> Vec<u8> {
     value.to_bytes_be()
 }
 
-/// 私钥（95 字节小端）→ 96 字节大端公钥 `2^priv mod p`。
+/// Private key (95 bytes little-endian) → 96-byte big-endian public key
+/// `2^priv mod p`.
 pub fn dh_public_key(private_le: &[u8]) -> Result<Vec<u8>, String> {
     let private = BigUint::from_bytes_le(private_le);
     let public = BigUint::from(2u32).modpow(&private, &dh_prime());
     to_be_padded(&public, DH_KEY_LENGTH)
 }
 
-/// 共享密钥 `remote^priv mod p`（最小大端字节）。
+/// Shared secret `remote^priv mod p` (minimal big-endian bytes).
 pub fn dh_shared_secret(private_le: &[u8], remote_be: &[u8]) -> Vec<u8> {
     let private = BigUint::from_bytes_le(private_le);
     let remote = BigUint::from_bytes_be(remote_be);
@@ -59,9 +63,11 @@ pub struct ApKeys {
     pub recv_key: Vec<u8>,
 }
 
-/// 由握手期双方报文字节（含帧头）推导 challenge / send_key / recv_key：
-/// `data = HMAC(shared, packets || i) for i in 1..=5`，
-/// `challenge = HMAC(data[0..20], packets)`，`send = data[20..52]`，`recv = data[52..84]`。
+/// Derives challenge / send_key / recv_key from the bytes of both sides'
+/// handshake packets (including frame headers):
+/// `data = HMAC(shared, packets || i) for i in 1..=5`,
+/// `challenge = HMAC(data[0..20], packets)`, `send = data[20..52]`,
+/// `recv = data[52..84]`.
 pub fn compute_keys(shared_secret: &[u8], handshake_packets: &[u8]) -> ApKeys {
     let mut data = Vec::with_capacity(100);
     let mut message = Vec::with_capacity(handshake_packets.len() + 1);
@@ -82,8 +88,9 @@ const SHA1_DIGEST_INFO: [u8; 15] = [
     0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14,
 ];
 
-/// RSA PKCS#1 v1.5 + SHA-1 验签（e = 65537）：`sig^e mod n` 应为
-/// `00 01 FF..FF 00 || DigestInfo(SHA-1) || H(message)`，FF 至少 8 个。
+/// RSA PKCS#1 v1.5 + SHA-1 signature verification (e = 65537): `sig^e mod n`
+/// should be `00 01 FF..FF 00 || DigestInfo(SHA-1) || H(message)`, with at
+/// least 8 FF bytes.
 pub fn rsa_verify_pkcs1_sha1(modulus: &[u8], signature: &[u8], message: &[u8]) -> bool {
     let n = BigUint::from_bytes_be(modulus);
     if n == BigUint::from(0u32) {
@@ -123,7 +130,7 @@ mod tests {
         assert_eq!(dh_public_key(&hex(&vector("privB"))).unwrap(), hex(&vector("pubB")));
         let shared = dh_shared_secret(&hex(&vector("privA")), &hex(&vector("pubB")));
         assert_eq!(shared, hex(&vector("shared")));
-        // 对称：B 侧算出同一个共享密钥
+        // Symmetric: side B computes the same shared secret
         assert_eq!(dh_shared_secret(&hex(&vector("privB")), &hex(&vector("pubA"))), shared);
     }
 
@@ -135,7 +142,8 @@ mod tests {
         assert_eq!(keys.recv_key, hex(&vector("recvKey")));
     }
 
-    /// 黄金向量（Python hmac 独立计算，原 Dart ap_crypto_test 迁移过来）。
+    /// Golden vectors (computed independently with Python hmac, migrated from
+    /// the original Dart ap_crypto_test).
     #[test]
     fn handshake_keys_golden_vector() {
         let shared = hex(&"c3a5".repeat(24));

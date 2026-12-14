@@ -7,22 +7,29 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/preferences_provider.dart';
 import 'onboarding_screen.dart';
 
-/// 新登录后自动弹出一次入门引导（[OnboardingScreen]）。
+/// Automatically shows onboarding ([OnboardingScreen]) once after a fresh
+/// sign-in.
 ///
-/// 只在这次运行里看到过未登录、之后登录上、还没走过引导时弹：启动时就已登录的老用户（比如更新后）不弹，
-/// 想看可以从设置「启动」里打开。登录页、第二步 Web 登录或其他弹窗还盖在主界面上时先等它们关掉，
-/// 免得引导叠在登录流程下面。走完、跳过或返回都记为走过（由引导页自己记），之后不再自动弹出。
+/// It only appears if this run saw a signed-out state, then signed in, and
+/// onboarding has not been done yet: existing users already signed in at
+/// launch (e.g. after an update) do not see it, but can open it from the
+/// Settings "Startup" section. If the sign-in page, the second-step web
+/// sign-in, or another dialog still covers the main UI, it waits for them to
+/// close so onboarding does not end up under the sign-in flow. Finishing,
+/// skipping, or going back all count as done (recorded by the onboarding
+/// page itself), and it never pops up automatically again.
 class OnboardingPromptBinding extends StatefulWidget {
   final Widget child;
 
   const OnboardingPromptBinding({super.key, required this.child});
 
-  /// 主界面被盖住时隔多久再看一次。
+  /// How long to wait before checking again while the main UI is covered.
   @visibleForTesting
   static Duration retryDelay = const Duration(milliseconds: 600);
 
   @override
-  State<OnboardingPromptBinding> createState() => _OnboardingPromptBindingState();
+  State<OnboardingPromptBinding> createState() =>
+      _OnboardingPromptBindingState();
 }
 
 class _OnboardingPromptBindingState extends State<OnboardingPromptBinding> {
@@ -30,7 +37,8 @@ class _OnboardingPromptBindingState extends State<OnboardingPromptBinding> {
   Timer? _retry;
   bool _showing = false;
 
-  /// 这次运行里是否见过未登录：启动时已登录的会话不算新登录。
+  /// Whether this run has seen a signed-out state: a session already signed
+  /// in at launch does not count as a new sign-in.
   bool _sawSignedOut = false;
 
   @override
@@ -61,7 +69,8 @@ class _OnboardingPromptBindingState extends State<OnboardingPromptBinding> {
   void _tryShow() {
     _retry = null;
     if (!_wanted) return;
-    // 登录页 / 弹窗还在上面：等主界面重新回到最上层再弹
+    // The sign-in page / a dialog is still on top: wait until the main UI is
+    // back on top before showing it
     if (ModalRoute.of(context)?.isCurrent == false) {
       _retry = Timer(OnboardingPromptBinding.retryDelay, _tryShow);
       return;

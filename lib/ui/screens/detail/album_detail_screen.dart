@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/album_artwork_scheme.dart';
 import '../../../core/utils/artwork_palette.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
 import '../../../models/playback_context.dart';
@@ -14,10 +14,11 @@ import '../../../models/track.dart';
 import '../../../providers/appearance_provider.dart';
 import '../../../providers/library_provider.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/album_artwork_scheme.dart';
 import '../../navigation/app_routes.dart';
 import '../../shell/shell_chrome.dart';
-import '../../widgets/cover_image.dart';
 import '../../widgets/content_bottom_spacer.dart';
+import '../../widgets/cover_image.dart';
 import '../../widgets/expressive_card.dart';
 import '../../widgets/share/share_button.dart';
 import '../../widgets/track_menu.dart';
@@ -27,13 +28,15 @@ import '../watchfeed/widgets/watch_feed_entity_button.dart';
 import 'widgets/collection_hero.dart';
 import 'widgets/collection_widgets.dart';
 
-/// 专辑详情页：曲目列表、收藏、发行信息与「More by 艺人」。
+/// Album detail page: track list, save, release info, and `More by <artist>`.
 ///
-/// 整页底色来自封面。增加对比度、没有封面或取色失败时退回主题底色。
+/// The page background comes from the cover. With increased contrast, no
+/// cover, or failed color extraction, it falls back to the theme background.
 class AlbumDetailScreen extends StatefulWidget {
   final SpotifyAlbum album;
 
-  /// 进入后定位的曲目（滚动到该行并短暂高亮）；为 null 时停在顶部。
+  /// Track to focus on entry (scroll to that row and briefly highlight it);
+  /// when null, stays at the top.
   final SpotifyTrack? focusTrack;
 
   const AlbumDetailScreen({super.key, required this.album, this.focusTrack});
@@ -47,14 +50,15 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   late Future<List<SpotifyAlbum>> _moreByArtistFuture;
   Color? _dominant;
 
-  /// 当前展示的专辑：从发现流等处进入时只带 id / 名称 / 封面，补全后替换。
+  /// The album being shown: entries from the discovery feed and similar only
+  /// carry id / name / cover, and it is replaced once filled in.
   late SpotifyAlbum _album = widget.album;
 
-  /// 定位曲目那一行的 key；定位只做一次。
+  /// Key of the focused track's row; focusing happens only once.
   final GlobalKey _focusKey = GlobalKey();
   bool _focusDone = false;
 
-  /// 定位后的高亮：显示一会儿后淡出。
+  /// Highlight after focusing: shown for a while, then fades out.
   bool _focusHighlight = false;
   Timer? _highlightTimer;
 
@@ -84,8 +88,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     if (oldWidget.album.coverUrl != widget.album.coverUrl) _resolveCover();
   }
 
-  /// 同一封面只取一次原色，深浅背景由 [AlbumArtworkScheme] 分别生成。
-  /// 完成前、失败或没有封面时保持为空，页面先用主题底色。
+  /// The raw color is extracted only once per cover; the dark and light
+  /// backgrounds are generated separately by [AlbumArtworkScheme].
+  /// Stays null before completion, on failure, or with no cover; the page
+  /// uses the theme background meanwhile.
   void _resolveCover() {
     final url = widget.album.coverUrl;
     final cached = url.isEmpty ? null : ArtworkPalette.cachedDominant(url);
@@ -99,7 +105,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     });
   }
 
-  /// 曲目与「More by」失败时由数据层返回空列表；登录后调用本方法重新加载。
+  /// When tracks and "More by" fail, the data layer returns empty lists; call
+  /// this after sign-in to reload.
   void _load() {
     final api = context.read<SpotifyApiService>();
     _tracksFuture = api.getAlbumTracks(_album);
@@ -115,7 +122,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               .then((albums) => albums.where((a) => a.id != album.id).toList());
   }
 
-  /// 补全专辑信息（艺人、发行日期、类型）；失败时保留原样。曲目列表不重载，避免定位跳动。
+  /// Fills in album info (artists, release date, type); keeps it as is on
+  /// failure. The track list is not reloaded, to avoid the focus jumping.
   Future<void> _fillAlbum() async {
     final api = context.read<SpotifyApiService>();
     try {
@@ -139,7 +147,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     } catch (_) {}
   }
 
-  /// 定位曲目在列表中的下标：先按 id，再按歌名（地区替换曲目时 id 可能不同）。
+  /// Index of the focused track in the list: by id first, then by title (the
+  /// id may differ when a region substitutes the track).
   int _focusIndex(List<SpotifyTrack> tracks) {
     final focus = widget.focusTrack;
     if (focus == null) return -1;
@@ -150,7 +159,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     return tracks.indexWhere((t) => t.name.trim().toLowerCase() == name);
   }
 
-  /// 曲目加载完成后的下一帧：滚动到定位行（置于视口上方约三分之一处）并高亮。
+  /// On the frame after tracks load: scrolls to the focused row (placed about
+  /// a third of the way down the viewport) and highlights it.
   void _scheduleFocus() {
     if (_focusDone) return;
     _focusDone = true;
@@ -222,7 +232,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 (sum, t) => sum + t.durationMs,
               );
 
-              // 年份 · 12 首歌曲，45 分钟（曲目加载完成后才有数量与时长）
+              // Year · 12 songs, 45 min (count and duration only appear once
+              // the tracks have loaded)
               final facts = [
                 if (album.releaseYear.isNotEmpty) album.releaseYear,
                 if (tracks.isNotEmpty)
@@ -233,8 +244,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               ];
 
               return CustomScrollView(
-                // 需要定位时把整张曲目表都建出来（专辑通常不长），保证目标行有 context 可以滚动过去。
-                cacheExtent: widget.focusTrack != null ? 20000 : null,
+                // When focusing, build the whole track list (albums are
+                // usually short) so the target row has a context to scroll
+                // to.
+                scrollCacheExtent: widget.focusTrack != null
+                    ? const ScrollCacheExtent.pixels(20000)
+                    : null,
                 slivers: [
                   CollectionHero(
                     typeLabel: l10n.albumType(album),
@@ -331,7 +346,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   else
                     SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        // 专辑页曲目菜单不放「前往专辑 / 艺人」
+                        // The album page's track menu does not include "Go to
+                        // album / artist"
                         final tile = TrackMenuScope(
                           hideNavigation: true,
                           child: TrackSwipeGestures(
@@ -351,7 +367,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           ),
                         );
                         if (index != focusIndex) return tile;
-                        // 定位行：主题色底先亮起，约 2 秒后淡出。
+                        // Focused row: the theme-colored background lights up
+                        // first, then fades out after about 2 seconds.
                         return AnimatedContainer(
                           key: _focusKey,
                           duration: const Duration(milliseconds: 600),
@@ -364,7 +381,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                       }, childCount: tracks.length),
                     ),
 
-                  // 发行信息
+                  // Release info
                   if (!loading && tracks.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -456,7 +473,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   }
 }
 
-/// 专辑页局部主题：底色与前景跟着封面走，曲目行不用逐个改色。
+/// Local theme for the album page: background and foreground follow the
+/// cover, so track rows need no individual recoloring.
 ThemeData _albumPageTheme(ThemeData theme, Color page, Color foreground) {
   return theme.copyWith(
     scaffoldBackgroundColor: page,

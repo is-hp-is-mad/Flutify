@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/flutify_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +9,7 @@ import '../../models/track.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/sleep_timer_provider.dart';
+import '../../theme/flutify_tokens.dart';
 import '../navigation/app_routes.dart';
 import '../shell/shell_breakpoints.dart';
 import 'cover_image.dart';
@@ -25,7 +25,7 @@ import 'track_actions/song_radio.dart';
 import 'track_actions/track_credits_view.dart';
 import 'track_options_sheet.dart';
 
-/// 曲目操作（菜单项与悬停快捷键共用）。
+/// Track actions (shared by menu items and hover hotkeys).
 enum TrackAction {
   addToPlaylist(SingleActivator(LogicalKeyboardKey.keyP), 'P'),
   like(
@@ -40,28 +40,33 @@ enum TrackAction {
   credits(null, null),
   share(SingleActivator(LogicalKeyboardKey.keyS), 'S');
 
-  /// 悬停在曲目行上时的快捷键；null 表示没有。
+  /// Hotkey while hovering a track row; null for none.
   final SingleActivator? activator;
 
-  /// 菜单右侧的快捷键提示。
+  /// Shortcut hint on the right of the menu.
   final String? hint;
 
   const TrackAction(this.activator, this.hint);
 }
 
-/// 曲目操作统一入口。
+/// Single entry point for track actions.
 ///
-/// - 桌面端：在鼠标位置（右键）或按钮下方（⋯）弹出菜单，与 Spotify 桌面端一致；
-///   「加入歌单」「睡眠定时器」「前往艺人（多位）」在同一位置弹出二级菜单；菜单项右侧标出快捷键
-///   （鼠标悬停在曲目行上按键即可，见 [TrackHotkeys]）；
-/// - 移动端：底部操作面板 [TrackOptionsSheet]。
+/// - Desktop: opens a menu at the mouse position (right click) or below the
+///   button (⋯), as in the Spotify desktop app; `加入歌单`, `睡眠定时器` and
+///   `前往艺人（多位）` open submenus at the same spot; menu items show their
+///   hotkeys on the right (press the key while hovering a track row, see
+///   [TrackHotkeys]);
+/// - Mobile: the bottom action sheet [TrackOptionsSheet].
 class TrackMenu {
   TrackMenu._();
 
-  /// [position] 为全局坐标；为空时按 [context] 对应组件的左下角弹出（用于按钮触发）。
+  /// [position] is global; when null, opens at the bottom-left corner of the
+  /// widget for [context] (for button triggers).
   ///
-  /// [morph] 为 true 时（⋯ 按钮）在手机宽度上从按钮形变出 Apple Music 式上下文菜单
-  /// （[AppleMoreMenu]），「加入歌单」「前往艺人（多位）」在同一菜单里切换到二级层。
+  /// When [morph] is true (the ⋯ button), at phone widths an Apple Music
+  /// style context menu ([AppleMoreMenu]) morphs out of the button, and
+  /// `加入歌单` / `前往艺人（多位）` switch to a second level within the same
+  /// menu.
   static Future<void> show(
     BuildContext context,
     SpotifyTrack track, {
@@ -73,7 +78,8 @@ class TrackMenu {
         !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
       return _showMorph(context, track, onConnect);
     }
-    // 柔光玻璃主题下：全尺寸统一使用悬浮果冻菜单（顶部快捷操作 + 分组大号菜单项）
+    // Soft-glass theme: all sizes use the floating jelly menu (quick actions
+    // on top + large grouped menu items)
     if (context.tokens.hyperMaterial) {
       return _showMobile(
         context,
@@ -99,7 +105,8 @@ class TrackMenu {
     AppToast.show(context, message, icon: icon, tone: ToastTone.success);
   }
 
-  /// 当前情境下可用的操作（菜单与快捷键共用同一判断）。
+  /// Actions available in the current context (the menu and hotkeys share
+  /// the same check).
   static bool isAvailable(
     BuildContext context,
     SpotifyTrack track,
@@ -139,7 +146,8 @@ class TrackMenu {
       icon,
       label,
       iconColor: color,
-      // 快捷键提示按平台渲染（macOS ⌥⇧B 式紧凑排，其余 Alt+Shift+B）
+      // Shortcut hints render per platform (compact ⌥⇧B on macOS,
+      // Alt+Shift+B elsewhere)
       shortcut: action.hint == null
           ? null
           : PlatformShortcuts.hintText(action.hint!),
@@ -202,8 +210,9 @@ class TrackMenu {
     await perform(context, track, action, position: position);
   }
 
-  /// 移动端柔光玻璃菜单：顶部「添加 / 点赞 / 分享」快捷操作，下面分组排列，
-  /// 「添加到播放队列」「前往专辑」「前往艺人」带一行副标题。
+  /// Mobile soft-glass menu: `添加 / 点赞 / 分享` quick actions on top,
+  /// grouped below, with `添加到播放队列`, `前往专辑` and `前往艺人` carrying a
+  /// subtitle line.
   static Future<void> _showMobile(
     BuildContext context,
     SpotifyTrack track,
@@ -360,7 +369,8 @@ class TrackMenu {
     await perform(context, track, action, position: position);
   }
 
-  /// ⋯ 按钮的形变菜单：版式同移动端柔光玻璃菜单，二级菜单在原位切换。
+  /// Morphing menu for the ⋯ button: same layout as the mobile soft-glass
+  /// menu, with submenus switching in place.
   static Future<void> _showMorph(
     BuildContext context,
     SpotifyTrack track,
@@ -467,7 +477,8 @@ class TrackMenu {
             if (library.ownPlaylists.isNotEmpty) MobileMenu.divider,
             for (final playlist in library.ownPlaylists)
               if (hyper)
-                // 柔光玻璃：已包含这首歌的歌单用蓝字表示，不打勾
+                // Soft glass: playlists that already contain this track are
+                // shown in blue text, with no check mark
                 MobileMenu.item<Object>(
                   _PlaylistPick(playlist.id),
                   Icons.queue_music_rounded,
@@ -514,7 +525,8 @@ class TrackMenu {
     }
   }
 
-  /// 执行操作；[position] 为二级菜单弹出位置（快捷键触发时为鼠标位置）。
+  /// Runs an action; [position] is where submenus open (the mouse position
+  /// when triggered by a hotkey).
   static Future<void> perform(
     BuildContext context,
     SpotifyTrack track,
@@ -599,7 +611,8 @@ class TrackMenu {
     if (context.mounted) AppRoutes.openArtist(context, track.artists[picked]);
   }
 
-  /// 二级菜单：「新建歌单」+ 本机歌单 + 账号里可编辑的歌单（已包含该曲目的打勾）。
+  /// Submenu: `新建歌单` + local playlists + editable playlists in the
+  /// account (checked if they already contain the track).
   static Future<void> _addToPlaylist(
     BuildContext context,
     SpotifyTrack track,
@@ -612,7 +625,9 @@ class TrackMenu {
     final primary = Theme.of(context).colorScheme.primary;
     const createId = '\u0000new';
 
-    // 账号歌单要先问服务端（哪些可编辑、是否已包含这首歌）；慢或失败时只列本机歌单，不让菜单一直不出来
+    // Account playlists need a server round trip first (which are editable,
+    // whether they already contain the track); if that is slow or fails, list
+    // only local playlists so the menu does not hang
     final account = await library
         .editablePlaylistsFor(track)
         .timeout(const Duration(seconds: 4), onTimeout: () => const []);
@@ -627,7 +642,8 @@ class TrackMenu {
         mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in library.ownPlaylists)
         if (mobile)
-          // 柔光玻璃：已包含这首歌的歌单用蓝字表示，不打勾
+          // Soft glass: playlists that already contain this track are shown
+          // in blue text, with no check mark
           MobileMenu.item<String>(
             playlist.id,
             Icons.queue_music_rounded,
@@ -645,8 +661,7 @@ class TrackMenu {
                 ? primary
                 : null,
           ),
-      if (account.isNotEmpty)
-        mobile ? MobileMenu.divider : DesktopMenu.divider,
+      if (account.isNotEmpty) mobile ? MobileMenu.divider : DesktopMenu.divider,
       for (final playlist in account)
         if (mobile)
           MobileMenu.item<String>(
@@ -677,7 +692,8 @@ class TrackMenu {
     await _addPicked(context, track, id == createId ? null : id);
   }
 
-  /// 把曲目加入 [id] 指向的歌单；[id] 为 null 时先新建歌单。
+  /// Adds the track to the playlist [id]; when [id] is null, creates a
+  /// playlist first.
   static Future<void> _addPicked(
     BuildContext context,
     SpotifyTrack track,
@@ -709,7 +725,8 @@ class TrackMenu {
     );
   }
 
-  /// 往账号歌单里加歌并提示结果；已经在里面的不重复添加。
+  /// Adds tracks to an account playlist and reports the result; tracks
+  /// already in it are not added again.
   static Future<void> addToAccountPlaylist(
     BuildContext context,
     LibraryProvider library,
@@ -743,7 +760,7 @@ class TrackMenu {
   }
 }
 
-/// 形变菜单二级层里选中的歌单。
+/// The playlist picked in the morphing menu's second level.
 class _PlaylistPick {
   const _PlaylistPick(this.id);
 
@@ -756,7 +773,8 @@ class _PlaylistPick {
   int get hashCode => id.hashCode;
 }
 
-/// 形变菜单二级层里选中的艺人（多位艺人时）。
+/// The artist picked in the morphing menu's second level (for multiple
+/// artists).
 class _ArtistPick {
   const _ArtistPick(this.index);
 
@@ -770,10 +788,12 @@ class _ArtistPick {
   int get hashCode => index.hashCode;
 }
 
-/// 包住一组曲目行，调整其「更多」菜单。
+/// Wraps a group of track rows and adjusts their "more" menu.
 ///
-/// [hideNavigation] 为 true 时不出现「前往专辑」「前往艺人」：专辑页的曲目都属于
-/// 当前专辑，艺人入口就在页头，菜单里再放一次是重复的（Apple Music 专辑页也没有）。
+/// When [hideNavigation] is true, `前往专辑` and `前往艺人` are omitted: all
+/// tracks on an album page belong to that album and the artist link is in
+/// the page header, so repeating them in the menu is redundant (Apple Music
+/// album pages omit them too).
 class TrackMenuScope extends InheritedWidget {
   const TrackMenuScope({
     super.key,

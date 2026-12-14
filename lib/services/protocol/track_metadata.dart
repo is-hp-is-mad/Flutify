@@ -5,7 +5,7 @@ import '../../core/utils/spotify_id.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../auth/proto_codec.dart';
 
-/// 曲目音频文件格式（`metadata.proto` AudioFile.Format）。
+/// Track audio file format (`metadata.proto` AudioFile.Format).
 enum AudioFileFormat {
   oggVorbis96(0, 'ogg'),
   oggVorbis160(1, 'ogg'),
@@ -36,7 +36,8 @@ enum AudioFileFormat {
   }
 }
 
-/// 默认格式偏好：先无损、后高码率有损；OGG/MP3 兼容面最大（iOS 端可把 MP3 提前）。
+/// Default format preference: lossless first, then high-bitrate lossy;
+/// OGG/MP3 have the widest compatibility (iOS could move MP3 earlier).
 const List<AudioFileFormat> kDefaultFormatPreference = [
   AudioFileFormat.flac,
   AudioFileFormat.flac24Bit,
@@ -55,10 +56,13 @@ const List<AudioFileFormat> kDefaultFormatPreference = [
   AudioFileFormat.mp3_160Enc,
 ];
 
-/// 协议链路（AP 音频密钥 + AES-CTR）可解的格式，按音质从高到低。
+/// Formats the protocol path (AP audio key + AES-CTR) can decrypt, from
+/// highest to lowest quality.
 ///
-/// FLAC / AAC / xHE-AAC 走 Widevine（CENC），AP 不下发密钥，无法在此链路播放，故不列入。
-/// 免费账号拿不到 320k 的密钥，加载器会在密钥被拒时自动降到下一档。
+/// FLAC / AAC / xHE-AAC use Widevine (CENC) and the AP doesn't hand out keys
+/// for them, so they can't play on this path and aren't listed.
+/// Free accounts can't get 320k keys; the loader drops to the next tier
+/// automatically when a key is refused.
 const List<AudioFileFormat> kPlayableFormatPreference = [
   AudioFileFormat.oggVorbis320,
   AudioFileFormat.oggVorbis160,
@@ -69,9 +73,9 @@ const List<AudioFileFormat> kPlayableFormatPreference = [
   AudioFileFormat.mp3_96,
 ];
 
-/// metadata 里的一个音频文件（file_id + format）。
+/// One audio file in the metadata (file_id + format).
 class TrackAudioFile {
-  final Uint8List fileId; // 20 字节 SHA-1
+  final Uint8List fileId; // 20-byte SHA-1
   final AudioFileFormat format;
 
   const TrackAudioFile({required this.fileId, required this.format});
@@ -87,7 +91,8 @@ class TrackAudioFile {
   String get extension => format.extension;
 }
 
-/// `metadata/4/track/{gid}`（或 extended-metadata）返回的 `metadata.proto.Track` 解析结果。
+/// Parsed `metadata.proto.Track` returned by `metadata/4/track/{gid}` (or
+/// extended-metadata).
 class TrackMetadata {
   final Uint8List gid;
   final String name;
@@ -97,7 +102,8 @@ class TrackMetadata {
   final bool explicit;
   final List<TrackAudioFile> files;
 
-  /// 备选版本（同曲其他版本，可能带可用文件）。
+  /// Alternative versions (other versions of the same track, which may have
+  /// usable files).
   final List<TrackMetadata> alternatives;
 
   const TrackMetadata({
@@ -111,11 +117,16 @@ class TrackMetadata {
     this.alternatives = const [],
   });
 
-  /// 本曲（含备选版本）是否带有任何音频文件（不论格式）。
-  bool get hasAnyFile => files.isNotEmpty || alternatives.any((a) => a.hasAnyFile);
+  /// Whether this track (including alternatives) has any audio file (in any
+  /// format).
+  bool get hasAnyFile =>
+      files.isNotEmpty || alternatives.any((a) => a.hasAnyFile);
 
-  /// 按 [preference] 选最优文件；本曲没有时递归查 [alternatives]。
-  TrackAudioFile? selectFile([List<AudioFileFormat> preference = kDefaultFormatPreference]) {
+  /// Picks the best file by [preference]; recurses into [alternatives] when
+  /// this track has none.
+  TrackAudioFile? selectFile([
+    List<AudioFileFormat> preference = kDefaultFormatPreference,
+  ]) {
     for (final format in preference) {
       for (final f in files) {
         if (f.format == format) return f;
@@ -128,9 +139,11 @@ class TrackMetadata {
     return null;
   }
 
-  /// 按 [preference] 顺序列出全部候选文件（本曲优先，其次备选版本），供逐个尝试密钥。
+  /// Lists all candidate files in [preference] order (this track first, then
+  /// alternatives), so keys can be tried one by one.
   ///
-  /// 音频密钥按「file_id + 所属曲目 gid」请求，备选版本要用它自己的 gid，因此一并返回。
+  /// Audio keys are requested by "file_id + owning track gid", and alternatives
+  /// need their own gid, so it's returned too.
   List<({TrackAudioFile file, Uint8List gid})> candidateFiles([
     List<AudioFileFormat> preference = kPlayableFormatPreference,
   ]) {
@@ -146,7 +159,7 @@ class TrackMetadata {
     return out;
   }
 
-  /// 解析 protobuf `Track`（宽松：未知字段跳过）。
+  /// Parses a protobuf `Track` (lenient: unknown fields are skipped).
   factory TrackMetadata.parse(Uint8List data) {
     if (RustCore.ready) {
       try {
@@ -202,10 +215,12 @@ class TrackMetadata {
           break;
         case 4 when f.wireType == 2: // artist
           f.asMessage.forEach((af) {
-            if (af.number == 2 && af.wireType == 2) artistNames.add(af.asString);
+            if (af.number == 2 && af.wireType == 2) {
+              artistNames.add(af.asString);
+            }
           });
           break;
-        case 7 when f.wireType == 0: // duration (sint32, 毫秒)
+        case 7 when f.wireType == 0: // duration (sint32, milliseconds)
           durationMs = _zigzag32(f.varintValue);
           break;
         case 9 when f.wireType == 0: // explicit
@@ -247,5 +262,6 @@ class TrackMetadata {
   static int _zigzag32(int value) => (value >> 1) ^ -(value & 1);
 }
 
-/// base62 track id → 16 字节 GID 的便捷入口。
-Uint8List trackGidFromId(String base62OrUri) => SpotifyId.fromUri(base62OrUri).raw;
+/// Convenience entry: base62 track id → 16-byte GID.
+Uint8List trackGidFromId(String base62OrUri) =>
+    SpotifyId.fromUri(base62OrUri).raw;

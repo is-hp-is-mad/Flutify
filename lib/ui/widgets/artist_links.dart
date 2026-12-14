@@ -4,23 +4,25 @@ import 'package:flutter/material.dart';
 import '../../models/artist.dart';
 import '../navigation/app_routes.dart';
 
-/// 一行艺人名，每位艺人各自可点。
+/// A line of artist names, each artist individually tappable.
 ///
-/// 跟官方网页播放器一样：多位艺人时每个名字是一个独立链接，中间用 ", " 隔开
-/// （网页端在歌曲行里渲染成 `<a>周杰倫</a>,<a>梁心頤</a>`）。以前播放页整行只挂了一个
-/// 点击，永远打开第一位艺人（#113）。
+/// Like the official web player: with multiple artists each name is its own
+/// link, separated by ", " (the web renders track rows as
+/// `<a>周杰倫</a>,<a>梁心頤</a>`). Previously the player screen attached a single tap
+/// to the whole line, which always opened the first artist (#113).
 ///
-/// [enabled] 为 false 时只显示文字、不响应点击（比如外层整块另有点击行为）。
-/// 鼠标悬停时只给当前这位艺人加下划线。
+/// When [enabled] is false it only shows text and doesn't respond to taps (e.g.
+/// when the enclosing block has its own tap behavior). On mouse hover only the
+/// hovered artist is underlined.
 class ArtistLinks extends StatefulWidget {
   final List<SpotifyArtist> artists;
   final TextStyle? style;
   final bool enabled;
 
-  /// 鼠标悬停时给艺人名加下划线（桌面播放栏用）。
+  /// Underlines artist names on mouse hover (used by the desktop player bar).
   final bool hoverUnderline;
 
-  /// 默认打开艺人页；测试或特殊场景可以替换。
+  /// Opens the artist page by default; tests or special cases can replace it.
   final void Function(BuildContext context, SpotifyArtist artist)? onOpen;
 
   static const separator = ', ';

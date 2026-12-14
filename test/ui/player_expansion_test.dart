@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,8 +51,10 @@ void main() {
         expect(surface(tester), source);
         expect(compactOpacity(tester), 1);
 
-        controller.animateWith(
-          PlayerExpansionMotion.simulation(from: 0, to: 1),
+        unawaited(
+          controller.animateWith(
+            PlayerExpansionMotion.simulation(from: 0, to: 1),
+          ),
         );
         await tester.pump();
         final tick = Duration(microseconds: (1000000 / frameRate).round());
@@ -86,8 +89,10 @@ void main() {
         expect(surfacePath(tester).contains(const Offset(0.1, 0.1)), isTrue);
         expect(compact, findsNothing);
 
-        controller.animateBackWith(
-          PlayerExpansionMotion.simulation(from: 1, to: 0),
+        unawaited(
+          controller.animateBackWith(
+            PlayerExpansionMotion.simulation(from: 1, to: 0),
+          ),
         );
         await tester.pump();
         expect(surface(tester), previous);
@@ -313,14 +318,18 @@ void main() {
     tester,
   ) async {
     final controller = await pumpTransition(tester);
-    controller.animateWith(PlayerExpansionMotion.simulation(from: 0, to: 1));
+    unawaited(
+      controller.animateWith(PlayerExpansionMotion.simulation(from: 0, to: 1)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     final before = surface(tester);
     final value = controller.value;
     expect(value, inExclusiveRange(0, 1));
-    controller.animateBackWith(
-      PlayerExpansionMotion.simulation(from: value, to: 0, velocity: 3),
+    unawaited(
+      controller.animateBackWith(
+        PlayerExpansionMotion.simulation(from: value, to: 0, velocity: 3),
+      ),
     );
     await tester.pump();
     expect(surface(tester), before);
@@ -362,7 +371,9 @@ void main() {
         currentLook: () => look,
       ),
     );
-    controller.animateWith(PlayerExpansionMotion.simulation(from: 0, to: 1));
+    unawaited(
+      controller.animateWith(PlayerExpansionMotion.simulation(from: 0, to: 1)),
+    );
     await tester.pumpAndSettle();
     expect(controller.isCompleted, isTrue);
 
@@ -371,8 +382,10 @@ void main() {
       color: Colors.green,
       compactChild: const Text('playing now', textDirection: TextDirection.ltr),
     );
-    controller.animateBackWith(
-      PlayerExpansionMotion.simulation(from: 1, to: 0),
+    unawaited(
+      controller.animateBackWith(
+        PlayerExpansionMotion.simulation(from: 1, to: 0),
+      ),
     );
     await tester.pump();
     final shell = find.byKey(const ValueKey('player-expansion-surface'));
@@ -430,8 +443,10 @@ void main() {
           findsNothing,
         );
 
-        controller.animateBackWith(
-          PlayerExpansionMotion.simulation(from: 1, to: 0),
+        unawaited(
+          controller.animateBackWith(
+            PlayerExpansionMotion.simulation(from: 1, to: 0),
+          ),
         );
         await tester.pump();
         final tick = Duration(microseconds: (1000000 / frameRate).round());

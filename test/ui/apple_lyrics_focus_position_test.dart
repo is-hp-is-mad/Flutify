@@ -26,11 +26,14 @@ void main() {
         final storage = await StorageService.init();
         final prefs = PreferencesProvider(storage.preferences);
         prefs.update(prefs.prefs.copyWith(lyricsAutoTranslate: false));
-        final playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+        final playback = PlaybackProvider(
+          FakeAudioPlayerService(),
+          storage.playback,
           audioLoader: FakeTrackAudioSource(),
         );
         final spotify = SpotifyProvider(
-          FakeSpotifyApiService(storage.auth,
+          FakeSpotifyApiService(
+            storage.auth,
             lyricsById: {
               'apple-focus': SpotifyLyrics(
                 lines: [
@@ -73,7 +76,8 @@ void main() {
         final (_, playback) = await lyricsHost(tester);
         playback.positionNotifier.value = const Duration(seconds: 8);
         await tester.pumpAndSettle();
-        // 600 高视口，设置值即对焦行顶端比例：默认 16%，再减 2dp 并加上 Apple 文本 2dp 顶部留白。
+        // 600-high viewport; the setting is the focus line's top as a fraction:
+        // default 16%, minus 2dp, plus Apple text's 2dp top padding.
         expect(
           tester.getTopLeft(find.text('Line 2')).dy,
           closeTo(600 * .16, 2),

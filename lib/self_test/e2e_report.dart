@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../core/constants/app_info.dart';
 
-/// 单个 E2E 检查项的结果。
+/// Result of a single E2E check.
 class E2ECheckResult {
   final String name;
   final bool passed;
@@ -28,7 +28,8 @@ class E2ECheckResult {
   };
 }
 
-/// E2E 自测性能统计与报告落盘器（生成 `metrics.json`、`e2e.log`、`report.json` 与 `DONE`）。
+/// Collects E2E self-test performance stats and writes the report to disk
+/// (produces `metrics.json`, `e2e.log`, `report.json` and `DONE`).
 class E2EReportWriter {
   E2EReportWriter._();
 
@@ -54,8 +55,10 @@ class E2EReportWriter {
       for (final f in frameSamples) (f['totalMs'] as num).toDouble(),
     ]..sort();
     final avgTotal = totals.reduce((a, b) => a + b) / totals.length;
-    final p50 = totals[(totals.length * 0.5).floor().clamp(0, totals.length - 1)];
-    final p95 = totals[(totals.length * 0.95).floor().clamp(0, totals.length - 1)];
+    final p50 =
+        totals[(totals.length * 0.5).floor().clamp(0, totals.length - 1)];
+    final p95 =
+        totals[(totals.length * 0.95).floor().clamp(0, totals.length - 1)];
     final maxMs = totals.last;
     final jank16 = totals.where((v) => v > 16.67).length;
     final jank33 = totals.where((v) => v > 33.33).length;

@@ -5,9 +5,9 @@ import '../../l10n/l10n.dart';
 import '../../models/track.dart';
 import '../../providers/connect_provider.dart';
 import '../../providers/playback_provider.dart';
+import '../../theme/flutify_tokens.dart';
 import '../navigation/app_routes.dart';
 import '../screens/player/device_picker_sheet.dart';
-import '../../core/theme/flutify_tokens.dart';
 import '../screens/player/full_player_sheet.dart';
 import '../screens/player/immersive_lyrics_screen.dart';
 import '../screens/player/queue_sheet.dart';
@@ -20,20 +20,24 @@ import 'marquee_text.dart';
 import 'playback_scrubber.dart';
 import 'playback_status_button.dart';
 import 'player_bar_cover.dart';
-import 'sleep_timer/sleep_timer_indicator.dart';
 import 'player_controls.dart';
+import 'sleep_timer/sleep_timer_indicator.dart';
 
-/// 桌面端底部悬浮播放器：iOS 液态玻璃风格的悬浮胶囊。
+/// Desktop floating bottom player: a floating capsule in iOS liquid-glass
+/// style.
 ///
-/// 配合 `Scaffold(extendBody: true)` 使用：三栏内容铺到窗口底部，
-/// 胶囊透过模糊看到身后的内容；占位总高（[reservedHeight]）经
-/// MediaQuery 底部 padding 传给页面（见 ContentBottomSpacer）。
+/// Use with `Scaffold(extendBody: true)`: the three columns extend to the
+/// bottom of the window and the capsule shows the content behind it through the
+/// blur. The total reserved height ([reservedHeight]) reaches pages via
+/// MediaQuery's bottom padding (see ContentBottomSpacer).
 ///
-/// 本组件只在切歌时重建；控制按钮、进度条、音量各自局部订阅。
+/// This widget only rebuilds on track changes; the controls, progress bar and
+/// volume each subscribe locally.
 class DesktopPlayerBar extends StatelessWidget {
   const DesktopPlayerBar({super.key});
 
-  /// 玻璃胶囊高度与四周留白；总占位 = 胶囊 + 上间隙 + 下边距。
+  /// Glass capsule height and surrounding margins; total reserved = capsule +
+  /// top gap + bottom margin.
   static const double capsuleHeight = 90;
   static const double marginTop = 6;
   static const double marginBottom = 12;
@@ -42,14 +46,16 @@ class DesktopPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 正在遥控其他设备时整条换成远程播放栏
+    // While controlling another device, swap the whole bar for the remote
+    // player bar.
     if (ConnectActions.showRemote(context)) return const RemotePlayerBar();
     final colorScheme = Theme.of(context).colorScheme;
     final track = context.select<PlaybackProvider, SpotifyTrack?>(
       (p) => p.currentTrack,
     );
 
-    // 无曲目时保留同样的悬浮胶囊并显示占位，避免内容区高度跳变
+    // With no track, keep the same floating capsule with a placeholder so the
+    // content area height doesn't jump.
     if (track == null) {
       return const PlayerBarGlassCapsule(child: _IdleBar());
     }
@@ -89,7 +95,8 @@ class DesktopPlayerBar extends StatelessWidget {
                               constraints: _small,
                             ),
                             const SizedBox(width: 10),
-                            // 深色：白底黑图标；浅色：黑底白图标
+                            // Dark: white background, black icon; light: black
+                            // background, white icon.
                             PlayPauseButton(
                               size: 36,
                               iconSize: 22,
@@ -131,20 +138,25 @@ class DesktopPlayerBar extends StatelessWidget {
   );
 }
 
-/// 桌面播放栏的悬浮液态玻璃胶囊（本机 / 远程两种播放栏共用）。
+/// The floating liquid-glass capsule of the desktop player bar (shared by the
+/// local and remote player bars).
 ///
-/// 三层观感：柔和投影（浮起）→ 背景模糊 + 提饱和（[LiquidGlass]）→
-/// 极淡的表面色填充（保证文字在繁杂内容上可读）。模糊与不透明度跟随设置页「液态玻璃」。
-/// [attachment]（如 Connect「正在 X 上播放」小条）包裹住胶囊底部：
-/// 与胶囊同宽，顶部两角沿胶囊底角的圆弧上卷（见 AttachedStripShape）。
+/// Three layers: a soft shadow (lift) → background blur + saturation boost
+/// ([LiquidGlass]) → a very faint surface color fill (keeps text readable over
+/// busy content). Blur and opacity follow the "Liquid glass" settings.
+/// [attachment] (e.g. the Connect "Playing on X" strip) wraps the capsule's
+/// bottom: as wide as the capsule, with its two top corners curling up along
+/// the capsule's bottom corner arcs (see AttachedStripShape).
 class PlayerBarGlassCapsule extends StatelessWidget {
   final Widget child;
 
-  /// 包裹胶囊底部的挂件（[AttachedStripShape]），为空时胶囊只有主体高度。
-  /// 挂件高度 = [attachmentVisibleHeight] + 胶囊圆角（上卷部分与胶囊重叠）。
+  /// Attachment wrapping the bottom of the capsule ([AttachedStripShape]); when
+  /// null the capsule is only its main body height. Attachment height =
+  /// [attachmentVisibleHeight] + capsule corner radius (the curled-up part
+  /// overlaps the capsule).
   final Widget? attachment;
 
-  /// 挂件露出在胶囊底缘以下的高度。
+  /// Height of the attachment visible below the capsule's bottom edge.
   final double attachmentVisibleHeight;
 
   const PlayerBarGlassCapsule({
@@ -170,8 +182,10 @@ class PlayerBarGlassCapsule extends StatelessWidget {
         builder: (context) {
           final hyper = tokens.hyperMaterial;
           final corner = tokens.corner(28);
-          // 在 hyperMaterial 模式下，移除外层实体黑影，改用 HyperBlendSurface 自带的 ViewShadow(hollow: true)，
-          // 避免 BackdropFilter 把纯黑投影模糊进玻璃体导致发灰变脏
+          // In hyperMaterial mode, drop the solid outer black shadow and use
+          // HyperBlendSurface's own ViewShadow(hollow: true) instead, so the
+          // BackdropFilter doesn't blur the pure black shadow into the glass
+          // and make it look grey and dirty.
           final shadow = hyper
               ? null
               : BoxDecoration(
@@ -191,7 +205,9 @@ class PlayerBarGlassCapsule extends StatelessWidget {
               child: child,
             ),
           );
-          // 在 hyperMaterial 模式下，移除多余的深色底色垫层，恢复纯净通透与晶莹漫反射发丝描边
+          // In hyperMaterial mode, drop the extra dark background layer to
+          // restore the clean translucency and the crisp diffuse hairline
+          // border.
           final glassChild = hyper
               ? barContent
               : ColoredBox(
@@ -209,8 +225,11 @@ class PlayerBarGlassCapsule extends StatelessWidget {
                 ? glass
                 : DecoratedBox(decoration: shadow, child: glass);
           }
-          // 挂件与胶囊同宽，上卷部分（一个圆角高）叠在胶囊底角之上，露出部分占底部；
-          // 投影包裹整个「胶囊 + 底座」组合，避免胶囊自己的阴影落在衔接缝上
+          // The attachment is as wide as the capsule; its curled-up part (one
+          // corner radius high) sits over the capsule's bottom corners and the
+          // visible part takes the bottom. The shadow wraps the whole "capsule
+          // + base" combination so the capsule's own shadow doesn't fall on the
+          // seam.
           final body = Stack(
             children: [
               Padding(
@@ -235,13 +254,17 @@ class PlayerBarGlassCapsule extends StatelessWidget {
   }
 }
 
-/// 包裹胶囊底部的小条形状：与胶囊同宽，顶部两角沿胶囊底角的圆弧上卷，
-/// 底部两角为与胶囊相同的圆角——像给胶囊底部套了一圈底座。
+/// Shape of the strip wrapping the capsule's bottom: as wide as the capsule,
+/// its two top corners curl up along the capsule's bottom corner arcs, and its
+/// two bottom corners have the same radius as the capsule, like a base fitted
+/// around the bottom of the capsule.
 ///
-/// 小条高度 = 露出高度 + [cornerRadius]（上卷部分与胶囊重叠）；
-/// 内容应放在底部「露出高度」区域内（见 RemotePlayingStrip）。
+/// Strip height = visible height + [cornerRadius] (the curled-up part overlaps
+/// the capsule); content should go in the visible area at the bottom (see
+/// RemotePlayingStrip).
 class AttachedStripShape extends OutlinedBorder {
-  /// 胶囊的圆角半径（上卷弧度与底部圆角都与之一致）。
+  /// The capsule's corner radius (both the curl-up arc and the bottom corners
+  /// match it).
   final double cornerRadius;
 
   const AttachedStripShape({required this.cornerRadius});
@@ -251,19 +274,47 @@ class AttachedStripShape extends OutlinedBorder {
     const pi = 3.141592653589793;
     final c = cornerRadius;
     return Path()
-      // 左上：从左上角尖沿胶囊底角圆弧下卷到 (left+c, top+c)
+      // Top left: from the top-left tip, curl down along the capsule's bottom
+      // corner arc to (left+c, top+c).
       ..moveTo(rect.left, rect.top)
-      ..arcTo(Rect.fromCircle(center: Offset(rect.left + c, rect.top), radius: c), pi, -pi / 2, false)
-      // 中段顶边：贴在胶囊底缘
+      ..arcTo(
+        Rect.fromCircle(center: Offset(rect.left + c, rect.top), radius: c),
+        pi,
+        -pi / 2,
+        false,
+      )
+      // Middle top edge: flush against the capsule's bottom edge.
       ..lineTo(rect.right - c, rect.top + c)
-      // 右上：沿胶囊底角圆弧上卷到右上角尖
-      ..arcTo(Rect.fromCircle(center: Offset(rect.right - c, rect.top), radius: c), pi / 2, -pi / 2, false)
+      // Top right: curl up along the capsule's bottom corner arc to the
+      // top-right tip.
+      ..arcTo(
+        Rect.fromCircle(center: Offset(rect.right - c, rect.top), radius: c),
+        pi / 2,
+        -pi / 2,
+        false,
+      )
       ..lineTo(rect.right, rect.bottom - c)
-      // 右下外圆角
-      ..arcTo(Rect.fromCircle(center: Offset(rect.right - c, rect.bottom - c), radius: c), 0, pi / 2, false)
+      // Bottom-right outer corner.
+      ..arcTo(
+        Rect.fromCircle(
+          center: Offset(rect.right - c, rect.bottom - c),
+          radius: c,
+        ),
+        0,
+        pi / 2,
+        false,
+      )
       ..lineTo(rect.left + c, rect.bottom)
-      // 左下外圆角
-      ..arcTo(Rect.fromCircle(center: Offset(rect.left + c, rect.bottom - c), radius: c), pi / 2, pi / 2, false)
+      // Bottom-left outer corner.
+      ..arcTo(
+        Rect.fromCircle(
+          center: Offset(rect.left + c, rect.bottom - c),
+          radius: c,
+        ),
+        pi / 2,
+        pi / 2,
+        false,
+      )
       ..close();
   }
 
@@ -281,7 +332,7 @@ class AttachedStripShape extends OutlinedBorder {
   ShapeBorder scale(double t) => this;
 }
 
-/// 空闲状态：灰色封面占位 + 提示文字 + 禁用的播放键。
+/// Idle state: grey cover placeholder + hint text + disabled play button.
 class _IdleBar extends StatelessWidget {
   const _IdleBar();
 
@@ -360,7 +411,8 @@ class _NowPlayingInfo extends StatelessWidget {
                     : () => AppRoutes.openAlbum(context, track.album!),
               ),
               const SizedBox(height: 2),
-              // 多位艺人时每个名字各自可点、各自悬停下划线（#113）
+              // With multiple artists, each name is tappable and underlined on
+              // hover on its own (#113).
               ArtistLinks(
                 artists: track.artists,
                 hoverUnderline: true,
@@ -381,14 +433,19 @@ class _NowPlayingInfo extends StatelessWidget {
   }
 }
 
-/// 悬停时显示下划线的文字链接（桌面端交互习惯）。
+/// Text link underlined on hover (desktop interaction convention).
 class _HoverLink extends StatefulWidget {
   final String text;
   final TextStyle? style;
   final bool marquee;
   final VoidCallback? onTap;
 
-  const _HoverLink({required this.text, this.style, this.marquee = false, this.onTap});
+  const _HoverLink({
+    required this.text,
+    this.style,
+    this.marquee = false,
+    this.onTap,
+  });
 
   @override
   State<_HoverLink> createState() => _HoverLinkState();
@@ -411,13 +468,17 @@ class _HoverLinkState extends State<_HoverLink> {
             ? MarqueeText(
                 text: widget.text,
                 style: widget.style?.copyWith(
-                  decoration: _hover && widget.onTap != null ? TextDecoration.underline : null,
+                  decoration: _hover && widget.onTap != null
+                      ? TextDecoration.underline
+                      : null,
                 ),
               )
             : Text(
                 widget.text,
                 style: widget.style?.copyWith(
-                  decoration: _hover && widget.onTap != null ? TextDecoration.underline : null,
+                  decoration: _hover && widget.onTap != null
+                      ? TextDecoration.underline
+                      : null,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -427,10 +488,11 @@ class _HoverLinkState extends State<_HoverLink> {
   }
 }
 
-/// 播放栏右侧的 32px 小图标按钮样式。
+/// Style for the 32px small icon buttons on the right of the player bar.
 ///
-/// M3 的 IconButton 默认把点击区域补到 48px，`constraints` 无法缩小它，
-/// 这里显式收紧，否则 5 个按钮 + 音量条在 300px 内放不下。
+/// M3's IconButton pads the tap target to 48px by default and `constraints`
+/// can't shrink it, so tighten it explicitly here; otherwise 5 buttons + the
+/// volume slider don't fit in 300px.
 final ButtonStyle _barIconStyle = IconButton.styleFrom(
   fixedSize: const Size.square(_RightControls.buttonSize),
   minimumSize: const Size.square(_RightControls.buttonSize),
@@ -447,12 +509,15 @@ class _RightControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    // 远程设备有会话（已暂停）时设备键高亮，提示可以转回去
+    // Highlight the device button when a remote device has a session (paused),
+    // as a hint that playback can be moved back.
     final hasDevice = context.select<ConnectProvider?, bool>(
       (c) => c?.hasRemoteSession ?? false,
     );
-    // 三栏框架下：「播放状态」开关右栏的「正在播放」面板（含歌词），队列键开关独立的「播放队列」面板；
-    // 没有框架（单独使用播放栏）时回退为底部面板
+    // Within the three-column shell: the now-playing button toggles the right
+    // panel's "Now playing" view (with lyrics), and the queue button toggles
+    // the separate "Queue" panel. Without the shell (player bar used on its
+    // own) it falls back to the bottom sheet.
     final layout = context.watch<ShellLayoutController?>();
 
     final buttons = <Widget>[
@@ -489,7 +554,8 @@ class _RightControls extends StatelessWidget {
       ),
     ];
 
-    // 按实际可用宽度逐级隐藏：先去掉音量滑块，再去掉音量键
+    // Hide progressively based on the actual available width: first the volume
+    // slider, then the volume button.
     return LayoutBuilder(
       builder: (context, constraints) {
         final base = buttons.length * (buttonSize + 4);
@@ -510,7 +576,8 @@ class _RightControls extends StatelessWidget {
   }
 }
 
-/// 音量：点击图标静音 / 恢复；拖动时实时生效，松手后持久化。
+/// Volume: tap the icon to mute / unmute; dragging applies live and is
+/// persisted on release.
 class _VolumeControl extends StatelessWidget {
   final bool showSlider;
   final double sliderWidth;

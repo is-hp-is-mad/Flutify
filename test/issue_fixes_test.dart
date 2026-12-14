@@ -12,7 +12,6 @@ import 'package:flutify_app/services/library/desktop_library_source.dart';
 import 'package:flutify_app/services/library/web_api_library_source.dart';
 import 'package:flutify_app/services/pathfinder/desktop_data_source.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_integration.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -26,18 +25,23 @@ void main() {
       }
     });
 
-    test('系统没有键码的按键不交给插件注册', () {
-      // 物理键不在映射表里（Windows 插件拿到 null 键码会让进程直接退出）
-      final unknownPhysical = KeyCombo(
-        LogicalKeyboardKey.keyA.keyId,
-        physicalId: 0x000700ff,
-        control: true,
-      );
-      expect(GlobalHotkeys.systemKeyOf(unknownPhysical), isNull);
-      // 没记下物理键、逻辑键也反查不到
-      final unknownLogical = KeyCombo(0x00100000fff, control: true);
-      expect(GlobalHotkeys.systemKeyOf(unknownLogical), isNull);
-    }, skip: !(Platform.isWindows || Platform.isMacOS || Platform.isLinux));
+    test(
+      '系统没有键码的按键不交给插件注册',
+      () {
+        // The physical key is not in the mapping table (a null key code makes the
+        // Windows plugin exit the process outright)
+        final unknownPhysical = KeyCombo(
+          LogicalKeyboardKey.keyA.keyId,
+          physicalId: 0x000700ff,
+          control: true,
+        );
+        expect(GlobalHotkeys.systemKeyOf(unknownPhysical), isNull);
+        // No physical key recorded, and the logical key cannot be looked up either
+        final unknownLogical = KeyCombo(0x00100000fff, control: true);
+        expect(GlobalHotkeys.systemKeyOf(unknownLogical), isNull);
+      },
+      skip: !(Platform.isWindows || Platform.isMacOS || Platform.isLinux),
+    );
   });
 
   test('拼音排序：缓存排序键后结果不变', () {
@@ -48,7 +52,10 @@ void main() {
   });
 
   group('已点赞歌曲分页不受 500 首截断（issue #68）', () {
-    Uint8List encodeCollectionPage(List<(String uri, int addedAt)> items, String nextToken) {
+    Uint8List encodeCollectionPage(
+      List<(String uri, int addedAt)> items,
+      String nextToken,
+    ) {
       final w = ProtoWriter();
       for (final (uri, addedAt) in items) {
         w.message(
@@ -75,13 +82,18 @@ void main() {
           final end = (start + pageSize).clamp(0, total);
           final items = [
             for (var i = start; i < end; i++)
-              ('spotify:track:track${i.toString().padLeft(5, '0')}', 1700000000 + total - i),
+              (
+                'spotify:track:track${i.toString().padLeft(5, '0')}',
+                1700000000 + total - i,
+              ),
           ];
           final next = end < total ? '$end' : '';
           return http.Response.bytes(encodeCollectionPage(items, next), 200);
         }
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        final uris = List<String>.from((body['variables'] as Map)['uris'] as List);
+        final uris = List<String>.from(
+          (body['variables'] as Map)['uris'] as List,
+        );
         return http.Response(
           jsonEncode({
             'data': {
@@ -101,7 +113,10 @@ void main() {
                           },
                         ],
                       },
-                      'albumOfTrack': {'uri': 'spotify:album:al1', 'name': 'Album'},
+                      'albumOfTrack': {
+                        'uri': 'spotify:album:al1',
+                        'name': 'Album',
+                      },
                     },
                   },
               ],
@@ -111,10 +126,7 @@ void main() {
         );
       });
 
-      final data = DesktopDataSource(
-        client,
-        headers: () async => const {},
-      );
+      final data = DesktopDataSource(client, headers: () async => const {});
       final source = DesktopLibrarySource(
         client: client,
         headers: () async => const {},
@@ -170,7 +182,10 @@ void main() {
                               },
                             ],
                           },
-                          'albumOfTrack': {'uri': 'spotify:album:al1', 'name': 'Album'},
+                          'albumOfTrack': {
+                            'uri': 'spotify:album:al1',
+                            'name': 'Album',
+                          },
                         },
                       },
                     },
@@ -228,72 +243,83 @@ void main() {
     });
   });
 
-  group('Web JS API 对齐（profileAttributes / addToLibrary / removeFromLibrary）', () {
-    test('AccountProfileService.fetchProfileAttributes 一次取回 username、昵称与头像', () async {
-      final client = MockClient((request) async {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['operationName'], 'profileAttributes');
-        return http.Response(
-          jsonEncode({
-            'data': {
-              'me': {
-                'profile': {
-                  'username': 'web_user_123',
-                  'name': 'Web Display',
-                  'avatar': {
-                    'sources': [
-                      {'url': 'https://img/small.jpg', 'width': 64},
-                      {'url': 'https://img/large.jpg', 'width': 300},
-                    ],
+  group(
+    'Web JS API 对齐（profileAttributes / addToLibrary / removeFromLibrary）',
+    () {
+      test(
+        'AccountProfileService.fetchProfileAttributes 一次取回 username、昵称与头像',
+        () async {
+          final client = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['operationName'], 'profileAttributes');
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'me': {
+                    'profile': {
+                      'username': 'web_user_123',
+                      'name': 'Web Display',
+                      'avatar': {
+                        'sources': [
+                          {'url': 'https://img/small.jpg', 'width': 64},
+                          {'url': 'https://img/large.jpg', 'width': 300},
+                        ],
+                      },
+                    },
                   },
                 },
-              },
-            },
-          }),
-          200,
-        );
-      });
+              }),
+              200,
+            );
+          });
 
-      final profiles = AccountProfileService(client);
-      final profile = await profiles.fetchProfileAttributes(
-        accessToken: 'tok',
-        clientToken: 'ct',
-      );
-      expect(profile, isNotNull);
-      expect(profile!.id, 'web_user_123');
-      expect(profile.displayName, 'Web Display');
-      expect(profile.avatarUrl, 'https://img/large.jpg');
-    });
-
-    test('setTrackLiked 无 username 时通过 addToLibrary / removeFromLibrary 写入', () async {
-      final ops = <String>[];
-      final client = MockClient((request) async {
-        expect(request.url.path, isNot('/collection/v2/write'));
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        ops.add(body['operationName'] as String);
-        expect((body['variables'] as Map)['libraryItemUris'], ['spotify:track:t1']);
-        return http.Response(jsonEncode({'data': {}}), 200);
-      });
-
-      final source = DesktopLibrarySource(
-        client: client,
-        headers: () async => const {},
-        data: DesktopDataSource(client, headers: () async => const {}),
-        username: () => '',
-        signedIn: () => true,
+          final profiles = AccountProfileService(client);
+          final profile = await profiles.fetchProfileAttributes(
+            accessToken: 'tok',
+            clientToken: 'ct',
+          );
+          expect(profile, isNotNull);
+          expect(profile!.id, 'web_user_123');
+          expect(profile.displayName, 'Web Display');
+          expect(profile.avatarUrl, 'https://img/large.jpg');
+        },
       );
 
-      const track = SpotifyTrack(
-        id: 't1',
-        name: 'Track 1',
-        uri: 'spotify:track:t1',
-        artists: [SpotifyArtist(id: 'a1', name: 'Artist')],
+      test(
+        'setTrackLiked 无 username 时通过 addToLibrary / removeFromLibrary 写入',
+        () async {
+          final ops = <String>[];
+          final client = MockClient((request) async {
+            expect(request.url.path, isNot('/collection/v2/write'));
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            ops.add(body['operationName'] as String);
+            expect((body['variables'] as Map)['libraryItemUris'], [
+              'spotify:track:t1',
+            ]);
+            return http.Response(jsonEncode({'data': {}}), 200);
+          });
+
+          final source = DesktopLibrarySource(
+            client: client,
+            headers: () async => const {},
+            data: DesktopDataSource(client, headers: () async => const {}),
+            username: () => '',
+            signedIn: () => true,
+          );
+
+          const track = SpotifyTrack(
+            id: 't1',
+            name: 'Track 1',
+            uri: 'spotify:track:t1',
+            artists: [SpotifyArtist(id: 'a1', name: 'Artist')],
+          );
+          await source.setTrackLiked(track, true);
+          await source.setTrackLiked(track, false);
+          expect(ops, ['addToLibrary', 'removeFromLibrary']);
+        },
       );
-      await source.setTrackLiked(track, true);
-      await source.setTrackLiked(track, false);
-      expect(ops, ['addToLibrary', 'removeFromLibrary']);
-    });
-  });
+    },
+  );
 
   test('旧设置里的 hyperRenderMode（已移除的小米原生 / 小米移植）读取后被忽略', () {
     final settings = AppearanceSettings.fromJson({

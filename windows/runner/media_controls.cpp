@@ -4,7 +4,8 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
-// C++/WinRT 头文件在 /W4 /WX 下会产生与本项目无关的告警，单独降级
+// The C++/WinRT headers produce warnings unrelated to this project under
+// /W4 /WX, so their warning level is lowered separately
 #pragma warning(push, 0)
 #include <systemmediatransportcontrolsinterop.h>
 #include <winrt/Windows.Foundation.h>
@@ -29,7 +30,8 @@ using winrt::Windows::Media::SystemMediaTransportControlsButton;
 using winrt::Windows::Media::SystemMediaTransportControlsButtonPressedEventArgs;
 using winrt::Windows::Media::SystemMediaTransportControlsTimelineProperties;
 
-// 本类投递给窗口的私有消息（WM_APP 段，避开 Flutter / 插件常用的值）。
+// Private messages this class posts to the window (WM_APP range, avoiding
+// values commonly used by Flutter / plugins).
 constexpr UINT kButtonMessage = WM_APP + 0x51;
 constexpr UINT kSeekMessage = WM_APP + 0x52;
 
@@ -92,7 +94,7 @@ struct MediaControls::Impl {
     channel->SetMethodCallHandler([this](const auto& call, auto result) { OnMethodCall(call, std::move(result)); });
 
     try {
-      // 桌面（Win32）程序须通过 Interop 按窗口取得 SMTC
+      // Desktop (Win32) apps must get SMTC per window through Interop
       auto interop = winrt::get_activation_factory<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>();
       winrt::check_hresult(interop->GetForWindow(window, winrt::guid_of<SystemMediaTransportControls>(),
                                                  winrt::put_abi(smtc)));
@@ -101,7 +103,7 @@ struct MediaControls::Impl {
       smtc.IsStopEnabled(true);
       smtc.IsNextEnabled(true);
       smtc.IsPreviousEnabled(true);
-      smtc.IsEnabled(false);  // 有曲目后才显示媒体卡片
+      smtc.IsEnabled(false);  // show the media card only once there is a track
       smtc.DisplayUpdater().Type(MediaPlaybackType::Music);
 
       HWND target = window;
@@ -115,7 +117,7 @@ struct MediaControls::Impl {
             PostMessage(target, kSeekMessage, 0, static_cast<LPARAM>(ms));
           });
     } catch (...) {
-      smtc = nullptr;  // 系统不支持（如精简版 Windows）：Dart 端调用照常返回，只是没有效果
+      smtc = nullptr;  // Not supported by the system (e.g. stripped-down Windows): Dart calls still return as usual, they just have no effect
     }
   }
 

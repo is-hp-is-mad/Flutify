@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-/// 文本尺寸实测：给固定高度的容器（卡架、网格行）算高度用。
+/// Measured text sizes: used to compute heights for fixed-height containers
+/// (card shelves, grid rows).
 ///
-/// 按当前字号缩放（MediaQuery.textScaler）实测单行高度；样本含中文，
-/// 中文回退字体的行高通常大于拉丁字体，按它算才不会在中文标题下溢出。
+/// Measures the single-line height at the current text scale
+/// (MediaQuery.textScaler); the sample includes Chinese, since the Chinese
+/// fallback font usually has a taller line height than Latin fonts, and
+/// measuring with it keeps Chinese titles from overflowing.
 class TextMetrics {
   TextMetrics._();
 

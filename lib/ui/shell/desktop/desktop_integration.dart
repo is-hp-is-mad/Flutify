@@ -9,20 +9,25 @@ import 'package:uni_platform/uni_platform.dart';
 import '../../../models/shortcut_settings.dart';
 import 'desktop_window.dart';
 
-/// 全局快捷键：窗口不在前台也生效，由系统注册。
+/// Global hotkeys: registered with the system, so they work even when the
+/// window is not in the foreground.
 class GlobalHotkeys {
   GlobalHotkeys._();
 
   static ShortcutSettings? _applied;
 
-  /// Linux 不支持：见 packages/hotkey_manager_linux/FLUTIFY_PATCH.md。
+  /// Not supported on Linux: see
+  /// packages/hotkey_manager_linux/FLUTIFY_PATCH.md.
   static bool get supported =>
       !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
-  /// [combo] 交给系统注册时用的物理键；系统没有对应键码时为 null。
+  /// The physical key used when registering [combo] with the system; null when
+  /// the system has no matching key code.
   ///
-  /// 必须先过这一关：Windows 插件拿不到键码会抛未捕获的 C++ 异常，整个进程直接退出；
-  /// 而键位已经存进设置，之后每次启动都会在注册时再崩一次（issue #48）。
+  /// This check must come first: when the Windows plugin can't get a key code
+  /// it throws an uncaught C++ exception and the whole process exits. And since
+  /// the binding is already saved in settings, every later launch would crash
+  /// again on registration (issue #48).
   static PhysicalKeyboardKey? systemKeyOf(KeyCombo combo) {
     final physical = combo.physicalId;
     final key = physical != null
@@ -31,8 +36,9 @@ class GlobalHotkeys {
     return key?.keyCode == null ? null : key;
   }
 
-  /// 按 [settings] 重新注册；没有变化时什么都不做。[handlers] 给出每个动作的回调。
-  /// 返回注册失败（多半被其他软件占用）的动作。
+  /// Re-registers according to [settings]; does nothing if nothing changed.
+  /// [handlers] provides the callback for each action. Returns the actions that
+  /// failed to register (usually because another app already holds them).
   static Future<List<AppShortcut>> apply(
     ShortcutSettings settings,
     Map<AppShortcut, VoidCallback> handlers,
@@ -81,7 +87,8 @@ class GlobalHotkeys {
   }
 }
 
-/// Windows 系统托盘：开启「关闭时最小化到托盘」后显示图标，右键菜单控制播放和退出。
+/// Windows system tray: shows an icon once "minimize to tray on close" is
+/// enabled; its context menu controls playback and quitting.
 class DesktopTray with TrayListener {
   DesktopTray._();
 
@@ -94,7 +101,8 @@ class DesktopTray with TrayListener {
 
   static bool get supported => !kIsWeb && Platform.isWindows;
 
-  /// 按 [enabled] 显示或移除托盘图标，并同步关闭按钮的行为。
+  /// Shows or removes the tray icon according to [enabled], and updates the
+  /// close button's behavior to match.
   Future<void> apply({
     required bool enabled,
     required List<(String, String?, VoidCallback)> items,
@@ -128,7 +136,8 @@ class DesktopTray with TrayListener {
         ),
       );
     } catch (e) {
-      // 托盘建不起来时不能隐藏窗口，否则用户再也找不回它
+      // If the tray can't be created we must not hide the window, otherwise the
+      // user can never get it back.
       debugPrint('[tray] 初始化失败：$e');
       DesktopWindow.closeToTray = false;
     }

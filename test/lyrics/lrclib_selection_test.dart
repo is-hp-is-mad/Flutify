@@ -6,7 +6,8 @@ import 'package:flutify_app/services/lyrics/lyric_script.dart';
 import 'package:flutify_app/services/lyrics/translation_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// LRCLIB 选词：翻译版排除、原唱语言投票、简繁对齐（合成候选）。
+/// LRCLIB candidate selection: translated versions excluded, original
+/// language voting, Simplified/Traditional matching (synthetic candidates).
 void main() {
   const english =
       '[00:01.00]walking down the road\n[00:03.00]under the sky\n[00:05.00]all night long\n'
@@ -148,7 +149,8 @@ void main() {
       );
 
       test('精确吻合的纯音乐记录存在时不上歌词（同名带词歌也不能用）', () {
-        // 当前曲目是纯音乐（LRCLIB 有吻合的纯音乐记录），另有同名歌曲的带词记录
+        // The current track is instrumental (LRCLIB has a matching instrumental
+        // record), and there is also a lyrics record for a same-named song
         final otherSong = candidate(english, artist: 'Another Singer');
         expect(
           LrclibSelector.select([instrumental(), otherSong], query),
@@ -222,7 +224,8 @@ void main() {
     });
 
     group('歌手信息缺失（远程曲目未补全等）', () {
-      // 真实案例：纯音乐「My Way / OAO / 130s」在歌手缺失时被配上 Frank Sinatra 的同名歌词
+      // Real case: the instrumental "My Way / OAO / 130s" got Frank Sinatra's
+      // same-named lyrics when the artist was missing
       const noArtist = LyricsQuery(
         trackId: 't',
         title: 'My Way',

@@ -5,12 +5,16 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../models/watch_feed.dart';
 
-/// 发现流的试听播放器：独立于主播放器（不进队列、不写播放历史），
-/// 播放条目自带的约 30 秒副歌片段，对齐官方 feed 走单独播放池的做法。
+/// Preview player for the discovery feed: independent of the main player
+/// (does not enter the queue or write play history), plays the roughly
+/// 30-second chorus clip bundled with each item, matching the official
+/// feed's use of a separate playback pool.
 ///
-/// - 同一条目再次 [play] 只是继续，不重新加载；
-/// - 服务端要求时 5 秒淡入（官方 increase_volume_gradually）；
-/// - 静音是全局状态（跨条目保持），与淡入音量互不覆盖。
+/// - Calling [play] again on the same item just continues, without reloading;
+/// - 5-second fade-in when the server asks for it (official
+///   increase_volume_gradually);
+/// - Mute is global (kept across items) and does not override the fade-in
+///   volume, nor vice versa.
 class WatchFeedPreviewPlayer extends ChangeNotifier {
   WatchFeedPreviewPlayer({AudioPlayer? player})
     : _player = player ?? AudioPlayer() {
@@ -27,23 +31,26 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
   final AudioPlayer _player;
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
-  /// 当前片段的播放进度（高频，单独通知）。
+  /// Playback position of the current clip (high frequency, notified
+  /// separately).
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
 
   Duration _duration = Duration.zero;
   Duration get duration => _duration;
 
-  /// 当前加载的片段地址。
+  /// URL of the currently loaded clip.
   String? _url;
   String? get currentUrl => _url;
 
   bool _muted = false;
   bool get muted => _muted;
 
-  /// 淡入进度对应的音量（0~1），静音时实际音量为 0。
+  /// Volume for the fade-in progress (0~1); the actual volume is 0 when
+  /// muted.
   double _fadeVolume = 1;
 
-  /// 基准音量（桌面版跟随主播放器音量，对齐官方网页版）；实际音量 = 基准 × 淡入。
+  /// Base volume (on desktop it follows the main player's volume, matching
+  /// the official web player); actual volume = base x fade-in.
   double _baseVolume = 1;
 
   void setBaseVolume(double value) {
@@ -52,22 +59,25 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _baseVolume = v;
     unawaited(_applyVolume());
   }
+
   Timer? _fade;
 
-  /// 加载序号：快速翻页时只让最后一次加载生效。
+  /// Load sequence number: during fast paging only the last load takes
+  /// effect.
   int _generation = 0;
   bool _disposed = false;
 
   bool get isPlaying => _player.playing;
 
-  /// 正在加载新片段（加载期间不算「暂停」）。
+  /// Loading a new clip (loading does not count as "paused").
   bool _loading = false;
   bool get isLoading => _loading;
 
-  /// 是否「应当在播」：加载期间被暂停（如切到后台）时，加载完成后不再自动起播。
+  /// Whether it "should be playing": if paused during loading (e.g. when
+  /// going to the background), playback does not auto-start once loaded.
   bool _wantPlaying = false;
 
-  /// 播放某条试听；与当前片段相同则继续播放。
+  /// Plays a preview; continues playback if it is the current clip.
   Future<void> play(WatchFeedAudio audio) async {
     if (_disposed) return;
     if (_url == audio.url) {
@@ -91,7 +101,8 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
       if (_wantPlaying) unawaited(_player.play());
       if (audio.fadeIn) _startFade(generation);
     } catch (e) {
-      // 片段失效 / 网络失败：保持静默（画面照常），不影响翻页。
+      // Clip expired / network failure: stay silent (visuals as usual)
+      // without affecting paging.
       debugPrint('[watch-feed] 试听加载失败：$e');
     } finally {
       if (!_disposed && generation == _generation) {
@@ -101,7 +112,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     }
   }
 
-  /// 5 秒线性淡入（官方 5000ms）。
+  /// 5-second linear fade-in (official 5000ms).
   void _startFade(int generation) {
     const steps = 25;
     var step = 0;
@@ -117,8 +128,9 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     });
   }
 
-  Future<void> _applyVolume() =>
-      _player.setVolume(_muted ? 0 : _fadeVolume * _baseVolume).catchError((_) {});
+  Future<void> _applyVolume() => _player
+      .setVolume(_muted ? 0 : _fadeVolume * _baseVolume)
+      .catchError((_) {});
 
   Future<void> pause() async {
     _wantPlaying = false;
@@ -129,7 +141,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
   Future<void> resume() async {
     if (_disposed || _url == null) return;
     _wantPlaying = true;
-    // 仍在加载：加载完成后会按 _wantPlaying 起播。
+    // Still loading: playback starts per _wantPlaying once loading finishes.
     if (_loading) return;
     unawaited(_player.play());
   }
@@ -149,7 +161,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 停止并卸载当前片段（离开 feed 时）。
+  /// Stops and unloads the current clip (when leaving the feed).
   Future<void> stop() async {
     _wantPlaying = false;
     _generation++;

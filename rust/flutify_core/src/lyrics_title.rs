@@ -1,6 +1,7 @@
-//! 曲名清理：移除 `feat.` / `ft.` / `featuring` 伴唱署名，同时保留 Remix / Live / Version 等版本标记。
+//! Track title cleanup: removes `feat.` / `ft.` / `featuring` credits while
+//! keeping version markers such as Remix / Live / Version.
 //!
-//! 行为与 `lib/services/lyrics/lyrics_title.dart` 完全一致。
+//! Behavior matches `lib/services/lyrics/lyrics_title.dart` exactly.
 
 fn starts_with_feat_prefix(s: &str) -> bool {
     let low = s.trim_start().to_lowercase();
@@ -26,7 +27,7 @@ fn remove_bracketed_credits(input: &str) -> String {
     while i < chars.len() {
         let (byte_pos, c) = chars[i];
         if matches!(c, '[' | '(' | '（') {
-            // Find first closing bracket ], ), ）
+            // Find first closing bracket ], ), `）`
             let mut close_idx = None;
             for (j, &(_, ch)) in chars.iter().enumerate().skip(i + 1) {
                 if matches!(ch, ']' | ')' | '）') {
@@ -88,7 +89,8 @@ fn remove_trailing_credit(input: &str) -> String {
     input.to_string()
 }
 
-/// 清理曲名中的伴唱署名并折叠多余空白。
+/// Strips featured-artist credits from a track title and collapses extra
+/// whitespace.
 pub fn clean_search_title(title: &str) -> String {
     let s1 = remove_bracketed_credits(title);
     let s2 = remove_trailing_credit(&s1);

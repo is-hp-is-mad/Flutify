@@ -2,20 +2,27 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-/// 超过这个大小的 JSON 响应在后台 Isolate 里解码。
+/// JSON responses larger than this are decoded in a background isolate.
 ///
-/// 起一个 Isolate 有约 1~2ms 的固定开销，小响应直接解码更快；主页（最多 99 个分区）、
-/// 大歌单分页、专辑 / 艺人页这类几百 KB 到数 MB 的响应，UTF-8 + JSON 解码在主线程上
-/// 要花几十毫秒，手机上就是一次明显掉帧。
+/// Spawning an isolate has a fixed cost of about 1~2ms, so small responses
+/// are faster to decode directly; for responses of a few hundred KB to
+/// several MB, such as the home page (up to 99 sections), large playlist
+/// pages and album / artist pages, UTF-8 + JSON decoding takes tens of
+/// milliseconds on the main thread, which is a visible dropped frame on a
+/// phone.
 const int jsonOffMainThreshold = 64 * 1024;
 
-/// 把 UTF-8 编码的 JSON 字节解码为 Dart 对象；大于 [jsonOffMainThreshold] 时放到后台 Isolate。
+/// Decodes UTF-8 encoded JSON bytes into Dart objects; anything larger than
+/// [jsonOffMainThreshold] goes to a background isolate.
 ///
-/// 结果经 `Isolate.exit` 转移回来（不逐个复制），主线程只多一次很短的交接。
-/// 解码失败与 `jsonDecode(utf8.decode(bytes))` 一样抛 [FormatException]。
+/// The result is transferred back via `Isolate.exit` (not copied piece by
+/// piece), so the main thread only pays for one very short handoff.
+/// Decode failures throw [FormatException], same as
+/// `jsonDecode(utf8.decode(bytes))`.
 Future<Object?> decodeJsonBytes(Uint8List bytes) {
   if (bytes.length < jsonOffMainThreshold) {
-    // Future.sync：同步解码，但解析错误也以失败的 Future 交出，与大响应分支一致
+    // Future.sync: decode synchronously, but still surface parse errors as a
+    // failed Future, consistent with the large-response branch
     return Future.sync(() => _decode(bytes));
   }
   return Isolate.run(() => _decode(bytes), debugName: 'json-decode');

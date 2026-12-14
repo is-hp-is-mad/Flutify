@@ -1,4 +1,5 @@
-# ResolveAudioManifest JSON 变体矩阵（错误类型变化用于定位参数要求）。
+# ResolveAudioManifest JSON variant matrix (changes in the error type help pin
+# down the parameter requirements).
 import base64, json, os, sys, urllib.request
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

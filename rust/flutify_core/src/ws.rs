@@ -1,8 +1,13 @@
-//! WebSocket 客户端（tokio-tungstenite + rustls），Connect 的 dealer 长连接用。
+//! WebSocket client (tokio-tungstenite + rustls), used for the Connect
+//! dealer's long-lived connection.
 //!
-//! 连接由 Dart 侧分配的 id 标识：[connect] 建立并开始上报事件，[send] / [close] 按 id 操作。
-//! 代理（HTTP CONNECT / SOCKS5）由 Dart 侧算出地址后传入，这里自建隧道；网关仍走 dart:io WebSocket。
-//! 证书：系统证书库 + Mozilla 根证书（与 HTTP 客户端一致）。
+//! Connections are identified by an id assigned on the Dart side: [connect]
+//! opens one and starts reporting events; [send] / [close] act by id.
+//! Proxies (HTTP CONNECT / SOCKS5): the Dart side computes the address and
+//! passes it in, and the tunnel is built here; the gateway still uses
+//! dart:io WebSocket.
+//! Certificates: system certificate store + Mozilla root certificates (same
+//! as the HTTP client).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -17,8 +22,10 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::Connector;
 
-/// WebSocket 事件。`kind`：0 = 已连接，1 = 文本帧（text），2 = 已关闭（code / text 为原因），
-/// 3 = 出错（text；以 `connect:` 开头表示握手没成功，可安全改用其他通道）。
+/// WebSocket event. `kind`: 0 = connected, 1 = text frame (text), 2 = closed
+/// (code / text give the reason),
+/// 3 = error (text; a `connect:` prefix means the handshake failed, so it is
+/// safe to switch to another channel).
 #[derive(Debug, Clone, Default)]
 pub struct WsEvent {
     pub kind: u8,
@@ -43,7 +50,8 @@ fn connections() -> &'static Mutex<HashMap<u64, mpsc::UnboundedSender<Command>>>
     MAP.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// rustls 配置：显式用 ring（不依赖全局默认 provider），信任 Mozilla 根证书 + 系统证书库。
+/// rustls config: uses ring explicitly (no reliance on the global default
+/// provider) and trusts Mozilla roots + the system certificate store.
 pub fn tls_config() -> Arc<rustls::ClientConfig> {
     static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     CONFIG
@@ -65,8 +73,10 @@ pub fn tls_config() -> Arc<rustls::ClientConfig> {
         .clone()
 }
 
-/// 到 [host]:[port] 的 TCP 连接：直连，或经 [proxy]（`http://[user:pass@]h:p` 发 CONNECT 建隧道；
-/// `socks5://` / `socks5h://` 走 SOCKS5，可带用户名密码）。失败以 `connect:` 开头。
+/// TCP connection to [host]:[port]: direct, or via [proxy]
+/// (`http://[user:pass@]h:p` sends CONNECT to build a tunnel;
+/// `socks5://` / `socks5h://` use SOCKS5, optionally with username and
+/// password). Failures start with `connect:`.
 pub(crate) async fn open_tcp(proxy: &str, host: &str, port: u16) -> Result<TcpStream, String> {
     if proxy.is_empty() {
         return TcpStream::connect((host, port)).await.map_err(|e| format!("connect:{e}"));
@@ -103,7 +113,8 @@ pub(crate) async fn open_tcp(proxy: &str, host: &str, port: u16) -> Result<TcpSt
             }
             request.push_str("\r\n");
             stream.write_all(request.as_bytes()).await.map_err(|e| format!("connect:proxy: {e}"))?;
-            // 读到响应头结束（\r\n\r\n）；隧道建立前代理不会发送多余数据
+            // Read up to the end of the response headers (\r\n\r\n); the proxy sends no
+            // extra data before the tunnel is established
             let mut head = Vec::with_capacity(256);
             let mut byte = [0u8; 1];
             while !head.ends_with(b"\r\n\r\n") {
@@ -126,7 +137,7 @@ pub(crate) async fn open_tcp(proxy: &str, host: &str, port: u16) -> Result<TcpSt
     }
 }
 
-/// 代理地址里的用户名 / 密码是百分号编码的。
+/// Username / password in the proxy address are percent-encoded.
 fn urlencoding_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -146,7 +157,8 @@ fn urlencoding_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// 建立连接并持续上报事件，直到连接关闭（本函数在连接结束后才返回）。
+/// Opens the connection and keeps reporting events until it closes (this
+/// function returns only after the connection ends).
 pub async fn connect(id: u64, proxy: String, url: String, headers: Vec<(String, String)>, emit: WsEmit) {
     let mut request = match url.as_str().into_client_request() {
         Ok(r) => r,
@@ -183,7 +195,9 @@ pub async fn connect(id: u64, proxy: String, url: String, headers: Vec<(String, 
     let (stream, _) = match connected {
         Ok(s) => s,
         Err(e) => {
-            // 服务端回了 HTTP 错误（如令牌过期 401）：已连上服务器，换通道重试也是同样结果
+            // The server replied with an HTTP error (e.g. 401 for an expired token): we
+            // did reach the server, so retrying over another channel would fail the
+            // same way
             let text = match &e {
                 tokio_tungstenite::tungstenite::Error::Http(response) => {
                     format!("request:HTTP {}", response.status())
@@ -223,10 +237,11 @@ pub async fn connect(id: u64, proxy: String, url: String, headers: Vec<(String, 
         match message {
             Ok(Message::Text(text)) => {
                 if !emit(WsEvent { kind: WS_TEXT, text, code: 0 }) {
-                    break; // 调用方已不再接收
+                    break; // The caller is no longer listening
                 }
             }
-            // dealer 只发文本帧；万一收到二进制帧按 UTF-8 解成文本，交给上层 JSON 解析判断
+            // The dealer only sends text frames; if a binary frame ever arrives, decode
+            // it as UTF-8 text and let the upper layer's JSON parsing decide
             Ok(Message::Binary(data)) => {
                 let text = String::from_utf8_lossy(&data).into_owned();
                 if !emit(WsEvent { kind: WS_TEXT, text, code: 0 }) {
@@ -240,7 +255,7 @@ pub async fn connect(id: u64, proxy: String, url: String, headers: Vec<(String, 
                 }
                 break;
             }
-            Ok(_) => {} // ping / pong 由 tungstenite 处理
+            Ok(_) => {} // ping / pong are handled by tungstenite
             Err(e) => {
                 closed = WsEvent { kind: WS_ERROR, text: format!("request:{e}"), code: 0 };
                 break;
@@ -254,14 +269,16 @@ pub async fn connect(id: u64, proxy: String, url: String, headers: Vec<(String, 
     emit(closed);
 }
 
-/// 发送文本帧；连接不存在（已关闭）时返回错误。
+/// Sends a text frame; returns an error if the connection does not exist
+/// (already closed).
 pub fn send(id: u64, text: String) -> Result<(), String> {
     let map = connections().lock().unwrap();
     let tx = map.get(&id).ok_or_else(|| "WebSocket 已关闭".to_string())?;
     tx.send(Command::Text(text)).map_err(|_| "WebSocket 已关闭".to_string())
 }
 
-/// 主动关闭（发送 Close 帧）；连接不存在时忽略。
+/// Closes actively (sends a Close frame); ignored if the connection does not
+/// exist.
 pub fn close(id: u64) {
     if let Some(tx) = connections().lock().unwrap().get(&id) {
         let _ = tx.send(Command::Close);
@@ -274,7 +291,8 @@ mod tests {
     use std::time::Duration;
     use tokio::net::TcpListener;
 
-    /// 本地明文 WebSocket 回显服务：把收到的文本加前缀 `echo:` 发回，收到 `bye` 时主动关闭。
+    /// Local plaintext WebSocket echo server: sends received text back with an
+    /// `echo:` prefix, and closes actively on `bye`.
     async fn echo_server() -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -312,7 +330,7 @@ mod tests {
                 true
             });
             let task = tokio::spawn(connect(42, String::new(), url, vec![("User-Agent".into(), "test".into())], emit));
-            // 等连接建立
+            // Wait for the connection to be established
             for _ in 0..100 {
                 if events.lock().unwrap().iter().any(|e| e.kind == WS_OPEN) {
                     break;
@@ -353,7 +371,8 @@ mod tests {
         });
     }
 
-    /// 本地 HTTP CONNECT 代理（测试用）：记录 CONNECT 目标与认证头，建隧道后双向转发。
+    /// Local HTTP CONNECT proxy (for tests): records the CONNECT target and auth
+    /// header, then forwards both ways once the tunnel is up.
     async fn connect_proxy(seen: Arc<Mutex<Vec<String>>>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -408,7 +427,7 @@ mod tests {
             let request = seen.lock().unwrap()[0].clone();
             let target = url.trim_start_matches("ws://").trim_end_matches('/');
             assert!(request.starts_with(&format!("CONNECT {target} HTTP/1.1")), "{request}");
-            // user@x : p:ss 的 Basic 认证
+            // Basic auth for user@x : p:ss
             let token = base64::engine::general_purpose::STANDARD.encode("user@x:p:ss");
             assert!(request.contains(&format!("Proxy-Authorization: Basic {token}")), "{request}");
         });

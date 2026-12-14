@@ -1,5 +1,5 @@
-import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/models/appearance.dart';
+import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/widgets/app_button.dart';
 import 'package:flutify_app/ui/widgets/flutify_progress.dart';
 import 'package:flutify_app/ui/widgets/hyper_surface.dart';
@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-/// 柔光玻璃下不能留 MD3E 的痕迹；MD3E 下主题和控件不受影响。
+/// No trace of MD3E may remain under soft glass; under MD3E the theme and
+/// controls are unaffected.
 void main() {
   const accent = Color(0xFF1ED760);
   const hyper = AppearanceSettings(glassMaterial: GlassMaterial.hyper);
@@ -17,9 +18,19 @@ void main() {
       final theme = MD3ETheme.build(brightness, hyper, accent);
       final s = theme.colorScheme;
       expect(theme.splashFactory, NoSplash.splashFactory);
-      expect(s.primary, MD3ETheme.build(brightness, AppearanceSettings.defaults, accent).colorScheme.primary);
+      expect(
+        s.primary,
+        MD3ETheme.build(
+          brightness,
+          AppearanceSettings.defaults,
+          accent,
+        ).colorScheme.primary,
+      );
       expect(s.surface.r, closeTo(s.surface.g, 0.001));
-      expect(s.surfaceContainerHigh.g, closeTo(s.surfaceContainerHigh.b, 0.001));
+      expect(
+        s.surfaceContainerHigh.g,
+        closeTo(s.surfaceContainerHigh.b, 0.001),
+      );
       expect(s.surfaceTint, Colors.transparent);
     });
   }
@@ -39,7 +50,9 @@ void main() {
     key.currentState!.ensureTooltipVisible();
     await tester.pump();
     final text = tester.widget<RichText>(
-      find.descendant(of: find.byType(Overlay), matching: find.byType(RichText)).last,
+      find
+          .descendant(of: find.byType(Overlay), matching: find.byType(RichText))
+          .last,
     );
     expect(text.text.toPlainText(), 'tip');
     final family = text.text.style?.fontFamily;
@@ -70,7 +83,7 @@ void main() {
         powerSaving: true,
       ),
     );
-    await tester.pumpAndSettle(); // MaterialApp 的主题切换有动画
+    await tester.pumpAndSettle(); // MaterialApp's theme switch is animated
     expect(find.byType(BackdropFilter), findsNothing);
   });
 

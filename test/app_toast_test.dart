@@ -1,17 +1,25 @@
-import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/models/appearance.dart';
+import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/widgets/toast/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 统一提示：内容带表现力图标块；新提示替换旧提示；带按钮的到时自动收起。
+/// Unified toasts: content carries an expressive icon block; a new toast
+/// replaces the old one; toasts with a button dismiss automatically when
+/// time is up.
 void main() {
-  testWidgets('AppToast replaces the current toast and renders icon + action', (tester) async {
+  testWidgets('AppToast replaces the current toast and renders icon + action', (
+    tester,
+  ) async {
     late BuildContext host;
     var tapped = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: MD3ETheme.build(Brightness.light, AppearanceSettings.defaults, AppearanceSettings.defaults.accent),
+        theme: MD3ETheme.build(
+          Brightness.light,
+          AppearanceSettings.defaults,
+          AppearanceSettings.defaults.accent,
+        ),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -39,7 +47,10 @@ void main() {
     expect(find.text('第一条'), findsNothing, reason: '新提示替换旧提示，不排队');
     expect(find.text('第二条'), findsOneWidget);
     expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
-    expect(tester.widget<ToastContent>(find.byType(ToastContent)).tone, ToastTone.error);
+    expect(
+      tester.widget<ToastContent>(find.byType(ToastContent)).tone,
+      ToastTone.error,
+    );
 
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();

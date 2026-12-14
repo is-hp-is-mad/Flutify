@@ -28,8 +28,9 @@ class SpotifyCanvas {
       'VIDEO_LOOPING_RANDOM',
       'IMAGE',
       'GIF',
-    ].contains(type))
+    ].contains(type)) {
       return null;
+    }
     return SpotifyCanvas(url, isVideo: type != 'IMAGE' && type != 'GIF');
   }
 }
@@ -55,8 +56,9 @@ class CanvasService {
   Future<CanvasMedia?> get(String uri) async {
     if (!RegExp(r'^spotify:track:[a-zA-Z0-9]{22}$').hasMatch(uri)) return null;
     final cached = _cache[uri];
-    if (cached != null && cached.until.isAfter(DateTime.now()))
+    if (cached != null && cached.until.isAfter(DateTime.now())) {
       return cached.media;
+    }
     return _pending.putIfAbsent(uri, () async {
       CanvasMedia? media;
       try {
@@ -105,17 +107,20 @@ class CanvasService {
             await for (final chunk in response.stream.timeout(
               const Duration(seconds: 12),
             )) {
-              if (bytes.length + chunk.length > limit)
+              if (bytes.length + chunk.length > limit) {
                 throw StateError('Canvas exceeds size limit');
+              }
               bytes.add(chunk);
             }
-            if (bytes.isNotEmpty) media = CanvasMedia(canvas, bytes.takeBytes());
+            if (bytes.isNotEmpty) {
+              media = CanvasMedia(canvas, bytes.takeBytes());
+            }
           }
         }
       } catch (_) {
         // Canvas is optional: a failed request must not affect audio playback.
       } finally {
-        _pending.remove(uri);
+        unawaited(_pending.remove(uri));
       }
       if (_cache.length >= 3) _cache.remove(_cache.keys.first);
       _cache[uri] = (

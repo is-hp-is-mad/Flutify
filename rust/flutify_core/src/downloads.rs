@@ -1,9 +1,15 @@
-//! 音频下载：
-//! - [download_to_file]：EME 主链路。多连接分段 Range 下载直接写文件，按「从 0 起连续可用字节」汇报进度，
-//!   语义与 `lib/services/eme/segmented_download.dart` 一致；CDN 支持 HTTP/2 时多段共用一条连接。
+//! Audio downloads:
+//! - [download_to_file]: the main EME path. Multi-connection segmented Range
+//!   download written straight to a file, reporting progress as "contiguous
+//!   bytes available from 0", with the same semantics as
+//!   `lib/services/eme/segmented_download.dart`; when the CDN supports
+//!   HTTP/2, all segments share one connection.
 //!
-//! 结果通过回调逐个上报（api 层把它接到 frb 的 StreamSink）；回调返回 false 表示调用方已取消，立即停止下载。
-//! 代理 / 网关路线由 Dart 侧按网络设置选好后传入。
+//! Results are reported one by one through a callback (the api layer wires
+//! it to frb's StreamSink); a callback returning false means the caller has
+//! cancelled, and the download stops immediately.
+//! The proxy / gateway route is chosen on the Dart side from the network
+//! settings and passed in.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
@@ -15,8 +21,10 @@ use futures_util::StreamExt;
 
 use crate::http_client;
 
-/// 下载事件。`kind`：0 = 元信息（status / total），1 = 数据块（data），2 = 进度（bytes / total），
-/// 3 = 完成（total），4 = 失败（message；以 `connect:` 开头表示一个字节都还没收到）。
+/// Download event. `kind`: 0 = metadata (status / total), 1 = data chunk
+/// (data), 2 = progress (bytes / total), 3 = done (total), 4 = failed
+/// (message; starting with `connect:` means not a single byte was received
+/// yet).
 #[derive(Debug, Clone, Default)]
 pub struct DownloadEvent {
     pub kind: u8,
@@ -33,7 +41,8 @@ pub const EVENT_PROGRESS: u8 = 2;
 pub const EVENT_DONE: u8 = 3;
 pub const EVENT_ERROR: u8 = 4;
 
-/// 事件回调：返回 false 表示调用方已不再接收（取消）。
+/// Event callback: returning false means the caller no longer listens
+/// (cancelled).
 pub type Emit = Arc<dyn Fn(DownloadEvent) -> bool + Send + Sync>;
 
 fn request(
@@ -66,18 +75,18 @@ fn error_text(e: &reqwest::Error) -> String {
     }
 }
 
-/// `Content-Range: bytes a-b/total` 的 total。
+/// The total from `Content-Range: bytes a-b/total`.
 fn total_from_content_range(response: &reqwest::Response) -> Option<u64> {
     let value = response.headers().get("content-range")?.to_str().ok()?;
     value.rsplit('/').next()?.trim().parse().ok()
 }
 
 // ---------------------------------------------------------------------------
-// 分段下载写文件（EME 链路）
+// Segmented download to file (EME path)
 // ---------------------------------------------------------------------------
 
 pub struct FileDownloadOptions {
-    /// 代理地址（空 = 直连），见 [http_client::client_for]。
+    /// Proxy address (empty = direct), see [http_client::client_for].
     pub proxy: String,
     pub urls: Vec<String>,
     pub headers: Vec<(String, String)>,
@@ -88,14 +97,15 @@ pub struct FileDownloadOptions {
 }
 
 struct Segments {
-    /// 各段已顺序写入的字节数 / 各段长度。
+    /// Bytes written in order per segment / length of each segment.
     got: Vec<u64>,
     len: Vec<u64>,
     total: u64,
 }
 
 impl Segments {
-    /// 从 0 开始连续写完的字节数：前面完整的段 + 第一个未完成段已写入的部分。
+    /// Bytes written contiguously from 0: the complete leading segments + the
+    /// written part of the first unfinished segment.
     fn contiguous(&self) -> u64 {
         let mut sum = 0;
         for (got, len) in self.got.iter().zip(&self.len) {
@@ -149,7 +159,8 @@ impl Shared {
         Ok(())
     }
 
-    /// 把响应体顺序写到第 [index] 段的当前位置。
+    /// Writes the response body in order at the current position of segment
+    /// [index].
     async fn consume(&self, response: reqwest::Response, index: usize) -> Result<(), String> {
         let mut stream = response.bytes_stream();
         while let Some(chunk) = stream.next().await {
@@ -162,7 +173,8 @@ impl Shared {
         Ok(())
     }
 
-    /// 拉取第 [index] 段；失败时从已收到的位置续传并轮换 CDN。
+    /// Fetches segment [index]; on failure resumes from the received position
+    /// and rotates CDNs.
     async fn fetch_segment(&self, index: usize) -> Result<(), String> {
         let mut last = String::from("request:分段下载失败");
         for _ in 0..self.options.max_attempts_per_segment.max(1) {
@@ -203,7 +215,8 @@ impl Shared {
     }
 }
 
-/// 下载整个文件到 [FileDownloadOptions::path]；完成时上报总字节数。
+/// Downloads the whole file to [FileDownloadOptions::path]; reports the total
+/// bytes on completion.
 pub async fn download_to_file(options: FileDownloadOptions, emit: Emit) {
     if let Err(message) = run_file(options, emit.clone()).await {
         emit(DownloadEvent { kind: EVENT_ERROR, message, ..Default::default() });
@@ -240,7 +253,8 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
         .map_err(|e| error_text(&e))?;
     let status = first.status().as_u16();
     if status == 200 {
-        // 不支持 Range：整份在这一个响应里顺序写完
+        // No Range support: the whole file is written in order from this one
+        // response
         let total = first.content_length().unwrap_or(0);
         *shared.segments.lock().unwrap() = Segments { got: vec![0], len: vec![u64::MAX], total };
         shared.consume(first, 0).await?;
@@ -272,7 +286,7 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
 
     let next = Arc::new(Mutex::new(1usize));
     let mut tasks = Vec::new();
-    // 首段与其余连接同时进行
+    // The first segment runs alongside the other connections
     {
         let shared = shared.clone();
         tasks.push(tokio::spawn(async move {
@@ -327,7 +341,9 @@ mod tests {
     use std::net::TcpListener;
     use std::sync::atomic::AtomicUsize;
 
-    /// 极简 HTTP/1.1 Range 服务器（测试用），返回 [body] 的对应区间；`support_range=false` 时总回 200 全量。
+    /// Minimal HTTP/1.1 Range server (for tests) that returns the requested
+    /// range of [body]; with `support_range=false` it always returns the full
+    /// 200.
     fn serve(body: Vec<u8>, support_range: bool, requests: Arc<AtomicUsize>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -412,7 +428,8 @@ mod tests {
         assert_eq!(written, data);
         let events = events.lock().unwrap();
         assert_eq!(events.last().unwrap().kind, EVENT_DONE, "{:?}", events.last());
-        // 连续可用字节单调不减，最终等于总长
+        // Contiguous available bytes never decrease and end at the total
+        // length
         let progress: Vec<u64> = events.iter().filter(|e| e.kind == EVENT_PROGRESS).map(|e| e.bytes).collect();
         assert!(progress.windows(2).all(|w| w[0] <= w[1]));
         assert_eq!(*progress.last().unwrap(), 10_000);

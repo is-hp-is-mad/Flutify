@@ -12,12 +12,20 @@ import '../../services/taskbar_lyrics/taskbar_lyrics_channel.dart';
 import '../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../shell/desktop/desktop_window.dart';
 
-/// 把任务栏歌词接到界面状态上（放在 MaterialApp.builder 里，需要本地化文案）：
-/// - 设置「歌词 → 任务栏歌词」的开关、颜色、不透明度；逐字扫光跟随「富歌词」与「逐字卡拉 OK 扫光」；
-/// - 跟随强调色时取当前主题强调色的深 / 浅两档（随封面取色变化）；
-/// - 歌词来源 = SpotifyProvider（与 App 内歌词共享缓存与 LRCLIB 补全）；App 内取到歌词时同步给任务栏；
-/// - 右键菜单「打开 Flutify」把窗口带到前台，「关闭任务栏歌词」写回设置。
-/// 没有注入 [TaskbarLyricsControls]（非 Windows、测试）时原样返回 [child]。
+/// Wires taskbar lyrics to the UI state (placed in MaterialApp.builder since
+/// it needs localized strings):
+/// - The on/off switch, color and opacity from the `歌词 → 任务栏歌词`
+///   settings; the word-by-word sweep follows the "rich lyrics" and "word-by-
+///   word karaoke sweep" settings;
+/// - When following the accent color, uses the dark / light variants of the
+///   current theme accent (which changes with the cover's dominant color);
+/// - Lyrics source = SpotifyProvider (shares the cache and LRCLIB completion
+///   with in-app lyrics); lyrics fetched in the app are synced to the
+///   taskbar;
+/// - The context menu's `打开 Flutify` brings the window to the front, and
+///   `关闭任务栏歌词` writes back to settings.
+/// Returns [child] as is when no [TaskbarLyricsControls] is injected
+/// (non-Windows, tests).
 class TaskbarLyricsBinding extends StatefulWidget {
   final Widget child;
 
@@ -31,7 +39,8 @@ class _TaskbarLyricsBindingState extends State<TaskbarLyricsBinding> {
   TaskbarLyricsControls? _controls;
   StreamSubscription<String>? _lyricsCached;
 
-  // 强调色的两档只在强调色变化时重算（需要生成整套主题）
+  // Recompute the two accent variants only when the accent changes (this
+  // generates a whole theme)
   Color? _accent;
   (int, int) _accentTones = (0xFF1ED760, 0xFF1DB954);
 
@@ -97,7 +106,8 @@ class _TaskbarLyricsBindingState extends State<TaskbarLyricsBinding> {
     controls.configure(
       enabled: prefs.taskbarLyrics,
       bilingual: prefs.lyricsBilingual,
-      // 与 App 内逐字视图同一开关：富歌词总开关 + 逐字卡拉 OK 扫光
+      // Same switch as the in-app word-synced view: the rich lyrics master
+      // switch + word-by-word karaoke sweep
       karaoke: prefs.richLyricsEnabled && prefs.lyricsKaraoke,
       locale: Localizations.localeOf(context).toLanguageTag(),
       style: TaskbarLyricsStyle(

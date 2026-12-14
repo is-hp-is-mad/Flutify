@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutify_app/services/auth/webview_error_logger.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('sanitizeUrl preserves path and redacts sensitive query params', () {

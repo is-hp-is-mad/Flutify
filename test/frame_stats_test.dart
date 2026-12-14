@@ -3,18 +3,20 @@ import 'dart:ui' as ui;
 import 'package:flutify_app/core/utils/frame_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-ui.FrameTiming _frame(int vsync, {int build = 2000, int raster = 3000}) => ui.FrameTiming(
-  vsyncStart: vsync,
-  buildStart: vsync + 100,
-  buildFinish: vsync + 100 + build,
-  rasterStart: vsync + 200 + build,
-  rasterFinish: vsync + 200 + build + raster,
-  rasterFinishWallTime: vsync + 200 + build + raster,
-);
+ui.FrameTiming _frame(int vsync, {int build = 2000, int raster = 3000}) =>
+    ui.FrameTiming(
+      vsyncStart: vsync,
+      buildStart: vsync + 100,
+      buildFinish: vsync + 100 + build,
+      rasterStart: vsync + 200 + build,
+      rasterFinish: vsync + 200 + build + raster,
+      rasterFinishWallTime: vsync + 200 + build + raster,
+    );
 
 void main() {
   test('汇总构建、光栅耗时和漏掉的垂直同步', () {
-    // 120 Hz：每帧约 8.3 ms；第三帧光栅 20 ms，之后隔了两个垂直同步才有下一帧
+    // 120 Hz: about 8.3 ms per frame; the third frame rasterizes in 20 ms, and
+    // the next frame comes two vsyncs later
     final frames = [
       _frame(0),
       _frame(8333),

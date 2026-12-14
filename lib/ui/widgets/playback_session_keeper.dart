@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../providers/playback_provider.dart';
 
-/// App 切到后台 / 即将被系统回收时保存播放会话（手机上划掉 App 时进程会被直接杀掉）。
-/// 桌面端关窗由 `DesktopWindow.addBeforeCloseHook` 负责。
+/// Saves the playback session when the app goes to the background / is about
+/// to be reclaimed by the system (on phones, swiping the app away kills the
+/// process outright). Window close on desktop is handled by
+/// `DesktopWindow.addBeforeCloseHook`.
 class PlaybackSessionKeeper extends StatefulWidget {
   final Widget child;
 
@@ -20,7 +22,11 @@ class _PlaybackSessionKeeperState extends State<PlaybackSessionKeeper> {
   @override
   void initState() {
     super.initState();
-    _listener = AppLifecycleListener(onHide: _flush, onPause: _flush, onDetach: _flush);
+    _listener = AppLifecycleListener(
+      onHide: _flush,
+      onPause: _flush,
+      onDetach: _flush,
+    );
   }
 
   void _flush() {

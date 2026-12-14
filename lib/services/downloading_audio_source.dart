@@ -1,15 +1,18 @@
-// StreamAudioSource 是 just_audio 提供自定义字节源的唯一方式（标注为实验性，升级 just_audio 时需留意）。
+// StreamAudioSource is the only way just_audio offers for a custom byte
+// source (marked experimental; watch out when upgrading just_audio).
 // ignore_for_file: experimental_member_use
 
 import 'package:just_audio/just_audio.dart';
 
 import 'protocol/progressive_download.dart';
 
-/// 把边下边播的 [ProgressiveAudio] 交给 just_audio。
+/// Hands a play-while-downloading [ProgressiveAudio] to just_audio.
 ///
-/// just_audio 会在本机起一个 HTTP 代理，播放器（Windows 上为 media_kit / mpv，
-/// Android 上为 ExoPlayer）按 Range 请求字节区间；区间内未下载到的部分由
-/// [ProgressiveAudio.read] 等待下载推进后再返回，因此拖动到未下载处会短暂缓冲而不是失败。
+/// just_audio starts a local HTTP proxy, and the player (media_kit / mpv on
+/// Windows, ExoPlayer on Android) requests byte ranges with Range; parts of a
+/// range not downloaded yet are returned by [ProgressiveAudio.read] once the
+/// download catches up, so seeking to an undownloaded spot buffers briefly
+/// instead of failing.
 class DownloadingAudioSource extends StreamAudioSource {
   final ProgressiveAudio audio;
 

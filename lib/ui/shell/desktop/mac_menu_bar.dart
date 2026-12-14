@@ -2,38 +2,43 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../models/shortcut_settings.dart';
+import '../../../providers/preferences_provider.dart';
 import '../../widgets/connect/playback_shortcuts.dart';
 import '../../widgets/keyboard_shortcuts.dart';
 import 'desktop_window.dart';
-import 'package:provider/provider.dart';
-import '../../../models/shortcut_settings.dart';
-import '../../../providers/preferences_provider.dart';
 
-/// 菜单里依赖主界面的动作，由 [MainShell] 挂载时注册进 [MacMenuBar.actions]、卸载时清空。
+/// Menu actions that depend on the main UI; [MainShell] registers them into
+/// [MacMenuBar.actions] when mounted and clears them when unmounted.
 ///
-/// 菜单栏本身挂在 App 根部、整个运行期常驻（[PlatformMenuBar] 卸载会把系统菜单清空，
-/// ⌘Q / ⌘H 随之失效）；主界面不在时这些菜单项显示为禁用。
+/// The menu bar itself sits at the app root and stays for the whole run
+/// (unmounting [PlatformMenuBar] would clear the system menu, taking ⌘Q / ⌘H
+/// with it); while the main UI is absent these items show as disabled.
 class MacMenuActions {
-  /// 「搜索」：聚焦桌面顶栏搜索框（获得焦点即切到搜索页）。
+  /// "Search": focuses the desktop top bar search box (gaining focus switches
+  /// to the search page).
   final VoidCallback onSearch;
 
-  /// 「后退 / 前进」：当前 Tab 的内容导航历史。
+  /// "Back / Forward": the content navigation history of the current tab.
   final VoidCallback onBack;
   final VoidCallback onForward;
 
-  /// 「主页」：切到主页 Tab。
+  /// "Home": switches to the home tab.
   final VoidCallback onHome;
 
-  /// 「设置…」：打开设置页。
+  /// "Settings…": opens the settings page.
   final VoidCallback onOpenSettings;
 
-  /// 「全屏歌词」（⌘⇧F）：打开沉浸式歌词。Mac 键盘上 F11 默认是「显示桌面」，F11 需配合 fn。
+  /// "Full-screen lyrics" (⌘⇧F): opens immersive lyrics. On Mac keyboards F11
+  /// defaults to "Show Desktop", so F11 needs fn.
   final VoidCallback onImmersive;
 
-  /// 播放菜单：与页面内 [PlaybackShortcuts] 同一组动作（远程模式同样路由到其他设备）。
+  /// Playback menu: the same set of actions as the in-page [PlaybackShortcuts]
+  /// (in remote mode they are routed to the other device as well).
   final VoidCallback onTogglePlayPause;
   final PlaybackShortcutActions playback;
 
@@ -49,26 +54,33 @@ class MacMenuActions {
   });
 }
 
-/// macOS 原生菜单栏（[PlatformMenuBar] 渲染进系统菜单条）。
+/// macOS native menu bar ([PlatformMenuBar] rendered into the system menu bar).
 ///
-/// 挂在 MaterialApp.builder 里、整个运行期常驻；只在 macOS 桌面真实运行
-///（[DesktopWindow.macNativeWindow]）时生效，Windows / Linux / 移动端 / Widget 测试
-/// 原样返回 [child]，不占用任何平台通道。
+/// Mounted in MaterialApp.builder and kept for the whole run; only active in
+/// real macOS desktop runs ([DesktopWindow.macNativeWindow]). On Windows /
+/// Linux / mobile / widget tests it returns [child] unchanged and uses no
+/// platform channel.
 ///
-/// 菜单结构与动作：
-/// - 「Flutify」程序菜单：系统提供的关于 / 服务 / 隐藏 / 退出，外加「设置…」（⌘,）；
-/// - 「编辑」：撤销 / 重做 / 剪切 / 拷贝 / 粘贴 / 全选（见 [_EditMenu]）；
-/// - 「播放」：播放 / 暂停、上一首、下一首、音量、随机、循环；
-/// - 「导航」：后退 / 前进 / 主页 / 搜索，对应页面内同一组快捷键；
-/// - 「窗口」：系统提供的最小化 / 缩放 / 进入全屏，外加「关闭」（⌘W，走红按钮同一条
-///   只隐藏不销毁的路径）、「Flutify」（⌘0，把隐藏的主窗口叫回来）与「全屏歌词」（⌘⇧F）。
+/// Menu structure and actions:
+/// - "Flutify" app menu: the system-provided About / Services / Hide / Quit,
+///   plus "Settings…" (⌘,);
+/// - "Edit": Undo / Redo / Cut / Copy / Paste / Select All (see [_EditMenu]);
+/// - "Playback": play / pause, previous, next, volume, shuffle, repeat;
+/// - "Navigate": back / forward / home / search, matching the same in-page
+///   shortcuts;
+/// - "Window": the system-provided Minimize / Zoom / Enter Full Screen, plus
+///   "Close" (⌘W, going down the same hide-not-destroy path as the red button),
+///   "Flutify" (⌘0, brings back the hidden main window) and "Full-screen
+///   lyrics" (⌘⇧F).
 ///
-/// 作用在主窗口上的菜单项（设置、搜索、全屏歌词）先把窗口叫回前台：红色按钮只是隐藏窗口，
-/// 应用还在、菜单栏照常可用。
+/// Items that act on the main window (settings, search, full-screen lyrics)
+/// bring the window back to the front first: the red button only hides the
+/// window, so the app is still running and the menu bar keeps working.
 class MacMenuBar extends StatefulWidget {
   final Widget child;
 
-  /// 主界面注册的动作；为 null 时依赖主界面的菜单项禁用。
+  /// Actions registered by the main UI; when null, the items that depend on the
+  /// main UI are disabled.
   static final ValueNotifier<MacMenuActions?> actions = ValueNotifier(null);
 
   const MacMenuBar({super.key, required this.child});
@@ -80,8 +92,9 @@ class MacMenuBar extends StatefulWidget {
 class _MacMenuBarState extends State<MacMenuBar> {
   List<PlatformMenuItem>? _menus;
 
-  /// 菜单按语言与注册的动作缓存：两者变化时才重建，
-  /// 避免窗口拖动等高频重建反复序列化菜单走原生通道。
+  /// The menu is cached per locale and registered actions and only rebuilt when
+  /// either changes, so frequent rebuilds such as window dragging don't keep
+  /// serializing the menu over the native channel.
   Locale? _menuLocale;
   ShortcutSettings? _menuKeys;
   MacMenuActions? _menuActions;
@@ -98,7 +111,9 @@ class _MacMenuBarState extends State<MacMenuBar> {
     super.dispose();
   }
 
-  /// 注册 / 注销发生在主界面的挂载与卸载过程中（构建期、树已锁定），推迟到帧后再重建菜单。
+  /// Registration / unregistration happens while the main UI mounts and
+  /// unmounts (during build, with the tree locked), so the menu rebuild is
+  /// deferred until after the frame.
   void _onActionsChanged() {
     if (!DesktopWindow.macNativeWindow) return;
     WidgetsBinding.instance
@@ -111,9 +126,10 @@ class _MacMenuBarState extends State<MacMenuBar> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 非 macOS 原生窗口模式（其他平台 / 测试）不构建菜单
+    // Don't build the menu outside native macOS window mode (other platforms /
+    // tests).
     if (!DesktopWindow.macNativeWindow) return;
-    context.watch<PreferencesProvider?>(); // 改键后菜单上显示的键位跟着变
+    context.watch<PreferencesProvider?>(); // menu key labels follow rebinds
     _rebuildMenus();
   }
 
@@ -142,8 +158,11 @@ class _MacMenuBarState extends State<MacMenuBar> {
 
   List<PlatformMenuItem> _buildMenus(BuildContext context) {
     final l10n = context.l10n;
-    // 与页面内 CallbackShortcuts 同一组动作：键位一致（⌘ 系列见 PlatformShortcuts）。
-    // 引擎先把按键交给 Flutter，页面内绑定命中就不再触发菜单；菜单项主要提供点击入口与键位展示
+    // The same set of actions as the in-page CallbackShortcuts, with matching
+    // key bindings (for the ⌘ ones see PlatformShortcuts). The engine hands key
+    // presses to Flutter first, and if an in-page binding matches the menu
+    // doesn't fire; the menu items mainly provide a click target and show the
+    // bindings.
     final shell = _menuActions;
     final playback = shell?.playback;
     final keys = AppShortcuts.of(context);
@@ -158,7 +177,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
         ];
 
     return [
-      // 程序菜单：系统渲染为加粗的应用名菜单
+      // App menu: rendered by the system as the bold app-name menu.
       PlatformMenu(
         label: 'Flutify',
         menus: [
@@ -195,13 +214,15 @@ class _MacMenuBarState extends State<MacMenuBar> {
         ],
       ),
       _EditMenu.build(l10n),
-      // 播放
+      // Playback
       PlatformMenu(
         label: l10n.menuPlayback,
         menus: [
           PlatformMenuItemGroup(
             members: [
-              // Space 不能作为原生菜单快捷键（输入框敲空格会被它吞掉），菜单里只保留点击入口
+              // Space can't be a native menu shortcut (it would swallow spaces
+              // typed into text fields), so the menu only keeps the click
+              // target.
               PlatformMenuItem(
                 label: l10n.shortcutPlayPause,
                 onSelected: shell?.onTogglePlayPause,
@@ -248,7 +269,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
           ),
         ],
       ),
-      // 导航
+      // Navigate
       PlatformMenu(
         label: l10n.menuNavigate,
         menus: [
@@ -283,7 +304,7 @@ class _MacMenuBarState extends State<MacMenuBar> {
           ),
         ],
       ),
-      // 窗口
+      // Window
       PlatformMenu(
         label: l10n.menuWindow,
         menus: [
@@ -295,7 +316,8 @@ class _MacMenuBarState extends State<MacMenuBar> {
           ),
           PlatformMenuItemGroup(
             members: [
-              // 与红色关闭按钮同一条路：preventClose 拦截后只隐藏窗口（见 _CloseGuard）
+              // Same path as the red close button: after preventClose
+              // intercepts it, the window is only hidden (see _CloseGuard).
               PlatformMenuItem(
                 label: l10n.windowClose,
                 shortcut: const SingleActivator(
@@ -308,7 +330,9 @@ class _MacMenuBarState extends State<MacMenuBar> {
           ),
           PlatformMenuItemGroup(
             members: [
-              // 主窗口被红色按钮隐藏后，除了点 Dock 图标，也能从这里叫回来（macOS 惯例 ⌘0）
+              // Once the red button has hidden the main window, it can be
+              // brought back from here as well as from the Dock icon (macOS
+              // convention: ⌘0).
               PlatformMenuItem(
                 label: 'Flutify',
                 shortcut: const SingleActivator(
@@ -339,7 +363,8 @@ class _MacMenuBarState extends State<MacMenuBar> {
   }
 }
 
-/// 作用在主窗口上的菜单动作：窗口可能已被红色按钮隐藏，先显示并聚焦再执行。
+/// Menu actions on the main window: the red button may have hidden the window,
+/// so show and focus it before running the action.
 void _showWindowThen(VoidCallback action) {
   unawaited(() async {
     await windowManager.show();
@@ -348,13 +373,18 @@ void _showWindowThen(VoidCallback action) {
   }());
 }
 
-/// 「编辑」菜单。
+/// The "Edit" menu.
 ///
-/// Flutter 的 [PlatformProvidedMenuItemType] 没有剪切 / 拷贝 / 粘贴，自己实现：
-/// - 焦点在原生视图（登录页 WKWebView 等）时，经 `flutify/edit_menu` 通道把 `copy:` 这类
-///   标准 selector 发给响应链（没有编辑菜单时 WebView 里 ⌘C / ⌘V 不生效）；
-/// - 否则对 Flutter 当前焦点调用对应的文本编辑 Intent。
-/// Flutter 输入框里按 ⌘C 等由引擎先交给 Flutter 处理，不会走到这里，不会双触发。
+/// Flutter's [PlatformProvidedMenuItemType] has no cut / copy / paste, so we
+/// implement them ourselves:
+/// - When focus is in a native view (e.g. the sign-in page WKWebView), send
+///   standard selectors such as `copy:` to the responder chain over the
+///   `flutify/edit_menu` channel (without an Edit menu, ⌘C / ⌘V don't work in a
+///   WebView);
+/// - Otherwise invoke the matching text editing Intent on Flutter's current
+///   focus.
+/// ⌘C etc. in a Flutter text field are handed to Flutter by the engine first
+/// and never reach here, so nothing fires twice.
 abstract final class _EditMenu {
   static const _channel = MethodChannel('flutify/edit_menu');
 

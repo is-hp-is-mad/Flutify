@@ -8,16 +8,19 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
-import '../../core/theme/flutify_tokens.dart';
-import '../../core/theme/hyper_back_chevron.dart';
+import '../../theme/flutify_tokens.dart';
+import '../../theme/hyper_back_chevron.dart';
 import '../shell/desktop/desktop_window.dart';
 import 'hyper_icons.dart';
 
 bool _hyperWarm = false;
 
-/// 选了柔光玻璃时把 Skia 的 GPU 资源缓存压到 32 MB（每次玻璃刷新都会分配离屏纹理，
-/// 默认缓存会让进程多占几百 MB，回收时还会卡一下），并载入 `ViewShadow` 的 shader。可重复调用。
-/// 玻璃 shader 的编译与预热交给 [HyperGlassWarmup]，这里不碰。
+/// When soft glass is selected, caps Skia's GPU resource cache at 32 MB (every
+/// glass refresh allocates offscreen textures; the default cache makes the
+/// process hold several hundred MB more and stutters when it's reclaimed), and
+/// loads the `ViewShadow` shader. Safe to call repeatedly. Compiling and
+/// warming up the glass shaders is left to [HyperGlassWarmup] and not touched
+/// here.
 void warmUpHyperGlass() {
   if (_hyperWarm) return;
   _hyperWarm = true;
@@ -27,23 +30,30 @@ void warmUpHyperGlass() {
   });
 }
 
-/// HyperOS 混色模糊（blendBlur）表面：菜单、弹窗、浮层用。
+/// HyperOS color-blended blur (blendBlur) surface, used for menus, dialogs and
+/// overlays.
 ///
-/// 与 `HyperBlendBlur` 同一套材质参数（[BlendMaterial]：模糊半径 + 最多三层混合色）和
-/// Bloom 描边，但不需要 `HyperGlassScene`：模糊交给单层 `BackdropFilter.grouped`
-/// （与 LiquidGlass 一样只用纯 blur，规避 Windows 引擎 compose 滤镜崩溃），混合层直接按
-/// [BlendMode] 画在模糊后的画面上，所以能浮在整个应用任意位置。
+/// Uses the same material parameters as `HyperBlendBlur` ([BlendMaterial]: blur
+/// radius + up to three blend colors) and the same Bloom stroke, but doesn't
+/// need a `HyperGlassScene`: the blur is a single `BackdropFilter.grouped`
+/// layer (plain blur only, like LiquidGlass, to avoid the Windows engine crash
+/// with composed filters), and the blend layers are painted with their
+/// [BlendMode] directly over the blurred image, so it can float anywhere in the
+/// app.
 ///
-/// 省电模式、关闭背景模糊、全屏切换过渡期间退回材质自带的 [BlendMaterial.fallback] 纯色。
+/// In battery saver mode, with background blur off, or during a full-screen
+/// switch transition, it falls back to the material's own solid
+/// [BlendMaterial.fallback] color.
 class HyperBlendSurface extends StatelessWidget {
   final BlendMaterial material;
   final BorderRadius borderRadius;
   final Widget child;
 
-  /// Bloom 描边，画在混合层之上、[child] 之下。
+  /// Bloom stroke, painted above the blend layers and below [child].
   final BloomStroke? bloom;
 
-  /// 系统阴影（`ShadowToken.Regular`），浮动控件和菜单用，弹窗没有。
+  /// System shadow (`ShadowToken.Regular`), used for floating controls and
+  /// menus but not dialogs.
   final bool shadow;
 
   const HyperBlendSurface({
@@ -55,12 +65,13 @@ class HyperBlendSurface extends StatelessWidget {
     this.shadow = false,
   });
 
-  // 与 miuix 的 maskBlur 同一单位：是 LM 半径（dp），不是高斯 sigma，见 [blurSigma]
+  // Same unit as miuix's maskBlur: an LM radius (dp), not a Gaussian sigma; see
+  // [blurSigma].
   static const double _menuBlur = 60; // popupview-glass
   static const double _dialogBlur = 100; // dialog-default
   static const double _barBlur = 20; // internal-pured-thin-glass
 
-  /// 材质用到的全部模糊半径（启动预热用）。
+  /// Every blur radius the materials use (for warm-up at startup).
   static const List<double> blurRadii = [
     _barBlur,
     _menuBlur,
@@ -75,10 +86,11 @@ class HyperBlendSurface extends StatelessWidget {
       ? BlendMaterial.popupMenuDark
       : BlendMaterial.popupMenuLight;
 
-  /// LM 半径换算成高斯 sigma（libhwui generateLMGaussianBlur：半径 × 0.25 × 0.45）。
+  /// Converts an LM radius to a Gaussian sigma (libhwui generateLMGaussianBlur:
+  /// radius x 0.25 x 0.45).
   static double blurSigma(double radius) => radius * 0.25 * 0.45;
 
-  /// 弹出菜单材质：`Pured_Thin_Glass` + maskBlur 60。
+  /// Popup menu material: `Pured_Thin_Glass` + maskBlur 60.
   static BlendMaterial menu(BuildContext context) {
     final base = _popup(context);
     return BlendMaterial(
@@ -92,7 +104,7 @@ class HyperBlendSurface extends StatelessWidget {
       ? BloomTokens.strokeSmallDark
       : BloomTokens.strokeSmallLight;
 
-  /// 弹窗材质：`Pured_Thin` / `Pured_Regular` + maskBlur 100。
+  /// Dialog material: `Pured_Thin` / `Pured_Regular` + maskBlur 100.
   static BlendMaterial dialog(BuildContext context) => BlendMaterial(
     sigma: _dialogBlur,
     layers: _popup(context).layers,
@@ -103,23 +115,29 @@ class HyperBlendSurface extends StatelessWidget {
       ? BloomTokens.strokeSmallLight
       : BloomTokens.strokeBigLight;
 
-  /// 浮动控件材质（thin glass：名字叫玻璃，实际是混色模糊），场景外的玻璃表面用它。
-  static BlendMaterial bar(BuildContext context) => Hy.thinGlass(_dark(context));
+  /// Floating control material (thin glass: called glass but actually a
+  /// color-blended blur), used for glass surfaces outside a scene.
+  static BlendMaterial bar(BuildContext context) =>
+      Hy.thinGlass(_dark(context));
 
   static BloomStroke barBloom(BuildContext context) => _dark(context)
       ? BloomTokens.strokeMiddleDark
       : BloomTokens.strokeMiddleLight;
 
-  /// 是否只画材质自带的纯色退化（省电模式、关闭背景模糊）。
+  /// Whether to paint only the material's own solid fallback (battery saver,
+  /// background blur off).
   static bool solidOnly(BuildContext context) =>
       context.tokens.powerSaving ||
       PerfFlags.noBackdrop ||
       DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
 
-  /// 只画 [layers] 的混合色（不做背景模糊，不画描边），按 [opacity] 缩放每层的透明度。
+  /// Paints only the blend colors of [layers] (no background blur, no stroke),
+  /// scaling each layer's alpha by [opacity].
   ///
-  /// 背景本身已经大模糊过时，看起来和完整表面几乎一样，却不需要离屏层：
-  /// 安卓播放页控制卡片一边移动缩放一边淡入淡出时用它代替完整表面。
+  /// When the background is already heavily blurred this looks almost the same
+  /// as the full surface but needs no offscreen layer: the Android player
+  /// screen's control card uses it instead of the full surface while it moves,
+  /// scales and fades.
   static void paintLayers(
     Canvas canvas,
     Rect rect,
@@ -157,8 +175,10 @@ class HyperBlendSurface extends StatelessWidget {
     final surface = ValueListenableBuilder<bool>(
       valueListenable: DesktopWindow.fullscreenTransition,
       builder: (context, transitioning, _) {
-        // 全屏切换期间（约 1 s）引擎不能做背景模糊：垫一层磨砂表面色再叠混合层，
-        // 与 LiquidGlass 同样的退化方式（不垫底会透出下面的内容）
+        // The engine can't do background blur during a full-screen switch
+        // (about 1 s): lay down a frosted surface color first and then the
+        // blend layers, the same fallback as LiquidGlass (without the base the
+        // content underneath would show through).
         if (transitioning) {
           return ClipRRect(
             borderRadius: borderRadius,
@@ -188,11 +208,14 @@ class HyperBlendSurface extends StatelessWidget {
   }
 }
 
-/// 顶栏背景（miuix ActionBarContainer 的渐变模糊）：上面模糊，往下逐渐清晰，放进 AppBar 的
-/// `flexibleSpace`，AppBar 自身要透明。
+/// Top bar background (miuix ActionBarContainer's gradient blur): blurred at
+/// the top and gradually sharper downwards. Put it in an AppBar's
+/// `flexibleSpace`, and make the AppBar itself transparent.
 ///
-/// `BackdropFilter` 不能加渐变遮罩（遮罩的离屏层里没有背景可采样），所以切成几条，模糊半径逐条
-/// 减小到接近 0，再叠一层同样渐隐的窗口色盖住接缝。
+/// `BackdropFilter` can't take a gradient mask (the mask's offscreen layer has
+/// no background to sample), so it is split into a few bands whose blur radius
+/// shrinks band by band to near 0, topped with a window-colored layer fading
+/// the same way to hide the seams.
 class HyperAppBarBackground extends StatelessWidget {
   final Color? tintColor;
   final bool showBottomLine;
@@ -205,20 +228,30 @@ class HyperAppBarBackground extends StatelessWidget {
     this.isDesktop = false,
   });
 
-  /// 移动端：从上到下每一条的 LM 半径，平滑羽化归零。
+  /// Mobile: LM radius of each band from top to bottom, feathering smoothly to
+  /// zero.
   static const List<double> bandRadii = [60, 52, 44, 36, 28, 20, 12, 4];
 
-  /// 桌面端：从上到下每一条的 LM 半径，与表头下半段 [28, 20, 12, 4] 顺畅衔接。
+  /// Desktop: LM radius of each band from top to bottom, blending smoothly into
+  /// the header's lower half [28, 20, 12, 4].
   static const List<double> desktopBandRadii = [60, 52, 44, 36];
 
-  // 遮罩的位置取自 miuix 的 gradientBlur
+  // Mask positions taken from miuix's gradientBlur.
   static const List<double> _tintAlpha = [0.82, 0.70, 0.48, 0.24, 0.0];
   static const List<double> _tintStops = [0, 0.48, 0.70, 0.88, 1.0];
 
-  // 移动端着色玻璃（Tint Glass）：色彩高饱和晶莹透亮，下沿平滑羽化归零
-  static const List<double> _translucentTintAlpha = [0.90, 0.78, 0.55, 0.25, 0.0];
+  // Mobile tint glass: highly saturated, crisp and bright, with the bottom edge
+  // feathering smoothly to zero.
+  static const List<double> _translucentTintAlpha = [
+    0.90,
+    0.78,
+    0.55,
+    0.25,
+    0.0,
+  ];
 
-  // 桌面端着色玻璃（Tint Glass）：保留通透渐变，下沿 0.65 保底与表头完美无缝咬合
+  // Desktop tint glass: keeps the translucent gradient, with a 0.65 floor at
+  // the bottom edge so it meets the header seamlessly.
   static const List<double> _desktopTintAlpha = [0.92, 0.85, 0.76, 0.65];
   static const List<double> _desktopTintStops = [0.0, 0.35, 0.70, 1.0];
 
@@ -244,8 +277,11 @@ class HyperAppBarBackground extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            // 几条模糊互不重叠、中间也不画别的，共用一份背景：Impeller（Android）上每个独立的
-            // BackdropFilter 都要中断一次渲染、把整屏画面拷出来，8 条就是每帧 8 次；成组后只拷一次。
+            // The blur bands don't overlap and nothing else is drawn between
+            // them, so they share one background: on Impeller (Android) every
+            // separate BackdropFilter interrupts rendering once to copy the
+            // whole screen, so 8 bands means 8 copies per frame; grouped, it's
+            // copied only once.
             BackdropGroup(
               child: Column(
                 children: [
@@ -283,9 +319,7 @@ class HyperAppBarBackground extends StatelessWidget {
                 right: 0,
                 bottom: 0,
                 height: 0.6,
-                child: ColoredBox(
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
+                child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
               ),
           ],
         );
@@ -294,24 +328,23 @@ class HyperAppBarBackground extends StatelessWidget {
   }
 }
 
-/// 页面左上角的圆形玻璃按钮（miuix 的 FloatingBar 返回键：40dp、浮动控件材质）。
+/// Round glass button at the top left of a page (miuix FloatingBar back button:
+/// 40dp, floating control material).
 class HyperCircleIcon extends StatelessWidget {
   final IconData? icon;
 
   const HyperCircleIcon(IconData this.icon, {super.key});
 
-  /// 圆形玻璃底上的细线返回「<」（HyperOS 设置页左上角的样子）。
+  /// A thin-line back "<" on a round glass base (as at the top left of HyperOS
+  /// settings pages).
   const HyperCircleIcon.back({super.key}) : icon = null;
 
   static const double size = 40;
 
-  /// AppBar 的图标槽：未发生滚动时不画实体底盘，采用 HyperOS 原生纤细图标避免遮挡正文。
-  static Widget inIconSlot(IconData icon) => Center(
-    child: Icon(
-      icon,
-      size: 19,
-    ),
-  );
+  /// AppBar icon slot: no solid base before any scrolling, using HyperOS's
+  /// native thin icons so the body isn't obscured.
+  static Widget inIconSlot(IconData icon) =>
+      Center(child: Icon(icon, size: 19));
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +357,10 @@ class HyperCircleIcon extends StatelessWidget {
         shadow: true,
         child: Center(
           child: icon == null
-              ? HyperBackChevron(size: 22, color: Theme.of(context).colorScheme.onSurface)
+              ? HyperBackChevron(
+                  size: 22,
+                  color: Theme.of(context).colorScheme.onSurface,
+                )
               : Icon(
                   icon,
                   size: 22,
@@ -336,9 +372,9 @@ class HyperCircleIcon extends StatelessWidget {
   }
 }
 
-
-/// HyperOS 规范的返回按钮：未发生滚动时只有一个细线「<」，一旦向下滑动列表触发顶栏模糊，
-/// 背后平滑淡入并弹性缩放浮现出一个细节性的柔光玻璃圆形突出底座（HyperBlendSurface）。
+/// HyperOS-style back button: before scrolling it is just a thin "<"; once the
+/// list scrolls down and triggers the top bar blur, a detailed soft-glass round
+/// base (HyperBlendSurface) fades in smoothly behind it with a springy scale.
 class HyperBackButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool floating;
@@ -384,9 +420,7 @@ class HyperBackButton extends StatelessWidget {
                 child!,
               ],
             ),
-            child: Center(
-              child: HyperBackChevron(color: fg, size: 22),
-            ),
+            child: Center(child: HyperBackChevron(color: fg, size: 22)),
           ),
         ),
       ),
@@ -394,8 +428,8 @@ class HyperBackButton extends StatelessWidget {
   }
 }
 
-/// 把材质的混合层依次叠在模糊后的画面上（与 mi_blend_blur.frag 的合成顺序一致），
-/// 最后加上 Bloom 描边。
+/// Stacks the material's blend layers one by one over the blurred image (in the
+/// same compositing order as mi_blend_blur.frag), then adds the Bloom stroke.
 class _BlendLayersPainter extends CustomPainter {
   final List<BlendLayer> layers;
   final BloomStroke? bloom;
@@ -412,7 +446,8 @@ class _BlendLayersPainter extends CustomPainter {
     BlendLayerMode.colorBurn => BlendMode.colorBurn,
     BlendLayerMode.colorDodge => BlendMode.colorDodge,
     BlendLayerMode.luminosity => BlendMode.luminosity,
-    // Flutter 没有 plusDarker；这些层都是低透明度黑色，正片叠底肉眼一致
+    // Flutter has no plusDarker; these layers are all low-alpha black, where
+    // multiply looks identical.
     BlendLayerMode.plusDarker => BlendMode.multiply,
     BlendLayerMode.plusLighter => BlendMode.plus,
     BlendLayerMode.darken => BlendMode.darken,
@@ -436,12 +471,18 @@ class _BlendLayersPainter extends CustomPainter {
       old.dpr != dpr;
 }
 
-/// 柔光玻璃首帧预热：选了柔光玻璃后，在界面最底层（被所有内容盖住的左上角一小块）
-/// 真实画一次柔光玻璃和各种混色模糊表面，然后移除。全程在后台，界面照常显示。
+/// Soft-glass first-frame warm-up: once soft glass is selected, actually paints
+/// soft glass and the various color-blended blur surfaces once at the very
+/// bottom of the UI (a small patch at the top left covered by all content),
+/// then removes them. It all happens in the background while the UI shows as
+/// usual.
 ///
-/// [warmUpHyperGlass] 只在离屏纹理上跑过一遍；上屏绘制的目标格式和混合状态不同，
-/// Skia 会在第一次上屏时重新编译这几段大 shader，歌词页 / 设置预览首次出现时整窗卡死数秒。
-/// 这里把那次编译提前到第一帧之后，并记录耗时，便于在日志里核对。
+/// [warmUpHyperGlass] only runs once on an offscreen texture; on-screen drawing
+/// uses a different target format and blend state, so Skia recompiles these
+/// large shaders the first time they reach the screen, freezing the whole
+/// window for seconds when the lyrics page / settings preview first appears.
+/// This moves that compilation to just after the first frame and logs how long
+/// it takes, for checking in the logs.
 class HyperGlassWarmup extends StatefulWidget {
   final Widget child;
 
@@ -456,7 +497,8 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
 
   bool _started = false;
 
-  /// shader 已加载，底层预热场景开始真实绘制。
+  /// Shaders are loaded and the bottom-layer warm-up scene has started actually
+  /// drawing.
   bool _ready = false;
   int _frames = 0;
   final Stopwatch _clock = Stopwatch();
@@ -466,7 +508,8 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
   @override
   void initState() {
     super.initState();
-    // 两种材质都记录，便于对比同一操作（如打开全屏歌词）在伪液态玻璃下是否也掉帧
+    // Log for both materials, to compare whether the same action (e.g. opening
+    // full-screen lyrics) also drops frames with the fake liquid glass.
     if (_logging) return;
     _logging = true;
     _since.start();
@@ -479,7 +522,8 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
     if (_done || _started || !context.tokens.hyperMaterial) return;
     _started = true;
     _clock.start();
-    // 先让界面上屏，再开始编译：窗口不用等 shader
+    // Let the UI reach the screen first, then start compiling: the window
+    // doesn't wait for shaders.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       HyperGlassRenderer.shared().then(
@@ -502,9 +546,12 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
     });
   }
 
-  /// Skia 的高斯模糊按模糊核宽度生成不同的 GPU 程序，每种强度第一次出现都要现编译
-  /// （日志里单个约 200 ms）。柔光材质用到的几档（[HyperBlendSurface.blurRadii]）
-  /// 在启动时按当前像素密度各跑一次，之后打开菜单、弹窗、播放页就不会再卡。
+  /// Skia's Gaussian blur generates a different GPU program per blur kernel
+  /// width, and each strength has to be compiled the first time it appears
+  /// (about 200 ms each in the logs). The levels the soft material uses
+  /// ([HyperBlendSurface.blurRadii]) are each run once at startup at the
+  /// current pixel density, so opening menus, dialogs and the player screen
+  /// afterwards no longer stutters.
   Future<void> _warmBlurs() async {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final rec = ui.PictureRecorder();
@@ -538,13 +585,16 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
     src.dispose();
   }
 
-  /// 上屏预热期间每帧的光栅耗时：离屏预热之外，上屏绘制若再触发编译会在这里体现。
-  /// 启动后 2 分钟内把光栅或构建超过 34 ms 的帧记进日志（两种材质都记），
-  /// 用来定位首次打开歌词页、菜单、弹窗时还剩下的卡顿来自哪里。
+  /// Raster time of each frame during the on-screen warm-up: beyond the
+  /// offscreen warm-up, any compilation triggered by on-screen drawing shows up
+  /// here. Frames whose raster or build time exceeds 34 ms within 2 minutes of
+  /// startup are logged (for both materials), to locate where the remaining
+  /// stutters come from when first opening the lyrics page, menus and dialogs.
   static final Stopwatch _since = Stopwatch();
 
   static void _onTimings(List<FrameTiming> timings) {
-    // 不用定时器（测试结束时会留下未触发的计时器），满 2 分钟后在回调里自行注销
+    // No timer (a test would end with a pending timer); the callback
+    // unregisters itself once 2 minutes have passed.
     if (_since.elapsed > const Duration(minutes: 2)) {
       WidgetsBinding.instance.removeTimingsCallback(_onTimings);
       return;
@@ -557,7 +607,9 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
     }
   }
 
-  // 场景要先截一次背景、表面才会真正绘制；多留几帧确保两种材质都上屏画过
+  // The scene has to capture the background once before the surfaces really
+  // draw; leave a few extra frames to make sure both materials reached the
+  // screen.
   void _countFrames() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -575,7 +627,8 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
   Widget build(BuildContext context) {
     final hyper = context.tokens.hyperMaterial;
     final warming = !_done && _ready && hyper;
-    // 结构始终是同一个 Stack（预热层 / 界面），预热层出现、消失时界面不会被重新挂载
+    // The structure is always the same Stack (warm-up layer / UI), so the UI
+    // isn't remounted when the warm-up layer appears or disappears.
     return Stack(
       textDirection: TextDirection.ltr,
       fit: StackFit.expand,
@@ -606,7 +659,9 @@ class _HyperGlassWarmupState extends State<HyperGlassWarmup> {
                         borderRadius: 1,
                       ),
                     ),
-                    // 场景外的表面：混合层和 Bloom 画在 BackdropFilter 里，是另一批 GPU 程序
+                    // Surfaces outside a scene: blend layers and Bloom are
+                    // drawn inside the BackdropFilter, which is another batch
+                    // of GPU programs.
                     Expanded(
                       child: HyperBlendSurface(
                         material: HyperBlendSurface.menu(context),

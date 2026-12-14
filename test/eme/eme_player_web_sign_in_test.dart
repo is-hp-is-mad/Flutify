@@ -1,14 +1,17 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutify_app/services/auth/web_token_exception.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/eme/license_client.dart';
-import 'package:flutify_app/services/auth/web_token_exception.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 仅明确的认证失败或缺少登录态提示重新登录；403 不足以确定原因。
-/// FairPlay 的证书请求也带 Web token（原生页面先取证书），Widevine 的证书只用 client-token。
+/// Only a clear authentication failure or a missing signed-in state prompts
+/// a new sign-in; a 403 is not enough to know the cause.
+/// FairPlay's certificate request also carries the Web token (the native
+/// page fetches the certificate first); Widevine's certificate uses only the
+/// client-token.
 void main() {
   late Directory tmp;
   late File m4a;
@@ -19,7 +22,8 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  /// 用 serveHlsForNative 装好反代（不依赖 WebView），返回本地 license 地址。
+  /// Sets up the proxy with serveHlsForNative (no WebView needed) and returns
+  /// the local license URL.
   Future<String> serve(
     EmePlayer p, {
     Future<Uint8List> Function(Uint8List)? license,

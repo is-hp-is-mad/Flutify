@@ -17,11 +17,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../ui/connect_ui_test.dart' show FakeConnectService, syntheticCluster;
 
-/// 远程模式播放栏（玻璃胶囊 + 附挂小条）的离屏渲染审查。
+/// Offscreen rendering audit of the remote-mode player bar (glass capsule +
+/// attached strip).
 ///
-/// 默认跳过；需要时运行：
+/// Skipped by default; run when needed:
 ///   $env:FLUTIFY_AUDIT='1'; flutter test --update-goldens test/audit/remote_bar_audit_test.dart
-/// 截图输出到 build/audit/remote_bar.png，供人工检查衔接处圆角。
+/// Screenshot goes to build/audit/remote_bar.png for manual review of the
+/// corner radii where they join.
 void main() {
   final enabled = Platform.environment['FLUTIFY_AUDIT'] == '1';
 
@@ -42,11 +44,25 @@ void main() {
           Provider<StorageService>.value(value: storage),
           Provider<PreferencesStore>.value(value: storage.preferences),
           Provider<CachePrefsStore>.value(value: storage.cache),
-          ChangeNotifierProvider(create: (_) => SpotifyProvider(SpotifyApiService(storage.auth), storage.library)),
-          ChangeNotifierProvider(create: (_) => LibraryProvider(storage.library)),
-          ChangeNotifierProvider(create: (_) => PlaybackProvider(FakeAudioPlayerService(), storage.playback)),
           ChangeNotifierProvider(
-            create: (_) => ConnectProvider(service, available: () => true, resolveTrack: (_) async => null),
+            create: (_) => SpotifyProvider(
+              SpotifyApiService(storage.auth),
+              storage.library,
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => LibraryProvider(storage.library),
+          ),
+          ChangeNotifierProvider(
+            create: (_) =>
+                PlaybackProvider(FakeAudioPlayerService(), storage.playback),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => ConnectProvider(
+              service,
+              available: () => true,
+              resolveTrack: (_) async => null,
+            ),
           ),
         ],
         child: MaterialApp(
@@ -54,16 +70,23 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(
-            // 花背景：看清玻璃模糊与小条衔接
+            // Busy background: makes the glass blur and the strip junction easy to see
             body: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF5B3A8E), Color(0xFF1E5E4A), Color(0xFF8E3A5B)],
+                  colors: [
+                    Color(0xFF5B3A8E),
+                    Color(0xFF1E5E4A),
+                    Color(0xFF8E3A5B),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
               ),
-              child: Align(alignment: Alignment.bottomCenter, child: DesktopPlayerBar()),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: DesktopPlayerBar(),
+              ),
             ),
           ),
         ),
@@ -74,7 +97,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('../../build/audit/remote_bar.png'));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../../build/audit/remote_bar.png'),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
   });

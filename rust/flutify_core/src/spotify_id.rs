@@ -1,7 +1,8 @@
-//! Spotify ID（16 字节 GID）与 base62 / base16 / URI 的互转。
+//! Conversion between a Spotify ID (16-byte GID) and base62 / base16 / URI.
 //!
-//! 与 librespot `spotify_id.rs` 及 `lib/services/protocol/spotify_id.dart` 一致：
-//! base62 为 22 位定长、大端 u128 语义。
+//! Matches librespot `spotify_id.rs` and
+//! `lib/services/protocol/spotify_id.dart`:
+//! base62 is fixed at 22 characters with big-endian u128 semantics.
 
 pub const RAW_SIZE: usize = 16;
 pub const BASE62_SIZE: usize = 22;
@@ -16,7 +17,7 @@ pub struct SpotifyId {
 }
 
 impl SpotifyId {
-    /// 从 22 位 base62 ID 解析（`spotify:track:xxxx` 中的 xxxx）。
+    /// Parses a 22-character base62 ID (the xxxx in `spotify:track:xxxx`).
     pub fn from_base62(src: &str) -> Result<Self, String> {
         if src.len() != BASE62_SIZE {
             return Err(format!("base62 id must be {BASE62_SIZE} chars"));
@@ -37,7 +38,7 @@ impl SpotifyId {
         Ok(Self { raw: value.to_be_bytes() })
     }
 
-    /// 从 32 位十六进制 GID 解析。
+    /// Parses a 32-character hex GID.
     pub fn from_base16(src: &str) -> Result<Self, String> {
         if src.len() != BASE16_SIZE {
             return Err(format!("base16 id must be {BASE16_SIZE} chars"));
@@ -52,7 +53,7 @@ impl SpotifyId {
         Ok(Self { raw })
     }
 
-    /// 从原始 16 字节解析。
+    /// Parses from the raw 16 bytes.
     pub fn from_raw(raw: &[u8]) -> Result<Self, String> {
         let arr: [u8; RAW_SIZE] = raw
             .try_into()
@@ -60,7 +61,7 @@ impl SpotifyId {
         Ok(Self { raw: arr })
     }
 
-    /// 从 `spotify:track:xxx` / `track:xxx` / `xxx` 中提取 ID。
+    /// Extracts the ID from `spotify:track:xxx` / `track:xxx` / `xxx`.
     pub fn from_uri(uri: &str) -> Result<Self, String> {
         let s = uri.trim();
         let id = match s.rfind(':') {
@@ -70,7 +71,7 @@ impl SpotifyId {
         Self::from_base62(id)
     }
 
-    /// 22 位 base62。
+    /// 22-character base62.
     pub fn to_base62(&self) -> String {
         let mut v = u128::from_be_bytes(self.raw);
         let mut chars = [b'0'; BASE62_SIZE];
@@ -81,7 +82,7 @@ impl SpotifyId {
         String::from_utf8(chars.to_vec()).expect("ASCII base62 digits")
     }
 
-    /// 32 位小写十六进制 GID。
+    /// 32-character lowercase hex GID.
     pub fn to_base16(&self) -> String {
         let mut out = Vec::with_capacity(BASE16_SIZE);
         for &b in &self.raw {

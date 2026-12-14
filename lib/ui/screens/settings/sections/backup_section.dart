@@ -1,8 +1,7 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../models/playlist.dart';
@@ -10,28 +9,33 @@ import '../../../../models/track.dart';
 import '../../../../providers/library_provider.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/backup/playlist_backup_service.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../navigation/app_routes.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_modal.dart';
+import '../../../widgets/app_switch.dart';
 import '../../../widgets/cover_image.dart';
-import '../widgets/settings_menu_field.dart';
+import '../../../widgets/flutify_dialog.dart';
+import '../../../widgets/flutify_progress.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../../auth/backup_account_login_screen.dart';
 import '../../library/playlist_sync_screen.dart';
+import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
-import '../../../widgets/flutify_dialog.dart';
-import '../../../widgets/flutify_progress.dart';
-import '../../../widgets/app_modal.dart';
-import '../../../widgets/app_switch.dart';
-import '../../../widgets/app_button.dart';
 
-/// 设置页「歌单备份」分组：
-/// - 显示各个备份账号各自的「已点赞的歌曲」（点击直接查看该账号的已点赞歌曲，不会跳去本机账号）；
-/// - 无论是备份的歌单还是歌曲，均支持勾选其中一部分一键导入到当前账号。
+/// The "Playlist backup" group in settings:
+/// - Shows each backup account's own "Liked Songs" (tapping opens that
+///   account's liked songs directly, without jumping to the local account);
+/// - For both backed-up playlists and songs, a selected subset can be imported
+///   into the current account in one go.
 class BackupSection extends StatefulWidget {
   const BackupSection({super.key, this.loginExternalAccount});
 
-  /// 可选注入外部账号登录回调（测试用；默认打开独立 WebView 登录页 [BackupAccountLoginScreen]）。
+  /// Optional injected login callback for external accounts (for tests; by
+  /// default opens the standalone WebView login page
+  /// [BackupAccountLoginScreen]).
   final Future<BackupLoginResult?> Function(BuildContext context)?
-      loginExternalAccount;
+  loginExternalAccount;
 
   @override
   State<BackupSection> createState() => _BackupSectionState();
@@ -123,7 +127,8 @@ class _BackupSectionState extends State<BackupSection> {
         if (_selectedPlaylistIds.contains(p.id)) p,
     ];
     if (selected.isEmpty) return;
-    // 在后台导入：先提示，界面不等待；完成后再提示结果
+    // Import in the background: notify first without making the UI wait, then
+    // report the result when done
     AppToast.show(
       context,
       context.l10n.backupImporting(context.l10n.playlistCount(selected.length)),
@@ -214,7 +219,8 @@ class _BackupSectionState extends State<BackupSection> {
       );
     }
 
-    // 当前登录账号自己的备份不显示；切换到别的账号后它作为「以前登录的账号」出现
+    // The current account's own backup isn't shown; after switching to another
+    // account it appears as a "previously signed-in account"
     final accounts = backupService?.visibleAccounts ?? const <BackupAccount>[];
     final playlists =
         backupService?.allBackedUpPlaylists ?? const <SpotifyPlaylist>[];
@@ -229,15 +235,14 @@ class _BackupSectionState extends State<BackupSection> {
     }
     final validIds = playlists.map((p) => p.id).toSet();
     final selectedCount = _selectedPlaylistIds.intersection(validIds).length;
-    final allSelected =
-        validIds.isNotEmpty && selectedCount == validIds.length;
+    final allSelected = validIds.isNotEmpty && selectedCount == validIds.length;
 
     return SettingsSection(
       title: l10n.backupTitle,
       footer: l10n.backupFooter,
       children: [
-        if (context.watch<LibraryProvider>().unsyncedPlaylists case final unsynced
-            when unsynced.isNotEmpty)
+        if (context.watch<LibraryProvider>().unsyncedPlaylists
+            case final unsynced when unsynced.isNotEmpty)
           SettingsTile(
             title: l10n.backupUnsyncedTitle,
             subtitle: l10n.backupUnsyncedSubtitle(unsynced.length),
@@ -261,16 +266,19 @@ class _BackupSectionState extends State<BackupSection> {
             title: l10n.backupInterval,
             subtitle: l10n.backupIntervalSubtitle,
             trailing: context.tokens.hyperMaterial
-                // 柔光玻璃：设置页同款澎湃 OS 下拉（右侧「当前值 ⇕」，竖长单选列表）
+                // Soft glass: the same HyperOS dropdown as the settings page
+                // ("current value ⇕" on the right, a tall single-choice list)
                 ? SettingsMenuField<int>(
                     semanticLabel: l10n.backupInterval,
-                    value: AppPreferences.backupIntervalOptions.contains(
-                      prefs.backupIntervalMinutes,
-                    )
+                    value:
+                        AppPreferences.backupIntervalOptions.contains(
+                          prefs.backupIntervalMinutes,
+                        )
                         ? prefs.backupIntervalMinutes
                         : AppPreferences.defaultBackupIntervalMinutes,
                     options: [
-                      for (final minutes in AppPreferences.backupIntervalOptions)
+                      for (final minutes
+                          in AppPreferences.backupIntervalOptions)
                         SettingsMenuOption(
                           value: minutes,
                           label: _intervalLabel(l10n, minutes),
@@ -279,24 +287,26 @@ class _BackupSectionState extends State<BackupSection> {
                     onChanged: (value) => updatePrefs(intervalMinutes: value),
                   )
                 : DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: AppPreferences.backupIntervalOptions.contains(
-                  prefs.backupIntervalMinutes,
-                )
-                    ? prefs.backupIntervalMinutes
-                    : AppPreferences.defaultBackupIntervalMinutes,
-                items: [
-                  for (final minutes in AppPreferences.backupIntervalOptions)
-                    DropdownMenuItem<int>(
-                      value: minutes,
-                      child: Text(_intervalLabel(l10n, minutes)),
+                    child: DropdownButton<int>(
+                      value:
+                          AppPreferences.backupIntervalOptions.contains(
+                            prefs.backupIntervalMinutes,
+                          )
+                          ? prefs.backupIntervalMinutes
+                          : AppPreferences.defaultBackupIntervalMinutes,
+                      items: [
+                        for (final minutes
+                            in AppPreferences.backupIntervalOptions)
+                          DropdownMenuItem<int>(
+                            value: minutes,
+                            child: Text(_intervalLabel(l10n, minutes)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) updatePrefs(intervalMinutes: value);
+                      },
                     ),
-                ],
-                onChanged: (value) {
-                  if (value != null) updatePrefs(intervalMinutes: value);
-                },
-              ),
-            ),
+                  ),
           ),
           if (backupService != null) ...[
             SettingsTile(
@@ -434,7 +444,9 @@ class _BackupAccountTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    // 没有会话凭据的账号是以前在本机登录过的账号（只保留最后一次的快照，不会再远程刷新）
+    // Accounts without session credentials are accounts that were signed in on
+    // this device before (only the last snapshot is kept and it is never
+    // refreshed remotely)
     final l10n = context.l10n;
     final badge = account.spDc.isEmpty && account.accessToken.isEmpty
         ? l10n.backupBadgePrevious
@@ -470,10 +482,14 @@ class _BackupAccountTile extends StatelessWidget {
   }
 }
 
-/// 备份歌单行：
-/// - 左侧复选框支持勾选部分歌单批量导入；
-/// - 点击整行直接进入 [PlaylistDetailScreen] 查看该账号的已点赞歌曲或歌单（详情页内也可勾选部分歌曲导入）；
-/// - 右侧「选歌导入」按钮可直接弹窗勾选该歌单内的一部分歌曲一键导入到本账号。
+/// A backed-up playlist row:
+/// - The checkbox on the left lets you select some playlists for a batch
+///   import;
+/// - Tapping the row opens [PlaylistDetailScreen] showing that account's liked
+///   songs or playlist (some tracks can also be selected for import on the
+///   detail page);
+/// - The "Pick tracks" button on the right opens a dialog to select some tracks
+///   in this playlist and import them into this account in one go.
 class _BackedUpPlaylistTile extends StatelessWidget {
   final SpotifyPlaylist playlist;
   final bool selected;
@@ -494,7 +510,8 @@ class _BackedUpPlaylistTile extends StatelessWidget {
     final l10n = context.l10n;
     final isLiked = playlist.id.startsWith(BackupAccount.backupLikedPrefix);
     final backupService = context.read<PlaylistBackupService?>();
-    final isExternalBackupLiked = isLiked &&
+    final isExternalBackupLiked =
+        isLiked &&
         (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
     final count = playlist.tracks.isNotEmpty
         ? playlist.tracks.length
@@ -546,7 +563,10 @@ class _BackedUpPlaylistTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    l10n.subtitleJoin(playlist.ownerName, l10n.songCount(count)),
+                    l10n.subtitleJoin(
+                      playlist.ownerName,
+                      l10n.songCount(count),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -575,7 +595,8 @@ class _BackedUpPlaylistTile extends StatelessWidget {
   }
 }
 
-/// 弹窗勾选歌单或某账号「已点赞的歌曲」中的一部分歌曲，一键导入到当前账号。
+/// A dialog to select some tracks from a playlist or an account's "Liked Songs"
+/// and import them into the current account in one go.
 class _TrackImportDialog extends StatefulWidget {
   final SpotifyPlaylist playlist;
   final PlaylistBackupService backupService;
@@ -617,76 +638,80 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
       title: isExternalBackupLiked
           ? l10n.backupDialogImportTitle(widget.playlist.name)
           : l10n.backupDialogPickTitle(widget.playlist.name),
-      // CheckboxListTile 需要 Material 祖先
+      // CheckboxListTile needs a Material ancestor
       content: Material(
         type: MaterialType.transparency,
         child: SizedBox(
-        width: 520,
-        height: 420,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                AppButton.icon(
-                  style: M3EButtonStyle.text,
-                  onPressed: () {
-                    setState(() {
-                      if (allSelected) {
-                        _selectedIds.clear();
-                      } else {
-                        _selectedIds.addAll(allIds);
-                      }
-                    });
-                  },
-                  icon: Icon(
-                    allSelected
-                        ? Icons.check_box_rounded
-                        : Icons.check_box_outline_blank_rounded,
-                    size: 20,
+          width: 520,
+          height: 420,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AppButton.icon(
+                    style: M3EButtonStyle.text,
+                    onPressed: () {
+                      setState(() {
+                        if (allSelected) {
+                          _selectedIds.clear();
+                        } else {
+                          _selectedIds.addAll(allIds);
+                        }
+                      });
+                    },
+                    icon: Icon(
+                      allSelected
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank_rounded,
+                      size: 20,
+                    ),
+                    label: Text(
+                      allSelected ? l10n.backupDeselectAll : l10n.menuSelectAll,
+                    ),
                   ),
-                  label: Text(allSelected ? l10n.backupDeselectAll : l10n.menuSelectAll),
-                ),
-                const Spacer(),
-                Text(l10n.backupSelectedCount(selected.length, tracks.length)),
-              ],
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView.builder(
-                itemCount: tracks.length,
-                itemBuilder: (context, index) {
-                  final track = tracks[index];
-                  final checked = _selectedIds.contains(track.id);
-                  void toggle(bool? v) {
-                    setState(() {
-                      if (v == true) {
-                        _selectedIds.add(track.id);
-                      } else {
-                        _selectedIds.remove(track.id);
-                      }
-                    });
-                  }
-
-                  return ListTile(
-                    leading: AppCheckbox(value: checked, onChanged: toggle),
-                    onTap: () => toggle(!checked),
-                    title: Text(
-                      track.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      track.artistNames,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                },
+                  const Spacer(),
+                  Text(
+                    l10n.backupSelectedCount(selected.length, tracks.length),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: tracks.length,
+                  itemBuilder: (context, index) {
+                    final track = tracks[index];
+                    final checked = _selectedIds.contains(track.id);
+                    void toggle(bool? v) {
+                      setState(() {
+                        if (v == true) {
+                          _selectedIds.add(track.id);
+                        } else {
+                          _selectedIds.remove(track.id);
+                        }
+                      });
+                    }
+
+                    return ListTile(
+                      leading: AppCheckbox(value: checked, onChanged: toggle),
+                      onTap: () => toggle(!checked),
+                      title: Text(
+                        track.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        track.artistNames,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -733,8 +758,14 @@ class _TrackImportDialogState extends State<_TrackImportDialog> {
                   AppToast.show(
                     context,
                     isExternalBackupLiked
-                        ? l10n.backupLikedMerged(l10n.songCount(selected.length), added)
-                        : l10n.backupLikedSaved(l10n.songCount(selected.length), added),
+                        ? l10n.backupLikedMerged(
+                            l10n.songCount(selected.length),
+                            added,
+                          )
+                        : l10n.backupLikedSaved(
+                            l10n.songCount(selected.length),
+                            added,
+                          ),
                     icon: Icons.favorite_rounded,
                     tone: ToastTone.success,
                   );

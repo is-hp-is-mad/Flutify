@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/md3e_theme.dart';
-import '../../../core/theme/system_bars.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
@@ -20,21 +18,29 @@ import '../../../services/media_controls/system_media_controls.dart';
 import '../../../services/spotify_api_service.dart';
 import '../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../../services/watchfeed/preview_player.dart';
+import '../../../theme/hyper_back_chevron.dart';
+import '../../../theme/md3e_theme.dart';
+import '../../../theme/system_bars.dart';
 import '../../shell/shell_chrome.dart';
 import '../../widgets/skeleton.dart';
 import '../detail/album_detail_screen.dart';
 import 'watch_feed_shortcuts.dart';
 import 'widgets/feed_animations.dart';
 import 'widgets/feed_item_card.dart';
-import '../../../core/theme/hyper_back_chevron.dart';
 
-/// 官方竖滑发现流（对齐 Spotify 的 watch feed / discovery feed）。
+/// The official vertical-swipe discovery feed (matching Spotify's watch feed /
+/// discovery feed).
 ///
-/// - 上下滑：同一个 feed 内逐条浏览（下一张从底部露出 6%，相邻页 0.8 透明度）；
-/// - 左右滑：在主 feed 与服务端下发的关联 feed（`pivoting.additional_pages_uris`）之间切换，
-///   顶栏标题随之切换为对应的「#标签」，并显示页码点；
-/// - 声音是条目自带的约 30 秒试听（独立播放器，进入即暂停主播放器）；点曲目行才用主播放器播完整歌曲；
-/// - 点 #标签进入该标签的 feed（压栈，返回后继续）。
+/// - Swipe up / down: browse items one by one within the same feed (the next
+///   card peeks 6% from the bottom, neighboring pages at 0.8 opacity);
+/// - Swipe left / right: switch between the main feed and the related feeds
+///   sent by the server (`pivoting.additional_pages_uris`), with the top bar
+///   title switching to the matching "#tag" and page dots shown;
+/// - The sound is each item's own ~30-second preview (a separate player;
+///   entering pauses the main player); only tapping the track row plays the
+///   full song in the main player;
+/// - Tapping a #tag opens that tag's feed (pushed, and browsing continues after
+///   returning).
 class WatchFeedScreen extends StatefulWidget {
   const WatchFeedScreen({
     super.key,
@@ -46,10 +52,12 @@ class WatchFeedScreen extends StatefulWidget {
   /// `spotify:watch-feed:…`
   final String feedUri;
 
-  /// 入口卡片上的标题（服务端头部标题到达前先显示）。
+  /// The title on the entry card (shown until the server's header title
+  /// arrives).
   final String title;
 
-  /// 外部注入的试听播放器（测试用）；为 null 时本页自建并负责释放。
+  /// Externally injected preview player (for tests); when null this page
+  /// creates one and disposes it.
   final WatchFeedPreviewPlayer? player;
 
   @override
@@ -62,26 +70,31 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   final PageController _horizontal = PageController();
   late final AppLifecycleListener _lifecycle;
 
-  /// 横向页：主 feed + 关联 feed。
+  /// Horizontal pages: main feed + related feeds.
   List<String> _feedUris = const [];
 
-  /// 横向页标题（服务端头部；不足时用入口标题兜底）。
+  /// Horizontal page titles (from the server header; the entry title is the
+  /// fallback when missing).
   List<String> _titles = const [];
 
   int _hIndex = 0;
 
-  /// 当前是否被别的页面（如点进 #标签后的 feed）压住：压住时所有试听暂停。
+  /// Whether this page is currently covered by another page (e.g. the feed
+  /// opened from a #tag): all previews pause while covered.
   bool _covered = false;
 
-  /// 从压在上面的页面（如专辑页）返回时主播放器正在放：试听保持暂停、不打断，
-  /// 直到用户在 feed 里翻到别的歌（上下 / 左右滑）或轻点继续试听。
+  /// The main player was playing when returning from a page on top (e.g. an
+  /// album page): previews stay paused without interrupting it, until the user
+  /// moves to another song in the feed (swiping up / down / left / right) or
+  /// taps to resume the preview.
   bool _yieldedToMain = false;
 
-  /// 竖滑引导（服务端文案；本机只展示一次）。
+  /// Vertical swipe hint (server-provided text; shown only once per device).
   String _verticalHint = '';
   bool _showVerticalHint = false;
 
-  /// 横滑引导（「Swipe for more feeds」，本机只展示一次）。
+  /// Horizontal swipe hint ("Swipe for more feeds", shown only once per
+  /// device).
   String _associatedHint = '';
   bool _showAssociatedHint = false;
   Timer? _associatedHintTimer;
@@ -94,14 +107,16 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     _titles = [if (widget.title.isNotEmpty) widget.title];
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     _taskbarLyrics = context.read<TaskbarLyricsControls?>();
-    // 本页即播放器：进入时暂停主播放（官方 feed 同样接管声音）。
+    // This page is the player: pause main playback on entry (the official feed
+    // takes over the sound too).
     WidgetsBinding.instance.addPostFrameCallback((_) => _pauseMainPlayback());
   }
 
   @override
   void dispose() {
     _taskbarLyrics?.clearWatchFeedOverride();
-    // 撤回「隐藏底部导航」请求；放到微任务里，避免在卸载树的过程中通知外壳重建。
+    // Withdraw the "hide bottom navigation" request; do it in a microtask to
+    // avoid notifying the shell to rebuild while the tree is being unmounted.
     final chrome = ShellChrome.instance;
     final owner = this;
     scheduleMicrotask(() => chrome.request(owner, null, hide: false));
@@ -112,10 +127,13 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     super.dispose();
   }
 
-  /// App 是否在前台：不在前台时试听暂停、视频卸载。
+  /// Whether the app is in the foreground: when it isn't, previews pause and
+  /// videos are unloaded.
   bool _foreground = true;
 
-  /// 切到后台时是否正在试听：回到前台只恢复原本在播的（用户手动暂停的保持暂停）。
+  /// Whether a preview was playing when the app went to the background:
+  /// returning to the foreground only resumes what was playing (a preview the
+  /// user paused stays paused).
   bool _resumeOnForeground = false;
 
   void _onLifecycle(AppLifecycleState state) {
@@ -139,7 +157,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     if (playback != null && playback.isPlaying) playback.pause();
   }
 
-  /// 主 feed 第一页到达：展开关联 feed、头部标题与引导。
+  /// The first page of the main feed arrived: set up the related feeds, header
+  /// titles and hints.
   void _onMainFeedLoaded(WatchFeedPage page) {
     if (!mounted) return;
     final prefs = context.read<PreferencesProvider?>();
@@ -157,7 +176,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     if (_feedUris.length > 1 &&
         _associatedHint.isNotEmpty &&
         !(prefs?.watchFeedPivotHintShown ?? true)) {
-      // 官方 delay 5000ms 后从右侧滑入。
+      // Official behavior: slides in from the right after a 5000ms delay.
       _associatedHintTimer = Timer(const Duration(seconds: 5), () {
         if (mounted && !_covered) setState(() => _showAssociatedHint = true);
       });
@@ -177,7 +196,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     setState(() => _showAssociatedHint = false);
   }
 
-  /// 用户翻到某条或轻点继续试听：feed 重新接管声音，主播放暂停。
+  /// The user moved to an item or tapped to resume the preview: the feed takes
+  /// the sound back and main playback pauses.
   void _onItemActivated() {
     if (_yieldedToMain) setState(() => _yieldedToMain = false);
     _pauseMainPlayback();
@@ -192,9 +212,11 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     ),
   );
 
-  /// 在本页之上压一个页面：期间试听暂停。返回时：
-  /// - 用户在那边开始播放了（主播放器在放）：试听保持暂停，不打断，直到用户在 feed 里翻到下一首；
-  /// - 否则本页重新接管声音（feed 即播放器）。
+  /// Pushes a page on top of this one: previews pause meanwhile. On return:
+  /// - If the user started playback over there (the main player is playing):
+  ///   previews stay paused without interrupting it, until the user moves to
+  ///   the next track in the feed;
+  /// - Otherwise this page takes the sound back (the feed is the player).
   Future<void> _cover(Widget page) async {
     await _player.pause();
     _taskbarLyrics?.clearWatchFeedOverride();
@@ -213,8 +235,10 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     if (!mainPlaying) _pauseMainPlayback();
   }
 
-  /// 点左下角曲目行：进入这首歌所在的专辑并定位到这一首；
-  /// 拿不到专辑（服务端没给曲目菜单组件）时退回为直接播放完整歌曲。
+  /// Tapping the track row in the bottom-left corner: opens the album
+  /// containing this song, scrolled to this track; when the album isn't
+  /// available (the server provided no track menu component), falls back to
+  /// playing the full song directly.
   void _openTrack(SpotifyTrack track, List<SpotifyTrack> queue) {
     final album = track.album;
     if (album == null || album.id.isEmpty) {
@@ -224,7 +248,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     unawaited(_cover(AlbumDetailScreen(album: album, focusTrack: track)));
   }
 
-  /// 播放完整歌曲：停掉试听，交给主播放器（队列 = 本 feed 已加载的曲目）。
+  /// Plays the full song: stops the preview and hands over to the main player
+  /// (queue = the tracks loaded in this feed).
   void _playFull(SpotifyTrack track, List<SpotifyTrack> queue) {
     _player.pause();
     context.read<PlaybackProvider?>()?.playTrack(
@@ -269,8 +294,11 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 本页是所在 Tab 的当前页时请求外壳隐藏底部导航与迷你播放栏；上面压了专辑页等页面时撤回，
-    // 那些页面照常显示边框。ModalRoute.isCurrentOf 会在路由栈变化时触发重建。
+    // While this page is the current page of its tab, ask the shell to hide the
+    // bottom navigation and mini player; withdraw the request when an album
+    // page or similar is pushed on top, since those pages show their frame as
+    // usual. ModalRoute.isCurrentOf triggers a rebuild when the route stack
+    // changes.
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
     final navigator = Navigator.maybeOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -295,7 +323,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // feed 铺满状态栏以下的整块区域，顶栏浮在卡片顶部（对齐官方 pivoting_host_layout）。
+                  // The feed fills the whole area below the status bar, and the
+                  // top bar floats over the top of the card (matching the
+                  // official pivoting_host_layout).
                   Padding(
                     padding: EdgeInsets.only(
                       top: MediaQuery.paddingOf(context).top,
@@ -308,7 +338,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
                         controller: _horizontal,
                         itemCount: _feedUris.length,
                         onPageChanged: (i) {
-                          // 左右换 feed 也算换歌：重新接管声音。
+                          // Switching feeds left / right also counts as
+                          // changing songs: take the sound back.
                           setState(() {
                             _hIndex = i;
                             _yieldedToMain = false;
@@ -348,7 +379,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     final title = _hIndex < _titles.length
         ? _titles[_hIndex]
         : (_titles.isNotEmpty ? _titles.first : widget.title);
-    // 顶栏浮在卡片顶部：垫一层由深到透明的渐变保证白字可读（不吃手势）。
+    // The top bar floats over the top of the card: put a dark-to-transparent
+    // gradient underneath so the white text stays readable (it doesn't consume
+    // gestures).
     return Positioned(
       top: 0,
       left: 0,
@@ -432,7 +465,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     );
   }
 
-  /// 横滑引导：屏幕 33% 高处，从右侧滑入淡入（500ms），点一下或左右滑后消失。
+  /// Horizontal swipe hint: at 33% of the screen height, slides and fades in
+  /// from the right (500ms), and disappears after a tap or a left / right
+  /// swipe.
   Widget _buildAssociatedHint(BuildContext context) {
     return Positioned(
       right: 16,
@@ -480,7 +515,8 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     );
   }
 
-  /// 竖滑引导：70% 黑罩 + 手指上滑动画（宽 42%）+ 加粗文案；点击或第一次上滑后消失。
+  /// Vertical swipe hint: a 70% black scrim + a finger swipe-up animation (42%
+  /// wide) + bold text; disappears on tap or after the first swipe up.
   Widget _buildVerticalHint(BuildContext context) {
     return Positioned.fill(
       child: GestureDetector(
@@ -519,8 +555,10 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
   }
 }
 
-/// 页码点：选中为 24dp 宽的白色胶囊，其余 6dp 圆点（#33FFFFFF）；页数多时只显示当前附近 7 个，
-/// 两端的点缩小到 4dp（官方 WatchFeedPagerIndicatorView）。
+/// Page dots: the selected one is a 24dp-wide white capsule, the rest are 6dp
+/// dots (#33FFFFFF); with many pages only the 7 around the current one are
+/// shown, and the dots at both ends shrink to 4dp (official
+/// WatchFeedPagerIndicatorView).
 class _PagerDots extends StatelessWidget {
   const _PagerDots({required this.count, required this.index});
 
@@ -560,7 +598,8 @@ class _PagerDots extends StatelessWidget {
   }
 }
 
-/// 单个 feed 的竖滑分页：加载 / 翻页 / 分页加载 / 试听切换。
+/// Vertical paging for a single feed: loading / paging / loading more pages /
+/// switching previews.
 class _FeedPager extends StatefulWidget {
   const _FeedPager({
     super.key,
@@ -577,13 +616,16 @@ class _FeedPager extends StatefulWidget {
 
   final String feedUri;
 
-  /// 是否为当前横向页（且未被压住）：只有当前页播放试听。
+  /// Whether this is the current horizontal page (and not covered): only the
+  /// current page plays previews.
   final bool active;
 
-  /// 变为当前页时是否自动起播试听（让位给主播放器时为 false）。
+  /// Whether to start the preview automatically when this becomes the current
+  /// page (false when yielding to the main player).
   final bool autoplay;
 
-  /// App 是否在前台：后台时卸载视频（WebView 不在后台解码）。
+  /// Whether the app is in the foreground: videos are unloaded in the
+  /// background (the WebView doesn't decode in the background).
   final bool foreground;
   final WatchFeedPreviewPlayer player;
   final ValueChanged<WatchFeedPage>? onFirstPage;
@@ -596,7 +638,8 @@ class _FeedPager extends StatefulWidget {
 }
 
 class _FeedPagerState extends State<_FeedPager> {
-  /// 下一张卡片从底部露出 6%（官方 discovery_feed_card_peek_percent）。
+  /// The next card peeks 6% from the bottom (official
+  /// discovery_feed_card_peek_percent).
   static const double _peek = 0.06;
 
   final PageController _controller = PageController(
@@ -609,7 +652,7 @@ class _FeedPagerState extends State<_FeedPager> {
   bool _exhausted = false;
   Uint8List? _next;
 
-  /// 滚轮冷却（按事件时间戳）。
+  /// Mouse wheel cooldown (by event timestamp).
   Duration? _lastWheel;
   TaskbarLyricsControls? _taskbarLyrics;
 
@@ -640,7 +683,9 @@ class _FeedPagerState extends State<_FeedPager> {
     } else if (!widget.active && oldWidget.active) {
       MediaControlsSync.setWatchFeedHandler(this, null);
     }
-    // 变为当前横向页：首帧后再起播（didUpdateWidget 处于 build 阶段，播放器会同步通知）。
+    // Became the current horizontal page: start playback after the first frame
+    // (didUpdateWidget runs during build, and the player notifies
+    // synchronously).
     if (widget.active && !oldWidget.active && widget.autoplay) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _playCurrent();
@@ -683,7 +728,8 @@ class _FeedPagerState extends State<_FeedPager> {
     }
   }
 
-  /// 当前横向页的当前条目：播放其试听（没有试听就停掉上一条）。
+  /// The current item of the current horizontal page: plays its preview (or
+  /// stops the previous one if there is no preview).
   void _playCurrent() {
     if (!widget.active || _items.isEmpty) return;
     final item = _items[_index.clamp(0, _items.length - 1)];
@@ -782,7 +828,10 @@ class _FeedPagerState extends State<_FeedPager> {
     return KeyEventResult.handled;
   }
 
-  /// 滚轮翻页：透明层叠在 PageView 之上抢先注册（放进页面内部的话，翻页动画期间 Scrollable 会让子树忽略指针，后续滚轮事件漏给 PageView 停在半页）。
+  /// Mouse wheel paging: a transparent layer stacked above the PageView
+  /// registers first (inside the page, the Scrollable would make the subtree
+  /// ignore the pointer during the paging animation, and later wheel events
+  /// would leak to the PageView and leave it stuck halfway).
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
@@ -812,8 +861,10 @@ class _FeedPagerState extends State<_FeedPager> {
           widget.active ? _onKey(event) : KeyEventResult.ignored,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // 高度为可视区的 94%（其余露出下一张）减 8dp 间距；手机上宽度贴满（左右各 6dp），
-          // 只有宽屏（平板 / 桌面）才按 9:16 收窄居中。
+          // The height is 94% of the viewport (the rest shows the next card)
+          // minus an 8dp gap; on phones the width fills the screen (6dp on each
+          // side), and only on wide screens (tablet / desktop) is it narrowed
+          // to 9:16 and centered.
           final pageHeight = constraints.maxHeight * (1 - _peek);
           final cardHeight = pageHeight - 8;
           final cardWidth = math.min(
@@ -897,8 +948,10 @@ class _FeedPagerState extends State<_FeedPager> {
   }
 }
 
-/// 相邻卡片压暗：官方为透明度 `0.8 + 0.2 × (1 − |偏移|)`。底色是纯黑，等价于叠一层
-/// 最多 20% 的黑色——比给含视频（平台视图）的整张卡片加 Opacity 图层便宜得多。
+/// Dims neighboring cards: officially the opacity is
+/// `0.8 + 0.2 × (1 − |offset|)`. The background is pure black, so this equals
+/// overlaying up to 20% black, which is much cheaper than an Opacity layer over
+/// a whole card containing video (a platform view).
 class _NeighborDim extends StatelessWidget {
   const _NeighborDim({required this.controller, required this.index});
 
@@ -929,8 +982,9 @@ class _NeighborDim extends StatelessWidget {
   }
 }
 
-/// 加载骨架（对齐官方 discovery_feed_loading_layout）：圆角卡片内，左下 48dp 封面 + 两条文字，
-/// 右侧三个 24dp 图标位 + 一个 32dp 圆。
+/// Loading skeleton (matching the official discovery_feed_loading_layout):
+/// inside a rounded card, a 48dp artwork + two text lines at the bottom left,
+/// and three 24dp icon slots + one 32dp circle on the right.
 class _FeedSkeleton extends StatelessWidget {
   const _FeedSkeleton();
 

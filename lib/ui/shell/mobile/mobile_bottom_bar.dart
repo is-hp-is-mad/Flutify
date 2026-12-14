@@ -4,24 +4,29 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart'
     show HyperBottomBar, HyperBottomBarItem;
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/mini_player.dart';
 import '../desktop/desktop_window.dart';
 import 'android_floating_bar.dart';
 
-/// 移动端底部区域：悬浮胶囊迷你播放器 + 悬浮药丸式液态玻璃底部导航（iOS 风格）。
+/// Mobile bottom area: a floating capsule mini player + a floating pill-shaped
+/// liquid-glass bottom navigation (iOS style).
 ///
-/// 配合 `Scaffold(extendBody: true)` 使用：内容滚动到导航药丸下方时透过模糊可见；
-/// 渐变遮罩放在导航区域，避免迷你播放器下缘出现一条矩形白边。
-/// 整体高度通过 MediaQuery 底部 padding 传给页面（见 ContentBottomSpacer）。
-/// Android 与桌面窄窗口的柔光玻璃换成随滚动收放的 [AndroidFloatingBar]，其他平台与材质不变。
+/// Use with `Scaffold(extendBody: true)`: content scrolled under the navigation
+/// pill shows through the blur. The gradient mask sits in the navigation area
+/// so no rectangular white edge appears below the mini player. The total height
+/// reaches pages via MediaQuery's bottom padding (see ContentBottomSpacer). On
+/// Android and narrow desktop windows, soft glass is replaced by an
+/// [AndroidFloatingBar] that collapses with scrolling; other platforms and
+/// materials are unchanged.
 class MobileBottomBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// 页面滚动驱动的收起状态，只有 [AndroidFloatingBar] 用。
+  /// Collapse state driven by page scrolling; only used by
+  /// [AndroidFloatingBar].
   final FloatingBarFold? fold;
 
   const MobileBottomBar({
@@ -68,7 +73,8 @@ class MobileBottomBar extends StatelessWidget {
   }
 }
 
-/// 悬浮药丸导航：模糊 + 表面色填充 + 一圈发丝描边 + 柔和投影，浮在内容之上。
+/// Floating navigation pill: blur + surface color fill + a hairline border + a
+/// soft shadow, floating above the content.
 class _GlassNavigationPill extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -84,8 +90,9 @@ class _GlassNavigationPill extends StatelessWidget {
     final isDark = colorScheme.brightness == Brightness.dark;
     final l10n = context.l10n;
     final tokens = context.tokens;
-    // 底色不透明度随设置页「玻璃不透明度」变化（默认 0.3 → 深色 175 / 浅色 205）；
-    // 浅色下需要更高的不透明度，否则白底上的深色内容会让图标难以辨认
+    // The background opacity follows the "Glass opacity" setting (default 0.3 →
+    // dark 175 / light 205). Light mode needs a higher opacity, otherwise dark
+    // content on a white background makes the icons hard to make out.
     final alpha =
         (isDark
                 ? 120 + tokens.glassOpacity * 185
@@ -172,7 +179,9 @@ class _GlassNavigationPill extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(999),
-          // 窄窗口桌面模式下同样受全屏切换崩溃影响，过渡期间暂停模糊（同 LiquidGlass）
+          // Narrow-window desktop mode is hit by the same full-screen switch
+          // crash, so pause the blur during the transition (same as
+          // LiquidGlass).
           child: ValueListenableBuilder<bool>(
             valueListenable: DesktopWindow.fullscreenTransition,
             builder: (context, transitioning, _) {
@@ -185,15 +194,18 @@ class _GlassNavigationPill extends StatelessWidget {
                     width: 0.5,
                   ),
                 ),
-                // 安全区已经留在药丸外，避免 NavigationBar 再在内部垫高底部。
+                // The safe area is already left outside the pill, so
+                // NavigationBar shouldn't pad its bottom again internally.
                 child: MediaQuery.removePadding(
                   context: context,
                   removeBottom: true,
                   child: nav,
                 ),
               );
-              // 省电模式与 LiquidGlass 一致：不复制、不模糊下方画面。底栏压在每个页面的滚动内容上，
-              // 模糊开着时滚动的每一帧都要采样 + 模糊一次，是 Android 上的常驻开销
+              // Battery saver behaves like LiquidGlass: no copying or blurring
+              // of what's underneath. The bottom bar sits over every page's
+              // scrolling content, and with blur on, every scroll frame has to
+              // sample and blur once, a constant cost on Android.
               if (transitioning || tokens.powerSaving) return fill;
               return BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),

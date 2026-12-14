@@ -1,7 +1,7 @@
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/player/player_scene_chrome.dart';
 import 'package:flutify_app/ui/widgets/liquid_artwork_background.dart';
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
@@ -12,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 播放页整页是深色主题，⋯ 菜单却要和专辑页一样跟应用深浅走。
+/// The whole player screen uses the dark theme, but the ⋯ menu must follow
+/// the app's brightness like the album page does.
 void main() {
   late AppearanceProvider appearance;
 
@@ -34,7 +35,7 @@ void main() {
         value: appearance,
         child: MaterialApp(
           home: Theme(
-            // 与 FullPlayerSheet 相同：整页强制深色
+            // Same as FullPlayerSheet: the whole page forces dark
             data: ThemeData(
               brightness: Brightness.dark,
               extensions: [FlutifyTokens.fallback],
@@ -74,7 +75,7 @@ void main() {
   ) async {
     await openMenu(tester, ThemeMode.light);
     expect(menuBrightness(tester), Brightness.light);
-    // ⋯ 按钮本身仍是白色
+    // The ⋯ button itself is still white
     expect(
       tester.widget<IconButton>(find.byKey(const ValueKey('more'))).color,
       Colors.white,
@@ -88,7 +89,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   });
 
-  // 桌面宽度（macOS / Windows / Linux 宽窗口、平板横屏）：⋯ 走 DesktopMenu 而不是形变菜单
+  // Desktop widths (macOS / Windows / Linux wide windows, tablet landscape):
+  // ⋯ uses DesktopMenu instead of the morphing menu
   group('desktop width', () {
     tearDown(() => LiquidArtworkBackground.luminance.value = null);
 
@@ -111,7 +113,7 @@ void main() {
             darkTheme: appearance.theme(Brightness.dark),
             themeMode: mode,
             home: Theme(
-              // 播放页：整页强制深色，且处在 GlassMenuScope 里
+              // Player screen: the whole page forces dark and sits inside GlassMenuScope
               data: appearance.theme(Brightness.dark),
               child: GlassMenuScope(
                 child: Scaffold(
@@ -167,7 +169,7 @@ void main() {
     testWidgets('hyper menu follows the app, not the artwork brightness', (
       tester,
     ) async {
-      // 暗封面 + 浅色应用：以前按封面亮度翻成深色
+      // Dark cover + light app: it used to flip to dark based on cover brightness
       LiquidArtworkBackground.luminance.value = 0.1;
       await openDesktopMenu(
         tester,
@@ -178,7 +180,7 @@ void main() {
       await tester.tapAt(const Offset(10, 790));
       await tester.pumpAndSettle();
 
-      // 亮封面 + 深色应用：以前翻成浅色
+      // Light cover + dark app: it used to flip to light
       LiquidArtworkBackground.luminance.value = 0.6;
       await openDesktopMenu(
         tester,

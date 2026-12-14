@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../models/proxy_mode.dart';
 import 'network_proxy.dart';
 import 'proxy_endpoint.dart';
-import '../../models/proxy_mode.dart';
 
 /// AP only needs byte writes/flush/close; its stream can be TCP or binary WS.
 class TunnelSocket {
@@ -27,13 +27,18 @@ class TunnelSocket {
   );
 }
 
-/// 经 [NetworkProxy] 建立原始 TCP 连接（接入点协议不是 HTTP，不能直接交给 HttpClient）。
+/// Opens a raw TCP connection via [NetworkProxy] (the access point protocol
+/// isn't HTTP, so it can't go through HttpClient).
 ///
-/// 需要代理时向 HTTP 代理发 `CONNECT host:port`，收到 200 后这条连接就是到目标的透明隧道；
-/// SOCKS5 代理则走自建握手（dart:io 不支持 SOCKS）。手动代理配了用户名 / 密码时
-/// 会随 CONNECT 带上 `Proxy-Authorization: Basic …`。
-/// 返回的 [input] 是隧道建立后的数据（代理响应头之后的字节）；直连时就是 socket 本身。
-/// socket 是单订阅流，读响应头时已经订阅过，所以调用方必须改为读 [input]。
+/// When a proxy is needed, sends `CONNECT host:port` to the HTTP proxy; after a
+/// 200 the connection is a transparent tunnel to the target. SOCKS5 proxies
+/// use our own handshake (dart:io doesn't support SOCKS). When the manual
+/// proxy has a username / password, `Proxy-Authorization: Basic …` is sent with
+/// CONNECT.
+/// The returned [input] is the data after the tunnel is up (bytes after the
+/// proxy's response headers); for direct connections it's the socket itself.
+/// The socket is a single-subscription stream that was already subscribed to
+/// while reading the response headers, so callers must read [input] instead.
 class ProxyTunnel {
   ProxyTunnel._();
 
@@ -69,10 +74,11 @@ class ProxyTunnel {
             },
           ),
           input: ws.map((frame) {
-            if (frame is! List<int>)
+            if (frame is! List<int>) {
               throw const ProxyTunnelException(
                 'AP tunnel received a text frame',
               );
+            }
             return Uint8List.fromList(frame);
           }),
         );
@@ -81,7 +87,8 @@ class ProxyTunnel {
         rethrow;
       }
     }
-    // 自动配置（PAC）也要能解析到这里的原始 TCP 连接（AP 协议不走 HttpClient）
+    // Automatic configuration (PAC) must also resolve for these raw TCP
+    // connections (the AP protocol doesn't use HttpClient)
     final resolved =
         endpoint ??
         await net.endpointForAsync(
@@ -101,7 +108,9 @@ class ProxyTunnel {
       timeout: timeout,
     );
     final target = host.contains(':') ? '[$host]:$port' : '$host:$port';
-    // 认证只在配置了手动代理凭据时带上（CONNECT 头是自己拼的，用户名 / 密码任意字符都安全）
+    // Auth is sent only when manual proxy credentials are configured (we build
+    // the CONNECT headers ourselves, so any characters in the username /
+    // password are safe)
     final auth = net.mode == ProxyMode.manual && net.manualHasCredentials
         ? 'Proxy-Authorization: Basic ${base64Encode(utf8.encode('${net.manualUsername}:${net.manualPassword}'))}\r\n'
         : '';
@@ -125,27 +134,39 @@ class ProxyTunnel {
         final end = _headerEnd(bytes);
         if (end < 0) {
           if (bytes.length > 16 * 1024) {
-            _fail(established, socket, const ProxyTunnelException('Proxy response headers too long'));
+            _fail(
+              established,
+              socket,
+              const ProxyTunnelException('Proxy response headers too long'),
+            );
           }
           return;
         }
         final status = latin1.decode(bytes.sublist(0, end)).split('\r\n').first;
         if (RegExp(r'^HTTP/1\.[01] 407').hasMatch(status)) {
-          // 凭据缺失或不对：单独说清楚，免得被当成「代理挂了」排查半天
+          // Missing or wrong credentials: say so explicitly, so it isn't
+          // debugged for ages as "the proxy is down"
           _fail(
             established,
             socket,
-            ProxyTunnelException('Proxy authentication failed ($status): check the username and password'),
+            ProxyTunnelException(
+              'Proxy authentication failed ($status): check the username and password',
+            ),
           );
           return;
         }
         if (!RegExp(r'^HTTP/1\.[01] 2\d\d').hasMatch(status)) {
-          _fail(established, socket, ProxyTunnelException('Proxy refused the connection: $status'));
+          _fail(
+            established,
+            socket,
+            ProxyTunnelException('Proxy refused the connection: $status'),
+          );
           return;
         }
         open = true;
         established.complete();
-        // 响应头后面紧跟的字节已属于目标服务器
+        // Bytes right after the response headers already belong to the target
+        // server
         if (bytes.length > end + 4) {
           output.add(Uint8List.sublistView(bytes, end + 4));
         }
@@ -155,7 +176,11 @@ class ProxyTunnel {
           : _fail(established, socket, e),
       onDone: () {
         if (!established.isCompleted) {
-          _fail(established, socket, const ProxyTunnelException('Proxy closed the connection'));
+          _fail(
+            established,
+            socket,
+            const ProxyTunnelException('Proxy closed the connection'),
+          );
         }
         output.close();
       },
@@ -170,8 +195,8 @@ class ProxyTunnel {
     return (socket: TunnelSocket.tcp(socket), input: output.stream);
   }
 
-  /// SOCKS5（RFC 1928，免认证 + 域名寻址）：CONNECT 到 [host]:[port]，
-  /// 与 HTTP CONNECT 一样把握手之后的字节交给调用方。
+  /// SOCKS5 (RFC 1928, no auth + domain addressing): CONNECT to [host]:[port]
+  /// and, like HTTP CONNECT, hand the bytes after the handshake to the caller.
   static Future<({TunnelSocket socket, Stream<Uint8List> input})> _socks5(
     String host,
     int port,
@@ -187,7 +212,7 @@ class ProxyTunnel {
     final established = Completer<void>();
     final pending = <int>[];
     final hostBytes = utf8.encode(host);
-    var phase = 0; // 0 = 等问候响应，1 = 等 CONNECT 响应
+    var phase = 0; // 0 = awaiting greeting reply, 1 = awaiting CONNECT reply
     var done = false;
 
     void fail(Object error) {
@@ -200,7 +225,11 @@ class ProxyTunnel {
         if (phase == 0) {
           if (pending.length < 2) return;
           if (pending[0] != 5 || pending[1] != 0) {
-            fail(const ProxyTunnelException('SOCKS5 proxy does not support unauthenticated connections'));
+            fail(
+              const ProxyTunnelException(
+                'SOCKS5 proxy does not support unauthenticated connections',
+              ),
+            );
             return;
           }
           pending.removeRange(0, 2);
@@ -224,7 +253,9 @@ class ProxyTunnel {
         }
         if (pending[1] != 0) {
           fail(
-            ProxyTunnelException('SOCKS5 proxy refused the connection: ${_socksReply(pending[1])}'),
+            ProxyTunnelException(
+              'SOCKS5 proxy refused the connection: ${_socksReply(pending[1])}',
+            ),
           );
           return;
         }
@@ -238,7 +269,11 @@ class ProxyTunnel {
           if (pending.length < 5) return;
           addressLength = pending[4];
         } else {
-          fail(const ProxyTunnelException('SOCKS5 proxy returned an unknown address type'));
+          fail(
+            const ProxyTunnelException(
+              'SOCKS5 proxy returned an unknown address type',
+            ),
+          );
           return;
         }
         // VER + REP + RSV + ATYP + ADDR + PORT
@@ -263,9 +298,8 @@ class ProxyTunnel {
           pending.clear();
         }
       },
-      onError: (Object e) => established.isCompleted
-          ? output.addError(e)
-          : fail(e),
+      onError: (Object e) =>
+          established.isCompleted ? output.addError(e) : fail(e),
       onDone: () {
         if (!established.isCompleted) {
           fail(const ProxyTunnelException('Proxy closed the connection'));
@@ -283,7 +317,7 @@ class ProxyTunnel {
     return (socket: TunnelSocket.tcp(socket), input: output.stream);
   }
 
-  /// SOCKS5 应答码的可读说明（RFC 1928 §6）。
+  /// Human-readable description of a SOCKS5 reply code (RFC 1928 §6).
   static String _socksReply(int code) => switch (code) {
     1 => 'general failure',
     2 => 'connection not allowed',
@@ -301,7 +335,7 @@ class ProxyTunnel {
     socket.destroy();
   }
 
-  /// `\r\n\r\n` 的位置；没有时返回 -1。
+  /// Position of `\r\n\r\n`; -1 if absent.
   static int _headerEnd(Uint8List b) {
     for (var i = 0; i + 3 < b.length; i++) {
       if (b[i] == 13 && b[i + 1] == 10 && b[i + 2] == 13 && b[i + 3] == 10) {

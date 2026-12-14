@@ -3,25 +3,41 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 import 'package:hyper_glass/hyper_ui.dart'
-    show ArcMenu, ArcMotion, Hy, HyperMenuItem, HyperTheme, Pressable, menuRectFor;
+    show
+        ArcMenu,
+        ArcMotion,
+        Hy,
+        HyperMenuItem,
+        HyperTheme,
+        Pressable,
+        menuRectFor;
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../theme/flutify_tokens.dart';
 
-/// 柔光玻璃（Beta）实时预览（对齐 `D:\miuiweather` 最新 `render_mode_card.dart` 样式）：
-/// - 缓慢漂移的彩色光斑上，一块全宽可按压的 `HyperGlass` 卡片（展示当前渲染模式与折射高光）；
-/// - 底部一排 `GlassTokens` 预设胶囊（通用大卡 / 着色紫 / 着色蓝 / 仿生玻璃）实时切换材质；
-/// - 右上角保留 `HyperBlendBlur` + `ArcMenu` 弹出菜单，用于即时切换预览深浅色。
+/// Live preview of Soft glass (Beta) (matching the latest
+/// `render_mode_card.dart` style in `D:\miuiweather`):
+/// - Over slowly drifting colored blobs, a full-width pressable `HyperGlass`
+///   card (showing the current render mode and refraction highlights);
+/// - A row of `GlassTokens` preset capsules at the bottom (general large card /
+///   tinted purple / tinted blue / bionic glass) switches the material live;
+/// - The `HyperBlendBlur` + `ArcMenu` pop-up menu in the top-right corner is
+///   kept for switching the preview between light and dark instantly.
 class HyperGlassPreview extends StatefulWidget {
   const HyperGlassPreview({super.key});
 
   static const double height = 246;
 
-  /// 背景在可见区域外每边多画的宽度（logical px）。
+  /// Extra width of background painted beyond the visible area on each side
+  /// (logical px).
   ///
-  /// 玻璃的折射 / 反射会读卡片外约 37 logical px（reflectOffsetPx 110 物理像素 × dpr/3）的背景，
-  /// 而场景只截取自己范围内的背景。卡片离可见边只有 14，没有这圈余量时四边会读到截图外，
-  /// 被拉伸成一圈错位的折射。余量由外层 ClipRRect 裁掉，布局不变。
+  /// Glass refraction / reflection reads about 37 logical px of background
+  /// outside the card (reflectOffsetPx 110 physical pixels × dpr/3), while the
+  /// scene only captures the background within its own bounds. The card is only
+  /// 14 from the visible edge, so without this margin all four sides would read
+  /// beyond the capture and be stretched into a ring of misaligned refraction.
+  /// The margin is clipped off by the outer ClipRRect, so the layout doesn't
+  /// change.
   static const double bleed = 48;
 
   @override
@@ -53,7 +69,8 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 设置页被别的页面或弹窗盖住时光斑停在原处，玻璃也就不用再截图
+    // When the settings page is covered by another page or dialog, the blobs
+    // freeze in place and the glass no longer needs to capture
     final covered = !(ModalRoute.isCurrentOf(context) ?? true);
     final still = context.tokens.powerSaving || context.reduceMotion || covered;
     if (still) {
@@ -70,7 +87,8 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
     super.dispose();
   }
 
-  /// 按钮在预览坐标系里的位置（菜单的锚点）。
+  /// The button's position in the preview's coordinate space (the menu's
+  /// anchor).
   Rect? _anchor() {
     final button = _buttonKey.currentContext?.findRenderObject();
     final stack = _stackKey.currentContext?.findRenderObject();
@@ -137,207 +155,220 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
                   minHeight: size.height + 2 * HyperGlassPreview.bleed,
                   maxHeight: size.height + 2 * HyperGlassPreview.bleed,
                   child: HyperGlassScene(
-                  animate: _drift.isAnimating || _menu.active || _pressed,
-                  // 光斑是柔边渐变，半分辨率截取看不出差别；折射链在截图分辨率上跑，
-                  // 全分辨率每帧要写约 1200 万像素。漂移很慢，各平台都与播放页一样约 24 次 / 秒重截：
-                  // 桌面原来跟着显示器每帧重截（144 Hz 屏上每秒六百多兆像素），Windows 上一样卡。
-                  captureScale: 0.5,
-                  minCaptureInterval: const Duration(milliseconds: 42),
-                  background: background,
-                  child: Padding(
-                  padding: const EdgeInsets.all(HyperGlassPreview.bleed),
-                  child: Stack(
-                    key: _stackKey,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: GestureDetector(
-                                onTapDown: (_) =>
-                                    setState(() => _pressed = true),
-                                onTapUp: (_) =>
-                                    setState(() => _pressed = false),
-                                onTapCancel: () =>
-                                    setState(() => _pressed = false),
-                                child: Pressable(
-                                  scale: 0.97,
-                                  onTap: () {},
-                                  child: HyperGlass(
-                                    filter: preset.$2,
-                                    borderRadius: tokens.corner(22),
-                                    bloom: dark
-                                        ? BloomTokens.strokeMiddleDark
-                                        : BloomTokens.strokeMiddleLight,
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        14,
-                                        14,
-                                        14,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.22,
+                    animate: _drift.isAnimating || _menu.active || _pressed,
+                    // The blobs are soft-edged gradients, so a half-resolution
+                    // capture looks no different; the refraction chain runs at
+                    // the capture resolution, and at full resolution every
+                    // frame writes about 12 million pixels. The drift is slow,
+                    // so every platform recaptures about 24 times per second,
+                    // like the player screen: desktop used to recapture every
+                    // frame with the display (over six hundred megapixels per
+                    // second on a 144 Hz screen), which stuttered on Windows
+                    // too.
+                    captureScale: 0.5,
+                    minCaptureInterval: const Duration(milliseconds: 42),
+                    background: background,
+                    child: Padding(
+                      padding: const EdgeInsets.all(HyperGlassPreview.bleed),
+                      child: Stack(
+                        key: _stackKey,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTapDown: (_) =>
+                                        setState(() => _pressed = true),
+                                    onTapUp: (_) =>
+                                        setState(() => _pressed = false),
+                                    onTapCancel: () =>
+                                        setState(() => _pressed = false),
+                                    child: Pressable(
+                                      scale: 0.97,
+                                      onTap: () {},
+                                      child: HyperGlass(
+                                        filter: preset.$2,
+                                        borderRadius: tokens.corner(22),
+                                        bloom: dark
+                                            ? BloomTokens.strokeMiddleDark
+                                            : BloomTokens.strokeMiddleLight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            16,
+                                            14,
+                                            14,
+                                            14,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.22),
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.auto_awesome_rounded,
+                                                  color: Colors.white,
+                                                  size: 24,
+                                                ),
                                               ),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                            child: const Icon(
-                                              Icons.auto_awesome_rounded,
-                                              color: Colors.white,
-                                              size: 24,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  l10n.settingsHyperGlassPreview,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 15,
-                                                    fontWeight:
-                                                        FontWeight.w600,
-                                                  ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Column(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      l10n.settingsHyperGlassPreview,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 15,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      context.l10n
+                                                          .hyperGlassPreviewHint(
+                                                            preset.$1(
+                                                              context.l10n,
+                                                            ),
+                                                          ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white70,
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  context.l10n.hyperGlassPreviewHint(preset.$1(context.l10n)),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white70,
-                                                    fontSize: 12,
-                                                  ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              IgnorePointer(
+                                                ignoring: _menu.open,
+                                                child: _BlurButton(
+                                                  key: _buttonKey,
+                                                  dark: dark,
+                                                  label:
+                                                      menuItems[_selected].$2,
+                                                  onTap: () =>
+                                                      _toggleMenu(true),
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 8),
-                                          IgnorePointer(
-                                            ignoring: _menu.open,
-                                            child: _BlurButton(
-                                              key: _buttonKey,
-                                              dark: dark,
-                                              label: menuItems[_selected].$2,
-                                              onTap: () => _toggleMenu(true),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                for (final (idx, item) in _presets.indexed)
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                      ),
-                                      child: GestureDetector(
-                                        onTap: () => setState(
-                                          () => _presetIndex = idx,
-                                        ),
-                                        child: Container(
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    for (final (idx, item) in _presets.indexed)
+                                      Expanded(
+                                        child: Padding(
                                           padding: const EdgeInsets.symmetric(
-                                            vertical: 7,
+                                            horizontal: 3,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: idx == _presetIndex
-                                                ? Colors.white.withValues(
-                                                    alpha: 0.9,
-                                                  )
-                                                : Colors.black.withValues(
-                                                    alpha: 0.34,
+                                          child: GestureDetector(
+                                            onTap: () => setState(
+                                              () => _presetIndex = idx,
+                                            ),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 7,
                                                   ),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            item.$1(context.l10n),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: idx == _presetIndex
-                                                  ? Colors.black87
-                                                  : Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
+                                              decoration: BoxDecoration(
+                                                color: idx == _presetIndex
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.9,
+                                                      )
+                                                    : Colors.black.withValues(
+                                                        alpha: 0.34,
+                                                      ),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: Text(
+                                                item.$1(context.l10n),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: idx == _presetIndex
+                                                      ? Colors.black87
+                                                      : Colors.white,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ),
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                      if (anchor != null)
-                        Positioned.fill(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              brightness: dark
-                                  ? Brightness.dark
-                                  : Brightness.light,
-                            ),
-                            child: HyperTheme(
-                              primary: tokens.accent,
-                              child: ArcMenu(
-                                motion: _menu,
-                                anchor: anchor,
-                                menu: menuRectFor(
-                                  anchor,
-                                  size,
-                                  _menuWidth,
-                                  ArcMenu.heightFor(menuItems.length),
-                                  growUp: false,
+                          ),
+                          if (anchor != null)
+                            Positioned.fill(
+                              child: Theme(
+                                data: Theme.of(context).copyWith(
+                                  brightness: dark
+                                      ? Brightness.dark
+                                      : Brightness.light,
                                 ),
-                                onDismiss: () => _toggleMenu(false),
-                                items: [
-                                  for (final (i, (icon, label))
-                                      in menuItems.indexed)
-                                    HyperMenuItem(
-                                      label,
-                                      () {
-                                        setState(() => _selected = i);
-                                        _toggleMenu(false);
-                                      },
-                                      icon: icon,
-                                      selected: i == _selected,
+                                child: HyperTheme(
+                                  primary: tokens.accent,
+                                  child: ArcMenu(
+                                    motion: _menu,
+                                    anchor: anchor,
+                                    menu: menuRectFor(
+                                      anchor,
+                                      size,
+                                      _menuWidth,
+                                      ArcMenu.heightFor(menuItems.length),
+                                      growUp: false,
                                     ),
-                                ],
+                                    onDismiss: () => _toggleMenu(false),
+                                    items: [
+                                      for (final (i, (icon, label))
+                                          in menuItems.indexed)
+                                        HyperMenuItem(
+                                          label,
+                                          () {
+                                            setState(() => _selected = i);
+                                            _toggleMenu(false);
+                                          },
+                                          icon: icon,
+                                          selected: i == _selected,
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
-                  ),
-                ),
                 );
               },
             );
@@ -348,7 +379,8 @@ class _HyperGlassPreviewState extends State<HyperGlassPreview>
   }
 }
 
-/// 浮动控件材质（thin glass）的胶囊按钮（HyperOS 弹出菜单的锚点）。
+/// Capsule button with the floating control material (thin glass) (the anchor
+/// for the HyperOS pop-up menu).
 class _BlurButton extends StatelessWidget {
   final bool dark;
   final String label;
@@ -407,9 +439,11 @@ class _BlurButton extends StatelessWidget {
   }
 }
 
-/// 三团沿椭圆轨迹缓慢漂移的柔边光斑。
+/// Three soft-edged blobs drifting slowly along elliptical paths.
 ///
-/// 底色铺满整个画布；光斑按去掉四边 [inset] 后的可见区域定位，加了余量也不改变看到的样子。
+/// The base color fills the whole canvas; the blobs are positioned within the
+/// visible area after removing [inset] from each side, so the margin doesn't
+/// change what you see.
 class _BlobPainter extends CustomPainter {
   final Color base;
   final List<({Color color, double size, double phase})> blobs;
@@ -429,7 +463,8 @@ class _BlobPainter extends CustomPainter {
     final visible = (Offset.zero & size).deflate(inset);
     for (final (i, b) in blobs.indexed) {
       final a = t + b.phase;
-      final center = visible.topLeft +
+      final center =
+          visible.topLeft +
           Offset(
             visible.width * (0.2 + 0.3 * i + 0.18 * math.cos(a)),
             visible.height * (0.5 + 0.32 * math.sin(a * (i.isEven ? 1 : -1))),
@@ -448,5 +483,8 @@ class _BlobPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BlobPainter old) =>
-      old.t != t || old.base != base || old.blobs != blobs || old.inset != inset;
+      old.t != t ||
+      old.base != base ||
+      old.blobs != blobs ||
+      old.inset != inset;
 }

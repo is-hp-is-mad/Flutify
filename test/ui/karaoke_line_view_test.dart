@@ -1,6 +1,5 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/lyrics.dart';
@@ -11,6 +10,7 @@ import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/lyrics/lyrics_translation.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/apple_music_motion.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/breathing_dots.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/karaoke_line_view.dart';
@@ -30,192 +30,195 @@ import '../fakes/fake_track_audio_source.dart';
 
 void main() {
   group('AppleMusicMotion 7.0 constants & decoupled curves', () {
-    test('dynamic syllable duration & lead maps [200, 750]ms to [480, 750]ms', () {
-      expect(AppleMusicMotion.wordLeadMs, 100);
-      expect(AppleMusicMotion.dynamicSyllableDurationMs(0), 480);
-      expect(AppleMusicMotion.dynamicSyllableDurationMs(200), 480);
-      expect(AppleMusicMotion.dynamicSyllableDurationMs(475), 615);
-      expect(AppleMusicMotion.dynamicSyllableDurationMs(750), 750);
-      expect(AppleMusicMotion.dynamicSyllableDurationMs(2000), 750);
-      expect(
-        AppleMusicMotion.lineLeadMs(isSyllable: false, exitingGap: false),
-        500,
-      );
-      expect(
-        AppleMusicMotion.lineLeadMs(isSyllable: false, exitingGap: true),
-        1300,
-      );
-      expect(AppleMusicMotion.floatMinDurationMs, 1000);
-      expect(AppleMusicMotion.floatSettleDurationMs, 600);
-      expect(AppleMusicMotion.browsingInactiveAlpha, 0.45);
-      expect(AppleMusicMotion.bgVocalActiveAlpha, 0.35);
-      expect(AppleMusicMotion.featherWidthDp, 30.0);
-      expect(AppleMusicMotion.syllableLiftDp, -2.0);
-      expect(AppleMusicMotion.duetMaxWidthFactor, 0.85);
-    });
+    test(
+      'dynamic syllable duration & lead maps [200, 750]ms to [480, 750]ms',
+      () {
+        expect(AppleMusicMotion.wordLeadMs, 100);
+        expect(AppleMusicMotion.dynamicSyllableDurationMs(0), 480);
+        expect(AppleMusicMotion.dynamicSyllableDurationMs(200), 480);
+        expect(AppleMusicMotion.dynamicSyllableDurationMs(475), 615);
+        expect(AppleMusicMotion.dynamicSyllableDurationMs(750), 750);
+        expect(AppleMusicMotion.dynamicSyllableDurationMs(2000), 750);
+        expect(
+          AppleMusicMotion.lineLeadMs(isSyllable: false, exitingGap: false),
+          500,
+        );
+        expect(
+          AppleMusicMotion.lineLeadMs(isSyllable: false, exitingGap: true),
+          1300,
+        );
+        expect(AppleMusicMotion.floatMinDurationMs, 1000);
+        expect(AppleMusicMotion.floatSettleDurationMs, 600);
+        expect(AppleMusicMotion.browsingInactiveAlpha, 0.45);
+        expect(AppleMusicMotion.bgVocalActiveAlpha, 0.35);
+        expect(AppleMusicMotion.featherWidthDp, 30.0);
+        expect(AppleMusicMotion.syllableLiftDp, -2.0);
+        expect(AppleMusicMotion.duetMaxWidthFactor, 0.85);
+      },
+    );
 
-    test('decoupled Activate and Deactivate curves match Apple Music 7.0 exact timings', () {
-      // Activate: Scale delay 150ms, dur 500ms (moveCurve); Alpha delay 250ms, dur 250ms (focusCurve)
-      expect(AppleMusicMotion.activateScale(0), closeTo(0.98, 1e-6));
-      expect(AppleMusicMotion.activateScale(150), closeTo(0.98, 1e-6));
-      expect(
-        AppleMusicMotion.activateScale(200),
-        closeTo(
-          lerpDouble(0.98, 1.0, AppleMusicMotion.moveCurve.transform(50 / 500))!,
-          1e-6,
-        ),
-      );
-      expect(AppleMusicMotion.activateAlpha(200), closeTo(0.18, 1e-6));
-      expect(AppleMusicMotion.activateAlpha(250), closeTo(0.18, 1e-6));
-      expect(
-        AppleMusicMotion.activateAlpha(375),
-        closeTo(
-          lerpDouble(0.18, 0.94, AppleMusicMotion.focusCurve.transform(0.5))!,
-          1e-6,
-        ),
-      );
-      expect(AppleMusicMotion.activateAlpha(500), closeTo(0.94, 1e-6));
-      expect(AppleMusicMotion.activateScale(650), closeTo(1.00, 1e-6));
+    test(
+      'decoupled Activate and Deactivate curves match Apple Music 7.0 exact timings',
+      () {
+        // Activate: Scale delay 150ms, dur 500ms (moveCurve); Alpha delay 250ms, dur 250ms (focusCurve)
+        expect(AppleMusicMotion.activateScale(0), closeTo(0.98, 1e-6));
+        expect(AppleMusicMotion.activateScale(150), closeTo(0.98, 1e-6));
+        expect(
+          AppleMusicMotion.activateScale(200),
+          closeTo(
+            lerpDouble(
+              0.98,
+              1.0,
+              AppleMusicMotion.moveCurve.transform(50 / 500),
+            )!,
+            1e-6,
+          ),
+        );
+        expect(AppleMusicMotion.activateAlpha(200), closeTo(0.18, 1e-6));
+        expect(AppleMusicMotion.activateAlpha(250), closeTo(0.18, 1e-6));
+        expect(
+          AppleMusicMotion.activateAlpha(375),
+          closeTo(
+            lerpDouble(0.18, 0.94, AppleMusicMotion.focusCurve.transform(0.5))!,
+            1e-6,
+          ),
+        );
+        expect(AppleMusicMotion.activateAlpha(500), closeTo(0.94, 1e-6));
+        expect(AppleMusicMotion.activateScale(650), closeTo(1.00, 1e-6));
 
-      // Deactivate: Scale delay 50ms, dur 350ms (moveCurve); Alpha delay 250ms, dur 350ms (focusCurve)
-      expect(AppleMusicMotion.deactivateScale(50), closeTo(1.00, 1e-6));
-      expect(
-        AppleMusicMotion.deactivateScale(225),
-        closeTo(
-          lerpDouble(1.0, 0.98, AppleMusicMotion.moveCurve.transform(0.5))!,
-          1e-6,
-        ),
-      );
-      expect(AppleMusicMotion.deactivateScale(400), closeTo(0.98, 1e-6));
-      expect(AppleMusicMotion.deactivateAlpha(250), closeTo(0.94, 1e-6));
-      expect(
-        AppleMusicMotion.deactivateAlpha(425),
-        closeTo(
-          lerpDouble(0.94, 0.18, AppleMusicMotion.focusCurve.transform(0.5))!,
-          1e-6,
-        ),
-      );
-      expect(AppleMusicMotion.deactivateAlpha(600), closeTo(0.18, 1e-6));
-    });
+        // Deactivate: Scale delay 50ms, dur 350ms (moveCurve); Alpha delay 250ms, dur 350ms (focusCurve)
+        expect(AppleMusicMotion.deactivateScale(50), closeTo(1.00, 1e-6));
+        expect(
+          AppleMusicMotion.deactivateScale(225),
+          closeTo(
+            lerpDouble(1.0, 0.98, AppleMusicMotion.moveCurve.transform(0.5))!,
+            1e-6,
+          ),
+        );
+        expect(AppleMusicMotion.deactivateScale(400), closeTo(0.98, 1e-6));
+        expect(AppleMusicMotion.deactivateAlpha(250), closeTo(0.94, 1e-6));
+        expect(
+          AppleMusicMotion.deactivateAlpha(425),
+          closeTo(
+            lerpDouble(0.94, 0.18, AppleMusicMotion.focusCurve.transform(0.5))!,
+            1e-6,
+          ),
+        );
+        expect(AppleMusicMotion.deactivateAlpha(600), closeTo(0.18, 1e-6));
+      },
+    );
   });
 
   group('LyricLineView decoupled Activate / Deactivate & browsing alpha', () {
-    testWidgets('Activate & Deactivate animate Scale and Alpha on decoupled timelines', (
-      tester,
-    ) async {
-      Widget host(int distance) => MaterialApp(
-        home: Scaffold(
-          body: LyricLineView(
-            text: 'Decoupled motion',
-            distance: distance,
-            appleMusicStyle: true,
-          ),
-        ),
-      );
-
-      double textAlpha() =>
-          tester.widget<Text>(find.text('Decoupled motion')).style!.color!.a;
-      double lineScale() => tester
-          .widget<Transform>(
-            find.descendant(
-              of: find.byType(LyricLineView),
-              matching: find.byType(Transform),
-            ),
-          )
-          .transform
-          .entry(0, 0);
-
-      await tester.pumpWidget(host(1));
-      expect(textAlpha(), closeTo(0.18, 1e-3));
-      expect(lineScale(), closeTo(0.98, 1e-3));
-
-      // Switch to Active (distance 0)
-      await tester.pumpWidget(host(0));
-      await tester.pump();
-      // At 200ms: Scale has already been rising for 50ms, Alpha is still delayed at 0.18!
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(textAlpha(), closeTo(0.18, 1e-3));
-      expect(
-        lineScale(),
-        closeTo(AppleMusicMotion.activateScale(200), 1e-3),
-      );
-      // At 375ms: both Scale and Alpha are mid-flight on their own curves!
-      await tester.pump(const Duration(milliseconds: 175));
-      expect(
-        textAlpha(),
-        closeTo(AppleMusicMotion.activateAlpha(375), 1e-3),
-      );
-      expect(
-        lineScale(),
-        closeTo(AppleMusicMotion.activateScale(375), 1e-3),
-      );
-      // At 650ms: both settled.
-      await tester.pump(const Duration(milliseconds: 275));
-      expect(textAlpha(), closeTo(0.94, 1e-3));
-      expect(lineScale(), closeTo(1.00, 1e-3));
-
-      // Switch to Inactive (distance 1)
-      await tester.pumpWidget(host(1));
-      await tester.pump();
-      // At 200ms: Scale already shrinking for 150ms, Alpha still held at 0.94!
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(textAlpha(), closeTo(0.94, 1e-3));
-      expect(
-        lineScale(),
-        closeTo(AppleMusicMotion.deactivateScale(200), 1e-3),
-      );
-      // At 425ms: Scale settled at 0.98, Alpha halfway down!
-      await tester.pump(const Duration(milliseconds: 225));
-      expect(lineScale(), closeTo(0.98, 1e-3));
-      expect(
-        textAlpha(),
-        closeTo(AppleMusicMotion.deactivateAlpha(425), 1e-3),
-      );
-      // At 600ms: fully settled.
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(textAlpha(), closeTo(0.18, 1e-3));
-      expect(lineScale(), closeTo(0.98, 1e-3));
-    });
-
-    testWidgets('browsing lifts inactive lines to 0.45 / 0.98 while keeping active at 0.94 / 1.0', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
+    testWidgets(
+      'Activate & Deactivate animate Scale and Alpha on decoupled timelines',
+      (tester) async {
+        Widget host(int distance) => MaterialApp(
           home: Scaffold(
-            body: Column(
-              children: [
-                LyricLineView(
-                  text: 'Active line',
-                  distance: 0,
-                  focusAll: true,
-                  isBrowsing: true,
-                  appleMusicStyle: true,
-                ),
-                LyricLineView(
-                  text: 'Inactive line',
-                  distance: 1,
-                  focusAll: true,
-                  isBrowsing: true,
-                  appleMusicStyle: true,
-                ),
-              ],
+            body: LyricLineView(
+              text: 'Decoupled motion',
+              distance: distance,
+              appleMusicStyle: true,
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final activeText = tester.widget<Text>(find.text('Active line'));
-      final inactiveText = tester.widget<Text>(find.text('Inactive line'));
-      expect(activeText.style!.color!.a, closeTo(0.94, 1e-3));
-      expect(inactiveText.style!.color!.a, closeTo(0.45, 1e-3));
+        );
 
-      final transforms = tester
-          .widgetList<Transform>(find.byType(Transform))
-          .toList();
-      expect(transforms[0].transform.entry(0, 0), closeTo(1.0, 1e-3));
-      expect(transforms[1].transform.entry(0, 0), closeTo(0.98, 1e-3));
-    });
+        double textAlpha() =>
+            tester.widget<Text>(find.text('Decoupled motion')).style!.color!.a;
+        double lineScale() => tester
+            .widget<Transform>(
+              find.descendant(
+                of: find.byType(LyricLineView),
+                matching: find.byType(Transform),
+              ),
+            )
+            .transform
+            .entry(0, 0);
+
+        await tester.pumpWidget(host(1));
+        expect(textAlpha(), closeTo(0.18, 1e-3));
+        expect(lineScale(), closeTo(0.98, 1e-3));
+
+        // Switch to Active (distance 0)
+        await tester.pumpWidget(host(0));
+        await tester.pump();
+        // At 200ms: Scale has already been rising for 50ms, Alpha is still delayed at 0.18!
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(textAlpha(), closeTo(0.18, 1e-3));
+        expect(lineScale(), closeTo(AppleMusicMotion.activateScale(200), 1e-3));
+        // At 375ms: both Scale and Alpha are mid-flight on their own curves!
+        await tester.pump(const Duration(milliseconds: 175));
+        expect(textAlpha(), closeTo(AppleMusicMotion.activateAlpha(375), 1e-3));
+        expect(lineScale(), closeTo(AppleMusicMotion.activateScale(375), 1e-3));
+        // At 650ms: both settled.
+        await tester.pump(const Duration(milliseconds: 275));
+        expect(textAlpha(), closeTo(0.94, 1e-3));
+        expect(lineScale(), closeTo(1.00, 1e-3));
+
+        // Switch to Inactive (distance 1)
+        await tester.pumpWidget(host(1));
+        await tester.pump();
+        // At 200ms: Scale already shrinking for 150ms, Alpha still held at 0.94!
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(textAlpha(), closeTo(0.94, 1e-3));
+        expect(
+          lineScale(),
+          closeTo(AppleMusicMotion.deactivateScale(200), 1e-3),
+        );
+        // At 425ms: Scale settled at 0.98, Alpha halfway down!
+        await tester.pump(const Duration(milliseconds: 225));
+        expect(lineScale(), closeTo(0.98, 1e-3));
+        expect(
+          textAlpha(),
+          closeTo(AppleMusicMotion.deactivateAlpha(425), 1e-3),
+        );
+        // At 600ms: fully settled.
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(textAlpha(), closeTo(0.18, 1e-3));
+        expect(lineScale(), closeTo(0.98, 1e-3));
+      },
+    );
+
+    testWidgets(
+      'browsing lifts inactive lines to 0.45 / 0.98 while keeping active at 0.94 / 1.0',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  LyricLineView(
+                    text: 'Active line',
+                    distance: 0,
+                    focusAll: true,
+                    isBrowsing: true,
+                    appleMusicStyle: true,
+                  ),
+                  LyricLineView(
+                    text: 'Inactive line',
+                    distance: 1,
+                    focusAll: true,
+                    isBrowsing: true,
+                    appleMusicStyle: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final activeText = tester.widget<Text>(find.text('Active line'));
+        final inactiveText = tester.widget<Text>(find.text('Inactive line'));
+        expect(activeText.style!.color!.a, closeTo(0.94, 1e-3));
+        expect(inactiveText.style!.color!.a, closeTo(0.45, 1e-3));
+
+        final transforms = tester
+            .widgetList<Transform>(find.byType(Transform))
+            .toList();
+        expect(transforms[0].transform.entry(0, 0), closeTo(1.0, 1e-3));
+        expect(transforms[1].transform.entry(0, 0), closeTo(0.98, 1e-3));
+      },
+    );
 
     testWidgets('Apple style translation does not shift main lyric upward', (
       tester,
@@ -247,10 +250,7 @@ void main() {
 
   group('LyricsView rich karaoke, duet, bg vocals, endTimeMs gaps & popover', () {
     Future<
-      ({
-        PlaybackProvider playback,
-        LyricsTranslationController translation,
-      })
+      ({PlaybackProvider playback, LyricsTranslationController translation})
     >
     mountRichLyrics(
       WidgetTester tester, {
@@ -280,10 +280,7 @@ void main() {
       );
       final translation = LyricsTranslationController();
       final spotify = SpotifyProvider(
-        FakeSpotifyApiService(
-          storage.auth,
-          lyricsById: {'rich-1': lyrics},
-        ),
+        FakeSpotifyApiService(storage.auth, lyricsById: {'rich-1': lyrics}),
         storage.library,
       );
       addTearDown(playback.dispose);
@@ -368,7 +365,11 @@ void main() {
               ],
               backgroundText: '(soft echo)',
               backgroundWords: [
-                LyricWord(startTimeMs: 2000, endTimeMs: 3900, text: '(soft echo)'),
+                LyricWord(
+                  startTimeMs: 2000,
+                  endTimeMs: 3900,
+                  text: '(soft echo)',
+                ),
               ],
             ),
             LyricLine(
@@ -424,8 +425,12 @@ void main() {
         expect(boxes[1].widthFactor, closeTo(0.85, 1e-6));
 
         // Right-aligned duet line sits flush with the right edge of its container.
-        final line0Rect = tester.getRect(find.byType(FractionallySizedBox).at(0));
-        final line1Rect = tester.getRect(find.byType(FractionallySizedBox).at(1));
+        final line0Rect = tester.getRect(
+          find.byType(FractionallySizedBox).at(0),
+        );
+        final line1Rect = tester.getRect(
+          find.byType(FractionallySizedBox).at(1),
+        );
         expect(line1Rect.right, greaterThan(line0Rect.right));
 
         // At t = 0: Line 0 is active (bg expanded), Line 1 is inactive (bg collapsed to 0!).
@@ -434,7 +439,9 @@ void main() {
             .height;
 
         // Move to Line 1 (t = 5000ms): Line 1 expands its bg vocals, Line 0 collapses its bg!
-        app.playback.positionNotifier.value = const Duration(milliseconds: 5000);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 5000,
+        );
         await tester.pumpAndSettle();
         final line1HeightActive = tester
             .getSize(find.byType(KaraokeLineView).at(1))
@@ -442,7 +449,8 @@ void main() {
         expect(
           line1HeightActive,
           greaterThan(line1HeightInactive + 20),
-          reason: 'Background vocals must collapse when inactive and expand when active',
+          reason:
+              'Background vocals must collapse when inactive and expand when active',
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -488,16 +496,22 @@ void main() {
 
         final app = await mountRichLyrics(tester, lyrics: gapLyrics);
         // Active at t = 1000ms: no BreathingDots
-        app.playback.positionNotifier.value = const Duration(milliseconds: 1000);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 1000,
+        );
         await tester.pumpAndSettle();
         expect(find.byType(BreathingDots), findsNothing);
         expect(
-          tester.widget<KaraokeLineView>(find.byType(KaraokeLineView).at(0)).isActive,
+          tester
+              .widget<KaraokeLineView>(find.byType(KaraokeLineView).at(0))
+              .isActive,
           isTrue,
         );
 
         // Inside gap at t = 7000ms: Line 0 is unfocused AND BreathingDots appear aligned right!
-        app.playback.positionNotifier.value = const Duration(milliseconds: 7000);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 7000,
+        );
         await tester.pumpAndSettle();
         expect(find.byType(BreathingDots), findsOneWidget);
         expect(
@@ -505,16 +519,22 @@ void main() {
           isTrue,
         );
         expect(
-          tester.widget<KaraokeLineView>(find.byType(KaraokeLineView).at(0)).isActive,
+          tester
+              .widget<KaraokeLineView>(find.byType(KaraokeLineView).at(0))
+              .isActive,
           isFalse,
         );
 
         // At t = 12500ms: BreathingDots gone, Line 1 active!
-        app.playback.positionNotifier.value = const Duration(milliseconds: 12500);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 12500,
+        );
         await tester.pumpAndSettle();
         expect(find.byType(BreathingDots), findsNothing);
         expect(
-          tester.widget<KaraokeLineView>(find.byType(KaraokeLineView).at(1)).isActive,
+          tester
+              .widget<KaraokeLineView>(find.byType(KaraokeLineView).at(1))
+              .isActive,
           isTrue,
         );
         expect(tester.takeException(), isNull);
@@ -535,7 +555,11 @@ void main() {
               words: 'First voice holds',
               alignment: LyricAlignment.start,
               wordTimings: [
-                LyricWord(startTimeMs: 0, endTimeMs: 6000, text: 'First voice holds'),
+                LyricWord(
+                  startTimeMs: 0,
+                  endTimeMs: 6000,
+                  text: 'First voice holds',
+                ),
               ],
             ),
             LyricLine(
@@ -555,7 +579,9 @@ void main() {
         );
 
         final app = await mountRichLyrics(tester, lyrics: overlapLyrics);
-        app.playback.positionNotifier.value = const Duration(milliseconds: 4000);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 4000,
+        );
         await tester.pumpAndSettle();
         final views = tester
             .widgetList<KaraokeLineView>(find.byType(KaraokeLineView))
@@ -614,7 +640,7 @@ void main() {
         expect(app.translation.showTranslation, isFalse);
         expect(app.translation.showPronunciation, isFalse);
 
-        // Tap button -> opens popover with both 译文 and 发音 rows!
+        // Tap button -> opens popover with both `译文` and `发音` rows!
         await tester.tap(find.byType(LyricsTranslationButton));
         await tester.pumpAndSettle();
         expect(
@@ -758,7 +784,9 @@ void main() {
 
         final app = await mountRichLyrics(tester, lyrics: bgLyrics);
         // Move to Line 1 so Line 0's bg vocal collapses while Line 1 settles at focus anchor.
-        app.playback.positionNotifier.value = const Duration(milliseconds: 5000);
+        app.playback.positionNotifier.value = const Duration(
+          milliseconds: 5000,
+        );
         await tester.pumpAndSettle();
         final settledY = tester
             .getTopLeft(find.byType(KaraokeLineView).at(1))
@@ -915,7 +943,9 @@ void main() {
               builder: (_, ps, _) => MaterialApp(
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 theme: ThemeData.dark().copyWith(
-                  extensions: [FlutifyTokens.fallback.copyWith(powerSaving: ps)],
+                  extensions: [
+                    FlutifyTokens.fallback.copyWith(powerSaving: ps),
+                  ],
                 ),
                 home: const Scaffold(
                   body: LyricsView(
@@ -973,72 +1003,91 @@ void main() {
   });
 
   group('LyricsTranslationController pronunciation & backward compatibility', () {
-    test('detects word-level and line-level pronunciation and supports autoPronunciation', () {
-      final controller = LyricsTranslationController();
-      addTearDown(controller.dispose);
-      const query = LyricsQuery(
-        trackId: 'jp-1',
-        title: 'Yozora',
-        artist: 'Aoi',
-      );
-      const withWordPron = SpotifyLyrics(
-        syncType: 'SYLLABLE_SYNCED',
-        language: 'ja',
-        lines: [
-          LyricLine(
-            startTimeMs: 0,
-            endTimeMs: 3000,
-            words: '夜空',
-            wordTimings: [
-              LyricWord(
-                startTimeMs: 0,
-                endTimeMs: 3000,
-                text: '夜空',
-                pronunciation: 'yozora',
-              ),
-            ],
-          ),
-        ],
-      );
-      controller.autoPronunciation = true;
-      controller.configure(
-        withWordPron,
-        AppPreferences.defaults,
-        'zh-CN',
-        query: query,
-      );
-      expect(controller.pronunciationAvailable, isTrue);
-      expect(controller.showPronunciation, isTrue);
-      controller.togglePronunciation();
-      expect(controller.showPronunciation, isFalse);
+    test(
+      'detects word-level and line-level pronunciation and supports autoPronunciation',
+      () {
+        final controller = LyricsTranslationController();
+        addTearDown(controller.dispose);
+        const query = LyricsQuery(
+          trackId: 'jp-1',
+          title: 'Yozora',
+          artist: 'Aoi',
+        );
+        const withWordPron = SpotifyLyrics(
+          syncType: 'SYLLABLE_SYNCED',
+          language: 'ja',
+          lines: [
+            LyricLine(
+              startTimeMs: 0,
+              endTimeMs: 3000,
+              words: '夜空',
+              wordTimings: [
+                LyricWord(
+                  startTimeMs: 0,
+                  endTimeMs: 3000,
+                  text: '夜空',
+                  pronunciation: 'yozora',
+                ),
+              ],
+            ),
+          ],
+        );
+        controller.autoPronunciation = true;
+        controller.configure(
+          withWordPron,
+          AppPreferences.defaults,
+          'zh-CN',
+          query: query,
+        );
+        expect(controller.pronunciationAvailable, isTrue);
+        expect(controller.showPronunciation, isTrue);
+        controller.togglePronunciation();
+        expect(controller.showPronunciation, isFalse);
 
-      // Switching to a new song without pronunciation resets cleanly.
-      controller.configure(
-        const SpotifyLyrics(
-          language: 'en',
-          lines: [LyricLine(startTimeMs: 0, words: 'Hello')],
-        ),
-        AppPreferences.defaults,
-        'zh-CN',
-        query: const LyricsQuery(trackId: 'en-1', title: 'Hello', artist: 'A'),
-      );
-      expect(controller.pronunciationAvailable, isFalse);
-      expect(controller.showPronunciation, isFalse);
-    });
+        // Switching to a new song without pronunciation resets cleanly.
+        controller.configure(
+          const SpotifyLyrics(
+            language: 'en',
+            lines: [LyricLine(startTimeMs: 0, words: 'Hello')],
+          ),
+          AppPreferences.defaults,
+          'zh-CN',
+          query: const LyricsQuery(
+            trackId: 'en-1',
+            title: 'Hello',
+            artist: 'A',
+          ),
+        );
+        expect(controller.pronunciationAvailable, isFalse);
+        expect(controller.showPronunciation, isFalse);
+      },
+    );
   });
 
   test('CJK 逐字与拉丁文同样超前扫光：行尾字在唱完时已全亮', () {
     const feather = 0.1;
     expect(
-      karaokeOverhangFraction(charCount: 1, isLastInRun: true, feather: feather),
+      karaokeOverhangFraction(
+        charCount: 1,
+        isLastInRun: true,
+        feather: feather,
+      ),
       feather,
     );
     expect(
-      karaokeOverhangFraction(charCount: 1, isLastInRun: false, feather: feather),
+      karaokeOverhangFraction(
+        charCount: 1,
+        isLastInRun: false,
+        feather: feather,
+      ),
       feather * 0.5,
     );
     expect(
-      karaokeOverhangFraction(charCount: 6, isLastInRun: false, feather: feather),
+      karaokeOverhangFraction(
+        charCount: 6,
+        isLastInRun: false,
+        feather: feather,
+      ),
       feather * 0.25,
     );
   });

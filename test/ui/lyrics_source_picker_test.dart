@@ -219,7 +219,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lyrics-source-lrclib')), findsOneWidget);
 
-    // 切到下一首：菜单里还是上一首的来源列表，必须关掉，不能再给上一首选来源
+    // Skip to the next track: the menu still lists the previous track's
+    // sources, so it must close rather than pick a source for the previous
+    // track
     const next = LyricsQuery(trackId: 'next-song', title: 'Next Song');
     translation.configure(lyrics, preferences.prefs, 'zh', query: next);
     await tester.pumpAndSettle();

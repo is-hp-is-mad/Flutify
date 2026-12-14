@@ -22,10 +22,13 @@ import 'sp_dc_backup_fetcher.dart';
 export 'backup_models.dart';
 export 'sp_dc_backup_fetcher.dart';
 
-/// 歌单备份服务：
-/// - 支持展示各个备份账号各自的「已点赞的歌曲」（`backup_liked_<uniqueId>`）与收藏歌单；
-/// - 导入 / 同步「已点赞的歌曲」时，将歌曲**合并**进当前账号的 Liked Songs；
-/// - 无论是备份的歌曲还是歌单，均支持勾选其中一部分一键导入到当前账号。
+/// Playlist backup service:
+/// - Shows each backup account's own "Liked Songs"
+///   (`backup_liked_<uniqueId>`) and saved playlists.
+/// - When importing / syncing "Liked Songs", the songs are **merged** into
+///   the current account's Liked Songs.
+/// - For both backed-up songs and playlists, a subset can be selected and
+///   imported into the current account in one go.
 class PlaylistBackupService extends ChangeNotifier {
   static const int minIntervalMinutes = AppPreferences.minBackupIntervalMinutes;
   static const int defaultIntervalMinutes =
@@ -43,7 +46,8 @@ class PlaylistBackupService extends ChangeNotifier {
   final SpDcBackupFetcher _sessionFetcher;
   final File? _diskFile;
 
-  /// 生产环境的备份文件（应用数据目录，由 main 在启动时设置）；测试不设置时只用 SharedPreferences。
+  /// Backup file in production (in the app data directory, set by main at
+  /// startup); when unset in tests, only SharedPreferences is used.
   static File? defaultDiskFile;
   final DateTime Function() _now;
   final bool _enablePeriodicTimer;
@@ -58,7 +62,8 @@ class PlaylistBackupService extends ChangeNotifier {
   Timer? _timer;
   bool _disposed = false;
 
-  /// 记录上次已落盘的本机收藏引用，仅在真正变化时立即重写落盘。
+  /// Remembers the local saved-item references last written to disk, so the
+  /// backup is rewritten immediately only when they actually change.
   List<SpotifyTrack>? _lastLocalLiked;
   List<SpotifyPlaylist>? _lastLocalPlaylists;
 
@@ -66,17 +71,15 @@ class PlaylistBackupService extends ChangeNotifier {
     this._auth,
     this._prefsStore,
     this._libraryCache, {
-    BackupLibraryPort? library,
-    BackupPreferencesPort? preferences,
+    this._library,
+    this._preferences,
     SpotifyApiService? apiService,
     BackupRemoteFetcher? remoteFetcher,
     SpDcBackupFetcher? sessionFetcher,
     File? diskFile,
     DateTime Function()? now,
     bool? enablePeriodicTimer,
-  }) : _library = library,
-       _preferences = preferences,
-       _apiService = apiService,
+  }) : _apiService = apiService,
        _customRemoteFetcher = remoteFetcher,
        _sessionFetcher =
            sessionFetcher ?? SpDcBackupFetcher(apiService: apiService),
@@ -87,7 +90,8 @@ class PlaylistBackupService extends ChangeNotifier {
            !Platform.environment.containsKey('FLUTTER_TEST') {
     _loadFromDisk();
     final prefs =
-        _preferences?.prefs ?? AppPreferences.decode(_prefsStore.preferencesJson);
+        _preferences?.prefs ??
+        AppPreferences.decode(_prefsStore.preferencesJson);
     _enabled = prefs.backupEnabled;
     _autoCurrentAccount = prefs.backupAutoCurrentAccount;
     _intervalMinutes = max(minIntervalMinutes, prefs.backupIntervalMinutes);
@@ -112,10 +116,12 @@ class PlaylistBackupService extends ChangeNotifier {
   bool get isBackingUp => _activeBackupCount > 0;
   String? get lastError => _lastFailure?.message;
 
-  /// 与 [lastError] 对应的结构化原因，界面据此显示本地化提示。
+  /// Structured reason matching [lastError]; the UI shows a localized
+  /// message based on it.
   BackupFailure? get lastFailure => _lastFailure;
 
-  /// 所有备份账号合并后的「已点赞的歌曲」（按曲目 ID 去重）。
+  /// "Liked Songs" merged across all backup accounts (deduplicated by track
+  /// ID).
   List<SpotifyTrack> get mergedLikedTracks {
     final seen = <String>{};
     final merged = <SpotifyTrack>[];
@@ -130,22 +136,29 @@ class PlaylistBackupService extends ChangeNotifier {
     return merged;
   }
 
-  /// 判断指定歌单 ID 是否为「外部备份账号的已点赞歌曲」虚拟歌单（排除本机当前账号）。
+  /// Whether the given playlist ID is the virtual "liked songs of an external
+  /// backup account" playlist (excluding the account currently signed in on
+  /// this device).
   bool isExternalBackupLikedPlaylist(String playlistId) {
     if (!playlistId.startsWith(BackupAccount.backupLikedPrefix)) return false;
     final uid = playlistId.substring(BackupAccount.backupLikedPrefix.length);
     return _accounts.any((a) => !a.isCurrentAccount && a.uniqueId == uid);
   }
 
-  /// 已落盘的备份歌单汇总：
-  /// - 包含每个账号各自的「已点赞的歌曲」（`backup_liked_<uniqueId>`，点击可查看该账号自己的已点赞歌曲）；
-  /// - 包含各账号的收藏歌单（不同账号间若有同 ID 或同名重合歌单，自动合并其曲目）。
+  /// Summary of the backed-up playlists on disk:
+  /// - Includes each account's own "Liked Songs"
+  ///   (`backup_liked_<uniqueId>`; tapping it shows that account's own liked
+  ///   songs).
+  /// - Includes each account's saved playlists (when different accounts have
+  ///   overlapping playlists with the same ID or name, their tracks are
+  ///   merged automatically).
   List<SpotifyPlaylist> get allBackedUpPlaylists {
     final likedPlaylists = <SpotifyPlaylist>[];
     final seenLikedIds = <String>{};
     final mergedPlaylists = <SpotifyPlaylist>[];
 
-    // 当前登录账号自己的歌单本来就在媒体库里，导入给自己没有意义
+    // The signed-in account's own playlists are already in the library;
+    // importing them into itself makes no sense.
     for (final account in visibleAccounts) {
       if (account.likedTracks.isNotEmpty) {
         final likedPl = account.likedSongsPlaylist;
@@ -187,7 +200,8 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
   }
 
-  /// 更新备份开关与频率配置（测试或未挂 PreferencesProvider 时也可直接调用）。
+  /// Updates the backup toggle and frequency settings (can also be called
+  /// directly in tests or when no PreferencesProvider is attached).
   void configure({
     bool? enabled,
     bool? autoCurrentAccount,
@@ -223,7 +237,9 @@ class PlaylistBackupService extends ChangeNotifier {
     );
   }
 
-  /// 本机账号的收藏歌曲或歌单发生任何增删改时，立即落盘，不等定时轮询。
+  /// Whenever the local account's saved songs or playlists are added,
+  /// removed or changed, write to disk immediately instead of waiting for
+  /// the periodic poll.
   void _onLibraryChanged() {
     if (!_enabled || !_autoCurrentAccount) return;
     final library = _library;
@@ -238,16 +254,24 @@ class PlaylistBackupService extends ChangeNotifier {
   void _backupCurrentAccountImmediate() {
     final library = _library;
     if (library == null) return;
-    // 只在「确实是这个账号、且媒体库已加载完」时落盘：
-    // - 未登录 / 刚退出：媒体库被清空，不能拿空数据覆盖备份；
-    // - 加载中 / 用户名还没解析出来：可能是上一个账号的残留或半截数据。
+    // Only write when it really is this account and the library has finished
+    // loading:
+    // - Signed out / just signed out: the library was cleared, and empty data
+    //   must not overwrite the backup.
+    // - Loading / username not resolved yet: the data may be leftovers from
+    //   the previous account or incomplete.
     if (!_auth.isLoggedIn || library.isLoading) return;
     final id = _auth.username.trim();
     if (id.isEmpty) return;
-    // 媒体库数据必须属于这个账号：换号时媒体库先清空、拉完新数据才标记归属，
-    // 中间任何时刻（定时器、设置变化）触发都不能把空数据或上一个账号的数据写成本账号的备份
+    // The library data must belong to this account: on an account switch the
+    // library is cleared first and only marked as owned once the new data is
+    // fetched, so nothing triggered in between (timer, settings change) may
+    // write empty data or the previous account's data as this account's
+    // backup.
     if (_libraryCache.libraryAccount != id) return;
-    // 读取失败时媒体库可能是空的或残缺的：等下次读取成功再备份，不覆盖已有的完整备份
+    // After a failed read the library may be empty or incomplete: wait for
+    // the next successful read before backing up, and do not overwrite an
+    // existing complete backup.
     if (library.loadError != null) return;
 
     final liked = library.likedTracks;
@@ -269,7 +293,8 @@ class PlaylistBackupService extends ChangeNotifier {
     bool isSelf(BackupAccount a) =>
         a.id == id || (email.isNotEmpty && a.email.trim() == email);
 
-    // 换了账号：之前登录账号的备份降级为「以前登录的账号」保留，并在设置里显示出来
+    // Account switched: the previously signed-in account's backup is kept as
+    // a "previously signed-in account" and shown in settings.
     var accounts = [
       for (final a in _accounts)
         if (a.isCurrentAccount && !isSelf(a))
@@ -277,7 +302,8 @@ class PlaylistBackupService extends ChangeNotifier {
         else
           a,
     ];
-    // 同一账号以前作为外部账号 / 以前登录过：并入当前账号这一条，不留重复
+    // The same account was previously an external account / signed in
+    // before: merge it into the current account's entry with no duplicates.
     final existingIndex = accounts.indexWhere(isSelf);
     final existing = existingIndex >= 0 ? accounts[existingIndex] : null;
     final updated = BackupAccount(
@@ -300,9 +326,13 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
   }
 
-  /// 当前登录账号的备份记录（设置页不显示它；切换到别的账号后它才作为「以前登录的账号」出现）。
-  /// 只认「标记为当前账号且就是现在登录的这个号」：换号后即使还没来得及备份新账号
-  /// （例如关闭了自动备份），旧账号的记录也会立即作为「以前登录的账号」显示出来。
+  /// The backup record of the currently signed-in account (not shown in
+  /// settings; it only appears as a "previously signed-in account" after
+  /// switching to another account). Only a record marked as the current
+  /// account that is also the account signed in right now counts: after an
+  /// account switch, even if the new account has not been backed up yet
+  /// (e.g. automatic backup is off), the old account's record shows up as a
+  /// "previously signed-in account" right away.
   bool isLiveCurrentAccount(BackupAccount account) {
     if (!account.isCurrentAccount || !_auth.isLoggedIn) return false;
     final id = _auth.username.trim();
@@ -311,13 +341,16 @@ class PlaylistBackupService extends ChangeNotifier {
         (email.isNotEmpty && account.email.trim() == email);
   }
 
-  /// 设置页「歌单备份」里显示的账号：隐藏当前登录账号自己的备份。
+  /// Accounts shown under "Playlist backup" in settings: the signed-in
+  /// account's own backup is hidden.
   List<BackupAccount> get visibleAccounts => [
     for (final a in _accounts)
       if (!isLiveCurrentAccount(a)) a,
   ];
 
-  /// 将拉取到的外部账号快照按身份合并回最新的 [_accounts]，避免并发增删账号或切换开关被覆盖。
+  /// Merges fetched external account snapshots back into the latest
+  /// [_accounts] by identity, so concurrent account additions/removals or
+  /// toggle changes are not overwritten.
   bool _mergeExternalAccount(BackupAccount updated) {
     final index = _accounts.indexWhere(
       (a) =>
@@ -337,7 +370,9 @@ class PlaylistBackupService extends ChangeNotifier {
     return true;
   }
 
-  /// 若磁盘上已有外部账号的已点赞歌曲或歌单曲目为空（如旧版本留下的 0 首记录），自动拉取补齐落盘。
+  /// If an external account's liked songs or playlist tracks on disk are
+  /// empty (e.g. a 0-track record left by an older version), fetch and fill
+  /// them in automatically, then write to disk.
   Future<void> _hydrateIncompleteAccounts() async {
     var changed = false;
     final candidates = List<BackupAccount>.from(_accounts);
@@ -396,7 +431,9 @@ class PlaylistBackupService extends ChangeNotifier {
     return _sessionFetcher.fetchWithSession(credentials);
   }
 
-  /// 通过独立 WebView 拿到的会话凭据添加（或更新）外部备份账号，按唯一识别符（邮箱 / 唯一 ID）去重并落盘。
+  /// Adds (or updates) an external backup account from session credentials
+  /// obtained through a separate WebView, deduplicated by unique identifier
+  /// (email / unique ID), and writes to disk.
   Future<BackupAccount> addAccountWithSession(
     BackupSessionCredentials credentials,
   ) async {
@@ -455,7 +492,7 @@ class PlaylistBackupService extends ChangeNotifier {
     }
   }
 
-  /// 兼容仅传 `spDc` 的添加方式。
+  /// Compatibility for adding with only `spDc`.
   Future<BackupAccount> addAccountWithSpDc(
     String spDc, {
     String accessToken = '',
@@ -478,7 +515,8 @@ class PlaylistBackupService extends ChangeNotifier {
     ),
   );
 
-  /// 立即执行一次全量备份（本机账号 + 所有已添加的外部账号）并落盘。
+  /// Runs a full backup immediately (the local account + all added external
+  /// accounts) and writes it to disk.
   Future<void> backupAllAccounts() async {
     if (_runningAllBackups) return;
     _runningAllBackups = true;
@@ -539,21 +577,27 @@ class PlaylistBackupService extends ChangeNotifier {
     }
   }
 
-  /// 正在后台导入（设置页据此禁用导入按钮、显示进度）。
+  /// A background import is running (settings disables the import button
+  /// and shows progress based on this).
   bool get isImporting => _isImporting;
   bool _isImporting = false;
 
-  /// 将所选的备份歌曲列表一键**合并**导入到当前账号的「已点赞的歌曲」（Liked Songs）。
-  /// 本地一次合并，同步到 Spotify 在后台逐首进行，不阻塞界面。
+  /// **Merges** the selected backed-up songs into the current account's
+  /// "Liked Songs" in one go. Merging happens locally in one pass, and
+  /// syncing to Spotify runs track by track in the background without
+  /// blocking the UI.
   Future<int> importSelectedTracksToLiked(List<SpotifyTrack> tracks) async {
     final library = _library;
     if (library == null || tracks.isEmpty) return 0;
     return _runImport(() => library.likeTracks(tracks));
   }
 
-  /// 将所选的备份歌单列表一键导入到当前账号（在后台进行，不阻塞界面）：
-  /// - 若选中的包含某账号的「已点赞的歌曲」（`backup_liked_*`），将其歌曲合并进当前账号的 Liked Songs；
-  /// - 普通歌单保留真实歌单 ID 导入到当前账号歌单列表。
+  /// Imports the selected backed-up playlists into the current account in one
+  /// go (in the background, without blocking the UI):
+  /// - If the selection includes an account's "Liked Songs" (`backup_liked_*`),
+  ///   its songs are merged into the current account's Liked Songs.
+  /// - Regular playlists are imported into the current account's playlist
+  ///   list with their real playlist IDs.
   Future<BackupSyncResult> importSelectedPlaylists(
     List<SpotifyPlaylist> playlists,
   ) async {
@@ -593,8 +637,9 @@ class PlaylistBackupService extends ChangeNotifier {
     );
   }
 
-  /// 导入期间暂停「媒体库一变就备份」，结束后只备份一次。
-  /// 先让出一帧，界面能立刻显示「后台导入中」再开始合并。
+  /// Pauses "back up whenever the library changes" during the import and
+  /// backs up only once at the end. Yields one frame first so the UI can show
+  /// "Importing in background" right away before merging starts.
   Future<int> _runImport(int Function() work) async {
     _isImporting = true;
     _notify();
@@ -614,10 +659,12 @@ class PlaylistBackupService extends ChangeNotifier {
     }
   }
 
-  /// 一键将已勾选备份账号的全部歌单与已点赞歌曲同步到本机当前账号。
+  /// Syncs all playlists and liked songs of the selected backup accounts to
+  /// the current account on this device in one go.
   Future<BackupSyncResult> syncToCurrentAccount() async {
     final selected = <SpotifyPlaylist>[];
-    // 不含当前登录账号自己：把自己的歌单「导入」给自己只会在本机歌单里多出一份重复副本
+    // Excludes the signed-in account itself: "importing" its own playlists
+    // into itself would only add duplicate copies to the local playlists.
     for (final account in visibleAccounts) {
       if (!account.syncToLocal) continue;
       selected.addAll(account.backedUpPlaylists);
@@ -664,12 +711,14 @@ class PlaylistBackupService extends ChangeNotifier {
         return;
       }
       if (file.existsSync()) {
-        // 主文件损坏：留一份原样副本，免得之后的落盘把它覆盖掉
+        // The main file is corrupt: keep an untouched copy so later writes do
+        // not overwrite it.
         try {
           file.copySync('${file.path}.corrupt');
         } catch (_) {}
       }
-      // 上次写到一半（主文件缺失 / 损坏）：用完整写好的临时文件恢复
+      // The last write was interrupted (main file missing / corrupt): restore
+      // from the fully written temp file.
       final fromTmp = _readBackupFile(File('${file.path}.tmp'));
       if (fromTmp != null) {
         _accounts = fromTmp;
@@ -677,20 +726,31 @@ class PlaylistBackupService extends ChangeNotifier {
         return;
       }
     }
-    final list = _libraryCache.readJsonList(LibraryCacheStore.keyPlaylistBackups);
+    final list = _libraryCache.readJsonList(
+      LibraryCacheStore.keyPlaylistBackups,
+    );
     _accounts = List.unmodifiable(list.map(BackupAccount.fromJson));
-    // 旧版本存在 SharedPreferences 里：迁移到独立文件后清掉，偏好文件不再背着整份备份
+    // Older versions stored it in SharedPreferences: clear it after migrating
+    // to the separate file, so the preferences file no longer carries the
+    // whole backup.
     if (file != null && list.isNotEmpty) {
       _persistToDisk();
-      unawaited(_libraryCache.writeJsonList(LibraryCacheStore.keyPlaylistBackups, const []));
+      unawaited(
+        _libraryCache.writeJsonList(
+          LibraryCacheStore.keyPlaylistBackups,
+          const [],
+        ),
+      );
     }
   }
 
-  /// 落盘排队：备份可能很大（多个账号的全部歌单曲目），编码放到后台 Isolate、文件异步写，
-  /// 不卡界面；连续多次触发时串行执行，最后一次的内容最终落盘。
+  /// Write queue: a backup can be large (all playlist tracks of several
+  /// accounts), so encoding runs in a background Isolate and the file is
+  /// written asynchronously without freezing the UI. Back-to-back triggers
+  /// run serially, and the content of the last one is what ends up on disk.
   Future<void> _persistQueue = Future.value();
 
-  /// 等待排队中的落盘写完（测试用）。
+  /// Waits for queued writes to finish (for tests).
   @visibleForTesting
   Future<void> get pendingPersist => _persistQueue;
 
@@ -712,11 +772,16 @@ class PlaylistBackupService extends ChangeNotifier {
     final file = _diskFile;
     if (file == null) {
       unawaited(
-        _libraryCache.writeJsonList(LibraryCacheStore.keyPlaylistBackups, serialized),
+        _libraryCache.writeJsonList(
+          LibraryCacheStore.keyPlaylistBackups,
+          serialized,
+        ),
       );
       return;
     }
-    // 有独立文件时不再写进 SharedPreferences：备份可能很大，偏好文件每次保存都会整份重写
+    // With a separate file, do not write into SharedPreferences: the backup
+    // can be large, and the preferences file is rewritten in full on every
+    // save.
     _persistQueue = _persistQueue.then((_) async {
       try {
         final text = await Isolate.run(() => jsonEncode(serialized));
@@ -733,10 +798,12 @@ class PlaylistBackupService extends ChangeNotifier {
         final tmp = File('${file.path}.tmp');
         await tmp.writeAsString(text, flush: true);
         try {
-          // 原子替换：任何时刻磁盘上都有一份完整的备份（旧的或新的）
+          // Atomic replace: at any moment there is a complete backup on disk
+          // (old or new).
           await tmp.rename(file.path);
         } on FileSystemException {
-          // 目标被其他程序短暂占用（杀毒 / 同步盘）：退回直接覆盖写入
+          // The target is briefly locked by another program (antivirus /
+          // sync drive): fall back to overwriting it directly.
           await file.writeAsString(text, flush: true);
         }
       } catch (_) {}
@@ -757,16 +824,16 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 }
 
-/// 备份失败的结构化原因。
+/// Structured reason for a backup failure.
 class BackupFailure {
   const BackupFailure(this.message, {this.accountTitle, this.detail = ''});
 
-  /// 中文兜底文案（日志 / 测试用）。
+  /// Chinese fallback message (for logs / tests).
   final String message;
 
-  /// 失败的账号（批量备份时有值）。
+  /// The account that failed (set during batch backups).
   final String? accountTitle;
 
-  /// 底层异常说明（不翻译）。
+  /// Description of the underlying exception (not translated).
   final String detail;
 }

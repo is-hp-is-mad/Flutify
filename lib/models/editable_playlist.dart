@@ -1,11 +1,12 @@
-/// 当前账号可以往里加歌的歌单（「添加到歌单」菜单的一项）。
+/// A playlist the current account can add tracks to (one entry in the "Add to
+/// playlist" menu).
 class EditablePlaylist {
-  /// `spotify:playlist:<id>`。
+  /// `spotify:playlist:<id>`.
   final String uri;
   final String name;
   final String coverUrl;
 
-  /// 查询时给出的那首歌是否已经在这张歌单里。
+  /// Whether the track given in the query is already in this playlist.
   final bool containsTrack;
 
   const EditablePlaylist({

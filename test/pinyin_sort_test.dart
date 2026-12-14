@@ -1,18 +1,31 @@
 import 'package:flutify_app/core/utils/pinyin_sort.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 音乐库「按字母顺序」的中文排序：汉字按拼音，数字 / 字母混排时行为稳定可预期。
+/// Chinese ordering for the library's "Alphabetical" sort: Han characters
+/// sort by pinyin, and mixed digits / letters behave stably and
+/// predictably.
 void main() {
   test('汉字按拼音排序，不是按 Unicode 码点', () {
     final titles = ['周杰伦', '阿杜', '北京欢迎你', '光良', '爱'];
     final sorted = sortByPinyin(titles, (t) => t);
-    expect(sorted, ['阿杜', '爱', '北京欢迎你', '光良', '周杰伦']); // a-du / ai / bei-jing / guang / zhou
+    expect(sorted, [
+      '阿杜',
+      '爱',
+      '北京欢迎你',
+      '光良',
+      '周杰伦',
+    ]); // a-du / ai / bei-jing / guang / zhou
   });
 
   test('英文、数字与中文混排：按各自读法的字典序', () {
     final titles = ['你好', 'Apple', '2046', 'banana'];
     final sorted = sortByPinyin(titles, (t) => t);
-    expect(sorted, ['2046', 'Apple', 'banana', '你好']); // 2… / apple / banana / ni-hao
+    expect(sorted, [
+      '2046',
+      'Apple',
+      'banana',
+      '你好',
+    ]); // 2… / apple / banana / ni-hao
   });
 
   test('大小写不敏感，同音 / 相同标题回退到原串比较', () {

@@ -36,7 +36,8 @@ class _FakeControls implements SystemMediaControls {
   void dispose() => controller.close();
 }
 
-/// 替代来源：手动切换是否接管，记录收到的按键。
+/// Alternative source: manually toggles whether it takes over, and records
+/// the keys it receives.
 class _FakeOverride extends ChangeNotifier implements MediaSourceOverride {
   bool _active = false;
   final List<MediaControlEvent> handled = [];
@@ -96,7 +97,8 @@ void main() {
     final storage = await StorageService.init();
     audio = FakeAudioPlayerService();
     playback = PlaybackProvider(
-      audio, storage.playback,
+      audio,
+      storage.playback,
       random: Random(1),
       audioLoader: FakeTrackAudioSource(),
     );
@@ -122,11 +124,12 @@ void main() {
     expect(controls.playbacks.last.playing, isTrue);
     final count = controls.playbacks.length;
 
-    // 小幅进度推进不下发（系统端由周期更新处理）
+    // Small progress advances are not pushed (the system side handles them with
+    // periodic updates)
     audio.positionController.add(const Duration(milliseconds: 500));
     expect(controls.playbacks.length, count);
 
-    // 跳转立即下发
+    // Seeks are pushed immediately
     audio.positionController.add(const Duration(seconds: 90));
     expect(controls.playbacks.length, count + 1);
     expect(controls.playbacks.last.position, const Duration(seconds: 90));
@@ -136,7 +139,10 @@ void main() {
     await playback.playTrack(a, contextQueue: [a, b]);
     final remote = _FakeOverride();
     sync.override = remote;
-    expect(controls.tracks.last?.title, a.name); // 未接管：仍是本机
+    expect(
+      controls.tracks.last?.title,
+      a.name,
+    ); // Not taken over: still this device
 
     remote.set(active: true);
     expect(controls.tracks.last?.title, 'Remote Song');
@@ -155,7 +161,7 @@ void main() {
     await playback.playTrack(a, contextQueue: [a, b]);
     audio.stateController.add(PlayerState(true, ProcessingState.ready));
 
-    // 已在播放时再收到「播放」不应切成暂停
+    // Receiving "play" while already playing must not toggle to pause
     controls.controller.add(const MediaButtonEvent(MediaButton.play));
     await Future<void>.delayed(Duration.zero);
     expect(audio.isPlaying, isTrue);
@@ -199,13 +205,17 @@ void main() {
     expect(handled, [MediaButton.next, MediaButton.toggle]);
     expect(playback.currentTrack?.id, a.id);
 
-    // 非当前 owner 清除不生效
+    // Clearing by an owner that is not current has no effect
     MediaControlsSync.setWatchFeedHandler(Object(), null);
     controls.controller.add(const MediaButtonEvent(MediaButton.previous));
     await Future<void>.delayed(Duration.zero);
-    expect(handled, [MediaButton.next, MediaButton.toggle, MediaButton.previous]);
+    expect(handled, [
+      MediaButton.next,
+      MediaButton.toggle,
+      MediaButton.previous,
+    ]);
 
-    // 同一 owner 清除后恢复默认路由
+    // After the same owner clears, the default route is restored
     MediaControlsSync.setWatchFeedHandler(owner, null);
     controls.controller.add(const MediaButtonEvent(MediaButton.next));
     await Future<void>.delayed(Duration.zero);

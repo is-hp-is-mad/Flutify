@@ -2,20 +2,25 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
-/// 平台能力判定：集中管理「当前平台支持哪些功能」，避免各处散落 `Platform.isXxx`。
+/// Platform capability checks: one place for "which features the current
+/// platform supports", instead of `Platform.isXxx` scattered everywhere.
 ///
-/// 背景：Linux 桌面没有 `flutter_inappwebview` 实现，因此内嵌 WebView 相关的
-/// 特性（WebView 登录、Widevine/FairPlay EME 全曲播放、Canvas 视频封面、分享嵌入）
-/// 在 Linux 上必须优雅降级，而不是在运行期崩溃。
+/// Background: Linux desktop has no `flutter_inappwebview` implementation, so
+/// features that rely on an embedded WebView (WebView login, Widevine/FairPlay
+/// EME full-track playback, Canvas video covers, share embeds) must degrade
+/// gracefully on Linux instead of crashing at runtime.
 class FlutifyPlatform {
   FlutifyPlatform._();
 
-  /// 是否运行在 widget / 单元测试中（`flutter test` 会设置 `FLUTTER_TEST`）。
-  /// 测试里不应触发真实原生能力，登录页等仍走可被 pump 的实现。
+  /// Whether we are running in a widget / unit test (`flutter test` sets
+  /// `FLUTTER_TEST`).
+  /// Tests must not trigger real native capabilities; the login page and
+  /// similar still use implementations that can be pumped.
   static bool get isTest =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
-  /// 当前平台是否有 `flutter_inappwebview` 实现（内嵌 WebView 可用）。
+  /// Whether the current platform has a `flutter_inappwebview` implementation
+  /// (embedded WebView available).
   static bool get supportsInAppWebView =>
       !kIsWeb &&
       (Platform.isWindows ||
@@ -23,15 +28,17 @@ class FlutifyPlatform {
           Platform.isIOS ||
           Platform.isMacOS);
 
-  /// 是否支持通过内嵌 WebView 的 Widevine / FairPlay 做 DRM 全曲播放。
-  /// Linux 桌面缺此能力，改走协议（AP 音频密钥 + AES-CTR）链路。
+  /// Whether DRM full-track playback via Widevine / FairPlay in an embedded
+  /// WebView is supported.
+  /// Linux desktop lacks this and uses the protocol path (AP audio key +
+  /// AES-CTR) instead.
   static bool get supportsEmbeddedDrm => supportsInAppWebView;
 
-  /// Linux 桌面：内嵌 WebView 不可用，登录改走系统浏览器 OAuth；
-  /// 全曲播放改走协议（AP 密钥 + AES-CTR）链路。
-  static bool get isLinuxDesktop =>
-      !kIsWeb && Platform.isLinux && !isTest;
+  /// Linux desktop: no embedded WebView, so login uses system browser OAuth
+  /// and full-track playback uses the protocol path (AP key + AES-CTR).
+  static bool get isLinuxDesktop => !kIsWeb && Platform.isLinux && !isTest;
 
-  /// 全曲播放走协议链路而不是内嵌 Widevine 的平台（当前仅 Linux）。
+  /// Platforms where full-track playback uses the protocol path instead of
+  /// embedded Widevine (currently Linux only).
   static bool get usesProtocolPlayback => isLinuxDesktop;
 }

@@ -11,8 +11,10 @@ import com.flutify.music.flutify_app.widget.WidgetBridgePlugin
 import com.flutify.music.flutify_app.widget.WidgetStateStore
 
 /**
- * 播放 / 暂停：先乐观翻转图标再发媒体键，点下去立刻有反馈；
- * 真实状态随后由 Dart 推送校正（进程被杀时由 8 分钟超时兜底）。
+ * Play / pause: flips the icon optimistically before sending the media key,
+ * so a tap gets instant feedback; the real state is corrected by the next
+ * Dart push (with the 8-minute timeout as the fallback if the process is
+ * killed).
  */
 class PlayPauseAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -23,7 +25,8 @@ class PlayPauseAction : ActionCallback {
                 it.copy(isPlaying = !pausing, isBuffering = false, updatedAt = System.currentTimeMillis())
             }
         }
-        // 乐观状态先落地再发键：Dart 的真实推送一定排在它后面，不会被它覆盖
+        // Commit the optimistic state before sending the key: Dart's real
+        // push is always ordered after it, so it cannot be overwritten by it
         MediaKeyDispatcher.playPause(context)
         if (state.hasTrack) FlutifyWidgets.refreshAll(context)
     }
@@ -41,7 +44,10 @@ class PreviousAction : ActionCallback {
     }
 }
 
-/** 点封面 / 歌名 / 空态回 App（等价点 launcher 图标，singleTask 复用已有界面）。 */
+/**
+ * Tapping the cover / title / empty state returns to the app (same as tapping
+ * the launcher icon; singleTask reuses the existing screen).
+ */
 class OpenAppAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         openApp(context)
@@ -49,8 +55,9 @@ class OpenAppAction : ActionCallback {
 }
 
 /**
- * 待播清单点一行：App 在跑就交给 Dart 直接跳到那首（带曲目 id 校验，防队列已变）；
- * 进程没起来 / Dart 拒绝时回 App。
+ * Tapping a row in the up next list: if the app is running, Dart jumps
+ * straight to that track (with a track id check in case the queue changed);
+ * if the process is not up or Dart refuses, the app is opened instead.
  */
 class PlayQueueItemAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {

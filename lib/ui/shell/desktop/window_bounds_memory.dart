@@ -7,19 +7,24 @@ import 'package:window_manager/window_manager.dart';
 import '../../../services/storage/preferences_store.dart';
 import 'saved_window_bounds.dart';
 
-/// 桌面窗口位置 / 大小记忆（设置页「启动」分组的「记住窗口大小和位置」）。
+/// Desktop window position / size memory ("Remember window size and position"
+/// in the settings page's "Startup" section).
 ///
-/// - 启动时 [restorable] 读出上次的位置，并校验当前显示器仍能看到窗口；
-/// - 运行中监听移动 / 缩放 / 最大化，停止变化 500ms 后写盘（拖动过程中不反复写）；
-/// - 系统全屏（沉浸式歌词）与最小化时不记录，避免把全屏尺寸当成窗口尺寸。
+/// - On startup [restorable] reads the last position and checks that the
+///   current displays can still show the window;
+/// - While running, listens for move / resize / maximize and writes to disk
+///   500ms after changes stop (no repeated writes while dragging);
+/// - Doesn't record during system full screen (immersive lyrics) or while
+///   minimized, so the full-screen size is never taken as the window size.
 class WindowBoundsMemory with WindowListener {
   final PreferencesStore _storage;
   final Size _minimumSize;
 
-  /// 当前是否开启记忆（每次写盘前读取，设置页关掉后立即停止记录）。
+  /// Whether memory is currently enabled (read before every write, so recording
+  /// stops as soon as it is turned off in settings).
   final bool Function() _enabled;
 
-  /// 是否处于沉浸式系统全屏。
+  /// Whether the window is in immersive system full screen.
   final bool Function() _fullScreen;
 
   Timer? _debounce;
@@ -31,7 +36,8 @@ class WindowBoundsMemory with WindowListener {
     required this._fullScreen,
   });
 
-  /// 读取可恢复的位置；没有记录、数据损坏或窗口会落在所有显示器之外时返回 null。
+  /// Reads a restorable position; returns null when nothing is recorded, the
+  /// data is corrupt, or the window would land outside every display.
   static Future<SavedWindowBounds?> restorable(
     PreferencesStore storage, {
     required Size minimumSize,
@@ -65,7 +71,8 @@ class WindowBoundsMemory with WindowListener {
     _debounce = Timer(const Duration(milliseconds: 500), _save);
   }
 
-  /// 立即保存（关窗前调用，不等防抖）。
+  /// Saves immediately (called before closing the window, skipping the
+  /// debounce).
   Future<void> saveNow() {
     _debounce?.cancel();
     return _save();
@@ -74,11 +81,13 @@ class WindowBoundsMemory with WindowListener {
   Future<void> _save() async {
     if (!_enabled() || _fullScreen()) return;
     try {
-      if (await windowManager.isFullScreen() || await windowManager.isMinimized()) {
+      if (await windowManager.isFullScreen() ||
+          await windowManager.isMinimized()) {
         return;
       }
       final maximized = await windowManager.isMaximized();
-      // 最大化时保留之前的普通窗口位置，只更新最大化标记
+      // When maximized, keep the previous normal window position and only
+      // update the maximized flag.
       final previous = SavedWindowBounds.decode(
         _storage.windowBoundsJson,
         minimumSize: _minimumSize,
@@ -89,7 +98,7 @@ class WindowBoundsMemory with WindowListener {
         SavedWindowBounds(rect, maximized: maximized).encode(),
       );
     } catch (_) {
-      // 原生通道不可用（测试 / 关闭中）时忽略
+      // Ignore when the native channel is unavailable (tests / while closing).
     }
   }
 

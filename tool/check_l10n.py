@@ -11,11 +11,14 @@ from pathlib import Path
 ARB = Path(__file__).resolve().parent.parent / 'lib' / 'l10n'
 LANGS = ['zh', 'zh_Hant', 'en', 'ja']
 CJK = re.compile(r'[一-鿿]')
-# 语言自称（本来就是中文 / 日文）
+# Language self-names (Chinese / Japanese by nature)
 SELF_NAMES = {'settingsLanguageZh', 'settingsLanguageZhHant', 'settingsLanguageJa'}
-# zh_Hant 里不该出现的简体写法（与繁体不同形的常见字）
+# Simplified forms that should not appear in zh_Hant (common characters whose
+# traditional form differs)
 SIMPLIFIED = set('后么标简实质较认证设应该给这个库码单号选项错载频过连线务网络显备储据现带听书视图览译语间击开关闭启动态变换检测刷数组话输账户宾众发经运进还从与为会说请让买卖红蓝绿颜铃响')
-# 术语表里明令不用的写法：语言 -> {禁用词: 应改用}。依据 open.spotify.com 前端各语言的官方用词。
+# Forms the glossary explicitly forbids: language -> {forbidden: use instead}.
+# Based on the official wording of the open.spotify.com front end for each
+# language.
 BANNED = {
     'zh': {'账号': '帐号', '媒体库': '音乐库', '资料库': '音乐库', '小部件': '小组件'},
     'zh_Hant': {

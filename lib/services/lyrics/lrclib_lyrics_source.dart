@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
 import 'lrc_parser.dart';
@@ -12,7 +13,8 @@ import 'lyrics_translation.dart';
 import 'translation_merge.dart';
 import 'zh_script.dart';
 
-/// 一次补全查询的结果：[lyrics] 为 null 表示没找到；[networkError] 表示没找到可能只是网络问题。
+/// Result of one fill-in lookup: a null [lyrics] means nothing was found;
+/// [networkError] means "not found" may just be a network problem.
 class LrclibLookup {
   final SpotifyLyrics? lyrics;
   final bool networkError;
@@ -20,18 +22,24 @@ class LrclibLookup {
   const LrclibLookup(this.lyrics, {this.networkError = false});
 }
 
-/// 从 LRCLIB 补全逐行同步歌词（Spotify 没有歌词，或只有不滚动的纯文本歌词时使用）。
+/// Fills in line-synced lyrics from LRCLIB (used when Spotify has no lyrics,
+/// or only plain-text lyrics that don't scroll).
 ///
-/// 查询顺序（移植自「任务栏歌词」，候选够投票就提前停）：
-/// 1. 精确 get：曲名 + 歌手 + 专辑 + 时长；
-/// 2. 曲名 + 主唱搜索（库里歌手名常与 Spotify 不一致：翻唱、艺名、简繁）；
-/// 3. 只按曲名搜（候选少于 4 份时）；
-/// 4. 全文 q 搜索兜底，并试简繁字形相反的曲名（候选少于 3 份时）。
-/// 相邻请求间隔 [requestGap]，避免触发 LRCLIB 限流。选词规则见 [LrclibSelector]。
+/// Lookup order (ported from "taskbar lyrics"; stops early once there are
+/// enough candidates to vote):
+/// 1. Exact get: title + artist + album + duration;
+/// 2. Title + lead artist search (artist names in the database often differ
+///    from Spotify: covers, stage names, Simplified/Traditional);
+/// 3. Search by title only (when there are fewer than 4 candidates);
+/// 4. Full-text q search as a fallback, also trying the title in the
+///    opposite Simplified/Traditional form (when there are fewer than 3
+///    candidates).
+/// Adjacent requests are spaced by [requestGap] to avoid tripping LRCLIB's
+/// rate limit. See [LrclibSelector] for the selection rules.
 class LrclibLyricsSource {
   final LrclibClient _client;
 
-  /// 本地缓存（可空：测试或不需要持久化时）。
+  /// Local cache (nullable: for tests or when persistence isn't needed).
   final LyricsDiskCache? cache;
   final Duration requestGap;
   final Future<void> Function(Duration) _sleep;
@@ -50,15 +58,18 @@ class LrclibLyricsSource {
     Future<void> Function(Duration)? sleep,
   }) : _sleep = sleep ?? Future.delayed;
 
-  /// 缓存键：优先用 Spotify 曲目 ID（同一首歌的本地化曲名会变，ID 不会）。
-  /// 版本号随选词规则升级（v5：双语对照拆分保留译文），让旧规则可能选错的结果失效。
+  /// Cache key: prefers the Spotify track ID (a song's localized title can
+  /// change, its ID can't).
+  /// The version is bumped with the selection rules (v5: bilingual pair
+  /// splitting keeps translations), invalidating results the old rules may
+  /// have picked wrongly.
   static String cacheKey(LyricsQuery q) => q.trackId.isNotEmpty
       ? 'v5|${q.trackId}'
       : 'v5|${q.title}\u0001${q.artist}\u0001${q.album}';
 
-  /// 删除这首歌的本地缓存（「重新获取歌词」）。
+  /// Deletes this song's local cache ("re-fetch lyrics").
   Future<void> forget(LyricsQuery query) async {
-    _pending.remove(cacheKey(query));
+    unawaited(_pending.remove(cacheKey(query)));
     _recent.remove(cacheKey(query));
     await cache?.remove(cacheKey(query));
   }
@@ -147,11 +158,7 @@ class LrclibLyricsSource {
         ? parsed.lines
         : _withTranslation(parsed.lines);
     return LrclibLookup(
-      _lyrics(
-        lines,
-        selection.lang,
-        isSyllableSynced: parsed.isSyllableSynced,
-      ),
+      _lyrics(lines, selection.lang, isSyllableSynced: parsed.isSyllableSynced),
     );
   }
 

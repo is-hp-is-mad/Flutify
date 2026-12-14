@@ -2,30 +2,34 @@ import 'dart:typed_data';
 
 import '../auth/proto_codec.dart';
 
-/// `collection/v2/paging` 与 `collection/v2/write` 的 protobuf 编解码（无代码生成）。
+/// Protobuf encoding/decoding for `collection/v2/paging` and
+/// `collection/v2/write` (no code generation).
 ///
-/// 桌面端媒体库「收藏」集合的底层协议（字段号对照桌面端 xpui 的 protobufjs 定义）：
+/// The underlying protocol of the desktop library's "collection" sets (field
+/// numbers match the desktop xpui protobufjs definitions):
 /// ```
 /// PageRequest  { 1 username; 2 set; 3 pagination_token; 4 limit }
 /// PageResponse { 1 items(repeated CollectionItem); 2 next_page_token; 3 sync_token }
 /// WriteRequest { 1 username; 2 set; 3 items(repeated CollectionItem); 4 client_update_id }
-/// CollectionItem { 1 identifier(URI); 2 added_at(秒); 3 is_removed }
+/// CollectionItem { 1 identifier(URI); 2 added_at(seconds); 3 is_removed }
 /// ```
-/// `set` 取值：`collection`（曲目 + 专辑）、`artist`（关注的艺人）。
-/// 所有解析宽松：字段缺失 / 未知字段都不会抛错。
+/// Values of `set`: `collection` (tracks + albums), `artist` (followed
+/// artists).
+/// All parsing is lenient: missing / unknown fields never throw.
 class CollectionCodec {
   CollectionCodec._();
 
-  /// 曲目 + 专辑所在的集合名。
+  /// Name of the set holding tracks + albums.
   static const String setCollection = 'collection';
 
-  /// 关注艺人所在的集合名。
+  /// Name of the set holding followed artists.
   static const String setArtist = 'artist';
 
-  /// 请求 / 响应的 MIME 类型。
-  static const String contentType = 'application/vnd.collection-v2.spotify.proto';
+  /// MIME type of requests / responses.
+  static const String contentType =
+      'application/vnd.collection-v2.spotify.proto';
 
-  /// 构造分页请求。[token] 为空表示第一页。
+  /// Builds a page request. An empty [token] means the first page.
   static Uint8List encodePageRequest({
     required String username,
     required String set,
@@ -40,7 +44,8 @@ class CollectionCodec {
         .toBytes();
   }
 
-  /// 构造写请求：[added] 为 true 表示加入集合，false 表示移除（is_removed）。
+  /// Builds a write request: [added] true adds to the set, false removes
+  /// (is_removed).
   static Uint8List encodeWriteRequest({
     required String username,
     required String set,
@@ -61,7 +66,7 @@ class CollectionCodec {
         .toBytes();
   }
 
-  /// 解析分页响应。
+  /// Parses a page response.
   static CollectionPage decodePage(Uint8List data) {
     final items = <CollectionEntry>[];
     var next = '';
@@ -74,7 +79,7 @@ class CollectionCodec {
         if (f.number == 2 && f.wireType == 2) next = f.asString;
       });
     } catch (_) {
-      // 响应被截断：保留已解析的条目
+      // Truncated response: keep the entries parsed so far
     }
     return CollectionPage(items: items, nextToken: next);
   }
@@ -95,31 +100,33 @@ class CollectionCodec {
   }
 }
 
-/// 集合中的一个条目（已过滤掉 is_removed）。
+/// An entry in a set (is_removed entries already filtered out).
 class CollectionEntry {
-  /// 实体 URI，如 `spotify:track:xxx`（缺前缀时按原值保留）。
+  /// Entity URI, e.g. `spotify:track:xxx` (kept as is when the prefix is
+  /// missing).
   final String uri;
 
-  /// 加入时间（epoch 秒；缺失为 0）。
+  /// Time added (epoch seconds; 0 when missing).
   final int addedAt;
 
   const CollectionEntry({required this.uri, required this.addedAt});
 
-  /// URI 的实体类型：`track` / `album` / `artist` …；无法识别返回空串。
+  /// The URI's entity type: `track` / `album` / `artist` …; empty string if
+  /// unrecognized.
   String get kind {
     final parts = uri.split(':');
     return parts.length >= 3 && parts.first == 'spotify' ? parts[1] : '';
   }
 
-  /// URI 的最后一段（base62 id）。
+  /// The last segment of the URI (base62 id).
   String get id => uri.substring(uri.lastIndexOf(':') + 1);
 }
 
-/// 一页集合条目。
+/// One page of set entries.
 class CollectionPage {
   final List<CollectionEntry> items;
 
-  /// 下一页游标；空串表示已到最后一页。
+  /// Cursor for the next page; an empty string means this is the last page.
   final String nextToken;
 
   const CollectionPage({required this.items, required this.nextToken});

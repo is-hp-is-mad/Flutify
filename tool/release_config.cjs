@@ -1,13 +1,23 @@
-// 决定本次 Build 运行要不要编译、发到哪个通道、打什么标签。
+// Decides whether this Build run compiles, which channel it publishes to, and
+// what tag it uses.
 //
-// 三个通道（每次编译都发布，区别只在通道）：
-// - self-test：具有仓库写 / 管理权限的人推送到 main 自动发，开发者自测用（PR、外部贡献者不发）；
-// - beta：某个 self-test 版经人工确认没问题后，手动运行工作流提升；
-// - release：正式版。每天定时运行，最新 beta 发布满 24 小时且之后没有任何新开的 issue 才自动发；也可手动提升。
+// Three channels (every build is published; only the channel differs):
+// - self-test: published automatically when someone with repo write / admin
+//   permission pushes to main, for developer self-testing (not for PRs or
+//   external contributors);
+// - beta: promoted by manually running the workflow once a self-test build has
+//   been checked by a person;
+// - release: stable. Runs daily on a schedule and publishes automatically only
+//   when the latest beta has been out for 24 hours with no new issue opened
+//   since; can also be promoted manually.
 //
-// 「实质版本号」= 本工作流的运行号（GITHUB_RUN_NUMBER），每编译一次加一，三个通道共用一个序列，
-// 写在标签的第三段：v0.18.135-selftest / v0.18.140-beta / v0.18.151。客户端只会从低号更新到高号。
-// self-test 的后缀故意让旧版客户端解析不了，旧的测试版用户不会被带到自测版上。
+// The "meaningful version number" = this workflow's run number
+// (GITHUB_RUN_NUMBER), which goes up by one per build, with one sequence
+// shared by all three channels. It is the third part of the tag:
+// v0.18.135-selftest / v0.18.140-beta / v0.18.151. Clients only update from a
+// lower number to a higher one.
+// The self-test suffix is deliberately unparseable by old clients, so existing
+// beta users are never moved onto self-test builds.
 const { execFileSync } = require('node:child_process');
 const { appendFileSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -94,7 +104,8 @@ function releaseConfig(env, deps) {
     ) {
       return skip(`No new commits since ${stable.tag}; not releasing.`);
     }
-    // 发布之后新开的 issue 都算，不管现在是否已关闭：有人报过问题就留给人来判断
+    // Every issue opened after the release counts, whether or not it is closed
+    // now: if someone reported a problem, leave the decision to a person
     if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(beta.publishedAt || '')) {
       return skip(`${beta.tag} has no publication time.`);
     }
@@ -119,8 +130,10 @@ function releaseConfig(env, deps) {
   const tag = `v${base}.${build}${SUFFIX[channel]}`;
   const existing = deps.resolveTag(tag);
   if (existing && existing !== sha) throw new Error(`Tag ${tag} points to another commit.`);
-  // 自动构建（push / PR）默认只编译不发布；只有「仓库管理权限人员（admin / maintain / write）推送到 main」
-  // 触发的构建才发 self-test。PR、fork、其他分支、无权限者推送一律不发布。
+  // Automatic builds (push / PR) compile but do not publish by default; only
+  // builds triggered by "someone with repo admin permission (admin / maintain /
+  // write) pushing to main" publish self-test. PRs, forks, other branches and
+  // pushes without permission never publish.
   const trustedPush = env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main' &&
     Boolean(deps.actorCanPublish && deps.actorCanPublish(env.GITHUB_ACTOR));
   const isAutoRun = (env.GITHUB_EVENT_NAME === 'push' || env.GITHUB_EVENT_NAME === 'pull_request') && !trustedPush;

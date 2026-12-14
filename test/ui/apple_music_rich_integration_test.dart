@@ -171,10 +171,7 @@ void main() {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: LyricsView(
-                          track: track,
-                          appleMusicStyle: true,
-                        ),
+                        child: LyricsView(track: track, appleMusicStyle: true),
                       ),
                       const Positioned(
                         left: 16,
@@ -198,9 +195,7 @@ void main() {
 
         // 2. Background AMLL TTML arrives -> upgrades seamlessly to KaraokeLineView
         //    without flashing the loading skeleton.
-        amllGate.complete(
-          http.Response.bytes(utf8.encode(_sampleTtml), 200),
-        );
+        amllGate.complete(http.Response.bytes(utf8.encode(_sampleTtml), 200));
         await tester.pump();
         expect(find.byType(LyricsLoadingLines), findsNothing);
         await tester.pump(const Duration(milliseconds: 50));
@@ -285,10 +280,7 @@ void main() {
           language: 'ja',
           provider: LyricsProvider.amllTtml,
           alternatives: [
-            LyricsAlternative(
-              language: 'en',
-              lines: ['Shining sea'],
-            ),
+            LyricsAlternative(language: 'en', lines: ['Shining sea']),
           ],
           lines: [
             LyricLine(
@@ -422,7 +414,7 @@ void main() {
         expect(translation.pronunciationAvailable, isTrue);
         expect(translation.showPronunciation, isTrue);
 
-        // 6. Verify Chinese ARB labels in popover too (zh -> 译文 / 发音).
+        // 6. Verify Chinese ARB labels in popover too (zh -> `译文` / `发音`).
         currentLocale.value = const Locale('zh');
         await tester.pumpAndSettle();
         await tester.tap(find.byType(LyricsTranslationButton));
@@ -490,7 +482,11 @@ void main() {
               ],
               backgroundText: '(echo vocal)',
               backgroundWords: [
-                LyricWord(startTimeMs: 3000, endTimeMs: 5500, text: '(echo vocal)'),
+                LyricWord(
+                  startTimeMs: 3000,
+                  endTimeMs: 5500,
+                  text: '(echo vocal)',
+                ),
               ],
             ),
             LyricLine(
@@ -644,7 +640,9 @@ void main() {
 
         // 3. Live disable richLyricsEnabled -> false:
         //    - Closes dual popover and returns cleanly to classic LyricLineView!
-        preferences.update(preferences.prefs.copyWith(richLyricsEnabled: false));
+        preferences.update(
+          preferences.prefs.copyWith(richLyricsEnabled: false),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(KaraokeLineView), findsNothing);
         expect(find.byType(LyricLineView), findsNWidgets(2));

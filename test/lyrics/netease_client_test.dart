@@ -11,7 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// 网易云接口客户端：不伪造来源 IP、风控冷却、瞬时故障重试。网络与时钟全部用替身。
+/// NetEase API client: no spoofed source IP, rate-limit cooldown, retries on
+/// transient failures. Network and clock are all stand-ins.
 void main() {
   late DateTime now;
   late List<http.Request> requests;
@@ -23,7 +24,8 @@ void main() {
     sleeps = [];
   });
 
-  /// 记下每个请求与每次退避等待；时钟停在 [now]，由测试手动拨动。
+  /// Records every request and every backoff wait; the clock stays at [now]
+  /// and is advanced manually by tests.
   NeteaseClient client(http.Response Function(http.Request) handler) =>
       NeteaseClient(
         MockClient((req) async {
@@ -72,7 +74,8 @@ void main() {
         final names = req.headers.keys.map((k) => k.toLowerCase());
         expect(names, isNot(contains('x-real-ip')), reason: '${req.url}');
         expect(names, isNot(contains('x-forwarded-for')), reason: '${req.url}');
-        // 不再伪造来源 IP 的前提：网易云不经用户为 Spotify 开的海外代理
+        // The premise for no longer spoofing the source IP: NetEase does not go
+        // through the overseas proxy the user set up for Spotify
         expect(
           NetworkProxy.isAlwaysDirect(req.url.host),
           isTrue,
@@ -191,7 +194,7 @@ void main() {
       expect(requests, hasLength(1));
       expect(sleeps, isEmpty);
 
-      // 冷却期内换一首歌也不发请求
+      // No request is sent during the cooldown even after switching tracks
       final other = await src.find(
         const LyricsQuery(
           trackId: 'other',

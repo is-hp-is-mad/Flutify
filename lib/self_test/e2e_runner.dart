@@ -1,3 +1,8 @@
+// The E2E runner drives the app from outside the widget tree. It looks up
+// elements with `_findFirstElement` and re-checks them with `_waitUntil`
+// between steps, so holding a context across an await is intentional here.
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -24,6 +29,7 @@ import '../providers/library_provider.dart';
 import '../providers/playback_provider.dart';
 import '../providers/spotify_provider.dart';
 import '../services/updates/update_service.dart';
+import '../ui/app_automation.dart';
 import '../ui/navigation/app_routes.dart';
 import '../ui/screens/detail/album_detail_screen.dart';
 import '../ui/screens/detail/artist_catalog_screen.dart';
@@ -53,28 +59,34 @@ import 'mock_services.dart';
 
 export 'e2e_report.dart' show E2ECheckResult;
 
-/// 自动化全平台 UI / 功能 / 多主题 E2E 自测执行器。
+/// Automated cross-platform UI / feature / multi-theme E2E self-test runner.
 ///
-/// 仅在 self-test 构建且携带 `--mock` 与 `--self-test-e2e=<dir>` 时激活：
-/// 1. 在不播放真音频的前提下，沿真实 Element / Widget 树触发交互、滚动、导航与弹窗；
-/// 2. 通过 [SchedulerBinding.addTimingsCallback] 记录每帧耗时、RSS 内存与阶段区间；
-/// 3. 每 300ms 截取应用根节点 [RepaintBoundary] 的 PNG 截图（全平台包括无 TCC 权限的 macOS CI）；
-/// 4. 写出 `metrics.json`、`report.json` 与 `DONE` 标记文件后以 0 / 1 退出进程。
-class E2ERunner {
+/// Activates only in self-test builds launched with `--mock` and
+/// `--self-test-e2e=<dir>`:
+/// 1. Without playing real audio, triggers taps, scrolling, navigation and
+///    dialogs through the real Element / Widget tree.
+/// 2. Records per-frame timings, RSS memory and phase intervals via
+///    [SchedulerBinding.addTimingsCallback].
+/// 3. Every 300ms captures a PNG screenshot of the app's root
+///    [RepaintBoundary] (on all platforms, including macOS CI without TCC
+///    permissions).
+/// 4. Writes `metrics.json`, `report.json` and the `DONE` marker file, then
+///    exits the process with 0 / 1.
+class E2ERunner implements AppAutomation {
   static final GlobalKey repaintBoundaryKey = GlobalKey(
     debugLabel: 'flutify_e2e_repaint_boundary',
   );
 
   static const Duration screenshotInterval = Duration(milliseconds: 300);
 
-  /// 在 [MaterialApp.builder] 内为根界面（含桌面标题栏、导航与根 Overlay）包裹截图边界。
-  static Widget wrapRepaintBoundary({
-    required E2ERunner? runner,
-    required Widget child,
-  }) {
-    if (runner == null) return child;
-    return RepaintBoundary(key: repaintBoundaryKey, child: child);
-  }
+  /// Wraps the root content inside [MaterialApp.builder] (desktop title bar,
+  /// navigation and the root overlay included) in the screenshot boundary.
+  @override
+  Widget wrapContent(Widget child) =>
+      RepaintBoundary(key: repaintBoundaryKey, child: child);
+
+  @override
+  void onAppStarted() => scheduleStart();
 
   final String requestedOutputDir;
   final MockBootstrap bootstrap;
@@ -109,7 +121,8 @@ class E2ERunner {
     this.onCompleteExit,
   });
 
-  /// 确保只启动一次。应在首帧就绪后从 [E2ERootOverlay] 调用。
+  /// Starts the run once; later calls do nothing. Called through
+  /// [onAppStarted] after the app's first frame.
   void scheduleStart() {
     if (_started) return;
     _started = true;
@@ -164,13 +177,13 @@ class E2ERunner {
       await _finishAndWriteReport();
     }
 
-    final allPassed =
-        _results.isNotEmpty && _results.every((r) => r.passed);
+    final allPassed = _results.isNotEmpty && _results.every((r) => r.passed);
     final code = allPassed ? 0 : 1;
     await bootstrap.coverServer.close();
     final exitHook = onCompleteExit;
     if (exitHook != null) {
-      // 保底计时器：若原生优雅退出超过 3s 仍未结束进程，再硬退出，避免 CI 卡死
+      // Safety timer: if the native graceful exit has not ended the process
+      // after 3s, hard-exit so CI does not hang.
       Timer(const Duration(seconds: 3), () => exit(code));
       await exitHook(code);
     } else {
@@ -187,7 +200,9 @@ class E2ERunner {
       try {
         await resolved.create(recursive: true);
       } catch (e) {
-        debugPrint('[E2E] requestedOutputDir unavailable ($e), falling back to app temp');
+        debugPrint(
+          '[E2E] requestedOutputDir unavailable ($e), falling back to app temp',
+        );
         resolved = await _defaultOutputDir();
         await resolved.create(recursive: true);
       }
@@ -207,7 +222,7 @@ class E2ERunner {
       if (_stopped || _capturing) return;
       unawaited(_captureScreenshot());
     });
-    // 立即抓拍启动后的第一张截图
+    // Take the first screenshot right after startup.
     unawaited(_captureScreenshot());
   }
 
@@ -245,7 +260,8 @@ class E2ERunner {
   void _onFrameTimings(List<FrameTiming> timings) {
     if (_stopped) return;
     final nowMs = _clock.elapsedMilliseconds;
-    // 仅定期采一次 RSS，避免高频系统调用影响帧时间测量
+    // Sample RSS only periodically, so frequent system calls do not skew
+    // frame time measurements.
     final rssMb = (_frameIndex % 8 == 0)
         ? _currentRssMb()
         : (_frameSamples.isNotEmpty
@@ -328,14 +344,16 @@ class E2ERunner {
         _recordShotIssue('unattached_or_empty_size');
         return;
       }
-      // 目标宽度上限 ~1280px，兼顾画质与编码速度
+      // Cap the target width at ~1280px to balance quality and encoding
+      // speed.
       final dpr = View.of(ctx).devicePixelRatio;
       final ratio = math.min(
         dpr,
         math.max(0.75, 1280.0 / math.max(1.0, size.width)),
       );
 
-      // 等待一帧绘制完成并在 postFrameCallback 中立即抓拍，确保 !debugNeedsPaint
+      // Wait for a frame to finish painting and capture right away in a
+      // postFrameCallback, to guarantee !debugNeedsPaint.
       final imageCompleter = Completer<ui.Image?>();
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (_stopped || !ctx.mounted) {
@@ -343,20 +361,25 @@ class E2ERunner {
           return;
         }
         try {
-          if (!renderObj.attached || (kDebugMode && renderObj.debugNeedsPaint)) {
+          if (!renderObj.attached ||
+              (kDebugMode && renderObj.debugNeedsPaint)) {
             _recordShotIssue('postframe_dirty');
             if (!imageCompleter.isCompleted) imageCompleter.complete(null);
             return;
           }
-          renderObj.toImage(pixelRatio: ratio).then(
-            (img) {
-              if (!imageCompleter.isCompleted) imageCompleter.complete(img);
-            },
-            onError: (Object err, StackTrace _) {
-              _recordShotIssue('toImage:$err');
-              if (!imageCompleter.isCompleted) imageCompleter.complete(null);
-            },
-          );
+          renderObj
+              .toImage(pixelRatio: ratio)
+              .then(
+                (img) {
+                  if (!imageCompleter.isCompleted) imageCompleter.complete(img);
+                },
+                onError: (Object err, StackTrace _) {
+                  _recordShotIssue('toImage:$err');
+                  if (!imageCompleter.isCompleted) {
+                    imageCompleter.complete(null);
+                  }
+                },
+              );
         } catch (err) {
           _recordShotIssue('postframe:$err');
           if (!imageCompleter.isCompleted) imageCompleter.complete(null);
@@ -381,8 +404,7 @@ class E2ERunner {
             .timeout(const Duration(seconds: 2));
         if (byteData != null && !_stopped) {
           _shotSeq++;
-          final fileName =
-              'shot_${_shotSeq.toString().padLeft(4, '0')}.png';
+          final fileName = 'shot_${_shotSeq.toString().padLeft(4, '0')}.png';
           final file = File(p.join(shotsDir.path, fileName));
           await file.writeAsBytes(byteData.buffer.asUint8List(), flush: false);
           _screenshots.add({
@@ -453,7 +475,7 @@ class E2ERunner {
   }
 
   // ---------------------------------------------------------------------------
-  // 具体 E2E 用例
+  // Individual E2E cases
   // ---------------------------------------------------------------------------
 
   Future<String> _checkStartupAuth() async {
@@ -474,8 +496,12 @@ class E2ERunner {
     var home = _requireElement((e) => e.widget is HomeScreen, 'HomeScreen');
     final spotify = home.read<SpotifyProvider>();
 
-    // 点击 HomeChipBar 内「音乐」筛选胶囊 → 验证二级标签「电子」出现并点击
-    var chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
+    // Tap the `音乐` (Music) filter chip in HomeChipBar -> verify the
+    // second-level `电子` (Electronic) chip appears, and tap it.
+    var chipBar = _requireElement(
+      (e) => e.widget is HomeChipBar,
+      'HomeChipBar',
+    );
     final musicChip = _findVisibleText('音乐', root: chipBar, exact: true);
     if (musicChip == null) {
       throw StateError('Primary chip "音乐" not found inside HomeChipBar');
@@ -497,9 +523,12 @@ class E2ERunner {
     await _waitUntil(() => spotify.homeFacet == 'sub-electronic');
     await _pumpFrames(8);
 
-    // 通过清除按钮取消「音乐/电子」选中以展示主芯片，再切到「播客与节目」并恢复完整主页
+    // Use the clear button to deselect `音乐/电子` so the main chips show,
+    // then switch to `播客与节目` (Podcasts & Shows) and restore the full home
+    // feed.
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
-    final clearBtn = _findIcon(Icons.close_rounded, root: chipBar) ??
+    final clearBtn =
+        _findIcon(Icons.close_rounded, root: chipBar) ??
         _findVisibleText(home.l10n.filterAll, root: chipBar, exact: true) ??
         _findVisibleText('音乐', root: chipBar, exact: true);
     if (clearBtn != null) {
@@ -528,7 +557,8 @@ class E2ERunner {
     await _pumpFrames(8);
 
     chipBar = _requireElement((e) => e.widget is HomeChipBar, 'HomeChipBar');
-    final clearPodcast = _findIcon(Icons.close_rounded, root: chipBar) ??
+    final clearPodcast =
+        _findIcon(Icons.close_rounded, root: chipBar) ??
         _findVisibleText(home.l10n.filterAll, root: chipBar, exact: true) ??
         _findVisibleText('播客与节目', root: chipBar, exact: true);
     if (clearPodcast != null) {
@@ -547,7 +577,7 @@ class E2ERunner {
           _findVisibleText('音乐', root: bar, exact: true) != null;
     });
 
-    // 平滑滚动主页并采集滚动性能帧
+    // Smoothly scroll the home feed and collect scrolling performance frames.
     home = _requireElement((e) => e.widget is HomeScreen, 'HomeScreen');
     final scrollable = _findDescendantScrollable(home);
     if (scrollable != null) {
@@ -555,10 +585,14 @@ class E2ERunner {
       await _smoothScroll(scrollable, 0, steps: 10);
     }
 
-    // 点击「显示全部」打开 HomeSectionScreen 后返回
+    // Tap "Show all" to open HomeSectionScreen, then go back.
     home = _requireElement((e) => e.widget is HomeScreen, 'HomeScreen');
     final l10n = home.l10n;
-    final showAll = _findVisibleText(l10n.commonShowAll, root: home, exact: true);
+    final showAll = _findVisibleText(
+      l10n.commonShowAll,
+      root: home,
+      exact: true,
+    );
     if (showAll != null) {
       await _tapElement(showAll);
       await _pumpFrames(10);
@@ -591,7 +625,7 @@ class E2ERunner {
     );
     await _pumpFrames(8);
 
-    // 打开「华语流行」分类浏览页后返回
+    // Open the `华语流行` (Mandopop) category browse page, then go back.
     final searchEl = _requireElement(
       (e) => e.widget is SearchScreen,
       'SearchScreen',
@@ -605,10 +639,7 @@ class E2ERunner {
     await _pumpFrames(10);
     if (_findFirstElement((e) => e.widget is CategoryScreen) == null &&
         spotify.categories.isNotEmpty) {
-      AppRoutes.openCategory(
-        _activeContentContext(),
-        spotify.categories.first,
-      );
+      AppRoutes.openCategory(_activeContentContext(), spotify.categories.first);
       await _pumpFrames(10);
     }
     await _waitUntil(
@@ -617,7 +648,7 @@ class E2ERunner {
     await _pumpFrames(8);
     await _popContentRoute();
 
-    // 在搜索页执行查询 + 分页加载
+    // Run a query + paginated loading on the search page.
     final tfEl = _findFirstElement((e) => e.widget is TextField);
     if (tfEl != null && tfEl.widget is TextField) {
       final ctrl = (tfEl.widget as TextField).controller;
@@ -642,7 +673,7 @@ class E2ERunner {
       );
     }
 
-    // 滚动搜索结果页
+    // Scroll the search results page.
     final searchScroll = _findDescendantScrollable(
       _requireElement((e) => e.widget is SearchScreen, 'SearchScreen'),
     );
@@ -671,7 +702,8 @@ class E2ERunner {
       throw StateError('Expected mock playlists and albums in LibraryProvider');
     }
 
-    // 切换排序为按名称（拼音排序），并切换列表/网格与筛选胶囊（每次 setState 后重新查找元素）
+    // Switch sorting to by name (pinyin order), and toggle list/grid and the
+    // filter chips (re-finding elements after every setState).
     final sortTrigger = _findVisibleText(
       l10n.librarySortRecent,
       root: libEl,
@@ -679,7 +711,9 @@ class E2ERunner {
     );
     if (sortTrigger != null) {
       await _tapElement(sortTrigger);
-      // 菜单有弹出动画：等选项真正出现，而不是只等固定帧数（CI 的 macOS 机器慢时 8 帧不够）
+      // The menu has an open animation: wait until the option actually
+      // appears instead of a fixed number of frames (8 frames is not enough
+      // on slow macOS CI machines).
       Element? findAlpha() => _findVisibleText(
         l10n.librarySortAlphabetical,
         reverse: true,
@@ -691,11 +725,13 @@ class E2ERunner {
           timeout: const Duration(seconds: 5),
         );
       } on TimeoutException {
-        // 下面统一报错
+        // Reported below in one place.
       }
       final alphaOption = findAlpha();
       if (alphaOption == null) {
-        throw StateError('Sort menu option "${l10n.librarySortAlphabetical}" not visible');
+        throw StateError(
+          'Sort menu option "${l10n.librarySortAlphabetical}" not visible',
+        );
       }
       await _tapElement(alphaOption);
       await _pumpFrames(8);
@@ -710,8 +746,12 @@ class E2ERunner {
     if (playlistFilter != null) {
       await _tapElement(playlistFilter);
       await _pumpFrames(6);
-      libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
-      final clearFilterBtn = _findIcon(Icons.close_rounded, root: libEl) ??
+      libEl = _requireElement(
+        (e) => e.widget is LibraryScreen,
+        'LibraryScreen',
+      );
+      final clearFilterBtn =
+          _findIcon(Icons.close_rounded, root: libEl) ??
           _findVisibleText(l10n.filterPlaylists, root: libEl, exact: true);
       if (clearFilterBtn != null) {
         await _tapElement(clearFilterBtn);
@@ -719,13 +759,16 @@ class E2ERunner {
       }
     }
 
-    // 切换网格视图与列表视图
+    // Toggle between grid view and list view.
     libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
     final gridBtn = _findIcon(Icons.grid_view_rounded, root: libEl);
     if (gridBtn != null) {
       await _tapElement(gridBtn);
       await _pumpFrames(6);
-      libEl = _requireElement((e) => e.widget is LibraryScreen, 'LibraryScreen');
+      libEl = _requireElement(
+        (e) => e.widget is LibraryScreen,
+        'LibraryScreen',
+      );
       final listBtn = _findIcon(Icons.view_list_rounded, root: libEl);
       if (listBtn != null) {
         await _tapElement(listBtn);
@@ -745,7 +788,7 @@ class E2ERunner {
     await _switchMainTab(0, label: _activeShellContext().l10n.navHome);
     final ctx = _activeContentContext();
 
-    // 1. 歌单详情
+    // 1. Playlist detail
     AppRoutes.openPlaylist(ctx, bootstrap.catalog.playlists.first);
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is PlaylistDetailScreen) != null,
@@ -760,7 +803,7 @@ class E2ERunner {
     if (plScroll != null) await _smoothScroll(plScroll, 320, steps: 8);
     await _popContentRoute();
 
-    // 2. 超 50 首（75 首）大专辑详情
+    // 2. Large album detail with over 50 tracks (75)
     AppRoutes.openAlbum(ctx, bootstrap.catalog.albums[2]);
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is AlbumDetailScreen) != null,
@@ -776,7 +819,8 @@ class E2ERunner {
     }
     await _popContentRoute();
 
-    // 3. 艺人详情 + 艺人全部作品/歌曲分页（ArtistCatalogScreen）
+    // 3. Artist detail + paging through the artist's full works / songs
+    // (ArtistCatalogScreen)
     final artist = bootstrap.catalog.artists.first;
     AppRoutes.openArtist(ctx, artist);
     await _waitUntil(
@@ -805,7 +849,7 @@ class E2ERunner {
     await _popContentRoute(); // pop ArtistCatalogScreen
     await _popContentRoute(); // pop ArtistDetailScreen
 
-    // 4. 播客节目详情
+    // 4. Podcast show detail
     AppRoutes.openPodcast(
       ctx,
       bootstrap.catalog.podcastShow.uri,
@@ -834,7 +878,9 @@ class E2ERunner {
         .firstWhere((p) => p.uri == targetPlaylist.uri)
         .totalTracks;
 
-    // 通过真实 UI 弹出 TrackMenu / TrackOptionsSheet 入口触发「添加到歌单」（放在内容区中心避开左栏重叠）
+    // Trigger "Add to playlist" by opening the TrackMenu / TrackOptionsSheet
+    // entry through the real UI (placed at the center of the content area to
+    // avoid overlapping the left sidebar).
     final screenSize = MediaQuery.sizeOf(ctx);
     unawaited(
       TrackMenu.show(
@@ -849,7 +895,9 @@ class E2ERunner {
       ctx.l10n.trackAddToPlaylist,
     );
     if (addMenuItem != null) {
-      // 等待弹出菜单展开动画（~300ms）完全到位后再点击，避免点在裁剪区外误触遮罩关闭菜单
+      // Wait for the popup menu's open animation (~300ms) to fully settle
+      // before tapping, so the tap does not land outside the clip area and
+      // dismiss the menu via the barrier.
       await _pumpFrames(16);
       addMenuItem = _findVisibleTextInOverlay(ctx.l10n.trackAddToPlaylist);
       if (addMenuItem != null) {
@@ -902,10 +950,13 @@ class E2ERunner {
       contextQueue: tracks,
       context: PlaybackContext.playlist(pl.name, uri: pl.contextUri),
     );
-    await _waitUntil(() => playback.isPlaying && playback.duration.inSeconds > 0);
+    await _waitUntil(
+      () => playback.isPlaying && playback.duration.inSeconds > 0,
+    );
     await _pumpFrames(10);
 
-    // 验证 Mock 进度推进与 Seek，以及加载双语同步歌词
+    // Verify mock position advancing and seeking, and load bilingual synced
+    // lyrics.
     final lyrics = await spotify.fetchLyrics(
       LyricsQuery.fromTrack(tracks.first),
     );
@@ -915,7 +966,7 @@ class E2ERunner {
     await playback.seekTo(const Duration(seconds: 22));
     await _pumpFrames(8);
 
-    // 打开设备选择器（Mock Connect 设备）
+    // Open the device picker (mock Connect devices).
     unawaited(DevicePickerSheet.show(ctx));
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is DevicePickerSheet) != null,
@@ -926,21 +977,21 @@ class E2ERunner {
     }
     await _closeRootOverlays();
 
-    // 打开曲目制作人员弹窗（TrackCreditsView）
+    // Open the track credits dialog (TrackCreditsView).
     unawaited(TrackCreditsView.show(ctx, tracks.first));
     await _pumpFrames(10);
     await _closeRootOverlays();
 
-    // 打开全屏播放器（FullPlayerSheet）并切换歌词 / 队列
+    // Open the full-screen player (FullPlayerSheet) and toggle lyrics / queue.
     unawaited(FullPlayerSheet.show(ctx));
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is FullPlayerSheet) != null,
     );
     await _pumpFrames(12);
 
-    // 在 FullPlayerSheet 中打开队列弹窗 / 歌词按钮
-    final lyricsBtn = _findIcon(Icons.lyrics_rounded) ??
-        _findIcon(Icons.lyrics_outlined);
+    // Open the queue dialog / lyrics button inside FullPlayerSheet.
+    final lyricsBtn =
+        _findIcon(Icons.lyrics_rounded) ?? _findIcon(Icons.lyrics_outlined);
     if (lyricsBtn != null) {
       await _tapElement(lyricsBtn);
       await _pumpFrames(18);
@@ -953,7 +1004,7 @@ class E2ERunner {
     }
     await _closeRootOverlays();
 
-    // 打开队列独立弹窗
+    // Open the standalone queue dialog.
     unawaited(QueueSheet.show(ctx));
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is QueueSheet) != null,
@@ -961,7 +1012,8 @@ class E2ERunner {
     await _pumpFrames(8);
     await _closeRootOverlays();
 
-    // 打开桌面/全端沉浸式歌词（ImmersiveLyricsScreen）采集流光背景与歌词滚动帧率
+    // Open immersive lyrics on desktop / all platforms (ImmersiveLyricsScreen)
+    // and collect frame rates for the flowing background and lyric scrolling.
     unawaited(ImmersiveLyricsScreen.open(ctx));
     await _waitUntil(
       () => _findFirstElement((e) => e.widget is ImmersiveLyricsScreen) != null,
@@ -1080,7 +1132,8 @@ class E2ERunner {
       throw StateError('UpdateService missing from widget tree');
     }
 
-    // 顺滑滚动设置页覆盖所有分组（含动画调试、更新通道、关于）
+    // Smoothly scroll the settings page across all groups (including
+    // animation debugging, update channel, and About).
     final scroll = _findDescendantScrollable(settingsEl);
     if (scroll != null && scroll.position.maxScrollExtent > 0) {
       final total = scroll.position.maxScrollExtent;
@@ -1089,7 +1142,7 @@ class E2ERunner {
       }
     }
 
-    // 测试动画调试运行时开关并还原
+    // Exercise the animation debugging runtime toggle and restore it.
     DebugToggles.instance.setOff(DebugToggle.glassBackdrop, true);
     await _pumpFrames(6);
     if (!DebugToggles.instance.isOff(DebugToggle.glassBackdrop)) {
@@ -1098,7 +1151,8 @@ class E2ERunner {
     DebugToggles.instance.reset();
     await _pumpFrames(6);
 
-    // 验证新加入的更新通道切换（Beta -> SelfTest 警告确认弹窗 -> 确认切换）
+    // Verify the newly added update channel switch (Beta -> SelfTest warning
+    // confirmation dialog -> confirm switch).
     await updateService.setChannel(UpdateChannel.release);
     await _pumpFrames(4);
     await updateService.setChannel(UpdateChannel.beta);
@@ -1124,13 +1178,15 @@ class E2ERunner {
         }
       }
     }
-    // 如实记录渠道是经界面切换的，还是界面没切成、由代码兜底设置的
+    // Record honestly whether the channel was switched through the UI, or the
+    // UI switch failed and code set it as a fallback.
     final channelViaUi = updateService.channel == UpdateChannel.selfTest;
     if (!channelViaUi) {
       await updateService.setChannel(UpdateChannel.selfTest);
     }
 
-    // 打开键盘快捷键弹窗验证（新加入的 ShortcutsDialog）
+    // Open the keyboard shortcuts dialog to verify it (the newly added
+    // ShortcutsDialog).
     final ctx = _activeShellContext();
     unawaited(ShortcutsDialog.show(ctx));
     await _waitUntil(
@@ -1139,7 +1195,9 @@ class E2ERunner {
     await _pumpFrames(8);
     await _closeRootOverlays();
 
-    final channelNote = channelViaUi ? 'via UI' : 'UI switch failed, set directly';
+    final channelNote = channelViaUi
+        ? 'via UI'
+        : 'UI switch failed, set directly';
     return 'Settings sections, UpdateChannel (${updateService.channel.name}, $channelNote), ShortcutsDialog ok';
   }
 
@@ -1153,7 +1211,8 @@ class E2ERunner {
   }
 
   // ---------------------------------------------------------------------------
-  // 导航与树查找助手（不依赖 Windows 已屏蔽的 Semantics 树）
+  // Navigation and tree lookup helpers (independent of the Semantics tree,
+  // which is disabled on Windows)
   // ---------------------------------------------------------------------------
 
   Future<void> _switchMainTab(int index, {required String label}) async {
@@ -1174,7 +1233,9 @@ class E2ERunner {
       }
     }
 
-    // 桌面端：先回到首页根部或点搜索框；音乐库在左栏始终可见，也可直接切到索引
+    // Desktop: first return to the root of Home or tap the search box; the
+    // library is always visible in the left sidebar, so we can also switch
+    // to its index directly.
     final bottomBar = _findFirstElement((e) => e.widget is MobileBottomBar);
     if (bottomBar != null) {
       final w = bottomBar.widget as MobileBottomBar;
@@ -1184,8 +1245,8 @@ class E2ERunner {
     }
 
     if (index == 0) {
-      final homeIcon = _findIcon(Icons.home_rounded) ??
-          _findIcon(Icons.home_outlined);
+      final homeIcon =
+          _findIcon(Icons.home_rounded) ?? _findIcon(Icons.home_outlined);
       if (homeIcon != null) {
         await _tapElement(homeIcon);
         await _pumpFrames(10);
@@ -1216,12 +1277,16 @@ class E2ERunner {
         return;
       }
     } else if (index == 2) {
-      // 桌面三栏框架下主内容 IndexedStack 默认为 Home/Search，为独立验证 LibraryScreen 压入当前 Navigator
+      // In the desktop three-pane layout the main content IndexedStack
+      // defaults to Home/Search; to verify LibraryScreen on its own, push it
+      // onto the current Navigator.
       final nav = AppRoutes.contentNavigator?.call();
       if (nav != null) {
-        nav.push(
-          MaterialPageRoute<void>(
-            builder: (_) => LibraryScreen(onOpenSettings: () {}),
+        unawaited(
+          nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => LibraryScreen(onOpenSettings: () {}),
+            ),
           ),
         );
         await _pumpFrames(10);
@@ -1238,12 +1303,15 @@ class E2ERunner {
       await _pumpFrames(10);
       if (_findFirstElement((e) => e.widget is SettingsScreen) != null) return;
     }
-    final nav = AppRoutes.contentNavigator?.call() ??
+    final nav =
+        AppRoutes.contentNavigator?.call() ??
         Navigator.of(_activeShellContext(), rootNavigator: true);
-    nav.push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: SettingsScreen.routeName),
-        builder: (_) => const SettingsScreen(),
+    unawaited(
+      nav.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: SettingsScreen.routeName),
+          builder: (_) => const SettingsScreen(),
+        ),
       ),
     );
     await _pumpFrames(10);
@@ -1256,7 +1324,10 @@ class E2ERunner {
       await _pumpFrames(10);
       return;
     }
-    final rootNav = Navigator.maybeOf(_activeShellContext(), rootNavigator: true);
+    final rootNav = Navigator.maybeOf(
+      _activeShellContext(),
+      rootNavigator: true,
+    );
     if (rootNav != null && rootNav.canPop()) {
       rootNav.pop();
       await _pumpFrames(10);
@@ -1264,7 +1335,10 @@ class E2ERunner {
   }
 
   Future<void> _closeRootOverlays() async {
-    final rootNav = Navigator.maybeOf(_activeShellContext(), rootNavigator: true);
+    final rootNav = Navigator.maybeOf(
+      _activeShellContext(),
+      rootNavigator: true,
+    );
     if (rootNav != null) {
       rootNav.popUntil((route) => route.isFirst);
       await _pumpFrames(10);
@@ -1417,7 +1491,9 @@ class E2ERunner {
     }
     final ro = element.renderObject;
     if (ro is! RenderBox || !ro.hasSize || !ro.attached) {
-      throw StateError('Element ${element.widget.runtimeType} has no RenderBox');
+      throw StateError(
+        'Element ${element.widget.runtimeType} has no RenderBox',
+      );
     }
     final center = ro.localToGlobal(ro.size.center(Offset.zero));
     final binding = GestureBinding.instance;
@@ -1504,33 +1580,5 @@ class E2ERunner {
       results: _results,
       currentRssMb: _currentRssMb(),
     );
-  }
-}
-
-/// 在 E2E 模式下用 [RepaintBoundary] 包裹根界面并在首帧后触发 [E2ERunner]。
-class E2ERootOverlay extends StatefulWidget {
-  final Widget child;
-  final E2ERunner? runner;
-
-  const E2ERootOverlay({super.key, required this.child, required this.runner});
-
-  @override
-  State<E2ERootOverlay> createState() => _E2ERootOverlayState();
-}
-
-class _E2ERootOverlayState extends State<E2ERootOverlay> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.runner != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        widget.runner?.scheduleStart();
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return widget.child;
   }
 }

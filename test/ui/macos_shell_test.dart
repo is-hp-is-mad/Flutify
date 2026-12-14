@@ -9,8 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// macOS 壳层：⌘ 快捷键与键帽、原生菜单栏、系统媒体控制通道（与 MediaControlsChannel.swift 同协议）。
-/// 用 [DesktopWindow.debugMacNativeWindowOverride] 在任意平台模拟 macOS 原生窗口模式。
+/// macOS shell: ⌘ shortcuts and keycaps, the native menu bar, the system
+/// media controls channel (same protocol as MediaControlsChannel.swift).
+/// Uses [DesktopWindow.debugMacNativeWindowOverride] to simulate the macOS
+/// native window mode on any platform.
 void main() {
   tearDown(() => DesktopWindow.debugMacNativeWindowOverride = null);
 
@@ -116,7 +118,7 @@ void main() {
           );
       await fromNative('button', 'toggle');
       await fromNative('button', 'next');
-      await fromNative('button', 'unknown'); // 未知按键忽略
+      await fromNative('button', 'unknown'); // Unknown keys are ignored
       await fromNative('seek', 12345);
       await tester.pump();
 
@@ -131,7 +133,8 @@ void main() {
   });
 
   group('MacMenuBar', () {
-    /// 在 Menu.setMenus 的载荷里按 label 找第一个节点（深度优先）。
+    /// Finds the first node by label in the Menu.setMenus payload (depth
+    /// first).
     Map<Object?, Object?>? findMenu(Object? node, String label) {
       if (node is Map) {
         if (node['label'] == label) return node;
@@ -181,7 +184,7 @@ void main() {
         await tester.pump();
 
         Map<Object?, Object?> windowItem(String label) => findMenu(
-          findMenu(menus.last, l10n.menuWindow)!["children"],
+          findMenu(menus.last, l10n.menuWindow)!['children'],
           label,
         )!;
         final mainWindow = windowItem('Flutify');
@@ -192,7 +195,8 @@ void main() {
         expect(immersive['enabled'], isFalse);
         expect(findMenu(menus.last, l10n.menuSettings)!['enabled'], isFalse);
 
-        // 主界面挂载后登记动作：相关菜单项变为可用
+        // Actions are registered once the main UI mounts: the related menu items
+        // become enabled
         final context = tester.element(find.byKey(const ValueKey('home')));
         MacMenuBar.actions.value = MacMenuActions(
           onSearch: () {},
@@ -209,7 +213,8 @@ void main() {
         expect(windowItem(l10n.shortcutImmersive)['enabled'], isTrue);
         expect(findMenu(menus.last, l10n.menuSettings)!['enabled'], isTrue);
       },
-      // 系统提供的菜单项（关于 / 退出 / 最小化……）只在 macOS 目标平台存在
+      // System-provided menu items (About / Quit / Minimize...) only exist on the
+      // macOS target platform
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
   });

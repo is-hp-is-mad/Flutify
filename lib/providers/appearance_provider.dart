@@ -1,19 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/theme/accent_colors.dart';
-import '../core/theme/md3e_theme.dart';
 import '../models/appearance.dart';
 import '../services/storage/preferences_store.dart';
+import '../theme/accent_colors.dart';
+import '../theme/md3e_theme.dart';
 
-/// 外观设置：主题模式、强调色、动态取色、液态玻璃、纯黑、字号、圆角、减弱动效、增加对比度。
+/// Appearance settings: theme mode, accent color, dynamic color, glass, pure
+/// black, font size, corners, reduced motion, increased contrast.
 ///
-/// - 修改立即通知（界面实时预览），写入存储做 300ms 防抖（拖动滑杆时不会每帧写盘）；
-/// - 动态取色的封面色由 `DynamicAccentSync` 写入 [setArtworkColor]，关闭动态取色时忽略。
+/// - Changes notify immediately (live preview in the UI), and writes to
+///   storage are debounced by 300ms (dragging a slider does not write to disk
+///   every frame);
+/// - the cover color for dynamic color is written by `DynamicAccentSync` via
+///   [setArtworkColor] and ignored when dynamic color is off.
 class AppearanceProvider extends ChangeNotifier {
   final PreferencesStore _prefs;
 
@@ -30,25 +33,35 @@ class AppearanceProvider extends ChangeNotifier {
           _settings = AppearanceSettings.fromJson(json);
         }
       } catch (_) {
-        // 存储内容损坏：沿用默认外观
+        // Stored data is corrupted: keep the default appearance
       }
     }
   }
 
   AppearanceSettings get settings => _settings;
 
-  /// 本次实际使用的强调色：动态取色且已有封面色时用封面色，否则用用户所选。
-  Color get accent => _settings.dynamicAccent && _artworkAccent != null ? _artworkAccent! : _settings.accent;
+  /// The accent color actually in use: the cover color when dynamic color is
+  /// on and a cover color is available, otherwise the user's choice.
+  Color get accent => _settings.dynamicAccent && _artworkAccent != null
+      ? _artworkAccent!
+      : _settings.accent;
 
-  ThemeData theme(Brightness brightness) => MD3ETheme.build(brightness, _settings, accent);
+  ThemeData theme(Brightness brightness) =>
+      MD3ETheme.build(brightness, _settings, accent);
 
-  /// 应用实际的明暗（「跟随系统」时取系统明暗），不受页面局部 [Theme] 覆盖影响。
+  /// The app's actual brightness (the system's when "follow system"),
+  /// unaffected by page-local [Theme] overrides.
   ///
-  /// 播放页整页按深色主题绘制（前景固定白色），但流动背景的压暗层跟应用明暗走，
-  /// 与 Apple Music 7.0 的 `lyrics_bg_layer_*_scrim`（values / values-night）一致。
-  /// 没有 [AppearanceProvider]（测试、自检）时退回当前 [Theme]。
+  /// The player screen is drawn entirely with the dark theme (foreground
+  /// fixed to white), but the flowing background's dimming layer follows the
+  /// app brightness, matching Apple Music 7.0's
+  /// `lyrics_bg_layer_*_scrim` (values / values-night).
+  /// Falls back to the current [Theme] without an [AppearanceProvider]
+  /// (tests, self-checks).
   static Brightness brightnessOf(BuildContext context) {
-    final mode = context.select<AppearanceProvider?, ThemeMode?>((a) => a?.settings.themeMode);
+    final mode = context.select<AppearanceProvider?, ThemeMode?>(
+      (a) => a?.settings.themeMode,
+    );
     return switch (mode) {
       ThemeMode.light => Brightness.light,
       ThemeMode.dark => Brightness.dark,
@@ -67,7 +80,8 @@ class AppearanceProvider extends ChangeNotifier {
 
   void reset() => update(AppearanceSettings.defaults);
 
-  /// 当前播放曲目的封面主色（null 表示无播放 / 取色失败）。
+  /// Dominant cover color of the current track (null means nothing is
+  /// playing / extraction failed).
   void setArtworkColor(Color? artwork) {
     final vivid = artwork == null ? null : AccentColors.vivid(artwork);
     if (vivid == _artworkAccent) return;
@@ -79,7 +93,7 @@ class AppearanceProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    // 退出前把尚未写盘的修改落盘
+    // Flush changes not yet written to disk before exiting
     if (_saveTimer?.isActive ?? false) _save();
     _saveTimer?.cancel();
     super.dispose();

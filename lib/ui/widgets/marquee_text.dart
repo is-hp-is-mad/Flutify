@@ -37,7 +37,9 @@ class _MarqueeTextState extends State<MarqueeText>
     with TickerProviderStateMixin {
   static const _edgeFadeWidth = 24.0 * 0.7;
 
-  /// 起步时左侧渐隐带相对文字位移的展开倍速：16.8px 的柔边在文字移动约 4px 内铺满。
+  /// Expansion rate of the left fade band relative to the text offset when
+  /// starting: the 16.8px soft edge is fully laid out within about 4px of text
+  /// movement.
   static const _leadingFadeGrowth = 4.0;
 
   late final AnimationController _controller = AnimationController(vsync: this);
@@ -108,8 +110,10 @@ class _MarqueeTextState extends State<MarqueeText>
           shouldAnimate: shouldAnimate,
         );
 
-        // 只要超宽就从首帧直接画静止在 0 处的右缘柔化布局，避免第 1 帧先画省略号 `…`、
-        // 第 2 帧 postFrameCallback 再切成 ShaderMask 造成迷你条歌名跳变。
+        // Whenever it overflows, draw the right-edge-faded layout resting at 0
+        // from the very first frame, so the mini bar title doesn't jump from an
+        // ellipsis `…` in frame 1 to a ShaderMask in frame 2 via
+        // postFrameCallback.
         if (!overflows) return _buildStaticText();
 
         return Semantics(
@@ -171,13 +175,18 @@ class _MarqueeTextState extends State<MarqueeText>
     final rightFadeStart = 1 - fadeWidth / bounds.width;
     final rightFadeEnd = 1 - insetFraction;
     final offset = _scrollOffset;
-    // 左侧渐隐带只在「没有字形压在带内」时伸缩，否则带子被压窄后渐变近乎硬边，
-    // 文字会在左缘露出一截：
-    // - 起步：静止时标题首字完整显示（无左渐隐），开始滚动后渐隐带以文字位移的
-    //   [_leadingFadeGrowth] 倍速度展开，几像素内就恢复完整柔边；
-    // - 收尾：不再跟着上一份标题的尾巴收缩（旧逻辑会让尾字以不透明状态贴边移出），
-    //   而是在两份标题之间的空白经过左缘时、紧贴下一份标题的开头收起，
-    //   让下一份标题以完全不透明的状态回到起点，与循环开头无缝衔接。
+    // The left fade band only grows or shrinks when "no glyph sits inside the
+    // band"; otherwise a squeezed band has a near-hard gradient edge and a
+    // slice of text shows at the left edge:
+    // - Start: at rest the title's first character is fully shown (no left
+    //   fade); once scrolling starts, the fade band expands at
+    //   [_leadingFadeGrowth] times the text offset, restoring the full soft
+    //   edge within a few pixels;
+    // - End: instead of shrinking along with the tail of the previous copy (the
+    //   old logic let the last characters slide out at the edge fully opaque),
+    //   it retracts while the gap between the two copies passes the left edge,
+    //   right at the start of the next copy, so the next copy returns to its
+    //   start fully opaque and joins the start of the loop seamlessly.
     final leftFadeWidth = math.max(
       0.0,
       math.min(
@@ -198,7 +207,9 @@ class _MarqueeTextState extends State<MarqueeText>
       ).createShader(bounds);
     }
 
-    // 最外侧全透明区不随渐隐带按比例缩小，带子刚展开时也先盖住最外一像素。
+    // The outermost fully transparent area doesn't shrink proportionally with
+    // the fade band, so even a freshly expanding band covers the outermost
+    // pixel.
     final leftInsetFraction = math.min(inset, leftFadeWidth / 2) / bounds.width;
     return LinearGradient(
       colors: const [
@@ -220,15 +231,19 @@ class _MarqueeTextState extends State<MarqueeText>
     ).createShader(bounds);
   }
 
-  /// [_controller] 的值只表示滚动段进度（0~1 对应 0~滚动距离），不再自己计时。
+  /// The value of [_controller] only represents scroll progress (0~1 maps to
+  /// 0~scroll distance); it no longer keeps time itself.
   double get _scrollOffset {
     if (_scrollDistance == 0 || _scrollDuration == Duration.zero) return 0;
     return _scrollDistance * _controller.value;
   }
 
-  /// 每轮「静止 startDelay → 滚动 _scrollDuration」，与原先 repeat 整段时长的语义一致：
-  /// 进度一律由帧时间戳相对 [_origin] 推算。区别只在静止段停掉逐帧回调、由 [_delay]
-  /// 定时器在静止结束时唤醒——静止期间画面不变，不该逐帧带动整窗重绘。
+  /// Each lap is "rest for startDelay → scroll for _scrollDuration", the same
+  /// semantics as the old repeat of the full duration: progress is always
+  /// derived from frame timestamps relative to [_origin]. The only difference
+  /// is that per-frame callbacks stop during the rest phase and the [_delay]
+  /// timer wakes things up when it ends; the picture doesn't change while
+  /// resting, so it shouldn't drive full-window repaints every frame.
   late final Ticker _ticker = createTicker((_) => _syncLap());
   Duration _origin = Duration.zero;
   Timer? _delay;

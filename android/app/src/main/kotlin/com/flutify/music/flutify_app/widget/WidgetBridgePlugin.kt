@@ -20,14 +20,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * Dart ↔ 原生的小组件通道（channel `flutify/widget_bridge`）。
+ * Dart <-> native widget channel (channel `flutify/widget_bridge`).
  *
- * Dart → 原生：「update」曲目 + 播放态、「queue」来源名 + 待播清单、「clear」清空、
- * 「requestPin」从 App 内把某款小组件加到桌面、「setLocale」把 App 内语言同步成系统的单应用语言。
- * 所有写入按到达顺序串行处理：先把封面解码进 [ArtworkCache]，再写状态、刷新全部小组件——
- * 组合时封面已就绪，也不会出现后到的旧状态覆盖新状态。
+ * Dart -> native: "update" track + playback state, "queue" source name + up
+ * next list, "clear" to reset, "requestPin" to add a widget style to the home
+ * screen from inside the app, "setLocale" to sync the in-app language to the
+ * system per-app language.
+ * All writes are handled serially in arrival order: the cover is first
+ * decoded into [ArtworkCache], then the state is written and all widgets are
+ * refreshed, so the cover is ready at composition time and an older state
+ * arriving later can never overwrite a newer one.
  *
- * 原生 → Dart：「playQueueItem」待播清单点一行。
+ * Native -> Dart: "playQueueItem" when a row in the up next list is tapped.
  */
 object WidgetBridgePlugin {
     private var channel: MethodChannel? = null
@@ -42,7 +46,9 @@ object WidgetBridgePlugin {
     }
 
     fun register(engine: FlutterEngine, context: Context) {
-        // 引擎由 audio_service 缓存：Activity 重建时引擎不变，只有换了新引擎才重建通道
+        // The engine is cached by audio_service: it stays the same when the
+        // activity is recreated, so the channel is rebuilt only for a new
+        // engine
         if (this.engine === engine) return
         this.engine = engine
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "flutify/widget_bridge").apply {
@@ -77,10 +83,15 @@ object WidgetBridgePlugin {
     }
 
     /**
-     * 请求桌面添加 [style] 款小组件，返回桌面是否接受了请求（之后由系统 / 桌面弹窗让用户确认）。
+     * Asks the launcher to add a [style] widget and returns whether the
+     * launcher accepted the request (the system / launcher then shows a dialog
+     * for the user to confirm).
      *
-     * 小组件列表之外的另一条添加路径（澎湃 OS 里经典小组件藏在列表底部的「安卓小部件」分区，不好找）。
-     * 澎湃桌面收到请求后对非 miuiWidget 组件直接弹确认框。
+     * An alternative to the widget list (in HyperOS, classic widgets are
+     * hidden in the hard-to-find "Android widgets" section at the bottom of
+     * the list).
+     * The HyperOS launcher shows a confirmation dialog right away for
+     * non-miuiWidget components.
      */
     private fun requestPin(context: Context, style: String?): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
@@ -99,11 +110,15 @@ object WidgetBridgePlugin {
     }
 
     /**
-     * App 内语言（Flutter 侧设置，默认简体中文）→ 系统的单应用语言，[tag] 为空表示跟随系统。
+     * In-app language (set on the Flutter side, Simplified Chinese by default)
+     * -> the system per-app language; an empty [tag] means follow the system.
      *
-     * 小组件文字（「来自 xx」「接下来播放」等）在本进程按 Android 资源取，不同步的话系统是英文时
-     * 小组件就是英文、和 App 对不上。Android 13 以下没有单应用语言，维持系统语言。
-     * MainActivity 声明了 configChanges=locale，切换不会重建界面。
+     * Widget text ("From xx", "Up next" and so on) is loaded from Android
+     * resources in this process; without syncing, the widgets would be in
+     * English when the system is English, out of step with the app. Below
+     * Android 13 there is no per-app language, so the system language stays.
+     * MainActivity declares configChanges=locale, so switching does not
+     * recreate the UI.
      */
     private fun setLocale(context: Context, tag: String?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -112,13 +127,16 @@ object WidgetBridgePlugin {
         if (manager.applicationLocales == target) return
         manager.applicationLocales = target
         writes.trySend {
-            // 等新的语言配置下发到本进程后再重画
+            // Redraw once the new locale config reaches this process
             delay(800)
             FlutifyWidgets.refreshAll(context)
         }
     }
 
-    /** 交给 Dart 播放待播清单第 [index] 项；Dart 未就绪、拒绝或 2 秒无响应返回 false。 */
+    /**
+     * Asks Dart to play item [index] of the up next list; returns false if
+     * Dart is not ready, refuses, or does not answer within 2 seconds.
+     */
     suspend fun playQueueItem(index: Int, trackId: String): Boolean {
         val ch = channel ?: return false
         return withTimeoutOrNull(2_000L) {
@@ -170,7 +188,8 @@ object WidgetBridgePlugin {
             isBuffering = map["isBuffering"] as? Boolean ?: false,
             coverPath = (map["coverPath"] as? String)?.takeIf { it.isNotEmpty() },
             updatedAt = System.currentTimeMillis(),
-            // 顺序切到下一首时先把它从「接下来」里摘掉，完整清单随后由 queue 推送校正
+            // When advancing to the next track in order, drop it from "Up
+            // next" first; the full list is corrected by the next queue push
             queue = if (!sameTrack && current.queue.firstOrNull()?.id == id) current.queue.drop(1) else current.queue,
         )
     }

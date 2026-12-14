@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 
-/// 按钮：MD3E 时就是 [M3EButton]（参数一一对应），柔光玻璃时是 miuix 的胶囊按钮
-/// （按压收缩，没有水波纹和形状变形）。
+/// Button: an [M3EButton] with MD3E (parameters map one to one), and a miuix
+/// capsule button with soft glass (shrinks on press, no ripple or shape
+/// morphing).
 class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? child;
@@ -101,13 +102,18 @@ class AppButton extends StatelessWidget {
     this.tooltip,
   }) : child = null;
 
-  /// 柔光玻璃按钮的内容：图标 + 文字或 [child]。弹窗按钮也用它。
+  /// Content of the soft-glass button: icon + text, or [child]. Dialog buttons
+  /// use it too.
   Widget content() {
     final icon = this.icon;
     if (icon == null) return child ?? const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [icon, const SizedBox(width: 6), Flexible(child: label!)],
+      children: [
+        icon,
+        const SizedBox(width: 6),
+        Flexible(child: label!),
+      ],
     );
   }
 
@@ -193,11 +199,7 @@ class AppButton extends StatelessWidget {
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
               ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: content(),
-              ),
+              child: Center(widthFactor: 1, heightFactor: 1, child: content()),
             ),
           ),
         ),
@@ -217,7 +219,8 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// 复选框：MD3E 时是 [M3ECheckbox]，柔光玻璃时是 miuix 的圆角方块。
+/// Checkbox: an [M3ECheckbox] with MD3E, a miuix rounded square with soft
+/// glass.
 class AppCheckbox extends StatelessWidget {
   final bool value;
   final ValueChanged<bool?>? onChanged;

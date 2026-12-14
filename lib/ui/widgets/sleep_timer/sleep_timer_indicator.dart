@@ -5,21 +5,24 @@ import '../../../l10n/l10n.dart';
 import '../../../providers/sleep_timer_provider.dart';
 import 'sleep_timer_menu.dart';
 
-/// 播放栏上的睡眠定时器指示：只在定时器开启时出现（月亮图标 + 剩余时间提示），点击重新选择或关闭。
+/// Sleep timer indicator on the player bar: shown only while the timer is on
+/// (moon icon + remaining-time tooltip); tap to pick again or turn it off.
 class SleepTimerIndicator extends StatelessWidget {
   final ButtonStyle? style;
 
   const SleepTimerIndicator({super.key, this.style});
 
-  /// 定时器是否开启（父组件据此决定是否给它留位置）。
-  static bool isActive(BuildContext context) => context.select<SleepTimerProvider?, bool>((t) => t?.active ?? false);
+  /// Whether the timer is on (the parent uses this to decide whether to
+  /// reserve space for it).
+  static bool isActive(BuildContext context) =>
+      context.select<SleepTimerProvider?, bool>((t) => t?.active ?? false);
 
   @override
   Widget build(BuildContext context) {
     final timer = context.watch<SleepTimerProvider?>();
     if (timer == null || !timer.active) return const SizedBox.shrink();
     return Builder(
-      // 独立 context：菜单锚定在按钮下方
+      // Separate context: the menu anchors below the button
       builder: (buttonContext) => IconButton(
         icon: const Icon(Icons.bedtime_rounded, size: 18),
         color: Theme.of(context).colorScheme.primary,

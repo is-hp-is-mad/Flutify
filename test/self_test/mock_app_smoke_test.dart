@@ -1,8 +1,8 @@
-import 'package:flutify_app/self_test/mock_services.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/self_test/mock_services.dart';
 import 'package:flutify_app/services/auth/web_token_service.dart';
 import 'package:flutify_app/ui/screens/home/home_screen.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
@@ -62,7 +62,9 @@ void main() {
 
       // Pump enough frames for initial async home/library load inside mock zone
       for (var i = 0; i < 6; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         await tester.pump(const Duration(milliseconds: 50));
       }
 

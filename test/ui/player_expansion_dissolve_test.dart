@@ -2,7 +2,9 @@ import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 柔光玻璃的迷你条是透明的：收起时外壳要在落地前溶解，不能以实色落地再突然变透明。
+/// The soft glass mini bar is transparent: when collapsing, the shell must
+/// dissolve before landing, not land as a solid color and then suddenly turn
+/// transparent.
 void main() {
   Future<void> pump(
     WidgetTester tester, {
@@ -40,7 +42,13 @@ void main() {
 
   testWidgets('实色胶囊（MD3E）不做溶解', (tester) async {
     await pump(tester, translucent: false, value: 0);
-    expect(find.byKey(const ValueKey('player-expansion-dissolve')), findsNothing);
-    expect(find.byKey(const ValueKey('player-expansion-surface')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('player-expansion-dissolve')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('player-expansion-surface')),
+      findsOneWidget,
+    );
   });
 }

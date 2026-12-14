@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutify_app/models/lyrics.dart';
-import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
+import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/lyrics/amll_ttml_source.dart';
 import 'package:flutify_app/services/lyrics/lrclib_client.dart';
@@ -25,7 +25,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/sample_catalog.dart';
 
-/// 用内存 HTTP 替身代替网络：搜索按关键字返回合成曲目，歌词按曲目 id 返回合成歌词。
+/// In-memory HTTP stand-in instead of the network: search returns synthetic
+/// tracks by keyword, and lyrics return synthetic lyrics by track id.
 void main() {
   late SpotifyProvider spotify;
   late StorageService storage;
@@ -78,7 +79,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     storage = await StorageService.init();
-    await storage.auth.setAccessToken('test-token'); // 合成令牌：仅用于让服务走「已配置」分支
+    await storage.auth.setAccessToken(
+      'test-token',
+    ); // Synthetic token: only makes the service take the "configured" branch
     requests = [];
     lyricsStatus = 200;
     spotify = SpotifyProvider(
@@ -182,7 +185,8 @@ void main() {
     var fallbackOn = true;
     var lrclibCalls = 0;
 
-    // 合成 LRCLIB：/api/get 返回一份同步歌词，其余接口返回空
+    // Synthetic LRCLIB: /api/get returns one synced lyrics set, other endpoints
+    // return empty
     http.Response lrclib(http.Request req) {
       lrclibCalls++;
       if (req.url.path.endsWith('/get')) {
@@ -203,11 +207,13 @@ void main() {
     setUp(() {
       fallbackOn = true;
       lrclibCalls = 0;
-      final api = SpotifyApiService(storage.auth,
+      final api = SpotifyApiService(
+        storage.auth,
         MockClient((req) async => handle(req)),
       );
       withFallback = SpotifyProvider(
-        api, storage.library,
+        api,
+        storage.library,
         lyrics: LyricsResolver(
           api.getLyrics,
           fallback: LrclibLyricsSource(
@@ -265,7 +271,8 @@ void main() {
     var translationOn = false;
     final query = LyricsQuery.fromTrack(SampleCatalog.track1);
 
-    // 合成网易云：搜到 Track One，原文 / 译文时间轴与合成的官方歌词一致
+    // Synthetic NetEase: finds Track One, with original / translation timelines
+    // matching the synthetic official lyrics
     http.Response netease(http.Request req) {
       neteaseRequests.add(req.url);
       final body = req.url.path.contains('search')
@@ -305,11 +312,13 @@ void main() {
       );
       neteaseRequests = [];
       translationOn = false;
-      final api = SpotifyApiService(storage.auth,
+      final api = SpotifyApiService(
+        storage.auth,
         MockClient((req) async => handle(req)),
       );
       bilingual = SpotifyProvider(
-        api, storage.library,
+        api,
+        storage.library,
         lyrics: LyricsResolver(
           api.getLyrics,
           fallback: LrclibLyricsSource(
@@ -373,7 +382,8 @@ void main() {
       expect(neteaseRequests, isEmpty, reason: '关闭双语歌词时曲名 / 歌手不能发给网易云');
 
       translationOn = true;
-      // 不作废就仍命中关闭期间缓存的结果（没有译文）
+      // Without invalidation, the result cached while it was off (no translation)
+      // would still hit
       expect(await bilingual.fetchLyrics(query), same(off));
       expect(neteaseRequests, isEmpty);
 
@@ -391,7 +401,8 @@ void main() {
       await bilingual.fetchLyrics(query);
       expect(bilingual.cachedLyricsCount, 1);
 
-      // 只数这一次调用里的通知（构造时发出的主页加载可能稍后才通知）
+      // Count only notifications from this call (the home load issued at
+      // construction may notify a bit later)
       var notified = 0;
       void listener() => notified++;
       final generation = bilingual.lyricsGeneration;
@@ -403,7 +414,9 @@ void main() {
       expect(notified, 1);
       expect(bilingual.cachedLyrics(query.trackId), isNull);
       expect(bilingual.cachedLyricsCount, 0);
-      // 清本地缓存是异步删目录（clearLyricsCache）：等一会儿再确认两份本地缓存都还在
+      // Clearing the local cache deletes the directory asynchronously
+      // (clearLyricsCache): wait a bit, then confirm both local caches still
+      // exist
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(await lrclibCache.count(), 1);
       expect(await translationCache.count(), 1);
@@ -436,7 +449,8 @@ void main() {
       pending[0].complete(stale);
       expect(await before, same(stale));
       expect(slow.cachedLyrics(query.trackId), isNull);
-      // 旧请求结束时不能把新请求从进行中列表里移除：再取一次仍合并到新请求上
+      // When the old request finishes it must not remove the new one from the
+      // in-flight list: fetching again still merges into the new request
       expect(slow.fetchLyrics(query), same(after));
       expect(pending, hasLength(2));
 

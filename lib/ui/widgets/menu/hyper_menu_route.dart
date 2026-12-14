@@ -5,18 +5,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hyper_glass/hyper_ui.dart' show ArcMotion, menuRectFor;
 
-import '../../../core/theme/flutify_tokens.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../hyper_surface.dart';
 
-/// 柔光玻璃模式下的弹出菜单路由：miuix 下拉菜单的 `ArcAnimation`（与 hyper_glass 的 `ArcMenu` 同一套）。
+/// Popup menu route for soft-glass mode: the `ArcAnimation` of the miuix
+/// dropdown menu (the same one as hyper_glass's `ArcMenu`).
 ///
-/// - 菜单从一条 5:1、宽为最终 69% 的横条展开，横条贴着菜单朝向锚点的一侧；
-/// - 尺寸和位置各走一组弹簧，收起时互换（`ArcMotion`）；透明度线性，进 50 ms、出 200 ms；
-/// - 内容按宽度等比缩放，不是逐项飞出；真实几何在变，混色模糊始终采样它下方的画面；
-/// - 上游收起时内容还会模糊到 30dp，这里不做：Skia 每种模糊强度都要现编译程序，
-///   动画里连续变化的 sigma 会让第一次关菜单卡顿。
+/// - The menu expands from a 5:1 bar at 69% of the final width, pinned to the
+///   side of the menu facing the anchor;
+/// - Size and position each follow their own spring, swapped when collapsing
+///   (`ArcMotion`); opacity is linear, 50 ms in and 200 ms out;
+/// - Content scales proportionally with the width rather than flying in item
+///   by item; the real geometry changes, so the blend blur always samples
+///   what is below it;
+/// - Upstream also blurs the content to 30dp while collapsing; we skip that:
+///   Skia compiles a new program for every blur strength, so a sigma that
+///   keeps changing during the animation makes the first menu close stutter.
 ///
-/// 菜单项仍是 [PopupMenuEntry]：点击时 `Navigator.pop(value)` 照常返回选中值。
+/// Menu items are still [PopupMenuEntry]: tapping one returns the selected
+/// value via `Navigator.pop(value)` as usual.
 class HyperMenuRoute<T> extends PopupRoute<T> {
   HyperMenuRoute({
     required this.anchor,
@@ -28,7 +35,7 @@ class HyperMenuRoute<T> extends PopupRoute<T> {
 
   static const double defaultWidth = 280;
 
-  /// 锚点在 Overlay 坐标系中的矩形。
+  /// The anchor rectangle in Overlay coordinates.
   final Rect anchor;
   final List<PopupMenuEntry<T>> items;
   final ThemeData theme;
@@ -44,7 +51,8 @@ class HyperMenuRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => 'Dismiss';
 
-  // 动画由 ArcMotion 驱动；transitionDuration 控制二级菜单压入时底层菜单退后/虚化动画时长。
+  // Animation is driven by ArcMotion; transitionDuration sets how long the
+  // underlying menu recedes / blurs when a submenu is pushed.
   @override
   Duration get transitionDuration => const Duration(milliseconds: 320);
 
@@ -79,8 +87,9 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     with TickerProviderStateMixin {
   late final ArcMotion _motion = ArcMotion(this);
 
-  /// 菜单项实际排版后的总高度：[PopupMenuEntry.height] 只是声明值，桌面上
-  /// 菜单项实际更高，按声明值算会让菜单底部被截掉。
+  /// Total laid-out height of the menu items: [PopupMenuEntry.height] is only
+  /// the declared value; on desktop the items are actually taller, and using
+  /// the declared value would clip the bottom of the menu.
   double? _measured;
 
   /// miuix_appcompat_drop_down_menu_padding_small
@@ -105,8 +114,9 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     super.dispose();
   }
 
-  /// PopupWindowStrategy.getYInWindowAlignTop：默认从锚点顶部向下展开；放不下时
-  /// 下方空间更大就贴底，否则整个放到锚点上方。
+  /// PopupWindowStrategy.getYInWindowAlignTop: by default expands down from
+  /// the anchor top; if it does not fit, pins to the bottom when there is more
+  /// space below, otherwise places the whole menu above the anchor.
   static Rect _place(Rect anchor, Size screen, double width, double height) {
     final x = menuRectFor(anchor, screen, width, height, growUp: false).left;
     final top = math.max(anchor.top, _inset);
@@ -170,10 +180,14 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
     final secRaw = widget.route.secondaryAnimation?.value ?? 0.0;
     final clampedSec = secRaw.clamp(0.0, 1.0);
     final sec = Curves.easeOutCubic.transform(clampedSec);
-    // 底层菜单几乎不回退（仅极微弱缩放），主要通过内容虚化与轻微压暗突出前景菜单主体性。
+    // The underlying menu barely recedes (only a very slight scale); the
+    // foreground menu stands out mainly through content blur and slight
+    // dimming.
     final bgScale = lerpDouble(1.0, 0.99, sec)!;
     final contentOpacity = lerpDouble(1.0, 0.72, sec)!;
-    // 只模糊菜单内容本身（不包住 HyperBlendSurface），避免 saveLayer 破坏底层 BackdropFilter 导致背景字透出
+    // Blur only the menu content (not the HyperBlendSurface), so saveLayer
+    // does not break the underlying BackdropFilter and let background text
+    // show through
     final bgBlur = (sec * 6).roundToDouble() * 0.5;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final dimColor = Color.lerp(
@@ -195,7 +209,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
           type: MaterialType.transparency,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: _vPad),
-            // 与 showMenu 相同的语义：PopupMenuItem 要求父节点是 menu
+            // Same semantics as showMenu: PopupMenuItem needs a menu parent
             child: Semantics(
               scopesRoute: true,
               namesRoute: true,
@@ -246,7 +260,7 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
       borderRadius: BorderRadius.circular(frame.radius),
       bloom: HyperBlendSurface.menuBloom(context),
       shadow: true,
-      // 菜单项按最终尺寸排好，随宽度等比缩放
+      // Menu items are laid out at the final size and scale with the width
       child: content,
     );
     if (sec > 0) {
@@ -264,7 +278,8 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
         Positioned.fromRect(
           rect: frame.rect,
           child: Opacity(
-            // 不可见时也留在树里：要靠它量出菜单项的真实高度
+            // Stays in the tree even when invisible: it measures the real
+            // height of the menu items
             opacity: frame.visible ? _motion.alpha.value : 0,
             child: surface,
           ),
@@ -274,7 +289,8 @@ class _HyperMenuState<T> extends State<_HyperMenu<T>>
   }
 }
 
-/// 布局后报告子组件高度（用于按实际高度定位菜单）。
+/// Reports the child's height after layout (used to position the menu by its
+/// actual height).
 class _SizeReporter extends SingleChildRenderObjectWidget {
   const _SizeReporter({required this.onHeight, super.child});
 

@@ -7,23 +7,25 @@ import 'package:http/http.dart' as http;
 import '../services/auth/session_expired_exception.dart';
 import '../services/auth/spotify_auth_service.dart';
 
-/// 登录流程所处阶段。
+/// Which stage the login flow is in.
 enum AuthStatus {
-  /// 未登录（可展示登录页）。
+  /// Not logged in (the login page can be shown).
   signedOut,
 
-  /// 已登录。
+  /// Logged in.
   signedIn,
 }
 
-/// Spotify 账号登录态（唯一方式：Web 登录）。
+/// Spotify account login state (the only method: web login).
 ///
-/// UI 只与本类交互：它把 [SpotifyAuthService] 的异步结果翻译成可渲染的状态与中文错误提示。
-/// 登录 / 登出成功后回调 [onSessionChanged]，由外部刷新依赖登录态的数据。
+/// The UI only talks to this class: it translates the async results of
+/// [SpotifyAuthService] into renderable state and Chinese error messages.
+/// After a successful login / logout it calls [onSessionChanged] so the
+/// outside can refresh data that depends on the login state.
 class AuthProvider extends ChangeNotifier {
   final SpotifyAuthService _auth;
 
-  /// 登录态变化（登录成功 / 登出）后的回调。
+  /// Callback after the login state changes (login succeeded / logged out).
   VoidCallback? onSessionChanged;
 
   AuthStatus _status;
@@ -34,7 +36,8 @@ class AuthProvider extends ChangeNotifier {
 
   AuthProvider(this._auth)
     : _status = _auth.isLoggedIn ? AuthStatus.signedIn : AuthStatus.signedOut {
-    // 恢复的会话缺资料（昵称 / 用户名）时启动后补拉；拿到用户名后媒体库需要重新加载
+    // When a restored session lacks profile data (nickname / username), fetch
+    // it after startup; once the username arrives the library must reload
     unawaited(_backfillProfile());
     _auth.sessionExpired.addListener(notifyListeners);
     _auth.sessionInvalidated.addListener(_onSessionInvalidated);
@@ -52,8 +55,10 @@ class AuthProvider extends ChangeNotifier {
     onSessionChanged?.call();
   }
 
-  /// 资料补拉的退避间隔：登录刚完成时 AP 取用户名可能失败、/v1/me 常被限流，
-  /// 不重试的话要重启 App 才有用户名（媒体库、歌单都按用户名寻址）。
+  /// Backoff intervals for fetching the profile: right after login, AP may
+  /// fail to return the username and /v1/me is often rate limited; without
+  /// retries the username would only appear after an app restart (the
+  /// library and playlists are all addressed by username).
   static const List<Duration> _profileRetryDelays = [
     Duration.zero,
     Duration(seconds: 3),
@@ -61,7 +66,9 @@ class AuthProvider extends ChangeNotifier {
     Duration(seconds: 20),
   ];
 
-  /// 资料缺失时按 [_profileRetryDelays] 补拉，用户名变化后回调 [onSessionChanged] 刷新依赖数据。
+  /// Fetches the profile on [_profileRetryDelays] when it is missing, and
+  /// calls [onSessionChanged] to refresh dependent data once the username
+  /// changes.
   Future<void> _backfillProfile() async {
     for (final delay in _profileRetryDelays) {
       if (_disposed || !_auth.needsProfile) return;
@@ -86,18 +93,22 @@ class AuthProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  /// 已登录但续期凭据被服务端吊销：界面应提示「登录已过期」并引导重新登录，而不是报网络错误。
+  /// Logged in, but the renewal credentials were revoked by the server: the
+  /// UI should say "login expired" and guide the user to log in again,
+  /// instead of reporting a network error.
   bool get sessionExpired => isSignedIn && _auth.sessionExpired.value;
 
   AuthStatus get status => _status;
   bool get isSignedIn => _status == AuthStatus.signedIn;
   bool get isRefreshing => _refreshing;
 
-  /// 最近一次操作的错误提示；新的操作开始时清空。
+  /// Error message of the most recent operation; cleared when a new
+  /// operation starts.
   String? get error => _failure?.message;
 
-  /// 与 [error] 对应的结构化原因：界面按 [AuthFailure.kind] 显示本地化文案，
-  /// [AuthFailure.message] 只是中文兜底（日志 / 测试用）。
+  /// The structured reason matching [error]: the UI shows localized text
+  /// based on [AuthFailure.kind]; [AuthFailure.message] is only the Chinese
+  /// fallback (for logs / tests).
   AuthFailure? get failure => _failure;
 
   String get username => _auth.username;
@@ -106,10 +117,11 @@ class AuthProvider extends ChangeNotifier {
   DateTime? get accessTokenExpiry => _auth.accessTokenExpiry;
 
   // ---------------------------------------------------------------------------
-  // Web 登录
+  // Web login
   // ---------------------------------------------------------------------------
 
-  /// 用已完成的 Web 会话（`sp_dc` + 铸造的 `webAccessToken`）完成登录。
+  /// Completes login with a finished web session (`sp_dc` + the minted
+  /// `webAccessToken`).
   Future<void> completeWebSignIn() async {
     final revision = ++_revision;
     _failure = null;
@@ -129,10 +141,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // 已登录操作
+  // Logged-in operations
   // ---------------------------------------------------------------------------
 
-  /// 立即续期 access_token（设置页「刷新令牌」）。
+  /// Renews the access_token right away (settings "Refresh token").
   Future<void> refreshToken() async {
     if (!isSignedIn || _refreshing) return;
     _refreshing = true;
@@ -166,11 +178,13 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 把底层异常翻译为面向用户的中文提示（兜底文案；界面显示以 [describeFailure] 的 kind 为准）。
+  /// Translates a low-level exception into a user-facing Chinese message
+  /// (fallback text; the UI goes by the kind from [describeFailure]).
   @visibleForTesting
   static String describeError(Object e) => describeFailure(e).message;
 
-  /// 把底层异常归类为 [AuthFailure]，界面据此显示本地化提示。
+  /// Classifies a low-level exception as an [AuthFailure], which the UI uses
+  /// to show a localized message.
   static AuthFailure describeFailure(Object e) {
     if (e is SessionExpiredException) {
       return AuthFailure(AuthFailureKind.sessionExpired, e.toString());
@@ -190,21 +204,22 @@ class AuthProvider extends ChangeNotifier {
   }
 }
 
-/// 登录相关错误的类别：界面按类别显示本地化文案。
+/// Categories of login errors: the UI shows localized text per category.
 enum AuthFailureKind {
-  /// 服务端让登录失效，已清除凭据。
+  /// The server invalidated the login; credentials have been cleared.
   sessionInvalidated,
 
-  /// 登录已过期。
+  /// Login expired.
   sessionExpired,
 
-  /// 网络不可达（含代理问题）。
+  /// Network unreachable (including proxy problems).
   network,
 
-  /// 底层给出的原始说明，原样显示 [AuthFailure.detail]。
+  /// The raw description from the lower layer; [AuthFailure.detail] is shown
+  /// as is.
   message,
 
-  /// 其他失败，显示「登录失败：detail」。
+  /// Other failures, shown as `登录失败：detail`.
   failed,
 }
 
@@ -213,10 +228,10 @@ class AuthFailure {
 
   final AuthFailureKind kind;
 
-  /// 中文兜底文案。
+  /// Chinese fallback text.
   final String message;
 
-  /// 底层异常说明（不翻译）。
+  /// Low-level exception description (not translated).
   final String detail;
 
   @override

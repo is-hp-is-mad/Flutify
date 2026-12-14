@@ -4,15 +4,18 @@ import '../../models/image.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
 
-/// 从独立 WebView 会话拿到的账号凭据与收藏快照。
+/// Account credentials and a snapshot of saved items, obtained from a
+/// separate WebView session.
 class BackupAccountSnapshot {
-  /// Spotify 唯一用户名 ID（canonical username）。
+  /// Spotify's unique username ID (canonical username).
   final String id;
 
-  /// 账户唯一邮箱（若接口返回则优先作为唯一识别符展示）。
+  /// The account's unique email (shown as the primary identifier when the
+  /// API returns it).
   final String email;
 
-  /// 账号昵称（可能与其他账号重名，仅作辅助展示，不作主键）。
+  /// Account display name (may collide with other accounts; for display
+  /// only, never used as a key).
   final String displayName;
   final String avatarUrl;
   final List<SpotifyTrack> likedTracks;
@@ -27,7 +30,8 @@ class BackupAccountSnapshot {
     this.playlists = const [],
   });
 
-  /// 账户唯一识别符：优先使用邮箱，无邮箱时使用 Spotify 唯一用户名 ID。
+  /// Unique account identifier: the email when available, otherwise
+  /// Spotify's unique username ID.
   String get uniqueId {
     final mail = email.trim();
     if (mail.isNotEmpty) return mail;
@@ -35,7 +39,7 @@ class BackupAccountSnapshot {
   }
 }
 
-/// 独立 WebView 登录捕获到的会话信息。
+/// Session info captured from a separate WebView sign-in.
 class BackupSessionCredentials {
   final String spDc;
   final String accessToken;
@@ -61,44 +65,54 @@ class BackupSessionCredentials {
 typedef BackupRemoteFetcher =
     Future<BackupAccountSnapshot> Function(String spDc);
 
-/// 单个已备份账号的落盘快照。
+/// On-disk snapshot of a single backed-up account.
 ///
-/// - 主键与展示均采用账户唯一识别符（[uniqueId]：优先邮箱 [email]，其次 Spotify 唯一用户名 [id]），
-///   即使多个账号昵称（[displayName]）完全相同也不会冲突或覆盖；
-/// - 每个账号提供独立的 [likedSongsPlaylist]（`id: 'backup_liked_<uniqueId>'`），点击可查看该账号自己的
-///   已点赞歌曲（不会跳去当前登录账号的已点赞歌曲），并支持勾选其中部分歌曲一键合并导入到本账号；
-/// - 歌单保留真实的 Spotify 歌单 ID（与分享歌单链接 `https://open.spotify.com/playlist/{id}` 一致）。
+/// - Both the key and the display use the unique account identifier
+///   ([uniqueId]: the email [email] first, then the Spotify unique username
+///   [id]), so accounts never collide or overwrite each other even if their
+///   display names ([displayName]) are identical.
+/// - Each account has its own [likedSongsPlaylist]
+///   (`id: 'backup_liked_<uniqueId>'`); tapping it shows that account's own
+///   liked songs (it does not jump to the signed-in account's liked songs),
+///   and some of those songs can be selected and merged into this account in
+///   one go.
+/// - Playlists keep their real Spotify playlist IDs (matching the share link
+///   `https://open.spotify.com/playlist/{id}`).
 @immutable
 class BackupAccount {
   static const String localAccountFallbackId = 'local_current_account';
   static const String backupLikedPrefix = 'backup_liked_';
 
-  /// Spotify 唯一用户名 ID（canonical username）。
+  /// Spotify's unique username ID (canonical username).
   final String id;
 
-  /// 账户唯一邮箱（如 `user@example.com`）。
+  /// The account's unique email (e.g. `user@example.com`).
   final String email;
 
-  /// 账户昵称（可重复，不作唯一键）。
+  /// Account display name (may repeat; not a unique key).
   final String displayName;
   final String avatarUrl;
 
-  /// 独立 WebView 登录捕获的 `sp_dc`（本机当前账号为空，直接读本地媒体库）。
+  /// `sp_dc` captured by a separate WebView sign-in (empty for the account
+  /// currently signed in on this device, which reads the local library
+  /// directly).
   final String spDc;
 
-  /// 独立 WebView 页面自身的会话 `accessToken`。
+  /// The separate WebView page's own session `accessToken`.
   final String accessToken;
 
-  /// 独立 WebView 页面自身的 `client-token`。
+  /// The separate WebView page's own `client-token`.
   final String clientToken;
 
-  /// 独立 WebView 资料目录名（多账号隔离 Cookie / Storage）。
+  /// Name of the separate WebView profile directory (isolates cookies /
+  /// storage between accounts).
   final String profileDir;
 
-  /// 是否为本机当前已登录的账号。
+  /// Whether this is the account currently signed in on this device.
   final bool isCurrentAccount;
 
-  /// 一键同步到本账号时是否包含该账号的备份歌单与收藏歌曲。
+  /// Whether one-click sync to this account includes this account's
+  /// backed-up playlists and liked songs.
   final bool syncToLocal;
 
   final DateTime? lastBackupAt;
@@ -121,15 +135,17 @@ class BackupAccount {
     this.playlists = const [],
   });
 
-  /// 账户唯一识别符：优先使用邮箱 [email]，无邮箱时使用 Spotify 唯一用户名 [id]。
+  /// Unique account identifier: the email [email] when available, otherwise
+  /// the Spotify unique username [id].
   String get uniqueId {
     final mail = email.trim();
     if (mail.isNotEmpty) return mail;
     return id.trim();
   }
 
-  /// 展示标题：以唯一识别符为主（若昵称与唯一识别符不同，则显示「唯一识别符（昵称）」），
-  /// 确保同名账号在界面与同步歌单中绝不混淆。
+  /// Display title: based on the unique identifier (when the display name
+  /// differs from it, shows "unique identifier (display name)"), so accounts
+  /// with the same name are never confused in the UI or in synced playlists.
   String get title {
     final uid = uniqueId;
     final name = displayName.trim();
@@ -139,24 +155,24 @@ class BackupAccount {
     return uid.isNotEmpty ? uid : name;
   }
 
-  /// 该账号自己的「已点赞的歌曲」歌单：
-  /// 使用专属 `backup_liked_<uniqueId>` 作为 ID，使详情页直接展示该账号的 [likedTracks]。
+  /// This account's own "Liked Songs" playlist: uses the dedicated
+  /// `backup_liked_<uniqueId>` as its ID so the detail page shows this
+  /// account's [likedTracks] directly.
   SpotifyPlaylist get likedSongsPlaylist => SpotifyPlaylist(
     id: '$backupLikedPrefix$uniqueId',
     name: '$title · 已点赞的歌曲',
     uri: 'spotify:playlist:$backupLikedPrefix$uniqueId',
     ownerName: title,
     images: const [
-      SpotifyImage(
-        url: 'https://misc.scdn.co/liked-songs/liked-songs-640.png',
-      ),
+      SpotifyImage(url: 'https://misc.scdn.co/liked-songs/liked-songs-640.png'),
     ],
     tracks: likedTracks,
     totalTracks: likedTracks.length,
     primaryColor: '#450af5',
   );
 
-  /// 该账号下的全部备份条目（该账号自己的「已点赞的歌曲」+ 该账号的收藏歌单）。
+  /// All backup entries under this account (its own "Liked Songs" + its
+  /// saved playlists).
   List<SpotifyPlaylist> get backedUpPlaylists => [
     if (likedTracks.isNotEmpty) likedSongsPlaylist,
     for (final p in playlists)
@@ -168,7 +184,8 @@ class BackupAccount {
       ),
   ];
 
-  /// 判断两个账号记录是否属于同一个 Spotify 账户（按唯一 ID 或唯一邮箱比对，绝不按昵称比对）。
+  /// Whether two account records belong to the same Spotify account
+  /// (compared by unique ID or unique email, never by display name).
   bool matchesIdentity({required String otherId, required String otherEmail}) {
     final aId = id.trim();
     final bId = otherId.trim();
@@ -252,10 +269,7 @@ class BackupAccount {
                 final cleanId = _normalizePlaylistId(p.id);
                 return cleanId == p.id
                     ? p
-                    : p.copyWith(
-                        id: cleanId,
-                        uri: 'spotify:playlist:$cleanId',
-                      );
+                    : p.copyWith(id: cleanId, uri: 'spotify:playlist:$cleanId');
               })
               .toList()
         : const <SpotifyPlaylist>[];
@@ -284,7 +298,7 @@ class BackupAccount {
   }
 }
 
-/// 一键同步 / 导入备份到当前账号的结果统计。
+/// Stats for a one-click sync / import of a backup into the current account.
 @immutable
 class BackupSyncResult {
   final int addedLikedTracks;

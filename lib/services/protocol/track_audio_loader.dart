@@ -1,21 +1,23 @@
 import 'dart:io';
 
 import '../../models/audio_playback_info.dart';
+import '../../models/track_playback_exception.dart';
+import '../audio/audio_engine.dart';
 import 'audio_normalization.dart';
 import 'progressive_download.dart';
 import 'track_metadata.dart';
-import '../../models/track_playback_exception.dart';
-import '../audio/audio_engine.dart';
 
+export '../../models/track_playback_exception.dart';
 export 'audio_normalization.dart';
 export 'progressive_download.dart' show ProgressiveAudio;
-export '../../models/track_playback_exception.dart';
 
-/// 一首「完整版全曲」的可播放音源。
+/// A playable audio source for one full-length track.
 ///
-/// 普通音源的 [stream] 为空时 [file] 是已落盘的缓存文件；非空时应按流播放，
-/// 下载完成后才会写入 [file]。DRM 音源由 [emeContent] 交给对应引擎，
-/// 加密文件可能仍在后台写入，完整落盘由 [downloadComplete] 标记。
+/// For regular sources, when [stream] is null, [file] is the cache file
+/// already on disk; when non-null, play from the stream, and [file] is written
+/// only after the download completes. DRM sources hand [emeContent] to the
+/// matching engine; the encrypted file may still be written in the background,
+/// and [downloadComplete] marks when it's fully on disk.
 class LoadedAudio {
   final AudioPlaybackInfo playbackInfo;
   final File file;
@@ -23,21 +25,27 @@ class LoadedAudio {
   final int? durationMs;
   final String trackId;
 
-  /// 文件自带的响度数据（音量均衡用）；MP3 / 旧缓存没有时为 null。
+  /// The file's embedded loudness data (for volume normalization); null for
+  /// MP3 / older caches without it.
   final AudioNormalization? normalization;
 
-  /// 边下边播的音频流（[TrackAudioSource.open] 未命中缓存时）。
+  /// Audio stream that plays while downloading (when [TrackAudioSource.open]
+  /// misses the cache).
   final ProgressiveAudio? stream;
 
-  /// DRM 曲目的 EME 内容；非空时由 EME 引擎播放（[file] 是加密 fMP4，just_audio 不解）。
+  /// EME content for DRM tracks; when non-null, the EME engine plays it ([file]
+  /// is encrypted fMP4, which just_audio can't decode).
   final EmeTrackContent? emeContent;
 
-  /// DRM 音源可在整首落盘前起播；此 Future 在完整下载成功后完成，失败时抛错。
-  /// 为 null 时没有额外的后台下载；普通渐进流的完成信号仍是 [stream.done]。
+  /// DRM sources can start playing before the whole track is on disk; this
+  /// Future completes after the full download succeeds and throws on failure.
+  /// When null there is no extra background download; for regular progressive
+  /// streams the completion signal is still [stream.done].
   final Future<void>? downloadComplete;
 
-  /// 播放方不再需要这份音源（切歌 / 登出）时调用；边下边播的下载没有其他使用者时会被取消。
-  /// 可重复调用。
+  /// Called when the player no longer needs this source (track change / sign
+  /// out); a streaming download with no other users is cancelled.
+  /// Safe to call more than once.
   final void Function()? onRelease;
 
   const LoadedAudio({
@@ -58,21 +66,24 @@ class LoadedAudio {
   void release() => onRelease?.call();
 }
 
-/// 曲目音频来源抽象：PlaybackProvider 只依赖它，测试可用替身实现（不必真的联网）。
+/// Track audio source abstraction: PlaybackProvider depends only on this, and
+/// tests can use a stand-in (no real network needed).
 abstract class TrackAudioSource {
-  /// 取得一首曲目的本地可播放文件（等整首下载完）；失败抛 [TrackPlaybackException]。
+  /// Gets a local playable file for a track (waits for the full download);
+  /// throws [TrackPlaybackException] on failure.
   Future<LoadedAudio> load(
     String trackIdOrUri, {
     void Function(double progress)? progress,
   });
 
-  /// 尽快取得可播放的音频：已缓存时与 [load] 相同；否则文件头一到就返回边下边播的
-  /// [LoadedAudio.stream]。失败抛 [TrackPlaybackException]。
+  /// Gets playable audio as soon as possible: same as [load] when cached;
+  /// otherwise returns a streaming [LoadedAudio.stream] as soon as the file
+  /// header arrives. Throws [TrackPlaybackException] on failure.
   Future<LoadedAudio> open(
     String trackIdOrUri, {
     void Function(double progress)? progress,
   });
 
-  /// 预取（失败静默，不影响当前播放）。
+  /// Prefetches (fails silently without affecting current playback).
   Future<void> prefetch(String trackIdOrUri);
 }

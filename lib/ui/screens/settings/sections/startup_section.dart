@@ -10,25 +10,30 @@ import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/deep_link/spotify_link_handler.dart';
+import '../../../shell/desktop/desktop_integration.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../../onboarding/onboarding_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
-import '../../../shell/desktop/desktop_integration.dart';
 
-/// 启动：启动时打开的页面；桌面端另有「记住窗口大小和位置」（下次启动生效）；末尾是重新打开入门引导的入口。
+/// Startup: the page opened on launch; desktop also has "Remember window size
+/// and position" (takes effect on next launch); at the end is an entry to
+/// reopen onboarding.
 class StartupSection extends StatelessWidget {
   const StartupSection({super.key});
 
-  static bool get _isDesktopPlatform => !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+  static bool get _isDesktopPlatform =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final (startPage, rememberWindow, closeToTray) = context.select<PreferencesProvider, (StartPage, bool, bool)>(
-      (p) => (p.prefs.startPage, p.prefs.rememberWindow, p.prefs.closeToTray),
-    );
+    final (startPage, rememberWindow, closeToTray) = context
+        .select<PreferencesProvider, (StartPage, bool, bool)>(
+          (p) =>
+              (p.prefs.startPage, p.prefs.rememberWindow, p.prefs.closeToTray),
+        );
 
     return SettingsSection(
       title: l10n.settingsStartupSection,
@@ -40,11 +45,21 @@ class StartupSection extends StatelessWidget {
             icon: Icons.home_rounded,
             value: startPage,
             options: [
-              SettingsMenuOption(value: StartPage.home, label: l10n.settingsStartPageHome),
-              SettingsMenuOption(value: StartPage.library, label: l10n.settingsStartPageLibrary),
-              SettingsMenuOption(value: StartPage.last, label: l10n.settingsStartPageLast),
+              SettingsMenuOption(
+                value: StartPage.home,
+                label: l10n.settingsStartPageHome,
+              ),
+              SettingsMenuOption(
+                value: StartPage.library,
+                label: l10n.settingsStartPageLibrary,
+              ),
+              SettingsMenuOption(
+                value: StartPage.last,
+                label: l10n.settingsStartPageLast,
+              ),
             ],
-            onChanged: (v) => provider.update(provider.prefs.copyWith(startPage: v)),
+            onChanged: (v) =>
+                provider.update(provider.prefs.copyWith(startPage: v)),
           ),
         ),
         if (_isDesktopPlatform)
@@ -52,14 +67,16 @@ class StartupSection extends StatelessWidget {
             title: l10n.settingsRememberWindow,
             subtitle: l10n.settingsRememberWindowSubtitle,
             value: rememberWindow,
-            onChanged: (v) => provider.update(provider.prefs.copyWith(rememberWindow: v)),
+            onChanged: (v) =>
+                provider.update(provider.prefs.copyWith(rememberWindow: v)),
           ),
         if (DesktopTray.supported)
           SettingsSwitchTile(
             title: l10n.settingsCloseToTray,
             subtitle: l10n.settingsCloseToTraySubtitle,
             value: closeToTray,
-            onChanged: (v) => provider.update(provider.prefs.copyWith(closeToTray: v)),
+            onChanged: (v) =>
+                provider.update(provider.prefs.copyWith(closeToTray: v)),
           ),
         if (SpotifyLinkHandler.canSetDefault) const _SpotifyLinksTile(),
         SettingsTile(
@@ -74,7 +91,9 @@ class StartupSection extends StatelessWidget {
   }
 }
 
-/// 「用 Flutify 打开 Spotify 链接」：状态以系统注册为准（用户也可能在 Windows 设置里改过），不存偏好。
+/// "Open Spotify links with Flutify": the state comes from the system
+/// registration (the user may also have changed it in Windows settings), not
+/// from the preferences.
 class _SpotifyLinksTile extends StatefulWidget {
   const _SpotifyLinksTile();
 
@@ -104,7 +123,11 @@ class _SpotifyLinksTileState extends State<_SpotifyLinksTile> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == SpotifyLinkSetResult.needsSystemSettings) {
-      AppToast.show(context, context.l10n.settingsSpotifyLinksSystem, tone: ToastTone.error);
+      AppToast.show(
+        context,
+        context.l10n.settingsSpotifyLinksSystem,
+        tone: ToastTone.error,
+      );
       unawaited(launchUrl(Uri.parse('ms-settings:defaultapps')));
     }
     await _refresh();

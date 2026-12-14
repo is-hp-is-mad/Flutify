@@ -1,9 +1,11 @@
-/// 代理协议：HTTP 代理（dart:io 可直接用）或 SOCKS5（由 [ProxyTunnel] 自建握手）。
+/// Proxy protocol: HTTP proxy (usable directly by dart:io) or SOCKS5 (handshake
+/// done by [ProxyTunnel]).
 enum ProxyType { http, socks5 }
 
-/// HTTP / SOCKS5 代理地址（主机 + 端口 + 协议）。
+/// HTTP / SOCKS5 proxy address (host + port + protocol).
 ///
-/// 保持纯 Dart（不引入 Flutter）：命令行探针经 network_proxy → 本文件联网。
+/// Stays pure Dart (no Flutter): the CLI probe goes online via
+/// network_proxy → this file.
 class ProxyEndpoint {
   final String host;
   final int port;
@@ -11,9 +13,10 @@ class ProxyEndpoint {
 
   const ProxyEndpoint(this.host, this.port, {this.type = ProxyType.http});
 
-  /// 宽松解析「host:port」「http://host:port/」「socks5://host:port」「[::1]:port」；
-  /// 无效时返回 null。带 scheme 时 scheme 决定协议（默认 HTTP）。
-  /// 不用 [Uri]：它会把 http 的 80、https 的 443 当默认端口丢掉。
+  /// Leniently parses "host:port", "http://host:port/", "socks5://host:port",
+  /// "[::1]:port"; returns null when invalid. With a scheme, the scheme decides
+  /// the protocol (HTTP by default). Doesn't use [Uri], which drops 80 for http
+  /// and 443 for https as default ports.
   static ProxyEndpoint? tryParse(String raw) {
     var s = raw.trim();
     var type = ProxyType.http;
@@ -34,7 +37,7 @@ class ProxyEndpoint {
     return ProxyEndpoint(m.group(1) ?? m.group(2)!, port, type: type);
   }
 
-  /// HttpClient.findProxy 的写法（IPv6 需要方括号）。
+  /// The form HttpClient.findProxy expects (IPv6 needs brackets).
   @override
   String toString() => host.contains(':') ? '[$host]:$port' : '$host:$port';
 

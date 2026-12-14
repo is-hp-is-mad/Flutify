@@ -3,15 +3,16 @@ import 'dart:ui' as ui;
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/home_feed.dart';
+import 'package:flutify_app/ui/screens/home/widgets/home_chip_bar.dart';
 import 'package:flutify_app/ui/screens/home/widgets/home_shortcuts_grid.dart';
 import 'package:flutify_app/ui/screens/home/widgets/home_top_gradient.dart';
-import 'package:flutify_app/ui/screens/home/widgets/home_chip_bar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 主页顶部渐变：随快捷入口悬停的封面取色变化（官方桌面端效果）。
+/// Home top gradient: follows the dominant color of the hovered shortcut's
+/// cover (the official desktop client's effect).
 void main() {
   setUp(() => ArtworkPalette.enabled = false);
 
@@ -61,8 +62,8 @@ void main() {
     final hoverTop = (decoration().gradient! as LinearGradient).colors.first;
     expect(hoverTop, isNot(defaultTop));
     expect(
-      hoverTop.red + hoverTop.blue,
-      greaterThan(hoverTop.green),
+      hoverTop.r + hoverTop.b,
+      greaterThan(hoverTop.g),
       reason: '悬停色应来自封面主色',
     );
 
@@ -96,7 +97,8 @@ void main() {
     );
     await tester.pump();
 
-    // 鼠标移入第一个条目：上报一次（取色关闭时为 null，但上报链路必须通）
+    // Mouse enters the first item: reported once (null when color extraction is
+    // off, but the reporting path must work)
     final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(gesture.removePointer);
     await gesture.addPointer(location: Offset.zero);
@@ -106,7 +108,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(tints, isNotEmpty, reason: '悬停应触发取色上报');
 
-    // 移出网格：上报 null（渐变还原）
+    // Leaving the grid: reports null (gradient restored)
     await gesture.moveTo(const Offset(1000, 780));
     await tester.pump();
     expect(tints.last, isNull);

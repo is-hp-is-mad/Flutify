@@ -1,16 +1,19 @@
 import 'auth_constants.dart';
 import 'proto_codec.dart';
 
-/// 向 Spotify 声明的客户端身份。
+/// The client identity declared to Spotify.
 ///
-/// 令牌、client-token 与业务请求头必须属于同一个客户端，否则内部接口拒绝请求。
-/// - [web]：Web 播放器（open.spotify.com），登录态（sp_dc 铸造的令牌）所属身份，业务请求都用它；
-/// - [desktop]：Windows 桌面端，只剩 AP（接入点）协议握手使用。
+/// The token, client-token and request headers must all belong to the same
+/// client, otherwise internal APIs reject the request.
+/// - [web]: the web player (open.spotify.com), the identity that owns the
+///   signed-in state (tokens minted from sp_dc); all API requests use it.
+/// - [desktop]: the Windows desktop client, now only used for the AP (access
+///   point) protocol handshake.
 enum SpotifyClientProfile {
-  /// Windows 桌面端（AP 协议握手）。
+  /// Windows desktop client (AP protocol handshake).
   desktop,
 
-  /// Web 播放器：Web 登录铸造的令牌所属身份。
+  /// Web player: the identity that owns tokens minted by the Web sign-in.
   web;
 
   String get clientId => switch (this) {
@@ -18,7 +21,7 @@ enum SpotifyClientProfile {
     web => SpotifyAuthConstants.webClientId,
   };
 
-  /// client-token 请求中的 client_version。
+  /// client_version in the client-token request.
   String get clientVersion => switch (this) {
     desktop => SpotifyAuthConstants.desktopVersion,
     web => SpotifyAuthConstants.webClientVersion,
@@ -29,7 +32,8 @@ enum SpotifyClientProfile {
     web => SpotifyAuthConstants.webUserAgent,
   };
 
-  /// 访问内部接口（spclient / identity 等）时附带的客户端头。键统一小写，便于调用方覆盖。
+  /// Client headers sent with internal API calls (spclient / identity, etc.).
+  /// Keys are lowercase so callers can override them easily.
   Map<String, String> get headers => switch (this) {
     desktop => const {
       'app-platform': SpotifyAuthConstants.desktopPlatform,
@@ -43,8 +47,10 @@ enum SpotifyClientProfile {
     },
   };
 
-  /// Web 播放器 client-token 请求里的 js_sdk_data（对齐 web-player 前端：未定义的字段不发送）。
-  /// [operatingSystem] 为空时按本机平台；Connect 播放端传入它对外声明的平台。
+  /// js_sdk_data in the web player's client-token request (matches the
+  /// web-player frontend: undefined fields are not sent). When
+  /// [operatingSystem] is empty the local platform is used; the Connect
+  /// player passes the platform it declares.
   Map<String, String> jsSdkData(String deviceId, {String? operatingSystem}) {
     final platform = operatingSystem == null
         ? SpotifyAuthConstants.jsSdkPlatform
@@ -59,15 +65,17 @@ enum SpotifyClientProfile {
     };
   }
 
-  /// AP keyexchange.proto BuildInfo，与桌面 HTTP 配置共用版本。
+  /// AP keyexchange.proto BuildInfo; shares its version with the desktop
+  /// HTTP profile.
   ProtoWriter apBuildInfo() => ProtoWriter()
-    ..varintAlways(10, 0) // PRODUCT_CLIENT（proto2 required）
+    ..varintAlways(10, 0) // PRODUCT_CLIENT (proto2 required)
     ..varintAlways(20, 0) // PRODUCT_FLAG_NONE
     ..varintAlways(30, 0x27) // PLATFORM_WIN32_X86_64
     ..int64(40, int.parse(SpotifyAuthConstants.desktopBuildNumber));
 
-  /// AP authentication.proto SystemInfo，使用同一声明的平台。
-  /// 可选的 system_information_string 不发送应用名或计算机名。
+  /// AP authentication.proto SystemInfo, using the same declared platform.
+  /// The optional system_information_string does not send the app name or
+  /// computer name.
   ProtoWriter apSystemInfo(String? deviceId) => ProtoWriter()
     ..varintAlways(10, 2) // CPU_X86_64
     ..varintAlways(60, 1) // OS_WINDOWS

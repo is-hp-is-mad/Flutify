@@ -62,10 +62,13 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     this.expand = 0,
   });
 
-  /// 横屏时把控制卡片放左侧、歌词 / 封面 / 队列放右侧（默认相反）。竖屏无效。
+  /// In landscape, puts the control card on the left and the lyrics / artwork /
+  /// queue on the right (the default is the opposite). No effect in portrait.
   final bool controlsOnLeft;
 
-  /// 0–1：左侧控制卡片放大（变宽、封面放大到卡片顶部）。仅横屏 + [controlsOnLeft] 生效。
+  /// 0–1: enlarges the left control card (wider, with the artwork enlarged to
+  /// the top of the card). Only takes effect in landscape with
+  /// [controlsOnLeft].
   final double expand;
 
   final double progress;
@@ -98,9 +101,10 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
           )!
         : math.max(0.0, width - margin * 2);
     final cardLeft = mirrored ? margin : width - margin - cardWidth;
-    // 内容区（歌词 / 封面 / 队列）在卡片的另一侧
+    // Content area (lyrics / artwork / queue) on the other side of the card
     // Mirrored (immersive) card: breathing room to the lyrics, and the card is
-    // lifted off the bottom edge while shown; only the folded mini bar sits low.
+    // lifted off the bottom edge while shown; only the folded mini bar sits
+    // low.
     final contentGap = mirrored ? 48.0 : margin;
     final contentLeft = mirrored ? cardLeft + cardWidth + contentGap : 0.0;
     final contentWidth = !landscape

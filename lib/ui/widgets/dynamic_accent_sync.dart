@@ -5,9 +5,12 @@ import '../../core/utils/artwork_palette.dart';
 import '../../providers/appearance_provider.dart';
 import 'connect/now_playing_source.dart';
 
-/// 动态取色：当前曲目换封面时取主色，交给 [AppearanceProvider]（仅在开启「跟随封面取色」时取色）。
+/// Dynamic color: extracts the dominant color when the current track's cover
+/// changes and hands it to [AppearanceProvider] (only when "Follow cover color"
+/// is on).
 ///
-/// 放在 MaterialApp 之外，只订阅封面 URL 与开关两个字段，播放进度变化不会触发它。
+/// Lives outside MaterialApp and only subscribes to the cover URL and the
+/// switch, so playback progress changes never trigger it.
 class DynamicAccentSync extends StatefulWidget {
   final Widget child;
 
@@ -34,18 +37,21 @@ class _DynamicAccentSyncState extends State<DynamicAccentSync> {
       return;
     }
     ArtworkPalette.resolve(url).then((color) {
-      // 取色期间又切了歌：丢弃过期结果
+      // The track changed again while extracting: discard the stale result.
       if (mounted && _resolvedUrl == url) appearance.setArtworkColor(color);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // 遥控远程设备时跟随远程曲目的封面
+    // While controlling a remote device, follow the remote track's cover.
     final url = NowPlayingSource.track(context)?.coverUrl ?? '';
-    final enabled = context.select<AppearanceProvider, bool>((a) => a.settings.dynamicAccent);
+    final enabled = context.select<AppearanceProvider, bool>(
+      (a) => a.settings.dynamicAccent,
+    );
     if (!enabled) _resolvedUrl = null;
-    // 构建期间不能通知其他监听者，放到帧末
+    // Other listeners can't be notified during build, so defer to the end of
+    // the frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync(url, enabled);
     });

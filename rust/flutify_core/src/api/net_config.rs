@@ -1,21 +1,27 @@
-//! 统一网络配置的 Dart 接口：Dart 解析系统代理 / PAC / 手动代理 / 自建网关后，启动时与变化时推送一次，
-//! Rust 内的网络（会话令牌续期、AP 长连接等）按它选路（见 `crate::net_config`）。
+//! Dart API for the unified network config: once Dart has resolved the
+//! system proxy / PAC / manual proxy / self-hosted gateway, it pushes the
+//! result at startup and on change, and networking inside Rust (session token
+//! renewal, AP persistent connections, etc.) routes by it (see
+//! `crate::net_config`).
 
 use crate::net_config::{self, GatewayConfig, NetConfig};
 
-/// 解析后的网络配置。
+/// The resolved network config.
 pub struct RustNetConfig {
-    /// Spotify 主机应走的代理：`''` 直连，否则 `http://[user:pass@]host:port` / `socks5h://host:port`。
+    /// Proxy for Spotify hosts: `''` for direct, otherwise
+    /// `http://[user:pass@]host:port` / `socks5h://host:port`.
     pub proxy: String,
-    /// 自建网关前缀（已校验的 `https://host/prefix`）；空表示未启用网关。
+    /// Self-hosted gateway prefix (a validated `https://host/prefix`); empty
+    /// means the gateway is disabled.
     pub gateway_base: String,
     pub gateway_username: String,
     pub gateway_password: String,
-    /// 连接网关主机所用的代理（格式同 [proxy]）。
+    /// Proxy used to reach the gateway host (same format as [proxy]).
     pub gateway_proxy: String,
 }
 
-/// 替换当前网络配置（同时作为 Rust 会话的默认代理）。
+/// Replaces the current network config (also used as the default proxy for
+/// Rust sessions).
 #[flutter_rust_bridge::frb(sync)]
 pub fn rust_net_configure(config: RustNetConfig) {
     let gateway = (!config.gateway_base.is_empty()).then(|| GatewayConfig {

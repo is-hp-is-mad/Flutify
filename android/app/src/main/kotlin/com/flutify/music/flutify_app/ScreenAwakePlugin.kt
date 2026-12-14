@@ -5,8 +5,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 歌词界面常亮：给 Activity 窗口加 / 去 FLAG_KEEP_SCREEN_ON。
- * 只在窗口可见时生效，切到后台或锁屏后系统照常熄屏，不需要 WAKE_LOCK 权限。
+ * Keep the screen on for lyrics: adds / clears FLAG_KEEP_SCREEN_ON on the
+ * activity window.
+ * Only applies while the window is visible; in the background or on the lock
+ * screen the system turns the screen off as usual, and no WAKE_LOCK
+ * permission is needed.
  */
 object ScreenAwakePlugin {
     fun register(engine: FlutterEngine, activity: MainActivity) {

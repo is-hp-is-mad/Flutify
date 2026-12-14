@@ -17,14 +17,10 @@ void main() {
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 60; i++) Text('line $i'),
-                ],
+                children: [for (var i = 0; i < 60; i++) Text('line $i')],
               ),
             ),
-            actions: [
-              TextButton(onPressed: () {}, child: const Text('稍后')),
-            ],
+            actions: [TextButton(onPressed: () {}, child: const Text('稍后'))],
           ),
         ),
       ),
@@ -54,7 +50,10 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     final surface = find
-        .descendant(of: find.byType(FlutifyDialog), matching: find.byType(Container))
+        .descendant(
+          of: find.byType(FlutifyDialog),
+          matching: find.byType(Container),
+        )
         .first;
     expect(tester.getSize(surface).height, lessThan(300));
   });

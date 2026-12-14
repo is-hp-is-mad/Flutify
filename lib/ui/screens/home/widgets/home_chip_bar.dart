@@ -3,32 +3,38 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HyTextTabs, Pressable;
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/home_feed.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/filter_pill.dart';
 import '../../../widgets/hover_builder.dart';
 import '../../../widgets/text_metrics.dart';
 
-/// 主页顶部筛选标签栏（遵循小米 HyperOS 规范，默认随页面内容滚动，仅在顶部可见）。
+/// Filter chip bar at the top of home (following Xiaomi HyperOS guidelines;
+/// scrolls with the page content by default and is only visible at the top).
 ///
-/// 标签来自服务端 homeChips：
-/// - 未选中任何标签：「全部」+ 各一级标签；
-/// - 选中某个一级标签（或其二级标签）：「×」清除 + 该一级标签 + 它的二级标签。
-/// [leading] 为手机端左侧的头像（点按打开设置）。
+/// Chips come from the server's homeChips:
+/// - No chip selected: "All" + each top-level chip;
+/// - A top-level chip (or one of its sub-chips) selected: "×" to clear + that
+///   top-level chip + its sub-chips.
+/// [leading] is the avatar on the left on phones (tap to open Settings).
 class HomeChipBar extends StatelessWidget {
   final List<HomeChip> chips;
 
-  /// 当前 facet（空 = 全部）。
+  /// Current facet (empty = all).
   final String selected;
   final ValueChanged<String> onSelected;
   final Widget? leading;
   final Widget? trailing;
 
-  /// 与页面背景同位置的渐变切片，吸顶时遮住下方滚动内容（若不吸顶或为 null 则全透光）。
+  /// Gradient slice at the same position as the page background, covering
+  /// the content scrolling underneath when pinned (fully transparent when
+  /// not pinned or null).
   final Widget? background;
 
-  /// 是否吸顶（默认为 true 以兼容既有吸顶场景；在小米 HyperOS 主页中显式传入 false 随页面滚动）。
+  /// Whether it is pinned (defaults to true for existing pinned uses; the
+  /// Xiaomi HyperOS home passes false explicitly so it scrolls with the
+  /// page).
   final bool pinned;
 
   const HomeChipBar({
@@ -45,10 +51,11 @@ class HomeChipBar extends StatelessWidget {
   static const double _verticalPadding = 8;
   static const double _leadingSize = 36;
 
-  /// 胶囊高度：遵循小米 HyperOS 规范（40dp 圆润药丸）。
+  /// Capsule height: follows Xiaomi HyperOS guidelines (a 40dp rounded pill).
   static const double pillHeight = 40;
 
-  /// 标签行高度：胶囊与头像取大者，再加上下留白。
+  /// Chip row height: the larger of the capsule and the avatar, plus vertical
+  /// padding.
   static double extentOf(BuildContext context, {bool hasSubChips = false}) {
     final pill =
         TextMetrics.lineHeight(
@@ -60,7 +67,8 @@ class HomeChipBar extends StatelessWidget {
     return hasSubChips ? base + 48 : base;
   }
 
-  /// 选中的 facet 属于哪个一级标签（一级本身或其二级标签）。
+  /// Which top-level chip the selected facet belongs to (the top-level chip
+  /// itself or one of its sub-chips).
   HomeChip? get _parent {
     if (selected.isEmpty) return null;
     for (final chip in chips) {
@@ -184,7 +192,10 @@ class HomeChipBar extends StatelessWidget {
               onTap: () => onSelected(chip.id),
             ),
         ] else ...[
-          _ClearPill(tooltip: l10n.homeClearFilter, onTap: () => onSelected('')),
+          _ClearPill(
+            tooltip: l10n.homeClearFilter,
+            onTap: () => onSelected(''),
+          ),
           FilterPill(
             label: l10n.homeChipLabel(parent.label, parent.id),
             isSelected: selected == parent.id,
@@ -242,7 +253,12 @@ class HomeChipBar extends StatelessWidget {
       return SliverToBoxAdapter(
         child: background == null
             ? content
-            : Stack(children: [Positioned.fill(child: background!), content]),
+            : Stack(
+                children: [
+                  Positioned.fill(child: background!),
+                  content,
+                ],
+              ),
       );
     }
 
@@ -281,7 +297,8 @@ class _ChipBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) =>
-      // 必须撑满 extent：吸顶 sliver 以子组件高度作为绘制高度
+      // Must fill the extent: a pinned sliver uses its child's height as the
+      // paint height
       SizedBox.expand(
         child: Stack(fit: StackFit.expand, children: [background, child]),
       );
@@ -293,7 +310,7 @@ class _ChipBarDelegate extends SliverPersistentHeaderDelegate {
       old.child != child;
 }
 
-/// 「×」清除筛选（与胶囊同高的圆形按钮）。
+/// "×" to clear the filter (a round button as tall as the capsules).
 class _ClearPill extends StatelessWidget {
   final String tooltip;
   final VoidCallback onTap;
@@ -319,11 +336,15 @@ class _ClearPill extends StatelessWidget {
             decoration: BoxDecoration(
               color: hyper
                   ? (isDark
-                      ? (hovered ? const Color(0x24ffffff) : const Color(0x14ffffff))
-                      : (hovered ? const Color(0x14000000) : const Color(0x0a000000)))
+                        ? (hovered
+                              ? const Color(0x24ffffff)
+                              : const Color(0x14ffffff))
+                        : (hovered
+                              ? const Color(0x14000000)
+                              : const Color(0x0a000000)))
                   : (hovered
-                      ? colorScheme.surfaceContainerHighest
-                      : colorScheme.surfaceContainerHigh),
+                        ? colorScheme.surfaceContainerHighest
+                        : colorScheme.surfaceContainerHigh),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -335,15 +356,9 @@ class _ClearPill extends StatelessWidget {
             ),
           );
           if (hyper) {
-            return Pressable(
-              onTap: onTap,
-              child: button,
-            );
+            return Pressable(onTap: onTap, child: button);
           }
-          return GestureDetector(
-            onTap: onTap,
-            child: button,
-          );
+          return GestureDetector(onTap: onTap, child: button);
         },
       ),
     );

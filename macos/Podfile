@@ -38,7 +38,8 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_macos_build_settings(target)
-    # 新版 Xcode 不再支持低于 12.0 的部署目标，而部分 Pod 仍声明 10.13–10.15。
+    # Newer Xcode no longer supports deployment targets below 12.0, but some
+    # Pods still declare 10.13-10.15.
     target.build_configurations.each do |config|
       config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '12.0'
     end

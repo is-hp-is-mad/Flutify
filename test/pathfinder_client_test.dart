@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Pathfinder 客户端：桌面客户端升级后查询哈希失效（PersistedQueryNotFound）要能识别并给出升级提示。
+/// Pathfinder client: after a desktop client upgrade invalidates the query
+/// hashes (PersistedQueryNotFound), it must detect this and prompt for an
+/// upgrade.
 void main() {
   PathfinderClient clientReturning(String body, {int status = 200}) {
     return PathfinderClient(
@@ -16,11 +18,13 @@ void main() {
   }
 
   test('查询成功返回 data', () async {
-    final client = clientReturning(jsonEncode({
-      'data': {
-        'home': {'sections': []},
-      },
-    }));
+    final client = clientReturning(
+      jsonEncode({
+        'data': {
+          'home': {'sections': []},
+        },
+      }),
+    );
     final data = await client.query(PathfinderOperation.home, const {});
     expect(data.containsKey('home'), isTrue);
   });
@@ -28,7 +32,10 @@ void main() {
   test('PersistedQueryNotFound → 识别为 hash 失效，提示升级客户端', () async {
     for (final errors in [
       [
-        {'message': 'PersistedQueryNotFound', 'extensions': {'code': 'PERSISTED_QUERY_NOT_FOUND'}},
+        {
+          'message': 'PersistedQueryNotFound',
+          'extensions': {'code': 'PERSISTED_QUERY_NOT_FOUND'},
+        },
       ],
       [
         {'message': 'Persisted Query not found', 'extensions': {}},
@@ -47,14 +54,25 @@ void main() {
   });
 
   test('其它 GraphQL 错误不算 hash 失效', () async {
-    final client = clientReturning(jsonEncode({
-      'errors': [
-        {'message': 'Forbidden', 'extensions': {'code': 'FORBIDDEN'}},
-      ],
-    }));
+    final client = clientReturning(
+      jsonEncode({
+        'errors': [
+          {
+            'message': 'Forbidden',
+            'extensions': {'code': 'FORBIDDEN'},
+          },
+        ],
+      }),
+    );
     await expectLater(
       client.query(PathfinderOperation.home, const {}),
-      throwsA(isA<PathfinderException>().having((e) => e.hashStale, 'hashStale', isFalse)),
+      throwsA(
+        isA<PathfinderException>().having(
+          (e) => e.hashStale,
+          'hashStale',
+          isFalse,
+        ),
+      ),
     );
   });
 
@@ -62,7 +80,13 @@ void main() {
     final client = clientReturning('server error', status: 500);
     await expectLater(
       client.query(PathfinderOperation.home, const {}),
-      throwsA(isA<PathfinderException>().having((e) => e.hashStale, 'hashStale', isFalse)),
+      throwsA(
+        isA<PathfinderException>().having(
+          (e) => e.hashStale,
+          'hashStale',
+          isFalse,
+        ),
+      ),
     );
   });
 }

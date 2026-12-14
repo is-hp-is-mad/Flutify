@@ -1,4 +1,5 @@
-//! 播客 `initialState` 解析、Canvas 媒体下载及歌单备份文件原子落盘。
+//! Podcast `initialState` parsing, Canvas media download, and atomic writes
+//! of playlist backup files.
 
 use std::fs;
 use std::io::Write;
@@ -182,7 +183,7 @@ fn parse_episode_from_data(
     })
 }
 
-/// 从节目页 HTML 解析 `BackendPodcastShow`。
+/// Parses a `BackendPodcastShow` from the show page HTML.
 pub fn parse_podcast_show_html(show_id: &str, html: &str) -> Result<BackendPodcastShow, String> {
     let state = extract_initial_state_json(html)?;
     let key = format!("spotify:show:{show_id}");
@@ -244,7 +245,7 @@ pub fn parse_podcast_show_html(show_id: &str, html: &str) -> Result<BackendPodca
     })
 }
 
-/// 从单集页 HTML 解析 `BackendPodcastEpisode`。
+/// Parses a `BackendPodcastEpisode` from the episode page HTML.
 pub fn parse_podcast_episode_html(
     episode_id: &str,
     html: &str,
@@ -285,7 +286,8 @@ pub fn parse_podcast_episode_html(
     Ok(episode)
 }
 
-/// `accept_language` 由 Dart 按界面语言传入（如 `zh-TW,zh;q=0.9,en;q=0.8`），空串回退到英文。
+/// `accept_language` is passed in by Dart per the UI language (e.g.
+/// `zh-TW,zh;q=0.9,en;q=0.8`); an empty string falls back to English.
 async fn fetch_podcast_html(url: &str, accept_language: &str) -> Result<String, String> {
     let accept_language = if accept_language.trim().is_empty() {
         "en;q=0.8"
@@ -340,7 +342,8 @@ pub async fn fetch_podcast_episode(
     parse_podcast_episode_html(episode_id, &html)
 }
 
-/// 查询 Pathfinder `canvas` 并下载媒体字节（限制 12 MB）。
+/// Queries Pathfinder `canvas` and downloads the media bytes (capped at
+/// 12 MB).
 pub async fn fetch_canvas(hash: &str, track_uri: &str) -> Result<Option<BackendCanvasMedia>, String> {
     let data = spotify_session::pathfinder_query(
         "canvas",
@@ -413,7 +416,8 @@ pub async fn fetch_canvas(hash: &str, track_uri: &str) -> Result<Option<BackendC
     }))
 }
 
-/// 原子写入歌单备份文件（先写 `.tmp` 并 flush，再原子替换为目标文件）。
+/// Atomically writes a playlist backup file (write `.tmp` and flush first,
+/// then atomically replace the target file).
 pub fn write_backup_file_atomic(file_path: &str, content: &str) -> Result<(), String> {
     let target = Path::new(file_path);
     if let Some(parent) = target.parent() {
@@ -515,7 +519,8 @@ mod tests {
         assert_eq!(ep.release_date, "2026-01-02");
         assert_eq!(ep.resume_ms, 5000);
         assert!(!ep.played);
-        // 单集无封面时回落到节目封面，大图在前
+        // When an episode has no cover, fall back to the show cover, larger
+        // images first
         assert_eq!(ep.images.len(), 2);
         assert_eq!(ep.images[0].url, "https://img/big.jpg");
     }

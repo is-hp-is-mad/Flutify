@@ -45,21 +45,28 @@ void main() {
   tearDown(() {
     library.dispose();
     preferences.dispose();
-    // 后台落盘可能仍占用文件：清理失败不影响结果，交给系统临时目录回收
+    // Background disk writes may still hold the file: a failed cleanup doesn't
+    // affect the result and is left to the system temp directory
     try {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     } on FileSystemException catch (_) {}
   });
 
   test('备份频率强制不低于 20 分钟以防限流，支持 20min/1h/2h/12h/1d', () {
-    expect(
-      PlaylistBackupService.intervalOptionsMinutes,
-      [20, 60, 120, 720, 1440],
-    );
+    expect(PlaylistBackupService.intervalOptionsMinutes, [
+      20,
+      60,
+      120,
+      720,
+      1440,
+    ]);
     final decoded = AppPreferences.fromJson(const {'backupIntervalMinutes': 5});
     expect(decoded.backupIntervalMinutes, 20);
 
-    final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+    final service = PlaylistBackupService(
+      storage.auth,
+      storage.preferences,
+      storage.library,
       library: library,
       preferences: preferences,
       diskFile: diskFile,
@@ -72,7 +79,10 @@ void main() {
   });
 
   test('本机已登录账号自动备份，且收藏更改立即落盘（不等轮询）', () async {
-    final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+    final service = PlaylistBackupService(
+      storage.auth,
+      storage.preferences,
+      storage.library,
       library: library,
       preferences: preferences,
       diskFile: diskFile,
@@ -89,26 +99,30 @@ void main() {
     expect(service.accounts.first.isCurrentAccount, isTrue);
     expect(service.accounts.first.likedTracks, isEmpty);
 
-    // 点赞歌曲后立即落盘，无需等待定时轮询
+    // Liking a track writes to disk immediately, with no wait for the periodic
+    // poll
     library.toggleLike(track1);
     expect(service.accounts.first.likedTracks.map((t) => t.id), [track1.id]);
     await service.pendingPersist;
     expect(diskFile.existsSync(), isTrue);
 
-    // 新建歌单并加歌同样立即落盘
+    // Creating a playlist and adding tracks also writes to disk immediately
     final created = library.createPlaylist('My Favs');
     library.addTrackToPlaylist(created.id, track2);
     expect(service.accounts.first.playlists.map((p) => p.name), ['My Favs']);
-    expect(
-      service.accounts.first.playlists.first.tracks.map((t) => t.id),
-      [track2.id],
-    );
+    expect(service.accounts.first.playlists.first.tracks.map((t) => t.id), [
+      track2.id,
+    ]);
 
     await service.pendingPersist;
 
-    // 重新实例化的服务直接从磁盘恢复备份，不发任何网络请求
+    // A newly instantiated service restores the backup straight from disk,
+    // without any network request
     var remoteCalls = 0;
-    final reloaded = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+    final reloaded = PlaylistBackupService(
+      storage.auth,
+      storage.preferences,
+      storage.library,
       diskFile: diskFile,
       remoteFetcher: (_) async {
         remoteCalls++;
@@ -119,10 +133,9 @@ void main() {
     expect(remoteCalls, 0);
     expect(reloaded.accounts, hasLength(1));
     expect(reloaded.accounts.first.likedTracks.map((t) => t.id), [track1.id]);
-    expect(
-      reloaded.accounts.first.playlists.first.tracks.map((t) => t.id),
-      [track2.id],
-    );
+    expect(reloaded.accounts.first.playlists.first.tracks.map((t) => t.id), [
+      track2.id,
+    ]);
   });
 
   test('添加多个外部备份账号（即使昵称相同也按唯一识别符邮箱/ID 区分），已收藏歌曲合并且歌单保留真实 ID', () async {
@@ -166,7 +179,10 @@ void main() {
       ),
     };
 
-    final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+    final service = PlaylistBackupService(
+      storage.auth,
+      storage.preferences,
+      storage.library,
       library: library,
       preferences: preferences,
       diskFile: diskFile,
@@ -178,20 +194,19 @@ void main() {
     await service.addAccountWithSpDc('sp_dc_acct_a', profileDir: 'prof_a');
     await service.addAccountWithSpDc('sp_dc_acct_b', profileDir: 'prof_b');
 
-    expect(
-      service.accounts.map((a) => a.uniqueId),
-      ['local_user', 'alice@example.com', 'bob@example.com'],
-    );
-    expect(
-      service.accounts.map((a) => a.title),
-      [
-        'local_user（Local User）',
-        'alice@example.com（Same Nickname）',
-        'bob@example.com（Same Nickname）',
-      ],
-    );
+    expect(service.accounts.map((a) => a.uniqueId), [
+      'local_user',
+      'alice@example.com',
+      'bob@example.com',
+    ]);
+    expect(service.accounts.map((a) => a.title), [
+      'local_user（Local User）',
+      'alice@example.com（Same Nickname）',
+      'bob@example.com（Same Nickname）',
+    ]);
 
-    // 各账号拥有独立的「已点赞的歌曲」条目，而两个账号重合的「Synthwave」歌单曲目自动去重合并
+    // Each account has its own "Liked Songs" entry, while the "Synthwave"
+    // playlist shared by both accounts is merged with its tracks deduplicated
     expect(
       service.allBackedUpPlaylists.map((p) => p.id),
       containsAll([
@@ -204,34 +219,36 @@ void main() {
     final mergedSynthwave = service.allBackedUpPlaylists.firstWhere(
       (p) => p.name == 'Synthwave',
     );
-    expect(
-      mergedSynthwave.tracks.map((t) => t.id),
-      [track1.id, track2.id, track3.id],
-    );
+    expect(mergedSynthwave.tracks.map((t) => t.id), [
+      track1.id,
+      track2.id,
+      track3.id,
+    ]);
 
-    // 支持仅选择其中一部分备份歌曲一键合并导入到本账号「已点赞的歌曲」
+    // A subset of backed-up tracks can be selected and merged into this
+    // account's "Liked Songs" in one tap
     final addedPartial = await service.importSelectedTracksToLiked([track1]);
     expect(addedPartial, 1);
     expect(library.likedTracks.map((t) => t.id), [track1.id]);
 
-    // 支持仅选择其中一部分备份歌单一键导入到本账号
+    // A subset of backed-up playlists can be selected and imported into this
+    // account in one tap
     final partialPlaylistResult = await service.importSelectedPlaylists([
       service.allBackedUpPlaylists.firstWhere((p) => p.id == '37i9dQZF1DXa1'),
     ]);
     expect(partialPlaylistResult.syncedPlaylists, 1);
     expect(library.playlists.map((p) => p.id), ['37i9dQZF1DXa1']);
 
-    // 一键同步全部：已收藏歌曲合并进本账号 Liked Songs，重合歌单合并去重曲目且不产生重复条目
+    // Sync everything in one tap: saved tracks merge into this account's Liked
+    // Songs, and overlapping playlists merge with deduplicated tracks and no
+    // duplicate entries
     final result = await service.syncToCurrentAccount();
     expect(result.addedLikedTracks, 2);
     expect(
       library.likedTracks.map((t) => t.id),
       containsAll([track1.id, track2.id, track3.id]),
     );
-    expect(
-      library.playlists.where((p) => p.name == 'Synthwave'),
-      hasLength(1),
-    );
+    expect(library.playlists.where((p) => p.name == 'Synthwave'), hasLength(1));
     expect(
       library.playlists
           .firstWhere((p) => p.name == 'Synthwave')
@@ -246,10 +263,11 @@ void main() {
     );
   });
 
-  testWidgets('BackupSection 支持开关、添加多账号、展示各账号已点赞歌曲与部分勾选导入', (
-    tester,
-  ) async {
-    final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+  testWidgets('BackupSection 支持开关、添加多账号、展示各账号已点赞歌曲与部分勾选导入', (tester) async {
+    final service = PlaylistBackupService(
+      storage.auth,
+      storage.preferences,
+      storage.library,
       library: library,
       preferences: preferences,
       diskFile: diskFile,
@@ -295,11 +313,11 @@ void main() {
       ),
     );
 
-    // 默认未开启
+    // Off by default
     expect(find.text('启用歌单备份'), findsOneWidget);
     expect(find.text('添加要同步歌单的帐号'), findsNothing);
 
-    // 打开总开关
+    // Turn on the master switch
     await tester.tap(find.text('启用歌单备份'));
     await tester.pumpAndSettle();
 
@@ -307,7 +325,7 @@ void main() {
     expect(find.text('添加要同步歌单的帐号'), findsOneWidget);
     expect(find.text('一键同步已备份的歌单到本帐号'), findsOneWidget);
 
-    // 点击添加备份账号
+    // Tap to add a backup account
     await tester.tap(find.text('添加要同步歌单的帐号'));
     await tester.pumpAndSettle();
 
@@ -318,20 +336,20 @@ void main() {
     expect(find.text('vault@example.com（Vault User） · 已点赞的歌曲'), findsOneWidget);
     expect(find.text('Vault Favorites'), findsOneWidget);
 
-    // 点击一键同步到本账号
+    // Tap to sync to this account in one go
     await tester.tap(find.text('一键同步已备份的歌单到本帐号'));
     await tester.pumpAndSettle();
 
     expect(library.isLiked(track1.id), isTrue);
-    expect(
-      library.playlists.any((p) => p.name == 'Vault Favorites'),
-      isTrue,
-    );
+    expect(library.playlists.any((p) => p.name == 'Vault Favorites'), isTrue);
   });
 
   group('当前账号备份的边界情况', () {
     PlaylistBackupService autoService() {
-      final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library,
+      final service = PlaylistBackupService(
+        storage.auth,
+        storage.preferences,
+        storage.library,
         library: library,
         preferences: preferences,
         diskFile: diskFile,
@@ -386,7 +404,9 @@ void main() {
       addTearDown(service.dispose);
       library.toggleLike(track1);
 
-      await storage.auth.setUsername('other_user'); // 媒体库仍是 local_user 的数据
+      await storage.auth.setUsername(
+        'other_user',
+      ); // The library still holds local_user's data
       library.toggleLike(track2);
 
       expect(service.accounts.map((a) => a.id), ['local_user']);
@@ -412,7 +432,12 @@ void main() {
       tmp.writeAsStringSync(
         '[{"id":"tmp_user","displayName":"Tmp","likedTracks":[],"playlists":[]}]',
       );
-      final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library, diskFile: diskFile);
+      final service = PlaylistBackupService(
+        storage.auth,
+        storage.preferences,
+        storage.library,
+        diskFile: diskFile,
+      );
       addTearDown(service.dispose);
       expect(service.accounts.map((a) => a.id), ['tmp_user']);
       await service.pendingPersist;
@@ -421,7 +446,12 @@ void main() {
 
     test('主文件损坏时保留一份 .corrupt 副本', () async {
       diskFile.writeAsStringSync('{broken');
-      final service = PlaylistBackupService(storage.auth, storage.preferences, storage.library, diskFile: diskFile);
+      final service = PlaylistBackupService(
+        storage.auth,
+        storage.preferences,
+        storage.library,
+        diskFile: diskFile,
+      );
       addTearDown(service.dispose);
       expect(File('${diskFile.path}.corrupt').readAsStringSync(), '{broken');
     });

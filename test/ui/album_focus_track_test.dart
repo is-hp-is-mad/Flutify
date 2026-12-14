@@ -18,8 +18,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 
-/// 专辑页定位曲目：从发现流进入时只带专辑 id / 名称，按 id（或歌名）找到目标行、滚过去并高亮，
-/// 同时补全专辑信息。
+/// Focusing a track on the album page: arriving from the discovery feed
+/// brings only the album id / name; the target row is found by id (or
+/// title), scrolled to and highlighted,
+/// while the album info is filled in.
 void main() {
   setUp(() => ArtworkPalette.enabled = false);
   tearDown(() => ArtworkPalette.enabled = true);
@@ -39,7 +41,8 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({'sp_access_token': 'token'});
     final storage = await StorageService.init();
-    final api = SpotifyApiService(storage.auth,
+    final api = SpotifyApiService(
+      storage.auth,
       MockClient((request) async {
         final path = request.url.path;
         if (path.endsWith('/albums/alb/tracks')) {
@@ -101,7 +104,8 @@ void main() {
     }
   }
 
-  /// 目标行完整落在视口内且不在最顶上（已从顶部滚下来）。
+  /// The target row is fully inside the viewport and not at the very top
+  /// (scrolled down from the top).
   void expectFocused(WidgetTester tester, String name) {
     final row = find.text(name);
     expect(row, findsOneWidget);
@@ -120,7 +124,8 @@ void main() {
     expectFocused(tester, 'Track 25');
     expect(find.text('Full Album'), findsWidgets);
 
-    // 约 2 秒后高亮淡出（行仍在，只是颜色透明）。
+    // The highlight fades out after about 2 seconds (the row stays, only its
+    // color goes transparent).
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Track 25'), findsOneWidget);
   });

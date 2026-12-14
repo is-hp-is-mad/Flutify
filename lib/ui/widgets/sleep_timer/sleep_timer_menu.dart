@@ -1,30 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/sleep_timer_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../app_modal.dart';
 import '../menu/desktop_menu.dart';
 import '../toast/app_toast.dart';
-import '../app_modal.dart';
 
-/// 睡眠定时器选择：桌面端在 [position] 弹出菜单，移动端底部面板。
+/// Sleep timer picker: a popup menu at [position] on desktop, a bottom sheet
+/// on mobile.
 ///
-/// 选项：5 / 10 / 15 / 30 / 45 分钟、1 小时、本首结束时；已开启时当前项打勾，并多一项「关闭定时器」。
+/// Options: 5 / 10 / 15 / 30 / 45 minutes, 1 hour, end of this track; when
+/// the timer is on, the current option is checked and an extra `关闭定时器`
+/// option appears.
 class SleepTimerMenu {
   SleepTimerMenu._();
 
   static const Object _off = Object();
 
-  static String presetLabel(AppLocalizations l10n, SleepTimerPreset preset) => switch (preset) {
-    SleepTimerPreset.endOfTrack => l10n.sleepTimerEndOfTrack,
-    SleepTimerPreset.hour1 => l10n.sleepTimerHour,
-    _ => l10n.sleepTimerMinutes(preset.duration!.inMinutes),
-  };
+  static String presetLabel(AppLocalizations l10n, SleepTimerPreset preset) =>
+      switch (preset) {
+        SleepTimerPreset.endOfTrack => l10n.sleepTimerEndOfTrack,
+        SleepTimerPreset.hour1 => l10n.sleepTimerHour,
+        _ => l10n.sleepTimerMinutes(preset.duration!.inMinutes),
+      };
 
-  /// 当前状态的一句话描述（播放栏指示器提示、菜单标题）；未开启时为 null。
+  /// One-line description of the current state (player bar indicator
+  /// tooltip, menu title); null when off.
   static String? statusLabel(AppLocalizations l10n, SleepTimerProvider timer) {
     if (!timer.active) return null;
     final remaining = timer.remaining;
@@ -38,15 +43,29 @@ class SleepTimerMenu {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
 
-    final Object? picked = GlassMenuScope.of(context) || ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)
-        ? await DesktopMenu.show<Object>(context, position ?? DesktopMenu.anchorOf(context), [
-            for (final preset in SleepTimerPreset.values)
-              DesktopMenu.check<Object>(preset, presetLabel(l10n, preset), checked: timer.preset == preset),
-            if (timer.active) ...[
-              DesktopMenu.divider,
-              DesktopMenu.item<Object>(_off, Icons.timer_off_outlined, l10n.sleepTimerOff),
+    final Object? picked =
+        GlassMenuScope.of(context) ||
+            ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)
+        ? await DesktopMenu.show<Object>(
+            context,
+            position ?? DesktopMenu.anchorOf(context),
+            [
+              for (final preset in SleepTimerPreset.values)
+                DesktopMenu.check<Object>(
+                  preset,
+                  presetLabel(l10n, preset),
+                  checked: timer.preset == preset,
+                ),
+              if (timer.active) ...[
+                DesktopMenu.divider,
+                DesktopMenu.item<Object>(
+                  _off,
+                  Icons.timer_off_outlined,
+                  l10n.sleepTimerOff,
+                ),
+              ],
             ],
-          ])
+          )
         : await showAppBottomSheet<Object>(
             context: context,
             useRootNavigator: true,
@@ -56,7 +75,11 @@ class SleepTimerMenu {
     if (picked == null) return false;
     if (identical(picked, _off)) {
       timer.cancel();
-      AppToast.showOn(messenger, l10n.toastSleepTimerOff, icon: Icons.bedtime_off_rounded);
+      AppToast.showOn(
+        messenger,
+        l10n.toastSleepTimerOff,
+        icon: Icons.bedtime_off_rounded,
+      );
     } else if (picked is SleepTimerPreset) {
       timer.start(picked);
       AppToast.showOn(
@@ -89,20 +112,32 @@ class _SleepTimerSheet extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text(l10n.sleepTimer, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              child: Text(
+                l10n.sleepTimer,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             if (status != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(status, style: TextStyle(color: primary, fontWeight: FontWeight.w600)),
+                child: Text(
+                  status,
+                  style: TextStyle(color: primary, fontWeight: FontWeight.w600),
+                ),
               ),
             for (final preset in SleepTimerPreset.values)
               ListTile(
                 selected: hyper && timer.preset == preset,
                 selectedColor: primary,
                 title: Text(SleepTimerMenu.presetLabel(l10n, preset)),
-                // 柔光玻璃：当前预设用蓝字表示，不打勾（澎湃 OS）
-                trailing: !hyper && timer.preset == preset ? Icon(Icons.check_rounded, color: primary) : null,
+                // Soft glass: the current preset is shown in blue text with
+                // no check mark (HyperOS)
+                trailing: !hyper && timer.preset == preset
+                    ? Icon(Icons.check_rounded, color: primary)
+                    : null,
                 onTap: () => Navigator.pop(context, preset),
               ),
             if (timer.active)

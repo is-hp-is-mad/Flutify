@@ -19,8 +19,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 
-/// 第 6 步：1440 / 1024 / 390 三个宽度下的外壳与详情页，
-/// 以及桌面端曲目行的悬停与右键菜单。只使用合成数据。
+/// Step 6: the shell and detail pages at three widths, 1440 / 1024 / 390,
+/// plus hover and the context menu on desktop track rows. Synthetic data
+/// only.
 void main() {
   final playlist = SpotifyPlaylist(
     id: 'synthetic-playlist',
@@ -67,37 +68,37 @@ void main() {
     ('1024', const Size(1024, 768), true),
     ('390', const Size(390, 844), false),
   ]) {
-    testWidgets(
-      '$label wide: shell and playlist detail lay out without errors',
-      (tester) async {
-        await pumpAt(tester, size);
-        expect(
-          find.byType(DesktopShell),
-          desktop ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.byType(MobileBottomBar),
-          desktop ? findsNothing : findsOneWidget,
-        );
+    testWidgets('$label wide: shell and playlist detail lay out without errors', (
+      tester,
+    ) async {
+      await pumpAt(tester, size);
+      expect(
+        find.byType(DesktopShell),
+        desktop ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byType(MobileBottomBar),
+        desktop ? findsNothing : findsOneWidget,
+      );
 
-        await openPlaylist(tester);
-        expect(find.byType(CollectionHero), findsOneWidget);
-        expect(find.byType(TrackTile), findsWidgets);
+      await openPlaylist(tester);
+      expect(find.byType(CollectionHero), findsOneWidget);
+      expect(find.byType(TrackTile), findsWidgets);
 
-        // 滚动到吸顶状态再回来，期间不应有布局异常
-        await tester.drag(
-          find.byType(CustomScrollView).last,
-          const Offset(0, -700),
-        );
-        await settle(tester);
-        await tester.drag(
-          find.byType(CustomScrollView).last,
-          const Offset(0, 700),
-        );
-        await settle(tester);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      // Scroll to the pinned state and back, with no layout exceptions along the
+      // way
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        const Offset(0, -700),
+      );
+      await settle(tester);
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        const Offset(0, 700),
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets(
@@ -148,7 +149,8 @@ void main() {
     await settle(tester);
 
     expect(find.byIcon(Icons.queue_music_rounded), findsOneWidget);
-    // 详情页操作行也有分享按钮，这里只认菜单里的那一项
+    // The detail page's action row also has a share button; only the one in
+    // the menu counts here
     Finder menuShare() => find.descendant(
       of: find.byWidgetPredicate((w) => w is PopupMenuItem),
       matching: find.byIcon(Icons.ios_share_rounded),
@@ -159,7 +161,7 @@ void main() {
     await settle(tester);
     expect(find.byType(SnackBar), findsOneWidget);
 
-    // 「分享」打开分享对话框，而不是直接复制链接
+    // "Share" opens the share dialog instead of copying the link directly
     await tester.tap(find.byType(TrackTile).first, buttons: kSecondaryButton);
     await settle(tester);
     await tester.tap(menuShare());

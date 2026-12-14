@@ -60,7 +60,7 @@ void main() {
     expect(fired, isEmpty);
     expect(find.byIcon(Icons.add_rounded), findsOneWidget);
 
-    // 展开时点行只收起，不播放
+    // Tapping a row while it is open only closes it; it does not play
     await tester.tap(find.text('Song'));
     await tester.pumpAndSettle();
     expect(fired, isEmpty);
@@ -157,7 +157,7 @@ void main() {
   ) async {
     await tester.pumpWidget(list());
     final rest = tester.getTopLeft(find.text('Row 2')).dx;
-    // 约 45°，超过 30° 的角度阈值
+    // About 45°, past the 30° angle threshold
     await tester.drag(find.text('Row 2'), const Offset(-300, -300));
     await tester.pumpAndSettle();
     expect(fired, isEmpty);
@@ -207,7 +207,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(list());
-    // 先用鼠标横拖一次，确认上一次手势的位移不会残留到触控板手势
+    // Drag sideways with a mouse first, to make sure the previous gesture's offset
+    // does not carry over into the trackpad gesture
     await tester.drag(
       find.text('Row 1'),
       const Offset(-70, 0),
@@ -220,7 +221,7 @@ void main() {
     expect(find.byIcon(Icons.add_rounded), findsNothing);
 
     final rest = tester.getTopLeft(find.text('Row 2')).dx;
-    // 约 45°，超过 30° 的角度阈值
+    // About 45°, past the 30° angle threshold
     await tester.drag(
       find.text('Row 2'),
       const Offset(-300, -300),
@@ -250,7 +251,8 @@ void main() {
   );
 
   testWidgets('fling threshold on a wide row stays phone-like', (tester) async {
-    // 桌面窄窗口 / 平板的行宽接近 800；3000px/s 在手机上足以甩出，宽行上也应一样
+    // Rows are close to 800 wide in a narrow desktop window or on a tablet;
+    // 3000px/s is enough for a fling on a phone and should be on wide rows too
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

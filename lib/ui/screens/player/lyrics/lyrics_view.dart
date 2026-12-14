@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/debug_toggles.dart';
 import '../../../../core/perf_flags.dart';
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
 import '../../../../models/lyrics.dart';
@@ -20,6 +19,7 @@ import '../../../../providers/playback_provider.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../services/lyrics/lyrics_translation.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/connect/connect_actions.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/liquid_artwork_background.dart';
@@ -30,47 +30,64 @@ import 'lyric_line_view.dart';
 import 'lyrics_source_label.dart';
 import 'lyrics_view_parts.dart';
 
-/// 歌词滚动区。
+/// The scrolling lyrics area.
 ///
-/// 行为（对齐 Apple Music 7.0）：
-/// - 支持逐字/逐音节卡拉 OK（[KaraokeLineView]）与逐行同步（[LyricLineView]）；
-/// - 支持双端 `[startTimeMs, endTimeMs]` 区间多行同时聚焦（`Set<int> _activeIndices`）
-///   以及基于真实 `endTimeMs` 的无人声间隙检测（`>= 7000ms` 自动收焦并展开呼吸点）；
-/// - 逐词模式下根据 `next.startTimeMs - curr.endTimeMs` 动态联动提前切行量与级联位移时长
-///   （`480..750ms`）；
-/// - 暗色流动背景上启用 `BlendMode.plus` 单层提亮合成（高亮度封面与省电模式自动回落）；
-/// - 用户手动拖动浏览时，非焦点行保持 `0.45` 透明度 + `0.98` 缩放，当前行保持焦点锚点；
-/// - 点击任意行跳转到该行时间点；非同步歌词（UNSYNCED）全部清晰显示、不可点击。
+/// Behavior (matching Apple Music 7.0):
+/// - Supports per-word / per-syllable karaoke ([KaraokeLineView]) and
+///   line-synced lyrics ([LyricLineView]);
+/// - Supports focusing several lines at once over a two-ended
+///   `[startTimeMs, endTimeMs]` range (`Set<int> _activeIndices`), and detects
+///   instrumental gaps from real `endTimeMs` values (`>= 7000ms` drops focus
+///   automatically and shows the breathing dots);
+/// - In word-synced mode, the line-change lead and the cascade shift duration
+///   are tied dynamically to `next.startTimeMs - curr.endTimeMs`
+///   (`480..750ms`);
+/// - On the dark flowing background, enables single-layer `BlendMode.plus`
+///   brightening (falls back automatically for bright artwork and battery
+///   saver);
+/// - While the user drags to browse, unfocused lines stay at `0.45` opacity +
+///   `0.98` scale, and the current line keeps the focus anchor;
+/// - Tapping any line seeks to its timestamp; unsynced lyrics (UNSYNCED) are
+///   all shown clearly and are not tappable.
 class LyricsView extends StatefulWidget {
-  /// 曲目：官方歌词按 ID 取，LRCLIB 补全按曲名 / 歌手 / 专辑 / 时长匹配。
+  /// The track: official lyrics are fetched by ID; the LRCLIB fallback matches
+  /// by title / artist / album / duration.
   final SpotifyTrack track;
 
-  /// 顶部 / 底部被玻璃控件覆盖的高度，歌词可从其下方滚过。
+  /// Heights at the top / bottom covered by glass controls; lyrics can scroll
+  /// underneath them.
   final double topInset;
   final double bottomInset;
 
-  /// 歌词字号：手机 / 右栏 30，桌面沉浸式更大。
+  /// Lyrics font size: 30 on phones / in the right pane, larger in desktop
+  /// immersive mode.
   final double fontSize;
 
-  /// 歌词区左右留白。
+  /// Horizontal padding of the lyrics area.
   final double horizontalPadding;
 
-  /// 跟随正在遥控的远程设备：进度取 [ConnectProvider.position]，点行跳转发给远程设备。
-  /// 创建后不可切换，调用方用包含它的 key 让本地 / 远程切换时重建。
+  /// Follows the remote device being controlled: the position comes from
+  /// [ConnectProvider.position], and tapping a line sends the seek to the
+  /// remote device. It can't change after creation; callers use a key that
+  /// includes it so switching between local and remote rebuilds the view.
   final bool remote;
   final bool appleMusicStyle;
 
-  /// 是否启用逐字卡拉 OK 渲染（默认开启；需同时开启富歌词且歌词行具备 `wordTimings` 时生效）。
+  /// Whether per-word karaoke rendering is enabled (on by default; takes effect
+  /// only when rich lyrics are also enabled and the lines carry `wordTimings`).
   final bool karaokeEnabled;
 
-  /// 覆写富歌词总开关（默认 null，跟随 `PreferencesProvider.prefs.richLyricsEnabled`）。
+  /// Overrides the master rich-lyrics switch (null by default, following
+  /// `PreferencesProvider.prefs.richLyricsEnabled`).
   final bool? richLyricsOverride;
 
-  /// Apple 样式下的歌词字号 / 左右留白（全屏场景 30 / 32；右栏歌词卡用更小的值）。
+  /// Lyrics font size / horizontal padding in Apple style (30 / 32 in
+  /// full-screen scenes; the right-pane lyrics card uses smaller values).
   final double appleFontSize;
   final double applePadding;
 
-  /// 可跳转歌词行的鼠标指针；沉浸式传 [MouseCursor.defer]，由外层控制隐藏光标。
+  /// Mouse cursor for seekable lyric lines; immersive mode passes
+  /// [MouseCursor.defer] so the outer layer controls hiding the cursor.
   final MouseCursor lineCursor;
 
   const LyricsView({
@@ -98,23 +115,27 @@ class _LyricsViewState extends State<LyricsView>
   static const Duration _browseHold = Duration(seconds: 3);
   static const Duration _appleBrowseHold = Duration(seconds: 5);
 
-  /// 提前切行量（经典模式）：进度流约 200ms 一次，加上对焦/滚动动画耗时。
+  /// Line-change lead (classic mode): the position stream ticks about every
+  /// 200ms, plus the time the focus / scroll animation takes.
   static const int _leadMs = 300;
 
-  /// 第一句开唱前的留白至少这么长才显示前奏呼吸点（经典模式）。
+  /// The gap before the first sung line must be at least this long to show
+  /// intro breathing dots (classic mode).
   static const int _minIntroMs = 3000;
 
-  /// 间奏短于这个时长不显示呼吸点（经典模式）。
+  /// Interludes shorter than this don't show breathing dots (classic mode).
   static const int _minGapMs = 1500;
 
-  /// 切行滚动与间奏收起 / 展开共用的时长与曲线（两者同步，位置才不会跳）。
+  /// Duration and curve shared by the line-change scroll and the interlude
+  /// collapse / expand (they run in sync so positions don't jump).
   static const Duration _scrollDuration = Duration(milliseconds: 560);
   static const Curve _scrollCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
-  /// 「歌词来源」小字字号。
+  /// Font size of the small "Lyrics source" caption.
   static const double _sourceLabelFontSize = 12;
 
-  /// 歌词区可视高度（由 LayoutBuilder 写入），用于定位当前行。
+  /// Visible height of the lyrics area (written by the LayoutBuilder), used to
+  /// position the current line.
   double _viewportHeight = 0;
   double _viewportWidth = 0;
 
@@ -149,42 +170,52 @@ class _LyricsViewState extends State<LyricsView>
   final GlobalKey _introKey = GlobalKey();
   final GlobalKey _sourceKey = GlobalKey();
 
-  /// 每行是否为空行（间奏占位：空串或 ♪）。
+  /// Whether each line is blank (an interlude placeholder: empty string or ♪).
   List<bool> _blank = const [];
 
-  /// 空行所在间奏的结束时间（其后第一句有词歌词的开始）；歌曲末尾的空行为 null。
+  /// End time of the interlude a blank line belongs to (the start of the next
+  /// line with words); null for blank lines at the end of the song.
   List<int?> _gapEnd = const [];
 
-  /// 基于 `endTimeMs` 的真实无人声空隙：索引 `i` 非空表示在行 `i` 之前存在一段起于
-  /// `_preGapStart[i]`、止于 `lines[i].startTimeMs` 且长度 `>= 7000ms` 的纯伴奏间隙。
+  /// Real instrumental gaps based on `endTimeMs`: a non-null value at index `i`
+  /// means that before line `i` there is a purely instrumental gap starting at
+  /// `_preGapStart[i]`, ending at `lines[i].startTimeMs`, and lasting
+  /// `>= 7000ms`.
   List<int?> _preGapStart = const [];
 
-  /// 每行有效结束时间（取 `line.endTimeMs` 与词/和声末尾的最大值）。
+  /// Effective end time of each line (the max of `line.endTimeMs` and the end
+  /// of its words / harmonies).
   List<int?> _effectiveEndMs = const [];
 
-  /// 每行预计算的 Apple Music 7.0 级联位移时长及精确触发时刻。
+  /// Precomputed Apple Music 7.0 cascade shift duration and exact trigger time
+  /// for each line.
   List<int> _lineMoveDurationMs = const [];
   List<int> _lineTriggerMs = const [];
 
-  /// 每行退出激活集合的时刻：前后两句不重叠时为下一句的触发时刻（不晚于本行结束），
-  /// 真正重叠的两句（对唱、叠唱）仍为本行有效结束时间；没有结束时间时为 null。
+  /// When each line leaves the active set: if it doesn't overlap the next line,
+  /// the next line's trigger time (no later than this line's end); two lines
+  /// that truly overlap (duets, layered vocals) still use this line's effective
+  /// end time; null when there is no end time.
   List<int?> _lineExitMs = const [];
   bool _timingsSyllableMode = false;
   bool _timingsRichMode = false;
 
-  /// 歌词是否携带有效的双端 `endTimeMs` 区间。
+  /// Whether the lyrics carry valid two-ended `endTimeMs` ranges.
   bool _hasEndTimings = false;
 
-  /// 第一句之前是否有足够长的前奏（第一行本身就是空行时由该行承担前奏）。
+  /// Whether there is a long enough intro before the first line (if the first
+  /// line itself is blank, that line carries the intro).
   bool _hasIntro = false;
   int _activeIndex = -1;
   Set<int> _activeIndices = const {};
   bool _browsing = false;
   Timer? _browseTimer;
 
-  /// 与 [KaraokeLineView] 共享的高精度外推播放时钟与一次性事件调度器
-  /// （对齐 AM 7.0 `Handler.sendMessageDelayed(message_lyrics_process_events)`），
-  /// 切行不再受 `positionNotifier` ~200ms 轮询间隔延迟影响，事件之间零额外帧开销。
+  /// High-precision extrapolated playback clock and one-shot event scheduler
+  /// shared with [KaraokeLineView] (matching AM 7.0
+  /// `Handler.sendMessageDelayed(message_lyrics_process_events)`), so line
+  /// changes are no longer delayed by the ~200ms polling interval of
+  /// `positionNotifier`, with zero extra frames between events.
   bool _isPlaying = false;
   int _anchorMs = 0;
   int _timerFloorMs = 0;
@@ -213,11 +244,13 @@ class _LyricsViewState extends State<LyricsView>
 
   bool get _interactionActive => _appActive && _tickerEnabled;
 
-  /// 当前视图是否启用 Apple Music 7.0 逐句 / 逐字富歌词（可被 [LyricsView.richLyricsOverride] 覆写）。
+  /// Whether this view uses Apple Music 7.0 line / word-synced rich lyrics (can
+  /// be overridden by [LyricsView.richLyricsOverride]).
   bool get _richLyricsEnabled =>
       widget.richLyricsOverride ?? _style.richLyricsEnabled;
 
-  /// 是否启用基于双端 `endTimeMs` 的多行重叠聚焦与真实无声间隙检测。
+  /// Whether multi-line overlapping focus and real silent-gap detection based
+  /// on two-ended `endTimeMs` are enabled.
   bool get _useEndTimings => _richLyricsEnabled && _hasEndTimings;
 
   bool get _isSyllableMode =>
@@ -273,7 +306,8 @@ class _LyricsViewState extends State<LyricsView>
           rowId: box.localToGlobal(Offset.zero).dy + _moveOffset(rowId),
   };
 
-  /// 歌词样式（设置页「歌词」分组）；没有 PreferencesProvider（部分测试）时用默认值。
+  /// Lyrics style (the "Lyrics" group in settings); uses the defaults when
+  /// there is no PreferencesProvider (some tests).
   AppPreferences _style = AppPreferences.defaults;
 
   bool get _isSynced => _lyrics?.isSynced ?? false;
@@ -438,13 +472,19 @@ class _LyricsViewState extends State<LyricsView>
     _timingsSyllableMode = syllable;
   }
 
-  /// 前后两句重叠不超过这么久仍按先后唱处理（时间轴取整、`<p end>` 与下一句开头相接）。
+  /// Consecutive lines that overlap by no more than this are still treated as
+  /// sung one after the other (rounded timestamps, `<p end>` touching the next
+  /// line's start).
   static const int _handoffOverlapToleranceMs = 150;
 
-  /// 下一句进入提前量、焦点滚过去时，前一句就退出激活：剩下没扫完的字由
-  /// [AppleMusicMotion.exitCatchUpMs] 内的收尾快扫补齐，而不是照实时速度在焦点上方
-  /// 慢慢扫完（唱得快的两句，提前量里前一句还剩 300–500ms，滚到上面了高光还没走完）。
-  /// 两句真正重叠时（对唱、叠唱）前一句仍唱到自己的结束时间。
+  /// Once the next line enters its lead and the focus scrolls to it, the
+  /// previous line leaves the active set: its remaining unswept words are
+  /// finished by a quick closing sweep within [AppleMusicMotion.exitCatchUpMs],
+  /// rather than sweeping slowly at real-time speed above the focus (for two
+  /// quickly sung lines, the previous one still has 300–500ms left within the
+  /// lead, and its highlight isn't done by the time it has scrolled up). When
+  /// two lines truly overlap (duets, layered vocals), the previous line still
+  /// runs until its own end time.
   List<int?> _lineExitsFor(List<LyricLine> lines, List<int> triggers) {
     final exits = List<int?>.filled(lines.length, null);
     for (var i = 0; i < lines.length; i++) {
@@ -496,8 +536,10 @@ class _LyricsViewState extends State<LyricsView>
     _load();
   }
 
-  /// 已加载的歌词对应的缓存代数（[SpotifyProvider.lyricsGenerationFor] 当前曲目），
-  /// 变化时重新加载；别的曲目后台升级完成不会改变它。
+  /// The cache generation of the loaded lyrics
+  /// ([SpotifyProvider.lyricsGenerationFor] for the current track); lyrics are
+  /// reloaded when it changes, and background upgrades finishing for other
+  /// tracks don't change it.
   int _generation = 0;
 
   void _load() {
@@ -623,8 +665,9 @@ class _LyricsViewState extends State<LyricsView>
     final lines = _translationIsCurrent ? _translation.lines : null;
     if (lines != null) _visibleTranslations = lines;
     final target = lines == null ? 0.0 : 1.0;
-    final pronTarget =
-        _translationIsCurrent && _translation.showPronunciation ? 1.0 : 0.0;
+    final pronTarget = _translationIsCurrent && _translation.showPronunciation
+        ? 1.0
+        : 0.0;
     setState(() {});
     if (target != _translationTarget ||
         (!_translationReveal.isAnimating &&
@@ -788,12 +831,14 @@ class _LyricsViewState extends State<LyricsView>
     return t.isEmpty || t == '♪';
   }
 
-  /// 正在进行的无人声片段（显示呼吸点）；不在其中时为 null。
+  /// The instrumental section in progress (showing breathing dots); null when
+  /// not in one.
   ///
-  /// 同时支持：
-  /// 1. 前奏留白（第一句之前 `>= 7000ms`）；
-  /// 2. 传统空行 / `♪` 间奏占位；
-  /// 3. Apple Music 7.0 基于双端 `endTimeMs` 的真实纯伴奏空隙（无空行且间隔 `>= 7000ms`）。
+  /// Supports all of:
+  /// 1. The intro gap (`>= 7000ms` before the first line);
+  /// 2. Traditional blank lines / `♪` interlude placeholders;
+  /// 3. Apple Music 7.0 real instrumental gaps based on two-ended `endTimeMs`
+  ///    (no blank line, and a gap `>= 7000ms`).
   LyricsGap? _currentGapAt(int raw) {
     if (!_isSynced || _blank.isEmpty) return null;
     final lines = _lyrics!.lines;
@@ -907,8 +952,7 @@ class _LyricsViewState extends State<LyricsView>
 
     // During a >= 7000ms instrumental gap before its 1300ms exit window,
     // keep vocal lines unfocused so BreathingDots take center stage.
-    if (gap != null &&
-        rawMs < gap.endMs - AppleMusicMotion.lineLeadGapExitMs) {
+    if (gap != null && rawMs < gap.endMs - AppleMusicMotion.lineLeadGapExitMs) {
       return const {};
     }
 
@@ -978,8 +1022,11 @@ class _LyricsViewState extends State<LyricsView>
     return _activeIndex;
   }
 
-  /// 对焦项：呼吸点所在项（-1 为前奏，负值 `-(i+2)` 为 `endTimeMs` 间隙）或最新进入的激活行
-  /// （对齐 AM 7.0 `treeSet.last()`：重叠行进入提前量时立即滚动到新行，不再卡在旧行顶部）。
+  /// The focus entry: the item holding the breathing dots (-1 for the intro, a
+  /// negative `-(i+2)` for an `endTimeMs` gap) or the most recently activated
+  /// line (matching AM 7.0 `treeSet.last()`: when an overlapping line enters
+  /// its lead, scroll to the new line right away instead of sticking at the top
+  /// of the old one).
   int _focusEntryFor(int rawMs, LyricsGap? gap, {Set<int>? activeSet}) {
     if (gap != null) {
       if (widget.appleMusicStyle &&
@@ -1008,14 +1055,14 @@ class _LyricsViewState extends State<LyricsView>
     }
     return (widget.topInset +
             (_viewportHeight - widget.topInset - widget.bottomInset).clamp(
-              0.0,
-              double.infinity,
-            ) *
+                  0.0,
+                  double.infinity,
+                ) *
                 _style.lyricsFocusPosition)
         .clamp(0.0, _viewportHeight);
   }
 
-  /// 最后一个 startTimeMs <= ms 的行；在第一行之前返回 -1。
+  /// The last line with startTimeMs <= ms; returns -1 before the first line.
   int _indexFor(int ms) {
     final lines = _lyrics?.lines ?? const <LyricLine>[];
     var lo = 0, hi = lines.length - 1, result = -1;
@@ -1224,8 +1271,7 @@ class _LyricsViewState extends State<LyricsView>
     final raw = _rawMs;
     final focus = _focusEntryFor(raw, _currentGapAt(raw));
     final key =
-        _rowKey(focus) ??
-        _lineKeys[focus.clamp(0, _lineKeys.length - 1)];
+        _rowKey(focus) ?? _lineKeys[focus.clamp(0, _lineKeys.length - 1)];
     final box = _boxOf(key);
     if (box == null) return null;
     final viewport = RenderAbstractViewport.maybeOf(box);
@@ -1515,7 +1561,9 @@ class _LyricsViewState extends State<LyricsView>
       (s) => s.lyricsGenerationFor(trackId),
     );
     if (generation != _generation) {
-      // 渐进升级命中缓存时保留当前歌词直至 post-frame 平滑切换，避免闪现加载骨架。
+      // When a progressive upgrade hits the cache, keep the current lyrics
+      // until a smooth post-frame switch, so the loading skeleton doesn't
+      // flash.
       final upgraded = context.read<SpotifyProvider>().cachedLyrics(
         widget.track.id,
       );
@@ -1580,7 +1628,9 @@ class _LyricsViewState extends State<LyricsView>
     var visible = gap?.rowId == -1 ? 1 : 0;
     for (var i = 0; i < lines.length; i++) {
       rank[i] = visible;
-      if (!(_isSynced && _blank[i] && !(gap != null && !gap.beforeLine && gap.entry == i))) {
+      if (!(_isSynced &&
+          _blank[i] &&
+          !(gap != null && !gap.beforeLine && gap.entry == i))) {
         visible++;
       }
     }
@@ -1878,13 +1928,10 @@ class _LyricsViewState extends State<LyricsView>
         child: _movingRow(i, lineWidget),
       );
     }
-    return KeyedSubtree(
-      key: _lineKeys[i],
-      child: _movingRow(i, lineWidget),
-    );
+    return KeyedSubtree(key: _lineKeys[i], child: _movingRow(i, lineWidget));
   }
 
-  /// 词曲作者署名行（若存在）+ 歌词来源小字。
+  /// The songwriter credit line (if any) + the small lyrics source caption.
   Widget _footer(
     BuildContext context,
     SpotifyLyrics lyrics, {

@@ -33,7 +33,8 @@ class SpotifyEndpoints {
   static const String newReleases = '/browse/new-releases';
   static const String featuredPlaylists = '/browse/featured-playlists';
   static const String categories = '/browse/categories';
-  static const String categoryPlaylists = '/browse/categories/{category_id}/playlists';
+  static const String categoryPlaylists =
+      '/browse/categories/{category_id}/playlists';
 
   // Search
   static const String search = '/search';

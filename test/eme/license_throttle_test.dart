@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Spotify license 接口限流（429）时：冷却期内不再请求，冷却短就挂起等过去再试，
-/// 避免 CDM / hls.js 密集重试让限流持续下去（实测 1 小时连续播放后出现，每首重试 10 次）。
+/// When the Spotify license endpoint rate-limits (429): no requests during
+/// the cooldown, and a short cooldown is waited out before retrying,
+/// so that dense CDM / hls.js retries do not keep the rate limit going
+/// (seen after an hour of continuous playback, with 10 retries per track).
 void main() {
   setUp(() => debugUseFairPlayOverride = false);
   tearDown(() => debugUseFairPlayOverride = null);
@@ -36,7 +38,10 @@ void main() {
     final body = await c.postLicense(Uint8List.fromList([9]));
     expect(body, [1, 2, 3]);
     expect(calls, hasLength(2));
-    expect(calls[1].difference(calls[0]), greaterThanOrEqualTo(const Duration(milliseconds: 70)));
+    expect(
+      calls[1].difference(calls[0]),
+      greaterThanOrEqualTo(const Duration(milliseconds: 70)),
+    );
     expect(c.isThrottled, isFalse, reason: '成功后清除冷却');
   });
 
@@ -50,12 +55,20 @@ void main() {
     );
     await expectLater(
       c.postLicense(Uint8List(1)),
-      throwsA(isA<LicenseHttpException>().having((e) => e.isThrottled, 'throttled', isTrue)),
+      throwsA(
+        isA<LicenseHttpException>().having(
+          (e) => e.isThrottled,
+          'throttled',
+          isTrue,
+        ),
+      ),
     );
     expect(c.isThrottled, isTrue);
     await expectLater(
       c.postLicense(Uint8List(1)),
-      throwsA(isA<LicenseHttpException>().having((e) => e.statusCode, 'status', 429)),
+      throwsA(
+        isA<LicenseHttpException>().having((e) => e.statusCode, 'status', 429),
+      ),
     );
     expect(calls, hasLength(1), reason: '冷却期内的第二次调用不发请求');
   });
@@ -65,7 +78,9 @@ void main() {
     final c = client([403], calls);
     await expectLater(
       c.postLicense(Uint8List(1)),
-      throwsA(isA<LicenseHttpException>().having((e) => e.statusCode, 'status', 403)),
+      throwsA(
+        isA<LicenseHttpException>().having((e) => e.statusCode, 'status', 403),
+      ),
     );
     expect(c.isThrottled, isFalse);
     expect(calls, hasLength(1));

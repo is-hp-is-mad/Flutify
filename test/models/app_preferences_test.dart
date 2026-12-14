@@ -1,10 +1,10 @@
 import 'package:flutify_app/models/app_preferences.dart';
+import 'package:flutify_app/models/playback_state.dart' show SpotifyRepeatMode;
 import 'package:flutify_app/models/proxy_mode.dart';
-import 'package:flutify_app/models/playback_state.dart'
-    show SpotifyRepeatMode;
 import 'package:flutter_test/flutter_test.dart';
 
-/// 偏好的序列化：往返一致；坏数据 / 越界值回退或夹紧，不会导致启动失败。
+/// Preference serialization: round trips are stable; bad data /
+/// out-of-range values fall back or are clamped, never breaking startup.
 void main() {
   test('encode / decode round-trips every field', () {
     const prefs = AppPreferences(
@@ -56,7 +56,9 @@ void main() {
   test(
     'bilingual lyrics: off by default, missing or bad values decode to off',
     () {
-      // 开启后才会把曲名与歌手发给网易云查译文：默认关闭，没有这个键（旧数据）或类型不对都按关闭处理
+      // Track title and artist are sent to NetEase for translations only when
+      // enabled: off by default, and a missing key (old data) or wrong type also
+      // counts as off
       expect(AppPreferences.defaults.lyricsBilingual, isFalse);
       expect(AppPreferences.fromJson({}).lyricsBilingual, isFalse);
       expect(
@@ -76,57 +78,61 @@ void main() {
     },
   );
 
-  test('library sort and per-playlist track sorts: defaults, sanitising, updating', () {
-    expect(AppPreferences.defaults.librarySort, LibrarySort.recent);
-    expect(AppPreferences.defaults.playlistTrackSorts, isEmpty);
+  test(
+    'library sort and per-playlist track sorts: defaults, sanitising, updating',
+    () {
+      expect(AppPreferences.defaults.librarySort, LibrarySort.recent);
+      expect(AppPreferences.defaults.playlistTrackSorts, isEmpty);
 
-    expect(
-      AppPreferences.fromJson({'librarySort': 'nope'}).librarySort,
-      LibrarySort.recent,
-    );
-    expect(
-      AppPreferences.fromJson({'librarySort': 'alphabetical'}).librarySort,
-      LibrarySort.alphabetical,
-    );
-    expect(
-      AppPreferences.fromJson({'playlistTrackSorts': 'x'}).playlistTrackSorts,
-      isEmpty,
-    );
-    // 只保留键、值都是非空字符串的条目
-    expect(
-      AppPreferences.fromJson({
-        'playlistTrackSorts': {
-          'good': 'title',
-          '': 'title',
-          'badValue': 3,
-          'emptyValue': '',
-        },
-      }).playlistTrackSorts,
-      {'good': 'title'},
-    );
+      expect(
+        AppPreferences.fromJson({'librarySort': 'nope'}).librarySort,
+        LibrarySort.recent,
+      );
+      expect(
+        AppPreferences.fromJson({'librarySort': 'alphabetical'}).librarySort,
+        LibrarySort.alphabetical,
+      );
+      expect(
+        AppPreferences.fromJson({'playlistTrackSorts': 'x'}).playlistTrackSorts,
+        isEmpty,
+      );
+      // Keep only entries whose key and value are both non-empty strings
+      expect(
+        AppPreferences.fromJson({
+          'playlistTrackSorts': {
+            'good': 'title',
+            '': 'title',
+            'badValue': 3,
+            'emptyValue': '',
+          },
+        }).playlistTrackSorts,
+        {'good': 'title'},
+      );
 
-    // withPlaylistTrackSort：新增 / 覆盖 / null 删除，其他条目不动
-    var prefs = AppPreferences.defaults.withPlaylistTrackSort('p1', 'title');
-    expect(prefs.playlistTrackSorts, {'p1': 'title'});
-    prefs = prefs
-        .withPlaylistTrackSort('p1', 'artist:desc')
-        .withPlaylistTrackSort('p2', 'addedAt');
-    expect(prefs.playlistTrackSorts, {'p1': 'artist:desc', 'p2': 'addedAt'});
-    prefs = prefs.withPlaylistTrackSort('p1', null);
-    expect(prefs.playlistTrackSorts, {'p2': 'addedAt'});
+      // withPlaylistTrackSort: add / overwrite / null deletes, other entries
+      // untouched
+      var prefs = AppPreferences.defaults.withPlaylistTrackSort('p1', 'title');
+      expect(prefs.playlistTrackSorts, {'p1': 'title'});
+      prefs = prefs
+          .withPlaylistTrackSort('p1', 'artist:desc')
+          .withPlaylistTrackSort('p2', 'addedAt');
+      expect(prefs.playlistTrackSorts, {'p1': 'artist:desc', 'p2': 'addedAt'});
+      prefs = prefs.withPlaylistTrackSort('p1', null);
+      expect(prefs.playlistTrackSorts, {'p2': 'addedAt'});
 
-    // map 相等按内容比较，不受实现类型影响
-    expect(
-      const AppPreferences(playlistTrackSorts: {'a': 'title'}),
-      AppPreferences.fromJson({
-        'playlistTrackSorts': {'a': 'title'},
-      }),
-    );
-    expect(
-      const AppPreferences(playlistTrackSorts: {'a': 'title'}),
-      isNot(const AppPreferences(playlistTrackSorts: {'a': 'artist'})),
-    );
-  });
+      // Map equality compares contents, regardless of implementation type
+      expect(
+        const AppPreferences(playlistTrackSorts: {'a': 'title'}),
+        AppPreferences.fromJson({
+          'playlistTrackSorts': {'a': 'title'},
+        }),
+      );
+      expect(
+        const AppPreferences(playlistTrackSorts: {'a': 'title'}),
+        isNot(const AppPreferences(playlistTrackSorts: {'a': 'artist'})),
+      );
+    },
+  );
 
   test('proxy fields: unknown mode falls back to system, bad port to 0', () {
     final prefs = AppPreferences.fromJson({
@@ -181,51 +187,54 @@ void main() {
     expect(prefs.copyWith(lyricsScale: 1.0), AppPreferences.defaults);
   });
 
-  test('AMLL appended after QQ by older settings moves back once, then stays put', () {
-    const migrated = [
-      LyricsSource.spotify,
-      LyricsSource.amllTtml,
-      LyricsSource.qqMusic,
-      LyricsSource.netease,
-      LyricsSource.lrclib,
-    ];
-    // Saved before AMLL existed, or re-saved with AMLL appended at the end.
-    for (final saved in [
-      ['spotify', 'qqMusic', 'netease', 'lrclib'],
-      ['spotify', 'qqMusic', 'netease', 'lrclib', 'amllTtml'],
-    ]) {
-      final prefs = AppPreferences.fromJson({'lyricsSourceOrder': saved});
-      expect(prefs.lyricsSourceOrder, migrated);
-    }
-    // A user's own order around AMLL is otherwise kept.
-    expect(
-      AppPreferences.fromJson({
-        'lyricsSourceOrder': ['netease', 'spotify', 'lrclib', 'qqMusic'],
-      }).lyricsSourceOrder,
-      [
-        LyricsSource.netease,
+  test(
+    'AMLL appended after QQ by older settings moves back once, then stays put',
+    () {
+      const migrated = [
         LyricsSource.spotify,
         LyricsSource.amllTtml,
-        LyricsSource.lrclib,
         LyricsSource.qqMusic,
-      ],
-    );
+        LyricsSource.netease,
+        LyricsSource.lrclib,
+      ];
+      // Saved before AMLL existed, or re-saved with AMLL appended at the end.
+      for (final saved in [
+        ['spotify', 'qqMusic', 'netease', 'lrclib'],
+        ['spotify', 'qqMusic', 'netease', 'lrclib', 'amllTtml'],
+      ]) {
+        final prefs = AppPreferences.fromJson({'lyricsSourceOrder': saved});
+        expect(prefs.lyricsSourceOrder, migrated);
+      }
+      // A user's own order around AMLL is otherwise kept.
+      expect(
+        AppPreferences.fromJson({
+          'lyricsSourceOrder': ['netease', 'spotify', 'lrclib', 'qqMusic'],
+        }).lyricsSourceOrder,
+        [
+          LyricsSource.netease,
+          LyricsSource.spotify,
+          LyricsSource.amllTtml,
+          LyricsSource.lrclib,
+          LyricsSource.qqMusic,
+        ],
+      );
 
-    // After migration the saved order is authoritative, even with AMLL last.
-    final chosen = AppPreferences.defaults.copyWith(
-      lyricsSourceOrder: const [
-        LyricsSource.spotify,
-        LyricsSource.qqMusic,
-        LyricsSource.netease,
-        LyricsSource.lrclib,
-        LyricsSource.amllTtml,
-      ],
-    );
-    expect(
-      AppPreferences.fromJson(chosen.toJson()).lyricsSourceOrder,
-      chosen.lyricsSourceOrder,
-    );
-  });
+      // After migration the saved order is authoritative, even with AMLL last.
+      final chosen = AppPreferences.defaults.copyWith(
+        lyricsSourceOrder: const [
+          LyricsSource.spotify,
+          LyricsSource.qqMusic,
+          LyricsSource.netease,
+          LyricsSource.lrclib,
+          LyricsSource.amllTtml,
+        ],
+      );
+      expect(
+        AppPreferences.fromJson(chosen.toJson()).lyricsSourceOrder,
+        chosen.lyricsSourceOrder,
+      );
+    },
+  );
 
   test('rich lyrics preferences defaults, round-trip, and sanitisation', () {
     expect(AppPreferences.defaults.richLyricsEnabled, isFalse);
@@ -282,26 +291,57 @@ void main() {
     );
   });
 
-  test('lyricsCacheTtlDays defaults, round-trip, never(0), and sanitisation', () {
-    expect(
-      AppPreferences.defaults.lyricsCacheTtlDays,
-      AppPreferences.defaultLyricsCacheTtlDays,
-    );
-    expect(AppPreferences.defaultLyricsCacheTtlDays, 30);
-    expect(AppPreferences.fromJson({}).lyricsCacheTtlDays, 30);
-    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': 0}).lyricsCacheTtlDays, 0);
-    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': 7}).lyricsCacheTtlDays, 7);
-    expect(
-      AppPreferences.fromJson({'lyricsCacheTtlDays': 9999}).lyricsCacheTtlDays,
-      AppPreferences.maxLyricsCacheTtlDays,
-    );
-    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': -5}).lyricsCacheTtlDays, 30);
-    expect(AppPreferences.fromJson({'lyricsCacheTtlDays': '30'}).lyricsCacheTtlDays, 30);
-    expect(AppPreferences.defaults.copyWith(lyricsCacheTtlDays: 0).lyricsCacheTtlDays, 0);
-    expect(AppPreferences.defaults.copyWith(lyricsCacheTtlDays: -3).lyricsCacheTtlDays, 0);
-    expect(
-      AppPreferences.defaults.copyWith(lyricsCacheTtlDays: 500).lyricsCacheTtlDays,
-      AppPreferences.maxLyricsCacheTtlDays,
-    );
-  });
+  test(
+    'lyricsCacheTtlDays defaults, round-trip, never(0), and sanitisation',
+    () {
+      expect(
+        AppPreferences.defaults.lyricsCacheTtlDays,
+        AppPreferences.defaultLyricsCacheTtlDays,
+      );
+      expect(AppPreferences.defaultLyricsCacheTtlDays, 30);
+      expect(AppPreferences.fromJson({}).lyricsCacheTtlDays, 30);
+      expect(
+        AppPreferences.fromJson({'lyricsCacheTtlDays': 0}).lyricsCacheTtlDays,
+        0,
+      );
+      expect(
+        AppPreferences.fromJson({'lyricsCacheTtlDays': 7}).lyricsCacheTtlDays,
+        7,
+      );
+      expect(
+        AppPreferences.fromJson({
+          'lyricsCacheTtlDays': 9999,
+        }).lyricsCacheTtlDays,
+        AppPreferences.maxLyricsCacheTtlDays,
+      );
+      expect(
+        AppPreferences.fromJson({'lyricsCacheTtlDays': -5}).lyricsCacheTtlDays,
+        30,
+      );
+      expect(
+        AppPreferences.fromJson({
+          'lyricsCacheTtlDays': '30',
+        }).lyricsCacheTtlDays,
+        30,
+      );
+      expect(
+        AppPreferences.defaults
+            .copyWith(lyricsCacheTtlDays: 0)
+            .lyricsCacheTtlDays,
+        0,
+      );
+      expect(
+        AppPreferences.defaults
+            .copyWith(lyricsCacheTtlDays: -3)
+            .lyricsCacheTtlDays,
+        0,
+      );
+      expect(
+        AppPreferences.defaults
+            .copyWith(lyricsCacheTtlDays: 500)
+            .lyricsCacheTtlDays,
+        AppPreferences.maxLyricsCacheTtlDays,
+      );
+    },
+  );
 }

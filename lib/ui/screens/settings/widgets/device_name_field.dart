@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../widgets/app_button.dart';
 
-/// Connect 设备名输入框：回车或失焦时提交（去掉首尾空格，空值表示恢复默认名）。
+/// Connect device name input: submits on Enter or when it loses focus (leading
+/// and trailing spaces are trimmed; an empty value restores the default name).
 class DeviceNameField extends StatefulWidget {
   final String name;
   final String hint;
   final ValueChanged<String> onApply;
 
-  /// 一键填入的候选名（本机设备名，如 LAPTOP-XXXXXX）及按钮文字；为空时不显示按钮。
+  /// A suggested name to fill in with one tap (this device's name, e.g.
+  /// LAPTOP-XXXXXX) and its button label; the button is hidden when null.
   final Future<String> Function()? suggestion;
   final String suggestionLabel;
 
@@ -26,7 +28,9 @@ class DeviceNameField extends StatefulWidget {
 }
 
 class _DeviceNameFieldState extends State<DeviceNameField> {
-  late final TextEditingController _controller = TextEditingController(text: widget.name);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.name,
+  );
   final FocusNode _focus = FocusNode();
 
   @override
@@ -61,10 +65,16 @@ class _DeviceNameFieldState extends State<DeviceNameField> {
         isDense: true,
         filled: true,
         fillColor: theme.colorScheme.surfaceContainerHighest,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide.none,
+        ),
       ),
-      // 服务端对设备名长度有限制，保守取 40
+      // The server limits the device name length, so conservatively use 40
       inputFormatters: [LengthLimitingTextInputFormatter(40)],
       onSubmitted: (_) => _submit(),
     );

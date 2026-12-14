@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 
-/// 滑杆行（iOS 亮度 / 字号滑杆样式，两端带小图标）。
+/// Slider row (iOS brightness / font size slider style, with small icons at
+/// both ends).
 ///
-/// 性能：拖动过程中只更新本行的草稿值，并通过 [onPreview] 让所在分组做局部预览；
-/// 松手时才调用 [onChanged] 提交——外观设置一提交就会重建整棵树，逐帧提交会卡顿。
+/// Performance: while dragging only this row's draft value updates, and
+/// [onPreview] lets the containing group show a local preview; [onChanged] is
+/// called to commit only on release, because committing an appearance setting
+/// rebuilds the whole tree and committing every frame would stutter.
 ///
-/// 布局随行宽切换：
-/// - 窄（手机）：标题 + 右侧数值，滑杆在下一行；
-/// - 宽（桌面，≥ [wideBreakpoint]）：标题在左、滑杆居中、数值在右，单行完成。
+/// The layout switches with the row width:
+/// - Narrow (phones): title + value on the right, with the slider on the next
+///   line;
+/// - Wide (desktop, ≥ [wideBreakpoint]): title on the left, slider in the
+///   middle, value on the right, all on one line.
 class SettingsSliderTile extends StatefulWidget {
   final String title;
 
-  /// 标题下方的灰色说明（可选）。
+  /// Grey description below the title (optional).
   final String? subtitle;
 
-  /// 把数值格式化为右侧标签（如 `65%`）。
+  /// Formats the value as the label on the right (e.g. `65%`).
   final String Function(double value) labelOf;
   final double value;
   final double min;
@@ -25,10 +30,11 @@ class SettingsSliderTile extends StatefulWidget {
   final IconData? minIcon;
   final IconData? maxIcon;
 
-  /// 拖动中的草稿值（null 表示拖动结束、回到已提交的值）。
+  /// Draft value while dragging (null means dragging ended and the committed
+  /// value is back).
   final ValueChanged<double?>? onPreview;
 
-  /// 松手 / 点击后提交。
+  /// Commits on release / tap.
   final ValueChanged<double> onChanged;
 
   const SettingsSliderTile({
@@ -73,7 +79,10 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
 
-    final title = Text(widget.title, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600));
+    final title = Text(
+      widget.title,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+    );
     final Widget titleText = widget.subtitle == null
         ? title
         : Column(
@@ -81,13 +90,19 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
             children: [
               title,
               const SizedBox(height: 2),
-              Text(widget.subtitle!, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+              Text(
+                widget.subtitle!,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
             ],
           );
     final valueText = Text(
       widget.labelOf(_current),
       textAlign: TextAlign.end,
-      style: theme.textTheme.bodyMedium?.copyWith(color: muted, fontFeatures: const [FontFeature.tabularFigures()]),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: muted,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
     final slider = context.tokens.hyperMaterial
         ? _HyperSeekBar(
@@ -97,31 +112,36 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
             divisions: widget.divisions,
             onChanged: _onDrag,
             onChangeEnd: _onEnd,
-            // 拖动中的值在 _draft 里：这时构建的闭包可能还停在上一帧
+            // The value while dragging lives in _draft: the closure built at
+            // this point may still be from the previous frame
             onDragEnd: () => _onEnd(_current),
           )
         : Row(
-      children: [
-        if (widget.minIcon != null) Icon(widget.minIcon, size: 16, color: muted),
-        Expanded(
-          // 分档只用于吸附，不画刻度点（iOS 滑杆观感更干净）
-          child: SliderTheme(
-            data: SliderTheme.of(
-              context,
-            ).copyWith(tickMarkShape: SliderTickMarkShape.noTickMark, showValueIndicator: ShowValueIndicator.never),
-            child: Slider(
-              value: _current,
-              min: widget.min,
-              max: widget.max,
-              divisions: widget.divisions,
-              onChanged: _onDrag,
-              onChangeEnd: _onEnd,
-            ),
-          ),
-        ),
-        if (widget.maxIcon != null) Icon(widget.maxIcon, size: 22, color: muted),
-      ],
-    );
+            children: [
+              if (widget.minIcon != null)
+                Icon(widget.minIcon, size: 16, color: muted),
+              Expanded(
+                // Divisions are only used for snapping; no tick marks are drawn
+                // (the iOS slider looks cleaner)
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                    showValueIndicator: ShowValueIndicator.never,
+                  ),
+                  child: Slider(
+                    value: _current,
+                    min: widget.min,
+                    max: widget.max,
+                    divisions: widget.divisions,
+                    onChanged: _onDrag,
+                    onChangeEnd: _onEnd,
+                  ),
+                ),
+              ),
+              if (widget.maxIcon != null)
+                Icon(widget.maxIcon, size: 22, color: muted),
+            ],
+          );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -158,7 +178,9 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
   }
 }
 
-/// miuix 的进度条：28 高的胶囊，从左侧填充，整条都能拖；按住时手指到哪填到哪，松手才提交。
+/// The miuix progress bar: a 28-high capsule filled from the left, draggable
+/// along its whole length; while held it fills to the finger, and commits only
+/// on release.
 class _HyperSeekBar extends StatelessWidget {
   final double value;
   final double min;

@@ -1,5 +1,5 @@
-// helper3: 真调用 0x41e69c(完整帧) + 先验 store-read。
-// 用法: helper3.exe <R1hex32> <IN_MID8hex16> <TAILFILE> <OUT_EXPECT32>
+// helper3: calls 0x41e69c for real (full frame) + verifies store-read first.
+// Usage: helper3.exe <R1hex32> <IN_MID8hex16> <TAILFILE> <OUT_EXPECT32>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
@@ -28,7 +28,7 @@ int main(int argc, char** argv){
     if(!h){ printf("LoadLibrary fail %lu\n", GetLastError()); return 2; }
     uint64_t B=(uint64_t)h; G_BASE=B; printf("base=%llx\n",B); fflush(stdout);
     auto R=[&](uint32_t rva){ return B+rva; };
-    // 1) 槽位: 写入自制blob {ptr,seed}
+    // 1) Slot: write a hand-made blob {ptr,seed}
     std::vector<uint8_t> blob; { FILE* f=fopen("D:\\Flutify\\SpotifyApi\\tmp\\slot_blob.bin","rb");
         if(!f){ printf("no slot_blob\n"); return 4; }
         uint8_t b[64]; size_t n=fread(b,1,64,f); fclose(f); blob.assign(b,b+n); }
@@ -38,7 +38,7 @@ int main(int argc, char** argv){
     uint64_t* slot=(uint64_t*)R(0x273abf8);
     slot[0]=(uint64_t)blobmem; *(uint32_t*)(slot+1)=0; *((uint32_t*)slot+2)=seed;
     printf("slot=%p blob=%p seed=%08x\n",slot,blobmem,seed); fflush(stdout);
-    // 2) 真 store-read 验证
+    // 2) Verify the real store-read
     uint8_t* outstr=(uint8_t*)VirtualAlloc(NULL,64,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     typedef void*(*SR)(void*,void*);
     ((SR)R(0x169b008))((void*)slot,outstr);
@@ -46,7 +46,7 @@ int main(int argc, char** argv){
     printf("store string head: "); for(int i=0;i<32;i++)printf("%02x",outstr[i]); printf("\n");
     uint64_t dptr=0; memcpy(&dptr,outstr,8);
     printf("decoded key: "); for(int i=0;i<16;i++)printf("%02x",((uint8_t*)dptr)[i]); printf("\n"); fflush(stdout);
-    // 3) 真 0x41e69c 调用
+    // 3) Real 0x41e69c call
     uint8_t* ctx=(uint8_t*)VirtualAlloc(NULL,256,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint8_t* inner=(uint8_t*)VirtualAlloc(NULL,256,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     memset(ctx,0,256); memset(inner,0,256);

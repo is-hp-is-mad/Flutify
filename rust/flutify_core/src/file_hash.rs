@@ -1,11 +1,12 @@
-//! 大文件 SHA-256（更新包校验、缓存迁移核对）：流式读取，不整读进内存。
+//! SHA-256 of large files (update package verification, cache migration
+//! checks): reads as a stream instead of loading the whole file into memory.
 
 use std::fs::File;
 use std::io::{BufReader, Read};
 
 use sha2::{Digest, Sha256};
 
-/// 文件的 SHA-256（小写十六进制）。
+/// SHA-256 of a file (lowercase hex).
 pub fn sha256_file(path: &str) -> Result<String, String> {
     let file = File::open(path).map_err(|e| format!("open {path}: {e}"))?;
     let mut reader = BufReader::with_capacity(1 << 20, file);

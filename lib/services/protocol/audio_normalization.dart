@@ -5,27 +5,35 @@ import 'dart:typed_data';
 import '../../core/rust_core.dart';
 import '../../src/rust/api/protocol.dart' as rust;
 
-/// Spotify 音频文件自带的响度数据（音量均衡用）。
+/// Loudness data embedded in Spotify audio files (for volume normalization).
 ///
-/// 来源：Ogg 文件开头 0xa7 字节的 Spotify 私有头页里，偏移 144 起连续 4 个小端 float32：
-/// track_gain_db、track_peak、album_gain_db、album_peak（librespot `NormalisationData`）。
-/// 落盘时私有头会被剥掉（标准解码器不认识），因此解析结果另存为同名 `.norm` 旁路文件。
+/// Source: in the Spotify private header page (0xa7 bytes) at the start of the
+/// Ogg file, four consecutive little-endian float32 values from offset 144:
+/// track_gain_db, track_peak, album_gain_db, album_peak (librespot
+/// `NormalisationData`). The private header is stripped when written to disk
+/// (standard decoders don't understand it), so the parsed result is saved to a
+/// `.norm` sidecar file with the same name.
 class AudioNormalization {
   final double trackGainDb;
   final double trackPeak;
 
-  const AudioNormalization({required this.trackGainDb, required this.trackPeak});
+  const AudioNormalization({
+    required this.trackGainDb,
+    required this.trackPeak,
+  });
 
   static const int headerOffset = 144;
   static const int byteLength = 16;
 
-  /// 旁路文件扩展名（与音频文件同目录、同 file_id）。
+  /// Sidecar file extension (same directory and file_id as the audio file).
   static const String sidecarExtension = 'norm';
 
-  /// 播放器音量倍率。
+  /// Player volume multiplier.
   ///
-  /// 按 librespot 的算法：增益 = 10^(gain_db / 20)，再用峰值限幅避免削波（增益 × 峰值 ≤ 1）。
-  /// 播放器音量不能超过 1，所以只做衰减：偏响的歌调低，偏轻的歌保持原样。
+  /// Follows librespot's algorithm: gain = 10^(gain_db / 20), then limited by
+  /// the peak to avoid clipping (gain × peak ≤ 1).
+  /// Player volume can't exceed 1, so it only attenuates: loud tracks are
+  /// turned down, quiet tracks stay as they are.
   double get volumeFactor {
     if (RustCore.ready) {
       try {
@@ -40,7 +48,8 @@ class AudioNormalization {
     return gain.clamp(0.0, 1.0);
   }
 
-  /// 从 16 字节数据解析；数值明显不合理（损坏 / 非 Spotify 文件）时返回 null。
+  /// Parses from 16 bytes of data; returns null when values are clearly
+  /// unreasonable (corrupted / not a Spotify file).
   static AudioNormalization? parse(Uint8List bytes) {
     if (bytes.length < byteLength) return null;
     if (RustCore.ready) {
@@ -56,11 +65,18 @@ class AudioNormalization {
     final data = ByteData.sublistView(bytes);
     final gain = data.getFloat32(0, Endian.little);
     final peak = data.getFloat32(4, Endian.little);
-    if (!gain.isFinite || !peak.isFinite || gain.abs() > 40 || peak <= 0 || peak > 10) return null;
+    if (!gain.isFinite ||
+        !peak.isFinite ||
+        gain.abs() > 40 ||
+        peak <= 0 ||
+        peak > 10) {
+      return null;
+    }
     return AudioNormalization(trackGainDb: gain, trackPeak: peak);
   }
 
-  /// 读取 [audio] 旁边的 `.norm` 文件；不存在或损坏时返回 null（旧缓存没有旁路文件，按不均衡处理）。
+  /// Reads the `.norm` file next to [audio]; returns null when missing or
+  /// corrupted (older caches have no sidecar and are played unnormalized).
   static AudioNormalization? readSidecar(File audio) {
     try {
       final file = sidecarFor(audio);
@@ -74,7 +90,9 @@ class AudioNormalization {
   static File sidecarFor(File audio) {
     final path = audio.path;
     final dot = path.lastIndexOf('.');
-    final base = dot > path.lastIndexOf(Platform.pathSeparator) ? path.substring(0, dot) : path;
+    final base = dot > path.lastIndexOf(Platform.pathSeparator)
+        ? path.substring(0, dot)
+        : path;
     return File('$base.$sidecarExtension');
   }
 }

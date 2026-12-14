@@ -4,10 +4,10 @@ import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/detail/album_detail_screen.dart';
-import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/ui/screens/watchfeed/desktop/desktop_watch_feed.dart';
 import 'package:flutify_app/ui/screens/watchfeed/widgets/watch_feed_entity_button.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +23,8 @@ import 'support/dart_watch_feed_parser.dart';
 import 'watch_feed_fixtures.dart';
 import 'watch_feed_screen_test.dart' show FakePreviewPlayer;
 
-/// Pathfinder watchFeedEntity 响应里的一条（无 Canvas，避免测试里创建 WebView）。
+/// One item from a Pathfinder watchFeedEntity response (no Canvas, so the test
+/// does not create a WebView).
 Map<String, dynamic> entityTrack(
   int i, {
   List<String> tags = const ['sad'],
@@ -82,8 +83,10 @@ Map<String, dynamic> entityTrack(
   },
 };
 
-/// [mixed] 时第 3 条起每隔一条没有服务端封面色（线上实际如此），并带三个 #标签，
-/// 用来复现背景结构切换导致的轮播复位与标签排布问题。
+/// With [mixed], every other item from the third on has no server cover color
+/// (as in production), and each carries three #tags. Used to reproduce the
+/// carousel reset and tag layout issues caused by switching background
+/// structure.
 Map<String, dynamic> entityResponse(int count, {bool mixed = false}) => {
   'data': {
     'getWatchFeedForEntity': {
@@ -117,7 +120,8 @@ void main() {
     SharedPreferences.setMockInitialValues({'sp_access_token': 'token'});
     final storage = await StorageService.init();
     final requests = <String>[];
-    final api = SpotifyApiService(storage.auth,
+    final api = SpotifyApiService(
+      storage.auth,
       MockClient((request) async {
         requests.add(request.url.toString());
         if (request.url.host == 'api-partner.spotify.com') {
@@ -327,7 +331,8 @@ void main() {
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({'sp_access_token': 'token'});
       final storage = await StorageService.init();
-      final api = SpotifyApiService(storage.auth,
+      final api = SpotifyApiService(
+        storage.auth,
         MockClient((request) async {
           if (request.url.host == 'api-partner.spotify.com') {
             return http.Response(jsonEncode(entityResponse(items)), 200);

@@ -6,17 +6,22 @@ import '../playback/playback_port.dart';
 import 'media_controls_sync.dart';
 import 'system_media_controls.dart';
 
-/// 在其他设备上播放时，系统媒体控制（任务栏 / 锁屏 / 通知栏媒体卡片、键盘媒体键）跟随远程设备：
-/// - 卡片显示远程曲目、播放状态与进度；
-/// - 按键发给远程设备。
+/// While playing on another device, system media controls (taskbar / lock
+/// screen / notification media cards, keyboard media keys) follow the remote
+/// device:
+/// - the card shows the remote track, playback state and progress;
+/// - buttons are sent to the remote device.
 ///
-/// 何时接管与播放栏的远程模式一致（[RemoteConnectMediaPort.controlsRemote]）。
-/// 媒体键没有界面可以提示，命令失败（免费账号部分操作会被拒）时静默忽略。
+/// When it takes over matches the playback bar's remote mode
+/// ([RemoteConnectMediaPort.controlsRemote]). Media keys have no UI for
+/// feedback, so failed commands (some actions are rejected for free accounts)
+/// are silently ignored.
 class ConnectMediaSource implements MediaSourceOverride {
   final RemoteConnectMediaPort connect;
   final LocalPlaybackMediaPort playback;
 
-  ConnectMediaSource(this.connect, this.playback) : changes = Listenable.merge([connect, playback]);
+  ConnectMediaSource(this.connect, this.playback)
+    : changes = Listenable.merge([connect, playback]);
 
   @override
   final Listenable changes;
@@ -25,8 +30,10 @@ class ConnectMediaSource implements MediaSourceOverride {
   ValueListenable<Duration> get position => connect.position;
 
   @override
-  bool get active =>
-      connect.controlsRemote(localPlaying: playback.isPlaying, localHasTrack: playback.currentTrack != null);
+  bool get active => connect.controlsRemote(
+    localPlaying: playback.isPlaying,
+    localHasTrack: playback.currentTrack != null,
+  );
 
   @override
   MediaTrackInfo? get track {
@@ -38,7 +45,9 @@ class ConnectMediaSource implements MediaSourceOverride {
   MediaPlaybackInfo get playbackInfo => MediaPlaybackInfo(
     playing: connect.player.isAudible,
     buffering: false,
-    position: Duration(milliseconds: connect.player.positionAt(connect.serverNowMs)),
+    position: Duration(
+      milliseconds: connect.player.positionAt(connect.serverNowMs),
+    ),
     canNext: true,
     canPrevious: true,
   );
@@ -48,12 +57,17 @@ class ConnectMediaSource implements MediaSourceOverride {
     if (!active) return false;
     final Future<void> command = switch (event) {
       MediaButtonEvent(button: MediaButton.play) =>
-        connect.player.isAudible ? Future<void>.value() : connect.togglePlayPause(),
-      MediaButtonEvent(button: MediaButton.pause || MediaButton.stop) => connect.pause(),
+        connect.player.isAudible
+            ? Future<void>.value()
+            : connect.togglePlayPause(),
+      MediaButtonEvent(button: MediaButton.pause || MediaButton.stop) =>
+        connect.pause(),
       MediaButtonEvent(button: MediaButton.toggle) => connect.togglePlayPause(),
       MediaButtonEvent(button: MediaButton.next) => connect.skipNext(),
       MediaButtonEvent(button: MediaButton.previous) => connect.skipPrevious(),
-      MediaSeekEvent(:final position) => connect.seekTo(position.inMilliseconds),
+      MediaSeekEvent(:final position) => connect.seekTo(
+        position.inMilliseconds,
+      ),
     };
     unawaited(command.catchError((Object _) {}));
     return true;

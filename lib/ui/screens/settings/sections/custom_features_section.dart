@@ -9,13 +9,16 @@ import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../widgets/settings_section.dart';
 
-/// 自定义功能：智能上一首、歌单 / 专辑曲目行的滑动手势、歌词界面常亮。默认都关闭。
+/// Custom features: smart previous, swipe gestures on playlist / album track
+/// rows, keep the screen on in lyrics. All off by default.
 ///
-/// 智能上一首只作用于本机播放；遥控其他设备时「上一首」的行为由对方设备决定。
+/// Smart previous only applies to local playback; when controlling another
+/// device, "Previous" behaves as that device decides.
 class CustomFeaturesSection extends StatelessWidget {
   const CustomFeaturesSection({super.key});
 
-  /// 开启常亮前先提醒耗电与 OLED 烧屏风险；关闭不需要确认。
+  /// Before turning keep-awake on, warn about battery drain and the risk of
+  /// OLED burn-in; turning it off needs no confirmation.
   static Future<void> _setLyricsKeepAwake(
     BuildContext context,
     bool value,

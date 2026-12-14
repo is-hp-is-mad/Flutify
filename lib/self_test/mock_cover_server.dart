@@ -3,17 +3,19 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-/// 本地回环（127.0.0.1）纯 Dart 封面图生成服务器。
+/// Pure Dart cover image server on the local loopback (127.0.0.1).
 ///
-/// 在 Mock / E2E 模式下替代外网 Spotify 图片 CDN：
-/// 按 URL 中的 seed 生成渐变色调与几何唱盘图案的 PNG（128x128 RGBA），
-/// 既保证离线 CI 零外网依赖，也能驱动封面主色提取（DynamicAccentSync）
-/// 与流光背景（AppleMusicBackground / LiquidArtworkBackground）。
+/// Replaces the external Spotify image CDN in mock / E2E mode: generates a
+/// PNG (128x128 RGBA) with a gradient palette and a geometric record pattern
+/// from the seed in the URL. This keeps offline CI free of external
+/// dependencies while still driving cover dominant color extraction
+/// (DynamicAccentSync) and the flowing backgrounds (AppleMusicBackground /
+/// LiquidArtworkBackground).
 class MockCoverServer {
   HttpServer? _server;
   final Map<String, Uint8List> _cache = {};
 
-  /// 启动本地 HTTP 服务；返回监听端口。
+  /// Starts the local HTTP server; returns the listening port.
   Future<int> start() async {
     if (_server != null) return _server!.port;
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -22,14 +24,15 @@ class MockCoverServer {
     return server.port;
   }
 
-  /// 服务器基地址，例如 `http://127.0.0.1:54321`。
+  /// Server base address, e.g. `http://127.0.0.1:54321`.
   String get baseUrl {
     final s = _server;
     if (s == null) return 'http://127.0.0.1';
     return 'http://127.0.0.1:${s.port}';
   }
 
-  String imageUrl(String seed) => '$baseUrl/cover/${Uri.encodeComponent(seed)}.png';
+  String imageUrl(String seed) =>
+      '$baseUrl/cover/${Uri.encodeComponent(seed)}.png';
 
   Future<void> _serve(HttpServer server) async {
     await for (final request in server) {
@@ -56,7 +59,8 @@ class MockCoverServer {
     if (s != null) await s.close(force: true);
   }
 
-  /// 按确定性种子生成 128x128 的彩色渐变 PNG 字节。
+  /// Generates the bytes of a 128x128 colored gradient PNG from a
+  /// deterministic seed.
   static Uint8List generatePng(String seed, {int size = 128}) {
     final h = _fnv1a(seed);
     final palettes = const [
@@ -134,7 +138,11 @@ class MockCoverServer {
     return hash;
   }
 
-  static Uint8List _encodeRgbaPng(int width, int height, Uint8List rawScanlines) {
+  static Uint8List _encodeRgbaPng(
+    int width,
+    int height,
+    Uint8List rawScanlines,
+  ) {
     final ihdr = ByteData(13)
       ..setUint32(0, width)
       ..setUint32(4, height)

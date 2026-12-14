@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// 每个底部 Tab 独立的嵌套 Navigator。
+/// A separate nested Navigator for each bottom tab.
 ///
-/// 详情页压入这里而不是根 Navigator，因此迷你播放器 / 桌面播放栏在浏览任意
-/// 页面时都保持可见（Spotify 行为）；各 Tab 的浏览栈也互不干扰。
+/// Detail pages are pushed here instead of onto the root Navigator, so the
+/// mini player / desktop player bar stays visible while browsing any page
+/// (Spotify behavior); each tab's browsing stack is also independent.
 class TabNavigator extends StatelessWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget root;
 
-  /// 仅当前 Tab 响应系统返回键。
+  /// Only the current tab responds to the system back button.
   final bool active;
 
-  /// 桌面端挂载 ContentHistory，用于顶栏的后退 / 前进。
+  /// On desktop, ContentHistory is attached for the top bar's back /
+  /// forward.
   final List<NavigatorObserver> observers;
 
   const TabNavigator({
@@ -30,7 +32,8 @@ class TabNavigator extends StatelessWidget {
       child: Navigator(
         key: navigatorKey,
         observers: observers,
-        onGenerateRoute: (settings) => MaterialPageRoute(settings: settings, builder: (_) => root),
+        onGenerateRoute: (settings) =>
+            MaterialPageRoute(settings: settings, builder: (_) => root),
       ),
     );
   }

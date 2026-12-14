@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../widgets/skeleton.dart';
 
-/// 主页首次加载的骨架：快捷入口网格 + 两个卡架，布局与真实内容一致，加载完成时不跳动。
+/// Skeleton for the first home load: shortcut grid + two shelves, laid out
+/// like the real content so nothing jumps when loading completes.
 class HomeSkeleton extends StatelessWidget {
   final bool desktop;
 
@@ -19,11 +20,15 @@ class HomeSkeleton extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final columns = desktop && constraints.maxWidth >= 720 ? 4 : 2;
-                final tileWidth = (constraints.maxWidth - 8 * (columns - 1)) / columns;
+                final tileWidth =
+                    (constraints.maxWidth - 8 * (columns - 1)) / columns;
                 return Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: [for (var i = 0; i < 8; i++) SkeletonBox(width: tileWidth, height: desktop ? 64 : 56)],
+                  children: [
+                    for (var i = 0; i < 8; i++)
+                      SkeletonBox(width: tileWidth, height: desktop ? 64 : 56),
+                  ],
                 );
               },
             ),
