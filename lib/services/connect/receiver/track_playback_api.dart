@@ -2,34 +2,43 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import '../../../../core/rust_core.dart';
-import '../../../../models/audio_playback_info.dart';
-import '../../../../src/rust/api/backend.dart' as rust;
+import '../../../core/rust_core.dart';
+import '../../../models/audio_playback_info.dart';
+import '../../../src/rust/api/backend.dart' as rust;
 import '../../auth/auth_constants.dart';
 import '../../auth/client_profile.dart';
 import '../../rust_backend_bridge.dart';
 
-/// track-playback 设备接口（`{spclient}/track-playback/v1/devices…`）。
+/// The track-playback device API (`{spclient}/track-playback/v1/devices…`).
 ///
-/// 约定：
-/// - 必须用 **Web 播放器身份**：Web token（sp_dc + TOTP）+ Web client-token（`js_sdk_data`），
-///   再带上 Web 播放器的 `app-platform` / `spotify-app-version` / Origin / Referer；
-///   桌面 token 注册会被拒。
-/// - client-token 按 [deviceId] 申请后缓存，并发调用合并为一次请求；服务端给出有效期时到期前重新申请，
-///   认证被拒（401）时 [invalidate] 重新申请；403 保留状态交给调用方。
-/// - 每次汇报带递增的 `seq_num`，起点为注册响应里的 `initial_seq_num`。
+/// Contract:
+/// - Must use the **Web Player identity**: Web token (sp_dc + TOTP) + Web
+///   client-token (`js_sdk_data`), plus the Web Player's `app-platform` /
+///   `spotify-app-version` / Origin / Referer; registering with a desktop
+///   token is rejected.
+/// - The client-token is requested per [deviceId] and cached, with concurrent
+///   calls merged into one request; when the server gives a lifetime it is
+///   renewed before expiry, and when auth is rejected (401) [invalidate]
+///   requests a new one; on 403 the state is kept and left to the caller.
+/// - Every report carries an increasing `seq_num`, starting from the
+///   `initial_seq_num` in the register response.
 class TrackPlaybackApi {
   static const String webClientId = 'd8a5ed958d274c2e8ee717e6a4b0971d';
   static const String webClientVersion = '1.3.5.31.ga27a71fef885';
-  /// 播放端 dealer 连接与注册接口用的 UA：按播放端对外声明的平台（见 [SpotifyAuthConstants.connectReceiverOs]）。
-  static String get userAgent =>
-      SpotifyAuthConstants.webUserAgentForPlatform(SpotifyAuthConstants.connectReceiverOs);
+
+  /// UA for the receiver's dealer connection and register API: based on the
+  /// platform the receiver declares (see
+  /// [SpotifyAuthConstants.connectReceiverOs]).
+  static String get userAgent => SpotifyAuthConstants.webUserAgentForPlatform(
+    SpotifyAuthConstants.connectReceiverOs,
+  );
 
   final http.Client _client;
   final Future<String> Function() _webToken;
   final String deviceId;
 
-  /// 对外声明的平台（`windows` / `macos` / `linux`），决定 UA、client-token 与注册里的设备类型。
+  /// The declared platform (`windows` / `macos` / `linux`), which decides the
+  /// UA, the client-token and the device type in the registration.
   final String operatingSystem;
   final String _spclientHost;
   final String? Function()? _spclientHostProvider;
@@ -44,18 +53,15 @@ class TrackPlaybackApi {
   int _seq = 0;
 
   TrackPlaybackApi({
-    required http.Client client,
-    required Future<String> Function() webToken,
+    required this._client,
+    required this._webToken,
     required this.deviceId,
     String? operatingSystem,
-    String spclientHost = 'gae2-spclient.spotify.com',
-    String? Function()? spclientHostProvider,
+    this._spclientHost = 'gae2-spclient.spotify.com',
+    this._spclientHostProvider,
     DateTime Function()? now,
-  }) : operatingSystem = operatingSystem ?? SpotifyAuthConstants.connectReceiverOs,
-       _client = client,
-       _webToken = webToken,
-       _spclientHost = spclientHost,
-       _spclientHostProvider = spclientHostProvider,
+  }) : operatingSystem =
+           operatingSystem ?? SpotifyAuthConstants.connectReceiverOs,
        _now = now ?? DateTime.now;
 
   void invalidate() {
@@ -101,33 +107,43 @@ class TrackPlaybackApi {
           headers: {
             'content-type': 'application/json',
             'accept': 'application/json',
-            'User-Agent': SpotifyAuthConstants.webUserAgentForPlatform(operatingSystem),
+            'User-Agent': SpotifyAuthConstants.webUserAgentForPlatform(
+              operatingSystem,
+            ),
           },
           body: jsonEncode({
             'client_data': {
               'client_version': webClientVersion,
               'client_id': webClientId,
-              'js_sdk_data': SpotifyClientProfile.web.jsSdkData(deviceId, operatingSystem: operatingSystem),
+              'js_sdk_data': SpotifyClientProfile.web.jsSdkData(
+                deviceId,
+                operatingSystem: operatingSystem,
+              ),
             },
           }),
         )
         .timeout(const Duration(seconds: 10));
     if (generation != _clientTokenGeneration) return _ensureClientToken();
     if (res.statusCode != 200) {
-      throw StateError('Requesting the web client token failed: HTTP ${res.statusCode}');
+      throw StateError(
+        'Requesting the web client token failed: HTTP ${res.statusCode}',
+      );
     }
     final granted =
         (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['granted_token']
             as Map?;
     final token = granted?['token'];
     if (token is! String || token.isEmpty) {
-      throw StateError('Requesting the web client token failed: HTTP ${res.statusCode}');
+      throw StateError(
+        'Requesting the web client token failed: HTTP ${res.statusCode}',
+      );
     }
     final deadlines = [
       granted?['refresh_after_seconds'],
       granted?['expires_after_seconds'],
     ].whereType<int>().where((seconds) => seconds >= 0).toList()..sort();
-    // 未给 TTL 时短期缓存；短 TTL 也必须过期，且不晚于 expires_after。
+    // Without a TTL, cache briefly; a short TTL must still expire, and no
+    // later than expires_after.
     final ttl = deadlines.isEmpty ? 300 : deadlines.first;
     final refreshIn = (ttl - (ttl ~/ 10).clamp(1, 60)).clamp(0, ttl);
     _clientTokenRefreshAt = _now().add(Duration(seconds: refreshIn));
@@ -170,12 +186,15 @@ class TrackPlaybackApi {
     final req = http.Request(method, uri)
       ..headers.addAll(await headers())
       ..body = body;
-    final streamed = await _client.send(req).timeout(const Duration(seconds: 10));
+    final streamed = await _client
+        .send(req)
+        .timeout(const Duration(seconds: 10));
     final res = await http.Response.fromStream(streamed);
     return (statusCode: res.statusCode, bodyBytes: res.bodyBytes);
   }
 
-  /// 注册为播放端；[connectionId] 来自同一 Web token 建立的 dealer 连接。
+  /// Registers as a receiver; [connectionId] comes from the dealer connection
+  /// opened with the same Web token.
   Future<void> register({
     required String connectionId,
     required String name,
@@ -202,11 +221,15 @@ class TrackPlaybackApi {
           ],
         },
         'device_id': deviceId,
-        'device_type': SpotifyAuthConstants.jsSdkPlatformFor(operatingSystem).deviceType,
+        'device_type': SpotifyAuthConstants.jsSdkPlatformFor(
+          operatingSystem,
+        ).deviceType,
         'metadata': {},
         'model': 'web_player',
         'name': name,
-        'platform_identifier': SpotifyAuthConstants.webPlatformIdentifierFor(operatingSystem),
+        'platform_identifier': SpotifyAuthConstants.webPlatformIdentifierFor(
+          operatingSystem,
+        ),
         'is_group': false,
       },
       'outro_endcontent_snooping': false,
@@ -224,9 +247,11 @@ class TrackPlaybackApi {
         0;
   }
 
-  /// 汇报当前状态；[stateMachineId] 为空表示「无状态」（已停止 / 改在本机播放别的）。
+  /// Reports the current state; an empty [stateMachineId] means "no state"
+  /// (stopped / playing something else on this device).
   ///
-  /// 响应里可能带新的状态机（服务端在汇报后扩展了前后曲目），原样返回给调用方。
+  /// The response may carry a new state machine (the server extended the
+  /// tracks before and after on report), returned to the caller as is.
   Future<Map<String, dynamic>?> putState({
     required String debugSource,
     String? stateMachineId,
@@ -264,9 +289,11 @@ class TrackPlaybackApi {
     return json is Map<String, dynamic> ? json : null;
   }
 
-  /// 拒绝与本机当前状态对不上的 replace_state（其 `prev_state_ref` 不是本机当前状态）：
-  /// 带上本机当前状态与被拒的 [rejected] 状态引用，服务端在响应里给出应执行的命令。
-  /// 与官方 Web Player 的 `state_conflict` 一致；返回响应里的 `commands`。
+  /// Rejects a replace_state that doesn't match this device's current state
+  /// (its `prev_state_ref` is not the current state): sends this device's
+  /// current state and the rejected [rejected] state reference, and the
+  /// server responds with the commands to run. Matches the official Web
+  /// Player's `state_conflict`; returns the `commands` from the response.
   Future<List<Map<String, dynamic>>> postStateConflict({
     String? stateMachineId,
     String? stateId,

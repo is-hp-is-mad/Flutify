@@ -1,6 +1,5 @@
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
-import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/track.dart';
@@ -15,6 +14,7 @@ import 'package:flutify_app/ui/screens/player/lyrics/glass_icon_button.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
+import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -232,7 +232,8 @@ void main() {
         final lyricsButton = tester.getRect(
           find.descendant(of: player, matching: find.byTooltip('歌词')),
         );
-        // 底栏里歌词按钮左边是图钉，空白处在设备胶囊和图钉之间
+        // In the bottom bar the pin sits left of the lyrics button, and the blank
+        // space is between the device capsule and the pin
         final pinButton = tester.getRect(
           find.descendant(
             of: player,
@@ -242,7 +243,7 @@ void main() {
         expect(pinButton.right, lessThan(lyricsButton.left));
         await tester.tapAt(
           Offset(
-            // 图钉按钮的点击区域是以图标为中心的 48 宽
+            // The pin button's hit area is 48 wide, centered on the icon
             (deviceButton.right + pinButton.center.dx - 24) / 2,
             lyricsButton.center.dy,
           ),
@@ -382,7 +383,9 @@ void main() {
       await _frames(tester);
       final card = find.byKey(const ValueKey('lyrics-control-card'));
 
-      // 窗口宽于高，但封顶到 960 后比高度还窄：布局走竖屏，内容必须仍限宽 480。
+      // The window is wider than tall, but after capping at 960 it is narrower
+      // than its height: the layout goes portrait, and content must still be
+      // limited to 480 wide.
       tester.view.physicalSize = const Size(1100, 1000);
       await _frames(tester);
       expect(tester.getRect(card).width, lessThanOrEqualTo(480));
@@ -391,7 +394,8 @@ void main() {
         lessThanOrEqualTo(480),
       );
 
-      // 真正的横屏：封顶宽度内左右分栏，控制卡片收窄在右侧，歌词在左侧。
+      // True landscape: split left/right within the capped width, with the
+      // control card narrowed on the right and lyrics on the left.
       tester.view.physicalSize = const Size(1100, 700);
       await _frames(tester);
       final landscapeCard = tester.getRect(card);
@@ -400,7 +404,7 @@ void main() {
       expect(lyrics.right, lessThanOrEqualTo(landscapeCard.left));
       expect(landscapeCard.right, lessThanOrEqualTo(1100));
 
-      // 回到窄竖屏：重新铺满 480 以内
+      // Back to narrow portrait: fills up to 480 again
       tester.view.physicalSize = const Size(390, 844);
       await _frames(tester);
       expect(tester.getRect(card).width, lessThanOrEqualTo(390));
@@ -416,7 +420,7 @@ void main() {
       'the pin sits in the card footer left of the lyrics button ($width wide)',
       (tester) async {
         await _open(tester, width: width);
-        // 封面视图不需要固定，图钉不出现
+        // The cover view needs no pinning, so the pin does not appear
         expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
         await tester.tap(find.byTooltip('歌词'));
         await _frames(tester);
@@ -425,12 +429,12 @@ void main() {
         expect(pin, findsOneWidget);
         final pinRect = tester.getRect(pin);
         final lyricsRect = tester.getRect(find.byIcon(Icons.lyrics_outlined));
-        // 在底栏里、紧挨着歌词按钮左边
+        // In the bottom bar, right next to the left of the lyrics button
         expect(pinRect.center.dy, closeTo(lyricsRect.center.dy, 1));
         expect(pinRect.right, lessThan(lyricsRect.left));
         expect(lyricsRect.left - pinRect.right, lessThan(30));
         expect(tester.getRect(card).contains(pinRect.center), isTrue);
-        // 左边的设备胶囊还放得下文字
+        // The device capsule on the left still has room for its text
         final device = tester.getRect(find.byIcon(Icons.devices_rounded));
         expect(device.right, lessThan(pinRect.left));
 
@@ -439,11 +443,11 @@ void main() {
         final storage = tester.element(card).read<PreferencesStore>();
         expect(storage.immersivePinned, isTrue);
         expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
-        // 固定后超过静止收起的时间也保持展开
+        // Once pinned, it stays expanded beyond the idle collapse time
         final expanded = tester.getRect(card);
         await _frames(tester, 60);
         expect(tester.getRect(card), expanded);
-        // 长按卡片不再有固定 / 取消的作用
+        // Long-pressing the card no longer pins / unpins
         await tester.longPressAt(expanded.topRight + const Offset(-20, 10));
         await _frames(tester);
         expect(storage.immersivePinned, isTrue);

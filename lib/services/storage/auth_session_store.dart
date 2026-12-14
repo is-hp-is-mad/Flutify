@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import 'key_value_store.dart';
 
-/// 账号会话凭据、令牌生命周期与登出/失效清理状态机。
+/// Account session credentials, token lifecycle, and the state machine for
+/// sign-out / invalidation cleanup.
 class AuthSessionStore {
   static const String _keyAccessToken = 'sp_access_token';
   static const String _keyRefreshToken = 'sp_refresh_token';
@@ -65,7 +66,9 @@ class AuthSessionStore {
   Future<void> writeSession(int epoch, List<Future<bool> Function()> writes) {
     checkSession(epoch);
     return Future.wait(writes.map((write) => write())).then((results) {
-      if (results.any((ok) => !ok)) throw StateError('Could not save the login credentials');
+      if (results.any((ok) => !ok)) {
+        throw StateError('Could not save the login credentials');
+      }
       checkSession(epoch);
     });
   }
@@ -117,7 +120,9 @@ class AuthSessionStore {
           _cookieCleanupNeeded = true;
           writes.add(
             _prefs.setBool('auth_cookie_cleanup_pending', true).then((ok) {
-              if (!ok) throw StateError('Could not save the cookie cleanup state');
+              if (!ok) {
+                throw StateError('Could not save the cookie cleanup state');
+              }
             }),
           );
         }
@@ -256,23 +261,27 @@ class AuthSessionStore {
       (refreshToken.isNotEmpty || spDc.isNotEmpty);
 
   Future<void> clearLogin() async {
-    final results = await Future.wait([
-      _keyAuthMethod,
-      _keyDisplayName,
-      _keyAvatarUrl,
-      _keyEmail,
-      _keyRefreshToken,
-      _keyUsername,
-      _keyAccessToken,
-      _keyAccessTokenExpiry,
-      _keyClientToken,
-      _keyClientTokenExpiry,
-      _keyClientTokenProfile,
-      _keySpClientToken,
-      _keySpDc,
-      _keyWebAccessToken,
-      _keyWebAccessTokenExpiry,
-    ].map(_prefs.remove));
-    if (results.any((ok) => !ok)) throw StateError('Could not clear the login credentials');
+    final results = await Future.wait(
+      [
+        _keyAuthMethod,
+        _keyDisplayName,
+        _keyAvatarUrl,
+        _keyEmail,
+        _keyRefreshToken,
+        _keyUsername,
+        _keyAccessToken,
+        _keyAccessTokenExpiry,
+        _keyClientToken,
+        _keyClientTokenExpiry,
+        _keyClientTokenProfile,
+        _keySpClientToken,
+        _keySpDc,
+        _keyWebAccessToken,
+        _keyWebAccessTokenExpiry,
+      ].map(_prefs.remove),
+    );
+    if (results.any((ok) => !ok)) {
+      throw StateError('Could not clear the login credentials');
+    }
   }
 }

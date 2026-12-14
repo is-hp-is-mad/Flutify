@@ -1,5 +1,5 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
@@ -10,23 +10,25 @@ import '../../../providers/playback_provider.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../navigation/app_routes.dart';
 import '../../screens/auth/login_screen.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/create_playlist_dialog.dart';
 import '../../widgets/filter_pill.dart';
 import '../../widgets/menu/desktop_menu.dart';
 import '../panel_surface.dart';
 import 'library_sidebar_entry.dart';
 import 'library_sidebar_item.dart';
-import '../../widgets/app_button.dart';
 
-/// 桌面端左栏「音乐库」。
+/// Desktop left sidebar "Your Library".
 ///
-/// 展开时：标题（点击收起）+ 新建歌单 → 类型筛选胶囊 → 库内搜索 / 排序 → 条目列表；
-/// 收起时（[compact]，72px）：图标按钮（点击展开）+ 新建 → 纯封面列表。
-/// 未登录时显示登录引导卡片，不展示任何本地示例内容。
+/// Expanded: title (tap to collapse) + new playlist → type filter pills →
+/// in-library search / sort → entry list. Collapsed ([compact], 72px): icon
+/// button (tap to expand) + new → list of covers only. When signed out it shows
+/// a sign-in prompt card and no local sample content.
 class LibrarySidebar extends StatefulWidget {
   final bool compact;
 
-  /// 收起 / 展开；窗口过窄被强制收起时为 null（按钮不可用）。
+  /// Collapse / expand; null when the window is too narrow and collapse is
+  /// forced (button disabled).
   final VoidCallback? onToggleCompact;
 
   const LibrarySidebar({
@@ -42,7 +44,8 @@ class LibrarySidebar extends StatefulWidget {
 class _LibrarySidebarState extends State<LibrarySidebar> {
   LibraryKind? _filter;
 
-  /// 没有 PreferencesProvider（部分测试）时只在内存里记排序。
+  /// Without a PreferencesProvider (some tests) the sort is kept in memory
+  /// only.
   LibrarySort _unsavedSort = LibrarySort.recent;
   bool _searching = false;
   final TextEditingController _query = TextEditingController();
@@ -74,7 +77,9 @@ class _LibrarySidebarState extends State<LibrarySidebar> {
   @override
   Widget build(BuildContext context) {
     final signedIn = context.select<AuthProvider, bool>((a) => a.isSignedIn);
-    // 整个媒体库对象参与构建，任何收藏变化都会刷新；列表是写时复制的，开销可控
+    // The whole library object takes part in the build, so any saved-item
+    // change refreshes it; the lists are copy-on-write, so the cost stays
+    // manageable.
     final library = context.watch<LibraryProvider>();
     final playingUri = context.select<PlaybackProvider, String>(
       (p) => p.playbackContext.uri,
@@ -132,8 +137,10 @@ class _LibrarySidebarState extends State<LibrarySidebar> {
                       widget.compact ? 6 : 8,
                       0,
                       widget.compact ? 6 : 8,
-                      // 末尾留白随底部播放栏占位（MediaQuery 底部 padding）：
-                      // 悬浮胶囊盖在内容之上，不加的话最底部一条会被它遮住
+                      // The trailing padding follows the bottom player bar's
+                      // reserved space (MediaQuery bottom padding): the
+                      // floating capsule sits over the content, and without it
+                      // the last entry would be hidden underneath.
                       12 + MediaQuery.paddingOf(context).bottom,
                     ),
                     itemCount: entries.length,
@@ -156,7 +163,8 @@ class _LibrarySidebarState extends State<LibrarySidebar> {
   }
 }
 
-/// 标题行：展开时「▥ 音乐库 …… ＋」，收起时两个图标竖排。
+/// Header row: expanded shows "▥ Your Library ... +"; collapsed stacks the two
+/// icons vertically.
 class _Header extends StatelessWidget {
   final bool compact;
   final VoidCallback? onToggle;
@@ -245,7 +253,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// 类型筛选：歌单 / 专辑 / 艺人；再次点击已选中的项取消筛选。
+/// Type filter: playlists / albums / artists; tapping the selected one again
+/// clears the filter.
 class _FilterRow extends StatelessWidget {
   final LibraryKind? selected;
   final ValueChanged<LibraryKind?> onSelected;
@@ -299,7 +308,7 @@ class _FilterRow extends StatelessWidget {
   }
 }
 
-/// 库内搜索（点击放大镜展开输入框）与排序菜单。
+/// In-library search (tap the magnifier to expand the field) and sort menu.
 class _SearchSortRow extends StatelessWidget {
   final bool searching;
   final TextEditingController controller;
@@ -416,7 +425,7 @@ class _SearchSortRow extends StatelessWidget {
   }
 }
 
-/// 未登录时的引导卡片。
+/// Sign-in prompt card shown when signed out.
 class _SignInCard extends StatelessWidget {
   const _SignInCard();
 

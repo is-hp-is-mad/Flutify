@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-/// 登录 WebView 异常请求脱敏日志工具：
-/// - 记录网络/HTTP 错误码、请求方法、主框架标记、脱敏后的 URL 路径与响应体片段；
-/// - 绝不输出 Cookie、Authorization、Bearer、sp_dc、access/refresh token、邮箱密码等隐私字段。
+/// Redacted logging for failed requests in the sign-in WebView:
+/// - Records network/HTTP error codes, the request method, the main-frame
+///   flag, the redacted URL path and a response body snippet.
+/// - Never outputs Cookie, Authorization, Bearer, sp_dc, access/refresh
+///   tokens, email/password or other private fields.
 class WebViewErrorLogger {
   WebViewErrorLogger._();
 
@@ -29,7 +31,9 @@ class WebViewErrorLogger {
     caseSensitive: false,
   );
 
-  /// 脱敏 URL：保留 `scheme://host[:port]/path`，敏感查询参数值替换为 `<redacted>`，其余过长值截断。
+  /// Redacts a URL: keeps `scheme://host[:port]/path`, replaces sensitive
+  /// query parameter values with `<redacted>`, and truncates other overly
+  /// long values.
   static String sanitizeUrl(String? raw) {
     if (raw == null || raw.isEmpty) return '<empty>';
     final uri = Uri.tryParse(raw);
@@ -65,17 +69,15 @@ class WebViewErrorLogger {
     return '$base?${sanitizedParams.join('&')}';
   }
 
-  /// 脱敏响应体：剥离常见凭据与隐私字段并截断长度。
+  /// Redacts a response body: strips common credentials and private fields
+  /// and truncates it.
   static String sanitizeBody(Uint8List? data, {int maxChars = 600}) {
     if (data == null || data.isEmpty) return '<empty>';
     var text = utf8.decode(data, allowMalformed: true);
     text = text
         .replaceAll(_bearerRe, 'Bearer <redacted>')
         .replaceAllMapped(_cookieAssignRe, (m) => '${m.group(1)}=<redacted>')
-        .replaceAllMapped(
-          _jsonSecretRe,
-          (m) => '"${m.group(1)}":"<redacted>"',
-        )
+        .replaceAllMapped(_jsonSecretRe, (m) => '"${m.group(1)}":"<redacted>"')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isEmpty) return '<empty>';

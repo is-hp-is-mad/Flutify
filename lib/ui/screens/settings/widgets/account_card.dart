@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_modal.dart';
+import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/user_avatar.dart';
 import '../../auth/login_screen.dart';
 import '../../auth/widgets/flutify_mark.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import '../../../widgets/flutify_dialog.dart';
-import '../../../widgets/app_modal.dart';
-import '../../../widgets/app_button.dart';
 
-/// 设置页顶部的 Spotify 账号卡片。
+/// The Spotify account card at the top of the settings page.
 ///
-/// - 未登录：品牌标 + 一句说明 + 「登录」；
-/// - 已登录：头像、用户名与「退出登录」（令牌由后台自动续期，不向用户暴露）。
+/// - Signed out: brand mark + a one-line description + "Log in";
+/// - Signed in: avatar, username and "Log out" (tokens are renewed
+///   automatically in the background and never shown to the user).
 class AccountCard extends StatelessWidget {
   const AccountCard({super.key});
 
@@ -55,17 +56,27 @@ class _SignedOut extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.accountTitle, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+              Text(
+                l10n.accountTitle,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 2),
               Text(
                 l10n.accountSignedOutMessage,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(width: 12),
-        AppButton.filled(onPressed: () => LoginScreen.open(context), child: Text(l10n.accountSignIn)),
+        AppButton.filled(
+          onPressed: () => LoginScreen.open(context),
+          child: Text(l10n.accountSignIn),
+        ),
       ],
     );
   }
@@ -82,17 +93,26 @@ class _SignedIn extends StatelessWidget {
       context: context,
       builder: (ctx) => FlutifyDialog(
         title: l10n.accountSignOutTitle,
-        content: Material(type: MaterialType.transparency, child: Text(l10n.accountSignOutMessage)),
+        content: Material(
+          type: MaterialType.transparency,
+          child: Text(l10n.accountSignOutMessage),
+        ),
         actions: [
-          AppButton.text(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.commonCancel)),
+          AppButton.text(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.commonCancel),
+          ),
           AppButton.text(
             onPressed: () => Navigator.pop(ctx, true),
             decoration: M3EButtonDecoration(
-              foregroundColor: WidgetStatePropertyAll(Theme.of(ctx).colorScheme.error),
+              foregroundColor: WidgetStatePropertyAll(
+                Theme.of(ctx).colorScheme.error,
+              ),
             ),
             child: Text(l10n.accountSignOutConfirm),
           ),
-        ]),
+        ],
+      ),
     );
     if (confirmed == true) await auth.signOut();
   }
@@ -116,12 +136,16 @@ class _SignedIn extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 l10n.accountTitle,
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),

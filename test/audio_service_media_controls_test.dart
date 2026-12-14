@@ -28,7 +28,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     audio = FakeAudioPlayerService();
     playback = PlaybackProvider(
-      audio, (await StorageService.init()).playback,
+      audio,
+      (await StorageService.init()).playback,
       random: Random(1),
       audioLoader: FakeTrackAudioSource(),
     );
@@ -84,7 +85,8 @@ void main() {
     await handler.skipToNext();
     await Future<void>.delayed(Duration.zero);
     expect(playback.currentTrack?.id, b.id);
-    // 到列表末尾时系统能力与实际队列一致，不暴露无效的下一首。
+    // At the end of the list the system capabilities match the actual queue,
+    // with no invalid "next" exposed.
     expect(
       handler.playbackState.value.systemActions,
       isNot(contains(service.MediaAction.skipToNext)),
@@ -135,22 +137,21 @@ void main() {
   );
 
   test('封面本地化：解析到本地文件时首次即下发 file:// 封面', () async {
-    final controls = AudioServiceMediaControls.withHandler(
-      handler,
-      (url) async {
-        expect(url, 'https://i.scdn.co/image/abc');
-        return '/tmp/flutify-cover.jpg';
-      },
-    );
-    await controls.setTrack(
-      info(artUrl: 'https://i.scdn.co/image/abc'),
-    );
+    final controls = AudioServiceMediaControls.withHandler(handler, (
+      url,
+    ) async {
+      expect(url, 'https://i.scdn.co/image/abc');
+      return '/tmp/flutify-cover.jpg';
+    });
+    await controls.setTrack(info(artUrl: 'https://i.scdn.co/image/abc'));
     expect(handler.mediaItem.value!.artUri, Uri.file('/tmp/flutify-cover.jpg'));
     controls.dispose();
   });
 
   test('封面本地化失败或没有解析器时回退远程 URL', () async {
-    final fallback = AudioServiceMediaControls.withHandler(handler, (url) async {
+    final fallback = AudioServiceMediaControls.withHandler(handler, (
+      url,
+    ) async {
       throw StateError('下载失败');
     });
     await fallback.setTrack(info(artUrl: 'https://example.test/cover.jpg'));

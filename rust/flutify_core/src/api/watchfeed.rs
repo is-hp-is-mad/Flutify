@@ -1,34 +1,39 @@
-//! Watch Feed 响应纯解析接口（通过 flutter_rust_bridge 暴露给 Dart）。
+//! Pure parsing API for Watch Feed responses (exposed to Dart via
+//! flutter_rust_bridge).
 //!
-//! 网络请求不经 Rust 时（自定义网关、Pathfinder 由 Dart 发起），Dart 拿到响应后交给这里解析，
-//! 保证所有 Watch Feed 数据都由 Rust 解析。
+//! When the network request does not go through Rust (custom gateway, or
+//! Pathfinder issued by Dart), Dart hands the response here for parsing, so
+//! all Watch Feed data is parsed by Rust.
 
 use crate::api::backend::{RustWatchFeedItemDto, RustWatchFeedPageDto, RustWatchFeedShelfDto};
 use crate::watchfeed_backend;
 
-/// 桌面版实体 feed（Pathfinder `watchFeedEntity`）的一页。
+/// One page of the desktop entity feed (Pathfinder `watchFeedEntity`).
 pub struct RustWatchFeedEntityPageDto {
     pub items: Vec<RustWatchFeedItemDto>,
     pub total_count: i64,
     pub next_offset: Option<i64>,
 }
 
-/// `watch-feed-view/v1/feed` Protobuf 响应 → 一页。
+/// `watch-feed-view/v1/feed` Protobuf response → one page.
 pub fn rust_parse_watch_feed(bytes: Vec<u8>) -> RustWatchFeedPageDto {
     watchfeed_backend::parse_feed(&bytes).into()
 }
 
-/// `browsita/v1/browse` Protobuf 响应 → 第一个 WatchFeed 区块；没有则 None。
+/// `browsita/v1/browse` Protobuf response → the first WatchFeed section; None
+/// if there is none.
 pub fn rust_parse_watch_feed_browse_shelf(bytes: Vec<u8>) -> Option<RustWatchFeedShelfDto> {
     watchfeed_backend::parse_browse_shelf(&bytes).map(Into::into)
 }
 
-/// `watch-feed-entrypoints/v1/discovery-from-seed` Protobuf 响应 → 卡片行；没有内容为 None。
+/// `watch-feed-entrypoints/v1/discovery-from-seed` Protobuf response → card
+/// row; None when there is no content.
 pub fn rust_parse_watch_feed_seed_shelf(bytes: Vec<u8>) -> Option<RustWatchFeedShelfDto> {
     watchfeed_backend::parse_seed_shelf(&bytes).map(Into::into)
 }
 
-/// Pathfinder `watchFeedEntity` 响应的 `data` 对象（JSON 文本）→ 一页。
+/// The `data` object (JSON text) of a Pathfinder `watchFeedEntity` response
+/// → one page.
 pub fn rust_parse_watch_feed_entity(data_json: String) -> Result<RustWatchFeedEntityPageDto, String> {
     let data: serde_json::Value = serde_json::from_str(&data_json).map_err(|e| e.to_string())?;
     let page = watchfeed_backend::parse_entity_feed(&data);
@@ -39,8 +44,9 @@ pub fn rust_parse_watch_feed_entity(data_json: String) -> Result<RustWatchFeedEn
     })
 }
 
-/// Pathfinder `watchFeedView` 响应的 `data` 对象（JSON 文本）→ 一页；
-/// [previous_items] 为之前各页已出现的条目 uri（写进下一页令牌）。
+/// The `data` object (JSON text) of a Pathfinder `watchFeedView` response →
+/// one page; [previous_items] are the item URIs seen on earlier pages
+/// (written into the next page token).
 pub fn rust_parse_watch_feed_discovery_view(
     data_json: String,
     previous_items: Vec<String>,

@@ -7,14 +7,17 @@ import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../toast/app_toast.dart';
 
-/// 本机播放与远程设备之间的协调（涉及两个 Provider，放在 UI 层）。
+/// Coordination between local playback and remote devices (involves two
+/// Providers, so it lives in the UI layer).
 ///
-/// 所有方法都在第一个 await 之前取完 Provider 与 ScaffoldMessenger：
-/// 调用方（设备面板）往往随即关闭，之后不能再用它的 context。
+/// Every method reads its Providers and ScaffoldMessenger before the first
+/// await: the caller (the device panel) usually closes right away, and its
+/// context can't be used afterwards.
 class ConnectActions {
   ConnectActions._();
 
-  /// 播放栏是否切换为远程模式（规则见 [ConnectProvider.controlsRemote]）；在 build 中调用，按需订阅。
+  /// Whether the player bar switches to remote mode (rules in
+  /// [ConnectProvider.controlsRemote]); call in build, subscribes as needed.
   static bool showRemote(BuildContext context) {
     final remote = context.select<ConnectProvider?, bool>(
       (c) => c?.hasRemoteSession ?? false,
@@ -28,7 +31,8 @@ class ConnectActions {
     );
   }
 
-  /// 同 [showRemote]，但不订阅，供点击、快捷键等回调里使用。
+  /// Same as [showRemote] but without subscribing, for use in tap and shortcut
+  /// callbacks.
   static bool isRemoteNow(BuildContext context) {
     final connect = context.read<ConnectProvider?>();
     if (connect == null) return false;
@@ -39,7 +43,8 @@ class ConnectActions {
     );
   }
 
-  /// 转移到远程设备：先暂停本机，避免两边同时出声。
+  /// Transfers to a remote device: pauses local playback first so both don't
+  /// play at once.
   static Future<void> transferTo(BuildContext context, ConnectDevice device) {
     final playback = context.read<PlaybackProvider>();
     final connect = context.read<ConnectProvider>();
@@ -50,7 +55,8 @@ class ConnectActions {
     });
   }
 
-  /// 在此设备继续：暂停远程设备，本机从同一首、同一进度开始播放。
+  /// Continue on this device: pauses the remote device and plays the same track
+  /// from the same position locally.
   static Future<void> takeOver(BuildContext context) {
     final connect = context.read<ConnectProvider>();
     final playback = context.read<PlaybackProvider>();
@@ -58,7 +64,8 @@ class ConnectActions {
     final track = connect.displayTrack;
     final position = connect.player.positionAt(connect.serverNowMs);
     return _guard(report, () async {
-      // 本机播放端在线：用 Connect 转移，其他设备能看到「正在 Flutify 上播放」
+      // The local receiver is online: transfer via Connect so other devices see
+      // "Playing on Flutify".
       if (connect.receiverOnline) {
         await connect.transferToReceiver();
         return;
@@ -72,7 +79,8 @@ class ConnectActions {
     });
   }
 
-  /// 执行远程命令；失败时弹出提示（免费账号部分操作会被拒绝）。
+  /// Runs a remote command; shows a toast on failure (some actions are rejected
+  /// for free accounts).
   static Future<void> run(
     BuildContext context,
     Future<void> Function() action,

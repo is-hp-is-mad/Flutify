@@ -2,11 +2,12 @@ import '../../models/lyrics_query.dart';
 import 'artist_match.dart';
 import 'lrclib_candidate.dart';
 import 'lyric_script.dart';
+import 'lyrics_title.dart';
 import 'translation_filter.dart';
 import 'zh_script.dart';
-import 'lyrics_title.dart';
 
-/// 选中的歌词：LRC 原文（已按需转换简繁）与判定出的歌曲语言。
+/// The selected lyrics: the LRC original (converted between Simplified and
+/// Traditional as needed) and the detected song language.
 class LrclibSelection {
   final String synced;
   final LyricLang lang;
@@ -14,23 +15,37 @@ class LrclibSelection {
   const LrclibSelection(this.synced, this.lang);
 }
 
-/// 从 LRCLIB 的多份候选里挑出「原唱语言」的那份同步歌词（移植自「任务栏歌词」）。
+/// Picks the synced lyrics in the "original language" out of LRCLIB's
+/// candidates (ported from "taskbar lyrics").
 ///
-/// 规则：
-/// - 歌曲语言 = 原唱语言，以同一首歌候选歌词中占多数的语言为准——原词在库里份数最多，译文 / 音译是少数；
-///   曲名 / 歌手只作平局参考（Spotify 会本地化歌手名，J-pop 也常用英文曲名，单看它们会把英文歌配上日文译词）；
-///   双语对照候选先拆分（见 `translation_merge.dart`），投票 / 打分只看原文部分；
-/// - 歌手对不上（[ArtistMatcher]，同名的另一首歌）直接排除：配错歌比没有歌词更糟；
-/// - 翻译版、罗马音、整体混排（[TranslationFilter]）降到「退而求其次」档，只有别无选择时才用；
-/// - 打分：语言吻合为主项，歌手对上、曲名一致、时长接近加分；中文再按曲名 / 歌手的字形对齐简繁。
+/// Rules:
+/// - Song language = the original singer's language, decided by the
+///   majority language among the song's candidate lyrics: the original words
+///   have the most copies in the database, and translations /
+///   transliterations are the minority. Title / artist only break ties
+///   (Spotify localizes artist names, and J-pop often uses English titles,
+///   so going by them alone would pair English songs with Japanese
+///   translations). Bilingual candidates are split first (see
+///   `translation_merge.dart`), and voting / scoring only look at the
+///   original part;
+/// - Candidates whose artist doesn't match ([ArtistMatcher]; a different song
+///   with the same title) are excluded outright: the wrong song is worse
+///   than no lyrics;
+/// - Translated versions, romanizations and fully mixed lyrics
+///   ([TranslationFilter]) drop to a "second best" tier, used only when
+///   there's no other choice;
+/// - Scoring: language match is the main term, with bonuses for a matching
+///   artist, identical title and close duration; for Chinese, the
+///   Simplified/Traditional form is also aligned to the title / artist.
 class LrclibSelector {
   LrclibSelector._();
 
-  /// 歌手可比且对不上的候选。
+  /// Candidates whose artist is comparable but doesn't match.
   static bool _otherArtist(LrclibCandidate c, LyricsQuery query) =>
       ArtistMatcher.compare(query.artist, c.artistName) == ArtistMatch.mismatch;
 
-  /// 曲名 + 歌手里繁体专用字多于简体时，认为这首歌要繁体歌词。
+  /// When title + artist have more Traditional-only characters than
+  /// Simplified ones, the song is taken to want Traditional lyrics.
   static bool wantsTraditional(LyricsQuery query) {
     final meta = '${query.title} ${query.artist}';
     final trad = ZhScript.countTraditional(meta);
@@ -45,8 +60,10 @@ class LrclibSelector {
     final title = query.title;
     final durSec = query.durationMs / 1000;
 
-    // 歌手信息缺失（如 Connect 远程曲目尚未补全）时撞名歌极多：
-    // 只接受曲名一致且时长吻合（±5s）的候选；时长也缺失时宁可不上歌词（配错歌比没有更糟）。
+    // With artist info missing (e.g. a Connect remote track not filled in
+    // yet) there are a lot of same-name songs: only accept candidates with an
+    // identical title and matching duration (±5s); if the duration is missing
+    // too, better to show no lyrics (the wrong song is worse than none).
     if (query.artist.trim().isEmpty) {
       candidates = [
         for (final c in candidates)
@@ -59,8 +76,10 @@ class LrclibSelector {
       if (candidates.isEmpty) return null;
     }
 
-    // 纯音乐守卫：曲名 + 歌手 + 时长都吻合的候选被标记为纯音乐，且没有同样吻合的带词版本时，
-    // 认定这首歌是纯音乐 —— 不配任何歌词（宁可没有，也不给纯音乐硬配同名歌曲的词）。
+    // Instrumental guard: when a candidate matching title + artist + duration
+    // is marked instrumental and there's no equally matching version with
+    // lyrics, the song is judged instrumental and gets no lyrics (better none
+    // than forcing a same-name song's lyrics onto an instrumental).
     if (_isInstrumental(candidates, query)) return null;
 
     final wantHant = wantsTraditional(query);
@@ -86,11 +105,14 @@ class LrclibSelector {
         best = c;
       }
     }
-    // 全部被翻译规则淘汰时退而求其次：有词总比没词好
+    // When the translation rules eliminated everything, settle for second
+    // best: some lyrics beat none
     final pick = best ?? alt;
     if (pick == null) return null;
 
-    // 简繁字形对齐：要简体但库里只有繁体（或反之）时逐字转换，不改动文种
+    // Simplified/Traditional alignment: when Simplified is wanted but the
+    // database only has Traditional (or vice versa), convert character by
+    // character without changing the script
     var synced = pick.synced;
     if (target == LyricLang.zh) {
       final t = ZhScript.countTraditional(synced),
@@ -104,7 +126,9 @@ class LrclibSelector {
     return LrclibSelection(synced, target);
   }
 
-  /// 歌曲语言：候选歌词按语言投票（曲名一致、时长吻合的票更重），曲名 / 歌手文本各投一张小票。
+  /// Song language: candidate lyrics vote by language (votes from an
+  /// identical title and matching duration weigh more), and the title /
+  /// artist text each cast a small vote.
   static LyricLang decideSongLang(
     List<LrclibCandidate> candidates,
     LyricsQuery query,
@@ -126,7 +150,7 @@ class LrclibSelector {
         if (dd <= 3) {
           w += 1;
         } else if (dd > 20) {
-          w *= 0.3; // 时长差太多多半是别的歌 / 别的版本
+          w *= 0.3; // A large duration gap likely means another song / version
         }
       }
       vote(lyricLang(c.originalText), w);
@@ -172,8 +196,11 @@ class LrclibSelector {
     return score;
   }
 
-  /// 判定当前曲目是纯音乐：存在「精确吻合」（曲名一致、歌手对上、时长差 ≤ 5 秒）的纯音乐候选，
-  /// 且没有同样精确吻合的带词候选（同一首歌常在库里同时有两种记录，带词的优先）。
+  /// Decides whether the current track is instrumental: there is an
+  /// instrumental candidate with an "exact match" (identical title, matching
+  /// artist, duration within 5 seconds), and no equally exact candidate with
+  /// lyrics (the same song often has both kinds of records in the database;
+  /// the one with lyrics wins).
   static bool _isInstrumental(
     List<LrclibCandidate> candidates,
     LyricsQuery query,
@@ -189,7 +216,7 @@ class LrclibSelector {
       if (c.instrumental) {
         instrumentalExact = true;
       } else if (c.lines.isNotEmpty) {
-        return false; // 有精确吻合的带词版本：不是纯音乐
+        return false; // An exact match with lyrics exists: not instrumental
       }
     }
     return instrumentalExact;

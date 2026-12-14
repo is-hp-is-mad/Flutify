@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show SingleActivator;
 
-/// 可以自定义的快捷键。
+/// Customizable shortcuts.
 enum AppShortcut {
   playPause,
   next,
@@ -16,11 +16,13 @@ enum AppShortcut {
   forward,
   immersive;
 
-  /// 能设为全局快捷键（窗口不在前台也生效）的动作：只有播放控制。
+  /// Actions that can be global shortcuts (working even when the window is
+  /// not in the foreground): playback controls only.
   bool get supportsGlobal => index <= AppShortcut.volumeDown.index;
 }
 
-/// 一组按键。[physicalId] 只有全局快捷键用（系统注册按物理键），可能缺失。
+/// A key combination. [physicalId] is only used by global shortcuts (the
+/// system registers physical keys) and may be missing.
 @immutable
 class KeyCombo {
   final int keyId;
@@ -57,13 +59,15 @@ class KeyCombo {
     return keyId >= f1 && keyId <= f24;
   }
 
-  /// 不带修饰键的普通键会吞掉输入框里的文字，只有播放 / 暂停（输入框聚焦时会让路）可以用。
+  /// A plain key without modifiers would swallow text typed into input
+  /// fields; only play / pause (which yields while an input field has focus)
+  /// may use one.
   bool usableFor(AppShortcut action, {bool global = false}) {
     if (hasCommandModifier || isFunctionKey) return true;
     return !global && action == AppShortcut.playPause;
   }
 
-  /// 键帽文字，修饰键在前，名字用 Ctrl / Alt / Shift / Meta。
+  /// Keycap text, modifiers first, named Ctrl / Alt / Shift / Meta.
   List<String> get caps => [
     if (control) 'Ctrl',
     if (alt) 'Alt',
@@ -108,7 +112,8 @@ class KeyCombo {
     );
   }
 
-  /// 物理键不参与比较：同一按键组合在不同键盘布局下 id 不同，但对用户是同一组。
+  /// Physical keys are not compared: the same key combination has different
+  /// ids on different keyboard layouts, but to the user it is the same.
   @override
   bool operator ==(Object other) =>
       other is KeyCombo &&
@@ -122,11 +127,14 @@ class KeyCombo {
   int get hashCode => Object.hash(keyId, control, alt, shift, meta);
 }
 
-/// 用户自定义的快捷键（存在 `AppPreferences` 里）。
+/// The user's custom shortcuts (stored in `AppPreferences`).
 ///
-/// [local] 只记改过的项，没有键表示用默认键位，值为 null 表示用户清除了这个快捷键；
-/// 默认键位随平台变（见 `AppShortcuts`），所以不写进设置。
-/// 解析规则与 `AppPreferences` 相同：缺失或写坏的字段回退到默认值。
+/// [local] only records changed entries: a missing key means the default
+/// binding, and a null value means the user cleared that shortcut; default
+/// bindings vary by platform (see `AppShortcuts`), so they are not written to
+/// settings.
+/// Parsing rules are the same as `AppPreferences`: missing or corrupted
+/// fields fall back to defaults.
 @immutable
 class ShortcutSettings {
   final Map<AppShortcut, KeyCombo?> local;
@@ -139,7 +147,9 @@ class ShortcutSettings {
     this.globalEnabled = false,
   });
 
-  /// 开启全局快捷键时的默认键位，与网易云音乐等播放器的习惯一致，不和常见软件冲突。
+  /// Default bindings when global shortcuts are turned on, following the
+  /// conventions of players such as NetEase Cloud Music and not clashing with
+  /// common software.
   static const Map<AppShortcut, KeyCombo> defaultGlobal = {
     AppShortcut.playPause: KeyCombo(
       0x00000000070, // p
@@ -173,7 +183,7 @@ class ShortcutSettings {
     ),
   };
 
-  /// 实际生效的全局键位。
+  /// The global bindings actually in effect.
   Map<AppShortcut, KeyCombo> get effectiveGlobal =>
       global.isEmpty ? defaultGlobal : global;
 
@@ -188,12 +198,8 @@ class ShortcutSettings {
   );
 
   Map<String, Object?> toJson() => {
-    'local': {
-      for (final e in local.entries) e.key.name: e.value?.toJson(),
-    },
-    'global': {
-      for (final e in global.entries) e.key.name: e.value.toJson(),
-    },
+    'local': {for (final e in local.entries) e.key.name: e.value?.toJson()},
+    'global': {for (final e in global.entries) e.key.name: e.value.toJson()},
     'globalEnabled': globalEnabled,
   };
 
@@ -213,7 +219,8 @@ class ShortcutSettings {
         final a = action(e.key);
         if (a == null) continue;
         final combo = KeyCombo.fromJson(e.value);
-        // 写坏的项当成没改过；只有明确的 null 才是用户清除
+        // A corrupted entry counts as unchanged; only an explicit null means
+        // the user cleared it
         if (combo != null || e.value == null) local[a] = combo;
       }
     }
@@ -242,8 +249,12 @@ class ShortcutSettings {
 
   @override
   int get hashCode => Object.hash(
-    Object.hashAllUnordered(local.entries.map((e) => Object.hash(e.key, e.value))),
-    Object.hashAllUnordered(global.entries.map((e) => Object.hash(e.key, e.value))),
+    Object.hashAllUnordered(
+      local.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAllUnordered(
+      global.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
     globalEnabled,
   );
 }

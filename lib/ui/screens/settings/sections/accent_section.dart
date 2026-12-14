@@ -7,14 +7,16 @@ import '../../../../providers/appearance_provider.dart';
 import '../widgets/accent_picker.dart';
 import '../widgets/settings_section.dart';
 
-/// 强调色：预设 / 自定义色板 + 跟随封面取色。
+/// Accent color: preset / custom palette + take the color from the artwork.
 class AccentSection extends StatelessWidget {
   const AccentSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppearanceProvider>();
-    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    final settings = context.select<AppearanceProvider, AppearanceSettings>(
+      (p) => p.settings,
+    );
     final l10n = context.l10n;
 
     return SettingsSection(
@@ -25,14 +27,16 @@ class AccentSection extends StatelessWidget {
           child: AccentPicker(
             selected: settings.accent,
             dimmed: settings.dynamicAccent,
-            onChanged: (color) => provider.update(settings.copyWith(accent: color)),
+            onChanged: (color) =>
+                provider.update(settings.copyWith(accent: color)),
           ),
         ),
         SettingsSwitchTile(
           title: l10n.settingsDynamicAccent,
           subtitle: l10n.settingsDynamicAccentSubtitle,
           value: settings.dynamicAccent,
-          onChanged: (v) => provider.update(settings.copyWith(dynamicAccent: v)),
+          onChanged: (v) =>
+              provider.update(settings.copyWith(dynamicAccent: v)),
         ),
       ],
     );

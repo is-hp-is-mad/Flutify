@@ -2,14 +2,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/theme/md3e_typography.dart';
+import '../../theme/md3e_typography.dart';
 
-/// 发布说明（GitHub Release 正文）的 Markdown 渲染。
+/// Markdown rendering of release notes (the GitHub Release body).
 ///
-/// 只实现发布说明里实际用到的子集，不引入第三方 Markdown 依赖：
-/// - 块：`#`~`######` 标题、`-` / `*` / `+` 列表（按缩进分级）、`>` 引用、空行分段；
-/// - 行内：`**粗体**`、`` `代码` ``、`[文字](链接)`、裸 http(s) 链接。
-/// 其余语法原样显示。与 GitHub 一样，段落内的换行保留为换行。链接只打开 http(s)。
+/// Implements only the subset release notes actually use, with no
+/// third-party Markdown dependency:
+/// - Blocks: `#`~`######` headings, `-` / `*` / `+` lists (nested by
+///   indent), `>` quotes, blank lines between paragraphs;
+/// - Inline: `**bold**`, `` `code` ``, `[text](link)`, bare http(s) links.
+/// Other syntax is shown as is. As on GitHub, line breaks inside a paragraph
+/// are kept. Links only open http(s).
 class ReleaseNotesView extends StatefulWidget {
   const ReleaseNotesView(this.markdown, {super.key});
 
@@ -70,13 +73,14 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     final base = DefaultTextStyle.of(context).style;
     switch (block.kind) {
       case ReleaseNotesBlockKind.heading:
-        final style = (block.level <= 2
-                ? theme.textTheme.titleMedium
-                : theme.textTheme.titleSmall)
-            ?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
-            );
+        final style =
+            (block.level <= 2
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.titleSmall)
+                ?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
+                );
         return Text.rich(_inline(context, block.text, style ?? base));
       case ReleaseNotesBlockKind.bullet:
         return Padding(
@@ -97,7 +101,10 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
           padding: const EdgeInsets.only(left: 12),
           decoration: BoxDecoration(
             border: Border(
-              left: BorderSide(color: theme.colorScheme.outlineVariant, width: 3),
+              left: BorderSide(
+                color: theme.colorScheme.outlineVariant,
+                width: 3,
+              ),
             ),
           ),
           child: Text.rich(_inline(context, block.text, base)),
@@ -119,7 +126,9 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     final spans = <InlineSpan>[];
     var last = 0;
     for (final m in _inlinePattern.allMatches(text)) {
-      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      if (m.start > last) {
+        spans.add(TextSpan(text: text.substring(last, m.start)));
+      }
       if (m[1] != null) {
         spans.add(
           TextSpan(
@@ -132,7 +141,8 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
           TextSpan(
             text: m[2],
             style: TextStyle(
-              // 与 embed_code_panel 一致的等宽字体；中文仍回退到 App 字族 MiSans
+              // Same monospace font as embed_code_panel; Chinese text still
+              // falls back to the app font family MiSans
               fontFamily: 'Consolas',
               fontFamilyFallback: const [
                 'Menlo',
@@ -179,7 +189,8 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
 
 enum ReleaseNotesBlockKind { heading, bullet, quote, paragraph }
 
-/// 解析后的一个块。[level]：标题为 1~6，列表为缩进层级（从 0 起），其余为 0。
+/// One parsed block. [level]: 1-6 for headings, the indent level (from 0)
+/// for lists, 0 otherwise.
 class ReleaseNotesBlock {
   const ReleaseNotesBlock(this.kind, this.text, {this.level = 0});
 
@@ -201,7 +212,7 @@ class ReleaseNotesBlock {
   String toString() => '$kind($level, $text)';
 }
 
-/// 把发布说明拆成块；行内语法留给渲染时处理。
+/// Splits release notes into blocks; inline syntax is handled at render time.
 @visibleForTesting
 List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
   final blocks = <ReleaseNotesBlock>[];
@@ -211,12 +222,17 @@ List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
   void flush() {
     if (paragraph.isNotEmpty) {
       blocks.add(
-        ReleaseNotesBlock(ReleaseNotesBlockKind.paragraph, paragraph.join('\n')),
+        ReleaseNotesBlock(
+          ReleaseNotesBlockKind.paragraph,
+          paragraph.join('\n'),
+        ),
       );
       paragraph.clear();
     }
     if (quote.isNotEmpty) {
-      blocks.add(ReleaseNotesBlock(ReleaseNotesBlockKind.quote, quote.join('\n')));
+      blocks.add(
+        ReleaseNotesBlock(ReleaseNotesBlockKind.quote, quote.join('\n')),
+      );
       quote.clear();
     }
   }
@@ -261,7 +277,8 @@ List<ReleaseNotesBlock> parseReleaseNotes(String markdown) {
       continue;
     }
     if (quote.isNotEmpty) flush();
-    // 列表项的续行（缩进的普通行）并入上一项
+    // Continuation lines of a list item (indented plain lines) merge into the
+    // previous item
     if (paragraph.isEmpty &&
         raw.startsWith(' ') &&
         blocks.isNotEmpty &&

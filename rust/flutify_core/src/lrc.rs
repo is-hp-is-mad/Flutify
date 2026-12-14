@@ -1,7 +1,9 @@
-//! LRC 逐行同步歌词解析：`[mm:ss.xx]歌词`，一行可带多个时间标签（副歌复用）。
+//! LRC line-synced lyrics parsing: `[mm:ss.xx]歌词`, where a line may carry
+//! several time tags (reused choruses).
 //!
-//! 没有时间标签的行（`[ar:…]` 等元信息、纯文本）忽略；结果按时间升序。
-//! 空歌词行保留，表示间奏 / 停顿。
+//! Lines without a time tag (metadata such as `[ar:…]`, plain text) are
+//! ignored; results are sorted by time ascending.
+//! Empty lyric lines are kept, marking an interlude / pause.
 
 use crate::rich_lyrics::{
     infer_language, RichLyricAlignment, RichLyricLine, RichLyricWord, RichLyrics,
@@ -13,7 +15,8 @@ pub struct LyricLine {
     pub words: String,
 }
 
-/// 在 `b[i..]` 处尝试匹配 `open (\d+):(\d+(?:\.\d+)?) close`，返回 (结束位置, 毫秒)。
+/// Tries to match `open (\d+):(\d+(?:\.\d+)?) close` at `b[i..]`, returning
+/// (end position, milliseconds).
 fn match_bracket_tag(b: &[u8], i: usize, open: u8, close: u8) -> Option<(usize, i64)> {
     if b.get(i) != Some(&open) {
         return None;
@@ -52,12 +55,14 @@ fn match_bracket_tag(b: &[u8], i: usize, open: u8, close: u8) -> Option<(usize, 
     ))
 }
 
-/// 在 `b[i..]` 处尝试匹配 `\[(\d+):(\d+(?:\.\d+)?)\]`，返回 (结束位置, 毫秒)。
+/// Tries to match `\[(\d+):(\d+(?:\.\d+)?)\]` at `b[i..]`, returning
+/// (end position, milliseconds).
 fn match_tag(b: &[u8], i: usize) -> Option<(usize, i64)> {
     match_bracket_tag(b, i, b'[', b']')
 }
 
-/// 在 `b[i..]` 处尝试匹配增强 LRC 行内词标签 `<mm:ss.xx>`，返回 (结束位置, 毫秒)。
+/// Tries to match an enhanced LRC inline word tag `<mm:ss.xx>` at `b[i..]`,
+/// returning (end position, milliseconds).
 fn match_inline_word_tag(b: &[u8], i: usize) -> Option<(usize, i64)> {
     match_bracket_tag(b, i, b'<', b'>')
 }
@@ -89,12 +94,14 @@ pub fn parse_lrc(lrc: &str) -> Vec<LyricLine> {
             lines.push(LyricLine { start_time_ms: ms, words: text.clone() });
         }
     }
-    // 稳定排序：同一时间点的多行保持原有先后（译文对照行在原文之后）
+    // Stable sort: lines at the same time keep their original order
+    // (translation lines come after the original)
     lines.sort_by_key(|l| l.start_time_ms);
     lines
 }
 
-/// 解析增强型 LRC（支持行内 `<mm:ss.xx>` 逐词标签），无行内标签时平滑退化为 `LINE_SYNCED`。
+/// Parses enhanced LRC (supports inline `<mm:ss.xx>` word tags), degrading
+/// gracefully to `LINE_SYNCED` when there are no inline tags.
 pub fn parse_enhanced_lrc(lrc: &str) -> RichLyrics {
     struct RawEnhancedLine {
         start_time_ms: i64,
@@ -127,7 +134,7 @@ pub fn parse_enhanced_lrc(lrc: &str) -> RichLyrics {
         }
         body.push_str(&line[last..]);
 
-        // 扫描行内 `<mm:ss.xx>` 词标签
+        // Scan inline `<mm:ss.xx>` word tags
         let bb = body.as_bytes();
         let mut inline_tags: Vec<(usize, usize, i64)> = Vec::new();
         let mut p = 0usize;
@@ -157,7 +164,8 @@ pub fn parse_enhanced_lrc(lrc: &str) -> RichLyrics {
         let base_line_ms = line_tags[0];
         let mut base_words: Vec<RichLyricWord> = Vec::new();
 
-        // 首标签前的文字归属该行起点 -> 首标签时间
+        // Text before the first tag belongs to the line start -> first tag
+        // time
         let leading = &body[..inline_tags[0].0];
         if !leading.trim().is_empty() {
             let trimmed_lead = leading.trim_start();
@@ -180,7 +188,8 @@ pub fn parse_enhanced_lrc(lrc: &str) -> RichLyrics {
             let is_last_tag = idx + 1 == inline_tags.len();
 
             if is_last_tag && seg.trim().is_empty() {
-                // 尾部空标签（如 `world<00:13.20>`）表示上一个词与本行的明确结束时间
+                // A trailing empty tag (e.g. `world<00:13.20>`) gives an
+                // explicit end time for the previous word and the line
                 explicit_end_ms = Some(w_start);
                 if let Some(prev) = base_words.last_mut() {
                     prev.end_time_ms = w_start.max(prev.start_time_ms);
@@ -237,7 +246,9 @@ pub fn parse_enhanced_lrc(lrc: &str) -> RichLyrics {
 
     raw_lines.sort_by_key(|l| l.start_time_ms);
 
-    // 对没有尾部闭合标签的增强行，用下一行起点（封顶 +3000ms）补齐末词结束时间，确保扫光可完成
+    // For enhanced lines with no trailing closing tag, use the next line's
+    // start (capped at +3000ms) as the last word's end time so the sweep can
+    // finish
     let len = raw_lines.len();
     for i in 0..len {
         if raw_lines[i].has_trailing_open_word {

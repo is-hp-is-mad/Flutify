@@ -8,13 +8,15 @@ import 'package:flutter/services.dart';
 
 import '../../core/utils/file_log.dart';
 import '../../l10n/app_localizations.dart';
-import '../../core/theme/md3e_theme.dart';
+import '../../theme/md3e_theme.dart';
 import 'app_button.dart';
 
-/// Paint a frame before opening plugins or touching persistent storage.
-/// 初始化期间只绘制窗口底色；首个内容页直接进入应用，异常时才显示诊断。
+/// Paint a frame before opening plugins or touching persistent storage. During
+/// initialization only the window background is drawn; the first content page
+/// goes straight into the app, and diagnostics appear only on errors.
 ///
-/// 看门狗到点只是把卡住的步骤和诊断显示出来，初始化本身继续跑，完成后照常进入应用。
+/// When the watchdog fires it only shows the stuck step and diagnostics;
+/// initialization itself keeps running and enters the app as usual once done.
 class AppStartup extends StatefulWidget {
   const AppStartup({
     super.key,
@@ -25,18 +27,21 @@ class AppStartup extends StatefulWidget {
 
   final Future<Widget> Function(ValueChanged<String> reportStage) initialize;
 
-  /// 多久没完成就显示「卡在哪一步」。
+  /// How long before showing "which step it's stuck on".
   final Duration watchdog;
 
-  /// 「重新启动」按钮做的事；为空时安卓结束整个进程再打开，其他平台不显示这个按钮。
+  /// What the "Restart" button does; when null, Android kills the whole process
+  /// and reopens, and other platforms don't show the button.
   final Future<void> Function()? restart;
 
   static const defaultWatchdog = Duration(seconds: 90);
 
   static const _restartChannel = MethodChannel('flutify/app_restart');
 
-  /// 安卓：Activity 与后台媒体服务共用缓存引擎，划掉重开接上的还是同一个引擎，
-  /// 只有结束进程才会真正重来（见 AppRestartPlugin.kt）。
+  /// Android: the Activity and the background media service share a cached
+  /// engine, so swiping the app away and reopening reattaches to the same
+  /// engine; only killing the process truly starts over (see
+  /// AppRestartPlugin.kt).
   static Future<void> restartProcess() =>
       _restartChannel.invokeMethod<void>('restart');
 
@@ -96,7 +101,8 @@ class _AppStartupState extends State<AppStartup> {
     }
   }
 
-  /// 记下上一步用了多久（每一步的耗时都进日志，诊断信息里能看出慢在哪）。
+  /// Records how long the previous step took (every step's duration is logged,
+  /// so the diagnostics show where it's slow).
   void _endStage() {
     if (_stage != 'starting') {
       debugPrint('[Startup] $_stage took ${_stageWatch.elapsedMilliseconds}ms');
@@ -135,7 +141,9 @@ class _AppStartupState extends State<AppStartup> {
     );
   }
 
-  /// 启动失败页在本地化代理就绪前显示，按系统语言取文案（不支持的语言回退英文）。
+  /// The startup failure page is shown before the localization delegates are
+  /// ready, so its text is picked by system locale (unsupported locales fall
+  /// back to English).
   AppLocalizations get _l10n {
     final locale = PlatformDispatcher.instance.locale;
     try {

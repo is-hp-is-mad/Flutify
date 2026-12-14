@@ -4,12 +4,15 @@ import 'package:flutter/services.dart';
 
 import 'system_proxy.dart';
 
-/// macOS 系统代理的原生通道注入（MethodChannel `flutify/system_proxy`）。
+/// Wires up the macOS system proxy native channel (MethodChannel
+/// `flutify/system_proxy`).
 ///
-/// GUI 应用不继承 shell 的 `http_proxy` 环境变量，macOS 上须先调用本函数，
-/// [SystemProxyReader] 才会经原生端（macos/Runner/SystemProxyChannel.swift）
-/// 读取「系统设置 → 网络 → 代理」里的 CFNetworkCopySystemProxySettings 快照；
-/// 调用须在 ProxyHttpOverrides.install 之前（main.dart 的网络代理段）。
+/// GUI apps don't inherit the shell's `http_proxy` environment variable, so on
+/// macOS this must be called first for [SystemProxyReader] to read the
+/// CFNetworkCopySystemProxySettings snapshot from "System Settings → Network →
+/// Proxies" via the native side (macos/Runner/SystemProxyChannel.swift).
+/// Must be called before ProxyHttpOverrides.install (the network proxy section
+/// of main.dart).
 void installMacOSSystemProxyReader() {
   if (!Platform.isMacOS) return;
   const channel = MethodChannel('flutify/system_proxy');
@@ -19,18 +22,22 @@ void installMacOSSystemProxyReader() {
         'getSystemProxySettings',
       );
     } on MissingPluginException {
-      return null; // 原生端未注册（测试环境、旧 runner）：走环境变量回退
+      return null; // No native side (tests, old runner): use env vars
     } on PlatformException {
       return null;
     }
   };
 }
 
-/// Windows 系统代理的原生通道注入（MethodChannel `flutify/system_proxy`）。
+/// Wires up the Windows system proxy native channel (MethodChannel
+/// `flutify/system_proxy`).
 ///
-/// 静态代理仍由 [SystemProxyReader.parseRegQuery] 读注册表；这里补上 Dart 做不到的
-/// 自动配置（PAC / 自动检测）：浏览器与 WebView2 会执行它，App 过去只能按直连处理。
-/// 调用须在 `ProxyHttpOverrides.install` 之前（main.dart 的网络代理段）。
+/// Static proxies are still read from the registry by
+/// [SystemProxyReader.parseRegQuery]; this adds the automatic configuration
+/// (PAC / auto-detect) Dart can't do: browsers and WebView2 run it, while the
+/// app previously could only treat it as direct.
+/// Must be called before `ProxyHttpOverrides.install` (the network proxy
+/// section of main.dart).
 void installWindowsSystemProxyReader() {
   if (!Platform.isWindows) return;
   const channel = MethodChannel('flutify/system_proxy');
@@ -38,7 +45,7 @@ void installWindowsSystemProxyReader() {
     try {
       return await channel.invokeMethod<bool>('autoProxyInfo') ?? false;
     } on MissingPluginException {
-      return false; // 原生端未注册（测试环境、旧 runner）：按无自动配置处理
+      return false; // No native side (tests, old runner): no auto config
     } on PlatformException {
       return false;
     }

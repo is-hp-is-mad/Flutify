@@ -7,7 +7,7 @@ import 'audio_service_media_controls.dart';
 import 'macos_media_controls.dart';
 import 'windows_media_controls.dart';
 
-/// 交给系统显示的曲目信息。
+/// Track info handed to the system for display.
 class MediaTrackInfo {
   final String id;
   final String title;
@@ -26,7 +26,7 @@ class MediaTrackInfo {
   });
 }
 
-/// 交给系统的播放状态。
+/// Playback state handed to the system.
 class MediaPlaybackInfo {
   final bool playing;
   final bool buffering;
@@ -43,7 +43,8 @@ class MediaPlaybackInfo {
   });
 }
 
-/// 系统发来的操作（媒体键、任务栏 / 锁屏媒体卡片、通知栏、耳机线控）。
+/// Actions sent by the system (media keys, taskbar / lock screen media cards,
+/// notifications, headset controls).
 sealed class MediaControlEvent {
   const MediaControlEvent();
 }
@@ -60,23 +61,27 @@ class MediaSeekEvent extends MediaControlEvent {
   const MediaSeekEvent(this.position);
 }
 
-/// 系统媒体控制：Windows 为 SMTC（任务栏 / 锁屏媒体卡片、键盘媒体键），
-/// macOS 为 Now Playing + MPRemoteCommandCenter（Control Center / 触控栏 / 键盘媒体键），
-/// Android / iOS 为 audio_service（通知栏、锁屏、蓝牙耳机按键）。
+/// System media controls: SMTC on Windows (taskbar / lock screen media cards,
+/// keyboard media keys), Now Playing + MPRemoteCommandCenter on macOS (Control
+/// Center / Touch Bar / keyboard media keys), and audio_service on Android /
+/// iOS (notifications, lock screen, Bluetooth headset buttons).
 abstract class SystemMediaControls {
   Stream<MediaControlEvent> get events;
 
-  /// 更新曲目；null 表示清除（没有当前曲目时系统不再显示媒体卡片）。
+  /// Updates the track; null clears it (with no current track the system stops
+  /// showing the media card).
   Future<void> setTrack(MediaTrackInfo? track);
 
   Future<void> setPlayback(MediaPlaybackInfo info);
 
-  /// 系统自己不推算进度的平台（Windows SMTC）需要定期更新时间线；会推算的平台忽略。
+  /// Platforms where the system doesn't extrapolate progress (Windows SMTC)
+  /// need periodic timeline updates; platforms that do ignore this.
   bool get needsPeriodicTimeline;
 
   void dispose();
 
-  /// 按当前平台创建；不支持的平台（Linux / Web）返回 null。
+  /// Creates the controls for the current platform; returns null on
+  /// unsupported platforms (Linux / Web).
   static Future<SystemMediaControls?> create({
     ArtworkFileResolver? artworkFile,
   }) async {

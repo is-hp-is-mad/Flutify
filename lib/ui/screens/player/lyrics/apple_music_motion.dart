@@ -47,25 +47,32 @@ abstract final class AppleMusicMotion {
   /// Karaoke per-word upward float target (`-2.0dp`).
   static const double syllableLiftDp = -2.0;
 
-  /// 逐字上浮时长下限：每个字从开唱起在 `max(1000ms, 字时长)` 内缓缓浮到顶，
-  /// 长音跟着拖长慢慢浮，短字也不会一下子弹上去。
+  /// Minimum duration of the per-word rise: from the moment it starts being
+  /// sung, each word drifts up to the top over `max(1000ms, word duration)`, so
+  /// long notes rise slowly along with them and short words don't pop up all at
+  /// once.
   static const int floatMinDurationMs = 1000;
 
-  /// 上浮曲线：ease-out（`cubic-bezier(0, 0, 0.58, 1)`），起步即动、越接近顶端越慢。
+  /// Rise curve: ease-out (`cubic-bezier(0, 0, 0.58, 1)`), moving right away
+  /// and slowing down as it nears the top.
   static const floatCurve = Cubic(0, 0, .58, 1);
 
-  /// 行失去焦点后，已浮起的字落回原位的时长（与失活 `600ms` 同步结束）。
+  /// How long risen words take to settle back after the line loses focus
+  /// (finishes together with the `600ms` deactivation).
   static const int floatSettleDurationMs = 600;
 
-  /// 落回曲线：沿用行移动曲线 [moveCurve]，起步柔和、落地无冲击。
+  /// Settle curve: reuses the line movement curve [moveCurve], with a gentle
+  /// start and a soft landing.
   static const floatSettleCurve = moveCurve;
 
-  /// 每设备像素对应的逻辑尺寸大于该阈值的倒数（即设备缩放 `< 2.5`）时，
-  /// 上浮中的字用亚像素平移绘制：文字栅格化时纵向会对齐整像素，2dp 的上浮在
-  /// 1x / 1.5x / 2x 屏上只有 2 到 4 个台阶，看起来是一格一格跳的。
+  /// When the logical size per device pixel is above the reciprocal of this
+  /// threshold (i.e. a device scale `< 2.5`), rising words are drawn with
+  /// sub-pixel translation: text rasterization snaps vertically to whole
+  /// pixels, so a 2dp rise on 1x / 1.5x / 2x screens has only 2 to 4 steps and
+  /// visibly jumps one step at a time.
   static const double smoothFloatMaxDeviceScale = 2.5;
 
-  /// 字在 [tMs] 时的上浮进度（`0..1`，已套用 [floatCurve]）。
+  /// Rise progress of a word at [tMs] (`0..1`, with [floatCurve] applied).
   static double floatProgress(int tMs, int startMs, int durationMs) {
     if (tMs <= startMs) return 0;
     final dur = math.max(floatMinDurationMs, durationMs);

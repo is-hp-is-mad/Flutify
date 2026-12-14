@@ -13,28 +13,32 @@ import 'library_sidebar.dart';
 import 'now_playing_panel.dart';
 import 'panel_resize_handle.dart';
 
-/// 桌面端三栏框架（Spotify 新版桌面端布局 + MD3E 质感）。
+/// Three-column desktop layout (new Spotify desktop layout + MD3E styling).
 ///
 /// ```
-/// ┌ 顶栏（自绘标题栏）─────────────────────────────────┐
-/// │ 音乐库 ┆ 内容（嵌套 Navigator）         │ 正在播放 │
-/// ├ 播放栏 ────────────────────────────────────────────┤
+/// ┌ Top bar (custom title bar) ──────────────────────────┐
+/// │ Library ┆ Content (nested Navigator)   │ Now playing │
+/// ├ Player bar ──────────────────────────────────────────┤
 /// ```
-/// 分档（见 [ShellBreakpoints]）：
-/// - < 1100：音乐库强制收起为 72px，收起按钮不可用；
-/// - < 1280：右栏默认关闭，打开时浮在内容区右侧（带阴影），不挤压内容；
-/// - ≥ 1280：右栏停靠为第三栏。
+/// Breakpoints (see [ShellBreakpoints]):
+/// - < 1100: the library is forced to collapse to 72px and the collapse button
+///   is disabled;
+/// - < 1280: the right panel is closed by default and, when opened, floats over
+///   the right side of the content (with a shadow) without squeezing it;
+/// - >= 1280: the right panel docks as a third column.
 class DesktopShell extends StatelessWidget {
   final Widget pages;
   final DesktopTopBar topBar;
 
   const DesktopShell({super.key, required this.pages, required this.topBar});
 
-  /// 桌面端底部提示（SnackBar）的宽度：水平居中、不铺满整个窗口。
+  /// Width of desktop toasts (SnackBar): centered horizontally rather than
+  /// spanning the whole window.
   static const double toastWidth = 440;
 
-  /// 按基础主题缓存「带桌面提示宽度」的主题：拖动侧栏时本组件每帧重建，
-  /// 每次都 new 一个 ThemeData 会让所有依赖主题的子组件跟着重建。
+  /// Caches the "with desktop toast width" theme per base theme: this widget
+  /// rebuilds every frame while a sidebar is dragged, and creating a new
+  /// ThemeData each time would rebuild every theme-dependent descendant too.
   static final Expando<ThemeData> _toastThemes = Expando('desktopToastTheme');
 
   static ThemeData _withToastWidth(ThemeData base) =>
@@ -49,17 +53,24 @@ class DesktopShell extends StatelessWidget {
     final layout = context.watch<ShellLayoutController>();
     const gutter = ShellBreakpoints.gutter;
 
-    // 播放栏是悬浮液态玻璃胶囊（iOS 风格）：extendBody 让三栏内容铺到窗口底部，
-    // 胶囊透过模糊看到身后内容；胶囊占位高度经 MediaQuery 底部 padding 传给页面
-    // （ContentBottomSpacer 据此在滚动末尾留白，与移动端同一套机制）。
+    // The player bar is a floating liquid-glass capsule (iOS style): extendBody
+    // lets the three columns extend to the bottom of the window so the capsule
+    // shows the content behind it through the blur. The capsule's reserved
+    // height reaches pages via MediaQuery's bottom padding (ContentBottomSpacer
+    // uses it to leave room at the end of scrolling, same mechanism as on
+    // mobile).
     final barReserved = ConnectActions.showRemote(context)
         ? RemotePlayerBar.reservedHeight
         : DesktopPlayerBar.reservedHeight;
     final media = MediaQuery.of(context);
 
-    // 提示的位置由当前布局决定，而不是在弹出那一刻按窗口宽度算死：
-    // - 播放栏作为 bottomNavigationBar，Scaffold 自动把悬浮提示放在它上方；
-    // - 宽度来自主题，窗口拖窄（< 宽度）时 Scaffold 自动改为铺满，切到手机布局后也不残留桌面边距。
+    // Toast placement follows the current layout instead of being fixed from
+    // the window width at the moment it pops up:
+    // - with the player bar as bottomNavigationBar, Scaffold places floating
+    //   toasts above it automatically;
+    // - the width comes from the theme, so when the window is narrower than it
+    //   Scaffold switches to full width, and no desktop margins linger after
+    //   switching to the phone layout.
     return Theme(
       data: _withToastWidth(theme),
       child: Scaffold(
@@ -95,8 +106,11 @@ class DesktopShell extends StatelessWidget {
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
                             width: sidebarWidth,
-                            // 宽度动画过程中按实际宽度选布局：不足展开最小宽度时一律按收起样式绘制，
-                            // 避免展开布局被压缩溢出
+                            // While the width animates, pick the layout from
+                            // the actual width: below the minimum expanded
+                            // width always draw the collapsed style, so the
+                            // expanded layout never gets squeezed into an
+                            // overflow.
                             child: LayoutBuilder(
                               builder: (context, box) => LibrarySidebar(
                                 compact:
@@ -126,7 +140,9 @@ class DesktopShell extends StatelessWidget {
                                 Positioned.fill(
                                   child: PanelSurface(child: pages),
                                 ),
-                                // 窄窗口：右栏浮于内容之上；点击浮层外或按 Esc 关闭
+                                // Narrow window: the right panel floats over
+                                // the content; tap outside it or press Esc to
+                                // close.
                                 if (rightOpen && !rightDocked)
                                   Positioned.fill(
                                     child: GestureDetector(

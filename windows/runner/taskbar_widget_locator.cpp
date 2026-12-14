@@ -8,7 +8,8 @@
 
 namespace {
 
-// COM 接口的最小 RAII 包装（避免为一个文件引入 WRL / ATL）。
+// Minimal RAII wrapper for COM interfaces (to avoid pulling WRL / ATL into
+// one file).
 template <typename T>
 class ComPtr {
  public:

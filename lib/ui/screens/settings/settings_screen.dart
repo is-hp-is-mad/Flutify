@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
-import 'sections/external_lyrics_section.dart';
+import '../../widgets/hyper_surface.dart';
 import 'sections/about_section.dart';
-import 'sections/update_section.dart';
 import 'sections/accent_section.dart';
 import 'sections/appearance_section.dart';
 import 'sections/backup_section.dart';
 import 'sections/connect_section.dart';
 import 'sections/custom_features_section.dart';
+import 'sections/external_lyrics_section.dart';
 import 'sections/glass_section.dart';
 import 'sections/home_widgets_section.dart';
 import 'sections/language_section.dart';
@@ -23,37 +24,54 @@ import 'sections/startup_section.dart';
 import 'sections/storage_section.dart';
 import 'sections/taskbar_lyrics_section.dart';
 import 'sections/text_shape_section.dart';
+import 'sections/update_section.dart';
 import 'widgets/account_card.dart';
-import '../../../core/theme/flutify_tokens.dart';
-import '../../widgets/hyper_surface.dart';
 
-/// 账号区卡片。登录只有 Web 登录一种：登录即同时解锁全曲播放，不再单独放 Web 登录卡片。
+/// Account area cards. Web login is the only way to sign in: signing in also
+/// unlocks full-track playback, so there is no longer a separate Web login
+/// card.
 List<Widget> _accountCards(BuildContext context) => const [AccountCard()];
 
-/// 设置页（单列顺序）：账号 → 播放 → 歌词 → 外观 → 强调色 → 液态玻璃 → 文字与形状 → 动效
-/// → 动画调试（临时）→ 语言 → Spotify Connect → 网络 → 存储 → 隐私 → 启动 → 关于。
+/// Settings page (single-column order): Account → Playback → Lyrics →
+/// Appearance → Accent color → Glass → Text and shape → Motion → Animation
+/// debugging (temporary) → Language → Spotify Connect → Network → Storage →
+/// Privacy → Startup → About.
 ///
-/// 所有设置项修改后即时生效、自动保存，无需「保存」按钮。按窗口形态分两套布局：
-/// - 移动端：iOS「设置」式单列分组，顶部 AppBar 带返回；
-/// - 桌面端：嵌在主框架内容区（顶栏负责后退），大标题 + 横向设置行
-///   （标题在左、控件在右）；内容区足够宽时分为左右两栏。
+/// Every setting takes effect immediately and is saved automatically, with no
+/// "Save" button. There are two layouts depending on the window form:
+/// - Mobile: an iOS Settings-style single column of groups, with a top AppBar
+///   that has a back button;
+/// - Desktop: embedded in the main frame's content area (the top bar handles
+///   going back), with a large title + horizontal setting rows (title on the
+///   left, control on the right); splits into two columns when the content area
+///   is wide enough.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  /// 桌面端推入内容区时的路由名，用于避免重复打开。
+  /// Route name used when pushing into the desktop content area, to avoid
+  /// opening it twice.
   static const String routeName = '/settings';
 
   @override
   Widget build(BuildContext context) {
-    // 按页面实际所在的位置选排版：只有嵌在桌面内容区里（有顶栏负责后退）才用桌面排版。
-    // 手机布局下推到根 Navigator 的整屏设置页，平板转成横屏后窗口变宽也还是整屏页面，
-    // 继续用带返回键、让开状态栏的手机排版（限宽居中），否则会连退出的按钮都没有。
-    final desktop = DesktopContentScope.of(context) && ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    // Choose the layout by where the page actually lives: only when embedded in
+    // the desktop content area (with a top bar handling back) is the desktop
+    // layout used. In the phone layout the settings page is pushed full screen
+    // on the root Navigator, and it stays a full-screen page even when a tablet
+    // turns to landscape and the window gets wider, so it keeps the phone
+    // layout with a back button that stays clear of the status bar
+    // (width-limited and centered); otherwise there wouldn't even be a button
+    // to leave.
+    final desktop =
+        DesktopContentScope.of(context) &&
+        ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
     return desktop ? const _DesktopSettings() : const _MobileSettings();
   }
 }
 
-/// 单列布局（移动端、窄桌面）的分组顺序：常用的播放 / 歌词在前，一次性操作（存储、隐私）与关于在后。
+/// Group order for the single-column layout (mobile, narrow desktop):
+/// frequently used playback / lyrics first, one-off actions (storage, privacy)
+/// and About last.
 const List<Widget> _singleColumn = [
   PlaybackSection(),
   CustomFeaturesSection(),
@@ -78,7 +96,8 @@ const List<Widget> _singleColumn = [
   AboutSection(),
 ];
 
-/// 移动端：单列、限宽 720（平板横屏时不拉得过长）。
+/// Mobile: single column, width limited to 720 (so it doesn't stretch too far
+/// on a landscape tablet).
 class _MobileSettings extends StatefulWidget {
   const _MobileSettings();
 
@@ -134,11 +153,18 @@ class _MobileSettingsState extends State<_MobileSettings> {
               controller: _scroll,
               padding: EdgeInsets.fromLTRB(
                 16,
-                16 + (hyper ? MediaQuery.paddingOf(context).top + kToolbarHeight : 0),
+                16 +
+                    (hyper
+                        ? MediaQuery.paddingOf(context).top + kToolbarHeight
+                        : 0),
                 16,
                 MediaQuery.paddingOf(context).bottom + 40,
               ),
-              children: [..._accountCards(context), const SizedBox(height: 28), ..._singleColumn],
+              children: [
+                ..._accountCards(context),
+                const SizedBox(height: 28),
+                ..._singleColumn,
+              ],
             ),
           ),
         ),
@@ -147,11 +173,15 @@ class _MobileSettingsState extends State<_MobileSettings> {
   }
 }
 
-/// 桌面端：内容区内水平居中的大标题页面（标题与内容列左边对齐）。
+/// Desktop: a large-title page centered horizontally in the content area (title
+/// left-aligned with the content column).
 ///
-/// - 内容区宽 ≥ [_twoColumnWidth]：左栏「账号 / 外观 / 文字与形状 / 动效 / 歌词 / 语言 / 网络 / 启动 / 关于」，
-///   右栏「播放 / 强调色 / 液态玻璃 / Spotify Connect / 存储 / 隐私」（玻璃带预览，较高），两栏高度大致平衡；
-/// - 更窄时单列，限宽 [_singleColumnMaxWidth]。
+/// - Content area width ≥ [_twoColumnWidth]: left column "Account /
+///   Appearance / Text and shape / Motion / Lyrics / Language / Network /
+///   Startup / About", right column "Playback / Accent color / Glass / Spotify
+///   Connect / Storage / Privacy" (glass has a preview and is taller), so the
+///   two columns are roughly balanced in height;
+/// - Narrower: a single column, width limited to [_singleColumnMaxWidth].
 class _DesktopSettings extends StatelessWidget {
   const _DesktopSettings();
 
@@ -213,22 +243,39 @@ class _DesktopSettings extends StatelessWidget {
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [..._accountCards(context), const SizedBox(height: 28), ..._singleColumn],
+                  children: [
+                    ..._accountCards(context),
+                    const SizedBox(height: 28),
+                    ..._singleColumn,
+                  ],
                 );
 
           return SingleChildScrollView(
-            // 末尾留白 = 悬浮播放栏占位（MediaQuery 底部 padding）+ 基础间距
-            padding: EdgeInsets.fromLTRB(32, 28, 32, MediaQuery.paddingOf(context).bottom + 48),
+            // Trailing space = the floating playback bar's footprint
+            // (MediaQuery bottom padding) + base spacing
+            padding: EdgeInsets.fromLTRB(
+              32,
+              28,
+              32,
+              MediaQuery.paddingOf(context).bottom + 48,
+            ),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: twoColumns ? _twoColumnMaxWidth : _singleColumnMaxWidth),
+                constraints: BoxConstraints(
+                  maxWidth: twoColumns
+                      ? _twoColumnMaxWidth
+                      : _singleColumnMaxWidth,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       context.l10n.commonSettings,
-                      style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.5),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                     const SizedBox(height: 24),
                     body,

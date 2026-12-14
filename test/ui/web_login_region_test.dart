@@ -41,7 +41,8 @@ void main() {
     expect(find.text('重新检测'), findsOneWidget);
     expect(find.text('强制跳过'), findsOneWidget);
 
-    // 重新检测仍是大陆出口：继续停在提示页，没有创建 WebView
+    // The re-check still exits through mainland China: stay on the notice page,
+    // no WebView created
     await tester.tap(find.text('重新检测'));
     for (var i = 0; i < 6; i++) {
       await tester.pump();

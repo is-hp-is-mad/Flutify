@@ -70,7 +70,9 @@ class _HyperBottomBarState extends State<HyperBottomBar> with TickerProviderStat
   // and item n-1 has marginEnd = 3dp.
   ({double barWidth, double itemWidth, double step}) _metrics(double maxWidth) {
     final n = widget.items.length;
-    // 自适应宽度：小屏幕自适应填充（与上方 MiniPlayer 胶囊宽度一致，左右留 40dp 边距），大屏幕按比例最大 480
+    // Adaptive width: fills small screens (same width as the MiniPlayer
+    // capsule above, with 40dp margins on each side); on large screens scales
+    // proportionally up to 480
     final avail = math.max(0.0, maxWidth - 40);
     final barW = avail.clamp(280.0, 480.0);
     final itemW = (barW - 6) / n;

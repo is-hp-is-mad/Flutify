@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// 渐变轨道滑杆（取色器用）：轨道本身就是取值范围的颜色预览，白边圆形滑块显示当前色。
+/// Gradient-track slider (for the color picker): the track itself previews the
+/// colors of the value range, and a white-rimmed round thumb shows the current
+/// color.
 ///
-/// 支持点按跳转与拖动；值域固定为 0~1。
+/// Supports tap-to-jump and dragging; the value range is fixed at 0 to 1.
 class GradientTrackSlider extends StatelessWidget {
   final double value;
   final List<Color> colors;
@@ -24,13 +26,15 @@ class GradientTrackSlider extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth;
-        // 滑块中心可达范围：两端各留半个滑块，滑块不会超出轨道
+        // Reachable range of the thumb center: leave half a thumb at each end
+        // so the thumb never goes past the track
         const half = _height / 2;
         final usable = (width - _height).clamp(1.0, double.infinity);
-        void update(double dx) => onChanged(((dx - half) / usable).clamp(0.0, 1.0));
+        void update(double dx) =>
+            onChanged(((dx - half) / usable).clamp(0.0, 1.0));
 
         return MouseRegion(
-          // 与 Material Slider 的 clickable 默认一致
+          // Matches the default clickable cursor of the Material Slider
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -60,7 +64,13 @@ class GradientTrackSlider extends StatelessWidget {
                         color: thumbColor,
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 4, offset: const Offset(0, 1))],
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
                     ),
                   ),

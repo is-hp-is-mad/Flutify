@@ -1,5 +1,7 @@
-/// 网络代理方式（设置 →「网络」）。
+/// Network proxy mode (Settings -> "Network").
 ///
-/// 独立成纯 Dart 文件（不依赖 Flutter）：命令行探针（tool/）需要经 [NetworkProxy] /
-/// 接入点联网，若从 app_preferences.dart 引入本枚举会把整个 Flutter 依赖链拖进来。
+/// Kept in its own pure Dart file (no Flutter dependency): the command-line
+/// probes (tool/) need to go online through [NetworkProxy] / access points,
+/// and importing this enum from app_preferences.dart would drag in the whole
+/// Flutter dependency chain.
 enum ProxyMode { system, none, manual }

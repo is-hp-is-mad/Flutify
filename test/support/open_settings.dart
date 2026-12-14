@@ -5,10 +5,13 @@ import 'package:flutify_app/ui/shell/shell_breakpoints.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 按 App 的真实入口打开设置：手机布局压到根导航器，桌面布局压进当前标签页的内容导航器。
+/// Opens settings through the app's real entry point: the phone layout
+/// pushes onto the root navigator, the desktop layout onto the current
+/// tab's content navigator.
 ///
-/// 设置页只在桌面内容区里使用桌面排版（见 DesktopContentScope），
-/// 所以测试也得走同一条路，才能覆盖到桌面排版。
+/// The settings page only uses the desktop layout inside the desktop content
+/// area (see DesktopContentScope),
+/// so tests must take the same path to cover the desktop layout.
 void pushSettings(WidgetTester tester) {
   final shell = tester.element(find.byType(MainShell));
   final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(shell).width);

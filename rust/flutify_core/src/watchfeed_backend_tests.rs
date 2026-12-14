@@ -1,12 +1,16 @@
-//! watchfeed_backend 单元测试：夹具与断言移植自 Dart 端
-//! test/watchfeed/watch_feed_fixtures.dart、watch_feed_parser_test.dart、desktop_watch_feed_test.dart
-//! 与 watch_feed_service_test.dart（字段号、合成数据完全一致）。
+//! Unit tests for watchfeed_backend: fixtures and assertions ported from the
+//! Dart side's
+//! test/watchfeed/watch_feed_fixtures.dart, watch_feed_parser_test.dart,
+//! desktop_watch_feed_test.dart
+//! and watch_feed_service_test.dart (identical field numbers and synthetic
+//! data).
 
 use super::*;
 use crate::proto_lite::write_varint;
 use serde_json::json;
 
-/// 与 Dart `ProtoWriter` 一致：字符串 / 字节非空才写，嵌套消息即使为空也写。
+/// Same as Dart `ProtoWriter`: strings / bytes are written only when
+/// non-empty; nested messages are written even when empty.
 #[derive(Default, Clone)]
 struct W(Vec<u8>);
 
@@ -71,7 +75,8 @@ fn hashtag(id: &str, title: &str) -> W {
         .s(4, &format!("spotify:watch-feed:discovery-feed:{id}?isNestedFeed=true"))
 }
 
-/// 一条 Canvas 条目（TwoColumns）：艺人行、#标签行、曲目行、分享 / 菜单 / 保存 / 进度条。
+/// A Canvas item (TwoColumns): artist row, hashtag row, track row, share /
+/// menu / save / progress bar.
 fn canvas_item(track_id: &str, name: &str) -> W {
     let uri = format!("spotify:track:{track_id}");
     let content = W::new()
@@ -145,7 +150,8 @@ fn canvas_item(track_id: &str, name: &str) -> W {
     any(&format!("{T}.layout.v1.WatchFeedTwoColumnsLayout"), layout)
 }
 
-/// 一条无视频条目（TrackPreview + 波形动画），只带曲目行。
+/// An item without video (TrackPreview + waveform animation), with only a
+/// track row.
 fn preview_item(track_id: &str, name: &str) -> W {
     let uri = format!("spotify:track:{track_id}");
     let content = W::new()
@@ -176,7 +182,8 @@ fn preview_item(track_id: &str, name: &str) -> W {
     any(&format!("{T}.layout.v1.WatchFeedTwoColumnsLayout"), layout)
 }
 
-/// 一页 feed：头部轮换标题、条目、引导、关联 feed、下一页令牌。
+/// One feed page: rotating header titles, items, onboarding, related feeds,
+/// next-page token.
 fn feed_response(items: Vec<W>, associated: &[&str], next_token: Option<&[u8]>) -> Vec<u8> {
     let mut pivoting = W::new();
     for t in ["Similar to Song", "#folk"] {
@@ -210,7 +217,7 @@ fn feed_response(items: Vec<W>, associated: &[&str], next_token: Option<&[u8]>) 
     for item in items {
         response = response.m(2, item);
     }
-    // 不认识的布局应被跳过。
+    // Unknown layouts should be skipped.
     response = response
         .m(
             2,
@@ -230,7 +237,8 @@ fn feed_response(items: Vec<W>, associated: &[&str], next_token: Option<&[u8]>) 
     response.m(100, pagination).0
 }
 
-/// 搜索页 browse：一个推广区块 + 一个 WatchFeed 区块（两张卡）。
+/// Search page browse: one promo section + one WatchFeed section (two
+/// cards).
 fn browse_response() -> Vec<u8> {
     let card = |id: &str, title: &str| {
         W::new()
@@ -267,7 +275,7 @@ fn browse_response() -> Vec<u8> {
     W::new().m(1, structure).0
 }
 
-/// discovery-from-seed：WatchFeedVideoCarouselComponent，两张卡。
+/// discovery-from-seed: WatchFeedVideoCarouselComponent with two cards.
 fn seed_response() -> Vec<u8> {
     let card = |title: &str, id: &str| {
         any(
@@ -444,10 +452,11 @@ fn only_https_urls_are_kept() {
 
 #[test]
 fn first_string_skips_control_chars_and_recurses() {
-    // 字段 1 是嵌套消息（原始字节含控制字符）→ 递归取内层标题。
+    // Field 1 is a nested message (raw bytes contain control characters) →
+    // recurse to take the inner title.
     let heading = W::new().m(1, W::new().m(2, W::new().s(3, "Deep title")));
     assert_eq!(first_string(&ProtoMsg::parse(&heading.0), 0), "Deep title");
-    // 深度超过 3 层不再递归。
+    // No recursion beyond 3 levels deep.
     let deep = W::new().m(1, W::new().m(1, W::new().m(1, W::new().m(1, W::new().s(1, "x")))));
     assert_eq!(first_string(&ProtoMsg::parse(&deep.0), 0), "");
 }
@@ -479,7 +488,7 @@ fn encode_request_fields() {
 // Pathfinder JSON
 // ---------------------------------------------------------------------------
 
-/// Pathfinder watchFeedEntity 响应里的一条（无 Canvas）。
+/// One item from a Pathfinder watchFeedEntity response (no Canvas).
 fn entity_track_json(i: u32, tags: &[&str], fallback_color: bool) -> Value {
     json!({
         "__typename": "TrackResponseWrapper",

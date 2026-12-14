@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutify_app/services/network/network_proxy.dart';
 import 'package:flutify_app/models/proxy_mode.dart';
+import 'package:flutify_app/services/network/network_proxy.dart';
 import 'package:flutify_app/services/network/windows_trust_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,9 +79,10 @@ void main() {
         throwsA(isA<HandshakeException>()),
       );
     },
-    // macOS 上 dart:io 的信任评估走 Security.framework，Apple TLS 策略拒绝
-    // 有效期 >825 天的自签证书（本测试用 100 年 fixture 避免过期），与 Windows
-    // 行为不同，属平台限制而非 trust-store 逻辑回归。
+    // On macOS, dart:io trust evaluation goes through Security.framework, and
+    // Apple's TLS policy rejects self-signed certificates valid for >825 days
+    // (this test uses a 100-year fixture to avoid expiry). This differs from
+    // Windows and is a platform limitation, not a trust-store logic regression.
     skip: Platform.isMacOS
         ? 'Apple TLS policy rejects the 100y fixture cert (>825d validity)'
         : false,
@@ -103,7 +104,7 @@ void main() {
     });
     addTearDown(WindowsTrustStore.resetLearned);
 
-    // Windows 不信任：不补，也不重复询问
+    // Not trusted by Windows: don't add it, and don't ask again
     final context = SecurityContext();
     expect(
       await WindowsTrustStore.learnRootFor(certificate, context: context),

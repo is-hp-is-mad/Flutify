@@ -15,8 +15,8 @@ import 'package:flutify_app/ui/shell/desktop/now_playing_details.dart';
 import 'package:flutify_app/ui/shell/desktop/now_playing_panel.dart';
 import 'package:flutify_app/ui/shell/desktop/panel_lyrics_card.dart';
 import 'package:flutify_app/ui/shell/shell_layout_controller.dart';
-import 'package:flutify_app/ui/widgets/filter_pill.dart';
 import 'package:flutify_app/ui/widgets/apple_music_background.dart';
+import 'package:flutify_app/ui/widgets/filter_pill.dart';
 import 'package:flutify_app/ui/widgets/liquid_glass.dart';
 import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +30,8 @@ import 'fakes/fake_spotify_api_service.dart';
 import 'fakes/fake_track_audio_source.dart';
 import 'fixtures/sample_catalog.dart';
 
-/// 关键交互流程的冒烟测试：布局溢出、断言失败等都会让测试失败。
+/// Smoke tests for the key interaction flows: layout overflows, failed
+/// assertions and the like all fail the test.
 void main() {
   const mixTracks = [
     SampleCatalog.track1,
@@ -43,7 +44,8 @@ void main() {
     uri: 'spotify:playlist:synthetic',
   );
 
-  /// [library] / [lyrics] / [albumTracks] 注入合成数据；音频加载一律成功（不走网络）。
+  /// [library] / [lyrics] / [albumTracks] inject synthetic data; audio loading
+  /// always succeeds (no network).
   Future<void> pumpApp(
     WidgetTester tester,
     Size size, {
@@ -63,7 +65,8 @@ void main() {
         storageService: storage,
         audioEngine: FakeAudioPlayerService(),
         emePlayer: EmePlayer(),
-        spotifyApiService: FakeSpotifyApiService(storage.auth,
+        spotifyApiService: FakeSpotifyApiService(
+          storage.auth,
           librarySource: library,
           lyricsById: lyrics,
           albumTracks: albumTracks,
@@ -114,11 +117,12 @@ void main() {
     expect(find.text('正在播放歌单'), findsOneWidget);
     expect(find.text('Synthetic Mix'), findsWidgets);
 
-    // 播放器内嵌歌词
+    // Lyrics embedded in the player
     await tester.tap(find.byTooltip('歌词'));
     await settle(tester);
     expect(find.text('First synthetic line'), findsOneWidget);
-    // 手机只保留内嵌歌词：流动背景和玻璃控制区，不再重复打开全屏面板。
+    // On mobile only the embedded lyrics remain: flowing background and glass
+    // controls, without opening a separate full-screen panel.
     expect(find.byType(LyricsBackdrop), findsOneWidget);
     // Playback controls plus the source-translation toolbar button.
     expect(find.byType(LiquidGlass), findsNWidgets(2));
@@ -128,7 +132,7 @@ void main() {
     // line-synced opacity/scale treatment, not distance-based text blur.
     expect(find.byType(AppleMusicBackground), findsOneWidget);
     expect(find.byType(ImageFiltered), findsNothing);
-    // 0:00 时当前行保持清晰。
+    // At 0:00 the current line stays sharp.
     final firstLine = find.text('First synthetic line');
     expect(
       find.ancestor(
@@ -156,7 +160,8 @@ void main() {
     );
     await playMix(tester);
 
-    // 主页只展示服务端的推荐分区；媒体库中的专辑从「音乐库」进入
+    // The home page shows only the server's recommendation sections; albums in the
+    // library are reached from `音乐库`
     await tester.tap(find.text('音乐库').last);
     await settle(tester);
     await tester.tap(find.text('Album A').first);
@@ -164,7 +169,8 @@ void main() {
 
     expect(find.byType(CollectionHero), findsOneWidget);
     expect(find.textContaining('2 首歌曲'), findsWidgets);
-    // 详情页压入 Tab 内部的 Navigator，迷你播放器依旧可见
+    // The detail page is pushed onto the tab's own Navigator; the mini player
+    // stays visible
     expect(find.text('Track Two'), findsOneWidget);
     expect(find.byType(MiniPlayer), findsOneWidget);
   });
@@ -172,7 +178,8 @@ void main() {
   testWidgets(
     'build errors render a quiet placeholder instead of the red screen',
     (tester) async {
-      // 测试框架要求在测试体结束前恢复 ErrorWidget.builder（tearDown 太晚）
+      // The test framework requires ErrorWidget.builder to be restored before the
+      // test body ends (tearDown is too late)
       final previous = ErrorWidget.builder;
       installErrorPlaceholder();
       try {
@@ -190,10 +197,11 @@ void main() {
   testWidgets('desktop: three-column shell panels', (tester) async {
     await pumpApp(tester, const Size(1280, 800));
 
-    // 未登录：音乐库左栏只显示登录引导，不展示任何示例内容
+    // Signed out: the library pane shows only the sign-in prompt, with no sample
+    // content
     expect(find.text('登录后查看你的音乐库'), findsOneWidget);
 
-    // 收起 / 展开音乐库
+    // Collapse / expand the library
     await tester.tap(find.byTooltip('折叠音乐库'));
     await settle(tester);
     expect(find.byTooltip('展开音乐库'), findsOneWidget);
@@ -202,10 +210,13 @@ void main() {
     await settle(tester);
     expect(find.byTooltip('折叠音乐库'), findsOneWidget);
 
-    // ≥ 1280：右栏默认停靠在「正在播放」，没有标签切换；播放栏队列键切到独立的「播放队列」面板，再隐藏
+    // ≥ 1280: the right pane is docked on `正在播放` by default, with no tabs; the
+    // player bar's queue button switches to the separate `播放队列` panel, then
+    // hides it
     expect(find.byType(NowPlayingPanel), findsOneWidget);
     expect(find.widgetWithText(FilterPill, '队列'), findsNothing);
-    // 无曲目时播放栏只有占位，直接调用队列键对应的操作
+    // With no track the player bar is only a placeholder, so call the queue
+    // button's action directly
     tester
         .element(find.byType(NowPlayingPanel))
         .read<ShellLayoutController>()
@@ -235,12 +246,13 @@ void main() {
       );
       await playMix(tester);
 
-      // 内嵌：歌词卡与「关于艺人」同在详情列表里
+      // Embedded: the lyrics card sits in the detail list together with `关于艺人`
       expect(find.byType(NowPlayingDetails), findsOneWidget);
       expect(find.byType(PanelLyricsCard), findsOneWidget);
       expect(find.text('First synthetic line'), findsOneWidget);
 
-      // 放大：歌词卡撑满面板，详情列表让位；再点收起回到详情
+      // Expanded: the lyrics card fills the panel and the detail list makes way;
+      // tapping collapse returns to the details
       await tester.tap(find.byTooltip('放大歌词'));
       await settle(tester);
       expect(find.byType(NowPlayingDetails), findsNothing);
@@ -251,7 +263,8 @@ void main() {
       await settle(tester);
       expect(find.byType(NowPlayingDetails), findsOneWidget);
 
-      // 播放栏队列键：切到独立的队列面板；再按一次关闭
+      // Player bar queue button: switch to the separate queue panel; press again to
+      // close it
       await tester.tap(find.byTooltip('队列'));
       await settle(tester);
       expect(find.byType(QueueList), findsOneWidget);
@@ -267,7 +280,8 @@ void main() {
   ) async {
     await pumpApp(tester, const Size(1100, 760));
 
-    // 1100 – 1280：右栏为浮层，启动时不遮挡内容
+    // 1100 – 1280: the right pane is an overlay and does not cover content at
+    // startup
     expect(find.byType(NowPlayingPanel), findsNothing);
     expect(find.byTooltip('折叠音乐库'), findsOneWidget);
   });
@@ -293,7 +307,8 @@ void main() {
     await settle(tester);
     expect(find.text('已点赞的歌曲'), findsWidgets);
 
-    // 艺人条目的副标题也是「艺人」，只点筛选药丸
+    // Artist entries also have `艺人` as their subtitle, so tap only the filter
+    // chip
     await tester.tap(find.widgetWithText(FilterPill, '艺人'));
     await settle(tester);
     expect(find.text('Artist A'), findsWidgets);
@@ -309,7 +324,8 @@ void main() {
   });
 }
 
-/// 构建时必定抛异常的组件，用于验证全局错误占位。
+/// A widget that always throws while building, used to check the global error
+/// placeholder.
 class _Throws extends StatelessWidget {
   const _Throws();
 

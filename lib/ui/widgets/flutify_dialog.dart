@@ -2,20 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 import 'app_button.dart';
 import 'hyper_surface.dart';
 
-/// 放进 `showDialog` 的 MD3E 对话框。
+/// An MD3E dialog to put inside `showDialog`.
 ///
-/// [M3EDialog] 只是一块带背景与圆角的容器，本身不居中、不限高；直接作为 `showDialog`
-/// 的 builder 返回值时会被对话框路由拉伸到整个窗口。这里居中并留出屏幕边距，
-/// 让它按内容大小显示（等同于 `M3EDialog.show` 的布局）。参数与 [M3EDialog] 一致。
+/// [M3EDialog] is just a container with a background and rounded corners; it
+/// neither centers itself nor limits its height, so returning it directly from
+/// a `showDialog` builder stretches it across the whole window via the dialog
+/// route. This centers it and leaves screen margins so it sizes to its content
+/// (the same layout as `M3EDialog.show`). Parameters match [M3EDialog].
 ///
-/// 外观照搬 [M3EDialog]（同一套 `M3ETheme.dialogTheme` 取值），唯一区别是内容区包在
-/// [Flexible] 里：[M3EDialog] 把内容直接放进 `Column(mainAxisSize: min)`，内容拿到的是
-/// 无限高度，长内容里的 [SingleChildScrollView] 无法滚动、超出窗口的部分（连同按钮）被裁掉。
-/// 与 [AlertDialog] 一样，标题与按钮固定，内容区在放不下时收缩并可滚动。
+/// The look copies [M3EDialog] (the same `M3ETheme.dialogTheme` values); the
+/// only difference is that the content area is wrapped in [Flexible]:
+/// [M3EDialog] puts the content straight into `Column(mainAxisSize: min)`, so
+/// the content gets unbounded height, a [SingleChildScrollView] in long content
+/// can't scroll, and whatever exceeds the window (buttons included) gets
+/// clipped. As with [AlertDialog], the title and buttons stay fixed while the
+/// content area shrinks and scrolls when it doesn't fit.
 class FlutifyDialog extends StatelessWidget {
   const FlutifyDialog({
     super.key,
@@ -38,14 +43,15 @@ class FlutifyDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 柔光玻璃在手机宽度下贴底显示（miuix 的 dialog-default），桌面仍居中
+    // Soft glass shows the dialog docked to the bottom at phone widths (miuix's
+    // dialog-default); desktop stays centered.
     final bottom =
-        context.tokens.hyperMaterial &&
-        MediaQuery.sizeOf(context).width < 600;
+        context.tokens.hyperMaterial && MediaQuery.sizeOf(context).width < 600;
     final inset = bottom
         ? const EdgeInsets.fromLTRB(16, 24, 16, 24)
         : const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
-    // 与 Material [Dialog] 一致：让出软键盘占用的区域，避免输入框被键盘遮挡
+    // Same as the Material [Dialog]: make room for the soft keyboard so text
+    // fields aren't hidden behind it.
     return AnimatedPadding(
       padding: MediaQuery.viewInsetsOf(context) + inset,
       duration: const Duration(milliseconds: 100),
@@ -71,7 +77,8 @@ class FlutifyDialog extends StatelessWidget {
     final hyper = context.tokens.hyperMaterial;
     final isPortrait = MediaQuery.sizeOf(context).width < 600;
 
-    // 仅限柔光玻璃主题的竖屏模式下：依据 demo 完全对齐小米 HyperOS 原生弹窗规范
+    // Only in portrait with the soft glass theme: fully match Xiaomi HyperOS's
+    // native dialog spec, following the demo.
     if (hyper && isPortrait) {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final scheme = Theme.of(context).colorScheme;
@@ -111,10 +118,14 @@ class FlutifyDialog extends StatelessWidget {
               const SizedBox(height: 14),
               Flexible(
                 child: Padding(
-                  padding: contentPadding ?? const EdgeInsets.symmetric(horizontal: 24),
+                  padding:
+                      contentPadding ??
+                      const EdgeInsets.symmetric(horizontal: 24),
                   child: DefaultTextStyle.merge(
                     style: TextStyle(
-                      color: dark ? const Color(0xb3ffffff) : const Color(0x99000000),
+                      color: dark
+                          ? const Color(0xb3ffffff)
+                          : const Color(0x99000000),
                       fontSize: 15,
                       height: 1.45,
                     ),

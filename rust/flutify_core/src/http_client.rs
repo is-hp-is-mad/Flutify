@@ -1,9 +1,15 @@
-//! HTTP/2 客户端（reqwest + rustls）：Spotify API 这类同时发十几个请求的场景，
-//! 在一条连接上多路复用，省掉 dart:io（仅 HTTP/1.1）为每个并发请求各建一次连接 / 握手。
+//! HTTP/2 client (reqwest + rustls): for cases like the Spotify API that fire
+//! a dozen requests at once, it multiplexes them over one connection, saving
+//! the per-request connection / handshake that dart:io (HTTP/1.1 only) needs
+//! for each concurrent request.
 //!
-//! 代理地址由 Dart 按系统 / PAC / 手动设置算好后传入（[client_for]）；Spotify 请求经统一出口 [send_request]，
-//! 启用自建网关时在这里改写到网关（配置由 `net_config` 推送）。证书诊断仍在 Dart 网络层。
-//! 证书同时信任系统证书库与 Mozilla 根证书（公司网络的 HTTPS 检查代理照常可用）。
+//! The proxy address is computed by Dart from the system / PAC / manual
+//! settings and passed in ([client_for]); Spotify requests go through the
+//! single exit [send_request], which rewrites them to the self-hosted gateway
+//! when it is enabled (config pushed via `net_config`). Certificate
+//! diagnostics remain in the Dart network layer.
+//! Certificates are trusted from both the system store and the Mozilla roots
+//! (HTTPS inspection proxies on corporate networks still work).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -20,15 +26,18 @@ pub struct HttpResponse {
     pub status: u16,
     pub headers: Vec<HttpHeader>,
     pub body: Vec<u8>,
-    /// 实际协商到的协议（`HTTP/2.0` / `HTTP/1.1`），诊断用。
+    /// The protocol actually negotiated (`HTTP/2.0` / `HTTP/1.1`), for
+    /// diagnostics.
     pub version: String,
 }
 
-/// 错误前缀：`connect:` 表示请求还没发出（建连 / TLS 失败），调用方可以安全地改用其他通道重试；
-/// `timeout:` / `request:` 表示请求可能已发出，不应自动重试。
+/// Error prefixes: `connect:` means the request was never sent (connection /
+/// TLS failure), so the caller can safely retry over another channel;
+/// `timeout:` / `request:` mean the request may have been sent and should not
+/// be retried automatically.
 pub type HttpResult = Result<HttpResponse, String>;
 
-/// 网络任务共用的 tokio 运行时（HTTP / 下载 / WebSocket）。
+/// The tokio runtime shared by network tasks (HTTP / downloads / WebSocket).
 pub fn runtime() -> &'static Runtime {
     static RUNTIME: OnceLock<Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
@@ -41,9 +50,12 @@ pub fn runtime() -> &'static Runtime {
     })
 }
 
-/// 按代理地址缓存的 reqwest 客户端（同一代理共用连接池；HTTP/2 下同主机共用一条连接）。
-/// [proxy] 为空表示直连；否则为 `http://[user:pass@]host:port` 或 `socks5h://…`（由 Dart 侧按系统 /
-/// PAC / 手动设置算出）。代理地址无效时返回错误（以 `connect:` 开头，调用方可改走 Dart）。
+/// reqwest clients cached by proxy address (one connection pool per proxy;
+/// with HTTP/2, one connection per host).
+/// An empty [proxy] means direct; otherwise it is `http://[user:pass@]host:port`
+/// or `socks5h://…` (computed on the Dart side from the system / PAC / manual
+/// settings). An invalid proxy address returns an error (starting with
+/// `connect:`, so the caller can fall back to Dart).
 pub fn client_for(proxy: &str) -> Result<reqwest::Client, String> {
     static CLIENTS: OnceLock<Mutex<HashMap<String, reqwest::Client>>> = OnceLock::new();
     let clients = CLIENTS.get_or_init(|| Mutex::new(HashMap::new()));
@@ -54,10 +66,12 @@ pub fn client_for(proxy: &str) -> Result<reqwest::Client, String> {
         .user_agent(crate::spotify_session::web_user_agent())
         .connect_timeout(Duration::from_secs(15))
         .pool_idle_timeout(Duration::from_secs(90))
-        // 与 dart:io 一致：不自动跟随重定向，交给上层处理
+        // Same as dart:io: do not follow redirects automatically; leave them
+        // to the caller
         .redirect(reqwest::redirect::Policy::none());
     builder = if proxy.is_empty() {
-        // 直连：不读环境变量里的代理（选路由 Dart 决定）
+        // Direct: do not read proxies from environment variables (Dart decides
+        // the route)
         builder.no_proxy()
     } else {
         builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("connect:bad proxy: {e}"))?)
@@ -67,7 +81,8 @@ pub fn client_for(proxy: &str) -> Result<reqwest::Client, String> {
     Ok(client)
 }
 
-/// [send_request] 的错误：保留 reqwest 错误（调用方可能要区分建连 / 超时），其余为说明文字。
+/// Error of [send_request]: keeps the reqwest error (callers may need to tell
+/// connect from timeout); anything else is a description.
 #[derive(Debug)]
 pub enum SendError {
     Http(reqwest::Error),
@@ -83,7 +98,8 @@ impl std::fmt::Display for SendError {
     }
 }
 
-/// `RequestBuilder::send` 的替代：经 [send_request] 发出（自建网关改写 / 重定向在这里处理）。
+/// Replacement for `RequestBuilder::send`: sends through [send_request]
+/// (gateway rewriting / redirects are handled there).
 pub trait RoutedSend {
     fn send_routed(self) -> impl std::future::Future<Output = Result<reqwest::Response, SendError>> + Send;
 }
@@ -94,15 +110,22 @@ impl RoutedSend for reqwest::RequestBuilder {
     }
 }
 
-/// 网关模式下最多跟随的重定向次数（与 Dart `GatewayHttpClient.maxRedirects` 一致）。
+/// Max redirects followed in gateway mode (same as Dart
+/// `GatewayHttpClient.maxRedirects`).
 const GATEWAY_MAX_REDIRECTS: usize = 5;
 
-/// Spotify 请求的统一出口：未启用自建网关时原样发出（不跟随重定向，行为与以前一致）；
-/// 启用网关且目标属于 [crate::net_config::gateway_supports] 时，改写为 `{网关}/{host}{path}?{query}`、
-/// 带上网关凭据头、经**网关主机**的代理发出，并像 Dart `GatewayHttpClient` 一样逐跳经网关跟随
-/// GET / HEAD（及 POST 的 303）重定向，禁止 HTTPS 降级。
+/// The single exit for Spotify requests: when the self-hosted gateway is off,
+/// sends the request as is (redirects not followed, same behavior as
+/// before); when the gateway is on and the target is covered by
+/// [crate::net_config::gateway_supports], rewrites it to
+/// `{gateway}/{host}{path}?{query}`, adds the gateway credential header,
+/// sends it through the **gateway host's** proxy, and, like Dart's
+/// `GatewayHttpClient`, follows GET / HEAD (and POST 303) redirects hop by
+/// hop through the gateway, refusing HTTPS downgrades.
 ///
-/// 已由 Dart 改写成网关地址的请求（下载、HTTP/2 通道）也可以经过这里：网关主机本身不在支持列表里，不会二次改写。
+/// Requests already rewritten to the gateway address by Dart (downloads, the
+/// HTTP/2 channel) can also pass through here: the gateway host itself is not
+/// in the supported list, so it is not rewritten twice.
 pub async fn send_request(builder: reqwest::RequestBuilder) -> Result<reqwest::Response, SendError> {
     let (client, request) = builder.build_split();
     let request = request.map_err(SendError::Http)?;
@@ -153,7 +176,8 @@ async fn send_via_gateway(
         if let Some(ref b) = body {
             *req.body_mut() = Some(b.clone().into());
         }
-        // 重定向到网关之外的主机（少见）按 Spotify 主机的代理直连，不带网关凭据
+        // A redirect to a host outside the gateway (rare) connects through
+        // the Spotify host's proxy without gateway credentials
         let client = if supported {
             gateway_client.clone()
         } else {
@@ -194,7 +218,7 @@ async fn send_via_gateway(
     Err(SendError::Other("request:Redirect limit exceeded".into()))
 }
 
-/// 直连客户端（测试与不需要代理的调用）。
+/// Direct client (for tests and calls that need no proxy).
 pub fn shared_client() -> reqwest::Client {
     client_for("").expect("direct client")
 }
@@ -223,7 +247,8 @@ async fn execute(
         .request(method, &url)
         .timeout(Duration::from_millis(timeout_ms.max(1)));
     for header in headers {
-        // HTTP/2 禁止连接级头部；host 由 :authority 表达
+        // HTTP/2 forbids connection-level headers; host is expressed by
+        // :authority
         let lower = header.name.to_ascii_lowercase();
         if matches!(
             lower.as_str(),
@@ -262,8 +287,9 @@ async fn execute(
     })
 }
 
-/// 发一个请求并读完整个响应体。在独立的 tokio 运行时上执行，调用方（frb 线程）只等待结果，
-/// 多个并发调用共享同一个连接池（HTTP/2 下即同一条连接）。
+/// Sends a request and reads the whole response body. Runs on a separate
+/// tokio runtime while the caller (an frb thread) only waits for the result;
+/// concurrent calls share one connection pool (one connection under HTTP/2).
 pub async fn send(
     proxy: String,
     method: String,
@@ -283,7 +309,8 @@ mod tests {
     use super::*;
 
     fn block<F: std::future::Future>(f: F) -> F::Output {
-        // 测试里用独立的 current-thread 运行时驱动（模拟 frb 的非 tokio 执行器）
+        // Tests drive it with a separate current-thread runtime (simulating
+        // frb's non-tokio executor)
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -293,7 +320,8 @@ mod tests {
 
     #[test]
     fn unreachable_host_is_a_connect_error() {
-        // 127.0.0.1:1 没有监听：建连失败，属于可以安全改走其他通道的错误
+        // Nothing listens on 127.0.0.1:1: the connection fails, an error that
+        // is safe to retry over another channel
         let result = block(send(String::new(), "GET".into(), "https://127.0.0.1:1/".into(), vec![], vec![], 3000));
         let error = result.err().expect("should fail");
         assert!(error.starts_with("connect:"), "{error}");
@@ -305,7 +333,9 @@ mod tests {
         assert!(result.err().unwrap().starts_with("connect:"));
     }
 
-    /// 真实网络：确认能与 Spotify 协商出 HTTP/2。默认忽略（CI 无网络），本地 `cargo test -- --ignored` 跑。
+    /// Real network: checks that HTTP/2 can be negotiated with Spotify.
+    /// Ignored by default (no network in CI); run locally with
+    /// `cargo test -- --ignored`.
     #[test]
     #[ignore]
     fn negotiates_http2_with_spotify() {
@@ -329,7 +359,8 @@ mod gateway_tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    /// 本地「网关」：按顺序给每个连接回一条预设响应，记下请求行与请求头。
+    /// Local "gateway": replies to each connection with a preset response in
+    /// order, recording the request line and headers.
     async fn fake_gateway(responses: Vec<&'static str>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}/gw", listener.local_addr().unwrap());
@@ -398,7 +429,7 @@ mod gateway_tests {
             let get = shared_client().get("https://api.spotify.com/v1/me").build().unwrap();
             let err = send_via_gateway(get, &gateway).await.unwrap_err();
             assert!(err.to_string().contains("Insecure redirect"));
-            // POST + 307：不跟随，原样交回调用方
+            // POST + 307: not followed; handed back to the caller as is
             let post = shared_client().post("https://api.spotify.com/v1/me").body("b").build().unwrap();
             let response = send_via_gateway(post, &gateway).await.unwrap();
             assert_eq!(response.status().as_u16(), 307);

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
@@ -18,18 +17,26 @@ import 'fairplay.dart';
 
 export 'eme_page_html.dart';
 
-/// EME 播放器：用一个**隐藏 1×1 WebView2**（空白本地页 + HLS.js，不加载任何 Spotify 前端）
-/// 做 Widevine 解密 + 播放。性能开销 ≈ 一个空白页 + 一路 AAC 解码，无渲染负担。
+/// EME player: does Widevine decryption + playback in a **hidden 1×1
+/// WebView2** (a blank local page + HLS.js, loading no Spotify frontend at
+/// all). Overhead ≈ one blank page + one AAC decode, with no rendering cost.
 ///
-/// 为什么用 HLS.js 而不是手写 MSE：Spotify 的 fMP4 有「明文 lead-in + 后段加密」结构，
-/// 手写 MSE 喂法会让 Chromium 丢失逐样本加密信息（卡在加密边界 9.5s）。HLS.js 是 Web 播放器
-/// 同款引擎，按 EXT-X-MAP/BYTERANGE 正确喂段并处理 EME，实测能整曲播放。
+/// Why HLS.js instead of hand-written MSE: Spotify's fMP4 has a "clear lead-in
+/// + encrypted rest" structure, and feeding MSE by hand makes Chromium lose
+/// the per-sample encryption info (stalling at the encryption boundary at
+/// 9.5s). HLS.js is the same engine the Web Player uses; it feeds segments
+/// correctly by EXT-X-MAP/BYTERANGE and handles EME, and plays whole tracks
+/// in testing.
 ///
-/// 工作原理：
-/// - Dart 在 127.0.0.1 起微型 HTTP 服务（安全上下文），供：页面、HLS.js、本地化的 m3u8、
-///   加密 m4a（支持 Range，供 HLS.js 按 BYTERANGE 取段）、license/证书 反代；
-/// - 页面用 HLS.js 加载本地 m3u8 → EME 发 license 请求 → 经 Dart 反代到 Spotify → 装钥 → 播放；
-/// - 密钥全程不出 CDM；页面零外部网络请求（全部走 127.0.0.1）。
+/// How it works:
+/// - Dart starts a tiny HTTP server on 127.0.0.1 (a secure context) that
+///   serves the page, HLS.js, the localized m3u8, the encrypted m4a (with
+///   Range support, so HLS.js can fetch segments by BYTERANGE) and the
+///   license/certificate proxy;
+/// - The page loads the local m3u8 with HLS.js → EME issues a license request
+///   → proxied by Dart to Spotify → keys installed → playback;
+/// - Keys never leave the CDM; the page makes zero external network requests
+///   (everything goes through 127.0.0.1).
 class EmePlayer {
   late final EmeLoopbackServer _loopback = EmeLoopbackServer(
     httpClient: _httpClient,
@@ -54,35 +61,45 @@ class EmePlayer {
   InAppWebViewController? _controller;
   HeadlessInAppWebView? _headless;
 
-  /// Linux：用系统 Chrome（含 Widevine）代替无头 WebView2/WKWebView。
-  /// 页面仍是同一个本地 EME 宿主页，通过 CDP 注入的 `flutter_inappwebview` 兼容层通信。
+  /// Linux: uses the system Chrome (with Widevine) instead of a headless
+  /// WebView2/WKWebView.
+  /// The page is still the same local EME host page, communicating through a
+  /// `flutter_inappwebview` compatibility layer injected via CDP.
   ChromePage? _chromePage;
   StreamSubscription<String>? _chromeSub;
   Future<void>? _chromeStarting;
 
-  /// 当前这个无头 WebView 的页面加载完成（[_restartWebView] 重建时换新的）。
+  /// Load completion of the current headless WebView's page (replaced when
+  /// [_restartWebView] rebuilds it).
   Completer<void> _pageReady = Completer<void>();
 
-  /// 等页面加载、等「开始播放」这次 JS 调用的上限。
+  /// Upper bound for waiting on the page load and on the "start playback" JS
+  /// call.
   static const Duration pageReadyTimeout = Duration(seconds: 15);
 
-  /// 暂停 / 继续 / 跳转 / 音量这类控制命令的上限：切歌前会先 await 暂停，
-  /// 页面卡住时绝不能把整个播放器一起挂住。
+  /// Upper bound for control commands like pause / resume / seek / volume: a
+  /// track change awaits a pause first, so a stuck page must never hang the
+  /// whole player with it.
   static const Duration controlTimeout = Duration(seconds: 3);
 
-  /// Widevine 的 provision URL 由 CDM 提供，只允许官方 provisioning 主机。
-  /// 不接受任意 HTTPS URL，避免本地回环服务被滥用成 SSRF 代理。
+  /// The Widevine provision URL comes from the CDM; only official
+  /// provisioning hosts are allowed.
+  /// Arbitrary HTTPS URLs are not accepted, so the local loopback server
+  /// can't be abused as an SSRF proxy.
   static const Set<String> allowedProvisionHosts =
       EmeLoopbackServer.allowedProvisionHosts;
 
-  /// 页面或 JS 调用超时过：页面 JS 卡住了（macOS 无头 WKWebView 没挂上主窗口时会整体冻结）。
-  /// 控制命令直接丢弃，下一次 [play] 先重建 WebView。
+  /// A page or JS call has timed out: the page JS is stuck (the headless
+  /// WKWebView on macOS freezes entirely when not attached to the main
+  /// window). Control commands are dropped, and the next [play] rebuilds the
+  /// WebView first.
   bool _webViewStalled = false;
 
-  /// 最近一次设置的音量：每首歌都会新建 audio 元素（默认 1.0），开播时随调用一起下发。
+  /// The last volume set: every song creates a new audio element (default
+  /// 1.0), so it's sent along with the call when playback starts.
   double _volume = 1.0;
 
-  /// 当前服务的加密音频文件与本地化清单。
+  /// The encrypted audio file and localized playlist currently served.
   File? _audioFile;
   String? get currentAudioPath => _audioFile?.path;
   Future<void> clearBrowserCache() async {
@@ -105,10 +122,11 @@ class EmePlayer {
 
   String? _localM3u8;
 
-  /// 静态资源（hls.js 与证书）内容，由 [play] 注入。
-  static String? hlsJsSource; // hls.min.js 内容（资产，启动时读一次）
+  /// Static asset contents (hls.js and the certificate), injected by [play].
+  static String?
+  hlsJsSource; // hls.min.js contents (asset, read once at launch)
 
-  // ---- 播放状态流 ----
+  // ---- playback state stream ----
   final _positionController = StreamController<Duration>.broadcast();
   final _durationController = StreamController<Duration>.broadcast();
   final _stateController = StreamController<EmePlayerState>.broadcast();
@@ -117,40 +135,52 @@ class EmePlayer {
   Stream<Duration> get durationStream => _durationController.stream;
   Stream<EmePlayerState> get stateStream => _stateController.stream;
 
-  /// 最近一次错误的详情（license 换取失败原因 / HLS.js fatal details 等）。
-  /// [play] 时清空；上层（EmeAudioEngine）收到 error 状态事件时读取并上报。
+  /// Details of the most recent error (why the license exchange failed /
+  /// HLS.js fatal details, etc.).
+  /// Cleared on [play]; read and reported by the layer above
+  /// (EmeAudioEngine) when it gets an error state event.
   EmePlaybackException? lastError;
 
-  /// 播放代次：每次 [play] / [serveHlsForNative] 自增。
-  /// 反代请求在入口记下代次、页面事件（error 等）携带代次；代次已变说明是上一首的残留
-  /// （快速切歌时上一首在途的 license / 证书请求晚到失败），只回 500、不记错误不发 error 状态，
-  /// 否则新曲目会被误判失败 / 跳过。
+  /// Playback generation: incremented on every [play] /
+  /// [serveHlsForNative].
+  /// Proxy requests record the generation on entry, and page events (error
+  /// etc.) carry it; a changed generation means a leftover from the previous
+  /// track (an in-flight license / certificate request of the previous track
+  /// failing late during fast track changes). Such requests only get a 500,
+  /// with no error recorded and no error state emitted; otherwise the new
+  /// track would be wrongly marked as failed / skipped.
   int _playGen = 0;
   int _intentRevision = 0;
   bool _wantsPlay = false;
   bool _disposed = false;
 
-  /// 当前播放代次（测试用）。
+  /// The current playback generation (for tests).
   @visibleForTesting
   int get playGeneration => _playGen;
 
-  /// 开启新一代播放：自增代次并清空上一首的错误。
+  /// Starts a new playback generation: increments it and clears the previous
+  /// track's error.
   void _beginGeneration() {
     _playGen++;
     lastError = null;
   }
 
-  /// 启动探测判定 Widevine / CDM 不可用（页面加载时探测一次）。
-  /// 后续播放错误据此归类为「设备缺 Widevine」（重试无意义）。
+  /// The startup probe found Widevine / the CDM unavailable (probed once on
+  /// page load).
+  /// Later playback errors are then classified as "device lacks Widevine"
+  /// (retrying is pointless).
   bool _widevineUnavailable = false;
 
-  /// 启动探测判定 FairPlay 不可用（同 [play] 传入 fairPlay 时的错误归类）。
+  /// The startup probe found FairPlay unavailable (same error classification
+  /// as when [play] is passed fairPlay).
   bool _fairPlayUnavailable = false;
 
-  /// 当前曲目是否走 FairPlay（macOS / iOS）：影响清单形态与错误归类。
+  /// Whether the current track uses FairPlay (macOS / iOS): affects the
+  /// playlist shape and error classification.
   bool _fairPlayMode = false;
 
-  /// 测试用：不经 WebView（[play]）切到 FairPlay 的错误归类。
+  /// For tests: switches to FairPlay error classification without going
+  /// through the WebView ([play]).
   @visibleForTesting
   set fairPlayModeForTesting(bool value) => _fairPlayMode = value;
 
@@ -159,25 +189,31 @@ class EmePlayer {
   Duration get position => _position;
   Duration get duration => _duration;
 
-  /// license 反代（Dart 代发到 Spotify）。
+  /// License proxy (Dart forwards it to Spotify).
   Future<Uint8List> Function(Uint8List request)? _licensePoster;
   Future<Uint8List> Function()? _certFetcher;
 
-  /// provision 反代用的共享 HTTP client（遵守全局 HttpOverrides / NetworkProxy）。
-  /// 背景：部分设备 Widevine CDM 需 provisioning，但 CDM 自带的 Google
-  /// provisioning 地址在用户网络被掐（静默重试、永不返回）——原生播放器的
-  /// provision 请求改发到本地回环，由这里经 App 代理策略外发。
+  /// Shared HTTP client for the provision proxy (respects the global
+  /// HttpOverrides / NetworkProxy).
+  /// Background: on some devices the Widevine CDM needs provisioning, but the
+  /// CDM's built-in Google provisioning address is blocked on the user's
+  /// network (silent retries, never returning), so the native player's
+  /// provision requests go to the local loopback instead and are sent out
+  /// from here under the app's proxy policy.
   final http.Client _httpClient = http.Client();
 
   String get _origin => _loopback.origin;
 
-  /// 自定义 WebView2 环境：关闭自动播放手势限制（隐藏页没有用户手势）。
+  /// Custom WebView2 environment: disables the autoplay gesture requirement
+  /// (the hidden page has no user gesture).
   static Future<WebViewEnvironment?>? _webViewEnvironment;
 
-  /// 已创建的自定义环境（[ensureEnvironment] 完成后可用），供 buildHiddenView 默认使用。
+  /// The custom environment once created (available after
+  /// [ensureEnvironment]), used by default by buildHiddenView.
   static WebViewEnvironment? cachedEnvironment;
 
-  /// [ensureEnvironment] 建好环境后的回调（如把同一个环境交给地区检测门控复用）。
+  /// Callback after [ensureEnvironment] creates the environment (e.g. to hand
+  /// the same environment to the region-check gate for reuse).
   static void Function(WebViewEnvironment? environment)? environmentReady;
 
   /// Clear the same cookie store used by login and EME, including HttpOnly
@@ -198,17 +234,22 @@ class EmePlayer {
     }
   }
 
-  /// 退出前关闭后台 Chrome（Linux 全曲播放用；未启动时为无操作）。
+  /// Closes the background Chrome before exit (used for full-track playback
+  /// on Linux; no-op if not started).
   static Future<void> disposeExternalBrowser() =>
       LinuxChromeManager.instance.dispose();
 
-  /// WebView2 用户数据目录：默认在 exe 旁边（`Flutify.exe.WebView2`），保持不变以留住已有数据；
-  /// 程序装在不可写的目录（如 Program Files）时改放 %LOCALAPPDATA%，否则 WebView 建不起来、
-  /// 登录页读不到 cookie。
+  /// WebView2 user data folder: next to the exe by default
+  /// (`Flutify.exe.WebView2`), unchanged to keep existing data; when the app
+  /// is installed in a read-only folder (e.g. Program Files) it goes to
+  /// %LOCALAPPDATA% instead, otherwise the WebView can't be created and the
+  /// login page can't read cookies.
   static String? _userDataFolder() {
     final dir = File(Platform.resolvedExecutable).parent;
     try {
-      final probe = File('${dir.path}${Platform.pathSeparator}.flutify_write_probe');
+      final probe = File(
+        '${dir.path}${Platform.pathSeparator}.flutify_write_probe',
+      );
       probe.writeAsStringSync('');
       probe.deleteSync();
       return null;
@@ -219,7 +260,8 @@ class EmePlayer {
     }
   }
 
-  /// 在 runApp 后尽早调用一次（WebView 创建前）。
+  /// Call once as early as possible after runApp (before any WebView is
+  /// created).
   static Future<WebViewEnvironment?> ensureEnvironment() {
     return _webViewEnvironment ??= () async {
       if (!Platform.isWindows) return null;
@@ -242,16 +284,20 @@ class EmePlayer {
     }();
   }
 
-  /// 初始化：起本地 HTTP 服务。必须在 [buildHiddenView] 挂载前 await。
+  /// Initializes: starts the local HTTP server. Must be awaited before
+  /// [buildHiddenView] is mounted.
   Future<void> init() => _ensureServer();
 
-  /// 启动无头 WebView2（不进 widget 树 → 窗口缩放/布局切换不影响播放，且零渲染开销）。
-  /// 在 [init] 之后调用一次。
+  /// Starts a headless WebView2 (outside the widget tree → window resizing /
+  /// layout changes don't affect playback, and there's zero rendering cost).
+  /// Call once after [init].
   Future<void> start() async {
-    // Linux 没有 flutter_inappwebview：改用系统 Chrome（含 Widevine）+ CDP。
+    // Linux has no flutter_inappwebview: use the system Chrome (with
+    // Widevine) + CDP instead.
     if (Platform.isLinux) return _startChrome();
     if (_headless != null) return;
-    // 回调只认自己这一代的页面：重建后旧 WebView 晚到的加载事件不能把新页面标成就绪
+    // Callbacks only accept pages of their own generation: a late load event
+    // from the old WebView after a rebuild must not mark the new page ready
     final ready = _pageReady;
     final headless = HeadlessInAppWebView(
       webViewEnvironment: cachedEnvironment,
@@ -266,8 +312,10 @@ class EmePlayer {
           callback: _onJsEvent,
         );
       },
-      // Android WebView：Widevine 需要 App 显式授予「受保护媒体 ID」，否则 requestMediaKeySystemAccess 直接失败。
-      // 只放行这一项，其余（摄像头 / 麦克风等）一律拒绝。WebView2 不走这里。
+      // Android WebView: Widevine needs the app to explicitly grant "protected
+      // media ID", otherwise requestMediaKeySystemAccess fails outright.
+      // Only this one is allowed; everything else (camera / microphone etc.) is
+      // denied. WebView2 doesn't go through here.
       onPermissionRequest: (_, request) async {
         final drm = request.resources.contains(
           PermissionResourceType.PROTECTED_MEDIA_ID,
@@ -315,18 +363,22 @@ class EmePlayer {
     }
   }
 
-  /// Linux：用系统 Chrome 打开本地 EME 宿主页，经 CDP 收发事件与命令。
+  /// Linux: opens the local EME host page in the system Chrome and exchanges
+  /// events and commands over CDP.
   Future<void> _startChrome() {
     if (_chromePage != null) return Future.value();
-    // 并发调用（初始化 + 重试）合并为一次启动，避免拉起多个 Chrome。
-    return _chromeStarting ??=
-        _doStartChrome().whenComplete(() => _chromeStarting = null);
+    // Merge concurrent calls (init + retry) into one launch, so multiple
+    // Chromes aren't started.
+    return _chromeStarting ??= _doStartChrome().whenComplete(
+      () => _chromeStarting = null,
+    );
   }
 
   Future<void> _doStartChrome() async {
     debugPrint('[eme] 启动 Chrome EME 宿主：$_origin/eme');
     final ready = _pageReady;
-    // 先订阅页面事件再导航，避免漏掉加载期（EME hook / Widevine 探测）的事件。
+    // Subscribe to page events before navigating, so events during loading
+    // (EME hook / Widevine probe) aren't missed.
     final page = await LinuxChromeManager.instance.open(visible: false);
     _chromePage = page;
     await _chromeSub?.cancel();
@@ -341,7 +393,8 @@ class EmePlayer {
     if (identical(ready, _pageReady) && !ready.isCompleted) ready.complete();
   }
 
-  /// 丢掉卡住的 Chrome 页面重新加载（[play] 发现 [_webViewStalled] 时调用）。
+  /// Drops the stuck Chrome page and reloads it (called by [play] when it
+  /// sees [_webViewStalled]).
   Future<void> _restartChrome() async {
     final page = _chromePage;
     if (page == null) return _startChrome();
@@ -351,9 +404,12 @@ class EmePlayer {
     if (!_pageReady.isCompleted) _pageReady.complete();
   }
 
-  /// 丢掉卡住的无头 WebView 重新建一个（[play] 发现 [_webViewStalled] 时调用）。
-  /// macOS 的无头 WKWebView 只在创建那一刻挂到当时的主窗口下；用户再次点播放时窗口通常已在前台，
-  /// 重建就能挂上。旧页面上的 audio 元素随 WebView 一起销毁。
+  /// Drops the stuck headless WebView and builds a new one (called by [play]
+  /// when it sees [_webViewStalled]).
+  /// On macOS the headless WKWebView only attaches to the main window that
+  /// exists at the moment it's created; when the user presses play again the
+  /// window is usually in front, so a rebuild can attach. The audio element
+  /// on the old page is destroyed together with the WebView.
   Future<void> _restartWebView() async {
     if (Platform.isLinux) return _restartChrome();
     final old = _headless;
@@ -368,7 +424,9 @@ class EmePlayer {
     await start();
   }
 
-  /// 等当前页面就绪（WebView/Chrome 通用）；超时 / 加载失败都记为卡住，下一次 [play] 重建。
+  /// Waits for the current page to be ready (both WebView and Chrome); a
+  /// timeout / load failure is recorded as stuck, and the next [play]
+  /// rebuilds.
   Future<void> _ensurePageReady() async {
     try {
       await _pageReady.future.timeout(pageReadyTimeout);
@@ -381,7 +439,8 @@ class EmePlayer {
     }
   }
 
-  /// 等当前页面就绪并取到 WebView controller；仅 WebView 路径使用。
+  /// Waits for the current page to be ready and gets the WebView controller;
+  /// only used on the WebView path.
   Future<InAppWebViewController> _readyController() async {
     await _ensurePageReady();
     final c = _controller;
@@ -405,12 +464,18 @@ class EmePlayer {
   static Future<Uint8List> consolidatedBody(HttpRequest request) =>
       EmeLoopbackServer.consolidatedBody(request);
 
-  /// 播放一首协议下载的加密曲目。
-  /// [m4a] 加密 fMP4；[m3u8] sneaktables policy=1 原始清单（含 EXT-X-KEY/MAP/BYTERANGE）；
-  /// [licensePoster] Dart 代发 license 到 Spotify；[certFetcher] 取 application-certificate。
-  /// [fairPlay] 为真（macOS / iOS，见 fairplay.dart 的 useFairPlay）时：清单 KEY 行改写成 skd:// + com.apple.streamingkeydelivery，
-  /// 页面按 keySystem `com.apple.fps` 起 EME；licensePoster/certFetcher 须对应 fairplay-license 端点。
-  /// [fairPlayFileId] FairPlay 的 FPS content ID（= 该曲目的 file_id，见 fairplay.dart）。
+  /// Plays an encrypted track downloaded via the protocol.
+  /// [m4a] is the encrypted fMP4; [m3u8] the raw sneaktables policy=1
+  /// playlist (with EXT-X-KEY/MAP/BYTERANGE);
+  /// [licensePoster] forwards the license to Spotify from Dart;
+  /// [certFetcher] fetches the application certificate.
+  /// When [fairPlay] is true (macOS / iOS, see useFairPlay in fairplay.dart),
+  /// the playlist's KEY line is rewritten to skd:// +
+  /// com.apple.streamingkeydelivery, and the page starts EME with keySystem
+  /// `com.apple.fps`; licensePoster/certFetcher must then use the
+  /// fairplay-license endpoints.
+  /// [fairPlayFileId] is the FairPlay FPS content ID (= the track's file_id,
+  /// see fairplay.dart).
   Future<void> play({
     required File m4a,
     required String m3u8,
@@ -421,7 +486,9 @@ class EmePlayer {
     bool autoplay = true,
     Duration? initialPosition,
   }) async {
-    // 先开新代次（同步、早于任何 await）：此后上一首晚到的反代失败 / 页面错误一律按残留丢弃
+    // Start a new generation first (synchronously, before any await): from
+    // here on, late proxy failures / page errors from the previous track are
+    // all dropped as leftovers
     _beginGeneration();
     final gen = _playGen;
     _intentRevision++;
@@ -445,26 +512,32 @@ class EmePlayer {
     await _ensurePageReady();
     if (_disposed || gen != _playGen) return;
 
-    // FairPlay 走 WebKit 原生 HLS + 旧版 EME（webkitneedkey），不走 hls.js/MSE：
-    // MSE 路径下系统按样本 KID 要密钥、SPC 的 content ID 也随之变成 KID，Spotify 只认裸 file_id
-    //（必 500）；原生 HLS 的密钥请求按清单 skd:// URI 对样本，content ID 由页面自填，两头都对得上。
+    // FairPlay uses WebKit's native HLS + legacy EME (webkitneedkey), not
+    // hls.js/MSE: on the MSE path the system requests keys by sample KID, and
+    // the SPC's content ID becomes the KID too, but Spotify only accepts the
+    // bare file_id (always 500). Native HLS key requests match samples by the
+    // playlist's skd:// URI, and the page fills in the content ID itself, so
+    // both ends line up.
     final options =
         '$_wantsPlay, $_intentRevision, ${(initialPosition?.inMilliseconds ?? 0) / 1000}';
     final fn = fairPlay
         ? 'emePlayNativeFps($gen, ${jsonEncode(fairPlayFileId)}, $options)'
         : 'emePlayHls(false, $gen, $options)';
-    // 音量先行：新建的 audio 元素沿用页面记下的音量，不会以默认的 100% 起播
-    final v = await _callAsync('emeSetVolume($_volume); return await $fn;').timeout(
-      pageReadyTimeout,
-      onTimeout: () {
-        _webViewStalled = true;
-        throw const EmePlaybackException('全曲播放启动超时（页面 JS 未响应）');
-      },
-    );
+    // Volume first: the new audio element picks up the volume the page
+    // remembered, so it doesn't start at the default 100%
+    final v = await _callAsync('emeSetVolume($_volume); return await $fn;')
+        .timeout(
+          pageReadyTimeout,
+          onTimeout: () {
+            _webViewStalled = true;
+            throw const EmePlaybackException('全曲播放启动超时（页面 JS 未响应）');
+          },
+        );
     if (_disposed || gen != _playGen) return;
     debugPrint('[eme] $fn 结果: $v');
     if (v is String && v.startsWith('ERR:')) {
-      // 'ERR:NOFPS:'：本机 WebKit 没有播放实际使用的旧版 FairPlay（WebKitMediaKeys），重试无意义
+      // 'ERR:NOFPS:': this device's WebKit lacks the legacy FairPlay
+      // (WebKitMediaKeys) that playback actually uses; retrying is pointless
       final noFairPlay = v.startsWith('ERR:NOFPS:');
       if (noFairPlay) _fairPlayUnavailable = true;
       throw EmePlaybackException(
@@ -474,12 +547,17 @@ class EmePlayer {
     }
   }
 
-  /// 把 Spotify 的 HLS 清单本地化：MAP 与分段的 URL 全改指到本地 m4a（保留 BYTERANGE），
-  /// EXT-X-KEY（PSSH data URI）原样保留——HLS.js 用它做 EME initData。
-  /// [widevineKeyFormat] 为真时把 KEYFORMAT 改写成 Widevine UUID 形式：ExoPlayer 只按
-  /// UUID 认 KEYFORMAT；只影响喂给原生播放器的这份清单，WebView/hls.js 路径不受影响。
-  /// [fairPlay] 为真时把 KEY 行整体改写成 FairPlay 形态（skd:// + file_id +
-  /// KEYFORMAT=com.apple.streamingkeydelivery），file_id 由 [fileIdHex] 传入。
+  /// Localizes Spotify's HLS playlist: the MAP and segment URLs all point to
+  /// the local m4a (keeping BYTERANGE), and EXT-X-KEY (the PSSH data URI) is
+  /// kept as is, since HLS.js uses it as the EME initData.
+  /// When [widevineKeyFormat] is true, KEYFORMAT is rewritten to the Widevine
+  /// UUID form: ExoPlayer only recognizes KEYFORMAT by UUID; this only
+  /// affects the playlist fed to the native player, not the WebView/hls.js
+  /// path.
+  /// When [fairPlay] is true, the KEY line is rewritten entirely into the
+  /// FairPlay form (skd:// + file_id +
+  /// KEYFORMAT=com.apple.streamingkeydelivery), with file_id passed in via
+  /// [fileIdHex].
   String _localizeM3u8(
     String m3u8, {
     bool widevineKeyFormat = false,
@@ -501,7 +579,7 @@ class EmePlayer {
     final out = <String>[];
     for (final line in m3u8.split('\n')) {
       if (line.startsWith('#EXT-X-MAP:')) {
-        // 替换 URI="..." 为本地，保留 BYTERANGE
+        // Replace URI="..." with the local one, keeping BYTERANGE
         out.add(line.replaceAll(RegExp(r'URI="[^"]*"'), 'URI="$local"'));
       } else if (line.startsWith('#EXT-X-KEY:') && fairPlay) {
         if (fileIdHex == null || fileIdHex.isEmpty) {
@@ -519,11 +597,13 @@ class EmePlayer {
     return out.join('\n');
   }
 
-  /// Widevine 的 KEYFORMAT UUID（ExoPlayer 按它把 EXT-X-KEY 的 data URI 解析成 PSSH）。
+  /// The Widevine KEYFORMAT UUID (ExoPlayer uses it to parse the EXT-X-KEY
+  /// data URI as a PSSH).
   static const _widevineKeyFormatUuid =
       'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed';
 
-  /// 把 EXT-X-KEY 行的 KEYFORMAT 改写/补为 Widevine UUID；已是该值则原样返回。
+  /// Rewrites/adds the Widevine UUID as the EXT-X-KEY line's KEYFORMAT;
+  /// returns the line unchanged if it already has that value.
   static String _withWidevineKeyFormat(String line) {
     if (line.contains('KEYFORMAT="$_widevineKeyFormatUuid"')) return line;
     if (line.contains('KEYFORMAT="')) {
@@ -535,9 +615,12 @@ class EmePlayer {
     return '$line,KEYFORMAT="$_widevineKeyFormatUuid"';
   }
 
-  /// Android 原生 DRM 引擎的宿主入口：只起本地回环服务（**不开 WebView**），
-  /// 清单按 ExoPlayer 要求把 KEYFORMAT 改写为 Widevine UUID，返回喂给原生播放器的 URL。
-  /// 下载后的加密 m4a、license/证书反代、流式区间等待全部复用本类既有实现。
+  /// Host entry point for the Android native DRM engine: only starts the
+  /// local loopback server (**no WebView**), rewrites the playlist's
+  /// KEYFORMAT to the Widevine UUID as ExoPlayer requires, and returns the
+  /// URL to feed the native player.
+  /// The downloaded encrypted m4a, the license/certificate proxy and the
+  /// streaming range waits all reuse this class's existing implementation.
   Future<({String hlsUrl, String licenseUrl, String provisionUrl})>
   serveHlsForNative({
     required File m4a,
@@ -582,8 +665,10 @@ class EmePlayer {
     return _js('emeSetVolume($_volume)');
   }
 
-  /// 本机输出设备名（系统设备友好名，与 libmpv 的设备描述一致）；空串 = 系统默认。
-  /// 进程内所有 EME 页面共用，页面重建后自动补发。
+  /// Name of the local output device (the system's friendly device name,
+  /// matching libmpv's device description); empty string = system default.
+  /// Shared by all EME pages in the process, and resent automatically after
+  /// a page rebuild.
   static String _outputLabel = '';
   static final Set<EmePlayer> _live = {};
 
@@ -595,24 +680,28 @@ class EmePlayer {
   Future<void> _applyOutputLabel() =>
       _js('emeSetSink(${jsonEncode(_outputLabel)})');
 
-  /// WebView2：Chromium 只在来源持有麦克风权限时列出输出设备、允许 setSinkId。
-  /// 本地补丁直接设置权限状态（不打开任何采集设备），只对本机回环来源生效。
+  /// WebView2: Chromium only lists output devices and allows setSinkId when
+  /// the origin has microphone permission.
+  /// The local patch sets the permission state directly (without opening any
+  /// capture device), and only for the local loopback origin.
   Future<void> _allowOutputSelection(InAppWebViewController controller) async {
     if (!Platform.isWindows) return;
     try {
       final id = controller.getViewId();
-      final ok = await MethodChannel(
-        'com.pichillilorenzo/flutter_inappwebview_$id',
-      ).invokeMethod<bool>('flutifyAllowAudioOutputSelection', {
-        'origin': _origin,
-      });
+      final ok =
+          await MethodChannel(
+            'com.pichillilorenzo/flutter_inappwebview_$id',
+          ).invokeMethod<bool>('flutifyAllowAudioOutputSelection', {
+            'origin': _origin,
+          });
       if (ok != true) debugPrint('[eme] 输出设备选择权限设置失败');
     } catch (e) {
       debugPrint('[eme] 输出设备选择权限设置异常：$e');
     }
   }
 
-  /// 执行一段返回 promise 的 JS，取回其解析值（Windows/macOS 走 WebView，Linux 走 Chrome）。
+  /// Runs a piece of JS that returns a promise and gets its resolved value
+  /// (WebView on Windows/macOS, Chrome on Linux).
   Future<String?> _callAsync(String body) async {
     final chrome = _chromePage;
     if (chrome != null) return chrome.callAsync(body);
@@ -623,7 +712,7 @@ class EmePlayer {
   }
 
   Future<void> _js(String source) async {
-    // Linux：Chrome 页面（CDP）。
+    // Linux: Chrome page (CDP).
     final chrome = _chromePage;
     if (chrome != null) {
       if (_webViewStalled) return;
@@ -637,22 +726,27 @@ class EmePlayer {
       return;
     }
     final c = _controller;
-    // 已判定页面卡住：控制命令直接丢弃（反正执行不了），下一次 play 重建 WebView
+    // The page has been judged stuck: drop control commands (they can't run
+    // anyway); the next play rebuilds the WebView
     if (c == null || _webViewStalled) return;
     try {
-      // 页面脚本 ready 前 evaluate 会撞 ReferenceError（如启动音量下发时
-      // emeSetVolume 尚未定义）；等页载完再打。加载失败时 _pageReady 以 error
-      // 完成，这里 catch 后丢弃，不会死锁。
+      // Evaluating before the page script is ready hits a ReferenceError
+      // (e.g. emeSetVolume isn't defined yet when the startup volume is sent);
+      // wait for the page to load first. If loading fails, _pageReady
+      // completes with an error, which is caught and dropped here, so there's
+      // no deadlock.
       await _pageReady.future.timeout(pageReadyTimeout);
       await c.evaluateJavascript(source: source).timeout(controlTimeout);
     } on TimeoutException {
-      // 切歌前会 await 暂停：页面卡住时只能超时放行，否则连播客 / 本地文件也播不了
+      // A track change awaits a pause first: when the page is stuck we can
+      // only let it through on timeout, otherwise even podcasts / local files
+      // couldn't play
       _webViewStalled = true;
       debugPrint('[eme] 页面未响应（$source 超时），下次播放时重建 WebView');
     } catch (_) {}
   }
 
-  /// 页面事件入口（测试用）。
+  /// Entry point for page events (for tests).
   @visibleForTesting
   void handleJsEvent(List<dynamic> args) => _onJsEvent(args);
 
@@ -661,8 +755,11 @@ class EmePlayer {
     if (raw is! String) return;
     if (_disposed) return;
     final Map<String, dynamic> ev = jsonDecode(raw);
-    // 页面按曲目实例给事件打上代次（emePlayHls 传入）；与当前代次不符即上一首残留：
-    // 只留日志，不推进状态（否则旧 hls / 旧 stall 计时器的 error 会把新曲目标成失败）
+    // The page tags events with a generation per track instance (passed in by
+    // emePlayHls); one that doesn't match the current generation is a
+    // leftover from the previous track: only log it, don't advance the state
+    // (otherwise an error from the old hls / old stall timer would mark the
+    // new track as failed)
     final gen = ev['gen'];
     if (gen is num && gen.toInt() != _playGen && ev['type'] != 'log') {
       debugPrint(
@@ -693,7 +790,8 @@ class EmePlayer {
       case 'error':
         final msg = (ev['msg'] ?? 'unknown').toString();
         debugPrint('[eme] 播放错误: $msg');
-        // 反代失败已写过更具体的原因（license / 证书），保留第一条
+        // The proxy failure already recorded a more specific cause (license /
+        // certificate); keep the first one
         lastError ??= _classifyError(msg);
         _stateController.add(EmePlayerState.error);
       case 'widevineUnavailable':
@@ -711,9 +809,12 @@ class EmePlayer {
     }
   }
 
-  /// 按 HLS.js details / 错误文本归类：明确 DRM/CDM 缺失时打标记（重试无意义），
-  /// 页面媒体错误不能证明 Web 登录失效；令牌 / 许可证错误由反代按类型判断。
-  /// [_fairPlayMode] 时按 FairPlay 判定（macOS 缺 Widevine 是必然，不能拿它当依据）。
+  /// Classifies by HLS.js details / error text: flags clear DRM/CDM absence
+  /// (retrying is pointless); a page media error doesn't prove the web login
+  /// has expired, and token / license errors are classified by the proxy by
+  /// type.
+  /// In [_fairPlayMode], decides by FairPlay (lacking Widevine is expected on
+  /// macOS, so it can't be used as evidence).
   EmePlaybackException _classifyError(String msg) {
     if (_fairPlayMode) {
       final noFps =
@@ -746,4 +847,3 @@ class EmePlayer {
 }
 
 enum EmePlayerState { playing, paused, buffering, ended, error }
-

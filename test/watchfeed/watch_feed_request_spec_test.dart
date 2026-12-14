@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/proto_tree.dart';
 
-/// feed 响应解析的用例已移到 Rust：`rust/flutify_core/src/watchfeed_backend_tests.rs`。
+/// The feed response parsing cases have moved to Rust:
+/// `rust/flutify_core/src/watchfeed_backend_tests.rs`.
 void main() {
   group('feed URI → 请求', () {
     test('discovery-feed：id 为 entity，query 进 parameters，/ 还原为 :', () {

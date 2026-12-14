@@ -1,11 +1,15 @@
-//! 多账号歌单备份的 Dart 接口：用备份账号自己的会话拉取唯一识别符、已点赞歌曲与收藏歌单（见 `crate::backup_backend`）。
-//! 序列化与落盘仍由 Dart 完成（`BackupAccount.toJson` + [`super::backend::rust_write_backup_file_atomic`]）。
+//! Dart API for multi-account playlist backup: fetches the unique
+//! identifier, liked songs and saved playlists using the backup account's own
+//! session (see `crate::backup_backend`).
+//! Serialization and writing to disk are still done in Dart
+//! (`BackupAccount.toJson` + [`super::backend::rust_write_backup_file_atomic`]).
 
 use crate::api::backend::{RustPlaylistDto, RustTrackDto};
 use crate::backup_backend::{self, BackupFetchInput};
 use crate::http_client;
 
-/// 拉取请求：备份账号的会话凭据、已知资料与接口参数。
+/// Fetch request: the backup account's session credentials, known profile
+/// and API parameters.
 pub struct RustBackupFetchRequest {
     pub sp_dc: String,
     pub access_token: String,
@@ -19,7 +23,9 @@ pub struct RustBackupFetchRequest {
     pub profile_attributes_hash: String,
     pub decorate_hash: String,
     pub library_tracks_hash: String,
-    /// 主会话（本机登录账号）可用时，用它补全曲目详情、在备份账号读不到时拉取歌单。
+    /// When the main session (the account signed in on this device) is
+    /// available, use it to fill in track details and to fetch playlists the
+    /// backup account cannot read.
     pub use_main_session: bool,
     pub proxy: String,
 }
@@ -33,8 +39,9 @@ pub struct RustBackupSnapshotDto {
     pub playlists: Vec<RustPlaylistDto>,
 }
 
-/// 用备份账号会话拉取快照。错误：`backup:missing credentials`、`backup:token:…`（令牌换取失败）、
-/// `backup:no_user_id`（读不到唯一识别符）。
+/// Fetches a snapshot with the backup account's session. Errors:
+/// `backup:missing credentials`, `backup:token:…` (token exchange failed),
+/// `backup:no_user_id` (unique identifier unreadable).
 pub async fn rust_backup_fetch_snapshot(
     request: RustBackupFetchRequest,
 ) -> Result<RustBackupSnapshotDto, String> {

@@ -5,27 +5,34 @@ import '../storage/auth_session_store.dart';
 import 'auth_constants.dart';
 import 'web_token_exception.dart';
 
-/// 续期得到的令牌与到期时间（毫秒时间戳）。
+/// A renewed token and its expiry time (millisecond timestamp).
 typedef SessionToken = ({String token, int expiryMs});
 
-/// 会话令牌的续期来源（生产环境为 Rust 会话核心 [RustSessionTokenSource]）。
+/// Source for renewing session tokens (in production, the Rust session core
+/// [RustSessionTokenSource]).
 ///
-/// 返回 null 表示这次不由它处理（Rust 核心未加载、目标需走自定义网关、传输层失败），
-/// 调用方改走 Dart HTTP 实现。HTTP 拒绝等确定性失败直接抛出：
-/// - Web token：[WebTokenHttpException]（状态码）、[WebSignInRequiredException]（缺 sp_dc）、[StateError]；
-/// - client-token：[StateError]。
+/// Returning null means it does not handle this request (Rust core not
+/// loaded, target needs a custom gateway, transport failure), and the caller
+/// falls back to the Dart HTTP implementation. Deterministic failures such
+/// as HTTP rejections are thrown directly:
+/// - Web token: [WebTokenHttpException] (status code),
+///   [WebSignInRequiredException] (missing sp_dc), [StateError].
+/// - client-token: [StateError].
 ///
-/// 结果由调用方按会话 epoch 写回 [AuthSessionStore]。
+/// The caller writes the result back to [AuthSessionStore] by session epoch.
 abstract interface class SessionTokenSource {
-  /// 用会话的 `sp_dc` 强制重新铸造 Web access_token。
+  /// Forces a new Web access_token to be minted with the session's `sp_dc`.
   Future<SessionToken?> refreshWebAccessToken(AuthSessionStore storage);
 
-  /// 用会话的 device_id 强制重新申请 Web 播放器 client-token。
+  /// Forces a new web player client-token to be requested with the session's
+  /// device_id.
   Future<SessionToken?> refreshClientToken(AuthSessionStore storage);
 }
 
-/// [SessionTokenSource] 的续期结果写回前的公共处理：令牌端点 401 表示 `sp_dc` 已被吊销，
-/// 与 [SessionHttpClient] 对 Dart 请求的处理一致，清除这一会话的登录态（含 WebView cookie）。
+/// Common handling before a [SessionTokenSource] renewal result is written
+/// back: a 401 from the token endpoint means `sp_dc` was revoked. Consistent
+/// with how [SessionHttpClient] handles Dart requests, this clears the
+/// session's signed-in state (including WebView cookies).
 Future<SessionToken?> refreshWebTokenVia(
   SessionTokenSource source,
   AuthSessionStore storage,
@@ -39,10 +46,13 @@ Future<SessionToken?> refreshWebTokenVia(
   }
 }
 
-/// Rust 会话核心（`spotify_session`）的令牌续期：单飞、按 epoch 写回 Rust 会话。
+/// Token renewal through the Rust session core (`spotify_session`):
+/// single-flight, with results written back to the Rust session by epoch.
 ///
-/// 调用前先把 Dart 存储的会话（sp_dc / device_id / epoch）同步给 Rust；
-/// 代理按目标地址由 [RustBackendBridge.proxyForUrl] 选取，需走网关时交回 Dart。
+/// Before each call, the session stored in Dart (sp_dc / device_id / epoch)
+/// is synced to Rust; the proxy is chosen per target address by
+/// [RustBackendBridge.proxyForUrl], and requests that need a gateway are
+/// handed back to Dart.
 class RustSessionTokenSource implements SessionTokenSource {
   const RustSessionTokenSource();
 
@@ -68,7 +78,7 @@ class RustSessionTokenSource implements SessionTokenSource {
       if (msg.contains('decode:')) {
         throw StateError('Minting the web token failed: invalid response');
       }
-      return null; // connect: / timeout: / request: 等传输错误交回 Dart
+      return null; // connect:/timeout:/request: transport errors -> Dart
     }
   }
 

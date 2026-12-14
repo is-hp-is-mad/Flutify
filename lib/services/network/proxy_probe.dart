@@ -1,8 +1,10 @@
 import 'package:http/http.dart' as http;
 
-/// 设置页「测试连接」：按当前代理策略请求一次 Spotify 接入点目录，返回耗时。
+/// Settings "Test connection": requests the Spotify access point list once
+/// under the current proxy policy and returns the elapsed time.
 ///
-/// 请求走全局 [HttpOverrides]，与 App 里其他请求完全同一条路径；失败时抛出原始异常。
+/// The request goes through the global [HttpOverrides], exactly the same path
+/// as other requests in the app; on failure the original exception is thrown.
 class ProxyProbe {
   ProxyProbe._();
 
@@ -18,8 +20,9 @@ class ProxyProbe {
     final watch = Stopwatch()..start();
     try {
       final response = await c.get(target).timeout(timeout);
-      if (response.statusCode >= 400)
+      if (response.statusCode >= 400) {
         throw http.ClientException('HTTP ${response.statusCode}', target);
+      }
       return watch.elapsed;
     } finally {
       if (client == null) c.close();

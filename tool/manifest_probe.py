@@ -1,5 +1,7 @@
-# 逆向实测：sequence-proxy ResolveAudioManifest（gRPC-web / protobuf）。
-# Schema 全部来自 Spotify.dll 内嵌 proto 描述符（playback_platform/media/v1/requests.proto 等）。
+# Reverse-engineering live test: sequence-proxy ResolveAudioManifest
+# (gRPC-web / protobuf).
+# The schema comes entirely from the proto descriptors embedded in Spotify.dll
+# (playback_platform/media/v1/requests.proto and others).
 import json, os, sys, struct, urllib.request
 
 def varint(v):
@@ -92,7 +94,7 @@ prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\
 token = prefs['flutter.sp_access_token']
 ctok = prefs['flutter.sp_client_token']
 
-# --- 请求体：AudioManifestRequest{format_id=1 string, media_id=2 bytes, client=3 Client{device=1 Device{client_id=1,device_id=2}, locale=2 Locale{language_tag=1}}} ---
+# --- Request body: AudioManifestRequest{format_id=1 string, media_id=2 bytes, client=3 Client{device=1 Device{client_id=1,device_id=2}, locale=2 Locale{language_tag=1}}} ---
 gid = bytes.fromhex('1e6028dab84d4a17a1b3fb28ad51df5d')  # Blinding Lights
 uri = b'spotify:track:0VjIjW4GlUZAMYd2vXMi3b'
 

@@ -35,13 +35,16 @@ void main() {
   }) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
-    final playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+    final playback = PlaybackProvider(
+      FakeAudioPlayerService(),
+      storage.playback,
       audioLoader: FakeTrackAudioSource(),
     );
     final preferences = PreferencesProvider(storage.preferences);
     final translation = LyricsTranslationController();
     final spotify = SpotifyProvider(
-      FakeSpotifyApiService(storage.auth,
+      FakeSpotifyApiService(
+        storage.auth,
         lyricsById: {
           'regression':
               lyrics ??

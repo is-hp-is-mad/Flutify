@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/network/network_proxy.dart';
 
-/// 手动代理的「用户名 + 密码」两个输入框（可留空，表示代理不需要认证）。
+/// The "Username + Password" inputs of the manual proxy (may be left blank,
+/// meaning the proxy needs no authentication).
 ///
-/// 与 [ProxyServerFields] 同一套交互：回车或输入框失焦时提交；两项都空也算有效（关闭认证），
-/// 所以没有「无效」状态。只有内容与 [username] / [password] 不同时才回调 [onApply]
-///（每次提交都会落盘、重配代理、清掉测试结果），离开页面时未提交的改动也会补交。
+/// Same interaction as [ProxyServerFields]: submits on Enter or when an input
+/// loses focus; both being empty is also valid (authentication off), so there
+/// is no "invalid" state. [onApply] is called only when the content differs
+/// from [username] / [password] (each submit saves to disk, reconfigures the
+/// proxy and clears test results), and unsubmitted changes are still submitted
+/// when leaving the page.
 class ProxyAuthFields extends StatefulWidget {
   final String username;
   final String password;
@@ -48,7 +52,9 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
   @override
   void didUpdateWidget(ProxyAuthFields old) {
     super.didUpdateWidget(old);
-    // 外部改了值（重置偏好等）就同步进输入框；正在编辑的那一项不动，免得冲掉用户输入
+    // When the value changes externally (preferences reset, etc.), sync it into
+    // the input; leave the field being edited alone so the user's input isn't
+    // overwritten
     if (widget.username != old.username && !_usernameFocus.hasFocus) {
       _username.text = widget.username;
     }
@@ -59,8 +65,10 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
 
   @override
   void dispose() {
-    // 直接关掉设置页时焦点节点随之销毁、不会触发失焦提交：未提交的改动在这里补交。
-    // 此刻元素树已锁定，回调里会通知 Provider，推迟到微任务里再执行
+    // Closing the settings page directly destroys the focus nodes without
+    // triggering the unfocus submit, so unsubmitted changes are submitted here.
+    // The element tree is locked at this point and the callback notifies a
+    // Provider, so defer it to a microtask
     final username = _username.text.trim();
     final password = _password.text;
     if (_changed(username, password)) {
@@ -77,21 +85,25 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
   bool _changed(String username, String password) =>
       username != widget.username || password != widget.password;
 
-  /// 焦点离开这一组输入框时提交（在两个框之间切换不算离开）。
+  /// Submits when focus leaves this group of inputs (moving between the two
+  /// fields doesn't count as leaving).
   void _onFocusChange() {
     if (_usernameFocus.hasFocus || _passwordFocus.hasFocus) return;
     _submit();
   }
 
-  /// 输入变化时刷新认证提示。
+  /// Refreshes the authentication hint when the input changes.
   void _onCredentialEdited() => setState(() {});
 
   void _submit() {
     final username = _username.text.trim();
     if (username != _username.text) _username.text = username;
-    // 密码不 trim：空格密码本身合法（HTTPS 经自建隧道认证，任意字符都能带上）
-    if (_changed(username, _password.text))
+    // The password isn't trimmed: a password with spaces is valid in itself
+    // (HTTPS authenticates through our own tunnel, so any character can be
+    // carried)
+    if (_changed(username, _password.text)) {
       widget.onApply(username, _password.text);
+    }
   }
 
   @override
@@ -111,7 +123,9 @@ class _ProxyAuthFieldsState extends State<ProxyAuthFields> {
       ),
     );
 
-    // 冒号是 Basic 认证里用户名与密码的分隔符，用户名带冒号代理必然认证失败，提前提示
+    // A colon separates username and password in Basic authentication, so a
+    // username containing a colon is bound to fail with the proxy; warn about
+    // it up front
     final invalidUsername = !NetworkProxy.isValidUsername(
       _username.text.trim(),
     );

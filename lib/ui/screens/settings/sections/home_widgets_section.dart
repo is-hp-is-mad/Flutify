@@ -6,10 +6,13 @@ import '../../../../services/widget/widget_bridge.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_section.dart';
 
-/// 桌面小组件（Android）：列出 4 款，点「添加」由桌面弹窗确认后直接放到桌面。
+/// Home-screen widgets (Android): lists the 4 widgets; tapping "Add" places one
+/// straight onto the home screen after the launcher's confirmation dialog.
 ///
-/// 澎湃 OS 里经典小组件藏在小组件列表底部的「安卓小部件」分区，不好找，这里提供直接添加。
-/// 没有小组件桥（非 Android、测试）时不显示整个分组。
+/// On HyperOS the classic widgets are hidden in the "Android widgets" section
+/// at the bottom of the widget list and are hard to find, so they can be added
+/// directly here. The whole group is hidden without a widget bridge
+/// (non-Android, tests).
 class HomeWidgetsSection extends StatelessWidget {
   const HomeWidgetsSection({super.key});
 
@@ -84,7 +87,9 @@ class HomeWidgetsSection extends StatelessWidget {
   ) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final unsupported = context.l10n.homeWidgetPinUnsupported;
-    // 接受后由桌面弹窗确认，这里不再提示；只在桌面不支持时告诉用户去哪儿加
+    // Once accepted, the launcher's dialog handles confirmation, so no message
+    // here; only tell the user where to add it when the launcher doesn't
+    // support it
     if (!await bridge.requestPin(style)) {
       AppToast.showOn(messenger, unsupported, tone: ToastTone.warning);
     }

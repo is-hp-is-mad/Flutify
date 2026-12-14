@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 分享面板：
-/// - 手机底部面板 / 桌面对话框在各宽度、默认与最大字号下都不溢出；
-/// - 复制链接 / URI / 嵌入代码写入剪贴板，按钮就地显示「已复制」后恢复；
-/// - 嵌入选项（紧凑 / 深色）同步改变代码。
+/// Share sheet:
+/// - The phone bottom sheet / desktop dialog doesn't overflow at any width,
+///   default or largest font size;
+/// - Copying the link / URI / embed code writes to the clipboard, and the
+///   button shows "Copied" in place before reverting;
+/// - Embed options (compact / dark) update the code in sync.
 void main() {
   const target = ShareTarget(
     kind: ShareKind.playlist,
@@ -24,8 +26,9 @@ void main() {
     clipboard = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData')
+          if (call.method == 'Clipboard.setData') {
             clipboard = (call.arguments as Map)['text'] as String;
+          }
           return null;
         });
   });
@@ -35,7 +38,8 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  /// 打开面板：一个按钮触发 [ShareSheet.show]，按窗口宽度自动选择底部面板或对话框。
+  /// Opens the sheet: a button triggers [ShareSheet.show], choosing a bottom
+  /// sheet or dialog automatically by window width.
   Future<void> open(
     WidgetTester tester,
     Size size, {
@@ -89,7 +93,8 @@ void main() {
           expect(find.byType(ShareSheet), findsOneWidget, reason: '$size');
           expect(tester.takeException(), isNull, reason: '$size');
 
-          // 切到紧凑 + 深色，预览尺寸动画结束后再检查一次
+          // Switch to compact + dark, and check again after the preview size
+          // animation ends
           await tester.ensureVisible(find.text('紧凑'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('紧凑'));
@@ -122,7 +127,7 @@ void main() {
     expect(clipboard, target.webUrl);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('已复制'), findsOneWidget);
-    // 反馈结束后恢复原文案
+    // The original label returns after the feedback ends
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('已复制'), findsNothing);
@@ -133,7 +138,7 @@ void main() {
     expect(clipboard, target.uri);
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
-    // 嵌入代码：紧凑 + 深色 → 复制到的代码同步变化
+    // Embed code: compact + dark → the copied code changes accordingly
     await tester.tap(find.text('紧凑'));
     await tester.tap(find.byType(FilterChip));
     await tester.pumpAndSettle();

@@ -8,7 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // 测试环境系统语言为 en_US：启动失败页按系统语言取文案。
+  // The test environment's system locale is en_US: the startup failure page
+  // takes its copy from the system locale.
   final l10n = lookupAppLocalizations(const Locale('en'));
   testWidgets(
     'first frame is visible while initialization waits, then opens app',
@@ -87,7 +88,8 @@ void main() {
           },
         ),
       );
-      // 小米等机型冷启动慢：60 秒内不打扰，90 秒才显示卡在哪一步
+      // Cold starts are slow on Xiaomi and similar devices: stay quiet for 60
+      // seconds and show the stuck step only at 90 seconds
       await tester.pump(const Duration(seconds: 61));
       expect(find.text(l10n.startupCopyDiagnostics), findsNothing);
       expect(_anySpinner, findsNothing);
@@ -97,7 +99,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(l10n.startupCopyDiagnostics), findsOneWidget);
-      // 测试环境不是安卓，又没给重启动作：不显示「重新启动」
+      // The test environment is not Android and no restart action is given: do
+      // not show `重新启动`
       expect(find.text(l10n.startupRestart), findsNothing);
       pending.complete(const MaterialApp(home: Text('Ready')));
       await tester.pumpAndSettle();
@@ -177,7 +180,7 @@ void main() {
   });
 }
 
-/// 启动期间不应出现任何加载圈（原生或 MD3E 版本）。
+/// No loading spinner (native or MD3E) should appear during startup.
 final Finder _anySpinner = find.byWidgetPredicate(
   (w) =>
       w is CircularProgressIndicator ||

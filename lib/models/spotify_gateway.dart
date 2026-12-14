@@ -27,8 +27,9 @@ class SpotifyGateway {
         uri.hasQuery ||
         uri.hasFragment ||
         uri.pathSegments.where((s) => s.isNotEmpty).length != 1 ||
-        uri.pathSegments.any((s) => !RegExp(r'^[a-zA-Z0-9_-]*$').hasMatch(s)))
+        uri.pathSegments.any((s) => !RegExp(r'^[a-zA-Z0-9_-]*$').hasMatch(s))) {
       return null;
+    }
     return uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
   }
 
@@ -66,11 +67,13 @@ class SpotifyGateway {
 
   static bool supports(Uri uri) {
     if (!const ['http', 'https', 'ws', 'wss'].contains(uri.scheme) ||
-        uri.userInfo.isNotEmpty)
+        uri.userInfo.isNotEmpty) {
       return false;
+    }
     if (uri.hasPort &&
-        uri.port != (uri.scheme == 'http' || uri.scheme == 'ws' ? 80 : 443))
+        uri.port != (uri.scheme == 'http' || uri.scheme == 'ws' ? 80 : 443)) {
       return false;
+    }
     final host = uri.host.toLowerCase();
     // Only token API calls go through accounts; never the browser login flow.
     if (host == 'accounts.spotify.com') return uri.path == '/api/token';
@@ -85,14 +88,16 @@ class SpotifyGateway {
       'clienttoken.spotify.com',
       'spclient.wg.spotify.com',
       'betamax.akamaized.net',
-    }.contains(host))
+    }.contains(host)) {
       return true;
+    }
     if (const [
       'spclient.spotify.com',
       'scdn.co',
       'spotifycdn.com',
-    ].any((d) => host == d || host.endsWith('.$d')))
+    ].any((d) => host == d || host.endsWith('.$d'))) {
       return true;
+    }
     return RegExp(
           r'^[a-z0-9-]*(spclient|dealer|audio|video)[a-z0-9-]*(\.[a-z0-9-]+)*\.spotify\.com$',
         ).hasMatch(host) ||
@@ -113,8 +118,9 @@ class SpotifyGateway {
 
   Uri route(Uri original) {
     if (!enabled || !supports(original)) return original;
-    if (!isValid)
+    if (!isValid) {
       throw const FormatException('Invalid Spotify gateway configuration');
+    }
     final prefix = base!;
     // Interpolate encoded path/query, preserving signed CDN URLs byte for byte.
     return Uri.parse(
@@ -127,13 +133,15 @@ class SpotifyGateway {
   }
 
   Uri tunnel(String host, int port) {
-    if (!isValid)
+    if (!isValid) {
       throw const FormatException('Invalid Spotify gateway configuration');
+    }
     if (!RegExp(
           r'^(ap(-[a-z0-9]+)?\.spotify\.com|[a-z0-9.-]*accesspoint[a-z0-9.-]*\.spotify\.com|[a-z0-9.-]+\.ap\.spotify\.com)$',
         ).hasMatch(host) ||
-        !const [80, 443, 4070].contains(port))
+        !const [80, 443, 4070].contains(port)) {
       throw const FormatException('Unsupported Spotify access point');
+    }
     return Uri.parse(
       '${base!.origin}${base!.path}/__tunnel/$host:$port',
     ).replace(scheme: 'wss');

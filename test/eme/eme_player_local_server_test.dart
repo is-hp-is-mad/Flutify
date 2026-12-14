@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 本地回环服务只认自己的页面与本机播放器：外来 Host（DNS rebinding）与跨站 Origin 一律 403。
+/// The local loopback server only accepts its own page and this device's
+/// player: foreign Hosts (DNS rebinding) and cross-site Origins all get
+/// 403.
 void main() {
   late Directory tmp;
   late EmePlayer player;
@@ -54,7 +57,7 @@ void main() {
   test('本机播放器与页面的正常请求照常服务', () async {
     expect(await send('GET', '/audio.m3u8'), 200);
     expect(await send('POST', '/license'), 200);
-    // 页面自己发的 POST 带本服务的 Origin
+    // POSTs sent by the page itself carry this server's Origin
     expect(
       await send(
         'POST',
@@ -71,13 +74,14 @@ void main() {
       403,
     );
     expect(await send('POST', '/license', host: 'evil.example'), 403);
-    // 换了端口的回环 Host 也不是本服务
+    // A loopback Host with a different port is not this server either
     expect(await send('GET', '/audio.m3u8', host: '127.0.0.1:1'), 403);
   });
 
   test('跨站网页的请求（带外来 Origin）被拒', () async {
     expect(await send('POST', '/license', origin: 'https://evil.example'), 403);
-    // target 指向本机不可达端口：万一放行也不会真的对外发请求
+    // target points at an unreachable local port: even if it were let through,
+    // no request would actually go out
     expect(
       await send(
         'POST',
@@ -90,7 +94,8 @@ void main() {
   });
 
   test('isOwnRequest 只看 Host 与 Origin', () async {
-    // 直接校验静态规则：大小写不敏感，Host 可不带端口
+    // Check the static rule directly: case-insensitive, and Host may omit the
+    // port
     final headers = await _headersOf(license, host: 'LOCALHOST');
     expect(EmePlayer.isOwnRequest(headers, license.port), isTrue);
   });
@@ -118,7 +123,8 @@ void main() {
   });
 }
 
-/// 取一份真实的请求头（HttpHeaders 不能直接构造）：起个临时服务收下请求。
+/// Gets a real set of request headers (HttpHeaders cannot be constructed
+/// directly) by starting a temporary server to receive a request.
 Future<HttpHeaders> _headersOf(Uri base, {required String host}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final client = HttpClient();
@@ -129,7 +135,7 @@ Future<HttpHeaders> _headersOf(Uri base, {required String host}) async {
     final pending = req.close();
     final request = await received;
     final headers = request.headers;
-    request.response.close();
+    unawaited(request.response.close());
     await (await pending).drain<void>();
     return headers;
   } finally {

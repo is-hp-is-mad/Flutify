@@ -55,7 +55,8 @@ ConnectCluster cluster(String current, List<String> next, {String rev = '1'}) =>
         'is_playing': true,
         'queue_revision': rev,
         'next_tracks': [
-          for (final id in next) {'uri': 'spotify:track:$id', 'provider': 'queue'},
+          for (final id in next)
+            {'uri': 'spotify:track:$id', 'provider': 'queue'},
         ],
       },
     });
@@ -231,7 +232,8 @@ void main() {
     test('集群队列和状态机对不上：按状态机排，并请服务端刷新一次；刷新后接上完整队列', () async {
       await replace(['a', 'b']);
       final before = puts.length;
-      // 别的设备经 Web API 把 q 加到了下一首，状态机还是 a → b
+      // Another device added q as next via the Web API; the state machine is
+      // still a → b
       putResponse = {
         'state_machine': machine(['a', 'q', 'b'], id: 'refreshed'),
         'updated_state_ref': {'state_index': 0, 'paused': false},
@@ -244,7 +246,8 @@ void main() {
           .toList();
       expect(refreshes, hasLength(1));
       expect(upNext(), ['q', 'b', 'c']);
-      // 刷新后的状态机已采用：本机播完 a 会进 q（状态机里有它），不会退出 Connect
+      // The refreshed state machine is adopted: after a finishes this device goes
+      // to q (it is in the state machine), without leaving Connect
       expect(receiver.window!.machine.id, 'refreshed');
     });
 
@@ -284,9 +287,9 @@ void main() {
         'type': 'ping',
       });
       await settle(() => puts.length > before);
-      final ping = puts.skip(before).firstWhere(
-        (p) => p['debug_source'] == 'ping',
-      );
+      final ping = puts
+          .skip(before)
+          .firstWhere((p) => p['debug_source'] == 'ping');
       expect((ping['sub_state'] as Map)['position'], greaterThan(0));
     });
   });

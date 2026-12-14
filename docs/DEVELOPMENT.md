@@ -204,21 +204,27 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
 
 ## 📂 代码目录结构
 
+分层规则、依赖方向和注释 / 格式规范见 [CODE_STANDARDS.md](CODE_STANDARDS.md)。
+
 ```
 d:/Flutify/app/
 ├── lib/
+│   ├── app/                              # 组合根：FlutifyApp 创建全部 Provider
+│   │   ├── flutify_app.dart
+│   │   └── wiring/                       # 跨功能接线（Connect 远程播放、歌词偏好、代理同步、播放记录、更新后续播）
+│   ├── bootstrap/                        # 启动：构建真实 / 自测服务后启动应用
+│   ├── self_test/                        # 自测版的模拟服务与 E2E 运行器
 │   ├── core/
 │   │   ├── constants/
 │   │   │   └── spotify_endpoints.dart    # Spotify 官方/SpClient 端点表
-│   │   ├── theme/
-│   │   │   ├── md3e_colors.dart          # MD3E 表面色阶与 Spotify 调色盘（深 / 浅两套）
-│   │   │   ├── md3e_shapes.dart          # MD3E 胶囊与多级圆角规范
-│   │   │   ├── md3e_typography.dart      # MiSans 字体规范（字重、中文行高与字距）
-│   │   │   ├── md3e_theme.dart           # ThemeData（深 / 浅，缓存为 MD3ETheme.dark / light）
-│   │   │   └── system_bars.dart          # 状态栏 / 导航栏透明 + 图标深浅随背景
 │   │   └── utils/
-│   │       ├── formatters.dart           # 时长、万/亿紧凑数字、发行日期、问候语（经 l10n 本地化）
 │   │       └── artwork_palette.dart      # 封面主色提取（带缓存）
+│   ├── theme/
+│   │   ├── md3e_colors.dart              # MD3E 表面色阶与 Spotify 调色盘（深 / 浅两套）
+│   │   ├── md3e_shapes.dart              # MD3E 胶囊与多级圆角规范
+│   │   ├── md3e_typography.dart          # MiSans 字体规范（字重、中文行高与字距）
+│   │   ├── md3e_theme.dart               # ThemeData（深 / 浅，缓存为 MD3ETheme.dark / light）
+│   │   └── system_bars.dart              # 状态栏 / 导航栏透明 + 图标深浅随背景
 │   ├── l10n/                             # 界面文案（gen-l10n，配置见 l10n.yaml）
 │   │   ├── app_zh.arb                    # 简体中文模板（新增文案先写这里）
 │   │   ├── app_en.arb                    # 英文备用翻译，与模板保持同步
@@ -226,7 +232,8 @@ d:/Flutify/app/
 │   │   ├── app_localizations*.dart       # 自动生成，勿手改
 │   │   ├── l10n.dart                     # context.l10n 扩展
 │   │   ├── app_locale.dart               # 简体 / 繁体 / 英文 / 日语 / 系统语言解析
-│   │   └── model_labels.dart             # 专辑类型、播放来源等模型字段 → 界面文案
+│   │   ├── model_labels.dart             # 专辑类型、播放来源等模型字段 → 界面文案
+│   │   └── formatters.dart               # 时长、万/亿紧凑数字、发行日期、问候语（经 l10n 本地化）
 │   ├── models/                           # Spotify 对应的数据模型
 │   │   ├── track.dart, album.dart, artist.dart
 │   │   ├── playlist.dart, lyrics.dart, device.dart
@@ -403,9 +410,11 @@ Web 播放和桌面数据认证仍是两套身份参数，平台回退、版本�
 
 ### 4. 代码分析与自动化测试
 ```powershell
-& "D:\flutter-sdk\3.44.0\flutter\bin\flutter.bat" analyze
+& "D:\flutter-sdk\3.44.0\flutter\bin\dart.bat" format --output=none --set-exit-if-changed lib test
+& "D:\flutter-sdk\3.44.0\flutter\bin\flutter.bat" analyze lib test
 & "D:\flutter-sdk\3.44.0\flutter\bin\flutter.bat" test
 ```
+格式和分析都必须零问题，CI 会检查，规则见 [CODE_STANDARDS.md](CODE_STANDARDS.md)。
 
 离屏渲染审查（不打开任何窗口，在测试环境里按 390×844 手机竖屏深浅色各渲染一遍主要页面，外加桌面右栏歌词与沉浸式歌词；
 图片写入 `build/audit/`，用于人工检查布局）：

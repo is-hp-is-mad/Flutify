@@ -15,9 +15,9 @@ void main() {
     expect(parseTraceCountry(null), isNull);
     expect(parseTraceCountry(''), isNull);
     expect(parseTraceCountry('nothing here'), isNull);
-    // Tor 出口是 T1，不是国家代码
+    // Tor exits are T1, not a country code
     expect(parseTraceCountry('loc=T1\n'), isNull);
-    // 必须是整行的 loc=，不能是别的键名的结尾
+    // Must be a whole-line loc=, not the tail of some other key name
     expect(parseTraceCountry('xloc=CN\n'), isNull);
   });
 

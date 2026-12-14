@@ -1,13 +1,15 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../core/constants/spotify_endpoints.dart';
 import '../core/platform/flutify_platform.dart';
+import '../l10n/app_locale.dart';
 import '../models/album.dart';
 import '../models/artist.dart';
 import '../models/artist_overview.dart';
-import '../models/category.dart';
 import '../models/catalog_page.dart';
-import '../l10n/app_locale.dart';
+import '../models/category.dart';
 import '../models/device.dart';
 import '../models/home_feed.dart';
 import '../models/image.dart';
@@ -18,37 +20,39 @@ import '../models/share_target.dart';
 import '../models/track.dart';
 import '../models/track_credits.dart';
 import '../models/user_profile.dart';
-import 'auth/spotify_auth_service.dart';
+import 'apple_music/apple_music_artist_service.dart';
 import 'auth/session_http_client.dart';
+import 'auth/spotify_auth_service.dart';
+import 'canvas/canvas_service.dart';
 import 'connect/connect_service.dart';
 import 'library/desktop_library_source.dart';
 import 'library/library_source.dart';
 import 'library/session_library_source.dart';
 import 'library/web_api_library_source.dart';
-import 'rust_backend_bridge.dart';
 import 'lyrics_service.dart';
-import 'canvas/canvas_service.dart';
-import 'apple_music/apple_music_artist_service.dart';
 import 'pathfinder/desktop_data_source.dart';
 import 'pathfinder/pathfinder_client.dart';
 import 'podcast/podcast_service.dart';
+import 'rust_backend_bridge.dart';
 import 'storage/auth_session_store.dart';
 import 'watchfeed/watch_feed_decoder.dart';
 import 'watchfeed/watch_feed_service.dart';
 
-/// 取数据失败（未登录、网络错误、接口返回异常）。[message] 为简体中文说明，可直接展示。
+/// Failed to fetch data (not signed in, network error, bad API response).
+/// [message] is a Simplified Chinese description that can be shown directly.
 class SpotifyDataException implements Exception {
   final String message;
   final int? statusCode;
 
   const SpotifyDataException(this.message, [this.statusCode]);
 
-  /// 没有找到对应的内容（本地构造，不来自 Spotify 响应）；调用方用 `identical` 判断，不要比较文案。
+  /// The content wasn't found (built locally, not from a Spotify response);
+  /// callers check with `identical`, never by comparing the message.
   static const SpotifyDataException notFound = SpotifyDataException(
     '没有找到对应的内容',
   );
 
-  /// 需要先登录。
+  /// Sign-in required.
   static const SpotifyDataException notSignedIn = SpotifyDataException(
     '请先登录 Spotify 账号',
   );
@@ -58,29 +62,36 @@ class SpotifyDataException implements Exception {
       statusCode == null ? message : '$message（HTTP $statusCode）';
 }
 
-/// 数据层：只访问真实的 Spotify 接口，没有任何示例 / 离线兜底。
+/// Data layer: only talks to real Spotify APIs, with no sample / offline
+/// fallback.
 ///
-/// - 桌面版 OAuth 会话：内部接口（Pathfinder GraphQL + spclient），见 [DesktopDataSource]；
-///   不再请求对该 client_id 长期限流的公开 Web API；
-/// - 其他会话 / 手动 Token：公开 Web API（api.spotify.com）。
+/// - Desktop OAuth sessions: internal APIs (Pathfinder GraphQL + spclient),
+///   see [DesktopDataSource]; no longer requests the public Web API, which is
+///   persistently rate-limited for that client_id;
+/// - Other sessions / manual token: the public Web API (api.spotify.com).
 ///
-/// 失败约定：
-/// - 未登录（没有 access_token）：列表类方法返回空列表，单个实体方法抛 [SpotifyDataException.notSignedIn]；
-/// - 列表类方法在请求失败时同样抛 [SpotifyDataException]，由 Provider 决定如何展示错误；
-///   曲目 / 唱片列表这类「附属列表」失败时返回空列表，不阻塞详情页主体。
+/// Failure conventions:
+/// - Not signed in (no access_token): list methods return empty lists, single
+///   entity methods throw [SpotifyDataException.notSignedIn];
+/// - List methods also throw [SpotifyDataException] when a request fails, and
+///   the Provider decides how to show the error; "secondary lists" like track
+///   / album lists return empty lists on failure so the main detail page isn't
+///   blocked.
 class SpotifyApiService {
   final AuthSessionStore _storage;
   final http.Client _client;
   late final CanvasService canvas = CanvasService(_client, headers: _headers);
 
-  /// Apple Music 艺人头图 / 动态视频（公开目录接口，与 Spotify 账号无关）。
-  /// 测试环境不发请求（[FlutifyPlatform.isTest]）。
+  /// Apple Music artist header images / motion video (public catalog API,
+  /// unrelated to the Spotify account).
+  /// No requests are made in tests ([FlutifyPlatform.isTest]).
   late final AppleMusicArtistService appleMusicArtist = AppleMusicArtistService(
     _client,
     enabled: !FlutifyPlatform.isTest,
   );
 
-  /// 官方竖滑发现流（Watch Feed）：搜索页「Discover something new」与 feed 本体。
+  /// The official vertical discovery feed (Watch Feed): "Discover something
+  /// new" on the search page plus the feed itself.
   late final WatchFeedService watchFeed = WatchFeedService(
     _client,
     headers: _headers,
@@ -89,7 +100,8 @@ class SpotifyApiService {
   );
   final WatchFeedDecoder? _watchFeedDecoder;
 
-  /// 鉴权服务；接入后每次请求前自动续期 access_token。未接入时仅使用手动填写的 Token。
+  /// Auth service; once attached, access_token is renewed automatically before
+  /// each request. When not attached, only the manually entered token is used.
   SpotifyAuthService? _auth;
   final bool _hasCustomClient;
 
@@ -100,24 +112,27 @@ class SpotifyApiService {
     useRustBackend: !_hasCustomClient,
   );
 
-  /// 歌词服务（color-lyrics）。
+  /// Lyrics service (color-lyrics).
   late final LyricsService lyrics = LyricsService(_client, headers: _headers);
 
-  /// 播客节目页数据（open.spotify.com 的服务端渲染状态，无需鉴权、不限流）。
+  /// Podcast show page data (server-rendered state of open.spotify.com; no
+  /// auth, no rate limit).
   late final PodcastService _podcast = PodcastService(
     _client,
     !_hasCustomClient,
   );
 
-  /// Spotify Connect 遥控服务（dealer 长连接 + connect-state）；懒创建，调用 `start()` 才会联网。
-  /// 只有桌面版会话可用，见 [supportsConnect]。
+  /// Spotify Connect remote service (dealer long-lived connection +
+  /// connect-state); created lazily and only goes online after `start()`.
+  /// Only available for desktop sessions; see [supportsConnect].
   late final ConnectService connect = ConnectService(
     client: _client,
     headers: _headers,
     deviceId: () => _storage.deviceId,
   );
 
-  /// 媒体库数据源：桌面版会话走内部接口，其余会话走 Web API；供 LibraryProvider 使用。
+  /// Library data source: desktop sessions use internal APIs, others use the
+  /// Web API; used by LibraryProvider.
   late final LibrarySource library = SessionLibrarySource(
     useDesktop: () => _useDesktop,
     desktop: DesktopLibrarySource(
@@ -137,27 +152,32 @@ class SpotifyApiService {
     ),
   );
 
-  /// [watchFeedDecoder] 只供测试注入（单测不加载 Rust 核心）。
+  /// [watchFeedDecoder] is only for test injection (unit tests don't load the
+  /// Rust core).
   SpotifyApiService(
     this._storage, [
     http.Client? client,
     WatchFeedDecoder? watchFeedDecoder,
   ]) : _watchFeedDecoder = watchFeedDecoder,
-      _hasCustomClient = client != null,
-      _client = SessionHttpClient(_storage, client ?? http.Client());
+       _hasCustomClient = client != null,
+       _client = SessionHttpClient(_storage, client ?? http.Client());
 
   void attachAuth(SpotifyAuthService auth) {
     _auth = auth;
     RustBackendBridge.syncSession(_storage);
   }
 
-  /// 当前是否走桌面端内部接口。
+  /// Whether the desktop internal APIs are in use.
   bool get _useDesktop => isConfigured && _auth?.isLoggedIn == true;
 
-  /// 是否支持 Spotify Connect 遥控：dealer / connect-state 只接受桌面版会话的令牌与客户端身份。
+  /// Whether Spotify Connect remote control is supported: dealer /
+  /// connect-state only accept tokens and client identity from desktop
+  /// sessions.
   bool get supportsConnect => _useDesktop;
 
-  /// 请求头：已登录时先确保 access_token 未过期；续期失败则沿用旧值，由接口返回 401 体现。
+  /// Request headers: when signed in, first makes sure access_token hasn't
+  /// expired; if renewal fails, the old value is kept and the API's 401 shows
+  /// it.
   Future<Map<String, String>> _headers() async {
     final auth = _auth;
     if (auth != null && auth.isLoggedIn) {
@@ -173,7 +193,8 @@ class SpotifyApiService {
       'Accept-Language': AppLocale.spotifyLanguage,
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
       if (clientToken.isNotEmpty) 'client-token': clientToken,
-      // 与令牌所属客户端一致的 UA / app-platform / spotify-app-version（开发者应用 OAuth 为空）
+      // UA / app-platform / spotify-app-version matching the token's client
+      // (empty for developer-app OAuth)
       ...?auth?.clientHeaders,
     };
   }
@@ -182,10 +203,11 @@ class SpotifyApiService {
       ? SpotifyEndpoints.defaultWebApiBase
       : _storage.apiBaseUrl;
 
-  /// 是否已有可用的 access_token（登录或手动填写）。
+  /// Whether a usable access_token exists (signed in or entered manually).
   bool get isConfigured => _storage.accessToken.isNotEmpty;
 
-  /// GET Web API 并解析 JSON 对象；非 200 抛 [SpotifyDataException]。
+  /// GETs the Web API and parses a JSON object; throws [SpotifyDataException]
+  /// on non-200.
   Future<Map<String, dynamic>> _getJson(String path) async {
     final http.Response res;
     try {
@@ -196,15 +218,18 @@ class SpotifyApiService {
     } catch (e) {
       throw SpotifyDataException('网络请求失败，请检查网络：$e');
     }
-    if (res.statusCode != 200)
+    if (res.statusCode != 200) {
       throw SpotifyDataException('请求失败', res.statusCode);
+    }
     final json = jsonDecode(utf8.decode(res.bodyBytes));
-    if (json is! Map<String, dynamic>)
+    if (json is! Map<String, dynamic>) {
       throw const SpotifyDataException('服务端返回了无法识别的数据');
+    }
     return json;
   }
 
-  /// 桌面内部接口取数：查询返回 null（实体不存在）或抛错都转成 [SpotifyDataException]。
+  /// Fetches via desktop internal APIs: a null result (entity doesn't exist) or
+  /// an error both become [SpotifyDataException].
   Future<T> _desktopLoad<T>(Future<T?> Function() load) async {
     try {
       final value = await load();
@@ -213,7 +238,8 @@ class SpotifyApiService {
     } on SpotifyDataException {
       rethrow;
     } on PathfinderException catch (e) {
-      // hash 失效的说明面向用户（引导升级客户端），直接透传不加「加载失败」前缀
+      // The stale-hash message is user-facing (it guides them to update the
+      // client), so pass it through without the "failed to load" prefix
       throw SpotifyDataException(e.message);
     } catch (e) {
       throw SpotifyDataException('加载失败：$e');
@@ -291,13 +317,14 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // 当前用户
+  // Current user
   // ---------------------------------------------------------------------------
   Future<SpotifyUser> getCurrentUser() async {
     if (!isConfigured) return SpotifyUser.guest;
     final auth = _auth;
     if (_useDesktop && auth != null) {
-      // 昵称头像已在登录时由内部资料接口获取
+      // Nickname and avatar were already fetched from the internal profile API
+      // at sign-in
       return SpotifyUser(
         id: auth.username,
         displayName: auth.displayName.isEmpty
@@ -312,12 +339,14 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // 主页 / 浏览
+  // Home / browse
   // ---------------------------------------------------------------------------
-  /// 主页。[facet] 为筛选标签 id（空 = 全部）。
+  /// Home. [facet] is the filter chip id (empty = all).
   ///
-  /// 桌面版会话：与官方桌面端同一 home 查询，完整还原分区；
-  /// 其余会话：公开 Web API 没有主页接口，只能用推荐歌单拼一个卡架（[facet] 无效）。
+  /// Desktop sessions: the same home query as the official desktop client,
+  /// fully restoring the sections;
+  /// other sessions: the public Web API has no home endpoint, so a single shelf
+  /// is built from recommended playlists ([facet] has no effect).
   Future<HomeFeed> getHome({String facet = ''}) async {
     if (!isConfigured) return HomeFeed.empty;
     if (_useDesktop) return _desktopLoad(() => _desktop.home(facet: facet));
@@ -355,11 +384,13 @@ class SpotifyApiService {
     );
   }
 
-  /// 「显示全部」：某个分区的更多条目。找不到该分区（主页已刷新换了一批）时抛 [SpotifyDataException]。
+  /// "Show all": more items for one section. Throws [SpotifyDataException] when
+  /// the section can't be found (home was refreshed with a new set).
   Future<HomeSection> getHomeSection(String uri, {String facet = ''}) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
+    if (_useDesktop) {
       return _desktopLoad(() => _desktop.homeSection(uri, facet: facet));
+    }
     final home = await getHome();
     return home.sections.firstWhere(
       (s) => s.uri == uri,
@@ -381,18 +412,18 @@ class SpotifyApiService {
         : const [];
   }
 
-  /// 分类页：分区与分区条目。
+  /// Category page: sections and their items.
   ///
-  /// 桌面版会话走 Pathfinder `browsePage`（[idOrUri] 为 browseAll 返回的分类 URI）；
-  /// 其余会话公开 Web API 没有分区概念，用该分类的歌单拼一个分区兜底。
+  /// Desktop sessions use Pathfinder `browsePage` ([idOrUri] is a category URI
+  /// returned by browseAll); for other sessions the public Web API has no
+  /// sections, so the category's playlists are put into one fallback section.
   Future<List<HomeSection>> getBrowsePage(String idOrUri) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
     if (_useDesktop) return _desktopLoad(() => _desktop.browsePage(idOrUri));
 
     final id = idOrUri.split(':').last;
     final data = await _getJson(
-      SpotifyEndpoints.categoryPlaylists.replaceAll('{category_id}', id) +
-          '?limit=20',
+      '${SpotifyEndpoints.categoryPlaylists.replaceAll('{category_id}', id)}?limit=20',
     );
     final items = (data['playlists'] as Map<String, dynamic>?)?['items'];
     final playlists = items is List
@@ -423,7 +454,7 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // 歌单 / 专辑 / 艺人详情
+  // Playlist / album / artist details
   // ---------------------------------------------------------------------------
   Future<SpotifyPlaylist> getPlaylist(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
@@ -431,7 +462,8 @@ class SpotifyApiService {
     return SpotifyPlaylist.fromJson(await _getJson('/playlists/$id'));
   }
 
-  /// 懒加载/流式拉取歌单：先返回首 100 首供页面立刻渲染，后续分页在后台增量补齐。
+  /// Lazily streams a playlist: returns the first 100 tracks so the page can
+  /// render right away; later pages fill in incrementally in the background.
   Stream<SpotifyPlaylist> watchPlaylist(String id) async* {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
     if (_useDesktop) {
@@ -458,20 +490,24 @@ class SpotifyApiService {
 
   Future<SpotifyAlbum> getAlbum(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
+    if (_useDesktop) {
       return _desktopLoad(() async => (await _desktop.albumPage(id))?.album);
+    }
     return SpotifyAlbum.fromJson(await _getJson('/albums/$id'));
   }
 
   Future<SpotifyArtist> getArtist(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
-    if (_useDesktop)
+    if (_useDesktop) {
       return _desktopLoad(() async => (await _desktop.artistPage(id))?.artist);
+    }
     return SpotifyArtist.fromJson(await _getJson('/artists/$id'));
   }
 
-  /// 艺人页附加分区（头图、简介、月听众、最新发行、专辑 / 单曲、类似艺人）。
-  /// 只有桌面版会话的内部接口提供这些字段；其余会话或失败时返回空信息，不阻塞艺人页。
+  /// Extra artist page sections (header image, bio, monthly listeners, latest
+  /// release, albums / singles, similar artists).
+  /// Only the internal APIs of desktop sessions provide these fields; other
+  /// sessions or failures return empty info without blocking the artist page.
   Future<ArtistOverview> getArtistOverview(String id) async {
     if (!_useDesktop) return const ArtistOverview();
     try {
@@ -481,13 +517,15 @@ class SpotifyApiService {
     }
   }
 
-  /// 专辑曲目。/albums/{id}/tracks 返回的是 simplified track（不含 album 字段），
-  /// 这里回填专辑信息，保证封面等字段可用。失败时返回空列表。
+  /// Album tracks. /albums/{id}/tracks returns simplified tracks (no album
+  /// field), so the album info is filled in here to make the cover and other
+  /// fields available. Returns an empty list on failure.
   Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async {
     if (!isConfigured) return const [];
     try {
-      if (_useDesktop)
+      if (_useDesktop) {
         return (await _desktop.albumPage(album.id))?.tracks ?? const [];
+      }
       final data = await _getJson('/albums/${album.id}/tracks?limit=50');
       final items = data['items'];
       return items is List
@@ -524,12 +562,13 @@ class SpotifyApiService {
     });
   }
 
-  /// 艺人热门曲目；失败时返回空列表。
+  /// Artist top tracks; returns an empty list on failure.
   Future<List<SpotifyTrack>> getArtistTopTracks(String id) async {
     if (!isConfigured) return const [];
     try {
-      if (_useDesktop)
+      if (_useDesktop) {
         return (await _desktop.artistPage(id))?.topTracks ?? const [];
+      }
       final data = await _getJson('/artists/$id/top-tracks?market=from_token');
       final items = data['tracks'];
       return items is List
@@ -543,21 +582,24 @@ class SpotifyApiService {
     }
   }
 
-  /// 曲目制作人员。只有桌面版会话可用（公开 Web API 没有对应接口）。
+  /// Track credits. Only available for desktop sessions (the public Web API has
+  /// no equivalent endpoint).
   Future<TrackCredits> getTrackCredits(String trackId) async {
     if (!isConfigured || !_useDesktop) throw SpotifyDataException.notSignedIn;
     return _desktopLoad(() => _desktop.trackCredits(trackId));
   }
 
-  /// 以曲目为种子的「歌曲电台」歌单（只含 id 与占位名称，详情页会按 id 加载完整歌单）。
-  /// 该曲目没有电台时抛 [SpotifyDataException]。
+  /// The "song radio" playlist seeded by a track (only id and a placeholder
+  /// name; the detail page loads the full playlist by id).
+  /// Throws [SpotifyDataException] when the track has no radio.
   Future<SpotifyPlaylist> getSongRadio(SpotifyTrack track) async {
     if (!isConfigured || !_useDesktop) throw SpotifyDataException.notSignedIn;
     final id = await _desktopLoad(() => _desktop.songRadioPlaylistId(track.id));
     return SpotifyPlaylist(id: id, name: track.name);
   }
 
-  /// 以艺人为种子的「艺人电台」歌单（只含 id 与占位名称）。该艺人没有电台时抛 [SpotifyDataException]。
+  /// The "artist radio" playlist seeded by an artist (only id and a placeholder
+  /// name). Throws [SpotifyDataException] when the artist has no radio.
   Future<SpotifyPlaylist> getArtistRadio(SpotifyArtist artist) async {
     if (!isConfigured || !_useDesktop) throw SpotifyDataException.notSignedIn;
     final id = await _desktopLoad(
@@ -566,7 +608,8 @@ class SpotifyApiService {
     return SpotifyPlaylist(id: id, name: artist.name);
   }
 
-  /// 按 URI 批量取曲目完整信息（歌单备份补全外部账号已收藏曲目用）。
+  /// Fetches full track info in batches by URI (used by playlist backup to
+  /// complete tracks already saved in an external account).
   Future<List<SpotifyTrack>> getTracksByUris(List<String> uris) async {
     if (!isConfigured || !_useDesktop || uris.isEmpty) return const [];
     try {
@@ -576,7 +619,7 @@ class SpotifyApiService {
     }
   }
 
-  /// 按 ID 取单曲完整信息。
+  /// Fetches full info for a single track by ID.
   Future<SpotifyTrack> getTrack(String id) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
     if (_useDesktop) {
@@ -588,7 +631,9 @@ class SpotifyApiService {
     return SpotifyTrack.fromJson(await _getJson('/tracks/$id'));
   }
 
-  /// 按 URI 或分享链接取单曲完整信息（Connect 远程曲目补全艺人 / 封面、搜索框直达用）。
+  /// Fetches full info for a single track by URI or share link (used to fill in
+  /// artist / cover for Connect remote tracks and for direct jumps from the
+  /// search box).
   Future<SpotifyTrack?> getTrackByUri(String uri) async {
     if (!isConfigured) return null;
     final link = SpotifyLink.parse(uri);
@@ -603,9 +648,12 @@ class SpotifyApiService {
     }
   }
 
-  /// 播放上下文（歌单 / 专辑 / 艺人 / 播客）的展示名，供播放页顶栏补名字；取不到时返回空串。
+  /// Display name of a playback context (playlist / album / artist / podcast),
+  /// used to fill in the name in the player screen's top bar; returns an empty
+  /// string when unavailable.
   ///
-  /// 歌单只取概要（不拉曲目），Connect 远程上下文切换时不会为了一个标题下载整张歌单。
+  /// Playlists fetch only the summary (no tracks), so a Connect remote context
+  /// switch doesn't download a whole playlist for one title.
   Future<String> getContextName(String uri) async {
     if (!isConfigured) return '';
     final parts = uri.split(':');
@@ -627,7 +675,7 @@ class SpotifyApiService {
     }
   }
 
-  /// 艺人唱片目录；失败时返回空列表。
+  /// Artist discography; returns an empty list on failure.
   Future<List<SpotifyAlbum>> getArtistAlbums(String id) async {
     if (!isConfigured) return const [];
     try {
@@ -733,18 +781,20 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // 播客
+  // Podcasts
   // ---------------------------------------------------------------------------
 
-  /// 节目详情与最新单集（所有会话可用：不依赖鉴权接口）。
+  /// Show details and the latest episodes (available to all sessions; doesn't
+  /// depend on authenticated APIs).
   Future<PodcastShow> getPodcastShow(String id) => _podcast.fetchShow(id);
 
-  /// 单集详情（含所属节目 URI）；用于只带单集 URI 的入口（最近播放等）。
+  /// Episode details (including the parent show URI); for entry points that
+  /// only carry an episode URI (recently played, etc.).
   Future<PodcastEpisode> getPodcastEpisode(String id) =>
       _podcast.fetchEpisode(id);
 
   // ---------------------------------------------------------------------------
-  // 搜索
+  // Search
   // ---------------------------------------------------------------------------
   Future<Map<String, List<dynamic>>> search(String query) async {
     final clean = query.trim();
@@ -813,7 +863,8 @@ class SpotifyApiService {
         String key,
         T Function(Map<String, dynamic>) parse,
       ) {
-        if ((!allTypes && type != key) || (allTypes && !data.containsKey(key))) {
+        if ((!allTypes && type != key) ||
+            (allTypes && !data.containsKey(key))) {
           return CatalogPage<T>(items: const [], offset: offset);
         }
         return _webCatalogPage(
@@ -824,6 +875,7 @@ class SpotifyApiService {
           maxOffset: 1000,
         );
       }
+
       return SearchPage(
         tracks: section('tracks', SpotifyTrack.fromJson),
         artists: section('artists', SpotifyArtist.fromJson),
@@ -878,11 +930,13 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // Spotify Connect 设备
+  // Spotify Connect devices
   // ---------------------------------------------------------------------------
   Future<List<SpotifyDevice>> getDevices() async {
     if (!isConfigured) return const [];
-    // 设备列表需要 dealer 长连接注册（connect-state），桌面版会话暂不提供，避免请求被限流的 Web API
+    // The device list needs a dealer connection registration (connect-state),
+    // which desktop sessions don't provide yet; avoids requests to the
+    // rate-limited Web API
     if (_useDesktop) return const [];
 
     try {
@@ -900,10 +954,11 @@ class SpotifyApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // 歌词（spclient color-lyrics）
+  // Lyrics (spclient color-lyrics)
   // ---------------------------------------------------------------------------
 
-  /// 取歌词：无歌词返回空歌词（可缓存）；网络 / 鉴权错误抛 [LyricsException]（不应缓存）。
+  /// Fetches lyrics: no lyrics returns empty lyrics (cacheable); network / auth
+  /// errors throw [LyricsException] (should not be cached).
   Future<SpotifyLyrics> getLyrics(String trackId) {
     if (!isConfigured) return Future.value(const SpotifyLyrics(lines: []));
     return lyrics.fetch(trackId);

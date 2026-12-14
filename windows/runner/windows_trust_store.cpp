@@ -11,7 +11,8 @@
 
 namespace {
 
-/// 把 [store] 里通过 Windows 校验的根证书追加到 [roots]（[seen] 跨库去重）。
+/// Appends the root certificates in [store] that pass Windows validation to
+/// [roots] ([seen] de-duplicates across stores).
 void AppendRoots(HCERTSTORE store,
                  std::set<std::vector<uint8_t>>& seen,
                  flutter::EncodableList& roots) {
@@ -56,10 +57,11 @@ constexpr UINT kReplyMessage = WM_APP + 1;
 
 struct RootReply {
   std::unique_ptr<Result> result;
-  std::vector<uint8_t> root;  // 空表示 Windows 不信任这条链
+  std::vector<uint8_t> root;  // empty means Windows doesn't trust this chain
 };
 
-// 工作线程的结果回到平台线程再交给 Flutter（MethodResult 只能在平台线程上完成）。
+// Results from the worker thread return to the platform thread before going
+// to Flutter (a MethodResult can only complete on the platform thread).
 LRESULT CALLBACK ReplyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message != kReplyMessage) return DefWindowProcW(hwnd, message, wparam, lparam);
   std::unique_ptr<RootReply> reply(reinterpret_cast<RootReply*>(lparam));
@@ -76,14 +78,18 @@ HWND CreateReplyWindow() {
   wc.lpfnWndProc = ReplyProc;
   wc.hInstance = GetModuleHandleW(nullptr);
   wc.lpszClassName = kReplyClass;
-  RegisterClassW(&wc);  // 重复注册失败无妨，窗口照样能建
+  RegisterClassW(&wc);  // a failed duplicate registration is fine, the window can still be created
   return CreateWindowExW(0, kReplyClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
 }
 
-/// 让 Windows 为 [der]（服务器发来的证书）建链：系统信任这条链时返回它的根证书，否则返回空。
+/// Has Windows build a chain for [der] (the certificate sent by the server):
+/// returns its root certificate when the system trusts the chain, otherwise
+/// empty.
 ///
-/// Windows 的根证书是按需下载的，本机 ROOT 库里只有用过的那些；这里不带「仅缓存」标志，
-/// 让系统照它自己的策略去取根（与 WebView2 / 浏览器同一套判断），可能联网，所以在工作线程上跑。
+/// Windows downloads root certificates on demand, so the local ROOT store holds
+/// only those already used; no "cache only" flag is passed here, letting the
+/// system fetch roots by its own policy (the same judgment as WebView2 /
+/// browsers). This may go online, so it runs on a worker thread.
 std::vector<uint8_t> TrustedRootFor(const std::vector<uint8_t>& der) {
   std::vector<uint8_t> root;
   PCCERT_CONTEXT cert =
@@ -101,7 +107,8 @@ std::vector<uint8_t> TrustedRootFor(const std::vector<uint8_t>& der) {
         chain->rgpChain[0]->cElement > 0) {
       const PCERT_SIMPLE_CHAIN simple = chain->rgpChain[0];
       const PCERT_CHAIN_ELEMENT last = simple->rgpElement[simple->cElement - 1];
-      // 只交出自签名的根：中间证书不能当信任锚
+      // Hand over only self-signed roots: intermediate certificates can't be trust
+      // anchors
       if (last->TrustStatus.dwInfoStatus & CERT_TRUST_IS_SELF_SIGNED) {
         root.assign(last->pCertContext->pbCertEncoded,
                     last->pCertContext->pbCertEncoded + last->pCertContext->cbCertEncoded);
@@ -133,7 +140,8 @@ CreateWindowsTrustStoreChannel(flutter::BinaryMessenger* messenger) {
         auto reply = std::make_unique<RootReply>();
         reply->root = TrustedRootFor(der);
         reply->result = std::move(result);
-        // 投递失败（窗口已随进程退出销毁）时 reply 在这里释放，不再回调已关闭的引擎
+        // If posting fails (the window was destroyed as the process exits), reply is
+        // freed here and the closed engine is not called back
         if (PostMessageW(reply_window, kReplyMessage, 0, reinterpret_cast<LPARAM>(reply.get()))) {
           reply.release();
         }

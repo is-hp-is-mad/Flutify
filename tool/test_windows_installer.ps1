@@ -1,9 +1,14 @@
 <#
-  Windows 安装 / 卸载回归测试（只应在一次性 CI 机器上运行，会写 HKCU 和开始菜单，不要在自己的电脑上跑）。
+  Windows install / uninstall regression test (run only on a disposable CI
+  machine; it writes to HKCU and the Start menu, so don't run it on your own
+  computer).
 
-  场景 A：安装 → 启动应用（让它写入运行时注册表项 / 开始菜单链接 / spotify: 关联）→ 放入用户数据
-          → 默认卸载：运行时痕迹必须被清掉，用户数据必须保留。
-  场景 B：再次安装并启动 → 卸载时传 /PURGE=1：用户数据和安装目录都必须被清掉。
+  Scenario A: install → start the app (so it writes its runtime registry
+          entries / Start menu shortcut / spotify: association) → add user data
+          → default uninstall: the runtime traces must be removed and the user
+          data kept.
+  Scenario B: install and start again → uninstall with /PURGE=1: both the user
+          data and the install directory must be removed.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
@@ -45,8 +50,10 @@ function Wait-Until([scriptblock]$condition, [int]$seconds) {
     return $false
 }
 
-# 不用 Start-Process -Wait：它会连子进程一起等。安装包的 [Run] postinstall 在静默安装时也会
-# 自动启动 Flutify.exe，-Wait 会一直等到应用退出（即永远）。这里只等安装 / 卸载进程本身，并设超时。
+# Don't use Start-Process -Wait: it also waits for child processes. The
+# installer's [Run] postinstall starts Flutify.exe even in a silent install, so
+# -Wait would wait until the app exits (i.e. forever). Here we wait only for the
+# install / uninstall process itself, with a timeout.
 function Start-Limited([string]$file, [string[]]$arguments, [int]$seconds) {
     $proc = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
     if (-not $proc.WaitForExit($seconds * 1000)) {
@@ -69,9 +76,12 @@ function Install-App([string]$name) {
     Check (Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')) 'uninstaller installed'
 }
 
-# 启动应用让它写入运行时痕迹；应用没能启动 / 没写时用脚本补上，保证卸载断言有对象，并给出警告。
+# Start the app so it writes its runtime traces; if the app fails to start or
+# write them, the script adds them itself, so the uninstall assertions have
+# something to check, and prints a warning.
 function Run-App {
-    # 静默安装结束时安装包可能已经启动了应用（[Run] postinstall）；没有才自己启动一个。
+    # At the end of a silent install the installer may already have started the app
+    # ([Run] postinstall); start one only if it hasn't.
     if (-not (Get-Process -Name 'Flutify' -ErrorAction SilentlyContinue)) {
         $null = Start-Process -FilePath (Join-Path $installDir 'Flutify.exe') -PassThru
     }
@@ -104,7 +114,8 @@ function Uninstall-App([string]$name, [string[]]$extra) {
     Stop-App
     $code = Start-Limited $unins $argList 120
     Check ($code -eq 0) "uninstaller exit code 0 (got $code)"
-    # unins000.exe 会把自己复制到临时目录再继续，原进程很快退出：等它真的删完。
+    # unins000.exe copies itself to a temp directory and carries on, and the
+    # original process exits quickly: wait until it has really finished deleting.
     $gone = Wait-Until { -not (Test-Path -LiteralPath $unins) } 90
     Check $gone 'uninstaller finished (unins000.exe removed)'
     Start-Sleep -Seconds 2
@@ -118,7 +129,7 @@ function Check-RuntimeTracesGone {
     Check (-not (Test-Path -LiteralPath (Join-Path $installDir 'Flutify.exe'))) 'Flutify.exe removed'
 }
 
-# 一台干净的 CI 机器上不应有旧残留
+# A clean CI machine should have no old leftovers
 foreach ($p in $identityKey, $appKey) { if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
 New-Item -Path (Split-Path $spotifyCommandKey) -Force | Out-Null
 New-Item -Path $spotifyCommandKey -Force | Out-Null

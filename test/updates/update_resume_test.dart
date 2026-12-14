@@ -8,19 +8,23 @@ class _MemoryStore implements KeyValueStore {
   @override
   String? getString(String key) => _v[key] as String?;
   @override
-  Future<bool> setString(String key, String value) async => (_v[key] = value) == value;
+  Future<bool> setString(String key, String value) async =>
+      (_v[key] = value) == value;
   @override
   bool? getBool(String key) => _v[key] as bool?;
   @override
-  Future<bool> setBool(String key, bool value) async => (_v[key] = value) == value;
+  Future<bool> setBool(String key, bool value) async =>
+      (_v[key] = value) == value;
   @override
   int? getInt(String key) => _v[key] as int?;
   @override
-  Future<bool> setInt(String key, int value) async => (_v[key] = value) == value;
+  Future<bool> setInt(String key, int value) async =>
+      (_v[key] = value) == value;
   @override
   double? getDouble(String key) => _v[key] as double?;
   @override
-  Future<bool> setDouble(String key, double value) async => (_v[key] = value) == value;
+  Future<bool> setDouble(String key, double value) async =>
+      (_v[key] = value) == value;
   @override
   List<String>? getStringList(String key) => _v[key] as List<String>?;
   @override
@@ -35,7 +39,8 @@ class _MemoryStore implements KeyValueStore {
   Future<bool> remove(String key) async => _v.remove(key) != null;
 }
 
-/// 更新后续播：只在「版本确实变了、且在时限内」续播一次。
+/// Resume after update: resume playback once, only if the version really
+/// changed and within the time limit.
 void main() {
   late UpdateStateStore store;
   var now = DateTime(2026, 11, 19, 18);

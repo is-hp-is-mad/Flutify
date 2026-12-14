@@ -2,50 +2,56 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-import '../../models/appearance.dart';
+import '../models/appearance.dart';
 import 'accent_colors.dart';
 import 'md3e_shapes.dart';
 
-/// 「已点赞的歌曲」封面渐变：全应用（侧栏、音乐库、详情页、备份页）统一使用这一份。
+/// Cover gradient for "Liked Songs": used everywhere in the app (sidebar,
+/// library, detail page, backup page).
 const LinearGradient kLikedSongsGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFF450AF5), Color(0xFF8E8EE5), Color(0xFFC4EFD9)],
 );
 
-/// 「已点赞的歌曲」详情页取色兜底（与渐变主色同色系）。
+/// Fallback color for the "Liked Songs" detail page (same family as the
+/// gradient's main color).
 const Color kLikedSongsTint = Color(0xFF4A2FB8);
 
-/// 主题之外的外观令牌（ThemeExtension）：强调色填充、液态玻璃参数、圆角缩放。
+/// Appearance tokens outside the theme (ThemeExtension): accent fill, glass
+/// parameters, corner scaling.
 ///
-/// 组件通过 `context.tokens` 读取；随主题一起变化，所以用户在设置页调整后所有页面即时生效。
+/// Components read them via `context.tokens`; they change with the theme, so
+/// adjustments in Settings take effect on every page immediately.
 @immutable
 class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
-  /// 强调色填充（大播放键、选中药丸、悬停播放键）。
+  /// Accent fill (big play button, selected pill, hover play button).
   final Color accent;
 
-  /// 强调色填充上的前景（图标 / 文字）。
+  /// Foreground (icons / text) on the accent fill.
   final Color onAccent;
 
-  /// 液态玻璃的背景模糊半径（sigma）。
+  /// Background blur radius (sigma) of the glass.
   final double glassSigma;
 
-  /// 液态玻璃的白色填充不透明度。
+  /// Opacity of the glass's white fill.
   final double glassTint;
 
-  /// 用户选择的玻璃不透明度（0~1），供毛玻璃导航等自行换算底色。
+  /// Glass opacity chosen by the user (0~1), for frosted navigation and the
+  /// like to derive their own base color.
   final double glassOpacity;
 
-  /// 圆角缩放倍数（见 [CornerStyle]）。
+  /// Corner radius scale factor (see [CornerStyle]).
   final double cornerScale;
 
-  /// 方正风格：胶囊形状也改为小圆角矩形。
+  /// Square style: capsule shapes also become small rounded rectangles.
   final bool squareCorners;
 
-  /// 省电模式（见 [AppearanceSettings.powerSaving]）。
+  /// Power saving mode (see [AppearanceSettings.powerSaving]).
   final bool powerSaving;
 
-  /// 材质选了「柔光玻璃（Beta）」：玻璃表面、菜单、弹窗改用 HyperOS 材质。
+  /// The material is set to "Soft glass (Beta)": glass surfaces, menus, and
+  /// dialogs use the HyperOS material.
   final bool hyperMaterial;
 
   const FlutifyTokens({
@@ -60,7 +66,8 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     this.hyperMaterial = false,
   });
 
-  /// 由外观设置与本次主题实际使用的强调色生成。
+  /// Built from the appearance settings and the accent color this theme
+  /// actually uses.
   factory FlutifyTokens.from(AppearanceSettings s, Color accent) {
     return FlutifyTokens(
       accent: accent,
@@ -75,26 +82,33 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     );
   }
 
-  /// 模糊强度（0~1）→ 模糊半径 sigma；设置页拖动滑杆时的本地预览也用它。
+  /// Blur strength (0~1) -> blur radius sigma; also used for the local
+  /// preview while dragging the slider in Settings.
   static double sigmaFor(double glassBlur) => lerpDouble(6, 48, glassBlur)!;
 
-  /// 不透明度（0~1）→ 玻璃白色填充的 alpha。
+  /// Opacity (0~1) -> alpha of the glass's white fill.
   static double tintFor(double glassOpacity) => 0.015 + 0.12 * glassOpacity;
 
-  static final FlutifyTokens fallback = FlutifyTokens.from(AppearanceSettings.defaults, AccentPreset.spotify.color);
+  static final FlutifyTokens fallback = FlutifyTokens.from(
+    AppearanceSettings.defaults,
+    AccentPreset.spotify.color,
+  );
 
-  static FlutifyTokens of(BuildContext context) => Theme.of(context).extension<FlutifyTokens>() ?? fallback;
+  static FlutifyTokens of(BuildContext context) =>
+      Theme.of(context).extension<FlutifyTokens>() ?? fallback;
 
-  /// 按风格缩放后的圆角半径。
+  /// Corner radius scaled by the style.
   double corner(double base) => base * cornerScale;
 
   BorderRadius radius(double base) => BorderRadius.circular(corner(base));
 
-  /// 胶囊圆角（方正风格下为 10px 圆角）。
-  BorderRadius get pill => squareCorners ? BorderRadius.circular(10) : MD3EShapes.pill;
+  /// Capsule radius (a 10px radius in the square style).
+  BorderRadius get pill =>
+      squareCorners ? BorderRadius.circular(10) : MD3EShapes.pill;
 
-  OutlinedBorder get pillShape =>
-      squareCorners ? RoundedRectangleBorder(borderRadius: pill) : const StadiumBorder();
+  OutlinedBorder get pillShape => squareCorners
+      ? RoundedRectangleBorder(borderRadius: pill)
+      : const StadiumBorder();
 
   @override
   FlutifyTokens copyWith({
@@ -141,9 +155,11 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
 extension FlutifyTokensContext on BuildContext {
   FlutifyTokens get tokens => FlutifyTokens.of(this);
 
-  /// 用户开启「减弱动效」或系统要求减少动态效果时为 true。
+  /// True when the user turns on "Reduce motion" or the system asks for
+  /// reduced motion.
   bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
 
-  /// 减弱动效时返回 [Duration.zero]，否则原样返回。
+  /// Returns [Duration.zero] when reducing motion, otherwise returns the
+  /// value unchanged.
   Duration motion(Duration duration) => reduceMotion ? Duration.zero : duration;
 }

@@ -2,23 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/shortcut_settings.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../shell/desktop/desktop_integration.dart';
 import '../../../shell/desktop/desktop_window.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/app_switch.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/keyboard_shortcuts.dart';
 import '../../../widgets/track_menu.dart';
-import '../../../widgets/app_button.dart';
 
-/// 键盘快捷键（设置页「关于」）：改键、全局快捷键，以及不能改的按键一览。
+/// Keyboard shortcuts (under "About" in settings): rebinding, global shortcuts,
+/// and a list of keys that can't be changed.
 ///
-/// 点击键帽开始录入，按下新组合即保存；Esc 取消，Backspace 清除。
-/// 修饰键键帽按平台渲染（macOS ⌘/⌥，其余 Ctrl/Alt），见 [PlatformShortcuts]。
+/// Tap a keycap to start recording; pressing a new combination saves it; Esc
+/// cancels, Backspace clears. Modifier keycaps are rendered per platform (⌘/⌥
+/// on macOS, Ctrl/Alt elsewhere); see [PlatformShortcuts].
 class ShortcutsDialog extends StatefulWidget {
   const ShortcutsDialog({super.key});
 
@@ -42,13 +44,16 @@ class ShortcutsDialog extends StatefulWidget {
         AppShortcut.immersive => l10n.shortcutImmersive,
       };
 
-  /// 不能改的按键：全屏歌词里的固定按键与悬停曲目时的字母键。
+  /// Keys that can't be changed: the fixed keys in full-screen lyrics and the
+  /// letter keys used while hovering a track.
   static List<(List<String>, String)> fixedEntries(AppLocalizations l10n) => [
-    // macOS 另有 ⌘⇧F（Mac 键盘上 F11 默认是「显示桌面」，要配合 fn）
+    // macOS also has ⌘⇧F (on Mac keyboards F11 defaults to "Show Desktop" and
+    // needs fn)
     if (PlatformShortcuts.useMeta) (['⌘', '⇧', 'F'], l10n.shortcutImmersive),
     (['F11'], l10n.shortcutImmersiveMode),
     (['Esc'], l10n.shortcutExitImmersive),
-    // 曲目快捷键（TrackHotkeys）：鼠标悬停在曲目行上按键
+    // Track shortcuts (TrackHotkeys): press a key while hovering over a track
+    // row
     for (final action in TrackAction.values)
       if (action.hint != null)
         (
@@ -75,7 +80,7 @@ class ShortcutsDialog extends StatefulWidget {
 }
 
 class _ShortcutsDialogState extends State<ShortcutsDialog> {
-  /// 正在录入的项：(动作, 是否全局)。
+  /// The entry being recorded: (action, whether global).
   (AppShortcut, bool)? _recording;
   String? _problem;
 
@@ -104,7 +109,7 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
       _save(settings.copyWith(local: {...settings.local, action: null}));
       return _stop();
     }
-    if (_modifiers.contains(key)) return; // 等主键
+    if (_modifiers.contains(key)) return; // wait for the main key
     final kb = HardwareKeyboard.instance;
     final combo = KeyCombo(
       key.keyId,
@@ -281,7 +286,8 @@ class _ShortcutsDialogState extends State<ShortcutsDialog> {
   }
 }
 
-/// 可点击的键帽组：录入中显示提示，没有设置时显示「未设置」。
+/// A tappable group of keycaps: shows a hint while recording, and "Not set"
+/// when nothing is assigned.
 class _ComboButton extends StatelessWidget {
   final List<String>? caps;
   final bool recording;
@@ -338,7 +344,8 @@ class _Caps extends StatelessWidget {
   }
 }
 
-/// 键帽：浅色凹槽 + 等宽数字，类似 macOS 菜单里的快捷键标注。
+/// Keycap: a light recessed background + monospaced digits, similar to the
+/// shortcut labels in macOS menus.
 class _KeyCap extends StatelessWidget {
   final String label;
 

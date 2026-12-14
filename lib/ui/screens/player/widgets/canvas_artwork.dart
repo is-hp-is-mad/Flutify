@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/md3e_shapes.dart';
 import '../../../../models/track.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/playback_provider.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/canvas/canvas_service.dart';
 import '../../../../services/spotify_api_service.dart';
+import '../../../../theme/md3e_shapes.dart';
 import '../../../widgets/cover_image.dart';
 import '../../../widgets/motion_video.dart';
 
@@ -126,10 +126,7 @@ class _CanvasArtworkState extends State<CanvasArtwork>
                 errorBuilder: (_, _, _) => cover,
               )
             else
-              MotionVideo(
-                bytes: media.bytes,
-                placeholder: cover,
-              ),
+              MotionVideo(bytes: media.bytes, placeholder: cover),
           ],
         ),
       ),

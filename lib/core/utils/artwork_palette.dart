@@ -7,14 +7,17 @@ import 'package:flutter/material.dart';
 import 'package:material_color_utilities/quantize/quantizer_celebi.dart';
 import 'package:material_color_utilities/score/score.dart';
 
-/// 从专辑封面提取氛围色（Spotify 全屏播放器 / 迷你播放器的动态背景）。
+/// Extracts mood colors from album covers (the dynamic background of
+/// Spotify's full-screen player / mini player).
 ///
-/// 取色在 112px 缩略图上进行，结果按 URL 缓存；同一 URL 的并发请求会合并。
+/// Colors are extracted from a 112px thumbnail and cached by URL; concurrent
+/// requests for the same URL are merged.
 class ArtworkPalette {
   ArtworkPalette._();
 
-  /// Widget 测试中图片永远不会加载，而 fromImageProvider 内部有 5 秒超时计时器，
-  /// 会被判定为 pending timer，因此测试里需关闭取色。
+  /// Images never load in widget tests, and fromImageProvider has an internal
+  /// 5-second timeout timer that counts as a pending timer, so color
+  /// extraction has to be disabled in tests.
   static bool enabled = true;
 
   static final Map<String, Color> _cache = {};
@@ -24,10 +27,12 @@ class ArtworkPalette {
   static final Map<String, Color> _artistCache = {};
   static final Map<String, Future<Color?>> _artistPending = {};
 
-  /// 测试注入专辑页主色。[resolveDominant] 优先读这里，不受 [enabled] 影响。
+  /// Test override for the album page dominant color. [resolveDominant] reads
+  /// this first, regardless of [enabled].
   static final Map<String, Color> debugDominantOverrides = {};
 
-  /// 测试注入艺人页头图原色。[resolveArtistColor] 优先读这里，不受 [enabled] 影响。
+  /// Test override for the raw artist header image color.
+  /// [resolveArtistColor] reads this first, regardless of [enabled].
   static final Map<String, Color> debugArtistOverrides = {};
 
   static int _generation = 0;
@@ -50,7 +55,8 @@ class ArtworkPalette {
     final hit = _cache[url];
     if (hit != null) return Future.value(hit);
 
-    // 回调必须是块体，否则会返回被移除的 Future 自身，导致 whenComplete 自我等待
+    // The callback must have a block body, otherwise it returns the removed
+    // Future itself and whenComplete ends up waiting on itself
     final generation = _generation;
     return _pending[url] ??= _extract(url, generation).whenComplete(() {
       if (generation == _generation) _pending.remove(url);
@@ -75,11 +81,14 @@ class ArtworkPalette {
     }
   }
 
-  /// 封面本身的主色，给专辑页 OKLCH 调整用。
+  /// The cover's own dominant color, for the album page's OKLCH adjustments.
   ///
-  /// Apple Music 使用服务端 artwork `bgColor`，同一封面不会因为主题明暗而换原色。
-  /// Spotify 没有该字段，因此本地用 Celebi 聚类和 HCT 评分找出有代表性的颜色，
-  /// 再交给 `AlbumArtworkScheme` 分别生成深浅背景，而不是预先选暗色或亮色。
+  /// Apple Music uses the server-side artwork `bgColor`, so the same cover
+  /// keeps its base color regardless of light or dark theme. Spotify has no
+  /// such field, so locally we use Celebi quantization and HCT scoring to find
+  /// a representative color and hand it to `AlbumArtworkScheme`, which
+  /// generates the dark and light backgrounds separately, rather than picking
+  /// a dark or light color up front.
   static Color? cachedDominant(String url) =>
       debugDominantOverrides[url] ?? _dominantCache[url];
 
@@ -144,10 +153,13 @@ class ArtworkPalette {
     );
   }
 
-  /// 对 RGBA 像素做 128 色聚类，再按色簇占比、HCT 色度及相邻色相占比评分。
+  /// Quantizes RGBA pixels into 128 colors, then scores them by cluster
+  /// share, HCT chroma and the share of neighboring hues.
   ///
-  /// 黑白灰封面没有符合评分条件的颜色，此时用最大真实色簇而不是评分库
-  /// 默认的 Google Blue。透明像素不参与聚类。
+  /// Black, white and gray covers have no color that passes scoring; in that
+  /// case the largest real color cluster is used instead of the scoring
+  /// library's default Google Blue. Transparent pixels are excluded from
+  /// quantization.
   @visibleForTesting
   static Future<Color?> dominantColor(ByteData data) async {
     final rgba = data.buffer.asUint8List(
@@ -175,11 +187,14 @@ class ArtworkPalette {
     return Color(argb);
   }
 
-  /// 艺人头图的背景原色（在没有 Apple Music `bgColor` 时供 `ArtistArtworkScheme.from` 使用）。
+  /// Base background color of an artist header image (used by
+  /// `ArtistArtworkScheme.from` when there is no Apple Music `bgColor`).
   ///
-  /// 与 [dominantColor] 不同，这里不做人像主题色评分，也不预先压暗——压暗交由
-  /// `ArtistArtworkScheme.from`（`la.C5366a` 的 `lum * 0.6`）统一完成；
-  /// 同时提高照片下边缘与左右边缘的背景权重，使头图底部能无缝融进整页背景色。
+  /// Unlike [dominantColor], this does no portrait theme-color scoring and no
+  /// up-front darkening: darkening is done in one place by
+  /// `ArtistArtworkScheme.from` (`lum * 0.6` from `la.C5366a`). It also gives
+  /// more background weight to the bottom and side edges of the photo, so the
+  /// bottom of the header blends seamlessly into the page background.
   static Color? cachedArtistColor(String url) =>
       debugArtistOverrides[url] ??
       debugDominantOverrides[url] ??
@@ -220,7 +235,9 @@ class ArtworkPalette {
     }
   }
 
-  /// 对艺人照片按边缘 / 底部背景加权做 5-bit 分桶，选出主导背景簇后计算簇内加权平均色。
+  /// Buckets the artist photo into 5-bit bins weighted toward the edge /
+  /// bottom background, picks the dominant background cluster, then computes
+  /// its weighted mean color.
   @visibleForTesting
   static Color? artistPhotoColor(
     ByteData data, {
@@ -250,7 +267,9 @@ class ArtworkPalette {
       final y = p ~/ effectiveWidth;
       final nx = x / effectiveWidth;
       final ny = y / effectiveHeight;
-      // 人物通常在中央，背景与底部衔接区在下缘（ny >= 0.65）和左右边缘（nx <= 0.18 || nx >= 0.82）
+      // The subject is usually centered; the background and the area that
+      // meets the bottom are at the lower edge (ny >= 0.65) and the side
+      // edges (nx <= 0.18 || nx >= 0.82)
       var w = 1.0;
       if (ny >= 0.65) w += 1.8;
       if (nx <= 0.18 || nx >= 0.82 || ny <= 0.12) w += 0.9;
@@ -258,7 +277,8 @@ class ArtworkPalette {
       final r = pixels[i];
       final g = pixels[i + 1];
       final b = pixels[i + 2];
-      // 4-bit 粗分桶（16 级），聚合相近的棚拍墙面或舞台灯光渐变，再取桶内真实像素均值
+      // Coarse 4-bit buckets (16 levels) merge similar studio walls or stage
+      // lighting gradients, then take the mean of the real pixels in a bucket
       final key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
       weights[key] = (weights[key] ?? 0) + w;
       sumR[key] = (sumR[key] ?? 0) + r * w;
@@ -283,7 +303,8 @@ class ArtworkPalette {
       }
     });
 
-    // 把主导桶及其 4-bit 邻域（曼哈顿距离 <= 2）一起加权平均，消除分桶台阶感
+    // Weighted-average the dominant bucket together with its 4-bit
+    // neighborhood (Manhattan distance <= 2) to smooth out bucketing steps
     final br = (bestKey >> 8) & 15;
     final bg = (bestKey >> 4) & 15;
     final bb = bestKey & 15;
@@ -310,7 +331,8 @@ class ArtworkPalette {
   }
 }
 
-/// 根据封面 URL 异步提供氛围色；取色完成前使用 [fallback]。
+/// Provides the mood color for a cover URL asynchronously; uses [fallback]
+/// until extraction finishes.
 class ArtworkColorBuilder extends StatefulWidget {
   final String imageUrl;
   final Color fallback;

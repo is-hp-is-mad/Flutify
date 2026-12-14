@@ -2,7 +2,8 @@ import 'package:flutify_app/ui/shell/shell_chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 外壳边框开关：按 Tab Navigator 记录隐藏请求，只影响请求所在的 Tab。
+/// Shell border toggle: hide requests are recorded per tab Navigator and
+/// only affect the tab that made the request.
 void main() {
   testWidgets('隐藏请求只作用于所在 Tab，撤回后恢复', (tester) async {
     final tabA = GlobalKey<NavigatorState>();

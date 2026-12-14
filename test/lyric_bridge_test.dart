@@ -106,19 +106,25 @@ void main() {
     created = null;
   });
 
-  test('car device: title becomes the current lyric, artist "song - artist"', () async {
-    await setUpControls();
-    configure();
-    bridge.devicesController.add([_car]);
-    await controls().setTrack(_track);
-    await controls().setPlayback(_playing(const Duration(seconds: 2)));
-    await pumpEventQueue();
+  test(
+    'car device: title becomes the current lyric, artist "song - artist"',
+    () async {
+      await setUpControls();
+      configure();
+      bridge.devicesController.add([_car]);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
 
-    final last = inner.tracks.last!;
-    expect(last.title, "I've been reading books of old");
-    expect(last.artist, 'Something Just Like This - The Chainsmokers, Coldplay');
-    expect(last.album, last.artist);
-  });
+      final last = inner.tracks.last!;
+      expect(last.title, "I've been reading books of old");
+      expect(
+        last.artist,
+        'Something Just Like This - The Chainsmokers, Coldplay',
+      );
+      expect(last.album, last.artist);
+    },
+  );
 
   test('translation is appended when enabled', () async {
     await setUpControls();
@@ -131,19 +137,22 @@ void main() {
     expect(inner.tracks.last!.title, 'The legends and the myths / 传说与神话');
   });
 
-  test('non-car device keeps original metadata unless added manually', () async {
-    await setUpControls();
-    configure();
-    bridge.devicesController.add([_buds]);
-    await controls().setTrack(_track);
-    await controls().setPlayback(_playing(const Duration(seconds: 2)));
-    await pumpEventQueue();
-    expect(inner.tracks.last!.title, _track.title);
+  test(
+    'non-car device keeps original metadata unless added manually',
+    () async {
+      await setUpControls();
+      configure();
+      bridge.devicesController.add([_buds]);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+      expect(inner.tracks.last!.title, _track.title);
 
-    configure(extra: const ['BB']);
-    await pumpEventQueue();
-    expect(inner.tracks.last!.title, "I've been reading books of old");
-  });
+      configure(extra: const ['BB']);
+      await pumpEventQueue();
+      expect(inner.tracks.last!.title, "I've been reading books of old");
+    },
+  );
 
   test('disconnecting restores the original metadata', () async {
     await setUpControls();
@@ -178,26 +187,29 @@ void main() {
     expect(inner.tracks.last, isNull);
   });
 
-  test('Flyme ticker follows the line while playing and clears on pause', () async {
-    await setUpControls(flyme: true);
-    configure(mode: BluetoothLyricsMode.off, flyme: true);
-    await controls().setTrack(_track);
-    await controls().setPlayback(_playing(const Duration(seconds: 2)));
-    await pumpEventQueue();
-    expect(bridge.tickers.last, "I've been reading books of old");
+  test(
+    'Flyme ticker follows the line while playing and clears on pause',
+    () async {
+      await setUpControls(flyme: true);
+      configure(mode: BluetoothLyricsMode.off, flyme: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+      expect(bridge.tickers.last, "I've been reading books of old");
 
-    await controls().setPlayback(
-      const MediaPlaybackInfo(
-        playing: false,
-        buffering: false,
-        position: Duration(seconds: 2),
-        canNext: true,
-        canPrevious: true,
-      ),
-    );
-    await pumpEventQueue();
-    expect(bridge.tickers.last, isNull);
-  });
+      await controls().setPlayback(
+        const MediaPlaybackInfo(
+          playing: false,
+          buffering: false,
+          position: Duration(seconds: 2),
+          canNext: true,
+          canPrevious: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(bridge.tickers.last, isNull);
+    },
+  );
 
   test('Flyme ticker is never written on other systems', () async {
     await setUpControls();
@@ -220,29 +232,35 @@ void main() {
   });
 
   group('AudioOutputService', () {
-    test('missing saved device: default for now, preference kept, restored when back', () async {
-      final backend = _Outputs([const AudioOutputDevice('a', 'Speakers')]);
-      String? saved;
-      final service = AudioOutputService(
-        backend,
-        initial: 'usb',
-        onSelected: (id) => saved = id,
-      );
-      await service.refresh();
-      expect(service.selected, '');
-      expect(saved, isNull, reason: '设备暂时不在不应改写用户偏好');
-      expect(backend.selected.last, '');
+    test(
+      'missing saved device: default for now, preference kept, restored when back',
+      () async {
+        final backend = _Outputs([const AudioOutputDevice('a', 'Speakers')]);
+        String? saved;
+        final service = AudioOutputService(
+          backend,
+          initial: 'usb',
+          onSelected: (id) => saved = id,
+        );
+        await service.refresh();
+        expect(service.selected, '');
+        expect(saved, isNull, reason: '设备暂时不在不应改写用户偏好');
+        expect(backend.selected.last, '');
 
-      backend.devices.add(const AudioOutputDevice('usb', 'USB DAC'));
-      await service.refresh();
-      expect(service.selected, 'usb');
-      expect(backend.selected.last, 'usb');
-    });
+        backend.devices.add(const AudioOutputDevice('usb', 'USB DAC'));
+        await service.refresh();
+        expect(service.selected, 'usb');
+        expect(backend.selected.last, 'usb');
+      },
+    );
 
     test('select applies and persists', () async {
       final backend = _Outputs([const AudioOutputDevice('a', 'Speakers')]);
       String? saved;
-      final service = AudioOutputService(backend, onSelected: (id) => saved = id);
+      final service = AudioOutputService(
+        backend,
+        onSelected: (id) => saved = id,
+      );
       await service.select('a');
       expect(backend.selected, ['a']);
       expect(saved, 'a');

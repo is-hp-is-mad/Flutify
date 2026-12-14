@@ -23,12 +23,17 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 歌词外显的原生桥：
- * - Flyme 状态栏歌词：把当前歌词行写进 audio_service 播放通知的 ticker，并加上 Flyme 的
- *   「常驻显示 ticker / 只更新 ticker」标志。通知属于本应用，直接按同一 id 重发即可，
- *   不需要改 audio_service；audio_service 自己重发通知后，下一句歌词会重新带上标志。
- * - 蓝牙音频设备：监听 A2DP 连接变化，上报已连接设备（名称 / 地址 / 是否车载），
- *   供 Dart 侧决定是否把媒体信息换成歌词（车机屏幕显示歌词）。
+ * Native bridge for showing lyrics outside the app:
+ * - Flyme status bar lyrics: writes the current lyric line into the ticker of
+ *   audio_service's playback notification and adds Flyme's "always show
+ *   ticker / update ticker only" flags. The notification belongs to this app,
+ *   so it can simply be re-posted with the same id, with no changes to
+ *   audio_service; after audio_service re-posts the notification itself, the
+ *   next lyric line brings the flags back.
+ * - Bluetooth audio devices: listens for A2DP connection changes and reports
+ *   connected devices (name / address / whether it is a car), so the Dart
+ *   side can decide whether to replace the media info with lyrics (lyrics on
+ *   the car head unit screen).
  */
 class LyricBridgePlugin private constructor(activity: MainActivity) :
     EventChannel.StreamHandler {
@@ -37,13 +42,19 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
     private var activityRef = java.lang.ref.WeakReference(activity)
 
     companion object {
-        /** audio_service 播放通知的固定 id（AudioService.NOTIFICATION_ID）。 */
+        /**
+         * Fixed id of audio_service's playback notification
+         * (AudioService.NOTIFICATION_ID).
+         */
         private const val AUDIO_SERVICE_NOTIFICATION_ID = 1124
 
-        /** Flyme：常驻显示 ticker（状态栏歌词）。 */
+        /** Flyme: always show the ticker (status bar lyrics). */
         private const val FLAG_ALWAYS_SHOW_TICKER = 0x01000000
 
-        /** Flyme：只更新 ticker，不重新弹出整条通知。 */
+        /**
+         * Flyme: update only the ticker without re-popping the whole
+         * notification.
+         */
         private const val FLAG_ONLY_UPDATE_TICKER = 0x02000000
 
         private const val REQUEST_BLUETOOTH = 0x4C42
@@ -93,13 +104,14 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
     private var receiver: BroadcastReceiver? = null
 
     // -------------------------------------------------------------------------
-    // Flyme 状态栏歌词
+    // Flyme status bar lyrics
     // -------------------------------------------------------------------------
 
     private fun setTicker(text: String?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
-        // 只改当前还在显示的播放通知；通知已移除（停止播放）时不能把它重新发出来
+        // Only update the playback notification that is still showing; once
+        // it is removed (playback stopped) it must not be posted again
         val active = manager.activeNotifications.firstOrNull {
             it.id == AUDIO_SERVICE_NOTIFICATION_ID && it.packageName == appContext.packageName
         } ?: return
@@ -115,7 +127,7 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
     }
 
     // -------------------------------------------------------------------------
-    // 蓝牙音频设备
+    // Bluetooth audio devices
     // -------------------------------------------------------------------------
 
     private fun hasBluetoothPermission(): Boolean =
@@ -132,7 +144,10 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
     private fun adapter(): BluetoothAdapter? =
         appContext.getSystemService(BluetoothManager::class.java)?.adapter
 
-    /** 当前已连接的 A2DP 设备；没有权限 / 没有蓝牙时为空列表。 */
+    /**
+     * Currently connected A2DP devices; empty without permission or
+     * Bluetooth.
+     */
     private fun queryConnected(done: (List<Map<String, Any>>) -> Unit) {
         val adapter = adapter()
         if (adapter == null || !hasBluetoothPermission() || !safeEnabled(adapter)) {
@@ -164,7 +179,7 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
     private fun describe(device: BluetoothDevice): Map<String, Any> {
         val cls = try { device.bluetoothClass } catch (_: SecurityException) { null }
         val major = cls?.deviceClass ?: 0
-        // 车载音响 / 车载免提套件都按「车载」处理
+        // Car audio and car hands-free kits are both treated as "car"
         val isCar = major == BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO ||
             major == BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE
         val name = try { device.name } catch (_: SecurityException) { null }
@@ -180,7 +195,8 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
         sink = events
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                // 连接状态或适配器开关变化：重新查询完整列表，Dart 侧只处理快照
+                // Connection state or adapter toggled: re-query the full list;
+                // the Dart side only handles snapshots
                 queryConnected { sink?.success(it) }
             }
         }
@@ -189,7 +205,7 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
-        ContextCompat.registerReceiver(appContext, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED) // 系统广播不受 NOT_EXPORTED 限制
+        ContextCompat.registerReceiver(appContext, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED) // System broadcasts are not restricted by NOT_EXPORTED
         queryConnected { sink?.success(it) }
     }
 

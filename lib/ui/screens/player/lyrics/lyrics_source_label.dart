@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/lyrics.dart';
 
-/// 歌词页底部的「歌词来源」小字。
+/// The small "Lyrics source" caption at the bottom of the lyrics page.
 ///
-/// 与歌词列表处于同一滚动子树，位置由歌词页统一排版；本组件只负责文字本身的变化：
-/// 原文与译词同源时合并为一段，异源时拆成两段，并在切换时按传入曲线做交叉淡入淡出，
-/// 时长 / 曲线与切行滚动一致，所以两行歌词之间的换行和它看起来是同一块在动。
+/// It lives in the same scroll subtree as the lyric list, and its position is
+/// laid out by the lyrics page; this widget only handles changes to the text
+/// itself: when the original and the translation come from the same source they
+/// are merged into one line, otherwise split into two, and switching
+/// cross-fades along the given curve with the same duration / curve as the
+/// line-change scroll, so the wrap between two lyric lines and this caption
+/// appear to move as one block.
 class LyricsSourceLabel extends StatelessWidget {
-  /// 要显示的一到两行来源文案（原文在前，译词在后）。
+  /// The one or two source lines to show (original first, translation second).
   final List<String> lines;
   final double fontSize;
   final Duration duration;
@@ -25,7 +29,8 @@ class LyricsSourceLabel extends StatelessWidget {
     this.centered = false,
   });
 
-  /// 原文来源文案；[provider] 为 null（尚未解析到时）返回 null。
+  /// Source text for the original lyrics; returns null when [provider] is null
+  /// (not resolved yet).
   static String? textOf(BuildContext context, LyricsProvider? provider) {
     final l10n = context.l10n;
     return switch (provider) {
@@ -37,10 +42,13 @@ class LyricsSourceLabel extends StatelessWidget {
     };
   }
 
-  /// 译词来源文案。
+  /// Source text for the translation.
   ///
-  /// Spotify 自带译文来源随原文（同一份歌词记录里的翻译轨），沿用原文文案；
-  /// 其余按译文实际来源标注——只按原文来源推断标注译文是错的。
+  /// Spotify's own translations share the original's source (a translation
+  /// track in the same lyrics record), so they reuse the original's text;
+  /// everything else is labeled by where the translation actually came from;
+  /// inferring the translation's label from the original's source alone would
+  /// be wrong.
   static String? translationOf(BuildContext context, LyricsProvider? provider) {
     final l10n = context.l10n;
     return switch (provider) {
@@ -64,10 +72,7 @@ class LyricsSourceLabel extends StatelessWidget {
         switchOutCurve: curve,
         layoutBuilder: (currentChild, previousChildren) => Stack(
           alignment: align,
-          children: <Widget>[
-            ...previousChildren,
-            ?currentChild,
-          ],
+          children: <Widget>[...previousChildren, ?currentChild],
         ),
         child: key.value.isEmpty
             ? const SizedBox.shrink(key: ValueKey<String>(''))
@@ -82,7 +87,9 @@ class LyricsSourceLabel extends StatelessWidget {
                     for (final line in lines)
                       Text(
                         line,
-                        textAlign: centered ? TextAlign.center : TextAlign.start,
+                        textAlign: centered
+                            ? TextAlign.center
+                            : TextAlign.start,
                         style: TextStyle(
                           color: Colors.white54,
                           fontSize: fontSize,

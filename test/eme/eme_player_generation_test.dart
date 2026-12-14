@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:just_audio/just_audio.dart' show PlayerState;
 import 'package:flutify_app/services/eme/eme_audio_engine.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show PlayerState;
 
-/// 快速切歌时上一首的残留错误（反代晚到失败 / 页面旧实例事件）不得污染当前曲目。
+/// When skipping tracks quickly, leftover errors from the previous track
+/// (late proxy failures / events from an old page instance) must not
+/// pollute the current track.
 void main() {
   late Directory tmp;
   late File m4a;
@@ -21,7 +23,7 @@ void main() {
 
   String ev(Map<String, dynamic> m) => jsonEncode(m);
 
-  /// 用 serveHlsForNative 开新代次（不依赖 WebView）。
+  /// Starts a new generation with serveHlsForNative (no WebView needed).
   Future<({String licenseUrl})> serve(
     EmePlayer p,
     Future<Uint8List> Function(Uint8List) poster,
@@ -57,10 +59,11 @@ void main() {
     final pending = Completer<Uint8List>();
     final first = await serve(p, (_) => pending.future);
     final status = post(first.licenseUrl);
-    // 等请求进到反代（入口已记下旧代次）
+    // Wait for the request to reach the proxy (the entry point has recorded the
+    // old generation)
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
-    await serve(p, (_) async => Uint8List(0)); // 切歌：新代次
+    await serve(p, (_) async => Uint8List(0)); // Skip track: new generation
     pending.completeError(StateError('HTTP 403'));
     expect(await status, 500);
     await Future<void>.delayed(Duration.zero);
@@ -125,7 +128,8 @@ void main() {
     p.handleJsEvent([
       ev({'type': 'error', 'msg': 'x', 'gen': p.playGeneration}),
     ]);
-    // 状态事件异步投递：送达前就开了下一首
+    // State events are delivered asynchronously: the next track starts before
+    // delivery
     await serve(p, (_) async => Uint8List(0));
     await Future<void>.delayed(Duration.zero);
     expect(errors, isEmpty);
@@ -133,7 +137,8 @@ void main() {
   });
 
   group('页面脚本', () {
-    // 页面入口函数体：从 `window.<name> =` 到下一个 window.* 入口或启动探测段为止
+    // Page entry-point function body: from `window.<name> =` up to the next
+    // window.* entry point or the startup probe section
     String pageFn(String name) {
       final start = emePageHtml.indexOf('window.$name = ');
       expect(start, greaterThanOrEqualTo(0), reason: '页面缺 $name');
@@ -152,7 +157,8 @@ void main() {
         ),
       );
       final body = pageFn('emePlayHls');
-      // 除 gsend 自身定义外，函数体内不得再有裸 send(
+      // Apart from gsend's own definition, the function body must not contain a
+      // bare send(
       final bare = RegExp(r'(?<![g\w])send\(').allMatches(body).length;
       expect(bare, 1, reason: '仅 gsend 定义里调用一次 send');
       expect(body, contains("gsend('error'"));
@@ -181,7 +187,8 @@ void main() {
           RegExp(r'if \(!useFairPlay\) \{\s+ev\.stopImmediatePropagation\(\);'),
         ),
       );
-      // 旧的「清单会话还没建就放给 hls.js 自己建会话」分支与相关诊断已删除
+      // The old branch that let hls.js create its own session before the manifest
+      // session existed, and its diagnostics, have been removed
       expect(emePageHtml, isNot(contains('emeSessions')));
       expect(emePageHtml, isNot(contains('emeKeyUsable')));
     });

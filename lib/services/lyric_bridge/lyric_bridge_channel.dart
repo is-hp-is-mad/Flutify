@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-/// 已连接的蓝牙音频（A2DP）设备。
+/// A connected Bluetooth audio (A2DP) device.
 class BluetoothAudioDevice {
   final String address;
   final String name;
 
-  /// 设备类别为车载音响 / 车载免提。
+  /// The device class is car audio / car hands-free.
   final bool isCar;
 
   const BluetoothAudioDevice({
@@ -39,18 +39,20 @@ class BluetoothAudioDevice {
   int get hashCode => Object.hash(address, name, isCar);
 }
 
-/// 歌词外显的原生能力（Android，见 `LyricBridgePlugin.kt`）。测试可替换为替身。
+/// Native capabilities for showing lyrics outside the app (Android, see
+/// `LyricBridgePlugin.kt`). Tests can swap in a fake.
 abstract class LyricBridgePlatform {
   Future<bool> isFlyme();
 
-  /// 写入 / 清除（null）Flyme 状态栏歌词。
+  /// Writes / clears (null) the Flyme status bar lyrics.
   Future<void> setTicker(String? text);
 
   Future<bool> hasBluetoothPermission();
   Future<void> requestBluetoothPermission();
   Future<List<BluetoothAudioDevice>> connectedDevices();
 
-  /// 已连接设备的快照；订阅时先推送一次当前状态。
+  /// Snapshots of connected devices; pushes the current state once on
+  /// subscribe.
   Stream<List<BluetoothAudioDevice>> get devices;
 }
 

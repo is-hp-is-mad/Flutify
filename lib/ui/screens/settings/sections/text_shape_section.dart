@@ -8,9 +8,10 @@ import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// 文字与形状：字号（带示例文字）+ 圆角风格。
+/// Text and shape: font size (with sample text) + corner style.
 ///
-/// 拖动字号滑杆时只有示例文字按草稿字号缩放，松手才应用到全局。
+/// While the font size slider is dragged only the sample text scales to the
+/// draft size; it is applied globally on release.
 class TextShapeSection extends StatefulWidget {
   const TextShapeSection({super.key});
 
@@ -19,7 +20,7 @@ class TextShapeSection extends StatefulWidget {
 }
 
 class _TextShapeSectionState extends State<TextShapeSection> {
-  /// 字号档位：0.85 ~ 1.30，每档 5%。
+  /// Font size steps: 0.85 to 1.30, 5% per step.
   static const int _fontDivisions = 9;
 
   double? _fontDraft;
@@ -27,20 +28,26 @@ class _TextShapeSectionState extends State<TextShapeSection> {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppearanceProvider>();
-    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    final settings = context.select<AppearanceProvider, AppearanceSettings>(
+      (p) => p.settings,
+    );
     final l10n = context.l10n;
     final theme = Theme.of(context);
 
-    // 全局 textScaler = 系统字号 × 已生效字号；示例文字换成 系统字号 × 草稿字号
+    // The global textScaler = system font size × the applied font size; the
+    // sample text uses system font size × the draft font size instead
     Widget preview = Text(
       l10n.settingsFontPreview,
       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     );
     final draft = _fontDraft;
     if (draft != null) {
-      final system = MediaQuery.textScalerOf(context).scale(1) / settings.fontScale;
+      final system =
+          MediaQuery.textScalerOf(context).scale(1) / settings.fontScale;
       preview = MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(system * draft)),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(system * draft)),
         child: preview,
       );
     }
@@ -60,7 +67,10 @@ class _TextShapeSectionState extends State<TextShapeSection> {
           onPreview: (v) => setState(() => _fontDraft = v),
           onChanged: (v) => provider.update(settings.copyWith(fontScale: v)),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 14), child: preview),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: preview,
+        ),
         SettingsTile(
           title: l10n.settingsCornerStyle,
           below: SettingsMenuField<CornerStyle>(
@@ -69,11 +79,21 @@ class _TextShapeSectionState extends State<TextShapeSection> {
             icon: Icons.rounded_corner_rounded,
             value: settings.cornerStyle,
             options: [
-              SettingsMenuOption(value: CornerStyle.rounded, label: l10n.settingsCornerRounded),
-              SettingsMenuOption(value: CornerStyle.standard, label: l10n.settingsCornerStandard),
-              SettingsMenuOption(value: CornerStyle.square, label: l10n.settingsCornerSquare),
+              SettingsMenuOption(
+                value: CornerStyle.rounded,
+                label: l10n.settingsCornerRounded,
+              ),
+              SettingsMenuOption(
+                value: CornerStyle.standard,
+                label: l10n.settingsCornerStandard,
+              ),
+              SettingsMenuOption(
+                value: CornerStyle.square,
+                label: l10n.settingsCornerSquare,
+              ),
             ],
-            onChanged: (style) => provider.update(settings.copyWith(cornerStyle: style)),
+            onChanged: (style) =>
+                provider.update(settings.copyWith(cornerStyle: style)),
           ),
         ),
       ],

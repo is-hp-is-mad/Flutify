@@ -2,39 +2,51 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 艺人主页与艺人信息页配色，复刻 Apple Music Android 7.0（`la.C5366a` / `m7.c` / `m7.d` / `utils.F`）。
+/// Artist page and artist info page colors, replicating Apple Music Android
+/// 7.0 (`la.C5366a` / `m7.c` / `m7.d` / `utils.F`).
 ///
-/// 与专辑页的双明暗 OKLCH 方案不同，Apple Music 7.0 艺人页固定以沉浸深色为基底
-/// （`ArtistFragment.isDarkTheme() == true`），对原图取出的底色按相对亮度做非线性压暗：
-/// - `lum <= 0.1`：保留原色；
-/// - `lum > 0.1`：`F.l(lum * 0.6, color, black)`，即每个归一化 RGB 通道减去 `lum * 0.6` 并截断到 0，
-///   既压住高光保证白字可读，又保留原图的色相与灰阶质感（如黑白棚拍照落到暖中灰，暗紫舞台照保持深梅紫）；
-/// - 次级文字、分隔线与填充色通过 `F.a(adjustedBg, rawColor, isDark: true)` 做线性加色混合，
-///   让灰字与细线自然带上一点艺人底色倾向。
+/// Unlike the album page's dual light/dark OKLCH scheme, the Apple Music 7.0
+/// artist page always uses an immersive dark base
+/// (`ArtistFragment.isDarkTheme() == true`) and darkens the background color
+/// extracted from the image non-linearly by relative luminance:
+/// - `lum <= 0.1`: keep the original color;
+/// - `lum > 0.1`: `F.l(lum * 0.6, color, black)`, i.e. subtract `lum * 0.6`
+///   from each normalized RGB channel and clamp to 0. This tames highlights
+///   so white text stays readable while keeping the image's hue and tonal
+///   feel (a black-and-white studio shot lands on a warm mid-gray, a dark
+///   purple stage shot stays a deep plum);
+/// - Secondary text, dividers, and fills use
+///   `F.a(adjustedBg, rawColor, isDark: true)` for linear additive mixing, so
+///   gray text and thin lines pick up a hint of the artist's base color.
 @immutable
 class ArtistArtworkScheme {
-  /// `m7.c.a.b` 的深浅分界亮度。
+  /// Light/dark threshold luminance of `m7.c.a.b`.
   static const double darkLuminanceThreshold = 0.43;
 
-  /// `la.C5366a` 开始压暗底色的亮度阈值。
+  /// Luminance threshold above which `la.C5366a` starts darkening the
+  /// background color.
   static const double adjustLuminanceThreshold = 0.10;
 
-  /// `q8.T1.f71325a`：头图底部 20 段颜色渐变的缓动曲线。
+  /// `q8.T1.f71325a`: easing curve of the 20-step color gradient at the
+  /// bottom of the header image.
   static const Curve heroGradientCurve = Cubic(0.49, 0.0, 0.65, 1.0);
 
-  /// 尚未取出图片颜色时的默认原色（对应深灰底）。
+  /// Default raw color before the image color is extracted (a dark gray
+  /// base).
   static const Color defaultSourceColor = Color(0xFF23232B);
 
-  /// 原图主色 / 接口 `bgColor`（未压暗）。
+  /// Dominant color of the original image / API `bgColor` (not darkened).
   final Color sourceColor;
 
-  /// 压暗后的整页背景色（`adjustedBgColor`）。
+  /// Darkened full-page background color (`adjustedBgColor`).
   final Color backgroundColor;
 
-  /// 页面内容是否为深色底（白字）。经 `fromArtistArtwork` 压暗后恒为 `true`。
+  /// Whether the page content sits on a dark base (white text). Always `true`
+  /// after darkening via `fromArtistArtwork`.
   final bool isDark;
 
-  /// 未压暗的原图底色是否偏亮（用于在浅色棚拍头图顶部切换深色玻璃图标）。
+  /// Whether the original, undarkened background color is light (used to
+  /// switch to dark glass icons at the top of light studio header images).
   final bool sourceIsLight;
 
   final Color labelColor;
@@ -61,12 +73,12 @@ class ArtistArtworkScheme {
     required this.spotlightBorderColor,
   });
 
-  /// 默认配色（无图或加载完成前）。
+  /// Default colors (no image, or before loading finishes).
   static final ArtistArtworkScheme fallback = ArtistArtworkScheme.from(
     defaultSourceColor,
   );
 
-  /// 开启「增加对比度」时的纯深色高对比回退方案。
+  /// Pure dark high-contrast fallback when "Increase contrast" is on.
   static const ArtistArtworkScheme highContrast = ArtistArtworkScheme(
     sourceColor: Color(0xFF121216),
     backgroundColor: Color(0xFF121216),
@@ -82,7 +94,7 @@ class ArtistArtworkScheme {
     spotlightBorderColor: Color(0x29FFFFFF),
   );
 
-  /// 复刻 `la.C5366a.C0771a.a`（`fromArtistArtwork`）。
+  /// Replicates `la.C5366a.C0771a.a` (`fromArtistArtwork`).
   factory ArtistArtworkScheme.from(Color source) {
     final opaque = Color.fromARGB(
       255,
@@ -96,7 +108,7 @@ class ArtistArtworkScheme {
         : mixChannel(lum * 0.6, opaque, const Color(0xFF000000));
     final isDark = appleLuminance(adjustedBg) < darkLuminanceThreshold;
 
-    // Ra.A / ac.i：Apple Music 7.0 的 ArtworkContentColors 原始表
+    // Ra.A / ac.i: the raw ArtworkContentColors table from Apple Music 7.0
     final rawLabel = isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     final rawSecondaryLabel = isDark
         ? const Color(0x99EBEBF5)
@@ -146,7 +158,8 @@ class ArtistArtworkScheme {
     );
   }
 
-  /// 解析 Apple Music 接口里的十六进制颜色（如 `"6b6968"`、`"#1f0f2b"`、`"ff1f0f2b"`）。
+  /// Parses a hex color from the Apple Music API (e.g. `"6b6968"`,
+  /// `"#1f0f2b"`, `"ff1f0f2b"`).
   static Color? parseHexColor(String? raw) {
     if (raw == null) return null;
     var hex = raw.trim();
@@ -162,7 +175,8 @@ class ArtistArtworkScheme {
     return null;
   }
 
-  /// 复刻 `utils.F.b`：sRGB 逆伽马后按 `0.2224952 R + 0.71689504 G + 0.060609758 B` 加权。
+  /// Replicates `utils.F.b`: after sRGB inverse gamma, weights by
+  /// `0.2224952 R + 0.71689504 G + 0.060609758 B`.
   static double appleLuminance(Color color) {
     final r = _linear(_channel8(color.r));
     final g = _linear(_channel8(color.g));
@@ -170,8 +184,9 @@ class ArtistArtworkScheme {
     return b * 0.060609758 + g * 0.71689504 + r * 0.2224952;
   }
 
-  /// 复刻 `utils.F.l(t, base, target)`：
-  /// 每通道 `round(max(0, base + target * t - t) * 255)`。当 `target` 为纯黑时等价于每通道减去 `t`。
+  /// Replicates `utils.F.l(t, base, target)`:
+  /// per channel `round(max(0, base + target * t - t) * 255)`. When `target`
+  /// is pure black this is equivalent to subtracting `t` from each channel.
   static Color mixChannel(double t, Color base, Color target) {
     int ch(double b, double dst) {
       final fb = _channel8(b) / 255.0;
@@ -188,12 +203,9 @@ class ArtistArtworkScheme {
     );
   }
 
-  /// 复刻 `utils.F.a(bg, fg, isDark)`：深色底做线性加色混合，浅色底退回 [mixChannel]。
-  static Color blendContentColor(
-    Color bg,
-    Color fg, {
-    required bool isDark,
-  }) {
+  /// Replicates `utils.F.a(bg, fg, isDark)`: linear additive mixing on a dark
+  /// base, falling back to [mixChannel] on a light base.
+  static Color blendContentColor(Color bg, Color fg, {required bool isDark}) {
     final alpha = _channel8(fg.a) / 255.0;
     if (!isDark) return mixChannel(alpha, bg, fg);
 
@@ -211,27 +223,32 @@ class ArtistArtworkScheme {
     );
   }
 
-  /// 复刻 `Ub.C2563h`（最新发行 Spotlight 卡片底色）：叠一层微白提亮后将 HSV 饱和度压到 0.4×。
+  /// Replicates `Ub.C2563h` (background of the latest-release Spotlight
+  /// card): overlays a faint white lift, then scales the HSV saturation down
+  /// to 0.4x.
   static Color spotlightFill(Color background) {
     final lifted = Color.alphaBlend(const Color(0x14FFFFFF), background);
     final hsv = HSVColor.fromColor(lifted);
     return hsv.withSaturation((hsv.saturation * 0.4).clamp(0.0, 1.0)).toColor();
   }
 
-  /// 复刻 `q8.T1.d` + `la.C5429v0.j`：从全透明过渡到 [backgroundColor] 的 20 段非线性渐变色。
+  /// Replicates `q8.T1.d` + `la.C5429v0.j`: a 20-step non-linear gradient
+  /// from fully transparent to [backgroundColor].
   List<Color> get heroGradientColors => List<Color>.generate(20, (i) {
     final eased = heroGradientCurve.transform(i / 19.0);
     return backgroundColor.withValues(alpha: eased.clamp(0.0, 1.0));
   }, growable: false);
 
-  /// 与 [heroGradientColors] 对应的 20 个均匀锚点。
+  /// The 20 evenly spaced stops matching [heroGradientColors].
   static final List<double> heroGradientStops = List<double>.generate(
     20,
     (i) => i / 19.0,
     growable: false,
   );
 
-  /// 艺人页局部主题：整页固定深色表面 + 取色背景，曲目行、分区标题与卡片自动继承。
+  /// Local theme for the artist page: a fixed dark surface for the whole page
+  /// plus the extracted background color, inherited automatically by track
+  /// rows, section titles, and cards.
   ThemeData toThemeData(ThemeData base) {
     final baseScheme = ColorScheme.fromSeed(
       seedColor: base.colorScheme.primary,

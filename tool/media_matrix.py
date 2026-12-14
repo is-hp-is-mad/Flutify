@@ -1,4 +1,4 @@
-# track-playback/v1/media 参数矩阵：manifestFileFormat 取值探测。
+# track-playback/v1/media parameter matrix: probing manifestFileFormat values.
 import json, os, sys, urllib.request, urllib.error, urllib.parse
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

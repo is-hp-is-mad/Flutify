@@ -1,6 +1,6 @@
 import 'key_value_store.dart';
 
-/// 应用内更新策略与版本忽略状态持久化。
+/// Persists the in-app update policy and ignored-version state.
 class UpdateStateStore {
   final KeyValueStore _prefs;
 
@@ -22,15 +22,19 @@ class UpdateStateStore {
   Future<bool> setLastUpdateCheck(String value) =>
       _prefs.setString('update_last_check', value);
 
-  /// 「更新后续播」标记：点安装时正在播放，记下时间（毫秒时间戳）与当时的版本；启动时消费一次。
+  /// "Resume after update" marker: if something was playing when Install was
+  /// tapped, records the time (millisecond timestamp) and the version at that
+  /// moment; consumed once at startup.
   int? get resumeAfterUpdateAt => _prefs.getInt('update_resume_at');
-  String get resumeAfterUpdateFrom => _prefs.getString('update_resume_from') ?? '';
+  String get resumeAfterUpdateFrom =>
+      _prefs.getString('update_resume_from') ?? '';
   Future<void> setResumeAfterUpdate(int atMs, String fromVersion) async {
     await _prefs.setInt('update_resume_at', atMs);
     await _prefs.setString('update_resume_from', fromVersion);
   }
 
-  /// 「有歌单没同步到 Spotify」提示已在哪个版本弹过（每个版本最多弹一次）。
+  /// Which version already showed the "playlists not synced to Spotify"
+  /// prompt (shown at most once per version).
   String get playlistSyncPromptedVersion =>
       _prefs.getString('playlist_sync_prompted_version') ?? '';
   Future<bool> setPlaylistSyncPromptedVersion(String value) =>

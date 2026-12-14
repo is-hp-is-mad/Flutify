@@ -1,5 +1,6 @@
-/// 空白 EME 宿主页（HLS.js 驱动；无任何 UI/Spotify 前端；零外部请求）。
-/// 页面加载 HLS.js → 加载本地 m3u8 → EME 解密 → MSE 播放。
+/// Blank EME host page (driven by HLS.js; no UI / Spotify frontend at all;
+/// zero external requests).
+/// The page loads HLS.js → loads the local m3u8 → EME decrypts → MSE plays.
 const String emePageHtml = r'''
 <!DOCTYPE html>
 <html>

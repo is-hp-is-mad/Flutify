@@ -1,7 +1,7 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
+import 'dart:async';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
-import 'package:flutify_app/main.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
+import 'package:flutify_app/main.dart';
 import 'package:flutify_app/providers/auth_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
@@ -16,6 +16,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +33,8 @@ class _LoginAuth extends Fake with ChangeNotifier implements AuthProvider {
   AuthFailure? get failure => null;
 }
 
-/// 登录页在小屏手机上的冒烟测试：只有「在浏览器中登录」一种方式、无布局溢出、可关闭。
+/// Smoke test of the sign-in screen on a small phone: only one method ("Sign
+/// in with browser"), no layout overflow, and it can be closed.
 void main() {
   const channel = MethodChannel('window_manager');
   final windowCalls = <String>[];
@@ -137,13 +139,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    LoginScreen.open(tester.element(find.byType(MainShell)));
+    unawaited(LoginScreen.open(tester.element(find.byType(MainShell))));
     await settle(tester);
 
     expect(find.byType(LoginHero), findsOneWidget);
     expect(find.text('登录 Spotify'), findsOneWidget);
     expect(find.widgetWithText(M3EButton, '登录'), findsOneWidget);
-    // 其他登录方式已移除
+    // Other sign-in methods have been removed
     expect(find.text('账号密码'), findsNothing);
     expect(find.text('更多方式'), findsNothing);
 

@@ -4,13 +4,17 @@ import 'package:flutter/services.dart';
 
 import 'system_media_controls.dart';
 
-/// macOS Now Playing + 媒体键（Control Center、触控栏、键盘 F7-F9）。
+/// macOS Now Playing + media keys (Control Center, Touch Bar, keyboard F7-F9).
 ///
-/// 原生实现在 `macos/Runner/MediaControlsChannel.swift`，通道与 Windows SMTC
-/// 同协议（MethodChannel `flutify/media_controls`）：
-/// - Dart → 原生：`setTrack`（null 清除）、`setPlayback`（状态、能否切歌、进度）；
-/// - 原生 → Dart：`button`（play / pause / toggle / next / previous）、`seek`（毫秒）。
-/// 进度由系统按 rate + elapsedTime 自行推算，不需要周期性回写时间线。
+/// The native side is in `macos/Runner/MediaControlsChannel.swift`, using the
+/// same channel protocol as Windows SMTC (MethodChannel
+/// `flutify/media_controls`):
+/// - Dart → native: `setTrack` (null clears), `setPlayback` (state, whether
+///   skipping is allowed, progress);
+/// - native → Dart: `button` (play / pause / toggle / next / previous), `seek`
+///   (milliseconds).
+/// The system extrapolates progress from rate + elapsedTime, so the timeline
+/// doesn't need periodic updates.
 class MacOSMediaControls implements SystemMediaControls {
   static const MethodChannel _channel = MethodChannel('flutify/media_controls');
 
@@ -25,7 +29,7 @@ class MacOSMediaControls implements SystemMediaControls {
   Stream<MediaControlEvent> get events => _events.stream;
 
   @override
-  bool get needsPeriodicTimeline => false; // 系统按 rate + elapsedTime 自行推算进度
+  bool get needsPeriodicTimeline => false; // OS uses rate + elapsedTime
 
   Future<void> _onCall(MethodCall call) async {
     switch (call.method) {
@@ -63,14 +67,15 @@ class MacOSMediaControls implements SystemMediaControls {
     'canPrevious': info.canPrevious,
   });
 
-  /// 原生端不可用（如测试环境、旧版 runner）时静默忽略：媒体控制只是锦上添花，不能影响播放。
+  /// Silently ignored when the native side is unavailable (e.g. tests, older
+  /// runner): media controls are a nice-to-have and must not affect playback.
   Future<void> _invoke(String method, Object? args) async {
     try {
       await _channel.invokeMethod<void>(method, args);
     } on MissingPluginException {
-      // 忽略
+      // Ignore
     } on PlatformException {
-      // 忽略
+      // Ignore
     }
   }
 

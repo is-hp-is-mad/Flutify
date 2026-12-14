@@ -6,16 +6,24 @@ import '../../../widgets/expressive_card.dart';
 import 'home_item_card.dart';
 import 'home_section_header.dart';
 
-/// 主页卡架：分区标题（可带艺人头像、副标题、「显示全部」）+ 横向滚动的卡片。
+/// Home shelf: section header (optionally with an artist avatar, subtitle,
+/// and "Show all") + horizontally scrolling cards.
 ///
-/// 卡片宽度随布局：桌面 [desktopCardWidth]、手机 [mobileCardWidth]；
-/// 卡架高度由 [ExpressiveCard.heightFor] 按当前字号实测，字号放大不溢出。
+/// Card width follows the layout: [desktopCardWidth] on desktop,
+/// [mobileCardWidth] on phones; the shelf height is measured by
+/// [ExpressiveCard.heightFor] at the current font size, so larger fonts do
+/// not overflow.
 class HomeShelf extends StatelessWidget {
   final HomeSection section;
   final bool desktop;
   final VoidCallback? onShowAll;
 
-  const HomeShelf({super.key, required this.section, required this.desktop, this.onShowAll});
+  const HomeShelf({
+    super.key,
+    required this.section,
+    required this.desktop,
+    this.onShowAll,
+  });
 
   static const double desktopCardWidth = 180;
   static const double mobileCardWidth = 148;
@@ -50,11 +58,15 @@ class HomeShelf extends StatelessWidget {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            // 卡片自带 6px 内边距：左侧补到与标题对齐
+            // Cards have 6px of built-in padding: pad the left to align with
+            // the title
             padding: const EdgeInsets.symmetric(horizontal: 10),
             itemCount: section.items.length,
-            itemBuilder: (context, index) =>
-                HomeItemCard(item: section.items[index], width: cardWidth, margin: const EdgeInsets.only(right: 4)),
+            itemBuilder: (context, index) => HomeItemCard(
+              item: section.items[index],
+              width: cardWidth,
+              margin: const EdgeInsets.only(right: 4),
+            ),
           ),
         ),
       ],

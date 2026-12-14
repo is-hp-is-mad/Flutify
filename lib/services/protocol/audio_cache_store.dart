@@ -1,15 +1,19 @@
-/// 本地音频缓存的管理接口（设置页「存储」分组使用）。
+/// Management interface for the local audio cache (used by the "Storage"
+/// group in settings).
 ///
-/// 由 EmeTrackAudioSource 实现；测试可注入假实现。所有方法都不抛错：
-/// 文件被占用（如正在播放的歌曲）等情况跳过该文件，其余照常处理。
+/// Implemented by EmeTrackAudioSource; tests can inject a fake. No method
+/// throws: files that are in use (e.g. the track currently playing) are
+/// skipped and the rest are processed as usual.
 abstract class AudioCacheStore {
-  /// 缓存上限（字节）；调小后立即按「最久未用先删」淘汰到上限以内。
+  /// Cache limit (bytes); lowering it immediately evicts least recently used
+  /// files until under the limit.
   int get maxCacheBytes;
   set maxCacheBytes(int value);
 
-  /// 当前缓存占用（字节）。
+  /// Current cache usage (bytes).
   Future<int> sizeBytes();
 
-  /// 清空缓存，返回实际释放的字节数（正在使用的文件保留）。
+  /// Clears the cache and returns the bytes actually freed (files in use are
+  /// kept).
   Future<int> clear();
 }

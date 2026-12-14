@@ -11,7 +11,8 @@ import '../../services/playback/playback_region_gate.dart';
 class AutomaticGatewayBinding extends StatefulWidget {
   final Widget child;
 
-  /// 当前位置门控，由 main 创建、和 PlaybackProvider 共用；为空时只做代理那一半。
+  /// Current location gate, created by main and shared with PlaybackProvider;
+  /// when null only the proxy half is done.
   final PlaybackRegionGate? regionGate;
   const AutomaticGatewayBinding({
     super.key,
@@ -41,10 +42,15 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(minutes: 2), (_) => _refresh());
 
-    // Windows 切换代理（Clash / v2rayN 开关系统代理）不一定会触发网卡断开重连，
-    // 这里每 2.5 秒快速轮询一次系统代理状态与在播实时出口，代理一关即可在数秒内打断播放
+    // On Windows, toggling a proxy (Clash / v2rayN switching the system proxy)
+    // doesn't necessarily trigger a network adapter disconnect/reconnect, so
+    // poll the system proxy state and the live egress of current playback every
+    // 2.5 seconds; once the proxy is turned off, playback can be interrupted
+    // within seconds.
     _lastProxyKey = _proxy?.system.toString();
-    _proxyWatcher = Timer.periodic(const Duration(milliseconds: 2500), (_) async {
+    _proxyWatcher = Timer.periodic(const Duration(milliseconds: 2500), (
+      _,
+    ) async {
       final proxy = _proxy;
       if (proxy == null) return;
       await proxy.refreshSystem();
@@ -66,8 +72,10 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
         _debounce?.cancel();
         _debounce = Timer(const Duration(seconds: 1), () {
           unawaited(_proxy?.refreshGatewayCountry(networkChanged: true));
-          // 换了网络出口就该重新看一次地区：下一次起播时再检测（这里不主动发起，
-          // 免得用户在设置里关掉检测之后还被无头 WebView 打扰）。
+          // A new network egress means the region should be checked again:
+          // detect it on the next playback start (not proactively here, so
+          // users who turned detection off in settings aren't bothered by a
+          // headless WebView).
           widget.regionGate?.markNetworkChanged();
         });
       }, onError: (Object _) {});

@@ -4,7 +4,8 @@ import '../../../l10n/l10n.dart';
 import '../../../models/share_target.dart';
 import 'share_sheet.dart';
 
-/// 详情页操作行里的分享按钮；内容没有公开链接（本地歌单、已点赞的歌曲）时不占位。
+/// Share button in a detail page's action row; takes no space when the
+/// content has no public link (local playlists, liked songs).
 class ShareButton extends StatelessWidget {
   final ShareTarget target;
 

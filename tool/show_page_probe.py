@@ -1,4 +1,5 @@
-# 看单集页 initialState 里 Episode 实体的 podcastV2 结构。
+# Looks at the podcastV2 structure of the Episode entity in an episode page's
+# initialState.
 import base64
 import json
 import re

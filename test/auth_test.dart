@@ -14,8 +14,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 按 client-token 线协议与资料接口模拟服务端，验证唯一的登录方式「Web 登录」：
-/// Web 会话建立登录态、桌面身份 client-token、资料拉取，以及旧版本会话的处理。
+/// Simulates the server per the client-token wire protocol and profile
+/// endpoints, verifying the only sign-in method, "Web sign-in":
+/// signed-in state from a Web session, desktop-identity client-token,
+/// profile fetching, and handling of sessions from older versions.
 void main() {
   late StorageService storage;
   late List<http.Request> clientTokenRequests;
@@ -41,7 +43,7 @@ void main() {
       if (url.host == 'clienttoken.spotify.com') {
         clientTokenRequests.add(request);
         if (request.headers['Content-Type']?.contains('json') ?? false) {
-          // Web 播放器格式：JSON 响应 granted_token
+          // Web Player format: JSON response granted_token
           return http.Response(
             jsonEncode({
               'response_type': 'RESPONSE_GRANTED_TOKEN_RESPONSE',
@@ -49,7 +51,9 @@ void main() {
                 'token': 'fake-client-token',
                 'expires_after_seconds': 1209600,
                 'refresh_after_seconds': 1209600,
-                'domains': [{'domain': 'spotify.com'}],
+                'domains': [
+                  {'domain': 'spotify.com'},
+                ],
               },
             }),
             200,
@@ -58,17 +62,30 @@ void main() {
         return http.Response.bytes(grantedClientToken(), 200);
       }
       if (url.host == 'spclient.wg.spotify.com') {
-        // 真实服务端行为：profile/me 是用户名为 "me" 的另一个账号，只有按本人用户名请求才是本人资料
+        // Real server behavior: profile/me is a different account whose username is
+        // "me"; only a request by the user's own username returns their profile
         if (url.path == '/user-profile-view/v3/profile/me') {
-          return http.Response(jsonEncode({'name': 'Someone Else', 'image_url': 'https://i.scdn.co/other'}), 200);
+          return http.Response(
+            jsonEncode({
+              'name': 'Someone Else',
+              'image_url': 'https://i.scdn.co/other',
+            }),
+            200,
+          );
         }
         if (url.path == '/user-profile-view/v3/profile/web-user') {
-          return http.Response(jsonEncode({'name': 'Web User', 'image_url': 'https://i.scdn.co/me'}), 200);
+          return http.Response(
+            jsonEncode({
+              'name': 'Web User',
+              'image_url': 'https://i.scdn.co/me',
+            }),
+            200,
+          );
         }
         return http.Response('', 200); // /api/logout/v1
       }
       if (url.host == 'accounts.spotify.com') {
-        // 桌面 OAuth 已移除：任何令牌端点请求都不应再出现
+        // Desktop OAuth has been removed: no token endpoint request should appear
         accountsRequests.add(request);
         return http.Response('gone', 410);
       }
@@ -100,21 +117,31 @@ void main() {
       expect(auth.isLoggedIn, isTrue);
       expect(await auth.ensureAccessToken(), 'web-access');
 
-      // 令牌不含用户名：用令牌向 AP 查询 canonical username（媒体库按它寻址）
+      // The token carries no username: use it to ask the AP for the canonical
+      // username (the library is addressed by it)
       expect(resolverTokens, ['web-access']);
       expect(auth.username, 'web-user');
 
-      // client-token：与令牌同属 Web 播放器（JSON 请求，对齐 open.spotify.com 前端）
-      final body = jsonDecode(clientTokenRequests.single.body) as Map<String, dynamic>;
+      // client-token: belongs to the Web Player like the token (JSON request,
+      // matching the open.spotify.com frontend)
+      final body =
+          jsonDecode(clientTokenRequests.single.body) as Map<String, dynamic>;
       final clientData = body['client_data'] as Map<String, dynamic>;
       expect(clientData['client_id'], SpotifyAuthConstants.webClientId);
-      expect(clientData['client_version'], SpotifyAuthConstants.webClientVersion);
+      expect(
+        clientData['client_version'],
+        SpotifyAuthConstants.webClientVersion,
+      );
       expect((clientData['js_sdk_data'] as Map)['device_type'], 'computer');
       expect(storage.auth.clientTokenProfile, 'web');
       expect(storage.auth.clientToken, 'fake-client-token');
       expect(auth.clientHeaders['app-platform'], 'WebPlayer');
 
-      expect(auth.displayName, 'Web User', reason: '资料来自内部 profile-view/{用户名}，不能用 profile/me');
+      expect(
+        auth.displayName,
+        'Web User',
+        reason: '资料来自内部 profile-view/{用户名}，不能用 profile/me',
+      );
       expect(auth.avatarUrl, 'https://i.scdn.co/me');
       expect(accountsRequests, isEmpty);
 
@@ -151,9 +178,15 @@ void main() {
       storage = await StorageService.init();
       final auth = webAuth();
 
-      await expectLater(auth.ensureAccessToken(), throwsA(isA<SessionExpiredException>()));
+      await expectLater(
+        auth.ensureAccessToken(),
+        throwsA(isA<SessionExpiredException>()),
+      );
       expect(auth.sessionExpired.value, isTrue);
-      await expectLater(auth.ensureAccessToken(), throwsA(isA<SessionExpiredException>()));
+      await expectLater(
+        auth.ensureAccessToken(),
+        throwsA(isA<SessionExpiredException>()),
+      );
       expect(accountsRequests, isEmpty, reason: '桌面 OAuth 已移除，不再请求令牌端点');
 
       await auth.logout();
@@ -164,11 +197,14 @@ void main() {
 
   group('AuthProvider', () {
     test('会话缺用户名：启动时补齐用户名、改正昵称并重新加载媒体库', () async {
-      // 旧版本登录后只按 profile/me 存了别人的昵称，用户名为空
+      // After signing in, older versions stored only someone else's display name
+      // from profile/me, with an empty username
       await storage.auth.markDesktopSession();
       await seedWebSession();
       await storage.auth.setAccessToken('web-access');
-      await storage.auth.setAccessTokenExpiry(DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch);
+      await storage.auth.setAccessTokenExpiry(
+        DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      );
       await storage.auth.setDisplayName('Someone Else');
       expect(storage.auth.isLoggedIn, isTrue);
 
@@ -182,32 +218,90 @@ void main() {
     });
 
     test('错误翻译', () {
-      expect(AuthProvider.describeError(const SocketException('x')), contains('网络'));
-      expect(AuthProvider.describeError(const SessionExpiredException()), contains('过期'));
+      expect(
+        AuthProvider.describeError(const SocketException('x')),
+        contains('网络'),
+      );
+      expect(
+        AuthProvider.describeError(const SessionExpiredException()),
+        contains('过期'),
+      );
     });
   });
 
   group('平台 UA 与 js_sdk_data 对齐', () {
     test('按平台返回对应 UA 与 client-token 平台元数据', () {
-      expect(SpotifyAuthConstants.webUserAgentForPlatform('windows'), contains('Windows NT 10.0'));
-      expect(SpotifyAuthConstants.webUserAgentForPlatform('macos'), contains('Macintosh; Intel Mac OS X'));
-      expect(SpotifyAuthConstants.webUserAgentForPlatform('linux'), contains('X11; Linux x86_64'));
-      expect(SpotifyAuthConstants.webUserAgentForPlatform('android'), contains('Android 14; Mobile'));
+      expect(
+        SpotifyAuthConstants.webUserAgentForPlatform('windows'),
+        contains('Windows NT 10.0'),
+      );
+      expect(
+        SpotifyAuthConstants.webUserAgentForPlatform('macos'),
+        contains('Macintosh; Intel Mac OS X'),
+      );
+      expect(
+        SpotifyAuthConstants.webUserAgentForPlatform('linux'),
+        contains('X11; Linux x86_64'),
+      );
+      expect(
+        SpotifyAuthConstants.webUserAgentForPlatform('android'),
+        contains('Android 14; Mobile'),
+      );
 
-      expect(SpotifyAuthConstants.podcastUserAgentForPlatform('windows'), isNot(contains('Chrome/')));
-      expect(SpotifyAuthConstants.podcastUserAgentForPlatform('macos'), contains('Macintosh'));
-      expect(SpotifyAuthConstants.podcastUserAgentForPlatform('linux'), contains('Linux'));
-      expect(SpotifyAuthConstants.podcastUserAgentForPlatform('android'), contains('Android'));
+      expect(
+        SpotifyAuthConstants.podcastUserAgentForPlatform('windows'),
+        isNot(contains('Chrome/')),
+      );
+      expect(
+        SpotifyAuthConstants.podcastUserAgentForPlatform('macos'),
+        contains('Macintosh'),
+      );
+      expect(
+        SpotifyAuthConstants.podcastUserAgentForPlatform('linux'),
+        contains('Linux'),
+      );
+      expect(
+        SpotifyAuthConstants.podcastUserAgentForPlatform('android'),
+        contains('Android'),
+      );
 
-      expect(SpotifyAuthConstants.jsSdkPlatformFor('windows'), (os: 'windows', osVersion: 'NT 10.0', deviceType: 'computer'));
-      expect(SpotifyAuthConstants.jsSdkPlatformFor('macos'), (os: 'osx', osVersion: '10.15.7', deviceType: 'computer'));
-      expect(SpotifyAuthConstants.jsSdkPlatformFor('linux'), (os: 'linux', osVersion: 'x86_64', deviceType: 'computer'));
-      expect(SpotifyAuthConstants.jsSdkPlatformFor('android'), (os: 'android', osVersion: '14', deviceType: 'smartphone'));
+      expect(SpotifyAuthConstants.jsSdkPlatformFor('windows'), (
+        os: 'windows',
+        osVersion: 'NT 10.0',
+        deviceType: 'computer',
+      ));
+      expect(SpotifyAuthConstants.jsSdkPlatformFor('macos'), (
+        os: 'osx',
+        osVersion: '10.15.7',
+        deviceType: 'computer',
+      ));
+      expect(SpotifyAuthConstants.jsSdkPlatformFor('linux'), (
+        os: 'linux',
+        osVersion: 'x86_64',
+        deviceType: 'computer',
+      ));
+      expect(SpotifyAuthConstants.jsSdkPlatformFor('android'), (
+        os: 'android',
+        osVersion: '14',
+        deviceType: 'smartphone',
+      ));
 
-      expect(SpotifyAuthConstants.webPlatformIdentifierFor('windows'), contains('windows'));
-      expect(SpotifyAuthConstants.webPlatformIdentifierFor('macos'), contains('osx'));
-      expect(SpotifyAuthConstants.webPlatformIdentifierFor('linux'), contains('linux'));
-      expect(SpotifyAuthConstants.webPlatformIdentifierFor('android'), contains('android'));
+      expect(
+        SpotifyAuthConstants.webPlatformIdentifierFor('windows'),
+        contains('windows'),
+      );
+      expect(
+        SpotifyAuthConstants.webPlatformIdentifierFor('macos'),
+        contains('osx'),
+      );
+      expect(
+        SpotifyAuthConstants.webPlatformIdentifierFor('linux'),
+        contains('linux'),
+      );
+      expect(
+        SpotifyAuthConstants.webPlatformIdentifierFor('android'),
+        contains('android'),
+      );
     });
 
     test('清洗 Android WebView UA 去掉 wv 与 Version 标记', () {
@@ -217,8 +311,14 @@ void main() {
       expect(cleaned, isNot(contains('; wv')));
       expect(cleaned, isNot(contains('Version/4.0')));
       expect(cleaned, contains('Chrome/134.0.6998.135 Mobile Safari/537.36'));
-      expect(SpotifyAuthConstants.cleanAndroidWebViewUserAgent(''), SpotifyAuthConstants.androidWebUserAgent);
-      expect(SpotifyAuthConstants.cleanAndroidWebViewUserAgent(null), SpotifyAuthConstants.androidWebUserAgent);
+      expect(
+        SpotifyAuthConstants.cleanAndroidWebViewUserAgent(''),
+        SpotifyAuthConstants.androidWebUserAgent,
+      );
+      expect(
+        SpotifyAuthConstants.cleanAndroidWebViewUserAgent(null),
+        SpotifyAuthConstants.androidWebUserAgent,
+      );
     });
   });
 }

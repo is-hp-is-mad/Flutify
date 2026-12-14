@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/connect_cluster.dart';
 
-/// Connect 设备类型 → 图标（与 Spotify 设备列表的图标语义一致）。
+/// Connect device type → icon (same icon semantics as Spotify's device list).
 IconData connectDeviceIcon(ConnectDeviceType type) => switch (type) {
   ConnectDeviceType.computer => Icons.laptop_rounded,
   ConnectDeviceType.smartphone => Icons.smartphone_rounded,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/connect/now_playing_source.dart';
 import '../../../widgets/connect/remote_progress.dart';
 import '../../../widgets/connect/remote_transport_controls.dart';
@@ -8,18 +8,24 @@ import '../../../widgets/liquid_glass.dart';
 import '../../../widgets/playback_scrubber.dart';
 import '../../../widgets/player_controls.dart';
 
-/// 歌词界面底部的液态玻璃控制台：进度条 + 播放控件。
+/// Liquid-glass control panel at the bottom of the lyrics screen: progress
+/// bar + playback controls.
 ///
-/// - 默认（手机全屏歌词）：上一首 / 播放暂停 / 下一首；
-/// - [full] 为 true（桌面沉浸式、全屏播放器歌词视图）：额外带随机与循环；
-/// - [bottom] 非空时放在播放控件下方、玻璃内部（桌面沉浸式的音量条，类似 Apple 锁屏）；
-/// - 遥控远程设备时（[NowPlayingSource.isRemote]）进度与按钮都作用于远程设备，外观不变。
+/// - Default (phone full-screen lyrics): previous / play-pause / next;
+/// - When [full] is true (desktop immersive, the full-screen player's lyrics
+///   view): shuffle and repeat are added;
+/// - When [bottom] is non-null it goes below the playback controls, inside the
+///   glass (the volume bar in desktop immersive mode, similar to the Apple lock
+///   screen);
+/// - When driving a remote device ([NowPlayingSource.isRemote]) the progress
+///   and buttons act on the remote device; the look is unchanged.
 class LyricsGlassControls extends StatelessWidget {
   final bool full;
   final double maxWidth;
   final Widget? bottom;
 
-  /// 见 [LiquidGlass.backdrop]：下方没有歌词滑过（宽屏沉浸式左栏）时传 false。
+  /// See [LiquidGlass.backdrop]: pass false when no lyrics scroll underneath
+  /// (the left column of wide immersive mode).
   final bool backdrop;
 
   const LyricsGlassControls({

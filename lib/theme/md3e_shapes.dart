@@ -14,14 +14,26 @@ class MD3EShapes {
   static const double radiusFull = 999.0;
 
   // Border Radii
-  static const BorderRadius roundedSmall = BorderRadius.all(Radius.circular(radiusSmall));
-  static const BorderRadius roundedMedium = BorderRadius.all(Radius.circular(radiusMedium));
-  static const BorderRadius roundedLarge = BorderRadius.all(Radius.circular(radiusLarge));
-  static const BorderRadius roundedExtraLarge = BorderRadius.all(Radius.circular(radiusExtraLarge));
-  static const BorderRadius pill = BorderRadius.all(Radius.circular(radiusFull));
+  static const BorderRadius roundedSmall = BorderRadius.all(
+    Radius.circular(radiusSmall),
+  );
+  static const BorderRadius roundedMedium = BorderRadius.all(
+    Radius.circular(radiusMedium),
+  );
+  static const BorderRadius roundedLarge = BorderRadius.all(
+    Radius.circular(radiusLarge),
+  );
+  static const BorderRadius roundedExtraLarge = BorderRadius.all(
+    Radius.circular(radiusExtraLarge),
+  );
+  static const BorderRadius pill = BorderRadius.all(
+    Radius.circular(radiusFull),
+  );
 
   // Bottom Sheet Corner Radii
-  static const BorderRadius topSheet = BorderRadius.vertical(top: Radius.circular(32.0));
+  static const BorderRadius topSheet = BorderRadius.vertical(
+    top: Radius.circular(32.0),
+  );
 
   // Expressive Shape Borders
   static const ShapeBorder pillShape = StadiumBorder();

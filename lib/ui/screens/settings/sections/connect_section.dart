@@ -11,10 +11,14 @@ import '../widgets/device_name_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Spotify Connect：总开关 + 启动时同步播放状态 + 远程歌词提前量。
+/// Spotify Connect: master switch + sync playback state on startup + remote
+/// lyrics lead time.
 ///
-/// 关闭后立即断开（不再显示其他设备的播放、播放栏回到本机模式）；重新打开立即接入。
-/// 提前量只影响歌词切行，不改动进度条：远程进度由服务端快照推算，网络延迟会让歌词慢半拍。
+/// Turning it off disconnects immediately (playback on other devices is no
+/// longer shown and the playback bar returns to local mode); turning it back on
+/// reconnects immediately. The lead time only affects lyric line changes, not
+/// the progress bar: the remote position is extrapolated from server snapshots,
+/// and network latency makes the lyrics lag slightly.
 class ConnectSection extends StatelessWidget {
   const ConnectSection({super.key});
 
@@ -22,9 +26,14 @@ class ConnectSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final (enabled, leadMs, reportOnLaunch) = context.select<PreferencesProvider, (bool, int, bool)>(
-      (p) => (p.prefs.connectEnabled, p.prefs.remoteLyricsLeadMs, p.prefs.connectReportOnLaunch),
-    );
+    final (enabled, leadMs, reportOnLaunch) = context
+        .select<PreferencesProvider, (bool, int, bool)>(
+          (p) => (
+            p.prefs.connectEnabled,
+            p.prefs.remoteLyricsLeadMs,
+            p.prefs.connectReportOnLaunch,
+          ),
+        );
     const maxSeconds = AppPreferences.maxRemoteLyricsLeadMs / 1000;
 
     return SettingsSection(
@@ -37,7 +46,9 @@ class ConnectSection extends StatelessWidget {
             title: l10n.settingsConnectReportOnLaunch,
             subtitle: l10n.settingsConnectReportOnLaunchSubtitle,
             value: reportOnLaunch,
-            onChanged: (v) => provider.update(provider.prefs.copyWith(connectReportOnLaunch: v)),
+            onChanged: (v) => provider.update(
+              provider.prefs.copyWith(connectReportOnLaunch: v),
+            ),
           ),
         if (enabled)
           SettingsSliderTile(
@@ -48,13 +59,15 @@ class ConnectSection extends StatelessWidget {
             max: maxSeconds,
             divisions: 40,
             labelOf: _formatSeconds,
-            onChanged: (v) => provider.update(provider.prefs.copyWith(remoteLyricsLeadMs: (v * 1000).round())),
+            onChanged: (v) => provider.update(
+              provider.prefs.copyWith(remoteLyricsLeadMs: (v * 1000).round()),
+            ),
           ),
       ],
     );
   }
 
-  /// 「+0.3s」「-1.2s」「0s」：带符号，一位小数。
+  /// "+0.3s", "-1.2s", "0s": signed, one decimal place.
   static String _formatSeconds(double seconds) {
     final rounded = (seconds * 10).round() / 10;
     if (rounded == 0) return '0s';
@@ -62,7 +75,9 @@ class ConnectSection extends StatelessWidget {
   }
 }
 
-/// 「启用 Spotify Connect」开关：改完立即让 Connect 按新设置接入或断开。设置页与入门引导共用。
+/// The "Enable Spotify Connect" switch: once changed, Connect connects or
+/// disconnects right away under the new setting. Shared by the settings page
+/// and onboarding.
 class ConnectEnabledTile extends StatelessWidget {
   const ConnectEnabledTile({super.key});
 
@@ -70,7 +85,9 @@ class ConnectEnabledTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final enabled = context.select<PreferencesProvider, bool>((p) => p.prefs.connectEnabled);
+    final enabled = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.connectEnabled,
+    );
     return SettingsSwitchTile(
       title: l10n.settingsConnectEnabled,
       subtitle: l10n.settingsConnectEnabledSubtitle,
@@ -83,7 +100,8 @@ class ConnectEnabledTile extends StatelessWidget {
   }
 }
 
-/// 本机在其他设备「设备列表」里显示的名字。设置页与入门引导共用。
+/// The name this device shows in other devices' device lists. Shared by the
+/// settings page and onboarding.
 class ConnectDeviceNameTile extends StatelessWidget {
   const ConnectDeviceNameTile({super.key});
 
@@ -91,14 +109,19 @@ class ConnectDeviceNameTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
-    final deviceName = context.select<PreferencesProvider, String>((p) => p.prefs.connectDeviceName);
+    final deviceName = context.select<PreferencesProvider, String>(
+      (p) => p.prefs.connectDeviceName,
+    );
     return SettingsTile(
       title: l10n.settingsConnectDeviceName,
       subtitle: l10n.settingsConnectDeviceNameSubtitle,
       below: DeviceNameField(
         name: deviceName,
-        hint: cachedLocalDeviceName.isNotEmpty ? cachedLocalDeviceName : ConnectReceiver.defaultDeviceName,
-        onApply: (v) => provider.update(provider.prefs.copyWith(connectDeviceName: v)),
+        hint: cachedLocalDeviceName.isNotEmpty
+            ? cachedLocalDeviceName
+            : ConnectReceiver.defaultDeviceName,
+        onApply: (v) =>
+            provider.update(provider.prefs.copyWith(connectDeviceName: v)),
         suggestion: localDeviceName,
         suggestionLabel: l10n.settingsConnectUseDeviceName,
       ),

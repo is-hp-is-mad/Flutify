@@ -59,12 +59,16 @@ class SpotifyPlaybackState {
     }
 
     return SpotifyPlaybackState(
-      currentTrack: json['item'] != null ? SpotifyTrack.fromJson(json['item']) : null,
+      currentTrack: json['item'] != null
+          ? SpotifyTrack.fromJson(json['item'])
+          : null,
       isPlaying: json['is_playing'] as bool? ?? false,
       progressMs: json['progress_ms'] as int? ?? 0,
       shuffleState: json['shuffle_state'] as bool? ?? false,
       repeatMode: parseRepeat(json['repeat_state'] as String?),
-      device: json['device'] != null ? SpotifyDevice.fromJson(json['device']) : null,
+      device: json['device'] != null
+          ? SpotifyDevice.fromJson(json['device'])
+          : null,
     );
   }
 }

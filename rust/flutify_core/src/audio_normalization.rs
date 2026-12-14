@@ -1,6 +1,6 @@
-//! Spotify 音频文件自带的响度数据（音量均衡用）。
+//! Loudness data embedded in Spotify audio files (for volume normalization).
 //!
-//! 行为与 `lib/services/protocol/audio_normalization.dart` 保持一致。
+//! Behavior matches `lib/services/protocol/audio_normalization.dart`.
 
 pub const HEADER_OFFSET: usize = 144;
 pub const BYTE_LENGTH: usize = 16;
@@ -12,7 +12,8 @@ pub struct AudioNormalization {
 }
 
 impl AudioNormalization {
-    /// 从 16 字节数据解析；数值明显不合理（损坏 / 非 Spotify 文件）时返回 None。
+    /// Parses from 16 bytes of data; returns None when the values are clearly
+    /// unreasonable (corrupt / not a Spotify file).
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         if bytes.len() < BYTE_LENGTH {
             return None;
@@ -30,7 +31,8 @@ impl AudioNormalization {
         Some(Self { track_gain_db: gain, track_peak: peak })
     }
 
-    /// 播放器音量倍率：10^(gain_db / 20)，按峰值限幅并限制在 [0.0, 1.0]。
+    /// Player volume multiplier: 10^(gain_db / 20), limited by the peak and
+    /// clamped to [0.0, 1.0].
     pub fn volume_factor(&self) -> f64 {
         Self::compute_volume_factor(self.track_gain_db, self.track_peak)
     }

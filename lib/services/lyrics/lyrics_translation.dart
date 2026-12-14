@@ -13,15 +13,18 @@ class LyricsTranslation {
 
   const LyricsTranslation(this.lines, this.provider);
 
-  /// 空行 / 间奏不需要译文；只要有一句正文缺译，就仍可查询备用源。
+  /// Blank lines and instrumental breaks need no translation; as long as any
+  /// lyric line is missing one, fallback sources may still be queried.
   bool isCompleteFor(SpotifyLyrics lyrics) =>
       lines.length == lyrics.lines.length &&
       lyrics.lines.indexed.every(
         (entry) => !_hasWords(entry.$2) || lines[entry.$1].trim().isNotEmpty,
       );
 
-  /// 只接受补齐更多正文行、且不丢失已有译文位置的候选。
-  /// 整份替换而不跨来源拼接，保留准确的来源归属和译文风格。
+  /// Only accepts candidates that cover more lyric lines without losing any
+  /// position that already has a translation. Replaces the whole set instead
+  /// of stitching across sources, keeping attribution and translation style
+  /// accurate.
   bool improvesCoverageOf(LyricsTranslation? previous, SpotifyLyrics lyrics) {
     if (lines.length != lyrics.lines.length) return false;
     var added = false;
@@ -74,8 +77,10 @@ class LyricsTranslationController extends ChangeNotifier {
 
   List<String>? get lines => _translation?.lines;
 
-  /// 当前译文实际来自哪个服务：自带译文取 [LyricsProvider.spotify]。
-  /// 用它展示「译词来源」，不要按原文来源推断（同源合并展示的依据）。
+  /// The service the current translation actually came from; built-in
+  /// translations report [LyricsProvider.spotify]. Use it to show the
+  /// translation source; do not infer it from the lyrics source (this is what
+  /// decides whether same-source credits are merged).
   LyricsProvider? get source => _translation?.provider;
 
   bool get fromLrclib => source == LyricsProvider.lrclib;
@@ -84,27 +89,31 @@ class LyricsTranslationController extends ChangeNotifier {
   bool get fromAmllTtml => source == LyricsProvider.amllTtml;
   bool get available => _lyrics != null && _lyrics!.lines.isNotEmpty;
 
-  /// 当前歌曲的歌词已加载完（可能是确定没有歌词）。
+  /// Lyrics for the current track have finished loading (possibly with a
+  /// definite "no lyrics" result).
   bool get loaded => _lyrics != null;
 
-  /// 当前歌曲（供「歌词来源」切换使用）。
+  /// The current track (used when switching the lyrics source).
   LyricsQuery? get query => _query;
 
-  /// 当前显示的原文实际来自哪个来源；尚未加载时为 null。
+  /// The source the displayed original lyrics actually came from; null until
+  /// loaded.
   LyricsProvider? get lyricsProvider => _lyrics?.provider;
   bool get unavailable =>
       _attempted && !failed && !busy && _translation == null;
 
-  /// 当前是否正在展示译文。
+  /// Whether a translation is currently shown.
   bool get showTranslation => _translation != null;
 
-  /// 当前歌词是否包含任意整行或逐词发音 / 罗马音轨。
+  /// Whether the current lyrics have any line-level or per-word pronunciation /
+  /// romanization track.
   bool get pronunciationAvailable => hasPronunciationIn(_lyrics);
 
-  /// 当前是否应显示发音 / 罗马音轨。
+  /// Whether the pronunciation / romanization track should be shown now.
   bool get showPronunciation => pronunciationAvailable && _showPronunciation;
 
-  /// 是否在加载到带发音轨的歌词时自动开启发音显示。
+  /// Whether to turn on pronunciation automatically when lyrics with a
+  /// pronunciation track load.
   bool get autoPronunciation => _autoPronunciation;
   set autoPronunciation(bool value) {
     _manualAutoPronunciation = value;
@@ -116,11 +125,13 @@ class LyricsTranslationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 当前歌词是否具备官方/内嵌译文。
+  /// Whether the current lyrics include an official/embedded translation.
   bool get hasOfficialTranslation =>
       _lyrics != null && official(_lyrics!, _target) != null;
 
-  /// 当前歌曲是否可尝试显示或获取译文（用于决定单切还是弹出「译文 / 发音」双菜单）。
+  /// Whether the current track can try to show or fetch a translation (decides
+  /// between a single toggle and the two-item translation / pronunciation
+  /// menu).
   bool get canTranslate =>
       available &&
       (showTranslation ||
@@ -128,7 +139,8 @@ class LyricsTranslationController extends ChangeNotifier {
           hasOfficialTranslation ||
           (lookup != null && !unavailable));
 
-  /// 译文或发音任意一项开启（或译文拉取中），用于高亮底部辅助按钮。
+  /// True when translation or pronunciation is on (or a translation is being
+  /// fetched); used to highlight the bottom auxiliary button.
   bool get anyAuxiliaryActive => showTranslation || busy || showPronunciation;
 
   static bool hasPronunciationIn(SpotifyLyrics? lyrics) {
@@ -256,7 +268,9 @@ class LyricsTranslationController extends ChangeNotifier {
         (!prefs.richLyricsEnabled &&
             autoPronunciation == null &&
             _manualAutoPronunciation == null)) {
-      // 用户在设置页明确切换「自动显示发音」或关闭富歌词总开关时立即响应，随后本曲手动关闭仍优先。
+      // React immediately when the user explicitly toggles "auto show
+      // pronunciation" or turns off the rich lyrics master switch in settings;
+      // a later manual toggle-off for this track still takes priority.
       _pronunciationUserOverride = false;
     }
     if (!_pronunciationUserOverride) {
@@ -319,7 +333,8 @@ class LyricsTranslationController extends ChangeNotifier {
       }
     } catch (_) {
       if (_disposed || revision != _revision) return;
-      // 补缺失败不应把仍可阅读的部分译文变成整首翻译失败。
+      // A failed gap fill must not turn a still-readable partial translation
+      // into a failed translation for the whole track.
       failed = _translation == null;
     }
     if (_disposed || revision != _revision) return;

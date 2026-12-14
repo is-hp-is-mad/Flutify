@@ -20,22 +20,23 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 # ---------------------------------------------------------------------------
-# 几何（以边长 1 为单位）
+# Geometry (in units of a side length of 1)
 # ---------------------------------------------------------------------------
-# 三段对角渐变：薄荷（左上）→ 品牌绿（中段）→ 深青绿（右下），
-# 再叠一层左上径向光泽，图标在任务栏小尺寸下也有立体感
-GREEN_MINT = (0x63, 0xEA, 0x8E)  # 左上
-GREEN_BRAND = (0x1E, 0xD7, 0x60)  # 中段：品牌绿
-GREEN_DEEP = (0x0B, 0x7A, 0x3E)  # 右下：偏青的深绿，白字对比更足
-SHEEN_ALPHA = 0.16  # 左上径向光泽强度
+# Three-stop diagonal gradient: mint (top-left) → brand green (middle) → deep
+# teal green (bottom-right), plus a radial sheen at the top-left, so the icon
+# still looks three-dimensional at small taskbar sizes
+GREEN_MINT = (0x63, 0xEA, 0x8E)  # top-left
+GREEN_BRAND = (0x1E, 0xD7, 0x60)  # middle: brand green
+GREEN_DEEP = (0x0B, 0x7A, 0x3E)  # bottom-right: teal-leaning deep green, more contrast for white text
+SHEEN_ALPHA = 0.16  # strength of the top-left radial sheen
 SUPERELLIPSE_N = 5.0
 
-T = 0.105  # 声波条粗细（全圆角，半径 T/2）
-BAR_XS = (0.32, 0.50, 0.68)  # 三条声波的圆心 x
-BAR_TOPS = (0.355, 0.240, 0.320)  # 各条顶缘（中条最高，节奏感）
-BAR_BOTS = (0.645, 0.760, 0.680)  # 各条底缘
+T = 0.105  # sound-bar thickness (fully rounded, radius T/2)
+BAR_XS = (0.32, 0.50, 0.68)  # center x of the three sound bars
+BAR_TOPS = (0.355, 0.240, 0.320)  # top edge of each bar (middle bar tallest, for rhythm)
+BAR_BOTS = (0.645, 0.760, 0.680)  # bottom edge of each bar
 
-# 字形元素：(类型, 参数)，矩形均为全圆角（半径 T/2）
+# Glyph elements: (type, params); rectangles are fully rounded (radius T/2)
 GLYPH = [
     ('rect', (x - T / 2, t, x + T / 2, b)) for x, t, b in zip(BAR_XS, BAR_TOPS, BAR_BOTS)
 ]
@@ -110,7 +111,7 @@ def write_svgs():
 
 
 # ---------------------------------------------------------------------------
-# 栅格化（4 倍超采样后 LANCZOS 缩小，边缘平滑）
+# Rasterization (4x supersampling, then LANCZOS downscale for smooth edges)
 # ---------------------------------------------------------------------------
 SS = 4
 
@@ -139,12 +140,12 @@ def gradient(size):
     for y in range(small):
         for x in range(small):
             t = (x + y) / (2 * (small - 1))
-            if t < 0.52:  # 薄荷 → 品牌绿
+            if t < 0.52:  # mint → brand green
                 a, b, u = GREEN_MINT, GREEN_BRAND, t / 0.52
-            else:  # 品牌绿 → 深青绿
+            else:  # brand green → deep teal green
                 a, b, u = GREEN_BRAND, GREEN_DEEP, (t - 0.52) / 0.48
             base = [aa + (bb - aa) * u for aa, bb in zip(a, b)]
-            # 径向光泽：左上方一团柔光，按距离平方衰减
+            # Radial sheen: a soft glow at the top-left, falling off with squared distance
             d = math.hypot(x / small - 0.18, y / small - 0.10) / 0.9
             sheen = SHEEN_ALPHA * max(0.0, 1 - d) ** 2 * 255
             px[x, y] = tuple(round(c + (255 - c) * sheen / 255) for c in base)
@@ -158,7 +159,7 @@ def render_logo(px, inset=0.0):
     ImageDraw.Draw(mask).polygon(superellipse(s, inset), fill=255)
     img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     img.paste(gradient(s), (0, 0), mask)
-    # 字形随底板一起缩进
+    # The glyph is inset along with the base plate
     inner = 1 - 2 * inset
     draw_glyph(img, s, scale=inner, offset=(s * inset, s * inset))
     return img.resize((px, px), Image.LANCZOS)
@@ -178,7 +179,8 @@ def write_rasters():
     brand = os.path.join(ROOT, 'assets', 'brand')
     render_logo(1024).save(os.path.join(brand, 'flutify_logo_1024.png'))
 
-    # Windows：多尺寸 ICO，四周留 3% 与系统图标视觉大小一致
+    # Windows: multi-size ICO with 3% padding all round, to match the visual size
+    # of system icons
     ico_sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
     base = render_logo(256, inset=0.03)
     frames = [render_logo(n, inset=0.03) for n in ico_sizes]

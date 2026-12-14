@@ -18,26 +18,32 @@ using Gdiplus::SolidBrush;
 
 namespace {
 
-// 点 → 像素（画布按 96 DPI 计，缩放已含在 scale 里）。
+// Points → pixels (the canvas is at 96 DPI; scaling is already in scale).
 constexpr double kPointToPixel = 96.0 / 72.0;
 
-// 长句最多缩到 72%，再放不下就折行。
+// Long lines shrink to at most 72%; if they still don't fit, they wrap.
 constexpr float kMinScale = 0.72f;
 
-// 歌词字号（点，乘以任务栏缩放）：当前句 / 下一句。
+// Lyrics font size (points, times the taskbar scale): current line / next
+// line.
 constexpr double kBigPt = 10.5;
 constexpr double kSmallPt = 7.7;
 
-// 逐字扫光：当前句未唱部分的不透明度（0 ~ 255，已唱部分为整行原本的亮度）。
-// 与下一句的亮度（DrawFilmLine 里的 140）一致，切句上滚时从下一句槽位滑上来不会跳变。
+// Word-by-word sweep: opacity of the unsung part of the current line (0 ~ 255;
+// the sung part keeps the line's normal brightness).
+// Matches the next line's brightness (140 in DrawFilmLine), so nothing jumps
+// when the line slides up from the next-line slot on a line change.
 constexpr int kUnsungAlpha = 140;
 
-// 逐字上浮的高度与扫光边缘的羽化宽度（逻辑像素，乘以任务栏缩放与歌词字号倍率）。
-// 任务栏字小，上浮比 App 内播放页（2dp）略小但更明显的比例；羽化约一个字宽。
+// Height of the per-word lift and feather width of the sweep edge (logical
+// pixels, times the taskbar scale and lyrics font scale).
+// The taskbar text is small, so the lift is a bit smaller than on the in-app
+// player screen (2dp) but proportionally more visible; the feather is about
+// one character wide.
 constexpr double kLiftDip = 1.5;
 constexpr double kFeatherDip = 12.0;
 
-// GDI+ 一次 MeasureCharacterRanges 最多测 32 个区间。
+// One GDI+ MeasureCharacterRanges call measures at most 32 ranges.
 constexpr int kMaxMeasureRanges = 32;
 
 std::wstring FontPath(const wchar_t* file) {
@@ -48,7 +54,7 @@ std::wstring FontPath(const wchar_t* file) {
   return dir + L"data\\flutter_assets\\assets\\fonts\\MiSans\\" + file;
 }
 
-// 从字体文件加载唯一的字体族；失败返回空。
+// Loads the single font family from a font file; returns null on failure.
 std::unique_ptr<FontFamily> LoadFamily(Gdiplus::PrivateFontCollection* collection, const wchar_t* file) {
   if (collection->AddFontFile(FontPath(file).c_str()) != Gdiplus::Ok || collection->GetFamilyCount() < 1) {
     return nullptr;
@@ -80,13 +86,16 @@ GraphicsPath* RoundRect(GraphicsPath* path, const RectF& r, float radius) {
   return path;
 }
 
-// 从右往左书写的文字（希伯来 / 阿拉伯）：逐字扫光从右往左推进。
+// Right-to-left text (Hebrew / Arabic): the word-by-word sweep moves right to
+// left.
 bool IsRtl(const std::wstring& text) {
   return Contains(text, 0x0590, 0x08FF) || Contains(text, 0xFB1D, 0xFDFF) || Contains(text, 0xFE70, 0xFEFF);
 }
 
-// 长句折两行：优先在正中附近的空格处断开，没有空格（中日文）就从正中断。
-// [a_offset] / [b_offset]：两半在 [source] 里的起点（逐字扫光据此把词分到两排）。
+// Long lines wrap onto two lines: break preferably at a space near the middle,
+// or right in the middle when there are no spaces (Chinese / Japanese).
+// [a_offset] / [b_offset]: where the two halves start in [source] (the
+// word-by-word sweep uses them to split words between the two rows).
 void SplitTwo(const std::wstring& source, std::wstring* a, std::wstring* b, size_t* a_offset, size_t* b_offset) {
   const size_t first = source.find_first_not_of(L' ');
   const size_t last = source.find_last_not_of(L' ');
@@ -131,9 +140,11 @@ TaskbarLyricsPainter::TaskbarLyricsPainter() {
   text_format_->SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
 }
 
-// 字体对象须先于字体族、字体族须先于字体集合释放
+// Fonts must be released before font families, and font families before the
+// font collection
 TaskbarLyricsPainter::~TaskbarLyricsPainter() {
-  // 测宽缓存以 Font* 地址为键，与字体缓存同进同退
+  // The width cache is keyed by Font* address, so it lives and dies with the
+  // font cache
   widths_.clear();
   ranges_.clear();
   fonts_.clear();
@@ -152,7 +163,8 @@ const FontFamily* TaskbarLyricsPainter::SystemFamily(const wchar_t* name) {
 }
 
 const FontFamily* TaskbarLyricsPainter::FamilyFor(const std::wstring& text, bool bold) {
-  // GDI+ 对私有字体不做缺字回退：MiSans 没有的文字直接换成覆盖它的系统字体
+  // GDI+ does no glyph fallback for private fonts: text MiSans lacks switches
+  // straight to a system font that covers it
   const wchar_t* fallback = nullptr;
   if (Contains(text, 0xAC00, 0xD7AF) || Contains(text, 0x1100, 0x11FF) || Contains(text, 0x3130, 0x318F)) {
     fallback = L"Malgun Gothic";
@@ -172,19 +184,23 @@ const FontFamily* TaskbarLyricsPainter::FamilyFor(const std::wstring& text, bool
 
 Font* TaskbarLyricsPainter::FontFor(const std::wstring& text, double points, bool bold) {
   const FontFamily* family = FamilyFor(text, bold);
-  // 字号按 0.25pt 取整作为缓存键，动画期间字号连续变化也不会无限增长
+  // The font size, rounded to 0.25pt, is the cache key, so the cache does not
+  // grow without bound while the size changes continuously during animation
   const int quarter = static_cast<int>(std::lround(points * 4));
   const auto key = std::make_tuple(family, quarter, bold);
   auto it = fonts_.find(key);
   if (it != fonts_.end()) return it->second.get();
-  // 私有 MiSans 的 Demibold 本身就是粗体字重；系统字体用 Bold 样式
+  // The private MiSans Demibold is already a bold weight; system fonts use the
+  // Bold style
   const bool own = family == bold_family_.get() || family == regular_family_.get();
   const int style = bold && !own ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular;
   auto font = std::make_unique<Font>(family, static_cast<Gdiplus::REAL>(quarter / 4.0 * kPointToPixel), style,
                                      Gdiplus::UnitPixel);
   Font* result = font.get();
-  // 这里不做淘汰：调用方可能还持有本轮先取到的 Font*（如双语分支的 ofont），清空会悬空。
-  // 淘汰统一放在每轮绘制入口的 TrimCaches()
+  // No eviction here: the caller may still hold a Font* fetched earlier this
+  // round (such as ofont in the bilingual branch), and clearing would leave it
+  // dangling.
+  // Eviction happens only in TrimCaches() at the start of each paint round
   fonts_[key] = std::move(font);
   return result;
 }
@@ -209,8 +225,11 @@ void TaskbarLyricsPainter::DrawText(const Canvas& canvas, const std::wstring& te
   canvas.graphics->DrawString(text.c_str(), static_cast<INT>(text.size()), font, rect, text_format_.get(), &brush);
 }
 
-// 每轮绘制开始、尚未取得任何 Font* 时调用：字体与测宽缓存一起淘汰。
-// 测宽缓存以 Font* 地址为键，字体释放后地址可能被新字体复用，必须同时清空，否则会命中过期宽度。
+// Called at the start of each paint round, before any Font* is taken: evicts
+// the font and width caches together.
+// The width cache is keyed by Font* address, and a freed font's address may be
+// reused by a new font, so both must be cleared together or stale widths would
+// be hit.
 void TaskbarLyricsPainter::TrimCaches() {
   if (fonts_.size() > 96 || widths_.size() > 512 || ranges_.size() > 64) {
     widths_.clear();
@@ -243,8 +262,10 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   const float avail = canvas.width - pad * 2;
 
   if (!current_translation.empty()) {
-    // 双语：原文在上（大 / 亮）、译文在下（小 / 暗）铺满整高，无上滚；
-    // 两行同时逐级缩小，仍放不下由省略号裁切（DrawText 的 TrimmingEllipsis）
+    // Bilingual: original on top (large / bright), translation below (small /
+    // dim), filling the full height, no scroll-up;
+    // both lines shrink step by step together, and if they still don't fit they
+    // are clipped with an ellipsis (DrawText's TrimmingEllipsis)
     const float top_h = canvas.height * 0.62f;
     double original_pt = big_pt * 0.95;
     double translation_pt = small_pt;
@@ -271,7 +292,8 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   }
 
   if (WrapNeeded(canvas, current)) {
-    // 折两行：均分成两半铺满整高，无上滚；字号逐级缩小到两半都放得下
+    // Wrapped onto two lines: split evenly into two halves filling the full
+    // height, no scroll-up; the font shrinks step by step until both halves fit
     std::wstring a, b;
     size_t a_offset = 0, b_offset = 0;
     SplitTwo(current, &a, &b, &a_offset, &b_offset);
@@ -295,10 +317,11 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
     return;
   }
 
-  // 当前句尽量缩放到放得下，而不是省略
+  // Shrink the current line to fit where possible, rather than truncating it
   const float width = MeasureWidth(canvas.graphics, current, FontFor(current, big_pt, true));
   const double scale = width > avail && width > 1 ? (std::max)(static_cast<double>(kMinScale), static_cast<double>(avail / width)) : 1.0;
-  // 三行胶片：上一句 / 当前句 / 下一句，整体向上平移一个槽位
+  // Three-line film strip: previous / current / next line, shifted up one slot
+  // as a whole
   const float slot = canvas.height * 0.60f;
   const float offset = slot * progress;
   DrawFilmLine(canvas, previous, 0 - offset, slot, big_pt, small_pt, 1.0);
@@ -306,12 +329,13 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   DrawFilmLine(canvas, next, 2 * slot - offset, slot, big_pt, small_pt, 1.0);
 }
 
-// 按纵向位置决定字号与透明度：靠上 = 当前句（大 / 亮），靠下 = 下一句（小 / 暗）。
+// Font size and opacity depend on vertical position: higher = current line
+// (large / bright), lower = next line (small / dim).
 void TaskbarLyricsPainter::DrawFilmLine(const Canvas& canvas, const std::wstring& text, float top, float slot,
                                         double big_pt, double small_pt, double width_scale,
                                         const Karaoke* karaoke) {
   if (text.empty()) return;
-  const float t = top / slot;  // 0 = 当前槽，1 = 下一句槽
+  const float t = top / slot;  // 0 = current slot, 1 = next-line slot
   int alpha;
   double pt;
   if (t <= 0) {
@@ -331,8 +355,11 @@ void TaskbarLyricsPainter::DrawFilmLine(const Canvas& canvas, const std::wstring
   const float pad = static_cast<float>(8 * canvas.scale);
   const RectF rect(pad, top, canvas.width - pad * 2, slot);
   if (karaoke) {
-    // 词位置按静止在当前槽位时的字号排版（换句时测一次）；切句上滚途中字号在变，按字号比例缩放位置，
-    // 不逐帧重排。未唱部分不亮于下一句的亮度，从下一句槽位滑上来时亮度连续
+    // Word positions are laid out at the font size of the resting current slot
+    // (measured once per line change); while the line slides up the size changes,
+    // so positions are scaled by the size ratio instead of re-laid out every
+    // frame. The unsung part is never brighter than the next line, so brightness
+    // stays continuous as it slides up from the next-line slot
     const double rest_pt = big_pt * width_scale;
     Font* rest = FontFor(text, rest_pt, true);
     const float x_scale = rest == font || rest_pt <= 0 ? 1.0f : static_cast<float>(draw_pt / rest_pt);
@@ -359,7 +386,8 @@ const std::vector<std::pair<float, float>>& TaskbarLyricsPainter::MeasureRanges(
   if (it != ranges_.end()) return it->second;
 
   std::vector<std::pair<float, float>> bounds(ranges.size(), std::make_pair(0.0f, 0.0f));
-  // 与 DrawText 同一套排版参数（不折行、省略号裁切），测得的位置与实际绘制一致
+  // Same layout parameters as DrawText (no wrapping, ellipsis clipping), so the
+  // measured positions match what is actually drawn
   Gdiplus::StringFormat format(text_format_.get());
   const RectF box(0, 0, layout.Width, layout.Height);
   for (size_t at = 0; at < ranges.size(); at += static_cast<size_t>(kMaxMeasureRanges)) {
@@ -385,13 +413,22 @@ const std::vector<std::pair<float, float>>& TaskbarLyricsPainter::MeasureRanges(
   return ranges_[key] = std::move(bounds);
 }
 
-// 逐字扫光 + 上浮：把每排横向切成若干段，每段只画一次，裁剪区互不重叠，交界处不会叠画加粗：
-// - 已唱的词（及相邻已唱词之间的空白 / 标点）：[sung_alpha]，按各自的上浮高度画；
-// - 正在唱的词：横向渐变，从已唱亮度柔和过渡到未唱亮度（扫光边缘带羽化，与 App 内一致）；
-// - 还没唱、但已开始上浮的词（上浮比扫光略早一点）：[unsung_alpha]，按上浮高度画；
-// - 其余部分：[unsung_alpha]，原位。
-// 上浮高度相同的段合并成一个裁剪区一次画完（已唱完的词都停在顶上），每帧通常只有几次 DrawString。
-// 每排总是测整句所有词的位置（与进度无关，缓存键不随进度变化），每帧只重算裁剪区。
+// Word-by-word sweep + lift: each row is cut horizontally into segments, each
+// drawn once with non-overlapping clip regions, so nothing is drawn twice and
+// thickened at the seams:
+// - sung words (and the spaces / punctuation between adjacent sung words):
+//   [sung_alpha], drawn at their own lift height;
+// - the word being sung: a horizontal gradient easing from sung to unsung
+//   brightness (feathered sweep edge, same as in the app);
+// - words not yet sung but already starting to lift (the lift starts slightly
+//   before the sweep): [unsung_alpha], drawn at their lift height;
+// - everything else: [unsung_alpha], in place.
+// Segments with the same lift height are merged into one clip region and
+// drawn in one go (finished words all rest at the top), so a frame usually
+// takes only a few DrawString calls.
+// Each row always measures the positions of all words in the whole line
+// (independent of progress, so the cache key doesn't change with progress);
+// each frame only recomputes the clip regions.
 void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<KaraokeRow>& rows,
                                        const Karaoke& karaoke, int sung_alpha, int unsung_alpha) {
   Graphics* g = canvas.graphics;
@@ -405,7 +442,8 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     return (std::clamp)((*karaoke.lifts)[static_cast<size_t>(word)], 0.0f, 1.0f);
   };
 
-  // 每个词落在各排里的片段（折行时一个中日文词可能被拆到两排），按词序、排序排列
+  // The pieces of each word in each row (when wrapping, a Chinese / Japanese
+  // word may be split across two rows), ordered by word, then by row
   struct Piece {
     size_t row;
     int word;
@@ -428,20 +466,23 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     if (ranges.empty()) continue;
     const auto& bounds = MeasureRanges(g, row.text, row.measure_font, row.rect, ranges);
     for (size_t k = 0; k < ranges.size(); k++) {
-      if (bounds[k].second <= bounds[k].first) continue;  // 被省略号裁掉
+      if (bounds[k].second <= bounds[k].first) continue;  // clipped by the ellipsis
       pieces.push_back({r, owners[k], bounds[k].first * row.x_scale, bounds[k].second * row.x_scale});
     }
   }
   std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.word < b.word; });
 
-  // 正在唱的词：渐变中心从词头前半个羽化宽度扫到词尾后半个羽化宽度，进度 0 时整词未唱、1 时整词已唱
+  // The word being sung: the gradient center sweeps from half a feather width
+  // before the word's start to half a feather width past its end; at progress 0
+  // the whole word is unsung, at 1 it is all sung
   float partial_width = 0;
   for (const Piece& piece : pieces) {
     if (piece.word == current_word) partial_width += piece.right - piece.left;
   }
   const float sweep_edge = (partial_width + feather) * fraction - feather / 2;
 
-  // 同一排、同一亮度、同一上浮高度（量化到 1/64）的段合并成一个裁剪区
+  // Segments in the same row with the same brightness and lift height
+  // (quantized to 1/64) are merged into one clip region
   struct Group {
     size_t row;
     bool sung;
@@ -478,7 +519,7 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     groups.push_back({row, sung, key, std::move(region)});
   };
 
-  float consumed = 0;  // 正在唱的词已经走过的片段宽度（按词序）
+  float consumed = 0;  // width of the pieces of the word being sung already passed (in word order)
   std::vector<const Piece*> previous_lit(rows.size(), nullptr);
   for (const Piece& piece : pieces) {
     const float lift = lift_of(piece.word);
@@ -489,7 +530,7 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
       lit = true;
     } else if (piece.word == current_word) {
       const float width = piece.right - piece.left;
-      const float local = sweep_edge - consumed;  // 渐变中心相对这一片段词头的位置
+      const float local = sweep_edge - consumed;  // gradient center relative to the start of the word in this piece
       consumed += width;
       const float edge = rtl ? piece.right - local : piece.left + local;
       sweeps.push_back({piece.row, piece.left, piece.right, edge, lift});
@@ -499,8 +540,9 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
       add_span(piece.row, false, lift, piece.left, piece.right);
     }
     if (!lit) continue;
-    // 同一排相邻两个已唱的词之间的空白 / 标点也点亮（与 App 内扫光一致：扫到下一个词开头时跨过间隙），
-    // 跟着前一个词的高度
+    // The spaces / punctuation between two adjacent sung words in the same row
+    // light up too (same as the in-app sweep: the gap is crossed when the sweep
+    // reaches the next word's start), following the previous word's height
     if (const Piece* before = previous_lit[piece.row]) {
       const float gap_left = (std::min)(before->right, piece.right);
       const float gap_right = (std::max)(before->left, piece.left);
@@ -529,7 +571,8 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
       DrawSweepText(canvas, row.text, row.draw_font, rect, left, right, row.rect.X + sweep.edge, feather,
                     IsRtl(row.text), sung_alpha, unsung_alpha);
     }
-    // 其余部分（还没唱也没浮起的词、词与词之间没点亮的空白）：原位、未唱亮度
+    // Everything else (words neither sung nor lifted yet, unlit spaces between
+    // words): in place, at unsung brightness
     g->SetClip(full, Gdiplus::CombineModeReplace);
     g->ExcludeClip(handled[r].get());
     DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
@@ -546,14 +589,18 @@ void TaskbarLyricsPainter::DrawSweepText(const Canvas& canvas, const std::wstrin
   if (sung <= 2 && unsung <= 2) return;
   const float half = (std::max)(feather / 2, 0.5f);
   if (edge - half >= right || edge + half <= left) {
-    // 渐变整段落在这一片段之外：整段同一亮度，不必建渐变画刷
-    // 横排：渐变中心左边是已唱；从右往左书写时右边是已唱
+    // The whole gradient lies outside this piece: one brightness throughout, no
+    // gradient brush needed
+    // Left-to-right text: sung is left of the gradient center; for right-to-left
+    // text, sung is on the right
     const bool all_sung = rtl ? edge + half <= left : edge - half >= right;
     DrawText(canvas, text, font, rect, all_sung ? sung_alpha : unsung_alpha);
     return;
   }
-  // GDI+ 的线性渐变在画刷范围外会平铺重复，所以画刷铺满整个片段（两边各多出一个羽化宽度），
-  // 用插值颜色在 [edge - half, edge + half] 之间过渡，其余位置是纯色
+  // GDI+ linear gradients tile outside the brush bounds, so the brush covers the
+  // whole piece (plus one feather width on each side) and interpolated colors
+  // transition across [edge - half, edge + half]; everywhere else is a solid
+  // color
   const float x0 = (std::min)(left, edge - half) - 1;
   const float x1 = (std::max)(right, edge + half) + 1;
   const float span = x1 - x0;
@@ -564,7 +611,8 @@ void TaskbarLyricsPainter::DrawSweepText(const Canvas& canvas, const std::wstrin
   const BYTE red = canvas.color.GetR(), green = canvas.color.GetG(), blue = canvas.color.GetB();
   const Color lit(static_cast<BYTE>(sung), red, green, blue);
   const Color dim(static_cast<BYTE>(unsung), red, green, blue);
-  // 从左到右：横排文字的已唱部分在左；从右往左书写的文字已唱部分在右
+  // Left to right: the sung part of left-to-right text is on the left; for
+  // right-to-left text it is on the right
   const Color& start = rtl ? dim : lit;
   const Color& end = rtl ? lit : dim;
   Gdiplus::LinearGradientBrush brush(PointF(x0, 0), PointF(x1, 0), start, end);
@@ -593,14 +641,15 @@ TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Can
   Font* title_font = FontFor(title, 9.8 * sc, true);
   Font* artist_font = FontFor(artist, 7.6 * sc, false);
 
-  // 左对齐紧凑排布：文字取自然宽度（不超过 230），按钮紧跟其后，右侧留空透明
+  // Compact left-aligned layout: text at its natural width (at most 230),
+  // buttons right after it, and the rest on the right left transparent
   const float natural =
       (std::max)(MeasureWidth(g, title, title_font), MeasureWidth(g, artist, artist_font));
   int text_width = static_cast<int>((std::min)(natural + 2.0, 230 * sc));
   const int content_max = canvas.width - (pad + art_size + gap) - (gap + buttons_width + pad);
   if (text_width > content_max) text_width = (std::max)(static_cast<int>(40 * sc), content_max);
 
-  // 封面（圆角，跟随整体不透明度）
+  // Cover (rounded corners, follows the overall opacity)
   const int ax = pad;
   const int ay = (h - art_size) / 2;
   {
@@ -631,7 +680,7 @@ TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Can
     g->ResetClip();
   }
 
-  // 两行文字：歌名（亮）/ 歌手（暗）
+  // Two lines of text: track title (bright) / artist (dim)
   const int tx = ax + art_size + gap;
   const int line1 = static_cast<int>(h * 0.54);
   DrawText(canvas, title, title_font,
@@ -656,12 +705,14 @@ TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Can
   return layout;
 }
 
-// 矢量按钮图标（圆角三角 / 竖条 / 喇叭静音），悬停时垫一个淡色圆。
+// Vector button icons (rounded triangle / bars / muted speaker), with a faint
+// circle behind on hover.
 void TaskbarLyricsPainter::DrawButton(const Canvas& canvas, Button kind, const Rect& rect, bool playing,
                                       bool hovered, bool mute_button, bool muted) {
   Graphics* g = canvas.graphics;
   const BYTE r = canvas.color.GetR(), gg = canvas.color.GetG(), b = canvas.color.GetB();
-  // 按钮保留可用下限，整体很淡时也点得到
+  // Buttons keep a usable minimum opacity, so they can still be clicked when
+  // everything is very faint
   const int opacity = (std::max)(60, canvas.opacity);
   if (hovered) {
     SolidBrush halo(Color(static_cast<BYTE>(38 * opacity / 100), r, gg, b));
@@ -671,12 +722,13 @@ void TaskbarLyricsPainter::DrawButton(const Canvas& canvas, Button kind, const R
   Gdiplus::Pen round(&brush, rect.Width * 0.06f);
   round.SetLineJoin(Gdiplus::LineJoinRound);
 
-  const float s = rect.Width * 0.40f;  // 图标边长
+  const float s = rect.Width * 0.40f;  // icon side length
   const float cx = rect.X + rect.Width / 2.0f;
   const float cy = rect.Y + rect.Height / 2.0f;
   const float x0 = cx - s / 2, y0 = cy - s / 2;
 
-  // 实心三角（[right] 朝右，否则朝左），描一圈圆角笔让尖角变圆
+  // Solid triangle (pointing right if [right], otherwise left), stroked with a
+  // round pen to round off the corners
   auto triangle = [&](float left, float width, bool right) {
     PointF pts[3];
     if (right) {
@@ -700,7 +752,7 @@ void TaskbarLyricsPainter::DrawButton(const Canvas& canvas, Button kind, const R
   switch (kind) {
     case Button::kPlay:
       if (mute_button) {
-        // 喇叭主体（左侧矩形 + 梯形锥体）
+        // Speaker body (rectangle on the left + trapezoid cone)
         PointF speaker[6] = {
             PointF(x0 + s * 0.04f, cy - s * 0.16f),
             PointF(x0 + s * 0.24f, cy - s * 0.16f),
@@ -715,11 +767,11 @@ void TaskbarLyricsPainter::DrawButton(const Canvas& canvas, Button kind, const R
         stroke.SetStartCap(Gdiplus::LineCapRound);
         stroke.SetEndCap(Gdiplus::LineCapRound);
         if (muted) {
-          // 静音叉号
+          // Mute cross
           g->DrawLine(&stroke, x0 + s * 0.66f, cy - s * 0.18f, x0 + s * 0.96f, cy + s * 0.18f);
           g->DrawLine(&stroke, x0 + s * 0.96f, cy - s * 0.18f, x0 + s * 0.66f, cy + s * 0.18f);
         } else {
-          // 声波弧线（两道）
+          // Sound wave arcs (two)
           g->DrawArc(&stroke, x0 + s * 0.44f, cy - s * 0.22f, s * 0.34f, s * 0.44f, -55.0f, 110.0f);
           g->DrawArc(&stroke, x0 + s * 0.48f, cy - s * 0.36f, s * 0.50f, s * 0.72f, -55.0f, 110.0f);
         }
@@ -727,7 +779,7 @@ void TaskbarLyricsPainter::DrawButton(const Canvas& canvas, Button kind, const R
         bar(cx - s * 0.36f, s * 0.26f);
         bar(cx + s * 0.10f, s * 0.26f);
       } else {
-        triangle(x0 + s * 0.12f, s * 0.86f, true);  // 光学居中：三角重心偏左，整体右移一点
+        triangle(x0 + s * 0.12f, s * 0.86f, true);  // optical centering: the triangle's centroid sits left, so shift it right a bit
       }
       break;
     case Button::kNext:

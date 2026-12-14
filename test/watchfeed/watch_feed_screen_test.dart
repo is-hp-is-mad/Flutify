@@ -23,7 +23,8 @@ import '../fakes/fake_audio_player_service.dart';
 import 'support/dart_watch_feed_parser.dart';
 import 'watch_feed_fixtures.dart';
 
-/// 记录调用的试听播放器替身（测试环境没有音频平台实现）。
+/// A preview player stand-in that records calls (the test environment has no
+/// audio platform implementation).
 class FakePreviewPlayer extends ChangeNotifier
     implements WatchFeedPreviewPlayer {
   final List<String> played = [];
@@ -92,7 +93,8 @@ class FakePreviewPlayer extends ChangeNotifier
   }
 }
 
-/// 主播放器替身：只关心「是否在播」，便于模拟用户在专辑页里点了播放。
+/// Main player stand-in: only tracks whether it is playing, to simulate the
+/// user pressing play on the album page.
 class _MainPlayback extends PlaybackProvider {
   _MainPlayback(super.audio, super.storage);
 
@@ -114,7 +116,8 @@ void main() {
   setUp(() => ArtworkPalette.enabled = false);
   tearDown(() => ArtworkPalette.enabled = true);
 
-  /// 主 feed 两条（无视频，避免测试里创建 WebView）+ 一个关联 feed；#标签 feed 一条。
+  /// Two main feed items (no video, so the test does not create a WebView) + one
+  /// related feed; one item in the #tag feed.
   Future<
     ({
       FakePreviewPlayer player,
@@ -134,7 +137,8 @@ void main() {
     });
     final storage = await StorageService.init();
     final feeds = <String>[];
-    final api = SpotifyApiService(storage.auth,
+    final api = SpotifyApiService(
+      storage.auth,
       MockClient((request) async {
         final spec = request.bodyBytes;
         final body = String.fromCharCodes(spec);
@@ -195,7 +199,7 @@ void main() {
     return (player: player, storage: storage, feeds: feeds, playback: playback);
   }
 
-  /// 叠加组件依次入场（200ms × 序号 + 400ms）。
+  /// Overlay components enter one after another (200ms × index + 400ms).
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -251,7 +255,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('watch-feed-hashtag-h3')).first);
     await settle(tester);
     expect(env.player.pauses, greaterThan(0));
-    // 被压住的上一层在 offstage 里。
+    // The covered layer below is offstage.
     expect(find.byType(WatchFeedScreen, skipOffstage: false), findsNWidgets(2));
     expect(find.text('Nested'), findsOneWidget);
   });
@@ -316,11 +320,12 @@ void main() {
     expect(album.album.name, 'Album of First');
     expect(album.focusTrack?.id, 't1');
     expect(env.player.isPlaying, isFalse);
-    // 专辑页上方没有发现流了：撤回「隐藏底部导航」请求。
+    // No discovery feed above the album page any more: withdraw the "hide bottom
+    // navigation" request.
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     expect(ShellChrome.instance.hiddenFor(navigator), isFalse);
 
-    // 返回 feed：试听恢复。
+    // Back to the feed: the preview resumes.
     await tester.pageBack();
     await settle(tester);
     expect(find.byType(AlbumDetailScreen), findsNothing);
@@ -344,7 +349,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const Key('watch-feed-entity-row')).first);
     await settle(tester);
-    // 用户在专辑页开始播放。
+    // The user starts playback on the album page.
     env.playback.playing = true;
 
     await tester.pageBack();

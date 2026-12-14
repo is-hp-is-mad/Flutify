@@ -5,17 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/artist_artwork_scheme.dart';
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../core/utils/artwork_palette.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../l10n/app_locale.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
 import '../../../models/artist.dart';
 import '../../../models/artist_overview.dart';
-import '../../../models/playlist.dart';
 import '../../../models/playback_context.dart';
+import '../../../models/playlist.dart';
 import '../../../models/share_target.dart';
 import '../../../models/track.dart';
 import '../../../models/watch_feed.dart';
@@ -25,28 +23,36 @@ import '../../../providers/preferences_provider.dart';
 import '../../../providers/spotify_provider.dart';
 import '../../../services/apple_music/apple_music_artist_service.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/artist_artwork_scheme.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../navigation/app_routes.dart';
 import '../../shell/shell_chrome.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/expressive_card.dart';
+import '../../widgets/flutify_progress.dart';
+import '../../widgets/track_actions/artist_radio.dart';
+import '../../widgets/track_tile.dart';
 import '../watchfeed/widgets/watch_feed_entity_button.dart';
 import '../watchfeed/widgets/watch_feed_shelf_row.dart';
-import '../../widgets/flutify_progress.dart';
-import '../../widgets/track_tile.dart';
-import '../../widgets/track_actions/artist_radio.dart';
 import 'widgets/artist_hero.dart';
 import 'widgets/artist_info_sheet.dart';
 import 'widgets/collection_widgets.dart';
 
-/// 艺人主页（复刻 Apple Music 7.0 艺人页布局与配色）：
+/// Artist page (replicates the Apple Music 7.0 artist page layout and
+/// colors):
 ///
-/// - 整页背景色从艺人头图取色并按 `la.C5366a` 非线性压暗；
-/// - 顶栏：左上返回键、右上毛玻璃胶囊（随机播放 + 分享）；
-/// - 头图底部居中：艺人名 + `i`（艺人信息，含月听众 / 粉丝数 / 简介）+ 播放 + 星号关注；
-/// - 最新发行卡片 + 热门歌曲（手机为四行一列的横向翻页网格，宽屏左右并排）；
-/// - 专辑、单曲和 EP、粉丝也喜欢、关于（Spotify 数据，缺失的分区不显示）。
+/// - The page background is extracted from the artist header image and
+///   darkened non-linearly per `la.C5366a`;
+/// - Top bar: back button in the top-left, frosted glass capsule in the
+///   top-right (shuffle + share);
+/// - Centered at the bottom of the header: artist name + `i` (artist info,
+///   with monthly listeners / followers / bio) + play + star to follow;
+/// - Latest release card + top songs (a horizontally paged grid of four rows
+///   per column on phones, side by side on wide screens);
+/// - Albums, singles and EPs, fans also like, about (Spotify data; missing
+///   sections are hidden).
 class ArtistDetailScreen extends StatefulWidget {
   final SpotifyArtist artist;
 
@@ -57,7 +63,8 @@ class ArtistDetailScreen extends StatefulWidget {
 }
 
 class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
-  /// 热门歌曲：手机每列四首（Apple Music 的 swiping chart），宽屏左侧最新发行旁显示五首。
+  /// Top songs: four per column on phones (Apple Music's swiping chart);
+  /// five next to the latest release on the left on wide screens.
   static const int _rowsPerColumn = 4;
   static const int _maxTopTracks = 12;
 
@@ -66,7 +73,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   late Future<ArtistOverview> _overviewFuture;
   late SpotifyArtist _artist = widget.artist;
 
-  /// Apple Music 动态视频：按「名字 + 是否宽屏 + 语言」请求一次。
+  /// Apple Music motion video: requested once per "name + wide screen or
+  /// not + language".
   String? _appleKey;
   AppleMusicArtistMedia? _apple;
   Uint8List? _appleVideo;
@@ -75,7 +83,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   void initState() {
     super.initState();
     _load();
-    // 官方「Explore 某艺人」入口（以热门第一首为种子）；推迟到首帧后，避免 build 期通知。
+    // Official "Explore <artist>" entry (seeded with the top track); deferred
+    // until after the first frame to avoid notifying during build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
@@ -84,7 +93,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     });
   }
 
-  /// 热门曲目与作品集失败时由数据层返回空列表；登录后调用本方法重新加载。
+  /// When top tracks and the discography fail, the data layer returns empty
+  /// lists; call this after sign-in to reload.
   void _load() {
     final api = context.read<SpotifyApiService>();
     _topTracksFuture = api.getArtistTopTracks(widget.artist.id);
@@ -97,7 +107,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     if (mounted) setState(_load);
   }
 
-  /// 从曲目跳转过来的 simplified artist 没有头像与粉丝数，补全完整信息；失败时保留原样。
+  /// A simplified artist coming from a track has no avatar or follower
+  /// count, so the full info is filled in; keeps it as is on failure.
   Future<void> _fillArtist(SpotifyApiService api) async {
     try {
       final full = await api.getArtist(widget.artist.id);
@@ -107,7 +118,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     } catch (_) {}
   }
 
-  /// 先显示 Spotify 原图；只有可用视频下载完成后才叠加视频并启用对应配色。
+  /// Shows the Spotify image first; only once a usable video has downloaded
+  /// is the video overlaid and its matching colors enabled.
   void _requestApple(bool enabled, bool wide) {
     final key = enabled && _artist.name.isNotEmpty
         ? '${_artist.name}|$wide|${AppLocale.spotifyLanguage}'
@@ -260,7 +272,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               topTracks.isEmpty &&
                               overview.latestRelease == null)
                             _emptyTopTracks(context),
-                          // 官方发现流入口（「Explore 某艺人」：本人歌曲 / 相似艺人 / 相似歌曲），无内容时不占位。
+                          // Official discovery feed entry ("Explore
+                          // <artist>": their own songs / similar artists /
+                          // similar songs); takes no space when empty.
                           if (seedShelf != null)
                             SliverToBoxAdapter(
                               child: Padding(
@@ -290,8 +304,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                                     AppRoutes.openArtistAlbums(context, artist),
                               ),
                             ),
-                          // 与网页版艺人页同序：作品之后是「演出者：某艺人」，
-                          // 「粉丝也喜欢」之前是「含有此艺人的歌单」
+                          // Same order as the web artist page: after the
+                          // releases comes "Featuring <artist>", and before
+                          // "Fans also like" comes "Playlists with this artist"
                           if (overview.featuringPlaylists.isNotEmpty)
                             SliverToBoxAdapter(
                               child: _PlaylistShelf(
@@ -347,8 +362,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   }
 }
 
-/// 解析并平滑过渡艺人页配色（`m7.c.a.a`：250ms DecelerateInterpolator）：
-/// 优先使用 Apple Music 目录接口自带的头图 `bgColor`，缺失时从当前头图 URL 本地提取背景原色。
+/// Resolves the artist page colors and transitions them smoothly
+/// (`m7.c.a.a`: 250ms DecelerateInterpolator): prefers the header image
+/// `bgColor` from the Apple Music catalog API, and when missing extracts the
+/// raw background color locally from the current header image URL.
 class _ArtistArtworkThemeBuilder extends StatefulWidget {
   final String imageUrl;
   final Color? appleBgColor;
@@ -428,16 +445,18 @@ class _ArtistArtworkThemeBuilderState
 }
 
 // -----------------------------------------------------------------------------
-// 分区
+// Sections
 // -----------------------------------------------------------------------------
 
-/// Apple Music 的分区标题（`header_section_b`）：20sp 粗体 + 箭头，整行可点。
+/// Apple Music section header (`header_section_b`): 20sp bold + arrow, the
+/// whole row is tappable.
 class _SectionHeader extends StatelessWidget {
   final String title;
   final Key? linkKey;
   final VoidCallback? onOpen;
 
-  /// 标题行右侧的附加入口（如发现流缩略图按钮）。
+  /// Extra entry on the right of the header row (e.g. the discovery feed
+  /// thumbnail button).
   final Widget? trailing;
 
   const _SectionHeader({
@@ -500,8 +519,10 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// 最新发行 + 热门歌曲（`latest_release_top_songs_model_group`）。
-/// 宽屏左 0.4 / 右 0.6 并排；手机上下排列，最新发行为 Spotlight 圆角卡片，热门歌曲为每列四首的横向翻页网格。
+/// Latest release + top songs (`latest_release_top_songs_model_group`).
+/// Side by side at 0.4 left / 0.6 right on wide screens; stacked on phones,
+/// with the latest release as a rounded Spotlight card and top songs as a
+/// horizontally paged grid of four per column.
 class _TopSection extends StatelessWidget {
   final SpotifyArtist artist;
   final SpotifyAlbum? latest;
@@ -621,8 +642,9 @@ class _TopSection extends StatelessWidget {
   }
 }
 
-/// 最新发行 Spotlight 圆角卡片（复刻参考图与 Apple Music 7.0 `Ub.C2563h`）：
-/// 半透明着色卡片 + 封面 + 发行日期 / 名称 / 曲目数 + 右侧圆形收藏按钮。
+/// Rounded Spotlight card for the latest release (replicating the reference
+/// image and Apple Music 7.0 `Ub.C2563h`): translucent tinted card + cover +
+/// release date / name / track count + a round save button on the right.
 class _LatestRelease extends StatelessWidget {
   final SpotifyAlbum album;
   final ArtistArtworkScheme scheme;
@@ -755,8 +777,9 @@ class _LatestRelease extends StatelessWidget {
   }
 }
 
-/// 热门歌曲横向翻页网格：每列 [rows] 首，列宽为可视宽度的 88%，露出下一列提示可滑动。
-/// 只有一列时直接铺满宽度。
+/// Horizontally paged grid of top songs: [rows] per column, each column 88%
+/// of the visible width so the next column peeks out as a swipe hint.
+/// With a single column it fills the full width.
 class _TopSongsGrid extends StatefulWidget {
   final List<SpotifyTrack> tracks;
   final PlaybackContext playbackContext;
@@ -825,7 +848,9 @@ class _TopSongsGridState extends State<_TopSongsGrid> {
     if (columns <= 1) return column(0);
     return LayoutBuilder(
       builder: (context, box) {
-        // 列高按实际行高测一次（受字号影响），避免 PageView 需要固定高度时裁掉内容
+        // Measure the column height once from the actual row height (affected
+        // by font size), so a PageView needing a fixed height does not clip
+        // content
         final fraction = box.maxWidth >= 720 ? 0.5 : 0.88;
         return _MeasuredHeight(
           probe: column(0),
@@ -845,7 +870,8 @@ class _TopSongsGridState extends State<_TopSongsGrid> {
   }
 }
 
-/// 先离屏布局 [probe] 得到高度，再交给 [builder]；高度变化（字号调整）时重新测量。
+/// Lays out [probe] offscreen to get its height, then hands it to [builder];
+/// re-measures when the height changes (font size adjustments).
 class _MeasuredHeight extends StatefulWidget {
   final Widget probe;
   final Widget Function(double height) builder;
@@ -912,7 +938,9 @@ class _RenderSizeReporter extends RenderProxyBox {
   }
 }
 
-/// 专辑分区：桌面版会话用 overview 的专辑分组，否则用作品集预览（与原艺人页一致，带加载 / 重试）。
+/// Albums section: desktop sessions use the overview's album groups,
+/// otherwise the discography preview (as on the original artist page, with
+/// loading / retry).
 class _AlbumsSection extends StatelessWidget {
   final SpotifyArtist artist;
   final ArtistOverview overview;
@@ -991,7 +1019,7 @@ class _AlbumsSection extends StatelessWidget {
   }
 }
 
-/// 横向专辑卡架：标题 + 方形封面、名称、年份。
+/// Horizontal album shelf: title + square cover, name, year.
 class _AlbumShelf extends StatelessWidget {
   final String title;
   final List<SpotifyAlbum> albums;
@@ -1031,8 +1059,9 @@ class _AlbumShelf extends StatelessWidget {
   }
 }
 
-/// 艺人页的歌单卡架（「演出者：某艺人」「含有此艺人的歌单」），数据来自
-/// queryArtistOverview 的 `relatedContent.featuringV2` / `discoveredOnV2`。
+/// Playlist shelves on the artist page (`Featuring <artist>`, "Playlists with
+/// this artist"), with data from queryArtistOverview's
+/// `relatedContent.featuringV2` / `discoveredOnV2`.
 class _PlaylistShelf extends StatelessWidget {
   final String title;
   final List<SpotifyPlaylist> playlists;
@@ -1074,7 +1103,7 @@ class _PlaylistShelf extends StatelessWidget {
   }
 }
 
-/// 粉丝也喜欢：圆形头像卡架。
+/// Fans also like: shelf of round avatars.
 class _RelatedArtists extends StatelessWidget {
   final List<SpotifyArtist> artists;
 
@@ -1106,7 +1135,9 @@ class _RelatedArtists extends StatelessWidget {
   }
 }
 
-/// 关于：照片卡片上叠简介前几行（Apple Music `artist_main_about`），点开以非线性动画弹出艺人信息页。
+/// About: the first few lines of the bio over a photo card (Apple Music
+/// `artist_main_about`); tapping pops up the artist info page with a
+/// non-linear animation.
 class _AboutSection extends StatelessWidget {
   final SpotifyArtist artist;
   final ArtistOverview overview;

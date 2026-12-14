@@ -28,7 +28,7 @@ class SpotifyPlaylist {
 
   String get coverUrl => images.isNotEmpty ? images.first.url : '';
 
-  /// 播放上下文 URI（uri 缺失时按 id 拼接）。
+  /// Playback context URI (built from the id when uri is missing).
   String get contextUri => uri.isNotEmpty ? uri : 'spotify:playlist:$id';
 
   SpotifyPlaylist copyWith({
@@ -60,10 +60,11 @@ class SpotifyPlaylist {
   factory SpotifyPlaylist.fromJson(Map<String, dynamic> json) {
     List<SpotifyTrack> parsedTracks = [];
     if (json['tracks'] != null) {
-      if (json['tracks'] is Map<String, dynamic> && json['tracks']['items'] is List) {
+      if (json['tracks'] is Map<String, dynamic> &&
+          json['tracks']['items'] is List) {
         for (var item in json['tracks']['items']) {
           if (item is Map<String, dynamic> && item['track'] != null) {
-            // 加入时间在条目上而不在曲目上
+            // The added time is on the item, not on the track
             parsedTracks.add(
               SpotifyTrack.fromJson(
                 item['track'] as Map<String, dynamic>,
@@ -88,12 +89,15 @@ class SpotifyPlaylist {
     return SpotifyPlaylist(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:playlist:${json['id']}' : ''),
+      uri:
+          json['uri'] as String? ??
+          (json['id'] != null ? 'spotify:playlist:${json['id']}' : ''),
       description: json['description'] as String? ?? '',
       ownerName: json['owner'] is Map<String, dynamic>
           ? (json['owner']['display_name'] as String? ?? 'Spotify')
           : 'Spotify',
-      images: (json['images'] as List<dynamic>?)
+      images:
+          (json['images'] as List<dynamic>?)
               ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
@@ -111,7 +115,10 @@ class SpotifyPlaylist {
     'description': description,
     'owner': {'display_name': ownerName},
     'images': images.map((e) => e.toJson()).toList(),
-    'tracks': {'total': totalTracks, 'items': tracks.map((t) => {'track': t.toJson()}).toList()},
+    'tracks': {
+      'total': totalTracks,
+      'items': tracks.map((t) => {'track': t.toJson()}).toList(),
+    },
     'public': isPublic,
     'primary_color': primaryColor,
   };

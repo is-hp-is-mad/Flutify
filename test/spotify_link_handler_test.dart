@@ -4,7 +4,8 @@ import 'package:flutify_app/services/deep_link/spotify_link_handler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 系统 spotify: 链接：启动参数、运行中转发、界面未就绪时暂存。
+/// System spotify: links: launch arguments, forwarding while running, and
+/// buffering while the UI is not ready.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutify/protocol');
@@ -30,7 +31,7 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  /// 模拟原生侧推送转发来的链接。
+  /// Simulates the native side pushing a forwarded link.
   Future<void> push(String link) => messenger.handlePlatformMessage(
     channel.name,
     const StandardMethodCodec().encodeMethodCall(MethodCall('openLink', link)),

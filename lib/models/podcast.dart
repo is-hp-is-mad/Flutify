@@ -3,10 +3,11 @@ import 'artist.dart';
 import 'image.dart';
 import 'track.dart';
 
-/// 播客节目（show）。
+/// A podcast show.
 ///
-/// 数据来源：open.spotify.com 节目页的服务端渲染状态（见 `PodcastService`），
-/// 无需登录、不受桌面版 client_id 的 Web API 限流影响。
+/// Data source: the server-rendered state of the open.spotify.com show page
+/// (see `PodcastService`); needs no login and is not affected by Web API rate
+/// limits on the desktop client_id.
 class PodcastShow {
   final String id;
   final String uri;
@@ -15,7 +16,8 @@ class PodcastShow {
   final String description;
   final List<SpotifyImage> images;
 
-  /// 最新一页单集（节目页只带最近约 12 集）。
+  /// The latest page of episodes (the show page only includes about the 12
+  /// most recent).
   final List<PodcastEpisode> episodes;
 
   const PodcastShow({
@@ -31,7 +33,7 @@ class PodcastShow {
   String get coverUrl => images.isEmpty ? '' : images.first.url;
 }
 
-/// 播客单集（episode）。
+/// A podcast episode.
 class PodcastEpisode {
   final String id;
   final String uri;
@@ -41,17 +43,19 @@ class PodcastEpisode {
   final String releaseDate;
   final List<SpotifyImage> images;
 
-  /// 所属节目（列表项里用于副标题与封面兜底）。
+  /// The show it belongs to (used in list items for the subtitle and as the
+  /// cover fallback).
   final String showUri;
   final String showName;
 
-  /// 30 秒试听（`p.scdn.co/mp3-preview/...`）；空串表示没有。
+  /// 30-second preview (`p.scdn.co/mp3-preview/...`); empty string when there
+  /// is none.
   final String previewUrl;
 
-  /// 续播位置（毫秒）；0 表示未开始。
+  /// Resume position (ms); 0 means not started.
   final int resumeMs;
 
-  /// 已播完。
+  /// Fully played.
   final bool played;
 
   const PodcastEpisode({
@@ -71,8 +75,9 @@ class PodcastEpisode {
 
   String get coverUrl => images.isEmpty ? '' : images.first.url;
 
-  /// 映射为播放层通用的曲目模型：uri 保留 `spotify:episode:` 前缀，
-  /// 音频加载器按它走单集协议链路（mercury metadata → CDN）。
+  /// Maps to the playback layer's generic track model: uri keeps the
+  /// `spotify:episode:` prefix, and the audio loader uses it to take the
+  /// episode protocol path (mercury metadata -> CDN).
   SpotifyTrack toTrack() => SpotifyTrack(
     id: id,
     name: name,

@@ -10,27 +10,27 @@ use crate::ttml;
 use crate::yrc;
 use crate::zh_script;
 
-/// 一行同步歌词（`start_time_ms` 为毫秒）。
+/// One line of synced lyrics (`start_time_ms` in milliseconds).
 pub struct LrcLine {
     pub start_time_ms: i64,
     pub words: String,
 }
 
-/// 拆分后的双语歌词行（原文 + 译文）。
+/// A split bilingual lyrics line (original + translation).
 pub struct BilingualLine {
     pub start_time_ms: i64,
     pub words: String,
     pub translation: String,
 }
 
-/// 对唱声部对齐方式 DTO（对应 Dart `LyricAlignment`）。
+/// Duet voice alignment DTO (maps to Dart `LyricAlignment`).
 pub enum RichLyricAlignmentDto {
     Start,
     End,
     Full,
 }
 
-/// 单个逐字/逐音节时间片 DTO。
+/// DTO for a single word / syllable timing slice.
 pub struct RichLyricWordDto {
     pub start_time_ms: i64,
     pub end_time_ms: i64,
@@ -39,7 +39,8 @@ pub struct RichLyricWordDto {
     pub is_whitespace: bool,
 }
 
-/// 单行富同步歌词 DTO（含区间终点、逐词时间片、伴唱、译文、发音与对唱声部）。
+/// DTO for one line of rich synced lyrics (with span end, per-word timing
+/// slices, background vocals, translation, pronunciation and duet voice).
 pub struct RichLyricLineDto {
     pub start_time_ms: i64,
     pub end_time_ms: Option<i64>,
@@ -55,7 +56,7 @@ pub struct RichLyricLineDto {
     pub alignment: RichLyricAlignmentDto,
 }
 
-/// 整首富同步歌词解析 DTO。
+/// DTO for a whole parsed set of rich synced lyrics.
 pub struct RichLyricsDto {
     pub sync_type: String,
     pub language: String,
@@ -107,13 +108,14 @@ fn map_rich_lyrics(r: RichLyrics) -> RichLyricsDto {
     }
 }
 
-/// 解析 Apple Music / `amll-ttml-db` TTML 富歌词。
+/// Parses Apple Music / `amll-ttml-db` TTML rich lyrics.
 #[flutter_rust_bridge::frb(sync)]
 pub fn parse_ttml_lyrics(xml: String) -> Result<RichLyricsDto, String> {
     ttml::parse_ttml(&xml).map(map_rich_lyrics)
 }
 
-/// 解密并解析 QQ 音乐 QRC 富歌词（以及可选的 `trans` 译文与 `roma` 逐词罗马音）。
+/// Decrypts and parses QQ Music QRC rich lyrics (plus the optional `trans`
+/// translation and `roma` per-word romanization).
 #[flutter_rust_bridge::frb(sync)]
 pub fn decrypt_and_parse_qrc(
     lyric_hex: String,
@@ -128,7 +130,9 @@ pub fn decrypt_and_parse_qrc(
     .map(map_rich_lyrics)
 }
 
-/// 解析网易云 YRC 逐字歌词，并可选对齐 `translation_lrc`（`ytlrc`/`tlyric`）与 `roma_lrc`（`yromalrc`/`romalrc`）。
+/// Parses NetEase Cloud Music YRC word-synced lyrics, optionally aligning
+/// `translation_lrc` (`ytlrc`/`tlyric`) and `roma_lrc`
+/// (`yromalrc`/`romalrc`).
 #[flutter_rust_bridge::frb(sync)]
 pub fn parse_yrc_lyrics(
     yrc_text: String,
@@ -142,13 +146,14 @@ pub fn parse_yrc_lyrics(
     ))
 }
 
-/// 解析增强型 LRC（支持行内 `<mm:ss.xx>` 逐词标签，无词标签时退化为 `LINE_SYNCED`）。
+/// Parses enhanced LRC (supports inline `<mm:ss.xx>` word tags; without word
+/// tags it degrades to `LINE_SYNCED`).
 #[flutter_rust_bridge::frb(sync)]
 pub fn parse_enhanced_lrc(lrc_text: String) -> RichLyricsDto {
     map_rich_lyrics(lrc::parse_enhanced_lrc(&lrc_text))
 }
 
-/// 解析 LRC 文本，语义与 Dart 版 `LrcParser.parse` 一致。
+/// Parses LRC text with the same semantics as the Dart `LrcParser.parse`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn parse_lrc(lrc: String) -> Vec<LrcLine> {
     lrc::parse_lrc(&lrc)
@@ -160,61 +165,68 @@ pub fn parse_lrc(lrc: String) -> Vec<LrcLine> {
         .collect()
 }
 
-/// 短文本（曲名 / 歌手）文种识别，返回 `LyricLang.index`。
+/// Script detection for short text (track title / artist); returns
+/// `LyricLang.index`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn detect_lyric_lang(text: String) -> i32 {
     lyric_script::detect_lang(&text).index()
 }
 
-/// 歌词正文主语言识别，返回 `LyricLang.index`。
+/// Main language detection for lyrics body text; returns `LyricLang.index`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn main_lyric_lang(text: String) -> i32 {
     lyric_script::lyric_lang(&text).index()
 }
 
-/// 歌词文字与目标语言的吻合度（0 ~ 100）。
+/// How well the lyrics text matches the target language (0 to 100).
 #[flutter_rust_bridge::frb(sync)]
 pub fn score_lyric_lang(target: i32, text: String) -> f64 {
     lyric_script::lang_score(LyricLang::from_index(target), &text)
 }
 
-/// 一行歌词的主导文字大类（0..=7，无字母时为 -1）。
+/// The dominant script category of a lyrics line (0..=7, or -1 when it has no
+/// letters).
 #[flutter_rust_bridge::frb(sync)]
 pub fn lyric_line_family(text: String) -> i32 {
     lyric_script::line_family(&text)
 }
 
-/// 统计繁体专用字数（基于 OpenCC `ZhHans` 转换变化字数）。
+/// Counts Traditional-only characters (the number of characters changed by an
+/// OpenCC `ZhHans` conversion).
 #[flutter_rust_bridge::frb(sync)]
 pub fn zh_count_traditional(text: String) -> i32 {
     zh_script::count_traditional(&text) as i32
 }
 
-/// 统计简体专用字数（基于 OpenCC `ZhHant` 转换变化字数）。
+/// Counts Simplified-only characters (the number of characters changed by an
+/// OpenCC `ZhHant` conversion).
 #[flutter_rust_bridge::frb(sync)]
 pub fn zh_count_simplified(text: String) -> i32 {
     zh_script::count_simplified(&text) as i32
 }
 
-/// 基于 OpenCC 词组级消歧转换简繁字形（`to_simplified = true` 转简体，否则转繁体）。
+/// Converts between Simplified and Traditional characters with OpenCC
+/// phrase-level disambiguation (`to_simplified = true` converts to
+/// Simplified, otherwise to Traditional).
 #[flutter_rust_bridge::frb(sync)]
 pub fn zh_convert(text: String, to_simplified: bool) -> String {
     zh_script::convert(&text, to_simplified)
 }
 
-/// 判断文本是否含翻译 / 罗马音标记词。
+/// Whether the text contains translation / romanization marker words.
 #[flutter_rust_bridge::frb(sync)]
 pub fn has_translation_marker(text: String) -> bool {
     translation_markers::has_marker(&text)
 }
 
-/// 判断单行是否为翻译 / 制作署名行。
+/// Whether a single line is a translation / production credit line.
 #[flutter_rust_bridge::frb(sync)]
 pub fn is_translation_credit_line(text: String) -> bool {
     translation_markers::is_credit_line(&text)
 }
 
-/// 尝试将双语对照 LRC 拆分为「原文 + 译文」；非对照结构返回 `None`。
+/// Tries to split side-by-side bilingual LRC into original + translation;
+/// returns `None` if it is not a side-by-side structure.
 #[flutter_rust_bridge::frb(sync)]
 pub fn try_merge_bilingual_lines(lines: Vec<LrcLine>) -> Option<Vec<BilingualLine>> {
     let parsed: Vec<ParsedLine> = lines
@@ -237,19 +249,21 @@ pub fn try_merge_bilingual_lines(lines: Vec<LrcLine>) -> Option<Vec<BilingualLin
     )
 }
 
-/// 判断整首歌词是否为双语混排（非逐句对照）。
+/// Whether the whole lyrics are mixed bilingual (not line-by-line
+/// side-by-side).
 #[flutter_rust_bridge::frb(sync)]
 pub fn is_mixed_script_lines(lines: Vec<String>) -> bool {
     translation_merge::is_mixed_lines(&lines)
 }
 
-/// 比对查询歌手与候选歌手：`0 = match`，`1 = mismatch`，`2 = unknown`。
+/// Compares the query artist with a candidate artist: `0 = match`,
+/// `1 = mismatch`, `2 = unknown`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn compare_artists(query_artist: String, candidate_artist: String) -> i32 {
     artist_match::compare_artists(&query_artist, &candidate_artist)
 }
 
-/// 清理曲名中的 `feat.` / `ft.` / `featuring` 署名。
+/// Strips `feat.` / `ft.` / `featuring` credits from a track title.
 #[flutter_rust_bridge::frb(sync)]
 pub fn clean_lyrics_search_title(title: String) -> String {
     lyrics_title::clean_search_title(&title)

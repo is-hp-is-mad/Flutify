@@ -105,7 +105,8 @@ test('the weekly run releases the newest beta only when no issue was opened afte
   assert.equal(config.tag, 'v0.18.150');
   assert.equal(config.source, 'v0.18.145-beta');
   assert.equal(config.sha, OLD);
-  // 以最新 beta 的发布时间为界，不是更早的 beta 或更晚的 self-test
+  // The cutoff is the latest beta's release time, not an earlier beta or a later
+  // self-test
   assert.deepEqual(asked, [PUBLISHED]);
 
   const blocked = releaseConfig(env, deps({ releases, tags, created: 1 }));

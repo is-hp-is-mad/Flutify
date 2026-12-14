@@ -108,7 +108,7 @@ void main() {
       );
       expect(LyricWord.fromJson(space.toJson()), space);
 
-      // 逆序时间戳夹紧为不小于起点
+      // Out-of-order timestamps are clamped to no earlier than the start
       final reversed = LyricWord.fromJson({
         'startTimeMs': '2000',
         'endTimeMs': 1500,
@@ -275,66 +275,72 @@ void main() {
       duration: Duration(minutes: 3),
     );
 
-    test('TaskbarLyricsControls pushes SYLLABLE_SYNCED lines & translation', () async {
-      final platform = _FakeTaskbarPlatform();
-      final controls = TaskbarLyricsControls(
-        platform,
-        client: MockClient((_) async => http.Response('', 404)),
-      )..lyricsLoader = (_) async => syllableLyrics;
-      addTearDown(controls.dispose);
+    test(
+      'TaskbarLyricsControls pushes SYLLABLE_SYNCED lines & translation',
+      () async {
+        final platform = _FakeTaskbarPlatform();
+        final controls = TaskbarLyricsControls(
+          platform,
+          client: MockClient((_) async => http.Response('', 404)),
+        )..lyricsLoader = (_) async => syllableLyrics;
+        addTearDown(controls.dispose);
 
-      await controls.setTrack(track);
-      controls.configure(
-        enabled: true,
-        style: const TaskbarLyricsStyle(),
-        bilingual: true,
-        locale: 'zh-Hans',
-      );
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+        await controls.setTrack(track);
+        controls.configure(
+          enabled: true,
+          style: const TaskbarLyricsStyle(),
+          bilingual: true,
+          locale: 'zh-Hans',
+        );
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
 
-      expect(platform.lyrics, isNotNull);
-      expect(platform.lyrics!.single.words, 'Hello world');
-      expect(platform.lyrics!.single.translation, '你好世界');
-    });
+        expect(platform.lyrics, isNotNull);
+        expect(platform.lyrics!.single.words, 'Hello world');
+        expect(platform.lyrics!.single.translation, '你好世界');
+      },
+    );
 
-    test('LyricMetadataControls pushes SYLLABLE_SYNCED text to car display', () async {
-      final inner = _FakeMediaInner();
-      final bridge = _FakeLyricBridge();
-      final controls = LyricMetadataControls(
-        inner,
-        bridge,
-        now: () => DateTime(2026),
-      )..lyricsLoader = (_) async => syllableLyrics;
-      addTearDown(() {
-        controls.dispose();
-        bridge.devicesController.close();
-      });
+    test(
+      'LyricMetadataControls pushes SYLLABLE_SYNCED text to car display',
+      () async {
+        final inner = _FakeMediaInner();
+        final bridge = _FakeLyricBridge();
+        final controls = LyricMetadataControls(
+          inner,
+          bridge,
+          now: () => DateTime(2026),
+        )..lyricsLoader = (_) async => syllableLyrics;
+        addTearDown(() {
+          controls.dispose();
+          bridge.devicesController.close();
+        });
 
-      await pumpEventQueue();
-      controls.configure(
-        mode: BluetoothLyricsMode.car,
-        withTranslation: true,
-        extraDevices: const [],
-        flymeStatusBar: false,
-      );
-      bridge.devicesController.add(const [
-        BluetoothAudioDevice(address: 'AA', name: 'Car', isCar: true),
-      ]);
-      await controls.setTrack(track);
-      await controls.setPlayback(
-        const MediaPlaybackInfo(
-          playing: true,
-          buffering: false,
-          position: Duration(seconds: 2),
-          canNext: true,
-          canPrevious: true,
-        ),
-      );
-      await pumpEventQueue();
+        await pumpEventQueue();
+        controls.configure(
+          mode: BluetoothLyricsMode.car,
+          withTranslation: true,
+          extraDevices: const [],
+          flymeStatusBar: false,
+        );
+        bridge.devicesController.add(const [
+          BluetoothAudioDevice(address: 'AA', name: 'Car', isCar: true),
+        ]);
+        await controls.setTrack(track);
+        await controls.setPlayback(
+          const MediaPlaybackInfo(
+            playing: true,
+            buffering: false,
+            position: Duration(seconds: 2),
+            canNext: true,
+            canPrevious: true,
+          ),
+        );
+        await pumpEventQueue();
 
-      expect(inner.tracks.last?.title, 'Hello world / 你好世界');
-    });
+        expect(inner.tracks.last?.title, 'Hello world / 你好世界');
+      },
+    );
   });
 
   group('LyricsProvider & LyricsSource exclude appleMusic', () {
@@ -349,16 +355,13 @@ void main() {
         LyricsSource.values.map((e) => e.name),
         isNot(contains('appleMusic')),
       );
-      expect(
-        LyricsSource.parseOrder(['spotify', 'qqMusic']),
-        [
-          LyricsSource.spotify,
-          LyricsSource.qqMusic,
-          LyricsSource.amllTtml,
-          LyricsSource.netease,
-          LyricsSource.lrclib,
-        ],
-      );
+      expect(LyricsSource.parseOrder(['spotify', 'qqMusic']), [
+        LyricsSource.spotify,
+        LyricsSource.qqMusic,
+        LyricsSource.amllTtml,
+        LyricsSource.netease,
+        LyricsSource.lrclib,
+      ]);
     });
   });
 }

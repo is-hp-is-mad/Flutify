@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// 鼠标悬停状态构建器：只重建自身子树，适合列表行、卡片上的悬停效果。
+/// Mouse hover state builder: only rebuilds its own subtree, suitable for hover
+/// effects on list rows and cards.
 ///
-/// 触屏设备没有悬停事件，[builder] 始终收到 `false`，调用方需自行决定移动端的默认显示。
+/// Touch devices have no hover events, so [builder] always receives `false`;
+/// callers must decide the default appearance on mobile themselves.
 class HoverBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, bool hovered) builder;
   final MouseCursor cursor;
 
-  /// 悬停状态翻转时回调（只在变化时触发，不在 build 里跑副作用）。
+  /// Called when the hover state flips (only on change, so no side effects run
+  /// in build).
   final ValueChanged<bool>? onHoverChanged;
 
   const HoverBuilder({

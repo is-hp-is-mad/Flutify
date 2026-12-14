@@ -7,9 +7,11 @@ import 'system_media_controls.dart';
 
 typedef ArtworkFileResolver = Future<String?> Function(String url);
 
-/// Android / iOS：通过 audio_service 提供通知栏、锁屏与蓝牙耳机按键控制。
+/// Android / iOS: notification, lock screen and Bluetooth headset button
+/// controls via audio_service.
 ///
-/// 实际播放由音频引擎完成；这里的 [AudioHandler] 只做状态展示和按键转发。
+/// The audio engine does the actual playback; this [AudioHandler] only shows
+/// state and forwards button presses.
 class AudioServiceMediaControls implements SystemMediaControls {
   final FlutifyAudioHandler _handler;
 
@@ -31,7 +33,8 @@ class AudioServiceMediaControls implements SystemMediaControls {
         androidNotificationChannelId: 'com.flutify.music.playback',
         androidNotificationChannelName: '播放',
         androidNotificationIcon: 'drawable/ic_stat_music',
-        // 暂停时允许划掉通知、让出前台服务
+        // Allow swiping the notification away and leaving the foreground
+        // service while paused
         androidNotificationOngoing: true,
         androidStopForegroundOnPause: true,
         artDownscaleWidth: 512,
@@ -45,7 +48,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
   Stream<MediaControlEvent> get events => _handler.events.stream;
 
   @override
-  bool get needsPeriodicTimeline => false; // 系统按 updateTime + speed 自行推算进度
+  bool get needsPeriodicTimeline => false; // OS uses updateTime + speed
 
   @override
   Future<void> setTrack(MediaTrackInfo? track) async {
@@ -97,8 +100,9 @@ class AudioServiceMediaControls implements SystemMediaControls {
           info.playing ? MediaControl.pause : MediaControl.play,
           if (info.canNext) MediaControl.skipToNext,
         ],
-        // 同时声明 MediaSession 能力与通知按钮。Android 13+ 以及部分 OEM
-        // 系统卡片读取 PlaybackState actions，不使用 compact notification 布局。
+        // Declare both MediaSession capabilities and notification buttons.
+        // Android 13+ and some OEM system cards read PlaybackState actions
+        // instead of the compact notification layout.
         systemActions: {
           MediaAction.play,
           MediaAction.pause,

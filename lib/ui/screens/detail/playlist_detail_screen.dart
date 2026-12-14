@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/playlist.dart';
@@ -16,34 +15,38 @@ import '../../../providers/playback_provider.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../../services/backup/playlist_backup_service.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/menu/desktop_menu.dart';
 import '../../widgets/menu/mobile_menu.dart';
 import '../../widgets/share/share_button.dart';
 import '../../widgets/sliver_clip.dart';
 import '../../widgets/toast/app_toast.dart';
+import '../../widgets/track_swipe_actions.dart';
 import '../../widgets/track_table/track_list_toolbar.dart';
 import '../../widgets/track_table/track_sort.dart';
 import '../../widgets/track_table/track_table_columns.dart';
 import '../../widgets/track_table/track_table_header.dart';
-import '../../widgets/track_swipe_actions.dart';
 import '../../widgets/track_tile.dart';
 import '../watchfeed/widgets/watch_feed_entity_button.dart';
 import 'widgets/collection_hero.dart';
 import 'widgets/collection_widgets.dart';
-import '../../widgets/app_button.dart';
 
-/// 歌单详情页（含 Liked Songs 与自建歌单）。
+/// Playlist detail page (including Liked Songs and user-created playlists).
 ///
-/// - 媒体库中的歌单通过 select 实时反映增删歌曲。
-/// - 从 Browse API 拿到的歌单通常不含曲目，打开时再请求 /playlists/{id}。
+/// - Library playlists reflect added / removed tracks live via select.
+/// - Playlists from the Browse API usually carry no tracks, so
+///   /playlists/{id} is requested on open.
 class PlaylistDetailScreen extends StatefulWidget {
   final SpotifyPlaylist playlist;
   final bool initialSelecting;
 
-  /// 「转至歌曲电台」「转至艺人电台」打开的电台歌单：种子曲目或艺人的名字。
-  /// 播放时来源记为电台（顶栏「正在播放电台 · 种子名」）。
+  /// Radio playlist opened via "Go to song radio" / "Go to artist radio":
+  /// the name of the seed track or artist.
+  /// Playback records the source as radio (top bar "Playing radio · seed
+  /// name").
   final String? radioSeedName;
 
   const PlaylistDetailScreen({
@@ -62,16 +65,20 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   bool _loading = false;
   bool _loadingMore = false;
 
-  /// 本次拉取结束（拉完或出错）时完成；没在拉取时为 null。
+  /// Completes when this fetch ends (finished or errored); null when not
+  /// fetching.
   Future<void>? _loadDone;
 
-  /// 正在从服务端刷新歌单（先显示的可能是本机缓存的旧快照，或只拉到了前几批）。
+  /// Refreshing the playlist from the server (what is shown first may be an
+  /// old snapshot cached on this device, or only the first few batches).
   bool _refreshing = false;
 
-  /// 最近一次刷新失败：之后的播放按手头的缓存 / 已拿到的曲目播，并提示一句。
+  /// The last refresh failed: later playback uses the cache / tracks at
+  /// hand, with a short notice.
   bool _refreshFailed = false;
 
-  /// 已点播放、正在等刷新结束（播放键转圈）；[_playRequest] 让后一次点击取代前一次。
+  /// Play was tapped and is waiting for the refresh to finish (play button
+  /// spinning); [_playRequest] lets a later tap supersede an earlier one.
   bool _playPending = false;
   int _playRequest = 0;
   StreamSubscription<SpotifyPlaylist>? _playlistSub;
@@ -79,16 +86,21 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   late bool _selecting = widget.initialSelecting;
   final Set<String> _selectedTrackIds = {};
 
-  /// 歌单内搜索只在本页有效；排序按歌单记在偏好 `playlistTrackSorts` 里，下次打开同一歌单沿用。
+  /// In-playlist search only applies to this page; sorting is remembered per
+  /// playlist in the `playlistTrackSorts` preference and reused the next
+  /// time the same playlist opens.
   String _query = '';
 
-  /// 搜索框是否展开（窄布局下输入框要单独占一行，见 CollectionActionRow.trailingExpanded）。
+  /// Whether the search box is expanded (in narrow layouts the input takes
+  /// its own row, see CollectionActionRow.trailingExpanded).
   bool _searchOpen = false;
 
-  /// 没有 PreferencesProvider（部分测试）时只在本页内存里记排序。
+  /// Without a PreferencesProvider (some tests), sorting is only remembered
+  /// in this page's memory.
   TrackSort? _unsavedSort;
 
-  // 排序结果缓存：媒体库通知（点赞等）会重建本页，长歌单不必每次重排
+  // Sorted result cache: library notifications (likes, etc.) rebuild this
+  // page, so long playlists need not be re-sorted every time
   List<SpotifyTrack>? _sortedFrom;
   TrackSort? _sortedBy;
   List<SpotifyTrack> _sorted = const [];
@@ -115,20 +127,35 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         p.id == LibraryProvider.likedSongsId ||
         p.id.startsWith(BackupAccount.backupLikedPrefix) ||
         context.read<LibraryProvider>().isOwnPlaylist(p.id);
-    // Spotify 上真实存在的歌单每次都以服务端为准重新拉取：本机收藏 / 备份导入时存下的曲目只是快照，
-    // 官方编辑歌单每周都在变。拿快照点歌会把旧顺序交给播放队列，与 Connect 服务端按当前歌单
-    // 展开的顺序对不上，队列只剩服务端下发的两首。拉取期间先显示快照，拉取失败时继续用快照。
+    // Playlists that really exist on Spotify are always refetched with the
+    // server as the source of truth: tracks stored when saving locally /
+    // importing a backup are just a snapshot, and official editorial
+    // playlists change every week. Playing from a snapshot would hand the
+    // old order to the queue, which would not match the order the Connect
+    // server expands from the current playlist, leaving only the two tracks
+    // the server sends in the queue. The snapshot is shown while fetching
+    // and kept if the fetch fails.
     if (!isLibraryOwned) {
-      final hasSnapshot = p.tracks.isNotEmpty ||
-          (context.read<LibraryProvider>().findPlaylist(p.id)?.tracks.isNotEmpty ?? false);
+      final hasSnapshot =
+          p.tracks.isNotEmpty ||
+          (context
+                  .read<LibraryProvider>()
+                  .findPlaylist(p.id)
+                  ?.tracks
+                  .isNotEmpty ??
+              false);
       _fetch(quiet: hasSnapshot);
     }
   }
 
-  /// 懒加载/流式拉取歌单：首批 100 首到达即刻渲染，后续曲目在后台增量补齐。
-  /// [quiet]：已有本机快照可显示，后台刷新、不显示加载占位。
+  /// Lazy / streaming playlist fetch: the first batch of 100 tracks renders
+  /// as soon as it arrives, and the rest fill in incrementally in the
+  /// background.
+  /// [quiet]: a local snapshot is available to show, so refresh in the
+  /// background without the loading placeholder.
   Future<void> _fetch({bool quiet = false}) async {
     await _playlistSub?.cancel();
+    if (!mounted) return;
     setState(() {
       _loading = !quiet;
       _loadingMore = false;
@@ -154,9 +181,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           onError: (Object e) {
             if (mounted) {
               setState(() {
-                // 有本机快照（如对方已设为私密的备份歌单）时继续显示快照，不当作错误
+                // With a local snapshot (e.g. a backed-up playlist the owner
+                // has since made private), keep showing the snapshot rather
+                // than treating it as an error
                 final snapshot =
-                    context.read<LibraryProvider>().findPlaylist(widget.playlist.id)?.tracks ??
+                    context
+                        .read<LibraryProvider>()
+                        .findPlaylist(widget.playlist.id)
+                        ?.tracks ??
                     widget.playlist.tracks;
                 if (_fetched == null && snapshot.isEmpty) _error = e;
                 _loading = false;
@@ -204,30 +236,40 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     final playlist = _fetched ?? libraryVersion ?? widget.playlist;
     final tracks = playlist.tracks;
     final isLikedSongs = playlist.id == LibraryProvider.likedSongsId;
-    final isBackupLikedSongs =
-        playlist.id.startsWith(BackupAccount.backupLikedPrefix);
+    final isBackupLikedSongs = playlist.id.startsWith(
+      BackupAccount.backupLikedPrefix,
+    );
     final backupService = context.watch<PlaylistBackupService?>();
-    final isExternalBackupLikedSongs = isBackupLikedSongs &&
+    final isExternalBackupLikedSongs =
+        isBackupLikedSongs &&
         (backupService?.isExternalBackupLikedPlaylist(playlist.id) ?? true);
     final isOwn = library.isOwnPlaylist(playlist.id);
     final l10n = context.l10n;
-    // 「已点赞的歌曲」由 LibraryProvider 生成，名称与简介按界面语言展示
+    // "Liked Songs" is generated by LibraryProvider; its name and
+    // description follow the UI language
     final title = isLikedSongs ? l10n.likedSongs : playlist.name;
     final description = isLikedSongs
         ? l10n.likedSongsDescription
         : playlist.description;
-    // 歌曲数取歌单总数（分页接口第一页就给出 totalTracks），不是已加载的条数：长歌单分页加载时
-    // 不再把「已加载 300 首」显示成「300 首歌曲」。动态歌单等可能报 0 或偏小，取两者较大值。
+    // The song count uses the playlist total (the paged API gives
+    // totalTracks on the first page), not the number loaded: while a long
+    // playlist pages in, "300 loaded" no longer shows as "300 songs".
+    // Dynamic playlists and the like may report 0 or too few, so take the
+    // larger of the two.
     final loadedCount = tracks.length;
-    final totalCount =
-        playlist.totalTracks > loadedCount ? playlist.totalTracks : loadedCount;
+    final totalCount = playlist.totalTracks > loadedCount
+        ? playlist.totalTracks
+        : loadedCount;
     final songs = l10n.songCount(totalCount);
     final String summary;
     if (loadedCount < totalCount) {
-      // 没加载完（仍在加载或中途失败）：「1200 首歌曲 · 已加载 300 首」；时长只是已加载部分，不显示
+      // Not fully loaded (still loading or failed midway): "1200 songs · 300
+      // loaded"; the duration only covers the loaded part, so it is not
+      // shown
       summary = '$songs · ${l10n.songCountLoaded(loadedCount)}';
     } else {
-      // 「12 首歌曲，45 分 12 秒」；时长未知时只显示歌曲数
+      // "12 songs, 45 min 12 sec"; only the song count when the duration is
+      // unknown
       final totalMs = tracks.fold<int>(0, (sum, t) => sum + t.durationMs);
       summary = totalMs > 0
           ? l10n.countAndDuration(
@@ -237,15 +279,20 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           : songs;
     }
 
-    // 播放按排序后的顺序（与官方一致）；搜索只影响显示。
-    // 记的是「添加日期」但这个歌单没有加入时间（自动生成的歌单 / 曲目还没拉到）：按自定义顺序显示，不改记录。
+    // Play in sorted order (matching the official app); search only affects
+    // the display.
+    // If the saved sort is "date added" but this playlist has no added times
+    // (auto-generated playlists / tracks not fetched yet): show in custom
+    // order without changing the saved setting.
     final hasAddedAt = tracks.any((t) => t.addedAt != null);
     final sort = (_unsavedSort ?? TrackSort.decode(savedSort)).availableFor(
       tracks,
     );
     final sorted = _sortedTracks(tracks, sort);
     final visible = TrackSort.filter(sorted, _query);
-    // 排过序时打上标记：Connect 点歌带上整列，远程才按用户排的顺序播（见 ConnectPlayRequest.from）
+    // Mark it when sorted: Connect playback then sends the whole list, so
+    // the remote device plays in the user's order (see
+    // ConnectPlayRequest.from)
     final playbackContext = _contextFor(
       playlist,
       title: title,
@@ -254,9 +301,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       radioSeedName: widget.radioSeedName,
       tracks: tracks,
     );
-    // 歌单还在刷新时（先显示的是本机缓存的旧快照，或只拉到了前几批）不按手头的列表播：
-    // 点播放先等刷新结束，再按最新的完整歌单排序后播放（见 _playWhenLoaded）。
-    // 「已点赞的歌曲」跟着媒体库刷新，等媒体库读完。
+    // While the playlist is still refreshing (what is shown first is an old
+    // snapshot cached on this device, or only the first few batches), do not
+    // play from the list at hand: tapping play waits for the refresh to
+    // finish, then plays the latest complete playlist in sorted order (see
+    // _playWhenLoaded).
+    // "Liked Songs" follows the library refresh and waits for the library
+    // to finish loading.
     final likedRefreshing = context.select<LibraryProvider, bool>(
       (l) => isLikedSongs && l.isLoading,
     );
@@ -270,7 +321,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
     return Scaffold(
       body: LayoutBuilder(
-        // 表格列随内容区宽度收起（只在窗口尺寸变化时重算）
+        // Table columns collapse with the content area width (recomputed only
+        // when the window size changes)
         builder: (context, box) => _buildBody(
           context,
           playlist: playlist,
@@ -364,7 +416,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   onPlay: waitForRefresh ? _playWhenLoaded : null,
                   playLoading: _playPending,
                   trailingExpanded: _searchOpen || _query.isNotEmpty,
-                  // 官方歌单（非「已点赞」、非自建）才可能有视频流；没有内容时按钮自己不显示。
+                  // Only official playlists (not "Liked" or user-created) can
+                  // have a video feed; the button hides itself when there is
+                  // no content.
                   afterPlay: isLikedSongs || isBackupLikedSongs || isOwn
                       ? null
                       : WatchFeedEntityButton(
@@ -435,7 +489,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                           }
                         },
                         itemBuilder: (context) => [
-                          // 手机上的形变菜单用 Apple 式菜单行（删除为红色）；桌面照旧
+                          // The morphing menu on phones uses Apple-style menu
+                          // rows (delete in red); desktop is unchanged
                           if (ShellBreakpoints.isDesktop(
                             MediaQuery.sizeOf(context).width,
                           ))
@@ -511,8 +566,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                 icon: Icons.search_off_rounded,
               )
             else
-              // 定高列表：行高由原型行量出（随字号缩放自适应）。长歌单滚动时不必逐行测量、
-              // 也不用估算总长度，滚动条比例稳定，拖动滚动条跳到中段也只布局可见行。
+              // Fixed-height list: the row height is measured from a
+              // prototype row (adapts to font scaling). Long playlists need no
+              // per-row measurement or total length estimate while
+              // scrolling, the scrollbar ratio stays stable, and dragging the
+              // scrollbar to the middle only lays out the visible rows.
               Builder(
                 builder: (context) {
                   final list = SliverPrototypeExtentList(
@@ -536,7 +594,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                     ),
                   );
                   if (columns != null) {
-                    final stickyTop = 64.0 + TrackTableHeader.height + MediaQuery.paddingOf(context).top;
+                    final stickyTop =
+                        64.0 +
+                        TrackTableHeader.height +
+                        MediaQuery.paddingOf(context).top;
                     return SliverTopClip(top: stickyTop, sliver: list);
                   }
                   return list;
@@ -550,7 +611,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     );
   }
 
-  /// 本页的播放上下文；排过序时打上标记，Connect 点歌带上整列，远程才按用户排的顺序播（见 ConnectPlayRequest.from）。
+  /// This page's playback context; marked when sorted, so Connect playback
+  /// sends the whole list and the remote device plays in the user's order
+  /// (see ConnectPlayRequest.from).
   static PlaybackContext _contextFor(
     SpotifyPlaylist playlist, {
     required String title,
@@ -560,24 +623,22 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     String? radioSeedName,
   }) => sort.mark(
     isLikedSongs
-        ? PlaybackContext.collection(
-            title,
-            uri: LibraryProvider.likedSongsUri,
-          )
+        ? PlaybackContext.collection(title, uri: LibraryProvider.likedSongsUri)
         : radioSeedName != null
-        // 电台：名字是种子曲目或艺人
+        // Radio: the name is the seed track or artist
         ? PlaybackContext.radio(radioSeedName, uri: playlist.contextUri)
-        : PlaybackContext.playlist(
-            playlist.name,
-            uri: playlist.contextUri,
-          ),
+        : PlaybackContext.playlist(playlist.name, uri: playlist.contextUri),
     tracks,
   );
 
-  /// 歌单还在刷新时点播放（[start] 非空时从这首开始）：先等这次刷新结束，再按最新的完整歌单
-  /// 重新排序后播放。手头的列表可能是本机缓存的旧快照或只拉到了前几批，拿它点歌会让播放队列
-  /// 和歌单对不上（顺序错乱、Connect 下只剩几百首）。
-  /// 刷新失败（如离线）时按手头的缓存播放，并提示一句。连续点击只播最后一次。
+  /// Play tapped while the playlist is still refreshing (starting from
+  /// [start] when non-null): waits for this refresh to finish, then re-sorts
+  /// the latest complete playlist and plays it. The list at hand may be an
+  /// old snapshot cached on this device or only the first few batches, and
+  /// playing from it would leave the queue out of step with the playlist
+  /// (wrong order, only a few hundred tracks under Connect).
+  /// If the refresh fails (e.g. offline), plays from the cache at hand with
+  /// a short notice. With repeated taps only the last one plays.
   Future<void> _playWhenLoaded({SpotifyTrack? start}) async {
     final playback = context.read<PlaybackProvider>();
     final library = context.read<LibraryProvider>();
@@ -589,9 +650,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     if (!mounted || request != _playRequest) return;
     setState(() => _playPending = false);
 
-    final playlist = _fetched ??
-        library.findPlaylist(widget.playlist.id) ??
-        widget.playlist;
+    final playlist =
+        _fetched ?? library.findPlaylist(widget.playlist.id) ?? widget.playlist;
     final tracks = playlist.tracks;
     if (tracks.isEmpty) return;
     if (_refreshFailed || (isLikedSongs && library.loadError != null)) {
@@ -620,8 +680,12 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     if (start == null) {
       await playback.playContext(queue, ctx);
     } else {
-      // 刷新后换成新列表里的同一首；新列表里已经没有这首时照样从它开始
-      final fresh = queue.firstWhere((t) => t.id == start.id, orElse: () => start);
+      // After refreshing, switch to the same track in the new list; if the
+      // new list no longer has it, start from it anyway
+      final fresh = queue.firstWhere(
+        (t) => t.id == start.id,
+        orElse: () => start,
+      );
       await playback.playTrack(fresh, contextQueue: queue, context: ctx);
     }
   }
@@ -725,7 +789,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppButton.icon(style: M3EButtonStyle.text, 
+              AppButton.icon(
+                style: M3EButtonStyle.text,
                 onPressed: () {
                   setState(() {
                     if (allSelected) {
@@ -742,16 +807,22 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   size: 20,
                 ),
                 label: Text(
-                  allSelected ? context.l10n.backupDeselectAll : context.l10n.menuSelectAll,
+                  allSelected
+                      ? context.l10n.backupDeselectAll
+                      : context.l10n.menuSelectAll,
                 ),
               ),
               Text(
-                context.l10n.backupSelectedCount(selectedTracks.length, visible.length),
+                context.l10n.backupSelectedCount(
+                  selectedTracks.length,
+                  visible.length,
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              AppButton.icon(style: M3EButtonStyle.filled, 
+              AppButton.icon(
+                style: M3EButtonStyle.filled,
                 onPressed: selectedTracks.isEmpty ? null : likeSelectedTracks,
                 icon: const Icon(Icons.favorite_rounded, size: 18),
                 label: Text(
@@ -761,7 +832,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                 ),
               ),
               if (isExternalBackupLikedSongs)
-                AppButton.icon(style: M3EButtonStyle.outlined, 
+                AppButton.icon(
+                  style: M3EButtonStyle.outlined,
                   onPressed: selectedTracks.isEmpty ? null : importAsPlaylist,
                   icon: const Icon(Icons.library_add_rounded, size: 18),
                   label: Text(context.l10n.backupImportAsPlaylistShort),
@@ -773,7 +845,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     );
   }
 
-  /// [queue] 是排序后的完整歌单（搜索时也从完整列表接着播），[index] 是在显示列表里的位置。
+  /// [queue] is the full sorted playlist (playback continues from the full
+  /// list even while searching); [index] is the position in the displayed
+  /// list.
   Widget _buildTile(
     SpotifyTrack track,
     int index, {
@@ -818,8 +892,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       return _ownPlaylistSwipe(tile, track, ownPlaylistId);
     }
 
-    // 自定义功能里的滑动手势：右滑下个播放，左滑加入 / 移出音乐库。
-    // 在行自己的 build 里判断（这里是列表委托回调，不能 select）。
+    // Swipe gestures from custom features: swipe right to play next, swipe
+    // left to add to / remove from the library.
+    // Checked in the row's own build (this is a list delegate callback,
+    // where select cannot be used).
     final row = tile;
     return Builder(
       key: ValueKey('row_${track.id}'),
@@ -832,7 +908,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         final scheme = Theme.of(context).colorScheme;
         return TrackSwipeGestures(
           track: track,
-          // 自建歌单没开左滑入库时，左滑仍是移出歌单
+          // In a user-created playlist without swipe-left-to-save enabled,
+          // swiping left still removes from the playlist
           trailingOverride: ownPlaylistId != null && !swipeToLibrary
               ? TrackSwipeAction(
                   icon: Icons.delete_rounded,
@@ -857,7 +934,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   ) {
     if (ownPlaylistId == null) return tile;
 
-    // 自建歌单支持左滑移除曲目。定高列表里行不能收缩，滑出后立即移除（不做收起动画）
+    // User-created playlists support swipe-left to remove a track. Rows in a
+    // fixed-height list cannot shrink, so the track is removed right after
+    // swiping out (no collapse animation)
     return Dismissible(
       key: ValueKey('own_${track.id}'),
       direction: DismissDirection.endToStart,
@@ -866,7 +945,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
         color: Theme.of(context).colorScheme.errorContainer,
-        child: Icon(Icons.delete_rounded, color: Theme.of(context).colorScheme.onErrorContainer),
+        child: Icon(
+          Icons.delete_rounded,
+          color: Theme.of(context).colorScheme.onErrorContainer,
+        ),
       ),
       onDismissed: (_) => context
           .read<LibraryProvider>()
@@ -876,7 +958,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   }
 }
 
-/// 头部元信息：简介（一行）+ 作者 · 歌曲数与总时长。
+/// Header meta info: description (one line) + author · song count and total
+/// duration.
 class _PlaylistMeta extends StatelessWidget {
   final String description;
   final String ownerName;
@@ -939,7 +1022,7 @@ class _PlaylistMeta extends StatelessWidget {
   }
 }
 
-/// Liked Songs 的渐变爱心封面（不依赖网络图片）。
+/// Gradient heart cover for Liked Songs (no network image needed).
 class _LikedSongsCover extends StatelessWidget {
   const _LikedSongsCover();
 

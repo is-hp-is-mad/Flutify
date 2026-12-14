@@ -10,18 +10,29 @@ import '../../src/rust/api/network.dart' as rust_net;
 import '../../src/rust/api/protocol.dart' as rust;
 import '../network/rust_route.dart';
 
-/// 多连接分段下载：把文件按 [segmentBytes] 切段，最多 [connections] 个 HTTP Range 请求并行拉取，
-/// 写进同一个文件的对应偏移。
+/// Multi-connection segmented download: splits the file into [segmentBytes]
+/// segments, fetches them with up to [connections] parallel HTTP Range
+/// requests, and writes each at its offset in the same file.
 ///
-/// 规则：
-/// - 首段先单独请求（`Range: bytes=0-…`），顺便从 `Content-Range` 拿到总长；
-///   服务器不支持 Range（回 200）时退化为单连接顺序下载；
-/// - 段按偏移从小到大分配给空闲连接，保证「从头开始的连续可用字节」尽快增长（HLS 按顺序取段）；
-/// - [onContiguous] 报告从 0 开始已连续落盘的字节数，语义与单连接顺序下载一致；
-/// - 单段失败时换下一个 CDN 地址重试，累计 [maxAttemptsPerSegment] 次仍失败则整体失败。
+/// Rules:
+/// - The first segment is requested on its own (`Range: bytes=0-…`), which
+///   also yields the total length from `Content-Range`; when the server
+///   doesn't support Range (replies 200), falls back to a sequential
+///   single-connection download;
+/// - Segments are handed to idle connections in offset order, so the
+///   "contiguous bytes available from the start" grow as fast as possible
+///   (HLS fetches segments in order);
+/// - [onContiguous] reports how many bytes from 0 are contiguously on disk,
+///   with the same meaning as a sequential single-connection download;
+/// - When a segment fails, it's retried on the next CDN address; if it still
+///   fails after [maxAttemptsPerSegment] attempts in total, the whole
+///   download fails.
 ///
-/// 不走网关时由 Rust（flutify_core `downloads::download_to_file`）完成同样的下载与写文件（直连或经
-/// 代理），CDN 支持 HTTP/2 时多段共用一条连接；Rust 建连失败（一个字节都没收到）时退回下面的 Dart 实现。
+/// When not going through a gateway, Rust (flutify_core
+/// `downloads::download_to_file`) does the same download and file writing
+/// (direct or through a proxy), sharing one connection across segments when
+/// the CDN supports HTTP/2; when Rust fails to connect (not a single byte
+/// received), it falls back to the Dart implementation below.
 class SegmentedDownload {
   final http.Client client;
   final List<String> urls;
@@ -31,7 +42,8 @@ class SegmentedDownload {
   final int connections;
   final int maxAttemptsPerSegment;
 
-  /// 连续可用字节数变化（每写入一块数据都可能调用）。
+  /// Contiguous available bytes changed (may be called on every chunk
+  /// written).
   final void Function(int contiguousBytes, int totalBytes) onContiguous;
 
   SegmentedDownload({
@@ -47,16 +59,18 @@ class SegmentedDownload {
 
   late RandomAccessFile _raf;
 
-  /// 文件写入串行化：RandomAccessFile 不允许并发操作。
+  /// Serializes file writes: RandomAccessFile doesn't allow concurrent
+  /// operations.
   Future<void> _writeChain = Future.value();
 
-  /// 各段已顺序写入的字节数（段内从段首连续增长）。
+  /// Bytes written sequentially in each segment (growing contiguously from
+  /// the segment start).
   late List<int> _segmentGot;
   late List<int> _segmentLen;
   int _total = 0;
   int _urlCursor = 0;
 
-  /// 下载整个文件；完成时返回总字节数。
+  /// Downloads the whole file; returns the total byte count when done.
   Future<int> run() async {
     if (RustCore.ready) {
       final route = await _sharedRoute();
@@ -68,8 +82,10 @@ class SegmentedDownload {
     return _runDart();
   }
 
-  /// 所有 CDN 地址走同一条路线（同一代理、同样直连或同样经网关）时返回它（地址为改写后的实际地址）；
-  /// 有地址无法交给 Rust 或路线不一致时为 null。
+  /// Returns the route when all CDN addresses use the same one (same proxy,
+  /// all direct or all through the gateway), with the addresses being the
+  /// actual rewritten ones; null when some address can't be handed to Rust or
+  /// the routes differ.
   Future<({String proxy, List<String> urls, Map<String, String> headers})?>
   _sharedRoute() async {
     RustRoute? first;
@@ -78,17 +94,23 @@ class SegmentedDownload {
       final route = await rustRouteFor(Uri.parse(url));
       if (route == null) return null;
       if (first != null &&
-          (route.proxy != first.proxy || route.viaGateway != first.viaGateway)) {
+          (route.proxy != first.proxy ||
+              route.viaGateway != first.viaGateway)) {
         return null;
       }
       first ??= route;
       targets.add(route.url.toString());
     }
     if (first == null) return null;
-    return (proxy: first.proxy, urls: targets, headers: first.mergeHeaders(headers));
+    return (
+      proxy: first.proxy,
+      urls: targets,
+      headers: first.mergeHeaders(headers),
+    );
   }
 
-  /// Rust 下载；建连失败（尚未写入任何数据）时返回 null，交给 Dart 实现重试。
+  /// Rust download; returns null when connecting fails (no data written yet),
+  /// leaving the retry to the Dart implementation.
   Future<int?> _runRust(
     ({String proxy, List<String> urls, Map<String, String> headers}) route,
   ) async {
@@ -106,15 +128,15 @@ class SegmentedDownload {
       maxAttemptsPerSegment: maxAttemptsPerSegment,
     )) {
       switch (e.kind) {
-        case 0: // 元信息
+        case 0: // Metadata
           _total = e.total;
-        case 2: // 连续可用字节
+        case 2: // Contiguous available bytes
           wrote = true;
           _total = e.total;
           onContiguous(e.bytes, e.total);
-        case 3: // 完成
+        case 3: // Done
           return _total = e.total;
-        case 4: // 失败
+        case 4: // Failed
           if (!wrote && e.message.startsWith('connect:')) {
             debugPrint('[download] Rust 建连失败，改用 Dart：${e.message}');
             return null;
@@ -131,7 +153,8 @@ class SegmentedDownload {
     try {
       final first = await _openRange(0, segmentBytes - 1);
       if (first.statusCode == 200) {
-        // 不支持 Range：整份在这一个响应里顺序写完
+        // No Range support: the whole file is written sequentially from this
+        // one response
         _total = first.contentLength ?? 0;
         _segmentLen = [_total];
         _segmentGot = [0];
@@ -143,7 +166,8 @@ class SegmentedDownload {
 
       final count = (_total + segmentBytes - 1) ~/ segmentBytes;
       _segmentLen = [
-        for (var i = 0; i < count; i++) math.min(segmentBytes, _total - i * segmentBytes),
+        for (var i = 0; i < count; i++)
+          math.min(segmentBytes, _total - i * segmentBytes),
       ];
       _segmentGot = List.filled(count, 0);
 
@@ -155,7 +179,7 @@ class SegmentedDownload {
         }
       }
 
-      // 首段与其余连接同时进行
+      // The first segment runs alongside the other connections
       await Future.wait([
         _consume(first, 0).catchError((Object _) => _fetchSegment(0)),
         for (var c = 0; c < math.max(1, connections - 1); c++) worker(),
@@ -168,7 +192,8 @@ class SegmentedDownload {
     }
   }
 
-  /// 拉取第 [i] 段；失败时从已收到的位置续传并轮换 CDN。
+  /// Fetches segment [i]; on failure resumes from the position already
+  /// received and rotates the CDN.
   Future<void> _fetchSegment(int i) async {
     Object? lastError;
     for (var attempt = 0; attempt < maxAttemptsPerSegment; attempt++) {
@@ -191,7 +216,7 @@ class SegmentedDownload {
     throw lastError ?? StateError('分段 $i 下载失败');
   }
 
-  /// 把响应体顺序写到第 [i] 段的当前位置。
+  /// Writes the response body sequentially at segment [i]'s current position.
   Future<void> _consume(http.StreamedResponse res, int i) async {
     await for (final chunk in res.stream) {
       final offset = i * segmentBytes + _segmentGot[i];
@@ -205,7 +230,8 @@ class SegmentedDownload {
     }
   }
 
-  /// 从 0 开始连续写完的字节数：前面完整的段 + 第一个未完成段已写入的部分。
+  /// Bytes written contiguously from 0: the complete segments before it plus
+  /// what's written of the first unfinished segment.
   int _contiguous() {
     var sum = 0;
     for (var i = 0; i < _segmentGot.length; i++) {

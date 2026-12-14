@@ -19,8 +19,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  // 设置应用用户模型 ID：SMTC（任务栏/锁屏媒体卡片、音量浮层）据此显示应用名，
-  // 否则 Windows 显示「未知应用」。与 Runner.rc 的版本信息（FileDescription）配合。
+  // Set the app user model ID: SMTC (taskbar/lock-screen media card, volume
+  // flyout) uses it to show the app name; otherwise Windows shows `未知应用`.
+  // Works together with the version info (FileDescription) in Runner.rc.
   media_identity::RegisterProcess();
 
   flutter::DartProject project(L"data");
@@ -30,7 +31,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const std::string link =
       protocol_handler::FindLinkArgument(command_line_arguments);
 
-  // 已在运行：把链接交给那个窗口并激活它，不再开第二个实例
+  // Already running: hand the link to that window and activate it instead of
+  // starting a second instance
   if (protocol_handler::ForwardToRunningInstance(link)) {
     ::CoUninitialize();
     return EXIT_SUCCESS;
@@ -54,13 +56,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  // 关窗收尾（保存播放进度等）已在 Dart 侧 DesktopWindow 的关闭钩子里完成。
-  // 先销毁窗口与引擎（释放 SMTC 等 WinRT 对象），再反初始化 COM。
+  // Window-close cleanup (saving playback position, etc.) is already done in the
+  // close hook of DesktopWindow on the Dart side.
+  // Destroy the window and engine first (releasing WinRT objects such as SMTC),
+  // then uninitialize COM.
   window.Destroy();
   ::CoUninitialize();
 
-  // 直接结束进程：正常退出时进程要等 Dart VM 的线程池收尾（进行中的网络请求等），
-  // 实测会再卡 5–12 秒。此时引擎已释放、该保存的都已落盘，没有需要等的东西。
+  // End the process directly: on a normal exit the process waits for the Dart
+  // VM's thread pool to wind down (in-flight network requests, etc.), which in
+  // testing hangs for another 5–12 seconds. By now the engine is released and
+  // everything worth saving is on disk, so there is nothing to wait for.
   ::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);
   return EXIT_SUCCESS;
 }

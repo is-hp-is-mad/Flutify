@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/formatters.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/artist.dart';
 import '../../../../models/track.dart';
@@ -11,7 +11,8 @@ import '../../../../services/watchfeed/preview_player.dart';
 import '../../../widgets/cover_image.dart';
 import 'desktop_watch_feed_source.dart';
 
-/// 左栏：feed 标题（上）→ 曲目块（中：大号歌名、艺人、专辑封面 + 进度）→ 艺人行与 #标签（下）。
+/// Left column: feed title (top) → track block (middle: large track title,
+/// artist, album artwork + progress) → artist row and #tags (bottom).
 class DesktopWatchFeedLeftColumn extends StatelessWidget {
   const DesktopWatchFeedLeftColumn({
     super.key,
@@ -114,7 +115,8 @@ class DesktopWatchFeedLeftColumn extends StatelessWidget {
   }
 }
 
-/// 歌名切换动画：按翻页方向从下 / 上方 50% 处滑入并淡入，0.2s，延迟 0.1s。
+/// Track title transition: slides in from 50% below / above depending on the
+/// paging direction while fading in, 0.2s, with a 0.1s delay.
 class _DirectionalSwitcher extends StatelessWidget {
   const _DirectionalSwitcher({required this.direction, required this.child});
 
@@ -147,7 +149,7 @@ class _DirectionalSwitcher extends StatelessWidget {
   }
 }
 
-/// 可点击的文字 / 图片：悬停显示手形光标并加下划线（文字）。
+/// Tappable text / image: shows a hand cursor on hover and underlines (text).
 class _Link extends StatefulWidget {
   const _Link({super.key, required this.child, this.onTap});
 
@@ -238,8 +240,10 @@ class _Artists extends StatelessWidget {
   }
 }
 
-/// 专辑封面（54×54，只在有 Canvas 时显示——没有时卡片本身就是封面）+ 4px 白色进度条；
-/// 整行高 70、顶部留 16、最宽 318，间距 24。点封面进入专辑并定位到这首。
+/// Album artwork (54×54, shown only when there is a Canvas; without one the
+/// card itself is the artwork) + a 4px white progress bar; the row is 70 high
+/// with 16 at the top, at most 318 wide, with a gap of 24. Tapping the artwork
+/// opens the album scrolled to this track.
 class _AlbumProgressRow extends StatelessWidget {
   const _AlbumProgressRow({
     required this.item,
@@ -297,7 +301,8 @@ class _AlbumProgressRow extends StatelessWidget {
                   child: ValueListenableBuilder<Duration>(
                     valueListenable: player.position,
                     builder: (context, position, _) {
-                      // 时长未知时官方按 30 秒算。
+                      // When the duration is unknown, the official client
+                      // assumes 30 seconds.
                       final total = durationMs > 0 ? durationMs : 30000;
                       final f = (position.inMilliseconds / total).clamp(
                         0.0,
@@ -325,7 +330,9 @@ class _AlbumProgressRow extends StatelessWidget {
   }
 }
 
-/// 左栏底部：艺人行（32 头像、名字、• 月度听众、关注）+ 一行 #标签胶囊（超出一行的隐藏）。
+/// Bottom of the left column: artist row (32 avatar, name, • monthly listeners,
+/// follow) + one row of #tag capsules (those that don't fit on the row are
+/// hidden).
 class _CreatorSection extends StatelessWidget {
   const _CreatorSection({
     required this.item,
@@ -436,7 +443,8 @@ class _CreatorSection extends StatelessWidget {
             ),
           if (item.hashtags.isNotEmpty) ...[
             SizedBox(height: gap),
-            // 只显示一行，放不下的隐藏（官方 height:32 + overflow:hidden）。
+            // Show only one row and hide what doesn't fit (official height:32 +
+            // overflow:hidden).
             SizedBox(
               height: 32,
               child: ClipRect(
@@ -457,7 +465,8 @@ class _CreatorSection extends StatelessWidget {
   }
 }
 
-/// #标签胶囊（Encore Chip）：高 32、圆角 16、底色白 10%，悬停加亮。
+/// #tag capsule (Encore Chip): 32 high, corner radius 16, 10% white background,
+/// brighter on hover.
 class _HashtagChip extends StatefulWidget {
   const _HashtagChip({required this.tag, required this.onTap});
 
@@ -480,7 +489,8 @@ class _HashtagChipState extends State<_HashtagChip> {
       child: GestureDetector(
         key: ValueKey('desktop-watch-feed-hashtag-${widget.tag.id}'),
         onTap: widget.onTap,
-        // 不能给 Container 设 alignment：那会让它撑满父级的最大宽度（每个胶囊占一整行）。
+        // Don't set alignment on the Container: that makes it fill the parent's
+        // max width (each capsule would take a whole row).
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: 32,

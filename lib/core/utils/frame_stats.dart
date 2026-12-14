@@ -4,19 +4,28 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-/// 一段操作（点胶囊打开播放页、点「⋯」）之后一小段时间里每帧的耗时，写进日志。
+/// Logs per-frame timings for a short while after an action (tapping the
+/// capsule to open the player screen, tapping "⋯").
 ///
-/// 掉帧在测试机上量不出来：Impeller 在手机 GPU 上每次离屏、每次背景模糊的真实开销只有真机知道。
-/// 用户在手机上重现一次、导出日志，就能看出是构建（Dart）慢、光栅（GPU 线程）慢，还是两边都没超时却漏了垂直同步。
+/// Dropped frames cannot be measured on test machines: only a real device
+/// knows the true cost of each offscreen pass and background blur Impeller
+/// does on a phone GPU. Once a user reproduces it on their phone and exports
+/// the log, it shows whether build (Dart) is slow, raster (GPU thread) is
+/// slow, or neither timed out but a vsync was missed.
 class FrameStats {
   FrameStats._();
 
   static final _windows = <_Window>[];
   static bool _listening = false;
 
-  /// 从下一帧起记录 [window] 内的帧，结束后写一行汇总进日志。
-  static void watch(String name, {Duration window = const Duration(milliseconds: 1500)}) {
-    final start = SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
+  /// Records frames within [window] starting from the next frame, then writes
+  /// a one-line summary to the log.
+  static void watch(
+    String name, {
+    Duration window = const Duration(milliseconds: 1500),
+  }) {
+    final start =
+        SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
     _windows.add(_Window(name, start, start + window.inMicroseconds));
     if (!_listening) {
       _listening = true;
@@ -42,9 +51,13 @@ class FrameStats {
     }
   }
 
-  /// 测试用：按给定的帧算汇总。
+  /// For tests: computes the summary from the given frames.
   @visibleForTesting
-  static String summarize(String name, List<ui.FrameTiming> timings, {double? refreshRate}) {
+  static String summarize(
+    String name,
+    List<ui.FrameTiming> timings, {
+    double? refreshRate,
+  }) {
     final w = _Window(name, 0, 0, refreshRate: refreshRate);
     timings.forEach(w.add);
     return w.summary();
@@ -80,7 +93,8 @@ class _Window {
     if (_build.isEmpty) return '[帧] $name：没有帧';
     double avg(List<int> v) => v.reduce((a, b) => a + b) / v.length;
     int max(List<int> v) => v.reduce(math.max);
-    // 两帧之间隔了一个以上的垂直同步，就是这期间少画了帧（构建、光栅都没超时也会发生）
+    // More than one vsync between two frames means frames were dropped in
+    // between (can happen even when neither build nor raster timed out)
     var missed = 0;
     final vsync = [..._vsync]..sort();
     for (var i = 1; i < vsync.length; i++) {

@@ -28,8 +28,10 @@ class MD3EColors {
   static const Color outline = Color(0xFF494A57);
   static const Color outlineVariant = Color(0xFF32333E);
 
-  // 浅色表面层级：语义与深色一致——Lowest 是窗口最底层（面板之间的缝隙、播放栏），
-  // surface 是内容面板本身，Container 系列逐级加深用于卡片 / 输入框 / 悬停。
+  // Light surface hierarchy, same semantics as dark: Lowest is the bottom
+  // layer of the window (gaps between panels, the player bar), surface is
+  // the content panel itself, and the Container series gets progressively
+  // darker for cards / inputs / hover.
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceDim = Color(0xFFDCDDE3);
   static const Color lightSurfaceBright = Color(0xFFFFFFFF);
@@ -43,7 +45,8 @@ class MD3EColors {
   static const Color lightOutline = Color(0xFF8D8E9A);
   static const Color lightOutlineVariant = Color(0xFFD5D6DE);
 
-  /// 浅色背景上的品牌绿：原色 #1ED760 在白底上对比度不足 2:1，文字 / 图标改用加深版。
+  /// Brand green on light backgrounds: the original #1ED760 has under 2:1
+  /// contrast on white, so text / icons use a darker version.
   static const Color spotifyGreenOnLight = Color(0xFF12A04A);
 
   // Expressive Accent Accents (For Genres, Moods, Playlists)
@@ -56,14 +59,18 @@ class MD3EColors {
   static const Color accentEmerald = Color(0xFF00E676);
   static const Color accentRose = Color(0xFFE91E63);
 
-  // 纯黑（OLED）表面层级：底色纯黑，容器只做极轻的提亮，保留卡片 / 悬停的层次。
+  // Pure black (OLED) surface hierarchy: pure black base, containers only
+  // slightly lifted to keep the card / hover layering.
   static const Color oledSurfaceContainerLow = Color(0xFF0B0B0D);
   static const Color oledSurfaceContainer = Color(0xFF121214);
   static const Color oledSurfaceContainerHigh = Color(0xFF1A1A1E);
   static const Color oledSurfaceContainerHighest = Color(0xFF242428);
 
-  /// 生成配色。[primary] 为用户的强调色（任意颜色），这里保证它作为文字 / 图标时在对应背景上可读：
-  /// 深色下过暗会提亮，浅色下过亮会加深（Spotify 绿在浅色下即为 [spotifyGreenOnLight] 附近的深绿）。
+  /// Builds the color scheme. [primary] is the user's accent (any color);
+  /// this ensures it stays readable as text / icons on the matching
+  /// background: too dark gets lightened in dark mode, too light gets
+  /// darkened in light mode (Spotify green in light mode becomes a dark green
+  /// near [spotifyGreenOnLight]).
   static ColorScheme createColorScheme({
     Color primary = spotifyGreen,
     Brightness brightness = Brightness.dark,
@@ -94,18 +101,28 @@ class MD3EColors {
         onSurfaceVariant: onSurfaceVariant,
         outline: outline,
         outlineVariant: outlineVariant,
-        surfaceContainerLowest: pureBlack ? Colors.black : surfaceContainerLowest,
-        surfaceContainerLow: pureBlack ? oledSurfaceContainerLow : surfaceContainerLow,
+        surfaceContainerLowest: pureBlack
+            ? Colors.black
+            : surfaceContainerLowest,
+        surfaceContainerLow: pureBlack
+            ? oledSurfaceContainerLow
+            : surfaceContainerLow,
         surfaceContainer: pureBlack ? oledSurfaceContainer : surfaceContainer,
-        surfaceContainerHigh: pureBlack ? oledSurfaceContainerHigh : surfaceContainerHigh,
-        surfaceContainerHighest: pureBlack ? oledSurfaceContainerHighest : surfaceContainerHighest,
+        surfaceContainerHigh: pureBlack
+            ? oledSurfaceContainerHigh
+            : surfaceContainerHigh,
+        surfaceContainerHighest: pureBlack
+            ? oledSurfaceContainerHighest
+            : surfaceContainerHighest,
         inverseSurface: const Color(0xFFE4E1E9),
         onInverseSurface: const Color(0xFF2F3036),
         inversePrimary: spotifyGreenDark,
         shadow: Colors.black,
       );
     } else {
-      final lightPrimary = primary == spotifyGreen ? spotifyGreenOnLight : AccentColors.readableOn(primary, lightSurface);
+      final lightPrimary = primary == spotifyGreen
+          ? spotifyGreenOnLight
+          : AccentColors.readableOn(primary, lightSurface);
       return ColorScheme(
         brightness: Brightness.light,
         primary: lightPrimary,

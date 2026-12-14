@@ -1,9 +1,12 @@
 import 'lyrics.dart';
 
-/// 歌词来源，可在设置里拖拽调整优先级（越靠前越优先）。
+/// Lyrics sources; their priority can be reordered by dragging in settings
+/// (earlier wins).
 ///
-/// 五个来源都可以给出原文（可带译文 / 发音），按先后顺序查找；中文译词按同样的顺序补全，
-/// Spotify 自带的完整译文始终保留。
+/// All five sources can provide the original text (optionally with
+/// translation / pronunciation) and are tried in order; Chinese translations
+/// are filled in the same order, and Spotify's own full translation is always
+/// kept.
 enum LyricsSource {
   amllTtml,
   spotify,
@@ -11,7 +14,8 @@ enum LyricsSource {
   netease,
   lrclib;
 
-  /// 默认优先级：Spotify → AMLL TTML（原生逐字）→ QQ 音乐 → 网易云音乐 → LRCLIB。
+  /// Default priority: Spotify -> AMLL TTML (native word-synced) -> QQ Music
+  /// -> NetEase Cloud Music -> LRCLIB.
   static const List<LyricsSource> defaultOrder = [
     spotify,
     amllTtml,
@@ -20,8 +24,10 @@ enum LyricsSource {
     lrclib,
   ];
 
-  /// 加入 AMLL 之前保存的顺序里没有它，读取时被补在末尾、排到 QQ / 网易云之后，
-  /// 逐字歌词几乎总被 QQ 抢先。升级时一次性把它挪回默认位置（紧跟 Spotify）。
+  /// Orders saved before AMLL was added do not include it, so on read it was
+  /// appended at the end, after QQ / NetEase, and QQ almost always won the
+  /// word-synced lyrics. On upgrade it is moved back to its default position
+  /// (right after Spotify) once.
   static List<LyricsSource> withAmllAfterSpotify(List<LyricsSource> order) {
     final rest = [
       for (final s in order)
@@ -31,7 +37,8 @@ enum LyricsSource {
     return List.unmodifiable(rest..insert(at < 0 ? 0 : at + 1, amllTtml));
   }
 
-  /// 歌词实际来自的来源（[SpotifyLyrics.provider]）对应的可选来源。
+  /// The selectable source matching where the lyrics actually came from
+  /// ([SpotifyLyrics.provider]).
   static LyricsSource of(LyricsProvider provider) => switch (provider) {
     LyricsProvider.spotify => spotify,
     LyricsProvider.amllTtml => amllTtml,
@@ -40,7 +47,8 @@ enum LyricsSource {
     LyricsProvider.lrclib => lrclib,
   };
 
-  /// 按名称解析持久化的单个来源；未知名称返回 null。
+  /// Parses a single persisted source by name; returns null for unknown
+  /// names.
   static LyricsSource? byName(Object? raw) {
     for (final source in values) {
       if (source.name == raw) return source;
@@ -48,7 +56,8 @@ enum LyricsSource {
     return null;
   }
 
-  /// 解析持久化的顺序：忽略未知与重复项，缺失的来源按默认顺序补在末尾。
+  /// Parses the persisted order: ignores unknown and duplicate entries, and
+  /// appends missing sources at the end in default order.
   static List<LyricsSource> parseOrder(Object? raw) {
     final seen = <LyricsSource>{};
     if (raw is List) {

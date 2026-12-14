@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// issue #53：刚登录成功时的第一次铸造被拒绝，不能清掉登录态和 cookie。
+/// Issue #53: if the first mint right after a successful sign-in is rejected,
+/// the signed-in state and cookies must not be cleared.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late StorageService storage;
@@ -23,7 +24,8 @@ void main() {
 
   WebTokenService service(List<int> statuses) {
     var i = 0;
-    return WebTokenService(storage.auth,
+    return WebTokenService(
+      storage.auth,
       MockClient((request) async {
         if (request.url.path == '/api/server-time') {
           return http.Response('{"serverTime": 1}', 200);
@@ -64,11 +66,7 @@ void main() {
     await expectLater(
       service([401]).mintForLogin(fetchInPage: (_) async => null),
       throwsA(
-        isA<WebTokenHttpException>().having(
-          (e) => e.statusCode,
-          'status',
-          401,
-        ),
+        isA<WebTokenHttpException>().having((e) => e.statusCode, 'status', 401),
       ),
     );
     expect(storage.auth.spDc, 'fresh-cookie');
@@ -77,9 +75,9 @@ void main() {
 
   test('页面请求也被拒绝时同样抛出，由登录页决定是否清除', () async {
     await expectLater(
-      service([401]).mintForLogin(
-        fetchInPage: (_) async => (status: 401, body: 'denied'),
-      ),
+      service([
+        401,
+      ]).mintForLogin(fetchInPage: (_) async => (status: 401, body: 'denied')),
       throwsA(isA<WebTokenHttpException>()),
     );
     expect(cookieClears, 0);

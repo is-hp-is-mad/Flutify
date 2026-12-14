@@ -4,21 +4,28 @@ import '../../models/home_feed.dart';
 import '../../models/playlist.dart';
 import 'pathfinder_parsers.dart';
 
-/// Pathfinder `home` 响应 → [HomeFeed]。
+/// Pathfinder `home` response → [HomeFeed].
 ///
-/// 分区类型（`sections.items[].data.__typename`）与官方桌面端的渲染方式对应：
-/// - `HomeShortsSectionData`：顶部快捷入口；
-/// - `HomeGenericSectionData`：普通卡架（标题、副标题、可带艺人头像 headerEntity）；
-/// - `HomeRecentlyPlayedSectionData`：最近播放（条目包在一个 List 里，字段为 trait 结构）；
-/// - `HomeFeedBaselineSectionData`：每个分区只有一张卡，连续出现的合并为一个推荐流网格，
-///   分区标题作为卡片上方的推荐理由；
-/// - 其余类型（广告、引导、视频流等）不展示，与官方客户端一致。
+/// Section types (`sections.items[].data.__typename`) map to how the official
+/// desktop client renders them:
+/// - `HomeShortsSectionData`: shortcuts at the top;
+/// - `HomeGenericSectionData`: a regular shelf (title, subtitle, optionally an
+///   artist avatar headerEntity);
+/// - `HomeRecentlyPlayedSectionData`: recently played (items wrapped in one
+///   List, with trait-style fields);
+/// - `HomeFeedBaselineSectionData`: one card per section; consecutive ones are
+///   merged into a single recommendation feed grid, with the section title as
+///   the recommendation reason above each card;
+/// - other types (ads, onboarding, video feeds, etc.) aren't shown, like the
+///   official client.
 ///
-/// 所有字段按可缺失宽松读取；单个条目解析失败只跳过该条目。
+/// All fields are read leniently as possibly missing; a single item that
+/// fails to parse is just skipped.
 class HomeParser {
   HomeParser._();
 
-  /// 快捷入口最多显示的数量（官方：最多 8 个，不足 8 个且为奇数时去掉最后一个凑成整行）。
+  /// Maximum number of shortcuts shown (official: at most 8; with fewer than 8
+  /// and an odd count, the last one is dropped to fill whole rows).
   static const int maxShortcuts = 8;
 
   static HomeFeed parse(Map<String, dynamic> data) {
@@ -27,7 +34,8 @@ class HomeParser {
 
     var shortcuts = const <HomeItem>[];
     final sections = <HomeSection>[];
-    // 正在累积的推荐流（遇到非 FeedBaseline 分区即结束）
+    // The recommendation feed being accumulated (ends at any non-FeedBaseline
+    // section)
     List<HomeItem>? feed;
 
     for (final raw in _list(
@@ -56,8 +64,9 @@ class HomeParser {
         final reason = _label(data?['title']);
         final reasonArtist = PathfinderParsers.artist(data?['headerEntity']);
         for (final item in rawItems.map(item).whereType<HomeItem>()) {
-          if (item.kind == HomeItemKind.artist)
-            continue; // 官方推荐流只展示专辑 / 歌单 / 单集
+          if (item.kind == HomeItemKind.artist) {
+            continue; // Official feed: albums / playlists / episodes only
+          }
           feed.add(item.withReason(reason, reasonArtist));
         }
         continue;
@@ -91,7 +100,7 @@ class HomeParser {
       }
     }
 
-    // 推荐流若一张卡都没解析出来就去掉
+    // Drop the recommendation feed if not a single card was parsed
     sections.removeWhere(
       (s) => s.kind == HomeSectionKind.feed && s.items.isEmpty,
     );
@@ -104,7 +113,8 @@ class HomeParser {
     );
   }
 
-  /// 在完整响应中按 URI 找回某个分区（「显示全部」用更大的 sectionItemsLimit 重新请求后调用）。
+  /// Finds a section again by URI in the full response (called after "Show
+  /// all" re-requests with a larger sectionItemsLimit).
   static HomeSection? section(Map<String, dynamic> data, String uri) {
     for (final s in parse(data).sections) {
       if (s.uri == uri) return s;
@@ -112,26 +122,29 @@ class HomeParser {
     return null;
   }
 
-  /// `browsePage`（分类页）响应 → 分区列表。
+  /// `browsePage` (category page) response → list of sections.
   ///
-  /// 与 home 同源的分区结构（`sections.items[]` + `sectionItems.items[]`，条目共用 [item]）；
-  /// 根字段为 `browse`，个别版本写作 `browsePage`，都兼容；单条条目解析失败只跳过。
+  /// Same section structure as home (`sections.items[]` +
+  /// `sectionItems.items[]`, items shared via [item]); the root field is
+  /// `browse`, written as `browsePage` in some versions, and both are
+  /// supported; a single item that fails to parse is just skipped.
   static List<HomeSection> browseSections(Map<String, dynamic> data) {
-    final root = _map(data['browse']) ??
+    final root =
+        _map(data['browse']) ??
         _map(data['browsePage']) ??
         _firstSectionsContainer(data);
     if (root == null) return const [];
-    final sectionsMap = _map(_map(root['sectionContainer'])?['sections']) ??
+    final sectionsMap =
+        _map(_map(root['sectionContainer'])?['sections']) ??
         _map(root['sections']);
     final sections = <HomeSection>[];
     for (final raw in _list(sectionsMap?['items'])) {
       final section = _map(raw);
       if (section == null) continue;
       final sectionItems = _map(section['sectionItems']);
-      final items = _list(sectionItems?['items'])
-          .map(item)
-          .whereType<HomeItem>()
-          .toList();
+      final items = _list(
+        sectionItems?['items'],
+      ).map(item).whereType<HomeItem>().toList();
       if (items.isEmpty) continue;
       final meta = _map(section['data']);
       sections.add(
@@ -148,7 +161,8 @@ class HomeParser {
     return sections;
   }
 
-  /// 根字段名对不上时兜底：在响应里找第一个带 `sections` 的对象（最多下探两层）。
+  /// Fallback when the root field name doesn't match: finds the first object
+  /// with `sections` in the response (at most two levels deep).
   static Map<String, dynamic>? _firstSectionsContainer(
     Map<String, dynamic> data, [
     int depth = 2,
@@ -167,8 +181,9 @@ class HomeParser {
 
   static List<HomeItem> _shortcuts(List<HomeItem> items) {
     var list = items.take(maxShortcuts).toList();
-    if (list.length < maxShortcuts && list.length.isOdd)
+    if (list.length < maxShortcuts && list.length.isOdd) {
       list = list.sublist(0, list.length - 1);
+    }
     return list;
   }
 
@@ -185,17 +200,19 @@ class HomeParser {
   }
 
   // ---------------------------------------------------------------------------
-  // 条目
+  // Items
   // ---------------------------------------------------------------------------
 
-  /// 分区条目 `{uri, content: {__typename: XxxResponseWrapper | UnknownType, data}}`。
+  /// Section item
+  /// `{uri, content: {__typename: XxxResponseWrapper | UnknownType, data}}`.
   static HomeItem? item(Object? raw) {
     final m = _map(raw);
     if (m == null) return null;
     final content = _map(m['content']);
     final uri = m['uri'] as String? ?? content?['uri'] as String? ?? '';
-    if (isLikedSongsUri(uri))
+    if (isLikedSongsUri(uri)) {
       return HomeItem(kind: HomeItemKind.likedSongs, uri: uri, title: '');
+    }
 
     final entity = PathfinderParsers.unwrap(content);
     switch (entity?['__typename']) {
@@ -267,8 +284,9 @@ class HomeParser {
     );
   }
 
-  /// 最近播放：唯一条目是一个 List，真正的条目在 `content.data.items.items[].entity` 中，
-  /// 字段为 trait 结构（identityTrait 名称 / 描述 / 作者，visualIdentityTrait 封面）。
+  /// Recently played: the only item is a List; the real items are in
+  /// `content.data.items.items[].entity`, with trait-style fields
+  /// (identityTrait name / description / owner, visualIdentityTrait cover).
   static List<HomeItem> _recentItems(List<Object?> rawItems) {
     final result = <HomeItem>[];
     for (final raw in rawItems) {
@@ -285,8 +303,9 @@ class HomeParser {
     final data = _map(entity?['data']);
     final uri = entity?['_uri'] as String? ?? data?['uri'] as String? ?? '';
     if (uri.isEmpty) return null;
-    if (isLikedSongsUri(uri))
+    if (isLikedSongsUri(uri)) {
       return HomeItem(kind: HomeItemKind.likedSongs, uri: uri, title: '');
+    }
 
     final identity = _map(data?['identityTrait']);
     final name = identity?['name'] as String? ?? '';
@@ -380,17 +399,18 @@ class HomeParser {
     return null;
   }
 
-  /// 「已点赞的歌曲」的两种写法：快捷入口用 `spotify:user:{用户名}:collection`（用户名可能是 `@`
-  /// 代指当前用户），最近播放用 `spotify:collection:tracks`。
+  /// Two forms of "Liked Songs": shortcuts use
+  /// `spotify:user:{用户名}:collection` (the username may be `@`, meaning the
+  /// current user), and recently played uses `spotify:collection:tracks`.
   static bool isLikedSongsUri(String uri) =>
       uri == 'spotify:collection:tracks' ||
       (uri.startsWith('spotify:user:') && uri.endsWith(':collection'));
 
   // ---------------------------------------------------------------------------
-  // 工具
+  // Utilities
   // ---------------------------------------------------------------------------
 
-  /// `{transformedLabel, translatedBaseText}` → 本地化后的文本。
+  /// `{transformedLabel, translatedBaseText}` → localized text.
   static String _label(Object? value) {
     final m = _map(value);
     final text = m?['transformedLabel'] ?? m?['translatedBaseText'];

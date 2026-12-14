@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/app_switch.dart';
 import 'settings_menu_field.dart';
 
-/// iOS「设置」风格的分组：小号灰色组标题 + 圆角卡片，行之间用发丝分隔线。[title] 为空时不画组标题。
+/// An iOS Settings-style group: a small grey group title + a rounded card, with
+/// hairline dividers between rows. No group title is drawn when [title] is
+/// empty.
 class SettingsSection extends StatelessWidget {
   final String title;
   final List<Widget> children;
 
-  /// 卡片下方的小号灰色说明（iOS 分组页脚）。
+  /// Small grey note below the card (the iOS group footer).
   final String? footer;
 
-  const SettingsSection({super.key, required this.title, required this.children, this.footer});
+  const SettingsSection({
+    super.key,
+    required this.title,
+    required this.children,
+    this.footer,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -23,13 +30,14 @@ class SettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 标题为空时只画卡片（入门引导的各页自带大标题）
+          // With an empty title only the card is drawn (each onboarding page
+          // has its own large title)
           if (title.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 title,
-                // miuix_preference_category：13sp 的浅色小字
+                // miuix_preference_category: small light 13sp text
                 style: context.tokens.hyperMaterial
                     ? theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -49,9 +57,14 @@ class SettingsSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < children.length; i++) ...[
-                  // miuix 的分组里没有分隔线
+                  // miuix groups have no dividers
                   if (i > 0 && !context.tokens.hyperMaterial)
-                    Divider(height: 1, thickness: 0.5, indent: 16, color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                    Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      indent: 16,
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                    ),
                   children[i],
                 ],
               ],
@@ -62,7 +75,9 @@ class SettingsSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 footer!,
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
         ],
@@ -71,12 +86,15 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-/// 分组内的一行：标题 + 可选说明 + 右侧控件。
+/// A row in a group: title + optional description + control on the right.
 ///
-/// 柔光玻璃下 [below] / [trailing] 是 [SettingsMenuField] 时，下拉固定放在右侧，整行可点。
+/// Under soft glass, when [below] / [trailing] is a [SettingsMenuField], the
+/// dropdown is always placed on the right and the whole row is tappable.
 ///
-/// [below] 为较宽的控件（如分段选择器）：行宽 < [wideBreakpoint]（手机）时放在标题下方整行显示，
-/// 更宽（桌面）时移到右侧、限宽 [_wideControlMaxWidth]，与 macOS「系统设置」一致。
+/// [below] is for wider controls (e.g. a segmented picker): when the row is
+/// narrower than [wideBreakpoint] (phones) it spans the full row below the
+/// title; when wider (desktop) it moves to the right, limited to
+/// [_wideControlMaxWidth], as in macOS System Settings.
 class SettingsTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -102,26 +120,34 @@ class SettingsTile extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+        Text(
+          title,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         if (subtitle != null) ...[
           const SizedBox(height: 2),
           Text(
             subtitle!,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],
     );
 
     Widget row(Widget? side) => Row(
-          children: [
-            Expanded(child: heading),
-            if (side != null) ...[const SizedBox(width: 12), side],
-          ],
-        );
+      children: [
+        Expanded(child: heading),
+        if (side != null) ...[const SizedBox(width: 12), side],
+      ],
+    );
 
-    // 柔光玻璃的下拉：与澎湃 OS 设置一样，不论宽窄都放在标题右侧（灰色当前值 ⇕），
-    // 点整行都会弹出菜单
+    // Soft-glass dropdowns: as in HyperOS settings, always placed to the right
+    // of the title regardless of width (grey current value ⇕), and tapping
+    // anywhere on the row opens the menu
     final menu = context.tokens.hyperMaterial
         ? (below is SettingsMenuField
               ? below
@@ -133,7 +159,8 @@ class SettingsTile extends StatelessWidget {
       final link = SettingsMenuRowLink();
       return InkWell(
         mouseCursor: SystemMouseCursors.click,
-        // 读屏走下拉本身的按钮，不重复报一个可点的整行
+        // Screen readers go through the dropdown's own button rather than
+        // announcing a second tappable row
         excludeFromSemantics: true,
         onTap: () => link.open?.call(),
         borderRadius: context.tokens.radius(16),
@@ -161,7 +188,10 @@ class SettingsTile extends StatelessWidget {
         : LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth >= wideBreakpoint) {
-                final width = (constraints.maxWidth * 0.55).clamp(0.0, _wideControlMaxWidth);
+                final width = (constraints.maxWidth * 0.55).clamp(
+                  0.0,
+                  _wideControlMaxWidth,
+                );
                 return row(SizedBox(width: width, child: below));
               }
               return Column(
@@ -173,7 +203,10 @@ class SettingsTile extends StatelessWidget {
 
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 12, 12), child: body),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: body,
+      ),
     );
     if (onTap == null) return content;
     return InkWell(
@@ -185,7 +218,7 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// 开关行：整行可点。
+/// Switch row: the whole row is tappable.
 class SettingsSwitchTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -207,7 +240,10 @@ class SettingsSwitchTile extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         onTap: () => onChanged(!value),
-        trailing: Semantics(toggled: value, child: AppSwitch(value: value, onChanged: onChanged)),
+        trailing: Semantics(
+          toggled: value,
+          child: AppSwitch(value: value, onChanged: onChanged),
+        ),
       ),
     );
   }

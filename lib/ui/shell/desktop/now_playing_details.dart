@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/utils/formatters.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/artist.dart';
 import '../../../models/track.dart';
@@ -9,23 +9,28 @@ import '../../../providers/playback_provider.dart';
 import '../../../services/spotify_api_service.dart';
 import '../../navigation/app_routes.dart';
 import '../../screens/player/widgets/canvas_artwork.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/artist_links.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/player_controls.dart';
 import '../shell_layout_controller.dart';
 import 'panel_lyrics_card.dart';
-import '../../widgets/app_button.dart';
 
-/// 右栏「正在播放」面板（歌词卡未放大时）：大封面 → 歌名 / 艺人 / 点赞 → 歌词卡 → 关于艺人 → 接下来播放。
+/// Right panel "Now playing" details (when the lyrics card isn't expanded):
+/// large cover → track title / artist / like → lyrics card → about the artist →
+/// next up.
 ///
-/// 艺人详情（头像、粉丝数）按需请求，同一艺人只请求一次（Future 按 id 记忆）。
+/// Artist details (avatar, follower count) are fetched on demand, once per
+/// artist (the Future is memoized by id).
 class NowPlayingDetails extends StatelessWidget {
   final SpotifyTrack track;
 
-  /// 展示的是遥控中的远程曲目：歌词按远程进度滚动，且不显示「接下来播放」（那是本机队列）。
+  /// Shows a remote track being controlled: lyrics scroll by the remote
+  /// position, and "Next up" is hidden (that is the local queue).
   final bool remote;
 
-  /// 内嵌歌词卡的高度：约能看到 6～7 行，又不至于把下面的卡片挤出视野。
+  /// Height of the inline lyrics card: shows about 6-7 lines without pushing
+  /// the cards below out of view.
   static const double lyricsCardHeight = 340;
 
   const NowPlayingDetails({
@@ -40,7 +45,8 @@ class NowPlayingDetails extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return ListView(
-      // 底部留白随播放栏占位（MediaQuery 底部 padding）：末尾卡片不被悬浮胶囊遮住
+      // Bottom padding follows the player bar's reserved space (MediaQuery
+      // bottom padding) so the last card isn't hidden by the floating capsule.
       padding: EdgeInsets.fromLTRB(
         16,
         4,
@@ -48,7 +54,7 @@ class NowPlayingDetails extends StatelessWidget {
         24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        // 大封面：正方形，随面板宽度缩放
+        // Large cover: square, scales with the panel width.
         AspectRatio(
           aspectRatio: 1,
           child: DecoratedBox(
@@ -129,7 +135,8 @@ class NowPlayingDetails extends StatelessWidget {
   }
 }
 
-/// 「关于艺人」卡片：艺人头像铺满顶部 + 名字 + 粉丝数，点击进入艺人页。
+/// "About the artist" card: the artist image across the top + name + follower
+/// count; tapping opens the artist page.
 class _AboutArtistCard extends StatefulWidget {
   final SpotifyArtist artist;
 
@@ -159,7 +166,7 @@ class _AboutArtistCardState extends State<_AboutArtistCard> {
   Future<SpotifyArtist> _load() {
     final id = widget.artist.id;
     final api = context.read<SpotifyApiService>();
-    // 失败的请求不缓存，下次切到该艺人时重试
+    // Failed requests aren't cached, so switching to this artist again retries.
     return _cache[id] ??= api.getArtist(id).catchError((Object e) {
       _cache.remove(id);
       return widget.artist;
@@ -197,7 +204,8 @@ class _AboutArtistCardState extends State<_AboutArtistCard> {
                         placeholderIcon: Icons.person_rounded,
                       ),
                     ),
-                    // 顶部渐暗，保证白色标题在任何头像上都清晰
+                    // Darken the top so the white title stays readable on any
+                    // image.
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -261,7 +269,8 @@ class _AboutArtistCardState extends State<_AboutArtistCard> {
   }
 }
 
-/// 「接下来播放」卡片：队列中的下一首（优先用户队列），附「打开队列」入口。
+/// "Next up" card: the next track in the queue (the user queue first), with an
+/// "Open queue" link.
 class _NextUpCard extends StatelessWidget {
   const _NextUpCard();
 
@@ -270,7 +279,8 @@ class _NextUpCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
-    // upcomingTracks 只取第一项：upNext 会为整张歌单分配列表，而这里每次通知都要算一遍
+    // Only take the first item of upcomingTracks: upNext allocates a list for
+    // the whole playlist, and this runs on every notification.
     final next = context.select<PlaybackProvider, SpotifyTrack?>(
       (p) => p.upcomingTracks(1).firstOrNull,
     );

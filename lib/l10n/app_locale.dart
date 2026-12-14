@@ -4,17 +4,22 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../models/app_preferences.dart';
 import 'app_localizations.dart';
 
-/// App 语言配置（MaterialApp 使用）。
+/// App language configuration (used by MaterialApp).
 ///
-/// 规则：
-/// * 默认简体中文；可选繁体中文、英文、日语或跟随系统（[localeFor]）。
-///   跟随系统时识别中文脚本及地区；不支持的语言回退到简体中文。
-/// * Global*Localizations 让系统组件（日期选择器、文本选择菜单、Tooltip、返回按钮等）同样随之切换。
-/// * 实际生效的语言由 [resolved] 回写，决定请求 Spotify 时的 Accept-Language。
+/// Rules:
+/// * Simplified Chinese by default; Traditional Chinese, English, Japanese or
+///   follow system are available ([localeFor]).
+///   Following the system recognizes Chinese scripts and regions; unsupported
+///   languages fall back to Simplified Chinese.
+/// * Global*Localizations make system widgets (date picker, text selection
+///   menu, Tooltip, back button, etc.) switch along with it.
+/// * The language actually in effect is written back by [resolved] and
+///   determines the Accept-Language sent to Spotify.
 class AppLocale {
   AppLocale._();
 
-  /// 偏好对应的固定语言；跟随系统时返回 null，交给 MaterialApp 按系统语言解析。
+  /// The fixed language for the preference; returns null when following the
+  /// system, leaving MaterialApp to resolve it from the system language.
   static Locale? localeFor(AppLanguage language) => switch (language) {
     AppLanguage.system => null,
     AppLanguage.zh => const Locale.fromSubtags(
@@ -31,11 +36,14 @@ class AppLocale {
 
   static String _spotifyLanguage = 'zh-CN';
 
-  /// 请求 Spotify 接口时的 Accept-Language：zh-CN 简体、zh-TW 繁体、en 英文、ja 日语。
-  /// 服务端据此本地化主页问候语、分区标题、筛选标签等文案。
+  /// Accept-Language for Spotify requests: zh-CN Simplified, zh-TW
+  /// Traditional, en English, ja Japanese.
+  /// The server uses it to localize home greetings, section titles, filter
+  /// chips and other copy.
   static String get spotifyLanguage => _spotifyLanguage;
 
-  /// 界面实际使用的语言确定后调用（MaterialApp.builder 内）；返回值表示是否发生了变化。
+  /// Called once the UI language is settled (inside MaterialApp.builder);
+  /// returns whether it changed.
   static bool resolved(Locale locale) {
     final traditional =
         locale.scriptCode == 'Hant' ||
@@ -50,7 +58,8 @@ class AppLocale {
     return true;
   }
 
-  /// 支持的全部语言（与生成的 AppLocalizations 一致）；zh 在前，系统语言都不匹配时回退到中文。
+  /// All supported languages (matching the generated AppLocalizations); zh
+  /// comes first, so Chinese is the fallback when no system language matches.
   static const List<Locale> supportedLocales = [
     Locale('zh'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
@@ -74,7 +83,7 @@ class AppLocale {
     Locale('ja'),
   ];
 
-  /// App 文案 + Material / Cupertino / Widgets 系统文案。
+  /// App strings + Material / Cupertino / Widgets system strings.
   static const List<LocalizationsDelegate<dynamic>> delegates = [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,

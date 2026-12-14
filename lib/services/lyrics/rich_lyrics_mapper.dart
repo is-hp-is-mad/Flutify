@@ -6,11 +6,12 @@ import '../../src/rust/api/lyrics.dart' as rust;
 import 'lrc_parser.dart';
 import 'lyric_script.dart';
 
-/// 富同步歌词 DTO 转换器与纯 Dart 回退解析器（Rust 核心未加载时的单元测试兜底）。
+/// Converter for rich synced lyrics DTOs plus pure Dart fallback parsers (a
+/// fallback for unit tests when the Rust core isn't loaded).
 class RichLyricsMapper {
   RichLyricsMapper._();
 
-  /// TTML 输入硬上限（4 MiB），与 Rust `ttml.rs` 保持一致。
+  /// Hard limit on TTML input (4 MiB), kept in sync with Rust `ttml.rs`.
   static const int maxTtmlBytes = 4 * 1024 * 1024;
 
   static final RegExp creditPattern = RegExp(
@@ -54,10 +55,12 @@ class RichLyricsMapper {
     alignment: mapAlignment(dto.alignment),
   );
 
-  /// 将 Rust [rust.RichLyricsDto] 转为统一的 [SpotifyLyrics] 模型。
+  /// Converts a Rust [rust.RichLyricsDto] into the unified [SpotifyLyrics]
+  /// model.
   ///
-  /// [stripEarlyCredits] 为 true 时剔除前 30 秒内的制作署名行（保留已提取到
-  /// [SpotifyLyrics.songwriters] 的词曲作者署名）。
+  /// When [stripEarlyCredits] is true, production credit lines within the
+  /// first 30 seconds are removed (songwriter credits already extracted into
+  /// [SpotifyLyrics.songwriters] are kept).
   static SpotifyLyrics? fromDto(
     rust.RichLyricsDto dto, {
     required LyricsProvider provider,
@@ -100,7 +103,8 @@ class RichLyricsMapper {
     );
   }
 
-  /// 解析 TTML：优先走 Rust `parseTtmlLyrics`，Rust 未就绪时走纯 Dart 兜底。
+  /// Parses TTML: prefers Rust `parseTtmlLyrics`, with a pure Dart fallback
+  /// when Rust isn't ready.
   static SpotifyLyrics? parseTtml(
     String xml, {
     LyricsProvider provider = LyricsProvider.amllTtml,
@@ -119,7 +123,8 @@ class RichLyricsMapper {
     return parseTtmlDart(xml, provider: provider);
   }
 
-  /// 解析网易云 YRC：优先走 Rust `parseYrcLyrics`，Rust 未就绪时走纯 Dart 兜底。
+  /// Parses NetEase YRC: prefers Rust `parseYrcLyrics`, with a pure Dart
+  /// fallback when Rust isn't ready.
   static SpotifyLyrics? parseYrc(
     String yrcText, {
     String? translationLrc,
@@ -143,7 +148,7 @@ class RichLyricsMapper {
           minNonEmptyLines: minNonEmptyLines,
         );
       } catch (_) {
-        // 回退到纯 Dart 实现
+        // Fall back to the pure Dart implementation
       }
     }
     return parseYrcDart(
@@ -157,7 +162,8 @@ class RichLyricsMapper {
   }
 
   // ---------------------------------------------------------------------------
-  // 纯 Dart 兜底解析器（与 Rust 侧语义对齐，供纯 Dart 单元测试使用）
+  // Pure Dart fallback parsers (same semantics as the Rust side, for pure Dart
+  // unit tests)
   // ---------------------------------------------------------------------------
 
   static final RegExp _lineTag = RegExp(r'\[(\d+):(\d+(?:\.\d+)?)\]');
@@ -180,7 +186,8 @@ class RichLyricsMapper {
     };
   }
 
-  /// 纯 Dart 增强型 LRC 解析（支持行内 `<mm:ss.xx>` 词标签与尾部闭合时间）。
+  /// Pure Dart enhanced LRC parser (supports inline `<mm:ss.xx>` word tags and
+  /// trailing closing timestamps).
   static SpotifyLyrics parseEnhancedLrcDart(
     String lrc, {
     LyricsProvider provider = LyricsProvider.lrclib,
@@ -401,7 +408,8 @@ class RichLyricsMapper {
     }
   }
 
-  /// 纯 Dart YRC 解析兜底（解析 JSON 词曲署名、`[start,dur](wStart,wDur,0)词` 与译文/罗马音对齐）。
+  /// Pure Dart YRC fallback parser (parses JSON credits,
+  /// `[start,dur](wStart,wDur,0)词` and aligns translation/romanization).
   static SpotifyLyrics? parseYrcDart(
     String yrcText, {
     String? translationLrc,
@@ -487,7 +495,11 @@ class RichLyricsMapper {
     if (lines.isEmpty) {
       final fallback = parseEnhancedLrcDart(yrcText, provider: provider);
       final mutable = [...fallback.lines];
-      _alignAuxLrc(mutable, translationLrc, (l, t) => l.copyWith(translation: t));
+      _alignAuxLrc(
+        mutable,
+        translationLrc,
+        (l, t) => l.copyWith(translation: t),
+      );
       _alignAuxLrc(mutable, romaLrc, (l, r) => l.copyWith(pronunciation: r));
       final filtered = stripEarlyCredits
           ? [
@@ -536,12 +548,15 @@ class RichLyricsMapper {
     );
   }
 
-  /// 纯 Dart TTML 兜底解析器（供 Rust 核心未初始化时的纯 Dart 测试环境使用）。
+  /// Pure Dart TTML fallback parser (for pure Dart test environments when the
+  /// Rust core isn't initialized).
   static SpotifyLyrics? parseTtmlDart(
     String xml, {
     LyricsProvider provider = LyricsProvider.amllTtml,
   }) {
-    final clean = xml.startsWith('\uFEFF') ? xml.substring(1).trim() : xml.trim();
+    final clean = xml.startsWith('\uFEFF')
+        ? xml.substring(1).trim()
+        : xml.trim();
     if (clean.isEmpty ||
         utf8.encode(clean).length > maxTtmlBytes ||
         clean.contains('<!DOCTYPE') ||
@@ -582,7 +597,12 @@ class RichLyricsMapper {
           final h = int.tryParse(parts[0]);
           final m = int.tryParse(parts[1]);
           final sec = double.tryParse(parts[2]);
-          if (h == null || m == null || sec == null || h < 0 || m < 0 || sec < 0) {
+          if (h == null ||
+              m == null ||
+              sec == null ||
+              h < 0 ||
+              m < 0 ||
+              sec < 0) {
             return null;
           }
           return h * 3600000 + m * 60000 + (sec * 1000).round();
@@ -609,11 +629,9 @@ class RichLyricsMapper {
       return m == null ? null : unescape(m.group(1)!);
     }
 
-    String stripTags(String html) =>
-        unescape(html.replaceAll(RegExp(r'<[^>]+>'), '')).replaceAll(
-          RegExp(r'\s+'),
-          ' ',
-        ).trim();
+    String stripTags(String html) => unescape(
+      html.replaceAll(RegExp(r'<[^>]+>'), ''),
+    ).replaceAll(RegExp(r'\s+'), ' ').trim();
 
     String stripOuterParens(String s) {
       final t = s.trim();
@@ -676,7 +694,7 @@ class RichLyricsMapper {
       dotAll: true,
     ).allMatches(body)) {
       final pAttrs = pm.group(1)!;
-      var inner = pm.group(2)!;
+      final inner = pm.group(2)!;
       final pBegin = parseTimeMs(attrOf(pAttrs, 'begin'));
       final pEnd = parseTimeMs(attrOf(pAttrs, 'end'));
       final agentId = attrOf(pAttrs, 'agent')?.trim();
@@ -688,7 +706,8 @@ class RichLyricsMapper {
       var bgTranslation = '';
       var bgPronunciation = '';
 
-      // 查找并剥离嵌套平衡的 <span ...>...</span> 元素（正确支持 x-bg 内嵌子 span）
+      // Find and strip nested, balanced <span ...>...</span> elements
+      // (correctly handles child spans nested inside x-bg)
       List<({int start, int end, String attrs, String content})>
       findTopLevelSpans(String src) {
         final out = <({int start, int end, String attrs, String content})>[];
@@ -731,7 +750,8 @@ class RichLyricsMapper {
       }
 
       final topSpans = findTopLevelSpans(inner);
-      final mainSpans = <({int start, int end, String attrs, String content})>[];
+      final mainSpans =
+          <({int start, int end, String attrs, String content})>[];
       final removeRanges = <({int start, int end})>[];
 
       for (final sp in topSpans) {
@@ -791,7 +811,8 @@ class RichLyricsMapper {
         }
       }
 
-      // 提取主唱逐词 <span>（保留 span 间空白符）
+      // Extract the lead vocal's per-word <span>s (keeping whitespace between
+      // spans)
       final wordTimings = <LyricWord>[];
       for (var i = 0; i < mainSpans.length; i++) {
         final sm = mainSpans[i];
@@ -867,7 +888,8 @@ class RichLyricsMapper {
 
     if (rawLines.isEmpty) return null;
 
-    // 简版对唱声部对齐（与 Apple Music 7.0 C4011x.s0 保持一致）
+    // Simplified duet voice alignment (consistent with Apple Music 7.0
+    // C4011x.s0)
     final nonGroupAgents = <String>{
       for (final e in agents.entries)
         if (e.value != 'group') e.key,

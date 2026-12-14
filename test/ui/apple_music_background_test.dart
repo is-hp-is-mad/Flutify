@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/apple_music_background.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -92,9 +92,11 @@ void main() {
     expect(active(), true);
 
     final context = tester.element(find.byType(AppleMusicBackground));
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (_) => const SizedBox(height: 200),
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => const SizedBox(height: 200),
+      ),
     );
     await tester.pumpAndSettle();
     expect(active(), false);

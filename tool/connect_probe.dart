@@ -1,13 +1,17 @@
-// Spotify Connect 实测：用 App 已保存的会话，验证 dealer 长连接 + connect-state 注册 + 推送格式。
+// Spotify Connect live test: uses the session saved by the app to verify the
+// dealer persistent connection + connect-state registration + push format.
 //
-// 用法（在 app 目录）：
-//   dart run tool/connect_probe.dart [监听秒数，默认 25]
-//   dart run tool/connect_probe.dart service [秒数，默认 20]   # 用 ConnectService 做只读验证（不发任何控制命令）
+// Usage (in the app directory):
+//   dart run tool/connect_probe.dart [seconds to listen, default 25]
+//   dart run tool/connect_probe.dart service [seconds, default 20]   # read-only check through ConnectService (sends no control commands)
 //
-// 步骤：apresolve → dealer WebSocket（取 Spotify-Connection-Id）→
-//       PUT connect-state/v1/devices/hobs_{id}（隐藏观察者，不出现在别人的设备列表里）→ 监听推送。
-// 终端只打印状态码、字段结构与计数，设备名只显示长度；完整响应写入 tool/probe_out/（已 gitignore），
-// 含账号数据，不得复制进测试或文档。
+// Steps: apresolve → dealer WebSocket (get Spotify-Connection-Id) →
+//       PUT connect-state/v1/devices/hobs_{id} (hidden observer, not shown in
+//       anyone else's device list) → listen for pushes.
+// The terminal shows only status codes, field structure and counts, and
+// device names only as lengths; full responses go to tool/probe_out/
+// (gitignored). They contain account data and must not be copied into tests
+// or docs.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,7 +26,7 @@ const _appVersion = '1.3.1.234.g59d6bf59';
 final _out = Directory('tool/probe_out');
 
 Future<void> main(List<String> args) async {
-  // service 模式：用 App 里的 ConnectService 跑一遍（见文件末尾）
+  // Service mode: run through the app's ConnectService (see the end of the file)
   if (args.isNotEmpty && args.first == 'service') {
     await _runServiceMode(args.length > 1 ? int.tryParse(args[1]) ?? 20 : 20);
     exit(0);
@@ -38,8 +42,12 @@ Future<void> main(List<String> args) async {
   final token = prefs['flutter.sp_access_token'] as String? ?? '';
   final clientToken = prefs['flutter.sp_client_token'] as String? ?? '';
   final expiry = prefs['flutter.sp_access_token_expiry'] as int? ?? 0;
-  final left = Duration(milliseconds: expiry - DateTime.now().millisecondsSinceEpoch);
-  stdout.writeln('会话：method=${prefs['flutter.sp_auth_method']} token 剩余 ${left.inMinutes} 分钟');
+  final left = Duration(
+    milliseconds: expiry - DateTime.now().millisecondsSinceEpoch,
+  );
+  stdout.writeln(
+    '会话：method=${prefs['flutter.sp_auth_method']} token 剩余 ${left.inMinutes} 分钟',
+  );
   if (token.isEmpty || left.isNegative) {
     stdout.writeln('access_token 缺失或已过期，请先打开一次 App 刷新');
     exit(1);
@@ -55,8 +63,10 @@ Future<void> main(List<String> args) async {
     'Accept': accept,
   };
 
-  // 1. apresolve：dealer 与 spclient 接入点
-  final resolve = await http.get(Uri.parse('https://apresolve.spotify.com/?type=dealer&type=spclient'));
+  // 1. apresolve: dealer and spclient access points
+  final resolve = await http.get(
+    Uri.parse('https://apresolve.spotify.com/?type=dealer&type=spclient'),
+  );
   final hosts = jsonDecode(resolve.body) as Map<String, dynamic>;
   final dealer = (hosts['dealer'] as List).first as String;
   final spclient = (hosts['spclient'] as List).first as String;
@@ -65,7 +75,7 @@ Future<void> main(List<String> args) async {
     'spclient=${spclient.split('.').skip(1).join('.')}',
   );
 
-  // 2. dealer：第一条消息的 headers 里带连接 id
+  // 2. dealer: the headers of the first message carry the connection id
   final ws = await WebSocket.connect(
     'wss://${dealer.replaceAll(':443', '')}/?access_token=$token',
     headers: {'User-Agent': _ua},
@@ -73,15 +83,26 @@ Future<void> main(List<String> args) async {
   stdout.writeln('dealer 已连接');
   final messages = StreamController<Map<String, dynamic>>.broadcast();
   final log = StringBuffer();
-  ws.listen((raw) {
-    final text = raw is String ? raw : utf8.decode(raw as List<int>);
-    final msg = jsonDecode(text) as Map<String, dynamic>;
-    messages.add(msg);
-  }, onDone: () => stdout.writeln('dealer 关闭：code=${ws.closeCode} reason=${ws.closeReason}'));
-  final ping = Timer.periodic(const Duration(seconds: 10), (_) => ws.add(jsonEncode({'type': 'ping'})));
+  ws.listen(
+    (raw) {
+      final text = raw is String ? raw : utf8.decode(raw as List<int>);
+      final msg = jsonDecode(text) as Map<String, dynamic>;
+      messages.add(msg);
+    },
+    onDone: () => stdout.writeln(
+      'dealer 关闭：code=${ws.closeCode} reason=${ws.closeReason}',
+    ),
+  );
+  final ping = Timer.periodic(
+    const Duration(seconds: 10),
+    (_) => ws.add(jsonEncode({'type': 'ping'})),
+  );
 
-  final first = await messages.stream.first.timeout(const Duration(seconds: 10));
-  final connHeaders = (first['headers'] as Map?)?.cast<String, dynamic>() ?? const {};
+  final first = await messages.stream.first.timeout(
+    const Duration(seconds: 10),
+  );
+  final connHeaders =
+      (first['headers'] as Map?)?.cast<String, dynamic>() ?? const {};
   final connectionId = connHeaders['Spotify-Connection-Id'] as String? ?? '';
   stdout.writeln(
     '首条消息 type=${first['type']} uri=${_maskUri(first['uri'] as String?)} '
@@ -92,7 +113,7 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
 
-  // 收集之后的推送
+  // Collect the pushes that follow
   var count = 0;
   final uriCounts = <String, int>{};
   final sub = messages.stream.listen((msg) {
@@ -107,19 +128,31 @@ Future<void> main(List<String> args) async {
         log.writeln('payload: ${_describePayload(p, msg['headers'] as Map?)}');
       }
     }
-    if (msg['payload'] != null) log.writeln('payload(obj): ${jsonEncode(msg['payload'])}');
+    if (msg['payload'] != null) {
+      log.writeln('payload(obj): ${jsonEncode(msg['payload'])}');
+    }
   });
 
-  // 3. 注册隐藏观察者，读回 cluster
+  // 3. Register a hidden observer and read back the cluster
   final deviceId = 'hobs_${_hex(20)}';
   final put = await http.put(
-    Uri.parse('https://${spclient.replaceAll(':443', '')}/connect-state/v1/devices/$deviceId'),
-    headers: {...headers(), 'Content-Type': 'application/json', 'X-Spotify-Connection-Id': connectionId},
+    Uri.parse(
+      'https://${spclient.replaceAll(':443', '')}/connect-state/v1/devices/$deviceId',
+    ),
+    headers: {
+      ...headers(),
+      'Content-Type': 'application/json',
+      'X-Spotify-Connection-Id': connectionId,
+    },
     body: jsonEncode({
       'member_type': 'CONNECT_STATE',
       'device': {
         'device_info': {
-          'capabilities': {'can_be_player': false, 'hidden': true, 'needs_full_player_state': true},
+          'capabilities': {
+            'can_be_player': false,
+            'hidden': true,
+            'needs_full_player_state': true,
+          },
         },
       },
     }),
@@ -131,17 +164,21 @@ Future<void> main(List<String> args) async {
   File('${_out.path}/connect_cluster.raw').writeAsBytesSync(put.bodyBytes);
   _summarizeCluster(put);
 
-  // 4. 监听推送
+  // 4. Listen for pushes
   stdout.writeln('监听推送 $listenSeconds 秒（可在手机上切歌 / 暂停，观察消息）…');
   await Future<void>.delayed(Duration(seconds: listenSeconds));
   await sub.cancel();
   ping.cancel();
   File('${_out.path}/connect_messages.txt').writeAsStringSync(log.toString());
-  stdout.writeln('推送 $count 条：${uriCounts.entries.map((e) => '${e.key}×${e.value}').join(', ')}');
+  stdout.writeln(
+    '推送 $count 条：${uriCounts.entries.map((e) => '${e.key}×${e.value}').join(', ')}',
+  );
 
-  // 5. 注销观察者
+  // 5. Unregister the observer
   final del = await http.delete(
-    Uri.parse('https://${spclient.replaceAll(':443', '')}/connect-state/v1/devices/$deviceId'),
+    Uri.parse(
+      'https://${spclient.replaceAll(':443', '')}/connect-state/v1/devices/$deviceId',
+    ),
     headers: {...headers(), 'X-Spotify-Connection-Id': connectionId},
   );
   stdout.writeln('DELETE connect-state ${del.statusCode}');
@@ -149,9 +186,11 @@ Future<void> main(List<String> args) async {
   exit(0);
 }
 
-/// cluster 概要：只打印结构、计数与设备类型，名字只给长度。
+/// Cluster summary: prints only structure, counts and device types; names only
+/// as lengths.
 void _summarizeCluster(http.Response res) {
-  // 实测响应不带 content-type，按首字节判断是否 JSON
+  // The live response has no content-type, so decide whether it is JSON from
+  // the first byte
   final looksJson = res.bodyBytes.isNotEmpty && res.bodyBytes.first == 0x7b;
   if (!looksJson) {
     stdout.writeln(
@@ -160,10 +199,15 @@ void _summarizeCluster(http.Response res) {
     return;
   }
   final data = jsonDecode(res.body) as Map<String, dynamic>;
-  File('${_out.path}/connect_cluster.json').writeAsStringSync(const JsonEncoder.withIndent('  ').convert(data));
+  File(
+    '${_out.path}/connect_cluster.json',
+  ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(data));
   stdout.writeln('cluster 顶层字段：${data.keys.join(', ')}');
-  stdout.writeln('active_device_id ${data['active_device_id'] == null ? '无' : '有'}');
-  final devices = (data['devices'] as Map?)?.cast<String, dynamic>() ?? const {};
+  stdout.writeln(
+    'active_device_id ${data['active_device_id'] == null ? '无' : '有'}',
+  );
+  final devices =
+      (data['devices'] as Map?)?.cast<String, dynamic>() ?? const {};
   stdout.writeln('devices ${devices.length} 台');
   for (final d in devices.values.cast<Map<String, dynamic>>()) {
     final caps = (d['capabilities'] as Map?)?.keys.length ?? 0;
@@ -186,14 +230,18 @@ void _summarizeCluster(http.Response res) {
   }
 }
 
-/// 推送 payload 的格式描述：JSON / base64（可能 gzip）/ 其他。
+/// Describes a push payload's format: JSON / base64 (possibly gzip) / other.
 String _describePayload(Object? p, Map? headers) {
   if (p is Map) return 'json-object keys=${p.keys.join(',')} ${jsonEncode(p)}';
   if (p is! String) return 'unknown ${p.runtimeType}';
   try {
     List<int> bytes = base64.decode(p);
-    final gzip_ = (headers?['Transfer-Encoding'] ?? headers?['transfer-encoding']) == 'gzip';
-    if (gzip_ || (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)) bytes = gzip.decode(bytes);
+    final gzip_ =
+        (headers?['Transfer-Encoding'] ?? headers?['transfer-encoding']) ==
+        'gzip';
+    if (gzip_ || (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)) {
+      bytes = gzip.decode(bytes);
+    }
     try {
       final text = utf8.decode(bytes);
       final json = jsonDecode(text);
@@ -207,19 +255,27 @@ String _describePayload(Object? p, Map? headers) {
   }
 }
 
-/// uri 里可能带连接 id / 用户名，终端只保留路径骨架。
+/// The uri may contain a connection id / username, so the terminal keeps only
+/// the path skeleton.
 String _maskUri(String? uri) {
   if (uri == null) return '-';
-  return uri.replaceAll(RegExp(r'connections/[^/]+'), 'connections/*').replaceAll(RegExp(r'user/[^/]+'), 'user/*');
+  return uri
+      .replaceAll(RegExp(r'connections/[^/]+'), 'connections/*')
+      .replaceAll(RegExp(r'user/[^/]+'), 'user/*');
 }
 
 String _hex(int bytes) {
   final r = Random.secure();
-  return List.generate(bytes, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  return List.generate(
+    bytes,
+    (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }
 
-/// service 模式：用 App 的 [ConnectService] 走完 start → 监听 → stop，只读，绝不发控制命令。
-/// 终端只打印状态变化、设备数与推送次数；观察者 id 每次随机，不会与真实设备冲突。
+/// Service mode: runs the app's [ConnectService] through start → listen →
+/// stop. Read-only; never sends control commands.
+/// The terminal shows only state changes, device counts and push counts; the
+/// observer id is random each time, so it never clashes with a real device.
 Future<void> _runServiceMode(int seconds) async {
   final prefs =
       jsonDecode(
@@ -231,8 +287,12 @@ Future<void> _runServiceMode(int seconds) async {
   final token = prefs['flutter.sp_access_token'] as String? ?? '';
   final clientToken = prefs['flutter.sp_client_token'] as String? ?? '';
   final expiry = prefs['flutter.sp_access_token_expiry'] as int? ?? 0;
-  final left = Duration(milliseconds: expiry - DateTime.now().millisecondsSinceEpoch);
-  stdout.writeln('会话：method=${prefs['flutter.sp_auth_method']} token 剩余 ${left.inMinutes} 分钟');
+  final left = Duration(
+    milliseconds: expiry - DateTime.now().millisecondsSinceEpoch,
+  );
+  stdout.writeln(
+    '会话：method=${prefs['flutter.sp_auth_method']} token 剩余 ${left.inMinutes} 分钟',
+  );
   if (token.isEmpty || left.isNegative) {
     stdout.writeln('access_token 缺失或已过期，请先打开一次 App 刷新');
     return;
@@ -255,7 +315,9 @@ Future<void> _runServiceMode(int seconds) async {
   final watch = Stopwatch()..start();
   String at() => '[${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)}s]';
   var clusterCount = 0;
-  final statusSub = service.statusChanges.listen((s) => stdout.writeln('${at()} 状态 → ${s.name}'));
+  final statusSub = service.statusChanges.listen(
+    (s) => stdout.writeln('${at()} 状态 → ${s.name}'),
+  );
   final clusterSub = service.clusters.listen((c) {
     clusterCount++;
     stdout.writeln(
@@ -265,9 +327,13 @@ Future<void> _runServiceMode(int seconds) async {
     );
   });
 
-  stdout.writeln('observerId 格式正确=${RegExp(r'^hobs_[0-9a-f]{40}$').hasMatch(service.observerId)}');
+  stdout.writeln(
+    'observerId 格式正确=${RegExp(r'^hobs_[0-9a-f]{40}$').hasMatch(service.observerId)}',
+  );
   await service.start();
-  stdout.writeln('${at()} start 完成：status=${service.status.name} 设备 ${service.current.devices.length} 台');
+  stdout.writeln(
+    '${at()} start 完成：status=${service.status.name} 设备 ${service.current.devices.length} 台',
+  );
   stdout.writeln('监听 $seconds 秒（可在其他设备切歌 / 暂停观察推送；本脚本不发任何控制命令）…');
   await Future<void>.delayed(Duration(seconds: seconds));
   stdout.writeln(

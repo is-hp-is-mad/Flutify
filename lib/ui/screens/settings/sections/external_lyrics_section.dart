@@ -8,13 +8,15 @@ import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../../../../services/lyric_bridge/lyric_metadata_controls.dart';
+import '../../../widgets/app_button.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
-import '../../../widgets/app_button.dart';
 
-/// 车机与状态栏歌词（Android）：蓝牙歌词（车机屏幕显示当前歌词行）与 Flyme 状态栏歌词。
+/// Car and status bar lyrics (Android): Bluetooth lyrics (the car head unit
+/// shows the current lyric line) and Flyme status bar lyrics.
 ///
-/// 没有 [LyricMetadataControls]（非 Android、测试）时不显示整个分组。
+/// The whole group is hidden without [LyricMetadataControls] (non-Android,
+/// tests).
 class ExternalLyricsSection extends StatefulWidget {
   const ExternalLyricsSection({super.key});
 
@@ -46,7 +48,8 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
     super.dispose();
   }
 
-  /// 从系统授权页回来时重新检查权限并刷新设备列表。
+  /// Re-checks permissions and refreshes the device list when returning from
+  /// the system permission page.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_recheck());
@@ -85,9 +88,18 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
             icon: Icons.bluetooth_audio_rounded,
             value: prefs.bluetoothLyrics,
             options: [
-              SettingsMenuOption(value: BluetoothLyricsMode.off, label: l10n.bluetoothLyricsOff),
-              SettingsMenuOption(value: BluetoothLyricsMode.car, label: l10n.bluetoothLyricsCar),
-              SettingsMenuOption(value: BluetoothLyricsMode.all, label: l10n.bluetoothLyricsAll),
+              SettingsMenuOption(
+                value: BluetoothLyricsMode.off,
+                label: l10n.bluetoothLyricsOff,
+              ),
+              SettingsMenuOption(
+                value: BluetoothLyricsMode.car,
+                label: l10n.bluetoothLyricsCar,
+              ),
+              SettingsMenuOption(
+                value: BluetoothLyricsMode.all,
+                label: l10n.bluetoothLyricsAll,
+              ),
             ],
             onChanged: (v) => update((p) => p.copyWith(bluetoothLyrics: v)),
           ),
@@ -142,7 +154,9 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
   }
 }
 
-/// 当前连接的蓝牙音频设备：车载设备自动生效；[BluetoothLyricsMode.car] 下其他设备可手动加入。
+/// Currently connected Bluetooth audio devices: car devices apply
+/// automatically; under [BluetoothLyricsMode.car] other devices can be added
+/// manually.
 class _DeviceList extends StatelessWidget {
   final List<BluetoothAudioDevice> devices;
   final BluetoothLyricsMode mode;
@@ -167,17 +181,16 @@ class _DeviceList extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final device in devices)
-          _tile(context, device),
-      ],
+      children: [for (final device in devices) _tile(context, device)],
     );
   }
 
   Widget _tile(BuildContext context, BluetoothAudioDevice device) {
     final l10n = context.l10n;
-    final name = device.name.isEmpty ? l10n.bluetoothDeviceUnnamed : device.name;
-    // 「全部设备」或车载设备：一定生效，只显示状态
+    final name = device.name.isEmpty
+        ? l10n.bluetoothDeviceUnnamed
+        : device.name;
+    // "All devices" or a car device: always applies, so only show the status
     final automatic = mode == BluetoothLyricsMode.all || device.isCar;
     if (automatic) {
       return SettingsTile(

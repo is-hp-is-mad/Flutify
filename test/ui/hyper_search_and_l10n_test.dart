@@ -1,19 +1,19 @@
-import 'package:flutify_app/core/theme/hyper_back_chevron.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/l10n/model_labels.dart';
+import 'package:flutify_app/models/home_feed.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
-import 'package:flutify_app/models/home_feed.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
+import 'package:flutify_app/theme/hyper_back_chevron.dart';
 import 'package:flutify_app/ui/screens/home/home_section_screen.dart';
 import 'package:flutify_app/ui/screens/search/search_screen.dart';
 import 'package:flutify_app/ui/widgets/hyper_surface.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySegmented;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -94,11 +94,7 @@ void main() {
   group('柔光玻璃返回键是细线「<」，没有箭杆', () {
     testWidgets('HyperBackButton 画细线「<」', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: HyperBackButton(),
-          ),
-        ),
+        const MaterialApp(home: Scaffold(body: HyperBackButton())),
       );
       expect(find.byType(HyperBackChevron), findsOneWidget);
       expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
@@ -106,11 +102,7 @@ void main() {
 
     testWidgets('HyperCircleIcon.back 在圆形玻璃底上画细线「<」', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: HyperCircleIcon.back(),
-          ),
-        ),
+        const MaterialApp(home: Scaffold(body: HyperCircleIcon.back())),
       );
       expect(find.byType(HyperBackChevron), findsOneWidget);
     });
@@ -118,74 +110,78 @@ void main() {
     testWidgets('其他图标照常', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: HyperCircleIcon(Icons.close_rounded),
-          ),
+          home: Scaffold(body: HyperCircleIcon(Icons.close_rounded)),
         ),
       );
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     });
   });
 
-  testWidgets('SearchScreen in hyperMaterial mode uses HySegmented controller', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final storage = await StorageService.init();
-    final api = ControlledSearchApi(storage.auth, signedIn: true);
-    final spotify = SpotifyProvider(api, storage.library);
-    final audio = FakeAudioPlayerService();
-    final playback = PlaybackProvider(audio, storage.playback);
-    final library = LibraryProvider(storage.library);
-    final controller = TextEditingController(text: 'test');
+  testWidgets(
+    'SearchScreen in hyperMaterial mode uses HySegmented controller',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      final api = ControlledSearchApi(storage.auth, signedIn: true);
+      final spotify = SpotifyProvider(api, storage.library);
+      final audio = FakeAudioPlayerService();
+      final playback = PlaybackProvider(audio, storage.playback);
+      final library = LibraryProvider(storage.library);
+      final controller = TextEditingController(text: 'test');
 
-    addTearDown(() {
-      spotify.dispose();
-      playback.dispose();
-      library.dispose();
-      controller.dispose();
-      audio.dispose();
-    });
+      addTearDown(() {
+        spotify.dispose();
+        playback.dispose();
+        library.dispose();
+        controller.dispose();
+        audio.dispose();
+      });
 
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<SpotifyApiService>.value(value: api),
-          ChangeNotifierProvider.value(value: spotify),
-          ChangeNotifierProvider.value(value: playback),
-          ChangeNotifierProvider.value(value: library),
-        ],
-        child: MaterialApp(
-          locale: const Locale('zh'),
-          supportedLocales: AppLocale.supportedLocales,
-          localizationsDelegates: AppLocale.delegates,
-          theme: ThemeData(
-            extensions: const [
-              FlutifyTokens(
-                accent: Color(0xff277af7),
-                onAccent: Colors.white,
-                glassSigma: 20,
-                glassTint: 0.1,
-                glassOpacity: 0.5,
-                cornerScale: 1.0,
-                squareCorners: false,
-                hyperMaterial: true,
-              ),
-            ],
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<SpotifyApiService>.value(value: api),
+            ChangeNotifierProvider.value(value: spotify),
+            ChangeNotifierProvider.value(value: playback),
+            ChangeNotifierProvider.value(value: library),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocale.supportedLocales,
+            localizationsDelegates: AppLocale.delegates,
+            theme: ThemeData(
+              extensions: const [
+                FlutifyTokens(
+                  accent: Color(0xff277af7),
+                  onAccent: Colors.white,
+                  glassSigma: 20,
+                  glassTint: 0.1,
+                  glassOpacity: 0.5,
+                  cornerScale: 1.0,
+                  squareCorners: false,
+                  hyperMaterial: true,
+                ),
+              ],
+            ),
+            home: SearchScreen(controller: controller),
           ),
-          home: SearchScreen(controller: controller),
         ),
-      ),
-    );
+      );
 
-    spotify.performSearch('test');
-    await tester.pump(const Duration(milliseconds: 350));
-    api.requests.single.result.complete(page(tracks: tracks(0, 5)));
-    await tester.pumpAndSettle();
+      spotify.performSearch('test');
+      await tester.pump(const Duration(milliseconds: 350));
+      api.requests.single.result.complete(page(tracks: tracks(0, 5)));
+      await tester.pumpAndSettle();
 
-    // 验证搜索分类切换已升级为 HySegmented 分段控制器
-    expect(find.byType(HySegmented), findsOneWidget);
-  });
+      // Verify that search category switching has been upgraded to the
+      // HySegmented segmented control
+      expect(find.byType(HySegmented), findsOneWidget);
+    },
+  );
 
-  testWidgets('HomeSectionScreen intercepts server dynamic title in AppBar', (tester) async {
+  testWidgets('HomeSectionScreen intercepts server dynamic title in AppBar', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
     final api = ControlledSearchApi(storage.auth, signedIn: true);

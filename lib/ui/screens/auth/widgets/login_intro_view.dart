@@ -1,18 +1,21 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
-
 import '../../../../providers/auth_provider.dart';
+import '../../../widgets/app_button.dart';
 import 'auth_error_banner.dart';
 import 'login_hero.dart';
-import '../../../widgets/app_button.dart';
 
-/// 登录页的初始态：主视觉 + 标题 + 三条安心说明 + 「登录」主按钮。
+/// Initial state of the sign-in page: hero + title + three reassurance notes
+/// + the primary "Sign in" button.
 ///
-/// 点按后由 [onSignIn] 打开应用内统一登录页（WebLoginScreen）：用户只在官方登录页登录一次，
-/// 全曲播放凭据（sp_dc）与桌面授权都在后台自动完成，不再跳系统浏览器。
+/// Tapping it opens the in-app unified sign-in page (WebLoginScreen) via
+/// [onSignIn]: the user signs in once on the official sign-in page, and the
+/// full-track playback credential (sp_dc) and desktop authorization are both
+/// completed automatically in the background, without jumping to the system
+/// browser.
 class LoginIntroView extends StatelessWidget {
   final VoidCallback onSignIn;
 
@@ -22,7 +25,9 @@ class LoginIntroView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final failure = context.select<AuthProvider, AuthFailure?>((a) => a.failure);
+    final failure = context.select<AuthProvider, AuthFailure?>(
+      (a) => a.failure,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -61,7 +66,9 @@ class LoginIntroView extends StatelessWidget {
           ),
         ),
         AuthErrorBanner(
-          message: failure == null ? null : authFailureText(context.l10n, failure),
+          message: failure == null
+              ? null
+              : authFailureText(context.l10n, failure),
         ),
         const SizedBox(height: 20),
         Text(
@@ -76,7 +83,8 @@ class LoginIntroView extends StatelessWidget {
   }
 }
 
-/// 三条安心说明，放在一张大圆角浅色调卡片里（MD3E 的容器层级）。
+/// The three reassurance notes, in one large-radius light tonal card (MD3E
+/// container hierarchy).
 class _ReassuranceCard extends StatelessWidget {
   const _ReassuranceCard();
 
@@ -153,7 +161,7 @@ class _Point extends StatelessWidget {
   }
 }
 
-/// 登录失败原因对应的本地化提示。
+/// Localized messages for sign-in failure reasons.
 String authFailureText(AppLocalizations l10n, AuthFailure failure) =>
     switch (failure.kind) {
       AuthFailureKind.sessionInvalidated => l10n.authErrorSessionInvalidated,

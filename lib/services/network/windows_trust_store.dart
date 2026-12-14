@@ -16,12 +16,18 @@ class WindowsTrustStore {
 
   static final Set<String> _asked = {};
 
-  /// 握手被拒绝的证书交给 Windows 再判断一次：系统信任这条链时，把它的根证书补进 [context]。
+  /// Lets Windows judge a certificate rejected during the handshake once more:
+  /// if the system trusts the chain, its root certificate is added to
+  /// [context].
   ///
-  /// Windows 的根证书按需下载，[initialize] 只能读到本机已经用过的那些；
-  /// 缺的那一个（issue #53 里是 Starfield G2）会让 Spotify 的所有请求握手失败，而同一台机器上的
-  /// 浏览器 / WebView2 是好的。这里不放行本次连接（握手回调必须同步返回），根补上之后重试即可通过。
-  /// 返回是否补上了新的根；同一张证书只问一次。
+  /// Windows downloads root certificates on demand, so [initialize] only sees
+  /// the ones this machine has already used; the missing one (Starfield G2 in
+  /// issue #53) makes every Spotify request fail its handshake, while browsers
+  /// / WebView2 on the same machine work fine. This doesn't let the current
+  /// connection through (the handshake callback must return synchronously);
+  /// once the root is added, a retry succeeds.
+  /// Returns whether a new root was added; each certificate is asked about only
+  /// once.
   static Future<bool> learnRootFor(
     X509Certificate certificate, {
     SecurityContext? context,
@@ -50,7 +56,7 @@ class WindowsTrustStore {
     } on PlatformException catch (e) {
       debugPrint('[TLS] 查询 Windows 证书链失败（${e.code}）');
     } on MissingPluginException {
-      // 旧版 runner / 测试环境没有这个方法
+      // Older runners / test environments don't have this method
     }
     return false;
   }

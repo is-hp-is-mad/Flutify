@@ -1,4 +1,5 @@
-# 按 HLS byterange 下载完整音频并拼装（policy 3 = METHOD=NONE）。
+# Downloads the full audio by HLS byterange and assembles it (policy 3 =
+# METHOD=NONE).
 import json, os, re, sys, urllib.request
 
 m3u8_path = sys.argv[1] if len(sys.argv) > 1 else r'D:\tmp\hls3.m3u8'
@@ -7,7 +8,7 @@ text = open(m3u8_path, encoding='utf-8').read()
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))
 
-# 解析 EXT-X-MAP 与 EXT-X-BYTERANGE 序列
+# Parse the EXT-X-MAP and EXT-X-BYTERANGE sequence
 entries = []
 cur_url = None
 map_uri = None

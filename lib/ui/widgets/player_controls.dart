@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 import 'package:provider/provider.dart';
 
-import '../../core/theme/flutify_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../models/playback_state.dart';
 import '../../models/track.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
+import '../../theme/flutify_tokens.dart';
 import 'flutify_progress.dart';
 
-// 播放器通用控件。每个控件只 select 自己关心的状态，
-// 例如切换随机播放不会让播放按钮、封面、歌名等重建。
+// Shared player controls. Each control selects only the state it cares
+// about, so e.g. toggling shuffle does not rebuild the play button, cover,
+// title and so on.
 
-/// 圆形 播放/暂停 按钮；缓冲中显示加载环。
+/// Round play / pause button; shows a spinner while buffering.
 class PlayPauseButton extends StatelessWidget {
   final double size;
   final double iconSize;
@@ -32,8 +33,10 @@ class PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (isPlaying, isBuffering) =
-        context.select<PlaybackProvider, (bool, bool)>((p) => (p.isPlaying, p.isBuffering));
+    final (isPlaying, isBuffering) = context
+        .select<PlaybackProvider, (bool, bool)>(
+          (p) => (p.isPlaying, p.isBuffering),
+        );
     final tokens = context.tokens;
 
     final inner = Stack(
@@ -43,11 +46,15 @@ class PlayPauseButton extends StatelessWidget {
           SizedBox(
             width: size - 8,
             height: size - 8,
-            child: FlutifySpinner(size: size - 8, color: foreground.withAlpha(90)),
+            child: FlutifySpinner(
+              size: size - 8,
+              color: foreground.withAlpha(90),
+            ),
           ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
-          transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+          transitionBuilder: (child, anim) =>
+              ScaleTransition(scale: anim, child: child),
           child: Icon(
             isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
             key: ValueKey(isPlaying),
@@ -99,20 +106,31 @@ class ShuffleButton extends StatelessWidget {
   final Color inactiveColor;
   final BoxConstraints? constraints;
 
-  const ShuffleButton({super.key, this.size = 24, this.inactiveColor = Colors.white60, this.constraints});
+  const ShuffleButton({
+    super.key,
+    this.size = 24,
+    this.inactiveColor = Colors.white60,
+    this.constraints,
+  });
 
   @override
   Widget build(BuildContext context) {
     final shuffle = context.select<PlaybackProvider, bool>((p) => p.shuffle);
     final primary = Theme.of(context).colorScheme.primary;
     return IconButton(
-      tooltip: shuffle ? context.l10n.playerShuffleOff : context.l10n.playerShuffleOn,
+      tooltip: shuffle
+          ? context.l10n.playerShuffleOff
+          : context.l10n.playerShuffleOn,
       constraints: constraints,
       padding: constraints != null ? EdgeInsets.zero : null,
       icon: _ActiveDot(
         active: shuffle,
         color: primary,
-        child: Icon(Icons.shuffle_rounded, size: size, color: shuffle ? primary : inactiveColor),
+        child: Icon(
+          Icons.shuffle_rounded,
+          size: size,
+          color: shuffle ? primary : inactiveColor,
+        ),
       ),
       onPressed: () => context.read<PlaybackProvider>().toggleShuffle(),
     );
@@ -124,11 +142,18 @@ class RepeatButton extends StatelessWidget {
   final Color inactiveColor;
   final BoxConstraints? constraints;
 
-  const RepeatButton({super.key, this.size = 24, this.inactiveColor = Colors.white60, this.constraints});
+  const RepeatButton({
+    super.key,
+    this.size = 24,
+    this.inactiveColor = Colors.white60,
+    this.constraints,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final mode = context.select<PlaybackProvider, SpotifyRepeatMode>((p) => p.repeatMode);
+    final mode = context.select<PlaybackProvider, SpotifyRepeatMode>(
+      (p) => p.repeatMode,
+    );
     final primary = Theme.of(context).colorScheme.primary;
     final active = mode != SpotifyRepeatMode.off;
     return IconButton(
@@ -143,7 +168,9 @@ class RepeatButton extends StatelessWidget {
         active: active,
         color: primary,
         child: Icon(
-          mode == SpotifyRepeatMode.track ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+          mode == SpotifyRepeatMode.track
+              ? Icons.repeat_one_rounded
+              : Icons.repeat_rounded,
           size: size,
           color: active ? primary : inactiveColor,
         ),
@@ -153,14 +180,20 @@ class RepeatButton extends StatelessWidget {
   }
 }
 
-/// 上一首 / 下一首。
+/// Previous / next track.
 class SkipButton extends StatelessWidget {
   final bool next;
   final double size;
   final Color color;
   final BoxConstraints? constraints;
 
-  const SkipButton({super.key, required this.next, this.size = 34, this.color = Colors.white, this.constraints});
+  const SkipButton({
+    super.key,
+    required this.next,
+    this.size = 34,
+    this.color = Colors.white,
+    this.constraints,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -169,23 +202,34 @@ class SkipButton extends StatelessWidget {
       tooltip: next ? context.l10n.playerNext : context.l10n.playerPrevious,
       constraints: constraints,
       padding: constraints != null ? EdgeInsets.zero : null,
-      icon: Icon(next ? Icons.skip_next_rounded : Icons.skip_previous_rounded, size: size, color: color),
+      icon: Icon(
+        next ? Icons.skip_next_rounded : Icons.skip_previous_rounded,
+        size: size,
+        color: color,
+      ),
       onPressed: next ? playback.nextTrack : playback.previousTrack,
     );
   }
 }
 
-/// 点赞按钮（订阅 LibraryProvider 中单首歌的状态）。
+/// Like button (subscribes to a single track's state in LibraryProvider).
 class LikeButton extends StatelessWidget {
   final SpotifyTrack track;
   final double size;
   final Color? inactiveColor;
 
-  const LikeButton({super.key, required this.track, this.size = 24, this.inactiveColor});
+  const LikeButton({
+    super.key,
+    required this.track,
+    this.size = 24,
+    this.inactiveColor,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final liked = context.select<LibraryProvider, bool>((l) => l.isLiked(track.id));
+    final liked = context.select<LibraryProvider, bool>(
+      (l) => l.isLiked(track.id),
+    );
     final colorScheme = Theme.of(context).colorScheme;
     final primary = colorScheme.primary;
     final inactive = inactiveColor ?? colorScheme.onSurfaceVariant;
@@ -193,7 +237,8 @@ class LikeButton extends StatelessWidget {
       tooltip: liked ? context.l10n.likeRemove : context.l10n.likeAdd,
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
-        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+        transitionBuilder: (child, anim) =>
+            ScaleTransition(scale: anim, child: child),
         child: Icon(
           liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
           key: ValueKey(liked),
@@ -206,13 +251,17 @@ class LikeButton extends StatelessWidget {
   }
 }
 
-/// Spotify 风格：激活状态的按钮下方带一个小圆点。
+/// Spotify style: an active button has a small dot below it.
 class _ActiveDot extends StatelessWidget {
   final bool active;
   final Color color;
   final Widget child;
 
-  const _ActiveDot({required this.active, required this.color, required this.child});
+  const _ActiveDot({
+    required this.active,
+    required this.color,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {

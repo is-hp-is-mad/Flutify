@@ -1,13 +1,18 @@
-//! 会话令牌续期（Web `access_token` / `client-token`），按本次请求的代理发出。
+//! Session token renewal (web `access_token` / `client-token`), sent through
+//! the proxy for this request.
 //!
-//! 与 `backend::rust_ensure_*` 相同的单飞与 epoch 语义（结果只在会话 epoch 未变时写回 Rust 会话），
-//! 区别是代理由 Dart 按目标地址选路后传入：Rust 会话里的全局代理不随 Dart 的代理设置同步。
+//! Same single-flight and epoch semantics as `backend::rust_ensure_*` (the
+//! result is written back to the Rust session only if the session epoch has
+//! not changed); the difference is that the proxy is passed in after Dart
+//! routes by target address, since the global proxy in the Rust session does
+//! not follow Dart's proxy settings.
 
 use crate::api::backend::RustTokenResult;
 use crate::http_client;
 use crate::spotify_session;
 
-/// 单飞获取 Web `access_token`；`force_refresh` 为 true 时忽略缓存，用会话里的 `sp_dc` 重新铸造。
+/// Single-flight fetch of the web `access_token`; when `force_refresh` is
+/// true, ignores the cache and mints a new one from the session's `sp_dc`.
 pub async fn rust_session_ensure_web_access_token(
     force_refresh: bool,
     proxy: String,
@@ -24,7 +29,8 @@ pub async fn rust_session_ensure_web_access_token(
         .map_err(|e| format!("join:{e}"))?
 }
 
-/// 单飞获取 Web 播放器 `client-token`；`force_refresh` 为 true 时忽略缓存重新申请。
+/// Single-flight fetch of the web player `client-token`; when
+/// `force_refresh` is true, ignores the cache and requests a new one.
 pub async fn rust_session_ensure_client_token(
     force_refresh: bool,
     proxy: String,

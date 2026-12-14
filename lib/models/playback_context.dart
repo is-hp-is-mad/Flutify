@@ -1,56 +1,71 @@
 import 'track.dart';
 
-/// 播放来源的类型，决定全屏播放器顶部的说明文案（见 l10n/model_labels.dart）。
+/// Type of the playback source; determines the caption at the top of the
+/// full-screen player (see l10n/model_labels.dart).
 enum PlaybackContextKind {
   playlist,
   album,
   artist,
 
-  /// 已点赞的歌曲 / 音乐库。
+  /// Liked Songs / library.
   collection,
   search,
 
-  /// 单曲（分享链接等没有上下文的点播）。
+  /// A single track (on-demand plays without a context, such as share links).
   track,
 
-  /// 歌曲电台 / Spotify 电台。
+  /// Song radio / Spotify radio.
   radio,
 
-  /// 列表播完后的自动续播（「为你推荐」），不带名字。
+  /// Autoplay after the list ends ("Recommended for you"), without a name.
   autoplay,
   podcast,
 
-  /// 发现流。
+  /// Discovery feed.
   feed,
 
-  /// 当前曲目来自「添加到队列」。只用于顶栏展示，不作为播放状态保存。
+  /// The current track came from "Add to queue". Only used for the top bar
+  /// display, never saved as playback state.
   queue,
 
-  /// 遥控的远程设备上下文未知时的兜底；[PlaybackContext.name] 是设备名。
+  /// Fallback when the context of the remote device being controlled is
+  /// unknown; [PlaybackContext.name] is the device name.
   device,
   none,
 }
 
-/// 当前播放来源（歌单 / 专辑 / 艺人 / 搜索 / 媒体库 / 电台 / 播客 …）。
-/// 对应 Spotify player state 中的 `context` 字段，用于全屏播放器顶部
-/// 「正在播放歌单」以及队列页「接下来播放：…」的展示（文案见 l10n/model_labels.dart）。
+/// Current playback source (playlist / album / artist / search / library /
+/// radio / podcast ...).
+/// Corresponds to the `context` field of Spotify's player state, used for
+/// "Playing from playlist" at the top of the full-screen player and "Next
+/// from: ..." on the queue page (strings in l10n/model_labels.dart).
 class PlaybackContext {
   final PlaybackContextKind kind;
   final String name;
   final String uri;
 
-  /// 曲目是按用户在歌单页选的排序排过的，与服务端展开 [uri] 得到的原顺序不同。
-  /// Connect 点歌时据此改为带上整个列表（见 `ConnectPlayRequest.from`），远程设备 / 本机播放端才会按这个顺序播。
-  /// 只影响点歌方式，不算换了来源，所以不参与 [operator ==]。
+  /// The tracks were sorted by the order the user chose on the playlist page,
+  /// which differs from the original order the server gets by expanding
+  /// [uri].
+  /// When playing via Connect this means sending the whole list instead (see
+  /// `ConnectPlayRequest.from`), so the remote device / local player plays in
+  /// this order.
+  /// It only affects how playback is requested and does not count as a
+  /// different source, so it is not part of [operator ==].
   final bool reordered;
 
-  /// 排过序时这个排序在官方客户端里的写法（Connect `play` 的 `context.metadata["sorting.criteria"]`，
-  /// 如 `title,original_index`）；对不上官方写法的排序（含拖拽 / 自定义顺序）为空，远程按发过去的列表顺序播。
-  /// 与 [reordered] 一样不参与 [operator ==]。
+  /// When sorted, how the official client spells this sort (Connect `play`'s
+  /// `context.metadata["sorting.criteria"]`, e.g. `title,original_index`);
+  /// empty for sorts that do not match an official spelling (including drag /
+  /// custom order), in which case the remote plays in the order of the list
+  /// sent.
+  /// Like [reordered], not part of [operator ==].
   final String sortingCriteria;
 
-  /// 排序前的列表（歌单自己的顺序，与排过序的队列是同一批曲目对象），用来给 Connect 点歌的每一行标
-  /// `original_index`。只在内存里，不持久化；没有时不标。
+  /// The list before sorting (the playlist's own order, the same track
+  /// objects as the sorted queue), used to tag each row of a Connect play
+  /// request with `original_index`. In memory only, not persisted; no tags
+  /// when absent.
   final List<SpotifyTrack>? originalOrder;
 
   const PlaybackContext({
@@ -62,7 +77,8 @@ class PlaybackContext {
     this.originalOrder,
   });
 
-  /// 复制一份并设置 [reordered]；排过序时可一并带上 [sortingCriteria] 与排序前的 [originalOrder]。
+  /// Returns a copy with [reordered] set; when sorted, [sortingCriteria] and
+  /// the pre-sort [originalOrder] can be passed along too.
   PlaybackContext withReordered(
     bool reordered, {
     String sortingCriteria = '',
@@ -85,10 +101,11 @@ class PlaybackContext {
     );
   }
 
-  /// 持久化 / 日志用的类型名。
+  /// Type name for persistence / logging.
   String get type => kind.name;
 
-  /// 按持久化的类型名还原；未知类型按 URI 推断。
+  /// Restores from the persisted type name; unknown types are inferred from
+  /// the URI.
   factory PlaybackContext.fromType(
     String type, {
     String name = '',
@@ -105,7 +122,8 @@ class PlaybackContext {
         name: name,
       ).withReordered(reordered, sortingCriteria: sortingCriteria);
     }
-    // 旧版本把播客存成 collection（还原后显示「正在播放音乐库」）：按 URI 认回播客
+    // Older versions saved podcasts as collection (shown as "Playing from
+    // library" after restore): recognize podcasts again by URI
     if (kind == PlaybackContextKind.collection &&
         kindOfUri(uri) == PlaybackContextKind.podcast) {
       return PlaybackContext(
@@ -125,14 +143,17 @@ class PlaybackContext {
     );
   }
 
-  /// 只知道 URI 时（Connect 服务端的上下文）按 URI 推断类型；认不出时为 [PlaybackContextKind.none]。
+  /// Infers the type from the URI when that is all we know (Connect server
+  /// contexts); [PlaybackContextKind.none] when unrecognized.
   factory PlaybackContext.fromUri(String uri, {String name = ''}) =>
       PlaybackContext(kind: kindOfUri(uri), name: name, uri: uri);
 
-  /// 由 Connect 播放器状态推导，优先级与官方客户端一致：
-  /// 曲目来源（自动续播）→ 上下文 URI → 起播页面（搜索）。
+  /// Derived from the Connect player state, with the same priority as the
+  /// official client:
+  /// track provider (autoplay) -> context URI -> origin page (search).
   ///
-  /// 名字优先用服务端下发的 `context_description`，没有时再按类型从曲目信息里取。
+  /// The name prefers the server's `context_description`, otherwise it is
+  /// taken from the track info by type.
   factory PlaybackContext.fromPlayer({
     required String contextUri,
     String contextDescription = '',
@@ -168,7 +189,8 @@ class PlaybackContext {
     return PlaybackContext(kind: kind, name: name, uri: contextUri);
   }
 
-  /// 自动续播注入的曲目：`autoplay`，以及官方推荐流 `mft-lens/*`（换上下文 / 预填充除外）。
+  /// Tracks injected by autoplay: `autoplay`, plus the official
+  /// recommendation feed `mft-lens/*` (except context switches / prefill).
   static bool isAutoplayProvider(String provider) =>
       provider == 'autoplay' ||
       (provider.startsWith('mft') &&
@@ -195,7 +217,7 @@ class PlaybackContext {
     _ => PlaybackContextKind.none,
   };
 
-  /// `spotify:search:lemon+yonezu` → `lemon yonezu`。
+  /// `spotify:search:lemon+yonezu` -> `lemon yonezu`.
   static String _searchQuery(String uri) {
     const prefix = 'spotify:search:';
     if (!uri.startsWith(prefix)) return '';
@@ -247,14 +269,15 @@ class PlaybackContext {
       sortingCriteria = '',
       originalOrder = null;
 
-  /// 歌曲电台：[name] 是种子曲目名，[uri] 是电台歌单。
+  /// Song radio: [name] is the seed track's name, [uri] is the radio
+  /// playlist.
   const PlaybackContext.radio(this.name, {this.uri = ''})
     : kind = PlaybackContextKind.radio,
       reordered = false,
       sortingCriteria = '',
       originalOrder = null;
 
-  /// 自动续播：[uri] 是实际播放的电台歌单。
+  /// Autoplay: [uri] is the radio playlist actually being played.
   const PlaybackContext.autoplay({this.uri = ''})
     : kind = PlaybackContextKind.autoplay,
       name = '',
@@ -277,8 +300,11 @@ class PlaybackContext {
 
   bool get isNone => kind == PlaybackContextKind.none;
 
-  /// 「散装」来源：搜索结果、队列、单曲、发现流、推荐、无来源。它们没有一个能代表整串歌的名字，
-  /// 顶栏第二行改为显示当前歌曲，逐首更新；歌单 / 专辑 / 艺人等仍显示来源名。
+  /// "Loose" sources: search results, queue, single track, discovery feed,
+  /// recommendations, no source. None of them has a name that represents the
+  /// whole run of tracks, so the second line of the top bar shows the current
+  /// track instead, updated track by track; playlists / albums / artists
+  /// still show the source name.
   bool get followsTrack => switch (kind) {
     PlaybackContextKind.search ||
     PlaybackContextKind.queue ||

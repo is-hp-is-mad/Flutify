@@ -9,8 +9,9 @@ import '../network/retry_after_cooldown.dart';
 import '../rust_backend_bridge.dart';
 import 'lrclib_candidate.dart';
 
-/// 一次 LRCLIB 请求的结果。[networkError] 表示因断网 / 超时 / 限流 / 服务端错误没拿到结果，
-/// 这种情况调用方不应把「没有歌词」当作定论缓存下来。
+/// Result of one LRCLIB request. [networkError] means no result was obtained
+/// due to being offline / timeout / rate limiting / a server error; in that
+/// case the caller shouldn't cache "no lyrics" as final.
 class LrclibResponse {
   final List<LrclibCandidate> candidates;
   final bool networkError;
@@ -18,13 +19,16 @@ class LrclibResponse {
   const LrclibResponse(this.candidates, {this.networkError = false});
 }
 
-/// LRCLIB（https://lrclib.net）公开歌词库，无需鉴权。
+/// LRCLIB (https://lrclib.net), a public lyrics database that needs no auth.
 ///
-/// - `GET /api/get`：曲名 + 歌手 + 专辑 + 时长精确匹配，对不上返回 404（正常情况）；
-/// - `GET /api/search`：按曲名 / 歌手或全文 `q` 搜索，返回数组。
+/// - `GET /api/get`: exact match on title + artist + album + duration;
+///   returns 404 when nothing matches (the normal case);
+/// - `GET /api/search`: searches by title / artist or full-text `q`, and
+///   returns an array.
 ///
-/// 404 = 没有这条；429 / 带 Retry-After 的 503 进入共享冷却；
-/// 其余 5xx / 断网 / 超时最多再试两次，失败不缓存为「没有歌词」。
+/// 404 = no such record; 429 / 503 with Retry-After enter a shared cooldown;
+/// other 5xx / offline / timeout are retried at most twice more, and
+/// failures aren't cached as "no lyrics".
 class LrclibClient {
   static const String baseUrl = 'https://lrclib.net/api';
   static const Duration timeout = Duration(seconds: 12);
@@ -32,7 +36,7 @@ class LrclibClient {
   final http.Client _client;
   final RetryAfterCooldown _cooldown;
 
-  /// 重试前的等待；测试注入零延迟。
+  /// Delay before a retry; tests inject zero delay.
   final Future<void> Function(Duration) _sleep;
   final bool useRustBackend;
 
@@ -44,7 +48,12 @@ class LrclibClient {
   }) : _sleep = sleep ?? Future.delayed,
        _cooldown = RetryAfterCooldown(now: now);
 
-  Future<LrclibResponse> get({required String track, required String artist, String album = '', int durationSec = 0}) async {
+  Future<LrclibResponse> get({
+    required String track,
+    required String artist,
+    String album = '',
+    int durationSec = 0,
+  }) async {
     if (useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl('$baseUrl/get');
       if (proxy != null) {
@@ -66,7 +75,11 @@ class LrclibClient {
     });
   }
 
-  Future<LrclibResponse> search({String? track, String? artist, String? q}) async {
+  Future<LrclibResponse> search({
+    String? track,
+    String? artist,
+    String? q,
+  }) async {
     if (useRustBackend && RustCore.ready) {
       final proxy = await RustBackendBridge.proxyForUrl('$baseUrl/search');
       if (proxy != null) {
@@ -86,26 +99,39 @@ class LrclibClient {
     });
   }
 
-  Future<LrclibResponse> _request(String path, Map<String, String> query) async {
+  Future<LrclibResponse> _request(
+    String path,
+    Map<String, String> query,
+  ) async {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query);
     for (var attempt = 0; ; attempt++) {
       if (_cooldown.active) return const LrclibResponse([], networkError: true);
       int code;
       try {
         final res = await _client
-            .get(uri, headers: const {'User-Agent': 'Flutify (lyrics fallback)', 'Accept': 'application/json'})
+            .get(
+              uri,
+              headers: const {
+                'User-Agent': 'Flutify (lyrics fallback)',
+                'Accept': 'application/json',
+              },
+            )
             .timeout(timeout);
         code = res.statusCode;
-        if (_cooldown.observe(res)) return const LrclibResponse([], networkError: true);
+        if (_cooldown.observe(res)) {
+          return const LrclibResponse([], networkError: true);
+        }
         if (code == 200) {
           try {
-            return LrclibResponse(LrclibCandidate.listFrom(jsonDecode(utf8.decode(res.bodyBytes))));
+            return LrclibResponse(
+              LrclibCandidate.listFrom(jsonDecode(utf8.decode(res.bodyBytes))),
+            );
           } on FormatException {
             return const LrclibResponse([]);
           }
         }
       } catch (_) {
-        code = 0; // 断网 / 超时 / TLS 等
+        code = 0; // Offline / timeout / TLS etc.
       }
       if (code == 404) return const LrclibResponse([]);
       final transient = code == 0 || code >= 500;

@@ -1,4 +1,5 @@
-# 逆向实测：track-playback/v1/media + manifests/v9（xpui.js getManifest / o() 的真实实现）。
+# Reverse-engineering live test: track-playback/v1/media + manifests/v9 (the
+# real implementation behind xpui.js getManifest / o()).
 import json, os, sys, urllib.request, urllib.error
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

@@ -1,6 +1,8 @@
 name: frb-codegen
-# 手动 / 分支推送触发：运行 flutter_rust_bridge 代码生成并把结果提交回当前分支。
-# 生成文件（lib/src/rust、rust/flutify_core/src/frb_generated.rs）需要入库，常规 CI 不再依赖 codegen 工具。
+# Triggered manually or by branch pushes: runs flutter_rust_bridge codegen and
+# commits the result back to the current branch.
+# The generated files (lib/src/rust, rust/flutify_core/src/frb_generated.rs)
+# are checked in, so regular CI no longer depends on the codegen tooling.
 on:
   workflow_dispatch:
   push:

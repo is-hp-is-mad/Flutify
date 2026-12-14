@@ -4,82 +4,101 @@ import '../../models/editable_playlist.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
 
-/// 媒体库（Your Library）的远端数据来源抽象。
+/// Abstraction over the remote data source for the library (Your Library).
 ///
-/// LibraryProvider 只依赖它：真实实现按登录方式在桌面端内部接口（[DesktopLibrarySource]）
-/// 与公开 Web API（[WebApiLibrarySource]）之间选择，测试用内存替身。
-/// 四类数据独立读取，互不阻塞（某一类失败不影响其他类）。
+/// LibraryProvider depends only on this: the real implementation picks
+/// between the desktop internal APIs ([DesktopLibrarySource]) and the public
+/// Web API ([WebApiLibrarySource]) by login method, and tests use an
+/// in-memory fake.
+/// The four kinds of data are read independently without blocking each
+/// other (one kind failing doesn't affect the others).
 abstract class LibrarySource {
-  /// 当前是否已登录（未登录时各 fetch 方法返回空列表，不发请求）。
+  /// Whether currently logged in (when not, the fetch methods return empty
+  /// lists without sending requests).
   bool get isSignedIn;
 
-  /// 当前账号的用户名（canonical user id）；未登录为空。用来区分账号切换时的本地缓存。
+  /// The current account's username (canonical user id); empty when not
+  /// logged in. Used to tell local caches apart when switching accounts.
   String get accountId;
 
-  /// 已点赞的歌曲，最新点赞在前。
+  /// Liked songs, most recently liked first.
   Future<List<SpotifyTrack>> fetchLikedTracks();
 
-  /// 用户歌单：自建 + 收藏（rootlist 顺序），不含「已点赞的歌曲」。
+  /// The user's playlists: own + saved (rootlist order), excluding "Liked
+  /// Songs".
   Future<List<SpotifyPlaylist>> fetchPlaylists();
 
-  /// 已收藏专辑，最新在前。
+  /// Saved albums, newest first.
   Future<List<SpotifyAlbum>> fetchAlbums();
 
-  /// 已关注艺人，最新在前。
+  /// Followed artists, newest first.
   Future<List<SpotifyArtist>> fetchArtists();
 
-  /// 点赞 / 取消点赞（写入失败抛 [LibrarySourceException]）。
+  /// Like / unlike (throws [LibrarySourceException] when the write fails).
   Future<void> setTrackLiked(SpotifyTrack track, bool liked);
 
-  /// 收藏 / 取消收藏专辑。
+  /// Save / unsave an album.
   Future<void> setAlbumSaved(SpotifyAlbum album, bool saved);
 
-  /// 关注 / 取消关注艺人。
+  /// Follow / unfollow an artist.
   Future<void> setArtistFollowed(SpotifyArtist artist, bool followed);
 
-  /// 账号里可以往里加 [track] 的歌单（自建 + 协作），并标出它是否已经在里面。
+  /// The account's playlists that [track] can be added to (own +
+  /// collaborative), marking whether it's already in each.
   Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track);
 
-  /// 把 [track] 加到账号歌单 [playlistUri] 的末尾（写入失败抛 [LibrarySourceException]）。
+  /// Appends [track] to the end of the account playlist [playlistUri]
+  /// (throws [LibrarySourceException] when the write fails).
   Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track);
 
-  /// 把歌单加入 / 移出账号的音乐库（rootlist；与官方客户端「添加到音乐库」一致）。
+  /// Adds / removes a playlist in the account's library (rootlist; same as
+  /// the official client's "Add to Your Library").
   Future<void> setPlaylistSaved(SpotifyPlaylist playlist, bool saved);
 
-  /// 在账号里新建歌单 [name]（放在音乐库最前）并按顺序写入 [tracks]，返回新歌单的 URI。
-  /// 本地文件等没有 Spotify URI 的曲目会被跳过。
+  /// Creates a playlist [name] in the account (at the top of the library),
+  /// writes [tracks] to it in order, and returns the new playlist's URI.
+  /// Tracks without a Spotify URI, such as local files, are skipped.
   Future<String> createPlaylist(String name, List<SpotifyTrack> tracks);
 }
 
-/// 媒体库读写失败（网络、鉴权或接口返回非 2xx）。
-/// 媒体库读写失败的类别：界面按类别显示本地化提示。
-enum LibraryErrorKind { notSignedIn, readFailed, writeFailed, badResponse, partialWrite }
+/// A library read/write failure (network, auth, or a non-2xx API response).
+/// Categories of library read/write failures: the UI shows a localized
+/// message per category.
+enum LibraryErrorKind {
+  notSignedIn,
+  readFailed,
+  writeFailed,
+  badResponse,
+  partialWrite,
+}
 
-/// 同步歌单到账号时出错的那一步：界面据此说清是哪一步失败。
+/// The step that failed when syncing a playlist to the account: lets the UI
+/// say exactly which step failed.
 enum LibraryWriteStep {
-  /// 把别人的歌单加入音乐库（rootlist ADD）。
+  /// Adding someone else's playlist to the library (rootlist ADD).
   saveToLibrary,
 
-  /// 在账号里新建歌单。
+  /// Creating a playlist in the account.
   createPlaylist,
 
-  /// 把刚建好的歌单加入音乐库。
+  /// Adding the newly created playlist to the library.
   addNewToLibrary,
 
-  /// 往新歌单写入曲目。
+  /// Writing tracks to the new playlist.
   addTracks,
 }
 
 class LibrarySourceException implements Exception {
-  /// 中文兜底文案（日志 / 测试用）。
+  /// Chinese fallback message (for logs / tests).
   final String message;
   final int? statusCode;
   final LibraryErrorKind kind;
 
-  /// 底层异常说明（不翻译）；没有时界面用 HTTP 状态码。
+  /// Description of the underlying exception (not translated); when absent
+  /// the UI uses the HTTP status code.
   final String? detail;
 
-  /// 出错的步骤（只有同步歌单的写入会带）。
+  /// The step that failed (only set for playlist-sync writes).
   final LibraryWriteStep? step;
 
   const LibrarySourceException(
@@ -91,5 +110,6 @@ class LibrarySourceException implements Exception {
   ]);
 
   @override
-  String toString() => statusCode == null ? message : '$message（HTTP $statusCode）';
+  String toString() =>
+      statusCode == null ? message : '$message（HTTP $statusCode）';
 }

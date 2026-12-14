@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutify_app/l10n/app_localizations.dart';
-import 'package:flutify_app/models/connect_cluster.dart';
 import 'package:flutify_app/models/artist.dart';
+import 'package:flutify_app/models/connect_cluster.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/connect_provider.dart';
@@ -97,7 +97,7 @@ void main() {
       expect(find.text('This is love'), findsOneWidget);
       expect(find.text('this is the one'), findsNothing);
 
-      // 自动切到下一首：第二行跟着变
+      // Auto-advance to the next track: the second line follows
       await pumpHeader(
         tester,
         const PlaybackContext.search('this is the one'),
@@ -249,19 +249,20 @@ void main() {
       expect(requests, ['spotify:album:a']);
       expect(connect.remoteContext.name, isEmpty);
 
-      // 退避期内的推送不重复请求
+      // Pushes during the backoff period don't repeat the request
       service.push(withPlayer(player));
       await Future<void>.delayed(Duration.zero);
       expect(requests, hasLength(1));
 
-      // 登录后立即重试，取到名字
+      // Retries right after sign-in and gets the name
       signedIn = true;
       await connect.sessionChanged();
       await Future<void>.delayed(Duration.zero);
       expect(requests, hasLength(2));
       expect(connect.remoteContext.name, 'Album A');
 
-      // 退避时间过后也会重试（另一个取不到的上下文）
+      // It also retries after the backoff time (another context that couldn't be
+      // fetched)
       signedIn = false;
       ConnectProvider.contextNameRetryDelay = Duration.zero;
       const other = ConnectPlayerState(

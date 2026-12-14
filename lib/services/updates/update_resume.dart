@@ -3,13 +3,23 @@ import 'dart:io';
 import '../../core/constants/app_info.dart';
 import '../storage/update_state_store.dart';
 
-/// 更新后自动续播：点「安装更新」时正在播放就记一个标记，更新后的新版本启动时消费它。
+/// Auto-resume after an update: if something is playing when "Install
+/// update" is tapped, a marker is recorded; the new version consumes it at
+/// startup.
 ///
-/// - Windows：更新脚本 / 安装器装完会立刻重新启动 Flutify，时限放宽到 10 分钟（UAC 确认、安装器耗时）；
-/// - Android：系统安装器装完不会自动打开，用户在 5 分钟内重新打开即续播；
-/// - macOS / Linux：没有应用内安装，点更新只是打开发布页，下载、替换、重开都由用户手动完成，时限 30 分钟；
-/// - 只有版本确实变了才续播：系统安装器里点了取消、过一会儿又打开旧版本，不应莫名开始放歌；
-/// - 标记只用一次：无论是否续播，启动时都会清除。
+/// - Windows: the update script / installer relaunches Flutify right after
+///   installing; the time limit is relaxed to 10 minutes (UAC prompt,
+///   installer time);
+/// - Android: the system installer does not reopen the app when done; resume
+///   if the user reopens it within 5 minutes;
+/// - macOS / Linux: no in-app install; tapping update only opens the release
+///   page, and downloading, replacing, and reopening are all manual; the time
+///   limit is 30 minutes;
+/// - Only resume if the version actually changed: if the user cancels in the
+///   system installer and opens the old version a bit later, music should
+///   not start out of nowhere;
+/// - The marker is single-use: it is cleared at startup whether or not
+///   playback resumes.
 class UpdateResume {
   UpdateResume(
     this._store, {
@@ -24,7 +34,7 @@ class UpdateResume {
   final String _currentVersion;
   final DateTime Function() _now;
 
-  /// 从点更新到新版本启动的最长间隔。
+  /// Longest interval from tapping update to the new version starting.
   final Duration window;
 
   static Duration get defaultWindow {
@@ -33,13 +43,16 @@ class UpdateResume {
     return const Duration(minutes: 30);
   }
 
-  /// 点安装（或打开发布页手动更新）前调用（调用方先确认正在播放、并已保存播放会话）。
+  /// Called before installing (or opening the release page for a manual
+  /// update); the caller first checks that something is playing and has saved
+  /// the playback session.
   Future<void> mark() => _store.setResumeAfterUpdate(
     _now().millisecondsSinceEpoch,
     _currentVersion,
   );
 
-  /// 启动时调用一次：有标记就清除；版本已变且在时限内返回 true。
+  /// Called once at startup: clears any marker; returns true if the version
+  /// changed and it is within the time limit.
   Future<bool> consume() async {
     final at = _store.resumeAfterUpdateAt;
     if (at == null) return false;

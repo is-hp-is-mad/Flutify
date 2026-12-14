@@ -1,5 +1,7 @@
-/// `spotify:watch-feed:…` URI → 请求参数（对齐官方 twa.java：第 2 段为 feed_id，剩余段数为奇数时
-/// 下一段为 entity_id，其余成对的段与 query 全部进 parameters，值里的 `/` 还原为 `:`）。
+/// `spotify:watch-feed:…` URI -> request parameters (matching the official
+/// twa.java: segment 2 is feed_id; if the remaining segment count is odd, the
+/// next segment is entity_id; the remaining paired segments and the query all
+/// go into parameters, with `/` in values restored to `:`).
 class WatchFeedRequestSpec {
   final String feedId;
   final String? entityId;
@@ -13,7 +15,7 @@ class WatchFeedRequestSpec {
 
   static const _prefix = 'spotify:watch-feed:';
 
-  /// 解析失败（不是 watch-feed URI）返回 null。
+  /// Returns null when parsing fails (not a watch-feed URI).
   static WatchFeedRequestSpec? fromUri(String uri) {
     if (!uri.startsWith(_prefix)) return null;
     final rest = uri.substring(_prefix.length);
@@ -51,7 +53,8 @@ class WatchFeedRequestSpec {
     );
   }
 
-  /// 百分号解码；编码不合法时原样返回。
+  /// Percent-decoding; returns the input unchanged when the encoding is
+  /// invalid.
   static String _decode(String value) {
     try {
       return Uri.decodeQueryComponent(value);

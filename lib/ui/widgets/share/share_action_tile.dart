@@ -1,31 +1,41 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../../theme/flutify_tokens.dart';
 import 'copied_flash.dart';
 
-/// 分享面板的快捷操作卡片（复制链接 / 复制 URI / 网页打开）。
+/// Quick action card in the share sheet (copy link / copy URI / open on web).
 ///
-/// MD3E 风格：色调容器 + 图标徽章；复制成功时徽章由圆形形变为圆角方形、
-/// 图标换成对勾、文字换成「已复制」，卡片底色同步染上强调色。
+/// MD3E style: tonal container + icon badge; on a successful copy the badge
+/// morphs from a circle to a rounded square, the icon becomes a check mark,
+/// the label becomes `已复制`, and the card background picks up the accent
+/// color.
 class ShareActionTile extends StatefulWidget {
   final IconData icon;
   final String label;
 
-  /// 点击后要复制的文本；为空时只执行 [onTap]（如「网页打开」）。
+  /// Text to copy on tap; when null only [onTap] runs (e.g. "open on web").
   final String? copyText;
 
-  /// 自定义动作；返回非空文本时复制它并展示「已复制」（如打开浏览器失败、退回复制链接）。
+  /// Custom action; when it returns non-null text, that text is copied and
+  /// `已复制` is shown (e.g. opening the browser failed and it falls back to
+  /// copying the link).
   final Future<String?> Function()? onTap;
 
-  const ShareActionTile({super.key, required this.icon, required this.label, this.copyText, this.onTap});
+  const ShareActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.copyText,
+    this.onTap,
+  });
 
   @override
   State<ShareActionTile> createState() => _ShareActionTileState();
 }
 
 class _ShareActionTileState extends State<ShareActionTile> with CopiedFlash {
-  /// 图标徽章边长。
+  /// Side length of the icon badge.
   static const double _badge = 44;
 
   Future<void> _handleTap() async {
@@ -54,7 +64,10 @@ class _ShareActionTileState extends State<ShareActionTile> with CopiedFlash {
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: copied
-              ? Color.alphaBlend(accent.withAlpha(40), colorScheme.surfaceContainerHighest)
+              ? Color.alphaBlend(
+                  accent.withAlpha(40),
+                  colorScheme.surfaceContainerHighest,
+                )
               : colorScheme.surfaceContainerHighest,
           borderRadius: tokens.radius(20),
         ),
@@ -78,12 +91,15 @@ class _ShareActionTileState extends State<ShareActionTile> with CopiedFlash {
                     height: _badge,
                     decoration: BoxDecoration(
                       color: copied ? accent : accent.withAlpha(36),
-                      // 圆形 → 圆角方形：MD3E 的形状形变反馈
-                      borderRadius: BorderRadius.circular(copied ? tokens.corner(14) : _badge / 2),
+                      // Circle → rounded square: MD3E shape-morph feedback
+                      borderRadius: BorderRadius.circular(
+                        copied ? tokens.corner(14) : _badge / 2,
+                      ),
                     ),
                     child: AnimatedSwitcher(
                       duration: duration,
-                      transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                      transitionBuilder: (child, anim) =>
+                          ScaleTransition(scale: anim, child: child),
                       child: Icon(
                         copied ? Icons.check_rounded : widget.icon,
                         key: ValueKey(copied),
@@ -101,7 +117,9 @@ class _ShareActionTileState extends State<ShareActionTile> with CopiedFlash {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

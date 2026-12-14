@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../app/flutify_app.dart';
 import '../core/rust_core.dart';
 import '../core/utils/local_device_name.dart';
 import '../core/utils/system_ui_setup.dart';
@@ -60,7 +61,6 @@ import '../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../services/updates/update_installer.dart';
 import '../services/updates/update_service.dart';
 import '../services/widget/widget_bridge.dart';
-import '../ui/flutify_app.dart';
 import '../ui/shell/desktop/desktop_window.dart';
 import '../ui/widgets/hyper_icons.dart';
 
@@ -125,11 +125,12 @@ Future<Widget> _initializeMockApp(
     updateService: mock.updateService,
     audioOutputBackend: mock.audioOutputBackend,
     enableConnectReceiver: false,
-    e2eRunner: e2eRunner,
+    automation: e2eRunner,
   );
 }
 
-/// 记一步启动子任务的耗时，方便从日志看出慢在哪。
+/// Records how long a startup subtask takes, so the log shows where the time
+/// goes.
 Future<void> _timedStep(String name, Future<void> Function() step) async {
   final watch = Stopwatch()..start();
   try {
@@ -139,7 +140,9 @@ Future<void> _timedStep(String name, Future<void> Function() step) async {
   }
 }
 
-/// 应用启动依赖装配：依次准备运行环境、持久化存储、网络代理、DRM 音频引擎、媒体控制及缓存目录。
+/// Wires up app startup dependencies: prepares, in order, the runtime
+/// environment, persistent storage, network proxy, DRM audio engine, media
+/// controls and cache directories.
 Future<Widget> initializeFlutifyApp(
   ValueChanged<String> reportStage,
   LaunchArgs launchArgs,
@@ -150,21 +153,27 @@ Future<Widget> initializeFlutifyApp(
   reportStage('Preparing runtime');
   await _timedStep('TLS root certificates', WindowsTrustStore.initialize);
 
-  // just_audio 自身没有 Windows / Linux 实现，需在创建任何 AudioPlayer 之前
-  // 注册 media_kit 后端；Android / iOS 仍使用 just_audio 原生实现。
+  // just_audio has no Windows / Linux implementation of its own, so the
+  // media_kit backend must be registered before any AudioPlayer is created;
+  // Android / iOS still use just_audio's native implementation.
   JustAudioMediaKit.ensureInitialized();
 
-  // Rust 核心（试点：LRC 解析）；失败时各调用点自动回退到 Dart 实现
+  // Rust core (pilot: LRC parsing); on failure every call site falls back to
+  // the Dart implementation automatically
   await _timedStep('Rust core', RustCore.initialize);
 
-  // 系统栏透明、内容铺满（edge-to-edge）；图标深浅由 FlutifyApp 按当前主题设置。
-  // 手机锁定竖屏（平板 / 桌面不限制）。后台被媒体服务拉起时这两步拿不到回复，
-  // 限时后先往下走，界面出来时再补设，见 SystemUiSetup。
+  // Transparent system bars with content drawn edge-to-edge; FlutifyApp sets
+  // the icon brightness from the current theme.
+  // Phones are locked to portrait (tablets / desktop are not). When the media
+  // service starts the app in the background these two calls get no reply, so
+  // move on after a timeout and apply them again once the UI is up; see
+  // SystemUiSetup.
   await SystemUiSetup.instance.apply();
 
   reportStage('Loading settings');
   final storageService = await StorageService.init();
-  // 柔光玻璃的图标要在第一帧之前就位，否则启动时先闪一下 Material 图标
+  // Soft-light glass icons must be in place before the first frame, otherwise
+  // Material icons flash briefly at startup
   if (_savedHyperMaterial(storageService.preferences)) {
     await HyperIcons.ensure();
   }
@@ -205,7 +214,7 @@ Future<Widget> initializeFlutifyApp(
   final spotifyApiService = SpotifyApiService(storageService.auth);
   final authService = SpotifyAuthService(storageService.auth);
 
-  // --- EME（Widevine）全曲播放链路 ---
+  // --- EME (Widevine) full-track playback path ---
   final webTokenService = WebTokenService(storageService.auth);
   final emePlayer = EmePlayer();
   reportStage('Starting local playback service');

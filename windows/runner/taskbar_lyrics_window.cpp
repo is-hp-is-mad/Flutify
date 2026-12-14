@@ -16,23 +16,32 @@ constexpr wchar_t kLyricClass[] = L"FlutifyTaskbarLyrics";
 constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kWakeMessage = WM_APP + 1;
 
-// 切句上滚动画时长；歌词提前切行量（与 App 内歌词视图一致，抵消进度推送与动画的延迟）。
+// Duration of the line-change scroll-up animation; how early lyrics switch
+// lines (same as the in-app lyrics view, offsetting the delay of progress
+// pushes and animation).
 constexpr ULONGLONG kAnimMs = 300;
 constexpr int64_t kLeadMs = 300;
 
-// 逐字扫光：词正在唱时的重绘间隔；下一个词在这么久之内开始也提前切到这个帧率，免得词头晚一拍才亮；
-// 扫光进度按这么多级量化进帧签名（进度没变到下一级就不重绘）。扫光用真实进度，不加切行提前量（与 App 内一致）。
+// Word-by-word sweep: repaint interval while a word is being sung; if the next
+// word starts within this time we switch to this frame rate early too, so its
+// start doesn't light up a beat late;
+// sweep progress is quantized into this many steps in the frame signature (no
+// repaint until progress reaches the next step). The sweep uses the real
+// progress, without the line-switch lead (same as in the app).
 constexpr UINT kKaraokeFrameMs = 33;
 constexpr int64_t kKaraokeWakeMs = 120;
 constexpr float kKaraokeSteps = 120.0f;
 
-// 逐字上浮（与 App 内播放页一致）：每个词从开唱（提前 kFloatLeadMs）起，在 max(kFloatMinMs, 词时长) 内
-// 按 ease-out 缓缓浮到顶，之后停在顶上直到换句。上浮进度按这么多级量化进帧签名。
+// Word-by-word lift (same as the in-app player screen): each word, from when
+// it starts (kFloatLeadMs early), eases out up to the top over
+// max(kFloatMinMs, word duration), then stays there until the line changes.
+// Lift progress is quantized into this many steps in the frame signature.
 constexpr int64_t kFloatLeadMs = 100;
 constexpr int64_t kFloatMinMs = 1000;
 constexpr float kFloatSteps = 48.0f;
 
-// CSS ease-out（cubic-bezier(0, 0, 0.58, 1)）：已知横坐标 x 反解贝塞尔参数再取纵坐标。
+// CSS ease-out (cubic-bezier(0, 0, 0.58, 1)): solve the Bezier parameter for a
+// known x, then take the y.
 float EaseOut(float x) {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
@@ -53,7 +62,7 @@ float EaseOut(float x) {
   return bezier(t, y1, y2);
 }
 
-// 一个词此刻的上浮进度（0 ~ 1，已缓动）。
+// A word's current lift progress (0 ~ 1, eased).
 float FloatProgress(int64_t now_ms, const taskbar_lyrics::Word& word) {
   const int64_t t = now_ms + kFloatLeadMs - word.start_ms;
   if (t <= 0) return 0;
@@ -61,7 +70,7 @@ float FloatProgress(int64_t now_ms, const taskbar_lyrics::Word& word) {
   return EaseOut(static_cast<float>(t) / static_cast<float>(duration));
 }
 
-// 菜单命令。
+// Menu commands.
 enum MenuCommand : UINT { kMenuOpen = 1, kMenuRefetch, kMenuDisable };
 
 bool PointIn(const Gdiplus::Rect& r, POINT p) {
@@ -76,7 +85,8 @@ bool SystemUsesLightTheme() {
          value != 0;
 }
 
-// 截取屏幕矩形为 32bpp 像素（自上而下，0xAARRGGBB）。失败返回空。
+// Captures a screen rectangle as 32bpp pixels (top-down, 0xAARRGGBB). Returns
+// empty on failure.
 std::vector<uint32_t> CaptureScreen(int left, int top, int width, int height) {
   std::vector<uint32_t> pixels;
   if (width <= 0 || height <= 0) return pixels;
@@ -111,7 +121,8 @@ int Luma(uint32_t c) { return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 
 TaskbarLyricsWindow::TaskbarLyricsWindow(HWND app_window, taskbar_lyrics::Shared* shared)
     : app_window_(app_window), shared_(shared) {
   dark_text_ = SystemUsesLightTheme();
-  // 等宿主窗口建好（或创建失败）再返回，之后 Wake / 析构才能投递消息
+  // Return only once the host window is created (or creation failed), so Wake /
+  // the destructor can post messages afterwards
   HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   thread_ = std::thread([this, ready] { ThreadMain(ready); });
   WaitForSingleObject(ready, INFINITE);
@@ -149,7 +160,7 @@ void TaskbarLyricsWindow::ThreadMain(HANDLE ready) {
   HWND host = CreateWindowExW(WS_EX_TOOLWINDOW, kHostClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance,
                               this);
   host_ = host;
-  SetEvent(ready);  // 此后不得再使用 ready（构造函数随即关闭它）
+  SetEvent(ready);  // ready must not be used after this (the constructor closes it right away)
   if (!host) {
     painter_.reset();
     return;
@@ -214,7 +225,7 @@ LRESULT CALLBACK TaskbarLyricsWindow::LyricProc(HWND hwnd, UINT message, WPARAM 
 LRESULT TaskbarLyricsWindow::OnLyricMessage(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   switch (message) {
     case WM_MOUSEACTIVATE:
-      return MA_NOACTIVATE;  // 点击不抢焦点
+      return MA_NOACTIVATE;  // clicks don't steal focus
     case WM_SETCURSOR:
       if (control_active_ && hovered_button_ != Button::kNone) {
         SetCursor(LoadCursorW(nullptr, IDC_HAND));
@@ -240,7 +251,8 @@ LRESULT TaskbarLyricsWindow::OnLyricMessage(HWND hwnd, UINT message, WPARAM wpar
       ShowMenu();
       return 0;
     case WM_NCDESTROY:
-      // 资源管理器重启时任务栏连同子窗口一起销毁：下一帧重建
+      // When Explorer restarts, the taskbar is destroyed along with its child
+      // windows: recreate on the next frame
       if (lyric_ == hwnd) lyric_ = nullptr;
       frame_signature_.clear();
       break;
@@ -260,7 +272,8 @@ void TaskbarLyricsWindow::ShowMenu() {
   AppendMenuW(menu, MF_STRING, kMenuDisable, labels_.disable.c_str());
   POINT pt;
   GetCursorPos(&pt);
-  // 菜单所有者须为前台窗口，否则点别处菜单不消失（托盘菜单的标准做法）
+  // The menu owner must be the foreground window, or the menu won't close when
+  // clicking elsewhere (the standard approach for tray menus)
   SetForegroundWindow(host);
   const UINT command = static_cast<UINT>(
       TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_BOTTOMALIGN, pt.x, pt.y, host,
@@ -286,7 +299,7 @@ void TaskbarLyricsWindow::SetInterval(UINT ms) {
   if (HWND host = host_.load()) SetTimer(host, kTimerId, ms, nullptr);
 }
 
-// ================= 每帧 =================
+// ================= Per frame =================
 
 void TaskbarLyricsWindow::Tick() {
   SyncState();
@@ -296,12 +309,13 @@ void TaskbarLyricsWindow::Tick() {
     return;
   }
   if (!EnsureEmbedded()) {
-    SetInterval(1000);  // 任务栏不在（资源管理器重启中）：稍后再试
+    SetInterval(1000);  // taskbar missing (Explorer restarting): try again later
     return;
   }
   const ULONGLONG now = GetTickCount64();
   if (vertical_taskbar_) {
-    // 竖向任务栏：功能禁用。保持隐藏并每秒复查（Reflow 会更新标志），移回横向后自动恢复。
+    // Vertical taskbar: feature disabled. Stay hidden and re-check every second
+    // (Reflow updates the flag); restores itself once moved back to horizontal.
     if (lyric_ && IsWindowVisible(lyric_)) ShowWindow(lyric_, SW_HIDE);
     if (now - last_housekeep_ >= 1000) {
       last_housekeep_ = now;
@@ -361,14 +375,15 @@ void TaskbarLyricsWindow::SyncState() {
     anchor_ms_ = shared_->anchor_ms;
     anchor_tick_ = shared_->anchor_tick;
   }
-  // 解码放在锁外：大封面解码要几毫秒
+  // Decode outside the lock: decoding a large cover takes a few milliseconds
   if (art_changed) {
     DecodeArt(art);
     frame_signature_.clear();
   }
 }
 
-// 封面居中裁成正方形并缩到 72px，避免每帧缩放大图。
+// Crop the cover to a centered square and scale it to 72px, so a large image
+// isn't scaled every frame.
 void TaskbarLyricsWindow::DecodeArt(const std::vector<uint8_t>& bytes) {
   art_.reset();
   if (bytes.empty()) return;
@@ -416,7 +431,7 @@ Gdiplus::Color TaskbarLyricsWindow::TextColor() const {
   }
 }
 
-// ================= 嵌入与布局 =================
+// ================= Embedding and layout =================
 
 bool TaskbarLyricsWindow::EnsureEmbedded() {
   HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -433,7 +448,8 @@ bool TaskbarLyricsWindow::EnsureEmbedded() {
   return lyric_ != nullptr;
 }
 
-// 每秒一次：保持在任务栏子窗口最上层、按小组件 / 图标区的变化重排、采样背景明暗。
+// Once per second: stay on top of the taskbar's child windows, re-lay out on
+// widget / icon area changes, and sample how light the background is.
 void TaskbarLyricsWindow::Housekeep() {
   SetWindowPos(lyric_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   Reflow(false);
@@ -441,8 +457,9 @@ void TaskbarLyricsWindow::Housekeep() {
   if (style_.mode == ColorMode::kAuto || style_.mode == ColorMode::kAccent) SampleBackground();
 }
 
-// 任务栏在屏幕左 / 右边缘时返回 true（此时禁用歌词）。优先用 ABM_GETTASKBARPOS，
-// 失败时按任务栏矩形宽高比兜底判断。
+// Returns true when the taskbar is on the left / right edge of the screen
+// (lyrics are disabled then). Prefers ABM_GETTASKBARPOS, falling back to the
+// aspect ratio of the taskbar rectangle on failure.
 bool TaskbarLyricsWindow::DetectVerticalTaskbar() {
   APPBARDATA abd{};
   abd.cbSize = sizeof(abd);
@@ -458,8 +475,9 @@ bool TaskbarLyricsWindow::DetectVerticalTaskbar() {
   return vertical_taskbar_;
 }
 
-// Win11：HKCU\...\Explorer\Advanced 的 TaskbarAl=1 表示图标居中；0 表示居左。
-// Win10 没有该值，任务栏图标恒居左。
+// Win11: TaskbarAl=1 under HKCU\...\Explorer\Advanced means centered icons; 0
+// means left-aligned.
+// Win10 has no such value; taskbar icons are always left-aligned.
 bool TaskbarLyricsWindow::IconsCentered() const {
   DWORD value = 0;
   DWORD size = sizeof(value);
@@ -468,7 +486,8 @@ bool TaskbarLyricsWindow::IconsCentered() const {
          value != 0;
 }
 
-// Win11 的新任务栏由 XAML 绘制，Shell_TrayWnd 下有 DesktopWindowContentBridge 子窗口；Win10 没有。
+// The new Win11 taskbar is drawn with XAML and has a
+// DesktopWindowContentBridge child window under Shell_TrayWnd; Win10 doesn't.
 bool TaskbarLyricsWindow::IsXamlTaskbar() const {
   return FindWindowExW(tray_, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr) != nullptr ||
          FindWindowExW(tray_, nullptr, L"Windows.UI.Input.InputSite.WindowClass", nullptr) != nullptr;
@@ -477,7 +496,8 @@ bool TaskbarLyricsWindow::IsXamlTaskbar() const {
 void TaskbarLyricsWindow::Reflow(bool force) {
   RECT tray{};
   if (!GetWindowRect(tray_, &tray)) return;
-  // 每次重排都复查任务栏位置：竖向任务栏直接禁用（由 Tick 负责隐藏窗口）。
+  // Re-check the taskbar position on every re-layout: a vertical taskbar
+  // disables the feature outright (Tick takes care of hiding the window).
   if (DetectVerticalTaskbar()) return;
   const int tray_width = tray.right - tray.left;
   const int tray_height = tray.bottom - tray.top;
@@ -489,13 +509,16 @@ void TaskbarLyricsWindow::Reflow(bool force) {
   const bool measured = bounds.taskbar == tray_ && bounds.width == tray_width && bounds.height == tray_height;
   const int gap = static_cast<int>(12 * scale_);
 
-  // 经典任务栏（Win10，或 Win11 上被 StartAllBack / ExplorerPatcher 换回的）不认 TaskbarAl：
-  // 注册表里多半还留着 Win11 默认的「居中」，照它摆会把宽度算成 0，歌词永远不显示（issue #57）。
+  // The classic taskbar (Win10, or restored on Win11 by StartAllBack /
+  // ExplorerPatcher) ignores TaskbarAl: the registry usually still holds Win11's
+  // default "centered", and following it computes a width of 0, so lyrics never
+  // show (issue #57).
   const bool xaml = IsXamlTaskbar();
   int x, width;
   if (xaml && IconsCentered()) {
-    // Win11 图标居中：摆在左侧 —— 天气小组件右缘起，到居中图标区（ReBarWindow32）左缘止。
-    // 右界找不到时取任务栏宽度的 1/3。
+    // Win11 centered icons: place on the left, from the right edge of the weather
+    // widget to the left edge of the centered icon area (ReBarWindow32).
+    // If the right bound can't be found, use 1/3 of the taskbar width.
     int right = tray_width / 3;
     int rebar_left = right;
     HWND rebar = FindWindowExW(tray_, nullptr, L"ReBarWindow32", nullptr);
@@ -511,7 +534,8 @@ void TaskbarLyricsWindow::Reflow(bool force) {
     x = MeasureWidgetRight(tray, rebar_left);
     width = (std::max)(0, right - x);
   } else {
-    // 图标居左：使用实际按钮与系统托盘之间的空白，并在空白中居中。
+    // Left-aligned icons: use the gap between the actual buttons and the system
+    // tray, centered within it.
     int right = tray_width - static_cast<int>(10 * scale_);
     HWND notify = FindWindowExW(tray_, nullptr, L"TrayNotifyWnd", nullptr);
     RECT nr{};
@@ -530,7 +554,8 @@ void TaskbarLyricsWindow::Reflow(bool force) {
         }
       }
     } else if (xaml) {
-      // UIA 尚未就绪或 Explorer 正在重启：不能用过小的 ReBar 边界覆盖应用按钮。
+      // UIA not ready yet or Explorer restarting: don't use a ReBar bound that is too
+      // small and would cover app buttons.
       left = right;
     }
     if (xaml || measured) {
@@ -538,13 +563,15 @@ void TaskbarLyricsWindow::Reflow(bool force) {
       width = (std::min)(width, (std::max)(right - left, 0));
       x = left + (right - left - width) / 2;
     } else {
-      // 经典任务栏量不到应用按钮的位置：贴着系统托盘摆，窄一些，尽量不压到按钮。
+      // The classic taskbar can't measure where the app buttons are: place next to
+      // the system tray, a bit narrower, to avoid covering buttons where possible.
       width = (std::max)(static_cast<int>(200 * scale_), tray_width / 4);
       width = (std::min)(width, (std::max)(right - left, 0));
       x = right - width;
     }
   }
-  // 空间不足时隐藏，避免文字和悬停控制挤到系统按钮上。
+  // Hide when there isn't enough room, so text and hover controls don't crowd
+  // onto system buttons.
   if (width < static_cast<int>(140 * scale_)) width = 0;
 
   const int tolerance = static_cast<int>(4 * scale_);
@@ -563,13 +590,16 @@ int TaskbarLyricsWindow::MeasureWidgetRight(const RECT& tray, int rebar_left) {
   const auto bounds = locator_.bounds();
   const int uia = bounds.taskbar == tray_ && bounds.width == tray.right - tray.left && bounds.height == tray.bottom - tray.top
                       ? bounds.widget_right : TaskbarWidgetLocator::kUnknown;
-  if (uia == TaskbarWidgetLocator::kNone) return static_cast<int>(10 * scale_);  // 没有小组件：贴任务栏最左
-  if (uia > 0) return uia + static_cast<int>(12 * scale_);                     // 按钮真实右缘 + 间距
+  if (uia == TaskbarWidgetLocator::kNone) return static_cast<int>(10 * scale_);  // no widget: hug the far left of the taskbar
+  if (uia > 0) return uia + static_cast<int>(12 * scale_);                     // real right edge of the button + spacing
   return ScanWidgetRight(tray, rebar_left);
 }
 
-// UIA 不可用时的兜底：以「居中图标区左侧的空白」为背景基准，从左扫出小组件内容的右缘。
-// 只能看到已绘制的内容，会略微低估按钮宽度。
+// Fallback when UIA is unavailable: use the gap left of the centered icon area
+// as the background reference and scan from the left for the right edge of the
+// widget content.
+// It can only see what has been drawn, so it slightly underestimates button
+// widths.
 int TaskbarLyricsWindow::ScanWidgetRight(const RECT& tray, int rebar_left) {
   const int fallback = static_cast<int>(150 * scale_);
   const int h = tray.bottom - tray.top;
@@ -578,7 +608,8 @@ int TaskbarLyricsWindow::ScanWidgetRight(const RECT& tray, int rebar_left) {
   scan = (std::max)(scan, static_cast<int>(80 * scale_));
   const auto px = CaptureScreen(tray.left, tray.top, scan, h);
   if (px.empty()) return fallback;
-  // 背景基准：扫描区最右列（紧邻居中图标，必为空白）取几点求平均
+  // Background reference: average a few points from the rightmost column of the
+  // scan area (right next to the centered icons, so always empty)
   int br = 0, bg = 0, bb = 0, n = 0;
   for (int y = 8; y < h - 8; y += 3) {
     const uint32_t c = px[static_cast<size_t>(y) * scan + scan - 2];
@@ -615,7 +646,8 @@ int TaskbarLyricsWindow::ScanWidgetRight(const RECT& tray, int rebar_left) {
   return widget_right > static_cast<int>(30 * scale_) ? widget_right + static_cast<int>(20 * scale_) : fallback;
 }
 
-// 自动配色：采样窗口所在区域的平均亮度，带滞回（>150 用深色字，<112 用浅色字）。
+// Automatic colors: sample the average brightness of the area under the
+// window, with hysteresis (>150 uses dark text, <112 uses light text).
 void TaskbarLyricsWindow::SampleBackground() {
   RECT wr{};
   if (!GetWindowRect(lyric_, &wr)) return;
@@ -639,7 +671,9 @@ void TaskbarLyricsWindow::SampleBackground() {
   }
 }
 
-// 悬停判定直接轮询光标并加滞回（已悬停时外扩一圈才算离开），杜绝进出抖动。
+// Hover detection polls the cursor directly with hysteresis (once hovered, it
+// must leave a slightly larger area to count as leaving), preventing jitter on
+// entry and exit.
 void TaskbarLyricsWindow::UpdateHover() {
   POINT pt;
   RECT wr;
@@ -664,7 +698,7 @@ void TaskbarLyricsWindow::UpdateHover() {
   }
 }
 
-// ================= 绘制 =================
+// ================= Painting =================
 
 void TaskbarLyricsWindow::Render() {
   const int w = width_, h = height_;
@@ -689,7 +723,8 @@ void TaskbarLyricsWindow::Render() {
                 (mute_button_ ? L"M" : L"P") + (muted_ ? L"1" : L"0") + L"|" + (art_ ? L"1" : L"0") +
                 L"|" + std::to_wstring(static_cast<int>(hovered_button_)) + L"|" + style_sig;
   } else {
-    // 最后一个开始时间 <= 当前进度（含提前量）的行；第一句之前为 -1
+    // The last line whose start time <= current progress (lead included); -1
+    // before the first line
     const int64_t pos = PositionMs() + kLeadMs;
     int lo = 0, hi = static_cast<int>(lines_.size()) - 1, index = -1;
     while (lo <= hi) {
@@ -703,7 +738,8 @@ void TaskbarLyricsWindow::Render() {
     }
     const ULONGLONG now = GetTickCount64();
     if (index != display_index_) {
-      // 首次进入（刚换歌 / 刚从控制条切回）不播放动画，直接停在当前句
+      // First entry (just changed track / just switched back from the control bar):
+      // no animation, rest on the current line directly
       anim_start_ = display_index_ == -2 ? 0 : now;
       display_index_ = index;
     }
@@ -717,8 +753,9 @@ void TaskbarLyricsWindow::Render() {
       if (index > 0) previous = lines_[index - 1].text;
       const auto& words = lines_[index].words;
       if (!words.empty() && !lines_[index].text.empty()) {
-        // 逐字扫光进度（与 App 内一致）：最后一个已开始的词；它还没唱完时按时间比例推进，
-        // 词与词之间的空档停在上一个词末尾
+        // Word-by-word sweep progress (same as in the app): the last word that has
+        // started; while it is still being sung it advances in proportion to time,
+        // and in the gap between words it rests at the end of the previous word
         const int64_t now_ms = PositionMs();
         karaoke.words = &words;
         bool running = false;
@@ -737,14 +774,16 @@ void TaskbarLyricsWindow::Render() {
           }
           karaoke.fraction = 1;
         }
-        // 上浮：每个词各自按时间推进；还有词在途中时保持扫光帧率
+        // Lift: each word advances by its own time; keep the sweep frame rate while
+        // any word is still moving
         karaoke_lifts_.resize(words.size());
         bool floating = false;
         for (size_t i = 0; i < words.size(); i++) {
           const float lift = FloatProgress(now_ms, words[i]);
           karaoke_lifts_[i] = lift;
           if (lift > 0 && lift < 1) floating = true;
-          // 下一个词马上要开始浮（含提前量）时也提前切到扫光帧率
+          // Also switch to the sweep frame rate early when the next word is about to
+          // start lifting (lead included)
           if (lift <= 0 && words[i].start_ms - kFloatLeadMs - now_ms <= kKaraokeWakeMs &&
               words[i].start_ms - kFloatLeadMs >= now_ms) {
             floating = true;
@@ -755,7 +794,7 @@ void TaskbarLyricsWindow::Render() {
       }
     }
     if (index + 1 < static_cast<int>(lines_.size())) next = lines_[index + 1].text;
-    // 动画期间逐帧推，静止时内容不变就跳过
+    // Push every frame during animation; at rest, skip when nothing changed
     if (p >= 1) {
       signature = L"L|" + current + L"|" + current_trans + L"|" + next + L"|" + style_sig;
       if (karaoke.words) {
@@ -773,7 +812,8 @@ void TaskbarLyricsWindow::Render() {
   if (!EnsureSurface(w, h)) return;
   Gdiplus::Bitmap bitmap(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(surface_bits_));
   Gdiplus::Graphics g(&bitmap);
-  // alpha 至少为 1：分层窗口按像素命中，全透明处收不到鼠标
+  // Alpha is at least 1: a layered window hit-tests per pixel, so fully
+  // transparent areas receive no mouse input
   g.Clear(Gdiplus::Color(1, 0, 0, 0));
   g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
   g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -801,7 +841,7 @@ bool TaskbarLyricsWindow::EnsureSurface(int width, int height) {
   BITMAPINFO info{};
   info.bmiHeader.biSize = sizeof(info.bmiHeader);
   info.bmiHeader.biWidth = width;
-  info.bmiHeader.biHeight = -height;  // 自上而下，与 GDI+ 的行序一致
+  info.bmiHeader.biHeight = -height;  // top-down, matching GDI+ row order
   info.bmiHeader.biPlanes = 1;
   info.bmiHeader.biBitCount = 32;
   HDC screen = GetDC(nullptr);

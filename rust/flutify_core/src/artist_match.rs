@@ -1,13 +1,16 @@
-//! 候选歌词的歌手与当前曲目比对（多位艺人拆分、繁简统一、同文种词覆盖判断）。
+//! Compares a lyrics candidate's artist with the current track (splitting
+//! multiple artists, unifying Traditional / Simplified, same-script word
+//! coverage check).
 //!
-//! 行为与 `lib/services/lyrics/artist_match.dart` 完全一致。
+//! Behavior matches `lib/services/lyrics/artist_match.dart` exactly.
 
 use std::collections::HashSet;
 
 use crate::lyric_script::{detect_lang, LyricLang};
 use crate::zh_script;
 
-/// 返回值对应 Dart `ArtistMatch.index`：`0 = match`，`1 = mismatch`，`2 = unknown`。
+/// The return value maps to Dart `ArtistMatch.index`: `0 = match`,
+/// `1 = mismatch`, `2 = unknown`.
 pub fn compare_artists(query_artist: &str, candidate_artist: &str) -> i32 {
     let a = normalize(query_artist);
     let b = normalize(candidate_artist);
@@ -52,7 +55,7 @@ fn is_word_char(c: char) -> bool {
 }
 
 fn split_names(artist: &str) -> Vec<Vec<String>> {
-    // 先把符号分隔符替换为 '\n'
+    // First replace symbol separators with '\n'
     let mut s = String::with_capacity(artist.len());
     for c in artist.chars() {
         if matches!(c, ',' | '&' | '/' | ';' | '+' | '、' | '，') {
@@ -64,7 +67,8 @@ fn split_names(artist: &str) -> Vec<Vec<String>> {
 
     let mut out = Vec::new();
     for segment in s.split('\n') {
-        // 在 segment 内按词切分，遇到独立连接词（feat/ft/with/x/and/vs）时切开为多个人名
+        // Split into words within the segment; standalone connectors
+        // (feat/ft/with/x/and/vs) split it into multiple names
         let mut current_words: Vec<String> = Vec::new();
         for token in segment.split_whitespace() {
             let trimmed = token.trim_matches('.');

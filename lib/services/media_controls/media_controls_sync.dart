@@ -7,36 +7,46 @@ import '../playback/playback_port.dart';
 import '../widget/widget_bridge.dart';
 import 'system_media_controls.dart';
 
-/// 媒体卡片的替代来源（例如在其他设备上播放时的 Connect 远程设备，见 [ConnectMediaSource]）。
+/// An alternative source for the media card (e.g. the remote Connect device
+/// while playing on another device; see [ConnectMediaSource]).
 ///
-/// [active] 为 true 时系统媒体卡片显示它的曲目 / 播放状态 / 进度，系统按键也交给 [handle]；
-/// 否则照常显示并控制本机。
+/// When [active] is true, the system media card shows its track / playback
+/// state / progress and system buttons go to [handle]; otherwise this device
+/// is shown and controlled as usual.
 abstract interface class MediaSourceOverride {
-  /// [active]、[track]、[playbackInfo] 可能变化时通知。
+  /// Notifies when [active], [track] or [playbackInfo] may change.
   Listenable get changes;
 
-  /// 播放进度（拖动、周期同步用）。
+  /// Playback position (for seeking and periodic sync).
   ValueListenable<Duration> get position;
 
   bool get active;
 
-  /// 当前曲目；不是曲目（播客单集等）时为 null，卡片清空。
+  /// The current track; null when it isn't a track (podcast episode, etc.),
+  /// which clears the card.
   MediaTrackInfo? get track;
 
   MediaPlaybackInfo get playbackInfo;
 
-  /// 处理系统按键；返回 true 表示已处理，本机不再响应。
+  /// Handles a system button; returns true if handled, so this device doesn't
+  /// respond.
   bool handle(MediaControlEvent event);
 }
 
-/// 把播放状态同步给系统媒体控制，并把系统按键转给 [PlaybackProvider]（或接管中的 [override]）。
+/// Syncs playback state to the system media controls and forwards system
+/// buttons to [PlaybackProvider] (or to [override] while it has taken over).
 ///
-/// 规则：
-/// - 曲目、播放 / 暂停、缓冲、能否切歌只在变化时下发（PlaybackProvider 的通知很频繁，这里做差异比较）；
-/// - 进度：拖动（与按时间推算的位置相差超过 2 秒）时立即下发；系统不会自行推算进度的平台（Windows）
-///   播放中每 [timelineInterval] 再下发一次；
-/// - 系统的「播放 / 暂停」按当前状态决定是否切换，避免重复按键把状态切反；
-/// - 本机与 [override] 之间切换时视为换曲，重新下发曲目与状态。
+/// Rules:
+/// - Track, play / pause, buffering and whether skipping is allowed are sent
+///   only when they change (PlaybackProvider notifies very often, so this
+///   diffs);
+/// - Progress: seeks (more than 2 seconds off the time-extrapolated position)
+///   are sent immediately; on platforms where the system doesn't extrapolate
+///   progress (Windows), it's also sent every [timelineInterval] while playing;
+/// - The system "play / pause" decides whether to toggle based on the current
+///   state, so repeated presses don't flip the state the wrong way;
+/// - Switching between this device and [override] counts as a track change and
+///   resends the track and state.
 class MediaControlsSync {
   final LocalPlaybackMediaPort playback;
   final SystemMediaControls controls;
@@ -44,14 +54,15 @@ class MediaControlsSync {
 
   static const Duration timelineInterval = Duration(seconds: 5);
 
-  /// 桌面小组件「待播清单」最多显示几首。
+  /// Maximum number of tracks shown in the home-screen widget's "up next" list.
   static const int widgetQueueLength = 6;
 
   static Object? _watchFeedOwner;
   static bool Function(MediaControlEvent event)? _watchFeedHandler;
 
-  /// 发现流处于前台时接管系统媒体按键（如 Windows SMTC / macOS 媒体键）。
-  /// 使用 [owner] 令牌防止旧页面 dispose 误清新页面的回调。
+  /// Takes over system media buttons (e.g. Windows SMTC / macOS media keys)
+  /// while the discovery feed is in the foreground. The [owner] token prevents
+  /// an old page's dispose from clearing a newer page's callback.
   static void setWatchFeedHandler(
     Object owner,
     bool Function(MediaControlEvent event)? handler,
@@ -69,12 +80,13 @@ class MediaControlsSync {
 
   MediaSourceOverride? _override;
   StreamSubscription<MediaControlEvent>? _events;
-  // 曲目键带来源前缀：本机与远程恰好是同一首时也会重新下发
+  // The track key has a source prefix, so it's resent even when the local and
+  // remote track happen to be the same
   String? _trackKey;
   MediaTrackInfo? _lastTrack;
   MediaPlaybackInfo? _lastPlayback;
   DateTime _lastPlaybackAt = DateTime.now();
-  // 小组件待播清单的差异键（来源名 + 曲目 id）
+  // Diff key for the widget's up-next list (source name + track id)
   String? _widgetQueueKey;
 
   MediaControlsSync(this.playback, this.controls, {this.widget}) {
@@ -83,12 +95,14 @@ class MediaControlsSync {
     playback.positionNotifier.addListener(_onPosition);
     _events = controls.events.listen(_onEvent);
     _sync();
-    // 上次会话在 PlaybackProvider 构造时已同步还原；此时仍无曲目说明没有会话，
-    // 清掉小组件里上一个进程留下的旧曲目
+    // The last session was already restored synchronously in the
+    // PlaybackProvider constructor; still no track means there's no session,
+    // so clear the stale track the previous process left in the widget
     if (_trackKey == null) unawaited(widget?.clear());
   }
 
-  /// 接上 / 换掉替代来源（App 启动时由 main.dart 接上 Connect）。
+  /// Attaches / replaces the alternative source (main.dart attaches Connect at
+  /// app launch).
   set override(MediaSourceOverride? value) {
     _override?.changes.removeListener(_sync);
     _override?.position.removeListener(_onPosition);
@@ -153,7 +167,8 @@ class MediaControlsSync {
     }
   }
 
-  // 曲目变化时同步桌面小组件；无曲目时清空
+  // Sync the home-screen widget when the track changes; clear it when there's
+  // no track
   Future<void> _pushWidgetTrack(MediaTrackInfo? track) {
     final bridge = widget;
     if (bridge == null) return Future.value();
@@ -164,12 +179,15 @@ class MediaControlsSync {
     return bridge.update(track, _playbackInfo());
   }
 
-  // 待播清单只在内容变化时下发；远程播放（Connect）时本机队列不相关，清单为空
+  // The up-next list is sent only when its content changes; during remote
+  // playback (Connect) the local queue is irrelevant and the list is empty
   void _pushWidgetQueue() {
     final bridge = widget;
     if (bridge == null) return;
     final remote = _remote;
-    // 与播放页顶栏一致：队列插播 / 续播 / 散装来源没有「来自 xx」，不再显示原歌单名
+    // Same as the player screen's top bar: queue inserts / continued playback /
+    // loose sources have no "from xx", so the original playlist name isn't
+    // shown
     final display = playback.displayContext;
     final contextName = remote || display.followsTrack ? '' : display.name;
     final next = remote
@@ -216,12 +234,13 @@ class MediaControlsSync {
           hasError,
       position: playback.position,
       canNext: playback.canSkipNext,
-      // 有上一首时直接切歌；没有上一首时回到本曲开头。
+      // Skip to the previous track if there is one; otherwise go back to the
+      // start of this track.
       canPrevious: true,
     );
   }
 
-  /// 曲目 → 系统媒体卡片信息（本机与远程共用）。
+  /// Track → system media card info (shared by local and remote).
   static MediaTrackInfo trackInfo(SpotifyTrack track, {Duration? duration}) =>
       MediaTrackInfo(
         id: track.id,

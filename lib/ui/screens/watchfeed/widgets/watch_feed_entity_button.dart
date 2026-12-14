@@ -9,11 +9,15 @@ import '../../../../providers/spotify_provider.dart';
 import '../../../navigation/app_routes.dart';
 import '../../../widgets/cover_image.dart';
 
-/// 艺人 / 专辑 / 歌单页操作行里的发现流入口（对齐官方桌面网页版 desktop-watch-feed-entity-button）。
+/// Watch-feed entry point in the action row of artist / album / playlist pages
+/// (mirrors the official desktop web desktop-watch-feed-entity-button).
 ///
-/// 该实体确实有视频流时显示（首次构建时预取第一页，打开时直接复用；桌面端开模态层，窄屏推入全屏竖滑页）。
-/// 38×48 透明按钮：30×40 的竖版缩略图（第一条的 Canvas 首帧或封面，圆角 4），
-/// 出现时描一圈一次性的边框动画；悬停时盖一层深色并显示播放图标。
+/// Shown only when the entity actually has a video feed (the first page is
+/// prefetched on first build and reused on open; desktop opens a modal layer,
+/// narrow screens push a full-screen vertical swipe page). A 38x48 transparent
+/// button: a 30x40 portrait thumbnail (first Canvas frame of the first item, or
+/// the cover, radius 4), with a one-off border sweep animation when it appears;
+/// on hover it gets a dark overlay and a play icon.
 class WatchFeedEntityButton extends StatefulWidget {
   const WatchFeedEntityButton({
     super.key,
@@ -24,10 +28,11 @@ class WatchFeedEntityButton extends StatefulWidget {
   /// `spotify:watch-feed:{artist|album|playlist}:<id>`
   final String feedUri;
 
-  /// 实体名称（提示文字与 feed 标题）。
+  /// Entity name (used for the tooltip and the feed title).
   final String name;
 
-  /// 实体 uri（`spotify:artist:xxx` 等）→ 对应的 feed uri；不支持的类型返回 null。
+  /// Maps an entity uri (`spotify:artist:xxx` etc.) to its feed uri; returns
+  /// null for unsupported types.
   static String? feedUriFor(String entityUri) {
     final parts = entityUri.split(':');
     if (parts.length != 3 || parts.first != 'spotify') return null;
@@ -157,8 +162,9 @@ class _WatchFeedEntityButtonState extends State<WatchFeedEntityButton>
   }
 }
 
-/// 一次性的边框描绘：白色描边沿圆角矩形走一圈，走完后淡成浅灰常驻
-/// （官方用 watch-feed-entry-point-border Lottie，播一次不循环）。
+/// One-off border sweep: a white stroke travels once around the rounded rect,
+/// then fades to a persistent light grey (the official app uses the
+/// watch-feed-entry-point-border Lottie, played once without looping).
 class _BorderSweepPainter extends CustomPainter {
   _BorderSweepPainter(this.progress) : super(repaint: progress);
 

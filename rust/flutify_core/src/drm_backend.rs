@@ -1,4 +1,6 @@
-//! DRM / EME 播放媒体清单、HLS 清单本地化、多入口 License/证书请求及曲目/单集 Protobuf 元数据解析。
+//! DRM / EME playback media manifest, HLS manifest localization,
+//! multi-endpoint license / certificate requests, and track / episode
+//! Protobuf metadata parsing.
 
 use std::time::Duration;
 
@@ -89,7 +91,7 @@ fn select_media_item<'a>(media: &'a Value, requested_uri: &str) -> Option<&'a se
     None
 }
 
-/// 解析 `track-playback/v1/media` JSON 响应体。
+/// Parses the `track-playback/v1/media` JSON response body.
 pub fn parse_track_playback_media_json(
     body: &[u8],
     track_id_or_uri: &str,
@@ -165,7 +167,8 @@ pub fn parse_track_playback_media_json(
     })
 }
 
-/// 请求 `track-playback/v1/media` 并解析 MP4 与外部流列表。
+/// Requests `track-playback/v1/media` and parses the MP4 and external stream
+/// lists.
 pub async fn fetch_track_playback_media(
     spclient_base: &str,
     track_id_or_uri: &str,
@@ -193,7 +196,8 @@ pub async fn fetch_track_playback_media(
     parse_track_playback_media_json(&body, &uri)
 }
 
-/// 拉取 `sneaktables/v2/hls/1/{fileIdHex}/audio.m3u8` 原始 HLS 清单。
+/// Fetches the raw HLS manifest
+/// `sneaktables/v2/hls/1/{fileIdHex}/audio.m3u8`.
 pub async fn fetch_hls_manifest(spclient_base: &str, file_id_hex: &str) -> Result<String, String> {
     let base = spclient_base.trim_end_matches('/');
     let url = format!("{base}/sneaktables/v2/hls/1/{file_id_hex}/audio.m3u8");
@@ -245,7 +249,8 @@ fn replace_quoted_uri(line: &str, replacement_uri: &str) -> String {
     out
 }
 
-/// 将 Spotify HLS 清单改写为指向本地回环 `{origin}/audio/current.m4a`。
+/// Rewrites the Spotify HLS manifest to point at the local loopback
+/// `{origin}/audio/current.m4a`.
 pub fn localize_hls_manifest(
     m3u8: &str,
     origin: &str,
@@ -277,7 +282,9 @@ pub fn localize_hls_manifest(
     Ok(out.join("\n"))
 }
 
-/// 多入口 DRM 请求转发（自动按 `hosts` 顺序在握手/网络失败时轮换，HTTP 响应则立即返回状态码与字节）。
+/// Multi-endpoint DRM request forwarding (rotates through `hosts` in order on
+/// handshake / network failure; an HTTP response returns its status code and
+/// bytes immediately).
 pub async fn relay_drm_request(
     hosts: Vec<String>,
     method: &str,
@@ -343,7 +350,7 @@ pub async fn relay_drm_request(
 }
 
 // ---------------------------------------------------------------------------
-// Protobuf 元数据与 PlayPlay 密钥编解码
+// Protobuf metadata and PlayPlay key encoding / decoding
 // ---------------------------------------------------------------------------
 
 fn zigzag32(v: u64) -> i32 {
@@ -382,7 +389,7 @@ fn parse_audio_files(msg: &ProtoMsg<'_>) -> Vec<BackendProtoAudioFile> {
     files
 }
 
-/// 解析 `metadata.proto.Track`（含递归 `alternatives`）。
+/// Parses `metadata.proto.Track` (including the recursive `alternatives`).
 pub fn parse_track_metadata_proto(data: &[u8]) -> BackendProtoTrackMetadata {
     parse_track_msg(&ProtoMsg::parse(data))
 }

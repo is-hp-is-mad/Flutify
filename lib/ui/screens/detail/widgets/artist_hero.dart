@@ -7,14 +7,15 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/debug_toggles.dart';
 import '../../../../core/perf_flags.dart';
-import '../../../../core/theme/artist_artwork_scheme.dart';
-import '../../../../core/theme/flutify_tokens.dart';
-import '../../../../core/theme/system_bars.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/playback_context.dart';
 import '../../../../models/share_target.dart';
 import '../../../../models/track.dart';
 import '../../../../providers/playback_provider.dart';
+import '../../../../theme/artist_artwork_scheme.dart';
+import '../../../../theme/flutify_tokens.dart';
+import '../../../../theme/hyper_back_chevron.dart';
+import '../../../../theme/system_bars.dart';
 import '../../../shell/desktop/desktop_window.dart';
 import '../../../shell/shell_breakpoints.dart';
 import '../../../widgets/cover_image.dart';
@@ -25,14 +26,21 @@ import '../../../widgets/motion_video.dart';
 import '../../../widgets/player_controls.dart';
 import '../../../widgets/share/share_sheet.dart';
 import 'artist_info_sheet.dart';
-import '../../../../core/theme/hyper_back_chevron.dart';
 
-/// Apple Music 7.0（`la.C5429v0` / `la.I0` / `la.J0`）式艺人页顶部头图（Sliver）：
+/// Apple Music 7.0 (`la.C5429v0` / `la.I0` / `la.J0`) style artist page
+/// header (Sliver):
 ///
-/// - 顶部导航浮层：左上圆形毛玻璃返回键 `<`，右上胶囊毛玻璃容器承载「随机播放 + 分享 + ⋯ 更多」；
-/// - 头图 / 动态视频铺满宽度（手机 1:1，宽屏 2.28:1），下缘经缓动渐变无缝融进整页背景色；
-/// - 底部居中排布粗体艺人名与三枚圆形操作钮：`[ (i) 艺人信息 48dp ]  [ (▶) 播放 72dp ]  [ (☆/★) 关注 48dp ]`；
-/// - 下拉回弹放大头图，上滑收起为 64dp 着色吸顶标题栏。
+/// - Top navigation overlay: a round frosted glass back button `<` in the
+///   top-left, and a frosted glass capsule in the top-right holding
+///   "shuffle + share + ⋯ more";
+/// - The header image / motion video fills the width (1:1 on phones, 2.28:1
+///   on wide screens), its bottom edge blending seamlessly into the page
+///   background through an eased gradient;
+/// - Centered at the bottom: the bold artist name and three round action
+///   buttons:
+///   `[ (i) Artist info 48dp ]  [ (▶) Play 72dp ]  [ (☆/★) Follow 48dp ]`;
+/// - Pulling down stretches the header with a bounce; scrolling up collapses
+///   it into a 64dp tinted pinned title bar.
 class ArtistHero extends StatelessWidget {
   final String name;
   final String imageUrl;
@@ -45,7 +53,8 @@ class ArtistHero extends StatelessWidget {
   final ValueChanged<BuildContext> onOpenInfo;
   final ShareTarget shareTarget;
 
-  /// 「⋯」菜单里的「转至艺人电台」；为空时不显示 ⋯ 按钮。
+  /// "Go to artist radio" in the "⋯" menu; when empty, the ⋯ button is
+  /// hidden.
   final VoidCallback? onGoToRadio;
 
   const ArtistHero({
@@ -63,7 +72,7 @@ class ArtistHero extends StatelessWidget {
     this.onGoToRadio,
   });
 
-  /// 宽屏头图宽高比（`header_page_h_aspect_ratio`）。
+  /// Header aspect ratio on wide screens (`header_page_h_aspect_ratio`).
   static const double wideAspectRatio = 2.28;
   static const double _wideMinPhotoHeight = 300;
   static const double _phoneExtendBottom = 96;
@@ -146,7 +155,9 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
     final hyper = tokens.hyperMaterial;
     final barColor = Color.lerp(pageColor, Colors.black, 0.16)!;
 
-    // 浅色棚拍头图（如白底肖像）未收起时顶栏用浅底深字；深色头图或收起后统一用深底白字。
+    // With a light studio header image (e.g. a portrait on white) not yet
+    // collapsed, the top bar uses a light base with dark text; with a dark
+    // header or once collapsed, it always uses a dark base with white text.
     final lightPhotoTop = scheme.sourceIsLight && hero.imageUrl.isNotEmpty;
     final lightTopFactor = lightPhotoTop ? (1.0 - barOpacity) : 0.0;
     final topIconColor = Color.lerp(
@@ -158,7 +169,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
         ? Brightness.light
         : Brightness.dark;
 
-    // 头图淡出（`la.M`）：滚过 180dp 后开始，380dp 处完全融进背景色
+    // Header fade-out (`la.M`): starts after scrolling 180dp and blends
+    // fully into the background color at 380dp
     final fadeStart = range < 400 ? range * 0.45 : 180.0;
     final fadeEnd = range < 400 ? range * 0.95 : 380.0;
     final photoOpacity = fadeEnd <= fadeStart
@@ -172,7 +184,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
       url: hero.imageUrl,
       placeholderIcon: Icons.person_rounded,
     );
-    // 视频只有这一处；淡出后暂停（播放器保留，滚回来接着播）
+    // This is the only place with video; pause after fading out (the player
+    // is kept and resumes when scrolled back)
     final media = hero.video == null
         ? photo
         : MotionVideo(
@@ -182,9 +195,11 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
           );
 
     final shareable = hero.shareTarget.isShareable;
-    // 右侧胶囊宽度：随机播放 + 分享约 100dp，只有随机播放时约 56dp，给吸顶标题留出安全右边距
+    // Width of the right capsule: about 100dp for shuffle + share, about 56dp
+    // with only shuffle, leaving a safe right margin for the pinned title
     final hasMore = hero.onGoToRadio != null;
-    // 胶囊里每个按钮 46 宽（加 0.6 分隔线），右边距 16，再留出与标题的间距
+    // Each button in the capsule is 46 wide (plus a 0.6 divider), with a
+    // right margin of 16 and some space before the title
     final rightReserved =
         72.0 + (shareable ? 44.0 : 0.0) + (hasMore ? 44.0 : 0.0);
 
@@ -193,13 +208,17 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
         final stretch = box.maxHeight > maxExtent
             ? box.maxHeight - maxExtent
             : 0.0;
-        // 下拉放大；滚过淡出起点后再缓慢放大到 1.05
+        // Pull down to stretch; past the fade-out start, slowly scale up to
+        // 1.05
         final scale =
             (1.0 + stretch / photoHeight) *
             (1.0 + (shrinkOffset - fadeStart) * 0.00025).clamp(1.0, 1.05);
         final parallax = -shrinkOffset * 0.4;
-        // 只用现有的 20 段缓动渐变融入页底色。移除静态照片的模糊镜像叠层，
-        // 避免照片 / 视频被横向磨砂条遮住，也避免视频换场景时与静态镜像出现色块接缝。
+        // Blend into the page background using only the existing 20-step
+        // eased gradient. The blurred mirror overlay of the static photo was
+        // removed so the photo / video is not covered by a horizontal frosted
+        // strip, and no color seam appears against a static mirror when the
+        // video changes scenes.
         final easedHeight = photoHeight * 0.64 < 250.0
             ? photoHeight * 0.64
             : 250.0;
@@ -209,7 +228,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
           children: [
             ColoredBox(color: pageColor),
 
-            // 头图与底部延展；淡出后不再绘制，但保留状态（视频播放器不重建）
+            // Header and its bottom extension; no longer painted after
+            // fading out, but state is kept (the video player is not rebuilt)
             Positioned(
               left: 0,
               right: 0,
@@ -261,7 +281,9 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
 
-            // 滚动淡出：盖一层背景色，效果等同于让头图变透明，但不必把整组图层离屏合成
+            // Scroll fade-out: covering it with a layer of background color
+            // has the same effect as making the header transparent, without
+            // compositing the whole layer group offscreen
             if (photoOpacity < 1)
               IgnorePointer(
                 child: ColoredBox(
@@ -269,7 +291,9 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
 
-            // 深色头图顶部轻微压暗，确保白色状态栏与胶囊在局部高光上依然稳妥；浅色棚拍图不加黑雾以免发脏
+            // Slightly darken the top of dark header images so the white
+            // status bar and capsule stay readable over local highlights;
+            // light studio images get no dark haze, which would look dirty
             if (!lightPhotoTop && photoOpacity > 0)
               Positioned(
                 left: 0,
@@ -292,7 +316,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
 
-            // 居中艺人名 + 三枚圆形操作按钮：`[ (i)  (▶)  (☆/★) ]`
+            // Centered artist name + three round action buttons:
+            // `[ (i)  (▶)  (☆/★) ]`
             Positioned(
               left: wide ? 34 : 20,
               right: wide ? 34 : 20,
@@ -374,7 +399,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
 
-            // 收起后的吸顶标题栏
+            // Pinned title bar after collapsing
             Positioned(
               left: 0,
               right: 0,
@@ -435,7 +460,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
 
-            // 左上角圆形毛玻璃返回键 `<`
+            // Round frosted glass back button `<` in the top-left
             if (showBack)
               Positioned(
                 left: 16,
@@ -459,7 +484,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
 
-            // 右上角毛玻璃胶囊：随机播放 + 分享 + ⋯ 更多
+            // Frosted glass capsule in the top-right: shuffle + share + ⋯
+            // more
             Positioned(
               right: 16,
               top: topPadding + 10,
@@ -550,7 +576,8 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
       old.wide != wide;
 }
 
-/// 艺人页右上角「⋯」：与网页版艺人页菜单的「转至艺人电台」对应。
+/// The "⋯" in the top-right of the artist page: matches "Go to artist radio"
+/// in the web artist page menu.
 class _ArtistMoreMenu extends StatelessWidget {
   final Color color;
   final VoidCallback onGoToRadio;
@@ -578,7 +605,8 @@ class _ArtistMoreMenu extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// 顶部毛玻璃浮层与头图按钮（Apple Music 7.0 `la.I0` / `la.J0`）
+// Top frosted glass overlay and header buttons (Apple Music 7.0 `la.I0` /
+// `la.J0`)
 // -----------------------------------------------------------------------------
 
 class _TopGlassSurface extends StatelessWidget {
@@ -656,7 +684,8 @@ class _TopGlassSurface extends StatelessWidget {
   }
 }
 
-/// 两侧 48dp 半透明玻璃圆钮（`J0.f63618a = 48`）：左 `i` 信息、右 `☆/★` 关注。
+/// 48dp translucent glass round buttons on both sides (`J0.f63618a = 48`):
+/// `i` info on the left, `☆/★` follow on the right.
 class _HeroSideCircleButton extends StatelessWidget {
   final Key? buttonKey;
   final String tooltip;
@@ -735,8 +764,10 @@ class _HeroSideCircleButton extends StatelessWidget {
   }
 }
 
-/// 中央 72dp 纯白实心播放圆钮（`J0.f63619b = 72`，`artist_headerbutton_play.xml`）：
-/// 内部三角形与双竖线采用整页背景色填充，呈现与 Apple Music 7.0 `evenOdd` 镂空完全一致的视觉效果。
+/// Central 72dp solid white round play button (`J0.f63619b = 72`,
+/// `artist_headerbutton_play.xml`): the inner triangle and double bars are
+/// filled with the page background color, giving exactly the same look as
+/// the Apple Music 7.0 `evenOdd` cutout.
 class _ArtistHeroPlayButton extends StatelessWidget {
   final List<SpotifyTrack> tracks;
   final PlaybackContext playbackContext;
@@ -813,7 +844,8 @@ class _ArtistHeroPlayButton extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Apple Music 7.0 APK 矢量图标路径（直接提取自 `res/drawable/*.xml`）
+// Apple Music 7.0 APK vector icon paths (extracted directly from
+// `res/drawable/*.xml`)
 // -----------------------------------------------------------------------------
 
 class _AppleArtistInfoPainter extends CustomPainter {
@@ -996,7 +1028,8 @@ class _AppleFavoriteStarPainter extends CustomPainter {
 
 final RegExp _svgToken = RegExp(r'[MLCZ]|[-+]?\d*\.?\d+');
 
-/// 解析 Android VectorDrawable 中仅含绝对 `M` / `L` / `C` / `Z` 指令的路径字符串。
+/// Parses an Android VectorDrawable path string that contains only absolute
+/// `M` / `L` / `C` / `Z` commands.
 Path _parseSvgPath(String data) {
   final path = Path();
   final tokens = _svgToken.allMatches(data).map((m) => m.group(0)!).toList();

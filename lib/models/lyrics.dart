@@ -1,23 +1,27 @@
 import 'package:flutter/foundation.dart';
 
-/// 歌词行声部对齐方式（对齐 Apple Music 7.0 `C4011x.s0`）。
+/// Voice alignment of a lyric line (matching Apple Music 7.0 `C4011x.s0`).
 ///
-/// - [start]：对唱主声部（左对齐，最大宽度 85%）；
-/// - [end]：对唱第二声部 / `Other`（右对齐，最大宽度 85%）；
-/// - [full]：单人演唱 / `Group` 合唱 / 未标注声部（全宽 100%）。
+/// - [start]: the main voice of a duet (left aligned, max width 85%);
+/// - [end]: the second voice of a duet / `Other` (right aligned, max width
+///   85%);
+/// - [full]: solo / `Group` chorus / unmarked voice (full width 100%).
 enum LyricAlignment { start, end, full }
 
-/// 单个逐字 / 逐音节时间片（用于卡拉 OK 扫光、弹簧上浮与逐词发音）。
+/// A single word / syllable time slice (for the karaoke sweep, spring lift
+/// and per-word pronunciation).
 @immutable
 class LyricWord {
   final int startTimeMs;
   final int endTimeMs;
   final String text;
 
-  /// 该词对应的发音 / 罗马音 / 拼音；无发音为空串。
+  /// Pronunciation / romanization / pinyin for this word; empty string when
+  /// there is none.
   final String pronunciation;
 
-  /// 是否为词间纯空白符（如拉丁语系词间空格）。
+  /// Whether this is pure whitespace between words (e.g. spaces between words
+  /// in Latin-script languages).
   final bool isWhitespace;
 
   const LyricWord({
@@ -83,50 +87,50 @@ class LyricWord {
           other.isWhitespace == isWhitespace;
 
   @override
-  int get hashCode => Object.hash(
-    startTimeMs,
-    endTimeMs,
-    text,
-    pronunciation,
-    isWhitespace,
-  );
+  int get hashCode =>
+      Object.hash(startTimeMs, endTimeMs, text, pronunciation, isWhitespace);
 }
 
 class LyricLine {
   final int startTimeMs;
 
-  /// 本行结束时间（毫秒）；普通 LRC / Spotify 逐行源可能为 null。
+  /// End time of this line (ms); may be null for plain LRC / Spotify
+  /// line-synced sources.
   final int? endTimeMs;
 
-  /// 整行主唱完整拼接纯文本（供任务栏、蓝牙车机、无障碍及逐行回退直接读取）。
+  /// Plain text of the whole line for the lead vocal, fully joined (read
+  /// directly by the taskbar, Bluetooth car head units, accessibility and the
+  /// line-synced fallback).
   final String words;
 
-  /// 本行原文对应的译文（双语对照歌词拆分或富歌词内嵌而来）；无译文为空串。
+  /// Translation of this line's original text (split from bilingual lyrics or
+  /// embedded in rich lyrics); empty string when there is none.
   final String translation;
 
-  /// 本行整行发音 / 罗马音 / 拼音；无发音为空串。
+  /// Pronunciation / romanization / pinyin of the whole line; empty string
+  /// when there is none.
   final String pronunciation;
   final List<String> syllables;
 
-  /// 主唱逐词 / 逐音节时间轴（TTML / QRC / YRC / 增强 LRC）。
+  /// Lead vocal word / syllable timeline (TTML / QRC / YRC / enhanced LRC).
   final List<LyricWord> wordTimings;
 
-  /// 背景人声伴唱（`x-bg`）逐词时间轴。
+  /// Word timeline of the background vocals (`x-bg`).
   final List<LyricWord> backgroundWords;
 
-  /// 背景人声伴唱纯文本。
+  /// Plain text of the background vocals.
   final String backgroundText;
 
-  /// 背景人声伴唱译文。
+  /// Translation of the background vocals.
   final String backgroundTranslation;
 
-  /// 背景人声伴唱发音 / 罗马音。
+  /// Pronunciation / romanization of the background vocals.
   final String backgroundPronunciation;
 
-  /// 演唱者声部标识（如 TTML `ttm:agent="v1"`）。
+  /// Singer voice identifier (e.g. TTML `ttm:agent="v1"`).
   final String? agentId;
 
-  /// 对唱声部对齐方式。
+  /// Duet voice alignment.
   final LyricAlignment alignment;
 
   const LyricLine({
@@ -254,10 +258,12 @@ class LyricLine {
   };
 }
 
-/// 歌词来源：Spotify 官方、AMLL TTML 富歌词库、QQ 音乐、网易云音乐或 LRCLIB。
+/// Lyrics source: Spotify official, the AMLL TTML rich lyrics database, QQ
+/// Music, NetEase Cloud Music or LRCLIB.
 enum LyricsProvider { spotify, lrclib, netease, qqMusic, amllTtml }
 
-/// 来源提供的其他语言译词，按下标对应原歌词（包括间奏空行）。
+/// Translated lyrics in another language from a source, matched to the
+/// original lyrics by index (including empty instrumental lines).
 class LyricsAlternative {
   final String language;
   final List<String> lines;
@@ -292,7 +298,8 @@ class SpotifyLyrics {
   final LyricsProvider? translationProvider;
   final List<LyricsAlternative> alternatives;
 
-  /// 词曲作者署名列表（来自 TTML `<itunes:songwriters>`、YRC 元数据或 QRC 署名行）。
+  /// Songwriter credits (from TTML `<itunes:songwriters>`, YRC metadata or
+  /// QRC credit lines).
   final List<String> songwriters;
 
   const SpotifyLyrics({
@@ -305,12 +312,14 @@ class SpotifyLyrics {
     this.songwriters = const [],
   });
 
-  /// 有同步时间轴、可以随播放滚动的歌词（兼容逐行与逐字，保障任务栏与蓝牙车机零回归）。
+  /// Lyrics with a synced timeline that can scroll with playback (covers both
+  /// line-synced and word-synced, so the taskbar and Bluetooth car head units
+  /// see no regressions).
   bool get isSynced =>
       (syncType == 'LINE_SYNCED' || syncType == 'SYLLABLE_SYNCED') &&
       lines.isNotEmpty;
 
-  /// 具备逐字 / 逐音节时间轴的富同步歌词。
+  /// Rich-synced lyrics with a word / syllable timeline.
   bool get isSyllableSynced =>
       syncType == 'SYLLABLE_SYNCED' && lines.any((l) => l.hasWordTimings);
 

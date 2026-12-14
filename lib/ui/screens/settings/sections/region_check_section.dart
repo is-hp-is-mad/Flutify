@@ -7,10 +7,12 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../../services/auth/login_region_check.dart';
 import '../widgets/settings_section.dart';
 
-/// 网络地区检测：开关整个检测、网络变动时是否复查、以及本次打开临时跳过。
+/// Network region check: turn the whole check on or off, whether to recheck
+/// when the network changes, and skip it temporarily for this session.
 ///
-/// 检测在登录页与播放起播前共用（见 [LoginRegionCheck] / PlaybackRegionGate）：
-/// 出口在中国大陆就不加载登录页、也不开始播放。
+/// The check is shared by the login page and the start of playback (see
+/// [LoginRegionCheck] / PlaybackRegionGate): if the exit point is in mainland
+/// China, the login page isn't loaded and playback doesn't start.
 class RegionCheckSection extends StatefulWidget {
   const RegionCheckSection({super.key});
 
@@ -32,7 +34,8 @@ class _RegionCheckSectionState extends State<RegionCheckSection> {
     setState(() {});
   }
 
-  /// 「本次打开跳过」只活在内存里：重启后 [LoginRegionCheck.skippedThisRun] 自然回到 false。
+  /// "Skip for this session" lives only in memory: after a restart
+  /// [LoginRegionCheck.skippedThisRun] naturally goes back to false.
   void _skipThisRun() {
     LoginRegionCheck.skipForThisRun();
     setState(() {});

@@ -1,5 +1,7 @@
-# 逆向实测：sneaktables HLS / storage-resolve v2 / padme 入口矩阵。
-# audio_id 来自 extended-metadata kind=5 AudioFilesExtensionResponse 头部。
+# Reverse-engineering live test: entry matrix for sneaktables HLS /
+# storage-resolve v2 / padme.
+# audio_id comes from the header of the extended-metadata kind=5
+# AudioFilesExtensionResponse.
 import json, os, urllib.request, urllib.error
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

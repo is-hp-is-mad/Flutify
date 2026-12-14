@@ -10,38 +10,49 @@
 #include <vector>
 #include <string>
 
-/// `spotify:` 链接（浏览器 / 其他程序唤起）与单实例。
+/// `spotify:` links (launched from a browser / other programs) and single
+/// instance.
 ///
-/// - 启动时把 Flutify 登记为可处理 `spotify:` 的应用（HKCU Capabilities，出现在
-///   Windows「默认应用」里）；只有系统里没有可用的处理程序时才直接接管 `spotify:`，
-///   不抢官方客户端。用户可在设置里手动设为默认 / 恢复（MethodChannel `flutify/protocol`）。
-/// - 已有实例在运行时，把链接经 WM_COPYDATA 转给它并激活窗口，本进程退出。
+/// - At startup, registers Flutify as an app that can handle `spotify:` (HKCU
+///   Capabilities, listed in Windows "Default apps"); it takes over `spotify:`
+///   directly only when the system has no usable handler, so it never steals
+///   it from the official client. The user can set it as default / restore it
+///   manually in settings (MethodChannel `flutify/protocol`).
+/// - When an instance is already running, the link is forwarded to it via
+///   WM_COPYDATA, its window is activated, and this process exits.
 namespace protocol_handler {
 
-/// 命令行里的 `spotify:` / `open.spotify.com` 链接（没有则为空）。
+/// The `spotify:` / `open.spotify.com` link on the command line (empty if
+/// none).
 std::string FindLinkArgument(const std::vector<std::string>& args);
 
-/// 已有实例在运行：把 [link]（可为空，仅激活窗口）转发过去并返回 true，调用方应直接退出。
-/// 找不到可转发的窗口时返回 false，照常启动。
+/// An instance is already running: forward [link] (may be empty, just
+/// activates the window) and return true; the caller should exit right away.
+/// Returns false when there is no window to forward to, so startup continues
+/// as usual.
 bool ForwardToRunningInstance(const std::string& link);
 
-/// 登记处理程序（幂等，每次启动调用；指向当前 exe 路径，移动安装目录后自动更新）。
+/// Registers the handler (idempotent, called at every startup; points at the
+/// current exe path, so it updates itself if the install directory moves).
 void RegisterHandler();
 
-/// 标记主窗口，供第二个实例查找。
+/// Marks the main window so a second instance can find it.
 void MarkMainWindow(HWND hwnd);
 
-/// 主窗口收到的 WM_COPYDATA 若是转发来的链接，返回其内容（可能为空串）。
+/// If a WM_COPYDATA received by the main window is a forwarded link, returns
+/// its content (possibly an empty string).
 std::optional<std::string> ReadForwardedLink(UINT message, LPARAM lparam);
 
-/// 把窗口还原并切到前台。
+/// Restores the window and brings it to the foreground.
 void ActivateWindow(HWND hwnd);
 
-/// `flutify/protocol`：
-/// - `initialLink` → 启动参数里的链接（只返回一次）；
-/// - `status` → {isDefault, otherHandler}；
-/// - `setDefault(bool)` → 设为默认（备份原处理程序）/ 恢复原处理程序。
-/// 原生侧收到转发链接时调用 Dart 的 `openLink(String)`。
+/// `flutify/protocol`:
+/// - `initialLink` → the link from the launch arguments (returned only once);
+/// - `status` → {isDefault, otherHandler};
+/// - `setDefault(bool)` → set as default (backing up the original handler) /
+///   restore the original handler.
+/// When the native side receives a forwarded link it calls Dart's
+/// `openLink(String)`.
 class ProtocolChannel {
  public:
   ProtocolChannel(flutter::BinaryMessenger* messenger, std::string initial_link);
@@ -50,7 +61,8 @@ class ProtocolChannel {
  private:
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   std::string initial_link_;
-  // Dart 侧取过 initialLink 才算就绪；之前转发来的链接先存着，避免启动中丢失
+  // Ready only once the Dart side has fetched initialLink; links forwarded
+  // before that are held so they are not lost during startup
   bool dart_ready_ = false;
 };
 

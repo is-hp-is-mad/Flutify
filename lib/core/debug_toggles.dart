@@ -2,29 +2,36 @@ import 'package:flutter/widgets.dart';
 
 import 'perf_flags.dart';
 
-/// 设置页「动画调试」里可以临时关闭的动画 / 特效。
+/// Animations / effects that can be temporarily disabled under "Animation
+/// debugging" in settings.
 ///
-/// 只用于定位掉帧：逐项关闭后观察是否变流畅，就能知道是哪一类开销造成的。
+/// Only for tracking down dropped frames: turn them off one at a time and see
+/// whether things get smoother to learn which kind of cost is responsible.
 enum DebugToggle {
-  /// 所有过渡动画（等同系统「移除动画」，并入全局 disableAnimations）。
+  /// All transition animations (same as the system "remove animations",
+  /// merged into the global disableAnimations).
   allMotion,
 
-  /// 歌词行的对焦渐变（缩放 / 模糊 / 透明度补间）。
+  /// Focus transitions on lyric lines (scale / blur / opacity tweens).
   lyricsLineMotion,
 
-  /// 切行时的滚动与整列位移动画。
+  /// Scroll and whole-column shift animations on line changes.
   lyricsScroll,
 
-  /// 歌词区上下边缘渐隐用的整块离屏遮罩。
+  /// Full offscreen mask used to fade the top and bottom edges of the lyrics
+  /// area.
   lyricsMask,
 
-  /// 所有 LiquidGlass 的 BackdropFilter（每帧复制并模糊下方画面）。
+  /// The BackdropFilter of every LiquidGlass (copies and blurs what is below
+  /// on every frame).
   glassBackdrop,
 
-  /// 流动背景（Android 原生纹理 / 其他平台的 Flutter 背景）。
+  /// Flowing background (native texture on Android / Flutter background on
+  /// other platforms).
   flowingBackground;
 
-  /// 构建时已用 `--dart-define` 关闭（见 [PerfFlags]），运行时无法再打开。
+  /// Disabled at build time via `--dart-define` (see [PerfFlags]); cannot be
+  /// turned back on at runtime.
   bool get compileTimeOff => switch (this) {
     DebugToggle.lyricsMask => PerfFlags.noLyricsMask,
     DebugToggle.glassBackdrop => PerfFlags.noBackdrop,
@@ -33,7 +40,8 @@ enum DebugToggle {
   };
 }
 
-/// 运行时的临时关闭状态。只存在内存里：重启应用后全部恢复，不会忘记关着。
+/// Runtime temporary off state. Kept in memory only: everything comes back on
+/// after an app restart, so nothing is left off by accident.
 class DebugToggles extends ChangeNotifier {
   DebugToggles._();
 
@@ -41,11 +49,12 @@ class DebugToggles extends ChangeNotifier {
 
   final Set<DebugToggle> _off = <DebugToggle>{};
 
-  /// [toggle] 当前是否处于「已关闭」（运行时关闭，或构建时已关闭）。
+  /// Whether [toggle] is currently "off" (turned off at runtime, or at build
+  /// time).
   bool isOff(DebugToggle toggle) =>
       toggle.compileTimeOff || _off.contains(toggle);
 
-  /// 是否有运行时关闭的项（不含构建时关闭的）。
+  /// Whether any item is turned off at runtime (excluding build-time ones).
   bool get anyOff => _off.isNotEmpty;
 
   void setOff(DebugToggle toggle, bool off) {
@@ -59,8 +68,9 @@ class DebugToggles extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 在 build 里读取：登记依赖，开关变化时自动重建。
-  /// 没有 [DebugTogglesScope]（例如单元测试）时退回全局实例。
+  /// Read in build: registers a dependency so it rebuilds when toggles change.
+  /// Falls back to the global instance without a [DebugTogglesScope] (e.g. in
+  /// unit tests).
   static DebugToggles of(BuildContext context) =>
       context
           .dependOnInheritedWidgetOfExactType<DebugTogglesScope>()
@@ -76,8 +86,9 @@ class DebugTogglesScope extends InheritedNotifier<DebugToggles> {
   }) : super(notifier: toggles);
 }
 
-/// 挂在 MaterialApp.builder 里：提供 [DebugToggles]，并把「关闭所有过渡动画」
-/// 通过 [builder] 的 `motionOff` 并入全局 MediaQuery.disableAnimations。
+/// Mounted in MaterialApp.builder: provides [DebugToggles] and merges "turn
+/// off all transition animations" into the global
+/// MediaQuery.disableAnimations via [builder]'s `motionOff`.
 class DebugTogglesBinding extends StatelessWidget {
   const DebugTogglesBinding({super.key, required this.builder});
 
@@ -88,10 +99,8 @@ class DebugTogglesBinding extends StatelessWidget {
     toggles: DebugToggles.instance,
     child: ListenableBuilder(
       listenable: DebugToggles.instance,
-      builder: (context, _) => builder(
-        context,
-        DebugToggles.instance.isOff(DebugToggle.allMotion),
-      ),
+      builder: (context, _) =>
+          builder(context, DebugToggles.instance.isOff(DebugToggle.allMotion)),
     ),
   );
 }

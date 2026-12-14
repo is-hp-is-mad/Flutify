@@ -57,9 +57,11 @@ const std::vector<int32_t>* GetInt32List(const EncodableMap& map, const char* ke
   return value ? std::get_if<std::vector<int32_t>>(value) : nullptr;
 }
 
-// 逐字时间轴（见 Dart 端 encodeTaskbarLyrics）：wordIndex 为每行在 wordData 里的词区间前缀和，
-// wordData 每词 4 个 int（开始 / 结束毫秒、原文 UTF-16 起止下标）。
-// 任何一行的数据对不上（越界 / 乱序）只丢掉该行的词，该行退回整行点亮。
+// Word timing (see encodeTaskbarLyrics on the Dart side): wordIndex holds, for
+// each line, the prefix sums of its word range in wordData; wordData has 4 ints
+// per word (start / end milliseconds, UTF-16 start / end index in the text).
+// If any line's data doesn't add up (out of range / out of order), only that
+// line's words are dropped and the line falls back to lighting up as a whole.
 void ParseWords(const EncodableMap& args, std::vector<taskbar_lyrics::LyricLine>* lines) {
   constexpr size_t kStride = 4;
   const auto* index = GetInt32List(args, "wordIndex");
@@ -145,7 +147,7 @@ void TaskbarLyrics::SetEnabled(bool enabled) {
     }
     lyrics_window_ = std::make_unique<TaskbarLyricsWindow>(window_, &shared_);
   } else {
-    // 先停窗口线程（它持有 GDI+ 对象），再关闭 GDI+
+    // Stop the window thread first (it holds GDI+ objects), then shut down GDI+
     lyrics_window_ = nullptr;
     if (gdiplus_token_) {
       Gdiplus::GdiplusShutdown(gdiplus_token_);

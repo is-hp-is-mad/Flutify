@@ -7,7 +7,8 @@ import '../../../../providers/library_provider.dart';
 import '../../../widgets/expressive_card.dart';
 import '../home_item_actions.dart';
 
-/// 主页卡片：把 [HomeItem] 映射为 [ExpressiveCard]（标题 / 副标题 / 封面形状 / 点击与播放）。
+/// Home card: maps a [HomeItem] to an [ExpressiveCard] (title / subtitle /
+/// cover shape / tap and play).
 class HomeItemCard extends StatelessWidget {
   final HomeItem item;
   final double width;
@@ -20,12 +21,18 @@ class HomeItemCard extends StatelessWidget {
     this.margin = const EdgeInsets.only(right: 14.0),
   });
 
-  /// 卡片 / 快捷入口的主标题（「已点赞的歌曲」由界面语言决定）。
+  /// Main title of a card / shortcut ("Liked Songs" follows the UI
+  /// language).
   static String titleOf(AppLocalizations l10n, HomeItem item) =>
       item.kind == HomeItemKind.likedSongs ? l10n.likedSongs : item.title;
 
-  /// 副标题：服务端给了就用；艺人 / 播客 / 单集没有时显示类型。
-  static String subtitleOf(AppLocalizations l10n, HomeItem item, {int likedCount = 0}) {
+  /// Subtitle: uses the server's when given; artists / podcasts / episodes
+  /// without one show their type.
+  static String subtitleOf(
+    AppLocalizations l10n,
+    HomeItem item, {
+    int likedCount = 0,
+  }) {
     if (item.kind == HomeItemKind.likedSongs) return l10n.songCount(likedCount);
     if (item.subtitle.isNotEmpty) return item.subtitle;
     return switch (item.kind) {
@@ -36,14 +43,17 @@ class HomeItemCard extends StatelessWidget {
     };
   }
 
-  /// 「已点赞的歌曲」统一用官方的渐变爱心封面。
-  static const String likedSongsCover = 'https://misc.scdn.co/liked-songs/liked-songs-640.png';
+  /// "Liked Songs" always uses the official gradient heart cover.
+  static const String likedSongsCover =
+      'https://misc.scdn.co/liked-songs/liked-songs-640.png';
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final liked = item.kind == HomeItemKind.likedSongs;
-    final likedCount = liked ? context.select<LibraryProvider, int>((l) => l.likedTracks.length) : 0;
+    final likedCount = liked
+        ? context.select<LibraryProvider, int>((l) => l.likedTracks.length)
+        : 0;
     return ExpressiveCard(
       title: titleOf(l10n, item),
       subtitle: subtitleOf(l10n, item, likedCount: likedCount),
@@ -52,7 +62,9 @@ class HomeItemCard extends StatelessWidget {
       width: width,
       margin: margin,
       onTap: () => HomeItemActions.open(context, item),
-      onPlayTap: HomeItemActions.canPlay(item) ? () => HomeItemActions.play(context, item) : null,
+      onPlayTap: HomeItemActions.canPlay(item)
+          ? () => HomeItemActions.play(context, item)
+          : null,
     );
   }
 }

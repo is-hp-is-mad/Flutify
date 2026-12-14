@@ -1,5 +1,7 @@
-/// 登录已失效：Web 会话（`sp_dc`）被服务端吊销，或是旧版本留下的、已不再支持的桌面授权会话。
-/// 只能重新登录。
+/// The sign-in is no longer valid: the Web session (`sp_dc`) was revoked by
+/// the server, or it is a desktop authorization session left over from an
+/// older version that is no longer supported. The only fix is to sign in
+/// again.
 class SessionExpiredException implements Exception {
   final String message;
 

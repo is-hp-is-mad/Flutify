@@ -56,24 +56,31 @@ class _Community implements TranslationSource, OriginalLyricsSource {
 
 void main() {
   group('CommunityLyrics.build', () {
-    test('keeps the original lines, drops credits and attaches translations', () {
-      final lyrics = CommunityLyrics.build(_lrc, _tlyric, LyricsProvider.qqMusic)!;
-      expect(lyrics.provider, LyricsProvider.qqMusic);
-      expect(lyrics.translationProvider, LyricsProvider.qqMusic);
-      expect(lyrics.lines.map((l) => l.words), [
-        'Paper stars',
-        'Draw a circle',
-        'Count the lights',
-        'Fold them twice',
-      ]);
-      expect(lyrics.lines.map((l) => l.translation), [
-        '纸星星',
-        '画一个圆',
-        '数着灯光',
-        '折叠两次',
-      ]);
-      expect(lyrics.isSynced, isTrue);
-    });
+    test(
+      'keeps the original lines, drops credits and attaches translations',
+      () {
+        final lyrics = CommunityLyrics.build(
+          _lrc,
+          _tlyric,
+          LyricsProvider.qqMusic,
+        )!;
+        expect(lyrics.provider, LyricsProvider.qqMusic);
+        expect(lyrics.translationProvider, LyricsProvider.qqMusic);
+        expect(lyrics.lines.map((l) => l.words), [
+          'Paper stars',
+          'Draw a circle',
+          'Count the lights',
+          'Fold them twice',
+        ]);
+        expect(lyrics.lines.map((l) => l.translation), [
+          '纸星星',
+          '画一个圆',
+          '数着灯光',
+          '折叠两次',
+        ]);
+        expect(lyrics.isSynced, isTrue);
+      },
+    );
 
     test('without a translation the lyrics stay monolingual', () {
       final lyrics = CommunityLyrics.build(_lrc, '', LyricsProvider.netease)!;
@@ -122,21 +129,24 @@ void main() {
       expect(officialCalls, 0);
     });
 
-    test('turning fill-in off keeps community sources out of originals', () async {
-      final qq = _Community(
-        LyricsProvider.qqMusic,
-        CommunityLyrics.build(_lrc, _tlyric, LyricsProvider.qqMusic),
-      );
-      final resolver = LyricsResolver(
-        (_) async => const SpotifyLyrics(lines: []),
-        qqTranslation: qq,
-        fallbackEnabled: () => false,
-        translationEnabled: () => false,
-      );
-      final resolved = await resolver.resolve(_query);
-      expect(resolved.lyrics.provider, LyricsProvider.spotify);
-      expect(qq.originalCalls, 0);
-    });
+    test(
+      'turning fill-in off keeps community sources out of originals',
+      () async {
+        final qq = _Community(
+          LyricsProvider.qqMusic,
+          CommunityLyrics.build(_lrc, _tlyric, LyricsProvider.qqMusic),
+        );
+        final resolver = LyricsResolver(
+          (_) async => const SpotifyLyrics(lines: []),
+          qqTranslation: qq,
+          fallbackEnabled: () => false,
+          translationEnabled: () => false,
+        );
+        final resolved = await resolver.resolve(_query);
+        expect(resolved.lyrics.provider, LyricsProvider.spotify);
+        expect(qq.originalCalls, 0);
+      },
+    );
   });
 
   test('English production credits with "by" are recognised', () {

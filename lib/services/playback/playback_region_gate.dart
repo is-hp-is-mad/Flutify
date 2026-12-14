@@ -5,39 +5,44 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../auth/login_region_check.dart';
 
-/// 播放 / 加载前的网络出口地区门控。
+/// Network egress region gate before playback / loading.
 ///
-/// 和登录页用同一套检测（[LoginRegionCheck]）：出口在中国大陆时不开始播放，把
-/// 「这首歌为什么不出声」变成一句能看懂的提示。检测在无头 WebView 里跑，所以只在
-/// 真正要起播时做，且结果按网络环境缓存——见 [markNetworkChanged]。
+/// Uses the same check as the login page ([LoginRegionCheck]): when the egress
+/// is in mainland China, playback doesn't start, turning "why is this track
+/// silent" into an understandable message. The check runs in a headless
+/// WebView, so it only happens when playback is really about to start, and
+/// the result is cached per network environment (see [markNetworkChanged]).
 ///
-/// 关闭检测（设置项）或用户选了「本次打开跳过」时，[ensureAllowed] 直接放行，一次检测都不发。
+/// When the check is turned off (setting) or the user chose "skip for this
+/// session", [ensureAllowed] lets everything through without a single check.
 class PlaybackRegionGate {
   PlaybackRegionGate({
-    LoginRegionProbe? probe,
+    this._probe,
     bool Function()? enabled,
     bool Function()? recheckOnNetworkChange,
     bool Function()? skipThisRun,
-    WebViewEnvironment? environment,
-  }) : _probe = probe,
-       _enabled = enabled ?? (() => true),
+    this._environment,
+  }) : _enabled = enabled ?? (() => true),
        _recheckOnNetworkChange = recheckOnNetworkChange ?? (() => true),
-       _skipThisRun = skipThisRun ?? (() => LoginRegionCheck.skippedThisRun),
-       _environment = environment;
+       _skipThisRun = skipThisRun ?? (() => LoginRegionCheck.skippedThisRun);
 
-  /// 未注入探针时走无头 WebView 读 Cloudflare trace，环境用 [_environment]。
+  /// Without an injected probe, reads the Cloudflare trace in a headless
+  /// WebView using [_environment].
   final LoginRegionProbe? _probe;
   final bool Function() _enabled;
   final bool Function() _recheckOnNetworkChange;
   final bool Function() _skipThisRun;
 
-  /// 网络环境变化且开启了「网络变动时自动复查」时的通知（由播放器订阅以在播中实时复检）。
+  /// Notified when the network environment changes and "recheck on network
+  /// change" is on (the player subscribes to recheck live during playback).
   VoidCallback? onNetworkChanged;
 
-  /// 是否有正在播放的播放器挂载了网络变动监听。
+  /// Whether a playing player has attached a network change listener.
   bool get hasActivePlaybackListener => onNetworkChanged != null;
 
-  /// 在播放期间实时复检出口：作废结论并立即通知播放器复核，中途切回大陆出口立即打断。
+  /// Rechecks the egress live during playback: drops the verdict and notifies
+  /// the player to re-verify immediately, interrupting at once if the egress
+  /// switches back to mainland China mid-playback.
   void recheckLive() {
     if (!_enabled() || _skipThisRun() || !_recheckOnNetworkChange()) return;
     _known = null;
@@ -45,28 +50,34 @@ class PlaybackRegionGate {
     onNetworkChanged?.call();
   }
 
-  /// 与登录页共用的 WebView2 环境（同一用户数据目录只允许一个实例）。
+  /// WebView2 environment shared with the login page (only one instance is
+  /// allowed per user data directory).
   WebViewEnvironment? _environment;
 
-  /// 环境还没就绪时补上。同一个环境实例只允许创建一次，晚到的注入直接替换空值即可。
+  /// Fills in the environment when it wasn't ready yet. An environment instance
+  /// may only be created once, so a late injection just replaces the null.
   void attachEnvironment(WebViewEnvironment? environment) {
     _environment ??= environment;
   }
 
-  /// 同一次检测只跑一遍：并发起播（预取 / 自动跳过）不该各开一个无头 WebView。
+  /// Each check runs only once: concurrent playback starts (prefetch / auto
+  /// skip) shouldn't each open a headless WebView.
   Future<LoginRegion>? _inFlight;
 
-  /// 已知的出口地区；网络环境变动、开关变化时作废。
+  /// The known egress region; invalidated when the network environment or the
+  /// setting changes.
   LoginRegion? _known;
 
-  /// 当前已知出口是中国大陆。
+  /// The currently known egress is mainland China.
   bool get isBlocked => _known?.isMainlandChina ?? false;
 
-  /// 最近一次检测到的两位国家 / 地区代码。
+  /// The two-letter country / region code from the most recent check.
   String? get country => _known?.code;
 
-  /// 网络环境变了（用户换了代理 / 切了网络）：下次 [ensureAllowed] 重新检测。
-  /// 只在网络真的变了时调用，不做定时轮询；关闭「网络变动时自动复查」时沿用上次结果。
+  /// The network environment changed (the user changed proxy / switched
+  /// networks): the next [ensureAllowed] checks again. Only called when the
+  /// network really changed, with no periodic polling; with "recheck on
+  /// network change" off, the previous result is kept.
   void markNetworkChanged() {
     if (!_recheckOnNetworkChange()) return;
     _known = null;
@@ -74,13 +85,15 @@ class PlaybackRegionGate {
     onNetworkChanged?.call();
   }
 
-  /// 开关变化时清掉结论：关掉再打开应当重新检测，而不是沿用关闭前的旧结果。
+  /// Clears the verdict when the setting changes: turning it off and on again
+  /// should recheck rather than reuse the old result from before.
   void reset() {
     _known = null;
     _inFlight = null;
   }
 
-  /// 播放 / 加载前调用：返回 null 表示放行，否则是拒绝原因。
+  /// Call before playback / loading: returns null to allow, otherwise the
+  /// reason for blocking.
   Future<PlaybackRegionBlock?> ensureAllowed() async {
     if (!_enabled() || _skipThisRun()) return null;
     final known = _known;
@@ -97,7 +110,8 @@ class PlaybackRegionGate {
   }
 }
 
-/// 被地区门控拦下：出口在 [code]（目前只有 `CN` 会走到这里）。
+/// Blocked by the region gate: the egress is in [code] (currently only `CN`
+/// gets here).
 @immutable
 class PlaybackRegionBlock {
   const PlaybackRegionBlock(this.code);

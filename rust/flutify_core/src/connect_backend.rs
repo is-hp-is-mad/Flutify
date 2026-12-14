@@ -1,9 +1,11 @@
-//! Spotify Connect 状态接口（connect-state/v1 HTTP）与 Dealer 控制面消息辅助。
+//! Spotify Connect state API (connect-state/v1 HTTP) and Dealer control-plane
+//! message helpers.
 
 use crate::http_client::RoutedSend;
 use crate::spotify_session;
 
-/// 通过 Rust 会话通道发送 `connect-state/v1` 请求（自动带 Bearer、client-token、401 刷新及代理）。
+/// Sends a `connect-state/v1` request through the Rust session channel
+/// (Bearer, client-token, 401 refresh and proxy are handled automatically).
 pub async fn connect_state_request(
     spclient_host: &str,
     method: &str,
@@ -23,7 +25,9 @@ pub async fn connect_state_request(
     spotify_session::authorized_request(m, &url, &headers, body).await
 }
 
-/// 通过 Rust HTTP/2 客户端发送 `track-playback/v1/devices` 请求（保留调用方按 `deviceId` 绑定的凭据与版本头）。
+/// Sends a `track-playback/v1/devices` request through the Rust HTTP/2
+/// client (keeping the credentials and version headers the caller bound to
+/// the `deviceId`).
 #[allow(clippy::too_many_arguments)]
 pub async fn track_playback_request(
     spclient_host: &str,

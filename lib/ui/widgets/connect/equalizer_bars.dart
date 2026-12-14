@@ -2,24 +2,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
+import '../../../theme/flutify_tokens.dart';
 
-/// 「正在播放」跳动音柱：三根圆头竖条错相起伏；[playing] 为 false 或减弱动效时静止为三档高度。
+/// "Now playing" bouncing equalizer: three round-capped bars rising and falling
+/// out of phase; static at three heights when [playing] is false or motion is
+/// reduced.
 class EqualizerBars extends StatefulWidget {
   final bool playing;
   final Color color;
   final double size;
 
-  const EqualizerBars({super.key, required this.playing, required this.color, this.size = 16});
+  const EqualizerBars({
+    super.key,
+    required this.playing,
+    required this.color,
+    this.size = 16,
+  });
 
   @override
   State<EqualizerBars> createState() => _EqualizerBarsState();
 }
 
-class _EqualizerBarsState extends State<EqualizerBars> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+class _EqualizerBarsState extends State<EqualizerBars>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
 
-  /// 静止时三根柱的相对高度。
+  /// Relative heights of the three bars at rest.
   static const List<double> _rest = [0.45, 0.8, 0.6];
 
   @override
@@ -60,7 +71,15 @@ class _EqualizerBarsState extends State<EqualizerBars> with SingleTickerProvider
                 for (var i = 0; i < 3; i++)
                   _controller.isAnimating
                       ? 0.3 +
-                            0.7 * (0.5 + 0.5 * math.sin((_controller.value + i * 0.27) * 2 * math.pi * (1 + i * 0.35)))
+                            0.7 *
+                                (0.5 +
+                                    0.5 *
+                                        math.sin(
+                                          (_controller.value + i * 0.27) *
+                                              2 *
+                                              math.pi *
+                                              (1 + i * 0.35),
+                                        ))
                       : _rest[i],
               ],
             ),
@@ -85,12 +104,16 @@ class _BarsPainter extends CustomPainter {
       final h = size.height * heights[i].clamp(0.15, 1.0);
       final left = barWidth * (i * 2);
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(left, size.height - h, barWidth, h), Radius.circular(barWidth / 2)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(left, size.height - h, barWidth, h),
+          Radius.circular(barWidth / 2),
+        ),
         paint,
       );
     }
   }
 
   @override
-  bool shouldRepaint(_BarsPainter oldDelegate) => oldDelegate.color != color || oldDelegate.heights != heights;
+  bool shouldRepaint(_BarsPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.heights != heights;
 }

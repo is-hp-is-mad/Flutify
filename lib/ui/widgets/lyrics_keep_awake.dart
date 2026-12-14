@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../services/screen_awake/screen_awake.dart';
 
-/// 歌词界面显示期间保持屏幕常亮（设置页「自定义功能」开启时）。
+/// Keeps the screen on while the lyrics UI is shown (when enabled under "Custom
+/// features" in settings).
 ///
-/// 包在歌词视图外面：歌词视图卸载、或像 Android 播放页那样收起后常驻在 Offstage 里
-/// （外面的 TickerMode 关掉），以及关闭开关时，都恢复自动熄屏。
+/// Wraps the lyrics view: auto screen-off is restored when the lyrics view is
+/// unmounted, when it is collapsed and kept in an Offstage like the Android
+/// player screen does (with the enclosing TickerMode off), and when the switch
+/// is turned off.
 class LyricsKeepAwake extends StatefulWidget {
   final Widget child;
 

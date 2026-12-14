@@ -5,10 +5,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
-/// 极简 Chrome DevTools Protocol 客户端（仅用 `dart:io` WebSocket，无第三方依赖）。
+/// Minimal Chrome DevTools Protocol client (only the `dart:io` WebSocket, no
+/// third-party dependencies).
 ///
-/// 协议为 JSON-RPC 风格：`{id, method, params}` → `{id, result|error}`；
-/// 服务端主动事件为不带 `id` 的消息。响应按 id 配对，事件经 [events] 广播。
+/// The protocol is JSON-RPC style: `{id, method, params}` →
+/// `{id, result|error}`; server-initiated events are messages without an
+/// `id`. Responses are matched by id, and events are broadcast via [events].
 class CdpSession {
   final WebSocket _socket;
   int _nextId = 1;
@@ -46,8 +48,8 @@ class CdpSession {
       jsonEncode({
         'id': id,
         'method': method,
-        if (params != null) 'params': params,
-        if (sessionId != null) 'sessionId': sessionId,
+        'params': ?params,
+        'sessionId': ?sessionId,
       }),
     );
     return completer.future.timeout(
@@ -97,17 +99,20 @@ class CdpSession {
   }
 }
 
-/// 一个受 Chrome 管理的页面标签：执行 JS、接收 `__emeEvent` 绑定调用、读 cookie。
+/// A page tab managed by Chrome: runs JS, receives `__emeEvent` binding calls
+/// and reads cookies.
 ///
-/// 通过 CDP 的扁平会话（flatten session）工作：所有命令带 [sessionId]，事件按会话过滤。
+/// Works over a CDP flatten session: every command carries [sessionId], and
+/// events are filtered by session.
 class ChromePage {
   final CdpSession cdp;
   final String sessionId;
   final StreamController<String> _emeEvents =
       StreamController<String>.broadcast();
 
-  /// 当前文档的 load 完成；每次 [navigate] 都会换成新的 completer，
-  /// 否则会命中上一份文档的 load（导致在新页面脚本还没跑时就执行命令）。
+  /// Load completion of the current document; every [navigate] swaps in a new
+  /// completer, otherwise it would hit the previous document's load (running
+  /// commands before the new page's scripts have run).
   Completer<void> _loaded = Completer<void>();
   bool _disposed = false;
 
@@ -115,7 +120,8 @@ class ChromePage {
     cdp.events.listen(_onEvent);
   }
 
-  /// 页面通过 `window.__emeEvent(json)` 发来的事件负载（原样字符串）。
+  /// Event payloads (raw strings) sent by the page via
+  /// `window.__emeEvent(json)`.
   Stream<String> get emeEvents => _emeEvents.stream;
 
   Future<void> get loaded => _loaded.future;
@@ -129,11 +135,14 @@ class ChromePage {
     await _send('Page.enable');
     await _send('Runtime.enable');
     await _send('Network.enable');
-    // 页面把 `window.flutter_inappwebview.callHandler('emeEvent', json)` 转发到这个绑定，
-    // 复用现有 EME 宿主页（无需改动页面脚本）。
+    // The page forwards
+    // `window.flutter_inappwebview.callHandler('emeEvent', json)` to this
+    // binding, so the existing EME host page is reused (no changes to the
+    // page script).
     await _send('Runtime.addBinding', {'name': '__emeEvent'});
     await _send('Page.addScriptToEvaluateOnNewDocument', {
-      'source': 'window.flutter_inappwebview={callHandler:function(n,d){'
+      'source':
+          'window.flutter_inappwebview={callHandler:function(n,d){'
           'try{window.__emeEvent(d)}catch(e){}}};',
     });
   }
@@ -147,7 +156,9 @@ class ChromePage {
         final params = event['params'];
         if (params is Map && params['name'] == '__emeEvent') {
           final payload = params['payload'];
-          if (payload is String && !_emeEvents.isClosed) _emeEvents.add(payload);
+          if (payload is String && !_emeEvents.isClosed) {
+            _emeEvents.add(payload);
+          }
         }
       case 'Inspector.detached':
         if (!_loaded.isCompleted) {
@@ -161,7 +172,7 @@ class ChromePage {
     return _send('Page.navigate', {'url': url});
   }
 
-  /// 等价于 WebView 的 `evaluateJavascript(source)`。
+  /// Equivalent to the WebView's `evaluateJavascript(source)`.
   Future<void> evaluate(String source) async {
     await _send('Runtime.evaluate', {
       'expression': source,
@@ -170,8 +181,9 @@ class ChromePage {
     });
   }
 
-  /// 等价于 WebView 的 `callAsyncJavaScript(functionBody:)`：
-  /// 把 [body] 作为 async 函数体执行，返回其 promise 的解析值（字符串化）。
+  /// Equivalent to the WebView's `callAsyncJavaScript(functionBody:)`:
+  /// runs [body] as an async function body and returns its promise's
+  /// resolved value (stringified).
   Future<String?> callAsync(String body) async {
     final result = await _send('Runtime.evaluate', {
       'expression': '(async()=>{ $body })()',
@@ -188,7 +200,7 @@ class ChromePage {
     return null;
   }
 
-  /// 读取某 URL 下的全部 cookie（含 HttpOnly，用于捕获 `sp_dc`）。
+  /// Reads all cookies for a URL (including HttpOnly, to capture `sp_dc`).
   Future<Map<String, String>> cookies(String url) async {
     final result = await _send('Network.getCookies', {
       'urls': [url],
@@ -212,21 +224,28 @@ class ChromePage {
   }
 }
 
-/// 定位并启动 Google Chrome / Chromium（含 Widevine），建立 CDP 会话并管理窗口可见性。
+/// Finds and launches Google Chrome / Chromium (with Widevine), sets up the
+/// CDP session and manages window visibility.
 class LinuxChrome {
   final Process process;
   final CdpSession browser;
   final int port;
   final Directory userDataDir;
-  bool _headless;
+  final bool _headless;
 
-  LinuxChrome._(this.process, this.browser, this.port, this.userDataDir,
-      this._headless);
+  LinuxChrome._(
+    this.process,
+    this.browser,
+    this.port,
+    this.userDataDir,
+    this._headless,
+  );
 
-  /// 是否以 `--headless=new` 运行（无窗口）。
+  /// Whether to run with `--headless=new` (no window).
   bool get isHeadless => _headless;
 
-  /// 候选浏览器可执行文件（优先自带 Widevine 的 Google Chrome）。
+  /// Candidate browser executables (preferring Google Chrome, which ships
+  /// Widevine).
   static const List<String> _candidates = [
     'google-chrome',
     'google-chrome-stable',
@@ -244,28 +263,34 @@ class LinuxChrome {
     return null;
   }
 
-  /// Chrome 启动即退出时的错误信息：带上 stderr 里最能说明原因的一行。
+  /// Error message when Chrome exits right after launch: includes the stderr
+  /// line that best explains why.
   @visibleForTesting
   static String exitMessage(int code, List<String> stderrLines) {
     final base = 'Chrome exited right after launch (code=$code)';
     String? reason;
     for (final line in stderrLines.reversed) {
       final lower = line.toLowerCase();
-      if (lower.contains('error') || lower.contains('fatal') || lower.contains('not supported')) {
+      if (lower.contains('error') ||
+          lower.contains('fatal') ||
+          lower.contains('not supported')) {
         reason = line;
         break;
       }
     }
     reason ??= stderrLines.isEmpty ? null : stderrLines.last;
     if (reason == null) return base;
-    // 去掉 Chrome 日志前缀 `[pid:tid:时间:ERROR:文件(行)] `，只留说明。
+    // Strip Chrome's log prefix `[pid:tid:time:ERROR:file(line)] ` and keep
+    // only the message.
     final stripped = reason.replaceFirst(RegExp(r'^\[[^\]]*\]\s*'), '');
     final text = stripped.isEmpty ? reason : stripped;
     return '$base: ${text.length > 300 ? '${text.substring(0, 300)}…' : text}';
   }
 
-  /// 是否要加 `--no-sandbox`：以 root（有效 UID 0）运行，或设了 `FLUTIFY_CHROME_NO_SANDBOX=1`。
-  /// Chrome 不允许 root 带沙箱运行，不加会启动即退出。
+  /// Whether to add `--no-sandbox`: when running as root (effective UID 0) or
+  /// when `FLUTIFY_CHROME_NO_SANDBOX=1` is set.
+  /// Chrome refuses to run as root with the sandbox, and exits right away
+  /// without it.
   static bool needsNoSandbox({
     Map<String, String>? environment,
     String? procStatus,
@@ -283,7 +308,8 @@ class LinuxChrome {
     return effectiveUidFromProcStatus(status) == 0;
   }
 
-  /// 从 `/proc/self/status` 的 `Uid:` 行取有效 UID（第二列）；取不到时为 null。
+  /// Gets the effective UID (second column) from the `Uid:` line of
+  /// `/proc/self/status`; null if unavailable.
   @visibleForTesting
   static int? effectiveUidFromProcStatus(String status) {
     for (final line in const LineSplitter().convert(status)) {
@@ -306,10 +332,12 @@ class LinuxChrome {
     return null;
   }
 
-  /// 启动 Chrome 并连接浏览器级 CDP。
+  /// Launches Chrome and connects to the browser-level CDP.
   ///
-  /// [headless] 为 true 用 `--headless=new`；否则开一个窗口，[visible] 控制是否可见
-  /// （不可见时移到屏幕外）。播放需要真实窗口才能出声，登录需要可见窗口。
+  /// When [headless] is true, uses `--headless=new`; otherwise opens a window
+  /// whose visibility [visible] controls (moved off-screen when hidden).
+  /// Playback needs a real window to produce sound, and login needs a visible
+  /// window.
   static Future<LinuxChrome> launch({
     required Directory userDataDir,
     bool headless = false,
@@ -319,18 +347,22 @@ class LinuxChrome {
   }) async {
     final exe = executable ?? findExecutable();
     if (exe == null) {
-      throw StateError('Chrome / Chromium not found; Widevine full-track playback is unavailable');
+      throw StateError(
+        'Chrome / Chromium not found; Widevine full-track playback is unavailable',
+      );
     }
     await userDataDir.create(recursive: true);
-    // 持久化 profile 会残留上一次运行写的 DevToolsActivePort；若不删除，_waitDevTools
-    // 会立刻读到这个过期端口并连接一个已关闭的端口（Connection refused）。
+    // A persistent profile keeps the DevToolsActivePort written by the
+    // previous run; if it isn't deleted, _waitDevTools reads the stale port
+    // right away and connects to a closed port (Connection refused).
     try {
       File('${userDataDir.path}/DevToolsActivePort').deleteSync();
     } catch (_) {}
     final url = initialUrl?.toString() ?? 'about:blank';
     final args = <String>[
       '--user-data-dir=${userDataDir.path}',
-      // 端口交给系统分配并写入 DevToolsActivePort：固定端口时 Chrome 不写该文件。
+      // Let the OS assign the port and write it to DevToolsActivePort: Chrome
+      // doesn't write that file when the port is fixed.
       '--remote-debugging-port=0',
       '--remote-allow-origins=*',
       '--no-first-run',
@@ -340,7 +372,8 @@ class LinuxChrome {
       '--disable-renderer-backgrounding',
       '--autoplay-policy=no-user-gesture-required',
       '--disable-features=HardwareMediaKeyHandling,MediaSessionService,CalculateNativeWinOcclusion',
-      // 以 root 运行时 Chrome 拒绝启用沙箱、启动即退出（code=1），登录窗口打不开（issue #111）。
+      // When running as root, Chrome refuses to enable the sandbox and exits
+      // right away (code=1), so the login window can't open (issue #111).
       if (needsNoSandbox()) '--no-sandbox',
       if (headless) ...[
         '--headless=new',
@@ -356,8 +389,10 @@ class LinuxChrome {
       ],
     ];
     final process = await Process.start(exe, args);
-    process.stdout.drain<void>();
-    // 留住最近几行 stderr：Chrome 启动即退出时，原因只写在这里（例如以 root 运行没有 --no-sandbox）。
+    unawaited(process.stdout.drain<void>());
+    // Keep the last few stderr lines: when Chrome exits right after launch,
+    // the reason is only written there (e.g. running as root without
+    // --no-sandbox).
     final stderrTail = <String>[];
     process.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
@@ -374,9 +409,16 @@ class LinuxChrome {
     try {
       final endpoint = await _waitDevTools(process, userDataDir, stderrTail);
       final browser = await CdpSession.connect(endpoint.wsUrl);
-      return LinuxChrome._(process, browser, endpoint.port, userDataDir, headless);
+      return LinuxChrome._(
+        process,
+        browser,
+        endpoint.port,
+        userDataDir,
+        headless,
+      );
     } catch (_) {
-      // 启动/连接失败：杀掉刚拉起的进程，避免留下孤儿 Chrome（重复窗口/进程的根源）
+      // Launch/connect failed: kill the process just started so no orphaned
+      // Chrome is left behind (the root cause of duplicate windows/processes)
       try {
         process.kill(ProcessSignal.sigterm);
       } catch (_) {}
@@ -391,10 +433,13 @@ class LinuxChrome {
   ) async {
     final deadline = DateTime.now().add(const Duration(seconds: 25));
     while (DateTime.now().isBefore(deadline)) {
-      final exited =
-          await process.exitCode.timeout(Duration.zero, onTimeout: () => -1);
+      final exited = await process.exitCode.timeout(
+        Duration.zero,
+        onTimeout: () => -1,
+      );
       if (exited != -1) {
-        // 等 stderr 读完最后几行，再把原因带进错误信息。
+        // Wait for the last stderr lines to be read, then put the reason in
+        // the error message.
         await Future<void>.delayed(const Duration(milliseconds: 200));
         throw StateError(exitMessage(exited, stderrTail));
       }
@@ -425,7 +470,10 @@ class LinuxChrome {
     if (infos is List) {
       for (final t in infos) {
         if (t is Map && t['type'] == 'page' && t['targetId'] is String) {
-          out.add((targetId: t['targetId'] as String, url: t['url'] as String?));
+          out.add((
+            targetId: t['targetId'] as String,
+            url: t['url'] as String?,
+          ));
         }
       }
     }
@@ -446,7 +494,8 @@ class LinuxChrome {
     return page;
   }
 
-  /// 附着到 Chrome 中已有的页面标签（启动时 `--app=<url>` 打开的那个）。
+  /// Attaches to an existing page tab in Chrome (the one opened at launch by
+  /// `--app=<url>`).
   Future<ChromePage> attachPage() async {
     final deadline = DateTime.now().add(const Duration(seconds: 10));
     while (DateTime.now().isBefore(deadline)) {
@@ -457,7 +506,7 @@ class LinuxChrome {
     throw StateError('Chrome page not found');
   }
 
-  /// 新建一个标签页。
+  /// Opens a new tab.
   Future<ChromePage> newPage({String url = 'about:blank'}) async {
     final created = await browser.send('Target.createTarget', {'url': url});
     final targetId = created['targetId'];
@@ -465,7 +514,8 @@ class LinuxChrome {
     return _attach(targetId);
   }
 
-  /// 显示 / 隐藏窗口（隐藏时移到屏幕外，避免最小化导致音频被节流）。
+  /// Shows / hides the window (hiding moves it off-screen, so minimizing
+  /// doesn't throttle audio).
   Future<void> setVisible(bool visible) async {
     if (_headless) return;
     try {
@@ -507,10 +557,13 @@ class LinuxChrome {
   }
 }
 
-/// 全进程共享的 Chrome 实例（同一 `--user-data-dir` 只允许一个 Chrome 进程）。
+/// A Chrome instance shared across the process (only one Chrome process is
+/// allowed per `--user-data-dir`).
 ///
-/// 播放与 Linux Web 登录共用它：登录一次后 profile 持久化，之后播放不需要再登录；
-/// 同一页面按需在「EME 播放页（隐藏）」与「Spotify 登录页（可见）」之间导航。
+/// Playback and Linux web login share it: after one login the profile
+/// persists, so playback doesn't need to log in again; the same page
+/// navigates as needed between the "EME playback page (hidden)" and the
+/// "Spotify login page (visible)".
 class LinuxChromeManager {
   LinuxChromeManager._();
 
@@ -522,9 +575,11 @@ class LinuxChromeManager {
 
   bool get isRunning => _chrome != null;
 
-  /// 是否用无窗口的 headless 模式。
-  /// 默认 headless（无窗口，音频仍输出到系统）；[visible] 需要窗口时总是窗口模式。
-  /// 设 `FLUTIFY_CHROME_WINDOW=1`（或旧的 `FLUTIFY_CHROME_HEADLESS=0`）可强制窗口模式便于排查。
+  /// Whether to use windowless headless mode.
+  /// Headless by default (no window, audio still goes to the system); always
+  /// windowed when [visible] needs a window.
+  /// Set `FLUTIFY_CHROME_WINDOW=1` (or the old `FLUTIFY_CHROME_HEADLESS=0`)
+  /// to force windowed mode for debugging.
   static bool _desiredHeadless(bool visible) {
     if (visible) return false;
     final forceWindow =
@@ -533,16 +588,21 @@ class LinuxChromeManager {
     return !forceWindow;
   }
 
-  /// 取得共享页面（不导航）；[visible] 控制窗口是否可见。
-  /// 供播放侧在导航前先订阅页面事件，避免漏掉加载期的事件。
+  /// Gets the shared page (without navigating); [visible] controls whether
+  /// the window is visible.
+  /// Lets the playback side subscribe to page events before navigating, so
+  /// events during loading aren't missed.
   Future<ChromePage> open({required bool visible}) async {
-    // 运行模式不符（headless ↔ 窗口）时重建：不同模式不能复用同一进程。
+    // Rebuild when the run mode differs (headless ↔ windowed): different
+    // modes can't reuse the same process.
     if (_chrome != null && _chrome!.isHeadless != _desiredHeadless(visible)) {
       await _chrome!.dispose();
       _chrome = null;
       _page = null;
     }
-    // 上一次启动只完成了一半（进程在、页面没附着）：先清掉，避免复用坏状态或重复拉起。
+    // The previous launch only got halfway (process running, page not
+    // attached): clean it up first, so a broken state isn't reused or a
+    // second process started.
     if (_chrome != null && _page == null) {
       await _chrome!.dispose();
       _chrome = null;
@@ -565,18 +625,16 @@ class LinuxChromeManager {
     return _page!;
   }
 
-  /// 取得共享页面并加载 [url]；[visible] 控制窗口是否可见。
+  /// Gets the shared page and loads [url]; [visible] controls whether the
+  /// window is visible.
   Future<ChromePage> page(Uri url, {required bool visible}) async {
     final page = await open(visible: visible);
     await page.navigate(url.toString());
-    await page.loaded.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () {},
-    );
+    await page.loaded.timeout(const Duration(seconds: 20), onTimeout: () {});
     return page;
   }
 
-  /// 读取当前页面在 [url] 下的全部 cookie（含 HttpOnly）。
+  /// Reads all cookies of the current page for [url] (including HttpOnly).
   Future<Map<String, String>> cookies(String url) async {
     final page = _page;
     if (page == null) return const {};
@@ -587,7 +645,7 @@ class LinuxChromeManager {
     await _chrome?.setVisible(visible);
   }
 
-  /// 清空共享 Chrome 的全部 cookie（登出时清 sp_dc）。
+  /// Clears all cookies of the shared Chrome (clears sp_dc on logout).
   Future<void> clearBrowserCookies() async {
     final page = _page;
     if (page == null) return;
@@ -598,8 +656,10 @@ class LinuxChromeManager {
 
   Future<bool> _isAlive(LinuxChrome chrome) async {
     try {
-      return await chrome.process.exitCode
-              .timeout(Duration.zero, onTimeout: () => -1) ==
+      return await chrome.process.exitCode.timeout(
+            Duration.zero,
+            onTimeout: () => -1,
+          ) ==
           -1;
     } catch (_) {
       return false;

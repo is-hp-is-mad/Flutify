@@ -14,8 +14,11 @@ class SpotifyTrack {
   final int popularity;
   final bool isPlayable;
 
-  /// 加入所在列表（歌单 / 已点赞）的时间；只在列表上下文里有值（歌单详情的「添加日期」列与排序）。
-  /// 自动生成的歌单（daylist 等）没有该信息，为 null。
+  /// When the track was added to its list (playlist / Liked Songs); only set
+  /// in a list context (the "Date added" column and sorting on playlist
+  /// details).
+  /// Auto-generated playlists (daylist, etc.) have no such info, so it is
+  /// null.
   final DateTime? addedAt;
 
   const SpotifyTrack({
@@ -67,15 +70,20 @@ class SpotifyTrack {
     );
   }
 
-  /// 歌单条目 / 收藏条目附带的加入时间（Web API 的 `added_at` ISO 字符串）。
-  static DateTime? parseAddedAt(Object? value) => value is String ? DateTime.tryParse(value) : null;
+  /// The added time attached to a playlist / saved item (the Web API's
+  /// `added_at` ISO string).
+  static DateTime? parseAddedAt(Object? value) =>
+      value is String ? DateTime.tryParse(value) : null;
 
   factory SpotifyTrack.fromJson(Map<String, dynamic> json) {
     return SpotifyTrack(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:track:${json['id']}' : ''),
-      artists: (json['artists'] as List<dynamic>?)
+      uri:
+          json['uri'] as String? ??
+          (json['id'] != null ? 'spotify:track:${json['id']}' : ''),
+      artists:
+          (json['artists'] as List<dynamic>?)
               ?.map((e) => SpotifyArtist.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

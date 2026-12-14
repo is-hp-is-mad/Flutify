@@ -1,29 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/connect_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../screens/player/device_picker_sheet.dart';
 import '../../screens/player/full_player_sheet.dart';
 import '../../shell/shell_layout_controller.dart';
 import '../desktop_player_bar.dart';
+import '../marquee_text.dart';
 import '../playback_status_button.dart';
 import '../player_bar_cover.dart';
-import '../marquee_text.dart';
 import 'connect_device_icon.dart';
 import 'remote_progress.dart';
 import 'remote_transport_controls.dart';
 
-/// 桌面端播放栏的远程模式：内容与按钮作用于正在使用的远程设备。
+/// Remote mode of the desktop player bar: content and buttons act on the remote
+/// device in use.
 ///
-/// 与本机播放栏相同的悬浮液态玻璃胶囊（左曲目 / 中控制 + 进度 / 右设备与音量），
-/// 胶囊底部合并一条强调色细条「正在 {设备} 上播放」（通宽、圆角随胶囊）；
-/// 点细条或设备键打开设备面板，点封面打开全屏播放器（远程模式同样可打开）。
+/// The same floating liquid-glass capsule as the local player bar (track on the
+/// left / controls + progress in the middle / device and volume on the right),
+/// with an accent-colored "Playing on {device}" strip merged into the capsule's
+/// bottom (full width, corners following the capsule). Tapping the strip or the
+/// device button opens the device panel; tapping the cover opens the
+/// full-screen player (available in remote mode too).
 class RemotePlayerBar extends StatelessWidget {
   const RemotePlayerBar({super.key});
 
-  /// 细条露出高度（含在胶囊内）；总占位另计（见 [reservedHeight]）。
+  /// Visible height of the strip (included in the capsule); the total reserved
+  /// space is computed separately (see [reservedHeight]).
   static const double stripHeight = 21;
   static const double reservedHeight =
       DesktopPlayerBar.reservedHeight + stripHeight;
@@ -59,7 +64,8 @@ class RemotePlayerBar extends StatelessWidget {
   }
 }
 
-/// 远程曲目：封面 + 标题 + 艺人（补全前回退为专辑名）。
+/// Remote track: cover + title + artist (falls back to the album name until
+/// filled in).
 class _RemoteTrackInfo extends StatelessWidget {
   const _RemoteTrackInfo();
 
@@ -74,11 +80,15 @@ class _RemoteTrackInfo extends StatelessWidget {
     final layout = context.watch<ShellLayoutController?>();
     return Row(
       children: [
-        // 点封面：右栏关着时打开「正在播放」；没有三栏框架时打开全屏播放器（与本机播放栏一致）
+        // Tapping the cover: opens "Now playing" when the right panel is
+        // closed; without the three-column shell opens the full-screen player
+        // (same as the local player bar).
         PlayerBarCover(
           url: track?.coverUrl ?? player.imageUrl,
           layout: layout,
-          onOpenFallback: layout == null ? () => FullPlayerSheet.show(context) : null,
+          onOpenFallback: layout == null
+              ? () => FullPlayerSheet.show(context)
+              : null,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -109,7 +119,9 @@ class _RemoteTrackInfo extends StatelessWidget {
   }
 }
 
-/// 右侧：正在播放 / 歌词（右栏标签，远程曲目同样可看）+ 设备键（强调色，表示正在遥控）+ 远程音量。
+/// Right side: now playing / lyrics (right panel tabs, also available for the
+/// remote track) + device button (accent-colored to show remote control) +
+/// remote volume.
 class _RemoteRightControls extends StatelessWidget {
   const _RemoteRightControls();
 
@@ -127,7 +139,9 @@ class _RemoteRightControls extends StatelessWidget {
     final tokens = context.tokens;
     final connect = context.watch<ConnectProvider>();
     final device = connect.activeDevice;
-    // 「播放状态」键：三栏框架下开关右栏；没有框架（单独使用播放栏）时回退为底部歌词面板
+    // The now-playing button: toggles the right panel within the three-column
+    // shell; without the shell (player bar used on its own) falls back to the
+    // bottom lyrics sheet.
     final layout = context.watch<ShellLayoutController?>();
 
     return LayoutBuilder(
@@ -180,8 +194,10 @@ class _RemoteRightControls extends StatelessWidget {
   }
 }
 
-/// 「正在 {设备} 上播放」强调色小条，包裹播放栏胶囊底部：
-/// 与胶囊同宽，顶部两角沿胶囊底角圆弧上卷（[AttachedStripShape]）；点按打开设备面板。
+/// Accent-colored "Playing on {device}" strip wrapping the bottom of the player
+/// bar capsule: as wide as the capsule, with its two top corners curling up
+/// along the capsule's bottom corner arcs ([AttachedStripShape]); tapping opens
+/// the device panel.
 class RemotePlayingStrip extends StatelessWidget {
   final double height;
 
@@ -199,8 +215,10 @@ class RemotePlayingStrip extends StatelessWidget {
       color: tokens.onAccent,
       fontWeight: FontWeight.w600,
     );
-    // 包裹胶囊底部：总高 = 露出高度 + 胶囊圆角（上卷部分叠在胶囊底角上），
-    // 文字放在底部露出区域内；通宽，圆角随胶囊（含设置页的圆角风格）
+    // Wraps the capsule's bottom: total height = visible height + capsule
+    // corner radius (the curled-up part overlaps the capsule's bottom corners),
+    // with the text inside the visible bottom area; full width, corners
+    // following the capsule (including the settings page's corner style).
     final corner = tokens.corner(28);
     final shape = AttachedStripShape(cornerRadius: corner);
     return Material(

@@ -2,13 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/md3e_colors.dart';
+import '../../../../theme/md3e_colors.dart';
 
-/// Flutify 品牌标：连续曲率圆角方块（superellipse）+ 薄荷 → 品牌绿 → 深青绿三段对角渐变
-/// （叠左上径向光泽）+ 白色均衡器声波字形（三条全圆角竖波，中条最高）。
+/// Flutify brand mark: a continuous-curvature rounded square (superellipse)
+/// with a three-stop diagonal gradient, mint -> brand green -> deep teal
+/// (plus a radial sheen in the top-left), and a white equalizer waveform
+/// glyph (three fully rounded vertical bars, the middle one tallest).
 ///
-/// 与应用图标同一套比例：母版见 `tool/brand/generate_logo.py`（生成 `assets/brand/flutify_logo.svg`
-/// 及各平台图标），改几何时两处一起改。纯矢量绘制，任意尺寸清晰；[glow] 为登录页添加柔和的品牌色光晕。
+/// Uses the same proportions as the app icon: the master is
+/// `tool/brand/generate_logo.py` (which generates
+/// `assets/brand/flutify_logo.svg` and the per-platform icons); change both
+/// together when editing the geometry. Drawn as pure vectors, sharp at any
+/// size; [glow] adds a soft brand-colored glow for the sign-in page.
 class FlutifyMark extends StatelessWidget {
   final double size;
   final bool glow;
@@ -39,7 +44,7 @@ class FlutifyMark extends StatelessWidget {
 }
 
 class _MarkPainter extends CustomPainter {
-  // 与 generate_logo.py 保持一致的几何（边长为 1）
+  // Geometry kept in sync with generate_logo.py (side length 1)
   static const _greenMint = Color(0xFF63EA8E);
   static const _greenBrand = Color(0xFF1ED760);
   static const _greenDeep = Color(0xFF0B7A3E);
@@ -49,7 +54,8 @@ class _MarkPainter extends CustomPainter {
   static const _barTops = [0.355, 0.240, 0.320];
   static const _barBots = [0.645, 0.760, 0.680];
 
-  /// superellipse |x|^n + |y|^n = 1 的轮廓（n = 5，接近 iOS 图标的连续曲率圆角）。
+  /// Outline of the superellipse |x|^n + |y|^n = 1 (n = 5, close to the
+  /// continuous-curvature corners of iOS icons).
   static Path _plate(double s) {
     const steps = 160;
     final path = Path();
@@ -81,7 +87,7 @@ class _MarkPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // 左上径向光泽 + 顶部高光描边，增加立体感
+    // Top-left radial sheen + top highlight stroke, for a sense of depth
     canvas.drawPath(
       plate,
       Paint()
@@ -103,7 +109,8 @@ class _MarkPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // 字形：三条全圆角均衡器声波（中条最高，左右起伏）
+    // Glyph: three fully rounded equalizer bars (middle one tallest, rising
+    // and falling side to side)
     final ink = Paint()..color = Colors.white;
     final r = Radius.circular(_t / 2 * s);
     for (var i = 0; i < 3; i++) {

@@ -201,7 +201,11 @@ void main() {
       expect(session2.cachedLyricsCount, 1);
 
       final replayed = await session2.fetchLyrics(_queryA);
-      expect(amllNetworkCalls, 1, reason: 'cold restart must hit smart disk cache');
+      expect(
+        amllNetworkCalls,
+        1,
+        reason: 'cold restart must hit smart disk cache',
+      );
       expect(officialCalls, 0);
       expect(replayed.syncType, 'SYLLABLE_SYNCED');
       expect(replayed.provider, LyricsProvider.amllTtml);
@@ -269,7 +273,10 @@ void main() {
       final p1 = createProvider();
       await p1.smartCacheReady;
       final first = await p1.fetchLyrics(_queryA);
-      expect(first.lines.map((l) => l.words), ['hello official', 'second line']);
+      expect(first.lines.map((l) => l.words), [
+        'hello official',
+        'second line',
+      ]);
       expect(colorLyricsRequests, 1);
       p1.dispose();
 
@@ -282,7 +289,11 @@ void main() {
         'hello official',
         'second line',
       ]);
-      expect(colorLyricsRequests, 1, reason: 'official Spotify lyrics must persist');
+      expect(
+        colorLyricsRequests,
+        1,
+        reason: 'official Spotify lyrics must persist',
+      );
     },
   );
 
@@ -356,12 +367,30 @@ void main() {
       expect(day0.cachedLyricsCount, 2);
 
       final probeSourceCache = LyricsDiskCache(tempDir, lock: sharedLock);
-      await probeSourceCache.write(QqTranslationSource.cacheKey(_queryA), '{"lrc":"a"}');
-      await probeSourceCache.write(QqTranslationSource.cacheKey(_queryB), '{"lrc":"b"}');
-      await probeSourceCache.write(NeteaseTranslationSource.cacheKey(_queryB), '{"lrc":"b"}');
-      await probeSourceCache.write(LrclibLyricsSource.cacheKey(_queryB), '[00:01.00]b');
-      expect(await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryA)), isNotNull);
-      expect(await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryB)), isNotNull);
+      await probeSourceCache.write(
+        QqTranslationSource.cacheKey(_queryA),
+        '{"lrc":"a"}',
+      );
+      await probeSourceCache.write(
+        QqTranslationSource.cacheKey(_queryB),
+        '{"lrc":"b"}',
+      );
+      await probeSourceCache.write(
+        NeteaseTranslationSource.cacheKey(_queryB),
+        '{"lrc":"b"}',
+      );
+      await probeSourceCache.write(
+        LrclibLyricsSource.cacheKey(_queryB),
+        '[00:01.00]b',
+      );
+      expect(
+        await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryA)),
+        isNotNull,
+      );
+      expect(
+        await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryB)),
+        isNotNull,
+      );
       day0.dispose();
 
       // Day 20: user plays Track A (even without opening lyrics panel) -> refreshes lastPlayedAt.
@@ -388,18 +417,40 @@ void main() {
       );
       expect(await resolvedFileA.exists(), isTrue);
       expect(await resolvedFileB.exists(), isFalse);
-      expect(await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryA)), isNotNull);
-      expect(await probeSourceCache.read(QqTranslationSource.cacheKey(_queryA)), isNotNull);
+      expect(
+        await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryA)),
+        isNotNull,
+      );
+      expect(
+        await probeSourceCache.read(QqTranslationSource.cacheKey(_queryA)),
+        isNotNull,
+      );
       // Track B: ALL associated source blobs were purged too!
-      expect(await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryB)), isNull);
-      expect(await probeSourceCache.read(QqTranslationSource.cacheKey(_queryB)), isNull);
-      expect(await probeSourceCache.read(NeteaseTranslationSource.cacheKey(_queryB)), isNull);
-      expect(await probeSourceCache.read(LrclibLyricsSource.cacheKey(_queryB)), isNull);
+      expect(
+        await probeSourceCache.read(AmllTtmlLyricsSource.cacheKey(_queryB)),
+        isNull,
+      );
+      expect(
+        await probeSourceCache.read(QqTranslationSource.cacheKey(_queryB)),
+        isNull,
+      );
+      expect(
+        await probeSourceCache.read(NeteaseTranslationSource.cacheKey(_queryB)),
+        isNull,
+      );
+      expect(
+        await probeSourceCache.read(LrclibLyricsSource.cacheKey(_queryB)),
+        isNull,
+      );
 
       final callsBeforeReplayA = networkCalls;
       final replayedA = await day35.fetchLyrics(_queryA);
       expect(replayedA.isSyllableSynced, isTrue);
-      expect(networkCalls, callsBeforeReplayA, reason: 'Track A should still hit disk at day 35');
+      expect(
+        networkCalls,
+        callsBeforeReplayA,
+        reason: 'Track A should still hit disk at day 35',
+      );
 
       // Track B must re-fetch over network because it was deleted.
       await day35.fetchLyrics(_queryB);
@@ -469,7 +520,7 @@ void main() {
       await p2.smartCacheReady;
       final recovered = await p2.fetchLyrics(_queryA);
       expect(recovered.isSyllableSynced, isTrue);
-      // 默认镜像 503 后再退回 GitHub 试一次
+      // After the default mirror returns 503, fall back to GitHub once more
       expect(amllCalls, 3);
       p2.dispose();
 
@@ -512,7 +563,7 @@ void main() {
   test(
     'configSignature change bypasses mismatched disk cache; refetchLyrics and clearLyricsCache purge disk',
     () async {
-      var clock = DateTime.utc(2026, 11, 1);
+      final clock = DateTime.utc(2026, 11, 1);
       var sourceOrder = LyricsSource.defaultOrder;
       var preferRich = false;
       var officialCalls = 0;
@@ -595,7 +646,10 @@ void main() {
       // Note: preliminary emits LINE_SYNCED first, then upgrades to SYLLABLE_SYNCED in background.
       expect(upgraded.provider, LyricsProvider.spotify);
       await waitForUpgrade(p2, p2Gen);
-      expect(p2.cachedLyrics(_queryA.trackId)?.provider, LyricsProvider.amllTtml);
+      expect(
+        p2.cachedLyrics(_queryA.trackId)?.provider,
+        LyricsProvider.amllTtml,
+      );
       expect(amllCalls, 1);
 
       // Cold restart with preferRich = true replays upgraded SYLLABLE_SYNCED directly (0 network calls)!
@@ -611,10 +665,14 @@ void main() {
       // refetchLyrics purges RAM + SmartLyricsCache + AMLL disk cache and fetches fresh.
       final p3GenBeforeRefetch = p3.lyricsGenerationFor(_queryA.trackId);
       final refetched = await p3.refetchLyrics(_queryA);
-      // refetchLyrics 先为重置、再为后台升级各递增一次该曲目的歌词代数。
+      // refetchLyrics bumps the track's lyrics generation twice: once for the
+      // reset and once for the background upgrade.
       await waitForUpgrade(p3, p3GenBeforeRefetch + 1);
       expect(refetched.provider, LyricsProvider.spotify);
-      expect(p3.cachedLyrics(_queryA.trackId)?.provider, LyricsProvider.amllTtml);
+      expect(
+        p3.cachedLyrics(_queryA.trackId)?.provider,
+        LyricsProvider.amllTtml,
+      );
       expect(amllCalls, 2);
 
       // clearLyricsCache purges all disk files cleanly (0 failed, 0 cached).
@@ -765,9 +823,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SingleChildScrollView(
-                child: Column(
-                  children: [LyricsSection(), PrivacySection()],
-                ),
+                child: Column(children: [LyricsSection(), PrivacySection()]),
               ),
             ),
           ),
@@ -786,8 +842,9 @@ void main() {
 
       expect(prefs.prefs.lyricsCacheTtlDays, 7);
       expect(
-        AppPreferences.decode(storage.preferences.preferencesJson)
-            .lyricsCacheTtlDays,
+        AppPreferences.decode(
+          storage.preferences.preferencesJson,
+        ).lyricsCacheTtlDays,
         7,
       );
       expect(tester.takeException(), isNull);
@@ -891,7 +948,7 @@ void main() {
   test(
     'toggling richLyricsEnabled false -> true -> false separates configSignature, skips AMLL/rich upgrade when OFF, strips fallback syllable fields, and upgrades when ON',
     () async {
-      var clock = DateTime.utc(2026, 11, 1);
+      final clock = DateTime.utc(2026, 11, 1);
       var richEnabled = false;
       var amllCalls = 0;
       var officialCalls = 0;
@@ -1007,23 +1064,24 @@ void main() {
       expect(backToClassic.provider, LyricsProvider.spotify);
       expect(backToClassic.syncType, 'LINE_SYNCED');
       expect(backToClassic.isSyllableSynced, isFalse);
-      expect(amllCalls, 1, reason: 'AMLL must not be queried after toggling OFF');
+      expect(
+        amllCalls,
+        1,
+        reason: 'AMLL must not be queried after toggling OFF',
+      );
       expect(officialCalls, 3);
     },
   );
 
-
   test('智能缓存写盘失败不抛错，也不写入索引', () async {
-    // 缓存目录的位置被一个普通文件占着：创建目录 / 写临时文件都会失败（相当于磁盘满、SD 卡被拔）
+    // The cache directory's path is taken by a regular file: creating the
+    // directory / writing temp files both fail (like a full disk or a removed
+    // SD card)
     final blocker = File('${tempDir.path}${Platform.pathSeparator}blocked')
       ..writeAsStringSync('x');
     final smart = SmartLyricsCache(Directory(blocker.path));
     await smart.initialize();
-    await smart.write(
-      _queryA,
-      _spotifyLineSynced,
-      configSignature: 'sig',
-    );
+    await smart.write(_queryA, _spotifyLineSynced, configSignature: 'sig');
     expect(smart.countSync, 0);
     expect(
       await smart.read(
@@ -1063,22 +1121,23 @@ void main() {
     addTearDown(provider.dispose);
     await provider.smartCacheReady;
 
-    // 不走首帧：一次解析出结果，落盘失败也照常返回并留在内存
+    // No first frame: resolves in one go, and still returns and stays in memory
+    // when writing to disk fails
     final a = await provider.fetchLyrics(_queryA);
-    expect(a.lines.map((l) => l.words), [
-      '夢ならばどれほど',
-      '未だにあなたのことを夢にみる',
-    ]);
+    expect(a.lines.map((l) => l.words), ['夢ならばどれほど', '未だにあなたのことを夢にみる']);
     expect(provider.cachedLyrics(_queryA.trackId), same(a));
 
-    // 先发逐行首帧、后台升级到逐字：落盘失败也要把升级交给视图
+    // Line-synced first frame, then a background upgrade to word-synced: the
+    // upgrade must reach the view even when writing to disk fails
     final genB = provider.lyricsGenerationFor(_queryB.trackId);
     final first = await provider.fetchLyrics(_queryB);
     expect(first.isSyllableSynced, isFalse);
     amllGate.complete();
-    for (var i = 0;
-        i < 100 && provider.lyricsGenerationFor(_queryB.trackId) == genB;
-        i++) {
+    for (
+      var i = 0;
+      i < 100 && provider.lyricsGenerationFor(_queryB.trackId) == genB;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     expect(provider.lyricsGenerationFor(_queryB.trackId), genB + 1);
@@ -1115,16 +1174,18 @@ void main() {
     final genB = provider.lyricsGenerationFor(_queryB.trackId);
     final global = provider.lyricsGeneration;
     amllGate.complete();
-    for (var i = 0;
-        i < 100 && provider.lyricsGenerationFor(_queryA.trackId) == genA;
-        i++) {
+    for (
+      var i = 0;
+      i < 100 && provider.lyricsGenerationFor(_queryA.trackId) == genA;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     expect(provider.lyricsGenerationFor(_queryA.trackId), genA + 1);
     expect(provider.lyricsGenerationFor(_queryB.trackId), genB);
     expect(provider.lyricsGeneration, global);
 
-    // 整体作废仍让所有曲目的代数变化
+    // Invalidating everything still changes the generation of every track
     provider.invalidateResolvedLyrics();
     expect(provider.lyricsGenerationFor(_queryB.trackId), genB + 1);
   });
@@ -1150,7 +1211,8 @@ void main() {
           MockClient((_) async => http.Response('<tt/>', 200)),
           parser: (_) => _richSyllableLyrics,
         ),
-        // Spotify 排第一、不求逐字：Spotify 正常时本该直接用官方逐行歌词
+        // Spotify ranked first, word sync not required: with Spotify healthy the
+        // official line-synced lyrics should be used directly
         sourceOrder: () => const [LyricsSource.spotify, LyricsSource.amllTtml],
         preferRichLyrics: () => false,
         translationEnabled: () => false,
@@ -1170,12 +1232,14 @@ void main() {
       isFalse,
     );
 
-    // 内存保留期内：视图重建、再次打开都不重新联网
+    // Within the memory retention period: neither view rebuilds nor reopening
+    // refetch
     clock = clock.add(const Duration(minutes: 5));
     expect(await provider.fetchLyrics(_queryA), same(fallback));
     expect(officialCalls, 1);
 
-    // 保留期过后重新请求 Spotify，恢复后用官方歌词并落盘
+    // After the retention period Spotify is requested again; once it recovers,
+    // the official lyrics are used and written to disk
     clock = clock.add(const Duration(minutes: 6));
     officialFails = false;
     final official = await provider.fetchLyrics(_queryA);

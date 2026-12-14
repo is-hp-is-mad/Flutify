@@ -1,8 +1,9 @@
-// Verify 里以 `flutter test --enable-impeller` 跑：玻璃画回屏幕时对齐物理像素。
+// Verify runs this with `flutter test --enable-impeller`: glass is aligned
+// to physical pixels when drawn back to the screen.
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/liquid_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -11,7 +12,9 @@ import 'package:hyper_glass/hyper_glass.dart';
 
 final _skia = !ui.ImageFilter.isShaderFilterSupported;
 
-/// 纯色背景上一颗 40dp 圆形玻璃钮，左上角在 [x] 处（逻辑像素），3x 屏。返回以钮左上角所在物理像素为原点的 132x132 像素。
+/// A 40dp round glass button on a solid background with its top-left corner
+/// at [x] (logical pixels), on a 3x screen. Returns 132x132 pixels with the
+/// origin at the physical pixel holding the button's top-left corner.
 Future<Uint8List> _chip(WidgetTester tester, double x) async {
   const dpr = 3.0;
   tester.view.physicalSize = const Size(900, 900);
@@ -74,7 +77,9 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
     (tester) async {
       final whole = await _chip(tester, 100);
-      // 100.5 * 3 = 301.5：没对齐时每个纹素压在两个屏幕像素中间，亮环被双线性拆成两道半亮的线
+      // 100.5 * 3 = 301.5: without alignment each texel sits between two screen
+      // pixels, and bilinear filtering splits the bright ring into two
+      // half-bright lines
       final half = await _chip(tester, 100.5);
       var worst = 0;
       for (var i = 0; i < whole.length; i++) {
@@ -85,7 +90,9 @@ void main() {
     },
   );
 
-  testWidgets('Skia：玻璃本体和描边一起挪到像素格上，描边不再和玻璃差半个像素', skip: !_skia, (tester) async {
+  testWidgets('Skia：玻璃本体和描边一起挪到像素格上，描边不再和玻璃差半个像素', skip: !_skia, (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -97,7 +104,7 @@ void main() {
           background: const ColoredBox(color: Color(0xFF4A3E48)),
           child: Stack(
             children: [
-              // 100.5 * 3 = 301.5、100.4 * 3 = 301.2：落在半个像素上
+              // 100.5 * 3 = 301.5, 100.4 * 3 = 301.2: landing on half pixels
               const Positioned(
                 left: 100.5,
                 top: 100.4,
@@ -118,23 +125,28 @@ void main() {
     final surface = tester.renderObject(
       find.descendant(
         of: find.byType(HyperGlass),
-        matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GlassSurface'),
+        matching: find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_GlassSurface',
+        ),
       ),
     );
     final moves = <Offset>[];
-    // 玻璃按帧时间决定是否沿用上一张，录制要在一帧之内
+    // The glass decides by frame time whether to reuse the previous image, so
+    // recording must fit within one frame
     tester.binding.addPostFrameCallback((_) {
       expect(
         surface,
         paints..everything((method, args) {
-          if (method == #translate) moves.add(Offset(args[0] as double, args[1] as double));
+          if (method == #translate) {
+            moves.add(Offset(args[0] as double, args[1] as double));
+          }
           return true;
         }),
       );
     });
     tester.binding.scheduleFrame();
     await tester.pump();
-    // 第一次平移是玻璃本体，第二次是描边
+    // The first translation is the glass body, the second is the outline
     expect(moves, hasLength(2));
     expect(moves[0].dx, moreOrLessEquals(moves[1].dx));
     expect(moves[0].dy, moreOrLessEquals(moves[1].dy));

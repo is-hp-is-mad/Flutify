@@ -1,54 +1,73 @@
-/// FairPlay（FPS）辅助：把 Widevine 形态的播放素材换算成 WKWebView EME 可消费的 FairPlay 形态。
+/// FairPlay (FPS) helpers: converts Widevine-shaped playback assets into the
+/// FairPlay form that WKWebView EME can consume.
 ///
-/// 端点与协议细节对齐 Spotify Web 播放器（vendor~web-player）的 EME 客户端，
-/// 并经线上接口实测校准（2026-10，见 docs/DEVELOPMENT.md「macOS 适配」）：
-/// - keySystem：hls.js 1.5.x 内部映射 `com.apple.streamingkeydelivery → com.apple.fps`
-///   （melody license_url 接口则以 `com.apple.fps.1_0` 识别）；
-/// - 证书：GET `https://<host>/fairplay-license/v1/application-certificate`（带鉴权）；
-/// - license：POST `https://<host>/fairplay-license/v1/audio/license?assetId=hex`，
-///   请求体为 CDM 原样 SPC，HTTP 200 响应体即 CKC（原样喂回 session.update）；
-/// - **content ID = 音频文件的 file_id（裸 40 位 hex，不带 skd:// scheme）**：
-///   sneaktables `?drm=FAIRPLAY` 把 URI 吐成 `skd:///fairplay-license/v1/audio/license/<file_id>`、
-///   `?drm=4` 吐 `KEYID=<file_id>`；实测只有裸 file_id 形态的 content ID 能换到 200 CKC，
-///   skd:// 前缀 / KID 截断 / 其余派生 id 的 SPC 一律 500。
+/// Endpoints and protocol details follow the Spotify Web Player's
+/// (vendor~web-player) EME client, calibrated against the live API (2026-10,
+/// see "macOS support" in docs/DEVELOPMENT.md):
+/// - keySystem: hls.js 1.5.x internally maps
+///   `com.apple.streamingkeydelivery → com.apple.fps` (the melody
+///   license_url API identifies it as `com.apple.fps.1_0`);
+/// - Certificate: GET
+///   `https://<host>/fairplay-license/v1/application-certificate` (with
+///   auth);
+/// - License: POST
+///   `https://<host>/fairplay-license/v1/audio/license?assetId=hex`; the
+///   request body is the CDM's SPC as is, and the HTTP 200 response body is
+///   the CKC (fed back to session.update as is);
+/// - **content ID = the audio file's file_id (bare 40 hex digits, without
+///   the skd:// scheme)**: sneaktables `?drm=FAIRPLAY` emits the URI as
+///   `skd:///fairplay-license/v1/audio/license/<file_id>`, and `?drm=4`
+///   emits `KEYID=<file_id>`; in testing only a content ID in the bare
+///   file_id form gets a 200 CKC, while SPCs with the skd:// prefix / a
+///   truncated KID / any other derived id all get 500.
 library;
 
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// hls.js 1.5.x 对 FairPlay 使用的 keySystem 字符串（不是 `com.apple.fps.1_0`）。
+/// The keySystem string hls.js 1.5.x uses for FairPlay (not
+/// `com.apple.fps.1_0`).
 const String fairPlayKeySystem = 'com.apple.fps';
 
-/// FairPlay 清单 KEY 行的 KEYFORMAT 标识。
+/// KEYFORMAT identifier for FairPlay playlist KEY lines.
 const String fairPlayKeyFormat = 'com.apple.streamingkeydelivery';
 
-/// FairPlay license 端点（`?assetId=hex` 是字面量：告知服务端 SPC 里的 assetId 是 hex 编码）。
+/// FairPlay license endpoint (`?assetId=hex` is literal: it tells the server
+/// the assetId in the SPC is hex-encoded).
 Uri fairPlayLicenseUri(String host) =>
     Uri.parse('https://$host/fairplay-license/v1/audio/license?assetId=hex');
 
-/// FairPlay application-certificate 端点（喂 setServerCertificate 的原始字节）。
+/// FairPlay application-certificate endpoint (the raw bytes fed to
+/// setServerCertificate).
 Uri fairPlayCertUri(String host) =>
     Uri.parse('https://$host/fairplay-license/v1/application-certificate');
 
-/// 从 file_id 生成 FairPlay 形态的 EXT-X-KEY 行。
+/// Builds a FairPlay-form EXT-X-KEY line from a file_id.
 ///
-/// 清单 URI 必须带 `skd://` scheme（hls.js 以 URI 形态存储，且 KEYFORMAT 已声明
-/// streamingkeydelivery）；喂给 CDM 的 initData 由 JS 端 generateRequest 过滤器
-/// 剥掉 scheme、只留 file_id 裸值（见 eme_player.dart 的 fpsDrmSystems 注释）。
+/// The playlist URI must carry the `skd://` scheme (hls.js stores it in URI
+/// form, and KEYFORMAT already declares streamingkeydelivery); the JS-side
+/// generateRequest filter strips the scheme from the initData fed to the CDM,
+/// leaving only the bare file_id (see the fpsDrmSystems comment in
+/// eme_player.dart).
 String fairPlayKeyLine(String fileIdHex) =>
     '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://$fileIdHex",'
     'KEYFORMATVERSIONS="1",KEYFORMAT="$fairPlayKeyFormat"';
 
-/// 测试注入：非 null 时覆盖平台判定（见 [useFairPlay]）。
+/// Test injection: when non-null, overrides the platform check (see
+/// [useFairPlay]).
 @visibleForTesting
 bool? debugUseFairPlayOverride;
 
-/// 当前平台的 EME 是否走 FairPlay（唯一判定入口）。
+/// Whether EME on the current platform uses FairPlay (the single source of
+/// truth).
 ///
-/// macOS / iOS 都由 WKWebView 承载 EME：WebKit 只有 FairPlay、没有 Widevine；
-/// Windows（WebView2）走 Widevine，Android 走原生 ExoPlayer Widevine 引擎（不经本页）。
-/// 选文件（cbcs）、license 端点、页面 keySystem、错误提示文案必须用同一判定，
-/// 否则端点与 CDM 错配——各处一律调用这里，不要再直接写 `Platform.isMacOS`。
+/// On both macOS and iOS, EME runs in WKWebView: WebKit only has FairPlay,
+/// no Widevine; Windows (WebView2) uses Widevine, and Android uses the native
+/// ExoPlayer Widevine engine (not this page).
+/// File selection (cbcs), license endpoints, the page keySystem and error
+/// messages must all use the same check, or the endpoints won't match the
+/// CDM. Everything calls this; don't write `Platform.isMacOS` directly
+/// again.
 bool get useFairPlay =>
     debugUseFairPlayOverride ?? (Platform.isMacOS || Platform.isIOS);

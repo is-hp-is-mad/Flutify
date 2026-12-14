@@ -1,6 +1,7 @@
 import 'key_value_store.dart';
 
-/// 播放器行为偏好（音量、音量均衡、淡入淡出、失败后暂停、自动播放、智能上一首）。
+/// Player behavior preferences (volume, volume normalization, crossfade,
+/// pause after failure, autoplay, smart previous).
 class PlaybackPrefsStore {
   static const String _keyVolume = 'sp_volume';
   static const String _keyPauseAfterFailures = 'play_pause_after_failures';

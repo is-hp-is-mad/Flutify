@@ -1,6 +1,6 @@
 import 'key_value_store.dart';
 
-/// 缓存目录、缓存上限与迁移路径持久化。
+/// Persists the cache directory, cache size limit, and migration paths.
 class CachePrefsStore {
   static const String _keyAudioCacheLimitMb = 'cache_audio_limit_mb';
 

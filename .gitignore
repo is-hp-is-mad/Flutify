@@ -61,7 +61,7 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# 接口探测输出（含账号数据）
+# API probe output (contains account data)
 /tool/probe_out/
 
 # Android Studio will place build artifacts here
@@ -70,7 +70,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# 探针编译产物
+# Probe build outputs
 tool/**/*.exe
 tool/**/*.dll
 tool/**/*.obj
@@ -79,6 +79,6 @@ tool/**/*.ilk
 tool/**/*.lib
 tool/**/*.exp
 
-# 仅本地保留的文档
+# Docs kept locally only
 docs/RISK_REVIEW.md
 docs/WIDEVINE.md

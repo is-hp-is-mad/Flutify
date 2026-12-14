@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 
-/// 桌面端三栏中的单块面板：圆角 16（随「圆角风格」缩放）、内容裁切、底色为 `surface`。
+/// A single panel in the desktop three-column layout: radius 16 (scaled by the
+/// "corner style"), clipped content, `surface` background.
 ///
-/// 面板浮在更深一级的窗口底色（`surfaceContainerLowest`）之上，
-/// 靠色阶差而不是描边或阴影来分隔，与 Spotify 新版桌面端一致。
-/// 使用 [Material] 而非 DecoratedBox，保证子树中的水波纹可见。
+/// Panels float on a one-step-darker window background
+/// (`surfaceContainerLowest`) and are separated by the tonal difference rather
+/// than borders or shadows, as in the new Spotify desktop app. Uses [Material]
+/// rather than DecoratedBox so ink ripples in the subtree stay visible.
 class PanelSurface extends StatelessWidget {
   final Widget child;
 
@@ -14,8 +16,9 @@ class PanelSurface extends StatelessWidget {
 
   static const double baseRadius = 16;
 
-  /// 当前主题下的面板圆角。
-  static BorderRadius radiusOf(BuildContext context) => context.tokens.radius(baseRadius);
+  /// Panel corner radius for the current theme.
+  static BorderRadius radiusOf(BuildContext context) =>
+      context.tokens.radius(baseRadius);
 
   @override
   Widget build(BuildContext context) {

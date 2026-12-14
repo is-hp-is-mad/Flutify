@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../core/constants/app_info.dart';
 import '../models/album.dart';
 import '../models/artist.dart';
 import '../models/catalog_page.dart';
@@ -21,8 +22,8 @@ import '../models/playlist.dart';
 import '../models/podcast.dart';
 import '../models/track.dart';
 import '../models/track_credits.dart';
+import '../models/update_release.dart';
 import '../models/user_profile.dart';
-import '../core/constants/app_info.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/audio_output_service.dart';
 import '../services/auth/spotify_auth_service.dart';
@@ -39,13 +40,13 @@ import '../services/protocol/track_audio_loader.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage_service.dart';
 import '../services/updates/update_installer.dart';
-import '../models/update_release.dart';
 import '../services/updates/update_service.dart';
 import 'mock_audio.dart';
 import 'mock_catalog.dart';
 import 'mock_cover_server.dart';
 
-/// 屏蔽一切外网访问的离线 HTTP 客户端，确保 Mock 模式绝不产生意外公网请求。
+/// Offline HTTP client that blocks all external access, so mock mode never
+/// makes unexpected public network requests.
 class MockOfflineHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -65,7 +66,8 @@ class MockOfflineHttpClient extends http.BaseClient {
   }
 }
 
-/// Mock 媒体库数据源：在内存中维护点赞曲目、可编辑账号歌单、专辑与关注艺人。
+/// Mock library data source: keeps liked tracks, editable account playlists,
+/// albums and followed artists in memory.
 class MockLibrarySource implements LibrarySource {
   final MockCatalog catalog;
   final bool Function() _isSignedIn;
@@ -80,8 +82,7 @@ class MockLibrarySource implements LibrarySource {
     for (final pl in catalog.playlists) pl.uri: List.of(pl.tracks),
   };
 
-  MockLibrarySource(this.catalog, {required bool Function() isSignedIn})
-    : _isSignedIn = isSignedIn;
+  MockLibrarySource(this.catalog, {required this._isSignedIn});
 
   @override
   bool get isSignedIn => _isSignedIn();
@@ -96,7 +97,10 @@ class MockLibrarySource implements LibrarySource {
     final pl = _playlistsByUri[uri];
     if (pl == null) return null;
     final tracks = _playlistTracks[uri] ?? pl.tracks;
-    return pl.copyWith(tracks: List.unmodifiable(tracks), totalTracks: tracks.length);
+    return pl.copyWith(
+      tracks: List.unmodifiable(tracks),
+      totalTracks: tracks.length,
+    );
   }
 
   @override
@@ -141,7 +145,9 @@ class MockLibrarySource implements LibrarySource {
   }
 
   @override
-  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) async {
+  Future<List<EditablePlaylist>> fetchEditablePlaylists(
+    SpotifyTrack track,
+  ) async {
     final editableIds = const {
       'spotify:playlist:mock_pl_account_1',
       'spotify:playlist:mock_pl_account_2',
@@ -155,14 +161,19 @@ class MockLibrarySource implements LibrarySource {
             name: pl.name,
             coverUrl: pl.coverUrl,
             containsTrack: (_playlistTracks[uri] ?? const []).any(
-              (t) => t.id == track.id || (track.uri.isNotEmpty && t.uri == track.uri),
+              (t) =>
+                  t.id == track.id ||
+                  (track.uri.isNotEmpty && t.uri == track.uri),
             ),
           ),
     ];
   }
 
   @override
-  Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track) async {
+  Future<void> addTrackToPlaylist(
+    String playlistUri,
+    SpotifyTrack track,
+  ) async {
     final list = _playlistTracks[playlistUri];
     final pl = _playlistsByUri[playlistUri];
     if (list == null || pl == null) {
@@ -203,7 +214,8 @@ class MockLibrarySource implements LibrarySource {
   }
 }
 
-/// 内存态 Spotify Connect 服务：零长连接，提供多设备列表与即时状态控制。
+/// In-memory Spotify Connect service: no long-lived connection; provides a
+/// multi-device list and instant state control.
 class MockConnectService implements ConnectService {
   final MockCatalog catalog;
   final _clusters = StreamController<ConnectCluster>.broadcast();
@@ -313,8 +325,11 @@ class MockConnectService implements ConnectService {
   }) async {
     final targetUri =
         trackUri ??
-        (trackUris.isNotEmpty ? trackUris[trackIndex ?? 0] : catalog.coreTracks.first.uri);
-    final track = catalog.findTrackByIdOrUri(targetUri) ?? catalog.coreTracks.first;
+        (trackUris.isNotEmpty
+            ? trackUris[trackIndex ?? 0]
+            : catalog.coreTracks.first.uri);
+    final track =
+        catalog.findTrackByIdOrUri(targetUri) ?? catalog.coreTracks.first;
     _emit(
       ConnectCluster(
         activeDeviceId: deviceId,
@@ -448,7 +463,8 @@ class _MockCanvasService extends CanvasService {
   Future<CanvasMedia?> get(String uri) async => null;
 }
 
-/// Mock 鉴权服务：无条件返回有效 Mock 令牌与个人资料，支持免登录与登出测试。
+/// Mock auth service: always returns a valid mock token and profile;
+/// supports testing sign-in-free use and sign-out.
 class MockSpotifyAuthService implements SpotifyAuthService {
   final AuthSessionStore _storage;
 
@@ -475,12 +491,12 @@ class MockSpotifyAuthService implements SpotifyAuthService {
   String get avatarUrl => _storage.avatarUrl;
 
   @override
-  Map<String, String> get clientHeaders => isLoggedIn
-      ? const {'user-agent': 'Flutify-Mock/1.0'}
-      : const {};
+  Map<String, String> get clientHeaders =>
+      isLoggedIn ? const {'user-agent': 'Flutify-Mock/1.0'} : const {};
 
   @override
-  DateTime? get accessTokenExpiry => DateTime.now().add(const Duration(days: 7));
+  DateTime? get accessTokenExpiry =>
+      DateTime.now().add(const Duration(days: 7));
 
   @override
   bool get needsProfile => false;
@@ -513,7 +529,7 @@ class MockSpotifyAuthService implements SpotifyAuthService {
   }
 }
 
-/// 全功能离线 Mock API 服务。
+/// Fully featured offline mock API service.
 class MockSpotifyApiService extends SpotifyApiService {
   final MockCatalog catalog;
   final AuthSessionStore _mockStorage;
@@ -574,7 +590,10 @@ class MockSpotifyApiService extends SpotifyApiService {
   Future<SpotifyPlaylist> getPlaylist(String id) async {
     final found = _librarySource.findPlaylistByIdOrUri(id);
     if (found != null) return found;
-    return catalog.playlists.first.copyWith(id: id, uri: 'spotify:playlist:$id');
+    return catalog.playlists.first.copyWith(
+      id: id,
+      uri: 'spotify:playlist:$id',
+    );
   }
 
   @override
@@ -587,10 +606,11 @@ class MockSpotifyApiService extends SpotifyApiService {
   );
 
   @override
-  Future<SpotifyArtist> getArtist(String id) async => catalog.artists.firstWhere(
-    (a) => a.id == id || a.uri == id,
-    orElse: () => catalog.artists.first,
-  );
+  Future<SpotifyArtist> getArtist(String id) async =>
+      catalog.artists.firstWhere(
+        (a) => a.id == id || a.uri == id,
+        orElse: () => catalog.artists.first,
+      );
 
   @override
   Future<List<SpotifyTrack>> getAlbumTracks(SpotifyAlbum album) async {
@@ -714,10 +734,7 @@ class MockSpotifyApiService extends SpotifyApiService {
     ArtistTracksCursor? cursor,
     int limit = 50,
   }) async {
-    final all = [
-      ...catalog.coreTracks,
-      ...catalog.deluxeAlbumTracks.take(25),
-    ];
+    final all = [...catalog.coreTracks, ...catalog.deluxeAlbumTracks.take(25)];
     final offset = cursor?.trackOffset ?? 0;
     final pageLimit = min(limit, 15);
     final safeStart = offset.clamp(0, all.length);
@@ -841,7 +858,7 @@ class _MockUpdateInstaller implements UpdateInstaller {
   );
 }
 
-/// 组装 Mock 模式所需的全部离线服务与隔离存储。
+/// Assembles all offline services and isolated storage needed for mock mode.
 class MockBootstrap {
   final MockCoverServer coverServer;
   final MockCatalog catalog;

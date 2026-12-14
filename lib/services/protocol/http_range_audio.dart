@@ -18,24 +18,28 @@ class HttpRangeAudio implements ProgressiveAudio {
 
   static Future<HttpRangeAudio> open(http.Client client, String url) async {
     final uri = Uri.parse(url);
-    if (uri.scheme != 'https')
+    if (uri.scheme != 'https') {
       throw const FormatException('Expected HTTPS podcast URL');
+    }
     final request = http.Request('GET', uri)..headers['Range'] = 'bytes=0-0';
     final response = await client
         .send(request)
         .timeout(const Duration(seconds: 15));
     await response.stream.listen(null).cancel();
-    if (response.statusCode != 200 && response.statusCode != 206)
+    if (response.statusCode != 200 && response.statusCode != 206) {
       throw StateError('Podcast HTTP ${response.statusCode}');
+    }
     final total = response.statusCode == 206
         ? int.tryParse(response.headers['content-range']?.split('/').last ?? '')
         : response.contentLength;
-    if (total == null || total <= 0)
+    if (total == null || total <= 0) {
       throw const FormatException('Podcast length unavailable');
+    }
     final mime =
         response.headers['content-type']?.split(';').first ?? 'audio/mpeg';
-    if (!mime.startsWith('audio/') && mime != 'application/octet-stream')
+    if (!mime.startsWith('audio/') && mime != 'application/octet-stream') {
       throw const FormatException('Podcast URL is not audio');
+    }
     return HttpRangeAudio._(client, uri, total, mime);
   }
 

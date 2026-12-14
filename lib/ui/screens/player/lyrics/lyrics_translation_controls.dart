@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/lyrics_query.dart';
 import '../../../../models/lyrics_source.dart';
@@ -12,6 +11,7 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../services/lyrics/community_lyrics.dart';
 import '../../../../services/lyrics/lyrics_translation.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/liquid_glass.dart';
 import '../android_player_scene.dart';
 import 'glass_icon_button.dart';
@@ -55,11 +55,7 @@ class LyricsTranslationScope extends StatelessWidget {
       menuTooltip: trad ? '譯文與發音' : '译文与发音',
     );
   } else if (lang == 'ja') {
-    fallback = (
-      translation: '翻訳',
-      pronunciation: '発音',
-      menuTooltip: '翻訳と発音',
-    );
+    fallback = (translation: '翻訳', pronunciation: '発音', menuTooltip: '翻訳と発音');
   } else {
     fallback = (
       translation: 'Translation',
@@ -150,8 +146,10 @@ class _LyricsTranslationButtonState extends State<LyricsTranslationButton>
   }
 }
 
-/// 与播放器底栏的「歌词 / 队列」切换同一风格的译文 / 发音开关（图标 + 激活小圆点），
-/// 用在控制卡片的底栏里，不再是浮在歌词旁的白色圆形按钮。
+/// Translation / pronunciation toggle in the same style as the player bottom
+/// bar's "Lyrics / Queue" switch (icon + small active dot), used in the control
+/// card's bottom bar instead of the white round button that used to float
+/// beside the lyrics.
 class LyricsTranslationToggle extends StatefulWidget {
   const LyricsTranslationToggle({super.key});
 
@@ -214,7 +212,8 @@ class _LyricsTranslationToggleState extends State<LyricsTranslationToggle>
   }
 }
 
-/// 「歌词来源」切换所需：当前歌曲与歌词服务。
+/// What the "Lyrics source" switch needs: the current track and the lyrics
+/// service.
 class _LyricsSourceMenu {
   final SpotifyProvider spotify;
   final LyricsQuery query;
@@ -222,7 +221,9 @@ class _LyricsSourceMenu {
   const _LyricsSourceMenu(this.spotify, this.query);
 }
 
-/// 歌词辅助按钮的一次构建状态：是单切译文 / 发音，还是弹出「译文 / 发音 / 歌词来源」菜单。
+/// State for one build of the lyrics helper button: either a direct
+/// translation / pronunciation toggle, or a popup "Translation /
+/// Pronunciation / Lyrics source" menu.
 class _AuxMenuState {
   final LyricsTranslationController controller;
   final bool richEnabled;
@@ -232,7 +233,8 @@ class _AuxMenuState {
   final bool active;
   final String label;
 
-  /// 没有 [SpotifyProvider]（部分测试）、歌词还没加载或只有一个来源可选时为 null。
+  /// Null without a [SpotifyProvider] (some tests), before the lyrics have
+  /// loaded, or when only one source is available.
   final _LyricsSourceMenu? sources;
 
   const _AuxMenuState({
@@ -247,12 +249,14 @@ class _AuxMenuState {
   });
 }
 
-/// 两种歌词辅助按钮共用的菜单开合与状态计算。
+/// Menu open/close handling and state computation shared by both lyrics helper
+/// buttons.
 mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
   OverlayEntry? _menuEntry;
 
-  /// 菜单打开时的曲目：菜单里的「歌词来源」绑定的是这首歌，切歌后必须关掉，
-  /// 否则会给上一首歌试查 / 选定来源。
+  /// The track when the menu was opened: "Lyrics source" in the menu is bound
+  /// to this track, so the menu must close when the track changes, otherwise it
+  /// would probe / pick a source for the previous track.
   String? _menuTrackId;
 
   void _closeMenu() {
@@ -279,7 +283,9 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
     final canTrans = controller.canTranslate;
     final showMenu = sources != null || (hasPron && canTrans);
     final onlyPron = !showMenu && hasPron && !canTrans;
-    // 切歌时 OverlayEntry 里还是打开那一刻的曲目与来源列表，直接关掉，下次点开用新曲目
+    // On a track change the OverlayEntry still holds the track and source list
+    // from when it was opened, so just close it; the next open uses the new
+    // track
     final trackChanged = _menuEntry != null && query?.trackId != _menuTrackId;
     if (_menuEntry != null && (!showMenu || trackChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -362,8 +368,9 @@ mixin _LyricsAuxMenuHost<T extends StatefulWidget> on _PlayerSceneWake<T> {
   }
 }
 
-/// Apple Music 7.0 风格浮动液态玻璃「译文 / 发音 / 歌词来源」菜单；
-/// 「歌词来源」点进去是来源列表，选中的来源按曲目记住。
+/// Apple Music 7.0 style floating liquid-glass "Translation / Pronunciation /
+/// Lyrics source" menu; tapping "Lyrics source" opens the source list, and the
+/// chosen source is remembered per track.
 class _LyricsAuxiliaryPopover extends StatefulWidget {
   final Rect anchorRect;
   final LyricsTranslationController controller;
@@ -416,13 +423,13 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
   );
   bool _dismissing = false;
 
-  /// 是否在「歌词来源」列表页。
+  /// Whether the "Lyrics source" list page is showing.
   bool _sourcePage = false;
 
-  /// 进入来源页时对各来源发起的试查。
+  /// Probes sent to each source when entering the source page.
   Map<LyricsSource, Future<SourceLyricsLookup>> _probes = const {};
 
-  /// 正在切换到的选项：来源，或 [_auto]（恢复自动）。
+  /// The option being switched to: a source, or [_auto] (back to automatic).
   Object? _switching;
   static const Object _auto = Object();
 
@@ -496,7 +503,8 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
         LyricsSource.lrclib => l10n.settingsLyricsSourceLrclib,
       };
 
-  /// 当前显示的原文来自的来源；歌词为空时为 null。
+  /// The source of the original lyrics currently shown; null when there are no
+  /// lyrics.
   LyricsSource? get _inUse {
     final c = widget.controller;
     final provider = c.lyricsProvider;
@@ -820,10 +828,12 @@ class _PopoverToggleRow extends StatelessWidget {
   final bool loading;
   final bool bold;
 
-  /// 替换右侧的勾选 / 加载指示（如「歌词来源」行的箭头）。
+  /// Replaces the trailing check / loading indicator (e.g. the arrow on the
+  /// "Lyrics source" row).
   final Widget? trailing;
 
-  /// 为 null 时整行置灰不可点（如该来源没有这首歌的歌词）。
+  /// When null the whole row is greyed out and not tappable (e.g. the source
+  /// has no lyrics for this track).
   final VoidCallback? onTap;
 
   const _PopoverToggleRow({
@@ -842,7 +852,9 @@ class _PopoverToggleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final emphasized = checked || bold;
-    // 柔光玻璃：选中 / 开启的行用蓝字表示，不打勾（澎湃 OS）；弹层固定是深色玻璃，取深色方案的主色
+    // Soft glass: selected / enabled rows use blue text instead of a check mark
+    // (HyperOS); the popover is always dark glass, so take the accent from the
+    // dark scheme
     final hyper = context.tokens.hyperMaterial;
     final Color? selectedColor = hyper && checked
         ? ColorScheme.fromSeed(

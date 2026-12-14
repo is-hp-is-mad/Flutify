@@ -1,6 +1,6 @@
 import 'package:flutify_app/ui/screens/player/lyrics/apple_music_motion.dart';
-import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/breathing_dots.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

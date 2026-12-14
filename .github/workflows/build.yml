@@ -1,22 +1,30 @@
-# 构建并发布 Android / Windows / macOS / Linux 安装包。每次编译都会打标签发布，区别只在通道：
-# - self-test：具有仓库写 / 管理权限的人推送到 main 自动发布，开发者自测用（预发布）；PR、外部贡献者触发的构建只编译不发布。
-# - beta：手动运行，选 channel=beta、填要提升的 self-test 标签，并勾选「已亲自验证」才会编译发布（预发布）。
-# - release：正式版。每天 10:00（北京时间）定时运行：最新 beta 发布满 24 小时且之后没有任何新开的 issue 才自动发布；
-#   也可手动运行，把某个 beta 标签提升为正式版。
-# 标签第三段是「实质版本号」（= 本工作流的运行号，每编译一次加一，三个通道共用）：
-#   v0.18.135-selftest / v0.18.140-beta / v0.18.151。规则见 tool/release_config.cjs。
-# macOS 包未做 Developer ID 签名和 Apple 公证。
+# Builds and publishes the Android / Windows / macOS / Linux installers. Every
+# build is tagged and released; the only difference is the channel:
+# - self-test: pushes to main by people with repo write / admin access publish
+#   automatically, for developer self-testing (prerelease). Builds triggered by
+#   PRs or external contributors only compile and never publish.
+# - beta: run manually, choose channel=beta, enter the self-test tag to
+#   promote, and tick "personally verified" to build and publish (prerelease).
+# - release: stable. Runs daily at 10:00 Beijing time and publishes
+#   automatically only if the latest beta has been out for 24 hours with no
+#   new issues opened since; it can also be run manually to promote a given
+#   beta tag to stable.
+# The third tag segment is the "effective version number" (= this workflow's
+# run number, incremented on every build and shared by all three channels):
+#   v0.18.135-selftest / v0.18.140-beta / v0.18.151. See
+#   tool/release_config.cjs for the rules.
+# The macOS package is not Developer ID signed or notarized by Apple.
 name: Build
 
 on:
   push:
     branches: [main]
-    # 只改文档时不构建
+    # Skip the build when only docs change
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
     branches: [main]
   schedule:
-    # 每天 02:00 UTC = 北京时间每天 10:00
+    # 02:00 UTC daily = 10:00 Beijing time daily
     - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
@@ -43,8 +51,9 @@ permissions:
 
 env:
   FLUTTER_VERSION: '3.44.0'
-  # macOS 固定 3.44.9：该版本包含 Xcode 27 的 lipo 多架构校验修复
-  # （flutter/flutter#188625）；Windows / Android 暂时保持 3.44.0。
+  # macOS is pinned to 3.44.9: that release has the lipo multi-arch check fix
+  # for Xcode 27 (flutter/flutter#188625); Windows / Android stay on 3.44.0
+  # for now.
   FLUTTER_VERSION_MACOS: '3.44.9'
 
 jobs:
@@ -114,7 +123,8 @@ jobs:
           workspaces: |
             rust/flutify_core -> build/rust_lib_flutify/build
 
-      # sccache 使用本地目录并打包为单个归档缓存，避免 SCCACHE_GHA_ENABLED 产生上千条碎片缓存
+      # sccache uses a local directory packed into a single archive cache, to
+      # avoid the thousands of fragment caches SCCACHE_GHA_ENABLED creates
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sccache
@@ -138,14 +148,17 @@ jobs:
 
       - run: flutter pub get
 
-      # flutter test 与 Linux x64 job 在同一种 runner 上跑同一套测试，这里只保留工具脚本测试
+      # flutter test runs the same suite on the same runner type as the Linux
+      # x64 job, so only the tool script tests are kept here
       - name: Test tool scripts
         if: needs.prepare.outputs.run_tests == 'true'
         run: |
           node --test tool/test_consent_auto_approve.cjs
           python3 -m unittest discover -s tool -p test_verify_android_apks.py
 
-      # flutter_inappwebview_android 1.1.3 仍引用 proguard-android.txt，AGP 9 起直接报错；换成等价的 optimize 版
+      # flutter_inappwebview_android 1.1.3 still references
+      # proguard-android.txt, which is a hard error from AGP 9 on; swap in the
+      # equivalent optimize version
       - name: Patch flutter_inappwebview_android for AGP 9
         run: |
           root=$(grep -o '"rootUri": *"file://[^"]*flutter_inappwebview_android-[^"]*"' .dart_tool/package_config.json \
@@ -171,8 +184,10 @@ jobs:
             echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
             echo "ANDROID_SIGNING_CERT_SHA256=$ANDROID_SIGNING_CERT_SHA256"
-            # Flutter 给 ABI 拆分包增加 1000/2000/3000/4000。批次间隔 10000，
-            # 使新通用包也能覆盖上一批的拆分包；重跑同一批时递增 attempt。
+            # Flutter adds 1000/2000/3000/4000 to ABI split packages. Batches
+            # are 10000 apart so the new universal package can also supersede
+            # the previous batch's split packages; re-runs of the same batch
+            # bump the attempt.
             echo "ANDROID_BUILD_NUMBER=$(( (100 + GITHUB_RUN_NUMBER) * 10000 + GITHUB_RUN_ATTEMPT ))"
           } >> "$GITHUB_ENV"
 
@@ -182,8 +197,10 @@ jobs:
           bash tool/create_self_test_android_key.sh
           echo "ANDROID_BUILD_NUMBER=1" >> "$GITHUB_ENV"
 
-      # versionName 用发版标签去掉开头的 v（如 0.19.394-selftest），不再是 pubspec 里的 0.0.22：
-      # 按 GitHub Release 判断更新的第三方商店会拿它和标签比较（issue #116）
+      # versionName is the release tag without the leading v (e.g.
+      # 0.19.394-selftest), no longer pubspec's 0.0.22: third-party stores
+      # that detect updates from GitHub Releases compare it with the tag
+      # (issue #116)
       - name: Build APK（按 ABI 拆分 + 通用包）
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -245,8 +262,10 @@ jobs:
           cache: true
           architecture: ${{ matrix.arch }}
 
-      # 3.44.0 发布清单没有 Windows ARM64 SDK 压缩包；官方源码启动脚本支持
-      # 在 ARM64 宿主下载原生 Dart。不能给 flutter-action 传 arm64 后期待它找到压缩包。
+      # The 3.44.0 release manifest has no Windows ARM64 SDK archive; the
+      # official source bootstrap script supports downloading a native Dart on
+      # an ARM64 host. Passing arm64 to flutter-action and expecting it to find
+      # an archive does not work.
       - name: Cache native Flutter SDK on Windows ARM64
         if: matrix.arch == 'arm64'
         id: flutter-arm64-cache
@@ -274,7 +293,8 @@ jobs:
           if ($dartVersion -notmatch 'windows_arm64') { throw "Expected ARM64 Dart: $dartVersion" }
           "$sdk/bin" >> $env:GITHUB_PATH
 
-      # x64 已由 subosito/flutter-action 缓存 Pub；仅 arm64 需要单独缓存
+      # For x64, subosito/flutter-action already caches Pub; only arm64 needs
+      # its own cache
       - uses: actions/cache@v4
         if: matrix.arch == 'arm64'
         with:
@@ -283,7 +303,8 @@ jobs:
           restore-keys: |
             windows-${{ matrix.arch }}-pub-
 
-      # 缓存 Windows 原生预编译依赖（libmpv 解压目录与 Inno Setup 便携版编译器）
+      # Cache native prebuilt Windows dependencies (the extracted libmpv
+      # directory and the portable Inno Setup compiler)
       - name: Cache Windows libmpv & Inno Setup
         uses: actions/cache@v4
         with:
@@ -299,7 +320,8 @@ jobs:
           workspaces: |
             rust/flutify_core -> build/windows/${{ matrix.arch }}/plugins/rust_lib_flutify/cargokit_build
 
-      # sccache 同时缓存 MSVC C/C++（runner + 全部插件）与 Rust 编译产物，打包为单归档
+      # sccache caches both MSVC C/C++ (runner + all plugins) and Rust build
+      # output, packed into a single archive
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/sccache
@@ -435,7 +457,7 @@ jobs:
 
       - run: flutter build macos --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
-      # macOS 测试包：未做 Developer ID 签名和 Apple 公证
+      # macOS test package: not Developer ID signed or notarized by Apple
       - name: Zip
         run: |
           name="Flutify-${BUILD_LABEL}-macos.zip"
@@ -448,8 +470,11 @@ jobs:
           path: ${{ env.ZIP_NAME }}
 
   macos-tests:
-    # macOS runner 跑全套测试约 13 分钟，原先和 macOS 打包串行、处于关键路径上；拆成两片与打包并行。
-    # 不跑测试时 job 仍然成功（只跳过步骤），以免 Publish 因依赖被跳过而跟着跳过。
+    # The full test suite takes about 13 minutes on the macOS runner and used
+    # to run serially with macOS packaging on the critical path; it is split
+    # into two shards that run in parallel with packaging.
+    # When tests are not run the job still succeeds (only the steps are
+    # skipped), so Publish is not skipped along with a skipped dependency.
     name: macOS tests (${{ matrix.shard }}/2)
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
@@ -503,7 +528,8 @@ jobs:
           workspaces: |
             rust/flutify_core -> build/linux/x64/release/plugins/rust_lib_flutify/cargokit_build
 
-      # 缓存 media_kit_libs_linux 下载并编译的 mimalloc 静态对象与 sccache 本地归档
+      # Cache the mimalloc static objects media_kit_libs_linux downloads and
+      # builds, plus the local sccache archive
       - uses: actions/cache@v4
         with:
           path: |
@@ -537,10 +563,14 @@ jobs:
 
       - run: flutter pub get
 
-      # 静态检查：只在 error 时失败（warning / info 照常打印在日志里，与 verify.yml 一致）。
-      # 不跟 run_tests 走：PR 构建不跑 flutter test，至少用一分钟左右的 analyze 拦住编译期错误。
-      - name: Analyze (fail on errors only)
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+      # Code standards (docs/CODE_STANDARDS.md): lib and test must be
+      # formatted and free of analyzer issues, infos included.
+      # Not gated on run_tests: PR builds do not run flutter test, so these
+      # quick checks are what catches compile-time errors and style drift.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        run: flutter analyze lib test
 
       - if: needs.prepare.outputs.run_tests == 'true'
         run: flutter test
@@ -571,7 +601,8 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
-          # 自测版说明要列出相对上一个自测标签的提交，需要完整历史和标签
+          # Self-test notes list the commits since the previous self-test tag,
+          # which needs the full history and tags
           fetch-depth: 0
 
       - uses: actions/download-artifact@v4
@@ -604,13 +635,17 @@ jobs:
             beta) printf '%s\n\n' "> **beta 测试版**：由 ${SOURCE_TAG} 经人工确认后提升。" > "$out" ;;
             *) printf '%s\n\n' "> **正式版**：由 ${SOURCE_TAG} 提升。" > "$out" ;;
           esac
-          # 三个通道共用的重要说明（按基础版本号取：v0.18.222-selftest → docs/releases/v0.18-notice.md），放在最前面
+          # Important notes shared by all three channels (picked by base
+          # version: v0.18.222-selftest -> docs/releases/v0.18-notice.md), put
+          # first
           notice="docs/releases/$(printf '%s' "$RELEASE_TAG" | sed -E 's/^(v[0-9]+\.[0-9]+).*/\1/')-notice.md"
           if [ -f "$notice" ]; then
             cat "$notice" >> "$out"
             printf '\n' >> "$out"
           fi
-          # 自测版：如实列出相对上一个自测标签（必须是本次提交的祖先）的提交，不套用整个版本系列共用的说明文件
+          # Self-test: list the actual commits since the previous self-test tag
+          # (which must be an ancestor of this commit) instead of using the
+          # notes file shared by the whole version series
           if [ "$CHANNEL" = self-test ]; then
             short=$(git rev-parse --short "$SHA")
             prev=$(git tag --list 'v*-selftest' --merged "$SHA" --sort=-v:refname | grep -vxF "$RELEASE_TAG" | head -n 1 || true)
@@ -632,7 +667,8 @@ jobs:
             } >> "$out"
             exit 0
           fi
-          # 说明文件按基础版本号取：v0.18.151-beta → docs/releases/v0.18.md
+          # Notes file is picked by base version:
+          # v0.18.151-beta -> docs/releases/v0.18.md
           notes="docs/releases/$(printf '%s' "$RELEASE_TAG" | sed -E 's/^(v[0-9]+\.[0-9]+).*/\1/').md"
           if [ -f "$notes" ]; then
             cat "$notes" >> "$out"
@@ -717,8 +753,12 @@ jobs:
       - name: Enforce all Windows E2E checks passed
         run: python tool/render_e2e_report.py e2e_out/windows --fail-on-error
 
-  # 真实安装 / 卸载安装包（一次性 CI 机器），防止卸载脚本在用户机器上留下残留或误删。
-  # Windows 包构建完就和 macOS / Linux 等作业并行运行（比它们快），不在关键路径上，也不阻塞发布。
+  # Really install / uninstall the installer (on a throwaway CI machine) so the
+  # uninstall script never leaves leftovers or deletes the wrong files on user
+  # machines.
+  # The Windows job runs in parallel with the macOS / Linux jobs right after
+  # the package is built (and is faster than them), so it is off the critical
+  # path and does not block publishing.
   installer-windows:
     name: Installer · Windows ${{ matrix.arch }} install / uninstall
     needs: [prepare, windows]

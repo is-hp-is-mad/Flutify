@@ -7,8 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../../core/debug_toggles.dart';
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../models/lyrics.dart';
+import '../../../../theme/flutify_tokens.dart';
 import 'apple_music_motion.dart';
 
 /// Apple Music 7.0 (`C4011x` & `FullWidthAlphaGradientFlexboxLayout`)
@@ -71,7 +71,8 @@ class KaraokeLineView extends StatefulWidget {
     this.onBackgroundReflow,
   });
 
-  /// 测试用：强调字光晕段落累计重排次数（见 `_RenderKaraokeWrap._glowLevels`）。
+  /// For tests: total number of relayouts of the emphasized-word glow
+  /// paragraphs (see `_RenderKaraokeWrap._glowLevels`).
   @visibleForTesting
   static int get debugGlowLayoutCount =>
       _RenderKaraokeWrap.debugGlowLayoutCount;
@@ -389,9 +390,12 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
       _leadHoldUs = 0;
     }
     _syncTicker();
-    // 只有带扫光层的行（激活中 / 刚退出激活的收尾）按播放位置作画；其余行的平铺绘制
-    // 与播放位置无关（弹簧动画由自身 ticker 驱动），位置更新时不必重绘，
-    // 否则每次位置回调都会让屏幕上所有可见行重绘一遍。
+    // Only lines with a sweep layer (active, or finishing up just after
+    // deactivation) paint based on the playback position; the flat painting of
+    // every other line doesn't depend on the position (spring animations run on
+    // their own ticker), so they don't need repainting when the position
+    // updates, otherwise every position callback would repaint every visible
+    // line on screen.
     if (_needsSweepLayer) _paintEpoch.value++;
   }
 
@@ -442,7 +446,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
   Widget build(BuildContext context) {
     final line = widget.line;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final isEndAligned = !widget.centered && line.alignment == LyricAlignment.end;
+    final isEndAligned =
+        !widget.centered && line.alignment == LyricAlignment.end;
     final isDuetConstrained =
         !widget.centered &&
         (line.alignment == LyricAlignment.start ||
@@ -544,7 +549,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
               ))
           ? line.backgroundPronunciation.trim()
           : '';
-      final bgTrans = (transProg > 0 && line.backgroundTranslation.trim().isNotEmpty)
+      final bgTrans =
+          (transProg > 0 && line.backgroundTranslation.trim().isNotEmpty)
           ? line.backgroundTranslation.trim()
           : '';
 
@@ -569,7 +575,8 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 isBackground: true,
                 allowEmphasis: false,
                 reduceMotion: _reduceMotion,
-                flatAlpha: widget.isActive || widget.isBrowsing || widget.unsynced
+                flatAlpha:
+                    widget.isActive || widget.isBrowsing || widget.unsynced
                     ? AppleMusicMotion.bgVocalActiveAlpha
                     : AppleMusicMotion.inactiveAlpha,
                 peakAlpha: bgPeakAlpha,
@@ -757,9 +764,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          onTapDown: widget.onTap == null
-              ? null
-              : (_) => _pressAnim.forward(),
+          onTapDown: widget.onTap == null ? null : (_) => _pressAnim.forward(),
           onTapUp: widget.onTap == null ? null : (_) => _pressAnim.reverse(),
           onTapCancel: widget.onTap == null ? null : () => _pressAnim.reverse(),
           child: Padding(
@@ -805,12 +810,7 @@ class _LyricRipplePainter extends CustomPainter {
       hovered ? 0.04 : 0.0,
     );
     if (alpha <= 0.001 || size.isEmpty) return;
-    final rect = Rect.fromLTRB(
-      -12,
-      -6,
-      size.width + 12,
-      size.height + 8,
-    );
+    final rect = Rect.fromLTRB(-12, -6, size.width + 12, size.height + 8);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(16)),
       Paint()..color = Colors.white.withValues(alpha: alpha),
@@ -823,13 +823,17 @@ class _LyricRipplePainter extends CustomPainter {
       oldDelegate.hovered != hovered;
 }
 
-/// 每行逐字上浮的状态（跨重建保留，父级重建时浮动不会中途重置）。
+/// Per-line state of the per-word rise (kept across rebuilds, so the rise isn't
+/// reset midway when the parent rebuilds).
 ///
-/// 激活行的上浮进度完全由播放时间决定（[AppleMusicMotion.floatProgress]）：
-/// 每个字从开唱起在 `max(1000ms, 字时长)` 内按 ease-out 缓缓浮起，暂停时停在原地，
-/// 拖动进度条时跟着时间走。行失去焦点后，各字从当时的高度起用
-/// [AppleMusicMotion.floatSettleCurve] 在 [AppleMusicMotion.floatSettleDurationMs]
-/// 内落回，不会整行一起“咔”地掉下去。
+/// The rise progress of the active line is driven entirely by playback time
+/// ([AppleMusicMotion.floatProgress]): from the moment it starts being sung,
+/// each word drifts up with ease-out over `max(1000ms, word duration)`, holds
+/// still while paused, and follows the time when the progress bar is dragged.
+/// After the line loses focus, each word settles back from its current height
+/// using [AppleMusicMotion.floatSettleCurve] over
+/// [AppleMusicMotion.floatSettleDurationMs], rather than the whole line
+/// dropping back with a snap.
 class _KaraokePhysicsState {
   final List<_FloatSlot> _slots = [];
   bool _hasActiveMotion = false;
@@ -845,10 +849,12 @@ class _KaraokePhysicsState {
     }
   }
 
-  /// 返回第 [index] 个字当前的上浮比例（`0..1`，`1` 即浮到 [AppleMusicMotion.syllableLiftDp]）。
+  /// Returns the current rise ratio of the word at [index] (`0..1`, where `1`
+  /// means risen by [AppleMusicMotion.syllableLiftDp]).
   ///
-  /// [target] 非空时表示该字正随时间上浮（激活行），直接取用；为空时表示该字
-  /// 应该落回原位，从当前高度开始落回动画。
+  /// A non-null [target] means the word is rising with time (active line) and
+  /// is used as is; null means the word should settle back, starting the settle
+  /// animation from its current height.
   double sample(
     int index, {
     required double? target,
@@ -861,7 +867,8 @@ class _KaraokePhysicsState {
       return 0;
     }
     if (target != null) {
-      // 暂停时进度不变，不算在动，避免暂停后还逐帧重绘。
+      // While paused the progress doesn't change, so it doesn't count as
+      // moving; this avoids repainting every frame after pausing.
       s.moving = (target - s.value).abs() > 1e-6;
       s.value = target;
       s.settling = false;
@@ -891,7 +898,8 @@ class _KaraokePhysicsState {
     return s.value;
   }
 
-  /// 第 [index] 个字是否还在上浮或落回途中（需要继续逐帧重绘）。
+  /// Whether the word at [index] is still rising or settling (and needs
+  /// repainting every frame).
   bool isMoving(int index) => _slots[index].moving;
 
   void markFrameMotion(bool active) {
@@ -1028,15 +1036,22 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
 
 /// Unicode script classification matching Apple Music 7.0 `C4011x` static sets:
 /// - `f47085j0`: CJK Unified Ideographs, Hiragana, Katakana
-/// - `f47086k0`: CJK + Hiragana + Katakana + Hangul + Thai + Arabic + Devanagari
-///   (staggered per-char lift; excluded from Latin sustained-word glow)
+/// - `f47086k0`: CJK + Hiragana + Katakana + Hangul + Thai + Arabic +
+///   Devanagari (staggered per-char lift; excluded from Latin sustained-word
+///   glow)
 /// - `f47087l0`: Arabic + Devanagari (connected shaping scripts; skip lift)
-/// 扫光前沿越过词尾的提前量（按行宽归一化的 [feather] 比例）。
+/// How far the sweep front overshoots the end of a word (as a fraction of
+/// [feather], normalized by line width).
 ///
-/// 30dp 羽化区是渐变：前沿正好停在词尾时，词的最后 30dp 还没全亮。QQ 音乐 / 网易云的
-/// 日文、中文是一字一个时间轴，字宽约等于羽化宽度；CJK 若不加提前量，每个字要等下一个字
-/// 唱完才全亮，行尾最后一个字还要再等 [AppleMusicMotion.endRunClearanceMs] 的收尾清扫，
-/// 下一句滚上来时上一句高光还没走完。因此 CJK 与拉丁文用同一规则。
+/// The 30dp feather zone is a gradient: when the front stops exactly at the end
+/// of a word, the word's last 30dp isn't fully lit yet. QQ Music / NetEase
+/// Cloud Music time Japanese and Chinese one character at a time, and a
+/// character is about as wide as the feather; without an overshoot, each CJK
+/// character would only be fully lit once the next one has been sung, and the
+/// last character of a line would also wait for the closing sweep of
+/// [AppleMusicMotion.endRunClearanceMs], so the previous line's highlight
+/// wouldn't be finished when the next line scrolls in. That is why CJK and
+/// Latin text use the same rule.
 @visibleForTesting
 double karaokeOverhangFraction({
   required int charCount,
@@ -1116,8 +1131,9 @@ class _CharGlyph {
   final TextPainter whitePainter;
   final TextPainter glowPainter;
 
-  /// [glowPainter] 当前排版对应的光晕档位（-1 表示尚未排版）；档位不变时直接复用，
-  /// 不必每帧重新 `layout()`。
+  /// The glow level that [glowPainter]'s current layout corresponds to (-1
+  /// means not laid out yet); when the level doesn't change it is reused as is,
+  /// without calling `layout()` again every frame.
   int glowLevel = -1;
   final double localX;
   final double width;
@@ -1478,7 +1494,8 @@ class _RenderKaraokeWrap extends RenderBox {
       }
 
       final isNoLift = _KaraokeScripts.hasNoLiftScript(w.text);
-      final isSplitLift = !isNoLift && _KaraokeScripts.hasSplitLiftScript(w.text);
+      final isSplitLift =
+          !isNoLift && _KaraokeScripts.hasSplitLiftScript(w.text);
       final trimmed = w.text.trim();
       final graphemeChars = trimmed.characters.toList();
       final isEmphasisEligible =
@@ -1498,7 +1515,9 @@ class _RenderKaraokeWrap extends RenderBox {
           (isEmphasisEligible && graphemeChars.isNotEmpty) ||
           (isSplitLift && !isNoLift && w.text.characters.length > 1);
       if (needsPerChar) {
-        final list = isEmphasisEligible ? graphemeChars : w.text.characters.toList();
+        final list = isEmphasisEligible
+            ? graphemeChars
+            : w.text.characters.toList();
         var cursorX = 0.0;
         final dur = w.durationMs;
         for (var i = 0; i < list.length; i++) {
@@ -1508,10 +1527,7 @@ class _RenderKaraokeWrap extends RenderBox {
             textDirection: dir,
             textScaler: _textScaler,
           )..layout();
-          final gp = TextPainter(
-            textDirection: dir,
-            textScaler: _textScaler,
-          );
+          final gp = TextPainter(textDirection: dir, textScaler: _textScaler);
           final baseline = cp.computeDistanceToActualBaseline(
             TextBaseline.alphabetic,
           );
@@ -1720,7 +1736,8 @@ class _RenderKaraokeWrap extends RenderBox {
   void _finalizeRun(_VisualRun run, double maxWidth) {
     // Trim trailing pure-whitespace widths from alignment measurement.
     var firstNonWs = 0;
-    while (firstNonWs < run.items.length && run.items[firstNonWs].isWhitespace) {
+    while (firstNonWs < run.items.length &&
+        run.items[firstNonWs].isWhitespace) {
       firstNonWs++;
     }
     var lastNonWs = run.items.length - 1;
@@ -1875,10 +1892,12 @@ class _RenderKaraokeWrap extends RenderBox {
     return basePos;
   }
 
-  /// 光晕强度量化档位数：半径 5dp、最大透明度 0.5 时每档约 0.3dp / 0.03，肉眼看不出台阶。
+  /// Number of quantization levels for the glow intensity: with a 5dp radius
+  /// and a max opacity of 0.5, each level is about 0.3dp / 0.03, so the steps
+  /// are invisible.
   static const int _glowLevels = 16;
 
-  /// 测试用：累计的光晕段落重排次数。
+  /// For tests: total number of glow paragraph relayouts.
   static int _debugGlowLayouts = 0;
 
   @visibleForTesting
@@ -1960,8 +1979,10 @@ class _RenderKaraokeWrap extends RenderBox {
         canvas.translate(-pivotX, -pivotY);
       }
       if (glow > 0.01) {
-        // 光晕的模糊半径与透明度烘焙在段落里，改一次就得重新排版：按档位量化，
-        // 只在档位变化时重排（单个字的强调过程最多重排约 2×档位数次，而不是每帧一次）。
+        // The glow's blur radius and opacity are baked into the paragraph, so
+        // every change needs a relayout: quantize into levels and relayout only
+        // when the level changes (emphasizing a single word relayouts at most
+        // about 2x the number of levels, instead of once per frame).
         final level = math.max(1, (glow * _glowLevels).round());
         if (ch.glowLevel != level) {
           final g = level / _glowLevels;
@@ -1989,7 +2010,8 @@ class _RenderKaraokeWrap extends RenderBox {
     }
   }
 
-  /// 本帧的纵向设备缩放（每逻辑像素对应多少物理像素，含祖先缩放）；0 表示本帧还没算。
+  /// This frame's vertical device scale (physical pixels per logical pixel,
+  /// including ancestor transforms); 0 means not computed yet for this frame.
   double _frameDeviceScale = 0;
 
   double get _deviceScaleY {
@@ -2005,12 +2027,17 @@ class _RenderKaraokeWrap extends RenderBox {
     return _frameDeviceScale;
   }
 
-  /// 以 [progress]（`0..1`）倍的上浮高度绘制 [draw]，[factor] 用于注音等跟随半幅上浮。
+  /// Paints [draw] raised by [progress] (`0..1`) times the rise height;
+  /// [factor] lets things like ruby text follow with a half-height rise.
   ///
-  /// 上浮总高度取整到整数个物理像素，起点和终点都与平时直接绘制的位置一致。
-  /// 文字栅格化时纵向会对齐整像素，低密度屏（设备缩放 `< 2.5`）上 2dp 只有
-  /// 两三个台阶，直接画会一格一格地跳；这时把小数部分交给一个只含该字的
-  /// 图层做亚像素平移（双线性采样），整数部分仍直接画，静止时不加图层、字形清晰。
+  /// The total rise is rounded to a whole number of physical pixels, so the
+  /// start and end positions match normal direct painting. Text rasterization
+  /// snaps vertically to whole pixels, so on low-density screens (device scale
+  /// `< 2.5`) a 2dp rise has only two or three steps and painting it directly
+  /// visibly jumps one step at a time; in that case the fractional part is
+  /// handled by a layer containing only that character, translated by a
+  /// sub-pixel amount (bilinear sampling), while the integer part is still
+  /// painted directly; at rest no layer is added, so glyphs stay crisp.
   void _paintFloating(
     Canvas canvas, {
     required double progress,
@@ -2038,8 +2065,9 @@ class _RenderKaraokeWrap extends RenderBox {
       draw(liftDev.roundToDouble() / devScale);
       return;
     }
-    // 用裁剪而不是 saveLayer 的 bounds 限定图层大小：带矩阵滤镜时 bounds 会被当作
-    // 滤镜前的内容范围裁掉一部分字形。
+    // Limit the layer size with a clip instead of saveLayer's bounds: with a
+    // matrix filter, the bounds are treated as the pre-filter content extent
+    // and would cut off part of the glyphs.
     canvas.save();
     canvas.clipRect(bounds.inflate(4));
     canvas.saveLayer(
@@ -2055,7 +2083,8 @@ class _RenderKaraokeWrap extends RenderBox {
     canvas.restore();
   }
 
-  /// 激活行里某个字（或某个 CJK 字）此刻的上浮进度；不该上浮时返回 null（落回）。
+  /// Current rise progress of a word (or a single CJK character) in the active
+  /// line; returns null when it shouldn't rise (settling back).
   double? _floatTarget(bool isNoLift, int tMs, int startMs, int durationMs) {
     if (!_isActive || isNoLift) return null;
     return AppleMusicMotion.floatProgress(tMs, startMs, durationMs);
@@ -2105,7 +2134,8 @@ class _RenderKaraokeWrap extends RenderBox {
               canvas,
               progress: lift,
               bounds: at & item.mainFlatPainter.size,
-              draw: (dy) => item.mainFlatPainter.paint(canvas, at.translate(0, dy)),
+              draw: (dy) =>
+                  item.mainFlatPainter.paint(canvas, at.translate(0, dy)),
             );
           }
           if (paintRubyInRun && item.rubyFlatPainter != null) {
@@ -2118,7 +2148,10 @@ class _RenderKaraokeWrap extends RenderBox {
                 offset.dy + run.rubyBottom + 2,
               ),
             );
-            final rubyAt = Offset(offset.dx + item.rubyX, offset.dy + run.rubyTop);
+            final rubyAt = Offset(
+              offset.dx + item.rubyX,
+              offset.dy + run.rubyTop,
+            );
             _paintFloating(
               canvas,
               progress: lift,
@@ -2157,8 +2190,10 @@ class _RenderKaraokeWrap extends RenderBox {
           run.rubyBottom > run.mainBottom + 0.5;
       for (final item in run.items) {
         if (item.isWhitespace) continue;
-        // 逐字拆开浮的词，第一个字和整词共用同一个槽位，这里按第一个字的时长算，
-        // 避免同一帧里两个目标来回覆盖。
+        // For words that rise character by character, the first character
+        // shares a slot with the whole word, so use the first character's
+        // duration here to avoid two targets overwriting each other within the
+        // same frame.
         final splitChars = item.isSplitLift && item.chars.length > 1;
         final wordLift = _physics.sample(
           item.springIndex,
@@ -2211,7 +2246,8 @@ class _RenderKaraokeWrap extends RenderBox {
               canvas,
               progress: chLift,
               bounds: chAt & ch.whitePainter.size,
-              draw: (dy) => ch.whitePainter.paint(canvas, chAt.translate(0, dy)),
+              draw: (dy) =>
+                  ch.whitePainter.paint(canvas, chAt.translate(0, dy)),
             );
           }
         } else {
@@ -2234,7 +2270,10 @@ class _RenderKaraokeWrap extends RenderBox {
               offset.dy + run.rubyBottom + 2,
             ),
           );
-          final rubyAt = Offset(offset.dx + item.rubyX, offset.dy + run.rubyTop);
+          final rubyAt = Offset(
+            offset.dx + item.rubyX,
+            offset.dy + run.rubyTop,
+          );
           _paintFloating(
             canvas,
             progress: wordLift,
@@ -2331,7 +2370,9 @@ class _RenderKaraokeWrap extends RenderBox {
         feather: feather,
         isRubyPass: false,
       );
-      if (run.hasRuby && rubyProg > 0.01 && run.rubyBottom > run.mainBottom + 0.5) {
+      if (run.hasRuby &&
+          rubyProg > 0.01 &&
+          run.rubyBottom > run.mainBottom + 0.5) {
         final splitY = ((run.mainBottom + run.rubyTop) * 0.5).clamp(
           stripTop,
           stripBottom,

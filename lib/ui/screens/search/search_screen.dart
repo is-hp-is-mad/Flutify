@@ -1,11 +1,9 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySegmented;
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
-
-import '../../../core/theme/flutify_tokens.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../models/album.dart';
@@ -18,26 +16,29 @@ import '../../../models/track.dart';
 import '../../../models/watch_feed.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/spotify_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../navigation/app_routes.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/category_card.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/filter_pill.dart';
+import '../../widgets/flutify_progress.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/track_tile.dart';
 import '../detail/widgets/collection_widgets.dart';
 import '../watchfeed/widgets/watch_feed_shelf_row.dart';
-import '../../widgets/flutify_progress.dart';
-import '../../widgets/app_button.dart';
 
-/// 搜索页：浏览分类 / 最近搜索 / 多类型搜索结果。
+/// Search page: browse categories / recent searches / multi-type search
+/// results.
 ///
-/// 输入经 SpotifyProvider 300ms 防抖并丢弃过期结果；
-/// 点击结果或回车时写入最近搜索。
+/// Input is debounced by 300ms in SpotifyProvider and stale results are
+/// dropped; tapping a result or pressing Enter records it in recent searches.
 ///
-/// 桌面端（宽度 ≥ 800）搜索框在顶栏：由 MainShell 传入同一个 [controller]，
-/// 本页隐藏自己的标题与输入框，只显示分类浏览 / 结果。
+/// On desktop (width ≥ 800) the search box is in the top bar: MainShell passes
+/// in the same [controller], and this page hides its own title and input box,
+/// showing only category browsing / results.
 class SearchScreen extends StatefulWidget {
   final TextEditingController? controller;
 
@@ -48,17 +49,21 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  late final TextEditingController _searchController = widget.controller ?? TextEditingController();
+  late final TextEditingController _searchController =
+      widget.controller ?? TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  /// 结果过滤：0 全部 / 1 歌曲 / 2 艺人 / 3 歌单。
+
+  /// Result filter: 0 all / 1 tracks / 2 artists / 3 playlists.
   int _searchFilterIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    // 顶栏输入时本页也要切换「浏览 / 结果」
+    // Typing in the top bar must also switch this page between "browse /
+    // results"
     _searchController.addListener(_onQueryChanged);
-    // 官方发现流入口（「Discover something new」）：幂等，失败时入口隐藏。
+    // Entry to the official discovery feed ("Discover something new"):
+    // idempotent; the entry is hidden on failure.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<SpotifyProvider>().loadDiscoverShelf();
     });
@@ -82,15 +87,20 @@ class _SearchScreenState extends State<SearchScreen> {
       selection: TextSelection.collapsed(offset: query.length),
     );
     context.read<SpotifyProvider>().performSearch(query);
-    // 选中最近搜索会立刻发起查询；清空只是准备重新输入，输入法留着。
+    // Picking a recent search runs the query right away; clearing just prepares
+    // for new input, so the keyboard stays up.
     if (query.trim().isNotEmpty) _dismissKeyboard();
     setState(() {});
   }
 
-  void _commit() => context.read<SpotifyProvider>().commitRecentSearch(_searchController.text);
+  void _commit() => context.read<SpotifyProvider>().commitRecentSearch(
+    _searchController.text,
+  );
 
-  /// 一次搜索被确认后收起输入法。输入框若继续持有焦点，返回搜索页时路由会把焦点还回去，输入法再次弹出。
-  /// 逐字输入不收起，否则无法继续打字。
+  /// Dismisses the keyboard once a search is confirmed. If the input box kept
+  /// focus, the route would hand focus back when returning to the search page
+  /// and the keyboard would pop up again. Not dismissed while typing character
+  /// by character, or typing couldn't continue.
   void _dismissKeyboard() {
     _focusNode.unfocus();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -151,7 +161,12 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    final searchFilters = [l10n.filterAll, l10n.filterSongs, l10n.filterArtists, l10n.filterPlaylists];
+    final searchFilters = [
+      l10n.filterAll,
+      l10n.filterSongs,
+      l10n.filterArtists,
+      l10n.filterPlaylists,
+    ];
     final isQueryEmpty = _searchController.text.trim().isEmpty;
     final isDesktop = MediaQuery.sizeOf(context).width >= 800;
 
@@ -163,40 +178,42 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             if (isDesktop) const SizedBox(height: 16),
             if (!isDesktop)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.navSearch,
-                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _searchController,
-                    focusNode: _focusNode,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (val) {
-                      context.read<SpotifyProvider>().performSearch(val);
-                      setState(() {});
-                    },
-                    onSubmitted: (_) => _submitSearch(),
-                    decoration: InputDecoration(
-                      hintText: l10n.searchHint,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 24),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close_rounded),
-                              tooltip: l10n.commonClear,
-                              onPressed: () => _setQuery(''),
-                            )
-                          : null,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.navSearch,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _searchController,
+                      focusNode: _focusNode,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (val) {
+                        context.read<SpotifyProvider>().performSearch(val);
+                        setState(() {});
+                      },
+                      onSubmitted: (_) => _submitSearch(),
+                      decoration: InputDecoration(
+                        hintText: l10n.searchHint,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 24),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                tooltip: l10n.commonClear,
+                                onPressed: () => _setQuery(''),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
 
             if (!isQueryEmpty)
               context.tokens.hyperMaterial
@@ -205,7 +222,8 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: HySegmented(
                         items: searchFilters,
                         index: _searchFilterIndex,
-                        onChanged: (index) => setState(() => _searchFilterIndex = index),
+                        onChanged: (index) =>
+                            setState(() => _searchFilterIndex = index),
                       ),
                     )
                   : SizedBox(
@@ -216,12 +234,16 @@ class _SearchScreenState extends State<SearchScreen> {
                         itemCount: searchFilters.length,
                         itemBuilder: (context, index) => Padding(
                           padding: const EdgeInsets.only(right: 8.0),
-                          // Center：横向列表会给子项 40 高的紧约束，胶囊要按内容高度居中，不被拉满
+                          // Center: the horizontal list gives children a tight
+                          // 40-high constraint, and the capsule must be
+                          // centered at its content height rather than
+                          // stretched
                           child: Center(
                             child: FilterPill(
                               label: searchFilters[index],
                               isSelected: _searchFilterIndex == index,
-                              onTap: () => setState(() => _searchFilterIndex = index),
+                              onTap: () =>
+                                  setState(() => _searchFilterIndex = index),
                             ),
                           ),
                         ),
@@ -231,7 +253,10 @@ class _SearchScreenState extends State<SearchScreen> {
             Expanded(
               child: isQueryEmpty
                   ? _BrowseView(onRecentTap: _setQuery)
-                  : _SearchResults(filterIndex: _searchFilterIndex, onResultTap: _onResultTap),
+                  : _SearchResults(
+                      filterIndex: _searchFilterIndex,
+                      onResultTap: _onResultTap,
+                    ),
             ),
           ],
         ),
@@ -240,7 +265,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-/// 未输入时：最近搜索 + 分类浏览。
+/// With no input: recent searches + category browsing.
 class _BrowseView extends StatelessWidget {
   final ValueChanged<String> onRecentTap;
 
@@ -250,10 +275,18 @@ class _BrowseView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    final categories = context.select<SpotifyProvider, List<SpotifyCategory>>((s) => s.categories);
-    final recent = context.select<SpotifyProvider, List<String>>((s) => s.recentSearches);
-    final isLoading = context.select<SpotifyProvider, bool>((s) => s.isLoadingHome);
-    final discover = context.select<SpotifyProvider, WatchFeedShelf?>((s) => s.discoverShelf);
+    final categories = context.select<SpotifyProvider, List<SpotifyCategory>>(
+      (s) => s.categories,
+    );
+    final recent = context.select<SpotifyProvider, List<String>>(
+      (s) => s.recentSearches,
+    );
+    final isLoading = context.select<SpotifyProvider, bool>(
+      (s) => s.isLoadingHome,
+    );
+    final discover = context.select<SpotifyProvider, WatchFeedShelf?>(
+      (s) => s.discoverShelf,
+    );
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
@@ -265,10 +298,16 @@ class _BrowseView extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(l10n.searchRecent, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    child: Text(
+                      l10n.searchRecent,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   AppButton.text(
-                    onPressed: () => context.read<SpotifyProvider>().clearRecentSearches(),
+                    onPressed: () =>
+                        context.read<SpotifyProvider>().clearRecentSearches(),
                     child: Text(l10n.searchClearAll),
                   ),
                 ],
@@ -280,18 +319,24 @@ class _BrowseView extends StatelessWidget {
             itemBuilder: (context, i) => ListTile(
               dense: true,
               leading: const Icon(Icons.history_rounded),
-              title: Text(recent[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(
+                recent[i],
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
                 tooltip: l10n.commonRemove,
-                onPressed: () => context.read<SpotifyProvider>().removeRecentSearch(recent[i]),
+                onPressed: () => context
+                    .read<SpotifyProvider>()
+                    .removeRecentSearch(recent[i]),
               ),
               onTap: () => onRecentTap(recent[i]),
             ),
           ),
         ],
 
-        // 官方竖滑发现流入口：#标签视频卡片行（位于「浏览全部」之前）。
+        // Entry to the official vertical-swipe discovery feed: a row of #tag
+        // video cards (before "Browse all").
         if (discover != null)
           SliverToBoxAdapter(
             child: Padding(
@@ -305,13 +350,24 @@ class _BrowseView extends StatelessWidget {
 
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Text(l10n.searchBrowseAll, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
+            child: Text(
+              l10n.searchBrowseAll,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
         if (categories.isEmpty)
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
             sliver: SliverToBoxAdapter(
               child: isLoading
                   ? const SkeletonGrid()
@@ -320,39 +376,46 @@ class _BrowseView extends StatelessWidget {
                       title: l10n.searchCategoriesFailedTitle,
                       message: l10n.searchCategoriesFailedMessage,
                       actionLabel: l10n.commonRetry,
-                      onAction: () => context.read<SpotifyProvider>().loadInitialData(),
+                      onAction: () =>
+                          context.read<SpotifyProvider>().loadInitialData(),
                     ),
             ),
           )
         else
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          sliver: SliverLayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.crossAxisExtent;
-              final columns = width >= 1400 ? 5 : width >= 1000 ? 4 : width >= 640 ? 3 : 2;
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.crossAxisExtent;
+                final columns = width >= 1400
+                    ? 5
+                    : width >= 1000
+                    ? 4
+                    : width >= 640
+                    ? 3
+                    : 2;
 
-              return SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 1.6,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+                return SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    childAspectRatio: 1.6,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
                     final category = categories[index];
                     return CategoryCard(
                       category: category,
                       onTap: () => AppRoutes.openCategory(context, category),
                     );
-                  },
-                  childCount: categories.length,
-                ),
-              );
-            },
+                  }, childCount: categories.length),
+                );
+              },
+            ),
           ),
-        ),
         const ContentBottomSpacer(),
       ],
     );
@@ -426,7 +489,8 @@ class _SearchResults extends StatelessWidget {
     final showPlaylists = filterIndex == 0 || filterIndex == 3;
     final searchContext = PlaybackContext.search(spotify.searchQuery.trim());
 
-    // 当前过滤标签下没有结果（其他类型有）时，给出占位而不是一片空白
+    // When the current filter tab has no results (but other types do), show a
+    // placeholder instead of a blank area
     final hasVisible =
         (showSongs && hasSongs) ||
         (showArtists && hasArtists) ||
@@ -578,7 +642,8 @@ class _SearchPageControl extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          AppButton.icon(style: M3EButtonStyle.text, 
+          AppButton.icon(
+            style: M3EButtonStyle.text,
             key: ValueKey('search-load-more-${type.name}'),
             onPressed: () => spotify.loadMoreSearch(type),
             icon: Icon(

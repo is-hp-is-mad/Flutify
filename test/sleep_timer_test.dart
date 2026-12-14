@@ -12,7 +12,8 @@ import 'fakes/fake_audio_player_service.dart';
 import 'fakes/fake_track_audio_source.dart';
 import 'fixtures/sample_catalog.dart';
 
-/// 睡眠定时器：按时长到点暂停、本首结束时停在曲目末尾不接下一首、取消。
+/// Sleep timer: pauses when the duration is up, stops at the end of the
+/// track without moving on in end-of-track mode, and cancels.
 void main() {
   const a = SampleCatalog.track1;
   const b = SampleCatalog.track2;
@@ -24,7 +25,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
     audio = FakeAudioPlayerService();
-    playback = PlaybackProvider(audio, storage.playback, random: Random(1), audioLoader: FakeTrackAudioSource());
+    playback = PlaybackProvider(
+      audio,
+      storage.playback,
+      random: Random(1),
+      audioLoader: FakeTrackAudioSource(),
+    );
     await playback.playTrack(a, contextQueue: [a, b]);
     audio.stateController.add(PlayerState(true, ProcessingState.ready));
   });
@@ -33,7 +39,10 @@ void main() {
 
   test('duration preset pauses when it expires and counts down meanwhile', () {
     fakeAsync((async) {
-      final timer = SleepTimerProvider(playback, now: () => DateTime(2026).add(async.elapsed));
+      final timer = SleepTimerProvider(
+        playback,
+        now: () => DateTime(2026).add(async.elapsed),
+      );
       timer.start(SleepTimerPreset.minutes5);
       expect(timer.remaining, const Duration(minutes: 5));
 
@@ -48,30 +57,37 @@ void main() {
     });
   });
 
-  test('end of track stops at the end instead of advancing, then turns itself off', () async {
-    final timer = SleepTimerProvider(playback);
-    timer.start(SleepTimerPreset.endOfTrack);
-    expect(playback.stopAfterCurrent, isTrue);
-    expect(timer.remaining, isNull);
+  test(
+    'end of track stops at the end instead of advancing, then turns itself off',
+    () async {
+      final timer = SleepTimerProvider(playback);
+      timer.start(SleepTimerPreset.endOfTrack);
+      expect(playback.stopAfterCurrent, isTrue);
+      expect(timer.remaining, isNull);
 
-    audio.emitCompleted();
-    await Future<void>.delayed(Duration.zero);
-    expect(playback.currentTrack?.id, a.id);
-    expect(audio.isPlaying, isFalse);
-    expect(audio.seeks.last, Duration.zero);
-    expect(timer.active, isFalse);
+      audio.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.currentTrack?.id, a.id);
+      expect(audio.isPlaying, isFalse);
+      expect(audio.seeks.last, Duration.zero);
+      expect(timer.active, isFalse);
 
-    // 之后正常播完会接下一首（真实播放器回到开头后先进入 ready）
-    audio.stateController.add(PlayerState(true, ProcessingState.ready));
-    audio.emitCompleted();
-    await Future<void>.delayed(Duration.zero);
-    expect(playback.currentTrack?.id, b.id);
-    timer.dispose();
-  });
+      // Afterwards, finishing normally moves on to the next track (the real
+      // player enters ready first after returning to the start)
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      audio.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.currentTrack?.id, b.id);
+      timer.dispose();
+    },
+  );
 
   test('cancel and switching presets', () {
     fakeAsync((async) {
-      final timer = SleepTimerProvider(playback, now: () => DateTime(2026).add(async.elapsed));
+      final timer = SleepTimerProvider(
+        playback,
+        now: () => DateTime(2026).add(async.elapsed),
+      );
       timer.start(SleepTimerPreset.endOfTrack);
       timer.start(SleepTimerPreset.minutes10);
       expect(playback.stopAfterCurrent, isFalse);

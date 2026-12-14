@@ -2,9 +2,11 @@ import 'package:flutify_app/models/home_feed.dart';
 import 'package:flutify_app/services/pathfinder/home_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// HomeParser.browseSections：分类页（browsePage）响应 → 分区列表。
+/// HomeParser.browseSections: category page (browsePage) response → list of
+/// sections.
 ///
-/// 与 home 同源的分区 / 条目结构（合成响应，名称 / ID 均为虚构）。
+/// Same section / item structure as home (synthetic response; all names and
+/// IDs are made up).
 void main() {
   Map<String, dynamic> label(String text) => {
     'transformedLabel': text,
@@ -25,7 +27,11 @@ void main() {
           'items': [
             {
               'sources': [
-                {'url': 'https://example.invalid/$id.jpg', 'width': 640, 'height': 640},
+                {
+                  'url': 'https://example.invalid/$id.jpg',
+                  'width': 640,
+                  'height': 640,
+                },
               ],
             },
           ],
@@ -38,11 +44,16 @@ void main() {
     },
   };
 
-  Map<String, dynamic> section(String uri, String title, List<Object> items) => {
-    'uri': uri,
-    'data': {'__typename': 'BrowseGenericSectionData', 'title': label(title), 'subtitle': label('')},
-    'sectionItems': {'items': items, 'totalCount': items.length},
-  };
+  Map<String, dynamic> section(String uri, String title, List<Object> items) =>
+      {
+        'uri': uri,
+        'data': {
+          '__typename': 'BrowseGenericSectionData',
+          'title': label(title),
+          'subtitle': label(''),
+        },
+        'sectionItems': {'items': items, 'totalCount': items.length},
+      };
 
   test('browse 根字段：分区标题与条目都解析出来', () {
     final data = {
@@ -50,7 +61,10 @@ void main() {
         'uri': 'spotify:page:mood',
         'sections': {
           'items': [
-            section('spotify:section:mood-1', '热门歌单', [playlistItem('p1', name: '歌单一'), playlistItem('p2')]),
+            section('spotify:section:mood-1', '热门歌单', [
+              playlistItem('p1', name: '歌单一'),
+              playlistItem('p2'),
+            ]),
             section('spotify:section:mood-2', '为你推荐', [playlistItem('p3')]),
           ],
         },
@@ -101,10 +115,13 @@ void main() {
   test('空响应返回空列表而不是抛错', () {
     expect(HomeParser.browseSections(const {}), isEmpty);
     expect(HomeParser.browseSections({'browse': null}), isEmpty);
-    expect(HomeParser.browseSections({
-      'browse': {
-        'sections': {'items': []},
-      },
-    }), isEmpty);
+    expect(
+      HomeParser.browseSections({
+        'browse': {
+          'sections': {'items': []},
+        },
+      }),
+      isEmpty,
+    );
   });
 }

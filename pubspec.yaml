@@ -30,7 +30,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # 系统组件（日期选择、文本选择菜单、Tooltip 等）的简体中文文案
+  # Simplified Chinese strings for system widgets (date picker, text selection menu, tooltips, etc.)
   flutter_localizations:
     sdk: flutter
 
@@ -54,41 +54,41 @@ dependencies:
   connectivity_plus: ^7.0.0
   material_3_expressive: ^1.1.2
   material_color_utilities: ^0.13.0
-  # 本地补丁：增加输出设备选择（畅联「本机音频设备」），见 packages/just_audio_media_kit/FLUTIFY_PATCH.md
+  # Local patch: adds output device selection (Connect "local audio devices"); see packages/just_audio_media_kit/FLUTIFY_PATCH.md
   just_audio_media_kit:
     path: packages/just_audio_media_kit
-  # 直接使用其 AudioDevice 类型（本机输出设备选择）
+  # Uses its AudioDevice type directly (local output device selection)
   media_kit: ^1.2.6
-  # 上游 audio 包只提供 x64；本地小补丁按目标架构下载 libmpv。
+  # The upstream audio package ships x64 only; a small local patch downloads libmpv per target architecture.
   media_kit_libs_windows_audio:
     path: packages/media_kit_libs_windows_audio
-  # Linux 桌面没有 just_audio 原生实现，需 media_kit（libmpv）后端提供音频。
+  # Linux desktop has no native just_audio implementation; the media_kit (libmpv) backend provides audio.
   media_kit_libs_linux: ^1.2.1
   crypto: ^3.0.7
   url_launcher: ^6.3.2
   window_manager: ^0.5.2
-  # 记住窗口位置时校验显示器是否还在（window_manager 已间接依赖，版本与其一致）
+  # Checks that the display still exists when restoring the window position (already an indirect dependency of window_manager, same version)
   screen_retriever: ^0.2.2
   flutter_inappwebview: ^6.1.5
   audio_service: ^0.18.19
   pinyin: ^3.3.0
   device_info_plus: ^13.3.0
-  # 柔光玻璃（HyperOS 材质移植），见 packages/hyper_glass/FLUTIFY_PATCH.md
+  # Soft glass (port of the HyperOS material); see packages/hyper_glass/FLUTIFY_PATCH.md
   hyper_glass:
     path: packages/hyper_glass
   hotkey_manager: ^0.2.3
-  # 全局快捷键注册前查系统键码（hotkey_manager 的传递依赖，这里直接用到）
+  # Looks up system key codes before registering global hotkeys (transitive dependency of hotkey_manager, used directly here)
   uni_platform: ^0.1.3
   tray_manager: ^0.5.3
 
 
 dependency_overrides:
-  # Linux 发行包不依赖 keybinder / appindicator，见两个包的 FLUTIFY_PATCH.md
+  # Linux release packages do not depend on keybinder / appindicator; see the FLUTIFY_PATCH.md of both packages
   hotkey_manager_linux:
     path: packages/hotkey_manager_linux
   tray_manager:
     path: packages/tray_manager
-  # 本地补丁：WebView2 播放时允许本机 EME 页面选择音频输出设备，见 packages/flutter_inappwebview_windows/FLUTIFY_PATCH.md
+  # Local patch: lets the local EME page pick the audio output device during WebView2 playback; see packages/flutter_inappwebview_windows/FLUTIFY_PATCH.md
   flutter_inappwebview_windows:
     path: packages/flutter_inappwebview_windows
 dev_dependencies:
@@ -108,6 +108,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+  flutter_inappwebview_windows: any
 flutter:
 
   # The following line ensures that the Material Icons font is
@@ -115,22 +116,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # 由 lib/l10n/*.arb 生成 AppLocalizations（配置见 l10n.yaml）
+  # Generates AppLocalizations from lib/l10n/*.arb (configured in l10n.yaml)
   generate: true
 
-  # EME 播放器的 HLS.js 引擎（WebView2 隐藏页用，Widevine 全曲播放）
+  # HLS.js engine for the EME player (used by the hidden WebView2 page for full-track Widevine playback)
   assets:
     - assets/fonts/HyperMaterialIcons.otf
     - assets/js/hls.min.js
     - assets/tray/tray.ico
     - assets/updates/windows_update.ps1
 
-  # MiSans（小米，可免费商用）：全量中日韩字形 TTF，仅打包实际用到的 4 个字重。
-  # w800 / w900 没有对应文件，按 CSS 字重匹配规则回落到 Bold。
+  # MiSans (Xiaomi, free for commercial use): full CJK glyph TTFs; only the 4 weights actually used are bundled.
+  # w800 / w900 have no files of their own and fall back to Bold per the CSS weight matching rules.
   fonts:
-    # 柔光玻璃用：字重封顶到 Demibold（miuix 的层级靠字号，不靠粗体）。
-    # 引擎只看字体文件自身的字重，不看这里写的 weight：同一文件写成 800 只会触发合成加粗。
-    # 所以 DemiboldCap 是 Demibold 改了 OS/2 字重标记（900）的副本，w700 以上都落到它，字形仍是 MiSans。
+    # For soft glass: weights are capped at Demibold (miuix builds hierarchy with size, not boldness).
+    # The engine only reads the weight stored in the font file, not the weight written here: listing the same file as 800 only triggers synthetic bold.
+    # So DemiboldCap is a copy of Demibold with its OS/2 weight class set to 900; everything above w700 lands on it, and the glyphs are still MiSans.
     - family: MiSansHyper
       fonts:
         - asset: assets/fonts/MiSans/MiSans-Regular.ttf

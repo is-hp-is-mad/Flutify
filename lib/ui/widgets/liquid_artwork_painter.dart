@@ -5,43 +5,54 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
-/// 流动封面背景的绘制器。配方与 Android 原生背景（AppleMusicBackgroundPlugin.kt）保持一致，
-/// 两端看到的是同一种模糊：
+/// Painter for the flowing cover background. The recipe matches the native
+/// Android background (AppleMusicBackgroundPlugin.kt), so both sides show the
+/// same blur:
 ///
-/// - 在 1/[downscale] 分辨率、屏幕 1.3 倍大的离屏画布上合成：黑底 + 三份封面
-///   （边长为画布长边 1.3 倍，周期 -120s / 90s / 70s 各自旋转，后两份有固定偏移），
-///   封面饱和度 [saturation]；
-/// - 再叠一层固定的压暗/提亮（深色 50% 黑 + 5% 白；浅色 30% 黑 + 10% 白）；
-/// - 模糊半径对应 Android RenderScript 的 radius 25（σ≈10.6 个小像素），边缘夹取；
-/// - 放大到屏幕 1.3 倍并居中裁切（-15% 偏移），与原生端的绘制方式相同。
+/// - Composited on an offscreen canvas at 1/[downscale] resolution and 1.3x the
+///   screen size: black base + three copies of the cover (side length 1.3x the
+///   canvas's long side, each rotating with a period of -120s / 90s / 70s, the
+///   last two with fixed offsets), cover saturation [saturation];
+/// - Then a fixed dimming/brightening layer (dark: 50% black + 5% white; light:
+///   30% black + 10% white);
+/// - The blur radius corresponds to Android RenderScript's radius 25 (σ≈10.6
+///   small pixels), with clamped edges;
+/// - Scaled up to 1.3x the screen and center-cropped (-15% offset), drawn the
+///   same way as natively.
 ///
-/// 小分辨率合成 + 双线性放大，像素工作量约为屏幕分辨率下的 1/64。
+/// Low-resolution compositing + bilinear upscaling is about 1/64 of the pixel
+/// work at screen resolution.
 class LiquidArtworkPainter extends CustomPainter {
   static const double downscale = 8;
 
-  /// RenderScript `ScriptIntrinsicBlur` 的 σ = 0.4 * radius + 0.6，radius 取其上限 25。
+  /// RenderScript `ScriptIntrinsicBlur` uses σ = 0.4 * radius + 0.6, with
+  /// radius at its maximum of 25.
   static const double blurSigma = 0.4 * 25 + 0.6;
   static const double saturation = 2.5;
 
-  /// 每份封面的旋转周期（毫秒），负数为逆时针。与原生端一致。
+  /// Rotation period of each cover copy (milliseconds); negative means
+  /// counterclockwise. Same as native.
   static const List<double> periodsMs = [-120000, 90000, 70000];
 
-  /// 与原生端相同的灰度权重（Android ColorMatrix.setSaturation）。
+  /// The same luma weights as native (Android ColorMatrix.setSaturation).
   static const List<double> _luma = [0.213, 0.715, 0.072];
 
-  /// 测试可见：统计真正执行离屏模糊光栅化的次数（推进相位帧时不应重复增长）。
+  /// Visible for tests: counts how many times the offscreen blur is actually
+  /// rasterized (shouldn't keep growing on phase-advance frames).
   @visibleForTesting
   static int debugRasterizeCount = 0;
 
   static final List<_BakedArtwork> _cache = [];
   static const int _maxCacheEntries = 2;
 
-  /// 相位 = 已流动的秒数（不取模，由绘制器按各自周期换算角度）。
+  /// Phase = seconds flowed so far (not wrapped; the painter converts it into
+  /// angles per period).
   final ValueListenable<double> phase;
   final Animation<double> fade;
   final ui.Image? image;
 
-  /// 切歌淡入时垫在下面的上一张封面，按 [previousPhase] 冻结在换歌那一刻。
+  /// The previous cover kept underneath during a track change fade-in, frozen
+  /// at the moment of the change via [previousPhase].
   final ui.Image? previous;
   final double previousPhase;
   final bool dark;
@@ -68,11 +79,14 @@ class LiquidArtworkPainter extends CustomPainter {
     _paintBackground(canvas, size, image, phase.value, alpha);
   }
 
-  /// 用缓存好的小分辨率模糊封面按当前相位旋转合成，再按 [alpha] 铺到 [canvas]。
+  /// Rotates and composites the cached low-resolution blurred covers at the
+  /// current phase, then paints the result onto [canvas] at [alpha].
   ///
-  /// 二维各向同性高斯模糊对旋转和平移不变：先把「提饱和度 + 高斯模糊」在小分辨率下
-  /// 预烘焙成 `ui.Image`（仅在封面或尺寸变化时做一次），每帧只做 3 次矩阵变换贴图，
-  /// 省掉每帧的 `PictureRecorder + saveLayer(ImageFilter.blur) + toImageSync`。
+  /// A 2D isotropic Gaussian blur is invariant under rotation and translation:
+  /// "saturation boost + Gaussian blur" is pre-baked into a `ui.Image` at low
+  /// resolution (only once per cover or size change), and each frame only draws
+  /// it with 3 matrix transforms, saving the per-frame
+  /// `PictureRecorder + saveLayer(ImageFilter.blur) + toImageSync`.
   void _paintBackground(
     Canvas canvas,
     Size size,
@@ -80,7 +94,8 @@ class LiquidArtworkPainter extends CustomPainter {
     double elapsedSeconds,
     double alpha,
   ) {
-    // 离屏画布覆盖屏幕的 1.3 倍（逻辑像素），内部按 1/downscale 缩小
+    // The offscreen canvas covers 1.3x the screen (logical pixels), scaled down
+    // internally by 1/downscale.
     final bufW = size.width * 1.3;
     final bufH = size.height * 1.3;
     final w = math.max(1, (bufW / downscale).round());
@@ -132,7 +147,8 @@ class LiquidArtworkPainter extends CustomPainter {
     return created;
   }
 
-  /// 黑底 + 三份旋转的预模糊封面 + 固定压暗层，坐标为 [w]×[h] 的逻辑像素。
+  /// Black base + three rotating pre-blurred covers + a fixed dimming layer, in
+  /// logical pixel coordinates of [w]x[h].
   void _compose(
     Canvas canvas,
     double w,
@@ -184,7 +200,7 @@ class LiquidArtworkPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    // 压暗 + 轻微提亮（与原生端同序同值）
+    // Dim + slight brighten (same order and values as native).
     canvas
       ..drawRect(
         Rect.fromLTWH(0, 0, w, h),
@@ -196,8 +212,9 @@ class LiquidArtworkPainter extends CustomPainter {
       );
   }
 
-  /// 原生端 `Matrix`：绕 side×side 中心旋转 → 居中到画布，
-  /// 第 2 份再平移 (-.95w, -.7h)，第 3 份平移 (-.5w, .7h) 后绕画布中心再转一次。
+  /// Native `Matrix`: rotate around the center of side x side → center on the
+  /// canvas; the 2nd copy is then translated by (-.95w, -.7h), the 3rd by
+  /// (-.5w, .7h) and rotated once more around the canvas center.
   Matrix4 _layerMatrix(
     int index,
     double angle,
@@ -222,7 +239,7 @@ class LiquidArtworkPainter extends CustomPainter {
     return m;
   }
 
-  /// Android `ColorMatrix.setSaturation` 的 4x5 矩阵。
+  /// The 4x5 matrix of Android `ColorMatrix.setSaturation`.
   static List<double> _saturationMatrix(double s) {
     final inv = 1 - s;
     final r = _luma[0] * inv, g = _luma[1] * inv, b = _luma[2] * inv;
@@ -275,7 +292,8 @@ class _BakedArtwork {
       ..filterQuality = FilterQuality.medium
       ..colorFilter = ColorFilter.matrix(saturationMatrix);
 
-    // 底层（第 1 份封面）：铺满整个离屏区域，边缘用 clamp 保持不透明
+    // Bottom layer (1st cover copy): fills the whole offscreen area, with
+    // clamped edges to stay opaque.
     final clampedRecorder = ui.PictureRecorder();
     final clampedCanvas = Canvas(clampedRecorder);
     final clampedRect = Rect.fromLTWH(
@@ -299,7 +317,9 @@ class _BakedArtwork {
     final clamped = clampedPic.toImageSync(smallSide, smallSide);
     clampedPic.dispose();
 
-    // 叠层（第 2、3 份偏移封面）：四周留出 3σ 透明边距，旋转叠加时边缘自然高斯羽化
+    // Overlays (2nd and 3rd offset copies): leave a 3σ transparent margin
+    // around them, so the edges feather naturally like a Gaussian when rotated
+    // and stacked.
     final pad = (blurSigma * 3).ceil();
     final paddedSide = smallSide + pad * 2;
     final featheredRecorder = ui.PictureRecorder();

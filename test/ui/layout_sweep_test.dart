@@ -15,48 +15,83 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../support/open_settings.dart';
 
-/// 布局兜底：在一系列窗口宽度（手机 → 桌面，含断点两侧）与默认 / 最大字号下渲染主页和设置页，
-/// 任何 RenderFlex 溢出 / 布局异常都会让测试失败（Flutter 测试中溢出即报错）。
+/// Layout fallback: renders home and settings across a range of window
+/// widths (phone → desktop, including both sides of each breakpoint) and at
+/// default / largest font size;
+/// any RenderFlex overflow / layout exception fails the test (overflow is an
+/// error in Flutter tests).
 ///
-/// 桌面窗口最小可缩到 360 宽，所以每个宽度都可能被用户真实拖到。
+/// Desktop windows can shrink to 360 wide, so users can really drag to
+/// every width.
 void main() {
-  const widths = <double>[320, 360, 390, 414, 480, 520, 600, 700, 799, 800, 900, 1024, 1100, 1280, 1440];
-  // 高度给足：移动端设置页是懒加载 ListView，一屏放下全部分组才能都被布局到
+  const widths = <double>[
+    320,
+    360,
+    390,
+    414,
+    480,
+    520,
+    600,
+    700,
+    799,
+    800,
+    900,
+    1024,
+    1100,
+    1280,
+    1440,
+  ];
+  // Plenty of height: the mobile settings page is a lazily built ListView, and
+  // every group must fit on one screen to be laid out
   const height = 2400.0;
 
   for (final fontScale in const [1.0, AppearanceSettings.maxFontScale]) {
-    testWidgets('no overflow across widths (font ${(fontScale * 100).round()}%)', (tester) async {
-      ArtworkPalette.enabled = false;
-      addTearDown(tester.view.reset);
-      tester.view.devicePixelRatio = 1;
+    testWidgets(
+      'no overflow across widths (font ${(fontScale * 100).round()}%)',
+      (tester) async {
+        ArtworkPalette.enabled = false;
+        addTearDown(tester.view.reset);
+        tester.view.devicePixelRatio = 1;
 
-      SharedPreferences.setMockInitialValues({});
-      final storage = await StorageService.init();
-      await storage.preferences.setAppearanceJson(jsonEncode(AppearanceSettings.defaults.copyWith(fontScale: fontScale).toJson()));
+        SharedPreferences.setMockInitialValues({});
+        final storage = await StorageService.init();
+        await storage.preferences.setAppearanceJson(
+          jsonEncode(
+            AppearanceSettings.defaults.copyWith(fontScale: fontScale).toJson(),
+          ),
+        );
 
-      for (final width in widths) {
-        tester.view.physicalSize = Size(width, height);
-        await tester.pumpWidget(FlutifyApp(
-          key: ValueKey(width),
-          storageService: storage,
-          audioEngine: FakeAudioPlayerService(),
-          emePlayer: EmePlayer(),
-          spotifyApiService: FakeSpotifyApiService(storage.auth),
-          trackAudioLoader: FakeTrackAudioSource(),
-        ));
-        await tester.pump(const Duration(milliseconds: 500));
+        for (final width in widths) {
+          tester.view.physicalSize = Size(width, height);
+          await tester.pumpWidget(
+            FlutifyApp(
+              key: ValueKey(width),
+              storageService: storage,
+              audioEngine: FakeAudioPlayerService(),
+              emePlayer: EmePlayer(),
+              spotifyApiService: FakeSpotifyApiService(storage.auth),
+              trackAudioLoader: FakeTrackAudioSource(),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 500));
 
-        pushSettings(tester);
-        for (var i = 0; i < 6; i++) {
-          await tester.pump(const Duration(milliseconds: 100));
+          pushSettings(tester);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(
+            find.byType(SettingsScreen),
+            findsOneWidget,
+            reason: '宽度 $width',
+          );
+          // Overflow is reported by the framework directly (with the creation site of
+          // the offending widget); print the width here to help locate it
+          debugPrint('layout sweep ok: width=$width fontScale=$fontScale');
         }
-        expect(find.byType(SettingsScreen), findsOneWidget, reason: '宽度 $width');
-        // 溢出由框架直接报错（带出问题组件的创建位置）；这里打印宽度便于定位
-        debugPrint('layout sweep ok: width=$width fontScale=$fontScale');
-      }
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 11));
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 11));
+      },
+    );
   }
 }

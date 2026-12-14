@@ -1,6 +1,7 @@
-//! 翻译版 / 罗马音 / 对照歌词的标记词与署名行识别。
+//! Detection of marker words and credit lines for translated, romanized and
+//! bilingual lyrics.
 //!
-//! 行为与 `lib/services/lyrics/translation_markers.dart` 完全一致。
+//! Behaves exactly like `lib/services/lyrics/translation_markers.dart`.
 
 const MARKER_WORDS: [&str; 22] = [
     "translation",
@@ -46,7 +47,7 @@ const EN_ROLES: [&str; 7] = [
     "pinyin",
 ];
 
-/// 判断文本是否包含翻译 / 罗马音标记词。
+/// Whether the text contains a translation / romanization marker word.
 pub fn has_marker(text: &str) -> bool {
     if text.is_empty() {
         return false;
@@ -81,7 +82,8 @@ fn starts_with_colon_or_by(s: &str) -> bool {
     false
 }
 
-/// 歌词正文里的翻译署名 / 制作署名行（如「中文翻译：xxx」「Translated by xxx」「by: xxx」）。
+/// Translation or production credit lines inside the lyrics body (e.g.
+/// `中文翻译：xxx`, `Translated by xxx`, `by: xxx`).
 pub fn is_credit_line(text: &str) -> bool {
     let t = text.trim();
     if t.is_empty() {
@@ -90,7 +92,7 @@ pub fn is_credit_line(text: &str) -> bool {
     let body = strip_leading_bracket(t);
     let low = body.to_lowercase();
 
-    // 1. _byCredit: ^[\(\[]?\s*by\s*[:：]
+    // 1. _byCredit: `^[\(\[]?\s*by\s*[:：]`
     if let Some(after_by) = low.strip_prefix("by") {
         let after_by = after_by.trim_start();
         if after_by.starts_with(':') || after_by.starts_with('：') {
@@ -116,7 +118,8 @@ pub fn is_credit_line(text: &str) -> bool {
         }
     }
 
-    // 3. _enCredit: ^[\(\[]?\s*(?:lyrics?\s+)?(?:english\s+|chinese\s+)?(?:translation|...)\s*(?:[:：]|by\b)
+    // 3. _enCredit:
+    // `^[\(\[]?\s*(?:lyrics?\s+)?(?:english\s+|chinese\s+)?(?:translation|...)\s*(?:[:：]|by\b)`
     let mut en_rest = low.as_str();
     for lyr in ["lyrics", "lyric"] {
         if let Some(r) = en_rest.strip_prefix(lyr) {

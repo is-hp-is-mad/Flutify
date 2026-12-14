@@ -5,7 +5,8 @@ import '../../../models/shortcut_settings.dart';
 import '../../../services/media_controls/system_media_controls.dart';
 import '../../widgets/keyboard_shortcuts.dart';
 
-/// 处理发现流内的播放快捷键（上一首 / 下一首 / 播放暂停→静音）与硬件媒体键。
+/// Handles playback shortcuts inside the discovery feed (previous / next /
+/// play-pause → mute) and hardware media keys.
 KeyEventResult handleWatchFeedMediaKey(
   BuildContext context,
   KeyEvent event, {
@@ -30,10 +31,7 @@ KeyEventResult handleWatchFeedMediaKey(
     onPrevious();
     return KeyEventResult.handled;
   }
-  final playPauseCombo = AppShortcuts.comboOf(
-    shortcuts,
-    AppShortcut.playPause,
-  );
+  final playPauseCombo = AppShortcuts.comboOf(shortcuts, AppShortcut.playPause);
   if ((playPauseCombo != null && AppShortcuts.matches(playPauseCombo, event)) ||
       key == LogicalKeyboardKey.mediaPlayPause ||
       key == LogicalKeyboardKey.mediaPlay ||
@@ -47,7 +45,8 @@ KeyEventResult handleWatchFeedMediaKey(
   return KeyEventResult.ignored;
 }
 
-/// 处理发现流激活期间的系统媒体控制按键（SMTC / MPRemoteCommandCenter 等）。
+/// Handles system media control buttons (SMTC / MPRemoteCommandCenter, etc.)
+/// while the discovery feed is active.
 bool handleWatchFeedMediaButton(
   MediaControlEvent event, {
   required VoidCallback onPrevious,

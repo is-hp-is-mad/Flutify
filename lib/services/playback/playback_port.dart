@@ -7,8 +7,9 @@ import '../../models/playback_error.dart';
 import '../../models/playback_state.dart';
 import '../../models/track.dart';
 
-/// 本地播放状态与控制端口（供系统媒体控制 `MediaControlsSync` / `ConnectMediaSource` 使用，
-/// 解耦 `services/` 对 `PlaybackProvider` 的反向依赖）。
+/// Local playback state and control port (used by the system media controls
+/// `MediaControlsSync` / `ConnectMediaSource`, decoupling `services/` from a
+/// reverse dependency on `PlaybackProvider`).
 abstract interface class LocalPlaybackMediaPort implements Listenable {
   ValueListenable<Duration> get positionNotifier;
   SpotifyTrack? get currentTrack;
@@ -21,7 +22,8 @@ abstract interface class LocalPlaybackMediaPort implements Listenable {
   PlaybackError? get playbackError;
   PlaybackContext get playbackContext;
 
-  /// 播放页顶栏展示的来源（队列插播 / 自动续播时与 [playbackContext] 不同）。
+  /// The source shown in the player screen's top bar (differs from
+  /// [playbackContext] for queue inserts / autoplay continuation).
   PlaybackContext get displayContext;
 
   List<SpotifyTrack> upcomingTracks(int limit);
@@ -33,7 +35,8 @@ abstract interface class LocalPlaybackMediaPort implements Listenable {
   Future<void> seekTo(Duration position);
 }
 
-/// Connect 接收端宿主控制端口（供 `PlaybackReceiverHost` 使用，解耦对 `PlaybackProvider` 的依赖）。
+/// Host control port for the Connect receiver (used by `PlaybackReceiverHost`,
+/// decoupling it from `PlaybackProvider`).
 abstract interface class ReceiverPlaybackPort implements Listenable {
   ValueListenable<Duration> get positionNotifier;
   SpotifyTrack? get currentTrack;
@@ -48,7 +51,7 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   AudioPlaybackInfo get audioPlaybackInfo;
 
   Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})?
-      get syncOptionsBeforeApply;
+  get syncOptionsBeforeApply;
   set syncOptionsBeforeApply(
     Future<bool> Function({bool? shuffle, SpotifyRepeatMode? repeat})? callback,
   );
@@ -64,10 +67,12 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
 
   void updateReceiverQueue(List<SpotifyTrack> tracks);
 
-  /// 用服务端的完整队列替换当前曲目之后的列表（不保留本机原有尾部）。
+  /// Replaces the list after the current track with the server's full queue
+  /// (the local tail isn't kept).
   void replaceReceiverUpcoming(List<SpotifyTrack> currentAndNext);
 
-  /// 本机不再作为 Connect 播放端出声（远程转走 / 清除状态）。
+  /// This device stops playing as a Connect player (transferred away remotely /
+  /// state cleared).
   void endReceiverSession();
   void setShuffle(bool enabled);
   void setRepeatMode(SpotifyRepeatMode mode);
@@ -77,7 +82,8 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   void setVolume(double value, {bool persist = true});
 }
 
-/// 远程 Connect 控制端口（供 `ConnectMediaSource` 使用，解耦对 `ConnectProvider` 的依赖）。
+/// Remote Connect control port (used by `ConnectMediaSource`, decoupling it
+/// from `ConnectProvider`).
 abstract interface class RemoteConnectMediaPort implements Listenable {
   ValueListenable<Duration> get position;
   SpotifyTrack? get displayTrack;

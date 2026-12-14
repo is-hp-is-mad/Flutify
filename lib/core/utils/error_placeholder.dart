@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// 全局兜底：替换 Flutter 默认的红屏 / 灰块 ErrorWidget。
+/// Global fallback: replaces Flutter's default red screen / gray box
+/// ErrorWidget.
 ///
-/// 某个组件构建失败时，只在它原本的位置显示一个低调的占位块，
-/// 页面其余部分照常可用；异常本身仍会通过 FlutterError.onError 打印到控制台，
-/// 不影响排查问题。
+/// When a widget fails to build, only a subtle placeholder is shown in its
+/// place and the rest of the page stays usable; the exception itself is still
+/// printed to the console via FlutterError.onError, so debugging is not
+/// affected.
 ///
-/// 约束：ErrorWidget 可能出现在 MaterialApp / Directionality / Theme / Overlay 之外，
-/// 因此这里不能依赖任何 InheritedWidget（包括 Tooltip），颜色与方向都需写死。
+/// Constraint: ErrorWidget can appear outside MaterialApp / Directionality /
+/// Theme / Overlay, so this must not depend on any InheritedWidget (including
+/// Tooltip); colors and direction are hard-coded.
 void installErrorPlaceholder() {
   ErrorWidget.builder = (_) => const _ErrorPlaceholder();
 }
@@ -17,7 +20,8 @@ class _ErrorPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 无界约束下（如横向列表、Column 内）限制尺寸，避免再次触发布局异常
+    // Limit the size under unbounded constraints (e.g. horizontal lists,
+    // inside a Column) to avoid triggering another layout exception
     return LimitedBox(
       maxWidth: 160,
       maxHeight: 96,
@@ -31,7 +35,11 @@ class _ErrorPlaceholder extends StatelessWidget {
               border: Border.all(color: const Color(0x1FFFFFFF)),
             ),
             child: const Center(
-              child: Icon(Icons.hide_image_outlined, color: Color(0x66FFFFFF), size: 22),
+              child: Icon(
+                Icons.hide_image_outlined,
+                color: Color(0x66FFFFFF),
+                size: 22,
+              ),
             ),
           ),
         ),

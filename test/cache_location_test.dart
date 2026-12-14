@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
@@ -10,8 +9,8 @@ import 'package:flutify_app/services/cache/cache_location.dart';
 import 'package:flutify_app/services/lyrics/lyrics_disk_cache.dart';
 import 'package:flutify_app/services/lyrics/smart_lyrics_cache.dart';
 import 'package:flutify_app/services/storage_service.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +28,8 @@ void main() {
     sandbox = await Directory.systemTemp.createTemp('flutify-cache-test-');
     SharedPreferences.setMockInitialValues({});
     storage = await StorageService.init();
-    location = CacheLocation(storage.cache,
+    location = CacheLocation(
+      storage.cache,
       p.join(sandbox.path, 'support'),
       applicationRoot: p.join(sandbox.path, 'portable'),
     );
@@ -90,7 +90,8 @@ void main() {
           }),
         );
         location.dispose();
-        location = CacheLocation(storage.cache,
+        location = CacheLocation(
+          storage.cache,
           support,
           legacyArtworkDirectory: legacy,
         );
@@ -180,7 +181,8 @@ void main() {
         [1, 2, 3],
       );
       expect(await lyrics.exists(), true);
-      final restored = CacheLocation(storage.cache,
+      final restored = CacheLocation(
+        storage.cache,
         location.defaultRoot,
         applicationRoot: location.applicationRoot,
       );
@@ -238,7 +240,8 @@ void main() {
       final legacy = p.join(sandbox.path, 'legacy-artwork');
       final image = await seed(legacy, 'cover.png', [1, 2, 3]);
       location.dispose();
-      location = CacheLocation(storage.cache,
+      location = CacheLocation(
+        storage.cache,
         p.join(sandbox.path, 'support'),
         legacyArtworkDirectory: legacy,
       );
@@ -326,7 +329,10 @@ void main() {
           Uint8List.fromList([4, 5]),
         );
         // Populate the retired root independently, as after a previous partial move.
-        final otherLocation = CacheLocation(storage.cache, location.defaultRoot);
+        final otherLocation = CacheLocation(
+          storage.cache,
+          location.defaultRoot,
+        );
         final other = ArtworkCache(otherLocation);
         await other.putFile(
           'https://example.test/three',
@@ -475,7 +481,9 @@ void main() {
       await sourceDisk.write('amll|v1|t1', '<tt>v2</tt>');
       clock = clock.add(const Duration(days: 7));
       final day12Ms = clock.millisecondsSinceEpoch;
-      smart.touch('t1'); // Intentionally left pending to verify prepareLyricsMigration flushes it!
+      smart.touch(
+        't1',
+      ); // Intentionally left pending to verify prepareLyricsMigration flushes it!
 
       // Independently populate the retired appData root with an older t1, a differing .lrc, and a new t3.
       final retiredClock = DateTime.utc(2026, 11, 2);

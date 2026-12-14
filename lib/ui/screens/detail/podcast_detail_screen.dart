@@ -1,28 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/podcast.dart';
 import '../../../models/track.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/hover_builder.dart';
 import 'widgets/collection_hero.dart';
 import 'widgets/collection_widgets.dart';
 
-/// 播客节目详情页：封面 + 出版方 + 简介 + 最新单集列表。
+/// Podcast show detail page: cover + publisher + description + latest
+/// episode list.
 ///
-/// 数据来自 open.spotify.com 节目页（[SpotifyApiService.getPodcastShow]），无需登录即可加载；
-/// 单集点击即播放（见 EmeTrackAudioSource 的单集分支）。
+/// Data comes from the open.spotify.com show page
+/// ([SpotifyApiService.getPodcastShow]) and loads without sign-in; tapping
+/// an episode plays it (see the episode branch of EmeTrackAudioSource).
 class PodcastDetailScreen extends StatefulWidget {
-  /// 节目 id（`spotify:show:xxx` 中的 xxx）。
+  /// Show id (the xxx in `spotify:show:xxx`).
   final String showId;
 
-  /// 卡片带来的节目标题 / 封面（加载完成前先展示）。
+  /// Show title / cover carried over from the card (shown before loading
+  /// completes).
   final String initialTitle;
   final String initialCover;
 
@@ -128,7 +131,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
   }
 }
 
-/// 头部元信息：出版方 · 集数 + 简介（一行）。
+/// Header meta info: publisher · episode count + description (one line).
 class _PodcastMeta extends StatelessWidget {
   final PodcastShow? show;
 
@@ -189,7 +192,8 @@ class _PodcastMeta extends StatelessWidget {
   }
 }
 
-/// 单集行：封面（叠播放态）+ 标题 + 简介 + 「日期 · 时长 · 播放进度」。
+/// Episode row: cover (with playback state overlay) + title + description +
+/// "date · duration · playback progress".
 class _EpisodeTile extends StatelessWidget {
   final PodcastEpisode episode;
   final List<SpotifyTrack> queue;
@@ -207,7 +211,8 @@ class _EpisodeTile extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
 
-    // 当前播放态（按 uri 匹配，单集与曲目不会撞 id）
+    // Current playback state (matched by uri; episodes and tracks never
+    // collide on id)
     final (isCurrent, isPlaying) = context
         .select<PlaybackProvider, (bool, bool)>(
           (p) => (
@@ -216,7 +221,7 @@ class _EpisodeTile extends StatelessWidget {
           ),
         );
 
-    // 元信息行：日期 · 时长（· 播至 mm:ss / 已播完）
+    // Meta row: date · duration (· played to mm:ss / finished)
     final parts = <String>[
       if (episode.releaseDate.isNotEmpty)
         Formatters.formatReleaseDate(
@@ -296,7 +301,7 @@ class _EpisodeTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                    // 续播进度条
+                    // Resume progress bar
                     if (!episode.played &&
                         episode.resumeMs > 0 &&
                         episode.durationMs > 0) ...[
@@ -340,7 +345,7 @@ class _EpisodeTile extends StatelessWidget {
   }
 }
 
-/// 单集封面：悬停 / 播放中时叠加播放图标。
+/// Episode cover: overlays a play icon on hover / while playing.
 class _Cover extends StatelessWidget {
   final PodcastEpisode episode;
   final bool playing;
@@ -364,7 +369,8 @@ class _Cover extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (episode.coverUrl.isNotEmpty)
-              // 播客封面常是 3000px 级原图，56px 的小图按显示尺寸解码，避免每张占几十 MB
+              // Podcast covers are often ~3000px originals; decode the 56px
+              // thumbnail at display size so each does not take tens of MB
               Image.network(
                 episode.coverUrl,
                 fit: BoxFit.cover,

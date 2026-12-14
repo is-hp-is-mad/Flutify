@@ -1,4 +1,5 @@
-# 逆向实测二轮：sneaktables HLS / manifests/v9 / padme 用 MP4 file_id 与路径参数变体。
+# Reverse-engineering live test, round two: sneaktables HLS / manifests/v9 /
+# padme with MP4 file_id and path parameter variants.
 import json, os, urllib.request, urllib.error
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

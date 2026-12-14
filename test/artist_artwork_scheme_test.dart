@@ -1,21 +1,24 @@
 import 'dart:typed_data';
 
-import 'package:flutify_app/core/theme/artist_artwork_scheme.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
+import 'package:flutify_app/theme/artist_artwork_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('dark artist artwork with luminance <= 0.1 keeps its original color', () {
-    const plum = Color(0xFF1F0F2B);
-    expect(ArtistArtworkScheme.appleLuminance(plum), lessThanOrEqualTo(0.10));
+  test(
+    'dark artist artwork with luminance <= 0.1 keeps its original color',
+    () {
+      const plum = Color(0xFF1F0F2B);
+      expect(ArtistArtworkScheme.appleLuminance(plum), lessThanOrEqualTo(0.10));
 
-    final scheme = ArtistArtworkScheme.from(plum);
-    expect(scheme.backgroundColor, plum);
-    expect(scheme.isDark, isTrue);
-    expect(scheme.sourceIsLight, isFalse);
-    expect(scheme.labelColor, const Color(0xFFFFFFFF));
-  });
+      final scheme = ArtistArtworkScheme.from(plum);
+      expect(scheme.backgroundColor, plum);
+      expect(scheme.isDark, isTrue);
+      expect(scheme.sourceIsLight, isFalse);
+      expect(scheme.labelColor, const Color(0xFFFFFFFF));
+    },
+  );
 
   test('white artwork subtracts lum * 0.6 per channel to #666666', () {
     final scheme = ArtistArtworkScheme.from(const Color(0xFFFFFFFF));
@@ -37,16 +40,19 @@ void main() {
     expect(scheme.isDark, isTrue);
   });
 
-  test('additive dark blend tints secondary labels and dividers with background', () {
-    const crimson = Color(0xFF3A0C18);
-    final scheme = ArtistArtworkScheme.from(crimson);
+  test(
+    'additive dark blend tints secondary labels and dividers with background',
+    () {
+      const crimson = Color(0xFF3A0C18);
+      final scheme = ArtistArtworkScheme.from(crimson);
 
-    expect(
-      scheme.secondaryLabelColor.r,
-      greaterThan(scheme.secondaryLabelColor.g),
-    );
-    expect(scheme.dividerColor.r, greaterThan(scheme.dividerColor.g));
-  });
+      expect(
+        scheme.secondaryLabelColor.r,
+        greaterThan(scheme.secondaryLabelColor.g),
+      );
+      expect(scheme.dividerColor.r, greaterThan(scheme.dividerColor.g));
+    },
+  );
 
   test('parseHexColor accepts 6-digit, #6-digit and 8-digit hex strings', () {
     expect(
@@ -65,19 +71,22 @@ void main() {
     expect(ArtistArtworkScheme.parseHexColor(null), isNull);
   });
 
-  test('hero gradient has 20 monotonic eased stops from transparent to solid', () {
-    final scheme = ArtistArtworkScheme.from(const Color(0xFF2A1838));
-    final colors = scheme.heroGradientColors;
-    final stops = ArtistArtworkScheme.heroGradientStops;
+  test(
+    'hero gradient has 20 monotonic eased stops from transparent to solid',
+    () {
+      final scheme = ArtistArtworkScheme.from(const Color(0xFF2A1838));
+      final colors = scheme.heroGradientColors;
+      final stops = ArtistArtworkScheme.heroGradientStops;
 
-    expect(colors, hasLength(20));
-    expect(stops, hasLength(20));
-    expect(colors.first.a, 0);
-    expect(colors.last, scheme.backgroundColor);
-    for (var i = 1; i < colors.length; i++) {
-      expect(colors[i].a, greaterThanOrEqualTo(colors[i - 1].a));
-    }
-  });
+      expect(colors, hasLength(20));
+      expect(stops, hasLength(20));
+      expect(colors.first.a, 0);
+      expect(colors.last, scheme.backgroundColor);
+      for (var i = 1; i < colors.length; i++) {
+        expect(colors[i].a, greaterThanOrEqualTo(colors[i - 1].a));
+      }
+    },
+  );
 
   test('artistPhotoColor favors studio backdrop over center dark coat', () {
     const w = 16, h = 16;

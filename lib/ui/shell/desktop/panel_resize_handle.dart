@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// 两块面板之间的拖动条（占用 8px 间距本身，不额外占宽）。
+/// Drag handle between two panels (occupies the 8px gap itself, no extra
+/// width).
 ///
-/// 悬停时光标变为左右调整，并在中间显示一条 2px 的细线提示可拖动；
-/// 拖动中实时回调水平位移，松手时回调 [onDragEnd]（用于持久化宽度）。
+/// On hover the cursor becomes a horizontal resize cursor and a 2px line
+/// appears in the middle to show it can be dragged; reports the horizontal
+/// delta live while dragging and calls [onDragEnd] on release (used to persist
+/// the width).
 class PanelResizeHandle extends StatefulWidget {
   final ValueChanged<double> onDrag;
   final VoidCallback onDragEnd;
 
-  const PanelResizeHandle({super.key, required this.onDrag, required this.onDragEnd});
+  const PanelResizeHandle({
+    super.key,
+    required this.onDrag,
+    required this.onDragEnd,
+  });
 
   @override
   State<PanelResizeHandle> createState() => _PanelResizeHandleState();
@@ -41,7 +48,9 @@ class _PanelResizeHandleState extends State<PanelResizeHandle> {
               width: 2,
               margin: const EdgeInsets.symmetric(vertical: 24),
               decoration: BoxDecoration(
-                color: active ? Theme.of(context).colorScheme.outline : Colors.transparent,
+                color: active
+                    ? Theme.of(context).colorScheme.outline
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(1),
               ),
             ),

@@ -2,7 +2,6 @@
 // Not imported by the production entry point.
 import 'dart:async';
 
-import 'package:flutify_app/core/theme/md3e_theme.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/album.dart';
 import 'package:flutify_app/models/app_preferences.dart';
@@ -15,6 +14,7 @@ import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -400,9 +400,7 @@ Future<void> main() async {
   const album = SpotifyAlbum(
     id: 'preview',
     name: 'Apple Music 7.0 Motion Study',
-    images: [
-      SpotifyImage(url: 'http://127.0.0.1:8766/flutify_logo_1024.png'),
-    ],
+    images: [SpotifyImage(url: 'http://127.0.0.1:8766/flutify_logo_1024.png')],
   );
   const richTrack = SpotifyTrack(
     id: 'lyrics-scene-preview',

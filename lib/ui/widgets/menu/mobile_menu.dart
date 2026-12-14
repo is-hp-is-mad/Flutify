@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 
-/// 移动端柔光玻璃弹出菜单的条目（仍由 [DesktopMenu.show] → HyperMenuRoute 弹出），
-/// 版式参照 iOS 长按菜单：顶部一排图标在上、文字在下的快捷操作，下面按组排列的大号菜单行，
-/// 行内可带灰色副标题（专辑名、艺人名等，最多两行）。
+/// Entries for the mobile soft-glass popup menu (still opened via
+/// [DesktopMenu.show] → HyperMenuRoute), laid out like the iOS long-press
+/// menu: a top row of quick actions with the icon above the label, then
+/// large grouped menu rows below, which can carry a gray subtitle (album
+/// name, artist name, etc., up to two lines).
 class MobileMenu {
   MobileMenu._();
 
   static const double _hPad = 20;
 
-  /// 菜单行：图标 + 标题，可选副标题；[submenu] 为 true 时右侧显示 ›；
-  /// [destructive] 为 true 时整行标红。
-  /// 提供 [onTap] 时点击不关闭当前菜单，而是交由回调在上方弹出子菜单。
+  /// A menu row: icon + title, with an optional subtitle; when [submenu] is
+  /// true a › is shown on the right; when [destructive] is true the whole row
+  /// is red.
+  /// With [onTap], tapping does not close the current menu; the callback
+  /// opens a submenu above it instead.
   static PopupMenuEntry<T> item<T>(
     T value,
     IconData icon,
@@ -27,8 +31,10 @@ class MobileMenu {
     final rowHeight = hasSubtitle ? 60.0 : 50.0;
     Widget buildRow(BuildContext context) {
       final scheme = Theme.of(context).colorScheme;
-      // 破坏性操作（删除等）：图标与文字都用红色（Apple 菜单的 destructive 样式）
-      // 选中项（例如已包含这首歌的歌单）：图标与文字用主题蓝色，不打勾（澎湃 OS）
+      // Destructive actions (delete, etc.): icon and text are red (Apple
+      // menu destructive style)
+      // Selected items (e.g. a playlist that already has this track): icon
+      // and text use the theme blue, with no check mark (HyperOS)
       final labelColor = destructive
           ? scheme.error
           : selected
@@ -94,7 +100,7 @@ class MobileMenu {
     );
   }
 
-  /// 组与组之间的分隔线（左右留出与菜单行相同的边距）。
+  /// Divider between groups (with the same side margins as menu rows).
   static const PopupMenuDivider divider = PopupMenuDivider(
     height: 13,
     indent: _hPad,
@@ -102,7 +108,7 @@ class MobileMenu {
   );
 }
 
-/// 快捷操作按钮：图标在上、文字在下。
+/// Quick action button: icon on top, label below.
 class MobileMenuAction<T> {
   const MobileMenuAction(
     this.value,
@@ -119,7 +125,8 @@ class MobileMenuAction<T> {
   final void Function(BuildContext actionContext)? onTap;
 }
 
-/// 菜单顶部的一排快捷操作，点按后与普通菜单项一样以 [MobileMenuAction.value] 关闭菜单。
+/// The row of quick actions at the top of the menu; tapping one closes the
+/// menu with [MobileMenuAction.value], like a normal menu item.
 class MobileMenuActionRow<T> extends PopupMenuEntry<T> {
   const MobileMenuActionRow(this.actions, {super.key});
 
@@ -155,22 +162,25 @@ class _MobileMenuActionRowState<T> extends State<MobileMenuActionRow<T>> {
                         ? () => action.onTap!(actionContext)
                         : () => Navigator.of(actionContext).pop(action.value),
                     child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        action.icon,
-                        size: 26,
-                        color: action.color ?? scheme.onSurface,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        action.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: scheme.onSurface),
-                      ),
-                    ],
-                  ),
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          action.icon,
+                          size: 26,
+                          color: action.color ?? scheme.onSurface,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          action.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -181,7 +191,8 @@ class _MobileMenuActionRowState<T> extends State<MobileMenuActionRow<T>> {
   }
 }
 
-/// 点击后不自动关闭当前菜单的条目，用于在现有菜单上方叠开二级菜单。
+/// An entry that does not close the current menu when tapped, used to stack a
+/// submenu on top of the existing menu.
 class _MobileSubmenuEntry<T> extends PopupMenuEntry<T> {
   const _MobileSubmenuEntry({
     required this.value,

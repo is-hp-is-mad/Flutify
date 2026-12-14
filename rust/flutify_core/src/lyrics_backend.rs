@@ -1,4 +1,5 @@
-//! LRCLIB / 网易云 / QQ 音乐公开歌词接口（reqwest + 代理路由 + 429/503 退避）。
+//! Public lyrics APIs of LRCLIB / NetEase Cloud Music / QQ Music (reqwest +
+//! proxy routing + 429/503 backoff).
 
 use std::time::Duration;
 
@@ -209,7 +210,8 @@ pub async fn lrclib_search(track: &str, artist: &str, q: &str, proxy: &str) -> B
     .await
 }
 
-/// 通用带代理的歌词第三方 HTTP 请求（供网易云 / QQ 音乐使用）。
+/// Generic proxied HTTP request to third-party lyrics services (used for
+/// NetEase Cloud Music / QQ Music).
 pub async fn lyrics_http_request(
     method: &str,
     url: &str,
@@ -240,7 +242,7 @@ pub async fn lyrics_http_request(
     Ok((status, bytes))
 }
 
-/// 解析 Spotify `color-lyrics/v2/track/{id}` JSON 响应体。
+/// Parses the JSON response body of Spotify `color-lyrics/v2/track/{id}`.
 pub fn parse_color_lyrics_json(body: &[u8]) -> Option<BackendSpotifyLyrics> {
     let root: Value = serde_json::from_slice(body).ok()?;
     let obj = root.as_object()?;
@@ -344,7 +346,8 @@ pub fn parse_color_lyrics_json(body: &[u8]) -> Option<BackendSpotifyLyrics> {
     })
 }
 
-/// 请求 Spotify 官方 `color-lyrics/v2/track/{track_id}` 并解析。
+/// Requests the official Spotify `color-lyrics/v2/track/{track_id}` and
+/// parses it.
 pub async fn fetch_color_lyrics(
     spclient_base: &str,
     track_id: &str,

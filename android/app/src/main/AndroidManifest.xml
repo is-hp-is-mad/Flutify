@@ -1,12 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <!-- 系统媒体控制（audio_service）：后台播放前台服务、通知栏控件 -->
+    <!-- System media controls (audio_service): foreground service for
+         background playback, notification controls -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- 蓝牙歌词：识别已连接的蓝牙音频设备（名称 / 是否车载）。Android 12+ 需要运行时授权 -->
+    <!-- Bluetooth lyrics: identify connected Bluetooth audio devices (name /
+         whether it is a car). Android 12+ needs a runtime permission -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <application
@@ -42,14 +44,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- 浏览器 / 其他应用里点开的 Spotify 链接（打开方式选择器里会出现 Flutify） -->
+            <!-- Spotify links opened from a browser / other apps (Flutify
+                 shows up in the "open with" chooser) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="spotify"/>
             </intent-filter>
-            <!-- open.spotify.com 分享链接：只认单曲 / 专辑 / 歌单 / 艺人，其他页面不拦截 -->
+            <!-- open.spotify.com share links: only tracks / albums /
+                 playlists / artists; other pages are not intercepted -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -66,7 +70,8 @@
                 <data android:pathPattern="/intl-.*/artist/.*"/>
             </intent-filter>
         </activity>
-        <!-- 启动失败页「重新启动」：独立进程里结束主进程后重新打开应用，见 AppRestartPlugin.kt -->
+        <!-- "Restart" on the startup failure page: a separate process kills
+             the main process and reopens the app; see AppRestartPlugin.kt -->
         <activity
             android:name=".RestartActivity"
             android:process=":restart"
@@ -74,7 +79,8 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- 系统媒体控制：audio_service 的媒体服务与耳机 / 蓝牙媒体键接收器 -->
+        <!-- System media controls: audio_service's media service and the
+             headset / Bluetooth media button receiver -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
@@ -90,9 +96,14 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
-        <!-- 桌面小组件（Glance）：播放条 / 专辑卡片 / 方形封面 / 待播清单。播控按钮经媒体键广播走上面这个 receiver -->
-        <!-- 不要加 miuiWidget meta：澎湃 OS 会把它当小米小组件交给服务端列表（侧载应用不收录），
-             反而从「安卓小部件」分区消失；App 内 requestPinAppWidget 也会被转去服务端详情页 -->
+        <!-- Home-screen widgets (Glance): playback bar / album card / square
+             cover / up next. Playback buttons go through the media button
+             broadcast to the receiver above -->
+        <!-- Do not add the miuiWidget meta: HyperOS would treat it as a Xiaomi
+             widget and hand it to the server-side list (which excludes
+             sideloaded apps), so it would vanish from the "Android widgets"
+             section; in-app requestPinAppWidget would also be redirected to
+             the server-side details page -->
         <receiver
             android:name=".widget.NowPlayingWidgetReceiver"
             android:exported="true"

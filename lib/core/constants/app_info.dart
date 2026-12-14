@@ -1,8 +1,8 @@
-import '../../models/update_release.dart';
-
-/// 应用信息（设置页「关于」、开源许可页使用）。
+/// App info (used by the settings "About" page and the open-source licenses
+/// page).
 ///
-/// 版本号必须与 pubspec.yaml 的 `version` 一致，`test/core/app_info_test.dart` 会校验。
+/// The version must match `version` in pubspec.yaml; checked by
+/// `test/core/app_info_test.dart`.
 class AppInfo {
   AppInfo._();
 
@@ -10,17 +10,13 @@ class AppInfo {
   static const String version = '0.0.22';
   static const int build = 22;
   static const String _buildReleaseTag = String.fromEnvironment(
-    'FLUTIFY_RELEASE_TAG', defaultValue: 'v0.19',
+    'FLUTIFY_RELEASE_TAG',
+    defaultValue: 'v0.19',
   );
-  static const String releaseTag = _buildReleaseTag == '' ? 'v0.19' : _buildReleaseTag;
+  static const String releaseTag = _buildReleaseTag == ''
+      ? 'v0.19'
+      : _buildReleaseTag;
 
-  /// 当前构建是否为 self-test 通道（仅 `-selftest` 标签为 true）。
-  static bool get isSelfTest => isSelfTestTag(releaseTag);
-
-  /// 判断给定发布标签是否属于 self-test 通道。
-  static bool isSelfTestTag(String tag) =>
-      UpdateVersion.parse(tag)?.channel == UpdateChannel.selfTest;
-
-  /// 「0.0.18 (18)」
+  /// "0.0.18 (18)"
   static String get displayVersion => '$version ($build)';
 }

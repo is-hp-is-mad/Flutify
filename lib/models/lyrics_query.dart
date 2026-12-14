@@ -1,13 +1,14 @@
 import 'track.dart';
 
-/// 查歌词所需的曲目信息。
+/// Track info needed to look up lyrics.
 ///
-/// Spotify 官方歌词只要 [trackId]；第三方歌词库（LRCLIB）按曲名 / 歌手 / 专辑 / 时长匹配。
+/// Spotify's official lyrics only need [trackId]; third-party lyrics
+/// databases (LRCLIB) match by title / artist / album / duration.
 class LyricsQuery {
   final String trackId;
   final String title;
 
-  /// 多位艺人以 ", " 连接（与 [SpotifyTrack.artistNames] 一致）。
+  /// Multiple artists joined with ", " (same as [SpotifyTrack.artistNames]).
   final String artist;
   final String album;
   final int durationMs;
@@ -28,7 +29,8 @@ class LyricsQuery {
     durationMs: track.durationMs,
   );
 
-  /// 第一位艺人：LRCLIB 的 artist_name 通常只登记主唱，带上合作者反而匹配不到。
+  /// The first artist: LRCLIB's artist_name usually only lists the lead
+  /// singer, so including collaborators makes matches fail.
   String get primaryArtist {
     final i = artist.indexOf(', ');
     return i < 0 ? artist : artist.substring(0, i);

@@ -13,7 +13,8 @@ import '../rust_backend_bridge.dart';
 class QqMusicSong {
   final int id;
 
-  /// QQ 音乐 songmid（AMLL TTML DB 用它收录 QQ 曲目）；接口没给时为空串。
+  /// QQ Music songmid (AMLL TTML DB indexes QQ tracks by it); empty string when
+  /// the API doesn't provide one.
   final String mid;
   final String title;
   final String artists;
@@ -76,7 +77,7 @@ class QqMusicLyrics {
   final String transHex;
   final String romaHex;
 
-  /// 这份歌词所属 QQ 曲目的 songmid（未知时为空串）。
+  /// songmid of the QQ track these lyrics belong to (empty string if unknown).
   final String mid;
 
   const QqMusicLyrics({
@@ -199,28 +200,26 @@ class QqMusicClient {
     return t.length >= 16 && t.length % 16 == 0 && _hexOnly.hasMatch(t);
   }
 
-  /// 获取加密 QRC 逐字歌词 + 译文 + 罗马音；若该曲无 QRC（返回空串）则平滑回退到
-  /// [lyric]（`crypt: 0` 明文 Base64 LRC）。
+  /// Fetches encrypted QRC word-synced lyrics + translation + romanization; if
+  /// the track has no QRC (empty string), falls back cleanly to [lyric]
+  /// (`crypt: 0` plain Base64 LRC).
   Future<QqMusicResult<QqMusicLyrics>> lyricRich(
     int songId, {
     int songType = 0,
   }) async {
-    final data = await _rpc(
-      'music.musichallSong.PlayLyricInfo',
-      'GetPlayLyricInfo',
-      {
-        'songId': songId,
-        'type': songType,
-        'crypt': 1,
-        'qrc': 1,
-        'qrc_t': 0,
-        'lrc_t': 0,
-        'trans': 1,
-        'trans_t': 0,
-        'roma': 1,
-        'roma_t': 0,
-      },
-    );
+    final data =
+        await _rpc('music.musichallSong.PlayLyricInfo', 'GetPlayLyricInfo', {
+          'songId': songId,
+          'type': songType,
+          'crypt': 1,
+          'qrc': 1,
+          'qrc_t': 0,
+          'lrc_t': 0,
+          'trans': 1,
+          'trans_t': 0,
+          'roma': 1,
+          'roma_t': 0,
+        });
     if (data == null) return const QqMusicResult(null, networkError: true);
     final rawLyric = data['lyric'];
     final rawTrans = data['trans'];
@@ -234,22 +233,19 @@ class QqMusicClient {
     final transStr = (rawTrans as String? ?? '').trim();
     final romaStr = (rawRoma as String? ?? '').trim();
 
-    // 无加密 QRC 时平滑回退到明文 Base64 LRC（crypt: 0）
+    // No encrypted QRC: fall back cleanly to plain Base64 LRC (crypt: 0)
     if (lyricStr.isEmpty) {
       return lyric(songId, songType: songType);
     }
 
     if (_looksLikeQrcHex(lyricStr)) {
       return QqMusicResult(
-        QqMusicLyrics(
-          qrcHex: lyricStr,
-          transHex: transStr,
-          romaHex: romaStr,
-        ),
+        QqMusicLyrics(qrcHex: lyricStr, transHex: transStr, romaHex: romaStr),
       );
     }
 
-    // 兼容部分歌曲或服务端直接下发 Base64 LRC 的响应，无需再发第二次 RPC
+    // Handle songs or servers that return Base64 LRC directly, so no second
+    // RPC is needed
     try {
       String decodeBase64(String value) =>
           value.isEmpty ? '' : utf8.decode(base64Decode(value));

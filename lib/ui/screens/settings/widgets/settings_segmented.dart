@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySegmented;
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 
-/// iOS 风格分段控件：凹槽轨道 + 一块滑动的浮起滑块。
+/// iOS-style segmented control: a recessed track + a raised sliding thumb.
 ///
-/// 选项等宽；切换时滑块平滑滑到目标位置（减弱动效时直接跳到位）。
+/// Options are equal width; switching slides the thumb smoothly to its target
+/// (it jumps straight there under reduced motion).
 class SettingsSegmented<T> extends StatelessWidget {
   final List<T> values;
   final String Function(T value) labelOf;
@@ -37,12 +38,16 @@ class SettingsSegmented<T> extends StatelessWidget {
         onChanged: (i) => onChanged(values[i]),
       );
     }
-    // 滑块圆角比轨道小一圈 inset，两者保持同心
+    // The thumb's corner radius is one inset smaller than the track's, so the
+    // two stay concentric
     final trackRadius = tokens.corner(10);
     final thumbRadius = (trackRadius - _inset).clamp(2.0, 100.0);
     final trackColor = colorScheme.surfaceContainerHighest;
-    // 深色下滑块比轨道亮一档（iOS 深色分段控件），浅色下为纯白
-    final thumbColor = isDark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.16), trackColor) : Colors.white;
+    // In dark mode the thumb is one step brighter than the track (iOS dark
+    // segmented control); in light mode it is pure white
+    final thumbColor = isDark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.16), trackColor)
+        : Colors.white;
 
     return Container(
       height: _height,
@@ -56,7 +61,10 @@ class SettingsSegmented<T> extends StatelessWidget {
           AnimatedAlign(
             duration: context.motion(const Duration(milliseconds: 240)),
             curve: Curves.easeOutCubic,
-            alignment: Alignment(values.length == 1 ? 0 : -1 + 2 * index / (values.length - 1), 0),
+            alignment: Alignment(
+              values.length == 1 ? 0 : -1 + 2 * index / (values.length - 1),
+              0,
+            ),
             child: FractionallySizedBox(
               widthFactor: 1 / values.length,
               heightFactor: 1,
@@ -65,7 +73,11 @@ class SettingsSegmented<T> extends StatelessWidget {
                   color: thumbColor,
                   borderRadius: BorderRadius.circular(thumbRadius),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1), blurRadius: 6, offset: const Offset(0, 2)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
                   ],
                 ),
               ),
@@ -89,8 +101,12 @@ class SettingsSegmented<T> extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: value == selected ? FontWeight.w600 : FontWeight.w500,
-                              color: value == selected ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                              fontWeight: value == selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: value == selected
+                                  ? colorScheme.onSurface
+                                  : colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),

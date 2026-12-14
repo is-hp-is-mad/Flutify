@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../liquid_artwork_background.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../liquid_artwork_background.dart';
+import '../liquid_glass.dart';
 import 'apple_more_menu_route.dart';
 import 'hyper_menu_route.dart';
-import '../liquid_glass.dart';
 
-/// 沉浸式播放器及其二级菜单使用同一玻璃表面。
+/// The immersive player and its submenus share one glass surface.
 class GlassMenuScope extends InheritedTheme {
   const GlassMenuScope({super.key, required super.child});
 
@@ -22,11 +22,15 @@ class GlassMenuScope extends InheritedTheme {
   bool updateShouldNotify(GlassMenuScope oldWidget) => false;
 }
 
-/// 该子树里弹出的菜单按所在 [Theme] 的深浅绘制：不再沿用 [GlassMenuScope] 的强制深色玻璃，
-/// 柔光玻璃菜单也不再按流动背景的亮度翻转。
+/// Menus opened in this subtree follow the brightness of the enclosing
+/// [Theme]: they no longer use the forced dark glass of [GlassMenuScope], and
+/// soft-glass menus no longer flip with the brightness of the flowing
+/// background.
 ///
-/// 播放页的 ⋯ 按钮（PlayerMenuTheme）用它让菜单与专辑页一样跟应用深浅走；
-/// 作为 [InheritedTheme] 会被菜单路由捕获，从菜单里再弹出的二级菜单同样生效。
+/// The player screen's ⋯ button (PlayerMenuTheme) uses this so its menu
+/// follows the app brightness like the album page does. As an
+/// [InheritedTheme] it is captured by the menu route, so submenus opened from
+/// the menu get it too.
 class MenuFollowsThemeScope extends InheritedTheme {
   const MenuFollowsThemeScope({super.key, required super.child});
 
@@ -42,23 +46,26 @@ class MenuFollowsThemeScope extends InheritedTheme {
   bool updateShouldNotify(MenuFollowsThemeScope oldWidget) => false;
 }
 
-/// 桌面端弹出菜单（曲目菜单、睡眠定时器、右栏 ⋯ 菜单共用），观感对齐 Spotify 桌面端：
-/// 图标 + 文字 + 右侧快捷键提示 / 二级菜单箭头。
+/// Desktop popup menu (shared by the track menu, sleep timer and right-panel
+/// ⋯ menu), styled after the Spotify desktop app: icon + label + shortcut
+/// hint / submenu arrow on the right.
 class DesktopMenu {
   DesktopMenu._();
 
-  /// 在全局坐标 [position] 处弹出；返回选中的值。
+  /// Opens at the global position [position] and returns the selected value.
   ///
-  /// [hyperWidth] 只对柔光玻璃菜单生效：给定时按这个宽度排版（例如单选下拉按选项
-  /// 文字收窄），否则用 [HyperMenuRoute] 的默认宽度。
+  /// [hyperWidth] only applies to soft-glass menus: when given, the menu is
+  /// laid out at that width (e.g. a single-choice dropdown narrowed to its
+  /// option labels); otherwise the default width of [HyperMenuRoute] is used.
   static Future<T?> show<T>(
     BuildContext context,
     Offset position,
     List<PopupMenuEntry<T>> items, {
     double? hyperWidth,
   }) {
-    // 菜单显示在根 Navigator 的 Overlay 里：全局坐标需换算到它的本地坐标
-    // （桌面窄窗口时它在标题条之下，并不从窗口原点开始）
+    // The menu lives in the root Navigator's Overlay, so global coordinates
+    // must be converted to its local ones (in a narrow desktop window it sits
+    // below the title bar and does not start at the window origin).
     final overlay =
         Navigator.of(
               context,
@@ -70,7 +77,7 @@ class DesktopMenu {
     final hyper = context.tokens.hyperMaterial;
     final glass = GlassMenuScope.of(context);
     if (hyper) {
-      // 澎湃 OS 4 弹出菜单：miuix ArcAnimation（见 HyperMenuRoute）
+      // HyperOS 4 popup menu: miuix ArcAnimation (see HyperMenuRoute)
       final navigator = Navigator.of(context, rootNavigator: true);
       return navigator.push(
         HyperMenuRoute<T>(
@@ -102,8 +109,9 @@ class DesktopMenu {
     );
   }
 
-  /// 菜单的锚点（Overlay 坐标）：位置贴着触发组件时（按钮菜单）就是组件本身，
-  /// 否则（右键菜单）是指针处的一个小方块。
+  /// The menu anchor (in Overlay coordinates): the widget itself when the
+  /// position hugs the trigger (button menus), otherwise (context menus) a
+  /// small square at the pointer.
   static Rect _anchorRect(
     BuildContext context,
     RenderBox overlay,
@@ -116,21 +124,27 @@ class DesktopMenu {
         box.getTransformTo(overlay),
         Offset.zero & box.size,
       );
-      // 只有从组件左下角弹出（按钮菜单，见 [anchorOf]）才以组件本身为锚点；
-      // 右键菜单的位置虽然也落在组件（例如整行歌曲）里，应从指针处展开
+      // Only menus opened from the widget's bottom-left corner (button menus,
+      // see [anchorOf]) anchor to the widget itself; a context menu, even
+      // though it lands inside the widget (e.g. a whole track row), should
+      // expand from the pointer.
       if ((rect.bottomLeft - local).distance <= 2) return rect;
     }
     return Rect.fromCenter(center: local, width: 24, height: 24);
   }
 
-  /// 柔光玻璃菜单的主题：播放页里按流动背景的实际亮度选深 / 浅，其余地方用应用主题。
+  /// Theme for soft-glass menus: on the player screen, dark or light based on
+  /// the actual brightness of the flowing background; elsewhere the app
+  /// theme.
   static ThemeData _menuTheme(BuildContext context) {
-    // 播放页 ⋯ 菜单：所在 Theme 已经是应用深浅的主题，直接用
+    // Player screen ⋯ menu: the enclosing Theme already follows the app
+    // brightness, so use it as is
     if (MenuFollowsThemeScope.of(context)) return Theme.of(context);
     final app = Theme.of(overlayContext(context));
     if (!GlassMenuScope.of(context)) return app;
     final lum = LiquidArtworkBackground.luminance.value;
-    // 播放页背景始终是深色压暗封面；采样尚未完成或平台走原生背景时默认深色。
+    // The player background is always a darkened cover; default to dark while
+    // sampling is pending or when the platform uses the native background.
     final brightness = lum == null || lum < 0.4
         ? Brightness.dark
         : Brightness.light;
@@ -139,7 +153,8 @@ class DesktopMenu {
       seedColor: app.colorScheme.primary,
       brightness: brightness,
     );
-    // 文字、图标颜色也要跟着换，否则会沿用应用主题的深字 / 浅字
+    // Text and icon colors must switch too, or they keep the app theme's
+    // dark / light text
     return app.copyWith(
       brightness: brightness,
       colorScheme: scheme,
@@ -157,18 +172,20 @@ class DesktopMenu {
     );
   }
 
-  /// 根 Navigator 的 Overlay 所在 context：这里的 Theme 是应用本身的主题。
+  /// The context of the root Navigator's Overlay: its Theme is the app's own.
   static BuildContext overlayContext(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).overlay!.context;
 
-  /// 组件左下角的全局坐标（按钮触发的菜单从这里弹出）。
+  /// Global position of the widget's bottom-left corner (button-triggered
+  /// menus open from here).
   static Offset anchorOf(BuildContext context) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return Offset.zero;
     return box.localToGlobal(box.size.bottomLeft(Offset.zero));
   }
 
-  /// 菜单项。[shortcut] 为右侧灰色快捷键提示；[submenu] 为 true 时右侧显示 ▸。
+  /// A menu item. [shortcut] is the gray shortcut hint on the right; when
+  /// [submenu] is true a ▸ is shown on the right.
   static PopupMenuItem<T> item<T>(
     T value,
     IconData icon,
@@ -216,9 +233,10 @@ class DesktopMenu {
     );
   }
 
-  /// 带勾选标记的选项（例如当前生效的定时器预设）。
+  /// An option with a check mark (e.g. the currently active timer preset).
   ///
-  /// 柔光玻璃：与澎湃 OS 一样不打勾，选中项直接用主题蓝色文字。
+  /// Soft glass: like HyperOS, no check mark; the selected item just uses the
+  /// theme's blue text.
   static PopupMenuItem<T> check<T>(
     T value,
     String label, {
@@ -269,7 +287,7 @@ class DesktopMenu {
     );
   }
 
-  /// 分组小标题（不可点击），例如「排序方式」「查看方式」。
+  /// A non-clickable group subheading, e.g. `排序方式` or `查看方式`.
   static PopupMenuItem<T> heading<T>(String label) {
     return PopupMenuItem<T>(
       enabled: false,
@@ -289,8 +307,9 @@ class DesktopMenu {
   static const PopupMenuDivider divider = PopupMenuDivider(height: 8);
 }
 
-/// 保留 showMenu 的定位、滚动、键盘导航、Esc 与外部点击关闭行为；
-/// 把标准菜单项放进一个玻璃容器，避免每一行单独模糊背景。
+/// Keeps showMenu's positioning, scrolling, keyboard navigation, and Esc /
+/// outside-tap dismissal, but puts the standard menu items in one glass
+/// container so each row does not blur the background separately.
 class _GlassMenuEntry<T> extends PopupMenuEntry<T> {
   final List<PopupMenuEntry<T>> items;
   const _GlassMenuEntry(this.items);
@@ -316,7 +335,8 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
       ),
     );
     final theme = Theme.of(context);
-    // 跟随主题的菜单（播放页 ⋯）在浅色下用浅色玻璃，底色与形变菜单（AppleMoreMenu）相同
+    // Theme-following menus (player screen ⋯) use light glass in light mode,
+    // with the same base color as the morphing menu (AppleMoreMenu)
     if (MenuFollowsThemeScope.of(context) &&
         theme.brightness == Brightness.light) {
       return LiquidGlass(
@@ -352,8 +372,10 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
   }
 }
 
-/// 与 [PopupMenuButton] 参数一致的菜单按钮：材质为「柔光玻璃」时在按钮处弹出澎湃 OS 4
-/// 菜单（[DesktopMenu.show] → HyperMenuRoute），否则原样使用 [PopupMenuButton]。
+/// A menu button with the same parameters as [PopupMenuButton]: when the
+/// material is soft glass, it opens a HyperOS 4 menu at the button
+/// ([DesktopMenu.show] → HyperMenuRoute); otherwise it uses
+/// [PopupMenuButton] as is.
 class FlutifyPopupMenuButton<T> extends StatelessWidget {
   const FlutifyPopupMenuButton({
     super.key,
@@ -375,8 +397,10 @@ class FlutifyPopupMenuButton<T> extends StatelessWidget {
   final Widget? child;
   final PopupMenuPosition? position;
 
-  /// 「⋯」更多按钮：手机宽度上从按钮形变出 Apple Music 式上下文菜单（[AppleMoreMenu]），
-  /// 与材质设置无关；桌面宽度照旧。只在明确的 ⋯ 入口打开，其他下拉菜单不受影响。
+  /// The ⋯ more button: at phone widths, an Apple Music style context menu
+  /// ([AppleMoreMenu]) morphs out of the button regardless of the material
+  /// setting; desktop widths are unchanged. Only explicit ⋯ entry points open
+  /// it; other dropdown menus are unaffected.
   final bool morph;
 
   @override

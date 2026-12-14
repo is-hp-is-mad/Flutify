@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:flutify_app/core/theme/album_artwork_scheme.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/models/appearance.dart';
-
+import 'package:flutify_app/theme/album_artwork_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,7 +49,8 @@ void main() {
       albumOklchLightness(scheme.lightBackground),
       greaterThanOrEqualTo(0.18 - 0.01),
     );
-    // 转回 sRGB 再读 OKLCH 会有一点色域误差。
+    // Converting back to sRGB and then reading OKLCH introduces a small gamut
+    // error.
     expect(
       albumOklchLightness(scheme.darkBackground),
       lessThanOrEqualTo(0.30 + 0.02),
@@ -104,7 +104,7 @@ void main() {
     },
   );
 
-  /// 人物暗部占 75%，橙红背景占 25% 的封面。
+  /// A cover with 75% dark figure areas and 25% orange-red background.
   ByteData portraitCover() {
     final bytes = Uint8List(64 * 4);
     for (var i = 0; i < 64; i++) {
@@ -154,7 +154,8 @@ void main() {
   });
 
   test('page text follows the background actually shown', () {
-    // 浅色封面在深色主题下被压暗：字必须换成白色
+    // A light cover is darkened under the dark theme: the text must switch to
+    // white
     final scheme = AlbumArtworkScheme.from(const Color(0xFFF2E6A0));
     expect(scheme.foreground, const Color(0xFF000000));
     expect(scheme.foregroundFor(Brightness.dark), const Color(0xFFFFFFFF));

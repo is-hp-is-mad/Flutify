@@ -3,18 +3,25 @@ import 'package:flutify_app/services/lyrics/lyric_script.dart';
 import 'package:flutify_app/services/lyrics/zh_script.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// LRC 解析、文种识别、简繁转换（全部为合成文本）。
+/// LRC parsing, script detection, Simplified/Traditional conversion (all
+/// synthetic text).
 void main() {
   group('LrcParser', () {
     test('解析时间标签、忽略元信息、按时间排序', () {
-      final lines = LrcParser.parse('[ar:Someone]\n[00:02.50]second\r\n[00:01.00]first\nplain text\n[01:00]minute');
+      final lines = LrcParser.parse(
+        '[ar:Someone]\n[00:02.50]second\r\n[00:01.00]first\nplain text\n[01:00]minute',
+      );
       expect(lines.map((l) => l.startTimeMs), [1000, 2500, 60000]);
       expect(lines.map((l) => l.words), ['first', 'second', 'minute']);
     });
 
     test('一行多个时间标签展开为多行，空行保留为间奏', () {
       final lines = LrcParser.parse('[00:01.00][00:05.00]chorus\n[00:03.00]');
-      expect(lines.map((l) => (l.startTimeMs, l.words)), [(1000, 'chorus'), (3000, ''), (5000, 'chorus')]);
+      expect(lines.map((l) => (l.startTimeMs, l.words)), [
+        (1000, 'chorus'),
+        (3000, ''),
+        (5000, 'chorus'),
+      ]);
     });
 
     test('同一时间点保持原有先后', () {
@@ -35,7 +42,10 @@ void main() {
     });
 
     test('含少量假名的汉字歌词判为日语', () {
-      expect(lyricLang('[00:01.00]夢の中で\n[00:02.00]君を見た\n[00:03.00]遠い空'), LyricLang.ja);
+      expect(
+        lyricLang('[00:01.00]夢の中で\n[00:02.00]君を見た\n[00:03.00]遠い空'),
+        LyricLang.ja,
+      );
     });
 
     test('lineFamily：中日韩 / 拉丁 / 西里尔', () {
@@ -54,7 +64,8 @@ void main() {
 
     test('繁简互转', () {
       expect(ZhScript.convert('這裡會說話', toSimplified: true), '这里会说话');
-      // 一对多的字（里 → 裡 / 裏 / 里）不在对照表里，这里只用一一对应的字
+      // One-to-many characters (`里` → `裡` / `裏` / `里`) are not in the mapping
+      // table, so only one-to-one characters are used here
       expect(ZhScript.convert('这会说话', toSimplified: false), '這會說話');
       expect(ZhScript.convert('abc 123', toSimplified: true), 'abc 123');
     });

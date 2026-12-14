@@ -1,6 +1,8 @@
-// helper: 在本进程真实执行 Spotify.dll 的白盒解包 core(0x41cf18)，复现已录制的 OUT。
-// 步骤: 手工映射PE节 -> 应用重定位(沿用emu.py已验证的方式) -> 0x41afe4搭对象 -> core() -> 对比OUT。
-// 用法: helper.exe <R1hex16> <IN_TAIL16hex> <OUT_EXPECT16hex>
+// helper: runs Spotify.dll's white-box unpacking core (0x41cf18) for real in
+// this process and reproduces the recorded OUT.
+// Steps: map the PE sections by hand -> apply relocations (the way already
+// verified in emu.py) -> build the object at 0x41afe4 -> core() -> compare OUT.
+// Usage: helper.exe <R1hex16> <IN_TAIL16hex> <OUT_EXPECT16hex>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
@@ -33,10 +35,11 @@ int main(int argc, char** argv){
     if(!mem){ mem=VirtualAlloc(NULL,hi-lo,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE); printf("map anywhere %p (want %llx)\n",mem,lo); }
     else printf("map at IB %p\n",mem);
     uint64_t B=(uint64_t)mem+( (uint64_t)mem==lo?0:0 );
-    // 注意: emu.py把节写到IB+va;若实际基址X!=IB,则重定位加X
-    uint64_t X=(uint64_t)mem - lo + IB; // 使 IB+va 映射到 mem+(va-lo_off)... 简化:逐节写mem+(IB+s.va-lo)
+    // Note: emu.py writes sections to IB+va; if the actual base X != IB, relocations
+    // add X
+    uint64_t X=(uint64_t)mem - lo + IB; // make IB+va map to mem+(va-lo_off)... simplified: write each section to mem+(IB+s.va-lo)
     for(auto& s:secs){ memcpy((uint8_t*)mem+(IB+s.va-lo), data.data()+s.raw, s.rawsize); }
-    uint64_t ADD = (uint64_t)mem + (IB - lo); // 文件裸值v -> 运行时R(v)=mem+(v+IB-lo)=v+ADD
+    uint64_t ADD = (uint64_t)mem + (IB - lo); // raw file value v -> runtime R(v)=mem+(v+IB-lo)=v+ADD
     // .reloc
     int nfix=0;
     for(auto& s:secs) if(s.name==".reloc"){
@@ -50,7 +53,7 @@ int main(int argc, char** argv){
     }
     printf("reloc %d\n",nfix); fflush(stdout);
     auto R=[&](uint32_t rva)->uint64_t{ return (uint64_t)mem+(rva+IB-lo); };
-    // 对象+数组
+    // Object + array
     uint8_t* obj=(uint8_t*)VirtualAlloc(NULL,0x200,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint64_t* arr=(uint64_t*)VirtualAlloc(NULL,9*16,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint32_t vts[]={0x154a580,0x154a216,0x153a292,0x154a316,0x154a422,0x153a5be,0x153a6cb,0x153a7d8,0x153a8e5};
@@ -59,7 +62,7 @@ int main(int argc, char** argv){
     typedef void(*CT)(void*,void*,int);
     ((CT)R(0x41afe4))(obj,arr,1);
     printf("obj: "); for(int i=0;i<16;i++)printf("%02x",obj[i]); printf("\n");
-    // 输入
+    // Input
     std::vector<uint8_t> r1=hx(argv[1]), tail=hx(argv[2]), exp=hx(argv[3]);
     uint8_t* ib=(uint8_t*)VirtualAlloc(NULL,64,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     uint8_t* kb=(uint8_t*)VirtualAlloc(NULL,64,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
@@ -67,15 +70,18 @@ int main(int argc, char** argv){
     uint8_t* scratch=(uint8_t*)VirtualAlloc(NULL,4096,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     memset(scratch,0,4096);
     memcpy(ib,r1.data(),16); memcpy(ib+16,tail.data(),16);
-    // KEY: devkey + u64零 + ptr->scratch(模拟上下文指针)
+    // KEY: devkey + u64 zero + ptr->scratch (simulated context pointer)
     std::vector<uint8_t> dev=hx("5da465b8839ee9448a032eb488926122");
     memcpy(kb,dev.data(),16); memset(kb+16,0,8); memcpy(kb+24,&scratch,8);
     memset(ob,0,64);
-    // IN+24 原始是堆指针,指向录制的tailderef;先用零scratch(测是否崩/OUT如何)
-    //  variant由环境变量选: HELPER_TAIL=recorded 时把录制内容拷入scratch(第二个参数给文件)
+    // IN+24 is originally a heap pointer to the recorded tailderef; start with a
+    // zeroed scratch (to see whether it crashes / what OUT looks like)
+    //  The variant is chosen by an environment variable: with HELPER_TAIL=recorded
+    //  the recorded content is copied into scratch (file given as the second
+    //  argument)
     const char* tf=getenv("HELPER_TAILFILE");
     if(tf){ FILE* tfp=fopen(tf,"rb"); if(tfp){ size_t n=fread(scratch,1,4096,tfp); fclose(tfp); printf("tailfile %s %zuB\n",tf,n);} }
-    memcpy(ib+24,&scratch,8); // 注意:这会覆盖tail后8B;若需保留原始tail ptr语义,改用+32? 先按u64+ptr结构处理
+    memcpy(ib+24,&scratch,8); // note: this overwrites the 8B after tail; to keep the original tail ptr semantics use +32? treat as u64+ptr for now
     typedef int(*CF)(void*,void*,void*,void*);
     int ret=((CF)R(0x41cf18))(obj,ib,ob,kb);
     printf("ret=%d out=",ret); for(int i=0;i<16;i++)printf("%02x",ob[i]); printf("\n");

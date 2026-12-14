@@ -6,18 +6,20 @@ import 'package:flutter/services.dart';
 import '../../models/app_preferences.dart';
 import '../../models/lyrics.dart';
 
-/// 任务栏歌词的外观：颜色模式、各模式下的颜色、整体不透明度，以及右键菜单文案。
+/// Taskbar lyrics appearance: color mode, the colors for each mode, overall
+/// opacity, and the right-click menu labels.
 @immutable
 class TaskbarLyricsStyle {
   final TaskbarLyricsColor mode;
   final int customColor;
 
-  /// 跟随强调色时：深色任务栏上用的亮色调、浅色任务栏上用的暗色调（ARGB）。
+  /// When following the accent color: the light tone used on a dark taskbar
+  /// and the dark tone used on a light taskbar (ARGB).
   final int accentOnDark;
   final int accentOnLight;
   final int opacity;
 
-  /// 字号百分比（100 = 默认）。
+  /// Font size percentage (100 = default).
   final int fontScale;
   final String openLabel;
   final String refetchLabel;
@@ -76,24 +78,28 @@ class TaskbarLyricsStyle {
   );
 }
 
-/// 任务栏上的用户操作。
+/// User actions on the taskbar.
 enum TaskbarLyricsEvent { previous, toggle, next, open, refetch, disable }
 
-/// 与原生任务栏歌词窗口通信的接口（测试注入内存实现）。
+/// Interface for talking to the native taskbar lyrics window (tests inject
+/// an in-memory implementation).
 abstract interface class TaskbarLyricsPlatform {
   Stream<TaskbarLyricsEvent> get events;
 
   Future<void> setEnabled(bool enabled);
   Future<void> setStyle(TaskbarLyricsStyle style);
 
-  /// null 清除曲目（窗口隐藏）。
+  /// null clears the track (hides the window).
   Future<void> setTrack(({String title, String artist})? track);
 
-  /// 封面原始字节（JPEG / PNG）；null 显示占位。
+  /// Raw cover bytes (JPEG / PNG); null shows a placeholder.
   Future<void> setArt(Uint8List? bytes);
 
-  /// 逐行同步歌词；null / 空表示没有，窗口显示控制条。
-  /// 行里带 [LyricLine.wordTimings] 时原生端按逐字时间轴画扫光（是否保留由 [TaskbarLyricsControls] 决定）。
+  /// Line-synced lyrics; null / empty means none, and the window shows the
+  /// control bar.
+  /// When lines carry [LyricLine.wordTimings], the native side draws the
+  /// sweep along the word timeline (whether they are kept is decided by
+  /// [TaskbarLyricsControls]).
   Future<void> setLyrics(List<LyricLine>? lines);
 
   Future<void> setPlayback({
@@ -104,9 +110,12 @@ abstract interface class TaskbarLyricsPlatform {
   });
 }
 
-/// Windows 原生实现：`windows/runner/taskbar_lyrics.cpp`，MethodChannel `flutify/taskbar_lyrics`。
+/// Native Windows implementation: `windows/runner/taskbar_lyrics.cpp`,
+/// MethodChannel `flutify/taskbar_lyrics`.
 ///
-/// 原生端不可用（测试、旧版 runner）时静默忽略：任务栏歌词只是锦上添花，不能影响 App。
+/// When the native side is unavailable (tests, older runner) calls are
+/// silently ignored: taskbar lyrics are just a nice extra and must not affect
+/// the app.
 class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
   static const MethodChannel _channel = MethodChannel('flutify/taskbar_lyrics');
 
@@ -165,25 +174,34 @@ class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
     try {
       await _channel.invokeMethod<void>(method, args);
     } on MissingPluginException {
-      // 忽略
+      // Ignore.
     } on PlatformException {
-      // 忽略
+      // Ignore.
     }
   }
 }
 
-/// 每个逐字词在 `wordData` 里占的 int 个数：开始毫秒、结束毫秒、文字起点、文字终点。
+/// Number of ints each word takes in `wordData`: start ms, end ms, text
+/// start, text end.
 const int taskbarLyricsWordStride = 4;
 
-/// `setLyrics` 的参数编码（拆出来便于测试）。
+/// Argument encoding for `setLyrics` (split out for testing).
 ///
-/// 逐行部分与原来一致：`times`（Int32List 毫秒）、`texts`（原文）、`texts2`（译文，恒与 texts 等长）。
-/// 有逐字时间轴的行额外带两段扁平数组，没有任何逐字行时这两个键都不出现（原生端走逐行显示）：
-/// - `wordIndex`：Int32List，长度 = 行数 + 1；第 i 行的词是 `[wordIndex[i], wordIndex[i + 1])`；
-/// - `wordData`：Int32List，每词 [taskbarLyricsWordStride] 个 int：开始 / 结束毫秒、
-///   在 `texts[i]` 里的 UTF-16 起止下标（左闭右开，与原生 std::wstring 下标一致）。
-/// 纯空白 / 空文本的词不下发（原生只按词的位置裁剪高亮，词间空格自然被扫过）；
-/// 某个词在整行原文里找不到时整行退回逐行（不下发该行的词），宁可不扫光也不扫错位置。
+/// The per-line part is unchanged: `times` (Int32List of ms), `texts`
+/// (original text), `texts2` (translation, always the same length as texts).
+/// Lines with a word timeline also carry two flat arrays; when there are no
+/// word-synced lines at all, neither key is present (the native side shows
+/// line by line):
+/// - `wordIndex`: Int32List of length = line count + 1; the words of line i
+///   are `[wordIndex[i], wordIndex[i + 1])`;
+/// - `wordData`: Int32List with [taskbarLyricsWordStride] ints per word:
+///   start / end ms, and the UTF-16 start/end indices in `texts[i]`
+///   (half-open, matching native std::wstring indices).
+/// Whitespace-only / empty words are not sent (the native side only clips
+/// the highlight by word position, so spaces between words get swept
+/// naturally); if any word cannot be found in the line's original text, the
+/// whole line falls back to line-level (its words are not sent): better no
+/// sweep than a sweep in the wrong place.
 @visibleForTesting
 Map<String, Object> encodeTaskbarLyrics(List<LyricLine> lines) {
   final index = Int32List(lines.length + 1);
@@ -195,7 +213,9 @@ Map<String, Object> encodeTaskbarLyrics(List<LyricLine> lines) {
   return {
     'times': Int32List.fromList([for (final l in lines) l.startTimeMs]),
     'texts': [for (final l in lines) l.words],
-    // 译文（双语歌词），原生端在当前句下方画一行小字；恒为与 texts 等长的数组（可全为空串）
+    // Translation (bilingual lyrics); the native side draws a small line
+    // under the current line. Always an array the same length as texts (may
+    // be all empty strings).
     'texts2': [for (final l in lines) l.translation],
     if (data.isNotEmpty) ...{
       'wordIndex': index,
@@ -204,7 +224,9 @@ Map<String, Object> encodeTaskbarLyrics(List<LyricLine> lines) {
   };
 }
 
-/// 一行的逐字词：按顺序在整行原文里定位每个词（跳过词间空白），任一词定位失败返回空。
+/// A line's words: locates each word in order within the line's original text
+/// (skipping whitespace between words); returns empty if any word fails to
+/// locate.
 List<int> _encodeWords(LyricLine line) {
   if (line.wordTimings.isEmpty) return const [];
   final text = line.words;

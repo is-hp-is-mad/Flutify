@@ -3,23 +3,30 @@ import 'package:flutify_app/services/pathfinder/pathfinder_parsers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Pathfinder / spclient 解析器测试。
+/// Pathfinder / spclient parser tests.
 ///
-/// 夹具均为合成数据，只保留与桌面端 1.3.1.234 实测响应相同的字段结构。
+/// All fixtures are synthetic, keeping only the field structure of real
+/// responses from desktop 1.3.1.234.
 void main() {
-  Map<String, dynamic> trackJson(String id, {Map<String, dynamic>? albumOfTrack}) => {
-        'uri': 'spotify:track:$id',
-        'name': 'Song $id',
-        'artists': {
-          'items': [
-            {'uri': 'spotify:artist:a1', 'profile': {'name': 'Artist One'}},
-          ],
+  Map<String, dynamic> trackJson(
+    String id, {
+    Map<String, dynamic>? albumOfTrack,
+  }) => {
+    'uri': 'spotify:track:$id',
+    'name': 'Song $id',
+    'artists': {
+      'items': [
+        {
+          'uri': 'spotify:artist:a1',
+          'profile': {'name': 'Artist One'},
         },
-        'duration': {'totalMilliseconds': 201000},
-        'contentRating': {'label': 'EXPLICIT'},
-        'playability': {'playable': true},
-        'albumOfTrack': ?albumOfTrack,
-      };
+      ],
+    },
+    'duration': {'totalMilliseconds': 201000},
+    'contentRating': {'label': 'EXPLICIT'},
+    'playability': {'playable': true},
+    'albumOfTrack': ?albumOfTrack,
+  };
 
   final cover = {
     'sources': [
@@ -40,7 +47,11 @@ void main() {
         ...cover['sources']!,
         {'url': ''},
       ]);
-      expect(list.map((i) => i.url), ['https://i.scdn.co/image/large', 'a', 'https://i.scdn.co/image/small']);
+      expect(list.map((i) => i.url), [
+        'https://i.scdn.co/image/large',
+        'a',
+        'https://i.scdn.co/image/small',
+      ]);
 
       final withoutWidths = PathfinderParsers.images([
         {'url': 'https://i.scdn.co/image/ab67616d00004851aaa'},
@@ -70,7 +81,10 @@ void main() {
     });
 
     test('stripHtml 与 hexColor', () {
-      expect(PathfinderParsers.stripHtml('Hi <a href="x">there</a> &amp; you'), 'Hi there & you');
+      expect(
+        PathfinderParsers.stripHtml('Hi <a href="x">there</a> &amp; you'),
+        'Hi there & you',
+      );
       expect(PathfinderParsers.hexColor('#dc148c'), const Color(0xFFDC148C));
       expect(PathfinderParsers.hexColor('zz'), isNull);
     });
@@ -86,14 +100,21 @@ void main() {
         'coverArt': cover,
         'artists': {
           'items': [
-            {'id': 'a1', 'uri': 'spotify:artist:a1', 'profile': {'name': 'Artist One'}},
+            {
+              'id': 'a1',
+              'uri': 'spotify:artist:a1',
+              'profile': {'name': 'Artist One'},
+            },
           ],
         },
         'tracksV2': {
           'totalCount': 2,
           'items': [
             {'track': trackJson('t1'), 'uid': 'u1'},
-            {'track': {'uri': 'spotify:episode:x'}, 'uid': 'u2'},
+            {
+              'track': {'uri': 'spotify:episode:x'},
+              'uid': 'u2',
+            },
           ],
         },
       },
@@ -106,7 +127,10 @@ void main() {
     expect(page.tracks, hasLength(1));
     expect(page.tracks.single.explicit, isTrue);
     expect(page.tracks.single.durationMs, 201000);
-    expect(page.tracks.single.album?.images.first.url, 'https://i.scdn.co/image/large');
+    expect(
+      page.tracks.single.album?.images.first.url,
+      'https://i.scdn.co/image/large',
+    );
   });
 
   test('queryArtistOverview：艺人与热门曲目', () {
@@ -120,7 +144,12 @@ void main() {
         'discography': {
           'topTracks': {
             'items': [
-              {'track': trackJson('t1', albumOfTrack: {'uri': 'spotify:album:al1', 'coverArt': cover})},
+              {
+                'track': trackJson(
+                  't1',
+                  albumOfTrack: {'uri': 'spotify:album:al1', 'coverArt': cover},
+                ),
+              },
             ],
           },
         },
@@ -136,7 +165,14 @@ void main() {
     Map<String, dynamic> release(String id, String type) => {
       'releases': {
         'items': [
-          {'id': id, 'uri': 'spotify:album:$id', 'name': id.toUpperCase(), 'type': type, 'date': {'year': 2024}, 'coverArt': cover},
+          {
+            'id': id,
+            'uri': 'spotify:album:$id',
+            'name': id.toUpperCase(),
+            'type': type,
+            'date': {'year': 2024},
+            'coverArt': cover,
+          },
         ],
       },
     };
@@ -146,27 +182,58 @@ void main() {
         'uri': 'spotify:artist:a1',
         'profile': {
           'name': 'Artist One',
-          'biography': {'text': 'Born in <a href="spotify:x">Seoul</a> &amp; raised in LA.'},
+          'biography': {
+            'text': 'Born in <a href="spotify:x">Seoul</a> &amp; raised in LA.',
+          },
         },
         'visuals': {
           'avatarImage': cover,
           'headerImage': {
             'sources': [
-              {'url': 'https://i.scdn.co/header-small', 'width': 640, 'height': 200},
-              {'url': 'https://i.scdn.co/header-large', 'width': 2660, 'height': 1140},
+              {
+                'url': 'https://i.scdn.co/header-small',
+                'width': 640,
+                'height': 200,
+              },
+              {
+                'url': 'https://i.scdn.co/header-large',
+                'width': 2660,
+                'height': 1140,
+              },
             ],
           },
         },
         'stats': {'followers': 1234, 'monthlyListeners': 15852288},
         'discography': {
-          'latest': {'id': 'new', 'uri': 'spotify:album:new', 'name': 'New', 'type': 'SINGLE', 'date': {'isoString': '2026-10-31T00:00:00Z'}, 'coverArt': cover},
-          'albums': {'items': [release('al1', 'ALBUM'), {'releases': {'items': []}}]},
-          'singles': {'items': [release('sg1', 'SINGLE')]},
+          'latest': {
+            'id': 'new',
+            'uri': 'spotify:album:new',
+            'name': 'New',
+            'type': 'SINGLE',
+            'date': {'isoString': '2026-10-31T00:00:00Z'},
+            'coverArt': cover,
+          },
+          'albums': {
+            'items': [
+              release('al1', 'ALBUM'),
+              {
+                'releases': {'items': []},
+              },
+            ],
+          },
+          'singles': {
+            'items': [release('sg1', 'SINGLE')],
+          },
         },
         'relatedContent': {
           'relatedArtists': {
             'items': [
-              {'id': 'r1', 'uri': 'spotify:artist:r1', 'profile': {'name': 'Related'}, 'visuals': {'avatarImage': cover}},
+              {
+                'id': 'r1',
+                'uri': 'spotify:artist:r1',
+                'profile': {'name': 'Related'},
+                'visuals': {'avatarImage': cover},
+              },
             ],
           },
         },
@@ -185,8 +252,9 @@ void main() {
   });
 
   test('queryArtistOverview：「演出者」和「含有此艺人的歌单」两个歌单分区（#114）', () {
-    // 形状按网页版 xpui-routes-artist：relatedContent.featuringV2 / discoveredOnV2 的
-    // items[].data，discoveredOnV2 只留 __typename == "Playlist"。
+    // Shape follows the web xpui-routes-artist: items[].data of
+    // relatedContent.featuringV2 / discoveredOnV2,
+    // with discoveredOnV2 keeping only __typename == "Playlist".
     Map<String, dynamic> playlistItem(
       String id, {
       String owner = 'Spotify',
@@ -255,7 +323,10 @@ void main() {
 
   test('queryArtistOverview：缺失的分区为空', () {
     final overview = PathfinderParsers.artistOverview({
-      'artistUnion': {'uri': 'spotify:artist:a1', 'profile': {'name': 'A'}},
+      'artistUnion': {
+        'uri': 'spotify:artist:a1',
+        'profile': {'name': 'A'},
+      },
     });
     expect(overview.headerImageUrl, isEmpty);
     expect(overview.biography, isEmpty);
@@ -268,7 +339,10 @@ void main() {
   });
 
   test('queryArtistDiscographyAll：取每个条目的首个版本，缺艺人时回填', () {
-    final artist = PathfinderParsers.artist({'uri': 'spotify:artist:a1', 'profile': {'name': 'Artist One'}});
+    final artist = PathfinderParsers.artist({
+      'uri': 'spotify:artist:a1',
+      'profile': {'name': 'Artist One'},
+    });
     final albums = PathfinderParsers.discography({
       'artistUnion': {
         'discography': {
@@ -289,7 +363,9 @@ void main() {
                   ],
                 },
               },
-              {'releases': {'items': []}},
+              {
+                'releases': {'items': []},
+              },
             ],
           },
         },
@@ -307,12 +383,23 @@ void main() {
       'searchV2': {
         'tracksV2': {
           'items': [
-            {'item': {'__typename': 'TrackResponseWrapper', 'data': trackJson('t1')}},
+            {
+              'item': {
+                '__typename': 'TrackResponseWrapper',
+                'data': trackJson('t1'),
+              },
+            },
           ],
         },
         'artists': {
           'items': [
-            {'__typename': 'ArtistResponseWrapper', 'data': {'uri': 'spotify:artist:a1', 'profile': {'name': 'A'}}},
+            {
+              '__typename': 'ArtistResponseWrapper',
+              'data': {
+                'uri': 'spotify:artist:a1',
+                'profile': {'name': 'A'},
+              },
+            },
           ],
         },
         'playlists': {
@@ -323,8 +410,13 @@ void main() {
                 'uri': 'spotify:playlist:p1',
                 'name': 'Mix',
                 'description': '<b>Best</b>',
-                'images': {'items': [cover]},
-                'ownerV2': {'__typename': 'UserResponseWrapper', 'data': {'name': 'Someone'}},
+                'images': {
+                  'items': [cover],
+                },
+                'ownerV2': {
+                  '__typename': 'UserResponseWrapper',
+                  'data': {'name': 'Someone'},
+                },
               },
             },
           ],
@@ -394,7 +486,7 @@ void main() {
             'attributes': {'timestamp': '1700000000000'},
           },
           {'uri': 'spotify:episode:e1'},
-          // 自动生成歌单的条目没有加入时间
+          // Items of auto-generated playlists have no added time
           {'uri': 'spotify:track:t2', 'attributes': <String, dynamic>{}},
         ],
       },
@@ -405,7 +497,9 @@ void main() {
     expect(parsed.playlist.description, 'Fresh & new');
     expect(parsed.playlist.totalTracks, 120);
     expect(parsed.trackUris, ['spotify:track:t1', 'spotify:track:t2']);
-    expect(parsed.addedAt, {'spotify:track:t1': DateTime.fromMillisecondsSinceEpoch(1700000000000)});
+    expect(parsed.addedAt, {
+      'spotify:track:t1': DateTime.fromMillisecondsSinceEpoch(1700000000000),
+    });
   });
 
   test('decorateContextTracks', () {

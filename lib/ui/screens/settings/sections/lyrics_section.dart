@@ -15,10 +15,12 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// 歌词：卡拉 OK 动效、字号、对齐、当前行位置、富歌词优先、来源排序、AMLL 镜像、
-/// 译文 / 发音偏好与全屏设置。
+/// Lyrics: karaoke animation, font size, alignment, current line position,
+/// prefer rich lyrics, source order, AMLL mirror, translation / pronunciation
+/// preferences and full-screen settings.
 ///
-/// 对所有歌词视图生效（右栏、手机歌词面板、全屏播放器、沉浸式歌词，含远程模式）。
+/// Applies to every lyrics view (right pane, phone lyrics panel, full-screen
+/// player, immersive lyrics, including remote mode).
 class LyricsSection extends StatelessWidget {
   const LyricsSection({super.key});
 
@@ -205,7 +207,8 @@ class LyricsSection extends StatelessWidget {
   ) async {
     final result = await showAppDialog<String>(
       context: context,
-      builder: (_) => _AmllMirrorDialog(initialUrl: provider.prefs.amllMirrorUrl),
+      builder: (_) =>
+          _AmllMirrorDialog(initialUrl: provider.prefs.amllMirrorUrl),
     );
     if (context.mounted && result != null) {
       provider.update(provider.prefs.copyWith(amllMirrorUrl: result.trim()));
@@ -345,9 +348,8 @@ class _AmllMirrorDialogState extends State<_AmllMirrorDialog> {
                         ),
                 ),
               ),
-              validator: (value) => AmllTtmlLyricsSource.isValidMirrorUrl(
-                value ?? '',
-              )
+              validator: (value) =>
+                  AmllTtmlLyricsSource.isValidMirrorUrl(value ?? '')
                   ? null
                   : l10n.lyricsAmllMirrorInvalid,
             ),

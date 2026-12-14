@@ -7,10 +7,13 @@ import '../../../services/spotify_api_service.dart';
 import '../../navigation/app_routes.dart';
 import '../toast/app_toast.dart';
 
-/// 「转至艺人电台」：向 Spotify 取以该艺人为种子的电台歌单，然后打开歌单详情页。
+/// `转至艺人电台` (go to artist radio): fetches the radio playlist seeded by
+/// this artist from Spotify, then opens the playlist detail page.
 ///
-/// 与网页版艺人页菜单相同：请求 spclient `inspiredby-mix/v2/seed_to_playlist/spotify:artist:…`，
-/// 打开返回的第一张歌单。从这个页面播放时来源记为电台，顶栏显示「正在播放电台 · 艺人名」。
+/// Same as the web app's artist page menu: requests spclient
+/// `inspiredby-mix/v2/seed_to_playlist/spotify:artist:…` and opens the first
+/// playlist returned. Playback from this page is attributed to radio, and the
+/// top bar shows `正在播放电台 · 艺人名`.
 class ArtistRadio {
   ArtistRadio._();
 

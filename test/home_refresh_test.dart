@@ -87,7 +87,10 @@ void main() {
   );
 
   test('refresh completion after dispose does not notify', () async {
-    final disposed = SpotifyProvider(api, (await StorageService.init()).library);
+    final disposed = SpotifyProvider(
+      api,
+      (await StorageService.init()).library,
+    );
     api.requests.last.result.complete(HomeFeed.empty);
     await Future<void>.delayed(Duration.zero);
     final refresh = disposed.refreshHome();

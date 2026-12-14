@@ -8,5 +8,6 @@ class WebTokenHttpException extends StateError {
 }
 
 class WebSignInRequiredException extends StateError {
-  WebSignInRequiredException() : super('Missing sp_dc (complete the web login first)');
+  WebSignInRequiredException()
+    : super('Missing sp_dc (complete the web login first)');
 }

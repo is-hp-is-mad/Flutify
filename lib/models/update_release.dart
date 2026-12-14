@@ -1,5 +1,8 @@
-/// 更新通道。排在后面的通道也会收到前面通道的版本：
-/// 正式版用户只收正式版，测试版用户收测试版和正式版，自测版用户全收。
+import '../core/constants/app_info.dart';
+
+/// Update channels. Later channels also receive releases from earlier ones:
+/// stable users only get stable, beta users get beta and stable, and
+/// self-test users get everything.
 enum UpdateChannel { release, beta, selfTest }
 
 /// The old v0.01 … v0.06 tags represent app versions 0.0.1 … 0.0.6.
@@ -10,8 +13,10 @@ class UpdateVersion implements Comparable<UpdateVersion> {
   final int stageNumber;
   const UpdateVersion(this.numbers, this.stage, this.stageNumber);
 
-  /// 实质版本号：CI 每编译一次加一，三个通道共用一个序列，写在标签第三段
-  /// （v0.18.151 / v0.18.140-beta / v0.18.135-selftest）。旧的两段式标签为 0。
+  /// Effective version number: incremented by CI on every build, one sequence
+  /// shared by all three channels, written in the third tag segment
+  /// (v0.18.151 / v0.18.140-beta / v0.18.135-selftest). It is 0 for old
+  /// two-segment tags.
   int get build => numbers[2];
 
   UpdateChannel get channel => switch (stage) {
@@ -20,8 +25,10 @@ class UpdateVersion implements Comparable<UpdateVersion> {
     _ => UpdateChannel.beta,
   };
 
-  /// 能否从 [current] 更新到这个版本。只升不降：基础版本（前两段）不能更低，
-  /// 实质版本号必须更高；两边都没有实质版本号的旧标签沿用原来的比较。
+  /// Whether [current] can update to this release. Upgrade only, never
+  /// downgrade: the base version (first two segments) must not be lower and
+  /// the effective version number must be higher; old tags where neither side
+  /// has an effective version number keep the original comparison.
   bool isUpgradeFrom(UpdateVersion current) {
     for (var i = 0; i < 2; i++) {
       if (numbers[i] < current.numbers[i]) return false;
@@ -30,19 +37,23 @@ class UpdateVersion implements Comparable<UpdateVersion> {
     return compareTo(current) > 0;
   }
 
+  /// Whether [tag] is a self-test channel tag (only `-selftest` tags are).
+  static bool isSelfTestTag(String tag) =>
+      parse(tag)?.channel == UpdateChannel.selfTest;
+
+  /// Whether the running build was published on the self-test channel.
+  static bool get isSelfTestBuild => isSelfTestTag(AppInfo.releaseTag);
+
   static UpdateVersion? parse(String tag) {
     final match = RegExp(
       r'^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc|selftest)(?:[.-]?(\d+))?)?(?:\+[\w.-]+)?$',
     ).firstMatch(tag);
     if (match == null) return null;
-    // v0.15 = 0.15.0、v0.16.1 = 0.16.1：两段式与三段式按同一规则比较，
-    // 否则 v0.17 会被当成比 v0.16.1 旧
+    // v0.15 = 0.15.0, v0.16.1 = 0.16.1: two- and three-segment versions are
+    // compared by the same rule, otherwise v0.17 would be treated as older
+    // than v0.16.1
     return UpdateVersion(
-      [
-        int.parse(match[1]!),
-        int.parse(match[2]!),
-        int.parse(match[3] ?? '0'),
-      ],
+      [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3] ?? '0')],
       match[4],
       int.parse(match[5] ?? '0'),
     );
@@ -90,8 +101,12 @@ class UpdateAsset {
     final name = json['name'];
     final size = json['size'];
     final url = Uri.tryParse(json['browser_download_url'] as String? ?? '');
-    if (name is! String || size is! int || size <= 0 || url == null ||
-        url.scheme != 'https' || url.host != 'github.com' ||
+    if (name is! String ||
+        size is! int ||
+        size <= 0 ||
+        url == null ||
+        url.scheme != 'https' ||
+        url.host != 'github.com' ||
         !url.path.startsWith('/is-hp-is-mad/Flutify/releases/download/') ||
         !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(name)) {
       return null;
@@ -126,8 +141,7 @@ class UpdateRelease {
       version: version,
       assets: [
         for (final item in json['assets'] as List? ?? [])
-          if (item is Map<String, dynamic>)
-            ?UpdateAsset.fromJson(item),
+          if (item is Map<String, dynamic>) ?UpdateAsset.fromJson(item),
       ],
     );
   }

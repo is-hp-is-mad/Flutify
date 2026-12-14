@@ -16,17 +16,17 @@ import '../models/playlist.dart';
 import '../models/track.dart';
 import '../models/user_profile.dart';
 import '../models/watch_feed.dart';
+import '../services/cache/cache_location.dart';
 import '../services/lyrics/community_lyrics.dart';
 import '../services/lyrics/lyrics_resolver.dart';
 import '../services/lyrics/lyrics_translation.dart';
 import '../services/lyrics/smart_lyrics_cache.dart';
-import '../services/cache/cache_location.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage/library_cache_store.dart';
 
 enum SearchResultType { tracks, artists, playlists }
 
-/// 远端内容：主页数据、搜索、歌词与 Spotify Connect 设备。
+/// Remote content: home data, search, lyrics, and Spotify Connect devices.
 class SpotifyProvider extends ChangeNotifier {
   static const Duration _searchDebounce = Duration(milliseconds: 300);
 
@@ -41,7 +41,8 @@ class SpotifyProvider extends ChangeNotifier {
   bool _isLoadingHome = false;
   String? _homeError;
 
-  // 主页筛选标签：切换时只重新请求主页，不动用户 / 分类 / 设备
+  // Home filter chip: switching it only re-requests the home feed and leaves
+  // user / categories / devices alone.
   String _homeFacet = '';
   bool _isLoadingFeed = false;
   int _feedGeneration = 0;
@@ -62,23 +63,30 @@ class SpotifyProvider extends ChangeNotifier {
   List<SpotifyPlaylist> _searchPlaylists = [];
   List<String> _recentSearches = [];
 
-  // Lyrics（按曲目 ID 缓存：内存 + 智能磁盘持久化，避免重启后重复请求）
+  // Lyrics (cached by track ID: in memory + smart disk persistence, so a
+  // restart does not re-request them)
   final LyricsResolver _lyrics;
   final SmartLyricsCache? _smartLyricsCache;
   final int Function() _lyricsCacheTtlDays;
   final DateTime Function() _now;
 
-  /// 先拿到逐行歌词、仍在后台找逐字富歌词时，最多等这么久再先显示逐行：
-  /// 富歌词（多半带译文）在此之前到达就一次显示，不再先出原文、后补译文与逐字。
+  /// When line-synced lyrics are in hand but word-synced (rich) lyrics are
+  /// still being looked up in the background, wait at most this long before
+  /// showing the line-synced ones. If rich lyrics (usually with translations)
+  /// arrive before then, they are shown in one go instead of first showing
+  /// the original text and adding translations and word timing later.
   final Duration _lyricsPreliminaryGrace;
   final Map<String, SpotifyLyrics> _lyricsCache = {};
   Future<void> _smartCacheInit = Future.value();
   static const Duration _periodicSweepInterval = Duration(hours: 6);
   DateTime? _lastSweepAt;
 
-  /// 不可缓存结果（某来源遇网络错误，`cacheable: false`）只留在内存、不落盘：
-  /// 在这段时间内视图重建（如安卓切后台再回来）、任务栏 / 车机直接复用，不闪加载骨架、
-  /// 不重复联网；过期后自动失效，下次打开再重试失败的来源。
+  /// Uncacheable results (a source hit a network error, `cacheable: false`)
+  /// stay in memory only and are not written to disk: during this window,
+  /// view rebuilds (e.g. Android going to the background and back) and the
+  /// taskbar / car display reuse them directly, without flashing the loading
+  /// skeleton or going back to the network. They expire automatically, and
+  /// the failed sources are retried the next time lyrics are opened.
   static const Duration _ephemeralLyricsTtl = Duration(minutes: 10);
   static const int _maxMemoryLyrics = 40;
   final Map<String, ({SpotifyLyrics lyrics, DateTime expiresAt})>
@@ -86,44 +94,53 @@ class SpotifyProvider extends ChangeNotifier {
   final Map<String, Future<SpotifyLyrics>> _lyricsInFlight = {};
   int _lyricsGeneration = 0;
 
-  /// 单曲歌词变化（后台升级、重新获取）的代数：只让正在显示该曲目的视图重新加载，
-  /// 别的曲目升级完成不会打断当前视图。见 [lyricsGenerationFor]。
+  /// Generation counter for per-track lyrics changes (background upgrade,
+  /// refetch): only views showing that track reload, and upgrades finishing
+  /// for other tracks do not interrupt the current view. See
+  /// [lyricsGenerationFor].
   final Map<String, int> _trackLyricsGenerations = {};
 
-  /// [invalidateResolvedLyrics] 时递增：在那之前发出、还没返回的请求结果作废，不再写入缓存。
+  /// Incremented by [invalidateResolvedLyrics]: results of requests sent
+  /// before then that have not returned yet are discarded and never cached.
   int _lyricsEpoch = 0;
 
-  /// 单曲作废（切换歌词来源、重新获取）时递增：只作废这首歌进行中的请求，
-  /// 别的曲目（如预取中的下一首）照常完成、照常写缓存。
+  /// Incremented when a single track is invalidated (switching lyrics
+  /// source, refetching): only that track's in-flight requests are
+  /// discarded; other tracks (e.g. the next one being prefetched) complete
+  /// and get cached as usual.
   final Map<String, int> _trackLyricsEpochs = {};
   final StreamController<String> _lyricsCached = StreamController.broadcast();
 
-  /// 各曲目在歌词页手动选定的歌词来源（持久化，最近选的排在后面）；没有条目即按优先级自动选。
+  /// Lyrics source picked manually per track on the lyrics page (persisted,
+  /// most recent last); with no entry, the source is chosen automatically by
+  /// priority.
   final Map<String, LyricsSource> _lyricsPins = {};
   static const int _maxLyricsPins = 2000;
 
-  /// 「歌词来源」列表里各来源的试查结果（同一首歌重复打开不重复请求）。
+  /// Probe results for each source in the "Lyrics source" list (reopening
+  /// the same song does not re-request them).
   final Map<String, Future<SourceLyricsLookup>> _lyricsProbes = {};
 
-  /// dispose 之后异步回调不得再 notifyListeners。
+  /// After dispose, async callbacks must not call notifyListeners.
   bool _disposed = false;
 
-  /// 移动端切后台 / 即将被系统回收时立刻刷盘挂起的 `lastPlayedAt` 索引变更。
+  /// On mobile, flush pending `lastPlayedAt` index changes to disk right away
+  /// when going to the background / about to be reclaimed by the system.
   AppLifecycleListener? _lifecycle;
 
-  /// [lyrics] 为空时只用 Spotify 官方歌词（测试默认）；App 里注入带 LRCLIB 补全的合并器。
-  /// [smartLyricsCache] 非空时启用默认持久歌词缓存与闲置自动淘汰。
+  /// When [lyrics] is null only Spotify's official lyrics are used (the
+  /// default in tests); the app injects a merger that fills gaps from LRCLIB.
+  /// When [_smartLyricsCache] is non-null, the default persistent lyrics cache
+  /// with idle-based eviction is enabled.
   SpotifyProvider(
     this._api,
     this._storage, {
     LyricsResolver? lyrics,
-    SmartLyricsCache? smartLyricsCache,
+    this._smartLyricsCache,
     int Function()? lyricsCacheTtlDays,
     DateTime Function()? now,
-    Duration lyricsPreliminaryGrace = Duration.zero,
+    this._lyricsPreliminaryGrace = Duration.zero,
   }) : _lyrics = lyrics ?? LyricsResolver(_api.getLyrics),
-       _lyricsPreliminaryGrace = lyricsPreliminaryGrace,
-       _smartLyricsCache = smartLyricsCache,
        _lyricsCacheTtlDays =
            lyricsCacheTtlDays ??
            (() => AppPreferences.defaultLyricsCacheTtlDays),
@@ -152,7 +169,8 @@ class SpotifyProvider extends ChangeNotifier {
           },
         );
       } catch (_) {
-        // 纯 Dart 单元测试未初始化 WidgetsBinding 时跳过生命周期监听
+        // Pure Dart unit tests without an initialized WidgetsBinding skip
+        // the lifecycle listener.
       }
     }
     loadInitialData();
@@ -170,14 +188,15 @@ class SpotifyProvider extends ChangeNotifier {
   SpotifyDevice? get activeDevice => _activeDevice;
   bool get isLoadingHome => _isLoadingHome;
 
-  /// 当前主页筛选标签 id（空 = 全部）。
+  /// Current home filter chip id (empty = all).
   String get homeFacet => _homeFacet;
 
-  /// 主页内容加载中（首次加载或切换筛选标签）。
+  /// Home content is loading (first load or filter chip switch).
   bool get isLoadingFeed => _isLoadingHome || _isLoadingFeed;
 
-  /// 主页数据加载失败的说明（简体中文）；成功或未登录为 null。
-  /// 未登录时各列表为空且不算错误，UI 应展示登录引导而不是错误。
+  /// Description of a home data load failure (in Simplified Chinese); null on
+  /// success or when signed out. When signed out the lists are empty and that
+  /// is not an error; the UI should show a sign-in prompt instead of an error.
   String? get homeError => _homeError;
 
   String get searchQuery => _searchQuery;
@@ -194,13 +213,16 @@ class SpotifyProvider extends ChangeNotifier {
   List<SpotifyPlaylist> get searchPlaylists => _searchPlaylists;
   List<String> get recentSearches => _recentSearches;
 
-  /// 按 `spotify:track:` URI 或分享链接直接获取单曲。
-  Future<SpotifyTrack?> resolveTrackByUri(String uri) => _api.getTrackByUri(uri);
+  /// Fetches a single track directly by `spotify:track:` URI or share link.
+  Future<SpotifyTrack?> resolveTrackByUri(String uri) =>
+      _api.getTrackByUri(uri);
 
-  /// 加载主页数据（用户、主页分区、分类、设备）。登录 / 登出后应再次调用。
+  /// Loads home data (user, home sections, categories, devices). Call again
+  /// after sign-in / sign-out.
   ///
-  /// 四个请求互不依赖，并行发出；任意一个失败只影响自己的那部分数据，
-  /// 失败原因记入 [homeError]（取第一条）。
+  /// The four requests are independent and sent in parallel; a failure only
+  /// affects its own part of the data, and the reason goes into [homeError]
+  /// (the first one wins).
   Future<void> loadInitialData() async {
     final initialGeneration = ++_initialGeneration;
     _isLoadingHome = true;
@@ -227,7 +249,8 @@ class SpotifyProvider extends ChangeNotifier {
     ]);
     if (_disposed || initialGeneration != _initialGeneration) return;
     _user = results[0] as SpotifyUser;
-    // 加载期间用户已切换筛选标签：以那次请求的结果为准
+    // The user switched filter chips during loading: that request's result
+    // wins.
     if (feedGeneration == _feedGeneration) {
       _home = results[1] as HomeFeed;
       _homeError = error;
@@ -243,9 +266,11 @@ class SpotifyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 切换主页筛选标签（[facet] 为空 = 全部）：只重新请求主页分区。
+  /// Switches the home filter chip ([facet] empty = all): only re-requests
+  /// the home sections.
   ///
-  /// 连续点击时丢弃过期请求的结果；失败时保留旧内容并记入 [homeError]。
+  /// With rapid taps, results of stale requests are discarded; on failure the
+  /// old content is kept and the error goes into [homeError].
   Future<void> selectHomeFacet(String facet) {
     if (facet == _homeFacet) {
       if (_feedRequest != null) return _feedRequest!;
@@ -255,7 +280,8 @@ class SpotifyProvider extends ChangeNotifier {
     return _requestHome();
   }
 
-  /// 保留当前筛选，仅刷新主页；同一次请求完成前合并重复刷新。
+  /// Keeps the current filter and refreshes only the home feed; repeated
+  /// refreshes are merged until the in-flight request completes.
   Future<void> refreshHome() => _feedRequest ?? _requestHome();
 
   Future<void> _requestHome() {
@@ -290,7 +316,8 @@ class SpotifyProvider extends ChangeNotifier {
   // Search
   // ---------------------------------------------------------------------------
 
-  /// 输入时调用：300ms 防抖，并丢弃过期请求的返回结果（避免乱序覆盖）。
+  /// Called while typing: 300ms debounce, and results of stale requests are
+  /// discarded (so out-of-order responses do not overwrite newer ones).
   void performSearch(String query) {
     if (_disposed) return;
     _searchTimer?.cancel();
@@ -325,7 +352,8 @@ class SpotifyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 只重试失败的首屏；各类型后续页仍通过 [loadMoreSearch] 重试。
+  /// Retries only the failed first page; later pages of each type are still
+  /// retried via [loadMoreSearch].
   Future<void> retrySearch() async {
     if (_disposed || _isSearching || _searchError == null) return;
     _isSearching = true;
@@ -335,7 +363,8 @@ class SpotifyProvider extends ChangeNotifier {
     await _runSearch(_searchQuery, generation);
   }
 
-  /// 各类型独立分页；失败保留已有结果与游标，重试仍取同一页。
+  /// Each type pages independently; on failure, existing results and the
+  /// cursor are kept and a retry fetches the same page.
   Future<void> loadMoreSearch(SearchResultType type) async {
     if (_disposed || _isSearching || _searchLoadingMore.contains(type)) return;
     final offset = _searchNextOffsets[type];
@@ -368,7 +397,8 @@ class SpotifyProvider extends ChangeNotifier {
     int offset = 0,
   }) {
     void updateOffset(SearchResultType type, int? nextOffset) {
-      // 服务端偏移量按原始条目计数，不能用去重后的 UI 列表长度代替。
+      // The server offset counts raw items; it cannot be replaced by the
+      // length of the deduplicated UI list.
       if (nextOffset != null && nextOffset > offset) {
         _searchNextOffsets[type] = nextOffset;
       } else {
@@ -415,7 +445,8 @@ class SpotifyProvider extends ChangeNotifier {
     ];
   }
 
-  /// 用户确认搜索（回车或点击结果）时记录历史。
+  /// Records history when the user confirms a search (Enter or tapping a
+  /// result).
   void commitRecentSearch(String query) {
     final clean = query.trim();
     if (clean.isEmpty) return;
@@ -459,14 +490,18 @@ class SpotifyProvider extends ChangeNotifier {
     String target,
   ) => _lyrics.translate(query, lyrics, target);
 
-  /// 歌词页「歌词来源」里可以手动选的来源（按设置里的优先级）。
+  /// Sources that can be picked manually under "Lyrics source" on the lyrics
+  /// page (in the priority order from settings).
   List<LyricsSource> get selectableLyricsSources => _lyrics.selectableSources;
 
-  /// 这首歌手动选定的歌词来源；null 即按设置里的优先级自动选。
+  /// The lyrics source picked manually for this song; null means pick
+  /// automatically by the priority in settings.
   LyricsSource? lyricsSourceFor(String trackId) => _lyricsPins[trackId];
 
-  /// 只向 [source] 试查这首歌的歌词，供「歌词来源」列表标出各来源有没有、是逐字还是逐行。
-  /// 结果按曲目与来源记在内存里；网络错误不记，下次打开重试。
+  /// Probes only [source] for this song's lyrics, so the "Lyrics source" list
+  /// can mark whether each source has them and whether they are word-synced
+  /// or line-synced. Results are kept in memory per track and source; network
+  /// errors are not recorded and are retried next time.
   Future<SourceLyricsLookup> probeLyricsSource(
     LyricsQuery query,
     LyricsSource source,
@@ -485,8 +520,11 @@ class SpotifyProvider extends ChangeNotifier {
     return future;
   }
 
-  /// 切换并记住这首歌的歌词来源（[source] 为 null 恢复自动）：重新解析后替换显示中的歌词，
-  /// 下次播放同一首歌仍用这里选的来源。切换期间旧歌词照常显示，不闪加载骨架。
+  /// Switches and remembers this song's lyrics source ([source] null restores
+  /// automatic): the displayed lyrics are replaced after re-resolving, and
+  /// the next time the same song plays it still uses the source picked here.
+  /// While switching, the old lyrics keep showing without flashing the
+  /// loading skeleton.
   Future<SpotifyLyrics> setLyricsSource(
     LyricsQuery query,
     LyricsSource? source,
@@ -504,26 +542,33 @@ class SpotifyProvider extends ChangeNotifier {
         }),
       );
     }
-    // 只作废这首歌进行中的请求；连点几个来源时也只让最后一次的结果刷新视图
+    // Only invalidate this song's in-flight requests; when several sources
+    // are tapped in a row, only the last result refreshes the view.
     final epoch = _lyricsEpoch;
     final trackEpoch = _bumpTrackLyricsEpoch(trackId);
     _ephemeralLyrics.remove(trackId);
-    // 不移出内存缓存的话 fetchLyrics 会直接命中旧歌词；视图在代数变化前一直显示旧歌词
+    // Unless it is evicted from the memory cache, fetchLyrics would hit the
+    // old lyrics directly; the view keeps showing the old lyrics until the
+    // generation changes.
     _lyricsCache.remove(trackId);
     final lyrics = await fetchLyrics(query);
     if (!_isLyricsRequestCurrent(trackId, epoch, trackEpoch)) return lyrics;
-    // 结果不可缓存（某来源网络错误）：仍交给当前视图显示，下次打开重试
+    // The result is uncacheable (a source had a network error): still hand it
+    // to the current view, and retry next time it opens.
     if (cachedLyrics(trackId) == null) _storeEphemeralLyrics(trackId, lyrics);
     _bumpTrackLyricsGeneration(trackId);
     notifyListeners();
     return lyrics;
   }
 
-  /// 是否有曲目手动选定了歌词来源（设置页「清除歌词缓存」据此决定是否可点）。
+  /// Whether any track has a manually picked lyrics source (the settings
+  /// page's "Clear lyrics cache" uses this to decide whether it is enabled).
   bool get hasLyricsSourcePins => _lyricsPins.isNotEmpty;
 
-  /// 清除所有曲目选定的歌词来源（登出时调用）：这些曲目回到按优先级自动选择，
-  /// 正在显示的歌词随之重新解析。选定记录里是曲目 ID，换账号后不该留给下一个人。
+  /// Clears the lyrics source picked for every track (called on sign-out):
+  /// those tracks go back to automatic selection by priority, and the lyrics
+  /// on display are re-resolved. The records hold track IDs, which should not
+  /// be left for the next person after switching accounts.
   void clearLyricsSourcePins() {
     if (_lyricsPins.isEmpty) return;
     final trackIds = _lyricsPins.keys.toList();
@@ -538,10 +583,12 @@ class SpotifyProvider extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// 某首歌的歌词取到并写入缓存时发出曲目 ID（任务栏歌词据此补上之前没取到的歌词）。
+  /// Emits a track ID when that song's lyrics are fetched and cached
+  /// (taskbar lyrics use this to fill in lyrics they could not get before).
   Stream<String> get lyricsCached => _lyricsCached.stream;
 
-  /// 启动时异步加载智能歌词索引并清理闲置过期缓存（不阻塞启动首帧）。
+  /// Asynchronously loads the smart lyrics index at startup and cleans up
+  /// idle expired cache entries (without blocking the first frame).
   Future<void> _initSmartLyricsCache() async {
     final smart = _smartLyricsCache;
     if (smart == null || _disposed) return;
@@ -557,10 +604,12 @@ class SpotifyProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// 等待智能歌词缓存初始化与启动过期扫描完成（供测试与诊断使用）。
+  /// Waits for the smart lyrics cache to initialize and the startup expiry
+  /// scan to finish (for tests and diagnostics).
   Future<void> get smartCacheReady => _smartCacheInit;
 
-  /// 记录曲目开始播放：刷新智能歌词缓存的 `lastPlayedAt`，并按周期触发后台过期清理。
+  /// Records that a track started playing: refreshes `lastPlayedAt` in the
+  /// smart lyrics cache and periodically triggers background expiry cleanup.
   void recordTrackPlayed(String trackId) {
     final id = trackId.trim();
     if (_disposed || id.isEmpty) return;
@@ -568,11 +617,13 @@ class SpotifyProvider extends ChangeNotifier {
     _maybeSchedulePeriodicSweep();
   }
 
-  /// 立即将挂起的 `lastPlayedAt` 索引变更刷盘（退出应用或测试验证前调用）。
+  /// Flushes pending `lastPlayedAt` index changes to disk immediately (call
+  /// before exiting the app or before verifying in tests).
   Future<void> flushLyricsCache() =>
       _smartLyricsCache?.flush() ?? Future.value();
 
-  /// 扫描并删除超过闲置期限的歌词缓存（含已解析与来源缓存），返回清理摘要。
+  /// Scans for and deletes lyrics cache entries past the idle limit
+  /// (including resolved and source caches); returns a cleanup summary.
   Future<SmartLyricsSweepResult> sweepExpiredLyricsCache() async {
     final smart = _smartLyricsCache;
     if (_disposed || smart == null) return const SmartLyricsSweepResult();
@@ -600,7 +651,9 @@ class SpotifyProvider extends ChangeNotifier {
     unawaited(sweepExpiredLyricsCache());
   }
 
-  /// 已缓存歌词的曲目数（内存与智能持久缓存并集，供设置页「歌词」与「隐私」分组展示）。
+  /// Number of tracks with cached lyrics (union of the memory and smart
+  /// persistent caches, shown in the settings page's "Lyrics" and "Privacy"
+  /// groups).
   int get cachedLyricsCount {
     final diskIds = _smartLyricsCache?.cachedTrackIds;
     if (diskIds == null || diskIds.isEmpty) return _lyricsCache.length;
@@ -612,11 +665,15 @@ class SpotifyProvider extends ChangeNotifier {
     return count;
   }
 
-  /// 歌词缓存整体被清空 / 作废时递增（影响所有曲目）。
+  /// Incremented when the whole lyrics cache is cleared / invalidated
+  /// (affects every track).
   int get lyricsGeneration => _lyricsGeneration;
 
-  /// [trackId] 的歌词代数：整体作废（[lyricsGeneration]）或该曲目后台升级 / 重新获取时变化，
-  /// 其他曲目的升级不影响。两部分都只增不减，和不变即两者都没变。歌词视图据此重新加载。
+  /// Lyrics generation for [trackId]: changes on a global invalidation
+  /// ([lyricsGeneration]) or when this track is upgraded / refetched in the
+  /// background; upgrades of other tracks do not affect it. Both parts only
+  /// ever increase, so an unchanged sum means neither changed. Lyrics views
+  /// reload based on this.
   int lyricsGenerationFor(String trackId) =>
       _lyricsGeneration + (_trackLyricsGenerations[trackId] ?? 0);
 
@@ -625,7 +682,8 @@ class SpotifyProvider extends ChangeNotifier {
         (_trackLyricsGenerations[trackId] ?? 0) + 1;
   }
 
-  /// 作废 [trackId] 进行中的歌词请求（不影响别的曲目），返回新的单曲纪元。
+  /// Invalidates in-flight lyrics requests for [trackId] (other tracks are
+  /// unaffected) and returns the new per-track epoch.
   int _bumpTrackLyricsEpoch(String trackId) {
     final next = (_trackLyricsEpochs[trackId] ?? 0) + 1;
     _trackLyricsEpochs[trackId] = next;
@@ -633,15 +691,18 @@ class SpotifyProvider extends ChangeNotifier {
     return next;
   }
 
-  /// 发出请求时记下的全局与单曲纪元都没变，结果才可以写缓存、通知视图。
+  /// A result may be cached and delivered to views only if neither the global
+  /// nor the per-track epoch recorded when the request was sent has changed.
   bool _isLyricsRequestCurrent(String trackId, int epoch, int trackEpoch) =>
       !_disposed &&
       epoch == _lyricsEpoch &&
       trackEpoch == (_trackLyricsEpochs[trackId] ?? 0);
 
-  /// 清空歌词缓存（含智能持久化缓存与 AMLL / LRCLIB / QQ / 网易云本地缓存）：
-  /// 已打开的歌词视图随之重新请求。各曲目选定的歌词来源一并清除（记录里是曲目 ID，
-  /// 属于用户清理歌词痕迹时期望一起删掉的内容）。
+  /// Clears the lyrics cache (including the smart persistent cache and the
+  /// AMLL / LRCLIB / QQ / NetEase local caches): open lyrics views re-request
+  /// accordingly. The lyrics source picked for each track is cleared as well
+  /// (the records hold track IDs, which users expect to be deleted along with
+  /// other lyrics traces).
   Future<CacheResult> clearLyricsCache({
     Future<CacheResult> Function()? clearDisk,
   }) async {
@@ -679,7 +740,8 @@ class SpotifyProvider extends ChangeNotifier {
     }
     final amllCache = _lyrics.amllTtml?.cache;
     if (amllCache != null && cleared.add(amllCache)) {
-      if (clearDisk != null || clearedPaths.contains(amllCache.directory.path)) {
+      if (clearDisk != null ||
+          clearedPaths.contains(amllCache.directory.path)) {
         amllCache.generation++;
       } else {
         result.add(await amllCache.clear());
@@ -702,8 +764,10 @@ class SpotifyProvider extends ChangeNotifier {
     return result;
   }
 
-  /// 作废内存里已解析的歌词（含进行中的请求），LRCLIB / QQ / 网易云的本地缓存保留：
-  /// 开启「双语歌词」或变更富歌词策略时调用——已打开的歌词视图随之重新解析。
+  /// Invalidates resolved lyrics in memory (including in-flight requests)
+  /// while keeping the LRCLIB / QQ / NetEase local caches. Called when
+  /// "Bilingual lyrics" is turned on or the rich-lyrics policy changes, so
+  /// open lyrics views re-resolve.
   void invalidateResolvedLyrics() {
     _lyricsEpoch++;
     _lyricsCache.clear();
@@ -714,9 +778,11 @@ class SpotifyProvider extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// 重新获取一首歌的歌词：丢掉内存、智能持久化缓存与来源本地缓存后重新查（选错语言 / 版本时用）。
+  /// Refetches a song's lyrics: drops the memory, smart persistent, and
+  /// source-local caches and looks them up again (for when the wrong
+  /// language / version was picked).
   Future<SpotifyLyrics> refetchLyrics(LyricsQuery query) async {
-    // 只作废这首歌进行中的请求，别的曲目照常
+    // Only invalidate this song's in-flight requests; other tracks carry on.
     _bumpTrackLyricsEpoch(query.trackId);
     _lyricsCache.remove(query.trackId);
     _ephemeralLyrics.remove(query.trackId);
@@ -735,7 +801,8 @@ class SpotifyProvider extends ChangeNotifier {
 
   void _storeLyricsCache(String trackId, SpotifyLyrics lyrics) {
     _ephemeralLyrics.remove(trackId);
-    // 先删再写：命中的歌排到最新；只留最近 40 首，连续播放很久也不会无限增长
+    // Delete then re-insert so a hit moves to the newest position; keep only
+    // the latest 40 songs so it never grows unbounded over long sessions.
     _lyricsCache.remove(trackId);
     _lyricsCache[trackId] = lyrics;
     while (_lyricsCache.length > _maxMemoryLyrics) {
@@ -755,11 +822,16 @@ class SpotifyProvider extends ChangeNotifier {
     }
   }
 
-  /// 获取歌词（按 内存缓存 → 智能持久化磁盘缓存 → [LyricsResolver] 顺序）：
-  /// 命中缓存直接返回零网络请求，并发请求合并为同一个 Future。
+  /// Fetches lyrics (in the order memory cache -> smart persistent disk
+  /// cache -> [LyricsResolver]): a cache hit returns with zero network
+  /// requests, and concurrent requests share the same Future.
   ///
-  /// 开启「优先富同步歌词」且先命中快速逐行歌词时，立即返回首帧逐行歌词并写入内存缓存，
-  /// 后台继续向富同步源升级；升级命中后更新内存与磁盘缓存、递增 [lyricsGeneration] 并通知视图平滑切换。
+  /// With "Prefer rich synced lyrics" on and fast line-synced lyrics hit
+  /// first, those are returned immediately as the first frame and written to
+  /// the memory cache, while the background keeps upgrading from rich synced
+  /// sources. When an upgrade hits, the memory and disk caches are updated,
+  /// [lyricsGeneration] is incremented, and views are notified to switch
+  /// smoothly.
   Future<SpotifyLyrics> fetchLyrics(LyricsQuery query) {
     final trackId = query.trackId;
     final cached = cachedLyrics(trackId);
@@ -793,7 +865,8 @@ class SpotifyProvider extends ChangeNotifier {
     return firstResult.future;
   }
 
-  /// 解析配置签名加上这首歌选定的来源：换来源后旧的持久化结果不再命中。
+  /// The resolver config signature plus the source picked for this song: after
+  /// switching sources, old persisted results no longer hit.
   String _signatureFor(String trackId) {
     final pin = _lyricsPins[trackId];
     final base = _lyrics.configSignature;
@@ -879,7 +952,8 @@ class SpotifyProvider extends ChangeNotifier {
 
       Future<bool> persistIfAllowed() async {
         if (smart == null || signature != _signatureFor(trackId)) return false;
-        // 落盘只是加速下次打开：任何磁盘异常都不能让已解析好的歌词变成「暂无歌词」
+        // Persisting only speeds up the next open: no disk error may turn
+        // already resolved lyrics into "no lyrics".
         try {
           final prevCount = smart.countSync;
           await smart.write(
@@ -906,7 +980,8 @@ class SpotifyProvider extends ChangeNotifier {
             if (countChanged) notifyListeners();
           }
         } else {
-          // 不落盘，但在内存里保留一段时间，免得视图重建时重新联网
+          // Not persisted, but kept in memory for a while so view rebuilds
+          // do not hit the network again.
           _storeEphemeralLyrics(trackId, resolved.lyrics);
         }
         if (!firstResult.isCompleted) {
@@ -915,7 +990,9 @@ class SpotifyProvider extends ChangeNotifier {
         return;
       }
 
-      // 已先发出快速逐行首帧：后台富同步 / 译文升级完成后通知视图、任务栏与车机
+      // The fast line-synced first frame was already delivered: once the
+      // background rich-sync / translation upgrade finishes, notify the
+      // views, taskbar, and car display.
       if (resolved.cacheable) {
         _storeLyricsCache(trackId, resolved.lyrics);
         final countChanged = await persistIfAllowed();
@@ -928,8 +1005,11 @@ class SpotifyProvider extends ChangeNotifier {
           notifyListeners();
         }
       } else {
-        // 后台某富源遇网络错误：不落盘，改存限时内存缓存（覆盖首帧），过期后下次打开再重试；
-        // 本轮拿到的升级 / 译文照常交付给活跃视图、任务栏与车机
+        // A rich source hit a network error in the background: do not
+        // persist; store it in the time-limited memory cache instead
+        // (overwriting the first frame) and retry next time after it
+        // expires. Upgrades / translations obtained this round are still
+        // delivered to active views, the taskbar, and the car display.
         _storeEphemeralLyrics(trackId, resolved.lyrics);
         if (!identical(resolved.lyrics, preliminary)) {
           _lyricsCached.add(trackId);
@@ -947,15 +1027,17 @@ class SpotifyProvider extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // 官方发现流入口（Watch Feed）
+  // Official discovery feed entry points (Watch Feed)
   // ---------------------------------------------------------------------------
 
-  /// 搜索页「Discover something new」；null 表示未加载或服务端没有该区块。
+  /// "Discover something new" on the search page; null means not loaded or
+  /// the server has no such section.
   WatchFeedShelf? _discoverShelf;
   bool _discoverLoading = false;
   bool _discoverLoaded = false;
 
-  /// 以艺人热门曲目为种子的入口（「Explore 某艺人」），按艺人 id 缓存（无内容也缓存 null）。
+  /// Entry point seeded by an artist's top tracks (`Explore <artist>`),
+  /// cached by artist id (null is cached too when there is no content).
   final Map<String, WatchFeedShelf?> _seedShelves = {};
   final Set<String> _seedLoading = {};
 
@@ -965,7 +1047,9 @@ class SpotifyProvider extends ChangeNotifier {
   WatchFeedShelf? seedShelfFor(String artistId) => _seedShelves[artistId];
   bool isSeedShelfLoading(String artistId) => _seedLoading.contains(artistId);
 
-  /// 加载搜索页入口。幂等；失败按「没有该区块」处理（入口整体隐藏，不打扰用户）。
+  /// Loads the search page entry point. Idempotent; failure is treated as
+  /// "no such section" (the whole entry is hidden without bothering the
+  /// user).
   Future<void> loadDiscoverShelf({bool force = false}) async {
     if (_disposed || _discoverLoading || (_discoverLoaded && !force)) return;
     if (!_api.isConfigured) return;
@@ -985,7 +1069,8 @@ class SpotifyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 加载艺人页入口：取该艺人热门第一首作种子请求 discovery-from-seed。幂等，失败缓存为 null。
+  /// Loads the artist page entry point: uses the artist's top track as the
+  /// seed for a discovery-from-seed request. Idempotent; failure caches null.
   Future<void> loadArtistSeedShelf(String artistId) async {
     if (_disposed ||
         _seedShelves.containsKey(artistId) ||
@@ -1014,8 +1099,10 @@ class SpotifyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 桌面版实体 feed 的第一页（艺人 / 专辑 / 歌单页操作行的入口按钮用来判断是否显示、取缩略图，
-  /// 打开时直接复用）。按 feed URI 缓存；失败或没有内容缓存为 null（不显示入口）。
+  /// First page of the desktop entity feed (the entry button in the action
+  /// row of artist / album / playlist pages uses it to decide whether to show
+  /// and to get thumbnails, and reuses it when opened). Cached by feed URI;
+  /// failure or no content caches null (no entry shown).
   final Map<String, WatchFeedEntityPage?> _entityFeeds = {};
   final Set<String> _entityFeedLoading = {};
 

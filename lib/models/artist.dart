@@ -21,19 +21,23 @@ class SpotifyArtist {
 
   String get avatarUrl => images.isNotEmpty ? images.first.url : '';
 
-  /// 播放上下文 URI（uri 缺失时按 id 拼接）。
+  /// Playback context URI (built from the id when uri is missing).
   String get contextUri => uri.isNotEmpty ? uri : 'spotify:artist:$id';
 
   factory SpotifyArtist.fromJson(Map<String, dynamic> json) {
     return SpotifyArtist(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      uri: json['uri'] as String? ?? (json['id'] != null ? 'spotify:artist:${json['id']}' : ''),
-      images: (json['images'] as List<dynamic>?)
+      uri:
+          json['uri'] as String? ??
+          (json['id'] != null ? 'spotify:artist:${json['id']}' : ''),
+      images:
+          (json['images'] as List<dynamic>?)
               ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
-      genres: (json['genres'] as List<dynamic>?)
+      genres:
+          (json['genres'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],

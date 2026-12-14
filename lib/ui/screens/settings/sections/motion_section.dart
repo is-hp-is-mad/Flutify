@@ -7,14 +7,17 @@ import '../../../../providers/appearance_provider.dart';
 import '../widgets/frame_rate_tile.dart';
 import '../widgets/settings_section.dart';
 
-/// 动效与性能：减弱动效、省电模式、帧率上限 + 恢复默认外观。
+/// Motion and performance: reduce motion, battery saver, frame rate cap +
+/// restore the default appearance.
 class MotionSection extends StatelessWidget {
   const MotionSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppearanceProvider>();
-    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    final settings = context.select<AppearanceProvider, AppearanceSettings>(
+      (p) => p.settings,
+    );
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
     final isDefault = settings == AppearanceSettings.defaults;
@@ -32,7 +35,8 @@ class MotionSection extends StatelessWidget {
           title: l10n.settingsIncreaseContrast,
           subtitle: l10n.settingsIncreaseContrastSubtitle,
           value: settings.increaseContrast,
-          onChanged: (v) => provider.update(settings.copyWith(increaseContrast: v)),
+          onChanged: (v) =>
+              provider.update(settings.copyWith(increaseContrast: v)),
         ),
         SettingsSwitchTile(
           title: l10n.settingsPowerSaving,
@@ -42,14 +46,19 @@ class MotionSection extends StatelessWidget {
         ),
         FrameRateTile(
           value: settings.frameRateLimit,
-          onChanged: (v) => provider.update(settings.copyWith(frameRateLimit: v)),
+          onChanged: (v) =>
+              provider.update(settings.copyWith(frameRateLimit: v)),
         ),
-        // 已是默认外观时置灰、不可点
+        // Greyed out and not tappable when the appearance is already the
+        // default
         Opacity(
           opacity: isDefault ? 0.45 : 1,
           child: SettingsTile(
             title: l10n.settingsResetAppearance,
-            trailing: Icon(Icons.restart_alt_rounded, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.restart_alt_rounded,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: isDefault ? null : provider.reset,
           ),
         ),

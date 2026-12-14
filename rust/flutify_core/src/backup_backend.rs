@@ -1,8 +1,14 @@
-//! 多账号歌单备份：用备份账号自己的 Web 会话（`sp_dc` + access_token）拉取唯一识别符、已点赞歌曲与收藏歌单。
+//! Multi-account playlist backup: fetches the unique identifier, liked songs
+//! and saved playlists using the backup account's own web session (`sp_dc` +
+//! access_token).
 //!
-//! 对应原 Dart `SpDcBackupFetcher`。整个拉取在 [`spotify_session::with_session`] 作用域内进行，
-//! 复用 `spotify_backend` 的 collection / rootlist / playlist / decorate 拉取，鉴权头、401 续期都落在备份账号上，
-//! 不影响主会话。补全曲目详情时优先用主会话（与 Dart 一致：主会话的 decorate 结果更完整、不消耗备份账号配额）。
+//! Corresponds to the original Dart `SpDcBackupFetcher`. The whole fetch runs
+//! inside the [`spotify_session::with_session`] scope, reusing the
+//! collection / rootlist / playlist / decorate fetches of `spotify_backend`,
+//! so auth headers and 401 renewal all apply to the backup account without
+//! affecting the main session. Track details are filled in with the main
+//! session first (as in Dart: the main session's decorate results are more
+//! complete and do not use the backup account's quota).
 
 use std::collections::HashMap;
 
@@ -14,18 +20,20 @@ use crate::spotify_backend::{
 };
 use crate::spotify_session::{self, SessionState};
 
-/// 收藏歌曲分页：每页条数与最多页数（与 Dart 一致）。
+/// Saved tracks paging: items per page and max pages (same as Dart).
 const LIKED_PAGE_SIZE: i32 = 300;
 const LIKED_MAX_PAGES: usize = 50;
 
-/// 最多带曲目备份的歌单个数（其余只保留 rootlist 摘要）。
+/// Max number of playlists backed up with their tracks (the rest keep only
+/// the rootlist summary).
 const MAX_PLAYLISTS_WITH_TRACKS: usize = 30;
 
-/// Pathfinder `fetchLibraryTracks` 回退：每页条数与最多页数。
+/// Pathfinder `fetchLibraryTracks` fallback: items per page and max pages.
 const LIBRARY_PAGE_SIZE: i64 = 50;
 const LIBRARY_MAX_PAGES: usize = 300;
 
-/// 拉取请求：备份账号的会话凭据与已知资料（Dart 侧 WebView 登录时拿到的部分可能为空）。
+/// Fetch request: the backup account's session credentials and known profile
+/// (some fields from the Dart-side WebView sign-in may be empty).
 #[derive(Clone, Debug, Default)]
 pub struct BackupFetchInput {
     pub sp_dc: String,
@@ -40,7 +48,9 @@ pub struct BackupFetchInput {
     pub profile_attributes_hash: String,
     pub decorate_hash: String,
     pub library_tracks_hash: String,
-    /// 主会话（本机登录账号）可用时，用它补全曲目详情、在备份账号读不到时拉取歌单。
+    /// When the main session (the account signed in on this device) is
+    /// available, use it to fill in track details and to fetch playlists the
+    /// backup account cannot read.
     pub use_main_session: bool,
     pub proxy: String,
 }
@@ -55,7 +65,8 @@ pub struct BackupSnapshot {
     pub playlists: Vec<BackendPlaylist>,
 }
 
-/// 页面给的 access_token 没有到期时间：先当作还能用 10 分钟，401 时用 `sp_dc` 续期。
+/// The page's access_token has no expiry: assume it is good for 10 more
+/// minutes, and renew with `sp_dc` on 401.
 const ASSUMED_TOKEN_LIFETIME_MS: i64 = 10 * 60 * 1000;
 
 pub async fn fetch_snapshot(input: BackupFetchInput) -> Result<BackupSnapshot, String> {
@@ -84,7 +95,8 @@ pub async fn fetch_snapshot(input: BackupFetchInput) -> Result<BackupSnapshot, S
 }
 
 async fn fetch_in_session(input: BackupFetchInput) -> Result<BackupSnapshot, String> {
-    // 没有可用令牌（sp_dc 也换不到）时与 Dart 一致：只能报错
+    // No usable token (and sp_dc cannot get one either): as in Dart, all we
+    // can do is fail
     let token = spotify_session::ensure_web_access_token(false)
         .await
         .map_err(|e| format!("backup:token:{e}"))?
@@ -95,7 +107,8 @@ async fn fetch_in_session(input: BackupFetchInput) -> Result<BackupSnapshot, Str
     let mut display_name = input.display_name.trim().to_string();
     let mut avatar_url = input.avatar_url.trim().to_string();
 
-    // 1. 唯一识别符：Pathfinder profileAttributes → /v1/me → APWelcome → 邮箱
+    // 1. Unique identifier: Pathfinder profileAttributes → /v1/me →
+    // APWelcome → email
     if id.is_empty() || display_name.is_empty() || avatar_url.is_empty() {
         if let Ok(data) = spotify_session::pathfinder_query(
             "profileAttributes",
@@ -123,7 +136,8 @@ async fn fetch_in_session(input: BackupFetchInput) -> Result<BackupSnapshot, Str
         {
             if let Ok(me) = serde_json::from_slice::<Value>(&body) {
                 let p = parse_web_api_me(&me);
-                // /v1/me 的 id 与邮箱更权威，非空即覆盖（与 Dart 一致）
+                // The id and email from /v1/me are more authoritative and
+                // override when non-empty (as in Dart)
                 if !p.id.is_empty() {
                     id = p.id;
                 }
@@ -161,13 +175,15 @@ async fn fetch_in_session(input: BackupFetchInput) -> Result<BackupSnapshot, Str
         display_name = if email.is_empty() { id.clone() } else { email.clone() };
     }
 
-    // 2. 已点赞歌曲：collection 分页取 URI 再补全；读不到时回退 Pathfinder fetchLibraryTracks
+    // 2. Liked songs: page URIs from the collection, then fill in details;
+    // fall back to Pathfinder fetchLibraryTracks if unreadable
     let mut liked = fetch_collection_liked(&input, &id).await;
     if liked.is_empty() && !input.library_tracks_hash.is_empty() {
         liked = fetch_library_tracks(&input.library_tracks_hash).await;
     }
 
-    // 3. 收藏歌单：rootlist 取歌单，前若干个拉完整曲目
+    // 3. Saved playlists: get playlists from the rootlist and fetch full
+    // tracks for the first few
     let playlists = fetch_playlists(&input, &id).await;
 
     Ok(BackupSnapshot {
@@ -209,7 +225,9 @@ async fn fetch_collection_liked(input: &BackupFetchInput, user: &str) -> Vec<Bac
     tracks
 }
 
-/// 补全曲目详情：主会话优先（新任务里执行，不继承备份会话覆盖），失败或为空再用备份账号会话。
+/// Fills in track details: the main session first (run in a new task so the
+/// backup session override is not inherited), then the backup account's
+/// session if that fails or comes back empty.
 async fn resolve_tracks(input: &BackupFetchInput, uris: Vec<String>) -> Vec<BackendTrack> {
     if input.use_main_session {
         let main = tokio::spawn(spotify_session::with_request_proxy(
@@ -235,7 +253,7 @@ async fn spotify_backend_fetch_tracks(
     spotify_backend::fetch_tracks_by_uris(uris, &decorate_hash).await
 }
 
-/// 按 id / uri 写回收藏时间（collection 给的是秒）。
+/// Writes back saved times by id / uri (the collection gives seconds).
 pub(crate) fn apply_added_at(tracks: &mut [BackendTrack], entries: &[BackendCollectionEntry]) {
     let mut by_key: HashMap<&str, i64> = HashMap::new();
     for e in entries.iter().filter(|e| e.added_at_sec > 0) {
@@ -298,7 +316,8 @@ async fn fetch_playlists(input: &BackupFetchInput, user: &str) -> Vec<BackendPla
     result
 }
 
-/// 先用备份账号自己的会话（专属 Mix / 私密歌单只有它读得到），读不到再用主会话按 ID 拉。
+/// Tries the backup account's own session first (only it can read personal
+/// Mixes / private playlists), then fetches by ID with the main session.
 async fn fetch_single_playlist(
     input: &BackupFetchInput,
     base: &BackendPlaylistSummary,
@@ -326,7 +345,8 @@ async fn fetch_single_playlist(
     Some(merge_with_summary(full, base))
 }
 
-/// 名称 / 封面缺失时用 rootlist 摘要补上；曲目数取实际拉到的条数（与 Dart 一致）。
+/// Fills a missing name / cover from the rootlist summary; the track count is
+/// the number actually fetched (same as Dart).
 pub(crate) fn merge_with_summary(mut full: BackendPlaylist, base: &BackendPlaylistSummary) -> BackendPlaylist {
     if full.name.is_empty() {
         full.name = base.name.clone();
@@ -354,7 +374,7 @@ fn playlist_from_summary(s: BackendPlaylistSummary) -> BackendPlaylist {
 }
 
 // ---------------------------------------------------------------------------
-// 解析
+// Parsing
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, PartialEq)]
@@ -369,7 +389,8 @@ fn str_of(v: Option<&Value>) -> String {
     v.and_then(Value::as_str).unwrap_or("").trim().to_string()
 }
 
-/// Pathfinder `profileAttributes`：`me.profile.{username, name, avatar.sources[]}`，头像取最宽的一张。
+/// Pathfinder `profileAttributes`:
+/// `me.profile.{username, name, avatar.sources[]}`, taking the widest avatar.
 pub(crate) fn parse_profile_attributes(data: &Value) -> Option<ProfileInfo> {
     let p = data.get("me")?.get("profile")?.as_object()?;
     let username = str_of(p.get("username"));
@@ -397,7 +418,7 @@ pub(crate) fn parse_profile_attributes(data: &Value) -> Option<ProfileInfo> {
     })
 }
 
-/// Web API `/v1/me`：`{id, email, display_name, images[0].url}`。
+/// Web API `/v1/me`: `{id, email, display_name, images[0].url}`.
 pub(crate) fn parse_web_api_me(me: &Value) -> ProfileInfo {
     ProfileInfo {
         id: str_of(me.get("id")),
@@ -412,7 +433,8 @@ pub(crate) fn parse_web_api_me(me: &Value) -> ProfileInfo {
     }
 }
 
-/// Pathfinder `fetchLibraryTracks`：`me.library.tracks.{totalCount, items[{track, addedAt}]}`。
+/// Pathfinder `fetchLibraryTracks`:
+/// `me.library.tracks.{totalCount, items[{track, addedAt}]}`.
 pub(crate) fn parse_library_tracks_page(data: &Value) -> (Vec<BackendTrack>, i64) {
     let Some(page) = data
         .get("me")
@@ -455,7 +477,8 @@ pub(crate) fn parse_library_tracks_page(data: &Value) -> (Vec<BackendTrack>, i64
     (items, total)
 }
 
-/// `YYYY-MM-DDTHH:MM:SS[.fff…](Z|±HH:MM)` → Unix 毫秒；不认识的格式返回 None。
+/// `YYYY-MM-DDTHH:MM:SS[.fff…](Z|±HH:MM)` → Unix milliseconds; unknown
+/// formats return None.
 pub(crate) fn iso8601_to_ms(s: &str) -> Option<i64> {
     let s = s.trim();
     let b = s.as_bytes();
@@ -494,7 +517,7 @@ pub(crate) fn iso8601_to_ms(s: &str) -> Option<i64> {
             sign * (tz[..2].parse::<i64>().ok()? * 60 + tz[2..].parse::<i64>().ok()?)
         }
     };
-    // days_from_civil（Howard Hinnant）
+    // days_from_civil (Howard Hinnant)
     let y2 = if mo <= 2 { y - 1 } else { y };
     let era = if y2 >= 0 { y2 } else { y2 - 399 } / 400;
     let yoe = y2 - era * 400;

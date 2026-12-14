@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/md3e_theme.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/artist.dart';
 import '../../../../models/track.dart';
@@ -19,6 +18,7 @@ import '../../../../services/media_controls/system_media_controls.dart';
 import '../../../../services/spotify_api_service.dart';
 import '../../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../../../services/watchfeed/preview_player.dart';
+import '../../../../theme/md3e_theme.dart';
 import '../../../navigation/app_routes.dart';
 import '../../../widgets/skeleton.dart';
 import '../../../widgets/toast/app_toast.dart';
@@ -28,13 +28,19 @@ import 'desktop_watch_feed_left_column.dart';
 import 'desktop_watch_feed_right_column.dart';
 import 'desktop_watch_feed_source.dart';
 
-/// 桌面版发现流（对齐 Spotify 桌面网页版 dwp-watch-feed-view-container，抓包见
-/// docs/DISCOVERY_FEED_ANALYSIS.md「桌面版」一节）。
+/// Desktop discovery feed (matching dwp-watch-feed-view-container in the
+/// Spotify desktop web player; for the captures see the "Desktop" section of
+/// docs/DISCOVERY_FEED_ANALYSIS.md).
 ///
-/// 与手机版完全不同：盖住整个窗口的模态层（90% 黑底），中间 16:10 的对话框分三栏——
-/// 左栏是 feed 标题 / 大号歌名 / 艺人 / 专辑与进度 / 艺人行与 #标签；中栏是 9:16 卡片竖向轮播
-/// （上下各露出一点邻居）；右栏是静音、关闭、更多 / 复制链接 / 加队列 / 保存，以及上一首 / 下一首。
-/// 打开时暂停主播放，关闭时恢复（原本在播的话）；离开本层去专辑 / 艺人页会先关闭本层。
+/// Completely different from the phone version: a modal layer covering the
+/// whole window (90% black), with a 16:10 dialog in the middle split into three
+/// columns: the left column has the feed title / large track title / artist /
+/// album and progress / artist row and #tags; the middle column is a vertical
+/// carousel of 9:16 cards (with a bit of the neighbors showing above and
+/// below); the right column has mute, close, more / copy link / add to queue /
+/// save, and previous / next. Main playback is paused on open and resumed on
+/// close (if it was playing); leaving this layer for an album / artist page
+/// closes it first.
 class DesktopWatchFeed extends StatefulWidget {
   const DesktopWatchFeed({
     super.key,
@@ -45,21 +51,24 @@ class DesktopWatchFeed extends StatefulWidget {
     this.player,
   });
 
-  /// `spotify:watch-feed:{artist|album|playlist}:<id>`（实体，Pathfinder）或
-  /// `spotify:watch-feed:discovery-feed:<id>`（#标签，spclient）。
+  /// `spotify:watch-feed:{artist|album|playlist}:<id>` (entity, Pathfinder) or
+  /// `spotify:watch-feed:discovery-feed:<id>` (#tag, spclient).
   final String feedUri;
   final String title;
 
-  /// 打开本层的页面 context：关闭本层后从它导航到专辑 / 艺人页。
+  /// The context of the page that opened this layer: after closing it,
+  /// navigation to album / artist pages goes from here.
   final BuildContext opener;
 
-  /// 入口按钮已预取的第一页（实体 feed），避免重复请求。
+  /// The first page already prefetched by the entry button (entity feed), to
+  /// avoid a duplicate request.
   final WatchFeedEntityPage? initialPage;
 
-  /// 测试注入；为 null 时自建并负责释放。
+  /// Injected in tests; when null, one is created and disposed here.
   final WatchFeedPreviewPlayer? player;
 
-  /// 以模态层打开（根 Navigator、非不透明路由，背后整窗压暗）。
+  /// Opens as a modal layer (on the root Navigator, a non-opaque route that
+  /// dims the whole window behind it).
   static Future<void> open(
     BuildContext context, {
     required String feedUri,
@@ -101,17 +110,19 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
   bool _loading = false;
   bool _failed = false;
 
-  /// 竖向轮播：viewportFraction 取决于卡片与对话框高度之比，尺寸变化时重建。
+  /// Vertical carousel: viewportFraction depends on the ratio of card height to
+  /// dialog height, so it is rebuilt when the size changes.
   PageController? _pager;
   double _fraction = 0;
 
-  /// 上一次滑动方向（标题切换动画用）：1 往下、-1 往上。
+  /// Direction of the last swipe (for the title transition): 1 down, -1 up.
   int _direction = 1;
 
-  /// 用户是否已经翻过页：之前显示会跳动的白色「下一首」胶囊，之后换成小箭头。
+  /// Whether the user has paged yet: before that, a bouncing white "Next"
+  /// capsule is shown; afterwards it becomes a small arrow.
   bool _interacted = false;
 
-  /// 打开时主播放器在播：关闭时恢复。
+  /// The main player was playing when this opened: resume it on close.
   bool _resumeOnClose = false;
   bool _wasPlayingBeforeHide = false;
 
@@ -152,7 +163,8 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     } else {
       _player.stop();
     }
-    // 关闭（含去专辑 / 艺人页）后恢复打开前的主播放。
+    // After closing (including going to an album / artist page), resume the
+    // main playback from before opening.
     final playback = _playback;
     if (_resumeOnClose && playback != null && !playback.isPlaying) {
       playback.togglePlayPause();
@@ -245,7 +257,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
       _interacted = true;
     });
     _playCurrent();
-    // 官方：剩余不足 5 条时预加载下一页。
+    // Official behavior: preload the next page when fewer than 5 items remain.
     if (index >= _items.length - 5) _loadMore();
   }
 
@@ -268,14 +280,15 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   void _close() => Navigator.of(context).maybePop();
 
-  /// 关闭本层再导航（官方：路径变化即关闭弹层）。
+  /// Closes this layer, then navigates (official behavior: the overlay closes
+  /// whenever the path changes).
   void _navigate(void Function(BuildContext opener) go) {
     final opener = widget.opener;
     Navigator.of(context).pop();
     if (opener.mounted) go(opener);
   }
 
-  /// 点 #标签：在本层里换成该标签的 feed。
+  /// Tapping a #tag: switches to that tag's feed within this layer.
   void _openHashtag(WatchFeedHashtag tag) {
     _player.stop();
     setState(() {
@@ -341,7 +354,8 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     return KeyEventResult.handled;
   }
 
-  /// 鼠标滚轮：一次手势只翻一页（触控板的平移手势由 PageView 自己吸附）。
+  /// Mouse wheel: one gesture pages only once (trackpad pan gestures are
+  /// snapped by the PageView itself).
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
@@ -428,7 +442,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
           child: Material(
             type: MaterialType.transparency,
             child: GestureDetector(
-              // 点对话框外的暗区关闭。
+              // Tapping the dimmed area outside the dialog closes it.
               key: const Key('desktop-watch-feed-backdrop'),
               behavior: HitTestBehavior.opaque,
               onTap: _close,
@@ -436,7 +450,8 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
                 color: const Color(0x7A000000),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // width = min(85%, 1680, 85vh × 16/10)，比例 16:10。
+                    // width = min(85%, 1680, 85vh × 16/10), with a 16:10 aspect
+                    // ratio.
                     final w = math.min(
                       constraints.maxWidth * 0.85,
                       math.min(1680.0, constraints.maxHeight * 0.85 * 1.6),
@@ -444,7 +459,8 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
                     final h = w / 1.6;
                     return Center(
                       child: GestureDetector(
-                        // 吞掉对话框内的点击，不让它冒到暗区关闭。
+                        // Swallow taps inside the dialog so they don't bubble
+                        // up to the dimmed area and close it.
                         onTap: () {},
                         child: SizedBox(
                           width: w,
@@ -480,8 +496,10 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     );
   }
 
-  /// 三栏排布（按官方 CSS 计算）：右栏 86/128/160 宽，左栏与中栏各占剩余一半（间距 16），
-  /// 轮播宽 41%、左右各留 5%，卡片 9:16。
+  /// Three-column layout (computed from the official CSS): the right column is
+  /// 86/128/160 wide, and the left and middle columns each take half of the
+  /// rest (16 apart); the carousel is 41% wide with 5% on each side, and cards
+  /// are 9:16.
   Widget _buildRow(
     BuildContext context,
     DesktopWatchFeedSize size,
@@ -590,8 +608,10 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
             ),
           ),
         ),
-        // 官方：首次翻页前的「下一首」是贴在对话框右下角的白色胶囊，宽度按文字自适应，
-        // 不受右栏宽度限制（右栏最窄只有 54，放进去会把文字挤掉）。
+        // Official behavior: before the first page turn, "Next" is a white
+        // capsule pinned to the dialog's bottom-right corner, sized to its
+        // text, and not limited by the right column's width (the right column
+        // can be as narrow as 54, which would squeeze out the text).
         if (!_interacted && _index < _items.length - 1)
           Positioned(
             right: pad,
@@ -606,7 +626,9 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     );
   }
 
-  /// 加载骨架 / 错误态：左栏几条闪烁文字块，中间三张 #333 卡片；右上角仍可关闭。
+  /// Loading skeleton / error state: a few shimmering text blocks in the left
+  /// column and three #333 cards in the middle; the top-right close still
+  /// works.
   Widget _buildPlaceholder(
     BuildContext context,
     DesktopWatchFeedSize size,

@@ -6,36 +6,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../services/audio/audio_engine.dart';
 import '../../../services/audio/audio_output_service.dart';
-import '../../widgets/toast/app_toast.dart';
 import '../../../services/connect/connect_service.dart' show ConnectStatus;
+import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../../widgets/app_modal.dart';
 import '../../widgets/connect/connect_actions.dart';
 import '../../widgets/connect/connect_device_icon.dart';
 import '../../widgets/connect/equalizer_bars.dart';
 import '../../widgets/flutify_progress.dart';
-import '../../widgets/app_modal.dart';
+import '../../widgets/toast/app_toast.dart';
 
-/// 「连接到设备」面板（Spotify Connect 遥控）。
+/// "Connect to a device" panel (Spotify Connect remote control).
 ///
-/// - 桌面端：贴在播放栏右下方的浮层（与官方桌面端位置一致）；移动端：底部面板；
-/// - 顶部为「当前收听设备」卡片：远程设备在用时显示它的名字、跳动音柱与音量滑块，否则为「此设备」；
-/// - 下方列出其他设备：点按转移播放；远程在用时额外提供「此设备」（暂停远程、本机从同一进度继续）；
-/// - 非桌面版会话、连接中、断线、没有其他设备时各有说明。
+/// - Desktop: an overlay anchored at the bottom-right above the player bar
+///   (same position as the official desktop app); mobile: a bottom sheet;
+/// - At the top is the "Current listening device" card: when a remote device
+///   is in use it shows its name, bouncing bars, and a volume slider;
+///   otherwise "This device";
+/// - Other devices are listed below: tap to transfer playback; while a
+///   remote device is in use, "This device" is also offered (pauses the
+///   remote and continues locally from the same position);
+/// - Non-desktop sessions, connecting, disconnected, and no other devices
+///   each have an explanation.
 class DevicePickerSheet extends StatelessWidget {
   const DevicePickerSheet({super.key});
 
-  /// 桌面浮层宽度。
+  /// Width of the desktop overlay.
   static const double panelWidth = 360;
 
   static Future<void> show(BuildContext context) {
     context.read<ConnectProvider?>()?.refresh();
-    final isDesktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final isDesktop = ShellBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
     final hyper = context.tokens.hyperMaterial;
     if (isDesktop || hyper) {
       final tokens = context.tokens;
@@ -45,7 +53,7 @@ class DevicePickerSheet extends StatelessWidget {
         barrierColor: Colors.black26,
         builder: (dialogContext) => AppDialog(
           alignment: isDesktop ? Alignment.bottomRight : Alignment.bottomCenter,
-          // 悬浮在播放栏上方，留出安全间距
+          // Floats above the player bar with a safe gap
           insetPadding: isDesktop
               ? const EdgeInsets.fromLTRB(24, 24, 16, 100)
               : const EdgeInsets.fromLTRB(16, 24, 16, 96),
@@ -97,7 +105,8 @@ class DevicePickerSheet extends StatelessWidget {
                 )
               else
                 _DeviceList(connect: connect),
-              // 本机播放时可切换本机音频输出设备（远程设备在放时不相关）
+              // While playing locally, the local audio output device can be
+              // switched (irrelevant while a remote device is playing)
               if (!(connect?.hasRemoteSession ?? false))
                 const _LocalOutputSection(),
             ],
@@ -108,7 +117,8 @@ class DevicePickerSheet extends StatelessWidget {
   }
 }
 
-/// 已接入 Connect 时的内容：当前设备卡片 + 其他设备列表 / 状态说明。
+/// Content once Connect is joined: current device card + other device list /
+/// status explanation.
 class _DeviceList extends StatelessWidget {
   final ConnectProvider connect;
 
@@ -187,7 +197,9 @@ class _DeviceList extends StatelessWidget {
   }
 }
 
-/// 「当前收听设备」卡片：强调色色调容器 + 设备徽章 + 名称 / 曲目 + 音柱；远程设备支持时附音量滑块。
+/// "Current listening device" card: accent tonal container + device badge +
+/// name / track + bars; with a volume slider when the remote device supports
+/// it.
 class _CurrentDeviceCard extends StatelessWidget {
   final ConnectProvider connect;
 
@@ -283,7 +295,8 @@ class _CurrentDeviceCard extends StatelessWidget {
   }
 }
 
-/// 远程设备音量：拖动时本地即时生效，请求由 Provider 节流。
+/// Remote device volume: takes effect locally while dragging; requests are
+/// throttled by the Provider.
 class _RemoteVolume extends StatelessWidget {
   final ConnectProvider connect;
 
@@ -317,14 +330,15 @@ class _RemoteVolume extends StatelessWidget {
   }
 }
 
-/// 设备行：图标徽章 + 名称 + 副标题；整行可点。
+/// Device row: icon badge + name + subtitle; the whole row is tappable.
 class _DeviceTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
 
-  /// 选中态（本机输出设备）：徽章换强调色。
+  /// Selected state (local output device): the badge switches to the accent
+  /// color.
   final bool selected;
 
   const _DeviceTile({
@@ -397,7 +411,7 @@ class _DeviceTile extends StatelessWidget {
   }
 }
 
-/// 连接中 / 断线的一行状态。
+/// A status row for connecting / disconnected.
 class _StatusLine extends StatelessWidget {
   final String text;
   final bool busy;
@@ -433,7 +447,8 @@ class _StatusLine extends StatelessWidget {
   }
 }
 
-/// 说明块：图标 + 标题 + 可选副标题（未接入、没有其他设备）。
+/// Explanation block: icon + title + optional subtitle (not joined, no other
+/// devices).
 class _Notice extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -477,8 +492,10 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// 嵌在播放器控制卡片底部的设备列表（类似 Apple 控制中心的设备区域）：
-/// 当前收听设备 + 其他设备，点按直接转移播放并收起，不再弹出浮层。
+/// Device list embedded at the bottom of the player control card (similar to
+/// the devices area of Apple's Control Center): current listening device +
+/// other devices; tapping transfers playback directly and collapses, without
+/// popping an overlay.
 class InlineDevicePanel extends StatelessWidget {
   final VoidCallback onClose;
 
@@ -567,7 +584,8 @@ class InlineDevicePanel extends StatelessWidget {
   }
 }
 
-/// 内嵌设备列表的一行：小图标徽章 + 名称 + 副标题（白字，跟随播放器的深色背景）。
+/// A row of the embedded device list: small icon badge + name + subtitle
+/// (white text, following the player's dark background).
 class _InlineRow extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -643,10 +661,15 @@ class _InlineRow extends StatelessWidget {
   }
 }
 
-/// 「本机音频设备」：本机正在播放时切换输出设备（Spotify 同款）。
-/// - Windows / Linux：列出 libmpv 输出设备直接切换；WebView 出声时浏览器内核不跟随，如实提示；
-/// - Android：打开系统输出切换面板（手机扬声器 / 蓝牙 / 耳机）；
-/// - 同时显示当前实际出声的播放引擎，便于确认走的是哪条播放路径。
+/// "Local audio device": switches the output device while playing locally
+/// (same as Spotify).
+/// - Windows / Linux: lists libmpv output devices and switches directly;
+///   when the WebView is producing sound the browser engine does not follow,
+///   which is stated honestly;
+/// - Android: opens the system output switcher (phone speaker / Bluetooth /
+///   headphones);
+/// - Also shows the playback engine actually producing sound, to confirm
+///   which playback path is in use.
 class _LocalOutputSection extends StatefulWidget {
   const _LocalOutputSection();
 
@@ -660,7 +683,8 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
   @override
   void initState() {
     super.initState();
-    // 每次打开面板重新列出设备（可能刚插上耳机）
+    // Re-list devices every time the panel opens (headphones may have just
+    // been plugged in)
     final service = _read(context);
     if (service != null) unawaited(service.refresh());
   }
@@ -676,7 +700,9 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
   Future<void> _openSystemSwitcher() async {
     bool shown;
     try {
-      shown = await _android.invokeMethod<bool>('showSystemOutputSwitcher') ?? false;
+      shown =
+          await _android.invokeMethod<bool>('showSystemOutputSwitcher') ??
+          false;
     } catch (_) {
       shown = false;
     }
@@ -737,7 +763,8 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
           );
         }
         final service = context.watch<AudioOutputService?>()!;
-        // Windows 的 WebView2 已能按设备名切换；Linux 的 Chrome EME 宿主暂不支持
+        // WebView2 on Windows can already switch by device name; the Chrome
+        // EME host on Linux does not support it yet
         final webView =
             engine == PlaybackEngineKind.webView && Platform.isLinux;
         final options = [AudioOutputDevice.systemDefault, ...service.devices];
@@ -806,7 +833,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
         PlaybackEngineKind.androidDrm => l10n.playbackEngineAndroid,
       };
 
-  /// 按设备名粗略区分耳机 / 扬声器图标。
+  /// Roughly distinguishes headphone / speaker icons by device name.
   static IconData _outputIcon(String label) {
     final name = label.toLowerCase();
     if (name.contains('headphone') ||

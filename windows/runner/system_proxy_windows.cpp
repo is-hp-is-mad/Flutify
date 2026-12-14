@@ -74,7 +74,8 @@ bool UsesAutoConfig() {
   return g_state.auto_detect || !g_state.pac_url.empty();
 }
 
-/// 按 URL 求值自动配置；空串表示直连（也用于没有自动配置 / 求值失败）。
+/// Evaluates the auto-config for a URL; an empty string means direct (also
+/// used when there is no auto-config or evaluation fails).
 std::string ResolveProxy(const std::wstring& url) {
   if (!UsesAutoConfig()) return std::string();
   if (g_state.session == nullptr) {

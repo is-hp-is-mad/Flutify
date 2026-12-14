@@ -8,13 +8,16 @@ import 'netease_translation_source.dart';
 import 'rich_lyrics_mapper.dart';
 import 'translation_merge.dart';
 
-/// 社区来源（AMLL / QQ 音乐 / 网易云）自带的同步歌词查询结果：[lyrics] 为 null 表示没找到；
-/// [networkError] 表示没找到可能只是网络问题，调用方不缓存本次结果。
+/// Result of a synced-lyrics lookup from a community source (AMLL / QQ
+/// Music / NetEase Cloud Music): a null [lyrics] means nothing was found;
+/// [networkError] means "not found" may just be a network problem, so the
+/// caller doesn't cache this result.
 class SourceLyricsLookup {
   final SpotifyLyrics? lyrics;
   final bool networkError;
 
-  /// 该来源匹配到的平台曲目，供 AMLL TTML DB 按平台 ID 补查；没有时为 null。
+  /// The platform track this source matched, for an AMLL TTML DB lookup by
+  /// platform ID; null when there is none.
   final PlatformTrackId? platformId;
 
   const SourceLyricsLookup(
@@ -24,11 +27,13 @@ class SourceLyricsLookup {
   });
 }
 
-/// 来源匹配到的音乐平台曲目 ID。AMLL TTML DB 也按 QQ 音乐 songmid、网易云歌曲 ID
-/// 收录精校逐字歌词；同一首歌在 Spotify 上常有多个版本 ID（单曲 / 专辑），按 Spotify ID
-/// 查不到时可以用它补查。
+/// The music platform track ID a source matched. AMLL TTML DB also indexes
+/// hand-tuned word-synced lyrics by QQ Music songmid and NetEase Cloud Music
+/// song ID; the same song often has several version IDs on Spotify (single /
+/// album), so when a lookup by Spotify ID fails this can be used instead.
 class PlatformTrackId {
-  /// AMLL TTML DB 的平台名：`qq`（QQ 音乐 songmid）或 `ncm`（网易云歌曲 ID）。
+  /// AMLL TTML DB platform name: `qq` (QQ Music songmid) or `ncm` (NetEase
+  /// Cloud Music song ID).
   final String platform;
   final String id;
 
@@ -46,22 +51,27 @@ class PlatformTrackId {
   String toString() => '$platform:$id';
 }
 
-/// 既能给译文、也能给原文（带译文 / 发音 / 逐字）的来源。
+/// A source that can provide translations as well as original lyrics (with
+/// translation / pronunciation / word-by-word timing).
 abstract interface class OriginalLyricsSource {
   Future<SourceLyricsLookup> findLyrics(LyricsQuery query);
 }
 
-/// 把 LRC（或增强型 LRC）原文、tlyric 译文与 romalrc 发音拼成一份同步歌词。
+/// Combines the LRC (or enhanced LRC) original, the tlyric translation and
+/// the romalrc pronunciation into one set of synced lyrics.
 class CommunityLyrics {
   CommunityLyrics._();
 
-  static bool isCreditLine(String words) => RichLyricsMapper.isCreditLine(words);
+  static bool isCreditLine(String words) =>
+      RichLyricsMapper.isCreditLine(words);
 
   static final RegExp _titleLine = RegExp(r'^(.+?)\s+[-–—]\s+(.+)$');
   static final RegExp _nonWord = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 
-  /// QQ 音乐 / 网易云常把「曲名 - 歌手」当作开头第一句（如「Lemon - 米津玄師 (よねづ けんし)」），
-  /// 与 Apple Music 一样不显示：开头 30 秒内第一句非空行的曲名或歌手对得上就去掉。
+  /// QQ Music / NetEase Cloud Music often put "title - artist" as the first
+  /// line (e.g. `Lemon - 米津玄師 (よねづ けんし)`); like Apple Music, we
+  /// don't show it: within the first 30 seconds, if the first non-empty line
+  /// matches the title or artist, it's removed.
   static SpotifyLyrics? stripTitleLine(
     SpotifyLyrics? lyrics,
     LyricsQuery query,
@@ -90,7 +100,8 @@ class CommunityLyrics {
     );
   }
 
-  /// 至少要有这么多非空行才当作歌词（过滤「纯音乐，请欣赏」之类）。
+  /// At least this many non-empty lines are needed to count as lyrics
+  /// (filters out things like `纯音乐，请欣赏`).
   static const int minLines = 4;
 
   static SpotifyLyrics? build(

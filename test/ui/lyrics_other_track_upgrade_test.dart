@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_query.dart';
@@ -12,6 +11,7 @@ import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/lyrics/amll_ttml_source.dart';
 import 'package:flutify_app/services/lyrics/lyrics_resolver.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view_parts.dart';
@@ -55,7 +55,9 @@ final _upgradedA = SpotifyLyrics(
   ],
 );
 
-/// 后台富歌词升级只影响升级的那首歌：正在显示别的歌时，歌词视图不能被整体重置。
+/// A background rich-lyrics upgrade only affects the track being upgraded:
+/// while another track is shown, the lyrics view must not be reset as a
+/// whole.
 void main() {
   testWidgets('另一首歌后台升级完成时，当前歌词视图不重新加载', (tester) async {
     tester.view.physicalSize = const Size(390, 800);
@@ -98,7 +100,8 @@ void main() {
     addTearDown(spotify.dispose);
     addTearDown(prefs.dispose);
 
-    // 先放过 A：逐行首帧已发出，AMLL 升级还挂着
+    // Play A first: the line-synced first frame is out, and the AMLL upgrade is
+    // still pending
     const queryA = LyricsQuery(
       trackId: 'trackA',
       title: 'Song A',
@@ -141,7 +144,7 @@ void main() {
     expect(find.text('B first line'), findsOneWidget);
     final lineStateBefore = tester.state(find.byType(LyricLineView).first);
 
-    // A 的升级完成：只有 A 的代数变化
+    // A's upgrade completes: only A's generation changes
     amllGate.complete();
     await tester.runAsync(() async {
       while (spotify.lyricsGenerationFor('trackA') == generationA) {
@@ -156,7 +159,8 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.text('B first line'), findsOneWidget);
-    // 行 widget 的 State 还是同一个：没有重建 GlobalKey、没有重播入场动画
+    // The line widget's State is still the same: no GlobalKey rebuild, no
+    // replayed entrance animation
     expect(
       identical(
         tester.state(find.byType(LyricLineView).first),

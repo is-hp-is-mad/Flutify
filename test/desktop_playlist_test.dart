@@ -106,8 +106,9 @@ void main() {
     () async {
       final source = DesktopDataSource(
         MockClient((request) async {
-          if (request.url.queryParameters['from'] != '0')
+          if (request.url.queryParameters['from'] != '0') {
             return http.Response('', 500);
+          }
           return http.Response(
             jsonEncode({
               'attributes': {'name': 'Incomplete'},

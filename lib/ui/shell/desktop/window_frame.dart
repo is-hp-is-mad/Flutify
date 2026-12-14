@@ -4,29 +4,38 @@ import '../shell_breakpoints.dart';
 import 'desktop_window.dart';
 import 'window_caption_buttons.dart';
 
-/// 桌面窗口外框：保证任何页面（设置、登录、全屏对话框……）都能移动、缩放、关闭窗口。
-/// macOS 显示原生交通灯（见 DesktopWindow.init 的 windowButtonVisibility），
-/// 外框不再叠加 Windows 风格的自绘窗口按钮。
+/// Desktop window frame: makes sure the window can be moved, resized and closed
+/// from any page (settings, sign-in, full-screen dialogs...). macOS shows the
+/// native traffic lights (see windowButtonVisibility in DesktopWindow.init), so
+/// the frame doesn't add Windows-style custom window buttons on top.
 ///
-/// 放在 `MaterialApp.builder` 中，位于所有路由之上：
-/// - 宽窗口（桌面布局）：窗口按钮浮在右上角，顶栏只为它留出空位，并负责拖动；
-///   macOS 用系统原生交通灯（左上角），不渲染自绘按钮；
-/// - 窄窗口（移动端布局）：顶部加一条 32px 标题条（拖动区 + 窗口按钮），内容整体下移，
-///   相当于在桌面上模拟手机屏幕；macOS 标题条加高、应用名居中，避让原生交通灯；
-/// - 系统全屏（沉浸式歌词）时两者都隐藏；沉浸式歌词仅铺满窗口时只浮深色窗口按钮；
-/// - 未启用自绘标题栏（测试、移动端）时原样返回子组件。
+/// Placed in `MaterialApp.builder`, above all routes:
+/// - Wide window (desktop layout): window buttons float at the top right; the
+///   top bar only reserves space for them and handles dragging. macOS uses the
+///   system's native traffic lights (top left) and renders no custom buttons;
+/// - Narrow window (mobile layout): adds a 32px title strip at the top (drag
+///   area + window buttons) and shifts all content down, simulating a phone
+///   screen on desktop. On macOS the strip is taller with the app name
+///   centered, to stay clear of the native traffic lights;
+/// - In system full screen (immersive lyrics) both are hidden; when immersive
+///   lyrics only fill the window, just the dark window buttons float;
+/// - Returns the child unchanged when the custom title bar isn't enabled
+///   (tests, mobile).
 ///
-/// 自带一层 [Overlay]：Builder 位于 Navigator 之外，窗口按钮的 Tooltip 需要它。
+/// Brings its own [Overlay]: the builder sits outside the Navigator, and the
+/// window buttons' Tooltips need one.
 class WindowFrame extends StatefulWidget {
   final Widget child;
 
   const WindowFrame({super.key, required this.child});
 
-  /// 窄窗口标题条高度。
+  /// Height of the narrow-window title strip.
   static const double captionHeight = 32;
 
-  /// macOS 窄窗口标题条高度：与 [DesktopTopBar.height] 一致，
-  /// 原生交通灯（原生端下移到该高度的中线）在宽窄布局切换时不会跳动。
+  /// Height of the macOS narrow-window title strip: matches
+  /// [DesktopTopBar.height] so the native traffic lights (moved down natively
+  /// to this height's center line) don't jump when switching between wide and
+  /// narrow layouts.
   static const double captionHeightMac = 56;
 
   @override
@@ -34,7 +43,8 @@ class WindowFrame extends StatefulWidget {
 }
 
 class _WindowFrameState extends State<WindowFrame> {
-  // 只创建一次；子组件变化时让入口重建，而不是重建整个 Overlay
+  // Created only once; when the child changes, rebuild the entry instead of the
+  // whole Overlay.
   late final OverlayEntry _entry = OverlayEntry(
     builder: (_) => _FrameBody(child: widget.child),
   );
@@ -45,7 +55,8 @@ class _WindowFrameState extends State<WindowFrame> {
     if (oldWidget.child != widget.child) _entry.markNeedsBuild();
   }
 
-  // 外框与应用同生命周期，入口随 Overlay 一起销毁，无需手动 remove
+  // The frame lives as long as the app and the entry is disposed with the
+  // Overlay, so no manual remove is needed.
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +72,8 @@ class _FrameBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // macOS：原生交通灯浮在左上角，任何页面形态都不叠加自绘窗口按钮
+    // macOS: the native traffic lights float at the top left, so no custom
+    // window buttons are added in any layout.
     final macButtons = DesktopWindow.macNativeWindow;
     final wide = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
     return ListenableBuilder(
@@ -72,7 +84,9 @@ class _FrameBody extends StatelessWidget {
       child: child,
       builder: (context, child) {
         if (DesktopWindow.fullScreen.value) return child!;
-        // 沉浸式歌词铺满窗口：任何宽度都只浮窗口按钮，深色样式贴合深色背景；macOS 靠原生交通灯
+        // Immersive lyrics filling the window: at any width only the window
+        // buttons float, in the dark style to match the dark background; macOS
+        // relies on the native traffic lights.
         if (DesktopWindow.immersiveWindow.value) {
           if (macButtons) return child!;
           return Stack(
@@ -101,7 +115,8 @@ class _FrameBody extends StatelessWidget {
             ],
           );
         }
-        // 标题条之下才是「手机屏幕」：MediaQuery 尺寸同步减去标题条高度
+        // Below the title strip is the "phone screen": the MediaQuery size is
+        // reduced by the strip height accordingly.
         final media = MediaQuery.of(context);
         final stripHeight = macButtons
             ? WindowFrame.captionHeightMac
@@ -123,10 +138,13 @@ class _FrameBody extends StatelessWidget {
   }
 }
 
-/// 窄窗口标题条：左侧应用名，其余为拖动区，右侧窗口按钮。
-/// macOS 分支：原生交通灯浮在左上角，去掉自绘按钮，应用名居中、整条可拖动。
+/// Narrow-window title strip: app name on the left, drag area in between,
+/// window buttons on the right. macOS branch: the native traffic lights float
+/// at the top left, so there are no custom buttons; the app name is centered
+/// and the whole strip is draggable.
 class _CaptionStrip extends StatelessWidget {
-  /// macOS 原生交通灯：应用名居中，避让左侧交通灯。
+  /// For native macOS traffic lights: center the app name, clear of the traffic
+  /// lights on the left.
   final bool mac;
 
   const _CaptionStrip({required this.mac});

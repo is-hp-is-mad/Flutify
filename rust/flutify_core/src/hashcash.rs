@@ -1,15 +1,18 @@
-//! Spotify Hashcash 工作量证明求解器（SHA-1 PoW）。
+//! Spotify Hashcash proof-of-work solver (SHA-1 PoW).
 //!
-//! 行为与 `lib/services/auth/hashcash.dart` 及 librespot `util::solve_hash_cash` 一致：
-//! 1. `target = int64_be(SHA1(ctx)[12..20])`；
-//! 2. 从 `counter = 0` 起循环，`suffix = be8(target + counter) ++ be8(counter)`（共 16 字节）；
-//! 3. 若 `int64_be(SHA1(prefix ++ suffix)[12..20])` 的末尾 0 比特数 >= `length`，则 `suffix` 即解。
+//! Behavior matches `lib/services/auth/hashcash.dart` and librespot's
+//! `util::solve_hash_cash`:
+//! 1. `target = int64_be(SHA1(ctx)[12..20])`;
+//! 2. Loop from `counter = 0`, with
+//!    `suffix = be8(target + counter) ++ be8(counter)` (16 bytes in total);
+//! 3. If `int64_be(SHA1(prefix ++ suffix)[12..20])` has at least `length`
+//!    trailing zero bits, `suffix` is the solution.
 
 use std::time::{Duration, Instant};
 
 use crate::web_totp::sha1;
 
-/// 求解 Hashcash 并返回 16 字节 suffix；超时则报错。
+/// Solves the Hashcash and returns the 16-byte suffix; errors on timeout.
 pub fn solve_hashcash(
     ctx: &[u8],
     prefix: &[u8],

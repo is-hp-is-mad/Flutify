@@ -6,12 +6,16 @@ import 'package:flutter/services.dart';
 import '../audio/audio_engine.dart';
 import 'eme_player.dart' show EmePlayerState;
 
-/// Android 原生 DRM 播放器：MethodChannel/EventChannel 封装 Kotlin 侧 ExoPlayer(Media3)+Widevine。
+/// Android native DRM player: wraps the Kotlin-side ExoPlayer (Media3) +
+/// Widevine over MethodChannel/EventChannel.
 ///
-/// 为什么存在：部分 Android WebView 的 EME 在 createMediaKeys 阶段永不 settle（真机实测），
-/// WebView 链路不可用；原生 ExoPlayer 用设备 MediaDrm，不受 WebView 限制。
-/// 原生侧只吃「回环 HLS 清单 URL + license 反代 URL」两个地址，
-/// 下载/鉴权/清单本地化全部留在 Dart 复用；API 与 [EmePlayer] 同形。
+/// Why it exists: on some Android WebViews, EME never settles at the
+/// createMediaKeys stage (seen on real devices), so the WebView path is
+/// unusable; the native ExoPlayer uses the device's MediaDrm and isn't
+/// limited by the WebView.
+/// The native side only takes two addresses, "loopback HLS playlist URL +
+/// license proxy URL"; downloading, auth and playlist localization all stay
+/// in Dart for reuse. The API has the same shape as [EmePlayer].
 class NativeDrmPlayer {
   static const MethodChannel _method = MethodChannel('flutify/native_drm');
   static const EventChannel _events = EventChannel('flutify/native_drm/events');
@@ -29,7 +33,8 @@ class NativeDrmPlayer {
   Duration get position => _position;
   Duration get duration => _duration;
 
-  /// 最近一次原生播放错误（随 [stateStream] 的 error 事件更新）。
+  /// The most recent native playback error (updated with the error events on
+  /// [stateStream]).
   EmePlaybackException? lastError;
 
   StreamSubscription<dynamic>? _eventSub;
@@ -41,8 +46,9 @@ class NativeDrmPlayer {
     );
   }
 
-  /// 播一首：本地回环 HLS 清单 + license/provision 反代地址
-  ///（切歌时原生侧复用实例重新 setMediaItem）。
+  /// Plays a track: the local loopback HLS playlist + the license/provision
+  /// proxy addresses (on track changes the native side reuses the instance
+  /// and calls setMediaItem again).
   Future<void> play({
     required String hlsUrl,
     required String licenseUrl,
@@ -95,7 +101,8 @@ class NativeDrmPlayer {
         }
         _positionController.add(_position);
       case 'state':
-        // 系统音频焦点、拔耳机也能触发暂停，不能只依赖 Dart 的 pause 命令。
+        // System audio focus or unplugging headphones can also trigger a
+        // pause, so we can't rely only on Dart's pause command.
         switch (raw['state']) {
           case 'buffering':
             _stateController.add(EmePlayerState.buffering);

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
-
-import '../../models/appearance.dart';
+import '../models/appearance.dart';
 import 'flutify_tokens.dart';
 import 'hyper_back_chevron.dart';
 import 'md3e_colors.dart';
@@ -14,15 +13,32 @@ import 'system_bars.dart';
 class MD3ETheme {
   MD3ETheme._();
 
-  /// 默认外观的深 / 浅色主题（测试与未接入外观设置的场景使用）。
-  static final ThemeData dark = build(Brightness.dark, AppearanceSettings.defaults, MD3EColors.spotifyGreen);
-  static final ThemeData light = build(Brightness.light, AppearanceSettings.defaults, MD3EColors.spotifyGreen);
+  /// Default-appearance dark / light themes (for tests and places not wired
+  /// to the appearance settings).
+  static final ThemeData dark = build(
+    Brightness.dark,
+    AppearanceSettings.defaults,
+    MD3EColors.spotifyGreen,
+  );
+  static final ThemeData light = build(
+    Brightness.light,
+    AppearanceSettings.defaults,
+    MD3EColors.spotifyGreen,
+  );
 
-  /// 最近用过的主题；拖动设置页滑杆时会连续生成，限制数量避免无限增长。
-  static final Map<(Brightness, AppearanceSettings, Color), ThemeData> _cache = {};
+  /// Recently used themes; dragging a slider in Settings generates them
+  /// continuously, so the count is capped to avoid unbounded growth.
+  static final Map<(Brightness, AppearanceSettings, Color), ThemeData> _cache =
+      {};
 
-  /// 按外观设置生成主题。[accent] 是本次实际使用的强调色（动态取色时为封面色，否则为用户所选）。
-  static ThemeData build(Brightness brightness, AppearanceSettings settings, Color accent) {
+  /// Builds a theme from the appearance settings. [accent] is the accent
+  /// color actually used (the cover color with dynamic color, otherwise the
+  /// user's pick).
+  static ThemeData build(
+    Brightness brightness,
+    AppearanceSettings settings,
+    Color accent,
+  ) {
     final key = (brightness, settings, accent);
     final hit = _cache[key];
     if (hit != null) return hit;
@@ -41,19 +57,26 @@ class MD3ETheme {
       settings.reduceMotion,
       hyper ? MD3ETypography.hyperFontFamily : MD3ETypography.fontFamily,
     );
-    return _cache[key] = hyper ? _hyperTheme(theme, settings.reduceMotion) : theme;
+    return _cache[key] = hyper
+        ? _hyperTheme(theme, settings.reduceMotion)
+        : theme;
   }
 
-  /// 柔光玻璃的配色：miuix 的中性色（窗口 / 卡片 / 文字），只保留强调色，没有 MD3 的色调表面。
+  /// Soft glass colors: miuix neutrals (window / cards / text), keeping only
+  /// the accent, without MD3's tonal surfaces.
   static ColorScheme _hyperScheme(ColorScheme s) {
     final dark = s.brightness == Brightness.dark;
     final card = Hy.card(dark);
     Color over(Color base, Color tint, int alpha) =>
         Color.alphaBlend(tint.withAlpha(alpha), base);
     final neutral = over(card, dark ? Colors.white : Colors.black, 15);
-    // 强调色和窗口底色太接近时（如深色下选了黑色）换成文字色，否则按钮、选中态都看不见
+    // When the accent is too close to the window background (e.g. black
+    // chosen in dark mode), switch to the text color; otherwise buttons and
+    // selected states would be invisible.
     final lost =
-        (s.primary.computeLuminance() - Hy.window(dark).computeLuminance()).abs() < 0.08;
+        (s.primary.computeLuminance() - Hy.window(dark).computeLuminance())
+            .abs() <
+        0.08;
     final primary = lost ? (dark ? Colors.white : Colors.black) : s.primary;
     final onPrimary = lost ? (dark ? Colors.black : Colors.white) : s.onPrimary;
     return s.copyWith(
@@ -83,7 +106,8 @@ class MD3ETheme {
     );
   }
 
-  /// 柔光玻璃的控件样式：没有水波纹，按压是浅灰高亮；滑块、输入框、列表、页面转场按 miuix。
+  /// Soft glass control styles: no ripple, presses show a light gray
+  /// highlight; sliders, inputs, lists, and page transitions follow miuix.
   static ThemeData _hyperTheme(ThemeData t, bool reduceMotion) {
     final s = t.colorScheme;
     final dark = s.brightness == Brightness.dark;
@@ -100,19 +124,32 @@ class MD3ETheme {
       hoverColor: Hy.pressed(dark).withValues(alpha: 0.04),
       focusColor: Colors.transparent,
       dividerColor: Hy.divider(dark),
-      // 所有默认的返回 / 关闭键都换成左上角的圆形玻璃按钮
+      // Replace every default back / close button with the round glass
+      // button in the top-left.
       actionIconTheme: ActionIconThemeData(
         backButtonIconBuilder: (_) => const HyperBackChevron(size: 22),
         closeButtonIconBuilder: (_) =>
             const Icon(Icons.close_rounded, size: 22),
       ),
-      // miuix 的层级靠字号而不是粗体，标题都比 MD3 小一档
+      // miuix builds hierarchy with font size rather than weight, so titles
+      // are all one step smaller than MD3.
       textTheme: t.textTheme.copyWith(
-        displayLarge: t.textTheme.displayLarge?.copyWith(fontSize: 40, letterSpacing: 0),
-        displayMedium: t.textTheme.displayMedium?.copyWith(fontSize: 34, letterSpacing: 0),
-        displaySmall: t.textTheme.displaySmall?.copyWith(fontSize: Hy.title1, letterSpacing: 0),
+        displayLarge: t.textTheme.displayLarge?.copyWith(
+          fontSize: 40,
+          letterSpacing: 0,
+        ),
+        displayMedium: t.textTheme.displayMedium?.copyWith(
+          fontSize: 34,
+          letterSpacing: 0,
+        ),
+        displaySmall: t.textTheme.displaySmall?.copyWith(
+          fontSize: Hy.title1,
+          letterSpacing: 0,
+        ),
         headlineLarge: t.textTheme.headlineLarge?.copyWith(fontSize: 26),
-        headlineMedium: t.textTheme.headlineMedium?.copyWith(fontSize: Hy.title2),
+        headlineMedium: t.textTheme.headlineMedium?.copyWith(
+          fontSize: Hy.title2,
+        ),
         headlineSmall: t.textTheme.headlineSmall?.copyWith(fontSize: Hy.title3),
         titleLarge: t.textTheme.titleLarge?.copyWith(fontSize: Hy.title4),
         titleMedium: t.textTheme.titleMedium?.copyWith(fontSize: Hy.body1),
@@ -192,7 +229,8 @@ class MD3ETheme {
           color: dark ? const Color(0xff3a3a3a) : const Color(0xe6242424),
           borderRadius: BorderRadius.circular(8),
         ),
-        // Tooltip 画在 Overlay 上，继承不到页面字体：这里必须从 textTheme 带上字族
+        // Tooltips are drawn on the Overlay and cannot inherit the page font,
+        // so the font family must be carried over from textTheme here.
         textStyle: t.textTheme.bodySmall?.copyWith(
           color: Colors.white,
           fontSize: Hy.subtitle,
@@ -211,8 +249,9 @@ class MD3ETheme {
     bool reduceMotion,
     String fontFamily,
   ) {
-    // englishLike 的样式 inherit=false，ThemeData 合并时不会补颜色；
-    // FlexibleSpaceBar 等组件会对 titleLarge.color 做非空断言，必须显式着色。
+    // englishLike styles have inherit=false, so ThemeData merging does not
+    // fill in colors; FlexibleSpaceBar and others assert titleLarge.color is
+    // non-null, so it must be colored explicitly.
     final textTheme = MD3ETypography.createTextTheme(null, fontFamily).apply(
       bodyColor: colorScheme.onSurface,
       displayColor: colorScheme.onSurface,
@@ -223,19 +262,23 @@ class MD3ETheme {
       brightness: colorScheme.brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colorScheme.surface,
-      // 全局默认字族：未显式指定字族的 TextStyle（按钮、导航标签等）同样使用 MiSans
+      // Global default font family: TextStyles without an explicit family
+      // (buttons, navigation labels, etc.) use MiSans too.
       fontFamily: fontFamily,
       textTheme: textTheme,
       extensions: [tokens],
-      // 减弱动效：页面切换不做滑动 / 缩放，直接出现
+      // Reduce motion: page transitions skip sliding / scaling and just
+      // appear.
       pageTransitionsTheme: reduceMotion
-          ? const PageTransitionsTheme(builders: {
-              TargetPlatform.android: _NoTransitionsBuilder(),
-              TargetPlatform.iOS: _NoTransitionsBuilder(),
-              TargetPlatform.windows: _NoTransitionsBuilder(),
-              TargetPlatform.macOS: _NoTransitionsBuilder(),
-              TargetPlatform.linux: _NoTransitionsBuilder(),
-            })
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _NoTransitionsBuilder(),
+                TargetPlatform.iOS: _NoTransitionsBuilder(),
+                TargetPlatform.windows: _NoTransitionsBuilder(),
+                TargetPlatform.macOS: _NoTransitionsBuilder(),
+                TargetPlatform.linux: _NoTransitionsBuilder(),
+              },
+            )
           : null,
 
       // App Bar Theme
@@ -310,7 +353,9 @@ class MD3ETheme {
       ),
 
       dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(borderRadius: tokens.radius(MD3EShapes.radiusExtraLarge)),
+        shape: RoundedRectangleBorder(
+          borderRadius: tokens.radius(MD3EShapes.radiusExtraLarge),
+        ),
       ),
 
       // Expressive Floating Action Button
@@ -318,9 +363,7 @@ class MD3ETheme {
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: tokens.radius(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: tokens.radius(20)),
       ),
 
       // Filled Button (Pill shaped)
@@ -330,7 +373,9 @@ class MD3ETheme {
           foregroundColor: colorScheme.onPrimary,
           shape: tokens.pillShape,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ).copyWith(mouseCursor: WidgetStateMouseCursor.clickable),
       ),
 
@@ -341,12 +386,16 @@ class MD3ETheme {
           side: BorderSide(color: colorScheme.outlineVariant),
           shape: tokens.pillShape,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ).copyWith(mouseCursor: WidgetStateMouseCursor.clickable),
       ),
 
-      // 桌面端 Material 默认光标是 adaptiveClickable（非 Web 解析为箭头），
-      // 这里统一为可点击控件显示手型；禁用态由 WidgetStateMouseCursor.clickable 自动解析为箭头。
+      // The desktop Material default cursor is adaptiveClickable (resolves
+      // to an arrow off the web); here clickable controls consistently show
+      // a hand, and disabled states resolve to an arrow automatically via
+      // WidgetStateMouseCursor.clickable.
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
       ),
@@ -380,23 +429,27 @@ class MD3ETheme {
       ),
 
       // Expressive Slider Theme
-      // Expressive Slider Theme（播放进度条为刻意的紧凑样式：圆点手柄 + 细轨道；
-      // 不启用 year2023: false，否则末端停止点会和各处自定义的圆点手柄混在一起）
+      // Expressive Slider Theme (the playback progress bar is deliberately
+      // compact: dot thumb + thin track; year2023: false is not used,
+      // otherwise the end stop dot would clash with the custom dot thumbs
+      // used throughout).
       sliderTheme: SliderThemeData(
         activeTrackColor: colorScheme.primary,
         inactiveTrackColor: colorScheme.onSurfaceVariant.withAlpha(50),
-        thumbColor: colorScheme.brightness == Brightness.dark ? Colors.white : colorScheme.onSurface,
+        thumbColor: colorScheme.brightness == Brightness.dark
+            ? Colors.white
+            : colorScheme.onSurface,
         overlayColor: colorScheme.primary.withAlpha(40),
         trackHeight: 4.0,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 14.0),
       ),
 
-      // MD3E 进度指示器：分段留缝 + 停止点
+      // MD3E progress indicator: segmented gaps + stop dot
       // ignore: deprecated_member_use
       progressIndicatorTheme: const ProgressIndicatorThemeData(year2023: false),
 
-      // MD3E 开关：选中时手柄带对勾
+      // MD3E switch: the thumb shows a check mark when selected
       switchTheme: SwitchThemeData(
         thumbIcon: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -405,7 +458,8 @@ class MD3ETheme {
         ),
       ),
 
-      // Expressive SnackBar：悬浮、大圆角、反色表面；操作按钮为浅色调胶囊
+      // Expressive SnackBar: floating, large radius, inverse surface; the
+      // action button is a light tonal capsule
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: colorScheme.inverseSurface,
@@ -416,7 +470,9 @@ class MD3ETheme {
         ),
         actionTextColor: colorScheme.inversePrimary,
         actionBackgroundColor: colorScheme.inversePrimary.withAlpha(36),
-        // 单行提示（38 图标块 + 上下 10 内边距）约 58 高：28 圆角即为完整胶囊，两行时为大圆角卡片
+        // A single-line message (38 icon block + 10 vertical padding) is
+        // about 58 high: a 28 radius makes a full capsule, and two lines
+        // become a large-radius card
         shape: RoundedRectangleBorder(borderRadius: tokens.radius(28)),
         elevation: 6,
         insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -427,7 +483,9 @@ class MD3ETheme {
         backgroundColor: colorScheme.surfaceContainerHigh,
         modalBackgroundColor: colorScheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.corner(32))),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.corner(32)),
+          ),
         ),
         elevation: 16,
         showDragHandle: true,
@@ -450,14 +508,18 @@ class MD3ETheme {
           borderRadius: tokens.pill,
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 14,
+        ),
         hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       ),
     );
   }
 }
 
-/// 柔光玻璃的页面切换：新页面从右侧滑入，旧页面左移 25% 并压暗 20%。
+/// Soft glass page transition: the new page slides in from the right while
+/// the old one shifts left 25% and dims 20%.
 class _HyperPageTransitions extends PageTransitionsBuilder {
   const _HyperPageTransitions();
 
@@ -483,9 +545,15 @@ class _HyperPageTransitions extends PageTransitionsBuilder {
     );
     return ClipRect(
       child: SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(enter),
+        position: Tween(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(enter),
         child: SlideTransition(
-          position: Tween(begin: Offset.zero, end: const Offset(-0.25, 0)).animate(leave),
+          position: Tween(
+            begin: Offset.zero,
+            end: const Offset(-0.25, 0),
+          ).animate(leave),
           child: AnimatedBuilder(
             animation: leave,
             child: child,
@@ -505,7 +573,8 @@ class _HyperPageTransitions extends PageTransitionsBuilder {
   }
 }
 
-/// 柔光玻璃的滚动：到头回弹（miuix 的 SpringBackLayout），没有 Android 的拉伸效果。
+/// Soft glass scrolling: bounces back at the ends (miuix's
+/// SpringBackLayout), without Android's stretch effect.
 class HyperScrollBehavior extends MaterialScrollBehavior {
   const HyperScrollBehavior();
 
@@ -521,7 +590,7 @@ class HyperScrollBehavior extends MaterialScrollBehavior {
   ) => child;
 }
 
-/// 减弱动效时的页面切换：不做任何过渡动画。
+/// Page transition when reducing motion: no transition animation at all.
 class _NoTransitionsBuilder extends PageTransitionsBuilder {
   const _NoTransitionsBuilder();
 
@@ -532,6 +601,5 @@ class _NoTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      child;
+  ) => child;
 }

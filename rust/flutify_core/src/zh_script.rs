@@ -1,12 +1,18 @@
-//! 基于 OpenCC（`zhconv` 双数组 Aho-Corasick 前缀自动机）的词组级简繁消歧转换与判定。
+//! Phrase-level disambiguating Simplified/Traditional Chinese conversion and
+//! detection, built on OpenCC (`zhconv`'s double-array Aho-Corasick prefix
+//! automaton).
 //!
-//! 采用 `Variant::ZhHans`（`t2s`）与 `Variant::ZhHant`（`s2t`）字形消歧模式：
-//! - 正确处理「一简多繁」歧义词组（如「白发 / 出发」「背后 / 皇后」「心里 / 千里」「眼泪干了 / 骨干」）；
-//! - 不做地区惯用词替换（不把歌词作者的原始词汇改成异地同义词）。
+//! Uses the `Variant::ZhHans` (`t2s`) and `Variant::ZhHant` (`s2t`) glyph
+//! disambiguation modes:
+//! - Correctly handles one-simplified-to-many-traditional ambiguous phrases
+//!   (e.g. `白发 / 出发`, `背后 / 皇后`, `心里 / 千里`, `眼泪干了 / 骨干`);
+//! - Does not substitute regional idioms (the lyricist's original wording is
+//!   never swapped for another region's synonym).
 
 use zhconv::{zhconv, Variant};
 
-/// 繁体专用字的个数（经 OpenCC `ZhHans` 转换后会变化的字数）。
+/// Number of Traditional-only characters (characters that change after
+/// OpenCC `ZhHans` conversion).
 pub fn count_traditional(text: &str) -> usize {
     if text.is_empty() {
         return 0;
@@ -15,7 +21,8 @@ pub fn count_traditional(text: &str) -> usize {
     text.chars().zip(simp.chars()).filter(|(a, b)| a != b).count()
 }
 
-/// 简体专用字的个数（经 OpenCC `ZhHant` 转换后会变化的字数）。
+/// Number of Simplified-only characters (characters that change after
+/// OpenCC `ZhHant` conversion).
 pub fn count_simplified(text: &str) -> usize {
     if text.is_empty() {
         return 0;
@@ -24,7 +31,8 @@ pub fn count_simplified(text: &str) -> usize {
     text.chars().zip(trad.chars()).filter(|(a, b)| a != b).count()
 }
 
-/// 词组级消歧转换：`to_simplified = true` 转为简体（`ZhHans`），`false` 转为繁体（`ZhHant`）。
+/// Phrase-level disambiguating conversion: `to_simplified = true` converts to
+/// Simplified (`ZhHans`), `false` to Traditional (`ZhHant`).
 pub fn convert(text: &str, to_simplified: bool) -> String {
     if text.is_empty() {
         return String::new();

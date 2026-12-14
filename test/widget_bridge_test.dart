@@ -142,7 +142,8 @@ void main() {
         bridge.update(track, paused);
         async.elapse(const Duration(seconds: 1));
         expect(resolves, 1);
-        // 只有后一次（暂停）下发：旧的播放态不会晚到覆盖它
+        // Only the later (pause) state is pushed: the old playing state cannot arrive
+        // late and overwrite it
         expect(calls, hasLength(1));
         expect((calls.single.arguments as Map)['isPlaying'], isFalse);
         expect((calls.single.arguments as Map)['coverPath'], '/tmp/cover.jpg');
@@ -260,7 +261,7 @@ void main() {
     });
 
     test('原生未注册插件时静默降级（MissingPluginException）', () async {
-      // 不设 handler 时 invokeMethod 抛 MissingPluginException
+      // With no handler set, invokeMethod throws MissingPluginException
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
       final bridge = WidgetBridge(artworkFile: (url) async => '/tmp/cover.jpg');
@@ -285,7 +286,8 @@ void main() {
           });
       audio = FakeAudioPlayerService();
       playback = PlaybackProvider(
-        audio, (await StorageService.init()).playback,
+        audio,
+        (await StorageService.init()).playback,
         random: Random(1),
         audioLoader: FakeTrackAudioSource(),
       );
@@ -313,7 +315,8 @@ void main() {
       const a = SampleCatalog.track1;
       const b = SampleCatalog.track2;
 
-      // 启动时没有可还原的会话：清掉小组件里上个进程留下的旧曲目
+      // No session to restore at startup: clear the stale track the previous process
+      // left in the widget
       expect(calls.map((c) => c.method), ['clear']);
 
       await playback.playTrack(a, contextQueue: [a, b]);
@@ -366,7 +369,7 @@ void main() {
         [b.id, c.id],
       );
 
-      // 只是播放态变化：清单不重复下发
+      // Only the playback state changed: the list is not pushed again
       audio.stateController.add(PlayerState(true, ProcessingState.ready));
       await Future<void>.delayed(Duration.zero);
       expect(calls.where((call) => call.method == 'queue'), hasLength(1));
@@ -411,7 +414,7 @@ void main() {
       await playback.playTrack(a, contextQueue: [a, b, c]);
       await Future<void>.delayed(Duration.zero);
 
-      // 队列已变（id 对不上）：不动
+      // The queue has changed (ids don't match): leave it alone
       expect(
         await _nativeCall('playQueueItem', {'index': 1, 'id': b.id}),
         isFalse,
@@ -429,7 +432,9 @@ void main() {
   group('PlaybackProvider.upcomingTracks', () {
     test('用户队列在前、上下文在后，只取前 limit 首', () async {
       SharedPreferences.setMockInitialValues({});
-      final playback = PlaybackProvider(FakeAudioPlayerService(), (await StorageService.init()).playback,
+      final playback = PlaybackProvider(
+        FakeAudioPlayerService(),
+        (await StorageService.init()).playback,
         random: Random(1),
         audioLoader: FakeTrackAudioSource(),
       );
@@ -453,7 +458,8 @@ void main() {
   });
 }
 
-/// 模拟原生侧经 `flutify/widget_bridge` 调 Dart，返回 Dart 的结果。
+/// Simulates the native side calling Dart through `flutify/widget_bridge` and
+/// returns Dart's result.
 Future<Object?> _nativeCall(String method, Object? arguments) async {
   const codec = StandardMethodCodec();
   final completer = Completer<Object?>();

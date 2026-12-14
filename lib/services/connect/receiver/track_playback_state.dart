@@ -1,14 +1,20 @@
-/// track-playback 协议（Web 播放器 / harmony SDK 同款）的状态机模型。
+/// State machine model for the track-playback protocol (the same one used by
+/// the Web Player / harmony SDK).
 ///
-/// 服务端通过 `hm://track-playback/v1/command` 的 `replace_state` 下发整份状态机：
-/// - [TpStateMachine.tracks]：前后若干首曲目（元数据 + 音频文件 id）；
-/// - [TpStateMachine.states]：若干「播放状态」，每个指向一首曲目，并带跳转表
-///   （下一首 / 上一首 / 播完自动进入 分别跳到哪个状态）；
-/// - [TpStateRef]：当前处于哪个状态、是否暂停。
-/// 播放端按跳转表在本地切换状态，并用 `PUT …/devices/{id}/state` 汇报。
+/// The server sends the whole state machine via `replace_state` on
+/// `hm://track-playback/v1/command`:
+/// - [TpStateMachine.tracks]: a number of tracks before and after (metadata +
+///   audio file ids);
+/// - [TpStateMachine.states]: a number of "playback states", each pointing to
+///   a track, with a transition table (which state next / previous /
+///   auto-advance after finishing go to);
+/// - [TpStateRef]: which state is current and whether it is paused.
+/// The receiver switches states locally via the transition table and reports
+/// with `PUT …/devices/{id}/state`.
 library;
 
-/// 指向状态机里某个状态的引用（命令里的 `state_ref` / 跳转表里的目标）。
+/// Reference to a state in the state machine (`state_ref` in commands / a
+/// target in the transition table).
 class TpStateRef {
   final int stateIndex;
   final bool paused;
@@ -23,7 +29,7 @@ class TpStateRef {
   }
 }
 
-/// 状态机里的一首曲目。
+/// A track in the state machine.
 class TpTrack {
   final String uri;
   final String name;
@@ -34,7 +40,7 @@ class TpTrack {
   final bool explicit;
   final bool isAdvertisement;
 
-  /// 封面，按尺寸从大到小。
+  /// Covers, from largest to smallest.
   final List<String> imageUrls;
 
   const TpTrack({
@@ -103,7 +109,7 @@ class TpTrack {
   }
 }
 
-/// 状态机里的一个状态。
+/// A state in the state machine.
 class TpState {
   final String stateId;
   final int track;
@@ -134,9 +140,11 @@ class TpState {
   }
 }
 
-/// 播放选项（状态机 `attributes.options`）：随机 / 列表循环 / 单曲循环。
+/// Playback options (the state machine's `attributes.options`): shuffle /
+/// repeat list / repeat one.
 class TpOptions {
-  // null 表示服务端未下发该项，不能当作关闭覆盖本机设置。
+  // null means the server didn't send this option; it must not override the
+  // local setting as "off".
   final bool? shuffle;
   final bool? repeatContext;
   final bool? repeatTrack;
@@ -192,14 +200,16 @@ class TpStateMachine {
       ? tracks[state.track]
       : null;
 
-  /// 从 [index] 起沿「播完自动进入」走出的播放顺序（含自身，最多 [limit] 个，遇环停止）。
+  /// The play order from [index] following auto-advance (including itself, at
+  /// most [limit] entries, stopping at a cycle).
   List<int> advanceChain(int index, {int limit = 50}) {
     final out = <int>[];
     var cur = state(index);
     var i = index;
     while (cur != null && out.length < limit && !out.contains(i)) {
       out.add(i);
-      // 单曲循环的 advance 指回自身，但手动下一首仍需展示后续曲目。
+      // With repeat-one, advance points back to itself, but a manual "next"
+      // still needs to show the following tracks.
       final next = cur.advance == null || cur.advance?.stateIndex == i
           ? cur.skipNext
           : cur.advance;
@@ -210,14 +220,16 @@ class TpStateMachine {
     return out;
   }
 
-  /// 广告不进入播放器或展示队列，仍保留原状态下标用于服务端同步。
+  /// Ads don't go into the player or the visible queue, but keep their
+  /// original state indexes for server sync.
   List<int> playableChain(int index) => [
     for (final i in advanceChain(index))
       if (trackOf(states[i]) case final track?)
         if (!track.isAdvertisement) i,
   ];
 
-  /// 只越过广告，不能跨过正常歌曲去匹配任意队列项。
+  /// Only skips over ads; must not skip past normal songs to match an
+  /// arbitrary queue item.
   int? playableState(int index, {bool backwards = false}) {
     final visited = <int>{};
     var i = index;
@@ -239,12 +251,12 @@ class TpStateMachine {
   }
 }
 
-/// `replace_state` 命令。
+/// The `replace_state` command.
 class TpReplaceState {
   final TpStateMachine machine;
   final TpStateRef ref;
 
-  /// 起播位置（毫秒）；为空表示从头。
+  /// Start position (ms); empty means from the beginning.
   final int? seekTo;
 
   const TpReplaceState(this.machine, this.ref, this.seekTo);
@@ -252,8 +264,11 @@ class TpReplaceState {
   static TpReplaceState? fromJson(Map<String, dynamic> json) {
     final machine = TpStateMachine.fromJson(json['state_machine']);
     final ref = TpStateRef.fromJson(json['state_ref']);
-    if (machine == null || ref == null || machine.state(ref.stateIndex) == null)
+    if (machine == null ||
+        ref == null ||
+        machine.state(ref.stateIndex) == null) {
       return null;
+    }
     return TpReplaceState(machine, ref, (json['seek_to'] as num?)?.toInt());
   }
 }

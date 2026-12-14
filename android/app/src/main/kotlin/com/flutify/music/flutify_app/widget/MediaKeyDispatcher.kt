@@ -5,8 +5,11 @@ import android.content.Intent
 import android.view.KeyEvent
 
 /**
- * 播控 = 模拟蓝牙耳机按键：向 audio_service 已 exported 的 MediaButtonReceiver 发媒体键广播。
- * 显式 setClassName 定向，避免国产 ROM 对隐式广播的限流；进程死了广播会先拉起本应用进程。
+ * Playback controls = simulated Bluetooth headset buttons: sends media button
+ * broadcasts to audio_service's exported MediaButtonReceiver.
+ * Targeted explicitly with setClassName to avoid Chinese ROMs throttling
+ * implicit broadcasts; if the process is dead, the broadcast starts the app
+ * process first.
  */
 object MediaKeyDispatcher {
     fun playPause(context: Context) = send(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)

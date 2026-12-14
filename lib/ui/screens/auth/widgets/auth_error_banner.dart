@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// 登录按钮下方的错误提示条；无错误时以尺寸动画收起。
+/// Error bar below the sign-in button; collapses with a size animation when
+/// there is no error.
 class AuthErrorBanner extends StatelessWidget {
   final String? message;
 

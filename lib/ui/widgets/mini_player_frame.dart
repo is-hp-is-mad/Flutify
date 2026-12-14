@@ -2,15 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 import '../screens/player/player_expansion.dart';
 import 'hyper_surface.dart';
 
-/// 迷你播放器的外框（本机与远程共用）。
+/// The mini player's outer frame (shared by local and remote).
 ///
-/// MD3E：横向铺满、封面取色的胶囊。柔光玻璃：与底栏等宽、等高的浮动控件材质，下方内容透过模糊可见。
+/// MD3E: a full-width capsule colored from the cover. Soft glass: a floating
+/// control surface as wide and tall as the bottom bar, with the content
+/// below visible through the blur.
 abstract final class MiniPlayerStyle {
-  /// 与底栏（miuix BottomNavigator）相同：自适应宽度（小屏横向填满留 20dp 边距，大屏最大 480）。
+  /// Same as the bottom bar (miuix BottomNavigator): adaptive width (fills
+  /// the width with 20dp margins on small screens, at most 480 on large
+  /// ones).
   static const double _hyperMaxWidth = 480;
 
   static double artworkSize(BuildContext context) =>
@@ -21,7 +25,8 @@ abstract final class MiniPlayerStyle {
       ? const EdgeInsets.fromLTRB(8, 5, 6, 5)
       : const EdgeInsets.fromLTRB(7, 7, 8, 9);
 
-  /// 文字和图标颜色。[onSurface] 为 false 时画在封面色上（展开动画里的那一份）。
+  /// Text and icon color. When [onSurface] is false it is drawn on the cover
+  /// color (the copy used in the expand animation).
   static Color foreground(BuildContext context, {bool onSurface = true}) =>
       onSurface && context.tokens.hyperMaterial
       ? Theme.of(context).colorScheme.onSurface
@@ -32,15 +37,19 @@ abstract final class MiniPlayerStyle {
       ? Theme.of(context).colorScheme.onSurfaceVariant
       : Colors.white70;
 
-  /// 胶囊表面的圆角；展开外壳从同一个圆角出发。
+  /// Corner radius of the capsule surface; the expanding shell starts from
+  /// the same radius.
   static BorderRadius surfaceRadius(BuildContext context) {
     final tokens = context.tokens;
     if (tokens.squareCorners) return tokens.radius(16);
     return BorderRadius.circular(tokens.hyperMaterial ? 24 : 32);
   }
 
-  /// 柔光玻璃迷你条交给展开外壳的材质：外壳在 P=0 时原样画出这条迷你条，再长成播放页。
-  /// [row] 是迷你条上的内容不含封面的副本。不透明的迷你条没有材质（外壳直接用封面色）。
+  /// The material the soft-glass mini bar hands to the expanding shell: at
+  /// P=0 the shell draws this mini bar as is, then grows into the player
+  /// screen. [row] is a copy of the mini bar content without the cover. An
+  /// opaque mini bar has no material (the shell uses the cover color
+  /// directly).
   static PlayerPillMaterial? expansionMaterial(
     BuildContext context,
     Widget row,
@@ -59,7 +68,7 @@ abstract final class MiniPlayerStyle {
   );
 }
 
-/// 外边距与宽度。
+/// Outer margins and width.
 class MiniPlayerBounds extends StatelessWidget {
   final Widget child;
 
@@ -67,7 +76,9 @@ class MiniPlayerBounds extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Android 悬浮栏自己定位和定宽；收起时爱心隐藏后行高仍保持 56dp，避免与外框高度错位
+    // The Android floating bar positions and sizes itself; when collapsed,
+    // the row stays 56dp tall after the heart hides so it does not misalign
+    // with the frame height
     if (MiniPlayerDock.maybeOf(context) != null) {
       return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
@@ -82,7 +93,8 @@ class MiniPlayerBounds extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 自适应宽度：与底部 Tab 栏完全一致（小屏两侧留 20dp，大屏等比例最大 480）
+        // Adaptive width: exactly like the bottom tab bar (20dp on each side
+        // on small screens, proportional up to 480 on large ones)
         final avail = math.max(0.0, constraints.maxWidth - 40);
         final barW = avail.clamp(280.0, MiniPlayerStyle._hyperMaxWidth);
         return Padding(
@@ -96,19 +108,24 @@ class MiniPlayerBounds extends StatelessWidget {
   }
 }
 
-/// Android 悬浮栏里的迷你播放器：外框由悬浮栏定位（不加 [MiniPlayerBounds] 的边距），
-/// [fold] 是下沉进度（0 在导航上方，1 收在两枚圆钮之间）。
+/// The mini player inside the Android floating bar: the floating bar
+/// positions the frame (without the margins of [MiniPlayerBounds]), and
+/// [fold] is the sink progress (0 above the navigation, 1 tucked between the
+/// two round buttons).
 class MiniPlayerDock extends InheritedWidget {
   final Animation<double> fold;
 
   const MiniPlayerDock({super.key, required this.fold, required super.child});
 
-  /// 不登记依赖：只读一次动画对象，进度由 [MiniPlayerFoldAway] 自己监听。
+  /// Registers no dependency: reads the animation object once, and
+  /// [MiniPlayerFoldAway] listens to the progress itself.
   static Animation<double>? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<MiniPlayerDock>()?.fold;
 
-  /// 把 [child] 带到别处时保留同一个悬浮栏语境：展开外壳在播放页路由里画迷你条内容的副本，
-  /// 副本要和悬浮栏里的真身排得一样。
+  /// Keeps the same floating-bar context when [child] is taken elsewhere: the
+  /// expanding shell draws a copy of the mini bar content in the player
+  /// screen route, and the copy must lay out exactly like the real one in the
+  /// floating bar.
   static Widget carry(BuildContext context, Widget child) {
     final fold = maybeOf(context);
     return fold == null ? child : MiniPlayerDock(fold: fold, child: child);
@@ -118,11 +135,12 @@ class MiniPlayerDock extends InheritedWidget {
   bool updateShouldNotify(MiniPlayerDock oldWidget) => fold != oldWidget.fold;
 }
 
-/// 播放器下沉时先淡出的部分（心形、进度线）。[fold] 为 null 时原样显示。
+/// Parts that fade out first as the player sinks (heart, progress line).
+/// Shown as is when [fold] is null.
 class MiniPlayerFoldAway extends StatelessWidget {
   final Animation<double>? fold;
 
-  /// 同时让出宽度（行内的按钮）。
+  /// Also gives up its width (buttons in the row).
   final bool collapse;
   final Widget child;
 
@@ -157,7 +175,7 @@ class MiniPlayerFoldAway extends StatelessWidget {
   }
 }
 
-/// 胶囊表面。
+/// The capsule surface.
 class MiniPlayerSurface extends StatelessWidget {
   final Color background;
   final ShapeBorder shape;
@@ -200,9 +218,11 @@ class MiniPlayerSurface extends StatelessWidget {
   }
 }
 
-/// 左右滑动切歌。MD3E：只看松手速度。柔光玻璃：内容跟手移动，过半或甩动才切歌，否则弹回。
+/// Swipe left / right to change track. MD3E: only the release velocity
+/// counts. Soft glass: the content follows the finger and changes track past
+/// halfway or on a fling, otherwise it springs back.
 class MiniPlayerSwipe extends StatefulWidget {
-  final ValueChanged<bool> onSwipe; // true = 下一首
+  final ValueChanged<bool> onSwipe; // true = next track
   final Widget child;
 
   const MiniPlayerSwipe({
@@ -217,7 +237,7 @@ class MiniPlayerSwipe extends StatefulWidget {
 
 class _MiniPlayerSwipeState extends State<MiniPlayerSwipe>
     with SingleTickerProviderStateMixin {
-  static const double _reach = 72; // 内容最多跟手这么远
+  static const double _reach = 72; // max distance the content follows
   static const double _trigger = 48;
 
   late final AnimationController _offset;

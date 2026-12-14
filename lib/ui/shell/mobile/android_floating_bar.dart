@@ -6,39 +6,46 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy, HyperTheme, SpringValue;
 import 'package:provider/provider.dart';
 
 import '../../../core/perf_flags.dart';
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/playback_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/connect/connect_actions.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/mini_player_frame.dart';
 import '../desktop/desktop_window.dart';
 
-/// 页面纵向滚动驱动的收起状态：往下读收起底栏，回到顶部才展开，往回滚保持收起。
+/// Collapse state driven by vertical page scrolling: scrolling down to read
+/// collapses the bottom bar, it only expands again back at the top, and
+/// scrolling back up keeps it collapsed.
 class FloatingBarFold extends ValueNotifier<bool> {
   FloatingBarFold() : super(false);
 
-  /// 往下累计滚过这么远才收起，手指轻微抖动不会收起。
+  /// How far to scroll down in total before collapsing, so slight finger jitter
+  /// doesn't collapse it.
   static const double _threshold = 24;
   double _travel = 0;
 
-  /// 手动展开后，正在进行的这次滚动（多半是惯性）不再把栏收回去，下一次滚动开始才恢复。
+  /// After a manual expand, the scroll in progress (usually momentum) no longer
+  /// collapses the bar; this resets when the next scroll starts.
   bool _held = false;
 
-  /// 点按圆钮或换 Tab 时展开。
+  /// Expands on tapping the round button or switching tabs.
   void expand() {
     _travel = 0;
     _held = true;
     value = false;
   }
 
-  /// 给 `NotificationListener<ScrollNotification>` 用，不拦截通知。
+  /// For `NotificationListener<ScrollNotification>`; doesn't stop the
+  /// notification.
   bool handle(ScrollNotification notification) {
     final metrics = notification.metrics;
     if (metrics.axis != Axis.vertical) return false;
     if (notification is ScrollStartNotification) {
-      // 鼠标滚轮每格都会发一次不带 dragDetails 的 ScrollStart，清零会导致小步滚轮永远攒不够折叠阈值
+      // Each mouse wheel notch sends a ScrollStart without dragDetails;
+      // resetting on those would mean small wheel steps never reach the
+      // collapse threshold.
       if (notification.dragDetails != null) _travel = 0;
       _held = false;
       return false;
@@ -61,15 +68,25 @@ class FloatingBarFold extends ValueNotifier<bool> {
   }
 }
 
-/// Android 与桌面窄窗口在柔光玻璃下的底部悬浮栏：迷你播放器胶囊 + 三项导航药丸（iOS 26 Apple Music 的布局与动效）。
+/// Floating bottom bar for Android and narrow desktop windows with soft glass:
+/// a mini player capsule + a three-item navigation pill (layout and motion of
+/// Apple Music on iOS 26).
 ///
-/// - 展开：左右各留 16，播放器（高 56）在导航（高 64）上方，间隔 8；
-/// - 往下滚动收起：导航药丸向左缩成当前 Tab 的圆形按钮，右端分裂出搜索圆钮，其余项淡出；
-///   播放器下沉到两枚圆钮之间并变窄，心形与进度线收起；回到顶部或点按圆钮沿原路展开。全部由弹簧驱动；
-/// - 选中胶囊的两条边各走一根弹簧，移动时拉长、落位回弹；移动或拖动时胶囊浮起、放大下方内容并亮起边缘。
+/// - Expanded: 16 margin on each side, the player (56 high) above the
+///   navigation (64 high) with an 8 gap;
+/// - Collapsing on scroll down: the navigation pill shrinks left into a round
+///   button for the current tab, a search button splits off at the right end,
+///   and the other items fade out. The player sinks between the two round
+///   buttons and narrows, and the heart and progress line fold away. Scrolling
+///   back to the top or tapping a round button expands it along the same path.
+///   Everything is spring-driven;
+/// - Each edge of the selected capsule follows its own spring, so it stretches
+///   while moving and bounces as it settles; while moving or dragging the
+///   capsule lifts, magnifies the content below and lights up its edge.
 ///
-/// 材质、图标与配色和 [HyperBottomBar] 相同。报给 Scaffold 的高度固定为展开时的高度，
-/// 收放不会改变页面的底部留白。
+/// Material, icons and colors match [HyperBottomBar]. The height reported to
+/// Scaffold is fixed at the expanded height, so collapsing doesn't change the
+/// page's bottom padding.
 class AndroidFloatingBar extends StatefulWidget {
   const AndroidFloatingBar({
     super.key,
@@ -81,7 +98,8 @@ class AndroidFloatingBar extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// 由页面滚动驱动的收起状态；为 null 时只能保持展开。
+  /// Collapse state driven by page scrolling; when null the bar can only stay
+  /// expanded.
   final FloatingBarFold? fold;
 
   static const int searchIndex = 1;
@@ -109,12 +127,13 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   static const double _bottomGap = 12;
   static const double _playerHeight = 56;
   static const double _navHeight = 64;
-  static const double _dock = 56; // 收起后两枚圆钮的直径，与播放器同高
-  static const double _inset = 3; // 选中胶囊离药丸边缘
+  static const double _dock = 56; // folded button diameter = player height
+  static const double _inset = 3; // selected capsule inset from the pill edge
   static const double _iconSize = 26;
   static const double _labelHeight = Hy.footnote * 1.2;
 
-  // 收起进度：导航（缩小、分裂）与播放器（下沉）各一根弹簧，播放器慢半拍
+  // Collapse progress: one spring for the navigation (shrinking, splitting) and
+  // one for the player (sinking), with the player half a beat behind.
   late final _fold = SpringValue(
     this,
     value: _foldTarget,
@@ -128,19 +147,23 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     response: 0.5,
   );
 
-  // 选中胶囊的左右边（单位：项）。前沿快、后沿慢，移动时拉长；阻尼低于 1，落位时回弹
+  // Left and right edges of the selected capsule (in items). The leading edge
+  // is fast and the trailing one slow, so it stretches while moving; damping
+  // below 1 makes it bounce when it settles.
   late final _left = SpringValue(this, value: widget.selectedIndex.toDouble());
   late final _right = SpringValue(this, value: widget.selectedIndex + 1.0);
 
-  /// 拖动时胶囊浮起。
+  /// The capsule lifts while dragging.
   late final _lift = SpringValue(this, damping: 0.6, response: 0.3);
 
-  /// 收起后左侧圆钮显示的 Tab：当前 Tab；在搜索页时是上一个非搜索 Tab。
+  /// Tab shown by the left round button when collapsed: the current tab, or the
+  /// previous non-search tab while on the search page.
   late int _anchor = widget.selectedIndex == AndroidFloatingBar.searchIndex
       ? 0
       : widget.selectedIndex;
 
-  /// 胶囊跟手时的位置（单位：项），没在拖动时为 null。
+  /// Capsule position while following the finger (in items); null when not
+  /// dragging.
   double? _drag;
 
   double get _foldTarget => (widget.fold?.value ?? false) ? 1 : 0;
@@ -163,7 +186,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
       final i = widget.selectedIndex;
       if (i != AndroidFloatingBar.searchIndex) _anchor = i;
       _settle(i, forward: i > old.selectedIndex);
-      // 换了 Tab 就展开（收起时只能经搜索圆钮换 Tab）
+      // Expand when the tab changes (while collapsed, tabs can only be changed
+      // via the search button).
       widget.fold?.expand();
     }
   }
@@ -298,10 +322,12 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final index = widget.selectedIndex;
     final selected = _drag?.round() ?? index;
 
-    // 弹簧可能略微冲过头：位置跟着冲，透明度和开关按 [0, 1] 算
+    // The spring may overshoot slightly: position follows the overshoot, while
+    // opacity and toggles are computed within [0, 1].
     final t = _fold.value.clamp(-0.1, 1.1);
     final s = _sink.value.clamp(-0.1, 1.1);
-    // 弹簧停在目标的容差内：贴近 0 时当作完全展开，不再多叠一块搜索圆钮
+    // The spring settles within a tolerance of its target: treat values near 0
+    // as fully expanded so no extra search button is stacked on top.
     final folded = t < 0.01 ? 0.0 : t.clamp(0.0, 1.0);
     final open = folded < 0.5;
 
@@ -320,7 +346,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
       _dock,
     );
     final pill = Rect.lerp(full, leftDock, t)!;
-    // 搜索圆钮从药丸右端分裂出去
+    // The search button splits off the right end of the pill.
     final search = Rect.lerp(
       Rect.fromLTWH(full.right - _navHeight, full.top, _navHeight, _navHeight),
       rightDock,
@@ -333,7 +359,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final iconOpen = full.top + (_navHeight - _iconSize - _labelHeight) / 2;
     final iconTop = _lerp(iconOpen, leftDock.center.dy - _iconSize / 2, t);
 
-    // 选中胶囊：拉长时变扁、挤短时变高（果冻感），浮起时略放大
+    // Selected capsule: flattens when stretched and grows taller when squeezed
+    // (jelly effect), and scales up slightly when lifted.
     final edgeLeft = full.left + _inset + _left.value * item;
     final edgeRight = full.left + _inset + _right.value * item;
     final stretch = ((edgeRight - edgeLeft) / item - 1).clamp(-0.3, 1.0);
@@ -382,7 +409,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                     .clamp(0.0, 1.0),
           labelAlpha: (1 - folded * 2.5).clamp(0.0, 1.0),
         ),
-      // 点按区域：展开时每项一块；收起后整枚圆钮点按展开
+      // Tap targets: one per item when expanded; once collapsed, tapping
+      // anywhere on the round button expands.
       if (open)
         for (final (i, (label, _, _)) in items.indexed)
           Positioned(
@@ -424,7 +452,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // 与原底栏相同的底部渐变，托住导航下方的内容
+        // Same bottom gradient as the original bottom bar, backing the content
+        // below the navigation.
         Positioned(
           key: const ValueKey('floating-bar-scrim'),
           left: 0,
@@ -545,7 +574,9 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     );
   }
 
-  /// 展开时在导航上方铺满两侧边距之间，收起后在两枚圆钮之间、与圆钮底对齐。
+  /// When expanded, spans the space between the side margins above the
+  /// navigation; when collapsed, sits between the two round buttons aligned to
+  /// their bottom.
   Rect _player(
     Rect full,
     Rect leftDock,
@@ -614,7 +645,8 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
 }
 
-/// 浮起的选中胶囊：放大下方的图标和背景（折射），边缘随浮起程度亮起。
+/// The lifted selected capsule: magnifies the icons and background below
+/// (refraction), and its edge lights up with the lift.
 class _SliderLens extends StatelessWidget {
   const _SliderLens({
     required this.size,
@@ -625,7 +657,8 @@ class _SliderLens extends StatelessWidget {
   final Size size;
   final double lift;
 
-  /// 省电模式、关闭背景模糊或减弱动效时不放大，只画边缘高光。
+  /// No magnification in battery saver mode, with background blur off or with
+  /// reduced motion; only the edge highlight is drawn.
   final bool refract;
 
   @override
@@ -661,7 +694,8 @@ class _LensRimPainter extends CustomPainter {
       rrect,
       Paint()..color = Colors.white.withValues(alpha: 0.06 * lift),
     );
-    // 光从左上来：左上沿最亮，中段收暗，右下沿是一道弱反光
+    // Light comes from the top left: the top-left edge is brightest, the middle
+    // darker, and the bottom-right edge has a faint reflection.
     canvas.drawRRect(
       rrect.deflate(0.6),
       Paint()

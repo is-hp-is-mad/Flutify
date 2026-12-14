@@ -5,20 +5,37 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('LinuxChrome sandbox (issue #111)', () {
-    const rootStatus = 'Name:\tflutify\nUmask:\t0022\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\n';
+    const rootStatus =
+        'Name:\tflutify\nUmask:\t0022\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\n';
     const userStatus = 'Name:\tflutify\nUid:\t1000\t1000\t1000\t1000\n';
 
     test('reads the effective uid from /proc/self/status', () {
       expect(LinuxChrome.effectiveUidFromProcStatus(rootStatus), 0);
       expect(LinuxChrome.effectiveUidFromProcStatus(userStatus), 1000);
-      // 实际 UID 普通用户、有效 UID root（setuid）也按 root 处理。
-      expect(LinuxChrome.effectiveUidFromProcStatus('Uid:\t1000\t0\t0\t0\n'), 0);
+      // A regular real UID with an effective UID of root (setuid) is also treated
+      // as root.
+      expect(
+        LinuxChrome.effectiveUidFromProcStatus('Uid:\t1000\t0\t0\t0\n'),
+        0,
+      );
       expect(LinuxChrome.effectiveUidFromProcStatus('Name:\tx\n'), isNull);
     });
 
     test('adds --no-sandbox only for root or when forced', () {
-      expect(LinuxChrome.needsNoSandbox(environment: const {}, procStatus: rootStatus), isTrue);
-      expect(LinuxChrome.needsNoSandbox(environment: const {}, procStatus: userStatus), isFalse);
+      expect(
+        LinuxChrome.needsNoSandbox(
+          environment: const {},
+          procStatus: rootStatus,
+        ),
+        isTrue,
+      );
+      expect(
+        LinuxChrome.needsNoSandbox(
+          environment: const {},
+          procStatus: userStatus,
+        ),
+        isFalse,
+      );
       expect(
         LinuxChrome.needsNoSandbox(
           environment: const {'FLUTIFY_CHROME_NO_SANDBOX': '1'},
@@ -43,13 +60,18 @@ void main() {
     });
 
     test('falls back to the plain message without stderr', () {
-      expect(LinuxChrome.exitMessage(1, const []), 'Chrome exited right after launch (code=1)');
+      expect(
+        LinuxChrome.exitMessage(1, const []),
+        'Chrome exited right after launch (code=1)',
+      );
     });
 
     test(
       'launch reports the stderr reason when the browser exits at once',
       () async {
-        final dir = await Directory.systemTemp.createTemp('flutify_chrome_test');
+        final dir = await Directory.systemTemp.createTemp(
+          'flutify_chrome_test',
+        );
         addTearDown(() => dir.delete(recursive: true));
         final script = File('${dir.path}/fake-chrome');
         await script.writeAsString(

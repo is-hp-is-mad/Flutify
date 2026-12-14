@@ -19,7 +19,7 @@ void main() {
     expect(toggles.anyOff, isTrue);
     expect(notified, 1);
 
-    // 重复设置同一状态不通知
+    // Setting the same state again does not notify
     toggles.setOff(DebugToggle.lyricsScroll, true);
     expect(notified, 1);
 
@@ -28,7 +28,7 @@ void main() {
     expect(toggles.isOff(DebugToggle.lyricsScroll), isFalse);
     expect(notified, 2);
 
-    // 已经全部恢复时 reset 不通知
+    // reset does not notify when everything is already restored
     toggles.reset();
     expect(notified, 2);
   });

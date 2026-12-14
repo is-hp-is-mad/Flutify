@@ -17,7 +17,8 @@ import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/shortcuts_dialog.dart';
 
-/// 关于：版本号、键盘快捷键（仅桌面布局）、开源许可（Flutter 自带许可页，含所有依赖包）。
+/// About: version, keyboard shortcuts (desktop layout only), open-source
+/// licenses (Flutter's built-in license page, covering all dependencies).
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key});
 
@@ -25,7 +26,9 @@ class AboutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final desktop = ShellBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
     final chevron = Icon(Icons.chevron_right_rounded, color: muted);
 
     return SettingsSection(
@@ -33,10 +36,17 @@ class AboutSection extends StatelessWidget {
       children: [
         SettingsTile(
           title: l10n.settingsVersion,
-          trailing: Text(AppInfo.displayVersion, style: TextStyle(color: muted)),
+          trailing: Text(
+            AppInfo.displayVersion,
+            style: TextStyle(color: muted),
+          ),
         ),
         if (desktop)
-          SettingsTile(title: l10n.settingsShortcuts, trailing: chevron, onTap: () => ShortcutsDialog.show(context)),
+          SettingsTile(
+            title: l10n.settingsShortcuts,
+            trailing: chevron,
+            onTap: () => ShortcutsDialog.show(context),
+          ),
         SettingsTile(
           title: l10n.settingsCopyLog,
           subtitle: l10n.settingsCopyLogSubtitle,
@@ -62,26 +72,39 @@ class AboutSection extends StatelessWidget {
     );
   }
 
-  /// 把本次运行的日志末尾复制到剪贴板，方便用户粘贴反馈（手机上没有别的取日志途径）。
+  /// Copies the tail of this run's log to the clipboard so users can paste it
+  /// into feedback (phones have no other way to get the log).
   static Future<void> _copyLog(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final l10n = context.l10n;
     final text = await readLogTail();
     if (text.isEmpty) {
-      AppToast.showOn(messenger, l10n.settingsCopyLogEmpty, tone: ToastTone.warning);
+      AppToast.showOn(
+        messenger,
+        l10n.settingsCopyLogEmpty,
+        tone: ToastTone.warning,
+      );
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
-    AppToast.showOn(messenger, l10n.settingsCopyLogDone, tone: ToastTone.success);
+    AppToast.showOn(
+      messenger,
+      l10n.settingsCopyLogDone,
+      tone: ToastTone.success,
+    );
   }
 
-  /// 导出完整诊断日志为 `.log` 或 `.txt` 文件。
+  /// Exports the full diagnostic log as a `.log` or `.txt` file.
   static Future<void> _exportLog(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final l10n = context.l10n;
     final text = await readFullLog();
     if (text.isEmpty) {
-      AppToast.showOn(messenger, l10n.settingsCopyLogEmpty, tone: ToastTone.warning);
+      AppToast.showOn(
+        messenger,
+        l10n.settingsCopyLogEmpty,
+        tone: ToastTone.warning,
+      );
       return;
     }
     if (!context.mounted) return;
@@ -124,10 +147,7 @@ class AboutSection extends StatelessWidget {
         final location = await getSaveLocation(
           suggestedName: fileName,
           acceptedTypeGroups: [
-            XTypeGroup(
-              label: ext == 'txt' ? 'Text' : 'Log',
-              extensions: [ext],
-            ),
+            XTypeGroup(label: ext == 'txt' ? 'Text' : 'Log', extensions: [ext]),
           ],
         );
         if (location == null) return;
@@ -147,7 +167,8 @@ class AboutSection extends StatelessWidget {
             targetPath = candidate.path;
             break;
           } catch (_) {
-            // 部分 Android 目录可能无直接写入权限，回退到应用外部文件目录
+            // Some Android directories may not be directly writable; fall back
+            // to the app's external files directory
           }
         }
         if (targetPath == null) {
@@ -168,7 +189,11 @@ class AboutSection extends StatelessWidget {
       );
     } catch (e) {
       debugPrint('[LogExport] 导出日志失败: $e');
-      AppToast.showOn(messenger, l10n.settingsExportLogFailed, tone: ToastTone.error);
+      AppToast.showOn(
+        messenger,
+        l10n.settingsExportLogFailed,
+        tone: ToastTone.error,
+      );
     }
   }
 }

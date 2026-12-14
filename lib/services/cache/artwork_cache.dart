@@ -66,7 +66,7 @@ class ArtworkCache implements BaseCacheManager {
     final result = _barrier.then((_) => action(_manager));
     late Future<void> settled;
     settled = result
-        .then<void>((_) {}, onError: (Object _, StackTrace __) {})
+        .then<void>((_) {}, onError: (Object _, StackTrace _) {})
         .whenComplete(() => _active.remove(settled));
     _active.add(settled);
     return result;
@@ -74,7 +74,7 @@ class ArtworkCache implements BaseCacheManager {
 
   Future<T> _exclusive<T>(Future<T> Function() action) {
     final result = Future.wait([_barrier, ..._active]).then((_) => action());
-    _barrier = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _barrier = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 

@@ -2,7 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutify_app/services/auth/proto_codec.dart';
 
-/// 按官方字段号手工拼出的 Watch Feed 响应（结构同线上实测，内容为合成数据）。
+/// Watch Feed responses assembled by hand from the official field numbers
+/// (same structure as observed live, with synthetic content).
 
 const _t = 'type.googleapis.com/spotify.watchfeed.component';
 
@@ -22,7 +23,8 @@ ProtoWriter hashtag(String id, String title) => ProtoWriter()
   ..string(3, 'spotify:track:seed')
   ..string(4, 'spotify:watch-feed:discovery-feed:$id?isNestedFeed=true');
 
-/// 一条 Canvas 条目（TwoColumns）：艺人行、#标签行、曲目行、分享 / 菜单 / 保存 / 进度条。
+/// A Canvas item (TwoColumns): artist row, #tag row, track row, share / menu /
+/// save / progress bar.
 ProtoWriter canvasItem(String trackId, {String name = 'Song'}) {
   final uri = 'spotify:track:$trackId';
   final content = ProtoWriter()
@@ -109,8 +111,9 @@ ProtoWriter canvasItem(String trackId, {String name = 'Song'}) {
   return any('$_t.layout.v1.WatchFeedTwoColumnsLayout', layout);
 }
 
-/// 一条无视频条目（TrackPreview + 波形动画），只带曲目行。
-/// [withAlbum] 为 true 时附带曲目菜单组件（含专辑信息），曲目行可以跳转专辑。
+/// An item without video (TrackPreview + waveform animation), with only a
+/// track row. When [withAlbum] is true it also carries the track menu component
+/// (with album info), so the track row can open the album.
 ProtoWriter previewItem(
   String trackId, {
   String name = 'Preview',
@@ -167,7 +170,8 @@ ProtoWriter previewItem(
   return any('$_t.layout.v1.WatchFeedTwoColumnsLayout', layout);
 }
 
-/// 一页 feed：头部轮换标题、条目、引导、关联 feed、下一页令牌。
+/// One page of the feed: rotating header titles, items, onboarding, related
+/// feeds, next-page token.
 Uint8List feedResponse({
   List<ProtoWriter> items = const [],
   List<String> headerTitles = const ['Similar to Song', '#folk'],
@@ -212,7 +216,7 @@ Uint8List feedResponse({
   for (final item in items) {
     response.message(2, item);
   }
-  // 不认识的布局应被跳过。
+  // Unknown layouts should be skipped.
   response
     ..message(
       2,
@@ -231,7 +235,7 @@ Uint8List feedResponse({
   return response.toBytes();
 }
 
-/// 搜索页 browse：一个推广区块 + 一个 WatchFeed 区块（两张卡）。
+/// Search page browse: one promo section + one WatchFeed section (two cards).
 Uint8List browseResponse() {
   ProtoWriter card(String id, String title) => ProtoWriter()
     ..message(
@@ -273,7 +277,7 @@ Uint8List browseResponse() {
   return (ProtoWriter()..message(1, structure)).toBytes();
 }
 
-/// discovery-from-seed：WatchFeedVideoCarouselComponent，两张卡。
+/// discovery-from-seed: WatchFeedVideoCarouselComponent, two cards.
 Uint8List seedResponse() {
   ProtoWriter card(String title, String id) => any(
     'type.googleapis.com/spotify.watchfeedentrypoints.component.item.v1.WatchFeedVideoCardComponent',

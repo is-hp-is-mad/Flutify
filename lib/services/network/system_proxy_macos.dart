@@ -1,31 +1,37 @@
 import 'proxy_endpoint.dart';
 import 'system_proxy.dart';
 
-/// 解析 macOS 原生通道返回的系统代理快照。
+/// Parses the system proxy snapshot returned by the macOS native channel.
 ///
-/// 原生端（macos/Runner/SystemProxyChannel.swift，MethodChannel
-/// `flutify/system_proxy`）把 `CFNetworkCopySystemProxySettings` 的结果拍平成
-/// 只含简单类型（Bool / Int / String / String 数组）的 map 传过来：
+/// The native side (macos/Runner/SystemProxyChannel.swift, MethodChannel
+/// `flutify/system_proxy`) flattens the result of
+/// `CFNetworkCopySystemProxySettings` into a map of simple types only
+/// (Bool / Int / String / String arrays):
 ///
-/// - `httpEnabled` / `httpHost` / `httpPort`：Web 代理（HTTP）；
-/// - `httpsEnabled` / `httpsHost` / `httpsPort`：安全 Web 代理（HTTPS）；
-/// - `socksEnabled` / `socksHost` / `socksPort`：SOCKS 代理；
-/// - `pacEnabled` / `pacUrl`：自动代理配置（PAC）；
-/// - `exceptions`：不走代理的主机 / 域名规则数组；
-/// - `excludeSimpleHostnames`：绕过不带点的主机名（映射为 Windows 同款 `<local>`）；
-/// - `ftpPassive`：FTP 被动模式（与本类无关，透传给上一层调试用）。
+/// - `httpEnabled` / `httpHost` / `httpPort`: web proxy (HTTP);
+/// - `httpsEnabled` / `httpsHost` / `httpsPort`: secure web proxy (HTTPS);
+/// - `socksEnabled` / `socksHost` / `socksPort`: SOCKS proxy;
+/// - `pacEnabled` / `pacUrl`: automatic proxy configuration (PAC);
+/// - `exceptions`: array of host / domain rules that bypass the proxy;
+/// - `excludeSimpleHostnames`: bypass host names without a dot (mapped to the
+///   same `<local>` as Windows);
+/// - `ftpPassive`: FTP passive mode (unrelated to this class; passed through to
+///   the layer above for debugging).
 ///
-/// 与 Windows（[SystemProxySettings.fromWindows]）保持同一套取舍：
-/// - HTTPS 未单独开代理时回退用 HTTP 代理（同 [SystemProxySettings.fromEnvironment]）；
-/// - SOCKS 由 [ProxyTunnel] 自建握手；
-/// - PAC 暂不支持，按直连处理（Clash 等工具通常同时填 HTTP/HTTPS，实际不受影响）。
+/// Follows the same trade-offs as Windows ([SystemProxySettings.fromWindows]):
+/// - when HTTPS has no proxy of its own, fall back to the HTTP proxy (same as
+///   [SystemProxySettings.fromEnvironment]);
+/// - SOCKS uses [ProxyTunnel]'s own handshake;
+/// - PAC isn't supported yet and is treated as direct (tools like Clash
+///   usually fill in HTTP/HTTPS too, so in practice nothing is affected).
 ///
-/// 纯 Dart、不依赖 Flutter：命令行探针（tool/）可复用，单元测试直接喂 map。
+/// Pure Dart with no Flutter dependency: the CLI probe (tool/) can reuse it,
+/// and unit tests feed it maps directly.
 SystemProxySettings systemProxySettingsFromMacOS(Map<dynamic, dynamic> map) {
   bool flag(String key) {
     final v = map[key];
     if (v is bool) return v;
-    // 原生端 NSNumber 可能桥接成 Int
+    // A native NSNumber may be bridged as Int
     if (v is num) return v != 0;
     return false;
   }

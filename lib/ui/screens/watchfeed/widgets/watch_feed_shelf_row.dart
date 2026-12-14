@@ -4,10 +4,14 @@ import '../../../../models/watch_feed.dart';
 import '../../../navigation/app_routes.dart';
 import '../../../widgets/looping_video.dart';
 
-/// 发现流入口卡片行（对齐官方 watchfeedentrypointvideo_card_layout）：标题 + 横滑竖版视频卡。
+/// Row of watch-feed entry cards (mirrors the official
+/// watchfeedentrypointvideo_card_layout): a title plus horizontally scrolling
+/// portrait video cards.
 ///
-/// 卡片圆角 8，画面静音循环播放 Canvas（被其他页面压住时暂停），底部 40% 起渐暗，
-/// 左下角依次为 overline / 加粗标题（通常就是「#标签」）/ subtitle。点击进入对应 feed。
+/// Cards have radius 8 and play the Canvas muted on loop (paused while another
+/// page covers this one), darkening from 40% up from the bottom; the bottom
+/// left shows overline / bold title (usually a #hashtag) / subtitle. Tapping
+/// opens the corresponding feed.
 class WatchFeedShelfRow extends StatefulWidget {
   const WatchFeedShelfRow({
     super.key,
@@ -20,10 +24,11 @@ class WatchFeedShelfRow extends StatefulWidget {
 
   final WatchFeedShelf shelf;
 
-  /// 服务端没给标题时显示。
+  /// Shown when the server provides no title.
   final String fallbackTitle;
 
-  /// 卡片宽高比：搜索页 / 首页为 2:3，其余入口为 9:16（官方 c8l1）。
+  /// Card aspect ratio: 2:3 on the search and home pages, 9:16 for other entry
+  /// points (official c8l1).
   final double aspectRatio;
   final double cardWidth;
   final EdgeInsets padding;
@@ -32,14 +37,15 @@ class WatchFeedShelfRow extends StatefulWidget {
   State<WatchFeedShelfRow> createState() => _WatchFeedShelfRowState();
 }
 
-/// 卡片间距。
+/// Gap between cards.
 const double _kGap = 12;
 
 class _WatchFeedShelfRowState extends State<WatchFeedShelfRow> {
   final ScrollController _scroll = ScrollController();
 
-  /// 只有最靠左、完整可见的那张卡片播放视频，其余显示首帧：同一行最多一个 WebView，
-  /// 横滑与整页滚动都不会被多路视频拖慢。
+  /// Only the leftmost fully visible card plays video; the others show their
+  /// first frame. At most one WebView per row, so neither horizontal scrolling
+  /// nor page scrolling gets bogged down by multiple video streams.
   int _lead = 0;
 
   @override
@@ -66,7 +72,7 @@ class _WatchFeedShelfRowState extends State<WatchFeedShelfRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cardHeight = widget.cardWidth / widget.aspectRatio;
-    // 页面被压住（TickerMode 关闭）时不播放。
+    // Don't play while the page is covered (TickerMode off).
     final visible = TickerMode.valuesOf(context).enabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +110,7 @@ class _WatchFeedShelfRowState extends State<WatchFeedShelfRow> {
   }
 }
 
-/// 一张入口卡片。
+/// A single entry card.
 class WatchFeedEntryCard extends StatelessWidget {
   const WatchFeedEntryCard({
     super.key,
@@ -118,7 +124,7 @@ class WatchFeedEntryCard extends StatelessWidget {
   final double width;
   final double height;
 
-  /// 是否播放视频（否则只显示首帧）。
+  /// Whether to play the video (otherwise only the first frame is shown).
   final bool playing;
 
   @override

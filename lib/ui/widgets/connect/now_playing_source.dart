@@ -6,30 +6,46 @@ import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
 import 'connect_actions.dart';
 
-/// 「正在播放」的来源：遥控远程设备时（[ConnectActions.showRemote]）为远程，否则为本机。
+/// Source of "now playing": remote while controlling a remote device
+/// ([ConnectActions.showRemote]), local otherwise.
 ///
-/// 歌词、右栏「正在播放」、沉浸式歌词等按曲目展示的界面都从这里取曲目与播放状态，
-/// 播放栏切到远程模式时它们随之切换。均在 build 中调用（内部用 `select` 订阅）。
+/// Track-based UIs such as lyrics, the right "Now playing" panel and immersive
+/// lyrics take their track and playback state from here, so they switch along
+/// when the player bar goes into remote mode. All are called in build
+/// (subscribing via `select` internally).
 class NowPlayingSource {
   NowPlayingSource._();
 
-  static bool isRemote(BuildContext context) => ConnectActions.showRemote(context);
+  static bool isRemote(BuildContext context) =>
+      ConnectActions.showRemote(context);
 
-  /// 当前曲目；没有时为 null。
+  /// The current track; null if there is none.
   static SpotifyTrack? track(BuildContext context) {
-    if (isRemote(context)) return context.select<ConnectProvider, SpotifyTrack?>((c) => c.displayTrack);
-    return context.select<PlaybackProvider, SpotifyTrack?>((p) => p.currentTrack);
+    if (isRemote(context)) {
+      return context.select<ConnectProvider, SpotifyTrack?>(
+        (c) => c.displayTrack,
+      );
+    }
+    return context.select<PlaybackProvider, SpotifyTrack?>(
+      (p) => p.currentTrack,
+    );
   }
 
-  /// 是否正在出声（驱动流动背景等）。
+  /// Whether audio is currently playing (drives the flowing background etc.).
   static bool isPlaying(BuildContext context) {
-    if (isRemote(context)) return context.select<ConnectProvider, bool>((c) => c.player.isAudible);
+    if (isRemote(context)) {
+      return context.select<ConnectProvider, bool>((c) => c.player.isAudible);
+    }
     return context.select<PlaybackProvider, bool>((p) => p.isPlaying);
   }
 
-  /// 曲目行用：[trackId] 是否为当前曲目、是否正在出声。
-  /// 只比较 ID 并返回布尔，其他曲目切换不会让这一行重建。
-  static (bool current, bool playing) trackState(BuildContext context, String trackId) {
+  /// For track rows: whether [trackId] is the current track and whether it is
+  /// playing. Only compares IDs and returns booleans, so switches between other
+  /// tracks don't rebuild this row.
+  static (bool current, bool playing) trackState(
+    BuildContext context,
+    String trackId,
+  ) {
     if (isRemote(context)) {
       return context.select<ConnectProvider, (bool, bool)>((c) {
         final current = c.player.trackId == trackId;

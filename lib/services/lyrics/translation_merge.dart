@@ -4,37 +4,55 @@ import '../../src/rust/api/lyrics.dart' as rust;
 import 'lyric_script.dart';
 import 'translation_markers.dart';
 
-/// 双语对照 LRC 拆分成「原文 + 译文」单行。
+/// Splits bilingual LRC into single lines of "original + translation".
 ///
-/// 很多歌词库里同一首歌另有一份对照版：同一时间点（或相差零点几秒）放原文与译文。
-/// 这份歌词不再是「翻译版，不可用」，而是拆开后两者兼得——原文照常滚动，译文存进
-/// [LyricLine.translation]。判定不到对照结构时返回 null，调用方按普通歌词处理。
+/// Many lyrics libraries have a second, bilingual version of a song: original
+/// and translation at the same timestamp (or a fraction of a second apart).
+/// Instead of treating it as "translated version, unusable", splitting it gives
+/// both: the original scrolls as usual and the translation goes into
+/// [LyricLine.translation]. Returns null when no bilingual structure is
+/// detected, and callers treat it as ordinary lyrics.
 ///
-/// 配对按逐行文种（[detectLang]）区分：拉丁 vs 中文、日文 vs 中文、中文 vs 韩文……
-/// 日文靠假名与中文区分，全汉字的日文行可能与中文译文同文种而配对不到——
-/// 这种情况两行都当原文保留，宁可多上一行也不丢行。
+/// Pairing is by per-line script ([detectLang]): Latin vs Chinese, Japanese vs
+/// Chinese, Chinese vs Korean... Japanese is told apart from Chinese by kana,
+/// so an all-kanji Japanese line may share a script with the Chinese
+/// translation and fail to pair; in that case both lines are kept as
+/// originals, since an extra line is better than a lost one.
 ///
-/// 哪种文种是原文（[_pickOriginalTag]）：
-/// 1. 成对组里出现次数最多的文种；
-/// 2. 平票（标准对照 LRC 每组各一行，必然平票）时优先非中文：本应用的译文来源（LRCLIB 对照版、
-///    网易云 tlyric）几乎都是中文译文，「中文原文 + 外文译文」的对照极少；
-///    不用曲名 / 歌手判断——Spotify 会本地化歌手名、J-pop 常用英文曲名，全汉字日文曲名也会被判成中文；
-/// 3. 仍平票（如日文 + 罗马音 + 中文三行组）时取组内更常排在前面的文种。
+/// Which script is the original ([_pickOriginalTag]):
+/// 1. The script that appears most often in paired groups;
+/// 2. On a tie (standard bilingual LRC has one line of each per group, so it
+///    always ties), prefer non-Chinese: this app's translation sources (LRCLIB
+///    bilingual versions, NetEase tlyric) are almost always Chinese
+///    translations, and "Chinese original + foreign translation" is rare.
+///    Title / artist aren't used to decide: Spotify localizes artist names,
+///    J-pop often uses English titles, and all-kanji Japanese titles would be
+///    detected as Chinese;
+/// 3. If still tied (e.g. Japanese + romaji + Chinese three-line groups), take
+///    the script that more often comes first in its group.
 ///
-/// 哪些文种是译文（[_pickTranslationTags]）：成对组里作为「非原文」出现次数不少于最多者一半的文种。
-/// 只出现在零星几组里的其他文种（如日文歌里 0.5 秒内紧接着唱的英文句）是真歌词，单独成行，不吞进译文。
+/// Which scripts are translations ([_pickTranslationTags]): scripts that appear
+/// as "non-original" in paired groups at least half as often as the most
+/// frequent one. Other scripts that show up in only a few groups (e.g. an
+/// English line sung within 0.5 s in a Japanese song) are real lyrics, kept as
+/// their own lines and not absorbed into translations.
 class TranslationMerge {
   TranslationMerge._();
 
-  /// 同一时间点判定的容差（译文常与原文共用时间戳，或相差零点几秒）：
-  /// 与上一行相差不超过它的相邻行归为一组。
+  /// Tolerance for "same timestamp" (translations often share the original's
+  /// timestamp or differ by a fraction of a second): adjacent lines within this
+  /// of the previous line are grouped together.
   static const int _toleranceMs = 500;
 
-  /// 行多时同时间点可叠原文 + 多种标注（假名 / 罗马音 / 译文），一句原文最多挂两行译文，
-  /// 拼接起来，不逐条开新槽位。
+  /// With many lines, one timestamp can stack an original plus several
+  /// annotations (kana / romaji / translation); an original line gets at most
+  /// two translation lines, joined together rather than each opening a new
+  /// slot.
   static const int _maxTranslationLines = 2;
 
-  /// 尝试拆分；不是对照结构返回 null。返回的行数与原文行数一致（译文行被吸收）。
+  /// Tries to split; returns null if it isn't bilingual. The returned line
+  /// count equals the number of original lines (translation lines are
+  /// absorbed).
   static List<LyricLine>? tryMerge(List<LyricLine> lines) {
     if (RustCore.ready) {
       final merged = rust.tryMergeBilingualLines(
@@ -53,10 +71,15 @@ class TranslationMerge {
           ),
       ];
     }
-    // 按时间邻近分组（解析已稳定排序，同时间点保持原有先后）：与上一行相差 ≤ 容差即同组。
-    // 不用固定时间桶——01.24 与 01.26 会被桶边界拆开；组内再按时间就近配对（见 [_mergeGroup]）。
-    // 空行是间奏标记（界面显示 • • •），不参与配对，原样保留；
-    // 翻译署名行（常见于曲首，「中文翻译：xxx」「歌词翻译 by xxx」）不是歌词，剔除
+    // Group by time proximity (parsing already sorted stably, so lines at the
+    // same timestamp keep their order): within the tolerance of the previous
+    // line means same group. No fixed time buckets, since 01.24 and 01.26
+    // would be split by a bucket boundary; within a group, pair by nearest time
+    // (see [_mergeGroup]).
+    // Blank lines mark instrumental breaks (shown as • • •), don't take part
+    // in pairing and are kept as is;
+    // translation credit lines (common at the start, `中文翻译：xxx`,
+    // `歌词翻译 by xxx`) aren't lyrics and are removed
     final groups = <List<LyricLine>>[];
     final empties = <LyricLine>[];
     for (final l in lines) {
@@ -73,7 +96,9 @@ class TranslationMerge {
       }
     }
 
-    // 对照结构判定：组内至少两种已知文种算成对；配对数按「组内行数 − 最多的同文种行数」估计
+    // Bilingual detection: a group with at least two known scripts counts as
+    // paired; the pair count is estimated as "lines in group − most lines of a
+    // single script"
     var pairs = 0, nonEmpty = 0;
     for (final group in groups) {
       nonEmpty += group.length;
@@ -91,13 +116,16 @@ class TranslationMerge {
     final merged = <LyricLine>[];
     for (final group in groups) {
       if (_tagLineCounts(group).length < 2) {
-        // 同文种多行（快歌 0.5 秒内连唱两句）或无法判定文种：逐行保留，它们不是对照
+        // Several lines of the same script (two lines sung within 0.5 s in a
+        // fast song) or undetectable script: keep line by line, they aren't
+        // pairs
         merged.addAll(group);
         continue;
       }
       merged.addAll(_mergeGroup(group, originalTag, translationTags));
     }
-    // 分组可能打散 0.5 秒内的原始顺序，合并后把间奏行放回去重新按时间排（稳定排序）
+    // Grouping may scramble the original order within 0.5 s; after merging,
+    // put the break lines back and re-sort by time (stable sort)
     merged.addAll(empties);
     final indexed = merged.indexed.toList()
       ..sort((a, b) {
@@ -108,13 +136,15 @@ class TranslationMerge {
     return result.isEmpty ? null : result;
   }
 
-  /// 拆开后所有行的原文拼接（语言投票 / 打分用，只看原文，不掺译文）。
+  /// All original text after splitting, joined (for language voting / scoring;
+  /// originals only, no translations).
   static String originalText(List<LyricLine> lines) => lines
       .where((l) => l.words.trim().isNotEmpty)
       .map((l) => l.words)
       .join('\n');
 
-  /// 组内各已知文种的行数（无字母行不计）。
+  /// Line counts per known script in a group (lines without letters aren't
+  /// counted).
   static Map<LyricLang, int> _tagLineCounts(List<LyricLine> group) {
     final counts = <LyricLang, int>{};
     for (final l in group) {
@@ -124,10 +154,10 @@ class TranslationMerge {
     return counts;
   }
 
-  /// 全局文种投票定原文文种，规则见类注释。
+  /// Global script vote to decide the original script; rules in the class doc.
   static LyricLang _pickOriginalTag(List<List<LyricLine>> groups) {
-    final presence = <LyricLang, int>{}; // 出现在多少个成对组里
-    final leading = <LyricLang, int>{}; // 在多少个成对组里排在最前
+    final presence = <LyricLang, int>{}; // How many paired groups it appears in
+    final leading = <LyricLang, int>{}; // How many paired groups it leads
     for (final group in groups) {
       final tags = [
         for (final l in group) detectLang(l.words),
@@ -140,19 +170,22 @@ class TranslationMerge {
     }
     var best = LyricLang.unknown;
     for (final tag in presence.keys) {
-      if (best == LyricLang.unknown || _beats(tag, best, presence, leading))
+      if (best == LyricLang.unknown || _beats(tag, best, presence, leading)) {
         best = tag;
+      }
     }
     return best;
   }
 
-  /// 组内的原文文种：有全局原文文种就用它，否则（如日文歌里夹的英文 hook + 中文译文）取组内第一行的文种。
+  /// The original script within a group: the global original script if there
+  /// is one, otherwise (e.g. an English hook + Chinese translation inside a
+  /// Japanese song) the script of the group's first line.
   static LyricLang _groupTag(List<LyricLang> tags, LyricLang originalTag) =>
       tags.contains(originalTag)
       ? originalTag
       : tags.firstWhere((t) => t != LyricLang.unknown);
 
-  /// 全局译文文种，规则见类注释。
+  /// Global translation scripts; rules in the class doc.
   static Set<LyricLang> _pickTranslationTags(
     List<List<LyricLine>> groups,
     LyricLang originalTag,
@@ -182,13 +215,15 @@ class TranslationMerge {
   ) {
     final pa = presence[a] ?? 0, pb = presence[b] ?? 0;
     if (pa != pb) return pa > pb;
-    // 平票：中文多半是译文
+    // On a tie, Chinese is most likely the translation
     if ((a == LyricLang.zh) != (b == LyricLang.zh)) return b == LyricLang.zh;
     return (leading[a] ?? 0) > (leading[b] ?? 0);
   }
 
-  /// 拆一个成对组：原文文种的行各自独立成原文行，译文文种的行按时间就近挂到原文行上当译文；
-  /// 既不是原文也不是译文文种的行（零星的另一种语言）照常保留为独立的歌词行。
+  /// Splits a paired group: lines in the original script each become their own
+  /// original line, and lines in translation scripts attach by nearest time to
+  /// an original line as its translation; lines in neither (the odd other
+  /// language) are kept as standalone lyric lines.
   static List<LyricLine> _mergeGroup(
     List<LyricLine> group,
     LyricLang originalTag,
@@ -197,7 +232,7 @@ class TranslationMerge {
     final tags = [for (final l in group) detectLang(l.words)];
     final groupTag = _groupTag(tags, originalTag);
 
-    final originals = <int>[]; // group 下标
+    final originals = <int>[]; // indices into group
     final translations = <int, List<String>>{};
     final out = <LyricLine>[];
     for (var i = 0; i < group.length; i++) {
@@ -209,12 +244,16 @@ class TranslationMerge {
     for (var i = 0; i < group.length; i++) {
       if (tags[i] == groupTag) continue;
       final l = group[i];
-      // 无字母行（只有标点 / 音符）不当译文，免得把装饰行贴进译文槽；非译文文种的行是真歌词
+      // Lines without letters (only punctuation / music notes) aren't used as
+      // translations, so decorative lines don't land in the translation slot;
+      // lines in non-translation scripts are real lyrics
       if (tags[i] == LyricLang.unknown || !translationTags.contains(tags[i])) {
         out.add(LyricLine(startTimeMs: l.startTimeMs, words: l.words));
         continue;
       }
-      // 挑时间最近的原文行；同样近时挑译文少的、再挑靠前的（同时间点两句原文 + 两句译文按顺序一一对应）
+      // Pick the closest original line in time; on a tie, the one with fewer
+      // translations, then the earlier one (two originals + two translations
+      // at the same timestamp pair up in order)
       int? target;
       for (final o in originals) {
         if (translations[o]!.length >= _maxTranslationLines) continue;
@@ -226,10 +265,12 @@ class TranslationMerge {
         final bestD = (group[target].startTimeMs - l.startTimeMs).abs();
         if (d < bestD ||
             (d == bestD &&
-                translations[o]!.length < translations[target]!.length))
+                translations[o]!.length < translations[target]!.length)) {
           target = o;
+        }
       }
-      // 每句原文的译文槽都满了：多余的标注行丢弃（与原先「只取前两种」一致）
+      // Every original's translation slots are full: drop the extra annotation
+      // lines (same as the old "take only the first two")
       if (target != null) translations[target]!.add(l.words);
     }
     for (final o in originals) {

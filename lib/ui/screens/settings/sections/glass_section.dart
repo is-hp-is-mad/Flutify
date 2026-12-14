@@ -10,10 +10,13 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// 材质：在「MD3E」和「柔光玻璃（Beta）」之间切换，各自有不同的预览和选项。
+/// Material: switches between "MD3E" and "Soft glass (Beta)", each with its own
+/// preview and options.
 ///
-/// MD3E：实时预览 + 模糊强度 + 不透明度；拖动滑杆时只把草稿值交给预览（局部重绘），
-/// 松手才写入全局外观。柔光玻璃：动态预览（玻璃卡片 + 可展开的模糊菜单）。
+/// MD3E: live preview + blur strength + opacity; while a slider is dragged only
+/// the draft value goes to the preview (a local repaint), and it is written to
+/// the global appearance on release. Soft glass: an animated preview (a glass
+/// card + an expandable blurred menu).
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
 
@@ -30,7 +33,9 @@ class _GlassSectionState extends State<GlassSection> {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppearanceProvider>();
-    final settings = context.select<AppearanceProvider, AppearanceSettings>((p) => p.settings);
+    final settings = context.select<AppearanceProvider, AppearanceSettings>(
+      (p) => p.settings,
+    );
     final l10n = context.l10n;
 
     return SettingsSection(
@@ -45,7 +50,8 @@ class _GlassSectionState extends State<GlassSection> {
               GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
               GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
             },
-            onChanged: (m) => provider.update(settings.copyWith(glassMaterial: m)),
+            onChanged: (m) =>
+                provider.update(settings.copyWith(glassMaterial: m)),
           ),
         ),
         if (settings.glassMaterial == GlassMaterial.hyper) ...[
@@ -58,8 +64,8 @@ class _GlassSectionState extends State<GlassSection> {
             child: Text(
               l10n.settingsHyperGlassNote,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ] else ...[
@@ -85,7 +91,8 @@ class _GlassSectionState extends State<GlassSection> {
             minIcon: Icons.circle_outlined,
             maxIcon: Icons.circle_rounded,
             onPreview: (v) => setState(() => _opacityDraft = v),
-            onChanged: (v) => provider.update(settings.copyWith(glassOpacity: v)),
+            onChanged: (v) =>
+                provider.update(settings.copyWith(glassOpacity: v)),
           ),
         ],
       ],

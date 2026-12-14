@@ -1,4 +1,5 @@
-# ResolveAudioManifest 第三轮：media_id = AudioFilesExtensionResponse 里的 audio_id。
+# ResolveAudioManifest round three: media_id = the audio_id from
+# AudioFilesExtensionResponse.
 import base64, json, os, sys, urllib.request
 
 prefs = json.load(open(os.environ['APPDATA'] + r'\com.flutify.music\flutify_app\shared_preferences.json', encoding='utf-8'))

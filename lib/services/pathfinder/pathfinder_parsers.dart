@@ -3,29 +3,35 @@ import 'package:flutter/material.dart';
 import '../../models/album.dart';
 import '../../models/artist.dart';
 import '../../models/artist_overview.dart';
-import '../../models/category.dart';
 import '../../models/catalog_page.dart';
+import '../../models/category.dart';
 import '../../models/image.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
 import '../library/playlist_cover.dart';
 
-/// 把桌面端内部接口（Pathfinder GraphQL / spclient playlist v2）的响应转换为 App 数据模型。
+/// Converts responses from the desktop client's internal APIs (Pathfinder
+/// GraphQL / spclient playlist v2) into app data models.
 ///
-/// 响应结构由服务端查询文档决定、可能随版本变化，因此所有字段都按"可缺失"宽松读取，
-/// 单个条目解析失败只跳过该条目。
+/// Response shapes are set by the server's query documents and may change
+/// between versions, so every field is read leniently as possibly missing; a
+/// single item that fails to parse is just skipped.
 class PathfinderParsers {
   PathfinderParsers._();
 
   // ---------------------------------------------------------------------------
-  // 通用
+  // Common
   // ---------------------------------------------------------------------------
 
-  /// `spotify:track:xxx` → `xxx`。
-  static String idFromUri(String uri) => uri.isEmpty ? '' : uri.substring(uri.lastIndexOf(':') + 1);
+  /// `spotify:track:xxx` → `xxx`.
+  static String idFromUri(String uri) =>
+      uri.isEmpty ? '' : uri.substring(uri.lastIndexOf(':') + 1);
 
-  /// 图片 sources：[{url, width|maxWidth, height|maxHeight, size?}]，按宽度从大到小排列（模型取第一张作封面）。
-  /// 部分接口省略数值尺寸时，按 Spotify 图片尺寸标识或 CDN 哈希前缀兜底排序，避免把 64/300px 缩略图排到前面。
+  /// Image sources: [{url, width|maxWidth, height|maxHeight, size?}], sorted by
+  /// width from largest to smallest (models use the first as the cover).
+  /// When some APIs omit numeric sizes, sorting falls back to Spotify image
+  /// size identifiers or CDN hash prefixes, so 64/300px thumbnails don't end up
+  /// first.
   static List<SpotifyImage> images(Object? sources) {
     final list = <SpotifyImage>[];
     for (final s in _list(sources)) {
@@ -68,17 +74,21 @@ class PathfinderParsers {
     return null;
   }
 
-  /// 解开 `{__typename: XxxResponseWrapper | XxxWrapper, data: {...}}` 包装；非包装对象原样返回。
+  /// Unwraps `{__typename: XxxResponseWrapper | XxxWrapper, data: {...}}`;
+  /// non-wrapper objects are returned as is.
   static Map<String, dynamic>? unwrap(Object? value) {
     final m = _map(value);
     if (m == null) return null;
     final typename = m['__typename'];
-    if (typename is String && typename.endsWith('Wrapper')) return _map(m['data']);
+    if (typename is String && typename.endsWith('Wrapper')) {
+      return _map(m['data']);
+    }
     return m;
   }
 
-  /// 像 `{data: {...}}` 这样只包了一层 data、没带 `*Wrapper` 类型名的条目也拆开
-  /// （艺人页 featuringV2 / discoveredOnV2 的条目、歌单的 ownerV2 都是这种形状）。
+  /// Also unwraps items like `{data: {...}}` that wrap a single data layer
+  /// without a `*Wrapper` type name (artist page featuringV2 / discoveredOnV2
+  /// items and playlist ownerV2 all have this shape).
   static Map<String, dynamic>? unwrapData(Object? value) {
     final m = unwrap(value);
     if (m == null) return null;
@@ -88,10 +98,11 @@ class PathfinderParsers {
   }
 
   // ---------------------------------------------------------------------------
-  // 实体
+  // Entities
   // ---------------------------------------------------------------------------
 
-  /// Artist（精简：profile.name + uri，可带 visuals.avatarImage 与 stats）。
+  /// Artist (minimal: profile.name + uri, optionally visuals.avatarImage and
+  /// stats).
   static SpotifyArtist? artist(Object? value) {
     final m = unwrap(value);
     final uri = m?['uri'];
@@ -106,15 +117,19 @@ class PathfinderParsers {
     );
   }
 
-  static List<SpotifyArtist> _artists(Object? page) =>
-      _list(_map(page)?['items']).map(artist).whereType<SpotifyArtist>().toList();
+  static List<SpotifyArtist> _artists(Object? page) => _list(
+    _map(page)?['items'],
+  ).map(artist).whereType<SpotifyArtist>().toList();
 
-  /// Track（decorateContextTracks / 搜索 / 专辑曲目 / 艺人热门曲目共用）。
-  /// [album] 用于专辑页：专辑曲目响应不带 albumOfTrack，由调用方回填。
+  /// Track (shared by decorateContextTracks / search / album tracks / artist
+  /// top tracks). [album] is for album pages: album track responses have no
+  /// albumOfTrack, so the caller fills it in.
   static SpotifyTrack? track(Object? value, {SpotifyAlbum? album}) {
     final m = unwrap(value);
     final uri = m?['uri'];
-    if (m == null || uri is! String || !uri.startsWith('spotify:track:')) return null;
+    if (m == null || uri is! String || !uri.startsWith('spotify:track:')) {
+      return null;
+    }
     final albumOfTrack = _map(m['albumOfTrack']);
     return SpotifyTrack(
       id: m['id'] as String? ?? idFromUri(uri),
@@ -128,14 +143,14 @@ class PathfinderParsers {
     );
   }
 
-  /// 曲目列表中的 `{track: {...}}` / `{item: {...}}` / 直接的 Track。
+  /// `{track: {...}}` / `{item: {...}}` / a bare Track in a track list.
   static SpotifyTrack? trackItem(Object? item, {SpotifyAlbum? album}) {
     final m = _map(item);
     if (m == null) return null;
     return track(m['track'] ?? m['item'] ?? m, album: album);
   }
 
-  /// 曲目所属专辑的引用（只有名称、封面）。
+  /// Reference to the track's album (name and cover only).
   static SpotifyAlbum _albumRef(Map<String, dynamic> m) {
     final uri = m['uri'] as String? ?? '';
     return SpotifyAlbum(
@@ -147,11 +162,17 @@ class PathfinderParsers {
     );
   }
 
-  /// Album（getAlbum 的 albumUnion、搜索结果、唱片目录的 release 共用）。
-  static SpotifyAlbum? album(Object? value, {List<SpotifyArtist>? fallbackArtists}) {
+  /// Album (shared by getAlbum's albumUnion, search results and discography
+  /// releases).
+  static SpotifyAlbum? album(
+    Object? value, {
+    List<SpotifyArtist>? fallbackArtists,
+  }) {
     final m = unwrap(value);
     final uri = m?['uri'];
-    if (m == null || uri is! String || !uri.startsWith('spotify:album:')) return null;
+    if (m == null || uri is! String || !uri.startsWith('spotify:album:')) {
+      return null;
+    }
     final date = _map(m['date']);
     final iso = date?['isoString'] as String?;
     final artists = _artists(m['artists']);
@@ -160,18 +181,25 @@ class PathfinderParsers {
       name: m['name'] as String? ?? '',
       uri: uri,
       albumType: (m['type'] as String? ?? 'album').toLowerCase(),
-      releaseDate: iso != null && iso.length >= 10 ? iso.substring(0, 10) : '${date?['year'] ?? ''}',
-      totalTracks: _int(_map(m['tracksV2'])?['totalCount']) ?? _int(_map(m['tracks'])?['totalCount']) ?? 0,
+      releaseDate: iso != null && iso.length >= 10
+          ? iso.substring(0, 10)
+          : '${date?['year'] ?? ''}',
+      totalTracks:
+          _int(_map(m['tracksV2'])?['totalCount']) ??
+          _int(_map(m['tracks'])?['totalCount']) ??
+          0,
       images: images(_map(m['coverArt'])?['sources']),
       artists: artists.isEmpty ? (fallbackArtists ?? const []) : artists,
     );
   }
 
-  /// Playlist（home 卡片、搜索结果）。
+  /// Playlist (home cards, search results).
   static SpotifyPlaylist? playlist(Object? value) {
     final m = unwrapData(value);
     final uri = m?['uri'];
-    if (m == null || uri is! String || !uri.startsWith('spotify:playlist:')) return null;
+    if (m == null || uri is! String || !uri.startsWith('spotify:playlist:')) {
+      return null;
+    }
     final imageItems = _list(_map(m['images'])?['items']);
     final owner = unwrapData(m['ownerV2']);
     return SpotifyPlaylist(
@@ -180,45 +208,67 @@ class PathfinderParsers {
       uri: uri,
       description: stripHtml(m['description'] as String? ?? ''),
       ownerName: owner?['name'] as String? ?? 'Spotify',
-      images: imageItems.isEmpty ? const [] : images(_map(imageItems.first)?['sources']),
+      images: imageItems.isEmpty
+          ? const []
+          : images(_map(imageItems.first)?['sources']),
       totalTracks: _int(_map(m['content'])?['totalCount']) ?? 0,
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 页面
+  // Pages
   // ---------------------------------------------------------------------------
 
-  /// browseAll：分类卡片（标题、封面、底色）。id 为 `spotify:page:*`。
+  /// browseAll: category cards (title, cover, background color). The id is
+  /// `spotify:page:*`.
   static List<SpotifyCategory> categories(Map<String, dynamic> data) {
     final result = <SpotifyCategory>[];
-    for (final section in _list(_map(_map(data['browseStart'])?['sections'])?['items'])) {
-      for (final item in _list(_map(_map(section)?['sectionItems'])?['items'])) {
+    for (final section in _list(
+      _map(_map(data['browseStart'])?['sections'])?['items'],
+    )) {
+      for (final item in _list(
+        _map(_map(section)?['sectionItems'])?['items'],
+      )) {
         final m = _map(item);
-        final card = _map(_map(unwrap(m?['content']))?['data'])?['cardRepresentation'];
+        final card = _map(
+          _map(unwrap(m?['content']))?['data'],
+        )?['cardRepresentation'];
         final cardMap = _map(card);
         if (m == null || cardMap == null) continue;
         final artwork = images(_map(cardMap['artwork'])?['sources']);
-        result.add(SpotifyCategory(
-          id: m['uri'] as String? ?? '',
-          name: _map(cardMap['title'])?['transformedLabel'] as String? ?? '',
-          iconUrl: artwork.isEmpty ? '' : artwork.first.url,
-          color: hexColor(_map(cardMap['backgroundColor'])?['hex'] as String?) ?? const Color(0xFF1DB954),
-        ));
+        result.add(
+          SpotifyCategory(
+            id: m['uri'] as String? ?? '',
+            name: _map(cardMap['title'])?['transformedLabel'] as String? ?? '',
+            iconUrl: artwork.isEmpty ? '' : artwork.first.url,
+            color:
+                hexColor(_map(cardMap['backgroundColor'])?['hex'] as String?) ??
+                const Color(0xFF1DB954),
+          ),
+        );
       }
     }
     return result;
   }
 
-  /// searchDesktop：曲目、艺人、歌单。
-  static ({List<SpotifyTrack> tracks, List<SpotifyArtist> artists, List<SpotifyPlaylist> playlists}) search(
-    Map<String, dynamic> data,
-  ) {
+  /// searchDesktop: tracks, artists, playlists.
+  static ({
+    List<SpotifyTrack> tracks,
+    List<SpotifyArtist> artists,
+    List<SpotifyPlaylist> playlists,
+  })
+  search(Map<String, dynamic> data) {
     final s = _map(data['searchV2']);
     return (
-      tracks: _list(_map(s?['tracksV2'])?['items']).map((i) => trackItem(i)).whereType<SpotifyTrack>().toList(),
-      artists: _list(_map(s?['artists'])?['items']).map(artist).whereType<SpotifyArtist>().toList(),
-      playlists: _list(_map(s?['playlists'])?['items']).map(playlist).whereType<SpotifyPlaylist>().toList(),
+      tracks: _list(
+        _map(s?['tracksV2'])?['items'],
+      ).map((i) => trackItem(i)).whereType<SpotifyTrack>().toList(),
+      artists: _list(
+        _map(s?['artists'])?['items'],
+      ).map(artist).whereType<SpotifyArtist>().toList(),
+      playlists: _list(
+        _map(s?['playlists'])?['items'],
+      ).map(playlist).whereType<SpotifyPlaylist>().toList(),
     );
   }
 
@@ -233,13 +283,22 @@ class PathfinderParsers {
     if (search == null) throw const FormatException('Missing search results');
     return SearchPage(
       tracks: _catalogPage(
-        search['tracksV2'], (item) => trackItem(item), offset: offset, limit: limit,
+        search['tracksV2'],
+        (item) => trackItem(item),
+        offset: offset,
+        limit: limit,
       ),
       artists: _catalogPage(
-        search['artists'], artist, offset: offset, limit: limit,
+        search['artists'],
+        artist,
+        offset: offset,
+        limit: limit,
       ),
       playlists: _catalogPage(
-        search['playlists'], playlist, offset: offset, limit: limit,
+        search['playlists'],
+        playlist,
+        offset: offset,
+        limit: limit,
       ),
     );
   }
@@ -274,8 +333,11 @@ class PathfinderParsers {
     );
   }
 
-  /// getAlbum：专辑信息与曲目（曲目回填专辑，保证封面可用）。
-  static ({SpotifyAlbum album, List<SpotifyTrack> tracks})? albumPage(Map<String, dynamic> data) {
+  /// getAlbum: album info and tracks (tracks get the album filled in so the
+  /// cover is available).
+  static ({SpotifyAlbum album, List<SpotifyTrack> tracks})? albumPage(
+    Map<String, dynamic> data,
+  ) {
     final union = _map(data['albumUnion']);
     final parsed = album(union);
     if (parsed == null) return null;
@@ -302,21 +364,24 @@ class PathfinderParsers {
     );
   }
 
-  /// queryArtistOverview：艺人信息与热门曲目。
-  static ({SpotifyArtist artist, List<SpotifyTrack> topTracks})? artistPage(Map<String, dynamic> data) {
+  /// queryArtistOverview: artist info and top tracks.
+  static ({SpotifyArtist artist, List<SpotifyTrack> topTracks})? artistPage(
+    Map<String, dynamic> data,
+  ) {
     final union = _map(data['artistUnion']);
     final parsed = artist(union);
     if (parsed == null) return null;
-    final topTracks = _list(_map(_map(union!['discography'])?['topTracks'])?['items'])
-        .map((i) => trackItem(i))
-        .whereType<SpotifyTrack>()
-        .toList();
+    final topTracks = _list(
+      _map(_map(union!['discography'])?['topTracks'])?['items'],
+    ).map((i) => trackItem(i)).whereType<SpotifyTrack>().toList();
     return (artist: parsed, topTracks: topTracks);
   }
 
-  /// queryArtistOverview 里艺人页其余分区：头图、简介、月听众、最新发行、专辑 / 单曲、类似艺人，
-  /// 以及「演出者：xx」（featuringV2）和「含有此艺人的歌单」（discoveredOnV2）两个歌单分区。
-  /// 缺失的字段留空，对应分区不显示。
+  /// The remaining artist page sections in queryArtistOverview: header image,
+  /// bio, monthly listeners, latest release, albums / singles, similar
+  /// artists, plus two playlist sections, "Featuring xx" (featuringV2) and
+  /// "Discovered on" (discoveredOnV2).
+  /// Missing fields are left empty and the corresponding section isn't shown.
   static ArtistOverview artistOverview(Map<String, dynamic> data) {
     final union = _map(data['artistUnion']);
     final parsed = artist(union);
@@ -327,13 +392,19 @@ class PathfinderParsers {
     List<SpotifyAlbum> releases(Object? group) => _list(_map(group)?['items'])
         .map((i) {
           final items = _list(_map(_map(i)?['releases'])?['items']);
-          return items.isEmpty ? null : album(items.first, fallbackArtists: fallback);
+          return items.isEmpty
+              ? null
+              : album(items.first, fallbackArtists: fallback);
         })
         .whereType<SpotifyAlbum>()
         .toList();
     return ArtistOverview(
-      headerImages: images(_map(_map(union?['visuals'])?['headerImage'])?['sources']),
-      biography: stripHtml(_map(_map(union?['profile'])?['biography'])?['text'] as String? ?? ''),
+      headerImages: images(
+        _map(_map(union?['visuals'])?['headerImage'])?['sources'],
+      ),
+      biography: stripHtml(
+        _map(_map(union?['profile'])?['biography'])?['text'] as String? ?? '',
+      ),
       monthlyListeners: _int(stats?['monthlyListeners']),
       latestRelease: album(discography?['latest'], fallbackArtists: fallback),
       albums: releases(discography?['albums']),
@@ -344,8 +415,10 @@ class PathfinderParsers {
     );
   }
 
-  /// 艺人页的歌单分区。网页版（xpui-routes-artist）只保留 `__typename == "Playlist"` 的条目，
-  /// 这里 [playlist] 只认 `spotify:playlist:` 的 URI，效果相同。
+  /// Playlist sections on the artist page. The web player
+  /// (xpui-routes-artist) keeps only items with `__typename == "Playlist"`;
+  /// here [playlist] only accepts `spotify:playlist:` URIs, with the same
+  /// effect.
   static List<SpotifyPlaylist> _playlists(Object? page) {
     final seen = <String>{};
     return _list(_map(page)?['items'])
@@ -355,13 +428,22 @@ class PathfinderParsers {
         .toList();
   }
 
-  /// queryArtistDiscographyAll：每个条目的 releases 取第一个版本。
-  static List<SpotifyAlbum> discography(Map<String, dynamic> data, {SpotifyArtist? artist}) {
+  /// queryArtistDiscographyAll: takes the first version from each item's
+  /// releases.
+  static List<SpotifyAlbum> discography(
+    Map<String, dynamic> data, {
+    SpotifyArtist? artist,
+  }) {
     final all = _map(_map(_map(data['artistUnion'])?['discography'])?['all']);
     return _list(all?['items'])
         .map((i) {
           final releases = _list(_map(_map(i)?['releases'])?['items']);
-          return releases.isEmpty ? null : album(releases.first, fallbackArtists: artist == null ? null : [artist]);
+          return releases.isEmpty
+              ? null
+              : album(
+                  releases.first,
+                  fallbackArtists: artist == null ? null : [artist],
+                );
         })
         .whereType<SpotifyAlbum>()
         .toList();
@@ -380,20 +462,27 @@ class PathfinderParsers {
         final releases = _list(_map(_map(item)?['releases'])?['items']);
         return releases.isEmpty
             ? null
-            : album(releases.first, fallbackArtists: artist == null ? null : [artist]);
+            : album(
+                releases.first,
+                fallbackArtists: artist == null ? null : [artist],
+              );
       },
       offset: offset,
       limit: limit,
     );
   }
 
-  /// spclient `playlist/v2/playlist/{id}`（JSON）：元数据、曲目 URI 列表与各曲目的加入时间。
+  /// spclient `playlist/v2/playlist/{id}` (JSON): metadata, track URI list and
+  /// each track's added time.
   ///
-  /// 条目 `attributes.timestamp` 为加入时间（毫秒，字符串或数字）；自动生成的歌单（daylist 等）没有。
-  static ({SpotifyPlaylist playlist, List<String> trackUris, Map<String, DateTime> addedAt})? playlistV2(
-    String id,
-    Map<String, dynamic> json,
-  ) {
+  /// The item's `attributes.timestamp` is the added time (milliseconds, string
+  /// or number); generated playlists (daylist etc.) don't have it.
+  static ({
+    SpotifyPlaylist playlist,
+    List<String> trackUris,
+    Map<String, DateTime> addedAt,
+  })?
+  playlistV2(String id, Map<String, dynamic> json) {
     final attributes = _map(json['attributes']);
     if (attributes == null) return null;
     final owner = json['ownerUsername'] as String? ?? '';
@@ -405,7 +494,7 @@ class PathfinderParsers {
       if (uri is! String || !uri.startsWith('spotify:track:')) continue;
       uris.add(uri);
       final time = _timestampMs(_map(item?['attributes'])?['timestamp']);
-      // 同一首歌重复出现时保留最早的一次
+      // Keep the earliest occurrence when a track appears more than once
       if (time != null) addedAt.putIfAbsent(uri, () => time);
     }
     return (
@@ -423,21 +512,25 @@ class PathfinderParsers {
     );
   }
 
-  /// 毫秒时间戳（字符串或数字）；不合理的值（≤ 0）视为缺失。
+  /// Millisecond timestamp (string or number); unreasonable values (≤ 0) count
+  /// as missing.
   static DateTime? _timestampMs(Object? value) {
     final ms = switch (value) {
       final int v => v,
       final String v => int.tryParse(v),
       _ => null,
     };
-    return ms == null || ms <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+    return ms == null || ms <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ms);
   }
 
-  /// decorateContextTracks：按 URI 批量补全的曲目。
-  static List<SpotifyTrack> decoratedTracks(Map<String, dynamic> data) =>
-      _list(data['tracks']).map((t) => track(t)).whereType<SpotifyTrack>().toList();
+  /// decorateContextTracks: tracks completed in batches by URI.
+  static List<SpotifyTrack> decoratedTracks(Map<String, dynamic> data) => _list(
+    data['tracks'],
+  ).map((t) => track(t)).whereType<SpotifyTrack>().toList();
 
-  /// fetchLibraryTracks：open.spotify.com「已点赞的歌曲」单页。
+  /// fetchLibraryTracks: one page of "Liked Songs" from open.spotify.com.
   static ({List<SpotifyTrack> items, int totalCount}) libraryTracksPage(
     Map<String, dynamic> data,
   ) {
@@ -464,10 +557,11 @@ class PathfinderParsers {
   }
 
   // ---------------------------------------------------------------------------
-  // 工具
+  // Utilities
   // ---------------------------------------------------------------------------
 
-  /// 歌单描述中常带 `<a href=...>` 链接，展示前去掉标签并还原常见实体。
+  /// Playlist descriptions often contain `<a href=...>` links; strip the tags
+  /// and decode common entities before display.
   static String stripHtml(String text) => text
       .replaceAll(RegExp(r'<[^>]*>'), '')
       .replaceAll('&amp;', '&')
@@ -476,15 +570,20 @@ class PathfinderParsers {
       .replaceAll('&#39;', "'")
       .trim();
 
-  /// `#dc148c` → Color。
+  /// `#dc148c` → Color.
   static Color? hexColor(String? hex) {
     if (hex == null) return null;
     final clean = hex.replaceFirst('#', '');
-    final value = int.tryParse(clean.length == 6 ? 'FF$clean' : clean, radix: 16);
+    final value = int.tryParse(
+      clean.length == 6 ? 'FF$clean' : clean,
+      radix: 16,
+    );
     return value == null ? null : Color(value);
   }
 
-  static Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
+  static Map<String, dynamic>? _map(Object? v) =>
+      v is Map<String, dynamic> ? v : null;
   static List<Object?> _list(Object? v) => v is List ? v : const [];
-  static int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
+  static int? _int(Object? v) =>
+      v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
 }

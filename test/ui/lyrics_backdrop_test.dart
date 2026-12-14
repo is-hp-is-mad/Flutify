@@ -1,6 +1,6 @@
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_backdrop.dart';
 import 'package:flutify_app/ui/widgets/apple_music_background.dart';
 import 'package:flutify_app/ui/widgets/liquid_artwork_background.dart';
@@ -21,17 +21,20 @@ void main() {
 
   tearDown(() => appearance.dispose());
 
-  // 外观修改有 300ms 的写盘防抖，测试结束前让它跑完
+  // Appearance changes have a 300ms disk-write debounce; let it run out before
+  // the test ends
   Future<void> flushSave(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 300));
 
-  // 流动背景自带定时器：先卸载，再等写盘防抖
+  // The flowing background has its own timers: unmount first, then wait for
+  // the write debounce
   Future<void> finish(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await flushSave(tester);
   }
 
-  // 播放页的结构：整页强制深色主题，背景读应用的明暗
+  // Player screen structure: the whole page forces the dark theme, and the
+  // background reads the app's brightness
   Widget host(ThemeMode mode, {Brightness platform = Brightness.dark}) {
     appearance.update(appearance.settings.copyWith(themeMode: mode));
     return ChangeNotifierProvider<AppearanceProvider>.value(

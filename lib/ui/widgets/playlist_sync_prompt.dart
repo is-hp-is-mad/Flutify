@@ -2,22 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_info.dart';
+import '../../l10n/l10n.dart';
 import '../../providers/library_provider.dart';
 import '../../services/storage_service.dart';
 import '../screens/library/playlist_sync_screen.dart';
 import 'app_button.dart';
 import 'app_modal.dart';
 import 'flutify_dialog.dart';
-import '../../l10n/l10n.dart';
 
-/// 升级后提示「有歌单没同步到 Spotify」：读到账号歌单列表后，若有只存在本机的歌单，
-/// 每个版本最多弹一次；点「去同步」打开 [PlaylistSyncScreen]。设置页「歌单备份」里也有入口。
+/// After an upgrade, prompts that some playlists are not synced to Spotify:
+/// once the account's playlist list is loaded, if any playlists exist only on
+/// this device, shows the prompt at most once per version; `去同步` opens
+/// [PlaylistSyncScreen]. The settings page's `歌单备份` also links to it.
 class PlaylistSyncPromptBinding extends StatefulWidget {
   final Widget child;
   const PlaylistSyncPromptBinding({super.key, required this.child});
 
   @override
-  State<PlaylistSyncPromptBinding> createState() => _PlaylistSyncPromptBindingState();
+  State<PlaylistSyncPromptBinding> createState() =>
+      _PlaylistSyncPromptBindingState();
 }
 
 class _PlaylistSyncPromptBindingState extends State<PlaylistSyncPromptBinding> {
@@ -56,9 +59,7 @@ class _PlaylistSyncPromptBindingState extends State<PlaylistSyncPromptBinding> {
           title: dialogContext.l10n.playlistSyncPromptTitle(count),
           content: SizedBox(
             width: 480,
-            child: Text(
-              dialogContext.l10n.playlistSyncPromptBody,
-            ),
+            child: Text(dialogContext.l10n.playlistSyncPromptBody),
           ),
           actions: [
             AppButton.text(

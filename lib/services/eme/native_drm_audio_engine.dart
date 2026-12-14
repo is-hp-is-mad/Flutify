@@ -9,32 +9,34 @@ import '../protocol/progressive_download.dart';
 import 'eme_player.dart';
 import 'native_drm_player.dart';
 
-/// Android 原生 DRM 音频引擎：EmePlayer 只做本地回环 HTTP 服务（**不起 WebView**），
-/// 实际解密/播放交给原生 ExoPlayer（Media3 + 设备 Widevine）。
+/// Android native DRM audio engine: EmePlayer only runs the local loopback
+/// HTTP server (**no WebView**), and actual decryption/playback is handed to
+/// the native ExoPlayer (Media3 + the device's Widevine).
 ///
-/// 背景：部分 Android WebView 的 EME 在 createMediaKeys 阶段永不 settle（真机实测），
-/// WebView 链路不可用；原生播放器不受此限制。接口与 [EmeAudioEngine] 完全一致，
-/// 由 main.dart 按平台装配（Android → 本类，桌面 → EmeAudioEngine）。
+/// Background: on some Android WebViews, EME never settles at the
+/// createMediaKeys stage (seen on real devices), so the WebView path is
+/// unusable; the native player has no such limit. The interface is identical
+/// to [EmeAudioEngine], and main.dart wires it by platform (Android → this
+/// class, desktop → EmeAudioEngine).
 class NativeDrmAudioEngine implements AudioEngine {
-  /// 本地回环 HTTP 服务宿主（清单/加密 m4a/license·证书反代），不做 WebView 播放。
+  /// Host for the local loopback HTTP server (playlist / encrypted m4a /
+  /// license and certificate proxy); doesn't do WebView playback.
   final EmePlayer _server;
   final NativeDrmPlayer _player;
 
-  /// license 反代：把 CDM 的 license 请求体 POST 到 Spotify，返回响应。
+  /// License proxy: POSTs the CDM's license request body to Spotify and
+  /// returns the response.
   final Future<Uint8List> Function(Uint8List request) _licensePoster;
 
-  /// 取 Widevine application-certificate。
+  /// Fetches the Widevine application certificate.
   final Future<Uint8List> Function() _certFetcher;
 
   NativeDrmAudioEngine({
-    required EmePlayer server,
-    required NativeDrmPlayer player,
-    required Future<Uint8List> Function(Uint8List request) licensePoster,
-    required Future<Uint8List> Function() certFetcher,
-  }) : _server = server,
-       _player = player,
-       _licensePoster = licensePoster,
-       _certFetcher = certFetcher {
+    required this._server,
+    required this._player,
+    required this._licensePoster,
+    required this._certFetcher,
+  }) {
     _player.positionStream.listen((p) {
       _position = p;
       _positionController.add(p);
@@ -46,7 +48,7 @@ class NativeDrmAudioEngine implements AudioEngine {
     _player.stateStream.listen(_onState);
   }
 
-  // ---- 状态 ----
+  // ---- state ----
   final _positionController = StreamController<Duration>.broadcast();
   final _durationController = StreamController<Duration?>.broadcast();
   final _stateController = StreamController<PlayerState>.broadcast();
@@ -84,9 +86,11 @@ class NativeDrmAudioEngine implements AudioEngine {
         _playing = false;
         _processing = ProcessingState.idle;
         if (_hasSource) {
-          // 运行期错误（license / DRM 会话失败等，在 play 返回后才暴露）：
-          // 优先保留本轮 Dart 反代的原始原因及认证分类；Media3 只给出泛化错误。
-          // 并把 _hasSource 复位，让上层知道要重试必须重新整载
+          // Runtime errors (license / DRM session failures etc., surfacing
+          // only after play returns): prefer the raw cause from this round's
+          // Dart proxy and its auth classification, since Media3 only gives a
+          // generic error. Also reset _hasSource so the layer above knows a
+          // retry needs a full reload
           _hasSource = false;
           _errorController.add(
             _server.lastError ??
@@ -168,7 +172,8 @@ class NativeDrmAudioEngine implements AudioEngine {
     return loading;
   }
 
-  // just_audio 路径在本引擎上不可用（路由层保证不调用）
+  // The just_audio path isn't available on this engine (the routing layer
+  // guarantees it's never called)
   @override
   Future<void> playFile(
     String path, {

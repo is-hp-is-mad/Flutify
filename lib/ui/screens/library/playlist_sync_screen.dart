@@ -1,39 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../../../models/playlist.dart';
 import '../../../providers/library_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/flutify_progress.dart';
-import '../../../l10n/l10n.dart';
 import '../../widgets/library_error_text.dart';
 
 enum _SyncState { pending, running, done, failed }
 
-/// 「同步歌单到 Spotify」页：列出只存在本机的歌单，勾选后逐个写进当前账号。
+/// "Sync playlists to Spotify" page: lists playlists that exist only on this
+/// device and writes the checked ones into the current account one by one.
 ///
-/// 旧版本里在 Flutify 收藏、新建或从备份导入的歌单只保存在本机，没有写进账号的音乐库
-/// （rootlist），在官方客户端 / 网页版里看不到。这里把它们补写过去：
-/// - 别人的歌单：加入音乐库（加不进去且本机有曲目时，新建同名副本）；
-/// - 本机新建 / 只在本机的歌单：在账号里新建同名歌单并写入曲目。
+/// In older versions, playlists saved, created, or imported from a backup in
+/// Flutify were stored only on this device and never written to the
+/// account's library (rootlist), so they did not show in the official
+/// client / web player. This writes them over:
+/// - Someone else's playlist: add it to the library (if that fails and the
+///   tracks are on this device, create a copy with the same name);
+/// - Playlists created here / only on this device: create a playlist with
+///   the same name in the account and write the tracks into it.
 class PlaylistSyncScreen extends StatefulWidget {
   const PlaylistSyncScreen({super.key});
 
-  static Future<void> open(BuildContext context) =>
-      Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute(builder: (_) => const PlaylistSyncScreen()),
-      );
+  static Future<void> open(BuildContext context) => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<void>(MaterialPageRoute(builder: (_) => const PlaylistSyncScreen()));
 
   @override
   State<PlaylistSyncScreen> createState() => _PlaylistSyncScreenState();
 }
 
 class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
-  /// 打开页面时的待同步列表（同步过程中 provider 的列表会变，这里固定住）。
-  late final List<SpotifyPlaylist> _items =
-      List.of(context.read<LibraryProvider>().unsyncedPlaylists);
+  /// The pending list when the page opened (the provider's list changes
+  /// during sync, so it is pinned here).
+  late final List<SpotifyPlaylist> _items = List.of(
+    context.read<LibraryProvider>().unsyncedPlaylists,
+  );
   late final Set<String> _selected = {for (final p in _items) p.id};
   final Map<String, _SyncState> _states = {};
   final Map<String, String> _errors = {};
@@ -45,7 +52,9 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
     final library = context.read<LibraryProvider>();
     setState(() => _running = true);
     for (final p in _items) {
-      if (!_selected.contains(p.id) || _states[p.id] == _SyncState.done) continue;
+      if (!_selected.contains(p.id) || _states[p.id] == _SyncState.done) {
+        continue;
+      }
       if (!mounted) return;
       setState(() {
         _states[p.id] = _SyncState.running;
@@ -62,7 +71,8 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
     }
     if (!mounted) return;
     setState(() => _running = false);
-    // 以账号为准重新读一遍（新建的歌单拿到封面、曲目数等）
+    // Re-read with the account as the source of truth (new playlists pick up
+    // their cover, track count, etc.)
     await library.refresh();
   }
 
@@ -75,7 +85,9 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
     final failed = _count(_SyncState.failed);
     final finished = !_running && (done + failed) > 0;
     final pendingSelected = _items
-        .where((p) => _selected.contains(p.id) && _states[p.id] != _SyncState.done)
+        .where(
+          (p) => _selected.contains(p.id) && _states[p.id] != _SyncState.done,
+        )
         .length;
 
     return Scaffold(
@@ -93,7 +105,9 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Text(
               l10n.playlistSyncIntro,
-              style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
           if (finished)
@@ -110,7 +124,12 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
             ),
           Expanded(
             child: _items.isEmpty
-                ? Center(child: Text(l10n.playlistSyncAllDone, style: theme.textTheme.bodyLarge))
+                ? Center(
+                    child: Text(
+                      l10n.playlistSyncAllDone,
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     itemCount: _items.length,
@@ -132,7 +151,11 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
                     ),
                   ),
                   if (_running)
-                    const SizedBox(width: 24, height: 24, child: FlutifyLoadingIndicator())
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: FlutifyLoadingIndicator(),
+                    )
                   else if (finished && pendingSelected == 0)
                     AppButton.filled(
                       onPressed: () => Navigator.of(context).pop(),
@@ -141,7 +164,9 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
                   else
                     AppButton.filled(
                       onPressed: pendingSelected == 0 ? null : _start,
-                      child: Text(failed > 0 ? l10n.commonRetry : l10n.playlistSyncStart),
+                      child: Text(
+                        failed > 0 ? l10n.commonRetry : l10n.playlistSyncStart,
+                      ),
                     ),
                 ],
               ),
@@ -160,12 +185,17 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
     final count = p.tracks.isNotEmpty ? p.tracks.length : p.totalTracks;
     final state = _states[p.id] ?? _SyncState.pending;
     final l10n = context.l10n;
-    final action = own ? l10n.playlistSyncCreate(l10n.songCount(count)) : l10n.playlistSyncAdd;
+    final action = own
+        ? l10n.playlistSyncCreate(l10n.songCount(count))
+        : l10n.playlistSyncAdd;
     final (String status, Color color) = switch (state) {
       _SyncState.pending => (action, colors.onSurfaceVariant),
       _SyncState.running => (l10n.playlistSyncStateRunning, colors.primary),
       _SyncState.done => (l10n.playlistSyncStateDone, colors.primary),
-      _SyncState.failed => (l10n.playlistSyncStateFailed(_errors[p.id] ?? ''), colors.error),
+      _SyncState.failed => (
+        l10n.playlistSyncStateFailed(_errors[p.id] ?? ''),
+        colors.error,
+      ),
     };
     final locked = _running || state == _SyncState.done;
     return InkWell(
@@ -173,8 +203,8 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
       onTap: locked
           ? null
           : () => setState(() {
-                if (!_selected.remove(p.id)) _selected.add(p.id);
-              }),
+              if (!_selected.remove(p.id)) _selected.add(p.id);
+            }),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
@@ -184,12 +214,12 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
               onChanged: locked
                   ? null
                   : (v) => setState(() {
-                        if (v == true) {
-                          _selected.add(p.id);
-                        } else {
-                          _selected.remove(p.id);
-                        }
-                      }),
+                      if (v == true) {
+                        _selected.add(p.id);
+                      } else {
+                        _selected.remove(p.id);
+                      }
+                    }),
             ),
             const SizedBox(width: 4),
             CoverImage(
@@ -207,7 +237,9 @@ class _PlaylistSyncScreenState extends State<PlaylistSyncScreen> {
                     p.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(

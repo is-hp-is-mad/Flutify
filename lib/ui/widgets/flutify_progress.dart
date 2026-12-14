@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart'
     show M3ELoadingIndicator, M3EProgressIndicator;
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 
-/// 行内加载圈：MD3E 圆形进度（不定进度时无轨道，与原生观感一致）。
+/// Inline loading spinner: MD3E circular progress (no track when indeterminate,
+/// matching the native look).
 ///
-/// 尺寸显式给出（不用 LayoutBuilder：它不支持固有尺寸查询，放进按钮图标槽等位置会报错）。
+/// The size is given explicitly (not LayoutBuilder: it doesn't support
+/// intrinsic size queries and throws when placed in slots like a button's
+/// icon).
 class FlutifySpinner extends StatelessWidget {
   final double size;
   final double strokeWidth;
@@ -58,7 +61,8 @@ class FlutifySpinner extends StatelessWidget {
   }
 }
 
-/// 整页 / 大块区域等待：MD3E Expressive 变形加载指示器。
+/// Waiting state for a whole page / large area: the MD3E Expressive morphing
+/// loading indicator.
 class FlutifyLoadingIndicator extends StatelessWidget {
   final String? semanticsLabel;
 
@@ -75,14 +79,13 @@ class FlutifyLoadingIndicator extends StatelessWidget {
     }
     return Semantics(
       label: semanticsLabel,
-      child: M3ELoadingIndicator(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      child: M3ELoadingIndicator(color: Theme.of(context).colorScheme.primary),
     );
   }
 }
 
-/// 线性进度条：MD3E 样式（确定进度带间隔与终点圆点），[value] 为 null 时为不定进度。
+/// Linear progress bar: MD3E style (determinate progress has a gap and an end
+/// dot); indeterminate when [value] is null.
 class FlutifyLinearProgress extends StatelessWidget {
   final double? value;
   final double? thickness;
@@ -112,7 +115,9 @@ class FlutifyLinearProgress extends StatelessWidget {
       );
     }
     return Semantics(
-      value: value == null ? null : '${(value!.clamp(0.0, 1.0) * 100).round()}%',
+      value: value == null
+          ? null
+          : '${(value!.clamp(0.0, 1.0) * 100).round()}%',
       child: M3EProgressIndicator.linear(
         value: value?.clamp(0.0, 1.0),
         strokeWidth: thickness,

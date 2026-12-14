@@ -12,18 +12,20 @@
 
 class TaskbarLyricsWindow;
 
-// 任务栏歌词（原「任务栏歌词」项目合并进 Flutify 后的原生部分）。
+// Taskbar lyrics (the native part of the former `任务栏歌词` project, merged
+// into Flutify).
 //
-// MethodChannel `flutify/taskbar_lyrics`（Dart 端见 lib/services/taskbar_lyrics/taskbar_lyrics_channel.dart）：
-//   Dart → 原生：setEnabled(bool)、
-//               setStyle({mode, custom, accentOnDark, accentOnLight, opacity, labels{open, refetch, disable}})、
-//               setTrack({title, artist} | null)、setArt(Uint8List | null)、
-//               setLyrics({times: Int32List 毫秒, texts: [String], texts2: [String],
-//                          wordIndex?: Int32List, wordData?: Int32List 逐字时间轴} | null)、
+// MethodChannel `flutify/taskbar_lyrics` (Dart side: lib/services/taskbar_lyrics/taskbar_lyrics_channel.dart):
+//   Dart → native: setEnabled(bool),
+//               setStyle({mode, custom, accentOnDark, accentOnLight, opacity, labels{open, refetch, disable}}),
+//               setTrack({title, artist} | null), setArt(Uint8List | null),
+//               setLyrics({times: Int32List milliseconds, texts: [String], texts2: [String],
+//                          wordIndex?: Int32List, wordData?: Int32List word timing} | null),
 //               setPlayback({playing, positionMs})
-//   原生 → Dart：event("previous" | "toggle" | "next" | "open" | "refetch" | "disable")
+//   native → Dart: event("previous" | "toggle" | "next" | "open" | "refetch" | "disable")
 //
-// 关闭时不创建任何窗口与线程；开启后由 TaskbarLyricsWindow 在独立线程上驱动任务栏窗口。
+// When disabled, no window or thread is created; once enabled,
+// TaskbarLyricsWindow drives the taskbar window on its own thread.
 class TaskbarLyrics {
  public:
   TaskbarLyrics(HWND window, flutter::BinaryMessenger* messenger);
@@ -32,7 +34,8 @@ class TaskbarLyrics {
   TaskbarLyrics(const TaskbarLyrics&) = delete;
   TaskbarLyrics& operator=(const TaskbarLyrics&) = delete;
 
-  // 顶层窗口消息；处理了任务栏窗口投递的事件时返回 true。
+  // Top-level window messages; returns true when it handled an event posted by
+  // the taskbar window.
   bool HandleMessage(UINT message, WPARAM wparam, LPARAM lparam);
 
  private:

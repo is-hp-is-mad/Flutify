@@ -11,7 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// LRCLIB 客户端（重试 / 404）、查询来源（磁盘缓存）、官方 + 补全合并器。网络全部用内存替身。
+/// LRCLIB client (retry / 404), query source (disk cache), official +
+/// fill-in merger. All networking uses in-memory stand-ins.
 void main() {
   Future<void> noSleep(Duration _) async {}
   const synced = '[00:01.00]line one\n[00:02.00]line two';
@@ -75,7 +76,10 @@ void main() {
         now: () => now,
       );
       expect((await client.search(track: 'Song')).networkError, isTrue);
-      expect((await client.get(track: 'Other', artist: 'Singer')).networkError, isTrue);
+      expect(
+        (await client.get(track: 'Other', artist: 'Singer')).networkError,
+        isTrue,
+      );
       expect(calls, 1);
       now = now.add(const Duration(minutes: 1));
       final res = await client.search(track: 'Song');

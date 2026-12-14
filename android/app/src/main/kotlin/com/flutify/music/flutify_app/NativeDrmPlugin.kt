@@ -28,14 +28,18 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
 
-/// Android 原生 DRM 播放插件：ExoPlayer（Media3）+ 设备 Widevine，纯音频、无界面。
+/// Native Android DRM playback plugin: ExoPlayer (Media3) + the device's
+/// Widevine, audio only, no UI.
 ///
-/// 为什么需要它：部分 Android WebView 的 EME 在 createMediaKeys 阶段永不 settle
-/// （真机实测：HyperOS + WebView Chrome/143），WebView 链路无法播放 DRM 曲目；
-/// 原生 ExoPlayer 用系统 MediaDrm，不受此影响。HLS 清单、加密 m4a、license/证书反代
-/// 全部复用 Dart 侧 EmePlayer 的本地回环 HTTP 服务，本插件只接收两个 URL：
-/// 本地化后的 m3u8 与 license 反代地址（EXT-X-KEY 的 KEYFORMAT 已由 Dart 改写为
-/// Widevine UUID 形式，这里对清单内容不做任何魔改）。
+/// Why it exists: on some Android WebViews, EME never settles at the
+/// createMediaKeys stage (confirmed on real hardware: HyperOS + WebView
+/// Chrome/143), so the WebView path cannot play DRM tracks; native ExoPlayer
+/// uses the system MediaDrm and is not affected. The HLS manifest, encrypted
+/// m4a and license/certificate reverse proxy all reuse the local loopback
+/// HTTP server of the Dart-side EmePlayer; this plugin only receives two URLs:
+/// the localized m3u8 and the license proxy address (Dart has already
+/// rewritten EXT-X-KEY's KEYFORMAT to the Widevine UUID form, so the manifest
+/// is not tampered with here at all).
 class NativeDrmPlugin(
     context: Context,
     messenger: BinaryMessenger,
@@ -105,12 +109,17 @@ class NativeDrmPlugin(
         }
     }
 
-    /// 播一首：回环 HLS（EXT-X-BYTERANGE 指向本地加密 m4a）+ Widevine。
-    /// DRM 链手动装配（不走 drmConfiguration 的默认 HttpMediaDrmCallback）：
-    /// license 与 provisioning 全部 POST 到 Dart 回环反代——设备 CDM 需 provisioning，
-    /// 而其自带的 Google provisioning 地址在用户网络被掐（静默重试、永不返回）。
-    /// 清单里 KEYFORMAT 已是 Widevine UUID，drm scheme 由 HLS EXT-X-KEY 识别。
-    /// 切歌复用同一实例（stop + clearMediaItems 后重新 setMediaItem）。
+    /// Plays one track: loopback HLS (EXT-X-BYTERANGE pointing at the local
+    /// encrypted m4a) + Widevine.
+    /// The DRM chain is assembled by hand (not via drmConfiguration's default
+    /// HttpMediaDrmCallback): license and provisioning requests are all POSTed
+    /// to the Dart loopback proxy. The device CDM needs provisioning, and its
+    /// built-in Google provisioning address is blocked on the user's network
+    /// (silent retries, never returns).
+    /// KEYFORMAT in the manifest is already the Widevine UUID; the DRM scheme
+    /// is detected from HLS EXT-X-KEY.
+    /// Track changes reuse the same instance (stop + clearMediaItems, then
+    /// setMediaItem again).
     private fun play(hlsUrl: String, licenseUrl: String, provisionUrl: String,
                      autoplay: Boolean, positionMs: Long) {
         val p = ensurePlayer()
@@ -128,7 +137,9 @@ class NativeDrmPlugin(
         p.prepare()
     }
 
-    /// DRM 请求全部走 Dart 回环反代；URL 每首歌一样，play() 时更新即可（无并发：赋值在 prepare 前）
+    /// All DRM requests go through the Dart loopback proxy; the URL is the
+    /// same for every track, so updating it in play() is enough (no
+    /// concurrency: it is assigned before prepare)
     private val drmCallback = RelayDrmCallback()
     private val drmManager by lazy {
         DefaultDrmSessionManager.Builder()
@@ -143,12 +154,14 @@ class NativeDrmPlugin(
                 HlsMediaSource.Factory(DefaultHttpDataSource.Factory())
                     .setDrmSessionManagerProvider { drmManager }
             )
-            // USAGE_MEDIA，交给系统管理音频焦点；纯音频播放，不持亮屏唤醒锁
+            // USAGE_MEDIA lets the system manage audio focus; audio-only
+            // playback, so no screen wake lock
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        // 诊断：打出 loader/DRM 全事件（drmSessionAcquired/drmKeysLoaded/
-        // drmSessionManagerError/loadError 等），logcat tag 带 ndrm 前缀
+        // Diagnostics: log every loader/DRM event (drmSessionAcquired/
+        // drmKeysLoaded/drmSessionManagerError/loadError etc.), with an ndrm
+        // prefix on the logcat tag
         p.addAnalyticsListener(EventLogger(null, "ndrm"))
         p.volume = requestedVolume
         p.addListener(playerListener)
@@ -157,8 +170,10 @@ class NativeDrmPlugin(
         return p
     }
 
-    /// DRM 回调：license / provisioning 请求 POST 到 Dart 回环反代（HttpURLConnection 同步阻塞，
-    /// MediaDrm 在工作线程调用本类方法，无需切线程；Dart 侧遵守 App 代理策略外发）。
+    /// DRM callback: license / provisioning requests are POSTed to the Dart
+    /// loopback proxy (HttpURLConnection, synchronous and blocking; MediaDrm
+    /// calls these methods on a worker thread, so no thread hop is needed; the
+    /// Dart side follows the app's proxy policy for outbound requests).
     private class RelayDrmCallback : MediaDrmCallback {
         var licenseUrl: String = ""
         var provisionUrl: String = ""
@@ -168,20 +183,24 @@ class NativeDrmPlugin(
         }
 
         override fun executeProvisionRequest(uuid: UUID, request: ExoMediaDrm.ProvisionRequest): MediaDrmCallback.Response {
-            // Widevine 约定（与 ExoPlayer 自带 HttpMediaDrmCallback 一致）：provision 数据是
-            // ASCII 字符串，作为 query 参数 signedRequest 拼进目标地址，POST body 为空
+            // Widevine convention (same as ExoPlayer's built-in
+            // HttpMediaDrmCallback): the provision data is an ASCII string
+            // appended to the target URL as the signedRequest query parameter,
+            // with an empty POST body
             val dataString = String(request.data, Charsets.UTF_8)
             val target = if (!request.defaultUrl.isNullOrEmpty()) {
                 val joiner = if (request.defaultUrl.contains("?")) "&signedRequest=" else "?signedRequest="
                 request.defaultUrl + joiner + dataString
             } else {
-                // 旧式 CDM 无 defaultUrl：回退 license 地址 + signedRequest
+                // Legacy CDMs have no defaultUrl: fall back to the license
+                // address + signedRequest
                 "$licenseUrl?signedRequest=$dataString"
             }
             return MediaDrmCallback.Response(post(provisionUrl + "?target=" + URLEncoder.encode(target, "UTF-8"), ByteArray(0)))
         }
 
-        /// body 原样 POST，响应全量返回；非 2xx 抛带状态码与错误正文（前 200B）的异常
+        /// POSTs the body as is and returns the full response; non-2xx throws
+        /// an exception carrying the status code and error body (first 200B)
         private fun post(url: String, body: ByteArray): ByteArray {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
@@ -238,13 +257,16 @@ class NativeDrmPlugin(
 
         override fun onPlayerError(error: PlaybackException) {
             val cause = error.cause
-            // DrmSession 层异常常有两层 cause（DrmSessionException → HttpDrmCallback 的底层 IO 异常）
+            // DrmSession-level exceptions often have two levels of cause
+            // (DrmSessionException -> the underlying IO exception from
+            // HttpDrmCallback)
             val deep = cause?.cause?.message?.let { " <- $it" } ?: ""
             send(
                 mapOf(
                     "type" to "error",
                     "code" to error.errorCode,
-                    // cause 里通常带真正原因（DrmSessionException / HTTP 500 等）
+                    // The cause usually carries the real reason
+                    // (DrmSessionException / HTTP 500 etc.)
                     "message" to (error.errorCodeName + ": " + (cause?.message ?: error.message ?: "unknown") + deep),
                 )
             )

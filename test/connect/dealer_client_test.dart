@@ -9,7 +9,7 @@ import 'package:http/testing.dart';
 
 import '../fakes/fake_dealer.dart';
 
-/// apresolve 的合成响应。
+/// Synthetic apresolve response.
 http.Client _resolveClient({bool fail = false}) => MockClient((request) async {
   if (fail) return http.Response('boom', 500);
   return http.Response(
@@ -31,7 +31,12 @@ DealerClient _client(
   Duration maxBackoff = const Duration(milliseconds: 100),
 }) => DealerClient(
   client: resolver ?? _resolveClient(),
-  headers: headers ?? () async => {'Authorization': 'Bearer token-1', 'User-Agent': 'test-agent'},
+  headers:
+      headers ??
+      () async => {
+        'Authorization': 'Bearer token-1',
+        'User-Agent': 'test-agent',
+      },
   connector: server.connect,
   pingInterval: pingInterval,
   pongTimeout: pongTimeout,
@@ -91,7 +96,9 @@ void main() {
       dealer.messages.listen(received.add);
 
       await dealer.connect();
-      server.channels.single.pushJson('hm://connect-state/v1/cluster', {'k': 1});
+      server.channels.single.pushJson('hm://connect-state/v1/cluster', {
+        'k': 1,
+      });
       await until(() => received.isNotEmpty);
       expect(received, hasLength(1));
       expect(received.single.uri, 'hm://connect-state/v1/cluster');
@@ -99,7 +106,10 @@ void main() {
 
     test('没有令牌：抛出且不重试', () async {
       final server = FakeDealerServer();
-      final dealer = _client(server, headers: () async => {'Accept': 'application/json'});
+      final dealer = _client(
+        server,
+        headers: () async => {'Accept': 'application/json'},
+      );
       addTearDown(dealer.dispose);
 
       await expectLater(dealer.connect(), throwsA(isA<DealerException>()));
@@ -117,7 +127,9 @@ void main() {
       final received = <DealerMessage>[];
       dealer.messages.listen(received.add);
       await dealer.connect();
-      server.channels.single.push(jsonEncode({'type': 'message', 'uri': 'hm://x/y', ...message}));
+      server.channels.single.push(
+        jsonEncode({'type': 'message', 'uri': 'hm://x/y', ...message}),
+      );
       await until(() => received.isNotEmpty);
       return received.single.payloads;
     }
@@ -213,21 +225,37 @@ void main() {
 
       expect(ids.take(2), ['conn-id-1', 'conn-id-2']);
       expect(server.channels.first.closed, isTrue);
-      expect(statuses, containsAllInOrder([DealerStatus.connecting, DealerStatus.online, DealerStatus.offline]));
+      expect(
+        statuses,
+        containsAllInOrder([
+          DealerStatus.connecting,
+          DealerStatus.online,
+          DealerStatus.offline,
+        ]),
+      );
     });
 
     test('服务端断开后自动重连，并重新取 headers（令牌续期）', () async {
       final server = FakeDealerServer();
       var calls = 0;
-      final dealer = _client(server, headers: () async => {'Authorization': 'Bearer token-${++calls}'});
+      final dealer = _client(
+        server,
+        headers: () async => {'Authorization': 'Bearer token-${++calls}'},
+      );
       addTearDown(dealer.dispose);
 
       await dealer.connect();
       server.channels.first.drop();
-      await until(() => server.channels.length == 2 && dealer.status == DealerStatus.online);
+      await until(
+        () =>
+            server.channels.length == 2 && dealer.status == DealerStatus.online,
+      );
 
       expect(dealer.connectionId, 'conn-id-2');
-      expect(server.uris.map((u) => u.queryParameters['access_token']), ['token-1', 'token-2']);
+      expect(server.uris.map((u) => u.queryParameters['access_token']), [
+        'token-1',
+        'token-2',
+      ]);
     });
 
     test('连接失败时退避翻倍并封顶', () async {
@@ -242,8 +270,11 @@ void main() {
       await expectLater(dealer.connect(), throwsA(anything));
       await until(() => server.attemptTimes.length >= 5);
 
-      int gap(int i) => server.attemptTimes[i + 1].difference(server.attemptTimes[i]).inMilliseconds;
-      // 30、60、100（封顶）、100：计时器只会晚不会早，只断言下限
+      int gap(int i) => server.attemptTimes[i + 1]
+          .difference(server.attemptTimes[i])
+          .inMilliseconds;
+      // 30, 60, 100 (capped), 100: timers only fire late, never early, so assert
+      // only the lower bound
       expect(gap(0), greaterThanOrEqualTo(28));
       expect(gap(1), greaterThanOrEqualTo(58));
       expect(gap(2), greaterThanOrEqualTo(98));
@@ -273,7 +304,10 @@ void main() {
 
     test('退避等待期间 close 会取消重连', () async {
       final server = FakeDealerServer();
-      final dealer = _client(server, initialBackoff: const Duration(milliseconds: 60));
+      final dealer = _client(
+        server,
+        initialBackoff: const Duration(milliseconds: 60),
+      );
       addTearDown(dealer.dispose);
 
       await dealer.connect();

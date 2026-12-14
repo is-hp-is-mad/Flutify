@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'playback_provider.dart';
 
-/// 睡眠定时器的预设（与官方桌面端一致）。
+/// Sleep timer presets (same as the official desktop client).
 enum SleepTimerPreset {
   minutes5(Duration(minutes: 5)),
   minutes10(Duration(minutes: 10)),
@@ -14,17 +14,22 @@ enum SleepTimerPreset {
   hour1(Duration(hours: 1)),
   endOfTrack(null);
 
-  /// 定时时长；[endOfTrack] 为 null（本首播完即停）。
+  /// Timer duration; null for [endOfTrack] (stop when the current track
+  /// ends).
   final Duration? duration;
 
   const SleepTimerPreset(this.duration);
 }
 
-/// 睡眠定时器：到点暂停本机播放。不持久化，关掉 App 即取消。
+/// Sleep timer: pauses local playback when time is up. Not persisted;
+/// closing the app cancels it.
 ///
-/// - 按时长：到点调用 [PlaybackProvider.pause]；倒计时期间每秒通知一次，供播放栏指示器显示剩余时间；
-/// - 本首结束时：交给 [PlaybackProvider.stopAfterCurrent]，播放器在曲目结束处停下，
-///   这里监听它复位后把定时器标记为结束。
+/// - By duration: calls [PlaybackProvider.pause] when time is up; while
+///   counting down it notifies once per second so the playback bar indicator
+///   can show the remaining time.
+/// - End of track: delegates to [PlaybackProvider.stopAfterCurrent]; the
+///   player stops at the end of the track, and this class marks the timer as
+///   finished once it sees that flag reset.
 class SleepTimerProvider extends ChangeNotifier {
   final PlaybackProvider _playback;
   final DateTime Function() _now;
@@ -34,15 +39,17 @@ class SleepTimerProvider extends ChangeNotifier {
   Timer? _fire;
   Timer? _tick;
 
-  SleepTimerProvider(this._playback, {DateTime Function()? now}) : _now = now ?? DateTime.now {
+  SleepTimerProvider(this._playback, {DateTime Function()? now})
+    : _now = now ?? DateTime.now {
     _playback.addListener(_onPlayback);
   }
 
-  /// 当前预设；未开启时为 null。
+  /// The current preset; null when off.
   SleepTimerPreset? get preset => _preset;
   bool get active => _preset != null;
 
-  /// 按时长定时的剩余时间；未开启或「本首结束时」为 null。
+  /// Remaining time of a duration timer; null when off or for "end of
+  /// track".
   Duration? get remaining {
     final deadline = _deadline;
     if (deadline == null) return null;
@@ -59,7 +66,10 @@ class SleepTimerProvider extends ChangeNotifier {
     } else {
       _deadline = _now().add(duration);
       _fire = Timer(duration, _expire);
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
+      _tick = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => notifyListeners(),
+      );
     }
     notifyListeners();
   }
@@ -76,7 +86,8 @@ class SleepTimerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 「本首结束时」已生效（播放器复位了标志）或被别处关掉 → 定时器结束。
+  /// "End of track" took effect (the player reset the flag) or it was turned
+  /// off elsewhere -> the timer is finished.
   void _onPlayback() {
     if (_preset == SleepTimerPreset.endOfTrack && !_playback.stopAfterCurrent) {
       _preset = null;
@@ -90,7 +101,7 @@ class SleepTimerProvider extends ChangeNotifier {
     _fire = _tick = null;
     _deadline = null;
     if (_preset == SleepTimerPreset.endOfTrack) {
-      _preset = null; // 先清空，避免下一行触发 _onPlayback 再通知一次
+      _preset = null; // Clear first so _onPlayback won't notify twice
       _playback.stopAfterCurrent = false;
     }
     _preset = null;

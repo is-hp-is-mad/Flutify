@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
-import '../../../../providers/preferences_provider.dart';
 import '../../../../models/spotify_gateway.dart';
+import '../../../../providers/preferences_provider.dart';
 import '../../../../services/network/network_proxy.dart';
-import 'settings_section.dart';
-import '../../../widgets/flutify_dialog.dart';
-import '../../../widgets/flutify_progress.dart';
+import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/app_switch.dart';
-import '../../../widgets/app_button.dart';
+import '../../../widgets/flutify_dialog.dart';
+import '../../../widgets/flutify_progress.dart';
+import 'settings_section.dart';
 
 class GatewaySettings extends StatelessWidget {
   final VoidCallback onChanged;
@@ -34,20 +34,25 @@ class GatewaySettings extends StatelessWidget {
                 : gateway.enabled
                 ? gateway.baseUrl
                 : l10n.settingsGatewayDescription,
-            trailing: Semantics(toggled: gateway.automatic ? (proxy?.gateway.enabled ?? false) : gateway.enabled, child: AppSwitch(
-              value: gateway.automatic
+            trailing: Semantics(
+              toggled: gateway.automatic
                   ? (proxy?.gateway.enabled ?? false)
                   : gateway.enabled,
-              onChanged: gateway.automatic
-                  ? null
-                  : (enabled) async {
-                      if (enabled && !gateway.isValid) {
-                        await _edit(context, gateway.copyWith(enabled: true));
-                      } else {
-                        _save(context, gateway.copyWith(enabled: enabled));
-                      }
-                    },
-            )),
+              child: AppSwitch(
+                value: gateway.automatic
+                    ? (proxy?.gateway.enabled ?? false)
+                    : gateway.enabled,
+                onChanged: gateway.automatic
+                    ? null
+                    : (enabled) async {
+                        if (enabled && !gateway.isValid) {
+                          await _edit(context, gateway.copyWith(enabled: true));
+                        } else {
+                          _save(context, gateway.copyWith(enabled: enabled));
+                        }
+                      },
+              ),
+            ),
             onTap: () => _edit(context, gateway),
           ),
           if (gateway.automatic)
@@ -125,80 +130,85 @@ class _GatewayDialogState extends State<_GatewayDialog> {
     final l10n = context.l10n;
     return FlutifyDialog(
       title: l10n.settingsGateway,
-      content: Material(type: MaterialType.transparency, child: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.settingsGatewayDescription),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.settingsGatewayAutomatic),
-                subtitle: Text(l10n.settingsGatewayAutomaticHelp),
-                value: _automatic,
-                onChanged: (value) => setState(() => _automatic = value),
-              ),
-              if (_automatic)
+      content: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.settingsGatewayDescription),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.settingsGatewayAutomatic),
+                  subtitle: Text(l10n.settingsGatewayAutomaticHelp),
+                  value: _automatic,
+                  onChanged: (value) => setState(() => _automatic = value),
+                ),
+                if (_automatic)
+                  TextField(
+                    key: const ValueKey('gateway-countries'),
+                    controller: _countries,
+                    autocorrect: false,
+                    textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) {
+                      if (_countriesInvalid) {
+                        setState(() => _countriesInvalid = false);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: l10n.settingsGatewayDirectCountries,
+                      hintText: 'US, JP, HK',
+                      helperText: l10n.settingsGatewayDirectCountriesHelp,
+                      helperMaxLines: 4,
+                      errorText: _countriesInvalid
+                          ? l10n.settingsGatewayCountriesInvalid
+                          : null,
+                    ),
+                  ),
+                const SizedBox(height: 16),
                 TextField(
-                  key: const ValueKey('gateway-countries'),
-                  controller: _countries,
+                  key: const ValueKey('gateway-url'),
+                  controller: _url,
+                  keyboardType: TextInputType.url,
                   autocorrect: false,
-                  textCapitalization: TextCapitalization.characters,
-                  onChanged: (_) {
-                    if (_countriesInvalid) {
-                      setState(() => _countriesInvalid = false);
-                    }
-                  },
                   decoration: InputDecoration(
-                    labelText: l10n.settingsGatewayDirectCountries,
-                    hintText: 'US, JP, HK',
-                    helperText: l10n.settingsGatewayDirectCountriesHelp,
-                    helperMaxLines: 4,
-                    errorText: _countriesInvalid
-                        ? l10n.settingsGatewayCountriesInvalid
-                        : null,
+                    labelText: l10n.settingsGatewayUrl,
+                    hintText: 'https://host/path',
                   ),
                 ),
-              const SizedBox(height: 16),
-              TextField(
-                key: const ValueKey('gateway-url'),
-                controller: _url,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.settingsGatewayUrl,
-                  hintText: 'https://host/path',
+                TextField(
+                  key: const ValueKey('gateway-user'),
+                  controller: _user,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsGatewayUser,
+                  ),
                 ),
-              ),
-              TextField(
-                key: const ValueKey('gateway-user'),
-                controller: _user,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.settingsGatewayUser,
+                TextField(
+                  key: const ValueKey('gateway-password'),
+                  controller: _pass,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsGatewayPassword,
+                  ),
                 ),
-              ),
-              TextField(
-                key: const ValueKey('gateway-password'),
-                controller: _pass,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: l10n.settingsGatewayPassword,
-                ),
-              ),
-              if (_invalid)
-                Text(
-                  l10n.settingsGatewayInvalid,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-            ],
+                if (_invalid)
+                  Text(
+                    l10n.settingsGatewayInvalid,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-      )),
+      ),
       actions: [
         AppButton.text(
           onPressed: () => Navigator.pop(context),
@@ -230,6 +240,7 @@ class _GatewayDialogState extends State<_GatewayDialog> {
           },
           child: Text(l10n.settingsApply),
         ),
-      ]);
+      ],
+    );
   }
 }

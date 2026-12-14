@@ -2,7 +2,8 @@ import 'package:flutify_app/services/lyrics/lrc_parser.dart';
 import 'package:flutify_app/services/lyrics/translation_merge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 双语对照 LRC 拆分：同时间点的原文 + 译文合并为「原文行 + translation」。
+/// Splitting bilingual LRC: original + translation at the same timestamp
+/// merge into "original line + translation".
 void main() {
   test('同时间点的对照行拆成原文 + 译文', () {
     const lrc =
@@ -87,7 +88,7 @@ void main() {
   });
 
   test('相差 20ms 但跨过 0.5 秒整点的两行也能配对', () {
-    // 旧的固定时间桶：1240 → 桶 2，1260 → 桶 3，被拆开
+    // The old fixed time buckets: 1240 → bucket 2, 1260 → bucket 3, split apart
     const lrc =
         '[00:01.24]walking down the road\n[00:01.26]走在路上\n'
         '[00:03.24]under the sky\n[00:03.26]天空下面\n'

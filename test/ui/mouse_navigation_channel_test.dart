@@ -5,13 +5,15 @@ import 'package:flutify_app/ui/navigation/app_routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// macOS 原生侧键通道：Logi Options+ 把鼠标侧键作为 swipe 事件发送，
-/// 原生端转成 `back` / `forward` 后应驱动与顶栏 ‹ › 相同的内容历史桥。
+/// macOS native side-button channel: Logi Options+ sends mouse side buttons
+/// as swipe events,
+/// which the native side turns into `back` / `forward`, driving the same
+/// content history bridge as the top bar's ‹ ›.
 void main() {
   const channel = MethodChannel('flutify/mouse_navigation');
 
   testWidgets('原生 back / forward 驱动内容历史桥', (tester) async {
-    if (!Platform.isMacOS) return; // 通道只在 macOS 注册
+    if (!Platform.isMacOS) return; // The channel is only registered on macOS
 
     var back = 0;
     var forward = 0;

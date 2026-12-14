@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
+import '../../../../theme/flutify_tokens.dart';
 import 'custom_color_dialog.dart';
 
-/// 强调色色板：7 个预设 + 1 个「自定义」彩虹色块。
+/// Accent color palette: 7 presets + 1 rainbow "Custom" swatch.
 ///
-/// - 选中项外圈带一道与背景隔开的描边环（iOS 壁纸 / 图标颜色选择样式）；
-/// - 自定义色被选中时，彩虹块中心显示该颜色；
-/// - [dimmed] 为 true（已开启跟随封面取色）时整体半透明，仍可点选作为回退色。
+/// - The selected item has an outer ring separated from the background (the iOS
+///   wallpaper / icon color picker style);
+/// - When the custom color is selected, the center of the rainbow swatch shows
+///   that color;
+/// - When [dimmed] is true (taking the color from the artwork is on), the whole
+///   palette is semi-transparent but can still be tapped to pick the fallback
+///   color.
 class AccentPicker extends StatelessWidget {
   final Color selected;
   final bool dimmed;
   final ValueChanged<Color> onChanged;
 
-  const AccentPicker({super.key, required this.selected, required this.onChanged, this.dimmed = false});
+  const AccentPicker({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    this.dimmed = false,
+  });
 
   static const double _size = 34;
 
@@ -26,7 +35,9 @@ class AccentPicker extends StatelessWidget {
     if (color != null) onChanged(color);
   }
 
-  /// 色块之间的最小间距：判断一行放几个与单行排布用同一个值，否则临界宽度会溢出。
+  /// Minimum gap between swatches: the same value is used to decide how many
+  /// fit on a row and to lay out a single row, otherwise it overflows at the
+  /// boundary width.
   static const double _gap = 14;
 
   @override
@@ -51,8 +62,11 @@ class AccentPicker extends StatelessWidget {
       duration: context.motion(const Duration(milliseconds: 200)),
       child: LayoutBuilder(
         builder: (context, box) {
-          // 一行放得下就一行；放不下时均分成若干行（手机上 4 + 4），避免 6 + 2 的残行
-          final fit = ((box.maxWidth + _gap) / (_Swatch.outer + _gap)).floor().clamp(1, swatches.length);
+          // Use one row if everything fits; otherwise split evenly into several
+          // rows (4 + 4 on phones) to avoid a 6 + 2 leftover row
+          final fit = ((box.maxWidth + _gap) / (_Swatch.outer + _gap))
+              .floor()
+              .clamp(1, swatches.length);
           final rows = (swatches.length / fit).ceil();
           final perRow = (swatches.length / rows).ceil();
           return Column(
@@ -61,9 +75,15 @@ class AccentPicker extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(top: r == 0 ? 0 : 12),
                   child: Row(
-                    mainAxisAlignment: rows == 1 ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: rows == 1
+                        ? MainAxisAlignment.start
+                        : MainAxisAlignment.spaceBetween,
                     children: [
-                      for (final (i, s) in swatches.skip(r * perRow).take(perRow).indexed) ...[
+                      for (final (i, s)
+                          in swatches
+                              .skip(r * perRow)
+                              .take(perRow)
+                              .indexed) ...[
                         if (rows == 1 && i > 0) const SizedBox(width: _gap),
                         s,
                       ],
@@ -78,16 +98,21 @@ class AccentPicker extends StatelessWidget {
   }
 }
 
-/// 色块外框：选中时绘制外圈描边环。
+/// Swatch frame: draws the outer ring when selected.
 class _Swatch extends StatelessWidget {
   final bool selected;
   final String? tooltip;
   final VoidCallback onTap;
   final Widget child;
 
-  const _Swatch({required this.selected, this.tooltip, required this.onTap, required this.child});
+  const _Swatch({
+    required this.selected,
+    this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
 
-  /// 含选中环在内的外径。
+  /// Outer diameter including the selection ring.
   static const double outer = AccentPicker._size + 8;
 
   @override
@@ -105,7 +130,10 @@ class _Swatch extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: selected ? colorScheme.onSurface : Colors.transparent, width: 2),
+            border: Border.all(
+              color: selected ? colorScheme.onSurface : Colors.transparent,
+              width: 2,
+            ),
           ),
           child: ClipOval(child: child),
         ),
@@ -122,10 +150,12 @@ class _Fill extends StatelessWidget {
   const _Fill({required this.color});
 
   @override
-  Widget build(BuildContext context) => ColoredBox(color: color, child: const SizedBox.expand());
+  Widget build(BuildContext context) =>
+      ColoredBox(color: color, child: const SizedBox.expand());
 }
 
-/// 彩虹扫描渐变；选中自定义色时中心叠一个该颜色的小圆点。
+/// Rainbow sweep gradient; when the custom color is selected, a small dot of
+/// that color is overlaid in the center.
 class _RainbowFill extends StatelessWidget {
   final Color? center;
 

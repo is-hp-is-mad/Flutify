@@ -2,18 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:hyper_glass/hyper_ui.dart' show Decelerate, hyperSpring;
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 import 'hyper_surface.dart';
 
-/// 全 App 统一的弹窗与底部弹层入口。
+/// App-wide entry point for dialogs and bottom sheets.
 ///
-/// 材质为 MD3E 时与 Flutter 的 [showDialog] / [showModalBottomSheet] 完全一致；
-/// 柔光玻璃时换成 HyperOS 的遮罩、动画和混色模糊表面。调用方不用分支。
+/// With the MD3E material it behaves exactly like Flutter's [showDialog] /
+/// [showModalBottomSheet]; with soft glass it switches to HyperOS's barrier,
+/// animations and color-blended blur surfaces. Callers don't need to branch.
 Color _hyperBarrier(BuildContext context) => Colors.black.withValues(
   alpha: Theme.of(context).brightness == Brightness.dark ? 0.45 : 0.3,
 );
 
-/// 弹窗进场弹簧（PhoneDialogAnim：阻尼比 0.82，响应 0.3 s）。
+/// Dialog entrance spring (PhoneDialogAnim: damping ratio 0.82, response 0.3
+/// s).
 class _DialogSpring extends Curve {
   const _DialogSpring();
 
@@ -30,10 +32,12 @@ class _DialogSpring extends Curve {
       _spring.x(t * duration.inMilliseconds / 1000);
 }
 
-/// 进场 420 ms（弹簧）、退场 200 ms（减速 1.5）：路由只有一个时长，退场放在动画的后半段。
+/// 420 ms entrance (spring), 200 ms exit (decelerate 1.5): a route has only one
+/// duration, so the exit runs in the second part of the animation.
 const double _exitStart = 1 - 200 / 420;
 
-/// 见文件头。参数与 [showDialog] 同名同义。
+/// See the file header. Parameters have the same names and meanings as
+/// [showDialog].
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -84,8 +88,9 @@ Future<T?> showAppDialog<T>({
   );
 }
 
-/// 见文件头。参数与 [showModalBottomSheet] 同名同义。
-/// 传了 [backgroundColor] 的弹层自带表面（歌词弹层），两种材质都原样显示。
+/// See the file header. Parameters have the same names and meanings as
+/// [showModalBottomSheet]. Sheets given a [backgroundColor] bring their own
+/// surface (the lyrics sheet) and are shown as-is with either material.
 Future<T?> showAppBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -115,7 +120,7 @@ Future<T?> showAppBottomSheet<T>({
     useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
     useSafeArea: useSafeArea,
-    showDragHandle: false, // 把手画在表面里，否则会悬空在透明底上
+    showDragHandle: false, // drawn in the surface, or it floats in midair
     backgroundColor: Colors.transparent,
     elevation: 0,
     barrierColor: _hyperBarrier(context),
@@ -124,7 +129,8 @@ Future<T?> showAppBottomSheet<T>({
   );
 }
 
-/// 底部弹层的混色模糊表面（弹窗材质，形状仍是弹层）。
+/// Color-blended blur surface for bottom sheets (dialog material, still sheet
+/// shaped).
 class _HyperSheetSurface extends StatelessWidget {
   final bool handle;
   final Widget child;
@@ -165,7 +171,8 @@ class _HyperSheetSurface extends StatelessWidget {
   }
 }
 
-/// 不走 [FlutifyDialog]、自带内容的 [Dialog]：柔光玻璃时背景换成弹窗混色模糊。
+/// A [Dialog] with its own content that doesn't go through [FlutifyDialog]:
+/// with soft glass its background becomes the dialog's color-blended blur.
 class AppDialog extends StatelessWidget {
   final BorderRadius borderRadius;
   final Widget child;

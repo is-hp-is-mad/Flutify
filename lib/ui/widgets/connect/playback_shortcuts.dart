@@ -6,21 +6,26 @@ import '../../../l10n/l10n.dart';
 import '../../../models/shortcut_settings.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
-import 'connect_actions.dart';
 import '../keyboard_shortcuts.dart';
 import '../toast/app_toast.dart';
+import 'connect_actions.dart';
 
-/// 播放类键盘快捷键（主窗口与沉浸式歌词共用，与 Spotify 桌面端一致）。
-/// 修饰键按平台取：macOS 用 ⌘（见 [PlatformShortcuts]），其余平台用 Ctrl。
+/// Playback keyboard shortcuts (shared by the main window and immersive lyrics,
+/// matching Spotify desktop). Modifiers depend on the platform: ⌘ on macOS (see
+/// [PlatformShortcuts]), Ctrl elsewhere.
 ///
-/// 每次按键时才判断控制对象（[ConnectActions.isRemoteNow]）：播放栏处于远程模式（在其他设备上播放）时
-/// 发给远程设备，失败弹出提示；否则控制本机。远程设备不支持调音量时音量键只弹出提示。
+/// The control target is decided on each key press
+/// ([ConnectActions.isRemoteNow]): when the player bar is in remote mode
+/// (playing on another device) the command goes to the remote device, with a
+/// toast on failure; otherwise it controls this device. If the remote device
+/// doesn't support volume control, volume keys only show a toast.
 class PlaybackShortcuts {
   PlaybackShortcuts._();
 
   static const double _volumeStep = 0.1;
 
-  /// 当前主焦点是否在可编辑文本组件内（TextField 等）。
+  /// Whether the primary focus is inside an editable text widget (TextField
+  /// etc.).
   static bool _isTextInputFocused() {
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null) return false;
@@ -28,8 +33,10 @@ class PlaybackShortcuts {
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
-  /// 播放 / 暂停键（默认空格），用于 `Focus.onKeyEvent`。
-  /// 不能放进 CallbackShortcuts：它命中即吞掉按键，输入框就敲不进空格；这里在输入框聚焦时返回 ignored，让按键继续交给输入框。
+  /// The play / pause key (Space by default), for `Focus.onKeyEvent`. It can't
+  /// go in CallbackShortcuts: that swallows the key on a match, so text fields
+  /// could never receive a space. Here it returns ignored while a text field is
+  /// focused, letting the key continue to the field.
   static KeyEventResult onSpaceKey(BuildContext context, KeyEvent event) {
     final combo = AppShortcuts.comboOf(
       AppShortcuts.of(context),
@@ -45,7 +52,8 @@ class PlaybackShortcuts {
     return KeyEventResult.handled;
   }
 
-  /// 播放 / 暂停（空格键与 macOS 菜单栏共用）：远程模式发给远程设备，否则控制本机。
+  /// Play / pause (shared by the Space key and the macOS menu bar): sent to the
+  /// remote device in remote mode, otherwise controls this device.
   static void togglePlayPause(BuildContext context) {
     if (ConnectActions.isRemoteNow(context)) {
       final connect = context.read<ConnectProvider>();
@@ -55,7 +63,8 @@ class PlaybackShortcuts {
     }
   }
 
-  /// 全部播放动作（[bindings] 的键盘映射与 macOS 菜单栏共用同一组回调）。
+  /// All playback actions (the keyboard mapping in [bindings] and the macOS
+  /// menu bar share the same callbacks).
   static PlaybackShortcutActions actions(BuildContext context) {
     VoidCallback route(
       void Function(PlaybackProvider p) local,
@@ -77,7 +86,8 @@ class PlaybackShortcuts {
         if (device.supportsVolume) {
           connect.setVolume(connect.volume + delta);
         } else {
-          // 连按时只保留一条提示（AppToast 默认替换当前提示）
+          // Keep only one toast when pressed repeatedly (AppToast replaces the
+          // current toast by default).
           AppToast.show(
             context,
             context.l10n.connectVolumeUnsupported(device.name),
@@ -118,24 +128,25 @@ class PlaybackShortcuts {
   }
 }
 
-/// 播放动作回调集（键盘映射 / macOS 菜单栏共用，构造见 [PlaybackShortcuts.actions]）。
+/// Set of playback action callbacks (shared by the keyboard mapping / macOS
+/// menu bar; built by [PlaybackShortcuts.actions]).
 class PlaybackShortcutActions {
-  /// 下一首 / 上一首。
+  /// Next / previous track.
   final VoidCallback next;
 
-  /// 上一首。
+  /// Previous track.
   final VoidCallback previous;
 
-  /// 调高音量。
+  /// Volume up.
   final VoidCallback volumeUp;
 
-  /// 调低音量。
+  /// Volume down.
   final VoidCallback volumeDown;
 
-  /// 随机播放开关。
+  /// Toggle shuffle.
   final VoidCallback shuffle;
 
-  /// 切换循环模式。
+  /// Cycle the repeat mode.
   final VoidCallback repeat;
 
   const PlaybackShortcutActions._({

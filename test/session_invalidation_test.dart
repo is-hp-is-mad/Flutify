@@ -68,7 +68,8 @@ void main() {
   test(
     'account 401 clears every credential and cookies, signs UI out',
     () async {
-      final auth = SpotifyAuthService(storage.auth,
+      final auth = SpotifyAuthService(
+        storage.auth,
         MockClient((_) async => http.Response('', 200)),
       );
       final provider = AuthProvider(auth);
@@ -85,7 +86,8 @@ void main() {
         expectCleared();
         cookieClears++;
       };
-      final client = SessionHttpClient(storage.auth,
+      final client = SessionHttpClient(
+        storage.auth,
         MockClient((_) async => http.Response('rejected', 401)),
       );
       final response = await client.get(
@@ -108,7 +110,8 @@ void main() {
 
   for (final status in [403, 429, 503]) {
     test('account HTTP $status preserves session', () async {
-      final client = SessionHttpClient(storage.auth,
+      final client = SessionHttpClient(
+        storage.auth,
         MockClient((_) async => http.Response('', status)),
       );
       await client.get(
@@ -139,7 +142,8 @@ void main() {
     test(
       'unrelated or anonymous 401 preserves login: ${request.$1} ${request.$2.keys}',
       () async {
-        final client = SessionHttpClient(storage.auth,
+        final client = SessionHttpClient(
+          storage.auth,
           MockClient((_) async => http.Response('', 401)),
         );
         await client.get(Uri.parse(request.$1), headers: request.$2);
@@ -159,7 +163,8 @@ void main() {
         clearing.complete();
         await releaseCookies.future;
       };
-      final client = SessionHttpClient(storage.auth,
+      final client = SessionHttpClient(
+        storage.auth,
         MockClient((_) async => http.Response('', 401)),
       );
       final requests = List.generate(
@@ -172,7 +177,9 @@ void main() {
       await clearing.future;
       expectCleared();
       var loginReady = false;
-      final login = storage.auth.prepareForLogin().then((_) => loginReady = true);
+      final login = storage.auth.prepareForLogin().then(
+        (_) => loginReady = true,
+      );
       await Future<void>.delayed(Duration.zero);
       expect(loginReady, isFalse);
       releaseCookies.complete();
@@ -185,7 +192,8 @@ void main() {
   test('late old 401 does not clear a new login', () async {
     final reply = Completer<http.Response>();
     final sent = Completer<void>();
-    final client = SessionHttpClient(storage.auth,
+    final client = SessionHttpClient(
+      storage.auth,
       MockClient((_) {
         sent.complete();
         return reply.future;
@@ -213,7 +221,8 @@ void main() {
     () async {
       final reply = Completer<http.Response>();
       final sent = Completer<void>();
-      final auth = SpotifyAuthService(storage.auth,
+      final auth = SpotifyAuthService(
+        storage.auth,
         MockClient((_) {
           sent.complete();
           return reply.future;
@@ -241,11 +250,12 @@ void main() {
   test('late Web token response cannot restore a cleared session', () async {
     final reply = Completer<http.Response>();
     final sent = Completer<void>();
-    final web = WebTokenService(storage.auth,
+    final web = WebTokenService(
+      storage.auth,
       MockClient((request) {
-          if (request.url.path == '/api/server-time') {
-            return Future.value(http.Response('{}', 200));
-          }
+        if (request.url.path == '/api/server-time') {
+          return Future.value(http.Response('{}', 200));
+        }
         sent.complete();
         return reply.future;
       }),
@@ -259,28 +269,26 @@ void main() {
     expectCleared();
   });
 
-  test(
-    'Web token endpoint 401 resets without remote logout or retry',
-    () async {
-      var calls = 0;
-      final auth = SpotifyAuthService(storage.auth,
-        MockClient((request) async {
-          // 铸造前的服务器时间对齐不算令牌请求
-          if (request.url.path == '/api/server-time') {
-            return http.Response('{"serverTime":1}', 200);
-          }
-          calls++;
-          expect(request.url.host, 'open.spotify.com');
-          expect(request.url.path, '/api/token');
-          return http.Response('{"error":"invalid_client"}', 401);
-        }),
-      );
-      await expectLater(auth.refreshAccessToken(), throwsA(anything));
-      expectCleared();
-      expect(calls, 1);
-      expect(cookieClears, 1);
-    },
-  );
+  test('Web token endpoint 401 resets without remote logout or retry', () async {
+    var calls = 0;
+    final auth = SpotifyAuthService(
+      storage.auth,
+      MockClient((request) async {
+        // Server time alignment before minting does not count as a token request
+        if (request.url.path == '/api/server-time') {
+          return http.Response('{"serverTime":1}', 200);
+        }
+        calls++;
+        expect(request.url.host, 'open.spotify.com');
+        expect(request.url.path, '/api/token');
+        return http.Response('{"error":"invalid_client"}', 401);
+      }),
+    );
+    await expectLater(auth.refreshAccessToken(), throwsA(anything));
+    expectCleared();
+    expect(calls, 1);
+    expect(cookieClears, 1);
+  });
 
   test(
     'cookie failure keeps credentials cleared and retries across restart',
@@ -304,7 +312,8 @@ void main() {
   );
 
   test('concurrent cookie cleanup retries share one operation', () async {
-    storage.auth.clearWebViewCookies = () async => throw StateError('unavailable');
+    storage.auth.clearWebViewCookies = () async =>
+        throw StateError('unavailable');
     await storage.auth.invalidateSession(storage.auth.sessionEpoch);
     final release = Completer<void>();
     final started = Completer<void>();

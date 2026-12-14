@@ -1,36 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/playback_context.dart';
 import '../../../../models/track.dart';
 import '../../../../providers/playback_provider.dart';
-import '../../auth/login_screen.dart';
+import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/player_controls.dart';
 import '../../../widgets/skeleton.dart';
+import '../../auth/login_screen.dart';
 
-// 歌单 / 专辑 / 艺人详情页共用的操作行组件（头部见 collection_hero.dart）。
+// Action row components shared by the playlist / album / artist detail pages
+// (for the header, see collection_hero.dart).
 
-/// 详情页大号播放按钮：
-/// 正在播放该上下文 → 暂停；该上下文已暂停 → 继续；否则从头播放整个上下文。
-/// 页面接管播放（[onPlay]）且在等歌单刷新时（[loading]）显示转圈。
+/// Large play button on detail pages:
+/// this context is playing -> pause; this context is paused -> resume;
+/// otherwise play the whole context from the start.
+/// When the page takes over playback ([onPlay]) and is waiting for the
+/// playlist to refresh ([loading]), shows a spinner.
 ///
-/// 与 Spotify 一致，深浅色主题下都是强调色底 + 自动黑 / 白图标（浅色主题的 primary 是加深色，不用它）。
+/// As in Spotify, in both dark and light themes it uses an accent background
+/// with an automatic black / white icon (the light theme's primary is the
+/// darkened variant, so it is not used).
 class ContextPlayButton extends StatelessWidget {
   final List<SpotifyTrack> tracks;
   final PlaybackContext playbackContext;
   final double size;
 
-  /// 吸顶标题栏里的小号按钮不需要投影。
+  /// The small button in the pinned title bar needs no shadow.
   final bool elevated;
 
-  /// 非空时「从头播放」改调它（暂停 / 继续不变），由页面自己决定播什么：
-  /// 歌单页在记下的排序还没拿到全部曲目时，先等曲目拉完再按完整列表播放。
+  /// When non-null, "play from the start" calls this instead (pause /
+  /// resume are unchanged), letting the page decide what to play: when the
+  /// playlist page's saved sort does not have all tracks yet, it waits for
+  /// them to finish fetching, then plays the full list.
   final VoidCallback? onPlay;
 
-  /// 已点播放、正在等歌单刷新完：图标换成转圈，再点不重复播放（正在播的仍可暂停 / 继续）。
+  /// Play was tapped and is waiting for the playlist refresh: the icon
+  /// becomes a spinner and tapping again does not start a second playback
+  /// (what is playing can still be paused / resumed).
   final bool loading;
 
   const ContextPlayButton({
@@ -49,9 +58,10 @@ class ContextPlayButton extends StatelessWidget {
     final tokens = context.tokens;
     final hyper = tokens.hyperMaterial;
     final scheme = Theme.of(context).colorScheme;
-    final (isPlayingThis, isThisContext) = context.select<PlaybackProvider, (bool, bool)>(
-      (p) => (p.isPlayingContext(uri), p.playbackContext.uri == uri),
-    );
+    final (isPlayingThis, isThisContext) = context
+        .select<PlaybackProvider, (bool, bool)>(
+          (p) => (p.isPlayingContext(uri), p.playbackContext.uri == uri),
+        );
     final waiting = loading && !isPlayingThis && !isThisContext;
     final iconColor = hyper ? scheme.onPrimary : tokens.onAccent;
 
@@ -62,7 +72,11 @@ class ContextPlayButton extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           if (elevated && !hyper)
-            BoxShadow(color: Colors.black.withAlpha(70), blurRadius: 16, offset: const Offset(0, 6)),
+            BoxShadow(
+              color: Colors.black.withAlpha(70),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
         ],
       ),
       child: Material(
@@ -91,11 +105,16 @@ class ContextPlayButton extends StatelessWidget {
               ? Center(
                   child: SizedBox.square(
                     dimension: size * 0.4,
-                    child: CircularProgressIndicator(strokeWidth: 2.5, color: iconColor),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: iconColor,
+                    ),
                   ),
                 )
               : Icon(
-                  isPlayingThis ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  isPlayingThis
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                   color: iconColor,
                   size: size * 0.6,
                 ),
@@ -105,28 +124,36 @@ class ContextPlayButton extends StatelessWidget {
   }
 }
 
-/// 操作行。
-/// - 宽（≥ 600，桌面端）：大播放键 → 随机 → 自定义按钮（收藏 / 更多）靠左，工具靠右；
-/// - 窄（手机）：自定义按钮靠左、随机 + 大播放键靠右；工具收在按钮行中间的空位里，
-///   工具展开时（歌单内搜索输入中，见 [trailingExpanded]）单独占一整行。
+/// Action row.
+/// - Wide (>= 600, desktop): large play button -> shuffle -> custom buttons
+///   (save / more) on the left, tools on the right;
+/// - Narrow (phone): custom buttons on the left, shuffle + large play button
+///   on the right; tools sit in the gap in the middle of the button row, and
+///   when expanded (typing an in-playlist search, see [trailingExpanded])
+///   they take a whole row of their own.
 class CollectionActionRow extends StatefulWidget {
   final List<Widget> leading;
   final List<SpotifyTrack> tracks;
   final PlaybackContext playbackContext;
 
-  /// 工具（歌单页的搜索 / 排序）；可被压缩，空间不够时自身省略。
+  /// Tools (search / sort on the playlist page); compressible, eliding
+  /// themselves when space runs short.
   final Widget? trailing;
 
-  /// 窄布局下工具已展开（歌单内搜索输入中）：单独占一整行，否则收在按钮行左侧。
+  /// In the narrow layout the tools are expanded (typing an in-playlist
+  /// search): they take a whole row of their own; otherwise they sit on the
+  /// left of the button row.
   final bool trailingExpanded;
 
-  /// 紧跟在大播放键后的按钮（桌面布局的发现流入口，对齐官方桌面版位置）；窄布局不显示。
+  /// Button right after the large play button (the discovery feed entry in
+  /// the desktop layout, matching the official desktop position); hidden in
+  /// the narrow layout.
   final Widget? afterPlay;
 
-  /// 交给大播放键的 [ContextPlayButton.onPlay]。
+  /// Passed to the large play button's [ContextPlayButton.onPlay].
   final VoidCallback? onPlay;
 
-  /// 交给大播放键的 [ContextPlayButton.loading]。
+  /// Passed to the large play button's [ContextPlayButton.loading].
   final bool playLoading;
 
   const CollectionActionRow({
@@ -146,14 +173,18 @@ class CollectionActionRow extends StatefulWidget {
 }
 
 class _CollectionActionRowState extends State<CollectionActionRow> {
-  /// 工具挂在固定 key 下：换槽位（按钮行 ↔ 单独一行、过 600 分界）时保住其 State
-  ///（输入框的文字 / 焦点 / 展开状态）。
+  /// The tools hang under a fixed key: when they change slot (button row <->
+  /// own row, crossing the 600 breakpoint) their State is preserved (the
+  /// input's text / focus / expanded state).
   final _trailingKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final shuffle = ShuffleButton(size: 26, inactiveColor: colorScheme.onSurfaceVariant);
+    final shuffle = ShuffleButton(
+      size: 26,
+      inactiveColor: colorScheme.onSurfaceVariant,
+    );
     final play = ContextPlayButton(
       tracks: widget.tracks,
       playbackContext: widget.playbackContext,
@@ -178,19 +209,29 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
               const SizedBox(width: 4),
               ...leading,
               const SizedBox(width: 16),
-              // 占满剩余宽度并靠右：工具内部的输入框需要有界宽度
-              Expanded(child: Align(alignment: Alignment.centerRight, child: trailing)),
+              // Fill the remaining width and align right: the input inside
+              // the tools needs a bounded width
+              Expanded(
+                child: Align(alignment: Alignment.centerRight, child: trailing),
+              ),
             ],
           );
         }
-        // 窄（手机竖屏）：收起的工具（🔍 + 排序键）和自定义按钮、随机、播放键同一行——
-        // 排在按钮中间的空位，与播放键纵向居中
+        // Narrow (phone portrait): the collapsed tools (search icon + sort
+        // button) share a row with the custom buttons, shuffle, and play
+        // button, placed in the gap between the buttons and vertically
+        // centered with the play button
         if (trailing == null || !widget.trailingExpanded) {
           return Row(
             children: [
               ...leading,
               if (trailing != null)
-                Expanded(child: Align(alignment: Alignment.centerLeft, child: trailing))
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: trailing,
+                  ),
+                )
               else
                 const Spacer(),
               const SizedBox(width: 8),
@@ -200,8 +241,10 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
             ],
           );
         }
-        // 工具展开（歌单内搜索输入中）：输入框单独一行铺满宽度——
-        // 挤在按钮行只剩几十像素（前缀 / 后缀图标都不够放），手指点不进去
+        // Tools expanded (typing an in-playlist search): the input takes its
+        // own full-width row. Squeezed into the button row it would get only
+        // a few dozen pixels (not even room for the prefix / suffix icons)
+        // and be impossible to tap into
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -223,12 +266,16 @@ class _CollectionActionRowState extends State<CollectionActionRow> {
   }
 }
 
-/// 收藏按钮（歌单 / 专辑 / 播客通用的描边爱心）。
+/// Save button (the outlined heart shared by playlists / albums / podcasts).
 class SaveToggleButton extends StatelessWidget {
   final bool saved;
   final VoidCallback onPressed;
 
-  const SaveToggleButton({super.key, required this.saved, required this.onPressed});
+  const SaveToggleButton({
+    super.key,
+    required this.saved,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +284,8 @@ class SaveToggleButton extends StatelessWidget {
       tooltip: saved ? context.l10n.libraryRemove : context.l10n.libraryAdd,
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
-        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+        transitionBuilder: (child, anim) =>
+            ScaleTransition(scale: anim, child: child),
         child: Icon(
           saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
           key: ValueKey(saved),
@@ -250,9 +298,10 @@ class SaveToggleButton extends StatelessWidget {
   }
 }
 
-/// 列表为空 / 加载中的占位（Sliver）。
+/// Placeholder for an empty / loading list (Sliver).
 ///
-/// 加载中显示与 TrackTile 等高的骨架行，加载完成时列表不会跳动。
+/// While loading it shows skeleton rows as tall as a TrackTile, so the list
+/// does not jump when loading completes.
 class CollectionPlaceholder extends StatelessWidget {
   final bool loading;
   final String message;
@@ -273,25 +322,41 @@ class CollectionPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loading) {
       return SliverToBoxAdapter(
-        child: SkeletonPulse(child: Column(children: [for (var i = 0; i < 6; i++) const _SkeletonTrackRow()])),
+        child: SkeletonPulse(
+          child: Column(
+            children: [for (var i = 0; i < 6; i++) const _SkeletonTrackRow()],
+          ),
+        ),
       );
     }
     return SliverToBoxAdapter(
       child: Center(
-        child: EmptyState(icon: icon, title: message, compact: true, actionLabel: actionLabel, onAction: onAction),
+        child: EmptyState(
+          icon: icon,
+          title: message,
+          compact: true,
+          actionLabel: actionLabel,
+          onAction: onAction,
+        ),
       ),
     );
   }
 }
 
-/// 详情页拿不到数据时的占位（Sliver）：
-/// - 未登录：说明需要登录，按钮打开登录页，登录成功后调用 [onRetry] 重新加载；
-/// - 其他失败：说明检查网络，按钮直接 [onRetry]。
+/// Placeholder when a detail page cannot get data (Sliver):
+/// - Not signed in: explains that sign-in is needed; the button opens the
+///   sign-in page and calls [onRetry] to reload after a successful sign-in;
+/// - Other failures: suggests checking the network; the button calls
+///   [onRetry] directly.
 class CollectionErrorPlaceholder extends StatelessWidget {
   final bool signedOut;
   final VoidCallback onRetry;
 
-  const CollectionErrorPlaceholder({super.key, required this.signedOut, required this.onRetry});
+  const CollectionErrorPlaceholder({
+    super.key,
+    required this.signedOut,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -324,13 +389,21 @@ class _SkeletonTrackRow extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          SkeletonBox(width: 48, height: 48, borderRadius: BorderRadius.all(Radius.circular(6))),
+          SkeletonBox(
+            width: 48,
+            height: 48,
+            borderRadius: BorderRadius.all(Radius.circular(6)),
+          ),
           SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FractionallySizedBox(widthFactor: 0.6, alignment: Alignment.centerLeft, child: SkeletonBox(height: 13)),
+                FractionallySizedBox(
+                  widthFactor: 0.6,
+                  alignment: Alignment.centerLeft,
+                  child: SkeletonBox(height: 13),
+                ),
                 SizedBox(height: 8),
                 FractionallySizedBox(
                   widthFactor: 0.35,

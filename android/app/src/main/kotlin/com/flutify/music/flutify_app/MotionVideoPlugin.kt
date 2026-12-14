@@ -17,11 +17,15 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 import java.io.File
 
-/// 艺人页头部动态视频：ExoPlayer 硬解直接画进 Flutter 纹理，静音循环。
+/// Animated video in the artist page header: ExoPlayer hardware-decodes
+/// straight into a Flutter texture, muted and looping.
 ///
-/// 之前用内嵌 WebView 播 base64 视频，平台视图合成 + 整段转码让滚动掉帧；
-/// 纹理与页面其他内容同层合成，暂停 / 继续只是播放器状态切换。
-/// 每个实例独占一个播放器和一个缓存文件，`dispose` 时一并清理。
+/// This used to play a base64 video in an embedded WebView; platform view
+/// composition plus transcoding the whole clip dropped frames while scrolling.
+/// The texture is composited in the same layer as the rest of the page, and
+/// pause / resume is just a player state change.
+/// Each instance owns one player and one cache file, both cleaned up on
+/// `dispose`.
 class MotionVideoPlugin private constructor(
     private val context: Context,
     private val textures: TextureRegistry,
@@ -34,9 +38,12 @@ class MotionVideoPlugin private constructor(
     companion object {
         private const val CHANNEL = "com.flutify/motion_video"
 
-        // Apple Music 的 HLS fMP4 常从 10s 开始计时。作为本地短片播放时忽略 tfdt，
-        // 按样本时长从 0 累加；否则首帧会提前显示，再等 10s，且每次循环都会重等。
-        // seek 会重置分段解码时间，因此首次播放和原播放器内循环都使用同一时间轴。
+        // Apple Music's HLS fMP4 often starts its clock at 10s. When playing
+        // it as a local short clip, ignore tfdt and accumulate sample durations
+        // from 0; otherwise the first frame shows early, then waits 10s, and
+        // every loop waits again.
+        // Seeking resets the fragment decode time, so the first play and loops
+        // within the original player share the same timeline.
         internal fun extractorsFactory() = DefaultExtractorsFactory()
             .setFragmentedMp4ExtractorFlags(
                 FragmentedMp4Extractor.FLAG_WORKAROUND_IGNORE_TFDT_BOX,
@@ -50,7 +57,7 @@ class MotionVideoPlugin private constructor(
                 channel,
             )
             channel.setMethodCallHandler(plugin)
-            // 上次进程异常退出留下的缓存
+            // Cache left behind by a previous process that exited abnormally
             plugin.cacheDir.deleteRecursively()
             return plugin
         }
@@ -103,7 +110,8 @@ class MotionVideoPlugin private constructor(
         val player = ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractorsFactory()))
             .build()
-        // 只要画面：不解码音轨，也不参与音频焦点（不能打断正在播放的音乐）
+        // Video only: do not decode the audio track or take audio focus (must
+        // not interrupt the music that is playing)
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
@@ -115,7 +123,8 @@ class MotionVideoPlugin private constructor(
         val video = Video(producer, player, file)
         videos[id] = video
 
-        // 应用退到后台时 Surface 会被回收，回来后换新的
+        // The Surface is reclaimed when the app goes to the background; swap
+        // in a new one on return
         producer.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
             override fun onSurfaceAvailable() {
                 if (videos[id] === video) player.setVideoSurface(producer.surface)

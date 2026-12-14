@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'system_media_controls.dart';
 
-/// 把多个系统媒体控制端合成一个：状态同时推给每一端，各端的按键事件合并成一路。
+/// Combines several system media control endpoints into one: state is pushed to
+/// each endpoint, and their button events are merged into one stream.
 ///
-/// Windows 上 = SMTC 媒体卡片 + 任务栏歌词，二者共用 MediaControlsSync 的本机 / 远程切换与按键路由。
+/// On Windows this is the SMTC media card + taskbar lyrics, which share
+/// MediaControlsSync's local / remote switching and button routing.
 class MultiMediaControls implements SystemMediaControls {
   final List<SystemMediaControls> controls;
 
-  final StreamController<MediaControlEvent> _events = StreamController.broadcast();
+  final StreamController<MediaControlEvent> _events =
+      StreamController.broadcast();
   final List<StreamSubscription<MediaControlEvent>> _subscriptions = [];
 
   MultiMediaControls(this.controls) {
@@ -21,13 +24,16 @@ class MultiMediaControls implements SystemMediaControls {
   Stream<MediaControlEvent> get events => _events.stream;
 
   @override
-  bool get needsPeriodicTimeline => controls.any((c) => c.needsPeriodicTimeline);
+  bool get needsPeriodicTimeline =>
+      controls.any((c) => c.needsPeriodicTimeline);
 
   @override
-  Future<void> setTrack(MediaTrackInfo? track) => Future.wait([for (final c in controls) c.setTrack(track)]);
+  Future<void> setTrack(MediaTrackInfo? track) =>
+      Future.wait([for (final c in controls) c.setTrack(track)]);
 
   @override
-  Future<void> setPlayback(MediaPlaybackInfo info) => Future.wait([for (final c in controls) c.setPlayback(info)]);
+  Future<void> setPlayback(MediaPlaybackInfo info) =>
+      Future.wait([for (final c in controls) c.setPlayback(info)]);
 
   @override
   void dispose() {

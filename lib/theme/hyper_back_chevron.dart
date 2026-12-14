@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-/// 柔光玻璃的返回图标：HyperOS 设置页左上角那样的细线「<」，没有箭杆。
+/// Back icon for soft glass: a thin-line "<" like the one in the top-left of
+/// HyperOS Settings, with no shaft.
 ///
-/// 画在 [size] 见方的格子里：高约格子的 0.8，宽约高的一半，线宽约格子的 0.08、圆头圆角。
-/// 颜色和大小默认跟 [IconTheme]，放在 AppBar、IconButton 里和普通图标一样。
+/// Drawn in a [size] square cell: about 0.8 of the cell high, about half as
+/// wide as it is high, with a stroke about 0.08 of the cell and round caps
+/// and joins. Color and size default to [IconTheme], so in an AppBar or
+/// IconButton it behaves like a regular icon.
 class HyperBackChevron extends StatelessWidget {
   const HyperBackChevron({super.key, this.size, this.color});
 
@@ -18,7 +21,9 @@ class HyperBackChevron extends StatelessWidget {
       excludeSemantics: true,
       child: CustomPaint(
         size: Size.square(s),
-        painter: _ChevronPainter(color ?? icon.color ?? const Color(0xFF000000)),
+        painter: _ChevronPainter(
+          color ?? icon.color ?? const Color(0xFF000000),
+        ),
       ),
     );
   }
@@ -34,7 +39,8 @@ class _ChevronPainter extends CustomPainter {
     final s = size.shortestSide;
     final h = s * 0.8, w = h * 0.48;
     final c = size.center(Offset.zero);
-    // 视觉重心在折点左侧，整体右移一点，看起来居中
+    // The visual weight sits left of the vertex; shift it right a bit so it
+    // looks centered.
     final tip = Offset(c.dx - w * 0.5 + s * 0.02, c.dy);
     final path = Path()
       ..moveTo(tip.dx + w, c.dy - h / 2)

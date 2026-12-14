@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../models/category.dart';
 import '../../../models/home_feed.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../navigation/app_routes.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/content_bottom_spacer.dart';
+import '../../widgets/hyper_surface.dart';
 import '../detail/widgets/collection_widgets.dart';
 import '../home/widgets/home_shelf.dart';
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../l10n/l10n.dart';
-import '../../widgets/hyper_surface.dart';
 
-/// 分类页（browsePage）：分类下的分区卡架，与主页同一套卡片与点击行为。
+/// Category page (browsePage): the shelves of sections in a category, with the
+/// same cards and tap behavior as the home page.
 ///
-/// 分区数据来自 Pathfinder `browsePage`（桌面会话）或公开 Web API 的分类歌单兜底；
-/// 「显示全部」打开 [HomeSectionScreen]（分区整体网格）。
+/// Section data comes from Pathfinder `browsePage` (desktop session), with the
+/// public Web API's category playlists as a fallback; "Show all" opens
+/// [HomeSectionScreen] (a full grid of the section).
 class CategoryScreen extends StatefulWidget {
   final SpotifyCategory category;
 
@@ -42,7 +44,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
       _error = null;
     });
     try {
-      final sections = await context.read<SpotifyApiService>().getBrowsePage(widget.category.id);
+      final sections = await context.read<SpotifyApiService>().getBrowsePage(
+        widget.category.id,
+      );
       if (mounted) setState(() => _sections = sections);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -52,7 +56,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    final desktop = ShellBreakpoints.isDesktop(
+      MediaQuery.sizeOf(context).width,
+    );
     final sections = _sections;
     final error = _error;
 
@@ -61,7 +67,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            // 分类色只做轻微染色，标题可读性优先
+            // The category color is only a light tint; title readability comes
+            // first
             backgroundColor: context.tokens.hyperMaterial
                 ? Colors.transparent
                 : widget.category.color.withAlpha(36),
@@ -69,8 +76,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ? const HyperAppBarBackground()
                 : null,
             title: Text(
-              context.l10n.categoryName(widget.category.name, widget.category.id),
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              context.l10n.categoryName(
+                widget.category.name,
+                widget.category.id,
+              ),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -83,7 +95,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
           else if (sections == null)
             const CollectionPlaceholder(loading: true)
           else if (sections.isEmpty)
-            CollectionPlaceholder(message: context.l10n.categoryName(widget.category.name, widget.category.id), icon: Icons.category_rounded)
+            CollectionPlaceholder(
+              message: context.l10n.categoryName(
+                widget.category.name,
+                widget.category.id,
+              ),
+              icon: Icons.category_rounded,
+            )
           else
             for (final section in sections)
               SliverToBoxAdapter(

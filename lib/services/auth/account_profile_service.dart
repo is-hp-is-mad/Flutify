@@ -7,17 +7,20 @@ import '../pathfinder/pathfinder_client.dart';
 import '../pathfinder/pathfinder_operations.dart';
 import 'client_profile.dart';
 
-/// 登录后拉取账号展示信息（昵称 + 头像）。
+/// Fetches account display info (display name + avatar) after sign-in.
 ///
-/// - 首选内部资料接口 `user-profile-view/v3/profile/{username}`（[fetchProfileView]）；
-/// - 失败时回退到公开 Web API `GET /v1/me`（[fetchMe]，桌面版 client_id 常被限流，只作兜底）。
+/// - Prefers the internal profile API
+///   `user-profile-view/v3/profile/{username}` ([fetchProfileView]).
+/// - On failure, falls back to the public Web API `GET /v1/me` ([fetchMe]);
+///   the desktop client_id is often rate-limited, so it is only a fallback.
 class AccountProfileService {
   final http.Client _client;
 
   AccountProfileService(this._client);
 
-  /// Web 播放器 Pathfinder `profileAttributes`：一次请求取回 username、昵称与头像。
-  /// 不依赖 TCP AP，也不受公开 `/v1/me` 429 限流影响。失败返回 null。
+  /// Web player Pathfinder `profileAttributes`: fetches the username, display
+  /// name and avatar in one request. Does not depend on the TCP AP and is not
+  /// affected by the public `/v1/me` 429 rate limit. Returns null on failure.
   Future<AccountProfile?> fetchProfileAttributes({
     required String accessToken,
     required String clientToken,
@@ -80,10 +83,12 @@ class AccountProfileService {
     }
   }
 
-  /// 内部资料接口（桌面版会话使用）。
+  /// Internal profile API (used by desktop sessions).
   ///
-  /// 桌面版 client_id 为众多客户端共用，公开 Web API 常年处于 429 限流，内部接口不受影响。
-  /// 注意：路径里必须是真实用户名——`profile/me` 会被当作用户名为 "me" 的另一个账号。
+  /// The desktop client_id is shared by many clients, so the public Web API
+  /// is rate-limited with 429 all the time; the internal API is unaffected.
+  /// Note: the path must contain the real username; `profile/me` is treated
+  /// as a different account whose username is "me".
   Future<AccountProfile?> fetchProfileView({
     required String username,
     required String accessToken,
@@ -119,7 +124,8 @@ class AccountProfileService {
     }
   }
 
-  /// 公开 `/v1/me`：响应的 id 即用户名，可在 AP 不可达时补全用户名。失败返回 null。
+  /// Public `/v1/me`: the id in the response is the username, which can fill
+  /// in the username when the AP is unreachable. Returns null on failure.
   Future<AccountProfile?> fetchMe(
     String accessToken, {
     SpotifyClientProfile profile = SpotifyClientProfile.web,
@@ -162,9 +168,9 @@ class AccountProfileService {
   }
 }
 
-/// 账号展示信息。
+/// Account display info.
 class AccountProfile {
-  /// 用户 ID（仅 /v1/me 返回，可作为 username）。
+  /// User ID (only returned by /v1/me; can serve as the username).
   final String id;
   final String email;
   final String displayName;

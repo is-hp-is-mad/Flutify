@@ -30,7 +30,8 @@ void main() {
     'does not block startup when no activity answers, then retries with backoff',
     () {
       fakeAsync((async) {
-        // 后台被媒体服务拉起：PlatformChannel 没有处理者，消息永远不回复
+        // Launched in the background by the media service: PlatformChannel has no
+        // handler, so messages are never answered
         var answer = false;
         var calls = 0;
         final logs = <String>[];
@@ -49,11 +50,12 @@ void main() {
         async.elapse(const Duration(seconds: 3));
         expect(result, isFalse, reason: '最多等 3 秒就放行');
         expect(logs.single, contains('no reply'));
-        // 第一次补设（1 秒后）仍然没界面
+        // First retry (after 1 second) still has no UI
         async.elapse(const Duration(seconds: 4));
         expect(calls, 2);
         expect(setup.applied, isFalse);
-        // Activity 接上了，第二次补设（2 秒后）成功，之后不再补
+        // The Activity is attached, the second retry (after 2 seconds) succeeds,
+        // and no more retries follow
         answer = true;
         async.elapse(const Duration(seconds: 2));
         expect(calls, 3);
@@ -78,7 +80,8 @@ void main() {
     addTearDown(setup.dispose);
     await setup.apply();
     expect(calls, 1);
-    // 切到后台再回来（缓存引擎换了新 Activity 时也是这样一路回到 resumed）
+    // Going to the background and back (a cached engine getting a new Activity
+    // also goes all the way back to resumed like this)
     for (final state in const [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,

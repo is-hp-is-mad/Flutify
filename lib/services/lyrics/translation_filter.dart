@@ -5,39 +5,48 @@ import 'lrclib_candidate.dart';
 import 'lyric_script.dart';
 import 'translation_markers.dart';
 
-/// 识别 LRCLIB 里的「翻译版 / 罗马音」歌词：这些都不是原唱歌词，一律不用。
-/// 「双语对照版」（同一时间点原文 + 译文）不再排除——它能拆成原文 + 译文，
-/// 见 `translation_merge.dart`；这里只看拆不出对照结构的混排与标记。
+/// Detects "translated / romanized" lyrics on LRCLIB: none of these are the
+/// original lyrics, so they're never used. "Bilingual" versions (original +
+/// translation at the same timestamp) are no longer excluded, since they can
+/// be split into original + translation (see `translation_merge.dart`); this
+/// only looks at mixed text and markers that can't be split into pairs.
 ///
-/// 依据（满足任一即排除）：
-/// 1. 曲名 / 歌手 / 专辑带翻译标记（曲名与当前曲目完全一致时不看，避免误杀 "Lost in Translation"）；
-/// 2. 歌词开头 600 字内带翻译标记（常见于「中文翻译：xxx」署名行）；
-/// 3. 整首有两种文字大类各占 40% 以上且拆不出逐句对照（整体混排，译文与原文时间轴对不上）。
+/// Criteria (any one excludes):
+/// 1. Title / artist / album carries a translation marker (ignored when the
+///    title exactly matches the current track, so "Lost in Translation" isn't
+///    wrongly rejected);
+/// 2. The first 600 characters of the lyrics carry a translation marker
+///    (common in credit lines like `中文翻译：xxx`);
+/// 3. Two script groups each make up over 40% of the whole song and it can't
+///    be split into line-by-line pairs (fully mixed, translation and original
+///    timelines don't line up).
 class TranslationFilter {
   TranslationFilter._();
 
   static bool hasMarker(String text) => TranslationMarkers.hasMarker(text);
 
-  /// 返回 true 表示这份歌词不要。[title] 为当前曲目名。
+  /// Returns true when these lyrics should be rejected. [title] is the current
+  /// track name.
   static bool isRejected(LrclibCandidate c, String title) {
     final nameMatch =
         c.trackName.trim().toLowerCase() == title.trim().toLowerCase();
     if (!nameMatch &&
-        hasMarker('${c.trackName} ${c.artistName} ${c.albumName}'))
+        hasMarker('${c.trackName} ${c.artistName} ${c.albumName}')) {
       return true;
-    // 双语对照可拆分：原文照常、译文随行展示，不是「翻译版」
+    }
+    // Splittable bilingual lyrics: the original shows as usual with the
+    // translation alongside; not a "translated version"
     if (c.mergedLines != null) return false;
     final head = c.synced.length > 600 ? c.synced.substring(0, 600) : c.synced;
     if (hasMarker(head)) return true;
     return isMixed(c.lines);
   }
 
-  /// 第 3 条：整首双语混排（不是逐句对照，拆不出译文才走到这）。
+  /// Criterion 3: bilingual text mixed throughout the song (only reached when
+  /// it's not line-by-line pairs and no translation could be split out).
   static bool isMixed(List<LyricLine> lines) {
     if (RustCore.ready) {
-      return rust.isMixedScriptLines(
-        lines: [for (final l in lines) l.words],
-      );
+      return rust.isMixedScriptLines(lines: [for (final l in lines) l.words]);
     }
     var n = 0, cjk = 0, lat = 0, cyr = 0;
     for (final l in lines) {

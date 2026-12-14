@@ -16,7 +16,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 
-/// 分页加载的长歌单：标题的歌曲数是歌单总数，没加载完时旁边注明已加载多少，加载完才显示总时长。
+/// Long playlist loaded in pages: the title's track count is the playlist
+/// total, with the loaded count noted beside it until loading finishes, and
+/// the total duration shown only once fully loaded.
 void main() {
   SpotifyTrack track(int i) => SpotifyTrack(
     id: 'synthetic${i.toString().padLeft(11, '0')}',
@@ -59,7 +61,12 @@ void main() {
 
   testWidgets('没加载完：显示总数与已加载数，不显示部分时长', (tester) async {
     await pumpApp(tester);
-    pages.add(card.copyWith(tracks: [for (var i = 0; i < 3; i++) track(i)], totalTracks: 1200));
+    pages.add(
+      card.copyWith(
+        tracks: [for (var i = 0; i < 3; i++) track(i)],
+        totalTracks: 1200,
+      ),
+    );
     await settle(tester);
 
     expect(find.textContaining('1200 首歌曲 · 已加载 3 首'), findsWidgets);
@@ -77,7 +84,9 @@ void main() {
   });
 }
 
-/// 只替换歌单拉取：按测试推送的分页快照返回，其余沿用真实实现（未登录，不发网络请求）。
+/// Replaces only playlist fetching: returns the paged snapshots pushed by
+/// the test, keeping the real implementation otherwise (signed out, no
+/// network requests).
 class _PagedApiService extends SpotifyApiService {
   _PagedApiService(super.storage, this._pages);
 

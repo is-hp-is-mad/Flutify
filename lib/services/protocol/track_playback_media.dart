@@ -5,17 +5,20 @@ import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../rust_backend_bridge.dart';
 
-/// `track-playback/v1/media` 返回的一个音频文件（file_id + 格式 + 码率）。
+/// One audio file returned by `track-playback/v1/media` (file_id + format +
+/// bitrate).
 class PlaybackFile {
   final String fileIdHex;
   final int format;
   final int bitrate;
 
-  /// 该条目出自的 manifest 分组（`file_ids_mp4` / `file_ids_mp4_cbcs`）。
-  /// macOS FairPlay 只认 cbcs 分组的加密形态（schm=cbcs）。
+  /// The manifest group this entry came from (`file_ids_mp4` /
+  /// `file_ids_mp4_cbcs`). macOS FairPlay only accepts the encryption form of
+  /// the cbcs group (schm=cbcs).
   final String formatKey;
 
-  /// cbcs 分组的 audio 记录可能携带 `encoding_id`（FairPlay 的 assetId）。
+  /// Audio records in the cbcs group may carry an `encoding_id` (FairPlay's
+  /// assetId).
   final String? encodingId;
 
   const PlaybackFile({
@@ -27,7 +30,7 @@ class PlaybackFile {
   });
 }
 
-/// 曲目播放媒体信息（名称 / 时长 / 可选 MP4 文件列表）。
+/// Track playback media info (name / duration / available MP4 file list).
 class TrackPlaybackMedia {
   final String name;
   final int durationMs;
@@ -41,23 +44,25 @@ class TrackPlaybackMedia {
     this.externalUrls = const [],
   });
 
-  /// 是否有 MP4 文件（不表示所有 DRM 后端都支持其加密格式）。
+  /// Whether there are MP4 files (doesn't mean every DRM backend supports their
+  /// encryption format).
   bool get hasMp4 => mp4Files.isNotEmpty;
 
-  /// Widevine 路径只选 CENC 分组中的最低码率。
-  /// CBCS 即使码率更低或排列在前，也不能交给仅支持 CENC 的原生后端。
+  /// The Widevine path only picks the lowest bitrate in the CENC group.
+  /// CBCS must never go to a native backend that only supports CENC, even if
+  /// its bitrate is lower or it's listed first.
   PlaybackFile? selectForFree() {
-    final sorted = mp4Files
-        .where((f) => f.formatKey == 'file_ids_mp4')
-        .toList()
+    final sorted = mp4Files.where((f) => f.formatKey == 'file_ids_mp4').toList()
       ..sort((a, b) => a.bitrate.compareTo(b.bitrate));
     return sorted.isEmpty ? null : sorted.first;
   }
 
-  /// 选 FairPlay 用的 cbcs 文件：只从 `file_ids_mp4_cbcs` 分组取、取最低码率；
-  /// 无 cbcs 条目返回 null（该曲目对 macOS 解密不可用，调用方报「不可用」）。
-  /// 对齐 Spotify Web 播放器的行为：keySystem 为 FairPlay 时只向 manifest 请求
-  /// file_ids_mp4_cbcs（见 vendor 播放器 FILE_IDS_CBCS 分支）。
+  /// Picks the cbcs file for FairPlay: only from the `file_ids_mp4_cbcs` group,
+  /// lowest bitrate; returns null when there are no cbcs entries (the track
+  /// can't be decrypted on macOS, and the caller reports it as unavailable).
+  /// Matches the Spotify web player: with the FairPlay keySystem it only asks
+  /// the manifest for file_ids_mp4_cbcs (see the vendor player's FILE_IDS_CBCS
+  /// branch).
   PlaybackFile? selectCbcsForFairPlay() {
     final cbcs = mp4Files
         .where((f) => f.formatKey == 'file_ids_mp4_cbcs')
@@ -68,15 +73,17 @@ class TrackPlaybackMedia {
   }
 }
 
-/// 宽松转 int（服务端有时把 format/bitrate 给成字符串）。
+/// Lenient int conversion (the server sometimes sends format/bitrate as
+/// strings).
 int _toInt(dynamic v) {
   if (v is num) return v.toInt();
   if (v is String) return int.tryParse(v) ?? 0;
   return 0;
 }
 
-/// 取出可播放的 item。出口地区和曲目原编号不一致时，Spotify 会把同一首歌
-/// 放在另一个 `spotify:track:` 键下，原编号在 `media` 里不出现。
+/// Extracts the playable item. When the egress region doesn't match the
+/// track's original ID, Spotify puts the same song under a different
+/// `spotify:track:` key, and the original ID doesn't appear in `media`.
 Map<String, dynamic>? _mediaItem(Object? media, String uri) {
   if (media is! Map) return null;
   Map<String, dynamic>? itemOf(Object? entry) {
@@ -96,9 +103,11 @@ Map<String, dynamic>? _mediaItem(Object? media, String uri) {
   return null;
 }
 
-/// 拉取 `track-playback/v1/media`（桌面端身份），取 CENC MP4 文件列表。
+/// Fetches `track-playback/v1/media` (desktop identity) for the CENC MP4 file
+/// list.
 ///
-/// 这是 Widevine/EME 链路的文件清单来源（与 metadata.proto 的 OGG/MP3 列表不同）。
+/// This is the file list source for the Widevine/EME path (different from the
+/// OGG/MP3 list in metadata.proto).
 Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
   String trackIdOrUri, {
   required Future<Map<String, String>> Function() headers,
@@ -158,14 +167,16 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
         for (final file in entry.value as List? ?? []) {
           final url = file is Map ? file['file_url'] : null;
           final parsed = url is String ? Uri.tryParse(url) : null;
-          if (parsed?.scheme == 'https' && parsed!.host.isNotEmpty)
+          if (parsed?.scheme == 'https' && parsed!.host.isNotEmpty) {
             externalUrls.add(url as String);
+          }
         }
       }
       if (!entry.key.startsWith('file_ids_mp4')) continue;
       for (final f in (entry.value as List? ?? [])) {
         final m = f as Map<String, dynamic>;
-        // 非字符串的 file_id 无法当十六进制 id 用：跳过这一项，不让整首歌解析失败
+        // A non-string file_id can't be used as a hex id: skip this entry
+        // rather than failing the whole track
         final fid = m['file_id'];
         if (fid is! String) continue;
         files.add(
@@ -190,9 +201,11 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
   }
 }
 
-/// 拉取 sneaktables policy=1 的 HLS 清单（含 EXT-X-KEY 的 PSSH + EXT-X-MAP/BYTERANGE）。
+/// Fetches the sneaktables policy=1 HLS manifest (with EXT-X-KEY PSSH +
+/// EXT-X-MAP/BYTERANGE).
 ///
-/// 该清单是 EME 的 initData（PSSH）来源，也是 HLS.js 喂段的结构依据。
+/// This manifest is the source of the EME initData (PSSH) and the structure
+/// HLS.js uses to feed segments.
 Future<String> fetchHlsManifest(
   String fileIdHex, {
   required Future<Map<String, String>> Function() headers,

@@ -8,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<StorageService> freshStorage([Map<String, Object> values = const {}]) async {
+  Future<StorageService> freshStorage([
+    Map<String, Object> values = const {},
+  ]) async {
     SharedPreferences.setMockInitialValues(values);
     return StorageService.init();
   }
@@ -16,13 +18,15 @@ void main() {
   test('settings survive a restart', () async {
     final storage = await freshStorage();
     final provider = AppearanceProvider(storage.preferences);
-    provider.update(provider.settings.copyWith(
-      themeMode: ThemeMode.dark,
-      accent: AccentPreset.violet.color,
-      cornerStyle: CornerStyle.rounded,
-      fontScale: 1.15,
-    ));
-    provider.dispose(); // dispose 会把防抖中的修改立即落盘
+    provider.update(
+      provider.settings.copyWith(
+        themeMode: ThemeMode.dark,
+        accent: AccentPreset.violet.color,
+        cornerStyle: CornerStyle.rounded,
+        fontScale: 1.15,
+      ),
+    );
+    provider.dispose(); // dispose flushes debounced changes to disk immediately
 
     final restored = AppearanceProvider(storage.preferences).settings;
     expect(restored.themeMode, ThemeMode.dark);
@@ -31,29 +35,53 @@ void main() {
     expect(restored.fontScale, 1.15);
   });
 
-  test('corrupt or partial storage falls back to defaults field by field', () async {
-    final storage = await freshStorage({'ui_appearance': '{"themeMode":"nope","glassBlur":7,"pureBlack":true}'});
-    final s = AppearanceProvider(storage.preferences).settings;
-    expect(s.themeMode, AppearanceSettings.defaults.themeMode);
-    expect(s.glassBlur, 1.0); // 越界值被夹到 0~1
-    expect(s.pureBlack, isTrue);
+  test(
+    'corrupt or partial storage falls back to defaults field by field',
+    () async {
+      final storage = await freshStorage({
+        'ui_appearance': '{"themeMode":"nope","glassBlur":7,"pureBlack":true}',
+      });
+      final s = AppearanceProvider(storage.preferences).settings;
+      expect(s.themeMode, AppearanceSettings.defaults.themeMode);
+      expect(s.glassBlur, 1.0); // Out-of-range values are clamped to 0~1
+      expect(s.pureBlack, isTrue);
 
-    final broken = await freshStorage({'ui_appearance': 'not json'});
-    expect(AppearanceProvider(broken.preferences).settings, AppearanceSettings.defaults);
-  });
+      final broken = await freshStorage({'ui_appearance': 'not json'});
+      expect(
+        AppearanceProvider(broken.preferences).settings,
+        AppearanceSettings.defaults,
+      );
+    },
+  );
 
-  test('glass material persists and old or unknown values fall back to liquid glass', () async {
-    final storage = await freshStorage();
-    final provider = AppearanceProvider(storage.preferences);
-    provider.update(provider.settings.copyWith(glassMaterial: GlassMaterial.hyper));
-    provider.dispose();
-    expect(AppearanceProvider(storage.preferences).settings.glassMaterial, GlassMaterial.hyper);
+  test(
+    'glass material persists and old or unknown values fall back to liquid glass',
+    () async {
+      final storage = await freshStorage();
+      final provider = AppearanceProvider(storage.preferences);
+      provider.update(
+        provider.settings.copyWith(glassMaterial: GlassMaterial.hyper),
+      );
+      provider.dispose();
+      expect(
+        AppearanceProvider(storage.preferences).settings.glassMaterial,
+        GlassMaterial.hyper,
+      );
 
-    final old = await freshStorage({'ui_appearance': '{"glassBlur":0.4}'});
-    expect(AppearanceProvider(old.preferences).settings.glassMaterial, GlassMaterial.liquid);
-    final unknown = await freshStorage({'ui_appearance': '{"glassMaterial":"chrome"}'});
-    expect(AppearanceProvider(unknown.preferences).settings.glassMaterial, GlassMaterial.liquid);
-  });
+      final old = await freshStorage({'ui_appearance': '{"glassBlur":0.4}'});
+      expect(
+        AppearanceProvider(old.preferences).settings.glassMaterial,
+        GlassMaterial.liquid,
+      );
+      final unknown = await freshStorage({
+        'ui_appearance': '{"glassMaterial":"chrome"}',
+      });
+      expect(
+        AppearanceProvider(unknown.preferences).settings.glassMaterial,
+        GlassMaterial.liquid,
+      );
+    },
+  );
 
   test('dynamic accent uses the artwork colour only when enabled', () async {
     final provider = AppearanceProvider((await freshStorage()).preferences);
@@ -70,7 +98,12 @@ void main() {
 
   test('theme reflects pure black and accent', () async {
     final provider = AppearanceProvider((await freshStorage()).preferences);
-    provider.update(provider.settings.copyWith(pureBlack: true, accent: AccentPreset.ocean.color));
+    provider.update(
+      provider.settings.copyWith(
+        pureBlack: true,
+        accent: AccentPreset.ocean.color,
+      ),
+    );
     final dark = provider.theme(Brightness.dark);
     expect(dark.colorScheme.surface, Colors.black);
     expect(dark.colorScheme.primary, isNot(AccentPreset.spotify.color));
@@ -78,7 +111,10 @@ void main() {
   });
 
   test('legacy settings with hyperRenderMode parse gracefully', () async {
-    final storage = await freshStorage({'ui_appearance': '{"glassMaterial":"hyper","hyperRenderMode":"xiaomi_native"}'});
+    final storage = await freshStorage({
+      'ui_appearance':
+          '{"glassMaterial":"hyper","hyperRenderMode":"xiaomi_native"}',
+    });
     final provider = AppearanceProvider(storage.preferences);
     expect(provider.settings.glassMaterial, GlassMaterial.hyper);
     provider.dispose();

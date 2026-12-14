@@ -5,11 +5,13 @@ import 'app_localizations.dart';
 export 'app_localizations.dart';
 export 'model_labels.dart';
 
-/// 界面文案入口：组件内统一写 `context.l10n.xxx`。
+/// Entry point for UI strings: widgets always write `context.l10n.xxx`.
 ///
-/// 规则：
-/// * 所有用户可见文案都来自 ARB（lib/l10n/app_zh.arb 为模板），不在组件里硬编码；
-/// * 服务层 / Provider 不依赖 BuildContext，其报错文案在 UI 层转换后再展示。
+/// Rules:
+/// * All user-visible strings come from ARB files (lib/l10n/app_zh.arb is the
+///   template) and are never hard-coded in widgets;
+/// * The service layer / providers do not depend on BuildContext; their error
+///   messages are converted in the UI layer before being shown.
 extension L10nContext on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
 }

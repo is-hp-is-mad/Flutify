@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../../core/platform/flutify_platform.dart';
 
-/// 将 fMP4（`moof` -> `traf` -> `tfdt`）的首个 `baseMediaDecodeTime` 归零。
+/// Resets the first `baseMediaDecodeTime` of an fMP4
+/// (`moof` -> `traf` -> `tfdt`) to zero.
 ///
-/// Apple Music 的 HLS fMP4 常从 10s 开始计时；归零后在 macOS AVPlayer、
-/// Windows / Linux libmpv 以及 Android ExoPlayer 上都能从 0s 立即起播并无缝循环。
+/// Apple Music's HLS fMP4 often starts its clock at 10s; once zeroed, it
+/// starts at 0s immediately and loops seamlessly on macOS AVPlayer,
+/// Windows / Linux libmpv and Android ExoPlayer.
 @visibleForTesting
 Uint8List normalizeFmp4Tfdt(Uint8List bytes) {
   if (bytes.length < 16) return bytes;
@@ -71,15 +73,20 @@ Uint8List normalizeFmp4Tfdt(Uint8List bytes) {
   return copy;
 }
 
-/// 静音循环播放一段 MP4（铺满、居中裁切），四端均走原生纹理（`com.flutify/motion_video`）：
+/// Plays an MP4 muted and looped (filling the box, center-cropped); all four
+/// platforms use a native texture (`com.flutify/motion_video`):
 ///
-/// - Android：ExoPlayer 硬解到 Flutter `SurfaceProducer` 纹理；
-/// - Windows：libmpv 解码到 Flutter PixelBuffer 纹理；
-/// - Linux：libmpv 解码到 Flutter `FlPixelBufferTexture` 纹理；
-/// - macOS：AVPlayer + `AVPlayerItemVideoOutput` 硬解到 Flutter `CVPixelBuffer` 纹理。
+/// - Android: ExoPlayer hardware-decodes into a Flutter `SurfaceProducer`
+///   texture;
+/// - Windows: libmpv decodes into a Flutter PixelBuffer texture;
+/// - Linux: libmpv decodes into a Flutter `FlPixelBufferTexture` texture;
+/// - macOS: AVPlayer + `AVPlayerItemVideoOutput` hardware-decodes into a
+///   Flutter `CVPixelBuffer` texture.
 ///
-/// 第一帧出现前、失败或超时时显示 [placeholder]；[playing] 为 false 时保留播放器、停在当前帧；
-/// [active] 为 false 时不创建原生播放器，直接显示 [placeholder]。
+/// Shows [placeholder] before the first frame, on failure or on timeout; when
+/// [playing] is false the player is kept and paused on the current frame;
+/// when [active] is false no native player is created and [placeholder] is
+/// shown directly.
 class MotionVideo extends StatelessWidget {
   final Uint8List? bytes;
   final String? url;
@@ -111,7 +118,8 @@ class MotionVideo extends StatelessWidget {
   }
 }
 
-/// 原生纹理实现：每个实例对应原生侧一个播放器，纹理 id 即实例 id。
+/// Native texture implementation: each instance maps to one native player,
+/// and the texture id is the instance id.
 class _TextureMotionVideo extends StatefulWidget {
   final Uint8List? bytes;
   final String? url;
@@ -165,10 +173,12 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
   bool _visible = true;
   Timer? _timeout;
 
-  /// 已告知原生侧的播放状态，避免重复调用。
+  /// Playback state already sent to the native side, to avoid redundant
+  /// calls.
   bool? _sentPlaying;
 
-  /// 内容变化或销毁时递增，作废还在路上的 create 结果。
+  /// Bumped when the content changes or on dispose, invalidating create
+  /// results still in flight.
   int _revision = 0;
 
   bool get _shouldPlay => widget.playing && _foreground && _visible;
@@ -189,7 +199,8 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 页面被其他不透明页面盖住时 TickerMode 关闭，视频跟着停
+    // TickerMode turns off when another opaque page covers this one, and the
+    // video stops with it
     _visible = TickerMode.valuesOf(context).enabled;
     _syncPlaying();
   }
@@ -314,7 +325,8 @@ class _TextureMotionVideoState extends State<_TextureMotionVideo>
               child: Texture(textureId: id),
             ),
           ),
-        // 照片盖在视频上，第一帧出来后淡出，不会有黑帧
+        // The photo sits over the video and fades out once the first frame
+        // arrives, so there is no black frame
         IgnorePointer(
           child: AnimatedOpacity(
             opacity: _ready ? 0 : 1,

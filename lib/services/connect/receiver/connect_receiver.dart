@@ -3,16 +3,18 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../../../models/audio_playback_info.dart';
-import 'listening_progress.dart';
 
+import '../../../models/audio_playback_info.dart';
 import '../dealer_client.dart';
+import 'listening_progress.dart';
 import 'track_playback_api.dart';
 import 'track_playback_state.dart';
 
-/// 播放端要驱动的本机播放器（由 [PlaybackReceiverHost] 接到 PlaybackProvider）。
+/// The local player that the receiver drives (wired to PlaybackProvider by
+/// [PlaybackReceiverHost]).
 abstract class ReceiverHost {
-  /// 播放 [order]（状态下标，按播放顺序，第一个为当前）对应的曲目，从 [positionMs] 起，[paused] 时停在该处。
+  /// Plays the tracks for [order] (state indexes in play order, the first
+  /// being current) from [positionMs], stopping there when [paused].
   Future<void> load(
     TpStateMachine machine,
     List<int> order, {
@@ -20,43 +22,54 @@ abstract class ReceiverHost {
     required bool paused,
   });
 
-  /// 当前曲目不变时只同步暂停 / 进度；[positionMs] 为 null（只改了循环 / 随机等）时不动进度。
+  /// When the current track is unchanged, only syncs pause / position; a null
+  /// [positionMs] (only repeat / shuffle etc. changed) leaves the position
+  /// alone.
   Future<void> sync({required int? positionMs, required bool paused});
 
-  /// 服务端扩展了当前曲目的前后窗口；不重新加载当前音频。
+  /// The server extended the window around the current track; don't reload
+  /// the current audio.
   void updateQueue(TpStateMachine machine, List<int> order);
 
-  /// 随机 / 循环方式。
+  /// Shuffle / repeat mode.
   void applyOptions(TpOptions options);
 
-  /// 0–1。
+  /// 0–1.
   void setVolume(double volume);
 
-  /// 本机当前进度（毫秒）。
+  /// Current local position (ms).
   int get positionMs;
   bool get isAudible;
   AudioPlaybackInfo get audioPlaybackInfo;
 
-  /// 远程把播放转走 / 登出：本机停止。
+  /// The remote moved playback away / logged out: stop on this device.
   Future<void> stop();
 }
 
-/// Spotify Connect 播放端：让 Flutify 出现在其他设备的「设备列表」里，被选中后在本机出声。
+/// Spotify Connect receiver: makes Flutify show up in other devices' "device
+/// list" and play on this device once selected.
 ///
-/// 协议为 track-playback（Web 播放器同款，免费账号可用）：
-/// 1. 用 Web token 建立**独立的** dealer 连接（与遥控用的 dealer 身份不同），拿到 connection_id；
-/// 2. `POST track-playback/v1/devices` 注册；每次 dealer 重连拿到新 id 都重新注册；
-/// 3. dealer 推 `hm://track-playback/v1/command`：`replace_state`（播放 / 暂停 / 切歌 / 拖动全靠它）、
-///    `set_volume`、`log_out`、`ping`；
-/// 4. 本机状态变化（开始播放、暂停、恢复、切到下一状态、播满 30 秒）用 `PUT …/state` 汇报，
-///    服务端据此更新其他设备上的显示；
-/// 5. [stop] 时 `DELETE` 注销。
+/// The protocol is track-playback (the same one the Web Player uses; works
+/// with free accounts):
+/// 1. Open a **separate** dealer connection with the Web token (a different
+///    dealer identity from the one used for remote control) and get its
+///    connection_id;
+/// 2. Register with `POST track-playback/v1/devices`; register again whenever
+///    a dealer reconnect yields a new id;
+/// 3. The dealer pushes `hm://track-playback/v1/command`: `replace_state`
+///    (play / pause / track change / seek all go through it), `set_volume`,
+///    `log_out`, `ping`;
+/// 4. Local state changes (playback started, paused, resumed, moved to the
+///    next state, 30 seconds played) are reported with `PUT …/state`, and the
+///    server updates what other devices show accordingly;
+/// 5. On [stop], unregister with `DELETE`.
 class ConnectReceiver {
   static const String defaultDeviceName = 'Web Player';
 
   final ReceiverHost host;
 
-  /// 设备名：每次注册时读取，改名后 [stop] 再 [start] 即生效。
+  /// Device name: read on every registration; a rename takes effect after
+  /// [stop] and [start].
   final String Function() deviceName;
   late final TrackPlaybackApi _api;
   final DealerClient _dealer;
@@ -78,7 +91,7 @@ class ConnectReceiver {
   bool _paused = true;
   int _revision = 0;
 
-  /// 本状态是否已汇报过「播满 30 秒」。
+  /// Whether "30 seconds played" has already been reported for this state.
   final _listening = ListeningProgress();
   final _clock = Stopwatch()..start();
 
@@ -109,20 +122,24 @@ class ConnectReceiver {
 
   String get deviceId => _api.deviceId;
 
-  /// 每次注册成功（含 dealer 重连后的重新注册）时调用。
+  /// Called on every successful registration (including re-registration
+  /// after a dealer reconnect).
   VoidCallback? onRegistered;
 
-  /// 是否正被远程选中、由本机出声（有当前状态）。
+  /// Whether this device is selected by the remote and playing (has a
+  /// current state).
   bool get isActive => _machine != null && _stateIndex >= 0;
 
-  /// 当前状态机与从当前状态起的可播放顺序；不是活动播放端时为 null。
+  /// The current state machine and the playable order from the current
+  /// state; null when this is not the active receiver.
   ({TpStateMachine machine, List<int> order})? get window {
     final m = _machine;
     if (m == null || _stateIndex < 0) return null;
     return (machine: m, order: m.playableChain(_stateIndex));
   }
 
-  /// [uri] 是否属于当前状态机：本机改播状态机外的曲目后，服务端的上下文就不再适用。
+  /// Whether [uri] belongs to the current state machine: once this device
+  /// plays a track outside it, the server's context no longer applies.
   bool hasTrack(String uri) =>
       _machine?.tracks.any((t) => t.uri == uri) ?? false;
 
@@ -175,8 +192,9 @@ class ConnectReceiver {
 
   Future<void> _register(String connectionId) {
     if (!_started) return Future.value();
-    if (_registrationId == connectionId && _registration != null)
+    if (_registrationId == connectionId && _registration != null) {
       return _registration!;
+    }
     _registerRetry?.cancel();
     _registrationId = connectionId;
     final epoch = ++_registrationEpoch;
@@ -226,10 +244,13 @@ class ConnectReceiver {
     debugPrint('[Receiver] 命令 $type');
     switch (type) {
       case 'replace_state':
-        // 与官方 Web Player 一致：命令基于的前一状态（prev_state_ref）必须是本机当前状态，
-        // 否则这条命令是针对过期状态发的（例如服务端发命令时本机刚汇报了别的变化），
-        // 拒绝并经 state_conflict 让服务端给出正确的命令，而不是照着过期命令执行。
-        // 不带该字段的命令（旧格式）照旧执行，只有明确对不上才拒绝。
+        // Same as the official Web Player: the previous state a command is
+        // based on (prev_state_ref) must be this device's current state;
+        // otherwise the command was issued against a stale state (e.g. this
+        // device had just reported another change when the server sent it).
+        // Reject it via state_conflict so the server sends the right command,
+        // instead of following the stale one. Commands without that field
+        // (old format) still run; only a clear mismatch is rejected.
         if (payload.containsKey('prev_state_ref') &&
             !_isCurrentStateRef(payload['prev_state_ref'])) {
           debugPrint(
@@ -256,12 +277,14 @@ class ConnectReceiver {
         _clear();
         unawaited(host.stop());
       case 'ping':
-        // 带上实际进度：报 0 会让其他设备上的进度条跳回开头
+        // Include the actual position: reporting 0 makes the progress bar on
+        // other devices jump back to the start
         _report('ping', positionMs: isActive ? host.positionMs : 0);
     }
   }
 
-  /// 本机当前状态引用（state_machine_id / state_id / paused）；没有状态时为 null。
+  /// Reference to this device's current state (state_machine_id / state_id /
+  /// paused); null when there is no state.
   Map<String, Object>? get _currentStateRef {
     final m = _machine;
     final s = m?.state(_stateIndex);
@@ -269,7 +292,8 @@ class ConnectReceiver {
     return {'state_machine_id': m.id, 'state_id': s.stateId, 'paused': _paused};
   }
 
-  /// [prev] 是否就是本机当前状态（都没有状态也算一致）。
+  /// Whether [prev] is exactly this device's current state (both having no
+  /// state also counts as a match).
   bool _isCurrentStateRef(Object? prev) {
     final cur = _currentStateRef;
     if (prev is! Map) return cur == null;
@@ -279,7 +303,8 @@ class ConnectReceiver {
         (prev['paused'] == true) == cur['paused'];
   }
 
-  /// replace_state 命令要切到的状态引用（用于 state_conflict 上报被拒的状态）。
+  /// Reference to the state a replace_state command switches to (used to
+  /// report the rejected state via state_conflict).
   static Map<String, Object>? _stateRefOf(Map<String, dynamic> payload) {
     final machine = payload['state_machine'];
     final ref = payload['state_ref'];
@@ -303,8 +328,9 @@ class ConnectReceiver {
   final List<Map<String, Object>?> _rejectedStates = [];
   bool _sendingConflict = false;
 
-  /// 上报被拒的状态，执行服务端在响应里给出的命令（与官方 Web Player 的 `_rejectState` 一致：
-  /// 同一时间只发一个请求，每次最多 5 条，发完再处理排队的）。
+  /// Reports rejected states and runs the commands the server returns in the
+  /// response (matching the official Web Player's `_rejectState`: one request
+  /// at a time, at most 5 per request, then handle whatever is queued).
   void _rejectState(Map<String, Object>? rejected) {
     _rejectedStates.add(rejected);
     _sendNextConflict();
@@ -346,7 +372,8 @@ class ConnectReceiver {
     final prev = _currentTrackUri;
     final playable = cmd.machine.playableState(cmd.ref.stateIndex);
     if (playable == null) {
-      // 全广告 / 广告环没有可播放后继：取消旧加载，不展示或播放广告。
+      // All ads / an ad loop with no playable successor: cancel the old load
+      // and don't show or play the ads.
       _clear();
       _report('state_clear', clear: true);
       await host.stop();
@@ -357,7 +384,7 @@ class ConnectReceiver {
     _machine = cmd.machine;
     _stateIndex = playable;
     _paused = cmd.ref.paused;
-    // 广告进度不能成为后续歌曲的起播位置。
+    // Ad progress must not become the start position of later songs.
     final seekTo = skippedAd ? 0 : cmd.seekTo;
     final position = seekTo ?? 0;
     _listening.anchor(
@@ -397,11 +424,14 @@ class ConnectReceiver {
   }
 
   // ---------------------------------------------------------------------------
-  // 本机播放器 → 服务端
+  // Local player → server
   // ---------------------------------------------------------------------------
 
-  /// 本机切到了曲目 [trackUri]（播完自动进入 / 本机点了上下一首）：按跳转表找到目标状态并汇报；
-  /// 找不到（本机改播了别的歌）时清空状态，Flutify 不再是活动播放端。
+  /// This device moved to track [trackUri] (auto-advance after finishing /
+  /// next or previous pressed locally): find the target state via the
+  /// transition table and report it. If not found (this device switched to
+  /// another song), clear the state; Flutify is no longer the active
+  /// receiver.
   void onLocalTrackChanged(String trackUri, {required int durationMs}) {
     final m = _machine;
     final cur = m?.state(_stateIndex);
@@ -466,8 +496,9 @@ class ConnectReceiver {
           positionMs,
           _clock.elapsedMilliseconds,
           playing: !_paused && host.isAudible,
-        ))
+        )) {
       return;
+    }
     _report(
       'played_threshold_reached',
       positionMs: positionMs,
@@ -475,9 +506,13 @@ class ConnectReceiver {
     );
   }
 
-  /// 服务端队列（connect-state 集群）变了，本机状态机却没跟上（比如别的设备经 Web API 加了队列，
-  /// 而状态机窗口里的下一首还是原来的）：汇报一次当前状态，让服务端在响应里给出最新的状态机。
-  /// 不改本机播放；响应里的状态机对不上当前曲目时照旧不采用。
+  /// The server queue (connect-state cluster) changed but the local state
+  /// machine hasn't caught up (e.g. another device added to the queue via the
+  /// Web API, while the next track in the state machine window is still the
+  /// old one): report the current state once so the server returns the
+  /// latest state machine in its response. Local playback is not changed; a
+  /// state machine in the response that doesn't match the current track is
+  /// still not adopted.
   void refreshState() {
     if (!isActive || !_registered) return;
     _report('ping', positionMs: host.positionMs);
@@ -509,7 +544,9 @@ class ConnectReceiver {
   }) {
     if (!_registered) return;
     final revision = _revision;
-    // 串行发送：每条都要引用上一条响应换回来的新状态机，并发会引用已失效的 state_id
+    // Send serially: each one must reference the new state machine returned
+    // by the previous response; concurrent sends would reference a stale
+    // state_id
     _sending = _sending.then((_) async {
       if (revision != _revision || !_registered) return;
       final m = _machine;
@@ -542,7 +579,9 @@ class ConnectReceiver {
 
   Future<void> _sending = Future.value();
 
-  /// 汇报响应里的新状态机（服务端扩展了前后曲目）：替换状态机，按 state_id 对回当前状态，不重新加载。
+  /// A new state machine in a report response (the server extended the
+  /// tracks before and after): replace the state machine and map back to the
+  /// current state by state_id, without reloading.
   void _adoptMachine(Map<String, dynamic>? res) {
     if (res == null) return;
     final next = TpStateMachine.fromJson(res['state_machine']);

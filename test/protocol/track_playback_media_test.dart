@@ -39,7 +39,6 @@ void main() {
       );
       expect(media.selectCbcsForFairPlay(), isNull);
     });
-
   });
   group('TrackPlaybackMedia.selectForFree', () {
     for (final reversed in [false, true]) {

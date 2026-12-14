@@ -1,5 +1,5 @@
-import 'package:flutify_app/core/utils/formatters.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
+import 'package:flutify_app/l10n/formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

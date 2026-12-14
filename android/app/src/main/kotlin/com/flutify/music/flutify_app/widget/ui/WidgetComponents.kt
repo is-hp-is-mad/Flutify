@@ -45,8 +45,11 @@ import com.flutify.music.flutify_app.widget.actions.PreviousAction
 private val roundedCornersSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
- * 一套小组件配色。有封面时全部取自封面主色（深色底白字，亮 / 暗模式都一样，Apple Music / Spotify 同款）；
- * 无封面时回落 GlanceTheme（31+ 随墙纸 Material You，低版本 Material 基线色）。
+ * A widget color set. With a cover, everything comes from the cover's
+ * dominant color (white text on a dark background in both light and dark
+ * mode, like Apple Music / Spotify); without a cover it falls back to
+ * GlanceTheme (wallpaper-based Material You on 31+, Material baseline colors
+ * on older versions).
  */
 class WidgetColors(
     val background: ColorProvider,
@@ -91,11 +94,17 @@ fun widgetColors(art: Artwork?): WidgetColors {
     )
 }
 
-/** 圆角：31+ 交给系统（跟随桌面的小组件圆角），低版本 cornerRadius 本就不生效。 */
+/**
+ * Rounded corners: left to the system on 31+ (following the launcher's widget
+ * corners); cornerRadius has no effect on older versions anyway.
+ */
 fun GlanceModifier.systemCorners(): GlanceModifier =
     if (roundedCornersSupported) cornerRadius(android.R.dimen.system_app_widget_background_radius) else this
 
-/** 小组件根容器：主色底 + 模糊封面背景，内容叠在上面。 */
+/**
+ * Widget root container: dominant-color base + blurred cover background, with
+ * content layered on top.
+ */
 @Composable
 fun WidgetFrame(art: Artwork?, colors: WidgetColors, content: @Composable () -> Unit) {
     Box(
@@ -116,7 +125,10 @@ fun WidgetFrame(art: Artwork?, colors: WidgetColors, content: @Composable () -> 
     }
 }
 
-/** 封面缩略图；点按回 App。31 以下用预做圆角的小图。 */
+/**
+ * Cover thumbnail; tapping returns to the app. Below 31 a pre-rounded small
+ * image is used.
+ */
 @Composable
 fun CoverThumb(art: Artwork?, colors: WidgetColors, size: Dp, corner: Dp) {
     val modifier = GlanceModifier.size(size).cornerRadius(corner)
@@ -146,8 +158,9 @@ fun CoverPlaceholder(colors: WidgetColors, modifier: GlanceModifier, iconSize: D
 }
 
 /**
- * 圆形按钮。31+ 用 background + cornerRadius；低版本 cornerRadius 不生效，
- * 改用着色的圆形 drawable 当背景，保证各版本都是圆的。
+ * Circular button. On 31+ it uses background + cornerRadius; on older versions
+ * cornerRadius has no effect, so a tinted circle drawable is used as the
+ * background to keep it round on every version.
  */
 @Composable
 fun CircleButton(
@@ -179,7 +192,7 @@ fun CircleButton(
     }
 }
 
-/** 主播放键：实心高亮底。 */
+/** Main play button: solid highlighted background. */
 @Composable
 fun PlayPauseButton(state: WidgetState, colors: WidgetColors, size: Dp, filled: Boolean = true) {
     CircleButton(
@@ -193,7 +206,10 @@ fun PlayPauseButton(state: WidgetState, colors: WidgetColors, size: Dp, filled: 
     )
 }
 
-/** 上一首 / 下一首：[filled] 为 false 时只有图标（卡片、清单这类按钮多的地方更轻）。 */
+/**
+ * Previous / next: icon only when [filled] is false (lighter where there are
+ * many buttons, such as cards and lists).
+ */
 @Composable
 fun SkipButton(next: Boolean, colors: WidgetColors, size: Dp, filled: Boolean = false) {
     CircleButton(
@@ -207,7 +223,7 @@ fun SkipButton(next: Boolean, colors: WidgetColors, size: Dp, filled: Boolean = 
     )
 }
 
-/** 上一首 · 播放 · 下一首，间距 [gap]。 */
+/** Previous · play · next, spaced by [gap]. */
 @Composable
 fun TransportRow(state: WidgetState, colors: WidgetColors, skipSize: Dp, playSize: Dp, gap: Dp) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +235,10 @@ fun TransportRow(state: WidgetState, colors: WidgetColors, skipSize: Dp, playSiz
     }
 }
 
-/** 歌名 / 艺人（可选「来自 xx」小标题）；点按回 App。 */
+/**
+ * Title / artist (with an optional "From xx" caption); tapping returns to the
+ * app.
+ */
 @Composable
 fun TrackText(
     state: WidgetState,
@@ -253,7 +272,10 @@ fun TrackText(
     }
 }
 
-/** 无曲目：音符 + 应用名 + 提示，点按回 App 挑歌。 */
+/**
+ * No track: music note + app name + hint; tapping returns to the app to pick
+ * something to play.
+ */
 @Composable
 fun EmptyContent(colors: WidgetColors, showText: Boolean, showHint: Boolean) {
     Box(

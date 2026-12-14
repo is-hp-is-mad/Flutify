@@ -2,10 +2,13 @@ import CFNetwork
 import Cocoa
 import FlutterMacOS
 
-/// MethodChannel `flutify/system_proxy`（Dart 端见 lib/services/network/system_proxy_channel.dart）。
+/// MethodChannel `flutify/system_proxy` (Dart side:
+/// lib/services/network/system_proxy_channel.dart).
 ///
-/// GUI 应用不继承 shell 的 http_proxy 环境变量，Dart 端通过本通道读取
-/// 「系统设置 → 网络 → 代理」。只返回简单类型（Bool / Int / String / String 数组）：
+/// GUI apps do not inherit the shell's http_proxy environment variables, so
+/// the Dart side reads "System Settings → Network → Proxies" through this
+/// channel. Only simple types are returned (Bool / Int / String / String
+/// array):
 ///
 ///   getSystemProxySettings → {
 ///     httpEnabled: Bool, httpHost: String, httpPort: Int,
@@ -31,9 +34,12 @@ final class SystemProxyChannel {
     }
   }
 
-  /// CFNetworkCopySystemProxySettings 的字典里混有 CFNumber / CFString / CFArray，
-  /// 桥接成 [String: Any] 后逐个按键收敛成简单类型，避免把 CF 类型直接塞进 codec。
-  /// 读取失败返回 nil：Dart 侧据此回退环境变量（空字典会被当成「没有代理」而直连）。
+  /// The CFNetworkCopySystemProxySettings dictionary mixes CFNumber /
+  /// CFString / CFArray; after bridging to [String: Any], each key is
+  /// narrowed to a simple type so CF types are not passed into the codec.
+  /// Returns nil on failure: the Dart side then falls back to environment
+  /// variables (an empty dictionary would be read as "no proxy" and connect
+  /// directly).
   private static func systemProxySettings() -> [String: Any]? {
     guard let proxies = CFNetworkCopySystemProxySettings()?.takeRetainedValue()
       as? [String: Any]
@@ -64,7 +70,8 @@ final class SystemProxyChannel {
       "pacEnabled": flag(kCFNetworkProxiesProxyAutoConfigEnable as String),
       "pacUrl": host(kCFNetworkProxiesProxyAutoConfigURLString as String),
       "exceptions": proxies[kCFNetworkProxiesExceptionsList as String] as? [String] ?? [],
-      // macOS 无 <local> 规则，等价键单独给出（macOS 10.16+ 的「忽略这些主机与域的简单主机名」）
+      // macOS has no <local> rule; the equivalent key is given separately
+      // ("Exclude simple hostnames" on macOS 10.16+)
       "excludeSimpleHostnames": flag("ExcludeSimpleHostnames"),
       "ftpPassive": flag(kCFNetworkProxiesFTPPassive as String),
     ]

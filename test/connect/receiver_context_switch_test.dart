@@ -164,7 +164,8 @@ void main() {
     await tap('A', ['a1', 'x', 'a3'], 'a1');
     await tap('B', ['b1', 'x', 'b3'], 'x');
     expect(playback.playbackContext.name, 'B');
-    // 模拟 flutify_app 的集群监听：当前曲目在状态机里就采用集群上下文
+    // Simulates flutify_app's cluster listener: adopt the cluster context when
+    // the current track is in the state machine
     if (receiver.hasTrack(playback.currentTrack!.uri)) {
       playback.adoptReceiverContext(
         PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
@@ -176,18 +177,20 @@ void main() {
   test('确认新上下文后，别的设备再换到 C 仍会采用', () async {
     await tap('A', ['a1', 'x', 'a3'], 'a1');
     await tap('B', ['b1', 'x', 'b3'], 'x');
-    // 服务端确认 B
+    // Server confirms B
     playback.adoptReceiverContext(
       PlaybackContext.fromUri('spotify:playlist:B'),
     );
-    // 别的设备换到 C（本机没走点歌入口），服务端推来 C 的窗口与集群上下文
+    // Another device switches to C (not through this device's play entry
+    // point); the server pushes C's window and cluster context
     replace(['c1', 'c2']);
     await settle(() => playback.currentTrack?.id == 'c1');
     playback.adoptReceiverContext(
       PlaybackContext.fromUri('spotify:playlist:C', name: 'C'),
     );
     expect(playback.playbackContext.name, 'C');
-    // 之后再换回 A 也照常采用（离开的 URI 已在确认 B 时清掉）
+    // Switching back to A later is adopted as usual (the URI being left was
+    // cleared when B was confirmed)
     playback.adoptReceiverContext(
       PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
     );
@@ -208,7 +211,8 @@ void main() {
     await tap('A', ['a1', 'a2', 'a3'], 'a1');
     await tap('B', ['b1', 'b2', 'b3'], 'b1');
     expect(playback.playbackContext.name, 'B');
-    // 别的设备换回 A（本机没走点歌入口），服务端推来 A 的窗口与集群上下文
+    // Another device switches back to A (not through this device's play entry
+    // point); the server pushes A's window and cluster context
     replace(['a2', 'a3']);
     await settle(() => playback.currentTrack?.id == 'a2');
     playback.adoptReceiverContext(
@@ -221,14 +225,15 @@ void main() {
     await tap('A', ['a1', 'x', 'a3'], 'a1');
     await tap('B', ['b1', 'x', 'b3'], 'x');
     expect(playback.playbackContext.name, 'B');
-    // 远程转走（replace_state 不带 state_ref = 停止）
+    // Remote transfer away (replace_state without state_ref = stop)
     server.channels.last.pushJson('hm://track-playback/v1/command', {
       'type': 'replace_state',
       'state_machine': machine(['x']),
     });
     await settle(() => !receiver.isActive);
     expect(receiver.isActive, isFalse);
-    // 之后服务端把本机接回来，集群说的是 A（同一首 x）
+    // Later the server hands playback back to this device, and the cluster says
+    // A (same track x)
     playback.adoptReceiverContext(
       PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
     );

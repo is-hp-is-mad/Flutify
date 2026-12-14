@@ -4,9 +4,9 @@ import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/models/playback_context.dart';
+import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
-import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutter/material.dart';
@@ -19,18 +19,30 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_catalog.dart';
 
-/// 底部提示兜底：在某个窗口尺寸弹出播放失败提示后，把窗口拖过手机 / 桌面断点、
-/// 拖到最小尺寸，提示在每个尺寸下都不能溢出或抛异常（Flutter 测试中溢出即报错）。
+/// Snackbar fallback: after a playback-failure snackbar appears at some window
+/// size, drag the window across the mobile / desktop breakpoints down to the
+/// minimum size. The snackbar must never overflow or throw at any size (an
+/// overflow is an error in Flutter tests).
 ///
-/// 覆盖最长的两类提示：带「重试」的网络错误、连续失败自动暂停后带「下一首」的提示。
+/// Covers the two longest snackbars: the network error with a `重试` action,
+/// and the auto-pause after repeated failures with a `下一首` action.
 void main() {
-  const tracks = [SampleCatalog.track1, SampleCatalog.track2, SampleCatalog.track3];
-  const mix = PlaybackContext.playlist('Synthetic Mix', uri: 'spotify:playlist:synthetic');
+  const tracks = [
+    SampleCatalog.track1,
+    SampleCatalog.track2,
+    SampleCatalog.track3,
+  ];
+  const mix = PlaybackContext.playlist(
+    'Synthetic Mix',
+    uri: 'spotify:playlist:synthetic',
+  );
 
-  /// 弹出提示时的窗口尺寸（桌面宽屏 / 桌面断点 / 手机）。
+  /// Window size when the snackbar appears (wide desktop / desktop breakpoint /
+  /// mobile).
   const startSizes = [Size(1360, 860), Size(800, 600), Size(390, 844)];
 
-  /// 提示显示期间依次拖到的尺寸（含断点两侧与窗口最小尺寸 360×600）。
+  /// Sizes the window is dragged through while the snackbar shows (both sides of
+  /// each breakpoint, plus the 360×600 minimum window size).
   const resizes = [
     Size(360, 600),
     Size(799, 600),
@@ -46,8 +58,11 @@ void main() {
     'auto-paused': TrackPlaybackFailure.unavailable,
   };
 
-  /// 各场景提示文案里的关键字（用于找到提示正文）。
-  const keywords = <String, String>{'network-retry': '加载失败', 'auto-paused': '已暂停'};
+  /// A keyword from each scenario's snackbar text (used to find the message).
+  const keywords = <String, String>{
+    'network-retry': '加载失败',
+    'auto-paused': '已暂停',
+  };
 
   for (final fontScale in const [1.0, AppearanceSettings.maxFontScale]) {
     for (final scenario in scenarios.entries) {
@@ -65,14 +80,24 @@ void main() {
           SharedPreferences.setMockInitialValues({});
           final storage = await StorageService.init();
           await storage.preferences.setAppearanceJson(
-            jsonEncode(AppearanceSettings.defaults.copyWith(fontScale: fontScale).toJson()),
+            jsonEncode(
+              AppearanceSettings.defaults
+                  .copyWith(fontScale: fontScale)
+                  .toJson(),
+            ),
           );
 
-          // 网络错误只让第一首失败；自动暂停场景三首全部不可播放
+          // The network error fails only the first track; in the auto-pause scenario
+          // all three tracks are unplayable
           final loader = FakeTrackAudioSource();
-          final failing = scenario.value == TrackPlaybackFailure.network ? tracks.take(1) : tracks;
+          final failing = scenario.value == TrackPlaybackFailure.network
+              ? tracks.take(1)
+              : tracks;
           for (final track in failing) {
-            loader.failures[track.id] = TrackPlaybackException(scenario.value, 'synthetic');
+            loader.failures[track.id] = TrackPlaybackException(
+              scenario.value,
+              'synthetic',
+            );
           }
 
           await tester.pumpWidget(
@@ -86,8 +111,15 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 500));
 
-          final playback = Provider.of<PlaybackProvider>(tester.element(find.byType(MainShell)), listen: false);
-          await playback.playTrack(tracks.first, contextQueue: tracks, context: mix);
+          final playback = Provider.of<PlaybackProvider>(
+            tester.element(find.byType(MainShell)),
+            listen: false,
+          );
+          await playback.playTrack(
+            tracks.first,
+            contextQueue: tracks,
+            context: mix,
+          );
           for (var i = 0; i < 10; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
@@ -100,13 +132,25 @@ void main() {
             }
             final at = '$name → ${size.width.toInt()}x${size.height.toInt()}';
 
-            // 文字必须有可读宽度（旧实现按弹出时的宽度算边距，拖窄后文字被挤成 0 宽）
-            final message = find.descendant(of: find.byType(SnackBar), matching: find.textContaining(keyword)).first;
+            // The text must keep a readable width (the old code computed margins from the
+            // width at show time, so narrowing the window squeezed the text to 0 width)
+            final message = find
+                .descendant(
+                  of: find.byType(SnackBar),
+                  matching: find.textContaining(keyword),
+                )
+                .first;
             expect(tester.getSize(message).width, greaterThan(120), reason: at);
 
-            // 卡片完整落在窗口内；桌面布局下还要在 90 高的播放栏之上
+            // The card sits fully inside the window; on the desktop layout it must also
+            // sit above the 90-high player bar
             final card = tester.getRect(
-              find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first,
+              find
+                  .descendant(
+                    of: find.byType(SnackBar),
+                    matching: find.byType(Material),
+                  )
+                  .first,
             );
             expect(card.left, greaterThanOrEqualTo(0), reason: at);
             expect(card.right, lessThanOrEqualTo(size.width), reason: at);

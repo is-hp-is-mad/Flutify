@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// 记录所有调用的内存版原生端。
+/// In-memory native side that records every call.
 class _FakePlatform implements TaskbarLyricsPlatform {
   final List<String> calls = [];
   String? lastArtist;
@@ -57,7 +57,8 @@ class _FakePlatform implements TaskbarLyricsPlatform {
   );
 }
 
-/// 只记录调用的系统媒体控制端（测 MultiMediaControls）。
+/// System media controls side that only records calls (tests
+/// MultiMediaControls).
 class _RecordingControls implements SystemMediaControls {
   final StreamController<MediaControlEvent> controller =
       StreamController.broadcast();
@@ -331,7 +332,8 @@ void main() {
       expect(loaded, hasLength(1));
       expect(platform.lyrics?.map((l) => l.translation), ['', '']);
 
-      // 打开双语时 SpotifyProvider 已作废内存里的歌词：重新取到的带网易云译文
+      // Turning on bilingual makes SpotifyProvider invalidate the lyrics in
+      // memory: the refetched lyrics include the NetEase translation
       final reload = Completer<SpotifyLyrics>();
       controls.lyricsLoader = (q) {
         loaded.add(q);
@@ -568,11 +570,12 @@ void main() {
       expect(encoded['wordIndex'], [0, 0, 3, 5]);
       expect(encoded['wordData'], isA<Int32List>());
       expect(encoded['wordData'], [
-        // 你好，世界
+        // `你好，世界`
         1000, 1300, 0, 2, //
         1300, 1300, 2, 3, //
         1400, 2000, 3, 5, //
-        // 😀 占两个 UTF-16 码元；' la ' 去掉首尾空白后定位
+        // 😀 takes two UTF-16 code units; ' la ' is located after trimming
+        // surrounding whitespace
         3000, 3200, 0, 2, //
         3200, 3500, 3, 5, //
       ]);
@@ -592,7 +595,8 @@ void main() {
         ),
       ]);
       expect(encoded['wordIndex'], [0, 2]);
-      // 第二个 go 从第一个之后找，不会重复落在下标 0
+      // The second go is searched after the first, so it doesn't land on index 0
+      // again
       expect(encoded['wordData'], [0, 200, 0, 2, 300, 300, 3, 5]);
     });
 

@@ -2,70 +2,96 @@ import '../models/album.dart';
 import '../models/playback_context.dart';
 import 'app_localizations.dart';
 
-/// 数据模型 → 界面标签的本地化映射。
+/// Localized mapping from data models to UI labels.
 ///
-/// 模型只保存 Spotify 原始字段（album_type、context type 等），
-/// 展示文案统一在这里转换，模型层不包含任何界面语言。
+/// Models only keep Spotify's raw fields (album_type, context type, etc.);
+/// display strings are all converted here, so the model layer contains no UI
+/// language.
 extension ModelLabels on AppLocalizations {
-  /// 专辑类型：album / single / compilation → 专辑 / 单曲 / 合辑。
+  /// Album type: album / single / compilation -> Album / Single /
+  /// Compilation.
   String albumType(SpotifyAlbum album) => switch (album.albumType) {
-        'single' => typeSingle,
-        'compilation' => typeCompilation,
-        _ => typeAlbum,
-      };
+    'single' => typeSingle,
+    'compilation' => typeCompilation,
+    _ => typeAlbum,
+  };
 
-  /// 全屏播放器顶部的播放来源小标题。
+  /// Playback source caption at the top of the full-screen player.
   String playingFrom(PlaybackContext context) => switch (context.kind) {
-        PlaybackContextKind.playlist => playingFromPlaylist,
-        PlaybackContextKind.album => playingFromAlbum,
-        PlaybackContextKind.artist => playingFromArtist,
-        PlaybackContextKind.search => playingFromSearch,
-        PlaybackContextKind.collection => playingFromLibrary,
-        PlaybackContextKind.track => playingSong,
-        PlaybackContextKind.radio => playingFromRadio,
-        PlaybackContextKind.autoplay => playingAutoplay,
-        PlaybackContextKind.podcast => playingFromPodcast,
-        PlaybackContextKind.feed => playingFromFeed,
-        PlaybackContextKind.queue => playingFromQueue,
-        PlaybackContextKind.device || PlaybackContextKind.none => nowPlaying,
-      };
+    PlaybackContextKind.playlist => playingFromPlaylist,
+    PlaybackContextKind.album => playingFromAlbum,
+    PlaybackContextKind.artist => playingFromArtist,
+    PlaybackContextKind.search => playingFromSearch,
+    PlaybackContextKind.collection => playingFromLibrary,
+    PlaybackContextKind.track => playingSong,
+    PlaybackContextKind.radio => playingFromRadio,
+    PlaybackContextKind.autoplay => playingAutoplay,
+    PlaybackContextKind.podcast => playingFromPodcast,
+    PlaybackContextKind.feed => playingFromFeed,
+    PlaybackContextKind.queue => playingFromQueue,
+    PlaybackContextKind.device || PlaybackContextKind.none => nowPlaying,
+  };
 
-  /// 主页顶部筛选标签文案拦截。
+  /// Intercepts the home page's top filter chip labels.
   ///
-  /// 拦截服务端动态下发的英文 chip（如 Following / Music / Podcasts / Audiobooks / Playlists / Albums 等），
-  /// 统一转为符合当前语言环境的本地化文案。
+  /// Intercepts English chips sent dynamically by the server (e.g. Following /
+  /// Music / Podcasts / Audiobooks / Playlists / Albums) and converts them to
+  /// localized strings for the current locale.
   String homeChipLabel(String label, [String? id]) {
     final normId = (id ?? '').trim().toLowerCase();
     final normLabel = label.trim().toLowerCase();
-    final isZhHant = localeName.startsWith('zh_Hant') || localeName == 'zh_TW' || localeName == 'zh_HK';
+    final isZhHant =
+        localeName.startsWith('zh_Hant') ||
+        localeName == 'zh_TW' ||
+        localeName == 'zh_HK';
     final isZh = localeName.startsWith('zh');
     final isJa = localeName.startsWith('ja');
 
-    if (normId == 'sub-following' || normId == 'following' || normLabel == 'following') {
+    if (normId == 'sub-following' ||
+        normId == 'following' ||
+        normLabel == 'following') {
       return artistFollowing;
     }
     if (normId == 'music' || normId == 'music-chip' || normLabel == 'music') {
       return filterMusic;
     }
-    if (normId == 'podcasts' || normId == 'podcast' || normLabel == 'podcasts' || normLabel == 'podcast') {
+    if (normId == 'podcasts' ||
+        normId == 'podcast' ||
+        normLabel == 'podcasts' ||
+        normLabel == 'podcast') {
       return filterPodcasts;
     }
-    if (normId == 'audiobooks' || normId == 'audiobook' || normLabel == 'audiobooks' || normLabel == 'audiobook') {
+    if (normId == 'audiobooks' ||
+        normId == 'audiobook' ||
+        normLabel == 'audiobooks' ||
+        normLabel == 'audiobook') {
       if (isZhHant) return '有聲書';
       if (isZh) return '有声书';
       if (isJa) return 'オーディオブック';
       return 'Audiobooks';
     }
-    if (normId == 'playlists' || normId == 'playlist' || normLabel == 'playlists' || normLabel == 'playlist') {
+    if (normId == 'playlists' ||
+        normId == 'playlist' ||
+        normLabel == 'playlists' ||
+        normLabel == 'playlist') {
       return filterPlaylists;
     }
-    if (normId == 'albums' || normId == 'album' || normLabel == 'albums' || normLabel == 'album') {
+    if (normId == 'albums' ||
+        normId == 'album' ||
+        normLabel == 'albums' ||
+        normLabel == 'album') {
       return filterAlbums;
     }
-    if (normId == 'artists' || normId == 'artist' || normLabel == 'artists' || normLabel == 'artist') {
+    if (normId == 'artists' ||
+        normId == 'artist' ||
+        normLabel == 'artists' ||
+        normLabel == 'artist') {
       return filterArtists;
     }
-    if (normId == 'songs' || normId == 'tracks' || normLabel == 'songs' || normLabel == 'tracks') {
+    if (normId == 'songs' ||
+        normId == 'tracks' ||
+        normLabel == 'songs' ||
+        normLabel == 'tracks') {
       return filterSongs;
     }
     if (normId == 'all' || normLabel == 'all') {
@@ -80,13 +106,19 @@ extension ModelLabels on AppLocalizations {
     return label;
   }
 
-  /// 搜索分类卡片与分类页标题拦截。
+  /// Intercepts search category cards and category page titles.
   ///
-  /// 拦截服务端 slug 或原始英文分类名（如 toplists、pop、rock 等），转为本地化文案。
+  /// Intercepts server slugs or raw English category names (e.g. toplists,
+  /// pop, rock) and converts them to localized strings.
   String categoryName(String name, [String? id]) {
-    final key = ((id != null && id.isNotEmpty) ? id : name).trim().toLowerCase();
+    final key = ((id != null && id.isNotEmpty) ? id : name)
+        .trim()
+        .toLowerCase();
     final nameKey = name.trim().toLowerCase();
-    final isZhHant = localeName.startsWith('zh_Hant') || localeName == 'zh_TW' || localeName == 'zh_HK';
+    final isZhHant =
+        localeName.startsWith('zh_Hant') ||
+        localeName == 'zh_TW' ||
+        localeName == 'zh_HK';
     final isZh = localeName.startsWith('zh');
     final isJa = localeName.startsWith('ja');
 
@@ -95,7 +127,11 @@ extension ModelLabels on AppLocalizations {
       return name;
     }
 
-    if (key == 'toplists' || key == 'top lists' || key == 'charts' || nameKey == 'top lists' || nameKey == 'charts') {
+    if (key == 'toplists' ||
+        key == 'top lists' ||
+        key == 'charts' ||
+        nameKey == 'top lists' ||
+        nameKey == 'charts') {
       if (isJa) return 'チャート';
       return '排行榜';
     }
@@ -109,11 +145,19 @@ extension ModelLabels on AppLocalizations {
       if (isZhHant) return '搖滾樂';
       return '摇滚';
     }
-    if (key == 'hiphop' || key == 'hip-hop' || nameKey == 'hip hop' || nameKey == 'hip-hop') {
+    if (key == 'hiphop' ||
+        key == 'hip-hop' ||
+        nameKey == 'hip hop' ||
+        nameKey == 'hip-hop') {
       if (isJa) return 'ヒップホップ';
       return '嘻哈';
     }
-    if (key == 'edm_dance' || key == 'dance' || key == 'electronic' || nameKey == 'dance' || nameKey == 'electronic' || nameKey == 'dance/electronic') {
+    if (key == 'edm_dance' ||
+        key == 'dance' ||
+        key == 'electronic' ||
+        nameKey == 'dance' ||
+        nameKey == 'electronic' ||
+        nameKey == 'dance/electronic') {
       if (isJa) return 'エレクトロニック';
       if (isZhHant) return '電子';
       return '电音';
@@ -156,7 +200,10 @@ extension ModelLabels on AppLocalizations {
       if (isZhHant) return '放鬆';
       return '放松';
     }
-    if (key == 'sleep' || key == 'ambient' || nameKey == 'sleep' || nameKey == 'ambient') {
+    if (key == 'sleep' ||
+        key == 'ambient' ||
+        nameKey == 'sleep' ||
+        nameKey == 'ambient') {
       if (isJa) return '睡眠';
       return '助眠';
     }
@@ -179,7 +226,10 @@ extension ModelLabels on AppLocalizations {
       if (isJa) return '気分';
       return '心情';
     }
-    if (key == 'folk' || key == 'acoustic' || nameKey == 'folk' || nameKey == 'folk & acoustic') {
+    if (key == 'folk' ||
+        key == 'acoustic' ||
+        nameKey == 'folk' ||
+        nameKey == 'folk & acoustic') {
       if (isJa) return 'フォーク';
       if (isZhHant) return '民謠';
       return '民谣';
@@ -240,7 +290,10 @@ extension ModelLabels on AppLocalizations {
       if (isZhHant) return '療癒健康';
       return '疗愈健康';
     }
-    if (key == 'in_the_car' || key == 'travel' || nameKey == 'in the car' || nameKey == 'travel') {
+    if (key == 'in_the_car' ||
+        key == 'travel' ||
+        nameKey == 'in the car' ||
+        nameKey == 'travel') {
       if (isJa) return 'ドライブ';
       if (isZhHant) return '駕駛旅途';
       return '驾驶旅途';
@@ -249,12 +302,16 @@ extension ModelLabels on AppLocalizations {
     return name;
   }
 
-  /// 主页动态栏目标题拦截。
+  /// Intercepts dynamic home section titles.
   ///
-  /// 拦截服务端动态栏目标题（Recently played / Made For You / Jump back in 等）。
+  /// Intercepts dynamic section titles from the server (Recently played /
+  /// Made For You / Jump back in, etc.).
   String homeSectionTitle(String title) {
     final key = title.trim().toLowerCase();
-    final isZhHant = localeName.startsWith('zh_Hant') || localeName == 'zh_TW' || localeName == 'zh_HK';
+    final isZhHant =
+        localeName.startsWith('zh_Hant') ||
+        localeName == 'zh_TW' ||
+        localeName == 'zh_HK';
     final isZh = localeName.startsWith('zh');
     final isJa = localeName.startsWith('ja');
 

@@ -2,7 +2,7 @@ import 'package:flutify_app/services/auth/proto_codec.dart';
 import 'package:flutify_app/services/library/collection_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 构造一个 CollectionItem { 1 uri; 2 added_at; 3 is_removed }。
+/// Builds a CollectionItem { 1 uri; 2 added_at; 3 is_removed }.
 ProtoWriter _item(String uri, {int addedAt = 0, bool removed = false}) {
   final w = ProtoWriter()..string(1, uri);
   if (addedAt != 0) w.int32(2, addedAt);
@@ -13,15 +13,19 @@ ProtoWriter _item(String uri, {int addedAt = 0, bool removed = false}) {
 void main() {
   group('CollectionCodec.decodePage', () {
     test('解析条目、加入时间与下一页游标', () {
-      final data = (ProtoWriter()
-            ..message(1, _item('spotify:track:aaa', addedAt: 1700000100))
-            ..message(1, _item('spotify:album:bbb', addedAt: 1700000000))
-            ..string(2, 'next-token'))
-          .toBytes();
+      final data =
+          (ProtoWriter()
+                ..message(1, _item('spotify:track:aaa', addedAt: 1700000100))
+                ..message(1, _item('spotify:album:bbb', addedAt: 1700000000))
+                ..string(2, 'next-token'))
+              .toBytes();
 
       final page = CollectionCodec.decodePage(data);
 
-      expect(page.items.map((e) => e.uri), ['spotify:track:aaa', 'spotify:album:bbb']);
+      expect(page.items.map((e) => e.uri), [
+        'spotify:track:aaa',
+        'spotify:album:bbb',
+      ]);
       expect(page.items.first.kind, 'track');
       expect(page.items.first.id, 'aaa');
       expect(page.items.first.addedAt, 1700000100);
@@ -29,11 +33,12 @@ void main() {
     });
 
     test('已移除（is_removed）与空 URI 的条目被过滤', () {
-      final data = (ProtoWriter()
-            ..message(1, _item('spotify:track:gone', removed: true))
-            ..message(1, _item(''))
-            ..message(1, _item('spotify:track:kept')))
-          .toBytes();
+      final data =
+          (ProtoWriter()
+                ..message(1, _item('spotify:track:gone', removed: true))
+                ..message(1, _item(''))
+                ..message(1, _item('spotify:track:kept')))
+              .toBytes();
 
       final page = CollectionCodec.decodePage(data);
 
@@ -42,10 +47,11 @@ void main() {
     });
 
     test('响应被截断时保留已解析的条目，不抛错', () {
-      final full = (ProtoWriter()
-            ..message(1, _item('spotify:track:first'))
-            ..message(1, _item('spotify:track:second')))
-          .toBytes();
+      final full =
+          (ProtoWriter()
+                ..message(1, _item('spotify:track:first'))
+                ..message(1, _item('spotify:track:second')))
+              .toBytes();
       final truncated = full.sublist(0, full.length - 4);
 
       final page = CollectionCodec.decodePage(truncated);
@@ -54,7 +60,10 @@ void main() {
     });
 
     test('空响应与乱码都不抛错', () {
-      expect(CollectionCodec.decodePage(ProtoWriter().toBytes()).items, isEmpty);
+      expect(
+        CollectionCodec.decodePage(ProtoWriter().toBytes()).items,
+        isEmpty,
+      );
     });
   });
 

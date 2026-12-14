@@ -15,10 +15,12 @@ import '../models/track_credits.dart';
 import '../models/user_profile.dart';
 import 'mock_cover_server.dart';
 
-/// Mock 模式使用的离线完整目录与媒体库初始数据。
+/// Full offline catalog and initial library data used in mock mode.
 ///
-/// 刻意涵盖多音字/汉字拼音排序、超 50 首专辑分页、多页艺人作品与搜索分页、
-/// 账号可编辑歌单、双语同步歌词、播客节目与 Spotify Connect 设备等边界情况。
+/// Deliberately covers edge cases such as heteronyms / pinyin sorting of
+/// Chinese characters, albums over 50 tracks with paging, multi-page artist
+/// works and search paging, editable account playlists, bilingual synced
+/// lyrics, podcast shows, and Spotify Connect devices.
 class MockCatalog {
   final MockCoverServer coverServer;
 
@@ -33,11 +35,8 @@ class MockCatalog {
     images: [_img('avatar_main')],
   );
 
-  SpotifyImage _img(String seed) => SpotifyImage(
-    url: coverServer.imageUrl(seed),
-    width: 128,
-    height: 128,
-  );
+  SpotifyImage _img(String seed) =>
+      SpotifyImage(url: coverServer.imageUrl(seed), width: 128, height: 128);
 
   late final List<SpotifyArtist> artists = [
     SpotifyArtist(
@@ -111,7 +110,8 @@ class MockCatalog {
     ),
   ];
 
-  /// Primary artist 额外发行条目（28 张，用于测试艺人作品页分页加载）。
+  /// Extra releases for the primary artist (28 of them, to test paginated
+  /// loading on the artist works page).
   late final List<SpotifyAlbum> jayDiscography = [
     albums[0],
     for (var i = 2; i <= 28; i++)
@@ -229,7 +229,8 @@ class MockCatalog {
       ),
   ];
 
-  /// 75 首大专辑曲目（用于验证专辑详情超过 50 首分页）。
+  /// Tracks of a large 75-track album (to verify paging on album detail past
+  /// 50 tracks).
   late final List<SpotifyTrack> deluxeAlbumTracks = List.generate(75, (index) {
     final n = index + 1;
     return _track(
@@ -567,7 +568,8 @@ class MockCatalog {
       const LyricLine(
         startTimeMs: 42000,
         words: '消失的下雨天 我好想再淋一遍',
-        translation: 'Those vanished rainy days I wish to walk through once more',
+        translation:
+            'Those vanished rainy days I wish to walk through once more',
       ),
       const LyricLine(
         startTimeMs: 60000,
@@ -607,7 +609,11 @@ class MockCatalog {
         name: '表演者',
         people: [
           for (final a in track.artists)
-            CreditPerson(name: a.name, roles: const ['主唱', '演奏'], artistId: a.id),
+            CreditPerson(
+              name: a.name,
+              roles: const ['主唱', '演奏'],
+              artistId: a.id,
+            ),
         ],
       ),
       const CreditGroup(

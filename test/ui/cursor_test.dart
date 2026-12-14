@@ -8,8 +8,8 @@ import 'package:flutify_app/ui/screens/library/library_screen.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/gradient_track_slider.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_segmented.dart';
-import 'package:flutify_app/ui/widgets/user_avatar.dart';
 import 'package:flutify_app/ui/widgets/share/share_action_tile.dart';
+import 'package:flutify_app/ui/widgets/user_avatar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -18,9 +18,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 
-/// 可点击控件的鼠标指针：自绘控件必须是手型，Material 默认与禁用态不能被误伤。
+/// Mouse cursor on clickable controls: custom-drawn controls must show a
+/// hand, without breaking Material defaults and disabled states.
 void main() {
-  /// 鼠标设备 id（flutter_test 默认鼠标设备号为 1）。
+  /// Mouse device id (flutter_test's default mouse device is 1).
   const mouseDevice = 1;
 
   Future<TestGesture> mouse(WidgetTester tester) async {
@@ -40,11 +41,12 @@ void main() {
     await tester.pump();
   }
 
-  MouseCursor? activeCursor() =>
-      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(mouseDevice);
+  MouseCursor? activeCursor() => RendererBinding.instance.mouseTracker
+      .debugDeviceActiveCursor(mouseDevice);
 
-  Widget wrap(Widget child) =>
-      MaterialApp(home: Scaffold(body: Center(child: child)));
+  Widget wrap(Widget child) => MaterialApp(
+    home: Scaffold(body: Center(child: child)),
+  );
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
@@ -197,7 +199,7 @@ void main() {
     await pumpMobileApp(tester);
     final gesture = await mouse(tester);
 
-    // 首页刷新按钮：未配置 API 时禁用 → 箭头
+    // Home refresh button: disabled when no API is configured → arrow
     final refresh = find.descendant(
       of: find.byType(HomeScreen),
       matching: find.byIcon(Icons.refresh_rounded),
@@ -214,7 +216,8 @@ void main() {
     );
     await settle(tester);
 
-    // 音乐库搜索按钮：可用 → 手型（主题统一覆盖 Material 的桌面默认箭头）
+    // Library search button: enabled → hand (the theme overrides Material's
+    // desktop default arrow everywhere)
     final search = find.descendant(
       of: find.byType(LibraryScreen),
       matching: find.byIcon(Icons.search_rounded),

@@ -3,14 +3,19 @@ import 'artist.dart';
 import 'image.dart';
 import 'playlist.dart';
 
-/// 主页数据（与官方客户端同源的 Pathfinder `home` 查询，按分区还原）。
+/// Home page data (the same Pathfinder `home` query as the official client,
+/// rebuilt section by section).
 ///
-/// 结构与官方桌面端一致：
-/// - [chips]：顶部筛选标签（音乐 / 播客…），选中后带 facet 重新请求；
-/// - [shortcuts]：顶部快捷入口网格（最多 8 个，含「已点赞的歌曲」）；
-/// - [sections]：自上而下的分区（卡架 / 最近播放 / 推荐流）。
+/// The structure matches the official desktop app:
+/// - [chips]: filter chips at the top (Music / Podcasts...); selecting one
+///   re-requests with its facet;
+/// - [shortcuts]: the shortcut grid at the top (up to 8, including "Liked
+///   Songs");
+/// - [sections]: sections from top to bottom (shelves / recently played /
+///   recommendation feed).
 class HomeFeed {
-  /// 服务端按时区给出的问候语（如「早上好」）；为空时由界面按本地时间生成。
+  /// Greeting from the server based on time zone (e.g. "Good morning"); when
+  /// empty the UI generates one from local time.
   final String greeting;
   final List<HomeChip> chips;
   final List<HomeItem> shortcuts;
@@ -28,9 +33,10 @@ class HomeFeed {
   bool get isEmpty => shortcuts.isEmpty && sections.isEmpty;
 }
 
-/// 筛选标签；选中后可能出现二级标签 [subChips]（如「音乐」下的细分）。
+/// A filter chip; once selected, secondary chips [subChips] may appear (e.g.
+/// subcategories under "Music").
 class HomeChip {
-  /// 作为 home 查询的 facet 参数，如 `music-chip`。
+  /// Used as the facet parameter of the home query, e.g. `music-chip`.
   final String id;
   final String label;
   final List<HomeChip> subChips;
@@ -42,30 +48,33 @@ class HomeChip {
   });
 }
 
-/// 分区的展示形态。
+/// How a section is displayed.
 enum HomeSectionKind {
-  /// 普通卡架（横向滚动的卡片）。
+  /// A regular shelf (horizontally scrolling cards).
   shelf,
 
-  /// 「最近播放」卡架。
+  /// The "Recently played" shelf.
   recents,
 
-  /// 推荐流：官方桌面端把所有 FeedBaseline 分区合并为一个网格，每张卡上方标注推荐理由。
+  /// Recommendation feed: the official desktop app merges all FeedBaseline
+  /// sections into one grid, with the recommendation reason above each card.
   feed,
 }
 
 class HomeSection {
-  /// `spotify:section:...`；「显示全部」按它找回同一分区。
+  /// `spotify:section:...`; "Show all" uses it to find the same section
+  /// again.
   final String uri;
   final HomeSectionKind kind;
   final String title;
   final String subtitle;
 
-  /// 标题旁的艺人头像（如「与 Clean Bandit 相似」）。
+  /// Artist avatars next to the title (e.g. "Similar to Clean Bandit").
   final SpotifyArtist? headerArtist;
   final List<HomeItem> items;
 
-  /// 服务端该分区的条目总数（大于 [items] 时显示「显示全部」）。
+  /// Total item count of the section on the server (shows "Show all" when
+  /// larger than [items]).
   final int totalCount;
 
   const HomeSection({
@@ -81,13 +90,14 @@ class HomeSection {
   bool get hasMore => totalCount > items.length;
 }
 
-/// 主页条目的实体类型。
+/// Entity type of a home item.
 enum HomeItemKind { playlist, album, artist, likedSongs, podcast, episode }
 
-/// 主页上的一个条目（卡片 / 快捷入口）。
+/// One item on the home page (a card / shortcut).
 ///
-/// 可打开的实体保留原始模型（[playlist] / [album] / [artist]），点击直接进入详情页；
-/// 播客与单集只展示。
+/// Openable entities keep their original model ([playlist] / [album] /
+/// [artist]) and tapping goes straight to the details page; podcasts and
+/// episodes are display only.
 class HomeItem {
   final HomeItemKind kind;
   final String uri;
@@ -95,17 +105,19 @@ class HomeItem {
   final String subtitle;
   final List<SpotifyImage> images;
 
-  /// 推荐流卡片上方的推荐理由（如「为你推荐」「与 Vicetone 相似」）。
+  /// Recommendation reason above a feed card (e.g. "Made for you", "Similar
+  /// to Vicetone").
   final String reason;
 
-  /// 推荐理由旁的艺人头像。
+  /// Artist avatars next to the recommendation reason.
   final SpotifyArtist? reasonArtist;
 
   final SpotifyPlaylist? playlist;
   final SpotifyAlbum? album;
   final SpotifyArtist? artist;
 
-  /// 单集所属节目的 URI（`spotify:show:...`）；仅 [HomeItemKind.episode] 可能有值。
+  /// URI of the show the episode belongs to (`spotify:show:...`); only
+  /// [HomeItemKind.episode] may have one.
   final String parentUri;
 
   const HomeItem({
@@ -126,7 +138,8 @@ class HomeItem {
 
   bool get isCircular => kind == HomeItemKind.artist;
 
-  /// App 内能打开详情页的类型（播客节目页已支持；单集打开所属节目）。
+  /// Types whose details page can be opened in the app (podcast show pages
+  /// are supported; episodes open their show).
   bool get isOpenable => true;
 
   HomeItem withReason(String reason, SpotifyArtist? artist) => HomeItem(

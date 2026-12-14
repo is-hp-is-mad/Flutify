@@ -1,10 +1,15 @@
 import 'package:flutter/widgets.dart';
 
-/// 所在弹层停稳后才放 [child]，收起前先拿掉；其间什么都不画。
+/// Shows [child] only once the enclosing overlay has settled, and removes it
+/// before the overlay closes; draws nothing in between.
 ///
-/// 安卓上 WebView 这类平台视图在弹层滑入的几百毫秒里创建要启动 Chromium，
-/// 跟着面板每帧移动时整帧还要和系统合成，弹层一路掉帧。拖动面板时动画值也会变，
-/// 但弹层还在，这时不拿掉；只有弹层真的被关掉（不再是当前路由）才拿掉。
+/// On Android, a platform view such as WebView has to start Chromium when it
+/// is created during the few hundred milliseconds the overlay slides in, and
+/// while it moves with the panel every frame must also be composited by the
+/// system, so the overlay drops frames the whole way. Dragging the panel also
+/// changes the animation value, but the overlay is still there, so the child
+/// stays; it is only removed when the overlay is actually closed (no longer
+/// the current route).
 class RouteSettled extends StatefulWidget {
   const RouteSettled({super.key, required this.child});
 
@@ -27,14 +32,16 @@ class _RouteSettledState extends State<RouteSettled> {
     if (identical(animation, _animation)) return;
     _animation?.removeStatusListener(_onStatus);
     _animation = animation?..addStatusListener(_onStatus);
-    _settled = animation == null || animation.status == AnimationStatus.completed;
+    _settled =
+        animation == null || animation.status == AnimationStatus.completed;
   }
 
   void _onStatus(AnimationStatus status) {
     final settled = switch (status) {
       AnimationStatus.completed => true,
       AnimationStatus.forward => _settled,
-      AnimationStatus.reverse || AnimationStatus.dismissed => _settled && (_route?.isCurrent ?? true),
+      AnimationStatus.reverse ||
+      AnimationStatus.dismissed => _settled && (_route?.isCurrent ?? true),
     };
     if (settled != _settled && mounted) setState(() => _settled = settled);
   }
@@ -46,5 +53,6 @@ class _RouteSettledState extends State<RouteSettled> {
   }
 
   @override
-  Widget build(BuildContext context) => _settled ? widget.child : const SizedBox.shrink();
+  Widget build(BuildContext context) =>
+      _settled ? widget.child : const SizedBox.shrink();
 }

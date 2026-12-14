@@ -31,8 +31,9 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
-# flutter_inappwebview_windows 仍用 <experimental/coroutine>：VS 2026（MSVC 14.5x）起默认报错 STL1011，
-# 按编译器提示的宏放行，直到插件改用 C++20 <coroutine>
+# flutter_inappwebview_windows still uses <experimental/coroutine>: from VS 2026
+# (MSVC 14.5x) on this is error STL1011 by default, so allow it with the macro
+# the compiler suggests until the plugin moves to C++20 <coroutine>
 add_definitions(-D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 
 # Compilation settings that should be applied to most targets.
@@ -58,9 +59,12 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
-# flutter_inappwebview（分享面板的嵌入播放器预览）构建时用 nuget 拉取 WebView2 SDK。
-# 本机没装 nuget 时自动下载到构建目录，免去手动安装；插件里的 find_program(NUGET nuget)
-# 看到缓存变量已设置就不会再找。
+# flutter_inappwebview (the embedded player preview in the share panel) fetches
+# the WebView2 SDK with nuget at build time.
+# If nuget is not installed on this machine it is downloaded into the build
+# directory automatically, so no manual install is needed; the plugin's
+# find_program(NUGET nuget) sees the cache variable is already set and does not
+# look again.
 find_program(NUGET nuget)
 if(NOT NUGET)
   set(NUGET_LOCAL "${CMAKE_BINARY_DIR}/tools/nuget.exe")

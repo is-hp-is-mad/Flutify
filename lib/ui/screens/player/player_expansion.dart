@@ -4,55 +4,74 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
-import '../../../core/theme/md3e_shapes.dart';
+import '../../../theme/flutify_tokens.dart';
+import '../../../theme/md3e_shapes.dart';
 import '../../widgets/cover_image.dart';
 
-/// 迷你条 ↔ 播放页的运动模型（Apple Music 参考，见
-/// docs/apple-music-player-and-more-motion-analysis-and-plan.md §3、§7.2–7.4）。
+/// Motion model for mini bar ↔ player screen (based on Apple Music; see
+/// docs/apple-music-player-and-more-motion-analysis-and-plan.md §3, §7.2–7.4).
 ///
-/// 全部通道只读一个进度 `P∈[0,1]`（= 路由控制器的 value，0 = 迷你条，1 = 播放页），
-/// 不再有 CurvedAnimation / Hero 各自的时间线：
+/// Every channel reads a single progress `P∈[0,1]` (= the route controller's
+/// value; 0 = mini bar, 1 = player screen); there are no longer separate
+/// CurvedAnimation / Hero timelines:
 ///
-/// - 外壳就是迷你条本身：P=0 时与迷你条同位置、同圆角、同材质，之后向四周长大，
-///   而不是从屏幕底部另升起一张面板；
-/// - 上沿随 P 线性地从迷你条上沿走到屏幕顶（拖动时手指 1:1）；
-/// - 两侧、下沿、圆角先在 `[0, morphEnd]` 内长成一张四角圆角、四周留边的悬浮卡片
-///   （AM 展开逐帧图：卡片一路保持留边与圆角），再在 `[settleStart, 1]` 内贴满屏幕；
-/// - 播放页内容钉在卡片上沿、随卡片宽度等比缩放，被卡片下沿裁切，而不是原地淡入；
-/// - P 本身由弹簧驱动（展开/收回各一组），释放时继承手指速度；
-///   其余通道都是 P 的非线性函数，透明度通道不会过冲。
+/// - The shell is the mini bar itself: at P=0 it has the mini bar's position,
+///   corner radius and material, then grows outward, rather than a separate
+///   panel rising from the bottom of the screen;
+/// - The top edge moves linearly with P from the mini bar's top edge to the top
+///   of the screen (1:1 with the finger while dragging);
+/// - The sides, bottom edge and corner radius first grow within `[0, morphEnd]`
+///   into a floating card with rounded corners and margins all round (AM
+///   expansion frame-by-frame captures: the card keeps its margins and corners
+///   all the way), then fill the screen within `[settleStart, 1]`;
+/// - The player screen content is pinned to the card's top edge, scales
+///   proportionally with the card's width and is clipped by its bottom edge,
+///   rather than fading in in place;
+/// - P itself is driven by springs (one set for expanding, one for collapsing),
+///   inheriting the finger's velocity on release; every other channel is a
+///   non-linear function of P, so the opacity channels never overshoot.
 ///
-/// 标记：除 MarqueeView/sheet 结构外，这里的数值都是 **[E] 工程候选**，
-/// 由 `light-expand/collapse` 逐帧图对照得到，不是 Apple 私有参数原值。
-/// AM 的收回是「全宽下滑、到底才收成胶囊」，与展开不对称；这里收回沿展开的原路返回，
-/// 这样拖动与中途掉头时外形不跳变。
+/// Note: apart from the MarqueeView/sheet structure, the values here are all
+/// **[E] engineering candidates**, derived by comparing against the
+/// `light-expand/collapse` frame-by-frame captures, not Apple's private
+/// original parameters. AM collapses by "sliding down at full width and only
+/// shrinking into a capsule at the bottom", which is asymmetric with expanding;
+/// here collapsing retraces the expansion path, so the shape doesn't jump while
+/// dragging or when reversing midway.
 class PlayerExpansionMotion {
   PlayerExpansionMotion._();
 
-  /// 只在关闭动效时作为路由时长使用（弹簧接管后路由不看它）。
+  /// Used as the route duration only when animations are turned off (once the
+  /// spring takes over, the route ignores it).
   static const duration = Duration(milliseconds: 600);
   static const reverseDuration = Duration(milliseconds: 480);
 
-  /// 迷你条出现/消失（AnimatedSize）仍用这条无过冲曲线。
+  /// Showing / hiding the mini bar (AnimatedSize) still uses this
+  /// non-overshooting curve.
   static const curve = Cubic(0.22, 1.0, 0.36, 1.0);
 
-  /// 形变段：P 从 0 到它，迷你条长成悬浮卡片（两侧、下沿、圆角）。[E]
+  /// Morph phase: as P goes from 0 to this, the mini bar grows into a floating
+  /// card (sides, bottom edge, corner radius). [E]
   static const double morphEnd = 0.5;
 
-  /// 贴边段：P 从它到 1，卡片的留边与圆角收到 0，贴满屏幕。[E]
+  /// Settle phase: as P goes from this to 1, the card's margins and corner
+  /// radius shrink to 0 and it fills the screen. [E]
   static const double settleStart = 0.6;
 
-  /// 悬浮卡片与屏幕两侧、底边的留边（迷你条本来更贴边时取迷你条的）。[E]
+  /// Margin between the floating card and the screen's sides and bottom (uses
+  /// the mini bar's when the mini bar sits closer to the edge). [E]
   static const double cardInset = 8;
 
-  /// 悬浮卡片的圆角（接近 iPhone 屏幕圆角）；完全展开时回到 0。[E]
+  /// Corner radius of the floating card (close to the iPhone screen's corner
+  /// radius); back to 0 when fully expanded. [E]
   static const double sheetRadius = 36;
 
-  /// 卡片悬浮时投在底层页面上的阴影（最浓时的不透明度）。[E]
+  /// Shadow the floating card casts on the page below (opacity at its
+  /// strongest). [E]
   static const double cardShadow = 0.3;
 
-  /// 展开弹簧：临界阻尼、response≈0.46 s（逐帧图：约 0.2 s 走完大部分行程）。[E]
+  /// Expand spring: critically damped, response≈0.46 s (frame-by-frame
+  /// captures: most of the travel is covered in about 0.2 s). [E]
   static final SpringDescription presentSpring =
       SpringDescription.withDampingRatio(
         mass: 1,
@@ -60,7 +79,9 @@ class PlayerExpansionMotion {
         ratio: 1,
       );
 
-  /// 收回弹簧：response≈0.36 s，临界阻尼（透明度通道不能过冲，且在 0.59s 内平稳落入亚像素容差）。[E]
+  /// Collapse spring: response≈0.36 s, critically damped (the opacity channels
+  /// must not overshoot, and it must settle smoothly within sub-pixel tolerance
+  /// in 0.59s). [E]
   static final SpringDescription dismissSpring =
       SpringDescription.withDampingRatio(
         mass: 1,
@@ -71,11 +92,17 @@ class PlayerExpansionMotion {
   static double _stiffness(double response) =>
       math.pow(2 * math.pi / response, 2).toDouble();
 
-  /// 从 [from] 弹到 [to]，[velocity] 单位为 P/秒。终点精确吸附，避免停在 0.9996。
+  /// Springs from [from] to [to]; [velocity] is in P per second. Snaps exactly
+  /// to the end value to avoid stopping at 0.9996.
   ///
-  /// - 展开到 1 时：[morph]=1、[float] 在终点斜率为 0，保持 `distance: 0.002` 让页面在 ~0.62s 及时解锁交互；
-  /// - 收回到 0 时：P=1 对应 ~700dp 行程，收紧容差到 `0.0004`（< 0.3dp）配合 [morph] 软着陆脚趾段，
-  ///   消除胶囊末帧从 +2.6dp（~8px）突然坍缩到静止高度的顿挫抖动，同时总时长仍保持在 ~0.59s。
+  /// - Expanding to 1: [morph]=1 and [float] has zero slope at the end;
+  ///   `distance: 0.002` is kept so the page unlocks interaction in time at
+  ///   ~0.62s;
+  /// - Collapsing to 0: P=1 corresponds to ~700dp of travel, so the tolerance
+  ///   is tightened to `0.0004` (< 0.3dp), working with [morph]'s soft-landing
+  ///   tail, which removes the jolt where the capsule's last frame suddenly
+  ///   collapsed from +2.6dp (~8px) to its resting height, while the total
+  ///   duration stays at ~0.59s.
   static Simulation simulation({
     required double from,
     required double to,
@@ -94,11 +121,15 @@ class PlayerExpansionMotion {
     );
   }
 
-  /// 松手后去展开还是收回：按速度投影 0.18 s 后的位置判断，快甩直接决定方向。
-  /// [velocity] 单位为 P/秒（向上展开为正）。[E] 可替换的释放规则。
+  /// Whether to expand or collapse after release: decided by the position
+  /// projected 0.18 s ahead at the current velocity, so a fast fling decides
+  /// the direction outright. [velocity] is in P per second (upward expansion is
+  /// positive). [E] Replaceable release rule.
   ///
-  /// [opening] 为 true 时是从迷你条往上拉：越过 1/4 就展开；否则是从播放页往下拉：
-  /// 拉下 1/4 就收回。两侧都只需要一小段行程，和 sheet 的手感一致。
+  /// When [opening] is true the drag is pulling up from the mini bar: past 1/4
+  /// it expands; otherwise it is pulling down from the player screen: pulling
+  /// down 1/4 collapses it. Both directions need only a short drag, matching
+  /// the feel of a sheet.
   static bool shouldExpand(
     double progress,
     double velocity, {
@@ -110,8 +141,10 @@ class PlayerExpansionMotion {
     return opening ? projected >= 0.25 : projected >= 0.75;
   }
 
-  /// 形变段进度 s∈[0,1]：P≥[morphEnd] 时为 1。起步快，且在贴近 P=0 的最后几像素做零斜率软着陆，
-  /// 避免 [Curves.easeOutCubic] 在 P=0 处的 6× 斜率把残余尾段放大成底栏高度与宽度的末帧急刹。
+  /// Morph-phase progress s∈[0,1]: 1 when P≥[morphEnd]. It starts fast and
+  /// lands softly with zero slope over the last few pixels near P=0, so the 6×
+  /// slope of [Curves.easeOutCubic] at P=0 doesn't amplify the remaining tail
+  /// into an abrupt last-frame stop of the bottom bar's height and width.
   static double morph(double p) {
     final u = (p / morphEnd).clamp(0.0, 1.0);
     const toeK = 0.015;
@@ -119,17 +152,21 @@ class PlayerExpansionMotion {
     return Curves.easeOutCubic.transform(u) * toe;
   }
 
-  /// 悬浮程度 f∈[0,1]：P≤[settleStart] 时为 1（留边、圆角俱全），P=1 时为 0（贴满屏幕）。
+  /// Float amount f∈[0,1]: 1 when P≤[settleStart] (full margins and corner
+  /// radius), 0 at P=1 (fills the screen).
   static double float(double p) =>
       1 -
       Curves.easeInOut.transform(
         ((p - settleStart) / (1 - settleStart)).clamp(0.0, 1.0),
       );
 
-  /// 外壳几何：上沿线性；两侧、下沿、圆角先长成悬浮卡片，再贴满屏幕。
+  /// Shell geometry: the top edge is linear; the sides, bottom edge and corner
+  /// radius first grow into a floating card, then fill the screen.
   ///
-  /// 对任意 [source]（展开的宽迷你条、折叠后停在两个圆钮之间的窄迷你条）都从它的 rect 出发，
-  /// 四条边各自单调，P=0 时正好是迷你条，P=1 时正好是整屏。
+  /// Starts from the rect of any [source] (the wide expanded mini bar, or the
+  /// narrow folded mini bar parked between two round buttons); each of the four
+  /// edges is monotonic, exactly the mini bar at P=0 and exactly the full
+  /// screen at P=1.
   static ({Rect bounds, double radius, double morph, double float}) geometry(
     double p,
     Rect source,
@@ -138,7 +175,7 @@ class PlayerExpansionMotion {
   ) {
     final s = morph(p);
     final f = float(p);
-    // 每条边到屏幕边的留边：迷你条的 → 卡片的 → 0
+    // Each edge's margin to the screen edge: the mini bar's → the card's → 0
     double inset(double from) =>
         lerpDouble(from, math.min(from, cardInset), s)! * f;
     final bounds = Rect.fromLTRB(
@@ -151,13 +188,16 @@ class PlayerExpansionMotion {
     return (bounds: bounds, radius: radius, morph: s, float: f);
   }
 
-  /// 卡片阴影的浓度：离开迷你条时渐显，贴满屏幕时渐隐。
+  /// Strength of the card shadow: fades in as it leaves the mini bar and fades
+  /// out as it fills the screen.
   static double shadow(double p) => cardShadow * morph(p) * float(p);
 
-  /// 迷你条那一行（歌名/按钮）的不透明度。
+  /// Opacity of the mini bar row (title / buttons).
   ///
-  /// 收回时外壳走到一半（P≈0.5）就开始在上沿出现，P≤[compactSettled] 时完全显出，
-  /// 外壳落回迷你条时文字正好在迷你条上；展开时同样在前半程退场。[E]
+  /// When collapsing, it starts appearing at the top edge once the shell is
+  /// halfway (P≈0.5) and is fully shown when P≤[compactSettled], so the text is
+  /// right on the mini bar as the shell lands back on it; when expanding it
+  /// likewise leaves during the first half. [E]
   static double compactOpacity(double p) =>
       1 -
       Curves.easeInOut.transform(
@@ -167,33 +207,41 @@ class PlayerExpansionMotion {
         ),
       );
 
-  /// 迷你条那一行从这里开始退场（展开）/ 开始出现（收回）。
+  /// The mini bar row starts leaving (expanding) / appearing (collapsing) here.
   static const double compactFadeEnd = 0.5;
 
-  /// 迷你条那一行在这里以下完全不透明。
+  /// Below this the mini bar row is fully opaque.
   static const double compactSettled = 0.14;
 
-  /// 播放页各块内容的显现：外壳过半后才出现，和迷你条那一行错开，[start] 越大越晚。
+  /// Reveal of each block of player screen content: appears only after the
+  /// shell is past halfway, staggered from the mini bar row; the larger
+  /// [start], the later.
   static double reveal(double p, [double start = 0]) {
     final from = (0.42 + start * 0.4).clamp(0.0, 0.95);
     return Curves.easeOut.transform(((p - from) / (1 - from)).clamp(0.0, 1.0));
   }
 
-  /// 播放页背景（封面色）的显现：几乎占满整个行程，迷你条颜色与播放页颜色平滑渐变。[E]
+  /// Reveal of the player screen background (artwork color): spans almost the
+  /// whole travel, so the mini bar's color blends smoothly into the player
+  /// screen's. [E]
   static double backdrop(double p) =>
       Curves.easeInOut.transform((p / 0.75).clamp(0.0, 1.0));
 
-  /// 封面飞行进度：整个行程都在走，迷你条封面一路飞到播放页封面的位置，
-  /// 而不是在底部先放大再被外壳带上去。[E]
+  /// Artwork flight progress: runs over the whole travel, so the mini bar
+  /// artwork flies all the way to the player screen artwork's position, rather
+  /// than first growing at the bottom and then being carried up by the shell.
+  /// [E]
   static double artwork(double p) => _artworkCurve.transform(p);
 
   static const Curve _artworkCurve = Cubic(0.3, 0.1, 0.25, 1);
 
-  /// 柔光玻璃迷你条：封面色在 P∈[0, 此值] 内从透明渐变到不透明，
-  /// 外壳从玻璃一路渐变成封面色（收回时反过来露出玻璃）。[E]
+  /// Soft-glass mini bar: the artwork color fades from transparent to opaque
+  /// within P∈[0, this value], so the shell blends from glass all the way to
+  /// the artwork color (and reveals the glass again when collapsing). [E]
   static const double dissolveEnd = 0.34;
 
-  /// 当前播放页的呈现进度（底层页面缩放、变暗读这个）。没有播放页时为 0。
+  /// Presentation progress of the current player screen (read by the page below
+  /// for scaling and dimming). 0 when there is no player screen.
   static final ValueNotifier<double> presentation = ValueNotifier(0);
 }
 
@@ -201,11 +249,14 @@ class PlayerExpansionMotion {
 /// back in while the full-screen player collapses into it.
 typedef PlayerExpansionLook = ({Color color, Widget compactChild});
 
-/// 迷你条自己的材质（柔光玻璃）：[surface] 在任意大小的盒子里画出同一种材质，
-/// [row] 是静止时迷你条上的那一行（不含封面，文字颜色与迷你条上的一致）。
+/// The mini bar's own material (soft glass): [surface] paints the same material
+/// in a box of any size, and [row] is the row shown on the mini bar at rest
+/// (without the artwork, with the same text color as on the mini bar).
 ///
-/// 有了它，外壳在 P=0 时就是迷你条本身，真正的迷你条在播放页存在期间整个隐藏；
-/// 外壳长大的同时材质渐变成封面色，那一行渐变成封面色上的白字。
+/// With this, the shell is the mini bar itself at P=0, and the real mini bar is
+/// hidden entirely while the player screen exists; as the shell grows, the
+/// material blends into the artwork color and the row blends into white text on
+/// it.
 typedef PlayerPillMaterial = ({
   Widget Function(BuildContext context, BorderRadius radius) surface,
   Widget row,
@@ -235,7 +286,9 @@ class PlayerExpansionOrigin {
   final Widget compactChild;
   final VoidCallback? restartTitles;
 
-  /// 迷你条此刻的实时位置与圆角（悬浮底栏下沉弹簧等仍在运动时不再落回打开瞬间的旧快照）。
+  /// The mini bar's live position and corner radius (so it doesn't fall back to
+  /// the stale snapshot from the moment of opening while, e.g., the floating
+  /// bottom bar's sink spring is still moving).
   final Rect? Function()? currentBounds;
   final BorderRadius? Function()? currentBorderRadius;
 
@@ -244,14 +297,18 @@ class PlayerExpansionOrigin {
   /// current track rather than the snapshot taken when the route was pushed.
   final PlayerExpansionLook Function()? currentLook;
 
-  /// 迷你条此刻的材质；不透明的迷你条、或迷你条不在时为 null。
+  /// The mini bar's current material; null for an opaque mini bar or when there
+  /// is no mini bar.
   final PlayerPillMaterial? Function()? currentMaterial;
 
-  /// 迷你条封面此刻的位置（Navigator 坐标）与地址；迷你条不在时为 null。
+  /// The current position (in Navigator coordinates) and URL of the mini bar
+  /// artwork; null when there is no mini bar.
   final ({Rect rect, String imageUrl})? Function()? artworkRect;
 
-  /// 播放页在上面时隐藏迷你条里的封面：飞行中的封面就是它本身。
-  /// 迷你条给了 [PlayerPillMaterial] 时整条一起隐藏：外壳就是它本身。
+  /// Hides the artwork in the mini bar while the player screen is on top: the
+  /// artwork in flight is that artwork. When the mini bar provides a
+  /// [PlayerPillMaterial], the whole bar is hidden: the shell is the bar
+  /// itself.
   final ValueChanged<bool>? setArtworkHidden;
 
   /// The pill is see-through glass: the artwork colour must dissolve in over it near the pill instead of
@@ -428,8 +485,10 @@ class _PlayerExpansionSourceState extends State<PlayerExpansionSource> {
 
   @override
   Widget build(BuildContext context) {
-    // 播放页在上方时暂停迷你条内部的 Ticker（如歌名跑马灯），并在有玻璃材质时将真身隐藏
-    // （外壳在 P=0 时画的就是这条迷你条；真身仍占位、仍接手势）。
+    // While the player screen is on top, pause the Tickers inside the mini bar
+    // (such as the title marquee), and when there is a glass material hide the
+    // real bar (at P=0 the shell paints this very mini bar; the real one still
+    // takes up space and still receives gestures).
     final child = ValueListenableBuilder<bool>(
       valueListenable: PlayerExpansionSource._hiddenFor(_navigator!),
       child: widget.child,
@@ -463,7 +522,8 @@ class _MiniPlayerTitleScope extends InheritedWidget {
       revision != oldWidget.revision;
 }
 
-/// 播放页一侧：把飞行状态传给页面里的 [PlayerArtworkHero]。
+/// Player screen side: passes the flight state to the [PlayerArtworkHero] in
+/// the page.
 class _PlayerExpansionScope extends InheritedWidget {
   const _PlayerExpansionScope({
     required this.transition,
@@ -479,9 +539,11 @@ class _PlayerExpansionScope extends InheritedWidget {
       artworkHidden != oldWidget.artworkHidden;
 }
 
-/// 播放页外壳：迷你条 rect → 全屏，圆角、裁切、封面、两层内容都从同一个 P 计算。
+/// Player screen shell: mini bar rect → full screen; corner radius, clipping,
+/// artwork and both content layers are all computed from the same P.
 ///
-/// 可选的拖动回调挂在外壳本身（路由 IgnorePointer 之外），因此收回途中也能重新抓住。
+/// The optional drag callbacks hang on the shell itself (outside the route's
+/// IgnorePointer), so it can be grabbed again mid-collapse.
 class PlayerExpansionTransition extends StatefulWidget {
   const PlayerExpansionTransition({
     super.key,
@@ -499,10 +561,10 @@ class PlayerExpansionTransition extends StatefulWidget {
 
   final VoidCallback? onDragStart;
 
-  /// 纵向位移（像素，向下为正）。
+  /// Vertical displacement (pixels, downward is positive).
   final ValueChanged<double>? onDragUpdate;
 
-  /// 松手速度（像素/秒，向下为正）。
+  /// Release velocity (pixels per second, downward is positive).
   final ValueChanged<double>? onDragEnd;
 
   @override
@@ -515,7 +577,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
   _PlayerArtworkHeroState? _target;
 
   void _handleAnimationStatus(AnimationStatus status) {
-    // 标题跑马灯在落回迷你条之后才重新开始，不在收回刚开始时不确定地重启。
+    // The title marquee restarts only after landing back on the mini bar, not
+    // unpredictably right as the collapse begins.
     if (status == AnimationStatus.dismissed) {
       widget.origin?.restartTitles?.call();
     }
@@ -542,7 +605,9 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     super.dispose();
   }
 
-  /// 播放页封面在内容自身坐标系里的位置（不含外壳平移）。上一帧的布局；静止时稳定。
+  /// Position of the player screen artwork in the content's own coordinates
+  /// (excluding the shell's translation). From the previous frame's layout;
+  /// stable at rest.
   ({Rect rect, String imageUrl})? _targetArtwork() {
     final target = _target;
     final content = _contentKey.currentContext?.findRenderObject();
@@ -582,12 +647,14 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
   ) {
     final origin = widget.origin;
     final p = widget.animation.value.clamp(0.0, 1.0);
-    // 读每一帧：收回要落在此刻正在播放的曲目与实时胶囊位置上，而不是打开时的快照。
+    // Read every frame: collapsing must land on the track playing right now and
+    // the live capsule position, not the snapshot from when it opened.
     final look = origin?.look;
     final material = origin?.material;
     final liveBounds = origin?.liveBounds;
-    // 横竖屏切换后迷你条可能已经卸载，打开时记下的位置落在当前屏幕外：
-    // 这时不朝屏幕外收回，按迷你条不在处理
+    // After rotating, the mini bar may have been unmounted and the position
+    // recorded at open time lies outside the current screen: in that case don't
+    // collapse toward off-screen; treat it as if there is no mini bar
     final screen = (Offset.zero & size).inflate(1);
     final sourceBounds =
         liveBounds != null &&
@@ -600,7 +667,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     late final Rect bounds;
     late final double radius;
     if (origin == null || sourceBounds == null || sourceRadius == null) {
-      // 迷你条不在（远程切换、已卸载）：不伪造一个固定胶囊，整页从底部升起。
+      // No mini bar (remote switch, unmounted): don't fake a fixed capsule; the
+      // whole page rises from the bottom.
       bounds = Offset(0, size.height * (1 - p)) & size;
       radius = PlayerExpansionMotion.sheetRadius * (1 - p);
     } else {
@@ -613,12 +681,17 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
       bounds = g.bounds;
       radius = g.radius;
     }
-    // 播放页按整屏布局，钉在卡片左上角、随卡片宽度等比缩放：卡片留边时内容不被两侧裁掉。
+    // The player screen is laid out at full-screen size, pinned to the card's
+    // top-left corner and scaled with the card's width: with card margins,
+    // content isn't clipped at the sides.
     final scale = size.width <= 0 ? 1.0 : bounds.width / size.width;
 
-    // 封面飞行：迷你条封面 → 播放页封面（随外壳平移、缩放后的位置），走完整个行程。
-    // 通过排在 [surface] 之后的 [LayoutBuilder] 在当帧布局回调中读取 [_targetArtwork]，
-    // 确保打开第 0 帧（包括上滑跟手第 0 帧）即拿到真实目标矩形，无 1 帧滞后与缩略图跳变。
+    // Artwork flight: mini bar artwork → player screen artwork (at its position
+    // after the shell's translation and scaling), over the whole travel.
+    // [_targetArtwork] is read in the same frame's layout callback via the
+    // [LayoutBuilder] placed after [surface], so the real target rect is
+    // available from frame 0 of opening (including frame 0 of a swipe-up drag),
+    // with no one-frame lag or thumbnail jump.
     final from = origin?.artworkRect?.call();
     final flying = !reduceMotion && from != null && p < 0.999;
     Widget? flight;
@@ -668,7 +741,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
       );
     }
 
-    // 玻璃迷你条：外壳起点是玻璃，封面色在 [0, dissolveEnd] 内盖上去。
+    // Glass mini bar: the shell starts as glass, and the artwork color covers
+    // it within [0, dissolveEnd].
     final translucent = origin?.translucent == true;
     final tint = translucent
         ? Curves.easeInOut.transform(
@@ -689,8 +763,10 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
         : PlayerExpansionMotion.compactOpacity(p);
     Widget? row;
     if (look != null && compactOpacity > 0) {
-      // 有玻璃材质时那一行从迷你条上的样子渐变成封面色上的白字；
-      // 没有时真正的迷你条还在底下，这一行跟着封面色一起显出，避免两行字叠在一起。
+      // With a glass material, the row blends from its mini bar look into white
+      // text on the artwork color; without one, the real mini bar is still
+      // underneath, so this row appears together with the artwork color to
+      // avoid two rows of text overlapping.
       row = material == null
           ? look.compactChild
           : Stack(
@@ -710,10 +786,14 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
               ],
             );
     }
-    // 完全展开贴满整屏且圆角归零时，旁路 ClipPath 抗锯齿路径裁剪；同时不用 RepaintBoundary
-    // 包裹含 BackdropGroup 的整屏播放页，避免高分屏非整数逻辑像素下离屏光栅化导致封面与文字发虚。
+    // Once fully expanded to fill the screen with zero corner radius, bypass
+    // the anti-aliased ClipPath clipping; also don't wrap the full-screen
+    // player containing a BackdropGroup in a RepaintBoundary, which avoids
+    // blurry artwork and text from offscreen rasterization at non-integer
+    // logical pixels on high-DPI screens.
     final settled = bounds == (Offset.zero & size) && radius <= 0.001;
-    // 圆角矩形裁剪：Impeller 有现成的圆角矩形裁剪，路径裁剪每帧形状一变就要重新细分路径
+    // Rounded-rect clip: Impeller has a dedicated rounded-rect clip, whereas a
+    // path clip has to re-tessellate the path every frame the shape changes
     final surface = ClipRRect(
       key: const ValueKey('player-expansion-surface'),
       clipBehavior: settled ? Clip.none : Clip.antiAlias,
@@ -739,7 +819,8 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
           ),
           if (row != null && sourceBounds != null)
             Positioned(
-              // 横向固定在迷你条的位置：落下时文字正好对上迷你条
+              // Horizontally fixed at the mini bar's position, so the text
+              // lines up exactly with the mini bar when it lands
               left: sourceBounds.left,
               top: bounds.top - 12 * (1 - compactOpacity),
               width: sourceBounds.width,
@@ -760,7 +841,9 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
       ),
     );
 
-    // 玻璃材质自身已带 ViewShadow，卡片阴影随封面色溶解进度渐入，避免在 P→0 附近双层阴影叠加跳变。
+    // The glass material already has its own ViewShadow, so the card shadow
+    // fades in with the artwork-color dissolve progress, avoiding a jump from
+    // two shadows stacking near P→0.
     final shadow = origin == null
         ? 0.0
         : PlayerExpansionMotion.shadow(p) * (material != null ? tint : 1.0);
@@ -837,7 +920,8 @@ class _PlayerSurfaceClipper extends CustomClipper<RRect> {
       bounds != oldClipper.bounds || radius != oldClipper.radius;
 }
 
-/// 悬浮卡片投在底层页面上的阴影。只画卡片之外的部分：卡片本身可能还是半透明的玻璃。
+/// Shadow the floating card casts on the page below. Only the part outside the
+/// card is painted: the card itself may still be translucent glass.
 class _CardShadowPainter extends CustomPainter {
   const _CardShadowPainter(
     this.bounds,
@@ -850,7 +934,9 @@ class _CardShadowPainter extends CustomPainter {
   final double radius;
   final double opacity;
 
-  /// 卡片还是半透明玻璃时挖掉卡片下面的那块；卡片不透明时盖得住，不再每帧做一次路径裁剪。
+  /// While the card is still translucent glass, the area under the card is cut
+  /// out; once the card is opaque it covers it, so no path clip is done every
+  /// frame.
   final bool hollow;
 
   @override
@@ -883,7 +969,9 @@ class _CardShadowPainter extends CustomPainter {
       hollow != oldDelegate.hollow;
 }
 
-/// 播放页里随形变段显现的一块内容。内容本身已随外壳平移、缩放，这里只补一点错位上浮与淡入。
+/// A block of player screen content revealed along with the morph phase. The
+/// content already moves and scales with the shell; this only adds a slight
+/// staggered rise and fade-in.
 class PlayerExpansionReveal extends StatelessWidget {
   const PlayerExpansionReveal({
     super.key,
@@ -901,8 +989,9 @@ class PlayerExpansionReveal extends StatelessWidget {
   final double rise;
   final Key? opacityKey;
 
-  /// 自定义显现进度（默认 [PlayerExpansionMotion.reveal]），例如背景用
-  /// [PlayerExpansionMotion.backdrop] 做整段颜色渐变。
+  /// Custom reveal progress (defaults to [PlayerExpansionMotion.reveal]); for
+  /// example the background uses [PlayerExpansionMotion.backdrop] for a
+  /// full-length color blend.
   final double Function(double p)? progress;
 
   @override
@@ -932,8 +1021,10 @@ class PlayerExpansionReveal extends StatelessWidget {
   }
 }
 
-/// 迷你条与播放页中的封面。飞行由 [PlayerExpansionTransition] 按同一个 P 绘制；
-/// 这个组件只负责登记自己的位置，并在飞行时把真身藏起来，避免出现两张封面。
+/// The artwork in the mini bar and on the player screen. The flight is painted
+/// by [PlayerExpansionTransition] from the same P; this widget only registers
+/// its own position and hides the real artwork during the flight, so two
+/// artworks never show at once.
 class PlayerArtworkHero extends StatefulWidget {
   const PlayerArtworkHero({
     super.key,
@@ -949,7 +1040,8 @@ class PlayerArtworkHero extends StatefulWidget {
 }
 
 class _PlayerArtworkHeroState extends State<PlayerArtworkHero> {
-  /// 元素在树里（deactivate 后、重新挂上前不能读它的 RenderObject）。
+  /// The element is in the tree (its RenderObject can't be read after
+  /// deactivate and before it is reattached).
   bool _active = true;
   _PlayerExpansionTransitionState? _transition;
   _PlayerExpansionSourceState? _source;

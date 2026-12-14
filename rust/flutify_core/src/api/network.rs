@@ -1,5 +1,7 @@
-//! 音频下载与 WebSocket 的 Dart 接口（事件经 StreamSink 推送；Dart 取消订阅即停止）。
-//! 各函数的 `proxy`：空 = 直连，否则为 Dart 侧选出的代理地址（见 http_client::client_for）。
+//! Dart API for audio downloads and WebSocket (events are pushed via
+//! StreamSink; cancelling the Dart subscription stops them).
+//! The `proxy` of each function: empty = direct, otherwise the proxy address
+//! chosen on the Dart side (see http_client::client_for).
 
 use std::sync::Arc;
 
@@ -9,7 +11,9 @@ use crate::frb_generated::StreamSink;
 use crate::http_client;
 use crate::ws::{self, WsEmit, WsEvent};
 
-/// 下载事件：`kind` 0 元信息 / 1 数据块 / 2 进度 / 3 完成 / 4 失败（`message` 以 `connect:` 开头表示一个字节都没收到）。
+/// Download event: `kind` 0 metadata / 1 data chunk / 2 progress / 3 done /
+/// 4 failed (a `message` starting with `connect:` means not a single byte was
+/// received).
 pub struct AudioDownloadEvent {
     pub kind: u8,
     pub status: u16,
@@ -40,8 +44,9 @@ fn download_emit(sink: StreamSink<AudioDownloadEvent>) -> Emit {
     Arc::new(move |event: DownloadEvent| sink.add(event.into()).is_ok())
 }
 
-/// EME 链路：多连接分段下载写入 [path]，推送「从 0 起连续可用字节」进度。
-#[allow(clippy::too_many_arguments)] // FFI 入口，参数与 Dart 调用一一对应
+/// EME path: multi-connection segmented download written to [path], pushing
+/// progress as "contiguous bytes available from 0".
+#[allow(clippy::too_many_arguments)] // FFI entry; params map 1:1 to the Dart call
 pub fn audio_download_to_file(
     sink: StreamSink<AudioDownloadEvent>,
     proxy: String,
@@ -67,7 +72,9 @@ pub fn audio_download_to_file(
     ));
 }
 
-/// WebSocket 事件：`kind` 0 已连接 / 1 文本帧 / 2 已关闭（`code`、`text` 为原因）/ 3 出错（以 `connect:` 开头表示握手没成功）。
+/// WebSocket event: `kind` 0 connected / 1 text frame / 2 closed (`code`,
+/// `text` is the reason) / 3 error (starting with `connect:` means the
+/// handshake failed).
 pub struct WebSocketEvent {
     pub kind: u8,
     pub text: String,
@@ -80,7 +87,8 @@ impl From<WsEvent> for WebSocketEvent {
     }
 }
 
-/// 建立 WebSocket 连接（[id] 由 Dart 分配），事件持续推送到连接关闭。
+/// Opens a WebSocket connection ([id] assigned by Dart); events keep coming
+/// until the connection closes.
 pub fn websocket_connect(
     sink: StreamSink<WebSocketEvent>,
     id: i64,
@@ -92,13 +100,13 @@ pub fn websocket_connect(
     http_client::runtime().spawn(ws::connect(id as u64, proxy, url, pairs(headers), emit));
 }
 
-/// 发送文本帧；连接已关闭时返回错误。
+/// Sends a text frame; errors if the connection is already closed.
 #[flutter_rust_bridge::frb(sync)]
 pub fn websocket_send(id: i64, text: String) -> Result<(), String> {
     ws::send(id as u64, text)
 }
 
-/// 主动关闭连接。
+/// Closes the connection actively.
 #[flutter_rust_bridge::frb(sync)]
 pub fn websocket_close(id: i64) {
     ws::close(id as u64)

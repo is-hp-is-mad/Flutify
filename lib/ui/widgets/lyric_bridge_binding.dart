@@ -8,10 +8,14 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
 import '../../services/lyric_bridge/lyric_metadata_controls.dart';
 
-/// 把蓝牙（车机）歌词 / Flyme 状态栏歌词接到界面状态上：
-/// - 歌词来源 = SpotifyProvider（与 App 内歌词、任务栏歌词共享缓存与补全）；
-/// - 设置变化时同步开关、译文、手动加入的设备。
-/// 没有注入 [LyricMetadataControls]（非 Android、测试）时原样返回 [child]。
+/// Connects Bluetooth (car head unit) lyrics / Flyme status bar lyrics to UI
+/// state:
+/// - Lyrics source = SpotifyProvider (sharing cache and completion with in-app
+///   lyrics and taskbar lyrics);
+/// - On settings changes, syncs the switches, translations and manually added
+///   devices.
+/// Returns [child] unchanged when no [LyricMetadataControls] is injected
+/// (non-Android, tests).
 class LyricBridgeBinding extends StatefulWidget {
   final Widget child;
 

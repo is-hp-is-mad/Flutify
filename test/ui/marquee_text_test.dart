@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
 
+import 'package:flutify_app/ui/widgets/marquee_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutify_app/ui/widgets/marquee_text.dart';
 
 void main() {
   test('uses a slower default speed and a four-second pause', () {
@@ -73,9 +73,13 @@ void main() {
   testWidgets('keeps both edges covered while the title scrolls a full loop', (
     tester,
   ) async {
-    // 真实合成：白字黑底经过 ShaderMask 后逐帧读取两端 1 逻辑像素的亮度。
-    // 回归点：起步时左渐隐带不能随位移从 0 慢慢长出来（首字会硬切出左缘），
-    // 收尾时也不能跟着尾字一起收窄（尾字会以不透明状态贴边移出）。
+    // Real compositing: white text on black goes through the ShaderMask, and the
+    // brightness of the outermost logical pixel at each end is read every
+    // frame.
+    // Regression: at start, the left fade band must not grow slowly from 0 with
+    // the offset (the first character would be hard-cut at the left edge),
+    // and at the end it must not narrow along with the last character (which
+    // would slide out at the edge fully opaque).
     const pixelRatio = 3.0;
     const gap = 40.0;
     final boundaryKey = GlobalKey();
@@ -146,12 +150,15 @@ void main() {
     while (true) {
       await tester.pump(const Duration(milliseconds: 16));
       final offset = controller.offset;
-      if (offset < previousOffset) break; // 已回到下一轮起点
+      if (offset < previousOffset) {
+        break; // Already back at the start of the next round
+      }
       previousOffset = offset;
       if (offset < 1) continue;
 
       final (left, right) = await edgeBrightness();
-      // 第一份标题仍压在左缘上时，最外 1 逻辑像素必须完全遮住。
+      // While the first copy of the title still overlaps the left edge, the
+      // outermost logical pixel must be fully masked.
       if (offset <= contentWidth) {
         expect(left, 0, reason: 'left edge at offset $offset');
       }

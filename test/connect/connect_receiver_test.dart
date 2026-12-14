@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutify_app/models/playback_state.dart';
 import 'package:flutify_app/models/playback_context.dart';
+import 'package:flutify_app/models/playback_state.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/connect/dealer_client.dart';
 import 'package:flutify_app/services/connect/receiver/connect_receiver.dart';
 import 'package:flutify_app/services/connect/receiver/playback_receiver_host.dart';
 import 'package:flutify_app/services/connect/receiver/track_playback_state.dart';
-import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/services/protocol/track_audio_loader.dart';
+import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -106,7 +106,8 @@ void main() {
     audio = _DelayedAudio();
     loader = _DelayedLoader();
     playback = PlaybackProvider(
-      audio, (await StorageService.init()).playback,
+      audio,
+      (await StorageService.init()).playback,
       audioLoader: loader,
     );
     host = PlaybackReceiverHost(
@@ -179,7 +180,7 @@ void main() {
       'type': 'replace_state',
       'state_machine': value,
       'state_ref': {'state_index': 0, 'paused': paused},
-      if (seek != null) 'seek_to': seek,
+      'seek_to': ?seek,
     });
   }
 
@@ -627,14 +628,15 @@ void main() {
       final m = TpStateMachine.fromJson(machine(['a']))!;
       await host.load(m, [0], positionMs: 0, paused: false);
       audio.stateController.add(PlayerState(true, ProcessingState.ready));
-      // 注册刚完成：本机仍在出声、接收端未激活，平时这里会交接
+      // Registration just finished: this device is still playing and the
+      // receiver is not active; normally a handoff would happen here
       host.onReceiverRegistered();
       await Future<void>.delayed(const Duration(milliseconds: 25));
       expect(host.handOverHeld, isTrue);
       expect(attempts, 0);
 
       release();
-      release(); // 重复释放无副作用
+      release(); // Releasing twice has no side effects
       expect(host.handOverHeld, isFalse);
       host.onReceiverRegistered();
       await until(() => attempts == 1);
@@ -780,7 +782,11 @@ void main() {
   });
 
   group('prev_state_ref（与官方 Web Player 一致）', () {
-    const current = {'state_machine_id': 'a-b', 'state_id': 'a', 'paused': false};
+    const current = {
+      'state_machine_id': 'a-b',
+      'state_id': 'a',
+      'paused': false,
+    };
 
     Future<void> playAB() async {
       replace(['a', 'b']);
@@ -827,7 +833,7 @@ void main() {
       });
       await until(() => !receiver.isActive && !audio.isPlaying);
 
-      // 过期命令没有执行（没有换成 c）
+      // The stale command was not executed (did not switch to c)
       expect(playback.currentTrack?.id, 'a');
       expect(bodies, hasLength(1));
       expect(bodies.single['state_ref'], current);

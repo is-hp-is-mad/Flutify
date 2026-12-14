@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -15,14 +16,14 @@ import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/ui/screens/player/player_lyrics_motion.dart';
-import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/queue_list.dart';
 import 'package:flutify_app/ui/screens/player/widgets/swipeable_artwork.dart';
 import 'package:flutify_app/ui/shell/mobile/mobile_bottom_bar.dart';
-import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutify_app/ui/widgets/marquee_text.dart';
+import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,8 +34,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// 移动端第 5 步界面：毛玻璃底部导航、胶囊迷你播放器、全屏播放器的内嵌视图与滑动切歌。
-/// 只使用本文件内的合成曲目，不依赖任何账号或示例数据。
+/// Step 5 mobile UI: frosted-glass bottom navigation, capsule mini player,
+/// the fullscreen player's embedded views and swipe-to-skip.
+/// Uses only synthetic tracks from this file, with no dependency on any
+/// account or sample data.
 void main() {
   const tracks = [
     SpotifyTrack(id: 'synthetic-1', name: 'Synthetic One', durationMs: 180000),
@@ -235,7 +238,7 @@ void main() {
       find.descendant(of: bar, matching: find.byType(MiniPlayer)),
       findsOneWidget,
     );
-    // 迷你播放器在导航栏上方
+    // The mini player sits above the navigation bar
     expect(
       tester.getBottomLeft(find.byType(MiniPlayer)).dy,
       lessThanOrEqualTo(tester.getTopLeft(find.byType(NavigationBar)).dy),
@@ -283,7 +286,7 @@ void main() {
       );
       expect(find.byTooltip('全屏歌词'), findsNothing);
 
-      // 再点一次当前视图的按钮回到封面
+      // Tap the current view's button again to go back to the cover
       await tester.tap(
         find.descendant(of: player, matching: find.byTooltip('歌词')),
       );
@@ -621,75 +624,76 @@ void main() {
     await settle(tester);
     expect(find.byType(FullPlayerSheet), findsNothing);
     expect(find.byType(ModalBarrier), findsNWidgets(originalBarriers));
-    expect(tester.getRect(find.byType(PlayerArtworkHero)).size, const Size(44, 44));
+    expect(
+      tester.getRect(find.byType(PlayerArtworkHero)).size,
+      const Size(44, 44),
+    );
     debugDefaultTargetPlatformOverride = null;
     expect(tester.takeException(), isNull);
   });
 
   for (final closeMethod in ['button', 'back', 'drag']) {
-    testWidgets(
-      'android $closeMethod collapse lands on the track playing now, '
-      'not the one the player opened with',
-      (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        final playback = await pumpPlaying(tester);
-        await tester.tap(find.byType(MiniPlayer));
-        await settle(tester);
-        await tester.tap(
-          find.descendant(
-            of: find.byType(FullPlayerSheet),
-            matching: find.byTooltip('歌词'),
-          ),
-        );
-        await settle(tester);
-        // The track changes while the full-screen player covers the pill.
-        await playback.nextTrack();
-        await settle(tester);
-        expect(playback.currentTrack?.id, 'synthetic-2');
+    testWidgets('android $closeMethod collapse lands on the track playing now, '
+        'not the one the player opened with', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final playback = await pumpPlaying(tester);
+      await tester.tap(find.byType(MiniPlayer));
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FullPlayerSheet),
+          matching: find.byTooltip('歌词'),
+        ),
+      );
+      await settle(tester);
+      // The track changes while the full-screen player covers the pill.
+      await playback.nextTrack();
+      await settle(tester);
+      expect(playback.currentTrack?.id, 'synthetic-2');
 
-        final close = find.byIcon(Icons.keyboard_arrow_down_rounded);
-        switch (closeMethod) {
-          case 'button':
-            await tester.tap(close);
-          case 'back':
-            await tester.binding.handlePopRoute();
-          case 'drag':
-            await tester.drag(close, const Offset(0, 200));
-        }
-        await tester.pump();
+      final close = find.byIcon(Icons.keyboard_arrow_down_rounded);
+      switch (closeMethod) {
+        case 'button':
+          await tester.tap(close);
+        case 'back':
+          await tester.binding.handlePopRoute();
+        case 'drag':
+          await tester.drag(close, const Offset(0, 200));
+      }
+      await tester.pump();
 
-        // The pill that the surface collapses into must already show the
-        // current track on every frame, not only after the route is gone.
-        final compact = find.byKey(const ValueKey('player-expansion-compact'));
-        for (var frame = 0; frame < 8; frame++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          if (compact.evaluate().isEmpty) break;
-          expect(
-            find.descendant(of: compact, matching: find.text('Synthetic One')),
-            findsNothing,
-            reason: 'stale track in the collapsing pill at frame $frame',
-          );
-          expect(
-            find.descendant(of: compact, matching: find.text('Synthetic Two')),
-            findsWidgets,
-            reason: 'current track missing in the collapsing pill at frame '
-                '$frame',
-          );
-        }
-        await settle(tester);
-        expect(find.byType(FullPlayerSheet), findsNothing);
+      // The pill that the surface collapses into must already show the
+      // current track on every frame, not only after the route is gone.
+      final compact = find.byKey(const ValueKey('player-expansion-compact'));
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (compact.evaluate().isEmpty) break;
         expect(
-          find.descendant(
-            of: find.byType(MiniPlayer),
-            matching: find.text('Synthetic Two'),
-          ),
-          findsWidgets,
+          find.descendant(of: compact, matching: find.text('Synthetic One')),
+          findsNothing,
+          reason: 'stale track in the collapsing pill at frame $frame',
         );
-        debugDefaultTargetPlatformOverride = null;
-        expect(tester.takeException(), isNull);
-      },
-    );
+        expect(
+          find.descendant(of: compact, matching: find.text('Synthetic Two')),
+          findsWidgets,
+          reason:
+              'current track missing in the collapsing pill at frame '
+              '$frame',
+        );
+      }
+      await settle(tester);
+      expect(find.byType(FullPlayerSheet), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(MiniPlayer),
+          matching: find.text('Synthetic Two'),
+        ),
+        findsWidgets,
+      );
+      debugDefaultTargetPlatformOverride = null;
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final closeMethod in ['button', 'back', 'drag']) {
@@ -861,8 +865,10 @@ void main() {
     await tester.tap(find.byType(MiniPlayer));
     await settle(tester);
 
-    // 回归：封面子树的动画绝不能被 TickerMode 静音
-    // （静音会冻结松手回弹和换封面淡入，封面停在滑出半截的位置）
+    // Regression: animations in the cover subtree must never be muted by
+    // TickerMode
+    // (muting would freeze the release spring-back and the cover cross-fade,
+    // leaving the cover stuck halfway out)
     final artworkContext = tester.element(find.byType(SwipeableArtwork));
     expect(TickerMode.valuesOf(artworkContext).enabled, isTrue);
 
@@ -871,7 +877,7 @@ void main() {
     expect(playback.currentTrack?.id, 'synthetic-2');
     expect(artworkDriftX(tester), closeTo(0, 0.01));
 
-    // 小幅拖动不切歌，松手回弹
+    // A small drag doesn't skip; it springs back on release
     await tester.drag(find.byType(SwipeableArtwork), const Offset(-20, 0));
     await settle(tester);
     expect(playback.currentTrack?.id, 'synthetic-2');
@@ -915,8 +921,8 @@ void main() {
       await pumpPlaying(tester);
       final originalBarriers = find.byType(ModalBarrier).evaluate().length;
       final context = tester.element(find.byType(MiniPlayer));
-      FullPlayerSheet.show(context);
-      FullPlayerSheet.show(context);
+      unawaited(FullPlayerSheet.show(context));
+      unawaited(FullPlayerSheet.show(context));
       await settle(tester);
       expect(find.byType(FullPlayerSheet, skipOffstage: false), findsOneWidget);
       await tester.fling(
@@ -983,7 +989,7 @@ void main() {
           tester,
           size: startsAsDialog ? const Size(900, 1000) : const Size(700, 1000),
         );
-        FullPlayerSheet.show(tester.element(find.byType(MainShell)));
+        unawaited(FullPlayerSheet.show(tester.element(find.byType(MainShell))));
         await settle(tester);
         BorderRadiusGeometry radius() => tester
             .widget<ClipRRect>(
@@ -1002,8 +1008,9 @@ void main() {
             : const Size(1000, 700);
         await settle(tester);
         debugDefaultTargetPlatformOverride = null;
-        // 全屏播放页加宽后保持原样；宽屏对话框变窄后换成全屏播放页，
-        // 不再悬在手机布局上
+        // The fullscreen player screen stays as is when widened; when the wide-screen
+        // dialog narrows it becomes the fullscreen player screen,
+        // no longer floating over the phone layout
         expect(find.byType(Dialog), findsNothing);
         expect(find.byType(PlayerExpansionTransition), findsOneWidget);
         expect(radius(), BorderRadius.zero);
@@ -1167,8 +1174,10 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// 封面在 400 坐标系里的水平偏移（Transform.translate 的 x）。
-/// 回弹正常播完时为 0；若动画被 TickerMode 冻结会停在松手时的位置。
+/// Horizontal offset of the cover in the 400-wide coordinate space (the x of
+/// Transform.translate).
+/// 0 when the spring-back finishes normally; if the animation is frozen by
+/// TickerMode it stays where it was released.
 double artworkDriftX(WidgetTester tester) {
   final transform = tester.widget<Transform>(
     find

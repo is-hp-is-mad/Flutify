@@ -7,31 +7,36 @@ import '../../src/rust/api/watchfeed.dart' as rust;
 import '../rust_backend_bridge.dart';
 import 'watch_feed_service.dart';
 
-/// Watch Feed 响应 → 内存模型。
+/// Watch Feed response -> in-memory model.
 ///
-/// 生产环境一律由 Rust（`flutify_core` 的 watchfeed_backend）解析，见 [RustWatchFeedDecoder]；
-/// 这层接口只作为测试接缝：单元测试里 Rust 核心不加载，可注入替身。
+/// In production everything is parsed by Rust (the watchfeed_backend in
+/// `flutify_core`), see [RustWatchFeedDecoder]; this interface only serves as
+/// a test seam: the Rust core is not loaded in unit tests, so a stand-in can
+/// be injected.
 abstract interface class WatchFeedDecoder {
-  /// `watch-feed-view/v1/feed` Protobuf 响应。
+  /// `watch-feed-view/v1/feed` Protobuf response.
   Future<WatchFeedPage> feed(Uint8List bytes);
 
-  /// `browsita/v1/browse` Protobuf 响应 → 第一个 WatchFeed 区块；没有则 null。
+  /// `browsita/v1/browse` Protobuf response -> the first WatchFeed section;
+  /// null if there is none.
   Future<WatchFeedShelf?> browseShelf(Uint8List bytes);
 
-  /// `discovery-from-seed` Protobuf 响应 → 卡片行；没有内容返回 null。
+  /// `discovery-from-seed` Protobuf response -> card row; null when there is
+  /// no content.
   Future<WatchFeedShelf?> seedShelf(Uint8List bytes);
 
-  /// Pathfinder `watchFeedEntity` 响应的 `data`。
+  /// `data` of the Pathfinder `watchFeedEntity` response.
   Future<WatchFeedEntityPage> entityFeed(Map<String, dynamic> data);
 
-  /// Pathfinder `watchFeedView` 响应的 `data`；[previousItems] 写进下一页令牌。
+  /// `data` of the Pathfinder `watchFeedView` response; [previousItems] is
+  /// written into the next-page token.
   Future<WatchFeedPage> discoveryFeedView(
     Map<String, dynamic> data, {
     List<String> previousItems = const [],
   });
 }
 
-/// 生产实现：交给 Rust 解析。
+/// Production implementation: delegates parsing to Rust.
 class RustWatchFeedDecoder implements WatchFeedDecoder {
   const RustWatchFeedDecoder();
 

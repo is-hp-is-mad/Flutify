@@ -17,8 +17,13 @@ class SpotifyUser {
     this.images = const [],
   });
 
-  /// 未登录时的占位用户（无昵称、无头像）。
-  static const SpotifyUser guest = SpotifyUser(id: '', displayName: '', product: 'free', country: '');
+  /// Placeholder user when not logged in (no nickname, no avatar).
+  static const SpotifyUser guest = SpotifyUser(
+    id: '',
+    displayName: '',
+    product: 'free',
+    country: '',
+  );
 
   String get avatarUrl => images.isNotEmpty ? images.first.url : '';
   bool get isPremium => product.toLowerCase() == 'premium';
@@ -30,7 +35,8 @@ class SpotifyUser {
       email: json['email'] as String? ?? '',
       product: json['product'] as String? ?? 'premium',
       country: json['country'] as String? ?? 'US',
-      images: (json['images'] as List<dynamic>?)
+      images:
+          (json['images'] as List<dynamic>?)
               ?.map((e) => SpotifyImage.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

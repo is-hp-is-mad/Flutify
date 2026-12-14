@@ -3,13 +3,19 @@ import 'package:flutter/material.dart';
 import 'cover_image.dart';
 import 'motion_video.dart';
 
-/// 静音循环的竖版短视频（官方 Canvas / 发现流卡片）：直接流式播放 CDN 地址。
+/// Muted, looping portrait short video (official Canvas / watch-feed cards):
+/// streams the CDN URL directly.
 ///
-/// 四端（Windows / macOS / Linux / Android）统一经 [MotionVideo] 原生纹理渲染，
-/// 不再创建平台视图 WebView：
-/// - 只有 [active] 为 true 时才创建原生播放器，否则只画 [posterUrl]（视频首帧，切换无跳变）；
-/// - [playing] 控制已创建的视频暂停 / 继续（轻点暂停时不销毁，避免画面闪回首帧）；
-/// - 封面始终叠在视频上方，首帧出来后淡出；加载失败或 10 秒超时退回封面。
+/// All four platforms (Windows / macOS / Linux / Android) render it through a
+/// [MotionVideo] native texture, no longer creating a platform-view WebView:
+/// - The native player is only created when [active] is true; otherwise only
+///   [posterUrl] is drawn (the video's first frame, so switching doesn't jump);
+/// - [playing] pauses / resumes an already created video (a light tap pauses
+///   without destroying it, so the picture doesn't flash back to the first
+///   frame);
+/// - The poster always sits above the video and fades out once the first frame
+///   arrives; on load failure or a 10-second timeout it falls back to the
+///   poster.
 class LoopingVideo extends StatelessWidget {
   const LoopingVideo({
     super.key,
@@ -21,13 +27,13 @@ class LoopingVideo extends StatelessWidget {
 
   final String videoUrl;
 
-  /// 视频首帧 / 封面；视频未就绪或未激活时显示。
+  /// Video first frame / cover; shown while the video isn't ready or active.
   final String posterUrl;
 
-  /// 是否创建视频（不在屏幕焦点上的卡片传 false）。
+  /// Whether to create the video (cards not in focus on screen pass false).
   final bool active;
 
-  /// 已创建的视频是否播放。
+  /// Whether an already created video plays.
   final bool playing;
 
   @override

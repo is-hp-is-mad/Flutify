@@ -3,9 +3,10 @@ import 'package:hyper_glass/hyper_ui.dart' show HySwitch, HyperTheme;
 import 'package:material_3_expressive/material_3_expressive.dart'
     show M3ESwitch;
 
-import '../../core/theme/flutify_tokens.dart';
+import '../../theme/flutify_tokens.dart';
 
-/// 开关：MD3E 时是 [M3ESwitch]，柔光玻璃时是 miuix 的滑动开关（颜色跟随强调色）。
+/// Switch: an [M3ESwitch] with MD3E, a miuix sliding switch with soft glass
+/// (color follows the accent).
 class AppSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;

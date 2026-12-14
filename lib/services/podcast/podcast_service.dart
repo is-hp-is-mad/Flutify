@@ -3,33 +3,44 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/rust_core.dart';
+import '../../l10n/app_locale.dart';
 import '../../models/podcast.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../auth/auth_constants.dart';
 import '../rust_backend_bridge.dart';
-import '../../l10n/app_locale.dart';
 
-/// 播客节目数据来源：解析 open.spotify.com 节目页的服务端渲染状态。
+/// Podcast show data source: parses the server-rendered state of
+/// open.spotify.com show pages.
 ///
-/// 为什么不用内部接口 / Web API：
-/// - 桌面版 client_id 的公开 Web API（api.spotify.com /v1/shows）长期 429 限流；
-/// - 桌面 / 移动端的节目页走 hm:// 桥或未捕获的 persisted query，均不可复用；
-/// - open.spotify.com 的节目页 HTML 内嵌 base64 的 `initialState` JSON，
-///   含节目完整信息与最新一页单集（约 12 集），无需鉴权、不限流。
+/// Why not the internal APIs / Web API:
+/// - the public Web API (api.spotify.com /v1/shows) for the desktop client_id
+///   is persistently rate-limited with 429s;
+/// - desktop / mobile show pages use the hm:// bridge or uncaptured persisted
+///   queries, neither of which can be reused;
+/// - open.spotify.com show page HTML embeds a base64 `initialState` JSON with
+///   the full show info and the latest page of episodes (about 12), with no
+///   auth and no rate limit.
 ///
-/// 单集更多元数据（播放状态等）可再用 Pathfinder `decorateContextEpisodesOrChapters` 补全。
+/// More episode metadata (playback state, etc.) can be filled in later with
+/// Pathfinder `decorateContextEpisodesOrChapters`.
 ///
-/// 页面解析（initialState → 节目 / 单集）由 Rust `catalog_backend` 完成；
-/// 页面本身默认也由 Rust 拉取，需要走自定义网关时改用 Dart HTTP 拉取后交给 Rust 解析。
+/// Page parsing (initialState → show / episodes) is done by Rust
+/// `catalog_backend`; the page itself is also fetched by Rust by default, and
+/// when the custom gateway is needed, it's fetched with Dart HTTP and handed
+/// to Rust to parse.
 class PodcastService {
   final http.Client? _client;
 
-  /// 由 Rust 拉取页面（按目标地址选路代理）。注入自定义 http.Client（测试）时为 false。
+  /// Rust fetches the page (proxy routed by target address). False when a
+  /// custom http.Client is injected (tests).
   final bool _useRustBackend;
 
-  /// 注意：UA 决定返回的页面变体 —— 完整的桌面 Chrome UA 拿到的是无 initialState 的桌面版
-  /// SPA 壳；这个精简 UA 才会拿到内嵌实体数据的 mobile-web-player 页面（tool/show_page_probe.py 实测）。
-  /// 跟随界面语言（与 Spotify 接口一致），不再固定简体中文。
+  /// Note: the UA decides which page variant is returned. A full desktop Chrome
+  /// UA gets the desktop SPA shell without initialState; only this trimmed UA
+  /// gets the mobile-web-player page with embedded entity data (verified with
+  /// tool/show_page_probe.py).
+  /// Follows the UI language (consistent with the Spotify APIs) instead of
+  /// always using Simplified Chinese.
   static String get _acceptLanguage {
     final lang = AppLocale.spotifyLanguage;
     final base = lang.split('-').first;
@@ -42,10 +53,11 @@ class PodcastService {
     : _client = client,
       _useRustBackend = useRustBackend ?? client == null;
 
-  /// 调试钩子（探针用）：拿到原始 HTML 时回调。
+  /// Debug hook (for the probe): called with the raw HTML.
   static void Function(String html)? debugHtml;
 
-  /// 取节目详情与最新单集；失败（网络 / 结构变化）抛 [PodcastServiceException]。
+  /// Fetches show details and the latest episodes; throws
+  /// [PodcastServiceException] on failure (network / structure change).
   Future<PodcastShow> fetchShow(String showId) async {
     final url = 'https://open.spotify.com/show/$showId';
     final proxy = await _rustProxy(url);
@@ -66,10 +78,13 @@ class PodcastService {
     );
   }
 
-  /// 取单集详情（open.spotify.com/episode/{id} 的 initialState）。
+  /// Fetches episode details (initialState of
+  /// open.spotify.com/episode/{id}).
   ///
-  /// 主要用于「最近播放」等只带单集 URI 的入口：解析出所属节目后再打开节目页。
-  /// 单集没有自己的封面时回落到节目封面。失败抛 [PodcastServiceException]。
+  /// Mainly for entry points like "Recently played" that only carry an episode
+  /// URI: parse out the parent show, then open the show page.
+  /// Falls back to the show cover when the episode has none of its own. Throws
+  /// [PodcastServiceException] on failure.
   Future<PodcastEpisode> fetchEpisode(String episodeId) async {
     final url = 'https://open.spotify.com/episode/$episodeId';
     final proxy = await _rustProxy(url);
@@ -91,14 +106,17 @@ class PodcastService {
     );
   }
 
-  /// Rust 直接拉取页面时使用的代理；返回 null 表示由 Dart 拉取（测试 / 需走网关）。
+  /// Proxy used when Rust fetches the page directly; null means Dart fetches it
+  /// (tests / gateway needed).
   Future<String?> _rustProxy(String url) async {
     if (!_useRustBackend || !RustCore.ready) return null;
     return RustBackendBridge.proxyForUrl(url);
   }
 
-  /// 调用 Rust 拉取 / 解析，把错误串转成 [PodcastServiceException]：
-  /// `http:{status}:{message}` 带状态码，其余错误串即可直接展示的中文说明。
+  /// Calls Rust to fetch / parse, converting error strings into
+  /// [PodcastServiceException]: `http:{status}:{message}` carries a status
+  /// code; any other error string is a Chinese message that can be shown
+  /// directly.
   static Future<R> _rustCall<D, R>(
     Future<D> Function() call,
     R Function(D dto) convert,
@@ -118,17 +136,14 @@ class PodcastService {
     }
   }
 
-  /// 用 Dart HTTP 拉取页面 HTML（解析交给 Rust）。
+  /// Fetches the page HTML with Dart HTTP (parsing is left to Rust).
   Future<String> _fetchHtml(String url) async {
     final http.Response res;
     final c = _client ?? http.Client();
     try {
       res = await c.get(
         Uri.parse(url),
-        headers: {
-          'User-Agent': _userAgent,
-          'Accept-Language': _acceptLanguage,
-        },
+        headers: {'User-Agent': _userAgent, 'Accept-Language': _acceptLanguage},
       );
     } catch (e) {
       if (_client == null) c.close();
@@ -149,7 +164,8 @@ class PodcastService {
   }
 }
 
-/// 节目页加载失败。[message] 为简体中文说明，可直接展示。
+/// Failed to load a show page. [message] is a Simplified Chinese description
+/// that can be shown directly.
 class PodcastServiceException implements Exception {
   final String message;
   final int? statusCode;
@@ -171,17 +187,20 @@ PodcastShow _showFromDto(rust.RustPodcastShowDto dto) => PodcastShow(
   episodes: [for (final ep in dto.episodes) _episodeFromDto(ep)],
 );
 
-PodcastEpisode _episodeFromDto(rust.RustPodcastEpisodeDto dto) => PodcastEpisode(
-  id: dto.id,
-  uri: dto.uri,
-  name: dto.name,
-  description: dto.description,
-  durationMs: dto.durationMs,
-  releaseDate: dto.releaseDate,
-  images: [for (final img in dto.images) RustBackendBridge.imageFromDto(img)],
-  showUri: dto.showUri,
-  showName: dto.showName,
-  previewUrl: dto.previewUrl,
-  resumeMs: dto.resumeMs,
-  played: dto.played,
-);
+PodcastEpisode _episodeFromDto(rust.RustPodcastEpisodeDto dto) =>
+    PodcastEpisode(
+      id: dto.id,
+      uri: dto.uri,
+      name: dto.name,
+      description: dto.description,
+      durationMs: dto.durationMs,
+      releaseDate: dto.releaseDate,
+      images: [
+        for (final img in dto.images) RustBackendBridge.imageFromDto(img),
+      ],
+      showUri: dto.showUri,
+      showName: dto.showName,
+      previewUrl: dto.previewUrl,
+      resumeMs: dto.resumeMs,
+      played: dto.played,
+    );

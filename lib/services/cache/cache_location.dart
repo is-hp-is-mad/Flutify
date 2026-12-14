@@ -42,7 +42,7 @@ class CacheLock {
   Future<void> _tail = Future.value();
   Future<T> run<T>(Future<T> Function() action) {
     final result = _tail.then((_) => action());
-    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 }
@@ -64,7 +64,9 @@ class CacheLocation extends ChangeNotifier {
   artworkMaintenance;
   Future<void> Function()? prepareLegacyArtwork;
 
-  /// 迁移歌词缓存目录前刷新挂起的智能缓存索引（在已持有 [lock] 时调用，避免重入死锁）。
+  /// Flushes the pending smart-cache index before moving the lyrics cache
+  /// directory (call while already holding [lock], to avoid a re-entrant
+  /// deadlock).
   Future<void> Function()? prepareLyricsMigration;
   bool _legacyArtworkPrepared = false;
   Timer? _pendingTimer;
@@ -74,9 +76,8 @@ class CacheLocation extends ChangeNotifier {
     this.storage,
     String defaultRoot, {
     String? applicationRoot,
-    String? legacyArtworkDirectory,
+    this._legacyArtworkDirectory,
   }) : _defaultRoot = defaultRoot,
-       _legacyArtworkDirectory = legacyArtworkDirectory,
        applicationRoot =
            applicationRoot ?? File(Platform.resolvedExecutable).parent.path;
 
@@ -125,8 +126,9 @@ class CacheLocation extends ChangeNotifier {
         if (data == null) continue;
         final preset = CachePreset.values.byName(data['preset'] as String);
         final choice = CacheSelection(preset, data['path'] as String? ?? '');
-        if (preset == CachePreset.custom && !_valid(choice.customPath))
+        if (preset == CachePreset.custom && !_valid(choice.customPath)) {
           continue;
+        }
         _selections[category] = choice;
         _old[category] = (data['old'] as List<dynamic>? ?? [])
             .whereType<String>()
@@ -261,48 +263,47 @@ class CacheLocation extends ChangeNotifier {
     }
   }
 
-  Future<CacheResult> change(CacheCategory category, CacheSelection choice) =>
-      lock.run(() async {
-        if (choice.preset == CachePreset.custom &&
-            !_valid(choice.customPath.trim())) {
-          throw const FormatException(
-            'An absolute local directory is required',
-          );
-        }
-        final target = p.join(_root(choice), folder(category));
-        final old = directory(category);
-        if (p.isWithin(old, target) || p.isWithin(target, old)) {
-          throw const FormatException(
-            'Cache directories cannot contain one another',
-          );
-        }
-        await prepare(target);
-        if (choice.preset == CachePreset.custom) {
-          await CacheDirectoryAccess.remember(choice.customPath.trim());
-        }
-        if (p.equals(old, target)) return _migrate(category);
-        if (category == CacheCategory.lyrics &&
-            prepareLyricsMigration != null) {
-          try {
-            await prepareLyricsMigration!();
-          } catch (_) {}
-        }
-        final previous = selection(category);
-        final previousOld = {...?_old[category]};
-        (_old[category] ??= {}).add(old);
-        _old[category]!.removeWhere((path) => p.equals(path, target));
-        _selections[category] = choice;
-        try {
-          await _save();
-        } catch (_) {
-          _selections[category] = previous;
-          _old[category] = previousOld;
-          rethrow;
-        }
-        final result = await _migrate(category);
-        notifyListeners();
-        return result;
-      });
+  Future<CacheResult> change(
+    CacheCategory category,
+    CacheSelection choice,
+  ) => lock.run(() async {
+    if (choice.preset == CachePreset.custom &&
+        !_valid(choice.customPath.trim())) {
+      throw const FormatException('An absolute local directory is required');
+    }
+    final target = p.join(_root(choice), folder(category));
+    final old = directory(category);
+    if (p.isWithin(old, target) || p.isWithin(target, old)) {
+      throw const FormatException(
+        'Cache directories cannot contain one another',
+      );
+    }
+    await prepare(target);
+    if (choice.preset == CachePreset.custom) {
+      await CacheDirectoryAccess.remember(choice.customPath.trim());
+    }
+    if (p.equals(old, target)) return _migrate(category);
+    if (category == CacheCategory.lyrics && prepareLyricsMigration != null) {
+      try {
+        await prepareLyricsMigration!();
+      } catch (_) {}
+    }
+    final previous = selection(category);
+    final previousOld = {...?_old[category]};
+    (_old[category] ??= {}).add(old);
+    _old[category]!.removeWhere((path) => p.equals(path, target));
+    _selections[category] = choice;
+    try {
+      await _save();
+    } catch (_) {
+      _selections[category] = previous;
+      _old[category] = previousOld;
+      rethrow;
+    }
+    final result = await _migrate(category);
+    notifyListeners();
+    return result;
+  });
 
   Future<CacheResult> resumeMigrations() => lock.run(() async {
     final result = CacheResult();
@@ -362,8 +363,9 @@ class CacheLocation extends ChangeNotifier {
     if (result.deferred > 0) {
       _pendingTimer?.cancel();
       _pendingTimer = Timer(const Duration(seconds: 15), () {
-        if (!_disposed)
+        if (!_disposed) {
           unawaited(resumeMigrations().catchError((Object _) => CacheResult()));
+        }
       });
     }
     return result;
@@ -475,8 +477,9 @@ class CacheLocation extends ChangeNotifier {
     String target,
   ) async {
     final result = CacheResult();
-    if (p.equals(source, target) || !await Directory(source).exists())
+    if (p.equals(source, target) || !await Directory(source).exists()) {
       return result;
+    }
     final sourceIndex = File(p.join(source, 'index.json'));
     final targetIndex = File(p.join(target, 'index.json'));
     try {
@@ -503,8 +506,9 @@ class CacheLocation extends ChangeNotifier {
           merged.putIfAbsent(item.key, () => item);
         }
       }
-      if (original.isNotEmpty)
+      if (original.isNotEmpty) {
         await writeArtworkIndex(targetIndex, merged.values);
+      }
       if (await sourceIndex.exists()) {
         if (retained.isEmpty) {
           final bytes = await sourceIndex.length();
@@ -516,8 +520,9 @@ class CacheLocation extends ChangeNotifier {
         }
       }
       final dir = Directory(source);
-      if (await dir.exists() && await dir.list(followLinks: false).isEmpty)
+      if (await dir.exists() && await dir.list(followLinks: false).isEmpty) {
         await dir.delete();
+      }
     } catch (_) {
       result.failed++;
     }
@@ -553,8 +558,12 @@ class CacheLocation extends ChangeNotifier {
     }
   }
 
-  /// 迁移歌词缓存目录：合并两端的 `smart_lyrics_index.json`（保留较新载荷并取 `max(lastPlayedAtMs)`），
-  /// 对同名 `resolved_*.json` 与 `.lrc` 冲突按较新版本原子替换或保留目标，确保回迁已存在目录时 0 失败且不残留旧目录。
+  /// Moves the lyrics cache directory: merges `smart_lyrics_index.json` from
+  /// both sides (keeping the newer payload and taking
+  /// `max(lastPlayedAtMs)`), and resolves same-name `resolved_*.json` and
+  /// `.lrc` conflicts by atomically replacing with the newer version or
+  /// keeping the target, so that moving back into an existing directory has
+  /// zero failures and leaves no old directory behind.
   static Future<CacheResult> transferLyrics(
     String source,
     String target,
@@ -714,14 +723,12 @@ class CacheLocation extends ChangeNotifier {
     SmartLyricsIndexEntry? targetEntry,
   }) async {
     if (fileName.startsWith('resolved_') && fileName.endsWith('.json')) {
-      final srcMeta =
-          sourceEntry != null
-              ? (sourceEntry.createdAtMs, sourceEntry.lastPlayedAtMs)
-              : await _readResolvedTimestamps(sourceFile);
-      final dstMeta =
-          targetEntry != null
-              ? (targetEntry.createdAtMs, targetEntry.lastPlayedAtMs)
-              : await _readResolvedTimestamps(targetFile);
+      final srcMeta = sourceEntry != null
+          ? (sourceEntry.createdAtMs, sourceEntry.lastPlayedAtMs)
+          : await _readResolvedTimestamps(sourceFile);
+      final dstMeta = targetEntry != null
+          ? (targetEntry.createdAtMs, targetEntry.lastPlayedAtMs)
+          : await _readResolvedTimestamps(targetFile);
       if (srcMeta != null && dstMeta != null) {
         if (srcMeta.$1 != dstMeta.$1) return srcMeta.$1 > dstMeta.$1;
         return srcMeta.$2 > dstMeta.$2;

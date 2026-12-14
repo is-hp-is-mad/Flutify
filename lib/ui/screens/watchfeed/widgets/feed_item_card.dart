@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,16 +17,21 @@ import '../../../widgets/share/share_button.dart';
 import '../../../widgets/track_menu.dart';
 import 'feed_animations.dart';
 
-/// 深色画面上图标与文字的统一投影。
+/// Shared shadow for icons and text over dark visuals.
 const List<Shadow> _kShadows = [
   Shadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 1)),
 ];
 
-/// 发现流的一张卡片（对齐官方 WatchFeedTwoColumnsLayout）。
+/// A card of the discovery feed (matching the official
+/// WatchFeedTwoColumnsLayout).
 ///
-/// 由后往前：画面层（Canvas 视频 / 专辑封面卡 + 取色底 + 波形）→ 手势层（轻点暂停、双击保存、
-/// 长按隐藏界面）→ 暂停图标 / 保存彩纸 → 底部主列（艺人行、#标签行、曲目行）+ 右侧操作列
-/// （分享、更多、保存）→ 进度条。叠加组件在卡片成为当前页时按 200ms 间隔依次上浮淡入。
+/// Back to front: visual layer (Canvas video / album artwork card +
+/// extracted-color background + waveform) → gesture layer (tap to pause,
+/// double-tap to save, long-press to hide the UI) → pause icon / save
+/// confetti → bottom main column (artist row, #tag row, track row) + action
+/// column on the right (share, more, save) → progress bar. When the card
+/// becomes the current page, the overlay widgets rise and fade in one after
+/// another at 200ms intervals.
 class WatchFeedItemCard extends StatefulWidget {
   const WatchFeedItemCard({
     super.key,
@@ -40,21 +46,23 @@ class WatchFeedItemCard extends StatefulWidget {
 
   final WatchFeedItem item;
 
-  /// 是否为当前可见、正在试听的卡片。
+  /// Whether this is the currently visible card playing its preview.
   final bool active;
 
-  /// App 是否在前台（后台时不保留视频）。
+  /// Whether the app is in the foreground (the video isn't kept in the
+  /// background).
   final bool foreground;
 
   final WatchFeedPreviewPlayer player;
 
-  /// 轻点画面：暂停 / 继续试听。
+  /// Tapping the visual: pauses / resumes the preview.
   final VoidCallback onTogglePlay;
 
-  /// 点曲目行：进入所在专辑并定位到这首歌（拿不到专辑时播放完整歌曲）。
+  /// Tapping the track row: opens the album containing it, scrolled to this
+  /// song (plays the full song when the album isn't available).
   final ValueChanged<SpotifyTrack> onPlayFull;
 
-  /// 点 #标签：进入该标签的 feed。
+  /// Tapping a #tag: opens that tag's feed.
   final ValueChanged<WatchFeedHashtag> onOpenHashtag;
 
   @override
@@ -62,14 +70,16 @@ class WatchFeedItemCard extends StatefulWidget {
 }
 
 class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
-  /// 长按期间隐藏界面、放大封面（官方 ui_hide）。
+  /// Hides the UI and enlarges the artwork while long-pressing (official
+  /// ui_hide).
   bool _uiHidden = false;
 
-  /// 正在播放的保存彩纸。
+  /// Save confetti currently playing.
   final List<Key> _bursts = [];
   int _burstSeed = 0;
 
-  /// 双击：未保存则保存（已保存不取消），并在中心播放彩纸。
+  /// Double tap: saves if not saved yet (doesn't unsave if already saved) and
+  /// plays confetti at the center.
   void _onDoubleTap() {
     final track = widget.item.playableTrack;
     final library = context.read<LibraryProvider?>();
@@ -83,7 +93,8 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final active = widget.active;
-    // 暂停态：本卡片是当前页、片段已加载且未在播放。
+    // Paused state: this card is the current page, the clip is loaded, and it
+    // isn't playing.
     final paused =
         active &&
         context.select<WatchFeedPreviewPlayer, bool>(
@@ -96,7 +107,9 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
         children: [
           _FeedVisualLayer(
             visual: item.visual,
-            // 只有当前卡片创建视频：相邻（露出的下一张）只画首帧，同屏最多一个 WebView。
+            // Only the current card creates a video: the neighbor (the next
+            // card peeking in) draws only its first frame, so at most one
+            // WebView is on screen.
             videoActive: active && widget.foreground,
             playing: active && !paused,
             enlarged: _uiHidden,
@@ -135,7 +148,7 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
                 },
               ),
             ),
-          // 界面层：长按时 300ms 淡出（官方 ui_hide）。
+          // UI layer: fades out over 300ms on long press (official ui_hide).
           Positioned(
             left: 0,
             right: 0,
@@ -253,10 +266,11 @@ class _WatchFeedItemCardState extends State<WatchFeedItemCard> {
 }
 
 // -----------------------------------------------------------------------------
-// 画面层
+// Visual layer
 // -----------------------------------------------------------------------------
 
-/// 官方 Canvas 叠加渐变：顶部微暗、中段透明、底部加深（承托文字）。
+/// The official Canvas overlay gradient: slightly dark at the top, transparent
+/// in the middle, darker at the bottom (to support the text).
 const LinearGradient _kVideoScrim = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
@@ -282,7 +296,8 @@ class _FeedVisualLayer extends StatelessWidget {
   final bool videoActive;
   final bool playing;
 
-  /// 长按隐藏界面时封面卡放大（边距 70 → 12）。
+  /// The artwork card enlarges while long-pressing to hide the UI (margin 70 →
+  /// 12).
   final bool enlarged;
 
   @override
@@ -337,8 +352,10 @@ class _FeedVisualLayer extends StatelessWidget {
   }
 }
 
-/// 无视频条目：整卡填封面取色 → 20% 黑色压暗 → 全宽波形（仅播放时动）→ 正方形封面卡
-/// （圆角 8、阴影 16，左右边距 70，长按时以弹簧动画放大到 12）。
+/// Items without video: the whole card is filled with the extracted artwork
+/// color → 20% black dimming → full-width waveform (animated only while
+/// playing) → square artwork card (corner radius 8, shadow 16, 70 margin left
+/// and right, growing to 12 with a spring animation on long press).
 class _TrackPreviewVisual extends StatelessWidget {
   const _TrackPreviewVisual({
     required this.visual,
@@ -409,11 +426,12 @@ class _TrackPreviewVisual extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// 叠加组件
+// Overlay widgets
 // -----------------------------------------------------------------------------
 
-/// 官方入场：卡片成为当前页时，第 [index] 个组件延迟 200ms × index，400ms 内
-/// 从下方 8dp 上浮并淡入（Cubic(0.3, 0, 0.4, 1)）；离开当前页时复位。
+/// Official entrance: when the card becomes the current page, the widget at
+/// [index] waits 200ms × index, then within 400ms rises 8dp from below and
+/// fades in (Cubic(0.3, 0, 0.4, 1)); it resets when leaving the current page.
 class _Entrance extends StatefulWidget {
   const _Entrance({
     required this.index,
@@ -460,7 +478,7 @@ class _EntranceState extends State<_Entrance>
   Future<void> _start() async {
     final run = ++_run;
     _controller.value = 0;
-    // 系统减弱动效：直接显示。
+    // System reduce motion: show directly.
     if (WidgetsBinding
         .instance
         .platformDispatcher
@@ -471,7 +489,7 @@ class _EntranceState extends State<_Entrance>
     }
     await Future<void>.delayed(Duration(milliseconds: 200 * widget.index));
     if (!mounted || run != _run) return;
-    _controller.forward();
+    unawaited(_controller.forward());
   }
 
   @override
@@ -480,8 +498,9 @@ class _EntranceState extends State<_Entrance>
     super.dispose();
   }
 
-  /// 8dp 上浮：以子组件高度为单位换算不出固定 8dp，这里用 Transform 的像素偏移，
-  /// 但通过 FadeTransition + AnimatedBuilder 只重绘、不重建子树。
+  /// 8dp rise: a fixed 8dp can't be expressed in units of the child's height,
+  /// so this uses a pixel offset in a Transform, but with FadeTransition +
+  /// AnimatedBuilder it only repaints and never rebuilds the subtree.
   @override
   Widget build(BuildContext context) {
     final child = RepaintBoundary(child: widget.child);
@@ -499,7 +518,8 @@ class _EntranceState extends State<_Entrance>
   }
 }
 
-/// 艺人行：头像 + 名字 / 粉丝数 + 关注按钮；点头像或名字进入艺人页。
+/// Artist row: avatar + name / follower count + follow button; tapping the
+/// avatar or name opens the artist page.
 class _CreatorRow extends StatelessWidget {
   const _CreatorRow({required this.creator});
 
@@ -593,7 +613,8 @@ class _CreatorRow extends StatelessWidget {
   }
 }
 
-/// #标签行：横滑、无底色、加粗白字，间距 16（官方 HashtagRow）。
+/// #tag row: horizontally scrollable, no background, bold white text, 16 apart
+/// (official HashtagRow).
 class _HashtagRow extends StatelessWidget {
   const _HashtagRow({required this.hashtags, required this.onOpen});
 
@@ -628,7 +649,9 @@ class _HashtagRow extends StatelessWidget {
   }
 }
 
-/// 曲目行：半透明圆角盒（16）里放 56dp 封面 + 歌名 / 艺人 + 保存；点整行进入所在专辑并定位到这首。
+/// Track row: a translucent rounded box (16) with a 56dp artwork + title /
+/// artist + save; tapping the row opens the album containing it, scrolled to
+/// this track.
 class _EntityRow extends StatelessWidget {
   const _EntityRow({
     required this.row,
@@ -647,7 +670,9 @@ class _EntityRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Semantics(
       button: true,
-      // 服务端无障碍文案是「Play song: …」，与现在的行为（打开专辑）不符，改读歌名与艺人。
+      // The server's accessibility text is "Play song: …", which doesn't match
+      // the current behavior (opening the album), so read the title and artist
+      // instead.
       label: [row.title, row.subtitle].where((t) => t.isNotEmpty).join(', '),
       child: Material(
         color: Colors.white.withValues(alpha: 0.14),
@@ -704,7 +729,8 @@ class _EntityRow extends StatelessWidget {
   }
 }
 
-/// 保存按钮：未保存为「+」圈、已保存为绿色「✓」圈，切换时缩放弹出（官方 save_now 动画）。
+/// Save button: a "+" circle when not saved, a green "✓" circle when saved,
+/// with a scale pop on toggle (official save_now animation).
 class _SaveButton extends StatelessWidget {
   const _SaveButton({required this.track, required this.size});
 
@@ -775,7 +801,8 @@ class _MenuAction extends StatelessWidget {
   );
 }
 
-/// 试听进度条：32dp 触控区里一条 2dp 细线；横向拖动时加粗并在松手时 seek。
+/// Preview progress bar: a 2dp thin line in a 32dp touch area; thickens while
+/// dragged horizontally and seeks on release.
 class _PreviewProgressBar extends StatefulWidget {
   const _PreviewProgressBar({required this.player, required this.active});
 

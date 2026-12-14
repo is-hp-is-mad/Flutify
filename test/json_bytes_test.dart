@@ -5,17 +5,23 @@ import 'package:flutify_app/core/utils/json_bytes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Uint8List bytesOf(Object value) => Uint8List.fromList(utf8.encode(jsonEncode(value)));
+  Uint8List bytesOf(Object value) =>
+      Uint8List.fromList(utf8.encode(jsonEncode(value)));
 
   test('小响应：当前线程解码，结果与 jsonDecode 一致', () async {
-    final value = {'a': 1, 'b': '中文', 'c': [true, null]};
+    final value = {
+      'a': 1,
+      'b': '中文',
+      'c': [true, null],
+    };
     expect(await decodeJsonBytes(bytesOf(value)), value);
   });
 
   test('大响应：后台 Isolate 解码，结果一致', () async {
     final value = {
       'items': [
-        for (var i = 0; i < 5000; i++) {'uri': 'spotify:track:$i', 'name': '歌曲 $i'},
+        for (var i = 0; i < 5000; i++)
+          {'uri': 'spotify:track:$i', 'name': '歌曲 $i'},
       ],
     };
     final bytes = bytesOf(value);

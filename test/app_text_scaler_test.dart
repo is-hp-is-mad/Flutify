@@ -1,4 +1,4 @@
-import 'package:flutify_app/core/theme/app_text_scaler.dart';
+import 'package:flutify_app/theme/app_text_scaler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

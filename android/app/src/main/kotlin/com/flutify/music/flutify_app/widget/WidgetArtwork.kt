@@ -15,17 +15,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 封面取色结果（两家现行方案的同一思路：取色在状态生产侧预计算，组合层只消费）。
- * [base] 压暗到白字可读的深色；[control] 是在 [base] 上提亮的次级按钮底色（不透明，低版本 tint 无透明度问题）。
+ * Cover color extraction result (the same idea as both current
+ * implementations: colors are precomputed on the state producer side and the
+ * composition layer only consumes them).
+ * [base] is darkened enough for white text to be readable; [control] is a
+ * lightened secondary button background on top of [base] (opaque, so older
+ * versions have no tint transparency issues).
  */
 data class CoverPalette(val base: Int, val control: Int, val accent: Int)
 
 /**
- * 一首歌的封面素材：
- * - [square] 原图方形（大封面 / 满幅封面，圆角交给 31+ 的 cornerRadius）；
- * - [rounded] 预做圆角的小图（31 以下 cornerRadius 不生效时用）；
- * - [backdrop] 模糊封面叠主色的小图，FillBounds 拉伸做小组件背景（Apple Music 同款）；
- * - [scrim] 自上而下透明→主色的渐变条，满幅封面上托底文字。
+ * Cover assets for one track:
+ * - [square] the original square image (large cover / full-bleed cover;
+ *   rounded corners are left to cornerRadius on 31+);
+ * - [rounded] a small pre-rounded image (used below 31 where cornerRadius has
+ *   no effect);
+ * - [backdrop] a small image of the blurred cover over the dominant color,
+ *   stretched with FillBounds as the widget background (like Apple Music);
+ * - [scrim] a top-to-bottom transparent-to-dominant-color gradient strip that
+ *   backs the text on the full-bleed cover.
  */
 class Artwork(
     val square: Bitmap,
@@ -36,8 +44,9 @@ class Artwork(
 )
 
 /**
- * 按封面路径缓存素材：同一曲目复用同一 Bitmap 对象
- * （MIUI/澎湃对 RemoteViews 图「只渲染首次」的坑，通知侧已踩过：对象稳定即可规避）。
+ * Caches assets by cover path: the same track reuses the same Bitmap object
+ * (MIUI/HyperOS "only render RemoteViews images the first time" pitfall,
+ * already hit on the notification side: a stable object avoids it).
  */
 object ArtworkCache {
     private const val SQUARE_PX = 480
@@ -98,7 +107,7 @@ object ArtworkCache {
 
     private fun extractPalette(square: Bitmap): CoverPalette {
         val p = Palette.from(square).maximumColorCount(16).generate()
-        // Apple Music：vibrant 优先，失败取中心像素，再失败 #444444
+        // Apple Music: vibrant first, then the center pixel, then #444444
         val seed = p.vibrantSwatch?.rgb
             ?: p.darkVibrantSwatch?.rgb
             ?: p.dominantSwatch?.rgb
@@ -106,14 +115,19 @@ object ArtworkCache {
             ?: 0xFF444444.toInt()
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(seed, hsl)
-        // 背景：饱和度封顶、亮度压到 0.16~0.26，白字对比度 ≥ 7:1
+        // Background: cap saturation and press lightness to 0.16~0.26 for
+        // white text contrast >= 7:1
         val base = ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1].coerceAtMost(0.62f), hsl[2].coerceIn(0.16f, 0.26f)))
         val control = ColorUtils.blendARGB(base, Color.WHITE, 0.16f)
         val accent = ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1].coerceIn(0.35f, 0.85f), 0.78f))
         return CoverPalette(base = base, control = control, accent = accent)
     }
 
-    /** 缩到 64px 做三遍盒式模糊再叠 62% 主色；系统按 FillBounds 双线性放大后就是柔和的模糊底。 */
+    /**
+     * Shrinks to 64px, applies three box blur passes, then overlays 62% of the
+     * dominant color; after the system's bilinear FillBounds upscale it is a
+     * soft blurred background.
+     */
     private fun backdrop(square: Bitmap, base: Int): Bitmap {
         val small = Bitmap.createScaledBitmap(square, BACKDROP_PX, BACKDROP_PX, true)
         val pixels = IntArray(BACKDROP_PX * BACKDROP_PX)
@@ -123,7 +137,7 @@ object ArtworkCache {
         out.setPixels(pixels, 0, BACKDROP_PX, 0, 0, BACKDROP_PX, BACKDROP_PX)
         val canvas = Canvas(out)
         canvas.drawColor(ColorUtils.setAlphaComponent(base, 158))
-        // 底部再压暗一点，按钮行更稳
+        // Darken the bottom a bit more to steady the button row
         canvas.drawRect(
             0f, 0f, BACKDROP_PX.toFloat(), BACKDROP_PX.toFloat(),
             Paint().apply {
@@ -141,7 +155,8 @@ object ArtworkCache {
         val out = Bitmap.createBitmap(1, height, Bitmap.Config.ARGB_8888)
         for (y in 0 until height) {
             val t = y / (height - 1f)
-            // 上 35% 全透明，往下平滑过渡到 92% 主色
+            // Top 35% fully transparent, then a smooth fade down to 92%
+            // dominant color
             val eased = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
             out.setPixel(0, y, ColorUtils.setAlphaComponent(base, (eased * 235).toInt()))
         }
@@ -157,7 +172,10 @@ object ArtworkCache {
         return out
     }
 
-    /** 可分离的盒式模糊（横 + 竖各一遍），边缘按夹取处理。 */
+    /**
+     * Separable box blur (one horizontal + one vertical pass), edges
+     * clamped.
+     */
     private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
         val tmp = IntArray(px.size)
         pass(px, tmp, w, h, r, horizontal = true)

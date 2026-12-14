@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 方形封面：默认 2×2，可缩到 1×1 -->
+<!-- Square cover: 2×2 by default, can shrink to 1×1 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="110dp"

@@ -2,7 +2,8 @@ import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 单行歌词的译文渲染：有译文时多一行小字，间奏不渲染译文。
+/// Translation rendering for a single lyric line: an extra line of small
+/// text when there is a translation; no translation for interludes.
 void main() {
   Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 

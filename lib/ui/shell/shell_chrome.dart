@@ -2,20 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// 移动端外壳「边框」（底部导航 + 迷你播放栏）的显示开关与配色来源。
+/// Visibility switch and color source for the mobile shell "chrome" (bottom
+/// navigation + mini player bar).
 ///
-/// 全屏沉浸页（发现流）成为所在 Tab 的当前页时请求隐藏，离开当前页（上面又压了专辑页等）或销毁时撤回。
-/// 自带底色的页面（艺人页、专辑页）成为当前页时通过 [ShellBackdrop] 上报底色，边框跟着换深浅与底色。
-/// 请求按 Tab 的 Navigator 记录：外壳只看当前显示的 Tab，切到别的 Tab 时边框照常显示。
+/// Full-screen immersive pages (the watch feed) request hiding when they become
+/// the current page of their tab, and withdraw the request when they stop being
+/// current (e.g. an album page is pushed on top) or are disposed. Pages with
+/// their own background (artist, album) report it via [ShellBackdrop] when they
+/// become current, and the chrome switches its brightness and background to
+/// match. Requests are tracked per tab Navigator: the shell only looks at the
+/// tab currently shown, so switching to another tab shows the chrome as usual.
 class ShellChrome extends ChangeNotifier {
   ShellChrome._();
 
   static final ShellChrome instance = ShellChrome._();
 
-  /// 请求者 → 它所在的 Navigator。
+  /// Requester → the Navigator it lives in.
   final Map<Object, NavigatorState> _hideRequests = {};
 
-  /// [owner] 请求（[hide] 为 true）或撤回隐藏；[navigator] 为 owner 所在的 Tab Navigator。
+  /// [owner] requests ([hide] true) or withdraws hiding; [navigator] is the tab
+  /// Navigator that owner lives in.
   void request(Object owner, NavigatorState? navigator, {required bool hide}) {
     final changed = hide && navigator != null
         ? _hideRequests[owner] != navigator
@@ -29,10 +35,10 @@ class ShellChrome extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 请求者 → 它所在的 Navigator 与页面底色；后上报的排在后面。
+  /// Requester → its Navigator and page background; later reports come later.
   final Map<Object, (NavigatorState, Color)> _backdrops = {};
 
-  /// [owner] 上报（[color] 非空）或撤回页面底色。
+  /// [owner] reports ([color] non-null) or withdraws its page background.
   void setBackdrop(Object owner, NavigatorState? navigator, Color? color) {
     final next = navigator != null && color != null ? (navigator, color) : null;
     if (_backdrops[owner] == next) return;
@@ -41,7 +47,8 @@ class ShellChrome extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [navigator]（当前显示的 Tab）当前页的底色；没有页面上报时为 null，边框用应用主题。
+  /// Background of the current page of [navigator] (the tab shown); null when
+  /// no page reported one, in which case the chrome uses the app theme.
   Color? backdropFor(NavigatorState? navigator) {
     Color? color;
     for (final (owner, value) in _backdrops.values) {
@@ -50,14 +57,17 @@ class ShellChrome extends ChangeNotifier {
     return color;
   }
 
-  /// [navigator]（当前显示的 Tab）上是否有页面要求隐藏边框。
+  /// Whether any page on [navigator] (the tab shown) asks to hide the chrome.
   bool hiddenFor(NavigatorState? navigator) =>
       navigator != null && _hideRequests.containsValue(navigator);
 }
 
-/// 把所在页面的底色上报给外壳：本页是所在 Tab 的当前页时生效，被别的页面盖住或销毁时撤回。
+/// Reports the page's background to the shell: takes effect while this page is
+/// the current page of its tab, withdrawn when covered by another page or
+/// disposed.
 class ShellBackdrop extends StatefulWidget {
-  /// 页面底色；为 null 表示本页用应用主题，不上报。
+  /// Page background; null means this page uses the app theme and reports
+  /// nothing.
   final Color? color;
   final Widget child;
 
@@ -70,7 +80,8 @@ class ShellBackdrop extends StatefulWidget {
 class _ShellBackdropState extends State<ShellBackdrop> {
   @override
   void dispose() {
-    // 放到微任务里，避免在卸载树的过程中通知外壳重建。
+    // Deferred to a microtask so the shell isn't told to rebuild while the tree
+    // is being unmounted.
     final chrome = ShellChrome.instance;
     final owner = this;
     scheduleMicrotask(() => chrome.setBackdrop(owner, null, null));
@@ -79,7 +90,7 @@ class _ShellBackdropState extends State<ShellBackdrop> {
 
   @override
   Widget build(BuildContext context) {
-    // ModalRoute.isCurrentOf 会在路由栈变化时触发重建。
+    // ModalRoute.isCurrentOf triggers a rebuild when the route stack changes.
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
     final navigator = Navigator.maybeOf(context);
     final color = isCurrent ? widget.color : null;

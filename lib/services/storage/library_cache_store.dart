@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'key_value_store.dart';
 
-/// 媒体库快照缓存、歌单备份索引及搜索历史持久化。
+/// Persists the library snapshot cache, the playlist backup index, and the
+/// search history.
 class LibraryCacheStore {
   static const String keyLibraryLikedTracks = 'lib_liked_tracks';
   static const String keyLibraryPlaylists = 'lib_playlists';
@@ -35,7 +36,8 @@ class LibraryCacheStore {
   Future<bool> setLibrarySchema(int value) =>
       _prefs.setInt(_keyLibrarySchema, value);
 
-  /// 读取 JSON 对象列表；单条损坏的数据会被跳过而不是让整个列表失效。
+  /// Reads a list of JSON objects; a single corrupt entry is skipped instead
+  /// of invalidating the whole list.
   List<Map<String, dynamic>> readJsonList(String key) {
     final raw = _prefs.getStringList(key);
     if (raw == null) return const [];
@@ -73,7 +75,8 @@ class LibraryCacheStore {
 
   Future<bool> clearRecentSearches() => _prefs.remove(_keyRecentSearches);
 
-  /// 各曲目在歌词页手动选定的歌词来源：曲目 ID → 来源名，按最近选择排在后面。
+  /// Lyrics source picked by hand on the lyrics page per track: track ID ->
+  /// source name, with the most recent picks at the end.
   Map<String, String> get lyricsSourcePins {
     final raw = _prefs.getString(_keyLyricsSourcePins);
     if (raw == null) return {};

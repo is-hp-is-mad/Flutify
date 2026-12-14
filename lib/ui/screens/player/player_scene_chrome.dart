@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/flutify_tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../widgets/artist_links.dart';
 import '../../widgets/connect/remote_progress.dart';
 import '../../widgets/connect/remote_transport_controls.dart';
@@ -25,10 +25,12 @@ import '../../widgets/track_menu.dart';
 import 'device_picker_sheet.dart';
 import 'player_lyrics_motion.dart';
 
-/// 中间区域显示的内容。
+/// What the middle area shows.
 enum PlayerView { artwork, lyrics, queue }
 
-/// 歌名 + 进度条 + 播放控件；歌词视图下收进一块液态玻璃，歌词可从其上方滚过时仍清晰可读。
+/// Title + progress bar + playback controls; in the lyrics view they are tucked
+/// into a liquid-glass panel so they stay readable while lyrics scroll past
+/// above them.
 class PlayerSceneControlsGroup extends StatelessWidget {
   final SpotifyTrack track;
   final bool glass;
@@ -38,6 +40,7 @@ class PlayerSceneControlsGroup extends StatelessWidget {
   final Widget? footer;
 
   const PlayerSceneControlsGroup({
+    super.key,
     required this.track,
     required this.glass,
     required this.remote,
@@ -130,13 +133,15 @@ class PlayerSceneControlsGroup extends StatelessWidget {
   }
 }
 
-/// 在系统 / 用户的文字缩放之上再叠加展开放大（而不是覆盖它）。
+/// Applies the expansion enlargement on top of the system / user text scaling
+/// (rather than replacing it).
 class PlayerSceneExpandScale extends StatelessWidget {
   final ValueListenable<double> scale;
   final double gain;
   final Widget child;
 
   const PlayerSceneExpandScale({
+    super.key,
     required this.scale,
     required this.gain,
     required this.child,
@@ -159,11 +164,16 @@ class PlayerSceneExpandScale extends StatelessWidget {
   );
 }
 
-/// 播放页顶栏中间的来源说明：第一行是类型（「正在播放歌单」），第二行是名字。
+/// The playback source description in the middle of the player screen's top
+/// bar: the first line is the type ("Playing from playlist"), the second line
+/// is the name.
 ///
-/// 歌单 / 专辑 / 艺人等第二行是来源名；搜索结果、队列、推荐这类散装来源
-/// （[PlaybackContext.followsTrack]）第二行是当前歌名，切歌即更新。
-/// 第二行为空时只留第一行，此时第一行放不下才滚动；行数变化时高度平滑过渡。
+/// For playlists / albums / artists and the like, the second line is the source
+/// name; for loose sources such as search results, the queue and
+/// recommendations ([PlaybackContext.followsTrack]) the second line is the
+/// current track title, updated on every track change. When the second line is
+/// empty only the first line remains, and it scrolls only if it doesn't fit;
+/// height changes animate smoothly when the line count changes.
 class PlayerContextHeader extends StatelessWidget {
   final PlaybackContext playbackContext;
   final SpotifyTrack? track;
@@ -174,9 +184,15 @@ class PlayerContextHeader extends StatelessWidget {
     this.track,
   });
 
-  /// 第二行文字：散装来源跟当前歌曲走，其余用来源名。
-  static String secondLine(PlaybackContext playbackContext, SpotifyTrack? track) {
-    if (playbackContext.followsTrack && track != null && track.name.isNotEmpty) {
+  /// Second line text: loose sources follow the current track, everything else
+  /// uses the source name.
+  static String secondLine(
+    PlaybackContext playbackContext,
+    SpotifyTrack? track,
+  ) {
+    if (playbackContext.followsTrack &&
+        track != null &&
+        track.name.isNotEmpty) {
       return track.name;
     }
     return playbackContext.name.trim();
@@ -238,6 +254,7 @@ class PlayerSceneTopBar extends StatelessWidget {
   final VoidCallback onConnect;
 
   const PlayerSceneTopBar({
+    super.key,
     required this.track,
     required this.playbackContext,
     required this.onConnect,
@@ -253,7 +270,8 @@ class PlayerSceneTopBar extends StatelessWidget {
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
             color: Colors.white,
             tooltip: context.l10n.commonClose,
-            // maybePop：交给播放页路由做可中断的收回（落回迷你条后才出栈）
+            // maybePop: let the player screen route do an interruptible
+            // collapse (it pops only after landing back on the mini bar)
             onPressed: () => Navigator.maybePop(context),
           ),
           Expanded(
@@ -262,11 +280,13 @@ class PlayerSceneTopBar extends StatelessWidget {
               track: track,
             ),
           ),
-          // ⋯ 按钮本身在菜单展开时化作玻璃团块（AppleMoreMenu）
+          // The ⋯ button itself turns into a glass blob while the menu is open
+          // (AppleMoreMenu)
           AppleMoreMenuSource(
             child: PlayerMenuTheme(
               child: Builder(
-                // 独立 context：桌面对话框中菜单锚定在按钮下方
+                // Separate context so the menu anchors below the button in
+                // desktop dialogs
                 builder: (buttonContext) => IconButton(
                   icon: const Icon(Icons.more_vert_rounded, size: 22),
                   color: Colors.white,
@@ -294,11 +314,13 @@ class PlayerSceneTitleRow extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
 
-  /// 展开放大进度：只放大歌名 / 歌手文字，不影响按钮 tooltip。
+  /// Expansion enlargement progress: only enlarges the title / artist text, not
+  /// the button tooltips.
   final ValueListenable<double>? textScale;
   final double textScaleGain;
 
   const PlayerSceneTitleRow({
+    super.key,
     required this.track,
     this.compact = false,
     this.lyricsProgress = 0,
@@ -316,7 +338,8 @@ class PlayerSceneTitleRow extends StatelessWidget {
           theme.textTheme.titleLarge ?? const TextStyle(fontSize: 22);
       final baseSize = titleStyle.fontSize ?? 22;
       final titleSize = baseSize * (1 - 0.35 * lyricsProgress);
-      // 多位艺人时每个名字各自可点（#113）；外层整块有点击时只显示文字
+      // With several artists each name is tappable on its own (#113); when the
+      // whole block has a tap handler, only the text is shown
       final artist = ArtistLinks(
         artists: track.artists,
         enabled: onTap == null,
@@ -408,17 +431,21 @@ class PlayerSceneTitleRow extends StatelessWidget {
   }
 }
 
-/// 底栏：Connect 设备 + 歌词 / 队列视图切换（当前视图高亮并带小圆点）。
+/// Bottom bar: Connect devices + lyrics / queue view switch (the current view
+/// is highlighted with a small dot).
 class PlayerSceneBottomBar extends StatelessWidget {
   final PlayerView view;
   final ValueChanged<PlayerView> onToggle;
   final double? lyricsProgress;
   final Widget? translation;
   final Widget? pin;
-  /// 非空时设备入口在卡片底部就地展开设备列表，而不是弹出浮层。
+
+  /// When non-null, the device entry expands the device list in place at the
+  /// bottom of the card instead of opening a popup.
   final ValueNotifier<bool>? devicesOpen;
 
   const PlayerSceneBottomBar({
+    super.key,
     required this.view,
     required this.onToggle,
     this.lyricsProgress,
@@ -476,7 +503,8 @@ class PlayerSceneBottomBar extends StatelessWidget {
             // space belongs to the scene's card-reveal gesture.
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              // 设备入口做成小胶囊按钮，文字缩小以便在窄卡片里放下
+              // The device entry is a small capsule button with smaller text so
+              // it fits in a narrow card
               child: InkWell(
                 borderRadius: context.tokens.pill,
                 mouseCursor: SystemMouseCursors.click,
@@ -487,7 +515,8 @@ class PlayerSceneBottomBar extends StatelessWidget {
                         devicesOpen!.value = !devicesOpen!.value;
                       },
                 child: ConstrainedBox(
-                  // 点击区域保持 48 高，视觉上只是个小胶囊
+                  // The tap target stays 48 high; visually it is just a small
+                  // capsule
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
@@ -559,7 +588,8 @@ class PlayerSceneBottomBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           bar!,
-          // 设备列表放在底栏下面，正好对应左下角的「正在本设备收听」按钮
+          // The device list sits below the bottom bar, right under the
+          // "Listening on this device" button in the bottom-left corner
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -577,12 +607,17 @@ class PlayerSceneBottomBar extends StatelessWidget {
   }
 }
 
-/// 底栏里的「固定控制区」开关：固定后控制卡片不再因静止收起成底部迷你栏。
+/// The "Pin controls" toggle in the bottom bar: once pinned, the control card
+/// no longer collapses into the bottom mini bar when idle.
 class PlayerScenePinButton extends StatelessWidget {
   final bool pinned;
   final ValueChanged<bool> onChanged;
 
-  const PlayerScenePinButton({required this.pinned, required this.onChanged});
+  const PlayerScenePinButton({
+    super.key,
+    required this.pinned,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -602,13 +637,15 @@ class PlayerScenePinButton extends StatelessWidget {
   }
 }
 
-/// 控制区收起后留在底部的迷你栏（仅横屏）：封面、歌名 / 歌手、喜欢、设备（畅联）、播放暂停、下一首。
+/// The mini bar left at the bottom after the controls collapse (landscape
+/// only): artwork, title / artist, like, devices (Connect), play-pause, next.
 class PlayerSceneMiniBar extends StatelessWidget {
   final SpotifyTrack track;
   final bool remote;
   final VoidCallback onDevices;
 
   const PlayerSceneMiniBar({
+    super.key,
     required this.track,
     required this.remote,
     required this.onDevices,
@@ -693,12 +730,17 @@ class PlayerSceneMiniBar extends StatelessWidget {
   }
 }
 
-/// 播放页整页按深色主题绘制（歌名、按钮固定白色），但 ⋯ 菜单与专辑页一样跟应用深浅走。
+/// The player screen is drawn with a dark theme throughout (title and buttons
+/// are always white), but the ⋯ menu follows the app's light / dark mode, as on
+/// the album page.
 ///
-/// 包在 ⋯ 按钮外面：菜单从按钮的 context 捕获主题，浅色模式下就是白底黑字。
-/// 桌面宽度上 ⋯ 走 [DesktopMenu]，[MenuFollowsThemeScope] 让它的玻璃菜单 / 柔光玻璃菜单
-/// 同样按这里的主题取深浅，而不是强制深色或按封面亮度翻转。
-/// Apple Music 7.0 播放页的操作面板同样随夜间模式（`background_color_layer1`、`label_color`）。
+/// Wraps the ⋯ button: the menu captures the theme from the button's context,
+/// so in light mode it is black text on white. At desktop widths ⋯ uses
+/// [DesktopMenu], and [MenuFollowsThemeScope] makes its glass / soft-glass menu
+/// take light / dark from this theme too, rather than forcing dark or flipping
+/// based on artwork brightness. The action panel on the Apple Music 7.0 player
+/// screen likewise follows night mode (`background_color_layer1`,
+/// `label_color`).
 class PlayerMenuTheme extends StatelessWidget {
   const PlayerMenuTheme({super.key, required this.child});
 

@@ -2,34 +2,41 @@ import 'playback_context.dart';
 import 'playback_state.dart';
 import 'track.dart';
 
-/// 上次播放会话（重启后还原迷你播放器 / 播放栏、队列与进度）。
+/// The last playback session (restores the mini player / playback bar, queue
+/// and position after a restart).
 ///
-/// 只保存播放顺序中当前曲目附近的一段（[maxBefore] 首之前 + [maxAfter] 首之后），
-/// 超长歌单不会把几千首曲目写进文件；还原后按保存时的播放顺序继续。
+/// Only a window around the current track in play order is saved
+/// ([maxBefore] tracks before + [maxAfter] tracks after), so huge playlists do
+/// not write thousands of tracks to the file; after restore, playback
+/// continues in the saved play order.
 class PlaybackSession {
-  /// 当前曲目之前最多保留几首（「上一首」可用）。
+  /// Max tracks kept before the current one (so "Previous" works).
   static const int maxBefore = 20;
 
-  /// 当前曲目之后最多保留几首。
+  /// Max tracks kept after the current one.
   static const int maxAfter = 200;
 
-  /// 用户手动添加的队列最多保留几首。
+  /// Max tracks kept from the user's manually added queue.
   static const int maxUserQueue = 100;
 
-  /// 按播放顺序排列的上下文曲目（已按 [maxBefore] / [maxAfter] 截取）。
+  /// Context tracks in play order (already trimmed by [maxBefore] /
+  /// [maxAfter]).
   final List<SpotifyTrack> tracks;
 
-  /// 上下文播放位置在 [tracks] 中的下标（「接下来播放」从它之后开始）。
-  /// 当前曲目来自用户队列时，这里是最后播放过的上下文曲目，与 [current] 不同。
+  /// Index of the context play position in [tracks] ("Up next" starts after
+  /// it).
+  /// When the current track came from the user queue, this is the last
+  /// context track played, which differs from [current].
   final int index;
 
-  /// 当前曲目。
+  /// The current track.
   final SpotifyTrack current;
 
   final List<SpotifyTrack> userQueue;
   final PlaybackContext context;
 
-  /// [current] 是从用户队列取出来播放的（顶栏显示「正在播放队列」）。
+  /// [current] was taken from the user queue to play (the top bar shows
+  /// "Playing from queue").
   final bool currentFromQueue;
   final Duration position;
   final bool shuffle;
@@ -57,7 +64,9 @@ class PlaybackSession {
       'type': context.type,
       'name': context.name,
       'uri': context.uri,
-      // 排过序的列表：重启后交接给 Connect 时仍带上整个列表，不让远程按歌单原顺序展开
+      // Sorted list: still send the whole list when handing off to Connect
+      // after a restart, so the remote does not expand it in the playlist's
+      // original order
       if (context.reordered) 'reordered': true,
       if (context.sortingCriteria.isNotEmpty)
         'sorting_criteria': context.sortingCriteria,
@@ -68,7 +77,8 @@ class PlaybackSession {
     'repeat': repeatMode.name,
   };
 
-  /// 解析失败（旧格式 / 文件损坏）时返回 null，调用方按「没有上次会话」处理。
+  /// Returns null when parsing fails (old format / corrupted file); the
+  /// caller treats that as "no previous session".
   static PlaybackSession? fromJson(Object? json) {
     if (json is! Map) return null;
     try {

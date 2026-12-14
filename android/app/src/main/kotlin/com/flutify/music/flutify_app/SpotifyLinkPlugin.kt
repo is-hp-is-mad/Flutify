@@ -5,11 +5,15 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 系统里点开的 `spotify:` / `open.spotify.com` 链接（与 Windows 同名通道 `flutify/protocol`）。
+ * `spotify:` / `open.spotify.com` links opened from the system (same channel
+ * name as on Windows, `flutify/protocol`).
  *
- * - `initialLink`：启动 Intent 里的链接，Dart 取一次后视为就绪；
- * - 运行中收到的新 Intent（singleTask → onNewIntent）推送 `openLink`；Dart 未就绪时先存着。
- * 「设为默认」由系统的打开方式选择器负责，这里不提供 status / setDefault。
+ * - `initialLink`: the link in the launch Intent; once Dart has fetched it,
+ *   Dart counts as ready;
+ * - new Intents received while running (singleTask -> onNewIntent) are pushed
+ *   as `openLink`; they are held until Dart is ready.
+ * "Set as default" is handled by the system's "open with" chooser, so no
+ * status / setDefault is provided here.
  */
 object SpotifyLinkPlugin {
     private var channel: MethodChannel? = null
@@ -18,8 +22,11 @@ object SpotifyLinkPlugin {
     private var engine: FlutterEngine? = null
 
     fun register(engine: FlutterEngine, activity: MainActivity) {
-        // 引擎由 audio_service 缓存、与后台媒体服务共用：Activity 重建（返回键退出再进入）时引擎不变，
-        // Dart 侧的主界面仍在、不会再取 initialLink，所以只有换了新引擎才重置「就绪」
+        // The engine is cached by audio_service and shared with the
+        // background media service: when the activity is recreated (exited
+        // with Back and reopened) the engine stays the same and the Dart main
+        // UI is still there and will not fetch initialLink again, so "ready"
+        // is reset only when a new engine is used
         if (this.engine !== engine) {
             this.engine = engine
             dartReady = false
@@ -39,10 +46,14 @@ object SpotifyLinkPlugin {
         consume(activity, activity.intent)
     }
 
-    /** 处理一个 Intent：取出链接后把它从 Intent 上清掉，避免 Activity 重建 / 从最近任务进入时重复播放。 */
+    /**
+     * Handles one Intent: takes the link out and then clears it from the
+     * Intent, so it does not replay when the activity is recreated or
+     * reopened from recents.
+     */
     fun consume(activity: MainActivity, intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
-        // 从「最近任务」重新进入会带着当初的 Intent：不是新的点击
+        // Reopening from recents carries the original Intent: not a new tap
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = intent.dataString?.takeIf { isSpotifyLink(it) } ?: return
         activity.intent = Intent(intent).apply { data = null }

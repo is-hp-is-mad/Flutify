@@ -19,10 +19,16 @@ import com.flutify.music.flutify_app.widget.ui.NowPlayingLayout
 import com.flutify.music.flutify_app.widget.ui.UpNextLayout
 
 /**
- * 小组件公共骨架：
- * - 组合内订阅 [WidgetStateStore.flow]，会话保活期间状态变化也会重组（一期「切歌不变 / 播停图标不变」的根因）；
- * - SizeMode.Responsive：各档布局一次性交给桌面，31+ 拖动缩放时桌面直接切换，不再先拉伸旧图再重绘；
- * - 首帧前预解码封面，之后由 WidgetBridgePlugin 在写状态前解码好，组合里只 peek。
+ * Shared widget skeleton:
+ * - subscribes to [WidgetStateStore.flow] inside the composition, so state
+ *   changes recompose while the session is kept alive (the root cause of the
+ *   phase-one "track change / play-pause icon doesn't update" bugs);
+ * - SizeMode.Responsive: every size layout is handed to the launcher at once,
+ *   so on 31+ resizing switches directly instead of stretching the old image
+ *   before redrawing;
+ * - the cover is pre-decoded before the first frame, after which
+ *   WidgetBridgePlugin decodes it before writing state, and the composition
+ *   only peeks.
  */
 abstract class FlutifyGlanceWidget : GlanceAppWidget() {
 
@@ -42,7 +48,11 @@ abstract class FlutifyGlanceWidget : GlanceAppWidget() {
     abstract fun Content(state: WidgetState, art: Artwork?)
 }
 
-/** 播放条（Apple Music Now Playing 同款横条，默认 4×1）。类名沿用一期，已添加的实例不失效。 */
+/**
+ * Playback bar (a horizontal bar like Apple Music's Now Playing, 4x1 by
+ * default). The class name is kept from phase one so existing instances keep
+ * working.
+ */
 class NowPlayingWidget : FlutifyGlanceWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(
@@ -55,7 +65,10 @@ class NowPlayingWidget : FlutifyGlanceWidget() {
     override fun Content(state: WidgetState, art: Artwork?) = NowPlayingLayout(state, art)
 }
 
-/** 专辑卡片（Spotify NPV 同款：封面取色模糊底 + 大封面 + 三键，默认 4×2）。 */
+/**
+ * Album card (like Spotify's NPV: blurred dominant-color background + large
+ * cover + three buttons, 4x2 by default).
+ */
 class AlbumCardWidget : FlutifyGlanceWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(DpSize(110.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 140.dp), DpSize(250.dp, 180.dp)),
@@ -65,7 +78,10 @@ class AlbumCardWidget : FlutifyGlanceWidget() {
     override fun Content(state: WidgetState, art: Artwork?) = AlbumCardLayout(state, art)
 }
 
-/** 方形封面（满幅封面 + 渐变托底文字 + 播放键，默认 2×2）。 */
+/**
+ * Square cover (full-bleed cover + gradient-backed text + play button, 2x2 by
+ * default).
+ */
 class CoverWidget : FlutifyGlanceWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(DpSize(48.dp, 48.dp), DpSize(110.dp, 110.dp), DpSize(180.dp, 180.dp)),
@@ -75,10 +91,14 @@ class CoverWidget : FlutifyGlanceWidget() {
     override fun Content(state: WidgetState, art: Artwork?) = CoverLayout(state, art)
 }
 
-/** 待播清单（当前曲目 + 接下来几首，点按直接播放，默认 4×3）。 */
+/**
+ * Up next (current track + the next few, tap to play, 4x3 by default).
+ */
 class UpNextWidget : FlutifyGlanceWidget() {
     override val sizeMode = SizeMode.Responsive(
-        // 高度档位细一些：清单按档位高度算能放几行，档位越贴近实际高度，底部留白越少
+        // Finer height steps: the list sizes its row count by the step
+        // height, so the closer the step is to the real height, the less blank
+        // space at the bottom
         listOf(110, 145, 180, 215, 250, 285, 320, 360).map { DpSize(250.dp, it.dp) }.toSet(),
     )
 
@@ -107,7 +127,10 @@ object FlutifyWidgets {
         listOf(NowPlayingWidget(), AlbumCardWidget(), CoverWidget(), UpNextWidget())
     }
 
-    /** 刷新全部款式的全部实例；没添加的款式 updateAll 直接返回。 */
+    /**
+     * Refreshes every instance of every style; updateAll returns right away
+     * for styles that were never added.
+     */
     suspend fun refreshAll(context: Context) {
         all.forEach { widget -> runCatching { widget.updateAll(context) } }
     }

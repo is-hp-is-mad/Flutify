@@ -7,8 +7,10 @@ import '../storage/auth_session_store.dart';
 /// anonymous certificate requests and third-party services cannot log out an
 /// account. Does not alter TLS, redirects, headers, or response bodies.
 ///
-/// 直连的 Spotify API 请求经 [Http2Client] 走 Rust HTTP/2（一条连接多路复用），
-/// 其余请求（含网关 / 代理、CDN、未加载 Rust 核心的测试）原样交给 [client]。
+/// Direct Spotify API requests go through Rust HTTP/2 via [Http2Client] (one
+/// multiplexed connection); all other requests (including gateways /
+/// proxies, CDNs, and tests without the Rust core loaded) are passed to
+/// [client] unchanged.
 class SessionHttpClient extends http.BaseClient {
   SessionHttpClient(this.auth, http.Client client)
     : _client = client is Http2Client ? client : Http2Client(client);
@@ -47,9 +49,9 @@ class SessionHttpClient extends http.BaseClient {
       return true;
     }
     if (auth.spDc.isNotEmpty &&
-        header('cookie')
-            .split(';')
-            .any((cookie) => cookie.trim() == 'sp_dc=${auth.spDc}')) {
+        header(
+          'cookie',
+        ).split(';').any((cookie) => cookie.trim() == 'sp_dc=${auth.spDc}')) {
       return true;
     }
     return uri.host == 'accounts.spotify.com' &&

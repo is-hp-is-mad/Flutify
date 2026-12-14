@@ -260,7 +260,8 @@ class PlayerLyricsController extends ChangeNotifier {
     }
   }
 
-  /// 固定控制区：不再因静止或上滑而收起成底部小条。
+  /// Pins the controls: they no longer collapse into the small bottom bar when
+  /// idle or on swipe-up.
   void setPinned(bool pinned) {
     if (_pinned == pinned) return;
     _pinned = pinned;

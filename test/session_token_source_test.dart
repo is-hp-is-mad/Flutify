@@ -2,15 +2,17 @@ import 'package:flutify_app/services/auth/session_token_source.dart';
 import 'package:flutify_app/services/auth/spotify_auth_service.dart';
 import 'package:flutify_app/services/auth/web_token_exception.dart';
 import 'package:flutify_app/services/auth/web_token_service.dart';
-import 'package:flutify_app/services/storage/auth_session_store.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 令牌续期交给 [SessionTokenSource]（生产为 Rust 会话核心）时，结果按 epoch 写回 Dart 存储，
-/// 401 清除登录态；来源不处理（返回 null）时回到 Dart HTTP。
+/// When token renewal is delegated to a [SessionTokenSource] (the Rust
+/// session core in production), results are written back to Dart storage by
+/// epoch,
+/// and a 401 clears the signed-in state; when the source doesn't handle it
+/// (returns null), Dart HTTP is used instead.
 class _FakeTokens implements SessionTokenSource {
   SessionToken? Function(AuthSessionStore storage)? web;
   SessionToken? Function(AuthSessionStore storage)? client;
@@ -133,7 +135,7 @@ void main() {
 
   test('late source result cannot restore a cleared session', () async {
     tokens.web = (s) {
-      // 续期途中会话被清除：结果不得写回
+      // The session is cleared mid-renewal: the result must not be written back
       s.invalidateSession(s.sessionEpoch);
       return (token: 'late', expiryMs: future);
     };
@@ -156,11 +158,14 @@ void main() {
     expect(httpRequests, isEmpty);
   });
 
-  test('client token falls back to Dart HTTP when the source declines', () async {
-    expect(await auth().ensureClientToken(), 'dart-client');
-    expect(storage.auth.clientTokenProfile, 'web');
-    expect(httpRequests.single.host, 'clienttoken.spotify.com');
-  });
+  test(
+    'client token falls back to Dart HTTP when the source declines',
+    () async {
+      expect(await auth().ensureClientToken(), 'dart-client');
+      expect(storage.auth.clientTokenProfile, 'web');
+      expect(httpRequests.single.host, 'clienttoken.spotify.com');
+    },
+  );
 
   test('WebTokenService mints through the source', () async {
     tokens.web = (_) => (token: 'rust-web', expiryMs: future);
@@ -168,7 +173,7 @@ void main() {
     expect(await service.ensureWebAccessToken(), 'rust-web');
     expect(storage.auth.webAccessToken, 'rust-web');
     expect(storage.auth.webAccessTokenExpiry, future);
-    // 只更新 Web token，不动业务 access_token
+    // Only the Web token is updated; the API access_token is left alone
     expect(storage.auth.accessToken, 'old-token');
     expect(httpRequests, isEmpty);
   });

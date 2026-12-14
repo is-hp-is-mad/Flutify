@@ -4,7 +4,8 @@ import '../audio/audio_engine.dart';
 import '../protocol/audio_normalization.dart';
 import '../storage/playback_prefs_store.dart';
 
-/// 播放器音量、静音记忆、响度均衡（ReplayGain）与平方曲线淡入淡出控制器。
+/// Controller for player volume, mute memory, loudness normalization
+/// (ReplayGain) and square-curve fades.
 class PlaybackVolumeController {
   static const int maxFadeSeconds = 12;
 
@@ -54,7 +55,11 @@ class PlaybackVolumeController {
     return true;
   }
 
-  bool setFadeSeconds(int value, {required Duration position, required Duration duration}) {
+  bool setFadeSeconds(
+    int value, {
+    required Duration position,
+    required Duration duration,
+  }) {
     final next = value.clamp(0, maxFadeSeconds);
     if (next == _fadeSeconds) return false;
     _fadeSeconds = next;

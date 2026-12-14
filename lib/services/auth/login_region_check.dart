@@ -6,24 +6,27 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../core/platform/flutify_platform.dart';
 import '../network/network_proxy.dart';
 
-/// 登录前的网络出口地区检测结果。
+/// Result of the network egress region check before sign-in.
 @immutable
 class LoginRegion {
   const LoginRegion(this.code);
 
-  /// 检测不到（网络不通、所有端点失败、测试环境、平台没有内嵌 WebView）。
+  /// Could not be detected (no network, every endpoint failed, test
+  /// environment, platform without an embedded WebView).
   const LoginRegion.unknown() : code = null;
 
-  /// 两位大写国家 / 地区代码；未检测到为 null。
+  /// Two-letter uppercase country / region code; null if not detected.
   final String? code;
 
   bool get detected => code != null;
 
-  /// 出口在中国大陆（loc=CN）。香港 HK、澳门 MO、台湾 TW 不算。
+  /// Egress is in mainland China (loc=CN). Hong Kong HK, Macau MO and Taiwan
+  /// TW do not count.
   bool get isMainlandChina => code == 'CN';
 }
 
-/// 从 Cloudflare `/cdn-cgi/trace` 的文本里取出 `loc=XX`；取不到返回 null。
+/// Extracts `loc=XX` from the text of Cloudflare's `/cdn-cgi/trace`; returns
+/// null if not found.
 String? parseTraceCountry(String? text) {
   if (text == null) return null;
   final match = RegExp(
@@ -35,43 +38,54 @@ String? parseTraceCountry(String? text) {
 
 typedef LoginRegionProbe = Future<LoginRegion> Function();
 
-/// 登录页加载之前先确认当前网络出口的国家 / 地区。
+/// Confirms the country / region of the current network egress before the
+/// sign-in page loads.
 ///
-/// 检测放在 **WebView 里**执行：用无头 WebView 打开 Cloudflare 的 trace 页，再在页面里跑脚本
-/// 读出文本。这样请求走的是和登录页完全相同的网络路径（系统代理 / VPN / Android 网络访问
-/// 控制），而不是 Dart 的 HttpClient，两者出口不一致时 Dart 侧的结果会不准，甚至被系统拦掉。
+/// The check runs **inside a WebView**: a headless WebView opens Cloudflare's
+/// trace page and a script in the page reads the text. That way the request
+/// takes exactly the same network path as the sign-in page (system proxy /
+/// VPN / Android network access control) rather than Dart's HttpClient; when
+/// the two egress differently, the Dart-side result would be inaccurate or
+/// even blocked by the system.
 ///
-/// 任何失败（超时、插件不可用、页面打不开）都按「未知」处理，不拦截登录。
+/// Any failure (timeout, plugin unavailable, page fails to open) is treated
+/// as "unknown" and does not block sign-in.
 class LoginRegionCheck {
   LoginRegionCheck._();
 
-  /// 本次打开是否已被用户要求跳过检测（仅内存态，重启即恢复检测）。
+  /// Whether the user asked to skip the check for this launch (in memory
+  /// only; the check comes back after a restart).
   ///
-  /// 登录页与播放侧共用这一位：用户在任意一处选了「本次打开跳过」，两边都不再检测——
-  /// 同一次打开里两个入口给出不同结论只会让人更迷糊。
+  /// The sign-in page and the playback side share this flag: if the user
+  /// picks "Skip for this launch" in either place, neither checks again.
+  /// Two entry points reaching different conclusions within one launch would
+  /// only confuse people more.
   static bool _skippedThisRun = false;
 
   static bool get skippedThisRun => _skippedThisRun;
 
-  /// 记下「本次打开不再检测」。返回 false 表示本次打开已经跳过过了。
+  /// Records "don't check again for this launch". Returns false if it was
+  /// already skipped for this launch.
   static bool skipForThisRun() {
     final first = !_skippedThisRun;
     _skippedThisRun = true;
     return first;
   }
 
-  /// 测试用：恢复「尚未跳过」的初始状态。
+  /// For tests: restores the initial "not skipped yet" state.
   @visibleForTesting
   static void resetForTest() => _skippedThisRun = false;
 
-  /// 依次尝试，取第一个成功读到国家代码的结果。
+  /// Tries each in turn and takes the first result that reads a country
+  /// code.
   static const List<String> endpoints = [
     'https://www.cloudflare.com/cdn-cgi/trace',
     'https://cloudflare.com/cdn-cgi/trace',
     'https://1.1.1.1/cdn-cgi/trace',
   ];
 
-  /// 在页面里执行的脚本：返回 trace 文本（text/plain 页面会被浏览器包进 `<pre>`）。
+  /// Script run inside the page: returns the trace text (the browser wraps
+  /// text/plain pages in a `<pre>`).
   static const String readPageScript =
       "(document.body ? document.body.innerText : '') || "
       "(document.documentElement ? document.documentElement.innerText : '') || ''";
@@ -84,10 +98,13 @@ class LoginRegionCheck {
     if (FlutifyPlatform.isTest) {
       return const LoginRegion.unknown();
     }
-    // 用户已经选了「本次打开跳过」：不再费一次无头 WebView 的开销
+    // The user already chose "Skip for this launch": spare the cost of a
+    // headless WebView.
     if (_skippedThisRun) return const LoginRegion.unknown();
 
-    // 先走快速 HTTP 探针（无连接池缓存、直接走当前系统代理或直连，大陆直连 <150ms 即可读到 loc=CN）
+    // Try the fast HTTP probe first (no connection pool cache, goes through
+    // the current system proxy or directly; a direct connection from the
+    // mainland reads loc=CN in under 150ms).
     try {
       final code = await NetworkProxy.instance.probeCurrentCountry();
       if (code != null) return LoginRegion(code);
@@ -116,7 +133,8 @@ class LoginRegionCheck {
     HeadlessInAppWebView? view;
     try {
       view = HeadlessInAppWebView(
-        // 与登录页共用同一个环境：同一用户数据目录只允许一个 WebView2 环境实例
+        // Share the same environment as the sign-in page: one user data
+        // directory allows only one WebView2 environment instance.
         webViewEnvironment: environment,
         initialUrlRequest: URLRequest(url: WebUri(url)),
         initialSettings: InAppWebViewSettings(
@@ -135,7 +153,8 @@ class LoginRegionCheck {
           }
         },
         onReceivedError: (_, request, _) {
-          // 只有主页面失败才算这个端点失败；子资源（如 favicon）失败不影响
+          // Only a main-page failure counts as this endpoint failing;
+          // subresource failures (e.g. favicon) do not matter.
           if (request.isForMainFrame == false) return;
           finish(null);
         },

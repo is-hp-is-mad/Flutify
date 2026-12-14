@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_menu_field.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_section.dart';
 import 'package:flutify_app/ui/widgets/hyper_surface.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   Widget host(Widget child) => MaterialApp(
@@ -44,7 +44,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('field')));
     await tester.pumpAndSettle();
 
-    // 菜单展开：三项都在，当前项带对勾，触发器箭头翻转
+    // Menu expanded: all three items present, the current one checked, and the
+    // trigger arrow flipped
     expect(find.byType(MenuItemButton), findsNWidgets(3));
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byIcon(Icons.expand_less_rounded), findsOneWidget);
@@ -137,7 +138,8 @@ void main() {
           ),
         );
 
-        // 收起：不是药丸按钮，当前值和 ⇕ 在标题同一行的右侧，没有左侧图标
+        // Collapsed: not a pill button; the current value and ⇕ are on the right of
+        // the title row, with no leading icon
         expect(find.byType(FilledButton), findsNothing);
         expect(find.byIcon(Icons.unfold_more_rounded), findsOneWidget);
         expect(find.byIcon(Icons.repeat_rounded), findsNothing);
@@ -150,7 +152,7 @@ void main() {
           greaterThan(current.right),
         );
 
-        // 点标题（整行）也能打开
+        // Tapping the title (the whole row) also opens it
         await tester.tap(find.text('How it repeats'));
         await tester.pumpAndSettle();
 
@@ -158,7 +160,8 @@ void main() {
         expect(items, findsNWidgets(3));
         expect(find.byIcon(Icons.check_rounded), findsNothing);
 
-        // 竖长：菜单比宽更高，且比旧的 280 宽菜单窄
+        // Tall: the menu is taller than wide, and narrower than the old 280-wide
+        // menu
         final menu = tester.getRect(find.byType(HyperBlendSurface));
         expect(menu.height, greaterThan(menu.width));
         expect(menu.width, lessThan(280));

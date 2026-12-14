@@ -1,8 +1,12 @@
-//! Pathfinder 查询 + 解析的 Dart 接口：Rust 发请求、直接解析成类型化 DTO，
-//! 不再把整段 JSON 字符串交回 Dart 解码再解析（大响应可达数 MB）。
+//! Dart API for Pathfinder query + parsing: Rust sends the request and
+//! parses it straight into typed DTOs, instead of handing the whole JSON
+//! string back to Dart to decode and parse (large responses can be several
+//! MB).
 //!
-//! 每个函数的 `hash` / `variables_json` 与 Dart `PathfinderOperation` 一致；错误串沿用
-//! `rust_pathfinder_query`（`http:{status}:…`、`auth:missing…` 等），解析错误为 `format:{说明}`。
+//! Each function's `hash` / `variables_json` match Dart's
+//! `PathfinderOperation`; error strings follow `rust_pathfinder_query`
+//! (`http:{status}:…`, `auth:missing…`, etc.), and parse errors are
+//! `format:{detail}`.
 
 use serde_json::Value;
 
@@ -23,7 +27,8 @@ pub struct RustHomeChipDto {
 }
 
 pub struct RustHomeItemDto {
-    /// 0 playlist、1 album、2 artist、3 likedSongs、4 podcast、5 episode（与 Dart `HomeItemKind` 顺序一致）。
+    /// 0 playlist, 1 album, 2 artist, 3 likedSongs, 4 podcast, 5 episode
+    /// (same order as Dart `HomeItemKind`).
     pub kind: i32,
     pub uri: String,
     pub title: String,
@@ -39,7 +44,7 @@ pub struct RustHomeItemDto {
 
 pub struct RustHomeSectionDto {
     pub uri: String,
-    /// 0 shelf、1 recents、2 feed（与 Dart `HomeSectionKind` 顺序一致）。
+    /// 0 shelf, 1 recents, 2 feed (same order as Dart `HomeSectionKind`).
     pub kind: i32,
     pub title: String,
     pub subtitle: String,
@@ -59,7 +64,8 @@ pub struct RustCategoryDto {
     pub id: String,
     pub name: String,
     pub icon_url: String,
-    /// `#rrggbb`；空表示服务端没给（Dart 侧用默认色）。
+    /// `#rrggbb`; empty when the server did not provide one (Dart uses a
+    /// default color).
     pub color_hex: String,
 }
 
@@ -98,12 +104,14 @@ pub struct RustSearchPageDto {
 }
 
 pub struct RustAlbumQueryDto {
-    /// 专辑缺失时为 None（`page_error` 为 `format:Missing album`）。
+    /// None when the album is missing (`page_error` is
+    /// `format:Missing album`).
     pub album: Option<RustAlbumDto>,
     pub tracks: Vec<RustTrackDto>,
     pub total: Option<i32>,
     pub next_offset: Option<i32>,
-    /// 曲目分页解析失败的原因（`format:` 前缀）；专辑页本身仍可用。
+    /// Why parsing the track page failed (`format:` prefix); the album page
+    /// itself is still usable.
     pub page_error: Option<String>,
 }
 
@@ -114,7 +122,8 @@ pub struct RustArtistOverviewDto {
 
 pub struct RustLibraryTrackDto {
     pub track: RustTrackDto,
-    /// `addedAt.isoString` 原样字符串（交给 Dart `DateTime.tryParse`）。
+    /// The raw `addedAt.isoString` string (passed to Dart
+    /// `DateTime.tryParse`).
     pub added_at_iso: Option<String>,
 }
 
@@ -207,7 +216,8 @@ catalog_page_from!(RustArtistCatalogPageDto, spotify_backend::BackendArtist);
 catalog_page_from!(RustPlaylistCatalogPageDto, spotify_backend::BackendPlaylistSummary);
 catalog_page_from!(RustAlbumCatalogPageDto, spotify_backend::BackendAlbum);
 
-/// 在 Rust 运行时里（带请求级代理）执行一次 Pathfinder 查询，再在同一任务里解析。
+/// Runs one Pathfinder query in the Rust runtime (with a per-request proxy),
+/// then parses it in the same task.
 async fn query_and_parse<T, F>(
     operation: String,
     hash: String,
@@ -315,7 +325,8 @@ pub async fn rust_pf_artist_overview(
     .await
 }
 
-/// 唱片目录一页；[fallback_artist] 回填条目缺失的艺人（与 Dart `discographyPage(artist:)` 一致）。
+/// One discography page; [fallback_artist] fills in artists missing from
+/// entries (same as Dart `discographyPage(artist:)`).
 pub async fn rust_pf_discography(
     hash: String,
     variables_json: String,

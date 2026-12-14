@@ -1,4 +1,5 @@
-//! Rust 后端会话、令牌刷新与高并发媒体库接口（通过 flutter_rust_bridge 暴露给 Dart）。
+//! Rust backend session, token refresh and high-concurrency library APIs
+//! (exposed to Dart via flutter_rust_bridge).
 
 use crate::ap_client::{self, BackendStorageResolveResult};
 use crate::catalog_backend::{
@@ -353,7 +354,8 @@ pub fn rust_session_clear() {
     spotify_session::clear_session();
 }
 
-/// 界面语言对应的 Accept-Language（`zh-CN` / `zh-TW` / `en` / `ja`），Rust 发出的鉴权请求默认带上。
+/// Accept-Language for the UI language (`zh-CN` / `zh-TW` / `en` / `ja`),
+/// sent by default with authenticated requests from Rust.
 #[flutter_rust_bridge::frb(sync)]
 pub fn rust_set_accept_language(language: String) {
     spotify_session::set_accept_language(language);
@@ -628,7 +630,8 @@ impl From<BackendLrclibResponse> for RustLrclibResponseDto {
     }
 }
 
-/// 通用 Pathfinder 查询（自动鉴权、401 刷新、429 退避与代理路由），返回 `data` 字段 JSON 串。
+/// Generic Pathfinder query (automatic auth, refresh on 401, backoff on 429
+/// and proxy routing); returns the `data` field as a JSON string.
 pub async fn rust_pathfinder_query(
     operation: String,
     hash: String,
@@ -646,7 +649,8 @@ pub async fn rust_pathfinder_query(
         .map_err(|e| format!("join:{e}"))?
 }
 
-/// 流式/懒加载歌单：先返回首 100 首，后续分页在后台增量推送给 `sink`。
+/// Streaming / lazy-loaded playlist: returns the first 100 tracks first, then
+/// pushes later pages to `sink` incrementally in the background.
 pub fn rust_fetch_playlist_stream(
     spclient_base: String,
     playlist_id: String,

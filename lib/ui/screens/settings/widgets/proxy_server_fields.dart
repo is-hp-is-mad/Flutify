@@ -4,24 +4,35 @@ import 'package:flutter/services.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/network/proxy_endpoint.dart';
 
-/// 手动代理的「地址 + 端口」两个输入框。
+/// The "Address + Port" inputs of the manual proxy.
 ///
-/// 回车或输入框失焦时提交；两项都有效才回调 [onApply]，否则在下方提示且不改动已保存的值。
-/// 地址框里直接粘贴「127.0.0.1:7890」「http://host:port」也行：会自动拆出端口。
+/// Submits on Enter or when an input loses focus; [onApply] is called only when
+/// both are valid, otherwise a hint is shown below and the saved values are
+/// left unchanged. Pasting "127.0.0.1:7890" or "http://host:port" straight into
+/// the address field also works: the port is split out automatically.
 class ProxyServerFields extends StatefulWidget {
   final String host;
   final int port;
   final void Function(String host, int port) onApply;
 
-  const ProxyServerFields({super.key, required this.host, required this.port, required this.onApply});
+  const ProxyServerFields({
+    super.key,
+    required this.host,
+    required this.port,
+    required this.onApply,
+  });
 
   @override
   State<ProxyServerFields> createState() => _ProxyServerFieldsState();
 }
 
 class _ProxyServerFieldsState extends State<ProxyServerFields> {
-  late final TextEditingController _host = TextEditingController(text: widget.host);
-  late final TextEditingController _port = TextEditingController(text: widget.port > 0 ? '${widget.port}' : '');
+  late final TextEditingController _host = TextEditingController(
+    text: widget.host,
+  );
+  late final TextEditingController _port = TextEditingController(
+    text: widget.port > 0 ? '${widget.port}' : '',
+  );
   final FocusNode _hostFocus = FocusNode();
   final FocusNode _portFocus = FocusNode();
   bool _invalid = false;
@@ -42,7 +53,8 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
     super.dispose();
   }
 
-  /// 焦点离开这一组输入框时提交（在两个框之间切换不算离开）。
+  /// Submits when focus leaves this group of inputs (moving between the two
+  /// fields doesn't count as leaving).
   void _onFocusChange() {
     if (_hostFocus.hasFocus || _portFocus.hasFocus) return;
     _submit();
@@ -51,7 +63,8 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
   void _submit() {
     var host = _host.text.trim();
     var portText = _port.text.trim();
-    // 地址框里带了端口：拆出来回填到端口框（裸 IPv6 地址解析不出端口，会原样保留）
+    // The address field contains a port: split it out into the port field (a
+    // bare IPv6 address yields no port and is kept as is)
     final pasted = host.contains(':') ? ProxyEndpoint.tryParse(host) : null;
     if (pasted != null) {
       host = pasted.host;
@@ -63,7 +76,9 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
       setState(() => _invalid = false);
       return;
     }
-    final bracketed = host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+    final bracketed = host.contains(':') && !host.startsWith('[')
+        ? '[$host]'
+        : host;
     final endpoint = ProxyEndpoint.tryParse('$bracketed:$portText');
     setState(() => _invalid = endpoint == null);
     if (endpoint != null) widget.onApply(endpoint.host, endpoint.port);
@@ -80,7 +95,10 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
       filled: true,
       fillColor: theme.colorScheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
     );
 
     return Column(
@@ -109,7 +127,10 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
                 focusNode: _portFocus,
                 decoration: decoration(l10n.settingsProxyPortHint),
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
                 onSubmitted: (_) => _submit(),
               ),
             ),
@@ -117,7 +138,12 @@ class _ProxyServerFieldsState extends State<ProxyServerFields> {
         ),
         if (_invalid) ...[
           const SizedBox(height: 6),
-          Text(l10n.settingsProxyInvalid, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+          Text(
+            l10n.settingsProxyInvalid,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
         ],
       ],
     );

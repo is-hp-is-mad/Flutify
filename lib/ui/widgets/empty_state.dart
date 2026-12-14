@@ -1,11 +1,14 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+
 import 'app_button.dart';
 
-/// 统一的空状态占位：圆形图标底 + 标题 + 说明 + 可选操作按钮。
+/// Shared empty-state placeholder: icon on a circle + title + description +
+/// optional action button.
 ///
-/// 任何"本该有内容但没有"的区域都用它填充，避免出现空白或布局塌陷。
-/// [onDark] 用于歌词页、全屏播放器等深色沉浸式背景（强制白色系文字）。
+/// Fills any area that "should have content but doesn't", avoiding blank space
+/// or collapsed layouts. [onDark] is for dark immersive backgrounds such as the
+/// lyrics page and the full-screen player (forces white-ish text).
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -34,7 +37,10 @@ class EmptyState extends StatelessWidget {
     final badgeSize = compact ? 48.0 : 72.0;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 32, vertical: compact ? 20 : 40),
+      padding: EdgeInsets.symmetric(
+        horizontal: 32,
+        vertical: compact ? 20 : 40,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -43,7 +49,9 @@ class EmptyState extends StatelessWidget {
             height: badgeSize,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: onDark ? Colors.white.withValues(alpha: 0.12) : colorScheme.surfaceContainerHigh,
+              color: onDark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : colorScheme.surfaceContainerHigh,
             ),
             child: Icon(icon, size: badgeSize * 0.46, color: secondary),
           ),
@@ -63,7 +71,11 @@ class EmptyState extends StatelessWidget {
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: TextStyle(color: secondary, fontSize: compact ? 12.5 : 14, height: 1.35),
+              style: TextStyle(
+                color: secondary,
+                fontSize: compact ? 12.5 : 14,
+                height: 1.35,
+              ),
             ),
           ],
           if (actionLabel != null && onAction != null) ...[

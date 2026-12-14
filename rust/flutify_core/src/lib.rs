@@ -1,9 +1,12 @@
 mod frb_generated; /* AUTO INJECTED BY flutter_rust_bridge. This line may not be accurate, and you can change it according to your needs. */
-// Flutify 的 Rust 核心。
+// Flutify's Rust core.
 //
-// 包含歌词解析、文种识别、OpenCC 简繁词组消歧转换、双语歌词拆分、歌手/标题匹配、
-// Spotify ID 与分享链接解析、音频响度均衡、Shannon 与 AP 包编解码、AP 握手（DH / 密钥推导 /
-// RSA 验签）、Hashcash、Web TOTP、大文件 SHA-256 等后端模块。
+// Contains backend modules for lyrics parsing, script detection, OpenCC
+// Simplified / Traditional phrase-level conversion, bilingual lyrics
+// splitting, artist / title matching, Spotify ID and share link parsing,
+// audio loudness normalization, Shannon and AP packet encoding / decoding,
+// the AP handshake (DH / key derivation / RSA signature verification),
+// Hashcash, web TOTP, SHA-256 of large files, and more.
 
 pub mod ap_client;
 pub mod ap_crypto;

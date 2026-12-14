@@ -6,20 +6,24 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/theme/md3e_colors.dart';
 import '../../l10n/l10n.dart';
 import '../../models/track.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
+import '../../theme/md3e_colors.dart';
 import '../shell/shell_breakpoints.dart';
 import 'toast/app_toast.dart';
 
-/// 歌单 / 专辑曲目行的滑动手势（设置页「自定义功能」开启后生效，只在手机布局）：
-/// 右滑「下个播放」，左滑加入音乐库（已在库中则移出），两者都同步到 Spotify 账号。
+/// Swipe gestures on playlist / album track rows (active once enabled under
+/// the settings page's `自定义功能`, phone layout only):
+/// swipe right for "play next", swipe left to add to the library (or remove
+/// it if already there); both sync to the Spotify account.
 ///
-/// [trailingOverride] 替换左滑操作（自建歌单的左滑仍是移出歌单）。
-/// 两个开关都关闭、桌面布局或 [enabled] 为 false 时原样返回 [child]。
+/// [trailingOverride] replaces the left-swipe action (on user-created
+/// playlists, swiping left still removes the track from the playlist).
+/// Returns [child] as is when both switches are off, in the desktop layout,
+/// or when [enabled] is false.
 class TrackSwipeGestures extends StatelessWidget {
   final SpotifyTrack track;
   final Widget child;
@@ -34,7 +38,8 @@ class TrackSwipeGestures extends StatelessWidget {
     this.trailingOverride,
   });
 
-  /// 当前是否会给曲目行加滑动手势（调用方据此决定是否保留旧的 Dismissible）。
+  /// Whether swipe gestures are currently added to track rows (callers use
+  /// this to decide whether to keep the old Dismissible).
   static bool active(BuildContext context) {
     final (
       playNext,
@@ -67,12 +72,14 @@ class TrackSwipeGestures extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // 白底上原色绿对比不足，图标改用加深版
+    // Plain green has too little contrast on white, so the icon uses a
+    // darker shade
     final green = theme.brightness == Brightness.light
         ? MD3EColors.spotifyGreenOnLight
         : MD3EColors.spotifyGreen;
 
-    // Spotify 风格：品牌绿实心圆配黑色图标，背后一道从边缘渐隐的绿色光带
+    // Spotify style: a solid brand-green circle with a black icon, backed by
+    // a green glow that fades from the edge
     final leading = playNext
         ? TrackSwipeAction(
             icon: Icons.playlist_play_rounded,
@@ -95,7 +102,8 @@ class TrackSwipeGestures extends StatelessWidget {
     final trailing =
         trailingOverride ??
         (library
-            // Spotify 的爱心：未点赞是绿色空心爱心，已点赞是绿色实心爱心（再滑即取消）
+            // Spotify's heart: an outlined green heart when not liked, a
+            // solid green heart when liked (swipe again to unlike)
             ? TrackSwipeAction(
                 icon: saved
                     ? Icons.favorite_rounded
@@ -127,14 +135,23 @@ class TrackSwipeGestures extends StatelessWidget {
   }
 }
 
-/// 曲目行左右滑动出的操作（手势参照 Apple Music 7.0 `SwipeActionsConfig`，外观为 Spotify 风格）。
+/// Actions revealed by swiping a track row left or right (gesture modeled on
+/// Apple Music 7.0's `SwipeActionsConfig`, Spotify-style look).
 ///
-/// 行跟手滑开，露出边缘的圆形按钮：滑过「按钮宽度 + 剩余宽度 20%」或快速甩出时整行滑出并执行；
-/// 只滑开一段则按位置（30%）和松手速度停在按钮宽度或收回，再点圆形按钮执行，点行本身、
-/// 往回滑或滚动列表收起。执行后行弹回原位。
-/// 与水平方向夹角 30° 以内的拖动（含触控板双指滑动）才算滑动，斜着滚列表不会误触。
-/// 同一时间只有一行处于滑开状态：开始滑另一行时，之前滑开的那行自动收起。
-/// [leading] 在行左侧（向右滑露出），[trailing] 在行右侧（向左滑露出），都可为 null。
+/// The row follows the finger and reveals a round button at the edge:
+/// swiping past "button width + 20% of the remaining width", or flinging,
+/// slides the whole row out and runs the action. A partial swipe settles at
+/// the button width or closes based on position (30%) and release velocity;
+/// then tapping the round button runs the action, while tapping the row,
+/// swiping back or scrolling the list closes it. After running, the row
+/// springs back into place.
+/// Only drags within 30° of horizontal (including two-finger trackpad
+/// swipes) count as swipes, so scrolling the list at an angle does not
+/// trigger them.
+/// Only one row is open at a time: starting to swipe another row closes the
+/// previously open one.
+/// [leading] is on the row's left (revealed by swiping right), [trailing] on
+/// its right (revealed by swiping left); both may be null.
 class TrackSwipeActions extends StatefulWidget {
   final TrackSwipeAction? leading;
   final TrackSwipeAction? trailing;
@@ -151,13 +168,15 @@ class TrackSwipeActions extends StatefulWidget {
   State<TrackSwipeActions> createState() => _TrackSwipeActionsState();
 }
 
-/// 一侧的操作：圆形按钮的图标与颜色，以及触发时的回调。
+/// One side's action: the round button's icon and color, plus the callback
+/// when triggered.
 class TrackSwipeAction {
   final IconData icon;
   final Color iconColor;
   final Color circleColor;
 
-  /// 露出区域的光带颜色：从行边缘向内渐隐，滑到可触发时加深；为 null 时透明。
+  /// Color of the glow in the revealed area: fades inward from the row edge
+  /// and deepens once the swipe can trigger; transparent when null.
   final Color? backgroundColor;
   final String semanticLabel;
   final VoidCallback onTriggered;
@@ -176,32 +195,42 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     with SingleTickerProviderStateMixin {
   static const double _circle = 44;
 
-  // 以下比例取自 Apple Music 7.0 的 SwipeActionsConfig 默认值。
-  /// 停留展开宽度占行宽的比例（AM actionWidthFraction）。
+  // The ratios below are Apple Music 7.0's SwipeActionsConfig defaults.
+  /// Settled open width as a fraction of the row width (AM
+  /// actionWidthFraction).
   static const double _revealFraction = 0.25;
 
-  /// 整行滑出的触发点：停留宽度之外再滑过剩余宽度的这一比例（AM fullSwipeRatio）。
+  /// Full-swipe trigger point: this fraction of the remaining width past the
+  /// settled width (AM fullSwipeRatio).
   static const double _fullSwipeRatio = 0.2;
 
-  /// 松手时滑开超过停留宽度的这一比例就停在展开（AM snapThresholdFraction）。
+  /// On release, settles open when swiped past this fraction of the settled
+  /// width (AM snapThresholdFraction).
   static const double _snapFraction = 0.3;
 
-  /// 松手速度超过「停留宽度/秒」时按甩动方向多走一档（AM snapVelocityThreshold）。
+  /// When the release velocity exceeds "settled width per second", moves one
+  /// more step in the fling direction (AM snapVelocityThreshold).
   static const double _snapVelocity = 1;
 
-  /// 甩出执行：速度超过「行宽 × 6 /秒」且已滑开停留宽度的 30%（AM fullSwipeVelocityThreshold）。
+  /// Fling to run: velocity above "row width × 6 per second" and swiped at
+  /// least 30% of the settled width (AM fullSwipeVelocityThreshold).
   static const double _fullSwipeVelocity = 6;
   static const double _fullSwipeMinDrag = 0.3;
 
-  /// 甩出速度阈值按行宽计算时，行宽最多按这个宽度算（约为大屏手机的逻辑宽度）。
-  /// 桌面窄窗口 / 平板的行宽可到近 800，「行宽 × 6」接近 4800px/s，
-  /// 鼠标和触控板几乎甩不到；封顶后各种宽度都和手机上一样约 2500px/s 就能甩出。
+  /// When computing the fling threshold from the row width, the width is
+  /// capped at this value (about the logical width of a large phone).
+  /// Rows in narrow desktop windows / tablets can be nearly 800 wide, making
+  /// "row width × 6" close to 4800px/s, which a mouse or trackpad can barely
+  /// reach; with the cap, every width flings at about 2500px/s, as on a
+  /// phone.
   static const double _flingReferenceWidth = 420;
 
-  /// 与水平方向夹角小于这个角度的拖动才算滑动（AM angleThresholdDegrees）。
+  /// Only drags at less than this angle from horizontal count as swipes (AM
+  /// angleThresholdDegrees).
   static const double _angleDegrees = 30;
 
-  /// 临界阻尼弹簧：展开 / 滑出刚度 400，收回刚度 1500（AM animationStiffness / closeAnimationStiffness）。
+  /// Critically damped springs: stiffness 400 for open / slide out, 1500 for
+  /// close (AM animationStiffness / closeAnimationStiffness).
   static final _openSpring = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 400,
@@ -219,10 +248,11 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   bool _dragging = false;
   ScrollPosition? _scroll;
 
-  /// 当前滑开（或正在滑动）的那一行。
+  /// The row currently open (or being swiped).
   static _TrackSwipeActionsState? _openRow;
 
-  /// 停留展开时露出的宽度（圆形按钮 + 两侧留白），随行宽缩放。
+  /// Width revealed when settled open (round button + padding on both sides),
+  /// scaled with the row width.
   double get _revealExtent => (_width * _revealFraction).clamp(76.0, 112.0);
 
   double get _triggerExtent =>
@@ -237,7 +267,9 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   @override
   void initState() {
     super.initState();
-    // 不能懒创建：从未滑过的行在列表回收时会在 dispose 里才去找 TickerMode 祖先而断言
+    // Cannot be created lazily: a row that was never swiped would look up its
+    // TickerMode ancestor only in dispose when the list recycles it, and
+    // assert
     _settle = AnimationController.unbounded(vsync: this)
       ..addListener(() => setState(() => _dx = _settle.value));
   }
@@ -245,7 +277,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 和 AM 的 CloseSwipeActionsOnScroll 一样：列表一滚动就收起滑开的行
+    // Like AM's CloseSwipeActionsOnScroll: close the open row as soon as the
+    // list scrolls
     final scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
     if (scroll != _scroll) {
       _scroll?.isScrollingNotifier.removeListener(_onScroll);
@@ -304,7 +337,9 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
         v.sign == _dx.sign &&
         extent > reveal * _fullSwipeMinDrag;
     if (_armed || flung) return _fire(action, velocity: v);
-    // AM 的停靠规则：滑过 30% 算一档，松手够快再按甩动方向多走一档（往回甩就收起）
+    // AM's snapping rule: past 30% counts as one step, and a fast enough
+    // release moves one more step in the fling direction (flinging back
+    // closes)
     var step = (extent / reveal + 1 - _snapFraction).floor();
     if (v.abs() > _snapVelocity * reveal) step += (v.sign * _dx.sign).round();
     _animateTo(step.clamp(0, 1) * _dx.sign * reveal, velocity: v);
@@ -315,7 +350,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     _animateTo(0);
   }
 
-  /// 执行后整行先滑出到行宽，再快速收回原位。
+  /// After running, the whole row first slides out to the row width, then
+  /// quickly returns to place.
   void _fire(TrackSwipeAction action, {double velocity = 0}) {
     final side = _dx == 0 ? 1.0 : _dx.sign;
     action.onTriggered();
@@ -339,7 +375,9 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
         velocity,
       ),
     );
-    // 弹簧停在容差内而非精确值：收尾对齐，回到 0 时才能卸掉背景、恢复点按
+    // The spring stops within tolerance rather than at the exact value: snap
+    // it at the end, since the background is removed and taps restored only
+    // once it is back at 0
     future.whenCompleteOrCancel(() {
       if (mounted && !_settle.isAnimating && (_dx - target).abs() < 1) {
         setState(() => _dx = target);
@@ -382,7 +420,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
                 child: open
                     ? Stack(
                         children: [
-                          // 展开时点行先收起，不触发播放
+                          // When open, tapping the row first closes it
+                          // without starting playback
                           IgnorePointer(child: widget.child),
                           Positioned.fill(
                             child: GestureDetector(
@@ -404,7 +443,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   Widget _background(BuildContext context, TrackSwipeAction action) {
     final leading = _dx > 0;
     final extent = _dx.abs();
-    // 圆形按钮跟着露出的宽度长大，到停留宽度时为完整大小
+    // The round button grows with the revealed width and is full size at the
+    // settled width
     final grow = (extent / _revealExtent).clamp(0.0, 1.0);
     final scale = _armed ? 1.12 : 0.6 + 0.4 * grow;
     final circle = Semantics(
@@ -455,7 +495,8 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
     );
   }
 
-  /// 行边缘最浓、向内渐隐的光带；越过触发点时整体加深，提示松手即执行。
+  /// A glow strongest at the row edge and fading inward; deepens as a whole
+  /// past the trigger point, hinting that releasing will run the action.
   BoxDecoration? _glow(Color? color, bool leading) {
     if (color == null) return null;
     final edge = _armed ? 0.55 : 0.32;
@@ -473,17 +514,21 @@ class _TrackSwipeActionsState extends State<TrackSwipeActions>
   }
 }
 
-/// 只接受与水平方向夹角小于 [maxAngle] 的拖动；更斜的拖动留给纵向列表滚动。
+/// Accepts only drags at less than [maxAngle] from horizontal; steeper drags
+/// are left to vertical list scrolling.
 ///
-/// 鼠标拖动不会滚动列表（[ScrollBehavior.dragDevices] 默认不含鼠标），列表不参与竞争，
-/// 行上的点按识别器移出容差后这里是唯一的竞争者，手势竞技场会直接判给它，
-/// 所以斜着拖鼠标也能滑开，不需要对鼠标单独放宽角度。
+/// Mouse drags do not scroll the list ([ScrollBehavior.dragDevices] excludes
+/// the mouse by default), so the list does not compete; once the row's tap
+/// recognizer moves out of its slop, this is the only competitor and the
+/// gesture arena hands it the win, so diagonal mouse drags also open the row
+/// and the angle does not need to be relaxed for mice.
 class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
   _AngledHorizontalDragRecognizer({required this.maxAngle, super.debugOwner});
 
   final double maxAngle;
 
-  /// 本次手势从按下（或触控板双指开始）以来的累计位移。
+  /// Total displacement of this gesture since pointer down (or since a
+  /// two-finger trackpad gesture began).
   Offset _moved = Offset.zero;
 
   @override
@@ -492,7 +537,8 @@ class _AngledHorizontalDragRecognizer extends HorizontalDragGestureRecognizer {
     super.addAllowedPointer(event);
   }
 
-  // 触控板双指滑动（macOS / Windows 精确式触控板）走 PointerPanZoom 事件，没有 PointerDown
+  // Two-finger trackpad swipes (precision trackpads on macOS / Windows) come
+  // as PointerPanZoom events, with no PointerDown
   @override
   void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
     _moved = Offset.zero;

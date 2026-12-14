@@ -4,14 +4,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 系统里点开的 `spotify:` / `open.spotify.com` 链接（Windows、Android、macOS、Linux）。
+/// `spotify:` / `open.spotify.com` links opened from the system (Windows,
+/// Android, macOS, Linux).
 ///
-/// 原生侧负责注册与转发：
-/// - Windows：windows/runner/protocol_handler.cpp（HKCU 注册 + 单实例 WM_COPYDATA 转发）；
-/// - Android：SpotifyLinkPlugin.kt（intent-filter + singleTask 的 onNewIntent）；
-/// - macOS：Info.plist CFBundleURLTypes + AppDelegate 的 kAEGetURL（系统本身单实例）；
-/// - Linux：.desktop 的 x-scheme-handler/spotify + GApplication 单实例的 open 转发。
-/// 启动参数里的链接经 `initialLink` 取一次，运行中其他实例转发来的链接经 `openLink` 推送。
+/// The native side handles registration and forwarding:
+/// - Windows: windows/runner/protocol_handler.cpp (HKCU registration +
+///   single-instance WM_COPYDATA forwarding);
+/// - Android: SpotifyLinkPlugin.kt (intent-filter + singleTask onNewIntent);
+/// - macOS: Info.plist CFBundleURLTypes + AppDelegate's kAEGetURL (the system
+///   itself is single-instance);
+/// - Linux: x-scheme-handler/spotify in the .desktop file + open forwarding
+///   from the single-instance GApplication.
+/// A link in the launch arguments is fetched once via `initialLink`; links
+/// forwarded from other instances at runtime are pushed via `openLink`.
 class SpotifyLinkHandler {
   SpotifyLinkHandler._();
 
@@ -24,12 +29,14 @@ class SpotifyLinkHandler {
           Platform.isMacOS ||
           Platform.isLinux);
 
-  /// 能否在应用内「设为默认」：仅 Windows；Android 由系统的打开方式选择器决定。
+  /// Whether "set as default" is possible in the app: Windows only; on
+  /// Android it's decided by the system's app chooser.
   static bool get canSetDefault => !kIsWeb && Platform.isWindows;
 
   static void Function(String link)? _onLink;
 
-  /// 没有主界面接收时（如未登录）到达的链接，等下次 [attach] 再投递。
+  /// Links that arrived with no main screen to receive them (e.g. not logged
+  /// in), delivered on the next [attach].
   static String? _pending;
 
   static void _deliver(String link) {
@@ -41,8 +48,10 @@ class SpotifyLinkHandler {
     }
   }
 
-  /// 主界面就绪后调用：之后到达的链接交给 [onLink]；启动参数里的链接立即投递一次。
-  /// 主界面重建（如重新登录）时再次调用即可替换回调。
+  /// Call once the main screen is ready: later links go to [onLink]; a link
+  /// from the launch arguments is delivered once right away.
+  /// Call again when the main screen is rebuilt (e.g. after logging in again)
+  /// to replace the callback.
   static Future<void> attach(void Function(String link) onLink) async {
     if (!isSupported) return;
     _onLink = onLink;
@@ -61,12 +70,13 @@ class SpotifyLinkHandler {
     if (pending != null) _deliver(pending);
   }
 
-  /// 主界面销毁时调用；只在回调仍是自己时清除，避免误删新界面的回调。
+  /// Call when the main screen is disposed; only clears the callback if it's
+  /// still ours, so a new screen's callback isn't removed by mistake.
   static void detach(void Function(String link) onLink) {
     if (_onLink == onLink) _onLink = null;
   }
 
-  /// 系统当前用谁打开 `spotify:` 链接。
+  /// Which program the system currently uses to open `spotify:` links.
   static Future<SpotifyLinkStatus?> status() async {
     if (!canSetDefault) return null;
     try {
@@ -83,7 +93,8 @@ class SpotifyLinkHandler {
     }
   }
 
-  /// 设为默认（备份原处理程序）或恢复原处理程序。
+  /// Sets as default (backing up the original handler) or restores the
+  /// original handler.
   static Future<SpotifyLinkSetResult> setDefault(bool enable) async {
     if (!canSetDefault) return SpotifyLinkSetResult.failed;
     try {
@@ -105,16 +116,21 @@ class SpotifyLinkHandler {
 class SpotifyLinkStatus {
   final bool isDefault;
 
-  /// 不是 Flutify 时，当前处理程序的可执行文件名（如 `Spotify.exe`）；没有则为空。
+  /// When it isn't Flutify, the current handler's executable name (e.g.
+  /// `Spotify.exe`); empty if there is none.
   final String otherHandler;
 
-  const SpotifyLinkStatus({required this.isDefault, required this.otherHandler});
+  const SpotifyLinkStatus({
+    required this.isDefault,
+    required this.otherHandler,
+  });
 }
 
 enum SpotifyLinkSetResult {
   ok,
 
-  /// 用户在 Windows「默认应用」里为 spotify: 选过别的程序：只能去系统设置里改。
+  /// The user picked another program for spotify: in Windows "Default apps":
+  /// it can only be changed in system settings.
   needsSystemSettings,
   failed,
 }

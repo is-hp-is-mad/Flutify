@@ -10,10 +10,12 @@ import '../auth/web_token_exception.dart';
 import 'license_client.dart';
 import 'streaming_download.dart';
 
-/// EME 本地回环媒体与 DRM 反代服务器：
-/// - 托管 `/eme` 页面、`/hls.js`、`/audio.m3u8` 与支持 Range/流式等待的 `/audio/current.m4a`；
-/// - 反代 `/license`、`/cert` 与受白名单限制的 `/provision`；
-/// - 通过 `Host` 与 `Origin` 校验拦截 DNS rebinding 与跨站跳板请求。
+/// EME local loopback media and DRM proxy server:
+/// - Hosts the `/eme` page, `/hls.js`, `/audio.m3u8` and
+///   `/audio/current.m4a`, which supports Range and waiting on the stream;
+/// - Proxies `/license`, `/cert` and the allowlisted `/provision`;
+/// - Blocks DNS rebinding and cross-site relay requests by checking `Host`
+///   and `Origin`.
 class EmeLoopbackServer {
   static const Set<String> allowedProvisionHosts = {
     'www.googleapis.com',
@@ -28,7 +30,8 @@ class EmeLoopbackServer {
   final String? Function() _hlsJsSource;
   final String? Function() _localM3u8;
   final File? Function() _audioFile;
-  final Future<Uint8List> Function(Uint8List request)? Function() _licensePoster;
+  final Future<Uint8List> Function(Uint8List request)? Function()
+  _licensePoster;
   final Future<Uint8List> Function()? Function() _certFetcher;
   final bool Function() _fairPlayMode;
   final void Function(String name, Object error, bool webSignInSuggested)
@@ -38,41 +41,27 @@ class EmeLoopbackServer {
   Future<void>? _starting;
 
   EmeLoopbackServer({
-    required http.Client httpClient,
-    required bool Function() isDisposed,
-    required int Function() playGen,
-    required String Function() emePageHtml,
-    required String? Function() hlsJsSource,
-    required String? Function() localM3u8,
-    required File? Function() audioFile,
-    required Future<Uint8List> Function(Uint8List request)? Function()
-    licensePoster,
-    required Future<Uint8List> Function()? Function() certFetcher,
-    required bool Function() fairPlayMode,
-    required void Function(String name, Object error, bool webSignInSuggested)
-    onRelayError,
-  }) : _httpClient = httpClient,
-       _isDisposed = isDisposed,
-       _playGen = playGen,
-       _emePageHtml = emePageHtml,
-       _hlsJsSource = hlsJsSource,
-       _localM3u8 = localM3u8,
-       _audioFile = audioFile,
-       _licensePoster = licensePoster,
-       _certFetcher = certFetcher,
-       _fairPlayMode = fairPlayMode,
-       _onRelayError = onRelayError;
+    required this._httpClient,
+    required this._isDisposed,
+    required this._playGen,
+    required this._emePageHtml,
+    required this._hlsJsSource,
+    required this._localM3u8,
+    required this._audioFile,
+    required this._licensePoster,
+    required this._certFetcher,
+    required this._fairPlayMode,
+    required this._onRelayError,
+  });
 
   int? get port => _server?.port;
   String get origin => 'http://127.0.0.1:${_server!.port}';
 
-  Future<void> ensureStarted() => _starting ??= _start().catchError((
-    Object error,
-    StackTrace stack,
-  ) {
-    _starting = null;
-    Error.throwWithStackTrace(error, stack);
-  });
+  Future<void> ensureStarted() =>
+      _starting ??= _start().catchError((Object error, StackTrace stack) {
+        _starting = null;
+        Error.throwWithStackTrace(error, stack);
+      });
 
   Future<void> close() async {
     final s = _server;
@@ -220,9 +209,7 @@ class EmeLoopbackServer {
       }
     }
 
-    final total = (dl != null && !dl.done)
-        ? dl.available
-        : file.lengthSync();
+    final total = (dl != null && !dl.done) ? dl.available : file.lengthSync();
     final end = (endExclusive ?? total).clamp(0, total);
     final len = end - start;
     if (len <= 0) {
@@ -342,7 +329,8 @@ class EmeLoopbackServer {
       );
     }
     try {
-      // 限流如实回 429（hls.js 与日志都能看出是限流，而不是笼统的 500）
+      // Pass rate limiting through as 429 (so hls.js and the logs can tell it's
+      // rate limiting, not a generic 500)
       request.response.statusCode =
           error is LicenseHttpException && error.isThrottled ? 429 : 500;
       request.response.headers.contentType = ContentType(

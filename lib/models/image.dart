@@ -3,11 +3,7 @@ class SpotifyImage {
   final int? height;
   final int? width;
 
-  const SpotifyImage({
-    required this.url,
-    this.height,
-    this.width,
-  });
+  const SpotifyImage({required this.url, this.height, this.width});
 
   factory SpotifyImage.fromJson(Map<String, dynamic> json) {
     return SpotifyImage(

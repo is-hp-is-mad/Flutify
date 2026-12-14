@@ -6,8 +6,8 @@ import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
-import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -17,10 +17,14 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// 回归：歌词跟随切行的滚动只能发生在歌词区自己身上。
+/// Regression: the scroll that follows line changes may only happen on the
+/// lyrics area itself.
 ///
-/// 曾经用静态的 Scrollable.ensureVisible 对中当前行，它会沿嵌套滚动容器一路向外滚——
-/// 右栏「正在播放」列表会跟着歌词切行整体滑动。
+/// It used to center the current line with the static
+/// Scrollable.ensureVisible, which scrolls outward through every nested
+/// scroll container,
+/// so the right panel's "Now Playing" list slid as a whole along with lyric
+/// line changes.
 void main() {
   const track = SpotifyTrack(
     id: 'synthetic-1',
@@ -33,11 +37,14 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final storage = await StorageService.init();
-      final playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+      final playback = PlaybackProvider(
+        FakeAudioPlayerService(),
+        storage.playback,
         audioLoader: FakeTrackAudioSource(),
       );
       final spotify = SpotifyProvider(
-        FakeSpotifyApiService(storage.auth,
+        FakeSpotifyApiService(
+          storage.auth,
           lyricsById: {
             for (final id in ['one', 'two'])
               id: SpotifyLyrics(
@@ -120,7 +127,9 @@ void main() {
           LyricLine(startTimeMs: i * 1000, words: 'Line $i'),
       ],
     );
-    final playback = PlaybackProvider(FakeAudioPlayerService(), storage.playback,
+    final playback = PlaybackProvider(
+      FakeAudioPlayerService(),
+      storage.playback,
       audioLoader: FakeTrackAudioSource(),
     );
     addTearDown(playback.dispose);
@@ -132,16 +141,20 @@ void main() {
         providers: [
           ChangeNotifierProvider.value(value: playback),
           ChangeNotifierProvider(
-            create: (_) => SpotifyProvider(FakeSpotifyApiService(storage.auth,
+            create: (_) => SpotifyProvider(
+              FakeSpotifyApiService(
+                storage.auth,
                 lyricsById: {'synthetic-1': lyrics},
-              ), storage.library,
+              ),
+              storage.library,
             ),
           ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
-            // 外层列表模拟右栏「正在播放」详情列表：歌词卡只是它的一个子项
+            // The outer list simulates the right panel's "Now Playing" detail list: the
+            // lyrics card is just one of its children
             body: ListView(
               controller: outer,
               children: [
@@ -169,10 +182,11 @@ void main() {
         .controller!;
     expect(outer.offset, 0);
 
-    // 进度推到靠后的行（切行提前量 300ms，25s → 第 25 行附近）
+    // Push progress to a later line (line change lead is 300ms, 25s → around
+    // line 25)
     playback.positionNotifier.value = const Duration(seconds: 25);
     await tester.pump();
-    // 滚动动画的 Ticker 在下一帧才开始计时
+    // The scroll animation's Ticker starts timing on the next frame
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 700));
 

@@ -57,7 +57,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  // 先于引擎释放：它们持有引擎的 MethodChannel
+  // Released before the engine: they hold the engine's MethodChannel
   motion_video_ = nullptr;
   taskbar_lyrics_ = nullptr;
   protocol_ = nullptr;
@@ -76,7 +76,8 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // 分屏布局的命中测试须先于插件（window_manager）处理
+  // Hit testing for snap layouts must be handled before the plugins
+  // (window_manager)
   if (snap_layout_) {
     if (auto result = snap_layout_->HandleTopLevel(hwnd, message, wparam, lparam)) {
       return *result;
@@ -88,7 +89,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (taskbar_lyrics_ && taskbar_lyrics_->HandleMessage(message, wparam, lparam)) {
     return 0;
   }
-  // 第二个实例转发来的链接（可能为空：只是再次打开程序）
+  // A link forwarded from a second instance (may be empty: the program was just
+  // opened again)
   if (auto link = protocol_handler::ReadForwardedLink(message, lparam)) {
     protocol_handler::ActivateWindow(hwnd);
     if (protocol_) protocol_->DeliverLink(*link);

@@ -2,22 +2,33 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// dealer 推送的一条消息（`{"type":"message","uri":…,"headers":{…},"payloads":[…]}`）。
+/// One message pushed by the dealer
+/// (`{"type":"message","uri":…,"headers":{…},"payloads":[…]}`).
 ///
-/// [payloads] 已按内容解码：
-/// - JSON 对象 / 数组：原样；
-/// - base64 字符串：解出字节（`Transfer-Encoding: gzip` 或带 gzip 魔数 `1f 8b` 时先解压），
-///   能按 UTF-8 + JSON 解析为 Map / List 则给出解析结果，否则保留为 [Uint8List]；
-/// - base64 解码失败保留原字符串；gzip 解不开保留未解压的字节。调用方忽略这类 payload 即可。
+/// [payloads] are already decoded by content:
+/// - JSON object / array: as is;
+/// - base64 string: decoded to bytes (decompressed first when
+///   `Transfer-Encoding: gzip` is set or the gzip magic `1f 8b` is present);
+///   if they parse as UTF-8 + JSON into a Map / List the parsed result is
+///   given, otherwise they stay as [Uint8List];
+/// - If base64 decoding fails the original string is kept; if gzip can't be
+///   inflated the compressed bytes are kept. Callers can simply ignore such
+///   payloads.
 class DealerMessage {
   final String type;
   final String uri;
   final Map<String, String> headers;
   final List<Object?> payloads;
 
-  const DealerMessage({this.type = 'message', this.uri = '', this.headers = const {}, this.payloads = const []});
+  const DealerMessage({
+    this.type = 'message',
+    this.uri = '',
+    this.headers = const {},
+    this.payloads = const [],
+  });
 
-  /// 按名字取头，忽略大小写（服务端同时出现过 `Spotify-Connection-Id` 与 `content-type` 这类写法）。
+  /// Gets a header by name, case-insensitively (the server has used both
+  /// `Spotify-Connection-Id` and `content-type` style spellings).
   String? header(String name) {
     final lower = name.toLowerCase();
     for (final entry in headers.entries) {
@@ -28,9 +39,12 @@ class DealerMessage {
 
   factory DealerMessage.fromJson(Map<String, dynamic> json) {
     final headers = <String, String>{
-      for (final entry in ((json['headers'] as Map?) ?? const {}).entries) '${entry.key}': '${entry.value}',
+      for (final entry in ((json['headers'] as Map?) ?? const {}).entries)
+        '${entry.key}': '${entry.value}',
     };
-    final isGzip = headers.entries.any((e) => e.key.toLowerCase() == 'transfer-encoding' && e.value == 'gzip');
+    final isGzip = headers.entries.any(
+      (e) => e.key.toLowerCase() == 'transfer-encoding' && e.value == 'gzip',
+    );
     final rawPayloads = json['payloads'];
     return DealerMessage(
       type: json['type'] as String? ?? '',
@@ -43,7 +57,7 @@ class DealerMessage {
     );
   }
 
-  /// 解码单个 payload，规则见类文档。
+  /// Decodes a single payload; see the class docs for the rules.
   static Object? decodePayload(Object? raw, {bool gzipped = false}) {
     if (raw is! String) return raw;
     Uint8List bytes;
@@ -56,7 +70,7 @@ class DealerMessage {
       try {
         bytes = Uint8List.fromList(gzip.decode(bytes));
       } catch (_) {
-        // 声明了 gzip 但解不开：保留原始字节
+        // Declared gzip but can't be inflated: keep the raw bytes
         return bytes;
       }
     }

@@ -32,18 +32,19 @@ Map<String, Object?> _cluster({
   },
 };
 
-/// 一套完整的假环境：假 dealer 服务端 + 路由 spclient 请求的 MockClient。
+/// A complete fake environment: a fake dealer server + a MockClient that
+/// routes spclient requests.
 class _Harness {
   final server = FakeDealerServer();
   final requests = <http.Request>[];
 
-  /// 注册（PUT）要失败的次数。
+  /// How many times registration (PUT) should fail.
   int failRegisterTimes = 0;
 
-  /// 注销（DELETE）是否返回 500。
+  /// Whether unregistration (DELETE) returns 500.
   bool failDelete = false;
 
-  /// 控制命令（POST / 音量 PUT）的响应状态码。
+  /// Status code of control command responses (POST / volume PUT).
   int commandStatus = 200;
   Future<http.Response> Function(http.Request)? command;
   Future<http.Response> Function()? registration;
@@ -67,11 +68,12 @@ class _Harness {
         failRegisterTimes--;
         return http.Response('err', 500);
       }
-      // 实测响应不带 content-type
+      // The real response has no content-type
       return http.Response.bytes(utf8.encode(jsonEncode(registerBody)), 200);
     }
-    if (request.method == 'DELETE')
+    if (request.method == 'DELETE') {
       return http.Response('', failDelete ? 500 : 204);
+    }
     return command?.call(request) ?? http.Response('', commandStatus);
   });
 
@@ -249,7 +251,7 @@ void main() {
       channel.pushJson('hm://other/topic', {
         'cluster': _cluster(active: 'ignored'),
       });
-      // 最后一条有效推送用来确认前面的都已被处理
+      // The last valid push confirms that all earlier ones have been processed
       channel.pushJson(_clusterUri, {'cluster': _cluster(active: 'dev-2')});
       await until(() => h.service.current.activeDeviceId == 'dev-2');
 
@@ -306,7 +308,7 @@ void main() {
 
       await until(() => h.service.status == ConnectStatus.online);
       expect(h.where('PUT'), hasLength(3));
-      // 全程只用同一条 dealer 连接
+      // The same dealer connection is used throughout
       expect(h.server.channels, hasLength(1));
     });
 
@@ -620,13 +622,24 @@ void main() {
       h.requests.clear();
       final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
 
-      await h.service.play('dev-1', trackUris: uris, trackUri: uris[700], trackIndex: 700);
+      await h.service.play(
+        'dev-1',
+        trackUris: uris,
+        trackUri: uris[700],
+        trackIndex: 700,
+      );
 
       expect(h.requests, hasLength(1));
-      final command = jsonDecode(h.requests.single.body)['command'] as Map<String, dynamic>;
-      final tracks = ((command['context'] as Map)['pages'] as List).single['tracks'] as List;
+      final command =
+          jsonDecode(h.requests.single.body)['command'] as Map<String, dynamic>;
+      final tracks =
+          ((command['context'] as Map)['pages'] as List).single['tracks']
+              as List;
       expect(tracks, hasLength(1200));
-      expect((command['options'] as Map)['skip_to'], {'track_uri': uris[700], 'track_index': 700});
+      expect((command['options'] as Map)['skip_to'], {
+        'track_uri': uris[700],
+        'track_index': 700,
+      });
     });
 
     test('play：服务端嫌临时列表太大（413）→ 退回从起始曲目起的一段，起始曲目不变', () async {
@@ -634,63 +647,87 @@ void main() {
       h.requests.clear();
       final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
       var calls = 0;
-      h.command = (request) async => http.Response('', calls++ == 0 ? 413 : 200);
-
-      await h.service.play('dev-1', trackUris: uris, trackUri: uris[900], trackIndex: 900);
-
-      expect(h.requests, hasLength(2));
-      final retry = jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
-      final tracks = ((retry['context'] as Map)['pages'] as List).single['tracks'] as List;
-      expect(tracks, hasLength(300));
-      expect(tracks.first, {'uri': uris[900]});
-      expect(tracks.last, {'uri': uris.last});
-      expect((retry['options'] as Map)['skip_to'], {'track_uri': uris[900], 'track_index': 0});
-    });
-
-    test('play：排过序的歌单，上下文带歌单 URI 和 sorting.criteria，列表每行带 original_index', () async {
-      await h.service.start();
-      h.requests.clear();
+      h.command = (request) async =>
+          http.Response('', calls++ == 0 ? 413 : 200);
 
       await h.service.play(
         'dev-1',
-        contextUri: 'spotify:playlist:p1',
-        trackUris: const ['spotify:track:c', 'spotify:track:a', 'spotify:track:b'],
-        sortingCriteria: 'title,original_index',
-        originalIndexes: const [2, 0, null],
-        trackUri: 'spotify:track:a',
-        trackIndex: 1,
+        trackUris: uris,
+        trackUri: uris[900],
+        trackIndex: 900,
       );
 
-      final command = jsonDecode(h.requests.single.body)['command'] as Map<String, dynamic>;
-      expect(command['context'], {
-        'uri': 'spotify:playlist:p1',
-        'url': 'context://spotify:playlist:p1',
-        'metadata': {'sorting.criteria': 'title,original_index'},
-        'pages': [
-          {
-            'tracks': [
-              {
-                'uri': 'spotify:track:c',
-                'metadata': {'original_index': '2'},
-              },
-              {
-                'uri': 'spotify:track:a',
-                'metadata': {'original_index': '0'},
-              },
-              {'uri': 'spotify:track:b'},
-            ],
-          },
-        ],
+      expect(h.requests, hasLength(2));
+      final retry =
+          jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
+      final tracks =
+          ((retry['context'] as Map)['pages'] as List).single['tracks'] as List;
+      expect(tracks, hasLength(300));
+      expect(tracks.first, {'uri': uris[900]});
+      expect(tracks.last, {'uri': uris.last});
+      expect((retry['options'] as Map)['skip_to'], {
+        'track_uri': uris[900],
+        'track_index': 0,
       });
-      expect((command['options'] as Map)['skip_to'], {'track_uri': 'spotify:track:a', 'track_index': 1});
     });
+
+    test(
+      'play：排过序的歌单，上下文带歌单 URI 和 sorting.criteria，列表每行带 original_index',
+      () async {
+        await h.service.start();
+        h.requests.clear();
+
+        await h.service.play(
+          'dev-1',
+          contextUri: 'spotify:playlist:p1',
+          trackUris: const [
+            'spotify:track:c',
+            'spotify:track:a',
+            'spotify:track:b',
+          ],
+          sortingCriteria: 'title,original_index',
+          originalIndexes: const [2, 0, null],
+          trackUri: 'spotify:track:a',
+          trackIndex: 1,
+        );
+
+        final command =
+            jsonDecode(h.requests.single.body)['command']
+                as Map<String, dynamic>;
+        expect(command['context'], {
+          'uri': 'spotify:playlist:p1',
+          'url': 'context://spotify:playlist:p1',
+          'metadata': {'sorting.criteria': 'title,original_index'},
+          'pages': [
+            {
+              'tracks': [
+                {
+                  'uri': 'spotify:track:c',
+                  'metadata': {'original_index': '2'},
+                },
+                {
+                  'uri': 'spotify:track:a',
+                  'metadata': {'original_index': '0'},
+                },
+                {'uri': 'spotify:track:b'},
+              ],
+            },
+          ],
+        });
+        expect((command['options'] as Map)['skip_to'], {
+          'track_uri': 'spotify:track:a',
+          'track_index': 1,
+        });
+      },
+    );
 
     test('play：排过序的长歌单被嫌太大（413）→ 退回的那段不带歌单 URI，免得播完按原顺序续播', () async {
       await h.service.start();
       h.requests.clear();
       final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
       var calls = 0;
-      h.command = (request) async => http.Response('', calls++ == 0 ? 413 : 200);
+      h.command = (request) async =>
+          http.Response('', calls++ == 0 ? 413 : 200);
 
       await h.service.play(
         'dev-1',
@@ -703,9 +740,11 @@ void main() {
       );
 
       expect(h.requests, hasLength(2));
-      final first = jsonDecode(h.requests.first.body)['command'] as Map<String, dynamic>;
+      final first =
+          jsonDecode(h.requests.first.body)['command'] as Map<String, dynamic>;
       expect((first['context'] as Map)['uri'], 'spotify:playlist:p1');
-      final retry = jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
+      final retry =
+          jsonDecode(h.requests.last.body)['command'] as Map<String, dynamic>;
       final context = retry['context'] as Map;
       expect(context['uri'], '');
       expect(context['url'], '');
@@ -721,8 +760,18 @@ void main() {
       h.commandStatus = 400;
 
       await expectLater(
-        h.service.play('dev-1', trackUris: const ['spotify:track:t1', 'spotify:track:t2'], trackIndex: 1),
-        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', 400)),
+        h.service.play(
+          'dev-1',
+          trackUris: const ['spotify:track:t1', 'spotify:track:t2'],
+          trackIndex: 1,
+        ),
+        throwsA(
+          isA<ConnectException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            400,
+          ),
+        ),
       );
       expect(h.requests, hasLength(1));
 
@@ -731,7 +780,13 @@ void main() {
       final uris = [for (var i = 0; i < 1200; i++) 'spotify:track:t$i'];
       await expectLater(
         h.service.play('dev-1', trackUris: uris, trackIndex: 3),
-        throwsA(isA<ConnectException>().having((e) => e.statusCode, 'statusCode', 403)),
+        throwsA(
+          isA<ConnectException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            403,
+          ),
+        ),
       );
       expect(h.requests, hasLength(1));
     });
@@ -776,7 +831,7 @@ void main() {
         h.service.transfer('dev-2'),
         throwsA(isA<ConnectException>()),
       );
-      // 命令失败不影响连接状态
+      // A failed command does not affect the connection state
       expect(h.service.status, ConnectStatus.online);
     });
   });

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/menu/desktop_menu.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-/// 柔光玻璃下带「选中」的菜单项：不打勾，选中项用主题蓝色文字（澎湃 OS）。
+/// Soft glass menu items with a "selected" state: no checkmark; the
+/// selected item uses the theme's blue text (HyperOS).
 void main() {
   Widget host({required bool hyper, required Widget child}) => MaterialApp(
     theme: ThemeData(

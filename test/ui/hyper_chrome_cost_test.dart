@@ -1,9 +1,13 @@
-// Android 上柔光玻璃界面「一直掉帧」的几处开销：浮动底栏的阴影和描边、顶栏的分段模糊、设置页的柔光玻璃预览。
-// Verify 里另以 `flutter test --enable-impeller` 跑：Impeller 下阴影、描边、玻璃都要先离屏渲染，桌面的 Skia 直接画在画布上。
+// Costs behind the "constant frame drops" of the soft glass UI on Android:
+// the floating bottom bar's shadow and outline, the top bar's segmented
+// blur, and the settings page's soft glass preview.
+// Verify also runs this with `flutter test --enable-impeller`: under
+// Impeller shadows, outlines and glass all render offscreen first, while
+// desktop Skia draws them straight onto the canvas.
 import 'dart:ui' as ui;
 
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/hyper_glass_preview.dart';
 import 'package:flutify_app/ui/widgets/hyper_surface.dart';
 import 'package:flutter/material.dart';
@@ -11,18 +15,24 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
-/// Skia 把玻璃、阴影、描边直接画在画布上，没有离屏渲染可数。
+/// Skia draws glass, shadows and outlines straight onto the canvas, so
+/// there are no offscreen passes to count.
 final _skia = !ui.ImageFilter.isShaderFilterSupported;
 
-/// 每帧都在变的内容（迷你播放器里的进度、跑马灯标题这类），和表面在同一图层里。
+/// Content that changes every frame (such as the mini player's progress or
+/// a marquee title), in the same layer as the surface.
 class _Ticking extends StatefulWidget {
   const _Ticking();
   @override
   State<_Ticking> createState() => _TickingState();
 }
 
-class _TickingState extends State<_Ticking> with SingleTickerProviderStateMixin {
-  late final c = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
+class _TickingState extends State<_Ticking>
+    with SingleTickerProviderStateMixin {
+  late final c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  )..repeat();
   @override
   void dispose() {
     c.dispose();
@@ -66,7 +76,10 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-List<BackdropFilterLayer> _backdrops(Layer? l, [List<BackdropFilterLayer>? out]) {
+List<BackdropFilterLayer> _backdrops(
+  Layer? l, [
+  List<BackdropFilterLayer>? out,
+]) {
   out ??= [];
   if (l is BackdropFilterLayer) out.add(l);
   if (l is ContainerLayer) {
@@ -116,39 +129,58 @@ void main() {
 
   testWidgets('顶栏的分段模糊共用一份背景', (tester) async {
     _phone(tester);
-    await tester.pumpWidget(_app(const SizedBox(height: 120, child: HyperAppBarBackground())));
+    await tester.pumpWidget(
+      _app(const SizedBox(height: 120, child: HyperAppBarBackground())),
+    );
     // ignore: invalid_use_of_protected_member
     final layers = _backdrops(tester.binding.renderViews.first.debugLayer);
     expect(layers, hasLength(HyperAppBarBackground.bandRadii.length));
-    // 同一个 BackdropKey：Impeller 只中断一次渲染、拷一次整屏画面，而不是每段一次
+    // One shared BackdropKey: Impeller breaks the render pass and copies the
+    // full screen only once, not once per segment
     expect(layers.map((l) => l.backdropKey).toSet(), hasLength(1));
     expect(layers.first.backdropKey, isNotNull);
   });
 
-  testWidgets('设置页的柔光玻璃预览每帧排进 GPU 的像素不超过半块屏', skip: _skia, (tester) async {
-    _phone(tester);
-    await tester.runAsync(HyperGlassRenderer.shared);
-    await tester.pumpWidget(
-      _app(const Padding(padding: EdgeInsets.all(16), child: Column(children: [HyperGlassPreview()]))),
-    );
-    Future<void> frame() async {
-      await tester.pump(const Duration(milliseconds: 8));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    }
+  testWidgets(
+    '设置页的柔光玻璃预览每帧排进 GPU 的像素不超过半块屏',
+    skip: _skia,
+    (tester) async {
+      _phone(tester);
+      await tester.runAsync(HyperGlassRenderer.shared);
+      await tester.pumpWidget(
+        _app(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(children: [HyperGlassPreview()]),
+          ),
+        ),
+      );
+      Future<void> frame() async {
+        await tester.pump(const Duration(milliseconds: 8));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
 
-    for (var i = 0; i < 5; i++) {
-      await frame();
-    }
-    final x0 = HyperGlassRenderer.debugPassPixels;
-    const frames = 60;
-    for (var i = 0; i < frames; i++) {
-      await frame();
-    }
-    final perFrame = (HyperGlassRenderer.debugPassPixels - x0) / frames;
-    final screen = tester.view.physicalSize.width * tester.view.physicalSize.height;
-    debugPrint('[cost] 柔光玻璃预览每帧 ${(perFrame / 1e6).toStringAsFixed(2)} Mpx（屏幕 ${(screen / 1e6).toStringAsFixed(2)} Mpx）');
-    // 原来每帧全分辨率截图 + 18 次离屏渲染，约 11 Mpx，是整块屏的 3 倍多
-    expect(perFrame, lessThan(screen / 2));
-    await tester.pumpWidget(const SizedBox());
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+      for (var i = 0; i < 5; i++) {
+        await frame();
+      }
+      final x0 = HyperGlassRenderer.debugPassPixels;
+      const frames = 60;
+      for (var i = 0; i < frames; i++) {
+        await frame();
+      }
+      final perFrame = (HyperGlassRenderer.debugPassPixels - x0) / frames;
+      final screen =
+          tester.view.physicalSize.width * tester.view.physicalSize.height;
+      debugPrint(
+        '[cost] 柔光玻璃预览每帧 ${(perFrame / 1e6).toStringAsFixed(2)} Mpx（屏幕 ${(screen / 1e6).toStringAsFixed(2)} Mpx）',
+      );
+      // Previously a full-resolution capture + 18 offscreen passes per frame,
+      // about 11 Mpx, over 3x the whole screen
+      expect(perFrame, lessThan(screen / 2));
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

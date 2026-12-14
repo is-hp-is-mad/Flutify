@@ -1,13 +1,20 @@
-//! QQ 音乐 QRC 富歌词解密、解压与解析器。
+//! Decryption, decompression and parsing of QQ Music QRC rich lyrics.
 //!
-//! 协议说明：
-//! 1. `u.y.qq.com/cgi-bin/musicu.fcg` (`GetPlayLyricInfo`, `crypt: 1, qrc: 1, trans: 1, roma: 1`)
-//!    返回的 `lyric` / `trans` / `roma` 字段为大写十六进制编码的加密载荷；
-//! 2. 底层使用 QQ 音乐定制版 3DES-ECB（密钥 `!@#)(*$%123ZXC!@!@#)(NHL`，含 32-bit 小端字序、
-//!    定制 S-box 偏移与 D-half 密钥压缩偏移，不等价于标准 FIPS 3DES）；
-//! 3. 解密后的字节流为 zlib 压缩数据（强制 `<= 2 MiB` 解压体积硬上限以防范 Zip Bomb）；
-//! 4. 解压后的 UTF-8 文本可能是 `<QrcInfos>...<Lyric_1 LyricType="1" LyricContent="..."/>` XML，
-//!    也可能是纯文本 QRC 或回退 LRC（例如 `trans` 译文轨通常为纯文本 LRC）。
+//! Protocol notes:
+//! 1. The `lyric` / `trans` / `roma` fields returned by
+//!    `u.y.qq.com/cgi-bin/musicu.fcg` (`GetPlayLyricInfo`,
+//!    `crypt: 1, qrc: 1, trans: 1, roma: 1`) are encrypted payloads encoded
+//!    as uppercase hex;
+//! 2. Underneath is QQ Music's custom 3DES-ECB (key
+//!    `!@#)(*$%123ZXC!@!@#)(NHL`, with 32-bit little-endian word order, custom
+//!    S-box offsets and D-half key compression offsets; not equivalent to
+//!    standard FIPS 3DES);
+//! 3. The decrypted byte stream is zlib-compressed (with a hard
+//!    `<= 2 MiB` decompressed size limit against zip bombs);
+//! 4. The decompressed UTF-8 text may be
+//!    `<QrcInfos>...<Lyric_1 LyricType="1" LyricContent="..."/>` XML, plain
+//!    QRC text, or fallback LRC (e.g. the `trans` translation track is
+//!    usually plain LRC).
 
 use std::io::Read;
 
@@ -20,16 +27,18 @@ use crate::rich_lyrics::{
     RichLyrics,
 };
 
-/// QQ 音乐 QRC 专用 24 字节 3DES 密钥。
+/// The 24-byte 3DES key specific to QQ Music QRC.
 const QRC_3DES_KEY: &[u8; 24] = b"!@#)(*$%123ZXC!@!@#)(NHL";
 
-/// 解压后输出体积硬上限（2 MiB），防范恶意超大 zlib 压缩包（Zip Bomb）。
+/// Hard limit on decompressed output size (2 MiB), against malicious
+/// oversized zlib archives (zip bombs).
 pub const MAX_QRC_DECOMPRESSED_BYTES: usize = 2 * 1024 * 1024;
 
-/// 输入十六进制字符串硬上限（16 MiB hex = 8 MiB 密文）。
+/// Hard limit on the input hex string (16 MiB hex = 8 MiB ciphertext).
 const MAX_QRC_HEX_BYTES: usize = 16 * 1024 * 1024;
 
-/// QQ 音乐定制版 DES S-box（注意 `SBOX[1][23] = 15` 与 `SBOX[3][53] = 10` 不同于标准 FIPS DES）。
+/// QQ Music's custom DES S-box (note that `SBOX[1][23] = 15` and
+/// `SBOX[3][53] = 10` differ from standard FIPS DES).
 const SBOX: [[u8; 64]; 8] = [
     [
         14, 4, 13, 1, 2, 15, 11, 8, 3, 10, 6, 12, 5, 9, 0, 7, 0, 15, 7, 4, 14, 2, 13, 1, 10, 6,
@@ -142,7 +151,8 @@ fn des_key_schedule(key: &[u8; 8], decrypt: bool) -> DesSchedule {
             schedule[round][j / 8] |= bitnum_intr(c, kc, (7 - (j % 8)) as u32);
         }
         for (j, &kc) in KEY_COMPRESSION.iter().enumerate().skip(24) {
-            // QQ 定制 DES 的历史偏移：使用 `kc - 27` 而非标准 DES 的 `kc - 28`。
+            // Historical offset in QQ's custom DES: uses `kc - 27` instead of
+            // standard DES's `kc - 28`.
             schedule[round][j / 8] |= bitnum_intr(d, kc - 27, (7 - (j % 8)) as u32);
         }
     }
@@ -300,7 +310,8 @@ fn decode_hex_strict(hex: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// 解密原始 QRC 密文字节并执行带 2 MiB 硬上限的 zlib 解压，返回去 BOM 的 UTF-8 文本。
+/// Decrypts raw QRC ciphertext bytes and zlib-decompresses them with a hard
+/// 2 MiB limit, returning UTF-8 text with the BOM removed.
 pub fn decrypt_qrc_bytes(encrypted: &[u8]) -> Result<String, String> {
     if encrypted.is_empty() {
         return Err("qrc: empty encrypted bytes".to_string());
@@ -332,7 +343,7 @@ pub fn decrypt_qrc_bytes(encrypted: &[u8]) -> Result<String, String> {
     Ok(text.strip_prefix('\u{FEFF}').unwrap_or(&text).to_string())
 }
 
-/// 解密十六进制 QRC 载荷字符串（3DES-ECB + 2 MiB 上限 zlib）。
+/// Decrypts a hex QRC payload string (3DES-ECB + zlib with a 2 MiB limit).
 pub fn decrypt_qrc_hex(hex: &str) -> Result<String, String> {
     let raw = decode_hex_strict(hex)?;
     decrypt_qrc_bytes(&raw)
@@ -343,7 +354,8 @@ fn looks_like_qrc_hex(s: &str) -> bool {
     t.len() >= 16 && t.len().is_multiple_of(16) && t.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// 转义 XML 文本中裸露的 `&`（不破坏已有实体 `&amp;` / `&#123;` / `&#x1A;`）。
+/// Escapes bare `&` in XML text (without breaking existing entities
+/// `&amp;` / `&#123;` / `&#x1A;`).
 fn escape_bare_amps(xml: &str) -> String {
     let bytes = xml.as_bytes();
     let mut out = String::with_capacity(xml.len() + 16);
@@ -418,10 +430,14 @@ fn unescape_xml_entities(input: &str) -> String {
     out
 }
 
-/// 在 XML 标签属性双引号内把裸 `\r`/`\n` 转成字符实体 `&#13;`/`&#10;`。
+/// Turns bare `\r`/`\n` inside double-quoted XML attribute values into the
+/// character entities `&#13;`/`&#10;`.
 ///
-/// XML 1.0 §3.3.3 要求解析器把属性值中的字面换行归一化为空格；QQ 音乐把多行 QRC 原文
-/// 直接放进 `LyricContent="..."` 属性而不转义换行，若不先转成 `&#10;`，`roxmltree` 会把整首歌压成一行。
+/// XML 1.0 §3.3.3 requires parsers to normalize literal line breaks in
+/// attribute values to spaces; QQ Music puts multi-line QRC text directly in
+/// the `LyricContent="..."` attribute without escaping line breaks, so
+/// unless they become `&#10;` first, `roxmltree` squashes the whole song
+/// into one line.
 fn preserve_attr_newlines(xml: &str) -> String {
     let mut out = String::with_capacity(xml.len() + 256);
     let mut in_tag = false;
@@ -454,10 +470,13 @@ fn preserve_attr_newlines(xml: &str) -> String {
     out
 }
 
-/// 从 QRC XML 中提取 `<Lyric_1 ... LyricContent="..."/>` 的 `LyricContent` 正文。
+/// Extracts the `LyricContent` body of `<Lyric_1 ... LyricContent="..."/>`
+/// from QRC XML.
 ///
-/// 优先使用 `roxmltree` 严格解析（预先把属性内裸换行转为 `&#10;` 以保留多行结构）；
-/// 遇到 QQ 音乐偶发的未转义 `&` 或属性内裸引号时安全降级提取。
+/// Prefers strict parsing with `roxmltree` (converting bare line breaks in
+/// attributes to `&#10;` beforehand to keep the multi-line structure); falls
+/// back to a safe extraction when QQ Music occasionally emits an unescaped
+/// `&` or a bare quote inside an attribute.
 pub fn extract_qrc_xml_content(xml: &str) -> Option<String> {
     let trimmed = xml.trim();
     if !trimmed.contains("<Lyric") && !trimmed.contains("<QrcInfos") {
@@ -488,8 +507,10 @@ pub fn extract_qrc_xml_content(xml: &str) -> Option<String> {
         return Some(c);
     }
 
-    // 兜底：处理 `LyricContent="..."` 内部含未转义双引号的 QQ 脏 XML；
-    // 先把搜索范围截断在后续 `<Lyric_` / `</LyricInfo` / `</QrcInfos` 之前，避免跨标签吞并 `<Lyric_2>`。
+    // Fallback: handles QQ's dirty XML where `LyricContent="..."` contains
+    // unescaped double quotes;
+    // first cut the search range before the next `<Lyric_` / `</LyricInfo` /
+    // `</QrcInfos`, so it does not swallow `<Lyric_2>` across tags.
     let marker = "LyricContent=\"";
     let start = trimmed.find(marker)? + marker.len();
     let tail = &trimmed[start..];
@@ -510,7 +531,8 @@ pub fn extract_qrc_xml_content(xml: &str) -> Option<String> {
     Some(unescape_xml_entities(&bounded[..end]))
 }
 
-/// 解析 ASCII 十进制非负整数前缀，返回 `(结束位置, 数值)`。
+/// Parses a leading ASCII decimal non-negative integer, returning
+/// `(end position, value)`.
 fn scan_u64(b: &[u8], start: usize) -> Option<(usize, i64)> {
     let mut p = start;
     while p < b.len() && b[p].is_ascii_digit() {
@@ -523,7 +545,8 @@ fn scan_u64(b: &[u8], start: usize) -> Option<(usize, i64)> {
     Some((p, val))
 }
 
-/// 解析行头 `[startMs,durMs]`，返回 `(行正文起始下标, start_ms, dur_ms)`。
+/// Parses the line header `[startMs,durMs]`, returning
+/// `(line body start index, start_ms, dur_ms)`.
 fn parse_qrc_line_header(line: &str) -> Option<(usize, i64, i64)> {
     let b = line.as_bytes();
     if b.first() != Some(&b'[') {
@@ -540,7 +563,8 @@ fn parse_qrc_line_header(line: &str) -> Option<(usize, i64, i64)> {
     Some((p2 + 1, start_ms, dur_ms))
 }
 
-/// 在 `b[pos..]` 处匹配 `(startMs,durMs)`（兼容可选第三段 `(startMs,durMs,x)`）。
+/// Matches `(startMs,durMs)` at `b[pos..]` (also accepting an optional third
+/// field, `(startMs,durMs,x)`).
 fn match_qrc_word_tag(b: &[u8], pos: usize) -> Option<(usize, i64, i64)> {
     if b.get(pos) != Some(&b'(') {
         return None;
@@ -560,7 +584,9 @@ fn match_qrc_word_tag(b: &[u8], pos: usize) -> Option<(usize, i64, i64)> {
     Some((p2 + 1, start_ms, dur_ms))
 }
 
-/// 解析明文 QRC 歌词正文（支持外层 XML 或直接 QRC 行文本，若无 QRC 行则自动回退到增强 LRC）。
+/// Parses plain QRC lyrics text (supports an outer XML wrapper or raw QRC
+/// lines; falls back to enhanced LRC automatically when there are no QRC
+/// lines).
 pub fn parse_qrc_content(content: &str) -> RichLyrics {
     let body_owned = extract_qrc_xml_content(content);
     let body = body_owned.as_deref().unwrap_or(content);
@@ -575,7 +601,9 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
         if trimmed.is_empty() {
             continue;
         }
-        // 解析 [offset:123]：按 LRC 惯例，正值表示歌词整体提前（时间轴减去 offset），负值推后
+        // Parse [offset:123]: by LRC convention, a positive value shifts the
+        // lyrics earlier (subtract offset from the timeline), a negative one
+        // later
         if let Some(inner) = trimmed.strip_prefix("[offset:").and_then(|s| s.strip_suffix(']')) {
             if let Ok(v) = inner.trim().parse::<i64>() {
                 offset_ms = v.clamp(-600_000, 600_000);
@@ -620,7 +648,8 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
             cursor += 1;
         }
 
-        // 保留最后一个 `(start,dur)` 标签之后的未计时尾缀文本（如行尾闭括号 `)`）
+        // Keep the untimed trailing text after the last `(start,dur)` tag
+        // (e.g. a closing `)` at the end of the line)
         if !words_vec.is_empty() && last_end < rest.len() {
             let trailing = &rest[last_end..];
             if !trailing.trim().is_empty() {
@@ -674,7 +703,8 @@ pub fn parse_qrc_content(content: &str) -> RichLyrics {
     }
 
     if lines.is_empty() {
-        // 某些老歌即便请求 `qrc: 1` 也只返回标准 LRC；平滑回退到增强 LRC 解析。
+        // Some old songs return only standard LRC even when `qrc: 1` is
+        // requested; fall back gracefully to enhanced LRC parsing.
         return lrc::parse_enhanced_lrc(body);
     }
 
@@ -708,7 +738,8 @@ fn decode_optional_aux_payload(input: Option<&str>) -> Result<Option<String>, St
     }
 }
 
-/// 将解密后的 `roma` QRC/LRC 对齐到主 QRC 歌词（含行级 `pronunciation` 与逐词 `word.pronunciation`）。
+/// Aligns the decrypted `roma` QRC/LRC to the main QRC lyrics (both
+/// line-level `pronunciation` and per-word `word.pronunciation`).
 fn attach_roma(lines: &mut [RichLyricLine], roma_text: &str) {
     let roma_parsed = parse_qrc_content(roma_text);
     if roma_parsed.lines.is_empty() {
@@ -744,9 +775,10 @@ fn attach_roma(lines: &mut [RichLyricLine], roma_text: &str) {
     }
 }
 
-/// 将解密后的 `trans`（LRC 或 QRC）对齐到主 QRC 歌词，跳过 `"//"` 占位行。
+/// Aligns the decrypted `trans` (LRC or QRC) to the main QRC lyrics,
+/// skipping `"//"` placeholder lines.
 fn attach_trans(lines: &mut [RichLyricLine], trans_text: &str) {
-    // 优先作为 LRC 解析（QQ `trans` 绝大多数为 LRC）
+    // Try LRC first (QQ `trans` is LRC in the vast majority of cases)
     let body_owned = extract_qrc_xml_content(trans_text);
     let body = body_owned.as_deref().unwrap_or(trans_text);
     let lrc_lines = lrc::parse_lrc(body);
@@ -756,7 +788,7 @@ fn attach_trans(lines: &mut [RichLyricLine], trans_text: &str) {
         });
         return;
     }
-    // 若 `trans` 本身是 QRC 格式，按行起点对齐
+    // If `trans` itself is QRC, align by line start
     let qrc_trans = parse_qrc_content(body);
     let as_lrc: Vec<lrc::LyricLine> = qrc_trans
         .lines
@@ -771,10 +803,14 @@ fn attach_trans(lines: &mut [RichLyricLine], trans_text: &str) {
     });
 }
 
-/// 端到端解密并解析 QQ 音乐 QRC 歌词，以及可选的 `trans`（译文）与 `roma`（逐词罗马音）。
+/// End-to-end decryption and parsing of QQ Music QRC lyrics, plus the
+/// optional `trans` (translation) and `roma` (per-word romanization).
 ///
-/// - `lyric_hex` 必须是 QQ `GetPlayLyricInfo` 返回的十六进制加密载荷（强制 3DES 解密与 2 MiB 解压上限）；
-/// - `trans_hex_or_text` / `roma_hex_or_text` 支持十六进制密文或明文 LRC/QRC。
+/// - `lyric_hex` must be the hex encrypted payload returned by QQ
+///   `GetPlayLyricInfo` (3DES decryption and the 2 MiB decompression limit
+///   are enforced);
+/// - `trans_hex_or_text` / `roma_hex_or_text` accept hex ciphertext or plain
+///   LRC/QRC.
 pub fn decrypt_and_parse_qrc(
     lyric_hex: &str,
     trans_hex_or_text: Option<&str>,
@@ -799,7 +835,8 @@ mod tests {
     use flate2::Compression;
     use std::io::Write;
 
-    /// 测试专用：将明文按 QQ 音乐相同的 zlib + 3DES-ECB + 大写十六进制编码。
+    /// Test only: encodes plain text with the same zlib + 3DES-ECB +
+    /// uppercase hex as QQ Music.
     fn encrypt_for_test(plaintext: &[u8]) -> String {
         let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(plaintext).unwrap();
@@ -838,7 +875,9 @@ mod tests {
         assert!(rich.lines.len() > 20);
         assert!(rich.songwriters.iter().any(|s| s.contains("米津玄師")));
 
-        // 验证第一句主唱歌词 `夢ならば` 的逐字时间片、中文译文与逐字罗马音对齐
+        // Check the per-character timing slices, Chinese translation and
+        // per-character romanization alignment of the first lead vocal line
+        // `夢ならば`
         let yume_line = rich
             .lines
             .iter()
@@ -854,13 +893,15 @@ mod tests {
         assert_eq!(yume_line.word_timings[1].text, "な");
         assert_eq!(yume_line.word_timings[1].pronunciation, "na");
 
-        // 验证 `//` 占位译文不被当成真实译文
+        // Check that `//` placeholder translations are not treated as real
+        // translations
         assert!(rich.lines.iter().all(|l| l.translation != "//"));
     }
 
     #[test]
     fn offset_tag_follows_lrc_convention_positive_shifts_earlier() {
-        // LRC `[offset:]`：正值让歌词整体提前显示（减去），负值推后（加上），且不会小于 0
+        // LRC `[offset:]`: a positive value shows lyrics earlier (subtract),
+        // a negative one later (add), never below 0
         let earlier = parse_qrc_content("[offset:500]\n[2000,1000]a(2000,400)b(2400,600)");
         assert_eq!(earlier.lines[0].start_time_ms, 1500);
         assert_eq!(earlier.lines[0].end_time_ms, Some(2500));
@@ -893,9 +934,10 @@ mod tests {
         assert!(decrypt_qrc_hex("").is_err());
         assert!(decrypt_qrc_hex("ABC").is_err());
         assert!(decrypt_qrc_hex("ZZZZZZZZZZZZZZZZ").is_err());
-        // 合法十六进制但不是 8 字节倍数（6 字节 = 12 个 hex 字符）
+        // Valid hex but not a multiple of 8 bytes (6 bytes = 12 hex
+        // characters)
         assert!(decrypt_qrc_hex("001122334455").is_err());
-        // 合法 8 字节密文但解密后不是合法 zlib
+        // Valid 8-byte ciphertext, but not valid zlib after decryption
         assert!(decrypt_qrc_hex("0011223344556677").is_err());
     }
 

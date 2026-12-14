@@ -6,19 +6,29 @@ import '../../../models/connect_cluster.dart';
 import '../../../models/track.dart';
 import '../../playback/playback_port.dart';
 
-/// 本机作为 Connect 播放端出声时，让本机播放列表跟上服务端的完整队列（issue #130）。
+/// When this device plays as a Connect receiver, keeps the local playlist in
+/// step with the server's full queue (issue #130).
 ///
-/// track-playback 状态机只是当前曲目前后的一小段窗口，本机列表原先只能显示这一段；
-/// 超出窗口的部分保留的是本机自己原来的上下文（比如之前本机放的电台），服务端并不会放这些歌，
-/// 本机播完窗口后接着放它们，就和其他设备、Web API 看到的队列分叉了。
+/// The track-playback state machine is only a small window around the
+/// current track, and the local list used to show only that window. Beyond
+/// it, the list kept this device's own previous context (e.g. a radio it was
+/// playing before), which the server never plays; once the window ran out,
+/// this device would play those songs and diverge from the queue other
+/// devices and the Web API see.
 ///
-/// 账号的 connect-state 集群里有服务端认定的完整队列（`player_state.next_tracks`）：
-/// - 它与状态机窗口一致时：窗口之后接上集群里剩下的曲目，替换掉本机旧尾部；
-/// - 不一致（服务端队列变了，状态机没跟上，例如别的设备经 Web API 加了队列）时：
-///   本机列表只按状态机排（本机实际按它切歌），并请服务端刷新一次状态机；刷新后再对一次。
+/// The account's connect-state cluster holds the server's full queue
+/// (`player_state.next_tracks`):
+/// - When it matches the state machine window: append the rest of the
+///   cluster's tracks after the window, replacing the old local tail;
+/// - When it doesn't (the server queue changed but the state machine hasn't
+///   caught up, e.g. another device added to the queue via the Web API): the
+///   local list follows only the state machine (which is what this device
+///   actually advances by), and the server is asked to refresh the state
+///   machine once; check again after the refresh.
 ///
-/// 集群只给 URI，窗口外曲目的名字 / 封面按 URI 批量补全；补全前只接到第一首未知曲目之前，
-/// 保证顺序不乱。
+/// The cluster only gives URIs, so names / covers of tracks outside the
+/// window are filled in by URI in batches; until then the list only extends
+/// up to the first unknown track, so the order stays correct.
 class ReceiverQueueSync {
   ReceiverQueueSync({
     required this.playback,
@@ -31,22 +41,26 @@ class ReceiverQueueSync {
 
   final ReceiverPlaybackPort playback;
 
-  /// 集群队列有这么多首及以上时，可能只是服务端截取的前一段。
+  /// With at least this many tracks, the cluster queue may be only the first
+  /// part, truncated by the server.
   static const int truncatedQueueLength = 50;
 
-  /// 本机是否正被选中出声（有当前状态）。
+  /// Whether this device is selected and playing (has a current state).
   final bool Function() isActive;
 
-  /// 请服务端给出最新状态机（见 `ConnectReceiver.refreshState`）。
+  /// Asks the server for the latest state machine (see
+  /// `ConnectReceiver.refreshState`).
   final void Function() refreshState;
 
-  /// 按 URI 批量取曲目信息；取不到的不返回。
+  /// Fetches track info by URI in batches; tracks that can't be fetched are
+  /// not returned.
   final Future<List<SpotifyTrack>> Function(List<String> uris) resolveTracks;
 
   final Duration refreshCooldown;
   final Duration resolveRetryDelay;
 
-  /// 集群里本机是活动设备时的播放状态；本机不是活动设备时为 null。
+  /// The playback state in the cluster when this device is the active
+  /// device; null otherwise.
   ConnectPlayerState? _player;
 
   final Map<String, SpotifyTrack> _known = {};
@@ -58,7 +72,7 @@ class ReceiverQueueSync {
   Timer? _refreshTimer;
   bool _disposed = false;
 
-  /// 集群推送（或刷新）后调用。
+  /// Called after a cluster push (or refresh).
   void onCluster(ConnectCluster cluster, String? deviceId) {
     _player = deviceId != null && cluster.activeDeviceId == deviceId
         ? cluster.player
@@ -71,12 +85,15 @@ class ReceiverQueueSync {
     _refreshTimer?.cancel();
   }
 
-  /// 按最新集群与状态机窗口对齐本机列表；本机列表或状态机变化后也会调用。
+  /// Aligns the local list with the latest cluster and state machine window;
+  /// also called after the local list or state machine changes.
   void sync() {
     final player = _player;
     if (_disposed || player == null || !isActive()) return;
     final current = playback.currentTrack;
-    // 集群说的必须正是本机在放的这首：切歌时迟到的旧快照里的队列不能用
+    // The cluster must be about exactly the track this device is playing: the
+    // queue from a stale snapshot arriving late during a track change can't be
+    // used
     if (current == null || player.trackUri != current.uri) return;
     final clusterNext = player.nextTrackUris;
     if (clusterNext.isEmpty) return;
@@ -111,17 +128,22 @@ class ReceiverQueueSync {
       }
       contiguous = false;
       final failedAt = _failedAt[uri];
-      // 补全失败的过一会儿再试；在那之前列表只接到它前面，不跳过它（跳过会让本机顺序和服务端分叉）
+      // Retry failed lookups a bit later; until then the list only extends up
+      // to just before it, without skipping it (skipping would make the local
+      // order diverge from the server)
       if (failedAt == null ||
           DateTime.now().difference(failedAt) >= resolveRetryDelay) {
         missing.add(uri);
       }
     }
     if (clusterNext.length >= truncatedQueueLength) {
-      // 队列很长时服务端只给前面一段：本机已有、且与之一致的后续曲目可以留着（大歌单不被截短）
+      // For a long queue the server only gives the first part: following
+      // tracks already in the local list that agree with it can stay (so big
+      // playlists aren't cut short)
       playback.updateReceiverQueue(upcoming);
     } else {
-      // 服务端给的就是完整队列：本机多出来的旧尾部服务端不会放，去掉
+      // The server gave the full queue: it will never play the extra old local
+      // tail, so drop it
       playback.replaceReceiverUpcoming(upcoming);
     }
     if (missing.isNotEmpty) _resolve(missing);
@@ -167,7 +189,8 @@ class ReceiverQueueSync {
       for (final uri in batch) {
         if (!_known.containsKey(uri)) _failedAt[uri] = now;
       }
-      // 缓存只为当前这段队列服务，别无限长
+      // The cache only serves the current stretch of queue; don't let it grow
+      // without bound
       if (_known.length > 500) {
         final keep = {...?_player?.nextTrackUris};
         _known.removeWhere((uri, _) => !keep.contains(uri));

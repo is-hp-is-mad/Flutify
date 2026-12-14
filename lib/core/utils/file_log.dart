@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// 把 `debugPrint` 与全局未捕获异常同时写进日志文件 `<系统临时目录>/flutify.log`
-/// （Windows 为 `%TEMP%`，Android 为应用缓存目录）。双击 / 任务栏启动或在手机上运行时没有控制台，排查只能靠它。
+/// Writes both `debugPrint` output and global uncaught exceptions to the log
+/// file `<system temp dir>/flutify.log` (`%TEMP%` on Windows, the app cache
+/// directory on Android). There is no console when launched by double-click /
+/// from the taskbar or on a phone, so this is the only way to debug.
 ///
-/// 每次启动把上一次的日志轮转到 `flutify.prev.log`，再新建 `flutify.log`；
-/// 单次运行超过 8 MB 后停止写入，避免长时间运行撑大文件。
+/// On every launch the previous log is rotated to `flutify.prev.log` and a new
+/// `flutify.log` is created; writing stops once a single run passes 8 MB, so
+/// long sessions do not bloat the file.
 void installFileLog() {
   _rotatePreviousLog();
   final IOSink sink;
@@ -31,7 +34,8 @@ void installFileLog() {
     if (message == null) return;
     _appendLogLine('LOG', message);
 
-    // 如果消息包含常见错误关键词，记录堆栈信息以提高排查效率
+    // If the message contains common error keywords, record the stack trace
+    // to make debugging easier
     if (message.contains('失败') ||
         message.contains('错误') ||
         message.contains('异常') ||
@@ -92,15 +96,19 @@ void _installGlobalErrorHooks() {
   };
 }
 
-/// 本次运行的日志文件。
+/// Log file of the current run.
 File get logFile =>
     File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.log');
 
-/// 上一次运行的日志文件（用于崩溃重启后仍能回溯现场）。
-File get previousLogFile =>
-    File('${Directory.systemTemp.path}${Platform.pathSeparator}flutify.prev.log');
+/// Log file of the previous run (so the scene can still be traced after a
+/// crash and restart).
+File get previousLogFile => File(
+  '${Directory.systemTemp.path}${Platform.pathSeparator}flutify.prev.log',
+);
 
-/// 读取日志末尾最多 [maxChars] 个字符（先把缓冲刷到磁盘），供「复制日志」使用；没有日志时返回空串。
+/// Reads at most [maxChars] characters from the end of the log (flushing the
+/// buffer to disk first), for "Copy log"; returns an empty string when there
+/// is no log.
 Future<String> readLogTail({int maxChars = 200 * 1024}) async {
   try {
     await _sink?.flush();
@@ -113,7 +121,8 @@ Future<String> readLogTail({int maxChars = 200 * 1024}) async {
   }
 }
 
-/// 读取完整日志内容（包含上一次运行残留的 `flutify.prev.log` 与本次运行日志），供导出文件使用。
+/// Reads the full log (including `flutify.prev.log` left from the previous
+/// run plus the current run's log), for exporting to a file.
 Future<String> readFullLog({bool includePrevious = true}) async {
   try {
     await _sink?.flush();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutify_app/l10n/app_locale.dart';
@@ -15,10 +16,12 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 曲目菜单补全的两项：「查看制作人员」（Pathfinder 分组解析 + 弹窗）与「前往歌曲电台」（种子 → 电台歌单）。
-/// 全部使用合成数据。
+/// The two track menu additions: "View credits" (Pathfinder grouped
+/// parsing + dialog) and "Go to song radio" (seed → radio playlist).
+/// All data is synthetic.
 void main() {
-  /// 合成的 queryTrackCreditsGroupedModal 响应：扁平的「人 × 角色」列表。
+  /// Synthetic queryTrackCreditsGroupedModal response: a flat "person × role"
+  /// list.
   Map<String, dynamic> creditsResponse() => {
     'data': {
       'trackUnion': {
@@ -112,7 +115,10 @@ void main() {
   });
 
   group('歌曲电台', () {
-    DesktopDataSource source(http.Response Function(http.Request) handler, List<Uri> seen) => DesktopDataSource(
+    DesktopDataSource source(
+      http.Response Function(http.Request) handler,
+      List<Uri> seen,
+    ) => DesktopDataSource(
       MockClient((request) async {
         seen.add(request.url);
         return handler(request);
@@ -135,7 +141,10 @@ void main() {
         seen,
       );
       expect(await ok.songRadioPlaylistId('track42'), 'radio123');
-      expect(seen.single.path, '/inspiredby-mix/v2/seed_to_playlist/spotify:track:track42');
+      expect(
+        seen.single.path,
+        '/inspiredby-mix/v2/seed_to_playlist/spotify:track:track42',
+      );
 
       final none = source((_) => http.Response('', 404), seen);
       expect(await none.songRadioPlaylistId('track42'), isNull);
@@ -144,7 +153,10 @@ void main() {
 
   testWidgets('制作人员弹窗：分组标题、合并后的角色、来源', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final api = _CreditsApi((await StorageService.init()).auth, CreditsParser.parse(creditsResponse())!);
+    final api = _CreditsApi(
+      (await StorageService.init()).auth,
+      CreditsParser.parse(creditsResponse())!,
+    );
     late BuildContext host;
     await tester.pumpWidget(
       MaterialApp(
@@ -157,11 +169,17 @@ void main() {
             return const Scaffold();
           },
         ),
-        builder: (context, child) => Provider<SpotifyApiService>.value(value: api, child: child!),
+        builder: (context, child) =>
+            Provider<SpotifyApiService>.value(value: api, child: child!),
       ),
     );
 
-    TrackCreditsView.show(host, const SpotifyTrack(id: 't1', name: 'Synthetic Song'));
+    unawaited(
+      TrackCreditsView.show(
+        host,
+        const SpotifyTrack(id: 't1', name: 'Synthetic Song'),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -173,7 +191,7 @@ void main() {
   });
 }
 
-/// 只返回固定制作人员的数据服务。
+/// Data service that only returns fixed credits.
 class _CreditsApi extends SpotifyApiService {
   final TrackCredits credits;
 

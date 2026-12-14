@@ -5,36 +5,45 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../core/theme/flutify_tokens.dart';
+import '../../../../theme/flutify_tokens.dart';
 import 'apple_music_motion.dart';
 
-/// 无人声片段（前奏 / 间奏）的三个呼吸点（Apple Music 风格）。
+/// Three breathing dots for instrumental sections (intro / interlude), Apple
+/// Music style.
 ///
-/// - 三点同步缓慢放大缩小，像呼吸；
-/// - 一开始半透明，随片段推进从左到右依次变为纯白；
-/// - 片段最后一刻先放大，再缩小直至消失，正好接上下一句歌词。
+/// - The three dots slowly grow and shrink in sync, as if breathing;
+/// - They start semi-transparent and turn solid white one by one from left to
+///   right as the section progresses;
+/// - At the very end of the section they grow, then shrink until they vanish,
+///   just as the next lyric line comes in.
 ///
-/// 进度流约 200ms 推送一次，这里按帧在两次推送之间外推，动画才不会一顿一顿；
-/// 进度超过 [_staleAfter] 没有前进（暂停 / 缓冲）时停在原地，呼吸也随之停止。
+/// The position stream ticks about every 200ms, so this extrapolates per frame
+/// between ticks to keep the animation smooth; when the position hasn't
+/// advanced for more than [_staleAfter] (paused / buffering) the dots hold
+/// still and stop breathing.
 class BreathingDots extends StatefulWidget {
-  /// 播放进度。
+  /// Playback position.
   final ValueListenable<Duration> position;
   final bool isPlaying;
 
-  /// 叠加到进度上的提前量（与歌词切行一致），呼吸点与下一句的出现严丝合缝。
+  /// Lead time added to the position (same as for lyric line changes), so the
+  /// dots line up exactly with the next line's entrance.
   final int leadMs;
 
-  /// 片段起止（毫秒）。
+  /// Start and end of the section (milliseconds).
   final int startMs;
   final int endMs;
 
-  /// 单个圆点直径。
+  /// Diameter of a single dot.
   final double dotSize;
 
-  /// 歌词居中对齐时以中心缩放，否则以起点端缩放（与歌词行一致）。
+  /// Scales from the center when the lyrics are centered, otherwise from the
+  /// leading edge (same as lyric lines).
   final bool centered;
 
-  /// 下一句为对唱右声部（`LyricAlignment.end`）时呼吸点靠尾端对齐并从尾端缩放。
+  /// When the next line is the right-hand voice of a duet
+  /// (`LyricAlignment.end`), the dots align to and scale from the trailing
+  /// edge.
   final bool alignEnd;
   final bool appleMusicStyle;
 
@@ -57,10 +66,10 @@ class BreathingDots extends StatefulWidget {
 
 class _BreathingDotsState extends State<BreathingDots>
     with SingleTickerProviderStateMixin {
-  /// 一次呼吸（放大 + 缩小）的周期。
+  /// Period of one breath (grow + shrink).
   static const double _breathPeriod = 2.8;
 
-  /// 收尾「放大 → 缩小消失」的最长时长。
+  /// Maximum duration of the closing "grow, then shrink and vanish".
   static const int _finaleMs = 900;
 
   late final Ticker _ticker = createTicker(_onTick);
@@ -69,7 +78,8 @@ class _BreathingDotsState extends State<BreathingDots>
   bool _reduceMotion = false;
   bool _tickerEnabled = false;
 
-  /// 呼吸相位（秒），只在播放时累加，暂停后恢复不跳变。
+  /// Breath phase (seconds); only advances while playing, so it doesn't jump
+  /// when resuming from pause.
   double _breath = 0;
   Duration _lastTick = Duration.zero;
 
@@ -157,12 +167,14 @@ class _BreathingDotsState extends State<BreathingDots>
         .clamp(1, _finaleMs);
     final fillEnd = end - finale;
 
-    // 依次点亮：总进度三等分，每个点在自己那一段里从半透明变成纯白
+    // Light up in turn: split the total progress into thirds, and each dot goes
+    // from semi-transparent to solid white within its own third
     final fill = fillEnd <= start
         ? 1.0
         : ((now - start) / (fillEnd - start)).clamp(0.0, 1.0);
 
-    // 呼吸：0.82 ↔ 1.0 之间缓慢起伏（余弦，起点即最小值，首帧不跳）
+    // Breathing: rises and falls slowly between 0.82 and 1.0 (cosine, starting
+    // at the minimum so the first frame doesn't jump)
     final breathe = reduceMotion
         ? 1.0
         : 0.91 - 0.09 * math.cos(2 * math.pi * _breath / _breathPeriod);
@@ -170,7 +182,8 @@ class _BreathingDotsState extends State<BreathingDots>
     var scale = breathe;
     var fade = 1.0;
     if (!reduceMotion && now > fillEnd) {
-      // 收尾：前 40% 放大到 1.3，后 60% 缩小到 0 并淡出
+      // Finale: grow to 1.3 over the first 40%, then shrink to 0 and fade out
+      // over the remaining 60%
       final k = (now - fillEnd) / finale;
       if (k < 0.4) {
         scale = lerpDouble(
@@ -189,7 +202,8 @@ class _BreathingDotsState extends State<BreathingDots>
 
     final d = widget.dotSize;
     return SizedBox(
-      // 预留放大到 1.3 倍的空间，收尾时不顶到相邻内容
+      // Leave room to grow to 1.3x, so the finale doesn't push into neighboring
+      // content
       height: d * 1.4,
       child: Transform.scale(
         scale: scale,

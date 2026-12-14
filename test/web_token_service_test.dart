@@ -25,7 +25,8 @@ void main() {
       () async {
         await storage.auth.setWebAccessToken('expired', 1);
         var requests = 0;
-        final service = WebTokenService(storage.auth,
+        final service = WebTokenService(
+          storage.auth,
           MockClient((request) async {
             if (request.url.path == '/api/server-time') {
               return http.Response('{"serverTime": 1}', 200);
@@ -55,7 +56,8 @@ void main() {
   test('network failure does not send an expired token downstream', () async {
     await storage.auth.setWebAccessToken('expired', 1);
     final error = TimeoutException('test timeout');
-    final service = WebTokenService(storage.auth,
+    final service = WebTokenService(
+      storage.auth,
       MockClient((_) async => throw error),
     );
     await expectLater(
@@ -71,7 +73,8 @@ void main() {
         'valid',
         DateTime.now().millisecondsSinceEpoch + 30000,
       );
-      final service = WebTokenService(storage.auth,
+      final service = WebTokenService(
+        storage.auth,
         MockClient((_) async => throw TimeoutException('test')),
       );
       expect(await service.ensureWebAccessToken(retries: 0), 'valid');
@@ -80,7 +83,8 @@ void main() {
 
   test('missing login and malformed responses do not retry', () async {
     var requests = 0;
-    final service = WebTokenService(storage.auth,
+    final service = WebTokenService(
+      storage.auth,
       MockClient((request) async {
         requests++;
         return http.Response('{}', 200);
@@ -106,10 +110,12 @@ void main() {
 
   test('a successful response is persisted and reused', () async {
     var requests = 0;
-    final service = WebTokenService(storage.auth,
+    final service = WebTokenService(
+      storage.auth,
       MockClient((request) async {
-        if (request.url.path == '/api/server-time')
+        if (request.url.path == '/api/server-time') {
           return http.Response('{}', 200);
+        }
         requests++;
         return http.Response.bytes(
           utf8.encode(

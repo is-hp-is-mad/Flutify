@@ -22,8 +22,10 @@ import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_library_source.dart';
 import '../fakes/fake_spotify_api_service.dart';
 
-/// 主页封面上的播放键：歌单 / 已点赞的歌曲按用户在歌单页记下的排序播放，
-/// 上下文带 reordered 标记（Connect 点歌据此带上整张曲目列表）。
+/// Play button on home covers: playlists / Liked Songs play in the sort
+/// order the user chose on the playlist page,
+/// and the context carries the reordered flag (Connect playback uses it to
+/// send the whole track list).
 void main() {
   SpotifyTrack track(String name, {int? daysAgo}) => SpotifyTrack(
     id: 'cover-$name',
@@ -68,7 +70,9 @@ void main() {
     }
   }
 
-  /// 起 App（歌单内容来自 fake），把 remotePlay 换成捕获器后点封面播放键，返回交给远程的参数。
+  /// Starts the app (playlist contents come from the fake), replaces
+  /// remotePlay with a capturer, taps the cover play button, and returns the
+  /// arguments handed to the remote.
   Future<(PlaybackContext, List<SpotifyTrack>, SpotifyTrack?)> play(
     WidgetTester tester, {
     required HomeItem item,
@@ -101,15 +105,14 @@ void main() {
     await settle(tester);
 
     (PlaybackContext, List<SpotifyTrack>, SpotifyTrack?)? captured;
-    tester.element(find.byType(MainShell)).read<PlaybackProvider>().remotePlay =
-        (ctx, ts, start) async {
-          captured = (ctx, ts, start);
-          return true;
-        };
-    await HomeItemActions.play(
-      tester.element(find.byType(MainShell)),
-      item,
-    );
+    tester
+        .element(find.byType(MainShell))
+        .read<PlaybackProvider>()
+        .remotePlay = (ctx, ts, start) async {
+      captured = (ctx, ts, start);
+      return true;
+    };
+    await HomeItemActions.play(tester.element(find.byType(MainShell)), item);
     await settle(tester);
     expect(tester.takeException(), isNull);
     return captured!;
@@ -160,11 +163,7 @@ void main() {
       item: playlistItem,
       trackSorts: {'p1': 'addedAt'},
       playlists: {
-        'p1': withTracks([
-          track('Charlie'),
-          track('Alpha'),
-          track('Bravo'),
-        ]),
+        'p1': withTracks([track('Charlie'), track('Alpha'), track('Bravo')]),
       },
     );
     expect(played.map((t) => t.name), ['Charlie', 'Alpha', 'Bravo']);

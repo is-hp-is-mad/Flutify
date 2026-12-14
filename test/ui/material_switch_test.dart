@@ -1,5 +1,6 @@
-import 'package:flutify_app/core/theme/flutify_tokens.dart';
+import 'dart:async';
 import 'package:flutify_app/models/appearance.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/app_button.dart';
 import 'package:flutify_app/ui/widgets/app_modal.dart';
 import 'package:flutify_app/ui/widgets/app_switch.dart';
@@ -11,7 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HySwitch, Pressable;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-/// 两种材质各走一遍同一批入口：MD3E 必须和原来一样，柔光玻璃全部换成混色模糊表面。
+/// Runs the same set of entry points under both materials: MD3E must be
+/// unchanged, and soft glass replaces everything with blended blur
+/// surfaces.
 void main() {
   Future<BuildContext> pump(WidgetTester tester, GlassMaterial material) async {
     late BuildContext captured;
@@ -26,9 +29,7 @@ void main() {
           body: Builder(
             builder: (context) {
               captured = context;
-              return Center(
-                child: AppSwitch(value: true, onChanged: (_) {}),
-              );
+              return Center(child: AppSwitch(value: true, onChanged: (_) {}));
             },
           ),
         ),
@@ -61,16 +62,18 @@ void main() {
     final context = await pump(tester, GlassMaterial.liquid);
     expect(find.byType(M3ESwitch), findsOneWidget);
 
-    showAppDialog<String>(context: context, builder: dialog);
+    unawaited(showAppDialog<String>(context: context, builder: dialog));
     await settle(tester);
     expect(find.byType(HyperBlendSurface), findsNothing);
     expect(find.byType(M3EButton), findsNWidgets(2));
     Navigator.of(context, rootNavigator: true).pop();
     await settle(tester);
 
-    showAppBottomSheet<void>(
-      context: context,
-      builder: (_) => const Text('sheet'),
+    unawaited(
+      showAppBottomSheet<void>(
+        context: context,
+        builder: (_) => const Text('sheet'),
+      ),
     );
     await settle(tester);
     expect(find.text('sheet'), findsOneWidget);
@@ -100,10 +103,12 @@ void main() {
     expect(await result, 'ok');
     expect(find.byType(HyperBlendSurface), findsNothing);
 
-    showAppBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => const Text('sheet'),
+    unawaited(
+      showAppBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => const Text('sheet'),
+      ),
     );
     await settle(tester);
     expect(find.text('sheet'), findsOneWidget);
@@ -128,14 +133,16 @@ void main() {
 
   testWidgets('柔光玻璃下没有实色按钮时，确认按钮是主按钮', (tester) async {
     final context = await pump(tester, GlassMaterial.hyper);
-    showAppDialog<void>(
-      context: context,
-      builder: (_) => FlutifyDialog(
-        title: 'title',
-        actions: [
-          AppButton.text(onPressed: () {}, child: const Text('cancel')),
-          AppButton.text(onPressed: () {}, child: const Text('sign out')),
-        ],
+    unawaited(
+      showAppDialog<void>(
+        context: context,
+        builder: (_) => FlutifyDialog(
+          title: 'title',
+          actions: [
+            AppButton.text(onPressed: () {}, child: const Text('cancel')),
+            AppButton.text(onPressed: () {}, child: const Text('sign out')),
+          ],
+        ),
       ),
     );
     await settle(tester);

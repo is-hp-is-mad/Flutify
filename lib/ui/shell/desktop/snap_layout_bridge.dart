@@ -8,17 +8,22 @@ import 'package:flutter/widgets.dart';
 
 import 'desktop_window.dart';
 
-/// Windows 11 分屏布局（鼠标停在最大化按钮上弹出的分屏选择器）的 Dart 一侧。
+/// Dart side of Windows 11 snap layouts (the snap picker that pops up when the
+/// mouse rests on the maximize button).
 ///
-/// 原生实现见 `windows/runner/snap_layout.cpp`：系统只认顶层窗口返回 HTMAXBUTTON 的区域，
-/// 所以自绘的最大化按钮要把自己的位置告诉原生端；该区域的鼠标消息随之交给系统，
-/// Flutter 收不到，悬停 / 按下状态和点击由原生端通过 [hovered] / [pressed] / 点击回调传回。
+/// Native implementation in `windows/runner/snap_layout.cpp`: the system only
+/// recognizes areas where the top-level window returns HTMAXBUTTON, so the
+/// custom maximize button has to tell the native side where it is. Mouse
+/// messages in that area then go to the system and never reach Flutter, so the
+/// native side reports hover / pressed state and clicks back through [hovered]
+/// / [pressed] / the click callback.
 class SnapLayoutBridge {
   SnapLayoutBridge._();
 
   static const MethodChannel _channel = MethodChannel('flutify/window');
 
-  /// 原生端报告的悬停 / 按下状态（鼠标在最大化按钮上时 Flutter 自己收不到指针事件）。
+  /// Hover / pressed state reported by the native side (Flutter receives no
+  /// pointer events while the mouse is over the maximize button).
   static final ValueNotifier<bool> hovered = ValueNotifier(false);
   static final ValueNotifier<bool> pressed = ValueNotifier(false);
 
@@ -27,8 +32,10 @@ class SnapLayoutBridge {
   static Rect? _pending;
   static bool _flushScheduled = false;
 
-  /// 只在 Windows 的真实窗口中生效（测试、其他平台不做任何事）。
-  static bool get supported => !kIsWeb && Platform.isWindows && DesktopWindow.enabled;
+  /// Only active in real Windows windows (does nothing in tests or on other
+  /// platforms).
+  static bool get supported =>
+      !kIsWeb && Platform.isWindows && DesktopWindow.enabled;
 
   static void _ensureInitialized() {
     if (_initialized) return;
@@ -45,8 +52,9 @@ class SnapLayoutBridge {
     });
   }
 
-  /// 更新最大化按钮的位置（逻辑像素，相对 Flutter 视图）；null 表示按钮不在屏幕上。
-  /// 同一帧内的多次更新只在帧结束后发送最后一次。
+  /// Updates the maximize button's position (logical pixels, relative to the
+  /// Flutter view); null means the button isn't on screen. Multiple updates
+  /// within one frame send only the last one, after the frame.
   static void report(Rect? rect) {
     if (!supported) return;
     _ensureInitialized();
@@ -65,21 +73,30 @@ class SnapLayoutBridge {
       _channel
           .invokeMethod<void>(
             'setMaximizeButton',
-            rect == null ? null : {'left': rect.left, 'top': rect.top, 'width': rect.width, 'height': rect.height},
+            rect == null
+                ? null
+                : {
+                    'left': rect.left,
+                    'top': rect.top,
+                    'width': rect.width,
+                    'height': rect.height,
+                  },
           )
-          .catchError((Object _) {}); // 旧版 runner 没有这个通道时忽略
+          .catchError((Object _) {}); // older runners lack this channel
     });
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 }
 
-/// 包住自绘的最大化按钮：每次绘制时检查自己在窗口中的位置，变化了就告诉原生端；
-/// 从界面移除时（如进入系统全屏）清除。
+/// Wraps the custom maximize button: checks its own position in the window on
+/// every paint and tells the native side when it changes; clears it when
+/// removed from the UI (e.g. entering system full screen).
 class SnapLayoutAnchor extends SingleChildRenderObjectWidget {
   const SnapLayoutAnchor({super.key, super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSnapLayoutAnchor();
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSnapLayoutAnchor();
 }
 
 class _RenderSnapLayoutAnchor extends RenderProxyBox {
