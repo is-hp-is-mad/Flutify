@@ -53,6 +53,8 @@ class TaskbarThumbnail {
   bool timer_running_ = false;
   ULONG_PTR gdiplus_token_ = 0;
   HICON icons_[kIconCount] = {};
+  // Glyphs were drawn for the light taskbar (dark glyphs).
+  bool light_theme_ = false;
   std::wstring tips_[kIconCount];
 
   bool has_track_ = false;

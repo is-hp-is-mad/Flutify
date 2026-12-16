@@ -6,6 +6,7 @@ import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -242,6 +243,55 @@ void main() {
         expect(playback.isPlaybackActive, isTrue);
         expect(playback.hasPendingPick, isTrue);
       });
+    });
+
+    test('a failure long ago is not reloaded on return', () {
+      run((async) {
+        goBackground();
+        source.failures[b.id] = offline;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.elapse(const Duration(minutes: 1));
+        expect(playback.willRetryOnResume, isTrue);
+
+        source.failures.remove(b.id);
+        async.elapse(PlaybackProvider.retryOnResumeWindow);
+        expect(playback.willRetryOnResume, isFalse);
+        final loadsBefore = source.loaded.length;
+        comeBack();
+        async.flushMicrotasks();
+        expect(source.loaded.length, loadsBefore);
+        expect(audio.isPlaying, isFalse);
+      });
+    });
+
+    test('a minimised desktop window is not reloaded on return', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        run((async) {
+          goBackground();
+          source.failures[b.id] = offline;
+          playback.playReceiverQueue(
+            [b, c],
+            startAt: Duration.zero,
+            paused: false,
+          );
+          async.elapse(const Duration(minutes: 1));
+          expect(playback.playbackError?.track.id, b.id);
+          expect(playback.willRetryOnResume, isFalse);
+
+          source.failures.remove(b.id);
+          final loadsBefore = source.loaded.length;
+          comeBack();
+          async.flushMicrotasks();
+          expect(source.loaded.length, loadsBefore);
+        });
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     test('a pause after the failure is not undone on return', () {

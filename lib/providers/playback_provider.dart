@@ -304,6 +304,30 @@ class PlaybackProvider extends ChangeNotifier
   /// Track whose load failed on a network error while the app was in the
   /// background; it is loaded again when the app comes back.
   String? _retryOnResumeTrackId;
+  Timer? _retryOnResumeTimer;
+
+  /// How long after such a failure coming back still reloads the track. A
+  /// track that failed long ago should not start by itself.
+  static const Duration retryOnResumeWindow = Duration(minutes: 15);
+
+  void _armRetryOnResume(String trackId) {
+    // Only Android cuts off the network of a backgrounded app; on desktop a
+    // minimised window counts as hidden too, and reopening it should not
+    // start a track that failed there.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    _clearRetryOnResume();
+    _retryOnResumeTrackId = trackId;
+    _retryOnResumeTimer = Timer(retryOnResumeWindow, _clearRetryOnResume);
+  }
+
+  void _clearRetryOnResume() {
+    _retryOnResumeTimer?.cancel();
+    _retryOnResumeTimer = null;
+    _retryOnResumeTrackId = null;
+  }
+
+  @visibleForTesting
+  bool get willRetryOnResume => _retryOnResumeTrackId != null;
 
   /// Actual playback order (indices into [_contextTracks]); the shuffled
   /// order when shuffle is on.
@@ -695,7 +719,7 @@ class PlaybackProvider extends ChangeNotifier
     ++_loadGeneration;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     _isStartingPlayback = false;
     if (_isPlaying) _scheduleSave();
     _isPlaying = false;
@@ -831,7 +855,7 @@ class PlaybackProvider extends ChangeNotifier
   /// play.
   void _retryAfterBackgroundFailure() {
     final trackId = _retryOnResumeTrackId;
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     final track = _currentTrack;
     if (_disposed ||
         trackId == null ||
@@ -996,7 +1020,7 @@ class PlaybackProvider extends ChangeNotifier
   }) async {
     final intent = ++_playIntent;
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     // isRetry is used both for replaying the same track and for auto-skipping
     // to the next one when unplayable: only a replay of the same track (no
     // fromQueue given) keeps the original source; auto-skipping to another
@@ -1055,7 +1079,7 @@ class PlaybackProvider extends ChangeNotifier
     final generation = ++_loadGeneration;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     _loadedTrackId = null;
     _releaseCurrentAudio();
     _currentDownloadReady = false;
@@ -1298,7 +1322,7 @@ class PlaybackProvider extends ChangeNotifier
       _isPlaying = false;
       _isBuffering = false;
       if (_inBackground && _isTransientFailure(failure)) {
-        _retryOnResumeTrackId = track.id;
+        _armRetryOnResume(track.id);
       }
     }
     _setLoading(false);
@@ -2189,7 +2213,7 @@ class PlaybackProvider extends ChangeNotifier
     ++_loadGeneration;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     _isLoadingTrack = false;
     _isStartingPlayback = false;
     _loadedTrackId = null;
@@ -2349,6 +2373,7 @@ class PlaybackProvider extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _clearPendingPick();
+    _clearRetryOnResume();
     _positionWatchdog?.cancel();
     _positionWatchdog = null;
     _lifecycle?.dispose();
