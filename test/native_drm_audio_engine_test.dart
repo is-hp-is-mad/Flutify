@@ -7,6 +7,7 @@ import 'package:flutify_app/services/eme/native_drm_audio_engine.dart';
 import 'package:flutify_app/services/eme/native_drm_player.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show ProcessingState;
 
 import 'fakes/fake_dealer.dart' show until;
 
@@ -102,6 +103,38 @@ void main() {
       (_) {},
     );
   }
+
+  Future<void> nativeState(Map<String, Object?> state) =>
+      messenger.handlePlatformMessage(
+        events.name,
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'type': 'state',
+          ...state,
+        }),
+        (_) {},
+      );
+
+  test('a call that holds playback back keeps the engine playing', () async {
+    await engine.playEme(content());
+    await nativeState({'state': 'ready', 'playing': true});
+    await until(() => engine.isPlaying);
+
+    // Transient audio focus loss: not playing, but still meant to play.
+    final held = engine.playerStateStream.first;
+    await nativeState({'state': 'ready', 'playing': false, 'suppressed': true});
+    final state = await held;
+    expect(state.playing, isTrue);
+    expect(state.processingState, ProcessingState.buffering);
+
+    // A real pause (the user, or a permanent focus loss) is still a pause.
+    final paused = engine.playerStateStream.first;
+    await nativeState({
+      'state': 'ready',
+      'playing': false,
+      'suppressed': false,
+    });
+    expect((await paused).playing, isFalse);
+  });
 
   for (final status in [401, 403]) {
     test('native HTTP $status text does not imply Web sign-in', () async {
