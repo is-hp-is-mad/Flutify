@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
+import 'package:flutify_app/services/auth/server_clock.dart';
 import 'package:flutify_app/services/auth/web_token_exception.dart';
 import 'package:flutify_app/services/auth/web_token_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
@@ -106,6 +108,73 @@ void main() {
       2,
       reason: 'one server-time request and one token request',
     );
+  });
+
+  test('a far-off device clock uses server time for TOTP and expiry', () async {
+    final local = DateTime.now().millisecondsSinceEpoch;
+    // Spotify's clock is two hours ahead of the device.
+    final serverMs = local + 2 * 3600 * 1000;
+    Uri? tokenUri;
+    final service = WebTokenService(
+      storage.auth,
+      MockClient((request) async {
+        if (request.url.path == '/api/server-time') {
+          return http.Response('{"serverTime": ${serverMs ~/ 1000}}', 200);
+        }
+        tokenUri = request.url;
+        return http.Response(
+          jsonEncode({
+            'accessToken': 'fresh',
+            'accessTokenExpirationTimestampMs': serverMs + 3600000,
+          }),
+          200,
+        );
+      }),
+    );
+    expect(await service.ensureWebAccessToken(), 'fresh');
+    final query = tokenUri!.queryParameters;
+    expect(query['totp'], query['totpServer']);
+    // The expiry is on the device clock: about an hour from now, not three.
+    final left = storage.auth.webAccessTokenExpiry - local;
+    expect(left, greaterThan(3500000));
+    expect(left, lessThan(3700000));
+  });
+
+  test('the Date header stands in for a missing server time', () async {
+    final local = DateTime.now().millisecondsSinceEpoch;
+    final serverMs = local - 3 * 3600 * 1000;
+    final service = WebTokenService(
+      storage.auth,
+      MockClient((request) async {
+        if (request.url.path == '/api/server-time') {
+          return http.Response(
+            '{}',
+            200,
+            headers: {
+              'date': HttpDate.format(
+                DateTime.fromMillisecondsSinceEpoch(serverMs, isUtc: true),
+              ),
+            },
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'accessToken': 'fresh',
+            'accessTokenExpirationTimestampMs': serverMs + 3600000,
+          }),
+          200,
+        );
+      }),
+    );
+    expect(await service.ensureWebAccessToken(), 'fresh');
+    final left = storage.auth.webAccessTokenExpiry - local;
+    expect(left, greaterThan(3500000));
+    expect(left, lessThan(3700000));
+  });
+
+  test('a small clock offset is left alone', () {
+    expect(clockOffsetMs(1000000 + 30000, 1000000), 0);
+    expect(clockOffsetMs(1000000, 1000000 + 600000), -600000);
   });
 
   test('a successful response is persisted and reused', () async {

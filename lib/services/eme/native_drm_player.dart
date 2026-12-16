@@ -109,6 +109,13 @@ class NativeDrmPlayer {
           case 'ready':
             if (raw['playing'] == true) {
               _stateController.add(EmePlayerState.playing);
+            } else if (raw['suppressed'] == true) {
+              // A transient audio focus loss holds playback back while it is
+              // still meant to play: report it as buffering so the session
+              // stays active and the Android media service keeps the
+              // foreground (it could not enter it again from the
+              // background once focus returns).
+              _stateController.add(EmePlayerState.buffering);
             } else {
               _stateController.add(EmePlayerState.paused);
             }

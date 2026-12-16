@@ -52,16 +52,27 @@ void LoadTips(std::wstring tips[4]) {
   }
 }
 
-// Draws one white glyph on a transparent square of [size] pixels; shapes are
-// given in a 0..1 coordinate space.
-HICON DrawGlyph(int size, int kind) {
+// The taskbar and its thumbnail flyout follow the Windows mode (not the app
+// mode): light when SystemUsesLightTheme is 1.
+bool SystemUsesLightTheme() {
+  DWORD value = 0;
+  DWORD size = sizeof(value);
+  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                      L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS &&
+         value != 0;
+}
+
+// Draws one glyph on a transparent square of [size] pixels: white on the dark
+// taskbar, near-black on the light one. Shapes are given in a 0..1 coordinate
+// space.
+HICON DrawGlyph(int size, int kind, bool dark) {
   Gdiplus::Bitmap bitmap(size, size, PixelFormat32bppARGB);
   {
     Gdiplus::Graphics g(&bitmap);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
     g.Clear(Gdiplus::Color(0, 0, 0, 0));
-    Gdiplus::SolidBrush brush(Gdiplus::Color(255, 255, 255, 255));
+    Gdiplus::SolidBrush brush(dark ? Gdiplus::Color(255, 26, 26, 26) : Gdiplus::Color(255, 255, 255, 255));
     const float s = static_cast<float>(size);
     auto pt = [s](float x, float y) { return Gdiplus::PointF(x * s, y * s); };
     auto bar = [&](float left, float right, float top, float bottom) {
@@ -150,7 +161,8 @@ void TaskbarThumbnail::CreateIcons() {
   if (gdiplus_token_ == 0) return;
   const UINT dpi = GetDpiForWindow(window_);
   const int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi == 0 ? USER_DEFAULT_SCREEN_DPI : dpi);
-  for (int i = 0; i < kIconCount; i++) icons_[i] = DrawGlyph(size, i);
+  light_theme_ = SystemUsesLightTheme();
+  for (int i = 0; i < kIconCount; i++) icons_[i] = DrawGlyph(size, i, light_theme_);
 }
 
 void TaskbarThumbnail::DestroyIcons() {
@@ -240,7 +252,7 @@ void TaskbarThumbnail::SetPlayback(bool playing, bool buffering, int64_t positio
   UpdateProgress();
 }
 
-bool TaskbarThumbnail::HandleMessage(UINT message, WPARAM wparam, LPARAM /*lparam*/) {
+bool TaskbarThumbnail::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
   if (taskbar_created_message_ != 0 && message == taskbar_created_message_) {
     // Explorer (re)created the taskbar button: buttons and progress have to
     // be set again. Other code may listen for this too, so it is not consumed.
@@ -272,6 +284,15 @@ bool TaskbarThumbnail::HandleMessage(UINT message, WPARAM wparam, LPARAM /*lpara
         taskbar_->SetProgressValue(window_, done, kProgressTotal);
       }
       return true;
+    case WM_SETTINGCHANGE:
+      // Switching the Windows mode between light and dark broadcasts
+      // "ImmersiveColorSet"; redraw the glyphs only if the mode changed.
+      if (lparam != 0 && wcscmp(reinterpret_cast<const wchar_t*>(lparam), L"ImmersiveColorSet") == 0 &&
+          SystemUsesLightTheme() != light_theme_) {
+        CreateIcons();
+        UpdateButtons();
+      }
+      return false;
     case WM_DPICHANGED:
       // Icon size follows the window's DPI; the window itself still handles
       // the message.

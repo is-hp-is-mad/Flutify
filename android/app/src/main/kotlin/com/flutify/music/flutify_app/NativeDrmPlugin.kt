@@ -92,6 +92,9 @@ class NativeDrmPlugin(
                 "seek" -> {
                     val positionMs = call.argument<Number>("positionMs")?.toLong() ?: 0L
                     player?.seekTo(positionMs)
+                    // The ticker only runs while playing: report the new
+                    // position of a paused player right away.
+                    sendPosition()
                     result.success(null)
                 }
                 "setVolume" -> {
@@ -165,7 +168,6 @@ class NativeDrmPlugin(
         p.addAnalyticsListener(EventLogger(null, "ndrm"))
         p.volume = requestedVolume
         p.addListener(playerListener)
-        handler.post(positionTicker)
         player = p
         return p
     }
@@ -233,6 +235,7 @@ class NativeDrmPlugin(
 
     private fun release() {
         handler.removeCallbacks(positionTicker)
+        tickerRunning = false
         player?.release()
         player = null
     }
@@ -254,6 +257,16 @@ class NativeDrmPlugin(
         override fun onPlaybackStateChanged(playbackState: Int) = sendState()
 
         override fun onIsPlayingChanged(isPlaying: Boolean) = sendState()
+
+        // A pause while playback is suppressed (for example during a call)
+        // does not change isPlaying, so the intent is reported on its own.
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = sendState()
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) = sendPosition()
 
         override fun onPlayerError(error: PlaybackException) {
             val cause = error.cause
@@ -280,21 +293,54 @@ class NativeDrmPlugin(
                 Player.STATE_ENDED -> "ended"
                 else -> "idle"
             }
-            send(mapOf("type" to "state", "state" to name, "playing" to p.isPlaying))
+            send(
+                mapOf(
+                    "type" to "state",
+                    "state" to name,
+                    "playing" to p.isPlaying,
+                    // Still meant to play, but held back by the system: a
+                    // transient audio focus loss (call, voice message). The
+                    // Dart side keeps the session playing so the Android
+                    // media service stays in the foreground.
+                    "suppressed" to (p.playWhenReady &&
+                        p.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE),
+                )
+            )
+            sendPosition()
+            syncTicker()
+        }
+    }
+
+    private fun sendPosition() {
+        val p = player ?: return
+        send(
+            mapOf(
+                "type" to "position",
+                "position" to p.currentPosition,
+                "duration" to if (p.duration == C.TIME_UNSET) 0L else p.duration,
+            )
+        )
+    }
+
+    /// Position updates are only needed while the position moves; a paused
+    /// player would otherwise wake the main thread twice a second.
+    private var tickerRunning = false
+
+    private fun syncTicker() {
+        val want = player?.isPlaying == true
+        if (want && !tickerRunning) {
+            tickerRunning = true
+            handler.postDelayed(positionTicker, POSITION_INTERVAL_MS)
+        } else if (!want && tickerRunning) {
+            tickerRunning = false
+            handler.removeCallbacks(positionTicker)
         }
     }
 
     private val positionTicker = object : Runnable {
         override fun run() {
-            player?.let {
-                send(
-                    mapOf(
-                        "type" to "position",
-                        "position" to it.currentPosition,
-                        "duration" to if (it.duration == C.TIME_UNSET) 0L else it.duration,
-                    )
-                )
-            }
+            if (!tickerRunning) return
+            sendPosition()
             handler.postDelayed(this, POSITION_INTERVAL_MS)
         }
     }

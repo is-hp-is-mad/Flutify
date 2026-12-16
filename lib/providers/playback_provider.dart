@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
-    show AppLifecycleListener, AppLifecycleState;
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:just_audio/just_audio.dart';
 
 import '../models/audio_playback_info.dart';
@@ -301,9 +301,39 @@ class PlaybackProvider extends ChangeNotifier
   /// Whether the app is hidden (Android: in the background).
   bool _inBackground = false;
 
+  /// The current load started, or was still running, while the app was in
+  /// the background. Its final failure may only land after the app came back
+  /// (a frozen process finishes its timeouts on resume), and still counts as
+  /// a background failure.
+  bool _loadSeenInBackground = false;
+
   /// Track whose load failed on a network error while the app was in the
   /// background; it is loaded again when the app comes back.
   String? _retryOnResumeTrackId;
+  Timer? _retryOnResumeTimer;
+
+  /// How long after such a failure coming back still reloads the track. A
+  /// track that failed long ago should not start by itself.
+  static const Duration retryOnResumeWindow = Duration(minutes: 15);
+
+  void _armRetryOnResume(String trackId) {
+    // Only Android cuts off the network of a backgrounded app; on desktop a
+    // minimised window counts as hidden too, and reopening it should not
+    // start a track that failed there.
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    _clearRetryOnResume();
+    _retryOnResumeTrackId = trackId;
+    _retryOnResumeTimer = Timer(retryOnResumeWindow, _clearRetryOnResume);
+  }
+
+  void _clearRetryOnResume() {
+    _retryOnResumeTimer?.cancel();
+    _retryOnResumeTimer = null;
+    _retryOnResumeTrackId = null;
+  }
+
+  @visibleForTesting
+  bool get willRetryOnResume => _retryOnResumeTrackId != null;
 
   /// Actual playback order (indices into [_contextTracks]); the shuffled
   /// order when shuffle is on.
@@ -625,6 +655,15 @@ class PlaybackProvider extends ChangeNotifier
       _orderPos + 1 < _order.length ||
       (_repeatMode != SpotifyRepeatMode.off && _order.isNotEmpty);
 
+  /// Whether playback goes on after the current track ends naturally: besides
+  /// [canSkipNext], the Connect window can extend the queue and autoplay can
+  /// fetch similar songs. Keeps the session "starting" while those load, so
+  /// the media controls do not drop to stopped in between.
+  bool get _continuesAfterEnd =>
+      canSkipNext ||
+      (receiverWindow?.call().length ?? 0) > 1 ||
+      (_autoplay && autoplaySource != null && _currentTrack != null);
+
   /// Upcoming tracks in the context (in actual playback order); the uid is
   /// the track's index in the context.
   List<QueueEntry> get upNext {
@@ -695,7 +734,8 @@ class PlaybackProvider extends ChangeNotifier
     ++_loadGeneration;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _loadSeenInBackground = false;
+    _clearRetryOnResume();
     _isStartingPlayback = false;
     if (_isPlaying) _scheduleSave();
     _isPlaying = false;
@@ -726,6 +766,12 @@ class PlaybackProvider extends ChangeNotifier
       _lifecycle = AppLifecycleListener(
         onResume: _onAppResumed,
         onStateChange: _onAppLifecycleChanged,
+      );
+      // The listener only reports changes: a provider created while the app
+      // is already in the background (started by a media button or a
+      // Connect pick) must know that from the start.
+      _inBackground = _isBackgroundState(
+        WidgetsBinding.instance.lifecycleState,
       );
     } catch (_) {
       // Pure Dart unit tests without an initialized WidgetsBinding skip the
@@ -768,11 +814,12 @@ class PlaybackProvider extends ChangeNotifier
       if (ended) {
         _isStartingPlayback =
             !_stopAfterCurrent &&
-            (_repeatMode == SpotifyRepeatMode.track || canSkipNext);
+            (_repeatMode == SpotifyRepeatMode.track || _continuesAfterEnd);
       } else if (playing &&
           _loadedTrackId != null &&
           _loadedTrackId == _currentTrack?.id) {
         _isStartingPlayback = false;
+        _loadSeenInBackground = false;
       }
 
       if (_isPlaying != playing ||
@@ -813,11 +860,16 @@ class PlaybackProvider extends ChangeNotifier
   }
 
   void _onAppLifecycleChanged(AppLifecycleState state) {
-    _inBackground =
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached;
+    _inBackground = _isBackgroundState(state);
+    if (_inBackground && (_isLoadingTrack || _isStartingPlayback)) {
+      _loadSeenInBackground = true;
+    }
   }
+
+  static bool _isBackgroundState(AppLifecycleState? state) =>
+      state == AppLifecycleState.hidden ||
+      state == AppLifecycleState.paused ||
+      state == AppLifecycleState.detached;
 
   void _onAppResumed() {
     _syncPositionFromEngine();
@@ -831,7 +883,7 @@ class PlaybackProvider extends ChangeNotifier
   /// play.
   void _retryAfterBackgroundFailure() {
     final trackId = _retryOnResumeTrackId;
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     final track = _currentTrack;
     if (_disposed ||
         trackId == null ||
@@ -845,6 +897,9 @@ class PlaybackProvider extends ChangeNotifier
     }
     _retry.resetAll();
     _playbackError = null;
+    // This reload runs in the foreground: if it fails too, it waits for the
+    // user instead of retrying again.
+    _loadSeenInBackground = false;
     unawaited(_playAudio(track));
   }
 
@@ -996,7 +1051,8 @@ class PlaybackProvider extends ChangeNotifier
   }) async {
     final intent = ++_playIntent;
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
+    if (!isRetry) _loadSeenInBackground = false;
     // isRetry is used both for replaying the same track and for auto-skipping
     // to the next one when unplayable: only a replay of the same track (no
     // fromQueue given) keeps the original source; auto-skipping to another
@@ -1053,9 +1109,10 @@ class PlaybackProvider extends ChangeNotifier
   ///   retries, without skipping (skipping would not help).
   Future<void> _playAudio(SpotifyTrack track, {Object? connectionError}) async {
     final generation = ++_loadGeneration;
+    if (_inBackground) _loadSeenInBackground = true;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     _loadedTrackId = null;
     _releaseCurrentAudio();
     _currentDownloadReady = false;
@@ -1297,8 +1354,14 @@ class PlaybackProvider extends ChangeNotifier
       _isStartingPlayback = false;
       _isPlaying = false;
       _isBuffering = false;
-      if (_inBackground && _isTransientFailure(failure)) {
-        _retryOnResumeTrackId = track.id;
+      if ((_inBackground || _loadSeenInBackground) &&
+          _isTransientFailure(failure)) {
+        _armRetryOnResume(track.id);
+        // The failure landed after the app already came back: the resume
+        // event has passed, so reload now.
+        if (!_inBackground && willRetryOnResume) {
+          scheduleMicrotask(_retryAfterBackgroundFailure);
+        }
       }
     }
     _setLoading(false);
@@ -1958,6 +2021,9 @@ class PlaybackProvider extends ChangeNotifier
     await seekTo(Duration.zero);
   }
 
+  /// How long autoplay waits for similar songs before it stops instead.
+  static const Duration autoplayFetchTimeout = Duration(seconds: 20);
+
   /// Fetches similar songs seeded by the current track and plays from the
   /// first one; returns false when autoplay is off, nothing was found, or the
   /// user picked another song in the meantime.
@@ -1973,7 +2039,9 @@ class PlaybackProvider extends ChangeNotifier
     final generation = _loadGeneration;
     ({List<SpotifyTrack> tracks, PlaybackContext context})? result;
     try {
-      result = await source(seed);
+      // A fetch that never answers would otherwise keep the session
+      // "starting" forever; give up like a failed fetch.
+      result = await source(seed).timeout(autoplayFetchTimeout);
     } catch (e) {
       debugPrint('[autoplay] 取相似歌曲失败：$e');
       return false;
@@ -2189,7 +2257,7 @@ class PlaybackProvider extends ChangeNotifier
     ++_loadGeneration;
     _cancelRetry();
     _clearPendingPick();
-    _retryOnResumeTrackId = null;
+    _clearRetryOnResume();
     _isLoadingTrack = false;
     _isStartingPlayback = false;
     _loadedTrackId = null;
@@ -2349,6 +2417,7 @@ class PlaybackProvider extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _clearPendingPick();
+    _clearRetryOnResume();
     _positionWatchdog?.cancel();
     _positionWatchdog = null;
     _lifecycle?.dispose();

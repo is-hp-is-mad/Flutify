@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import '../network/http2_client.dart';
 import '../storage/auth_session_store.dart';
+import 'server_clock.dart';
 
 /// Observes account-authenticated Spotify HTTP responses only. CDN URLs,
 /// anonymous certificate requests and third-party services cannot log out an
@@ -24,9 +25,31 @@ class SessionHttpClient extends http.BaseClient {
     final accountRequest = _isAccountRequest(request);
     final response = await _client.send(request);
     if (response.statusCode == 401 && accountRequest) {
-      await auth.invalidateSession(epoch);
+      if (!_isTokenRequest(request) && _deviceClockIsOff(response)) {
+        // With the device clock far off, the token was most likely used past
+        // its real expiry: mint a new one instead of signing out. A 401 from
+        // the token endpoint itself still means the sign-in was revoked.
+        await auth.expireAccessTokens(epoch);
+      } else {
+        await auth.invalidateSession(epoch);
+      }
     }
     return response;
+  }
+
+  /// Compares the response's `Date` header with the device clock (roughly,
+  /// see [clockOffsetMs]).
+  static bool _deviceClockIsOff(http.BaseResponse response) {
+    final serverMs = httpDateMs(response.headers['date']);
+    if (serverMs == null) return false;
+    return clockOffsetMs(serverMs, DateTime.now().millisecondsSinceEpoch) != 0;
+  }
+
+  static bool _isTokenRequest(http.BaseRequest request) {
+    final uri = request.url;
+    return (uri.host == 'open.spotify.com' ||
+            uri.host == 'accounts.spotify.com') &&
+        uri.path == '/api/token';
   }
 
   bool _isAccountRequest(http.BaseRequest request) {

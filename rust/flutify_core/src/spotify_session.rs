@@ -146,6 +146,42 @@ pub fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
+/// Device clock offsets below this are ignored: the TOTP window is 30 s and
+/// token expiry has its own leeway, so only a clearly wrong clock matters.
+const CLOCK_SKEW_THRESHOLD_MS: i64 = 120_000;
+
+/// Rough offset of Spotify's clock from the device clock (server minus
+/// local, in ms), or 0 when the difference is small. Network delay is not
+/// compensated: an approximate value is enough here.
+fn clock_offset_ms(server_ms: i64, local_ms: i64) -> i64 {
+    let offset = server_ms - local_ms;
+    if offset.abs() > CLOCK_SKEW_THRESHOLD_MS { offset } else { 0 }
+}
+
+/// Parses an HTTP `Date` header (`Wed, 16 Dec 2026 23:21:17 GMT`) into Unix
+/// milliseconds.
+fn parse_http_date_ms(value: &str) -> Option<i64> {
+    let mut parts = value.split_whitespace().skip(1);
+    let day: i64 = parts.next()?.parse().ok()?;
+    let month = match parts.next()? {
+        "Jan" => 1, "Feb" => 2, "Mar" => 3, "Apr" => 4, "May" => 5, "Jun" => 6,
+        "Jul" => 7, "Aug" => 8, "Sep" => 9, "Oct" => 10, "Nov" => 11, "Dec" => 12,
+        _ => return None,
+    };
+    let year: i64 = parts.next()?.parse().ok()?;
+    let mut hms = parts.next()?.split(':').map(|p| p.parse::<i64>().ok());
+    let (h, m, sec) = (hms.next()??, hms.next()??, hms.next()??);
+    // Days since 1970-01-01 (Howard Hinnant's days_from_civil).
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + h) * 60 + m) * 60_000 + sec * 1000)
+}
+
 fn is_fresh(expiry_ms: i64) -> bool {
     expiry_ms > now_ms() + EXPIRY_LEEWAY_MS
 }
@@ -311,9 +347,13 @@ pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, Str
     let client = http_client::client_for(proxy)?;
     let secret = web_totp::deobfuscate_secret(OBFUSCATED_SECRET_V61);
     let local_now = now_ms();
-    let totp_now = web_totp::totp(&secret, local_now, 30, 6);
+    let mut totp_now = web_totp::totp(&secret, local_now, 30, 6);
 
     let mut totp_server = "unavailable".to_string();
+    // Spotify's clock minus the device clock, when the device clock is far
+    // off. Used for the TOTP and to bring the token's expiry (a server
+    // timestamp) onto the device clock.
+    let mut offset_ms = 0;
     if let Ok(Ok(st_res)) = tokio::time::timeout(
         Duration::from_secs(4),
         client
@@ -323,11 +363,24 @@ pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, Str
     )
     .await
     {
-        if let Ok(bytes) = st_res.bytes().await {
-            if let Ok(val) = serde_json::from_slice::<Value>(&bytes) {
-                if let Some(st) = val.get("serverTime").and_then(|v| v.as_i64()) {
-                    totp_server = web_totp::totp(&secret, st * 1000, 30, 6);
-                }
+        let date_ms = st_res
+            .headers()
+            .get("date")
+            .and_then(|v| v.to_str().ok())
+            .and_then(parse_http_date_ms);
+        let body_ms = match st_res.bytes().await {
+            Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+                .ok()
+                .and_then(|val| val.get("serverTime").and_then(|v| v.as_i64()))
+                .map(|st| st * 1000),
+            Err(_) => None,
+        };
+        if let Some(server_ms) = body_ms.or(date_ms) {
+            totp_server = web_totp::totp(&secret, server_ms, 30, 6);
+            offset_ms = clock_offset_ms(server_ms, local_now);
+            if offset_ms != 0 {
+                // A wrong device clock makes the local TOTP wrong too.
+                totp_now = totp_server.clone();
             }
         }
     }
@@ -376,6 +429,7 @@ pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, Str
         .ok_or_else(|| "decode:/api/token missing accessToken".to_string())?;
     let expiry_ms = parsed
         .access_token_expiration_timestamp_ms
+        .map(|server_expiry| server_expiry - offset_ms)
         .unwrap_or(now_ms() + 3_600_000);
     Ok(MintedToken { token, expiry_ms })
 }
@@ -710,6 +764,24 @@ pub async fn pathfinder_query(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_date_parses_to_unix_ms() {
+        assert_eq!(parse_http_date_ms("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0));
+        assert_eq!(
+            parse_http_date_ms("Wed, 16 Dec 2026 23:21:17 GMT"),
+            Some(1_797_463_277_000)
+        );
+        assert_eq!(parse_http_date_ms("Tue, 29 Feb 2028 12:00:00 GMT"), Some(1_835_438_400_000));
+        assert_eq!(parse_http_date_ms("not a date"), None);
+    }
+
+    #[test]
+    fn small_clock_offsets_are_ignored() {
+        assert_eq!(clock_offset_ms(1_000_000 + 30_000, 1_000_000), 0);
+        assert_eq!(clock_offset_ms(1_000_000, 1_000_000 + 600_000), -600_000);
+        assert_eq!(clock_offset_ms(1_000_000 + 3_600_000, 1_000_000), 3_600_000);
+    }
 
     fn block_on<F: std::future::Future>(f: F) -> F::Output {
         tokio::runtime::Builder::new_current_thread()
