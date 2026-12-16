@@ -260,18 +260,25 @@ class PlaybackProvider extends ChangeNotifier
   /// starting state right away, while the app is still visible, keeps the
   /// foreground service and its wake lock through the round trip.
   void _markPendingPick() {
-    if (_currentTrack == null || isPlaybackActive) return;
+    if (_currentTrack == null) return;
+    // A second pick while the first is still waiting re-arms the timeout;
+    // otherwise the first timer would be the only one left to end the
+    // starting state.
+    if (isPlaybackActive && _pendingPickTimer == null) return;
     _clearPendingPick();
     final generation = _loadGeneration;
-    final intent = _playIntent;
     _isStartingPlayback = true;
+    // An error left by the previous track would make the media session
+    // report "not playing" and keep the foreground service from starting.
+    _playbackError = null;
     _pendingPickTimer = Timer(receiverPickTimeout, () {
       _pendingPickTimer = null;
       // The server never answered: drop the starting state unless something
-      // else has started or changed playback since.
+      // else has started or changed playback since. A local start clears
+      // this timer itself (see [_startTrack]), so a newer pick sent to
+      // another device must not keep the session starting here.
       if (_disposed ||
           generation != _loadGeneration ||
-          intent != _playIntent ||
           _isLoadingTrack ||
           _isPlaying ||
           !_isStartingPlayback) {
@@ -288,7 +295,7 @@ class PlaybackProvider extends ChangeNotifier
     _pendingPickTimer = null;
   }
 
-  @visibleForTesting
+  @override
   bool get hasPendingPick => _pendingPickTimer != null;
 
   /// Whether the app is hidden (Android: in the background).

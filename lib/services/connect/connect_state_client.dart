@@ -155,22 +155,30 @@ class ConnectStateClient {
     _checkCooldown();
     final connId = connectionId ?? _requireConnectionId();
     if (useRustBackend && RustCore.ready) {
-      final proxy = await RustBackendBridge.proxyForUrl(
-        'https://${_spclientHost()}$path',
-      );
-      if (proxy != null) {
-        final raw = await rust.rustConnectStateRequest(
-          spclientHost: _spclientHost(),
-          method: method,
-          path: path,
-          connectionId: connId,
-          bodyJson: body == null ? null : jsonEncode(body),
-          proxy: proxy,
+      // The Rust side reports failures as a plain string; callers only
+      // handle ConnectException (and fall back to local playback on it).
+      try {
+        final proxy = await RustBackendBridge.proxyForUrl(
+          'https://${_spclientHost()}$path',
         );
-        if (raw.status < 200 || raw.status >= 300) {
-          throw ConnectException.fromStatus(raw.status);
+        if (proxy != null) {
+          final raw = await rust.rustConnectStateRequest(
+            spclientHost: _spclientHost(),
+            method: method,
+            path: path,
+            connectionId: connId,
+            bodyJson: body == null ? null : jsonEncode(body),
+            proxy: proxy,
+          );
+          if (raw.status < 200 || raw.status >= 300) {
+            throw ConnectException.fromStatus(raw.status);
+          }
+          return http.Response.bytes(raw.body, raw.status);
         }
-        return http.Response.bytes(raw.body, raw.status);
+      } on ConnectException {
+        rethrow;
+      } catch (_) {
+        throw const ConnectException(null, '网络错误，无法连接 Spotify');
       }
     }
     final request = http.Request(

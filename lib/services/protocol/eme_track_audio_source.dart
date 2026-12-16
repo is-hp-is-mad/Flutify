@@ -306,7 +306,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
       );
     }
     debugPrint(
-      '[eme-src] 选定 file_id=${file.fileIdHex.substring(0, 16)}… br=${file.bitrate} group=${file.formatKey}',
+      '[eme-src] 选定 file_id=${file.fileIdHex.length > 16 ? file.fileIdHex.substring(0, 16) : file.fileIdHex}… br=${file.bitrate} group=${file.formatKey}',
     );
 
     // 2) sneaktables for the HLS manifest while storage-resolve gets the CDN

@@ -56,10 +56,15 @@ class FilePlaybackSessionStore implements PlaybackSessionStore {
         await file.parent.create(recursive: true);
         final tmp = File('${file.path}.tmp');
         await tmp.writeAsString(jsonEncode(session.toJson()), flush: true);
-        if (file.existsSync()) {
-          await file.delete(); // Windows rename won't overwrite
+        try {
+          await tmp.rename(file.path);
+        } on FileSystemException {
+          // Fall back for platforms where rename does not replace an
+          // existing file; deleting first would leave a window with no
+          // session file at all.
+          if (file.existsSync()) await file.delete();
+          await tmp.rename(file.path);
         }
-        await tmp.rename(file.path);
       } catch (_) {
         // A failed write (disk full / file locked) only affects restoring on
         // the next launch; it doesn't interrupt playback

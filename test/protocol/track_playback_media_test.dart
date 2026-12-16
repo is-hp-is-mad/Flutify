@@ -148,6 +148,37 @@ void main() {
       expect(media.mp4Files.single.fileIdHex, 'aa');
     });
 
+    test('不是十六进制的 file_id 被跳过', () async {
+      const requested = 'spotify:track:hexcheck';
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'media': {
+              requested: {
+                'item': {
+                  'metadata': {'name': 'n', 'duration': 1},
+                  'manifest': {
+                    'file_ids_mp4': [
+                      {'file_id': '../../evil', 'format': 2, 'bitrate': 1},
+                      {'file_id': 'abc', 'format': 2, 'bitrate': 1},
+                      {'file_id': 'AB01', 'format': 2, 'bitrate': 1},
+                    ],
+                  },
+                },
+              },
+            },
+          }),
+          200,
+        ),
+      );
+      final media = await fetchTrackPlaybackMedia(
+        requested,
+        headers: () async => {},
+        client: client,
+      );
+      expect(media.mp4Files.map((f) => f.fileIdHex), ['AB01']);
+    });
+
     test('原编号已有清单时不改用替换编号', () async {
       const requested = 'spotify:track:original';
       final client = MockClient(

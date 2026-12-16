@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
@@ -88,6 +89,7 @@ void main() {
   const b = SampleCatalog.track2;
 
   late FakeAudioPlayerService audio;
+  late FakeTrackAudioSource loader;
   late PlaybackProvider playback;
   late _FakeControls controls;
   late MediaControlsSync sync;
@@ -96,11 +98,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.init();
     audio = FakeAudioPlayerService();
+    loader = FakeTrackAudioSource();
     playback = PlaybackProvider(
       audio,
       storage.playback,
       random: Random(1),
-      audioLoader: FakeTrackAudioSource(),
+      audioLoader: loader,
     );
     controls = _FakeControls();
     sync = MediaControlsSync(playback, controls);
@@ -133,6 +136,32 @@ void main() {
     audio.positionController.add(const Duration(seconds: 90));
     expect(controls.playbacks.length, count + 1);
     expect(controls.playbacks.last.position, const Duration(seconds: 90));
+  });
+
+  test('自动跳过不可播放的曲目后，下一首在播时系统仍显示在播', () async {
+    loader.failures[a.id] = const TrackPlaybackException(
+      TrackPlaybackFailure.unavailable,
+      'unavailable',
+    );
+    await playback.playTrack(a, contextQueue: [a, b]);
+    await Future<void>.delayed(Duration.zero);
+    expect(playback.currentTrack?.id, b.id);
+    expect(playback.playbackError?.skipped, isTrue);
+
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    expect(controls.playbacks.last.playing, isTrue);
+    expect(controls.playbacks.last.buffering, isFalse);
+  });
+
+  test('当前曲目加载失败时系统显示未在播', () async {
+    loader.failures[b.id] = const TrackPlaybackException(
+      TrackPlaybackFailure.unavailable,
+      'unavailable',
+    );
+    await playback.playTrack(b, contextQueue: [a, b]);
+    await Future<void>.delayed(Duration.zero);
+    expect(playback.playbackError?.track.id, b.id);
+    expect(controls.playbacks.last.playing, isFalse);
   });
 
   test('替代来源接管时卡片显示它的曲目，按键交给它；退出后回到本机', () async {
