@@ -105,6 +105,16 @@ class AuthSessionStore {
     _cookieCleanupNeeded = false;
   }
 
+  /// Marks the access tokens of session [epoch] as expired, so the next
+  /// request mints new ones; the sign-in itself (sp_dc) is kept.
+  Future<void> expireAccessTokens(int epoch) async {
+    if (epoch != _sessionEpoch) return;
+    await writeSession(epoch, [
+      () => setAccessTokenExpiry(0),
+      () => _prefs.setInt(_keyWebAccessTokenExpiry, 0),
+    ]);
+  }
+
   Future<void> invalidateSession(int epoch) {
     if (_sessionCleanup != null) return _sessionCleanup!;
     if (epoch != _sessionEpoch) return Future.value();

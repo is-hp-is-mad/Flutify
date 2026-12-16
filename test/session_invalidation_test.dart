@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
 import 'package:flutify_app/providers/auth_provider.dart';
 import 'package:flutify_app/services/auth/session_http_client.dart';
@@ -107,6 +108,72 @@ void main() {
       expect(storage.updates.updateMode, 'manual');
     },
   );
+
+  group('401 with the device clock far off', () {
+    // The server answers with its own time in the Date header.
+    String serverDate(Duration offset) =>
+        HttpDate.format(DateTime.now().toUtc().add(offset));
+
+    test('an API 401 renews the token instead of signing out', () async {
+      final client = SessionHttpClient(
+        storage.auth,
+        MockClient(
+          (_) async => http.Response(
+            '',
+            401,
+            headers: {'date': serverDate(const Duration(hours: 2))},
+          ),
+        ),
+      );
+      await client.get(
+        Uri.parse('https://api.spotify.com/v1/me'),
+        headers: {'Authorization': 'Bearer desktop-token'},
+      );
+      expect(storage.auth.isLoggedIn, isTrue);
+      expect(storage.auth.spDc, 'cookie');
+      expect(storage.auth.accessTokenExpiry, 0);
+      expect(storage.auth.webAccessTokenExpiry, 0);
+      expect(cookieClears, 0);
+    });
+
+    test('a small offset still signs out as before', () async {
+      final client = SessionHttpClient(
+        storage.auth,
+        MockClient(
+          (_) async => http.Response(
+            '',
+            401,
+            headers: {'date': serverDate(const Duration(seconds: 30))},
+          ),
+        ),
+      );
+      await client.get(
+        Uri.parse('https://api.spotify.com/v1/me'),
+        headers: {'Authorization': 'Bearer desktop-token'},
+      );
+      await pumpEventQueue();
+      expect(storage.auth.spDc, isEmpty);
+    });
+
+    test('a token endpoint 401 still signs out', () async {
+      final client = SessionHttpClient(
+        storage.auth,
+        MockClient(
+          (_) async => http.Response(
+            '',
+            401,
+            headers: {'date': serverDate(const Duration(hours: -3))},
+          ),
+        ),
+      );
+      await client.get(
+        Uri.parse('https://open.spotify.com/api/token'),
+        headers: {'Cookie': 'sp_dc=cookie'},
+      );
+      await pumpEventQueue();
+      expect(storage.auth.spDc, isEmpty);
+    });
+  });
 
   for (final status in [403, 429, 503]) {
     test('account HTTP $status preserves session', () async {

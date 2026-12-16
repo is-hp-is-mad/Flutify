@@ -11,6 +11,7 @@ import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 import '../storage/auth_session_store.dart';
 import 'auth_constants.dart';
+import 'server_clock.dart';
 import 'session_http_client.dart';
 import 'session_token_source.dart';
 import 'web_token_exception.dart';
@@ -162,7 +163,7 @@ class WebTokenService {
     }
     final httpClient = client ?? http.Client();
     try {
-      final uri = await _tokenUri(httpClient);
+      final (:uri, :offsetMs) = await _tokenUri(httpClient);
       final res = await httpClient
           .get(
             uri,
@@ -173,19 +174,27 @@ class WebTokenService {
             },
           )
           .timeout(const Duration(seconds: 10));
-      return _parseToken(res.statusCode, utf8.decode(res.bodyBytes));
+      return _parseToken(
+        res.statusCode,
+        utf8.decode(res.bodyBytes),
+        clockOffsetMs: offsetMs,
+      );
     } finally {
       if (client == null) httpClient.close();
     }
   }
 
-  /// Token URL with TOTP.
-  static Future<Uri> _tokenUri(http.Client httpClient) async {
+  /// Token URL with TOTP, plus the device clock offset (see
+  /// [clockOffsetMs]).
+  static Future<({Uri uri, int offsetMs})> _tokenUri(
+    http.Client httpClient,
+  ) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final totpNow = _webPlayerTotp(nowMs);
+    var totpNow = _webPlayerTotp(nowMs);
 
     // Align with server time (optional; unavailable on failure).
     String totpServer = 'unavailable';
+    var offsetMs = 0;
     try {
       final st = await httpClient
           .get(
@@ -193,13 +202,21 @@ class WebTokenService {
             headers: {'User-Agent': SpotifyAuthConstants.webUserAgent},
           )
           .timeout(const Duration(seconds: 4));
-      final serverTime = jsonDecode(st.body)['serverTime'];
-      if (serverTime is num) {
-        totpServer = _webPlayerTotp(serverTime.toInt() * 1000);
+      int? serverMs;
+      try {
+        final serverTime = jsonDecode(st.body)['serverTime'];
+        if (serverTime is num) serverMs = serverTime.toInt() * 1000;
+      } catch (_) {}
+      serverMs ??= httpDateMs(st.headers['date']);
+      if (serverMs != null) {
+        totpServer = _webPlayerTotp(serverMs);
+        offsetMs = clockOffsetMs(serverMs, nowMs);
+        // A wrong device clock makes the local TOTP wrong too.
+        if (offsetMs != 0) totpNow = totpServer;
       }
     } catch (_) {}
 
-    return Uri.parse(_tokenEndpoint).replace(
+    final uri = Uri.parse(_tokenEndpoint).replace(
       queryParameters: {
         'reason': 'transport',
         'productType': 'web-player',
@@ -208,9 +225,17 @@ class WebTokenService {
         'totpServer': totpServer,
       },
     );
+    return (uri: uri, offsetMs: offsetMs);
   }
 
-  static ({String token, int expiryMs}) _parseToken(int status, String text) {
+  /// [clockOffsetMs] brings the server's expiry timestamp onto the device
+  /// clock, so a far-off device clock does not make a fresh token look
+  /// expired (or an expired one look fresh).
+  static ({String token, int expiryMs}) _parseToken(
+    int status,
+    String text, {
+    int clockOffsetMs = 0,
+  }) {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     if (status != 200) {
       // Log only the status code: the body may contain account info.
@@ -224,9 +249,11 @@ class WebTokenService {
         'Minting the web token failed: response has no accessToken',
       );
     }
-    final expiryMs =
-        (body['accessTokenExpirationTimestampMs'] as num?)?.toInt() ??
-        (nowMs + 3600 * 1000);
+    final serverExpiry = (body['accessTokenExpirationTimestampMs'] as num?)
+        ?.toInt();
+    final expiryMs = serverExpiry != null
+        ? serverExpiry - clockOffsetMs
+        : nowMs + 3600 * 1000;
     return (token: token, expiryMs: expiryMs);
   }
 
@@ -288,10 +315,11 @@ class WebTokenService {
     try {
       minted = await attempt();
     } on WebTokenHttpException {
-      final page = await fetchInPage?.call(await _tokenUri(_loginClient));
+      final (:uri, :offsetMs) = await _tokenUri(_loginClient);
+      final page = await fetchInPage?.call(uri);
       if (page == null) rethrow;
       debugPrint('[web-token] 改用登录页 WebView 铸造：HTTP ${page.status}');
-      minted = _parseToken(page.status, page.body);
+      minted = _parseToken(page.status, page.body, clockOffsetMs: offsetMs);
     }
     _storage.checkSession(epoch);
     await _storage.writeSession(epoch, [
