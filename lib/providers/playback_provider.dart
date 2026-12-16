@@ -2021,6 +2021,9 @@ class PlaybackProvider extends ChangeNotifier
     await seekTo(Duration.zero);
   }
 
+  /// How long autoplay waits for similar songs before it stops instead.
+  static const Duration autoplayFetchTimeout = Duration(seconds: 20);
+
   /// Fetches similar songs seeded by the current track and plays from the
   /// first one; returns false when autoplay is off, nothing was found, or the
   /// user picked another song in the meantime.
@@ -2028,8 +2031,6 @@ class PlaybackProvider extends ChangeNotifier
   /// Goes through [playTrack] (the same path as a user pick): when the local
   /// Connect player is online it is sent via the server, so other devices see
   /// it in sync.
-  static const Duration autoplayFetchTimeout = Duration(seconds: 20);
-
   Future<bool> _startAutoplay() async {
     final source = autoplaySource;
     final seed = _currentTrack;
