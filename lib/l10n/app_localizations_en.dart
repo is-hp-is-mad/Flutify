@@ -2186,8 +2186,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'You are logged in. The remaining steps will finish automatically.';
 
   @override
-  String get webLoginGoogleHint =>
-      'Registered with Google? Log in here with your email and password. If you have no password, set one with “Forgot password” on Spotify’s website.';
+  String get webLoginSocialHint =>
+      'Registered with Google or Apple? Log in here with your email and password. If you have no password, set one with “Forgot password” on Spotify’s website.';
+
+  @override
+  String webLoginOldWebViewHint(String version) {
+    return 'The system WebView is old (Chrome $version), so login pages from Apple and other providers may show up blank. Update “Android System WebView” in your app store and try again, or log in with your email and password.';
+  }
 
   @override
   String get loginBrowserFallback =>

@@ -2073,8 +2073,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get webLoginBackgroundHint => 'ログインが完了しました。残りの手順は自動的に実行されます。';
 
   @override
-  String get webLoginGoogleHint =>
-      'Google で登録した場合は、ここでメールアドレスとパスワードでログインしてください。パスワードがない場合は、Spotify 公式サイトの「パスワードを忘れた場合」から設定できます。';
+  String get webLoginSocialHint =>
+      'Google または Apple で登録した場合は、ここでメールアドレスとパスワードでログインしてください。パスワードがない場合は、Spotify 公式サイトの「パスワードを忘れた場合」から設定できます。';
+
+  @override
+  String webLoginOldWebViewHint(String version) {
+    return 'システムの WebView が古いため（Chrome $version）、Apple などのログインページが空白になる場合があります。アプリストアで「Android System WebView」を更新してからもう一度お試しいただくか、メールアドレスとパスワードでログインしてください。';
+  }
 
   @override
   String get loginBrowserFallback =>

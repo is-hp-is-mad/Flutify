@@ -158,6 +158,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   /// the matching desktop Chrome UA for their OS.
   String _webViewUserAgent = SpotifyAuthConstants.webUserAgent;
 
+  /// Chrome major version of the Android System WebView when it is older
+  /// than [SpotifyAuthConstants.minLoginWebViewMajor]; null otherwise.
+  int? _outdatedWebViewMajor;
+
   @override
   void initState() {
     super.initState();
@@ -489,6 +493,11 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       raw = null;
     }
     _webViewUserAgent = SpotifyAuthConstants.cleanAndroidWebViewUserAgent(raw);
+    final major = SpotifyAuthConstants.chromeMajorVersion(raw);
+    _outdatedWebViewMajor =
+        major != null && major < SpotifyAuthConstants.minLoginWebViewMajor
+        ? major
+        : null;
   }
 
   // ---------------------------------------------------------------------------
@@ -518,7 +527,14 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
         children: [
           if (stage != WebLoginStage.done)
             const FlutifyLinearProgress(thickness: 4),
-          if (stage == WebLoginStage.webSignIn) const _GoogleAccountHint(),
+          if (stage == WebLoginStage.webSignIn) const _SocialAccountHint(),
+          if (stage == WebLoginStage.webSignIn && _outdatedWebViewMajor != null)
+            _NoticeBar(
+              text: context.l10n.webLoginOldWebViewHint(
+                '$_outdatedWebViewMajor',
+              ),
+              icon: Icons.system_update_rounded,
+            ),
           if (_flow.noticeIssue != null)
             _NoticeBar(
               text: _issueText(context.l10n, _flow.noticeIssue!),
@@ -771,10 +787,10 @@ class _RegionBlockedView extends StatelessWidget {
   }
 }
 
-/// Google account notice: accounts registered with Google sign in on this
+/// Account notice: accounts registered with Google or Apple sign in on this
 /// page with "email + password".
-class _GoogleAccountHint extends StatelessWidget {
-  const _GoogleAccountHint();
+class _SocialAccountHint extends StatelessWidget {
+  const _SocialAccountHint();
 
   @override
   Widget build(BuildContext context) {
@@ -794,7 +810,7 @@ class _GoogleAccountHint extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.l10n.webLoginGoogleHint,
+              context.l10n.webLoginSocialHint,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),

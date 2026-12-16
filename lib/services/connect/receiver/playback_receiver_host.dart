@@ -272,8 +272,9 @@ class PlaybackReceiverHost implements ReceiverHost {
         await playback.pause();
       } else if (!playback.isPlaying && !playback.isLoadingTrack) {
         // A remote resume while loading keeps the pending play intent. The UI
-        // toggle cancels loading, so it must not be used for this state sync.
-        await playback.togglePlayPause();
+        // toggle cancels loading (and pauses a pick still waiting for the
+        // server), so it must not be used for this state sync.
+        await playback.resume();
       }
     });
   }
