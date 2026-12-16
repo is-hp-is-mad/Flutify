@@ -245,6 +245,76 @@ void main() {
       });
     });
 
+    test('a failure that lands after coming back still reloads', () {
+      // How many loads a foreground failure takes, retries included.
+      var attempts = 0;
+      run((async) {
+        source.failures[b.id] = offline;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.elapse(const Duration(minutes: 1));
+        attempts = source.loaded.where((id) => id == b.id).length;
+      });
+      expect(attempts, greaterThan(0));
+
+      run((async) {
+        goBackground();
+        source.failures[b.id] = offline;
+        source.failuresLeft[b.id] = attempts;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.flushMicrotasks();
+        // Back before the load gave up: the resume event comes first.
+        comeBack();
+        async.elapse(const Duration(minutes: 1));
+
+        expect(source.loaded.where((id) => id == b.id).length, attempts + 1);
+        expect(playback.playbackError, isNull);
+        expect(audio.isPlaying, isTrue);
+      });
+    });
+
+    test('a reload that fails in the foreground waits for the user', () {
+      run((async) {
+        goBackground();
+        source.failures[b.id] = offline;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.flushMicrotasks();
+        comeBack();
+        async.elapse(const Duration(minutes: 1));
+        final loads = source.loaded.length;
+
+        async.elapse(const Duration(minutes: 5));
+        expect(source.loaded.length, loads);
+        expect(playback.playbackError?.track.id, b.id);
+        expect(playback.willRetryOnResume, isFalse);
+      });
+    });
+
+    test('a provider created in the background knows it', () {
+      goBackground();
+      run((async) {
+        source.failures[b.id] = offline;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.elapse(const Duration(minutes: 1));
+        expect(playback.willRetryOnResume, isTrue);
+      });
+    });
+
     test('a failure long ago is not reloaded on return', () {
       run((async) {
         goBackground();

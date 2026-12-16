@@ -11,6 +11,10 @@ class FakeTrackAudioSource implements TrackAudioSource {
   /// keyed by track id. Tracks without a preset always load successfully.
   final Map<String, Object> failures = {};
 
+  /// Optional limit on [failures]: a track listed here fails only this many
+  /// more times, then loads successfully.
+  final Map<String, int> failuresLeft = {};
+
   /// Track id of each load (in call order).
   final List<String> loaded = [];
 
@@ -28,7 +32,11 @@ class FakeTrackAudioSource implements TrackAudioSource {
   }) async {
     loaded.add(trackIdOrUri);
     final failure = failures[trackIdOrUri];
-    if (failure != null) throw failure;
+    final left = failuresLeft[trackIdOrUri];
+    if (failure != null && (left == null || left > 0)) {
+      if (left != null) failuresLeft[trackIdOrUri] = left - 1;
+      throw failure;
+    }
     progress?.call(1);
     return LoadedAudio(
       file: File('fake_audio_$trackIdOrUri.ogg'),
