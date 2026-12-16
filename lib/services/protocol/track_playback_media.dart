@@ -5,6 +5,9 @@ import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../rust_backend_bridge.dart';
 
+/// A file_id is a hex string (whole bytes).
+final RegExp _hexId = RegExp(r'^(?:[0-9a-fA-F]{2})+$');
+
 /// One audio file returned by `track-playback/v1/media` (file_id + format +
 /// bitrate).
 class PlaybackFile {
@@ -175,10 +178,11 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
       if (!entry.key.startsWith('file_ids_mp4')) continue;
       for (final f in (entry.value as List? ?? [])) {
         final m = f as Map<String, dynamic>;
-        // A non-string file_id can't be used as a hex id: skip this entry
-        // rather than failing the whole track
+        // A file_id that is not a hex string can't be used as an id (it also
+        // names the cache file): skip this entry rather than failing the
+        // whole track
         final fid = m['file_id'];
-        if (fid is! String) continue;
+        if (fid is! String || !_hexId.hasMatch(fid)) continue;
         files.add(
           PlaybackFile(
             fileIdHex: fid,

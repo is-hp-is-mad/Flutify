@@ -50,12 +50,16 @@ impl<'a> ProtoMsg<'a> {
                     let Some((len, p2)) = read_varint(data, pos) else {
                         break;
                     };
-                    let len = len as usize;
-                    if p2 + len > data.len() {
+                    // A hostile length must not overflow the end offset.
+                    let Some(end) = usize::try_from(len)
+                        .ok()
+                        .and_then(|len| p2.checked_add(len))
+                        .filter(|&end| end <= data.len())
+                    else {
                         break;
-                    }
-                    let slice = &data[p2..p2 + len];
-                    pos = p2 + len;
+                    };
+                    let slice = &data[p2..end];
+                    pos = end;
                     fields.entry(field_num).or_default().push(ProtoVal::Bytes(slice));
                 }
                 5 => {
@@ -276,5 +280,15 @@ mod tests {
         assert_eq!(any.short_type(), "Hashtag");
         assert_eq!(any.value.str(1), "hello");
         assert_eq!(any.value.integer(2), 42);
+    }
+
+    #[test]
+    fn huge_length_does_not_panic() {
+        // Field 1, wire type 2, with a length near u64::MAX.
+        let mut data = vec![0x0A];
+        write_varint(&mut data, u64::MAX - 1);
+        data.extend_from_slice(b"abc");
+        let msg = ProtoMsg::parse(&data);
+        assert_eq!(msg.str(1), "");
     }
 }

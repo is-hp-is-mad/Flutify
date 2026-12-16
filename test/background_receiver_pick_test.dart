@@ -152,6 +152,27 @@ void main() {
     });
   });
 
+  test('a second pick restarts the wait for the server', () {
+    run((async) {
+      playback.prepareReceiverQueue(ctx, [b, c], b);
+      async.elapse(const Duration(seconds: 15));
+      playback.prepareReceiverQueue(ctx, [c], c);
+      async.elapse(const Duration(seconds: 10));
+      expect(
+        playback.isPlaybackActive,
+        isTrue,
+        reason: 'The second pick is still waiting for the server.',
+      );
+      async.elapse(PlaybackProvider.receiverPickTimeout);
+      expect(
+        playback.isPlaybackActive,
+        isFalse,
+        reason: 'An unanswered pick must not keep the session starting.',
+      );
+      expect(playback.hasPendingPick, isFalse);
+    });
+  });
+
   group('network failure while in the background', () {
     final offline = TrackPlaybackException(
       TrackPlaybackFailure.network,
@@ -202,6 +223,24 @@ void main() {
         async.flushMicrotasks();
         expect(source.loaded.length, loadsBefore);
         expect(audio.isPlaying, isFalse);
+      });
+    });
+
+    test('a new pick after the failure clears the old error', () {
+      run((async) {
+        source.failures[b.id] = offline;
+        playback.playReceiverQueue(
+          [b, c],
+          startAt: Duration.zero,
+          paused: false,
+        );
+        async.elapse(const Duration(minutes: 1));
+        expect(playback.playbackError?.track.id, b.id);
+
+        playback.prepareReceiverQueue(ctx, [c], c);
+        expect(playback.playbackError, isNull);
+        expect(playback.isPlaybackActive, isTrue);
+        expect(playback.hasPendingPick, isTrue);
       });
     });
 

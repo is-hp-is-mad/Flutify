@@ -225,7 +225,16 @@ class MediaControlsSync {
 
   MediaPlaybackInfo _playbackInfo() {
     if (_remote) return _override!.playbackInfo;
-    final hasError = playback.playbackError != null;
+    // Only an error that stops the current track counts. A track that was
+    // skipped after failing, or a stream that broke while its buffered part
+    // still plays, must not report "not playing": Android would drop the
+    // foreground service and the play button would do nothing.
+    final error = playback.playbackError;
+    final hasError =
+        error != null &&
+        !error.skipped &&
+        error.track.id == playback.currentTrack?.id &&
+        !playback.isPlaying;
     return MediaPlaybackInfo(
       playing: !hasError && playback.isPlaybackActive,
       buffering:

@@ -269,7 +269,11 @@ class PlaybackReceiverHost implements ReceiverHost {
       }
       if (generation != _commandGeneration) return;
       if (paused) {
-        await playback.pause();
+        // A paused push for the old track can arrive while a pick is still
+        // on its way back from the server. That track is already paused;
+        // pausing again would end the pending start and let the Android
+        // foreground service go before the pick arrives.
+        if (!playback.hasPendingPick) await playback.pause();
       } else if (!playback.isPlaying && !playback.isLoadingTrack) {
         // A remote resume while loading keeps the pending play intent. The UI
         // toggle cancels loading (and pauses a pick still waiting for the

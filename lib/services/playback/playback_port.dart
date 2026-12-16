@@ -45,6 +45,10 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   bool get isPlaying;
   bool get isBuffering;
   bool get isLoadingTrack;
+
+  /// Whether a pick sent through this device's Connect receiver is still
+  /// waiting for the server to push it back.
+  bool get hasPendingPick;
   bool get shuffle;
   SpotifyRepeatMode get repeatMode;
   double get volume;
