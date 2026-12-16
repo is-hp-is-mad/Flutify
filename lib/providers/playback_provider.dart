@@ -649,6 +649,15 @@ class PlaybackProvider extends ChangeNotifier
       _orderPos + 1 < _order.length ||
       (_repeatMode != SpotifyRepeatMode.off && _order.isNotEmpty);
 
+  /// Whether playback goes on after the current track ends naturally: besides
+  /// [canSkipNext], the Connect window can extend the queue and autoplay can
+  /// fetch similar songs. Keeps the session "starting" while those load, so
+  /// the media controls do not drop to stopped in between.
+  bool get _continuesAfterEnd =>
+      canSkipNext ||
+      (receiverWindow?.call().length ?? 0) > 1 ||
+      (_autoplay && autoplaySource != null && _currentTrack != null);
+
   /// Upcoming tracks in the context (in actual playback order); the uid is
   /// the track's index in the context.
   List<QueueEntry> get upNext {
@@ -792,7 +801,7 @@ class PlaybackProvider extends ChangeNotifier
       if (ended) {
         _isStartingPlayback =
             !_stopAfterCurrent &&
-            (_repeatMode == SpotifyRepeatMode.track || canSkipNext);
+            (_repeatMode == SpotifyRepeatMode.track || _continuesAfterEnd);
       } else if (playing &&
           _loadedTrackId != null &&
           _loadedTrackId == _currentTrack?.id) {
@@ -1989,6 +1998,8 @@ class PlaybackProvider extends ChangeNotifier
   /// Goes through [playTrack] (the same path as a user pick): when the local
   /// Connect player is online it is sent via the server, so other devices see
   /// it in sync.
+  static const Duration autoplayFetchTimeout = Duration(seconds: 20);
+
   Future<bool> _startAutoplay() async {
     final source = autoplaySource;
     final seed = _currentTrack;
@@ -1997,7 +2008,9 @@ class PlaybackProvider extends ChangeNotifier
     final generation = _loadGeneration;
     ({List<SpotifyTrack> tracks, PlaybackContext context})? result;
     try {
-      result = await source(seed);
+      // A fetch that never answers would otherwise keep the session
+      // "starting" forever; give up like a failed fetch.
+      result = await source(seed).timeout(autoplayFetchTimeout);
     } catch (e) {
       debugPrint('[autoplay] 取相似歌曲失败：$e');
       return false;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/playback_retry.dart';
 import 'package:flutify_app/models/playback_state.dart';
@@ -15,6 +16,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes/fake_audio_player_service.dart';
+import 'fakes/fake_dealer.dart' show until;
 import 'fakes/fake_track_audio_source.dart';
 import 'fixtures/sample_catalog.dart';
 
@@ -521,6 +523,44 @@ void main() {
       await playback.nextTrack();
       expect(playback.currentTrack?.id, a.id);
       expect(seeds, isEmpty);
+    });
+
+    test('列表播完取相似歌曲期间仍算在播放，不会先报停止', () async {
+      final pending = Completer<void>();
+      playback.autoplaySource = (seed) async {
+        await pending.future;
+        return (tracks: [x], context: radio);
+      };
+      await playback.playTrack(c, contextQueue: [a, b, c], context: ctx);
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.isPlaying, isTrue);
+
+      audio.emitCompleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.isPlaybackActive, isTrue);
+
+      pending.complete();
+      await until(() => playback.currentTrack?.id == x.id);
+    });
+
+    test('相似歌曲一直取不回来时超时停下', () {
+      fakeAsync((async) {
+        playback.autoplaySource = (_) => Completer<Never>().future;
+        playback.playTrack(c, contextQueue: [a, b, c], context: ctx);
+        async.flushMicrotasks();
+
+        var done = false;
+        playback.nextTrack().then((_) => done = true);
+        async.flushMicrotasks();
+        expect(done, isFalse);
+
+        async.elapse(PlaybackProvider.autoplayFetchTimeout);
+        async.flushMicrotasks();
+        expect(done, isTrue);
+        expect(playback.isPlaybackActive, isFalse);
+        expect(playback.currentTrack?.id, c.id);
+      });
     });
 
     test('取不到相似歌曲时照旧停在最后一首', () async {
