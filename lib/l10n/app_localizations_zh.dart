@@ -2055,8 +2055,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webLoginBackgroundHint => '登录已完成，剩下的步骤在后台自动进行';
 
   @override
-  String get webLoginGoogleHint =>
-      '用 Google 注册的帐号请用「邮箱 + 密码」登录；没有密码可先在 Spotify 官网通过「忘记密码」设置。';
+  String get webLoginSocialHint =>
+      '用 Google 或 Apple 注册的帐号请用「邮箱 + 密码」登录；没有密码可先在 Spotify 官网通过「忘记密码」设置。';
+
+  @override
+  String webLoginOldWebViewHint(String version) {
+    return '系统 WebView 版本较旧（Chrome $version），Apple 等第三方登录页可能显示空白。可以在应用商店更新「Android System WebView」后再试，或改用邮箱 + 密码登录。';
+  }
 
   @override
   String get loginBrowserFallback => '无法自动打开浏览器，登录链接已复制，请粘贴到浏览器中打开';
@@ -4987,8 +4992,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get webLoginBackgroundHint => '登入已完成，剩餘步驟會在背景自動進行';
 
   @override
-  String get webLoginGoogleHint =>
-      '使用 Google 註冊的帳戶請用「電子郵件 + 密碼」登入；沒有密碼可先到 Spotify 官網透過「忘記密碼」設定。';
+  String get webLoginSocialHint =>
+      '使用 Google 或 Apple 註冊的帳戶請用「電子郵件 + 密碼」登入；沒有密碼可先到 Spotify 官網透過「忘記密碼」設定。';
+
+  @override
+  String webLoginOldWebViewHint(String version) {
+    return '系統 WebView 版本較舊（Chrome $version），Apple 等第三方登入頁可能顯示空白。可以在應用程式商店更新「Android System WebView」後再試，或改用電子郵件 + 密碼登入。';
+  }
 
   @override
   String get loginBrowserFallback => '無法自動開啟瀏覽器，登入連結已複製，請貼到瀏覽器中開啟';

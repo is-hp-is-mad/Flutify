@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState;
 import 'package:just_audio/just_audio.dart';
 
 import '../models/audio_playback_info.dart';
@@ -232,12 +233,70 @@ class PlaybackProvider extends ChangeNotifier
       tracks: List.of(tracks),
       startUri: start?.uri,
     );
+    _markPendingPick();
     return ticket;
   }
 
+  /// Called when sending the pick failed. The caller then plays the pick
+  /// locally, which takes over the pending start, so it is not cleared here:
+  /// a brief "not playing" in between would stop the Android foreground
+  /// service, which cannot be restarted once the app is in the background.
   void cancelReceiverQueue(Object ticket) {
     if (identical(_receiverQueue?.ticket, ticket)) _receiverQueue = null;
   }
+
+  /// How long a pick sent through this device's Connect receiver keeps the
+  /// playback session active while waiting for the server to push it back.
+  static const Duration receiverPickTimeout = Duration(seconds: 20);
+  Timer? _pendingPickTimer;
+
+  /// Marks the playback session as starting as soon as the user picks a
+  /// track that goes through the Connect receiver.
+  ///
+  /// The new state only arrives after a server round trip. If playback was
+  /// paused and the app is sent to the background meanwhile, Android does not
+  /// allow the media service to enter the foreground any more, so the
+  /// process may be frozen and the load never finishes. Entering the
+  /// starting state right away, while the app is still visible, keeps the
+  /// foreground service and its wake lock through the round trip.
+  void _markPendingPick() {
+    if (_currentTrack == null || isPlaybackActive) return;
+    _clearPendingPick();
+    final generation = _loadGeneration;
+    final intent = _playIntent;
+    _isStartingPlayback = true;
+    _pendingPickTimer = Timer(receiverPickTimeout, () {
+      _pendingPickTimer = null;
+      // The server never answered: drop the starting state unless something
+      // else has started or changed playback since.
+      if (_disposed ||
+          generation != _loadGeneration ||
+          intent != _playIntent ||
+          _isLoadingTrack ||
+          _isPlaying ||
+          !_isStartingPlayback) {
+        return;
+      }
+      _isStartingPlayback = false;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void _clearPendingPick() {
+    _pendingPickTimer?.cancel();
+    _pendingPickTimer = null;
+  }
+
+  @visibleForTesting
+  bool get hasPendingPick => _pendingPickTimer != null;
+
+  /// Whether the app is hidden (Android: in the background).
+  bool _inBackground = false;
+
+  /// Track whose load failed on a network error while the app was in the
+  /// background; it is loaded again when the app comes back.
+  String? _retryOnResumeTrackId;
 
   /// Actual playback order (indices into [_contextTracks]); the shuffled
   /// order when shuffle is on.
@@ -628,6 +687,8 @@ class PlaybackProvider extends ChangeNotifier
     ++_playIntent;
     ++_loadGeneration;
     _cancelRetry();
+    _clearPendingPick();
+    _retryOnResumeTrackId = null;
     _isStartingPlayback = false;
     if (_isPlaying) _scheduleSave();
     _isPlaying = false;
@@ -655,7 +716,10 @@ class PlaybackProvider extends ChangeNotifier
   // ---------------------------------------------------------------------------
   void _initAudioListeners() {
     try {
-      _lifecycle = AppLifecycleListener(onResume: _onAppResumed);
+      _lifecycle = AppLifecycleListener(
+        onResume: _onAppResumed,
+        onStateChange: _onAppLifecycleChanged,
+      );
     } catch (_) {
       // Pure Dart unit tests without an initialized WidgetsBinding skip the
       // lifecycle listener.
@@ -741,9 +805,40 @@ class PlaybackProvider extends ChangeNotifier
     }
   }
 
+  void _onAppLifecycleChanged(AppLifecycleState state) {
+    _inBackground =
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached;
+  }
+
   void _onAppResumed() {
     _syncPositionFromEngine();
     _syncPositionWatchdog();
+    _retryAfterBackgroundFailure();
+  }
+
+  /// A track that failed to load on a network error while in the background
+  /// (for example because the network was cut off for the backgrounded app)
+  /// is loaded again on return, instead of waiting for the user to press
+  /// play.
+  void _retryAfterBackgroundFailure() {
+    final trackId = _retryOnResumeTrackId;
+    _retryOnResumeTrackId = null;
+    final track = _currentTrack;
+    if (_disposed ||
+        trackId == null ||
+        track == null ||
+        track.id != trackId ||
+        _loadedTrackId == track.id ||
+        _isLoadingTrack ||
+        isPlaybackActive ||
+        _playbackError?.track.id != track.id) {
+      return;
+    }
+    _retry.resetAll();
+    _playbackError = null;
+    unawaited(_playAudio(track));
   }
 
   void _syncPositionFromEngine() {
@@ -893,6 +988,8 @@ class PlaybackProvider extends ChangeNotifier
     bool? fromQueue,
   }) async {
     final intent = ++_playIntent;
+    _clearPendingPick();
+    _retryOnResumeTrackId = null;
     // isRetry is used both for replaying the same track and for auto-skipping
     // to the next one when unplayable: only a replay of the same track (no
     // fromQueue given) keeps the original source; auto-skipping to another
@@ -950,6 +1047,8 @@ class PlaybackProvider extends ChangeNotifier
   Future<void> _playAudio(SpotifyTrack track, {Object? connectionError}) async {
     final generation = ++_loadGeneration;
     _cancelRetry();
+    _clearPendingPick();
+    _retryOnResumeTrackId = null;
     _loadedTrackId = null;
     _releaseCurrentAudio();
     _currentDownloadReady = false;
@@ -1191,6 +1290,9 @@ class PlaybackProvider extends ChangeNotifier
       _isStartingPlayback = false;
       _isPlaying = false;
       _isBuffering = false;
+      if (_inBackground && _isTransientFailure(failure)) {
+        _retryOnResumeTrackId = track.id;
+      }
     }
     _setLoading(false);
     if (canSkip) {
@@ -1761,6 +1863,26 @@ class PlaybackProvider extends ChangeNotifier
     }
   }
 
+  /// Starts or resumes the current track for a remote command; never pauses.
+  ///
+  /// Unlike [togglePlayPause], a session that is only waiting for a pick to
+  /// come back from the server ([hasPendingPick]) still counts as not
+  /// playing here, so the server's "resume the current track" is not turned
+  /// into a pause.
+  @override
+  Future<void> resume() async {
+    final track = _currentTrack;
+    if (track == null || _isLoadingTrack || _isPlaying) return;
+    _clearPendingPick();
+    if (_loadedTrackId != track.id) {
+      _retry.resetAll();
+      _playbackError = null;
+      await _playAudio(track);
+    } else {
+      _resumeAudio(track, _loadGeneration);
+    }
+  }
+
   /// Skip only, without changing tracks: replay the current track.
   Future<void> _retryTrack() async {
     try {
@@ -2059,6 +2181,8 @@ class PlaybackProvider extends ChangeNotifier
     ++_playIntent;
     ++_loadGeneration;
     _cancelRetry();
+    _clearPendingPick();
+    _retryOnResumeTrackId = null;
     _isLoadingTrack = false;
     _isStartingPlayback = false;
     _loadedTrackId = null;
@@ -2217,6 +2341,7 @@ class PlaybackProvider extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _clearPendingPick();
     _positionWatchdog?.cancel();
     _positionWatchdog = null;
     _lifecycle?.dispose();

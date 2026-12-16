@@ -79,6 +79,9 @@ abstract interface class ReceiverPlaybackPort implements Listenable {
   Future<void> seekTo(Duration position);
   Future<void> pause();
   Future<void> togglePlayPause();
+
+  /// Starts or resumes the current track; never pauses.
+  Future<void> resume();
   void setVolume(double value, {bool persist = true});
 }
 

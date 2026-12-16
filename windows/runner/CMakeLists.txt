@@ -18,6 +18,7 @@ add_executable(${BINARY_NAME} WIN32
   "taskbar_lyrics.cpp"
   "taskbar_lyrics_painter.cpp"
   "taskbar_lyrics_window.cpp"
+  "taskbar_thumbnail.cpp"
   "taskbar_widget_locator.cpp"
   "utils.cpp"
   "win32_window.cpp"

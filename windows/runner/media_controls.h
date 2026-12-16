@@ -7,7 +7,8 @@
 #include <memory>
 
 // Windows system media controls (SMTC): the media card in the taskbar / lock
-// screen / quick settings, and keyboard media keys.
+// screen / quick settings, and keyboard media keys. Also drives the taskbar
+// button's thumbnail toolbar and progress bar (TaskbarThumbnail).
 //
 // MethodChannel `flutify/media_controls` (Dart side: lib/services/media_controls/windows_media_controls.dart):
 //   Dart → native: setTrack({title, artist, album, artUrl, durationMs} | null),

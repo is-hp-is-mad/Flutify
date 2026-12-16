@@ -18,6 +18,8 @@
 #include <optional>
 #include <string>
 
+#include "taskbar_thumbnail.h"
+
 namespace {
 
 using flutter::EncodableMap;
@@ -87,11 +89,15 @@ struct MediaControls::Impl {
   winrt::event_token button_token{};
   winrt::event_token seek_token{};
   int64_t duration_ms = 0;
+  std::unique_ptr<TaskbarThumbnail> thumbnail;
 
   Impl(HWND hwnd, flutter::BinaryMessenger* messenger) : window(hwnd) {
     channel = std::make_unique<flutter::MethodChannel<EncodableValue>>(
         messenger, "flutify/media_controls", &flutter::StandardMethodCodec::GetInstance());
     channel->SetMethodCallHandler([this](const auto& call, auto result) { OnMethodCall(call, std::move(result)); });
+    thumbnail = std::make_unique<TaskbarThumbnail>(window, [this](const char* name) {
+      channel->InvokeMethod("button", std::make_unique<EncodableValue>(std::string(name)));
+    });
 
     try {
       // Desktop (Win32) apps must get SMTC per window through Interop
@@ -130,17 +136,25 @@ struct MediaControls::Impl {
       } catch (...) {
       }
     }
+    thumbnail.reset();
     channel->SetMethodCallHandler(nullptr);
   }
 
   void OnMethodCall(const flutter::MethodCall<EncodableValue>& call,
                     std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
+    const auto* args = std::get_if<EncodableMap>(call.arguments());
+    // The taskbar thumbnail does not depend on SMTC being available.
+    if (call.method_name() == "setTrack") {
+      thumbnail->SetTrack(args != nullptr, args ? GetInt(*args, "durationMs") : 0);
+    } else if (call.method_name() == "setPlayback" && args) {
+      thumbnail->SetPlayback(GetBool(*args, "playing"), GetBool(*args, "buffering"), GetInt(*args, "positionMs"),
+                             GetBool(*args, "canPrevious"), GetBool(*args, "canNext"));
+    }
     if (!smtc) {
       result->Success();
       return;
     }
     try {
-      const auto* args = std::get_if<EncodableMap>(call.arguments());
       if (call.method_name() == "setTrack") {
         SetTrack(args);
       } else if (call.method_name() == "setPlayback") {
@@ -207,6 +221,7 @@ MediaControls::MediaControls(HWND window, flutter::BinaryMessenger* messenger)
 MediaControls::~MediaControls() = default;
 
 bool MediaControls::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
+  if (impl_->thumbnail->HandleMessage(message, wparam, lparam)) return true;
   if (message == kButtonMessage) {
     const char* name = ButtonName(static_cast<SystemMediaTransportControlsButton>(wparam));
     if (name) impl_->channel->InvokeMethod("button", std::make_unique<EncodableValue>(std::string(name)));

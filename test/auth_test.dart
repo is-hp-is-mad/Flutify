@@ -320,5 +320,24 @@ void main() {
         SpotifyAuthConstants.androidWebUserAgent,
       );
     });
+
+    test('reads the Chrome major version of a WebView user agent', () {
+      const car =
+          'Mozilla/5.0 (Linux; Android 11; T8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/83.0.4103.120 Mobile Safari/537.36';
+      expect(SpotifyAuthConstants.chromeMajorVersion(car), 83);
+      expect(
+        SpotifyAuthConstants.chromeMajorVersion(car)! <
+            SpotifyAuthConstants.minLoginWebViewMajor,
+        isTrue,
+      );
+      expect(
+        SpotifyAuthConstants.chromeMajorVersion(
+          SpotifyAuthConstants.androidWebUserAgent,
+        ),
+        131,
+      );
+      expect(SpotifyAuthConstants.chromeMajorVersion(null), isNull);
+      expect(SpotifyAuthConstants.chromeMajorVersion('Mozilla/5.0'), isNull);
+    });
   });
 }

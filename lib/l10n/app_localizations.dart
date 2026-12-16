@@ -3869,11 +3869,17 @@ abstract class AppLocalizations {
   /// **'登录已完成，剩下的步骤在后台自动进行'**
   String get webLoginBackgroundHint;
 
-  /// No description provided for @webLoginGoogleHint.
+  /// Web 登录页顶部提示：用 Google / Apple 注册的帐号改用邮箱 + 密码登录
   ///
   /// In zh, this message translates to:
-  /// **'用 Google 注册的帐号请用「邮箱 + 密码」登录；没有密码可先在 Spotify 官网通过「忘记密码」设置。'**
-  String get webLoginGoogleHint;
+  /// **'用 Google 或 Apple 注册的帐号请用「邮箱 + 密码」登录；没有密码可先在 Spotify 官网通过「忘记密码」设置。'**
+  String get webLoginSocialHint;
+
+  /// Android Web 登录页：系统 WebView 太旧时的提示，version 是 Chrome 主版本号
+  ///
+  /// In zh, this message translates to:
+  /// **'系统 WebView 版本较旧（Chrome {version}），Apple 等第三方登录页可能显示空白。可以在应用商店更新「Android System WebView」后再试，或改用邮箱 + 密码登录。'**
+  String webLoginOldWebViewHint(String version);
 
   /// No description provided for @loginBrowserFallback.
   ///

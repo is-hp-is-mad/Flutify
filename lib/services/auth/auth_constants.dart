@@ -128,6 +128,17 @@ class SpotifyAuthConstants {
     return cleaned.isEmpty ? androidWebUserAgent : cleaned;
   }
 
+  /// Chrome major version of a WebView user agent; null when there is none.
+  static int? chromeMajorVersion(String? userAgent) {
+    final match = RegExp(r'\bChrome/(\d+)\.').firstMatch(userAgent ?? '');
+    return match == null ? null : int.tryParse(match.group(1)!);
+  }
+
+  /// Oldest Android System WebView (Chrome major version) that third-party
+  /// login pages such as Apple's are expected to render on; older versions
+  /// get a hint on the login page to update it.
+  static const int minLoginWebViewMajor = 100;
+
   static const String clientTokenEndpoint =
       'https://clienttoken.spotify.com/v1/clienttoken';
 
