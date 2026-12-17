@@ -2067,6 +2067,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webLoginSetPassword => '去设置密码';
 
   @override
+  String get manualLoginEntry => '手动登录';
+
+  @override
+  String get manualLoginTitle => '手动登录';
+
+  @override
+  String get manualLoginIntro =>
+      '登录页打不开或卡住时（比如车机自带的 WebView 太旧），可以在能正常登录的浏览器里登录 open.spotify.com，再把名为 sp_dc 的 Cookie 复制到这里。电脑或手机上的浏览器都可以。';
+
+  @override
+  String get manualLoginSteps =>
+      '电脑上的 Chrome / Edge：登录 open.spotify.com 后按 F12，打开「应用」（Application）→「Cookie」→ https://open.spotify.com，找到 sp_dc，复制它的值。也可以直接粘贴整段 Cookie，会自动取出 sp_dc。';
+
+  @override
+  String get manualLoginWarning =>
+      'sp_dc 相当于你的帐号登录状态，只粘贴到这里，不要发给任何人。在那个浏览器里退出登录可能会让它失效。';
+
+  @override
+  String get manualLoginSpDcLabel => 'sp_dc';
+
+  @override
+  String get manualLoginSpDcHint => '粘贴 sp_dc 的值或整段 Cookie';
+
+  @override
+  String get manualLoginUaLabel => 'User-Agent（可选）';
+
+  @override
+  String get manualLoginUaHint =>
+      '在那个浏览器的控制台输入 navigator.userAgent 复制结果；留空就用内置的';
+
+  @override
+  String get manualLoginSubmit => '登录';
+
+  @override
+  String get manualLoginInvalidSpDc => '没找到有效的 sp_dc，请检查粘贴的内容';
+
+  @override
+  String get manualLoginInvalidUa => 'User-Agent 只能是一行英文字符';
+
+  @override
+  String get manualLoginRejected =>
+      'Spotify 不接受这个 sp_dc，可能已经过期或退出登录了，请在浏览器里重新复制一次';
+
+  @override
+  String manualLoginFailed(String detail) {
+    return '登录没有完成：$detail';
+  }
+
+  @override
+  String get webLoginPopupTitle => '登录';
+
+  @override
   String get loginBrowserFallback => '无法自动打开浏览器，登录链接已复制，请粘贴到浏览器中打开';
 
   @override
@@ -5005,6 +5057,58 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get webLoginSetPassword => '設定密碼';
+
+  @override
+  String get manualLoginEntry => '手動登入';
+
+  @override
+  String get manualLoginTitle => '手動登入';
+
+  @override
+  String get manualLoginIntro =>
+      '登入頁打不開或卡住時（例如車機內建的 WebView 太舊），可以在能正常登入的瀏覽器裡登入 open.spotify.com，再把名為 sp_dc 的 Cookie 複製到這裡。電腦或手機上的瀏覽器都可以。';
+
+  @override
+  String get manualLoginSteps =>
+      '電腦上的 Chrome / Edge：登入 open.spotify.com 後按 F12，開啟「應用程式」（Application）→「Cookie」→ https://open.spotify.com，找到 sp_dc，複製它的值。也可以直接貼上整段 Cookie，會自動取出 sp_dc。';
+
+  @override
+  String get manualLoginWarning =>
+      'sp_dc 相當於你的帳號登入狀態，只貼到這裡，不要傳給任何人。在那個瀏覽器裡登出可能會讓它失效。';
+
+  @override
+  String get manualLoginSpDcLabel => 'sp_dc';
+
+  @override
+  String get manualLoginSpDcHint => '貼上 sp_dc 的值或整段 Cookie';
+
+  @override
+  String get manualLoginUaLabel => 'User-Agent（選填）';
+
+  @override
+  String get manualLoginUaHint =>
+      '在那個瀏覽器的主控台輸入 navigator.userAgent 複製結果；留空就用內建的';
+
+  @override
+  String get manualLoginSubmit => '登入';
+
+  @override
+  String get manualLoginInvalidSpDc => '沒找到有效的 sp_dc，請檢查貼上的內容';
+
+  @override
+  String get manualLoginInvalidUa => 'User-Agent 只能是一行英文字元';
+
+  @override
+  String get manualLoginRejected =>
+      'Spotify 不接受這個 sp_dc，可能已經過期或已登出，請在瀏覽器裡重新複製一次';
+
+  @override
+  String manualLoginFailed(String detail) {
+    return '登入沒有完成：$detail';
+  }
+
+  @override
+  String get webLoginPopupTitle => '登入';
 
   @override
   String get loginBrowserFallback => '無法自動開啟瀏覽器，登入連結已複製，請貼到瀏覽器中開啟';

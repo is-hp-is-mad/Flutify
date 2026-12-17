@@ -3887,6 +3887,96 @@ abstract class AppLocalizations {
   /// **'去设置密码'**
   String get webLoginSetPassword;
 
+  /// Web 登录页右上角入口：改用从浏览器复制的 sp_dc 手动登录
+  ///
+  /// In zh, this message translates to:
+  /// **'手动登录'**
+  String get manualLoginEntry;
+
+  /// No description provided for @manualLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动登录'**
+  String get manualLoginTitle;
+
+  /// No description provided for @manualLoginIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录页打不开或卡住时（比如车机自带的 WebView 太旧），可以在能正常登录的浏览器里登录 open.spotify.com，再把名为 sp_dc 的 Cookie 复制到这里。电脑或手机上的浏览器都可以。'**
+  String get manualLoginIntro;
+
+  /// No description provided for @manualLoginSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑上的 Chrome / Edge：登录 open.spotify.com 后按 F12，打开「应用」（Application）→「Cookie」→ https://open.spotify.com，找到 sp_dc，复制它的值。也可以直接粘贴整段 Cookie，会自动取出 sp_dc。'**
+  String get manualLoginSteps;
+
+  /// No description provided for @manualLoginWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'sp_dc 相当于你的帐号登录状态，只粘贴到这里，不要发给任何人。在那个浏览器里退出登录可能会让它失效。'**
+  String get manualLoginWarning;
+
+  /// No description provided for @manualLoginSpDcLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'sp_dc'**
+  String get manualLoginSpDcLabel;
+
+  /// No description provided for @manualLoginSpDcHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴 sp_dc 的值或整段 Cookie'**
+  String get manualLoginSpDcHint;
+
+  /// No description provided for @manualLoginUaLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'User-Agent（可选）'**
+  String get manualLoginUaLabel;
+
+  /// No description provided for @manualLoginUaHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在那个浏览器的控制台输入 navigator.userAgent 复制结果；留空就用内置的'**
+  String get manualLoginUaHint;
+
+  /// No description provided for @manualLoginSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get manualLoginSubmit;
+
+  /// No description provided for @manualLoginInvalidSpDc.
+  ///
+  /// In zh, this message translates to:
+  /// **'没找到有效的 sp_dc，请检查粘贴的内容'**
+  String get manualLoginInvalidSpDc;
+
+  /// No description provided for @manualLoginInvalidUa.
+  ///
+  /// In zh, this message translates to:
+  /// **'User-Agent 只能是一行英文字符'**
+  String get manualLoginInvalidUa;
+
+  /// No description provided for @manualLoginRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'Spotify 不接受这个 sp_dc，可能已经过期或退出登录了，请在浏览器里重新复制一次'**
+  String get manualLoginRejected;
+
+  /// 手动登录失败的提示，detail 是错误原因
+  ///
+  /// In zh, this message translates to:
+  /// **'登录没有完成：{detail}'**
+  String manualLoginFailed(String detail);
+
+  /// Web 登录页里第三方登录（Apple / Google）打开的弹窗标题
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get webLoginPopupTitle;
+
   /// No description provided for @loginBrowserFallback.
   ///
   /// In zh, this message translates to:

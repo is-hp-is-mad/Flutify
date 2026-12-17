@@ -12,6 +12,7 @@ import '../../../services/eme/chrome/linux_chrome.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
 import '../../widgets/toast/app_toast.dart';
+import 'manual_login_screen.dart';
 import 'web_login_screen.dart' show WebLoginResult;
 
 /// Linux web sign-in for full-track playback: there is no embedded WebView,
@@ -137,6 +138,18 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
     await _start();
   }
 
+  /// Manual sign-in with a pasted sp_dc, for when the managed Chrome cannot
+  /// be used.
+  Future<void> _openManualLogin() async {
+    final result = await ManualLoginScreen.open(context);
+    if (result == null || !result.webSignedIn) return;
+    _poll?.cancel();
+    try {
+      await LinuxChromeManager.instance.dispose();
+    } catch (_) {}
+    _finish(result.spDc);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -217,6 +230,12 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                           },
                           icon: const Icon(Icons.link_rounded),
                           label: Text(l10n.loginCopyLink),
+                        ),
+                        AppButton.icon(
+                          style: M3EButtonStyle.text,
+                          onPressed: _openManualLogin,
+                          icon: const Icon(Icons.key_rounded),
+                          label: Text(l10n.manualLoginEntry),
                         ),
                       ],
                     ),

@@ -89,4 +89,22 @@ void main() {
     expect(storage.auth.spDc, isEmpty);
     expect(cookieClears, 1);
   });
+
+  test('手动登录给的 User-Agent 用在铸造和对时请求上', () async {
+    const ua = 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36';
+    final seen = <String, String?>{};
+    final minted = await WebTokenService(
+      storage.auth,
+      MockClient((request) async {
+        seen[request.url.path] = request.headers['User-Agent'];
+        if (request.url.path == '/api/server-time') {
+          return http.Response('{"serverTime": 1}', 200);
+        }
+        return http.Response('{"accessToken":"web-token"}', 200);
+      }),
+    ).mintForLogin(userAgent: ua);
+    expect(minted.token, 'web-token');
+    expect(seen['/api/token'], ua);
+    expect(seen['/api/server-time'], ua);
+  });
 }

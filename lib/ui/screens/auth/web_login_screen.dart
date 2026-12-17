@@ -24,6 +24,7 @@ import '../../shell/desktop/desktop_window.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
 import 'linux_web_login_screen.dart';
+import 'manual_login_screen.dart';
 
 export '../../../services/auth/web_login_flow.dart' show WebLoginStage;
 
@@ -159,6 +160,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   /// the matching desktop Chrome UA for their OS.
   String _webViewUserAgent = SpotifyAuthConstants.webUserAgent;
 
+  /// Sign-in popups get their own window on Android (see [_openPopup]);
+  /// other platforms keep their current behavior.
+  bool get _androidPopups => !kIsWeb && Platform.isAndroid;
+
   /// Chrome major version of the Android System WebView when it is older
   /// than [SpotifyAuthConstants.minLoginWebViewMajor]; null otherwise.
   int? _outdatedWebViewMajor;
@@ -239,7 +244,42 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   void _finish(WebLoginResult? result) {
     if (_done || !mounted) return;
     _done = true;
-    Navigator.of(context, rootNavigator: true).pop(result);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // A sign-in popup may still sit on top (e.g. the cookie landed while it
+    // was open): drop it so the pop below closes this page.
+    final popup = _popupRoute;
+    _popupRoute = null;
+    if (popup != null && popup.isActive) navigator.removeRoute(popup);
+    navigator.pop(result);
+  }
+
+  /// Manual sign-in with a pasted sp_dc; closes this page once it succeeds.
+  Future<void> _openManualLogin() async {
+    final result = await ManualLoginScreen.open(context);
+    if (result != null && result.webSignedIn) _finish(result);
+  }
+
+  /// The route showing a sign-in popup ([_openPopup]), while one is open.
+  Route<void>? _popupRoute;
+
+  /// Opens a window that the sign-in page asked for (Apple / Google sign-in
+  /// may use a popup that reports back through `window.opener`). Android
+  /// only: without this the popup replaces the sign-in page itself and the
+  /// sign-in never returns (issue #133).
+  Future<bool> _openPopup(CreateWindowAction action) async {
+    if (!mounted || _done || (_popupRoute?.isActive ?? false)) return false;
+    final route = MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) =>
+          _LoginPopupPage(action: action, userAgent: _webViewUserAgent),
+    );
+    _popupRoute = route;
+    unawaited(
+      Navigator.of(context, rootNavigator: true).push(route).whenComplete(() {
+        if (identical(_popupRoute, route)) _popupRoute = null;
+      }),
+    );
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -535,6 +575,13 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
           tooltip: context.l10n.commonClose,
           onPressed: () => _finish(null),
         ),
+        actions: [
+          if (stage == WebLoginStage.webSignIn || stage == WebLoginStage.failed)
+            TextButton(
+              onPressed: _openManualLogin,
+              child: Text(context.l10n.manualLoginEntry),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -593,7 +640,12 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                       supportZoom: false,
                       thirdPartyCookiesEnabled: true,
                       userAgent: _webViewUserAgent,
+                      supportMultipleWindows: _androidPopups,
+                      javaScriptCanOpenWindowsAutomatically: _androidPopups,
                     ),
+                    onCreateWindow: _androidPopups
+                        ? (_, action) => _openPopup(action)
+                        : null,
                     onWebViewCreated: (controller) => _controller = controller,
                     onReceivedError: (_, request, error) =>
                         WebViewErrorLogger.logResourceError(
@@ -641,6 +693,62 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
         padding: media.padding.copyWith(top: media.padding.top + macInset),
       ),
       child: scaffold,
+    );
+  }
+}
+
+/// A window opened by the sign-in page (Apple / Google sign-in popup),
+/// shown on its own page; it closes when the page calls `window.close()`.
+/// It shares the cookie store with the sign-in WebView, so the session it
+/// creates is picked up by the normal sp_dc polling.
+class _LoginPopupPage extends StatelessWidget {
+  final CreateWindowAction action;
+  final String userAgent;
+  const _LoginPopupPage({required this.action, required this.userAgent});
+
+  @override
+  Widget build(BuildContext context) {
+    void close() {
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      if (route.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.l10n.webLoginPopupTitle),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          tooltip: context.l10n.commonClose,
+          onPressed: close,
+        ),
+      ),
+      body: InAppWebView(
+        windowId: action.windowId,
+        webViewEnvironment: EmePlayer.cachedEnvironment,
+        initialSettings: InAppWebViewSettings(
+          disableContextMenu: true,
+          supportZoom: false,
+          thirdPartyCookiesEnabled: true,
+          userAgent: userAgent,
+        ),
+        onCloseWindow: (_) => close(),
+        onReceivedError: (_, request, error) =>
+            WebViewErrorLogger.logResourceError(
+              scope: 'WebLoginPopup',
+              request: request,
+              error: error,
+            ),
+        onConsoleMessage: (_, message) => WebViewErrorLogger.logConsoleError(
+          scope: 'WebLoginPopup',
+          message: message,
+        ),
+      ),
     );
   }
 }
