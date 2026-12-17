@@ -2191,8 +2191,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String webLoginOldWebViewHint(String version) {
-    return 'The system WebView is old (Chrome $version), so login pages from Apple and other providers may show up blank. Update “Android System WebView” in your app store and try again, or log in with your email and password.';
+    return 'The system WebView is old (Chrome $version), so login pages from Apple and other providers may not work. Set a Spotify password in your browser first (if you hid your email with Apple, use the address Apple created), then log in here with your email and password. Or update “Android System WebView” in your app store and try again.';
   }
+
+  @override
+  String get webLoginSetPassword => 'Set password';
 
   @override
   String get loginBrowserFallback =>

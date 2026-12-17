@@ -139,6 +139,12 @@ class SpotifyAuthConstants {
   /// get a hint on the login page to update it.
   static const int minLoginWebViewMajor = 100;
 
+  /// Spotify's own "create or reset a password" page (linked from its
+  /// "Logging in to Spotify with Apple" help article). Opened in the system
+  /// browser when the WebView is too old for Apple / Google sign-in, so the
+  /// account gets a password for the email + password login.
+  static const String passwordResetUrl = 'https://spotify.com/password-reset';
+
   static const String clientTokenEndpoint =
       'https://clienttoken.spotify.com/v1/clienttoken';
 

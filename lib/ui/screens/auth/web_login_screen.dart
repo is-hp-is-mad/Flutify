@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_3_expressive/material_3_expressive.dart'
     show M3EButtonStyle;
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
@@ -274,6 +275,18 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
 
   Future<void> _retry() => _prepareLoginPage(retry: true);
 
+  /// The system browser (on a head unit usually much newer than its WebView)
+  /// can open Spotify's password page; the old WebView here cannot complete
+  /// Apple / Google sign-in.
+  Future<void> _openPasswordReset() async {
+    try {
+      await launchUrl(
+        Uri.parse(SpotifyAuthConstants.passwordResetUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _prepareLoginPage({bool retry = false}) async {
     if (_preparingLogin) return;
     final revision = _pageRevision;
@@ -534,6 +547,8 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                 '$_outdatedWebViewMajor',
               ),
               icon: Icons.system_update_rounded,
+              actionLabel: context.l10n.webLoginSetPassword,
+              onAction: _openPasswordReset,
             ),
           if (_flow.noticeIssue != null)
             _NoticeBar(

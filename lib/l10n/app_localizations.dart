@@ -3878,8 +3878,14 @@ abstract class AppLocalizations {
   /// Android Web 登录页：系统 WebView 太旧时的提示，version 是 Chrome 主版本号
   ///
   /// In zh, this message translates to:
-  /// **'系统 WebView 版本较旧（Chrome {version}），Apple 等第三方登录页可能显示空白。可以在应用商店更新「Android System WebView」后再试，或改用邮箱 + 密码登录。'**
+  /// **'系统 WebView 版本较旧（Chrome {version}），Apple 等第三方登录页可能打不开。可以先用浏览器给 Spotify 帐号设置密码（用 Apple 隐藏了邮箱的，填 Apple 生成的那个邮箱），再回到这里用邮箱 + 密码登录；也可以在应用商店更新「Android System WebView」后再试。'**
   String webLoginOldWebViewHint(String version);
+
+  /// Android Web 登录页旧 WebView 提示上的按钮：在系统浏览器打开 Spotify 设置/重置密码页
+  ///
+  /// In zh, this message translates to:
+  /// **'去设置密码'**
+  String get webLoginSetPassword;
 
   /// No description provided for @loginBrowserFallback.
   ///
