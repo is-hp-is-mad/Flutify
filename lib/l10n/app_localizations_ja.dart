@@ -2085,6 +2085,58 @@ class AppLocalizationsJa extends AppLocalizations {
   String get webLoginSetPassword => 'パスワードを設定';
 
   @override
+  String get manualLoginEntry => '手動ログイン';
+
+  @override
+  String get manualLoginTitle => '手動ログイン';
+
+  @override
+  String get manualLoginIntro =>
+      'ログインページが開かない・止まる場合（車載機の WebView が古いときなど）は、正常にログインできるブラウザで open.spotify.com にログインし、sp_dc という Cookie をここにコピーしてください。パソコンでもスマホのブラウザでも使えます。';
+
+  @override
+  String get manualLoginSteps =>
+      'パソコンの Chrome / Edge：open.spotify.com にログインしたら F12 を押し、「アプリケーション」（Application）→「Cookie」→ https://open.spotify.com を開いて sp_dc の値をコピーします。Cookie 全体を貼り付けても sp_dc を自動で取り出します。';
+
+  @override
+  String get manualLoginWarning =>
+      'sp_dc はアカウントのログイン状態そのものです。ここ以外に貼り付けたり、人に送ったりしないでください。そのブラウザでログアウトすると無効になることがあります。';
+
+  @override
+  String get manualLoginSpDcLabel => 'sp_dc';
+
+  @override
+  String get manualLoginSpDcHint => 'sp_dc の値または Cookie 全体を貼り付け';
+
+  @override
+  String get manualLoginUaLabel => 'User-Agent（任意）';
+
+  @override
+  String get manualLoginUaHint =>
+      'そのブラウザのコンソールで navigator.userAgent を実行して結果をコピー。空欄なら内蔵のものを使います';
+
+  @override
+  String get manualLoginSubmit => 'ログイン';
+
+  @override
+  String get manualLoginInvalidSpDc => '有効な sp_dc が見つかりません。貼り付けた内容を確認してください';
+
+  @override
+  String get manualLoginInvalidUa => 'User-Agent は 1 行の英数字のみです';
+
+  @override
+  String get manualLoginRejected =>
+      'Spotify がこの sp_dc を受け付けませんでした。期限切れかログアウト済みの可能性があります。ブラウザからもう一度コピーしてください';
+
+  @override
+  String manualLoginFailed(String detail) {
+    return 'ログインが完了しませんでした：$detail';
+  }
+
+  @override
+  String get webLoginPopupTitle => 'ログイン';
+
+  @override
   String get loginBrowserFallback =>
       'ブラウザーを開けませんでした。コピーしたログインリンクをブラウザーに貼り付けてください。';
 

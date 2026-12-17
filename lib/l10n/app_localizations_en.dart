@@ -2198,6 +2198,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webLoginSetPassword => 'Set password';
 
   @override
+  String get manualLoginEntry => 'Manual sign-in';
+
+  @override
+  String get manualLoginTitle => 'Manual sign-in';
+
+  @override
+  String get manualLoginIntro =>
+      'If the sign-in page won\'t load or gets stuck (for example, a car head unit with an outdated WebView), sign in to open.spotify.com in a browser that works, then copy the cookie named sp_dc here. A browser on a computer or a phone both work.';
+
+  @override
+  String get manualLoginSteps =>
+      'Chrome / Edge on a computer: after signing in to open.spotify.com, press F12, open Application → Cookies → https://open.spotify.com, find sp_dc and copy its value. You can also paste the whole cookie string and sp_dc will be picked out.';
+
+  @override
+  String get manualLoginWarning =>
+      'sp_dc is your signed-in session. Paste it only here and never send it to anyone. Signing out in that browser may invalidate it.';
+
+  @override
+  String get manualLoginSpDcLabel => 'sp_dc';
+
+  @override
+  String get manualLoginSpDcHint =>
+      'Paste the sp_dc value or the whole cookie string';
+
+  @override
+  String get manualLoginUaLabel => 'User-Agent (optional)';
+
+  @override
+  String get manualLoginUaHint =>
+      'Run navigator.userAgent in that browser\'s console and copy the result; leave empty to use the built-in one';
+
+  @override
+  String get manualLoginSubmit => 'Sign in';
+
+  @override
+  String get manualLoginInvalidSpDc =>
+      'No valid sp_dc found. Please check what you pasted.';
+
+  @override
+  String get manualLoginInvalidUa =>
+      'The User-Agent must be a single line of ASCII text';
+
+  @override
+  String get manualLoginRejected =>
+      'Spotify rejected this sp_dc. It may have expired or been signed out; please copy it again from the browser.';
+
+  @override
+  String manualLoginFailed(String detail) {
+    return 'Sign-in didn\'t finish: $detail';
+  }
+
+  @override
+  String get webLoginPopupTitle => 'Sign in';
+
+  @override
   String get loginBrowserFallback =>
       'Could not open the browser. The login link was copied; paste it into your browser.';
 

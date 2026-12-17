@@ -132,14 +132,20 @@ class WebTokenService {
   /// Mints a standalone Web access_token with the given [spDc] (does not
   /// touch the main account's storage; reused by multi-account playlist
   /// backup).
+  ///
+  /// [userAgent] replaces the built-in browser User-Agent for this mint (the
+  /// manual sign-in passes the one copied from the user's browser); it forces
+  /// the Dart HTTP path, since the Rust core always sends its own.
   static Future<({String token, int expiryMs})> mintTokenForSpDc(
     String spDc, {
     http.Client? client,
+    String? userAgent,
   }) async {
     if (spDc.isEmpty) {
       throw WebSignInRequiredException();
     }
-    if (client == null && RustCore.ready) {
+    final ua = userAgent ?? SpotifyAuthConstants.webUserAgent;
+    if (client == null && userAgent == null && RustCore.ready) {
       try {
         final proxy = await RustBackendBridge.proxyForUrl(_tokenEndpoint);
         if (proxy != null) {
@@ -163,13 +169,13 @@ class WebTokenService {
     }
     final httpClient = client ?? http.Client();
     try {
-      final (:uri, :offsetMs) = await _tokenUri(httpClient);
+      final (:uri, :offsetMs) = await _tokenUri(httpClient, userAgent: ua);
       final res = await httpClient
           .get(
             uri,
             headers: {
               'Cookie': 'sp_dc=$spDc',
-              'User-Agent': SpotifyAuthConstants.webUserAgent,
+              'User-Agent': ua,
               'Accept': 'application/json',
             },
           )
@@ -187,8 +193,9 @@ class WebTokenService {
   /// Token URL with TOTP, plus the device clock offset (see
   /// [clockOffsetMs]).
   static Future<({Uri uri, int offsetMs})> _tokenUri(
-    http.Client httpClient,
-  ) async {
+    http.Client httpClient, {
+    String? userAgent,
+  }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     var totpNow = _webPlayerTotp(nowMs);
 
@@ -199,7 +206,9 @@ class WebTokenService {
       final st = await httpClient
           .get(
             Uri.parse(_serverTimeEndpoint),
-            headers: {'User-Agent': SpotifyAuthConstants.webUserAgent},
+            headers: {
+              'User-Agent': userAgent ?? SpotifyAuthConstants.webUserAgent,
+            },
           )
           .timeout(const Duration(seconds: 4));
       int? serverMs;
@@ -291,8 +300,12 @@ class WebTokenService {
   /// the sign-in page's WebView send the request itself ([fetchInPage], with
   /// the browser's network stack and cookies). Only when all of these fail is
   /// [WebTokenHttpException] thrown to the caller.
+  ///
+  /// [userAgent] is the optional browser User-Agent from the manual sign-in
+  /// (see [mintTokenForSpDc]).
   Future<({String token, int expiryMs})> mintForLogin({
     Future<({int status, String body})?> Function(Uri uri)? fetchInPage,
+    String? userAgent,
   }) async {
     final epoch = _storage.sessionEpoch;
     _storage.checkSession(epoch);
@@ -300,14 +313,18 @@ class WebTokenService {
     if (dc.isEmpty) throw WebSignInRequiredException();
     Future<({String token, int expiryMs})> attempt() async {
       try {
-        return await mintTokenForSpDc(dc, client: _loginClient);
+        return await mintTokenForSpDc(
+          dc,
+          client: _loginClient,
+          userAgent: userAgent,
+        );
       } on WebTokenHttpException catch (e) {
         debugPrint(
           '[web-token] 登录铸造被拒绝：HTTP ${e.statusCode}，${loginRetryDelay.inMilliseconds} ms 后重试',
         );
         await Future<void>.delayed(loginRetryDelay);
         _storage.checkSession(epoch);
-        return mintTokenForSpDc(dc, client: _loginClient);
+        return mintTokenForSpDc(dc, client: _loginClient, userAgent: userAgent);
       }
     }
 
