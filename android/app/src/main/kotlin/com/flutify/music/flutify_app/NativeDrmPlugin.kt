@@ -1,21 +1,31 @@
 package com.flutify.music.flutify_app
 
 import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.MediaDrm
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.ExoMediaDrm
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.MediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.util.EventLogger
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.BinaryMessenger
@@ -130,6 +140,8 @@ class NativeDrmPlugin(
         drmCallback.provisionUrl = provisionUrl
         p.stop()
         p.clearMediaItems()
+        diagnostics.onNewTrack()
+        sendLog(describeAudioOutput())
         val item = MediaItem.Builder()
             .setUri(hlsUrl)
             .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -166,6 +178,10 @@ class NativeDrmPlugin(
         // drmKeysLoaded/drmSessionManagerError/loadError etc.), with an ndrm
         // prefix on the logcat tag
         p.addAnalyticsListener(EventLogger(null, "ndrm"))
+        // The same DRM / decoder / audio output events, forwarded to the app's
+        // diagnostic log (logcat is out of reach for most users).
+        p.addAnalyticsListener(diagnostics)
+        sendLog(describeWidevine())
         p.volume = requestedVolume
         p.addListener(playerListener)
         player = p
@@ -251,6 +267,160 @@ class NativeDrmPlugin(
 
     private fun send(payload: Map<String, Any?>) {
         eventSink?.success(payload)
+    }
+
+    /// One diagnostic line for the Dart file log. Callers only pass
+    /// device / codec / DRM state and loopback addresses, never license
+    /// bodies, keys or tokens.
+    private fun sendLog(message: String) {
+        handler.post { send(mapOf("type" to "log", "message" to message)) }
+    }
+
+    /// Widevine security level, version and vendor of this device: tells a
+    /// shared log whether the CDM is L1 or L3 and how old it is.
+    private fun describeWidevine(): String = try {
+        val drm = MediaDrm(C.WIDEVINE_UUID)
+        try {
+            "Widevine: level=${drm.getPropertyString("securityLevel")} " +
+                "version=${drm.getPropertyString(MediaDrm.PROPERTY_VERSION)} " +
+                "vendor=${drm.getPropertyString(MediaDrm.PROPERTY_VENDOR)} " +
+                "sdk=${Build.VERSION.SDK_INT} device=${Build.MANUFACTURER} ${Build.MODEL}"
+        } finally {
+            if (Build.VERSION.SDK_INT >= 28) drm.close() else @Suppress("DEPRECATION") drm.release()
+        }
+    } catch (e: Exception) {
+        "Widevine: unavailable (${e.javaClass.simpleName}: ${e.message})"
+    }
+
+    /// Media stream volume and the current output devices, logged per track:
+    /// separates "the player is silent" from "the system routes it nowhere".
+    private fun describeAudioOutput(): String = try {
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val volume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val muted = if (Build.VERSION.SDK_INT >= 23) am.isStreamMute(AudioManager.STREAM_MUSIC) else false
+        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .joinToString(",") { audioDeviceName(it.type) }
+        "audio output: musicVolume=$volume/$max muted=$muted appVolume=$requestedVolume outputs=[$outputs]"
+    } catch (e: Exception) {
+        "audio output: unavailable (${e.javaClass.simpleName}: ${e.message})"
+    }
+
+    private fun audioDeviceName(type: Int): String = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "speaker"
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wiredHeadset"
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wiredHeadphones"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "bluetoothA2dp"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "bluetoothSco"
+        AudioDeviceInfo.TYPE_USB_DEVICE -> "usbDevice"
+        AudioDeviceInfo.TYPE_USB_HEADSET -> "usbHeadset"
+        AudioDeviceInfo.TYPE_HDMI -> "hdmi"
+        AudioDeviceInfo.TYPE_BUS -> "bus"
+        AudioDeviceInfo.TYPE_TELEPHONY -> "telephony"
+        else -> "type$type"
+    }
+
+    /// Forwards DRM, decoder and audio-sink events (including the non-fatal
+    /// ones that never reach onPlayerError) to the Dart diagnostic log.
+    private val diagnostics = object : AnalyticsListener {
+        private var underruns = 0
+        private var advancingLogged = false
+
+        fun onNewTrack() {
+            underruns = 0
+            advancingLogged = false
+        }
+
+        override fun onDrmSessionAcquired(eventTime: AnalyticsListener.EventTime, state: Int) =
+            sendLog("drm session acquired (state=$state)")
+
+        override fun onDrmKeysLoaded(eventTime: AnalyticsListener.EventTime) =
+            sendLog("drm keys loaded")
+
+        override fun onDrmSessionManagerError(eventTime: AnalyticsListener.EventTime, error: Exception) =
+            sendLog("drm error: ${describe(error)}")
+
+        override fun onAudioInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) = sendLog(
+            "audio format: ${format.sampleMimeType} codecs=${format.codecs} " +
+                "${format.sampleRate}Hz ch=${format.channelCount} encrypted=${format.drmInitData != null}"
+        )
+
+        override fun onAudioDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) = sendLog("audio decoder: $decoderName (${initializationDurationMs}ms)")
+
+        override fun onAudioCodecError(eventTime: AnalyticsListener.EventTime, audioCodecError: Exception) =
+            sendLog("audio codec error: ${describe(audioCodecError)}")
+
+        override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) =
+            sendLog("audio sink error: ${describe(audioSinkError)}")
+
+        override fun onAudioTrackInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            audioTrackConfig: AudioSink.AudioTrackConfig,
+        ) = sendLog(
+            "audio track: encoding=${audioTrackConfig.encoding} ${audioTrackConfig.sampleRate}Hz " +
+                "channelConfig=${audioTrackConfig.channelConfig} offload=${audioTrackConfig.offload} " +
+                "tunneling=${audioTrackConfig.tunneling} buffer=${audioTrackConfig.bufferSize}"
+        )
+
+        override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
+            if (advancingLogged) return
+            advancingLogged = true
+            sendLog("audio output advancing")
+        }
+
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long,
+        ) {
+            underruns += 1
+            if (underruns <= 3) {
+                sendLog("audio underrun #$underruns (buffer ${bufferSizeMs}ms, ${elapsedSinceLastFeedMs}ms since last feed)")
+            }
+        }
+
+        override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) =
+            sendLog("audio session $audioSessionId")
+
+        override fun onVolumeChanged(eventTime: AnalyticsListener.EventTime, volume: Float) =
+            sendLog("player volume $volume")
+
+        override fun onPlaybackSuppressionReasonChanged(eventTime: AnalyticsListener.EventTime, playbackSuppressionReason: Int) =
+            sendLog("playback suppression reason $playbackSuppressionReason")
+
+        override fun onPlayWhenReadyChanged(eventTime: AnalyticsListener.EventTime, playWhenReady: Boolean, reason: Int) =
+            sendLog("playWhenReady=$playWhenReady (reason=$reason)")
+
+        override fun onLoadError(
+            eventTime: AnalyticsListener.EventTime,
+            loadEventInfo: LoadEventInfo,
+            mediaLoadData: MediaLoadData,
+            error: IOException,
+            wasCanceled: Boolean,
+        ) = sendLog("load error ${loadEventInfo.uri.path}: ${describe(error)}")
+
+        private fun describe(e: Throwable): String {
+            val parts = mutableListOf<String>()
+            var cur: Throwable? = e
+            var depth = 0
+            while (cur != null && depth < 3) {
+                parts += "${cur.javaClass.simpleName}: ${cur.message ?: ""}".trim()
+                cur = cur.cause
+                depth += 1
+            }
+            return parts.joinToString(" <- ").take(400)
+        }
     }
 
     private val playerListener = object : Player.Listener {

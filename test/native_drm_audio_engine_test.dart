@@ -5,6 +5,7 @@ import 'package:flutify_app/services/audio/audio_engine.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/eme/native_drm_audio_engine.dart';
 import 'package:flutify_app/services/eme/native_drm_player.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart' show ProcessingState;
@@ -113,6 +114,29 @@ void main() {
         }),
         (_) {},
       );
+
+  test('native diagnostics land in the log', () async {
+    final logged = <String>[];
+    final original = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) logged.add(message);
+    };
+    addTearDown(() => debugPrint = original);
+
+    await messenger.handlePlatformMessage(
+      events.name,
+      const StandardMethodCodec().encodeSuccessEnvelope({
+        'type': 'log',
+        'message': 'audio sink error: InitializationException',
+      }),
+      (_) {},
+    );
+
+    expect(
+      logged,
+      contains('[ndrm] audio sink error: InitializationException'),
+    );
+  });
 
   test('a call that holds playback back keeps the engine playing', () async {
     await engine.playEme(content());

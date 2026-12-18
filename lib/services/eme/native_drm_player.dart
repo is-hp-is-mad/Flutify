@@ -122,6 +122,13 @@ class NativeDrmPlayer {
           case 'ended':
             _stateController.add(EmePlayerState.ended);
         }
+      case 'log':
+        // Native DRM / decoder / audio output diagnostics (no keys or
+        // tokens), kept in the shared diagnostic log.
+        final message = raw['message'];
+        if (message is String && message.isNotEmpty) {
+          debugPrint('[ndrm] $message');
+        }
       case 'error':
         final msg = '${raw['code']}: ${raw['message']}';
         debugPrint('[ndrm] 播放错误: $msg');
