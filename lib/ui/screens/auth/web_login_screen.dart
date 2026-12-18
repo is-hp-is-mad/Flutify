@@ -551,6 +551,12 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
         major != null && major < SpotifyAuthConstants.minLoginWebViewMajor
         ? major
         : null;
+    // The user agent carries no account data; logging it lets a shared log
+    // show which WebView build and UA the sign-in page actually used.
+    debugPrint(
+      '[WebLogin] WebView UA: default=${raw ?? '<unavailable>'} '
+      'used=$_webViewUserAgent',
+    );
   }
 
   // ---------------------------------------------------------------------------
