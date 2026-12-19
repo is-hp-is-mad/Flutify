@@ -48,6 +48,10 @@ class SettingsMenuField<T> extends StatefulWidget {
   /// Icon on the left of the trigger; only text is shown when null.
   final IconData? icon;
 
+  /// Drawn in place of [icon], for an icon that is not a font glyph. It takes
+  /// its size and color from the ambient [IconTheme], like [Icon].
+  final Widget? iconWidget;
+
   /// Key of the trigger button, for locating it in tests.
   final Key? buttonKey;
 
@@ -58,6 +62,7 @@ class SettingsMenuField<T> extends StatefulWidget {
     required this.onChanged,
     required this.semanticLabel,
     this.icon,
+    this.iconWidget,
     this.buttonKey,
   });
 
@@ -124,6 +129,7 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
         // is no title on the left, so fill the full width
         standalone: SettingsMenuRowScope.maybeOf(context) == null,
         icon: widget.icon,
+        iconWidget: widget.iconWidget,
         onTap: enabled ? _openHyper : null,
       );
     }
@@ -196,7 +202,10 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
                 ),
             child: Row(
               children: [
-                if (widget.icon != null) ...[
+                if (widget.iconWidget != null) ...[
+                  widget.iconWidget!,
+                  const SizedBox(width: 12),
+                ] else if (widget.icon != null) ...[
                   Icon(widget.icon),
                   const SizedBox(width: 12),
                 ],
@@ -344,6 +353,7 @@ class _HyperMenuValue extends StatelessWidget {
     required this.expanded,
     required this.standalone,
     required this.icon,
+    required this.iconWidget,
     required this.onTap,
   });
 
@@ -354,6 +364,7 @@ class _HyperMenuValue extends StatelessWidget {
   final bool expanded;
   final bool standalone;
   final IconData? icon;
+  final Widget? iconWidget;
   final VoidCallback? onTap;
 
   @override
@@ -383,7 +394,13 @@ class _HyperMenuValue extends StatelessWidget {
             ),
             child: Row(
               children: [
-                if (icon != null) ...[
+                if (iconWidget != null) ...[
+                  IconTheme.merge(
+                    data: IconThemeData(size: 20, color: colors.onSurface),
+                    child: iconWidget!,
+                  ),
+                  const SizedBox(width: 12),
+                ] else if (icon != null) ...[
                   Icon(icon, size: 20, color: colors.onSurface),
                   const SizedBox(width: 12),
                 ],
