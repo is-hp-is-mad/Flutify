@@ -142,10 +142,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/MiSans/MiSans-DemiboldCap.ttf
           weight: 900
-    # Material icons whose stock glyph has overlapping contours, repaired (see lib/ui/widgets/flutify_icons.dart).
-    - family: FlutifyIcons
-      fonts:
-        - asset: assets/fonts/FlutifyIcons.otf
     - family: MiSans
       fonts:
         - asset: assets/fonts/MiSans/MiSans-Regular.ttf

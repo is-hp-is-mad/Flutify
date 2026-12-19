@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
 import '../../../../providers/appearance_provider.dart';
-import '../../../widgets/flutify_icons.dart';
+import '../../../widgets/rounded_corner_icon.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -77,7 +77,7 @@ class _TextShapeSectionState extends State<TextShapeSection> {
           below: SettingsMenuField<CornerStyle>(
             buttonKey: const ValueKey('corner-style'),
             semanticLabel: l10n.settingsCornerStyle,
-            icon: FlutifyIcons.roundedCorner,
+            iconWidget: const RoundedCornerIcon(),
             value: settings.cornerStyle,
             options: [
               SettingsMenuOption(
