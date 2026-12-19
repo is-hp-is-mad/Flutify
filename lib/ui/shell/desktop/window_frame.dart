@@ -38,6 +38,16 @@ class WindowFrame extends StatefulWidget {
   /// narrow layouts.
   static const double captionHeightMac = 56;
 
+  /// Width covered by the window buttons floating over the top-right corner of
+  /// every page (wide Windows / Linux windows). 0 when nothing floats there:
+  /// native macOS traffic lights, the narrow-window title strip, or no custom
+  /// title bar. Full pages with their own top bar reserve this on the right.
+  static double floatingButtonsWidthOf(BuildContext context) {
+    if (!DesktopWindow.enabled || DesktopWindow.macNativeWindow) return 0;
+    final wide = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+    return wide ? WindowCaptionButtons.width : 0;
+  }
+
   @override
   State<WindowFrame> createState() => _WindowFrameState();
 }
