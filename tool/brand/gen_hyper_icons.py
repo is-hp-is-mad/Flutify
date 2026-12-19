@@ -6,11 +6,13 @@ It is Flutter's MaterialIcons font with the glyphs in MAPPING replaced by HyperO
 family name 'MaterialIcons' (see lib/ui/widgets/hyper_icons.dart). Anything not mapped keeps its Material glyph.
 
 Sources are the fonts inside a ROM dump: python gen_hyper_icons.py <apk dir> <flutter sdk> <output> [sheet.png]
+Needs fonttools and skia-pathops.
 """
 import pathlib
 import re
 import sys
 
+import pathops
 from fontTools.misc.transform import Transform
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -105,6 +107,16 @@ MAPPING = {
 }
 
 
+def merge_overlaps(path):
+    """Returns the outline with overlapping contours merged into one, in the same direction.
+
+    The symbols come from variable fonts, which draw a shape as separate strokes laid over each other (the two bars
+    of `add`). A static CFF glyph must not overlap: Windows text rendering knocks the overlap out, which left a
+    hollow square where the bars of the plus cross.
+    """
+    return pathops.simplify(path, clockwise=path.clockwise)
+
+
 def codepoints(sdk):
     text = (sdk / "packages/flutter/lib/src/material/icons.dart").read_text("utf-8")
     return {m[0]: int(m[1], 16) for m in re.findall(r"static const IconData (\w+) = IconData\(\s*(0x[0-9a-f]+)", text)}
@@ -157,8 +169,10 @@ def main():
 
         record = DecomposingRecordingPen(src_set)
         src_set[glyph].draw(record)
+        outline = pathops.Path()
+        record.replay(TransformPen(pathops.PathPen(outline), t))
         pen = T2CharStringPen(glyphs[target].width, None, roundTolerance=0.5)
-        record.replay(TransformPen(pen, t))
+        merge_overlaps(outline).draw(pen)
         fresh = pen.getCharString(private=chars[target].private, globalSubrs=chars[target].globalSubrs)
         chars[target] = fresh
         done.append((name, target))
