@@ -21,6 +21,7 @@ import '../../../services/auth/web_token_service.dart';
 import '../../../services/auth/webview_error_logger.dart';
 import '../../../services/eme/eme_player.dart';
 import '../../shell/desktop/desktop_window.dart';
+import '../../shell/desktop/window_frame.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
 import 'linux_web_login_screen.dart';
@@ -570,6 +571,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
 
     final media = MediaQuery.of(context);
     final macInset = DesktopWindow.macNativeWindow ? 28.0 : 0.0;
+    final captionInset = WindowFrame.floatingButtonsWidthOf(context);
     final scaffold = Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.webLoginTitle),
@@ -587,6 +589,9 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
               onPressed: _openManualLogin,
               child: Text(context.l10n.manualLoginEntry),
             ),
+          // Wide Windows / Linux windows: the window buttons float over the
+          // top-right corner (see WindowFrame), so actions stay left of them
+          if (captionInset > 0) SizedBox(width: captionInset),
         ],
       ),
       body: Column(

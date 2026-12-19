@@ -2198,14 +2198,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webLoginSetPassword => 'Set password';
 
   @override
-  String get manualLoginEntry => 'Manual sign-in';
+  String get manualLoginEntry => 'Manual login';
 
   @override
-  String get manualLoginTitle => 'Manual sign-in';
+  String get manualLoginTitle => 'Manual login';
 
   @override
   String get manualLoginIntro =>
-      'If the sign-in page won\'t load or gets stuck (for example, a car head unit with an outdated WebView), sign in to open.spotify.com in a browser that works, then copy the cookie named sp_dc here. A browser on a computer or a phone both work.';
+      'If the login page won\'t load or gets stuck (for example, a car head unit with an outdated WebView), log in to open.spotify.com in a browser that works, then copy the cookie named sp_dc here. A browser on a computer or a phone both work.';
 
   @override
   String get manualLoginSteps =>
@@ -2230,7 +2230,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Run navigator.userAgent in that browser\'s console and copy the result; leave empty to use the built-in one';
 
   @override
-  String get manualLoginSubmit => 'Sign in';
+  String get manualLoginSubmit => 'Log in';
 
   @override
   String get manualLoginInvalidSpDc =>
@@ -2246,11 +2246,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String manualLoginFailed(String detail) {
-    return 'Sign-in didn\'t finish: $detail';
+    return 'Login didn\'t finish: $detail';
   }
 
   @override
-  String get webLoginPopupTitle => 'Sign in';
+  String get webLoginPopupTitle => 'Log in';
 
   @override
   String get loginBrowserFallback =>
