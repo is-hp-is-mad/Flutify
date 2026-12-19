@@ -47,6 +47,10 @@ class EmePlaybackException implements Exception {
   /// token explicitly returned 401: suggest signing in again.
   final bool webSignInSuggested;
 
+  /// Spotify rate-limited the DRM license request (HTTP 429). Nothing is
+  /// wrong with the track or the connection; trying again later works.
+  final bool licenseThrottled;
+
   /// The original error, for log troubleshooting only.
   final Object? cause;
 
@@ -54,6 +58,7 @@ class EmePlaybackException implements Exception {
     this.message, {
     this.isWidevineMissing = false,
     this.webSignInSuggested = false,
+    this.licenseThrottled = false,
     this.cause,
   });
 

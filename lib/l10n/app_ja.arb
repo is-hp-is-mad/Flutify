@@ -2,6 +2,7 @@
   "@@locale": "ja",
   "playbackRetryWaiting": "接続できません。{seconds} 秒後に再試行 {attempt}/{total}",
   "playbackRetryRunning": "再接続中… 再試行 {attempt}/{total}",
+  "playbackRetryThrottled": "Spotify がリクエストを制限しています。{seconds} 秒後に再試行 {attempt}/{total}",
   "appTitle": "Flutify",
   "shellBack": "戻る",
   "shellForward": "進む",
@@ -180,6 +181,7 @@
   "playbackErrorUnavailable": "「{track}」は現在再生できません",
   "playbackErrorSkipped": "「{track}」は現在再生できないためスキップしました",
   "playbackErrorNetwork": "「{track}」を読み込めませんでした。接続を確認してください",
+  "playbackErrorThrottled": "Spotify がリクエストを制限しているため「{track}」を再生できませんでした。数分後にもう一度お試しください",
   "playbackErrorRegionBlocked": "ネットワークの出口が中国本土のため、Spotify を再生できません。海外ノードに切り替えて再試行してください",
   "regionCheckSectionTitle": "ネットワーク地域の確認",
   "regionCheckSectionSubtitle": "ログインと再生の前にネットワークの出口を確認し、中国本土なら一覧を停止します",
@@ -627,6 +629,26 @@
       },
       "total": {
         "type": "int"
+      }
+    }
+  },
+  "@playbackRetryThrottled": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "@playbackErrorThrottled": {
+    "placeholders": {
+      "track": {
+        "type": "String"
       }
     }
   },

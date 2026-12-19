@@ -12,11 +12,14 @@ import '../network/network_failure.dart';
 /// - one manual play attempt or one auto skip gets [PlaybackRetry.limit]
 ///   retries;
 /// - network failures may refund the budget to replay once ([canReplayOnce] /
-///   [runReplay]); if the replay fails too, it doesn't loop again.
+///   [runReplay]); if the replay fails too, it doesn't loop again;
+/// - a track Spotify rate-limits (see [isLicenseThrottled]) has a budget of
+///   its own, [PlaybackRetry.throttleLimit], with much longer waits.
 class PlaybackRetryController {
   bool _retryingTrack = false;
   int _retriesUsed = 0;
   bool _transientRetried = false;
+  int _throttleRetriesUsed = 0;
   Completer<void>? _retryWait;
 
   final ValueNotifier<PlaybackRetry?> notifier = ValueNotifier(null);
@@ -34,6 +37,17 @@ class PlaybackRetryController {
     _transientRetried = false;
   }
 
+  /// A new play attempt the user (or the queue moving on) asked for: also
+  /// gives back the retries kept for Spotify's license rate limit.
+  ///
+  /// [resetAll] must not do that: it also runs when a load succeeds, and a
+  /// rate limit only shows after the source is in place, so the player would
+  /// reload the track forever.
+  void resetForNewAttempt() {
+    resetAll();
+    _throttleRetriesUsed = 0;
+  }
+
   /// After auto skipping to the next track or giving up on a replay: resets the
   /// count and the replay flag.
   void resetBudget() {
@@ -45,7 +59,7 @@ class PlaybackRetryController {
   /// the same track means an auto skip to the next track).
   void onStartTrack({required bool isRetry}) {
     if (!isRetry) {
-      resetAll();
+      resetForNewAttempt();
     } else if (!_retryingTrack) {
       resetBudget();
     }
@@ -74,19 +88,25 @@ class PlaybackRetryController {
 
   /// If [error] is a retryable network failure and budget remains, waits with
   /// an increasing backoff in seconds; returns true if retrying should
-  /// continue.
+  /// continue. A rate-limited license request waits the same way, on its own
+  /// budget and with [PlaybackRetry.throttleDelay].
   Future<bool> waitForRetry(
     Object error, {
     required bool Function() isCurrentGeneration,
   }) async {
-    if (!isConnectionFailure(error) || _budgetExhausted) {
+    final throttled = isLicenseThrottled(error);
+    if (throttled) {
+      if (_throttleRetriesUsed >= PlaybackRetry.throttleLimit) return false;
+    } else if (!isConnectionFailure(error) || _budgetExhausted) {
       return false;
     }
-    final attempt = ++_retriesUsed;
-    final delay = Duration(seconds: attempt);
+    final attempt = throttled ? ++_throttleRetriesUsed : ++_retriesUsed;
+    final delay = throttled
+        ? PlaybackRetry.throttleDelay(attempt)
+        : Duration(seconds: attempt);
     final wait = Completer<void>();
     _retryWait = wait;
-    notifier.value = PlaybackRetry(attempt, delay);
+    notifier.value = PlaybackRetry(attempt, delay, throttled: throttled);
     final timer = Timer(delay, () {
       if (!wait.isCompleted) wait.complete();
     });
@@ -95,7 +115,12 @@ class PlaybackRetryController {
     if (!identical(_retryWait, wait)) return false;
     _retryWait = null;
     if (!isCurrentGeneration()) return false;
-    notifier.value = PlaybackRetry(attempt, delay, waiting: false);
+    notifier.value = PlaybackRetry(
+      attempt,
+      delay,
+      waiting: false,
+      throttled: throttled,
+    );
     return true;
   }
 

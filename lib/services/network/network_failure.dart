@@ -24,6 +24,13 @@ bool isConnectionFailure(Object? error) {
   return false;
 }
 
+/// Spotify rate-limited the DRM license request (HTTP 429): the track and the
+/// connection are fine, and only waiting helps.
+bool isLicenseThrottled(Object? error) {
+  if (error is TrackPlaybackException) return isLicenseThrottled(error.cause);
+  return error is EmePlaybackException && error.licenseThrottled;
+}
+
 bool _connectionMessage(String message) {
   final text = message.toLowerCase();
   return const [

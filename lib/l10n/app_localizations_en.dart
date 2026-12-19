@@ -19,6 +19,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackRetryThrottled(int attempt, int total, int seconds) {
+    return 'Spotify is limiting requests. Retry $attempt/$total in $seconds s';
+  }
+
+  @override
   String get appTitle => 'Flutify';
 
   @override
@@ -643,6 +648,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String playbackErrorNetwork(String track) {
     return 'Couldn\'t load \"$track\". Check your connection.';
+  }
+
+  @override
+  String playbackErrorThrottled(String track) {
+    return 'Spotify is limiting requests, so \"$track\" couldn\'t play. Try again in a few minutes.';
   }
 
   @override

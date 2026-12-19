@@ -895,7 +895,7 @@ class PlaybackProvider extends ChangeNotifier
         _playbackError?.track.id != track.id) {
       return;
     }
-    _retry.resetAll();
+    _retry.resetForNewAttempt();
     _playbackError = null;
     // This reload runs in the foreground: if it fails too, it waits for the
     // user instead of retrying again.
@@ -1396,7 +1396,10 @@ class PlaybackProvider extends ChangeNotifier
             '全曲播放失败，请重试',
             err,
           );
-    if (isConnectionFailure(failure)) {
+    // Rate-limited license requests are waited out like a dropped connection
+    // (on their own, longer schedule): the limit lifts by itself, and without
+    // this the player just sat there until the app was restarted.
+    if (isConnectionFailure(failure) || isLicenseThrottled(failure)) {
       unawaited(_playAudio(track, connectionError: failure));
     } else {
       unawaited(_handleLoadFailure(track, failure));
@@ -1925,7 +1928,7 @@ class PlaybackProvider extends ChangeNotifier
       await pause();
     } else if (_loadedTrackId != track.id) {
       // Not loaded yet / the last load failed (retry).
-      _retry.resetAll();
+      _retry.resetForNewAttempt();
       _playbackError = null;
       await _playAudio(track);
     } else {
@@ -1945,7 +1948,7 @@ class PlaybackProvider extends ChangeNotifier
     if (track == null || _isLoadingTrack || _isPlaying) return;
     _clearPendingPick();
     if (_loadedTrackId != track.id) {
-      _retry.resetAll();
+      _retry.resetForNewAttempt();
       _playbackError = null;
       await _playAudio(track);
     } else {

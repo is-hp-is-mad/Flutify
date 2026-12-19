@@ -14,6 +14,7 @@ import 'chrome/linux_chrome.dart';
 import 'eme_loopback_server.dart';
 import 'eme_page_html.dart';
 import 'fairplay.dart';
+import 'license_client.dart';
 
 export 'eme_page_html.dart';
 
@@ -50,11 +51,14 @@ class EmePlayer {
     certFetcher: () => _certFetcher,
     fairPlayMode: () => _fairPlayMode,
     onRelayError: (name, error, webSignInSuggested) {
+      final throttled = error is LicenseHttpException && error.isThrottled;
       lastError ??= EmePlaybackException(
         '$name 中转失败：$error',
         webSignInSuggested: webSignInSuggested,
+        licenseThrottled: throttled,
         cause: error,
       );
+      if (throttled) _noteThrottled();
       _stateController.add(EmePlayerState.error);
     },
   );
@@ -94,6 +98,33 @@ class EmePlayer {
   /// window). Control commands are dropped, and the next [play] rebuilds the
   /// WebView first.
   bool _webViewStalled = false;
+
+  /// License requests rate-limited in a row, with nothing played in between.
+  int _throttledInARow = 0;
+
+  /// The rate limit has held for [throttledRebuildAfter] tracks in a row: the
+  /// next [play] rebuilds the page first, once per streak.
+  bool _rebuildAfterThrottle = false;
+
+  /// How many rate-limited license requests in a row make the next [play]
+  /// rebuild the page.
+  ///
+  /// Restarting the app has been seen to clear a rate limit that otherwise
+  /// stayed. A restart replaces the network connection (the license client
+  /// covers that by trying other endpoints), the in-memory cooldown, and this
+  /// page with its CDM sessions; rebuilding the page covers the last one.
+  static const int throttledRebuildAfter = 3;
+
+  void _noteThrottled() {
+    if (++_throttledInARow != throttledRebuildAfter) return;
+    _rebuildAfterThrottle = true;
+    debugPrint('[eme] license 连续 $throttledRebuildAfter 次被限流，下次播放前重建播放页面');
+  }
+
+  /// Whether the next [play] will rebuild the page because of a rate-limit
+  /// streak (for tests).
+  @visibleForTesting
+  bool get rebuildsAfterThrottle => _rebuildAfterThrottle;
 
   /// The last volume set: every song creates a new audio element (default
   /// 1.0), so it's sent along with the call when playback starts.
@@ -504,9 +535,11 @@ class EmePlayer {
       fairPlay: fairPlay,
       fileIdHex: fairPlayFileId,
     );
-    if (_webViewStalled) {
+    if (_webViewStalled || _rebuildAfterThrottle) {
+      final why = _webViewStalled ? '页面上次未响应' : '限流一直没解除';
+      debugPrint('[eme] $why，重建 WebView/Chrome 页面');
       _webViewStalled = false;
-      debugPrint('[eme] 页面上次未响应，重建 WebView/Chrome 页面');
+      _rebuildAfterThrottle = false;
       await _restartWebView();
     }
     await _ensurePageReady();
@@ -782,6 +815,7 @@ class EmePlayer {
         }
         _positionController.add(_position);
       case 'playing':
+        _throttledInARow = 0;
         _stateController.add(EmePlayerState.playing);
       case 'buffering':
         _stateController.add(EmePlayerState.buffering);

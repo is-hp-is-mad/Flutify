@@ -85,4 +85,78 @@ void main() {
     expect(c.isThrottled, isFalse);
     expect(calls, hasLength(1));
   });
+
+  test('证书只取一次；license 被拒（非限流）后重新取', () async {
+    final calls = <DateTime>[];
+    final c = client([200, 200, 403, 200], calls);
+    await c.fetchCert();
+    await c.fetchCert();
+    expect(calls, hasLength(1), reason: '第二次用缓存');
+    await c.postLicense(Uint8List(1));
+    await c.fetchCert();
+    expect(calls, hasLength(2), reason: 'license 成功不清证书缓存');
+    await expectLater(
+      c.postLicense(Uint8List(1)),
+      throwsA(isA<LicenseHttpException>()),
+    );
+    await c.fetchCert();
+    expect(calls, hasLength(4), reason: '被拒后重新取证书');
+  });
+
+  group('多个入口', () {
+    const hosts = ['a.test', 'b.test', 'c.test', 'd.test'];
+
+    WidevineLicenseClient multi(Set<String> limited, List<String> calls) {
+      return WidevineLicenseClient(
+        webToken: () async => 'tok',
+        clientToken: () async => 'ct',
+        hosts: hosts,
+        throttleBackoff: const Duration(milliseconds: 200),
+        maxThrottleHold: Duration.zero,
+        client: MockClient((req) async {
+          calls.add(req.url.host);
+          // Keeps the endpoints' rate-limit times apart, so the order they
+          // are retried in is well defined.
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+          final ok = !limited.contains(req.url.host);
+          return http.Response.bytes(ok ? [7] : const [], ok ? 200 : 429);
+        }),
+      );
+    }
+
+    test('第一个入口被限流：换下一个入口，之后优先用它', () async {
+      final calls = <String>[];
+      final c = multi(const {'a.test'}, calls);
+      expect(await c.postLicense(Uint8List(1)), [7]);
+      expect(calls, ['a.test', 'b.test']);
+      expect(c.isThrottled, isFalse);
+      expect(c.lastGoodHost, 'b.test');
+      expect(await c.postLicense(Uint8List(1)), [7]);
+      expect(calls, ['a.test', 'b.test', 'b.test']);
+    });
+
+    test('入口全被限流：这一轮最多多试两个，之后每次只试一个并轮换', () async {
+      final calls = <String>[];
+      final c = multi(hosts.toSet(), calls);
+      Future<void> refused() async {
+        await expectLater(
+          c.postLicense(Uint8List(1)),
+          throwsA(isA<LicenseHttpException>()),
+        );
+      }
+
+      await refused();
+      expect(calls, hosts.sublist(0, 3), reason: '这一轮最多多试两个');
+      await refused();
+      expect(calls, hasLength(3), reason: '冷却期内不发请求');
+      await Future<void>.delayed(const Duration(milliseconds: 260));
+      await refused();
+      expect(calls, hasLength(4), reason: '连续限流后每次只试一个');
+      expect(calls.last, 'd.test', reason: '没被限流过的入口先试');
+      await Future<void>.delayed(const Duration(milliseconds: 460));
+      await refused();
+      expect(calls, hasLength(5));
+      expect(calls.last, 'a.test', reason: '都被限流过：最早的那个先试');
+    });
+  });
 }

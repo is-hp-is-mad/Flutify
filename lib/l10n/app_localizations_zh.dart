@@ -19,6 +19,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String playbackRetryThrottled(int attempt, int total, int seconds) {
+    return 'Spotify 暂时限流，$seconds 秒后第 $attempt/$total 次自动重试';
+  }
+
+  @override
   String get appTitle => 'Flutify';
 
   @override
@@ -626,6 +631,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String playbackErrorNetwork(String track) {
     return '「$track」加载失败，请检查网络';
+  }
+
+  @override
+  String playbackErrorThrottled(String track) {
+    return 'Spotify 暂时限流，「$track」没能播放，请过几分钟再试';
   }
 
   @override
@@ -3012,6 +3022,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String playbackRetryThrottled(int attempt, int total, int seconds) {
+    return 'Spotify 暫時限流，$seconds 秒後第 $attempt/$total 次自動重試';
+  }
+
+  @override
   String get appTitle => 'Flutify';
 
   @override
@@ -3619,6 +3634,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String playbackErrorNetwork(String track) {
     return '「$track」載入失敗，請檢查網路';
+  }
+
+  @override
+  String playbackErrorThrottled(String track) {
+    return 'Spotify 暫時限流，「$track」沒能播放，請過幾分鐘再試';
   }
 
   @override

@@ -24,6 +24,20 @@
       }
     }
   },
+  "playbackRetryThrottled": "Spotify 暂时限流，{seconds} 秒后第 {attempt}/{total} 次自动重试",
+  "@playbackRetryThrottled": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "@@locale": "zh",
   "appTitle": "Flutify",
   "shellBack": "返回",
@@ -371,6 +385,14 @@
   },
   "playbackErrorNetwork": "「{track}」加载失败，请检查网络",
   "@playbackErrorNetwork": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackErrorThrottled": "Spotify 暂时限流，「{track}」没能播放，请过几分钟再试",
+  "@playbackErrorThrottled": {
     "placeholders": {
       "track": {
         "type": "String"

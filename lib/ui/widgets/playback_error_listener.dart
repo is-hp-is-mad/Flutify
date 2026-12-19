@@ -10,6 +10,7 @@ import '../../providers/playback_provider.dart';
 import '../../services/audio/audio_engine.dart';
 import '../../services/auth/login_region_check.dart';
 import '../../services/eme/fairplay.dart';
+import '../../services/network/network_failure.dart';
 import '../navigation/app_routes.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/web_login_screen.dart';
@@ -23,7 +24,9 @@ import 'toast/app_toast.dart';
 ///   automatically; when several tracks in a row failed and playback was
 ///   paused automatically, adds a `下一首` button;
 /// - Network error: asks the user to check the network, with a `重试` button
-///   (replays the current track).
+///   (replays the current track);
+/// - Spotify rate limit: says so and that waiting helps, since checking the
+///   network would not.
 ///
 /// Lives inside the [MainShell] Scaffold, shared by desktop and mobile.
 class PlaybackErrorListener extends StatefulWidget {
@@ -62,16 +65,22 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     final retry = _playback.retryNotifier.value;
     if (retry == null) return;
     final l10n = context.l10n;
+    final total = retry.throttled
+        ? PlaybackRetry.throttleLimit
+        : PlaybackRetry.limit;
+    final seconds = retry.delay.inSeconds;
+    final String message;
+    if (!retry.waiting) {
+      message = l10n.playbackRetryRunning(retry.attempt, total);
+    } else if (retry.throttled) {
+      message = l10n.playbackRetryThrottled(retry.attempt, total, seconds);
+    } else {
+      message = l10n.playbackRetryWaiting(retry.attempt, total, seconds);
+    }
     _retryToast = AppToast.show(
       context,
-      retry.waiting
-          ? l10n.playbackRetryWaiting(
-              retry.attempt,
-              PlaybackRetry.limit,
-              retry.delay.inSeconds,
-            )
-          : l10n.playbackRetryRunning(retry.attempt, PlaybackRetry.limit),
-      icon: Icons.wifi_off_rounded,
+      message,
+      icon: retry.throttled ? Icons.schedule_rounded : Icons.wifi_off_rounded,
       actionLabel: l10n.commonCancel,
       onAction: _playback.pause,
       duration: retry.waiting
@@ -169,6 +178,15 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
           unawaited(playback.togglePlayPause());
         },
       ),
+      // Spotify kept rate-limiting license requests until the automatic
+      // retries ran out: checking the network would not help, waiting does
+      TrackPlaybackFailure.network when _isRateLimited(error) => (
+        l10n.playbackErrorThrottled(track),
+        Icons.schedule_rounded,
+        ToastTone.warning,
+        l10n.commonRetry,
+        playback.togglePlayPause,
+      ),
       TrackPlaybackFailure.network => (
         l10n.playbackErrorNetwork(track),
         Icons.wifi_off_rounded,
@@ -221,6 +239,10 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     final cause = error.exception.cause;
     return cause is EmePlaybackException && cause.isWidevineMissing;
   }
+
+  /// Whether this failure is Spotify rate-limiting DRM license requests.
+  bool _isRateLimited(PlaybackError error) =>
+      isLicenseThrottled(error.exception);
 
   @override
   Widget build(BuildContext context) => widget.child;
