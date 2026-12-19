@@ -7,7 +7,7 @@
 > 安装包由 GitHub Actions 自动构建（`.github/workflows/build.yml`），支持标签发布与手动指定版本发布。
 >
 > Android 使用 Media3 / 系统 Widevine 原生播放，Windows 播放使用 WebView2；
-> 全曲播放可能遇到 Spotify 的许可证限流（HTTP 429），稍候再试即可。
+> 全曲播放可能遇到 Spotify 的许可证限流（HTTP 429），播放器会自己等一会儿再试，不用重启。
 
 Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打造的高保真 Spotify 风格在线音乐播放器。专为**逆向 Spotify 移动端/桌面端协议与 API** 而设计，提供完整解耦的 API 数据层、真实曲目播放、账号媒体库、歌词同步与播放队列管理。
 

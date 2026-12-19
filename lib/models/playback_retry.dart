@@ -11,9 +11,32 @@ class PlaybackRetry {
   /// listening; the hint bar during the wait does have "Cancel", but the
   /// default path should not force anyone to tap it.
   static const int limit = 3;
+
+  /// Maximum number of automatic reloads while Spotify rate-limits DRM
+  /// license requests (HTTP 429).
+  ///
+  /// Nothing can be played until the limit lifts, and nobody can tell when
+  /// that is, so the player keeps trying on its own for about eight minutes
+  /// (see [throttleDelay]) instead of stopping at the first refusal.
+  static const int throttleLimit = 10;
+
+  /// Wait before automatic reload number [attempt] of a rate-limited track:
+  /// 15, 30 and 45 seconds, then a minute each. Each reload sends one license
+  /// request, so this is also how rarely Spotify hears from us meanwhile.
+  static Duration throttleDelay(int attempt) =>
+      Duration(seconds: attempt < 4 ? attempt * 15 : 60);
+
   final int attempt;
   final Duration delay;
   final bool waiting;
 
-  const PlaybackRetry(this.attempt, this.delay, {this.waiting = true});
+  /// The wait is for Spotify's license rate limit, not for the connection.
+  final bool throttled;
+
+  const PlaybackRetry(
+    this.attempt,
+    this.delay, {
+    this.waiting = true,
+    this.throttled = false,
+  });
 }

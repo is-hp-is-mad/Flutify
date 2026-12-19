@@ -61,8 +61,13 @@ const playIfRequested = (el, gen) => {
   }).catch((e) => {
     const name = e && e.name ? e.name : '';
     const msg = e && e.message ? e.message : String(e || 'unknown');
+    // AbortError：play() 还没开始就被随后的 pause() 打断，属正常时序，不按故障记
+    if (name === 'AbortError') {
+      send('log', {msg: 'audio.play() 被随后的暂停打断（正常时序）', gen});
+      return;
+    }
     send('log', {msg: 'audio.play() 失败: ' + (name ? name + ': ' : '') + msg, gen});
-    if (name !== 'AbortError' && audio === el && gen === intentGen && playRequested) {
+    if (audio === el && gen === intentGen && playRequested) {
       send('error', {msg: 'audio.play() 失败: ' + (name ? name + ': ' : '') + msg, gen});
     }
   });
@@ -299,6 +304,9 @@ window.emePlayHls = (fairPlay, gen, autoplay = true, revision = 0, position = 0)
       });
       evt('BUFFER_APPENDED', (e, d) => gsend('log', {msg: 'BUFFER_APPENDED type=' + d.type}));
       evt('KEY_SYSTEM_ACCESS', (e, d) => gsend('log', {msg: 'KEY_SYSTEM_ACCESS'}));
+      // 同一次故障 hls.js 会从几个控制器各回报一遍（license 被拒时是三遍）：
+      // 本实例的致命错误只上报第一遍，其余只留一行不带故障字样的日志
+      let fatalReported = false;
       hls.on(Hls.Events.ERROR, (ev, data) => {
         // 反代把 license / 证书失败原因写在 500 响应体里；HLS.js 错误数据带响应时就一并带回 Dart
         let extra = '';
@@ -311,8 +319,17 @@ window.emePlayHls = (fairPlay, gen, autoplay = true, revision = 0, position = 0)
             if (text) extra += ' ' + text;
           }
         } catch (e) {}
-        gsend('log', {msg: 'HLS ERROR ' + data.type + '/' + data.details + ' fatal=' + data.fatal + extra});
-        if (data.fatal) gsend('error', {msg: data.details + extra});
+        if (!data.fatal) {
+          gsend('log', {msg: 'HLS ERROR ' + data.type + '/' + data.details + ' fatal=false' + extra});
+          return;
+        }
+        if (fatalReported) {
+          gsend('log', {msg: 'hls.js 对同一次故障的重复回报，已忽略'});
+          return;
+        }
+        fatalReported = true;
+        // Dart 侧收到 error 事件会记一行「播放错误」，这里不再另记一行
+        gsend('error', {msg: data.type + '/' + data.details + extra});
       });
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         gsend('log', {msg: '清单已解析'});

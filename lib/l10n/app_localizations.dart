@@ -113,6 +113,12 @@ abstract class AppLocalizations {
   /// **'正在重新连接，第 {attempt}/{total} 次重试'**
   String playbackRetryRunning(int attempt, int total);
 
+  /// No description provided for @playbackRetryThrottled.
+  ///
+  /// In zh, this message translates to:
+  /// **'Spotify 暂时限流，{seconds} 秒后第 {attempt}/{total} 次自动重试'**
+  String playbackRetryThrottled(int attempt, int total, int seconds);
+
   /// No description provided for @appTitle.
   ///
   /// In zh, this message translates to:
@@ -1222,6 +1228,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'「{track}」加载失败，请检查网络'**
   String playbackErrorNetwork(String track);
+
+  /// No description provided for @playbackErrorThrottled.
+  ///
+  /// In zh, this message translates to:
+  /// **'Spotify 暂时限流，「{track}」没能播放，请过几分钟再试'**
+  String playbackErrorThrottled(String track);
 
   /// No description provided for @playbackErrorRegionBlocked.
   ///

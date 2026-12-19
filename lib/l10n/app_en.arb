@@ -24,6 +24,20 @@
       }
     }
   },
+  "playbackRetryThrottled": "Spotify is limiting requests. Retry {attempt}/{total} in {seconds} s",
+  "@playbackRetryThrottled": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "@@locale": "en",
   "appTitle": "Flutify",
   "shellBack": "Go back",
@@ -226,6 +240,7 @@
   "playbackErrorUnavailable": "\"{track}\" isn't available right now",
   "playbackErrorSkipped": "\"{track}\" isn't available right now, skipped",
   "playbackErrorNetwork": "Couldn't load \"{track}\". Check your connection.",
+  "playbackErrorThrottled": "Spotify is limiting requests, so \"{track}\" couldn't play. Try again in a few minutes.",
   "playbackErrorRegionBlocked": "Your network exits in mainland China, where Spotify doesn't work. Switch to an overseas node and try again",
   "regionCheckSectionTitle": "Network region check",
   "regionCheckSectionSubtitle": "Confirm where your network exits before logging in or playing; mainland China stops the list",
