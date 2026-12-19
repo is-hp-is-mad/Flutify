@@ -5074,7 +5074,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get manualLoginWarning =>
-      'sp_dc 相當於你的帳號登入狀態，只貼到這裡，不要傳給任何人。在那個瀏覽器裡登出可能會讓它失效。';
+      'sp_dc 相當於你的帳戶登入狀態，只貼到這裡，不要傳給任何人。在那個瀏覽器裡登出可能會讓它失效。';
 
   @override
   String get manualLoginSpDcLabel => 'sp_dc';
