@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
@@ -72,6 +73,10 @@ class NativeDrmPlugin(
         private const val METHOD_CHANNEL = "flutify/native_drm"
         private const val EVENT_CHANNEL = "flutify/native_drm/events"
         private const val POSITION_INTERVAL_MS = 500L
+
+        /// Error code of a play call refused because the device has no
+        /// Widevine CDM; the Dart side maps it to "device can't decrypt".
+        private const val WIDEVINE_MISSING = "ndrm_widevine_missing"
         private val registeredEngines = java.util.WeakHashMap<FlutterEngine, NativeDrmPlugin>()
 
         fun register(flutterEngine: FlutterEngine, context: Context): NativeDrmPlugin =
@@ -90,6 +95,15 @@ class NativeDrmPlugin(
                     val provisionUrl = call.argument<String>("provisionUrl")
                     if (hlsUrl.isNullOrEmpty() || licenseUrl.isNullOrEmpty() || provisionUrl.isNullOrEmpty()) {
                         result.error("ndrm_args", "play 需要 hlsUrl / licenseUrl / provisionUrl", null)
+                        return
+                    }
+                    // Without a Widevine CDM, ExoPlayer drops the encrypted
+                    // audio track and its clock runs on in silence: the
+                    // progress bar moves while nothing is heard (issue #133,
+                    // an Android 11 car head unit). Refuse up front so Dart
+                    // shows that the device can't decrypt.
+                    if (!widevineSupported) {
+                        result.error(WIDEVINE_MISSING, "Widevine is not available on this device", null)
                         return
                     }
                     val autoplay = call.argument<Boolean>("autoplay") ?: true
@@ -150,6 +164,16 @@ class NativeDrmPlugin(
         p.playWhenReady = autoplay
         p.setMediaItem(item, positionMs.coerceAtLeast(0L))
         p.prepare()
+    }
+
+    /// Whether the system has a Widevine CDM at all (some car head units and
+    /// stripped-down ROMs ship without one). Checked once per process.
+    private val widevineSupported: Boolean by lazy {
+        try {
+            MediaDrm.isCryptoSchemeSupported(C.WIDEVINE_UUID)
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /// All DRM requests go through the Dart loopback proxy; the URL is the
@@ -437,6 +461,38 @@ class NativeDrmPlugin(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) = sendPosition()
+
+        // Safety net for the same silent failure when the CDM exists but can't
+        // handle this stream (or the decoder can't): no audio track gets
+        // selected, and ExoPlayer would just let the clock run without sound.
+        override fun onTracksChanged(tracks: Tracks) {
+            val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            if (audio.isEmpty() || audio.any { it.isSelected }) return
+            // A track the renderer could play but that isn't selected yet is
+            // not this failure.
+            if (audio.any { group -> (0 until group.length).any { group.isTrackSupported(it, true) } }) return
+            val drmUnsupported = audio.any { group ->
+                (0 until group.length).any { group.getTrackSupport(it) == C.FORMAT_UNSUPPORTED_DRM }
+            }
+            val reason = if (drmUnsupported) "DRM scheme not supported" else "no playable audio track"
+            sendLog("audio track not selected: $reason")
+            send(
+                mapOf(
+                    "type" to "error",
+                    "code" to if (drmUnsupported) {
+                        PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED
+                    } else {
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+                    },
+                    "message" to reason,
+                    "widevineMissing" to drmUnsupported,
+                )
+            )
+            player?.let {
+                it.stop()
+                it.clearMediaItems()
+            }
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             val cause = error.cause
