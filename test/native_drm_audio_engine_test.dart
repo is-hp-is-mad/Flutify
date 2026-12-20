@@ -49,17 +49,25 @@ void main() {
   Completer<void>? prepareGate;
   Completer<void>? resumeGate;
   var audible = false;
+  var widevineMissing = false;
 
   setUp(() {
     calls = [];
     prepareGate = null;
     resumeGate = null;
     audible = false;
+    widevineMissing = false;
     messenger.setMockMethodCallHandler(events, (_) async => null);
     messenger.setMockMethodCallHandler(methods, (call) async {
       calls.add(call);
       switch (call.method) {
         case 'play':
+          if (widevineMissing) {
+            throw PlatformException(
+              code: NativeDrmPlayer.widevineMissingCode,
+              message: 'Widevine is not available on this device',
+            );
+          }
           // Model the native command's intent; completion can arrive after pause.
           audible = call.arguments['autoplay'] != false;
           await prepareGate?.future;
@@ -136,6 +144,53 @@ void main() {
       logged,
       contains('[ndrm] audio sink error: InitializationException'),
     );
+  });
+
+  // Issue #133: a car head unit without Widevine played in silence while the
+  // progress bar moved. The native side now refuses the track instead.
+  test('a device without Widevine fails the load as DRM missing', () async {
+    widevineMissing = true;
+    Object? thrown;
+    try {
+      await engine.playEme(content());
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown, isA<EmePlaybackException>());
+    expect((thrown! as EmePlaybackException).isWidevineMissing, isTrue);
+    expect(engine.hasSource, isFalse);
+    expect(engine.isPlaying, isFalse);
+    expect(calls.where((call) => call.method == 'resume'), isEmpty);
+
+    // A later track still goes through once the native side accepts it.
+    widevineMissing = false;
+    await engine.playEme(content('next'));
+    expect(engine.hasSource, isTrue);
+  });
+
+  test('an unplayable DRM audio track reports DRM missing', () async {
+    await engine.playEme(content());
+    final errorEvent = engine.emeErrors.first;
+    await messenger.handlePlatformMessage(
+      events.name,
+      const StandardMethodCodec().encodeSuccessEnvelope({
+        'type': 'error',
+        'code': 6001,
+        'message': 'DRM scheme not supported',
+        'widevineMissing': true,
+      }),
+      (_) {},
+    );
+    final error = await errorEvent;
+    expect(error.isWidevineMissing, isTrue);
+    expect(engine.hasSource, isFalse);
+  });
+
+  test('a generic native error is not DRM missing', () async {
+    await engine.playEme(content());
+    final errorEvent = engine.emeErrors.first;
+    await nativeError('decoder failed');
+    expect((await errorEvent).isWidevineMissing, isFalse);
   });
 
   test('a call that holds playback back keeps the engine playing', () async {

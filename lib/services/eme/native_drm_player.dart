@@ -58,14 +58,29 @@ class NativeDrmPlayer {
   }) async {
     lastError = null;
     debugPrint('[ndrm] play: $hlsUrl');
-    await _safe('play', {
-      'hlsUrl': hlsUrl,
-      'licenseUrl': licenseUrl,
-      'provisionUrl': provisionUrl,
-      'autoplay': autoplay,
-      'positionMs': initialPosition.inMilliseconds,
-    });
+    try {
+      await _safe('play', {
+        'hlsUrl': hlsUrl,
+        'licenseUrl': licenseUrl,
+        'provisionUrl': provisionUrl,
+        'autoplay': autoplay,
+        'positionMs': initialPosition.inMilliseconds,
+      });
+    } on PlatformException catch (e) {
+      if (e.code != widevineMissingCode) rethrow;
+      // The device has no Widevine CDM (some car head units): decryption is
+      // impossible, retrying won't help (issue #133).
+      throw lastError = EmePlaybackException(
+        '${e.code}: ${e.message}',
+        isWidevineMissing: true,
+        cause: e,
+      );
+    }
   }
+
+  /// Error code of a native play call refused because the device has no
+  /// Widevine CDM (matches NativeDrmPlugin.WIDEVINE_MISSING).
+  static const String widevineMissingCode = 'ndrm_widevine_missing';
 
   Future<void> pause() => _safe('pause');
   Future<void> resume() => _safe('resume');
@@ -134,7 +149,12 @@ class NativeDrmPlayer {
         debugPrint('[ndrm] 播放错误: $msg');
         // Native errors also cover media and provisioning. Authentication is
         // classified by the Dart relay, not by digits in this generic message.
-        lastError = EmePlaybackException(msg);
+        lastError = EmePlaybackException(
+          msg,
+          // No audio track could be selected because the DRM scheme isn't
+          // supported: same as a missing CDM for the user.
+          isWidevineMissing: raw['widevineMissing'] == true,
+        );
         _stateController.add(EmePlayerState.error);
     }
   }

@@ -153,13 +153,25 @@ class NativeDrmAudioEngine implements AudioEngine {
       );
       if (!current()) return;
       _hasSource = true;
-      await _player.play(
-        hlsUrl: urls.hlsUrl,
-        licenseUrl: urls.licenseUrl,
-        provisionUrl: urls.provisionUrl,
-        autoplay: false,
-        initialPosition: initialPosition ?? Duration.zero,
-      );
+      try {
+        await _player.play(
+          hlsUrl: urls.hlsUrl,
+          licenseUrl: urls.licenseUrl,
+          provisionUrl: urls.provisionUrl,
+          autoplay: false,
+          initialPosition: initialPosition ?? Duration.zero,
+        );
+      } catch (_) {
+        // The native side refused the track (for example no Widevine): there
+        // is no source to resume, and the caller gets the error.
+        if (current()) {
+          _hasSource = false;
+          _playing = false;
+          _processing = ProcessingState.idle;
+          _emit();
+        }
+        rethrow;
+      }
       if (!current() || !_hasSource) return;
       if (_playRequested) {
         await play();
@@ -193,7 +205,13 @@ class NativeDrmAudioEngine implements AudioEngine {
     final generation = _generation;
     _playRequested = true;
     await _player.resume();
-    if (_disposed || generation != _generation || !_playRequested) return;
+    // A native error during resume clears the source: don't report playing.
+    if (_disposed ||
+        generation != _generation ||
+        !_playRequested ||
+        !_hasSource) {
+      return;
+    }
     _playing = true;
     _processing = ProcessingState.ready;
     _emit();
