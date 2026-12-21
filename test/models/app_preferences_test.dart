@@ -26,6 +26,7 @@ void main() {
       lyricsExcludedLanguages: ['ja', 'fr'],
       canvasEnabled: false,
       lyricsBilingual: true,
+      lyricsRhythmBackground: false,
       richLyricsEnabled: true,
       lyricsKaraoke: false,
       lyricsPreferRich: false,
@@ -344,4 +345,13 @@ void main() {
       );
     },
   );
+
+  test('the lyrics background follows the beat unless turned off', () {
+    expect(AppPreferences.defaults.lyricsRhythmBackground, isTrue);
+    final off = AppPreferences.defaults.copyWith(lyricsRhythmBackground: false);
+    expect(
+      AppPreferences.decode(off.encode()).lyricsRhythmBackground,
+      isFalse,
+    );
+  });
 }

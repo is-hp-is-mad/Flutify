@@ -1076,6 +1076,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsLyricsKeepAwakeEnable => 'オンにする';
 
   @override
+  String get settingsLyricsRhythm => '歌詞の背景をビートに合わせて動かす';
+
+  @override
+  String get settingsLyricsRhythmSubtitle =>
+      '再生中は歌詞の背景が曲のビートに合わせて動き、一時停止中はこれまでどおり自由に流れます。Android と Windows（Windows 10 2004 以降）に対応';
+
+  @override
   String get toastPlayNext => '次に再生';
 
   @override

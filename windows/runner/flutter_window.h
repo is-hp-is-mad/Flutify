@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "audio_rhythm.h"
 #include "media_controls.h"
 #include "motion_video_plugin.h"
 #include "protocol_handler.h"
@@ -50,6 +51,8 @@ class FlutterWindow : public Win32Window {
   // Taskbar lyrics (a lyrics window embedded in the Windows taskbar).
   std::unique_ptr<TaskbarLyrics> taskbar_lyrics_;
   std::unique_ptr<MotionVideoPlugin> motion_video_;
+  // Lyrics background rhythm (process loopback capture).
+  std::unique_ptr<AudioRhythm> audio_rhythm_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> trust_store_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       system_proxy_;

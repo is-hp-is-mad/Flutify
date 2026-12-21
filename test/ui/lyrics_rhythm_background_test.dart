@@ -1,0 +1,152 @@
+import 'package:flutify_app/services/audio/audio_rhythm.dart';
+import 'package:flutify_app/theme/flutify_tokens.dart';
+import 'package:flutify_app/ui/widgets/apple_music_background.dart';
+import 'package:flutify_app/ui/widgets/liquid_artwork_background.dart';
+import 'package:flutify_app/ui/widgets/liquid_artwork_painter.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('desktop background (LiquidArtworkBackground)', () {
+    const channel = MethodChannel('com.flutify/audio_rhythm');
+    final calls = <String>[];
+
+    setUp(() {
+      calls.clear();
+      AudioRhythm.debugReset();
+      AudioRhythm.debugSupportedOverride = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call.method);
+            return switch (call.method) {
+              'start' => true,
+              'sample' => <Object?>[0.9, 0.6, 1.0],
+              _ => null,
+            };
+          });
+    });
+
+    tearDown(() {
+      AudioRhythm.debugSupportedOverride = null;
+      AudioRhythm.debugReset();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    Widget host({required bool rhythm, bool animate = true}) => MaterialApp(
+      home: SizedBox.expand(
+        child: LiquidArtworkBackground(
+          imageUrl: '',
+          animate: animate,
+          rhythm: rhythm,
+        ),
+      ),
+    );
+
+    double pulseOf(WidgetTester tester) {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(LiquidArtworkBackground),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      return (paint.painter! as LiquidArtworkPainter).pulse!.value;
+    }
+
+    testWidgets('follows the beat while playing', (tester) async {
+      await tester.pumpWidget(host(rhythm: true));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(calls.first, 'start');
+      expect(calls.where((c) => c == 'sample').length, greaterThan(5));
+      expect(pulseOf(tester), greaterThan(0.3));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(calls.last, 'stop');
+    });
+
+    testWidgets('captures nothing when the setting is off', (tester) async {
+      await tester.pumpWidget(host(rhythm: false));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(calls, isEmpty);
+      expect(pulseOf(tester), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('pausing returns to the plain flow and stops capture', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(rhythm: true));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(pulseOf(tester), greaterThan(0));
+
+      await tester.pumpWidget(host(rhythm: false));
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.last, 'stop');
+      expect(pulseOf(tester), 0);
+      final samples = calls.where((c) => c == 'sample').length;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(calls.where((c) => c == 'sample').length, samples);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('Android background (AppleMusicBackground)', () {
+    const channel = MethodChannel('com.flutify/apple_music_background');
+    final calls = <MethodCall>[];
+
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return call.method == 'create' ? 7 : null;
+          });
+    });
+
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+
+    Widget host({required bool rhythm, bool tickers = true}) => MaterialApp(
+      theme: ThemeData(extensions: [FlutifyTokens.fallback]),
+      home: TickerMode(
+        enabled: tickers,
+        child: AppleMusicBackground(imageUrl: '', rhythm: rhythm),
+      ),
+    );
+
+    Object? lastRhythm() =>
+        calls.lastWhere((c) => c.method == 'configure').arguments['rhythm'];
+
+    testWidgets('asks the native side to follow the beat only when on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(rhythm: true));
+      await tester.pumpAndSettle();
+      expect(lastRhythm(), true);
+
+      await tester.pumpWidget(host(rhythm: false));
+      await tester.pumpAndSettle();
+      expect(lastRhythm(), false);
+
+      // Hidden (covered or off screen): no analysis either.
+      await tester.pumpWidget(host(rhythm: true, tickers: false));
+      await tester.pumpAndSettle();
+      expect(lastRhythm(), false);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  });
+}

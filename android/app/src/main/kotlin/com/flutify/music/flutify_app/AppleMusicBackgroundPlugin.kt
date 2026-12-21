@@ -119,6 +119,16 @@ private class MicroArtwork(
     private var meshVariant = 0
     private val tick = Runnable { render() }
 
+    // Rhythm: while the lyrics view is open with "follow the beat" on, beats
+    // of the playing track (RhythmTap) zoom and brighten the background and
+    // loudness speeds up the flow; paused or without analysis it eases back
+    // to the plain flow above.
+    private var holdsTap = false
+    private val rhythm = RhythmTap.Sample()
+    private var pulse = 0f
+    private var energy = 0f
+    private var liveMix = 0f
+
     fun configure(call: MethodCall) {
         val nextActive = call.argument<Boolean>("active") ?: false
         if (nextActive != active) lastTick = 0
@@ -139,6 +149,11 @@ private class MicroArtwork(
         width = nextWidth; height = nextHeight; divisor = nextDivisor
         reduced = nextReduced; dark = nextDark
         slow = call.argument<Boolean>("reduceMotion") ?: false
+        val wantsTap = call.argument<Boolean>("rhythm") ?: false
+        if (wantsTap != holdsTap) {
+            holdsTap = wantsTap
+            if (wantsTap) RhythmTap.acquire() else RhythmTap.release()
+        }
         entry.surfaceTexture().setDefaultBufferSize(max(1, width / divisor), max(1, height / divisor))
         schedule()
     }
@@ -233,11 +248,12 @@ private class MicroArtwork(
         dirty = false
     }
 
-    private fun draw(canvas: Canvas, image: Bitmap, alpha: Int) {
+    private fun draw(canvas: Canvas, image: Bitmap, alpha: Int, zoom: Float = 1f) {
         val shader = BitmapShader(image, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
+        val span = 1.3f * zoom
         shader.setLocalMatrix(Matrix().apply {
-            setScale(canvas.width * 1.3f / image.width, canvas.height * 1.3f / image.height)
-            postTranslate(-canvas.width * .15f, -canvas.height * .15f)
+            setScale(canvas.width * span / image.width, canvas.height * span / image.height)
+            postTranslate(-canvas.width * (span - 1) / 2, -canvas.height * (span - 1) / 2)
         })
         paint.shader = shader; paint.alpha = alpha; paint.colorFilter = null
         canvas.drawRect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), paint)
@@ -250,7 +266,7 @@ private class MicroArtwork(
         val dt = if (active && lastTick > 0) now - lastTick else 0L
         lastTick = if (active) now else 0
         clock += dt
-        elapsed += dt / if (slow) 2.1 else 1.0
+        elapsed += dt * followRhythm(dt) / if (slow) 2.1 else 1.0
         try {
             if (dirty || (active && !staticMode)) {
                 val start = SystemClock.elapsedRealtimeNanos()
@@ -263,9 +279,12 @@ private class MicroArtwork(
             val canvas = surface.lockCanvas(null)
             try {
                 canvas.drawColor(Color.BLACK)
-                previous?.let { draw(canvas, it, 255) }
+                val beat = pulse * liveMix
+                val zoom = 1f + .06f * beat
+                previous?.let { draw(canvas, it, 255, zoom) }
                 val alpha = if (previous == null) 255 else (255 * fadeCurve.getInterpolation(((clock - fadeStart) / 1000f).coerceIn(0f, 1f))).roundToInt()
-                blurred?.let { draw(canvas, it, alpha) }
+                blurred?.let { draw(canvas, it, alpha, zoom) }
+                if (beat > .01f) canvas.drawColor(Color.argb((255 * beat * if (dark) .10f else .08f).roundToInt(), 255, 255, 255))
             } finally { surface.unlockCanvasAndPost(canvas) }
             if (previous != null && clock - fadeStart >= 1000) {
                 previous?.recycle(); previous = null
@@ -275,11 +294,28 @@ private class MicroArtwork(
             // Surface loss or unavailable intrinsic: freeze instead of spinning.
             active = false
         }
-        if (active && (dirty || !staticMode || previous != null)) handler.postDelayed(tick, 42)
+        if (active && (dirty || !staticMode || previous != null || holdsTap)) handler.postDelayed(tick, 42)
+    }
+
+    /// Advances the beat pulse and returns the flow speed for this frame
+    /// (1 = the plain random flow).
+    private fun followRhythm(dt: Long): Double {
+        if (!holdsTap) {
+            pulse = 0f; energy = 0f; liveMix = 0f
+            return 1.0
+        }
+        RhythmTap.sample(rhythm)
+        val step = dt.toFloat()
+        pulse *= exp(-step / 180f)
+        if (rhythm.live) pulse = max(pulse, rhythm.beat)
+        energy += (rhythm.energy - energy) * min(1f, step / 120f)
+        liveMix += ((if (rhythm.live) 1f else 0f) - liveMix) * min(1f, step / 350f)
+        return 1.0 + liveMix * (-.4 + 2.2 * energy + 1.5 * pulse)
     }
 
     fun close() {
         disposed = true
+        if (holdsTap) { holdsTap = false; RhythmTap.release() }
         handler.removeCallbacks(tick)
         surface.release()
         input?.destroy(); output?.destroy(); blur?.destroy(); rs?.destroy()

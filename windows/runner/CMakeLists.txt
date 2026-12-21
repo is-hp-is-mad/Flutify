@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "audio_rhythm.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "media_controls.cpp"
@@ -58,6 +59,8 @@ target_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib" "propsys.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "windowsapp.lib")
 # Taskbar lyrics: GDI+ drawing, SHCreateMemStream for decoding covers, UI
 # Automation for locating the widget
+# Lyrics background rhythm: process loopback capture (ActivateAudioInterfaceAsync)
+target_link_libraries(${BINARY_NAME} PRIVATE "mmdevapi.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "gdiplus.lib" "shlwapi.lib" "ole32.lib" "oleaut32.lib" "uiautomationcore.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

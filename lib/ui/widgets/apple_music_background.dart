@@ -18,10 +18,16 @@ class AppleMusicBackground extends StatefulWidget {
     required this.imageUrl,
     this.reducedEffects = false,
     this.dark = true,
+    this.rhythm = false,
   });
 
   final String imageUrl;
   final bool reducedEffects;
+
+  /// Follow the beat of the playing track: the native side reads ExoPlayer's
+  /// decoded audio (RhythmTap.kt) and analyses it only while this is true and
+  /// the background is active.
+  final bool rhythm;
 
   /// Dimming strength: dark is 50% black + 5% white, light is 30% black + 10%
   /// white (native side).
@@ -154,7 +160,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
       if (!_foreground &&
           configuration != null &&
           configuration['active'] != false) {
-        _configuration = {...configuration, 'active': false};
+        _configuration = {...configuration, 'active': false, 'rhythm': false};
         if (_texture != null) {
           unawaited(_send('configure', {'id': _texture, ..._configuration!}));
         }
@@ -198,6 +204,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
               'reducedEffects': widget.reducedEffects,
               'reduceMotion': reducedMotion,
               'dark': widget.dark,
+              'rhythm': widget.rhythm && active,
             };
             if (!mapEquals(configuration, _configuration)) {
               _configuration = configuration;
