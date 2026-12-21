@@ -254,6 +254,83 @@ void main() {
     expect(platform.calls, isNot(contains('lyrics:1')));
   });
 
+  test('下一首的封面还在下载时同一首再推一次，不会补上上一首的封面（#148）', () async {
+    final slowB = Completer<http.Response>();
+    final requests = <String>[];
+    final art = TaskbarLyricsControls(
+      platform,
+      client: MockClient((req) {
+        requests.add(req.url.path);
+        return req.url.path == '/b.jpg'
+            ? slowB.future
+            : Future.value(http.Response.bytes([1, 2, 3], 200));
+      }),
+    )..lyricsLoader = (_) async => syncedLyrics;
+    addTearDown(art.dispose);
+    art.configure(enabled: true, style: style);
+    await art.setTrack(track);
+    await settle();
+    expect(platform.calls, contains('art:3'));
+
+    const next = MediaTrackInfo(
+      id: 'id2',
+      title: 'Next',
+      artist: 'Singer',
+      album: 'Album',
+      artUrl: 'https://example.invalid/b.jpg',
+      duration: Duration.zero,
+    );
+    platform.calls.clear();
+    unawaited(art.setTrack(next));
+    await settle();
+    // Duration arrives once the next track has loaded: same track, same cover
+    unawaited(
+      art.setTrack(
+        const MediaTrackInfo(
+          id: 'id2',
+          title: 'Next',
+          artist: 'Singer',
+          album: 'Album',
+          artUrl: 'https://example.invalid/b.jpg',
+          duration: Duration(minutes: 4),
+        ),
+      ),
+    );
+    await settle();
+    expect(platform.calls, isNot(contains('art:3')));
+
+    slowB.complete(http.Response.bytes([1, 2, 3, 4, 5], 200));
+    await settle();
+    await settle();
+    expect(platform.calls.where((c) => c.startsWith('art:')), ['art:5']);
+    expect(requests.where((p) => p == '/b.jpg'), hasLength(1));
+  });
+
+  test('封面下载失败不留缓存，同一首再推时重新下载', () async {
+    var fail = true;
+    var hits = 0;
+    final art = TaskbarLyricsControls(
+      platform,
+      client: MockClient((_) async {
+        hits++;
+        return fail
+            ? http.Response('', 503)
+            : http.Response.bytes([1, 2, 3], 200);
+      }),
+    )..lyricsLoader = (_) async => syncedLyrics;
+    addTearDown(art.dispose);
+    art.configure(enabled: true, style: style);
+    await art.setTrack(track);
+    await settle();
+    expect(platform.calls, contains('art:null'));
+    fail = false;
+    platform.calls.clear();
+    await art.setTrack(track);
+    await settle();
+    expect(hits, 2);
+    expect(platform.calls, contains('art:3'));
+  });
+
   group('没取到歌词时补推', () {
     late TaskbarLyricsControls retrying;
     late List<SpotifyLyrics> answers;
