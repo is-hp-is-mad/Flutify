@@ -15,7 +15,7 @@
 // - beat: 0 for most hops; 0.45..1 on a hop where the bass envelope (one-pole
 //   low-pass at ~150 Hz, mixed with a quarter of the full band) rises clearly
 //   above its running mean (spectral-flux style onset with an adaptive
-//   threshold), at most one beat every 220 ms.
+//   threshold), at most one beat every 300 ms.
 namespace rhythm {
 
 struct Hop {
@@ -76,7 +76,7 @@ class Analyzer {
     const float threshold = flux_mean_ + 1.6f * deviation + 0.07f;
     since_beat_ += hop_seconds_;
     float beat = 0;
-    if (audible && flux > threshold && since_beat_ >= 0.22f) {
+    if (audible && flux > threshold && since_beat_ >= 0.3f) {
       beat = std::clamp(0.45f + (flux - threshold) / (3 * deviation + 0.08f),
                         0.45f, 1.0f);
       since_beat_ = 0;

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
+import '../../services/audio/track_rhythm.dart';
 import '../../theme/flutify_tokens.dart';
 
 /// A tiny native Canvas texture, enlarged by Flutter rather than blurred at
@@ -19,6 +20,7 @@ class AppleMusicBackground extends StatefulWidget {
     this.reducedEffects = false,
     this.dark = true,
     this.rhythm = false,
+    this.trackRhythm,
   });
 
   final String imageUrl;
@@ -28,6 +30,11 @@ class AppleMusicBackground extends StatefulWidget {
   /// decoded audio (RhythmTap.kt) and analyses it only while this is true and
   /// the background is active.
   final bool rhythm;
+
+  /// Spotify's beat analysis lined up with playback: while the decoded audio
+  /// gives no beat (local files), Dart reads it about 30 times a second and
+  /// pushes the readings to the native side.
+  final TrackRhythmClock? trackRhythm;
 
   /// Dimming strength: dark is 50% black + 5% white, light is 30% black + 10%
   /// white (native side).
@@ -50,6 +57,11 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   bool _foreground = true;
   bool _configurationScheduled = false;
   Map<String, Object>? _configuration;
+
+  /// Pushes analysis readings while rhythm is on and a clock is attached.
+  Timer? _rhythmPump;
+  int _pumpTicks = 0;
+  final Stopwatch _sinceNativeLive = Stopwatch();
 
   @override
   void initState() {
@@ -168,8 +180,51 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     }
   }
 
+  void _syncRhythmPump(bool want) {
+    if (want == (_rhythmPump != null)) return;
+    _rhythmPump?.cancel();
+    _rhythmPump = null;
+    if (!want) return;
+    _pumpTicks = 0;
+    // Give the decoded audio a moment before falling back to the analysis.
+    _sinceNativeLive
+      ..reset()
+      ..start();
+    _rhythmPump = Timer.periodic(
+      const Duration(microseconds: 33333),
+      (_) => _pumpRhythm(),
+    );
+  }
+
+  void _pumpRhythm() {
+    final clock = widget.trackRhythm;
+    final id = _texture;
+    if (clock == null || id == null) return;
+    // About once a second: is ExoPlayer's decoded audio driving the beat?
+    if (_pumpTicks++ % 30 == 0) unawaited(_checkNativeLive(id));
+    final quiet = _sinceNativeLive.elapsedMilliseconds;
+    if (quiet > 1500) clock.demand();
+    if (!clock.hasRhythm) return;
+    final reading = clock.read();
+    if (!reading.live || quiet < 500) return;
+    final message = {'id': id, 'beat': reading.beat, 'energy': reading.energy};
+    unawaited(_send('rhythm', message));
+  }
+
+  Future<void> _checkNativeLive(int id) async {
+    try {
+      final live = await _channel.invokeMethod<bool>('rhythmLive', {'id': id});
+      if (live ?? false) _sinceNativeLive.reset();
+    } on PlatformException {
+      // Keep using the analysis.
+    } on MissingPluginException {
+      // Headless widget tests: same.
+    }
+  }
+
   @override
   void dispose() {
+    _rhythmPump?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (_listener != null) _stream?.removeListener(_listener!);
     if (_texture != null) unawaited(_send('dispose', {'id': _texture}));
@@ -206,6 +261,9 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
               'dark': widget.dark,
               'rhythm': widget.rhythm && active,
             };
+            _syncRhythmPump(
+              widget.rhythm && active && widget.trackRhythm != null,
+            );
             if (!mapEquals(configuration, _configuration)) {
               _configuration = configuration;
               if (!_configurationScheduled) {

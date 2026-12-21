@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/audio/audio_rhythm.dart';
+import '../../services/audio/track_rhythm.dart';
 import 'liquid_artwork_painter.dart';
 
 /// The "flowing cover" background of the Apple Music lyrics page.
@@ -31,12 +32,13 @@ import 'liquid_artwork_painter.dart';
 ///   background frame forces all glass above to resample, so halving the frame
 ///   rate halves the GPU load.
 ///
-/// Rhythm ([rhythm], Windows only for now): while it's on and [animate], each
-/// 30fps tick also reads the beat analysis of what Flutify is playing
-/// ([AudioRhythm]); beats zoom and brighten the cover and loudness changes the
-/// flow speed ([RhythmFollower]). Without a reading (paused, unsupported
-/// system) it eases back to the plain flow. When off, nothing is captured or
-/// computed.
+/// Rhythm ([rhythm]): while it's on and [animate], each 30fps tick also reads
+/// the beats of the playing track ([RhythmFollower]): beats swell the cover a
+/// little and loudness changes the flow speed. The beats come from what
+/// Flutify is playing ([AudioRhythm], Windows) or, when that gives nothing
+/// (macOS, Linux, older Windows), from Spotify's beat analysis lined up with
+/// the playback position ([trackRhythm]). Without either it eases back to the
+/// plain flow. When off, nothing is captured or computed.
 class LiquidArtworkBackground extends StatefulWidget {
   final String imageUrl;
 
@@ -52,6 +54,10 @@ class LiquidArtworkBackground extends StatefulWidget {
   /// Follow the beat of the playing track (see the class docs).
   final bool rhythm;
 
+  /// Spotify's beat analysis lined up with playback, used while the audio
+  /// itself gives no beat.
+  final TrackRhythmClock? trackRhythm;
+
   const LiquidArtworkBackground({
     super.key,
     required this.imageUrl,
@@ -59,6 +65,7 @@ class LiquidArtworkBackground extends StatefulWidget {
     this.animate = true,
     this.dark = true,
     this.rhythm = false,
+    this.trackRhythm,
   });
 
   /// Average luminance of the current flowing background (0~1, including the
@@ -102,12 +109,16 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// Clock reading of the previous tick, in microseconds.
   int _lastTickMicros = 0;
 
-  /// Beat pulse handed to the painter (0 while not following the rhythm).
-  final ValueNotifier<double> _pulse = ValueNotifier<double>(0);
+  /// Extra zoom handed to the painter (0 while not following the rhythm).
+  final ValueNotifier<double> _zoom = ValueNotifier<double>(0);
   final RhythmFollower _follower = RhythmFollower();
   RhythmSample _reading = RhythmSample.silent;
   bool _holdsRhythm = false;
   bool _sampling = false;
+
+  /// Clock reading (microseconds) when the captured audio last had a beat
+  /// reading; after 1.5 s without one the analysis takes over.
+  int _audioLiveMicros = 0;
 
   /// Cover fade-in: 1 second, with the same curve as the native
   /// PathInterpolator(0, 0, .3, 1); the first cover is shown directly on a
@@ -304,7 +315,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     } else {
       _stop();
     }
-    _syncRhythm(running && widget.rhythm && AudioRhythm.supported);
+    _syncRhythm(running && widget.rhythm);
   }
 
   void _syncRhythm(bool want) {
@@ -312,11 +323,12 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _holdsRhythm = want;
     if (want) {
       AudioRhythm.acquire();
+      _audioLiveMicros = _clock.elapsedMicroseconds;
     } else {
       AudioRhythm.release();
       _follower.reset();
       _reading = RhythmSample.silent;
-      _pulse.value = 0;
+      _zoom.value = 0;
     }
   }
 
@@ -344,11 +356,26 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     if (_holdsRhythm) {
       // The nominal frame step keeps the pulse envelope independent of timer
       // jitter (and of the fake clock in widget tests).
-      speed = _follower.advance(_frameInterval, _reading);
-      _pulse.value = _follower.pulse;
-      _readRhythm();
+      speed = _follower.advance(_frameInterval, _currentReading(now));
+      _zoom.value = _follower.zoom;
+      if (AudioRhythm.supported) _readRhythm();
     }
     _phase.value += dt.inMicroseconds / 1e6 * speed;
+  }
+
+  /// The captured audio's reading, or the analysis when the audio has given
+  /// no beat for a while (or can't be captured on this system).
+  RhythmSample _currentReading(int nowMicros) {
+    if (_reading.live) {
+      _audioLiveMicros = nowMicros;
+      return _reading;
+    }
+    final clock = widget.trackRhythm;
+    if (clock == null) return _reading;
+    if (!AudioRhythm.supported || nowMicros - _audioLiveMicros > 1500000) {
+      clock.demand();
+    }
+    return clock.hasRhythm ? clock.read() : _reading;
   }
 
   /// Fetches the next reading for the following tick; at most one request is
@@ -374,7 +401,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _fadeCurve.dispose();
     _fade.dispose();
     _phase.dispose();
-    _pulse.dispose();
+    _zoom.dispose();
     super.dispose();
   }
 
@@ -393,7 +420,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
               previous: _previous?.image,
               previousPhase: _previousPhase,
               dark: widget.dark,
-              pulse: _pulse,
+              zoom: _zoom,
             ),
           ),
         ],

@@ -142,36 +142,46 @@ class AudioRhythm {
 /// same numbers as the native Android background (AppleMusicBackgroundPlugin),
 /// so both platforms move alike:
 ///
-/// - a beat sets [pulse] (zoom and brightness of the background), which then
-///   fades with a 180 ms time constant;
+/// - a beat raises [pulse] over ~70 ms and lets it fall over ~300 ms; the
+///   background swells by [zoom] (3.5% on a full beat, plus up to 2% in loud
+///   passages). Nothing jumps or flashes from one frame to the next: an
+///   instant jump on every beat read as flicker on a phone;
 /// - [advance] returns the flow speed: louder passages turn the covers
-///   faster, quiet ones slower (0.6x at silence, about 3x on a loud beat);
+///   faster, quiet ones slower (0.6x at silence, about 2.4x on a loud beat);
 /// - [liveMix] eases in and out over ~350 ms when music starts or pauses, so
 ///   switching between the beat and the plain random flow never jumps.
 class RhythmFollower {
+  double _target = 0;
   double _pulse = 0;
   double _energy = 0;
   double _liveMix = 0;
 
-  /// The pulse as drawn (already weighted by [liveMix]), 0..1.
+  /// The beat pulse as drawn (already weighted by [liveMix]), 0..1.
   double get pulse => _pulse * _liveMix;
 
   /// How much the rhythm drives the motion right now, 0..1.
   double get liveMix => _liveMix;
 
+  /// Extra zoom of the background (0 = none).
+  double get zoom => _liveMix * (0.035 * _pulse + 0.02 * _energy);
+
   /// Advances by [dt] with the latest [reading] and returns the flow speed
   /// (1 = the plain random flow).
   double advance(Duration dt, RhythmSample reading) {
     final ms = dt.inMicroseconds / 1000;
-    _pulse *= math.exp(-ms / 180);
-    if (reading.live) _pulse = math.max(_pulse, reading.beat);
-    _energy += (reading.energy - _energy) * math.min(1, ms / 120);
+    _target *= math.exp(-ms / 300);
+    if (reading.live) _target = math.max(_target, reading.beat);
+    final rise = _target > _pulse ? math.min(1.0, ms / 70) : 1.0;
+    _pulse += (_target - _pulse) * rise;
+    final level = reading.live ? reading.energy : 0.0;
+    _energy += (level - _energy) * math.min(1, ms / 300);
     final target = reading.live ? 1.0 : 0.0;
     _liveMix += (target - _liveMix) * math.min(1, ms / 350);
-    return 1.0 + _liveMix * (-0.4 + 2.2 * _energy + 1.5 * _pulse);
+    return 1.0 + _liveMix * (-0.4 + 2.0 * _energy + 0.8 * _pulse);
   }
 
   void reset() {
+    _target = 0;
     _pulse = 0;
     _energy = 0;
     _liveMix = 0;

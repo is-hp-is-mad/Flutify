@@ -834,6 +834,10 @@ class MockSpotifyApiService extends SpotifyApiService {
         catalog.findTrackByIdOrUri(trackId) ?? catalog.coreTracks.first;
     return catalog.lyricsFor(track);
   }
+
+  /// Self-test runs stay offline: no beat analysis.
+  @override
+  Future<Uint8List?> getAudioAnalysis(String trackId) async => null;
 }
 
 class _MockUpdateInstaller implements UpdateInstaller {

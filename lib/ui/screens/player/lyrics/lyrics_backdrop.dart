@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,8 @@ import '../../../../core/debug_toggles.dart';
 import '../../../../providers/appearance_provider.dart';
 import '../../../../providers/playback_provider.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../providers/spotify_provider.dart';
+import '../../../../services/audio/track_rhythm.dart';
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/apple_music_background.dart';
 import '../../../widgets/liquid_artwork_background.dart';
@@ -22,11 +26,14 @@ import '../../../widgets/liquid_artwork_background.dart';
 /// this holds even when the host page forces a dark theme.
 ///
 /// While a track plays and "Background follows the beat" is on (settings,
-/// on by default), the flow follows the music: beats zoom and brighten the
-/// background, louder passages turn it faster. Paused, or where the music
-/// can't be analysed, it falls back to the plain flow above. The artwork and
-/// queue views (reducedEffects) never follow the beat.
-class LyricsBackdrop extends StatelessWidget {
+/// on by default), the flow follows the music: beats gently swell the
+/// background, louder passages turn it faster. The beats come from the
+/// playing audio where it can be read (Android DRM tracks, Windows) and
+/// otherwise from Spotify's beat analysis of the track, lined up with the
+/// playback position. Paused, or with neither, it falls back to the plain
+/// flow above. The artwork and queue views (reducedEffects) never follow the
+/// beat.
+class LyricsBackdrop extends StatefulWidget {
   final String imageUrl;
   final bool reducedEffects;
 
@@ -36,9 +43,85 @@ class LyricsBackdrop extends StatelessWidget {
     this.reducedEffects = false,
   });
 
+  @override
+  State<LyricsBackdrop> createState() => _LyricsBackdropState();
+}
+
+class _LyricsBackdropState extends State<LyricsBackdrop> {
+  /// Spotify track ids; local files and episodes have no beat analysis.
+  static final RegExp _trackId = RegExp(r'^[0-9A-Za-z]{22}$');
+
+  final TrackRhythmClock _clock = TrackRhythmClock();
+  PlaybackProvider? _playback;
+  SpotifyProvider? _spotify;
+  bool _listening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock.onDemand = _loadRhythm;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Hosts without the app's providers (previews, tests): plain flow.
+    PlaybackProvider? playback;
+    try {
+      playback = Provider.of<PlaybackProvider>(context, listen: false);
+    } on ProviderNotFoundException {
+      playback = null;
+    }
+    try {
+      _spotify = Provider.of<SpotifyProvider>(context, listen: false);
+    } on ProviderNotFoundException {
+      _spotify = null;
+    }
+    if (!identical(playback, _playback)) {
+      _listen(false);
+      _playback = playback;
+    }
+  }
+
+  @override
+  void dispose() {
+    _listen(false);
+    super.dispose();
+  }
+
+  /// Follows the position only while the background follows the beat.
+  void _listen(bool on) {
+    final playback = _playback;
+    if (on == _listening || playback == null) return;
+    _listening = on;
+    if (on) {
+      playback.positionNotifier.addListener(_onPosition);
+      _onPosition();
+    } else {
+      playback.positionNotifier.removeListener(_onPosition);
+    }
+  }
+
+  void _onPosition() {
+    final playback = _playback;
+    if (playback == null) return;
+    _clock.updatePosition(playback.position, playing: playback.isPlaying);
+  }
+
+  void _loadRhythm() {
+    final trackId = _clock.trackId;
+    final spotify = _spotify;
+    if (trackId == null || spotify == null) return;
+    unawaited(
+      spotify.trackRhythm(trackId).then((rhythm) {
+        if (mounted) _clock.setRhythm(trackId, rhythm);
+      }),
+    );
+  }
+
   /// Whether the background should follow the beat right now.
   bool _followsRhythm(BuildContext context) {
-    if (reducedEffects) return false;
+    if (widget.reducedEffects || _playback == null) return false;
     try {
       final enabled = context.select<PreferencesProvider, bool>(
         (p) => p.prefs.lyricsRhythmBackground,
@@ -46,7 +129,6 @@ class LyricsBackdrop extends StatelessWidget {
       return enabled &&
           context.select<PlaybackProvider, bool>((p) => p.isPlaying);
     } on ProviderNotFoundException {
-      // Hosts without the app's providers (previews, tests): plain flow.
       return false;
     }
   }
@@ -55,12 +137,19 @@ class LyricsBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppearanceProvider.brightnessOf(context) == Brightness.dark;
     final rhythm = _followsRhythm(context);
+    final id = _playback == null
+        ? null
+        : context.select<PlaybackProvider, String?>((p) => p.currentTrack?.id);
+    _clock.setTrack(rhythm && id != null && _trackId.hasMatch(id) ? id : null);
+    _listen(rhythm);
+    final trackRhythm = rhythm && _spotify != null ? _clock : null;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AppleMusicBackground(
-        imageUrl: imageUrl,
-        reducedEffects: reducedEffects,
+        imageUrl: widget.imageUrl,
+        reducedEffects: widget.reducedEffects,
         dark: dark,
         rhythm: rhythm,
+        trackRhythm: trackRhythm,
       );
     }
     // Non-lyrics views (artwork / queue) show only the static blurred artwork,
@@ -69,15 +158,16 @@ class LyricsBackdrop extends StatelessWidget {
     final animate =
         !context.reduceMotion &&
         !context.tokens.powerSaving &&
-        !reducedEffects &&
+        !widget.reducedEffects &&
         !DebugToggles.of(context).isOff(DebugToggle.flowingBackground);
     // Same recipe as the native Android background: black base, same rotation /
     // saturation / dimming / blur
     return LiquidArtworkBackground(
-      imageUrl: imageUrl,
+      imageUrl: widget.imageUrl,
       animate: animate,
       dark: dark,
       rhythm: rhythm,
+      trackRhythm: trackRhythm,
     );
   }
 }

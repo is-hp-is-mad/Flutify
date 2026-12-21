@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutify_app/services/audio/audio_rhythm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +21,7 @@ void main() {
       expect(follower.liveMix, 0);
     });
 
-    test('a beat pulses and then fades out', () {
+    test('a beat swells over a few frames and then fades out', () {
       final follower = RhythmFollower();
       // Let the live mix ease in first.
       for (var i = 0; i < 60; i++) {
@@ -27,12 +29,19 @@ void main() {
       }
       expect(follower.liveMix, greaterThan(0.95));
       follower.advance(frame, beat);
-      final peak = follower.pulse;
-      expect(peak, greaterThan(0.9));
-      for (var i = 0; i < 6; i++) {
+      // No jump to full strength within one frame: that read as flicker.
+      expect(follower.pulse, lessThan(0.6));
+      var peak = follower.pulse;
+      for (var i = 0; i < 3; i++) {
+        follower.advance(frame, quiet);
+        peak = math.max(peak, follower.pulse);
+      }
+      expect(peak, greaterThan(0.6));
+      for (var i = 0; i < 10; i++) {
         follower.advance(frame, quiet);
       }
       expect(follower.pulse, lessThan(peak * 0.4));
+      expect(follower.zoom, lessThan(0.035));
     });
 
     test('louder music flows faster, silence slower', () {

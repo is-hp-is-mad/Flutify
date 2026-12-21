@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -962,5 +963,41 @@ class SpotifyApiService {
   Future<SpotifyLyrics> getLyrics(String trackId) {
     if (!isConfigured) return Future.value(const SpotifyLyrics(lines: []));
     return lyrics.fetch(trackId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Audio analysis (spclient audio-attributes)
+  // ---------------------------------------------------------------------------
+
+  /// Raw audio analysis of [trackId] (beats, bars, loudness segments), the
+  /// lyrics background's beat source where the audio itself can't be read;
+  /// null when Spotify has none for the track (404). Other failures throw
+  /// [SpotifyDataException].
+  Future<Uint8List?> getAudioAnalysis(String trackId) async {
+    if (!isConfigured) throw SpotifyDataException.notSignedIn;
+    final path = SpotifyEndpoints.spclientAudioAnalysis.replaceAll(
+      '{track_id}',
+      trackId,
+    );
+    final headers = await _headers();
+    final http.Response res;
+    try {
+      res = await _client.get(
+        Uri.parse('${SpotifyEndpoints.defaultSpClientBase}$path?format=json'),
+        headers: {
+          // Without an official client identity, declare as the web player
+          if (!headers.containsKey('app-platform')) 'app-platform': 'WebPlayer',
+          ...headers,
+          'Accept': 'application/json',
+        },
+      );
+    } catch (e) {
+      throw SpotifyDataException('网络请求失败：$e');
+    }
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) {
+      throw SpotifyDataException('节拍分析获取失败', res.statusCode);
+    }
+    return res.bodyBytes;
   }
 }

@@ -76,7 +76,7 @@ class RhythmAnalyzer {
         val threshold = fluxMean + 1.6f * deviation + 0.07f
         sinceBeat += hopSeconds
         var beat = 0f
-        if (audible && flux > threshold && sinceBeat >= 0.22f) {
+        if (audible && flux > threshold && sinceBeat >= 0.3f) {
             beat = (0.45f + (flux - threshold) / (3 * deviation + 0.08f)).coerceIn(0.45f, 1f)
             sinceBeat = 0f
         }
