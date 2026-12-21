@@ -73,7 +73,8 @@ test('beta is only produced from a published self-test build after manual confir
   assert.throws(() => releaseConfig(env, state), /manual confirmation/);
   assert.throws(() => releaseConfig({ ...env, CONFIRMED: 'false' }, state), /manual confirmation/);
   const config = releaseConfig({ ...env, CONFIRMED: 'true' }, state);
-  assert.equal(config.tag, 'v0.18.150-beta');
+  // Keeps the self-test's number, not this run's
+  assert.equal(config.tag, 'v0.18.140-beta');
   assert.equal(config.sha, OLD);
   assert.equal(config.source, 'v0.18.140-selftest');
   assert.equal(config.prerelease, 'true');
@@ -172,4 +173,22 @@ test('a beta that was already released (or is older than the release) is not rel
     deps({ releases, tags: { 'v0.18.130': 'c'.repeat(40) } }));
   assert.equal(scheduled.build, 'false');
   assert.match(scheduled.reason, /No beta newer/);
+});
+
+test('a beta keeps the number of the self-test build it was promoted from', () => {
+  const env = { ...base, GITHUB_EVENT_NAME: 'workflow_dispatch', CHANNEL: 'beta', CONFIRMED: 'true' };
+  const releases = [release('v0.18.120'), release('v0.18.130-beta'), release('v0.18.140-selftest'),
+    release('v0.18.149-selftest')];
+  const config = releaseConfig({ ...env, SOURCE_TAG: 'v0.18.140-selftest' }, deps({ releases }));
+  assert.equal(config.tag, 'v0.18.140-beta');
+  assert.equal(config.source, 'v0.18.140-selftest');
+  assert.ok(parseTag(config.tag).build < parseTag('v0.18.149-selftest').build);
+
+  // Not newer than the beta or the release already out: refused
+  const withBeta = [...releases, release('v0.18.140-beta')];
+  assert.throws(() => releaseConfig({ ...env, SOURCE_TAG: 'v0.18.140-selftest' }, deps({ releases: withBeta })),
+    /not newer than v0\.18\.140-beta/);
+  const withStable = [...releases, release('v0.18.145')];
+  assert.throws(() => releaseConfig({ ...env, SOURCE_TAG: 'v0.18.140-selftest' }, deps({ releases: withStable })),
+    /not newer than v0\.18\.145/);
 });
