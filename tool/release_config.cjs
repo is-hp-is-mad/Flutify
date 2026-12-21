@@ -11,11 +11,16 @@
 //   when the latest beta has been out for 24 hours with no new issue opened
 //   since; can also be promoted manually.
 //
-// The "meaningful version number" = this workflow's run number
-// (GITHUB_RUN_NUMBER), which goes up by one per build, with one sequence
-// shared by all three channels. It is the third part of the tag:
-// v0.18.135-selftest / v0.18.140-beta / v0.18.151. Clients only update from a
-// lower number to a higher one.
+// The "meaningful version number" is the third part of the tag:
+// v0.18.135-selftest / v0.18.140-beta / v0.18.140. Self-test and beta builds
+// use this workflow's run number (GITHUB_RUN_NUMBER), which goes up by one per
+// build, with one sequence shared by all channels. A stable release keeps the
+// number of the beta it was promoted from: self-test builds come out much
+// faster than stable ones, so a stable build numbered by its own (later) run
+// would rank above self-test builds that carry newer code, and self-test users
+// would be "updated" back to older code. Clients only update from a lower
+// number to a higher one. (The Android versionCode still follows the run
+// number, so installing a stable build over its own beta keeps working.)
 // The self-test suffix is deliberately unparseable by old clients, so existing
 // beta users are never moved onto self-test builds.
 const { execFileSync } = require('node:child_process');
@@ -48,7 +53,7 @@ function skip(reason) {
 }
 
 function releaseConfig(env, deps) {
-  const build = Number(env.GITHUB_RUN_NUMBER);
+  let build = Number(env.GITHUB_RUN_NUMBER);
   if (!Number.isInteger(build) || build <= 0) throw new Error('Missing workflow run number.');
   const baseMatch = /^v(\d+\.\d+)$/.exec(env.BASE_TAG || '');
   if (!baseMatch) throw new Error('AppInfo release tag must look like v0.18.');
@@ -74,14 +79,29 @@ function releaseConfig(env, deps) {
     base = parsed.base;
     sha = commit;
     source = parsed.tag;
+    return parsed;
   };
+  // A stable release takes the number of its beta; refuse a beta that is not
+  // newer than the current stable release (it would not reach anyone, or would
+  // publish the same tag twice).
+  const newestStable = () => published()
+    .map((r) => parseTag(r.tag))
+    .filter((p) => p && p.channel === 'release')
+    .sort((a, b) => b.build - a.build)[0];
 
   if (env.GITHUB_EVENT_NAME === 'push' || env.GITHUB_EVENT_NAME === 'pull_request') {
     channel = 'self-test';
   } else if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
     channel = env.CHANNEL || 'self-test';
     if (channel === 'beta') promote('self-test');
-    else if (channel === 'release') promote('beta');
+    else if (channel === 'release') {
+      const beta = promote('beta');
+      const stable = newestStable();
+      if (stable && stable.build >= beta.build) {
+        throw new Error(`${beta.tag} is not newer than the current release ${stable.tag}.`);
+      }
+      build = beta.build;
+    }
     else if (channel !== 'self-test') throw new Error(`Unknown channel ${channel}.`);
   } else if (env.GITHUB_EVENT_NAME === 'schedule') {
     channel = 'release';
@@ -91,7 +111,7 @@ function releaseConfig(env, deps) {
       .sort((a, b) => b.parsed.build - a.parsed.build)[0];
     const beta = newest('beta');
     const stable = newest('release');
-    if (!beta || (stable && stable.parsed.build > beta.parsed.build)) {
+    if (!beta || (stable && stable.parsed.build >= beta.parsed.build)) {
       return skip('No beta newer than the current release.');
     }
     const commit = deps.resolveTag(beta.tag);
@@ -120,6 +140,7 @@ function releaseConfig(env, deps) {
       return skip(`${created} issue(s) opened since ${beta.tag} was published; not releasing.`);
     }
     base = beta.parsed.base;
+    build = beta.parsed.build;
     sha = commit;
     source = beta.tag;
   } else {

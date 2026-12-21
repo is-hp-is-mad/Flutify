@@ -86,7 +86,8 @@ test('manual release promotes a beta build, never a self-test build', () => {
   const env = { ...base, GITHUB_EVENT_NAME: 'workflow_dispatch', CHANNEL: 'release', CONFIRMED: 'true' };
   const state = deps({ releases: [release('v0.18.140-selftest'), release('v0.18.145-beta')] });
   const config = releaseConfig({ ...env, SOURCE_TAG: 'v0.18.145-beta' }, state);
-  assert.equal(config.tag, 'v0.18.150');
+  // Keeps the beta's number, not this run's
+  assert.equal(config.tag, 'v0.18.145');
   assert.equal(config.prerelease, 'false');
   assert.equal(config.latest, 'true');
   assert.throws(() => releaseConfig({ ...env, SOURCE_TAG: 'v0.18.140-selftest' }, state));
@@ -102,7 +103,7 @@ test('the weekly run releases the newest beta only when no issue was opened afte
   const tags = { 'v0.18.120': 'c'.repeat(40) };
   const asked = [];
   const config = releaseConfig(env, deps({ releases, tags, asked }));
-  assert.equal(config.tag, 'v0.18.150');
+  assert.equal(config.tag, 'v0.18.145');
   assert.equal(config.source, 'v0.18.145-beta');
   assert.equal(config.sha, OLD);
   // The cutoff is the latest beta's release time, not an earlier beta or a later
@@ -147,4 +148,28 @@ test('bad run numbers, base tags and conflicting tags are rejected', () => {
   assert.throws(() => releaseConfig({ ...base, BASE_TAG: 'v0.18.1' }, deps()));
   assert.throws(() => releaseConfig(base, deps({ tags: { 'v0.18.150-selftest': OLD } })), /another commit/);
   assert.equal(releaseConfig(base, deps({ tags: { 'v0.18.150-selftest': HEAD } })).build, 'true');
+});
+
+test('a stable release never ranks above self-test builds newer than its beta', () => {
+  const env = { ...base, GITHUB_EVENT_NAME: 'workflow_dispatch', CHANNEL: 'release', CONFIRMED: 'true' };
+  const releases = [release('v0.18.120'), release('v0.18.130-beta'), release('v0.18.149-selftest')];
+  const config = releaseConfig({ ...env, SOURCE_TAG: 'v0.18.130-beta' }, deps({ releases }));
+  assert.equal(config.tag, 'v0.18.130');
+  assert.ok(parseTag(config.tag).build < parseTag('v0.18.149-selftest').build);
+
+  const scheduled = releaseConfig({ ...base, GITHUB_EVENT_NAME: 'schedule' },
+    deps({ releases, tags: { 'v0.18.120': 'c'.repeat(40) } }));
+  assert.equal(scheduled.tag, 'v0.18.130');
+});
+
+test('a beta that was already released (or is older than the release) is not released again', () => {
+  const env = { ...base, GITHUB_EVENT_NAME: 'workflow_dispatch', CHANNEL: 'release', CONFIRMED: 'true' };
+  const releases = [release('v0.18.130-beta'), release('v0.18.130'), release('v0.18.125-beta')];
+  assert.throws(() => releaseConfig({ ...env, SOURCE_TAG: 'v0.18.130-beta' }, deps({ releases })), /not newer/);
+  assert.throws(() => releaseConfig({ ...env, SOURCE_TAG: 'v0.18.125-beta' }, deps({ releases })), /not newer/);
+
+  const scheduled = releaseConfig({ ...base, GITHUB_EVENT_NAME: 'schedule' },
+    deps({ releases, tags: { 'v0.18.130': 'c'.repeat(40) } }));
+  assert.equal(scheduled.build, 'false');
+  assert.match(scheduled.reason, /No beta newer/);
 });
