@@ -36,15 +36,19 @@ class RhythmSample {
 /// comes out silent, so the page can't measure the music. The runner instead
 /// records what Flutify itself plays (process loopback, Windows 10 2004 or
 /// later; windows/runner/audio_rhythm.cpp) and runs the beat analysis there;
-/// this class only reads the result about 30 times a second.
+/// this class reads the result about 30 times a second, once for everyone:
+/// each background reads through its own [AudioRhythmReader], so two visible
+/// backgrounds both see every beat instead of splitting them.
 ///
 /// Android doesn't use it: the native lyrics background reads the decoded
 /// audio of ExoPlayer directly (RhythmTap.kt), without a round trip through
-/// Dart. Other platforms have no source and keep the random flow.
+/// Dart. Other platforms have no capture source and use Spotify's beat
+/// analysis instead (track_rhythm.dart).
 ///
 /// Capture runs only while someone holds it ([acquire] / [release]); the
-/// backgrounds hold it only while the lyrics view is open, playing and the
-/// setting is on.
+/// backgrounds hold it only while the lyrics view is open and visible, a track
+/// plays and the setting is on. Releasing stops it after [stopDelay], so a
+/// pause or the gap between two tracks doesn't restart the capture.
 class AudioRhythm {
   AudioRhythm._();
 
@@ -57,20 +61,35 @@ class AudioRhythm {
       debugSupportedOverride ??
       (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows);
 
+  /// Whether capture can still be tried: supported, and the runner hasn't
+  /// reported that it can't start (older Windows, no audio service).
+  static bool get available => supported && _available;
+
   /// For tests: pretend the platform does (or doesn't) have a source.
   @visibleForTesting
   static bool? debugSupportedOverride;
 
+  /// How long capture keeps running after the last holder let go.
+  @visibleForTesting
+  static Duration stopDelay = const Duration(seconds: 3);
+
   static int _holders = 0;
   static bool _running = false;
-
-  /// Cleared once the runner reports that capture can't start (older Windows,
-  /// no audio service), so later calls don't retry every time.
   static bool _available = true;
 
   /// A start/stop exchange with the runner is in flight; [_sync] then
   /// re-checks the holder count when it finishes instead of racing it.
   static bool _syncing = false;
+  static Timer? _stopTimer;
+
+  static Timer? _poller;
+  static bool _polling = false;
+  static double _energy = 0;
+  static bool _live = false;
+  static double _beat = 0;
+
+  /// Incremented for every reading that carried a beat.
+  static int _beatSerial = 0;
 
   /// Resets the state between tests.
   @visibleForTesting
@@ -79,20 +98,41 @@ class AudioRhythm {
     _running = false;
     _available = true;
     _syncing = false;
+    _stopTimer?.cancel();
+    _stopTimer = null;
+    _poller?.cancel();
+    _poller = null;
+    _polling = false;
+    _energy = 0;
+    _live = false;
+    _beat = 0;
+    _beatSerial = 0;
+    stopDelay = const Duration(seconds: 3);
   }
 
   /// Starts capture for one more holder.
   static void acquire() {
-    if (!supported || !_available) return;
+    if (!available) return;
     _holders++;
+    _stopTimer?.cancel();
+    _stopTimer = null;
     unawaited(_sync());
   }
 
-  /// Releases one holder; capture stops when none is left.
+  /// Releases one holder; capture stops [stopDelay] after the last one.
   static void release() {
     if (!supported || _holders == 0) return;
     _holders--;
-    unawaited(_sync());
+    if (_holders > 0) return;
+    _stopTimer?.cancel();
+    if (stopDelay == Duration.zero) {
+      unawaited(_sync());
+    } else {
+      _stopTimer = Timer(stopDelay, () {
+        _stopTimer = null;
+        unawaited(_sync());
+      });
+    }
   }
 
   static Future<void> _sync() async {
@@ -110,6 +150,7 @@ class AudioRhythm {
           _running = false;
           await _channel.invokeMethod<void>('stop');
         }
+        _syncPoller();
       }
     } on PlatformException {
       _running = false;
@@ -119,22 +160,63 @@ class AudioRhythm {
       _available = false;
     } finally {
       _syncing = false;
+      _syncPoller();
     }
   }
 
-  /// The latest reading; [RhythmSample.silent] while capture isn't running.
-  static Future<RhythmSample> sample() async {
-    if (!_running) return RhythmSample.silent;
+  static void _syncPoller() {
+    if (_running == (_poller != null)) return;
+    _poller?.cancel();
+    _poller = null;
+    _live = false;
+    _energy = 0;
+    if (_running) {
+      _poller = Timer.periodic(
+        const Duration(microseconds: 33333),
+        (_) => unawaited(_poll()),
+      );
+    }
+  }
+
+  static Future<void> _poll() async {
+    if (_polling) return;
+    _polling = true;
     try {
       final values = await _channel.invokeListMethod<Object?>('sample');
-      if (values == null || values.length < 3) return RhythmSample.silent;
+      if (!_running || values == null || values.length < 3) return;
       double read(int i) => (values[i] as num?)?.toDouble() ?? 0;
-      return RhythmSample(beat: read(0), energy: read(1), live: read(2) > 0.5);
+      final beat = read(0);
+      if (beat > 0) {
+        _beat = beat;
+        _beatSerial++;
+      }
+      _energy = read(1);
+      _live = read(2) > 0.5;
     } on PlatformException {
-      return RhythmSample.silent;
+      _live = false;
     } on MissingPluginException {
-      return RhythmSample.silent;
+      _live = false;
+    } finally {
+      _polling = false;
     }
+  }
+}
+
+/// One background's view of [AudioRhythm]: every beat once per reader.
+class AudioRhythmReader {
+  int _seen = AudioRhythm._beatSerial;
+
+  /// The latest reading; [RhythmSample.silent] while capture isn't running.
+  RhythmSample read() {
+    if (!AudioRhythm._running) return RhythmSample.silent;
+    final serial = AudioRhythm._beatSerial;
+    final beat = serial != _seen ? AudioRhythm._beat : 0.0;
+    _seen = serial;
+    return RhythmSample(
+      beat: beat,
+      energy: AudioRhythm._energy,
+      live: AudioRhythm._live,
+    );
   }
 }
 
@@ -147,7 +229,8 @@ class AudioRhythm {
 ///   passages). Nothing jumps or flashes from one frame to the next: an
 ///   instant jump on every beat read as flicker on a phone;
 /// - [advance] returns the flow speed: louder passages turn the covers
-///   faster, quiet ones slower (0.6x at silence, about 2.4x on a loud beat);
+///   faster, quiet ones slower (0.6x at silence, up to about 3.4x on a loud
+///   beat);
 /// - [liveMix] eases in and out over ~350 ms when music starts or pauses, so
 ///   switching between the beat and the plain random flow never jumps.
 class RhythmFollower {

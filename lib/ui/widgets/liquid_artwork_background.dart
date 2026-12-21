@@ -84,7 +84,7 @@ class LiquidArtworkBackground extends StatefulWidget {
 }
 
 class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const Duration _frameInterval = Duration(microseconds: 33333);
   static const Duration _fadeIn = Duration(milliseconds: 1000);
 
@@ -112,9 +112,11 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// Extra zoom handed to the painter (0 while not following the rhythm).
   final ValueNotifier<double> _zoom = ValueNotifier<double>(0);
   final RhythmFollower _follower = RhythmFollower();
-  RhythmSample _reading = RhythmSample.silent;
+  final AudioRhythmReader _audio = AudioRhythmReader();
   bool _holdsRhythm = false;
-  bool _sampling = false;
+
+  /// False while the window is hidden or minimized: no flow, no capture.
+  bool _foreground = true;
 
   /// Clock reading (microseconds) when the captured audio last had a beat
   /// reading; after 1.5 s without one the analysis takes over.
@@ -147,6 +149,21 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// A synchronous addListener is in progress: images delivered now come from
   /// the memory cache and aren't faded in.
   bool _resolvingSync = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground =
+        state != AppLifecycleState.hidden && state != AppLifecycleState.paused;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    _syncAnimation();
+  }
 
   @override
   void didChangeDependencies() {
@@ -309,7 +326,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   // ---- Rotation animation ----
 
   void _syncAnimation() {
-    final running = widget.animate && _tickerEnabled;
+    final running = widget.animate && _tickerEnabled && _foreground;
     if (running) {
       _start();
     } else {
@@ -325,10 +342,9 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       AudioRhythm.acquire();
       _audioLiveMicros = _clock.elapsedMicroseconds;
     } else {
+      // The zoom eases out in _tick (or stays put while the flow is
+      // stopped) instead of snapping back, which read as a flash.
       AudioRhythm.release();
-      _follower.reset();
-      _reading = RhythmSample.silent;
-      _zoom.value = 0;
     }
   }
 
@@ -353,12 +369,16 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     final dt = Duration(microseconds: now - _lastTickMicros);
     _lastTickMicros = now;
     var speed = 1.0;
-    if (_holdsRhythm) {
+    if (_holdsRhythm || _follower.liveMix > 0.004) {
       // The nominal frame step keeps the pulse envelope independent of timer
       // jitter (and of the fake clock in widget tests).
-      speed = _follower.advance(_frameInterval, _currentReading(now));
+      final reading = _holdsRhythm ? _currentReading(now) : RhythmSample.silent;
+      speed = _follower.advance(_frameInterval, reading);
       _zoom.value = _follower.zoom;
-      if (AudioRhythm.supported) _readRhythm();
+      if (!_holdsRhythm && _follower.liveMix <= 0.004) {
+        _follower.reset();
+        _zoom.value = 0;
+      }
     }
     _phase.value += dt.inMicroseconds / 1e6 * speed;
   }
@@ -366,29 +386,17 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// The captured audio's reading, or the analysis when the audio has given
   /// no beat for a while (or can't be captured on this system).
   RhythmSample _currentReading(int nowMicros) {
-    if (_reading.live) {
+    final audio = _audio.read();
+    if (audio.live) {
       _audioLiveMicros = nowMicros;
-      return _reading;
+      return audio;
     }
     final clock = widget.trackRhythm;
-    if (clock == null) return _reading;
-    if (!AudioRhythm.supported || nowMicros - _audioLiveMicros > 1500000) {
+    if (clock == null) return audio;
+    if (!AudioRhythm.available || nowMicros - _audioLiveMicros > 1500000) {
       clock.demand();
     }
-    return clock.hasRhythm ? clock.read() : _reading;
-  }
-
-  /// Fetches the next reading for the following tick; at most one request is
-  /// in flight.
-  void _readRhythm() {
-    if (_sampling) return;
-    _sampling = true;
-    unawaited(
-      AudioRhythm.sample().then((reading) {
-        _sampling = false;
-        if (mounted && _holdsRhythm) _reading = reading;
-      }),
-    );
+    return clock.hasRhythm ? clock.read() : audio;
   }
 
   @override
@@ -396,6 +404,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _stream?.removeListener(_listener);
     _artwork?.dispose();
     _previous?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _syncRhythm(false);
     _fadeCurve.dispose();

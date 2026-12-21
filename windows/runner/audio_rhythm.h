@@ -4,6 +4,7 @@
 #include <flutter/binary_messenger.h>
 #include <flutter/encodable_value.h>
 #include <flutter/method_channel.h>
+#include <windows.h>
 
 #include <atomic>
 #include <chrono>
@@ -48,8 +49,11 @@ class AudioRhythm {
   std::thread thread_;
   std::atomic<bool> stopping_{false};
   // Set by the capture thread once activation finished (ok_ says how).
-  std::atomic<bool> ready_{false};
   std::atomic<bool> ok_{false};
+  // Signalled by the capture thread when activation finished.
+  HANDLE ready_event_ = nullptr;
+  // Wakes the capture thread: audio arrived, or Stop() wants it to exit.
+  HANDLE wake_event_ = nullptr;
 
   std::mutex mutex_;
   float pending_beat_ = 0;

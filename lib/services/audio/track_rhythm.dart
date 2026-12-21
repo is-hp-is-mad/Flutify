@@ -135,6 +135,10 @@ class TrackRhythmClock {
   final Stopwatch _sinceAnchor = Stopwatch();
   double? _last;
 
+  /// Time since the last position update: without updates (a stall, a
+  /// track still loading) the clock stops beating instead of running on.
+  final Stopwatch _sinceUpdate = Stopwatch();
+
   /// Called by [demand] while the current track has no analysis yet.
   VoidCallback? onDemand;
   bool _demanded = false;
@@ -169,25 +173,40 @@ class TrackRhythmClock {
   double get _now =>
       _anchor + (_playing ? _sinceAnchor.elapsedMicroseconds / 1e6 : 0.0);
 
+  /// [playing] should be false while buffering or loading: the position
+  /// doesn't move then.
   void updatePosition(Duration position, {required bool playing}) {
     final seconds = position.inMicroseconds / 1e6;
-    // Small differences are jitter of the position stream; re-anchoring on
-    // them would make the beat grid stutter.
-    if (playing != _playing || (seconds - _now).abs() > 0.08) {
+    _sinceUpdate
+      ..reset()
+      ..start();
+    final drift = seconds - _now;
+    if (playing != _playing || drift.abs() > 0.08) {
       _anchor = seconds;
       _sinceAnchor
         ..reset()
         ..start();
-      if ((seconds - (_last ?? seconds)).abs() > 0.08) _last = null;
+    } else {
+      // Small differences are jitter of the position stream; jumping on them
+      // would make the beat grid stutter, so drift towards them instead.
+      _anchor += 0.15 * drift;
     }
     _playing = playing;
+    // Only a real seek starts over; small steps either way are handled by
+    // read() without losing the beats in between.
+    final last = _last;
+    if (last != null && (seconds < last - 0.5 || seconds > last + 1.0)) {
+      _last = null;
+    }
   }
 
   /// The beats passed since the previous call; [RhythmSample.silent] while
   /// paused or without analysis.
   RhythmSample read() {
     final rhythm = _rhythm;
-    if (rhythm == null || !_playing) {
+    if (rhythm == null ||
+        !_playing ||
+        _sinceUpdate.elapsedMilliseconds > 1500) {
       _last = null;
       return RhythmSample.silent;
     }

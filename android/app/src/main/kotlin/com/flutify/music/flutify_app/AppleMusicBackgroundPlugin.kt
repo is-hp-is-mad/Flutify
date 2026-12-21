@@ -65,7 +65,7 @@ class AppleMusicBackgroundPlugin : FlutterPlugin, MethodChannel.MethodCallHandle
             return
         }
         if (call.method == "rhythmLive") {
-            result.success(background.tapLive)
+            result.success(background.rhythmState())
             return
         }
         if (call.method != "configure" && call.method != "artwork") {
@@ -135,7 +135,7 @@ private class MicroArtwork(
     // up the flow; paused or without analysis it eases back to the plain
     // flow above. Beats come from ExoPlayer's decoded audio (RhythmTap) or,
     // when that is silent (local files), from Spotify's beat analysis that
-    // Dart pushes in ("rhythm" calls). Same numbers as RhythmFollower.dart.
+    // Dart pushes in ("rhythm" calls). Same numbers as RhythmFollower (audio_rhythm.dart).
     private var holdsTap = false
     private val rhythm = RhythmTap.Sample()
     private var beatTarget = 0f
@@ -148,8 +148,7 @@ private class MicroArtwork(
     /// Whether the decoded audio drove the last frame; Dart asks so it only
     /// fetches Spotify's beat analysis when needed.
     @Volatile
-    var tapLive = false
-        private set
+    private var tapLive = false
 
     fun configure(call: MethodCall) {
         val nextActive = call.argument<Boolean>("active") ?: false
@@ -171,11 +170,9 @@ private class MicroArtwork(
         width = nextWidth; height = nextHeight; divisor = nextDivisor
         reduced = nextReduced; dark = nextDark
         slow = call.argument<Boolean>("reduceMotion") ?: false
-        val wantsTap = call.argument<Boolean>("rhythm") ?: false
-        if (wantsTap != holdsTap) {
-            holdsTap = wantsTap
-            if (wantsTap) RhythmTap.acquire() else RhythmTap.release()
-        }
+        // Devices already judged too slow (static mode) don't follow the beat:
+        // a rhythm frame every 42 ms is the very cost static mode avoids.
+        setTap((call.argument<Boolean>("rhythm") ?: false) && !staticMode)
         entry.surfaceTexture().setDefaultBufferSize(max(1, width / divisor), max(1, height / divisor))
         schedule()
     }
@@ -295,7 +292,7 @@ private class MicroArtwork(
                 compose()
                 if (active && !staticMode && artwork != null) {
                     overruns = if (SystemClock.elapsedRealtimeNanos() - start > 15_000_000) overruns + 1 else 0
-                    if (overruns >= 3) { staticMode = true; dirty = true }
+                    if (overruns >= 3) { staticMode = true; dirty = true; setTap(false) }
                 }
             }
             val canvas = surface.lockCanvas(null)
@@ -313,12 +310,29 @@ private class MicroArtwork(
         } catch (e: Exception) {
             // Surface loss or unavailable intrinsic: freeze instead of spinning.
             active = false
+            setTap(false)
         }
-        if (active && (dirty || !staticMode || previous != null || holdsTap)) handler.postDelayed(tick, 42)
+        val easing = holdsTap || liveMix > .004f
+        if (active && (dirty || !staticMode || previous != null || easing)) handler.postDelayed(tick, 42)
+    }
+
+    private fun setTap(wanted: Boolean) {
+        if (wanted == holdsTap) return
+        holdsTap = wanted
+        if (wanted) RhythmTap.acquire() else RhythmTap.release()
+    }
+
+    /// For Dart's pump: 1 = the decoded audio drives the beat, 0 = it doesn't
+    /// (push analysis readings), -1 = this device doesn't follow the beat.
+    fun rhythmState(): Int = when {
+        staticMode -> -1
+        tapLive -> 1
+        else -> 0
     }
 
     /// A reading from Dart's beat analysis (used while RhythmTap is silent).
     fun push(beat: Float, energy: Float) {
+        if (!holdsTap) return
         pushedBeat = max(pushedBeat, beat)
         pushedEnergy = energy
         pushedAt = SystemClock.uptimeMillis()
@@ -330,16 +344,23 @@ private class MicroArtwork(
     /// The pulse rises over ~70 ms and falls over ~300 ms, and nothing
     /// flashes: an instant jump on every beat read as flicker on the device.
     private fun followRhythm(dt: Long): Double {
-        if (!holdsTap) {
+        var live = false
+        var beat = 0f
+        var level = 0f
+        if (holdsTap) {
+            RhythmTap.sample(rhythm)
+            live = rhythm.live
+            beat = rhythm.beat
+            level = rhythm.energy
+        } else if (liveMix <= .004f) {
+            // Fully eased out: back to the plain flow.
             beatTarget = 0f; pulse = 0f; energy = 0f; liveMix = 0f
             tapLive = false
             return 1.0
         }
-        RhythmTap.sample(rhythm)
-        tapLive = rhythm.live
-        var live = rhythm.live
-        var beat = rhythm.beat
-        var level = rhythm.energy
+        // Turned off (paused, covered): ease out instead of snapping back,
+        // which read as a flash.
+        tapLive = live
         if (!live && SystemClock.uptimeMillis() - pushedAt < 250) {
             live = true
             beat = pushedBeat

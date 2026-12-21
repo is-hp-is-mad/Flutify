@@ -63,6 +63,12 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   int _pumpTicks = 0;
   final Stopwatch _sinceNativeLive = Stopwatch();
 
+  /// Last answer of the native side: the decoded audio drives the beat.
+  bool _nativeLive = false;
+
+  /// This device doesn't follow the beat (static mode): nothing to push.
+  bool _nativeStatic = false;
+
   @override
   void initState() {
     super.initState();
@@ -186,10 +192,14 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     _rhythmPump = null;
     if (!want) return;
     _pumpTicks = 0;
-    // Give the decoded audio a moment before falling back to the analysis.
-    _sinceNativeLive
-      ..reset()
-      ..start();
+    // Give the decoded audio a moment before falling back to the analysis,
+    // the first time and whenever it was driving the beat before; a track
+    // already on the analysis (a local file) keeps it without a new wait.
+    if (_nativeLive || !_sinceNativeLive.isRunning) {
+      _sinceNativeLive
+        ..reset()
+        ..start();
+    }
     _rhythmPump = Timer.periodic(
       const Duration(microseconds: 33333),
       (_) => _pumpRhythm(),
@@ -202,19 +212,25 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     if (clock == null || id == null) return;
     // About once a second: is ExoPlayer's decoded audio driving the beat?
     if (_pumpTicks++ % 30 == 0) unawaited(_checkNativeLive(id));
-    final quiet = _sinceNativeLive.elapsedMilliseconds;
-    if (quiet > 1500) clock.demand();
+    if (_nativeStatic) return;
+    if (!_nativeLive && _sinceNativeLive.elapsedMilliseconds > 1500) {
+      clock.demand();
+    }
     if (!clock.hasRhythm) return;
+    // Read even while the decoded audio drives the beat, so the clock's last
+    // reading stays current for when it stops.
     final reading = clock.read();
-    if (!reading.live || quiet < 500) return;
+    if (_nativeLive || !reading.live) return;
     final message = {'id': id, 'beat': reading.beat, 'energy': reading.energy};
     unawaited(_send('rhythm', message));
   }
 
   Future<void> _checkNativeLive(int id) async {
     try {
-      final live = await _channel.invokeMethod<bool>('rhythmLive', {'id': id});
-      if (live ?? false) _sinceNativeLive.reset();
+      final state = await _channel.invokeMethod<int>('rhythmLive', {'id': id});
+      _nativeStatic = state == -1;
+      _nativeLive = state == 1;
+      if (_nativeLive) _sinceNativeLive.reset();
     } on PlatformException {
       // Keep using the analysis.
     } on MissingPluginException {

@@ -16,6 +16,7 @@ void main() {
       calls.clear();
       AudioRhythm.debugReset();
       AudioRhythm.debugSupportedOverride = true;
+      AudioRhythm.stopDelay = Duration.zero;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call.method);
@@ -68,6 +69,24 @@ void main() {
       expect(calls.last, 'stop');
     });
 
+    testWidgets('stops capture while the app is in the background', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(rhythm: true));
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.last, isNot('stop'));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.last, 'stop');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.where((c) => c == 'start').length, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     testWidgets('captures nothing when the setting is off', (tester) async {
       await tester.pumpWidget(host(rhythm: false));
       for (var i = 0; i < 10; i++) {
@@ -87,14 +106,19 @@ void main() {
       }
       expect(zoomOf(tester), greaterThan(0));
 
+      final playing = zoomOf(tester);
+
       await tester.pumpWidget(host(rhythm: false));
       await tester.pump(const Duration(milliseconds: 34));
       expect(calls.last, 'stop');
-      expect(zoomOf(tester), 0);
+      // Eases back instead of snapping to the plain flow in one frame.
+      expect(zoomOf(tester), greaterThan(0));
+      expect(zoomOf(tester), lessThan(playing));
       final samples = calls.where((c) => c == 'sample').length;
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 70; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
+      expect(zoomOf(tester), 0);
       expect(calls.where((c) => c == 'sample').length, samples);
       await tester.pumpWidget(const SizedBox.shrink());
     });

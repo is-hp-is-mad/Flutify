@@ -89,7 +89,8 @@ class _LyricsBackdropState extends State<LyricsBackdrop> {
     super.dispose();
   }
 
-  /// Follows the position only while the background follows the beat.
+  /// Follows the position while "Background follows the beat" is on, also
+  /// while paused, so resuming keeps the track's analysis and a correct clock.
   void _listen(bool on) {
     final playback = _playback;
     if (on == _listening || playback == null) return;
@@ -105,7 +106,11 @@ class _LyricsBackdropState extends State<LyricsBackdrop> {
   void _onPosition() {
     final playback = _playback;
     if (playback == null) return;
-    _clock.updatePosition(playback.position, playing: playback.isPlaying);
+    // Buffering or loading: the position stands still, and so do the beats.
+    _clock.updatePosition(
+      playback.position,
+      playing: playback.isPlaying && !playback.isBuffering,
+    );
   }
 
   void _loadRhythm() {
@@ -119,15 +124,13 @@ class _LyricsBackdropState extends State<LyricsBackdrop> {
     );
   }
 
-  /// Whether the background should follow the beat right now.
-  bool _followsRhythm(BuildContext context) {
+  /// Whether "Background follows the beat" applies to this view.
+  bool _rhythmEnabled(BuildContext context) {
     if (widget.reducedEffects || _playback == null) return false;
     try {
-      final enabled = context.select<PreferencesProvider, bool>(
+      return context.select<PreferencesProvider, bool>(
         (p) => p.prefs.lyricsRhythmBackground,
       );
-      return enabled &&
-          context.select<PlaybackProvider, bool>((p) => p.isPlaying);
     } on ProviderNotFoundException {
       return false;
     }
@@ -136,13 +139,23 @@ class _LyricsBackdropState extends State<LyricsBackdrop> {
   @override
   Widget build(BuildContext context) {
     final dark = AppearanceProvider.brightnessOf(context) == Brightness.dark;
-    final rhythm = _followsRhythm(context);
-    final id = _playback == null
-        ? null
-        : context.select<PlaybackProvider, String?>((p) => p.currentTrack?.id);
-    _clock.setTrack(rhythm && id != null && _trackId.hasMatch(id) ? id : null);
-    _listen(rhythm);
-    final trackRhythm = rhythm && _spotify != null ? _clock : null;
+    final enabled = _rhythmEnabled(context);
+    final rhythm =
+        enabled && context.select<PlaybackProvider, bool>((p) => p.isPlaying);
+    final id = enabled
+        ? context.select<PlaybackProvider, String?>((p) => p.currentTrack?.id)
+        : null;
+    _clock.setTrack(id != null && _trackId.hasMatch(id) ? id : null);
+    _listen(enabled);
+    if (enabled) {
+      // Rebuilds when playback starts, stops or stalls; the position itself
+      // may not change at that moment, so hand the new state to the clock.
+      context.select<PlaybackProvider, bool>(
+        (p) => p.isPlaying && !p.isBuffering,
+      );
+      _onPosition();
+    }
+    final trackRhythm = enabled && _spotify != null ? _clock : null;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AppleMusicBackground(
         imageUrl: widget.imageUrl,

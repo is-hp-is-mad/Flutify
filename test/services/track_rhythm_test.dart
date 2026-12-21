@@ -79,6 +79,33 @@ void main() {
       expect(clock.read(), same(RhythmSample.silent));
     });
 
+    test('keeps beats across small position corrections, not seeks', () {
+      final clock = TrackRhythmClock()
+        ..setTrack('a')
+        ..setRhythm('a', TrackRhythm.parse(_analysis()));
+      clock.updatePosition(const Duration(milliseconds: 4400), playing: true);
+      expect(clock.read().beat, 0);
+      // The position stream jumps ahead past the beat at 4.5 s: still heard.
+      clock.updatePosition(const Duration(milliseconds: 4560), playing: true);
+      expect(clock.read().beat, greaterThan(0.45));
+
+      // A seek starts over without a made-up beat for the skipped part.
+      clock.updatePosition(const Duration(milliseconds: 8600), playing: true);
+      expect(clock.read().beat, 0);
+    });
+
+    test('a stalled position stops the beats', () async {
+      final clock = TrackRhythmClock()
+        ..setTrack('a')
+        ..setRhythm('a', TrackRhythm.parse(_analysis()));
+      clock.updatePosition(const Duration(seconds: 1), playing: true);
+      expect(clock.read().live, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
+      expect(clock.read(), same(RhythmSample.silent));
+      clock.updatePosition(const Duration(seconds: 1), playing: true);
+      expect(clock.read().live, isTrue);
+    });
+
     test('ignores the analysis of a track that is no longer playing', () {
       final clock = TrackRhythmClock()..setTrack('b');
       clock.setRhythm('a', TrackRhythm.parse(_analysis()));

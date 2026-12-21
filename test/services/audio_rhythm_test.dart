@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutify_app/services/audio/audio_rhythm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,10 +79,12 @@ void main() {
     const channel = MethodChannel('com.flutify/audio_rhythm');
     final calls = <String>[];
     var startResult = true;
+    var sampleBeat = 0.7;
 
     setUp(() {
       calls.clear();
       startResult = true;
+      sampleBeat = 0.7;
       AudioRhythm.debugReset();
       AudioRhythm.debugSupportedOverride = true;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -89,7 +92,7 @@ void main() {
             calls.add(call.method);
             return switch (call.method) {
               'start' => startResult,
-              'sample' => <Object?>[0.7, 0.5, 1.0],
+              'sample' => <Object?>[sampleBeat, 0.5, 1.0],
               _ => null,
             };
           });
@@ -102,52 +105,95 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    Future<void> settle() async {
-      for (var i = 0; i < 5; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
+    test('captures only while someone holds it', () {
+      fakeAsync((async) {
+        AudioRhythm.stopDelay = Duration.zero;
+        final reader = AudioRhythmReader();
+        expect(reader.read(), same(RhythmSample.silent));
+        AudioRhythm.acquire();
+        AudioRhythm.acquire();
+        async.flushMicrotasks();
+        expect(calls, ['start']);
 
-    test('captures only while someone holds it', () async {
-      expect(await AudioRhythm.sample(), same(RhythmSample.silent));
-      AudioRhythm.acquire();
-      AudioRhythm.acquire();
-      await settle();
-      expect(calls, ['start']);
+        async.elapse(const Duration(milliseconds: 40));
+        final reading = reader.read();
+        expect(reading.beat, 0.7);
+        expect(reading.energy, 0.5);
+        expect(reading.live, isTrue);
+        expect(calls.where((c) => c == 'sample'), isNotEmpty);
 
-      final reading = await AudioRhythm.sample();
-      expect(reading.beat, 0.7);
-      expect(reading.energy, 0.5);
-      expect(reading.live, isTrue);
-
-      AudioRhythm.release();
-      await settle();
-      expect(calls, ['start', 'sample']);
-      AudioRhythm.release();
-      await settle();
-      expect(calls, ['start', 'sample', 'stop']);
-      expect(await AudioRhythm.sample(), same(RhythmSample.silent));
+        AudioRhythm.release();
+        async.flushMicrotasks();
+        expect(calls, isNot(contains('stop')));
+        AudioRhythm.release();
+        async.flushMicrotasks();
+        expect(calls.last, 'stop');
+        final samples = calls.where((c) => c == 'sample').length;
+        async.elapse(const Duration(milliseconds: 200));
+        expect(calls.where((c) => c == 'sample').length, samples);
+        expect(reader.read(), same(RhythmSample.silent));
+      });
     });
 
-    test('gives up quietly where capture is not available', () async {
-      startResult = false;
-      AudioRhythm.acquire();
-      await settle();
-      expect(calls, ['start']);
-      expect(await AudioRhythm.sample(), same(RhythmSample.silent));
-
-      AudioRhythm.release();
-      AudioRhythm.acquire();
-      await settle();
-      expect(calls, ['start']);
+    test('every reader sees every beat once', () {
+      fakeAsync((async) {
+        final a = AudioRhythmReader();
+        final b = AudioRhythmReader();
+        AudioRhythm.acquire();
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 40));
+        expect(a.read().beat, 0.7);
+        expect(b.read().beat, 0.7);
+        sampleBeat = 0;
+        async.elapse(const Duration(milliseconds: 40));
+        expect(a.read().beat, 0);
+        expect(b.read().beat, 0);
+        AudioRhythm.release();
+        async.elapse(AudioRhythm.stopDelay);
+      });
     });
 
-    test('does nothing on platforms without a source', () async {
-      AudioRhythm.debugSupportedOverride = false;
-      AudioRhythm.acquire();
-      await settle();
-      expect(await AudioRhythm.sample(), same(RhythmSample.silent));
-      expect(calls, isEmpty);
+    test('a short pause keeps capture running', () {
+      fakeAsync((async) {
+        AudioRhythm.acquire();
+        async.flushMicrotasks();
+        AudioRhythm.release();
+        async.elapse(const Duration(seconds: 1));
+        AudioRhythm.acquire();
+        async.elapse(const Duration(seconds: 5));
+        expect(calls.where((c) => c == 'start' || c == 'stop'), ['start']);
+        AudioRhythm.release();
+        async.elapse(AudioRhythm.stopDelay);
+        expect(calls.last, 'stop');
+      });
+    });
+
+    test('gives up quietly where capture is not available', () {
+      fakeAsync((async) {
+        startResult = false;
+        final reader = AudioRhythmReader();
+        AudioRhythm.acquire();
+        async.flushMicrotasks();
+        expect(calls, ['start']);
+        expect(AudioRhythm.available, isFalse);
+        async.elapse(const Duration(milliseconds: 100));
+        expect(reader.read(), same(RhythmSample.silent));
+
+        AudioRhythm.release();
+        AudioRhythm.acquire();
+        async.elapse(const Duration(milliseconds: 100));
+        expect(calls, ['start']);
+      });
+    });
+
+    test('does nothing on platforms without a source', () {
+      fakeAsync((async) {
+        AudioRhythm.debugSupportedOverride = false;
+        AudioRhythm.acquire();
+        async.elapse(const Duration(milliseconds: 100));
+        expect(AudioRhythmReader().read(), same(RhythmSample.silent));
+        expect(calls, isEmpty);
+      });
     });
   });
 }
