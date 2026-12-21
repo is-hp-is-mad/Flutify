@@ -349,9 +349,6 @@ void main() {
   test('the lyrics background follows the beat unless turned off', () {
     expect(AppPreferences.defaults.lyricsRhythmBackground, isTrue);
     final off = AppPreferences.defaults.copyWith(lyricsRhythmBackground: false);
-    expect(
-      AppPreferences.decode(off.encode()).lyricsRhythmBackground,
-      isFalse,
-    );
+    expect(AppPreferences.decode(off.encode()).lyricsRhythmBackground, isFalse);
   });
 }
