@@ -9,11 +9,11 @@
 #   automatically only if the latest beta has been out for 24 hours with no
 #   new issues opened since; it can also be run manually to promote a given
 #   beta tag to stable.
-# The third tag segment is the "effective version number": self-test and beta
-# use this workflow's run number (incremented on every build, one sequence for
-# all channels); a stable release keeps the number of the beta it was promoted
-# from, so it never ranks above newer self-test builds:
-#   v0.18.135-selftest / v0.18.140-beta / v0.18.140. See
+# The third tag segment is the "effective version number": a self-test build
+# uses this workflow's run number (incremented on every build); a promoted
+# build keeps the number of its source (beta = its self-test, stable = its
+# beta), so it never ranks above newer self-test builds:
+#   v0.18.135-selftest / v0.18.135-beta / v0.18.135. See
 #   tool/release_config.cjs for the rules.
 # The macOS package is not Developer ID signed or notarized by Apple.
 name: Build
