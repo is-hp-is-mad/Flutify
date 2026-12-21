@@ -342,7 +342,9 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _lastTickMicros = now;
     var speed = 1.0;
     if (_holdsRhythm) {
-      speed = _follower.advance(dt, _reading);
+      // The nominal frame step keeps the pulse envelope independent of timer
+      // jitter (and of the fake clock in widget tests).
+      speed = _follower.advance(_frameInterval, _reading);
       _pulse.value = _follower.pulse;
       _readRhythm();
     }

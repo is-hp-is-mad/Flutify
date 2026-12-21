@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -67,8 +68,9 @@ class AudioRhythm {
   /// no audio service), so later calls don't retry every time.
   static bool _available = true;
 
-  /// Serialises start/stop calls to the runner.
-  static Future<void> _queue = Future<void>.value();
+  /// A start/stop exchange with the runner is in flight; [_sync] then
+  /// re-checks the holder count when it finishes instead of racing it.
+  static bool _syncing = false;
 
   /// Resets the state between tests.
   @visibleForTesting
@@ -76,28 +78,30 @@ class AudioRhythm {
     _holders = 0;
     _running = false;
     _available = true;
-    _queue = Future<void>.value();
+    _syncing = false;
   }
 
   /// Starts capture for one more holder.
   static void acquire() {
     if (!supported || !_available) return;
     _holders++;
-    _sync();
+    unawaited(_sync());
   }
 
   /// Releases one holder; capture stops when none is left.
   static void release() {
     if (!supported || _holders == 0) return;
     _holders--;
-    _sync();
+    unawaited(_sync());
   }
 
-  static void _sync() {
-    _queue = _queue.then((_) async {
-      final want = _holders > 0 && _available;
-      if (want == _running) return;
-      try {
+  static Future<void> _sync() async {
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      while (true) {
+        final want = _holders > 0 && _available;
+        if (want == _running) return;
         if (want) {
           final ok = await _channel.invokeMethod<bool>('start') ?? false;
           _running = ok;
@@ -106,14 +110,16 @@ class AudioRhythm {
           _running = false;
           await _channel.invokeMethod<void>('stop');
         }
-      } on PlatformException {
-        _running = false;
-        _available = false;
-      } on MissingPluginException {
-        _running = false;
-        _available = false;
       }
-    });
+    } on PlatformException {
+      _running = false;
+      _available = false;
+    } on MissingPluginException {
+      _running = false;
+      _available = false;
+    } finally {
+      _syncing = false;
+    }
   }
 
   /// The latest reading; [RhythmSample.silent] while capture isn't running.
@@ -123,11 +129,7 @@ class AudioRhythm {
       final values = await _channel.invokeListMethod<Object?>('sample');
       if (values == null || values.length < 3) return RhythmSample.silent;
       double read(int i) => (values[i] as num?)?.toDouble() ?? 0;
-      return RhythmSample(
-        beat: read(0),
-        energy: read(1),
-        live: read(2) > 0.5,
-      );
+      return RhythmSample(beat: read(0), energy: read(1), live: read(2) > 0.5);
     } on PlatformException {
       return RhythmSample.silent;
     } on MissingPluginException {
