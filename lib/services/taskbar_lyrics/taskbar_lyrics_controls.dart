@@ -79,7 +79,11 @@ class TaskbarLyricsControls implements SystemMediaControls {
   // (lyrics / cover).
   int _generation = 0;
   String? _artUrl;
-  Uint8List? _art;
+
+  /// Cover bytes of [_artUrl], kept as the download itself so that a re-push
+  /// while it is still downloading waits for this cover instead of sending
+  /// the previous track's (issue #148).
+  Future<Uint8List?>? _art;
 
   /// Retry delays when no synced lyrics came back (request failure / rate
   /// limiting / network hiccup); a definite "no lyrics" result is cached, so
@@ -367,11 +371,19 @@ class TaskbarLyricsControls implements SystemMediaControls {
   }
 
   Future<void> _pushArtUrl(String url, int generation) async {
-    if (url != _artUrl) {
+    var pending = _art;
+    if (url != _artUrl || pending == null) {
       _artUrl = url;
-      _art = url.isEmpty ? null : await _download(url);
+      pending = _art = url.isEmpty ? Future.value(null) : _download(url);
     }
-    if (generation == _generation && _enabled) await _platform.setArt(_art);
+    final art = await pending;
+    // A failed download is not kept, so the next push of this track tries
+    // again instead of showing the placeholder for the rest of the song.
+    if (art == null && url.isNotEmpty && identical(_art, pending)) {
+      _artUrl = null;
+      _art = null;
+    }
+    if (generation == _generation && _enabled) await _platform.setArt(art);
   }
 
   Future<Uint8List?> _download(String url) async {
