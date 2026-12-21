@@ -101,8 +101,7 @@ jobs:
         run: python3 tool/check_l10n.py
       - run: flutter pub get
       - name: Check formatting
-        # TEMP (rhythm branch): show the formatter's diff instead of failing
-        run: dart format lib test && git --no-pager diff -- lib test
+        run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
         run: flutter analyze lib test
       - run: flutter test
