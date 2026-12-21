@@ -109,8 +109,10 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// Clock reading of the previous tick, in microseconds.
   int _lastTickMicros = 0;
 
-  /// Extra zoom handed to the painter (0 while not following the rhythm).
+  /// Extra zoom and lift of the dimming handed to the painter (0 while not
+  /// following the rhythm).
   final ValueNotifier<double> _zoom = ValueNotifier<double>(0);
+  final ValueNotifier<double> _glow = ValueNotifier<double>(0);
   final RhythmFollower _follower = RhythmFollower();
   final AudioRhythmReader _audio = AudioRhythmReader();
   bool _holdsRhythm = false;
@@ -375,9 +377,11 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       final reading = _holdsRhythm ? _currentReading(now) : RhythmSample.silent;
       speed = _follower.advance(_frameInterval, reading);
       _zoom.value = _follower.zoom;
+      _glow.value = _follower.glow;
       if (!_holdsRhythm && _follower.liveMix <= 0.004) {
         _follower.reset();
         _zoom.value = 0;
+        _glow.value = 0;
       }
     }
     _phase.value += dt.inMicroseconds / 1e6 * speed;
@@ -411,6 +415,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _fade.dispose();
     _phase.dispose();
     _zoom.dispose();
+    _glow.dispose();
     super.dispose();
   }
 
@@ -430,6 +435,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
               previousPhase: _previousPhase,
               dark: widget.dark,
               zoom: _zoom,
+              glow: _glow,
             ),
           ),
         ],

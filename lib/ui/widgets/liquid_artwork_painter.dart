@@ -57,10 +57,15 @@ class LiquidArtworkPainter extends CustomPainter {
   final double previousPhase;
   final bool dark;
 
-  /// Extra zoom from the lyrics background rhythm (RhythmFollower.zoom, a
-  /// few percent at most), around the center. Null or 0 draws exactly as
+  /// Extra zoom from the lyrics background rhythm (RhythmFollower.zoom, up
+  /// to about 11%), around the center. Null or 0 draws exactly as
   /// before.
   final ValueListenable<double>? zoom;
+
+  /// How much the dimming layer lifts with the rhythm (RhythmFollower.glow,
+  /// 0..0.4): the covers light up on a beat. Null or 0 draws exactly as
+  /// before.
+  final ValueListenable<double>? glow;
 
   LiquidArtworkPainter({
     required this.phase,
@@ -70,7 +75,8 @@ class LiquidArtworkPainter extends CustomPainter {
     this.previousPhase = 0,
     this.dark = true,
     this.zoom,
-  }) : super(repaint: Listenable.merge([phase, fade, zoom]));
+    this.glow,
+  }) : super(repaint: Listenable.merge([phase, fade, zoom, glow]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -218,11 +224,14 @@ class LiquidArtworkPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    // Dim + slight brighten (same order and values as native).
+    // Dim + slight brighten (same order and values as native); the rhythm
+    // lifts the dimming on a beat.
+    final lift = 1 - (glow?.value ?? 0.0).clamp(0.0, 0.4);
     canvas
       ..drawRect(
         Rect.fromLTWH(0, 0, w, h),
-        Paint()..color = Color(dark ? 0x80000000 : 0x4D000000),
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, (dark ? 0x80 : 0x4D) / 255 * lift),
       )
       ..drawRect(
         Rect.fromLTWH(0, 0, w, h),
@@ -277,7 +286,8 @@ class LiquidArtworkPainter extends CustomPainter {
       oldDelegate.dark != dark ||
       oldDelegate.phase != phase ||
       oldDelegate.fade != fade ||
-      oldDelegate.zoom != zoom;
+      oldDelegate.zoom != zoom ||
+      oldDelegate.glow != glow;
 }
 
 class _BakedArtwork {

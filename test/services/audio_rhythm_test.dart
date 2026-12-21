@@ -42,7 +42,28 @@ void main() {
         follower.advance(frame, quiet);
       }
       expect(follower.pulse, lessThan(peak * 0.4));
-      expect(follower.zoom, lessThan(0.035));
+      expect(follower.zoom, lessThan(0.06));
+      expect(follower.glow, lessThan(0.2));
+    });
+
+    test('a full beat clearly swells, lights up and speeds the flow', () {
+      final follower = RhythmFollower();
+      for (var i = 0; i < 60; i++) {
+        follower.advance(frame, quiet);
+      }
+      final calmZoom = follower.zoom;
+      final calmGlow = follower.glow;
+      var speed = 0.0;
+      var zoom = 0.0;
+      var glow = 0.0;
+      for (var i = 0; i < 4; i++) {
+        speed = math.max(speed, follower.advance(frame, i == 0 ? beat : quiet));
+        zoom = math.max(zoom, follower.zoom);
+        glow = math.max(glow, follower.glow);
+      }
+      expect(zoom - calmZoom, greaterThan(0.05));
+      expect(glow - calmGlow, greaterThan(0.15));
+      expect(speed, greaterThan(5));
     });
 
     test('louder music flows faster, silence slower', () {
@@ -58,7 +79,7 @@ void main() {
         );
       }
       expect(loudSpeed, greaterThan(2));
-      expect(softSpeed, closeTo(0.6, 0.05));
+      expect(softSpeed, closeTo(0.5, 0.05));
     });
 
     test('eases back to the plain flow when the music stops', () {
