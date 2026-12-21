@@ -1122,6 +1122,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLyricsKeepAwakeEnable => 'Turn on anyway';
 
   @override
+  String get settingsLyricsRhythm => 'Lyrics background follows the beat';
+
+  @override
+  String get settingsLyricsRhythmSubtitle =>
+      'While music plays, the lyrics background pulses with the beat; when paused it flows freely as before. Works on Android and Windows (Windows 10 version 2004 or later)';
+
+  @override
   String get toastPlayNext => 'Play Next';
 
   @override

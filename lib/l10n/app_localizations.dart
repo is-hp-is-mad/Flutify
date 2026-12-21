@@ -2051,6 +2051,18 @@ abstract class AppLocalizations {
   /// **'仍然开启'**
   String get settingsLyricsKeepAwakeEnable;
 
+  /// No description provided for @settingsLyricsRhythm.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词背景随节奏律动'**
+  String get settingsLyricsRhythm;
+
+  /// No description provided for @settingsLyricsRhythmSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放时歌词背景跟着音乐的节拍起伏，暂停时回到原来的自由流动。支持 Android 和 Windows（Windows 10 2004 及以上）'**
+  String get settingsLyricsRhythmSubtitle;
+
   /// No description provided for @toastPlayNext.
   ///
   /// In zh, this message translates to:

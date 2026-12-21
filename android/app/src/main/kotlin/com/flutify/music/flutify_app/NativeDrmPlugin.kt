@@ -17,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -188,7 +189,18 @@ class NativeDrmPlugin(
 
     private fun ensurePlayer(): ExoPlayer {
         player?.let { return it }
-        val p = ExoPlayer.Builder(appContext)
+        // The audio sink is wrapped so the lyrics background can follow the
+        // beat of the decoded audio (RhythmTap); it only reads the PCM, and
+        // only while a lyrics background with rhythm turned on is open.
+        val renderers = object : DefaultRenderersFactory(appContext) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink? = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                ?.let { RhythmTapAudioSink(it) }
+        }
+        val p = ExoPlayer.Builder(appContext, renderers)
             .setMediaSourceFactory(
                 HlsMediaSource.Factory(DefaultHttpDataSource.Factory())
                     .setDrmSessionManagerProvider { drmManager }

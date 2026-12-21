@@ -40,6 +40,7 @@ bool FlutterWindow::OnCreate() {
   motion_video_ = std::make_unique<MotionVideoPlugin>(
       flutter_controller_->engine()->GetRegistrarForPlugin("MotionVideoPlugin"),
       messenger);
+  audio_rhythm_ = std::make_unique<AudioRhythm>(messenger);
   protocol_ = std::make_unique<protocol_handler::ProtocolChannel>(
       messenger, std::move(initial_link_));
   protocol_handler::MarkMainWindow(GetHandle());
@@ -59,6 +60,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // Released before the engine: they hold the engine's MethodChannel
   motion_video_ = nullptr;
+  audio_rhythm_ = nullptr;
   taskbar_lyrics_ = nullptr;
   protocol_ = nullptr;
   trust_store_ = nullptr;

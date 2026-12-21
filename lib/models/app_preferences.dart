@@ -158,6 +158,10 @@ class AppPreferences {
   /// Keep the screen on while the lyrics view is open (settings "Custom
   /// features", off by default; OLED screens risk burn-in).
   final bool lyricsKeepScreenOn;
+
+  /// The lyrics background follows the beat of the playing track (settings
+  /// "Custom features", on by default); paused it keeps the plain flow.
+  final bool lyricsRhythmBackground;
   final List<String> lyricsExcludedLanguages;
   final bool lyricsExcludeInterfaceLanguage;
   final bool lyricsAutoTranslate;
@@ -274,6 +278,7 @@ class AppPreferences {
     this.swipeToPlayNext = false,
     this.swipeToLibrary = false,
     this.lyricsKeepScreenOn = false,
+    this.lyricsRhythmBackground = true,
     this.lyricsExcludedLanguages = const [],
     this.lyricsExcludeInterfaceLanguage = true,
     this.lyricsAutoTranslate = true,
@@ -349,6 +354,7 @@ class AppPreferences {
     bool? swipeToPlayNext,
     bool? swipeToLibrary,
     bool? lyricsKeepScreenOn,
+    bool? lyricsRhythmBackground,
     List<String>? lyricsExcludedLanguages,
     bool? lyricsExcludeInterfaceLanguage,
     bool? lyricsAutoTranslate,
@@ -419,6 +425,8 @@ class AppPreferences {
       swipeToPlayNext: swipeToPlayNext ?? this.swipeToPlayNext,
       swipeToLibrary: swipeToLibrary ?? this.swipeToLibrary,
       lyricsKeepScreenOn: lyricsKeepScreenOn ?? this.lyricsKeepScreenOn,
+      lyricsRhythmBackground:
+          lyricsRhythmBackground ?? this.lyricsRhythmBackground,
       lyricsExcludedLanguages:
           lyricsExcludedLanguages ?? this.lyricsExcludedLanguages,
       lyricsExcludeInterfaceLanguage:
@@ -490,6 +498,7 @@ class AppPreferences {
     'swipeToPlayNext': swipeToPlayNext,
     'swipeToLibrary': swipeToLibrary,
     'lyricsKeepScreenOn': lyricsKeepScreenOn,
+    'lyricsRhythmBackground': lyricsRhythmBackground,
     'lyricsExcludedLanguages': lyricsExcludedLanguages,
     'lyricsExcludeInterfaceLanguage': lyricsExcludeInterfaceLanguage,
     'lyricsAutoTranslate': lyricsAutoTranslate,
@@ -621,6 +630,10 @@ class AppPreferences {
       lyricsKeepScreenOn: flag(
         json['lyricsKeepScreenOn'],
         d.lyricsKeepScreenOn,
+      ),
+      lyricsRhythmBackground: flag(
+        json['lyricsRhythmBackground'],
+        d.lyricsRhythmBackground,
       ),
       lyricsExcludedLanguages: json['lyricsExcludedLanguages'] is List
           ? List.unmodifiable(
@@ -769,6 +782,7 @@ class AppPreferences {
       other.swipeToPlayNext == swipeToPlayNext &&
       other.swipeToLibrary == swipeToLibrary &&
       other.lyricsKeepScreenOn == lyricsKeepScreenOn &&
+      other.lyricsRhythmBackground == lyricsRhythmBackground &&
       listEquals(other.lyricsExcludedLanguages, lyricsExcludedLanguages) &&
       other.lyricsExcludeInterfaceLanguage == lyricsExcludeInterfaceLanguage &&
       other.lyricsAutoTranslate == lyricsAutoTranslate &&
@@ -827,6 +841,7 @@ class AppPreferences {
     swipeToPlayNext,
     swipeToLibrary,
     lyricsKeepScreenOn,
+    lyricsRhythmBackground,
     Object.hashAll(lyricsExcludedLanguages),
     lyricsExcludeInterfaceLanguage,
     lyricsAutoTranslate,

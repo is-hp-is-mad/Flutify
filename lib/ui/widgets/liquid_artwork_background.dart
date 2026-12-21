@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
+import '../../services/audio/audio_rhythm.dart';
 import 'liquid_artwork_painter.dart';
 
 /// The "flowing cover" background of the Apple Music lyrics page.
@@ -28,6 +30,13 @@ import 'liquid_artwork_painter.dart';
 ///   60fps look identical, so the animation only advances at 30fps: every
 ///   background frame forces all glass above to resample, so halving the frame
 ///   rate halves the GPU load.
+///
+/// Rhythm ([rhythm], Windows only for now): while it's on and [animate], each
+/// 30fps tick also reads the beat analysis of what Flutify is playing
+/// ([AudioRhythm]); beats zoom and brighten the cover and loudness changes the
+/// flow speed ([RhythmFollower]). Without a reading (paused, unsupported
+/// system) it eases back to the plain flow. When off, nothing is captured or
+/// computed.
 class LiquidArtworkBackground extends StatefulWidget {
   final String imageUrl;
 
@@ -40,12 +49,16 @@ class LiquidArtworkBackground extends StatefulWidget {
   /// theme (same as native).
   final bool dark;
 
+  /// Follow the beat of the playing track (see the class docs).
+  final bool rhythm;
+
   const LiquidArtworkBackground({
     super.key,
     required this.imageUrl,
     this.fallback = Colors.black,
     this.animate = true,
     this.dark = true,
+    this.rhythm = false,
   });
 
   /// Average luminance of the current flowing background (0~1, including the
@@ -82,12 +95,19 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   bool _tickerEnabled = true;
 
   /// Seconds flowed so far; the painter converts it into angles per layer
-  /// period. Only changes to this notifier repaint the cover.
+  /// period. Only changes to this notifier repaint the cover. Resuming after
+  /// a pause continues from where it was.
   final ValueNotifier<double> _phase = ValueNotifier<double>(0);
 
-  /// Phase before this start: resuming after a pause continues from where it
-  /// was instead of the beginning.
-  double _resumeFrom = 0;
+  /// Clock reading of the previous tick, in microseconds.
+  int _lastTickMicros = 0;
+
+  /// Beat pulse handed to the painter (0 while not following the rhythm).
+  final ValueNotifier<double> _pulse = ValueNotifier<double>(0);
+  final RhythmFollower _follower = RhythmFollower();
+  RhythmSample _reading = RhythmSample.silent;
+  bool _holdsRhythm = false;
+  bool _sampling = false;
 
   /// Cover fade-in: 1 second, with the same curve as the native
   /// PathInterpolator(0, 0, .3, 1); the first cover is shown directly on a
@@ -277,14 +297,35 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
 
   // ---- Rotation animation ----
 
-  void _syncAnimation() =>
-      widget.animate && _tickerEnabled ? _start() : _stop();
+  void _syncAnimation() {
+    final running = widget.animate && _tickerEnabled;
+    if (running) {
+      _start();
+    } else {
+      _stop();
+    }
+    _syncRhythm(running && widget.rhythm && AudioRhythm.supported);
+  }
+
+  void _syncRhythm(bool want) {
+    if (want == _holdsRhythm) return;
+    _holdsRhythm = want;
+    if (want) {
+      AudioRhythm.acquire();
+    } else {
+      AudioRhythm.release();
+      _follower.reset();
+      _reading = RhythmSample.silent;
+      _pulse.value = 0;
+    }
+  }
 
   void _start() {
     if (_timer != null) return;
     _clock
       ..reset()
       ..start();
+    _lastTickMicros = 0;
     _timer = Timer.periodic(_frameInterval, (_) => _tick());
   }
 
@@ -293,11 +334,34 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _timer!.cancel();
     _timer = null;
     _clock.stop();
-    _resumeFrom = _phase.value;
   }
 
   void _tick() {
-    _phase.value = _resumeFrom + _clock.elapsedMicroseconds / 1e6;
+    final now = _clock.elapsedMicroseconds;
+    final dt = Duration(microseconds: now - _lastTickMicros);
+    _lastTickMicros = now;
+    var speed = 1.0;
+    if (_holdsRhythm) {
+      // The nominal frame step keeps the pulse envelope independent of timer
+      // jitter (and of the fake clock in widget tests).
+      speed = _follower.advance(_frameInterval, _reading);
+      _pulse.value = _follower.pulse;
+      _readRhythm();
+    }
+    _phase.value += dt.inMicroseconds / 1e6 * speed;
+  }
+
+  /// Fetches the next reading for the following tick; at most one request is
+  /// in flight.
+  void _readRhythm() {
+    if (_sampling) return;
+    _sampling = true;
+    unawaited(
+      AudioRhythm.sample().then((reading) {
+        _sampling = false;
+        if (mounted && _holdsRhythm) _reading = reading;
+      }),
+    );
   }
 
   @override
@@ -306,9 +370,11 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _artwork?.dispose();
     _previous?.dispose();
     _timer?.cancel();
+    _syncRhythm(false);
     _fadeCurve.dispose();
     _fade.dispose();
     _phase.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
@@ -327,6 +393,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
               previous: _previous?.image,
               previousPhase: _previousPhase,
               dark: widget.dark,
+              pulse: _pulse,
             ),
           ),
         ],

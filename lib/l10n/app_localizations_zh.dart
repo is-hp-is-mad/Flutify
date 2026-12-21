@@ -1079,6 +1079,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLyricsKeepAwakeEnable => '仍然开启';
 
   @override
+  String get settingsLyricsRhythm => '歌词背景随节奏律动';
+
+  @override
+  String get settingsLyricsRhythmSubtitle =>
+      '播放时歌词背景跟着音乐的节拍起伏，暂停时回到原来的自由流动。支持 Android 和 Windows（Windows 10 2004 及以上）';
+
+  @override
   String get toastPlayNext => '下个播放';
 
   @override
@@ -4080,6 +4087,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsLyricsKeepAwakeEnable => '仍要開啟';
+
+  @override
+  String get settingsLyricsRhythm => '歌詞背景隨節奏律動';
+
+  @override
+  String get settingsLyricsRhythmSubtitle =>
+      '播放時歌詞背景跟著音樂的節拍起伏，暫停時回到原本的自由流動。支援 Android 和 Windows（Windows 10 2004 以上）';
 
   @override
   String get toastPlayNext => '下一首播放';

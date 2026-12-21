@@ -60,12 +60,13 @@ class CustomFeaturesSection extends StatelessWidget {
     final smartPrevious = context.select<PlaybackProvider, bool>(
       (p) => p.smartPrevious,
     );
-    final (swipeToPlayNext, swipeToLibrary, lyricsKeepAwake) = context
-        .select<PreferencesProvider, (bool, bool, bool)>(
+    final (swipeToPlayNext, swipeToLibrary, lyricsKeepAwake, rhythm) = context
+        .select<PreferencesProvider, (bool, bool, bool, bool)>(
           (p) => (
             p.prefs.swipeToPlayNext,
             p.prefs.swipeToLibrary,
             p.prefs.lyricsKeepScreenOn,
+            p.prefs.lyricsRhythmBackground,
           ),
         );
 
@@ -98,6 +99,14 @@ class CustomFeaturesSection extends StatelessWidget {
           subtitle: l10n.settingsLyricsKeepAwakeSubtitle,
           value: lyricsKeepAwake,
           onChanged: (v) => _setLyricsKeepAwake(context, v),
+        ),
+        SettingsSwitchTile(
+          title: l10n.settingsLyricsRhythm,
+          subtitle: l10n.settingsLyricsRhythmSubtitle,
+          value: rhythm,
+          onChanged: (v) => preferences.update(
+            preferences.prefs.copyWith(lyricsRhythmBackground: v),
+          ),
         ),
       ],
     );
