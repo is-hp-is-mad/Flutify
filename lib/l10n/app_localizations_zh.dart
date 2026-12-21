@@ -1082,7 +1082,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLyricsRhythm => '歌词背景随节奏律动';
 
   @override
-  String get settingsLyricsRhythmSubtitle => '播放时歌词背景跟着音乐的节拍轻轻起伏，暂停时回到原来的自由流动';
+  String get settingsLyricsRhythmSubtitle =>
+      '播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动';
 
   @override
   String get toastPlayNext => '下个播放';
@@ -4091,7 +4092,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsLyricsRhythm => '歌詞背景隨節奏律動';
 
   @override
-  String get settingsLyricsRhythmSubtitle => '播放時歌詞背景跟著音樂的節拍輕輕起伏，暫停時回到原本的自由流動';
+  String get settingsLyricsRhythmSubtitle =>
+      '播放時歌詞背景跟著音樂的節拍放大、變亮、加速轉動，暫停時回到原本的自由流動';
 
   @override
   String get toastPlayNext => '下一首播放';

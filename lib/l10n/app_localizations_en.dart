@@ -1126,7 +1126,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      'While music plays, the lyrics background gently swells with the beat; when paused it flows freely as before';
+      'While music plays, the lyrics background swells, lights up and swirls with the beat; when paused it flows freely as before';
 
   @override
   String get toastPlayNext => 'Play Next';
