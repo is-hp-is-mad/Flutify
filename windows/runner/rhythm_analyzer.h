@@ -6,8 +6,8 @@
 
 // Lyrics background rhythm: turns a mono PCM stream into one (beat, energy)
 // pair every ~20 ms. Kept free of Windows headers so it can be unit-tested on
-// any host; the Android side (RhythmAnalyzer.kt) is a line-by-line port, so
-// both platforms pulse on the same beats.
+// any host; the Android side (RhythmAnalyzer in RhythmTap.kt) is a
+// line-by-line port, so both platforms pulse on the same beats.
 //
 // - energy: loudness of the hop relative to the recent peak (an automatic
 //   gain control with a ~6 s release), smoothed with a fast attack and a slow
@@ -15,7 +15,7 @@
 // - beat: 0 for most hops; 0.45..1 on a hop where the bass envelope (one-pole
 //   low-pass at ~150 Hz, mixed with a quarter of the full band) rises clearly
 //   above its running mean (spectral-flux style onset with an adaptive
-//   threshold), at most one beat every 220 ms.
+//   threshold), at most one beat every 300 ms.
 namespace rhythm {
 
 struct Hop {
@@ -45,7 +45,10 @@ class Analyzer {
     previous_full_ = 0;
     flux_mean_ = 0;
     flux_variance_ = 0;
-    since_beat_ = 1;
+    since_beat_ = 0;
+    // The peaks start at zero, so the first audible hops always look like a
+    // huge onset: learn the level for half a second before reporting beats.
+    warmup_hops_ = 25;
     energy_ = 0;
   }
 
@@ -76,7 +79,9 @@ class Analyzer {
     const float threshold = flux_mean_ + 1.6f * deviation + 0.07f;
     since_beat_ += hop_seconds_;
     float beat = 0;
-    if (audible && flux > threshold && since_beat_ >= 0.22f) {
+    if (warmup_hops_ > 0) {
+      --warmup_hops_;
+    } else if (audible && flux > threshold && since_beat_ >= 0.3f) {
       beat = std::clamp(0.45f + (flux - threshold) / (3 * deviation + 0.08f),
                         0.45f, 1.0f);
       since_beat_ = 0;
@@ -111,7 +116,8 @@ class Analyzer {
   float previous_full_ = 0;
   float flux_mean_ = 0;
   float flux_variance_ = 0;
-  float since_beat_ = 1;
+  float since_beat_ = 0;
+  int warmup_hops_ = 25;
   float energy_ = 0;
 };
 

@@ -57,6 +57,8 @@ class SpotifyEndpoints {
 
   // SpClient Internal Reverse-Engineered Endpoints
   static const String spclientColorLyrics = '/color-lyrics/v2/track/{track_id}';
+  static const String spclientAudioAnalysis =
+      '/audio-attributes/v1/audio-analysis/{track_id}';
   static const String spclientHomeFeed = '/homeview/v1/home';
   static const String spclientMetadata = '/metadata/4/{entity_type}/{id}';
 }

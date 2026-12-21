@@ -57,6 +57,17 @@ class AppleMusicBackgroundPlugin : FlutterPlugin, MethodChannel.MethodCallHandle
             result.error("missing_texture", "Background is no longer available", null)
             return
         }
+        if (call.method == "rhythm") {
+            val beat = call.argument<Number>("beat")?.toFloat() ?: 0f
+            val level = call.argument<Number>("energy")?.toFloat() ?: 0f
+            worker.post { background.push(beat, level) }
+            result.success(null)
+            return
+        }
+        if (call.method == "rhythmLive") {
+            result.success(background.rhythmState())
+            return
+        }
         if (call.method != "configure" && call.method != "artwork") {
             result.notImplemented()
             return
@@ -120,14 +131,24 @@ private class MicroArtwork(
     private val tick = Runnable { render() }
 
     // Rhythm: while the lyrics view is open with "follow the beat" on, beats
-    // of the playing track (RhythmTap) zoom and brighten the background and
-    // loudness speeds up the flow; paused or without analysis it eases back
-    // to the plain flow above.
+    // of the playing track gently swell the background and loudness speeds
+    // up the flow; paused or without analysis it eases back to the plain
+    // flow above. Beats come from ExoPlayer's decoded audio (RhythmTap) or,
+    // when that is silent (local files), from Spotify's beat analysis that
+    // Dart pushes in ("rhythm" calls). Same numbers as RhythmFollower (audio_rhythm.dart).
     private var holdsTap = false
     private val rhythm = RhythmTap.Sample()
+    private var beatTarget = 0f
     private var pulse = 0f
     private var energy = 0f
     private var liveMix = 0f
+    private var pushedBeat = 0f
+    private var pushedEnergy = 0f
+    private var pushedAt = 0L
+    /// Whether the decoded audio drove the last frame; Dart asks so it only
+    /// fetches Spotify's beat analysis when needed.
+    @Volatile
+    private var tapLive = false
 
     fun configure(call: MethodCall) {
         val nextActive = call.argument<Boolean>("active") ?: false
@@ -149,11 +170,9 @@ private class MicroArtwork(
         width = nextWidth; height = nextHeight; divisor = nextDivisor
         reduced = nextReduced; dark = nextDark
         slow = call.argument<Boolean>("reduceMotion") ?: false
-        val wantsTap = call.argument<Boolean>("rhythm") ?: false
-        if (wantsTap != holdsTap) {
-            holdsTap = wantsTap
-            if (wantsTap) RhythmTap.acquire() else RhythmTap.release()
-        }
+        // Devices already judged too slow (static mode) don't follow the beat:
+        // a rhythm frame every 42 ms is the very cost static mode avoids.
+        setTap((call.argument<Boolean>("rhythm") ?: false) && !staticMode)
         entry.surfaceTexture().setDefaultBufferSize(max(1, width / divisor), max(1, height / divisor))
         schedule()
     }
@@ -273,18 +292,16 @@ private class MicroArtwork(
                 compose()
                 if (active && !staticMode && artwork != null) {
                     overruns = if (SystemClock.elapsedRealtimeNanos() - start > 15_000_000) overruns + 1 else 0
-                    if (overruns >= 3) { staticMode = true; dirty = true }
+                    if (overruns >= 3) { staticMode = true; dirty = true; setTap(false) }
                 }
             }
             val canvas = surface.lockCanvas(null)
             try {
                 canvas.drawColor(Color.BLACK)
-                val beat = pulse * liveMix
-                val zoom = 1f + .06f * beat
+                val zoom = 1f + liveMix * (.035f * pulse + .02f * energy)
                 previous?.let { draw(canvas, it, 255, zoom) }
                 val alpha = if (previous == null) 255 else (255 * fadeCurve.getInterpolation(((clock - fadeStart) / 1000f).coerceIn(0f, 1f))).roundToInt()
                 blurred?.let { draw(canvas, it, alpha, zoom) }
-                if (beat > .01f) canvas.drawColor(Color.argb((255 * beat * if (dark) .10f else .08f).roundToInt(), 255, 255, 255))
             } finally { surface.unlockCanvasAndPost(canvas) }
             if (previous != null && clock - fadeStart >= 1000) {
                 previous?.recycle(); previous = null
@@ -293,24 +310,70 @@ private class MicroArtwork(
         } catch (e: Exception) {
             // Surface loss or unavailable intrinsic: freeze instead of spinning.
             active = false
+            setTap(false)
         }
-        if (active && (dirty || !staticMode || previous != null || holdsTap)) handler.postDelayed(tick, 42)
+        val easing = holdsTap || liveMix > .004f
+        if (active && (dirty || !staticMode || previous != null || easing)) handler.postDelayed(tick, 42)
+    }
+
+    private fun setTap(wanted: Boolean) {
+        if (wanted == holdsTap) return
+        holdsTap = wanted
+        if (wanted) RhythmTap.acquire() else RhythmTap.release()
+    }
+
+    /// For Dart's pump: 1 = the decoded audio drives the beat, 0 = it doesn't
+    /// (push analysis readings), -1 = this device doesn't follow the beat.
+    fun rhythmState(): Int = when {
+        staticMode -> -1
+        tapLive -> 1
+        else -> 0
+    }
+
+    /// A reading from Dart's beat analysis (used while RhythmTap is silent).
+    fun push(beat: Float, energy: Float) {
+        if (!holdsTap) return
+        pushedBeat = max(pushedBeat, beat)
+        pushedEnergy = energy
+        pushedAt = SystemClock.uptimeMillis()
     }
 
     /// Advances the beat pulse and returns the flow speed for this frame
     /// (1 = the plain random flow).
+    ///
+    /// The pulse rises over ~70 ms and falls over ~300 ms, and nothing
+    /// flashes: an instant jump on every beat read as flicker on the device.
     private fun followRhythm(dt: Long): Double {
-        if (!holdsTap) {
-            pulse = 0f; energy = 0f; liveMix = 0f
+        var live = false
+        var beat = 0f
+        var level = 0f
+        if (holdsTap) {
+            RhythmTap.sample(rhythm)
+            live = rhythm.live
+            beat = rhythm.beat
+            level = rhythm.energy
+        } else if (liveMix <= .004f) {
+            // Fully eased out: back to the plain flow.
+            beatTarget = 0f; pulse = 0f; energy = 0f; liveMix = 0f
+            tapLive = false
             return 1.0
         }
-        RhythmTap.sample(rhythm)
+        // Turned off (paused, covered): ease out instead of snapping back,
+        // which read as a flash.
+        tapLive = live
+        if (!live && SystemClock.uptimeMillis() - pushedAt < 250) {
+            live = true
+            beat = pushedBeat
+            level = pushedEnergy
+        }
+        pushedBeat = 0f
         val step = dt.toFloat()
-        pulse *= exp(-step / 180f)
-        if (rhythm.live) pulse = max(pulse, rhythm.beat)
-        energy += (rhythm.energy - energy) * min(1f, step / 120f)
-        liveMix += ((if (rhythm.live) 1f else 0f) - liveMix) * min(1f, step / 350f)
-        return 1.0 + liveMix * (-.4 + 2.2 * energy + 1.5 * pulse)
+        beatTarget *= exp(-step / 300f)
+        if (live) beatTarget = max(beatTarget, beat)
+        pulse += (beatTarget - pulse) * if (beatTarget > pulse) min(1f, step / 70f) else 1f
+        energy += ((if (live) level else 0f) - energy) * min(1f, step / 300f)
+        liveMix += ((if (live) 1f else 0f) - liveMix) * min(1f, step / 350f)
+        return 1.0 + liveMix * (-.4 + 2.0 * energy + .8 * pulse)
     }
 
     fun close() {

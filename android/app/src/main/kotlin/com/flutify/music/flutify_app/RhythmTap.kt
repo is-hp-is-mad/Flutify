@@ -37,7 +37,8 @@ class RhythmAnalyzer {
     private var previousFull = 0f
     private var fluxMean = 0f
     private var fluxVariance = 0f
-    private var sinceBeat = 1f
+    private var sinceBeat = 0f
+    private var warmupHops = 25
     private var energy = 0f
 
     fun reset(rate: Int) {
@@ -49,7 +50,10 @@ class RhythmAnalyzer {
         meanAlpha = 1f - exp(-hopSeconds / 0.8f)
         count = 0; lowpass = 0f; sumBass = 0f; sumFull = 0f
         bassPeak = 0f; fullPeak = 0f; previousBass = 0f; previousFull = 0f
-        fluxMean = 0f; fluxVariance = 0f; sinceBeat = 1f; energy = 0f
+        fluxMean = 0f; fluxVariance = 0f; sinceBeat = 0f; energy = 0f
+        // The peaks start at zero, so the first audible hops always look like
+        // a huge onset: learn the level for half a second first.
+        warmupHops = 25
     }
 
     /// Feeds one mono sample in [-1, 1]; returns true and fills [out] when a
@@ -76,7 +80,9 @@ class RhythmAnalyzer {
         val threshold = fluxMean + 1.6f * deviation + 0.07f
         sinceBeat += hopSeconds
         var beat = 0f
-        if (audible && flux > threshold && sinceBeat >= 0.22f) {
+        if (warmupHops > 0) {
+            warmupHops--
+        } else if (audible && flux > threshold && sinceBeat >= 0.3f) {
             beat = (0.45f + (flux - threshold) / (3 * deviation + 0.08f)).coerceIn(0.45f, 1f)
             sinceBeat = 0f
         }
@@ -150,6 +156,9 @@ object RhythmTap {
             head = 0
             consumedUs = Long.MIN_VALUE
             lastEnergy = 0f
+            // After a seek the sink reports no position until the new audio
+            // starts; the old one would release the new hops early.
+            positionUs = C.TIME_UNSET
         }
     }
 

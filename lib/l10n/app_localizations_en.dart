@@ -1126,7 +1126,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      'While music plays, the lyrics background pulses with the beat; when paused it flows freely as before. Works on Android and Windows (Windows 10 version 2004 or later)';
+      'While music plays, the lyrics background gently swells with the beat; when paused it flows freely as before';
 
   @override
   String get toastPlayNext => 'Play Next';

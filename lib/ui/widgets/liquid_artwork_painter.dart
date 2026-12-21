@@ -57,13 +57,10 @@ class LiquidArtworkPainter extends CustomPainter {
   final double previousPhase;
   final bool dark;
 
-  /// Beat pulse of the lyrics background rhythm (0..1, see RhythmFollower):
-  /// zooms the background in by up to [pulseZoom] around the center and lays
-  /// a faint white flash over it. Null or 0 draws exactly as before.
-  final ValueListenable<double>? pulse;
-
-  /// Zoom at a full beat; the native background uses the same value.
-  static const double pulseZoom = 0.06;
+  /// Extra zoom from the lyrics background rhythm (RhythmFollower.zoom, a
+  /// few percent at most), around the center. Null or 0 draws exactly as
+  /// before.
+  final ValueListenable<double>? zoom;
 
   LiquidArtworkPainter({
     required this.phase,
@@ -72,21 +69,20 @@ class LiquidArtworkPainter extends CustomPainter {
     this.previous,
     this.previousPhase = 0,
     this.dark = true,
-    this.pulse,
-  }) : super(repaint: Listenable.merge([phase, fade, pulse]));
+    this.zoom,
+  }) : super(repaint: Listenable.merge([phase, fade, zoom]));
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final beat = (pulse?.value ?? 0.0).clamp(0.0, 1.0);
-    final screenRect = Offset.zero & size;
+    final extra = (zoom?.value ?? 0.0).clamp(0.0, 0.2);
     canvas.save();
-    if (beat > 0) {
+    if (extra > 0) {
       final center = size.center(Offset.zero);
       canvas
-        ..clipRect(screenRect)
+        ..clipRect(Offset.zero & size)
         ..translate(center.dx, center.dy)
-        ..scale(1 + pulseZoom * beat)
+        ..scale(1 + extra)
         ..translate(-center.dx, -center.dy);
     }
     final previous = this.previous;
@@ -99,13 +95,6 @@ class LiquidArtworkPainter extends CustomPainter {
       _paintBackground(canvas, size, image, phase.value, alpha);
     }
     canvas.restore();
-    if (beat > 0.01 && (image != null || previous != null)) {
-      final flash = beat * (dark ? 0.1 : 0.08);
-      canvas.drawRect(
-        screenRect,
-        Paint()..color = Color.fromRGBO(255, 255, 255, flash),
-      );
-    }
   }
 
   /// Rotates and composites the cached low-resolution blurred covers at the
@@ -288,7 +277,7 @@ class LiquidArtworkPainter extends CustomPainter {
       oldDelegate.dark != dark ||
       oldDelegate.phase != phase ||
       oldDelegate.fade != fade ||
-      oldDelegate.pulse != pulse;
+      oldDelegate.zoom != zoom;
 }
 
 class _BakedArtwork {

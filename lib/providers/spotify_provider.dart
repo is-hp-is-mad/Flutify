@@ -16,6 +16,7 @@ import '../models/playlist.dart';
 import '../models/track.dart';
 import '../models/user_profile.dart';
 import '../models/watch_feed.dart';
+import '../services/audio/track_rhythm.dart';
 import '../services/cache/cache_location.dart';
 import '../services/lyrics/community_lyrics.dart';
 import '../services/lyrics/lyrics_resolver.dart';
@@ -819,6 +820,40 @@ class SpotifyProvider extends ChangeNotifier {
     );
     while (_ephemeralLyrics.length > _maxMemoryLyrics) {
       _ephemeralLyrics.remove(_ephemeralLyrics.keys.first);
+    }
+  }
+
+  /// Spotify's beat analysis of [trackId] for the lyrics background rhythm,
+  /// cached for the last 16 tracks; null when Spotify has none or it can't
+  /// be fetched. After three failed requests in a row it stops asking for
+  /// the rest of the session.
+  Future<TrackRhythm?> trackRhythm(String trackId) {
+    final cached = _trackRhythms[trackId];
+    if (cached != null) return cached;
+    if (_trackRhythmFailures >= 3 || !_api.isConfigured) {
+      return Future.value();
+    }
+    final future = _loadTrackRhythm(trackId);
+    _trackRhythms[trackId] = future;
+    while (_trackRhythms.length > 16) {
+      _trackRhythms.remove(_trackRhythms.keys.first);
+    }
+    return future;
+  }
+
+  final Map<String, Future<TrackRhythm?>> _trackRhythms = {};
+  int _trackRhythmFailures = 0;
+
+  Future<TrackRhythm?> _loadTrackRhythm(String trackId) async {
+    try {
+      final bytes = await _api.getAudioAnalysis(trackId);
+      _trackRhythmFailures = 0;
+      if (bytes == null) return null;
+      return await compute(TrackRhythm.parseBytes, bytes);
+    } catch (e) {
+      _trackRhythmFailures++;
+      debugPrint('[rhythm] 节拍分析获取失败：$e');
+      return null;
     }
   }
 

@@ -87,6 +87,8 @@ ComPtr<IAudioClient> ActivateProcessLoopback() {
 }  // namespace
 
 AudioRhythm::AudioRhythm(flutter::BinaryMessenger* messenger) {
+  ready_event_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  wake_event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
       messenger, "com.flutify/audio_rhythm",
       &flutter::StandardMethodCodec::GetInstance());
@@ -98,6 +100,8 @@ AudioRhythm::AudioRhythm(flutter::BinaryMessenger* messenger) {
 AudioRhythm::~AudioRhythm() {
   channel_->SetMethodCallHandler(nullptr);
   Stop();
+  if (ready_event_) CloseHandle(ready_event_);
+  if (wake_event_) CloseHandle(wake_event_);
 }
 
 void AudioRhythm::OnMethodCall(
@@ -125,14 +129,19 @@ void AudioRhythm::OnMethodCall(
 }
 
 bool AudioRhythm::Start() {
-  if (thread_.joinable()) return ok_.load();
+  if (thread_.joinable()) {
+    if (ok_.load()) return true;
+    // The capture thread gave up (device lost): start over.
+    Stop();
+  }
+  if (!ready_event_ || !wake_event_) return false;
   stopping_ = false;
-  ready_ = false;
   ok_ = false;
+  ResetEvent(ready_event_);
   thread_ = std::thread([this] { CaptureLoop(); });
   // Activation is quick (a few ms); waiting keeps start() honest about
   // whether the API exists, so Dart can fall back right away.
-  for (int i = 0; i < 250 && !ready_.load(); ++i) Sleep(10);
+  WaitForSingleObject(ready_event_, 2500);
   if (!ok_.load()) {
     Stop();
     return false;
@@ -143,6 +152,7 @@ bool AudioRhythm::Start() {
 void AudioRhythm::Stop() {
   if (!thread_.joinable()) return;
   stopping_ = true;
+  SetEvent(wake_event_);
   thread_.join();
   std::lock_guard<std::mutex> lock(mutex_);
   pending_beat_ = 0;
@@ -152,7 +162,7 @@ void AudioRhythm::Stop() {
 
 void AudioRhythm::CaptureLoop() {
   const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  HANDLE wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  HANDLE wake = wake_event_;
   ComPtr<IAudioClient> client = ActivateProcessLoopback();
   ComPtr<IAudioCaptureClient> capture;
   bool started = false;
@@ -177,22 +187,30 @@ void AudioRhythm::CaptureLoop() {
         SUCCEEDED(client->Start());
   }
   ok_ = started;
-  ready_ = true;
+  SetEvent(ready_event_);
 
   rhythm::Analyzer analyzer;
   analyzer.Reset(kSampleRate);
   rhythm::Hop hop;
-  while (started && !stopping_.load()) {
-    // The timeout also covers stretches where nothing plays and no event
-    // fires, so stop() never waits long.
-    WaitForSingleObject(wake, 50);
+  bool failed = false;
+  while (started && !failed && !stopping_.load()) {
+    // Woken by new audio or by Stop(); the timeout covers stretches where
+    // nothing plays.
+    WaitForSingleObject(wake, 200);
     UINT32 packet = 0;
-    while (!stopping_.load() && SUCCEEDED(capture->GetNextPacketSize(&packet)) &&
-           packet > 0) {
+    while (!stopping_.load()) {
+      if (FAILED(capture->GetNextPacketSize(&packet))) {
+        failed = true;
+        break;
+      }
+      if (packet == 0) break;
       BYTE* data = nullptr;
       UINT32 frames = 0;
       DWORD flags = 0;
       if (FAILED(capture->GetBuffer(&data, &frames, &flags, nullptr, nullptr))) {
+        // The audio device went away: stop instead of spinning; Dart sees
+        // no live readings and falls back to the beat analysis.
+        failed = true;
         break;
       }
       const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0 || !data;
@@ -221,9 +239,9 @@ void AudioRhythm::CaptureLoop() {
     }
   }
 
+  if (failed) ok_ = false;
   if (started) client->Stop();
   capture.Reset();
   client.Reset();
-  if (wake) CloseHandle(wake);
   if (SUCCEEDED(co)) CoUninitialize();
 }

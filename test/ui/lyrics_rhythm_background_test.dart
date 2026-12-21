@@ -16,6 +16,7 @@ void main() {
       calls.clear();
       AudioRhythm.debugReset();
       AudioRhythm.debugSupportedOverride = true;
+      AudioRhythm.stopDelay = Duration.zero;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call.method);
@@ -44,14 +45,14 @@ void main() {
       ),
     );
 
-    double pulseOf(WidgetTester tester) {
+    double zoomOf(WidgetTester tester) {
       final paint = tester.widget<CustomPaint>(
         find.descendant(
           of: find.byType(LiquidArtworkBackground),
           matching: find.byType(CustomPaint),
         ),
       );
-      return (paint.painter! as LiquidArtworkPainter).pulse!.value;
+      return (paint.painter! as LiquidArtworkPainter).zoom!.value;
     }
 
     testWidgets('follows the beat while playing', (tester) async {
@@ -61,11 +62,29 @@ void main() {
       }
       expect(calls.first, 'start');
       expect(calls.where((c) => c == 'sample').length, greaterThan(5));
-      expect(pulseOf(tester), greaterThan(0.3));
+      expect(zoomOf(tester), greaterThan(0.01));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(calls.last, 'stop');
+    });
+
+    testWidgets('stops capture while the app is in the background', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(rhythm: true));
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.last, isNot('stop'));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.last, 'stop');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(calls.where((c) => c == 'start').length, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('captures nothing when the setting is off', (tester) async {
@@ -74,7 +93,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 34));
       }
       expect(calls, isEmpty);
-      expect(pulseOf(tester), 0);
+      expect(zoomOf(tester), 0);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -85,16 +104,21 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
-      expect(pulseOf(tester), greaterThan(0));
+      expect(zoomOf(tester), greaterThan(0));
+
+      final playing = zoomOf(tester);
 
       await tester.pumpWidget(host(rhythm: false));
       await tester.pump(const Duration(milliseconds: 34));
       expect(calls.last, 'stop');
-      expect(pulseOf(tester), 0);
+      // Eases back instead of snapping to the plain flow in one frame.
+      expect(zoomOf(tester), greaterThan(0));
+      expect(zoomOf(tester), lessThan(playing));
       final samples = calls.where((c) => c == 'sample').length;
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 70; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
+      expect(zoomOf(tester), 0);
       expect(calls.where((c) => c == 'sample').length, samples);
       await tester.pumpWidget(const SizedBox.shrink());
     });
