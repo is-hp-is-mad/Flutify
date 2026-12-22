@@ -162,8 +162,7 @@ class LiquidArtworkPainter extends CustomPainter {
           final reach = scale * (0.42 + 0.20 * level);
           final near = 1 - math.sqrt(dx * dx + dy * dy) / reach;
           if (near <= 0) continue;
-          final amount =
-              near * near * (3 - 2 * near) * level * light.strength;
+          final amount = near * near * (3 - 2 * near) * level * light.strength;
           gain *= 1 + 0.6 * amount;
           red += 0.2 * amount * light.colors[i].r;
           green += 0.2 * amount * light.colors[i].g;

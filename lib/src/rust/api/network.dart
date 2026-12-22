@@ -10,7 +10,8 @@ import 'protocol.dart';
 // These functions are ignored because they are not marked as `pub`: `download_emit`, `pairs`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 
-/// EME 链路：多连接分段下载写入 [path]，推送「从 0 起连续可用字节」进度。
+/// EME path: multi-connection segmented download written to [path], pushing
+/// progress as "contiguous bytes available from 0".
 Stream<AudioDownloadEvent> audioDownloadToFile({
   required String proxy,
   required List<String> urls,
@@ -29,7 +30,8 @@ Stream<AudioDownloadEvent> audioDownloadToFile({
   maxAttemptsPerSegment: maxAttemptsPerSegment,
 );
 
-/// 建立 WebSocket 连接（[id] 由 Dart 分配），事件持续推送到连接关闭。
+/// Opens a WebSocket connection ([id] assigned by Dart); events keep coming
+/// until the connection closes.
 Stream<WebSocketEvent> websocketConnect({
   required PlatformInt64 id,
   required String proxy,
@@ -42,15 +44,17 @@ Stream<WebSocketEvent> websocketConnect({
   headers: headers,
 );
 
-/// 发送文本帧；连接已关闭时返回错误。
+/// Sends a text frame; errors if the connection is already closed.
 void websocketSend({required PlatformInt64 id, required String text}) =>
     RustLib.instance.api.crateApiNetworkWebsocketSend(id: id, text: text);
 
-/// 主动关闭连接。
+/// Closes the connection actively.
 void websocketClose({required PlatformInt64 id}) =>
     RustLib.instance.api.crateApiNetworkWebsocketClose(id: id);
 
-/// 下载事件：`kind` 0 元信息 / 1 数据块 / 2 进度 / 3 完成 / 4 失败（`message` 以 `connect:` 开头表示一个字节都没收到）。
+/// Download event: `kind` 0 metadata / 1 data chunk / 2 progress / 3 done /
+/// 4 failed (a `message` starting with `connect:` means not a single byte was
+/// received).
 class AudioDownloadEvent {
   final int kind;
   final int status;
@@ -90,7 +94,9 @@ class AudioDownloadEvent {
           message == other.message;
 }
 
-/// WebSocket 事件：`kind` 0 已连接 / 1 文本帧 / 2 已关闭（`code`、`text` 为原因）/ 3 出错（以 `connect:` 开头表示握手没成功）。
+/// WebSocket event: `kind` 0 connected / 1 text frame / 2 closed (`code`,
+/// `text` is the reason) / 3 error (starting with `connect:` means the
+/// handshake failed).
 class WebSocketEvent {
   final int kind;
   final String text;

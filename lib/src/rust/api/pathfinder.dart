@@ -78,7 +78,8 @@ Future<RustArtistOverviewDto?> rustPfArtistOverview({
   proxy: proxy,
 );
 
-/// 唱片目录一页；[fallback_artist] 回填条目缺失的艺人（与 Dart `discographyPage(artist:)` 一致）。
+/// One discography page; [fallback_artist] fills in artists missing from
+/// entries (same as Dart `discographyPage(artist:)`).
 Future<RustAlbumCatalogPageDto> rustPfDiscography({
   required String hash,
   required String variablesJson,
@@ -134,13 +135,15 @@ class RustAlbumCatalogPageDto {
 }
 
 class RustAlbumQueryDto {
-  /// 专辑缺失时为 None（`page_error` 为 `format:Missing album`）。
+  /// None when the album is missing (`page_error` is
+  /// `format:Missing album`).
   final RustAlbumDto? album;
   final List<RustTrackDto> tracks;
   final int? total;
   final int? nextOffset;
 
-  /// 曲目分页解析失败的原因（`format:` 前缀）；专辑页本身仍可用。
+  /// Why parsing the track page failed (`format:` prefix); the album page
+  /// itself is still usable.
   final String? pageError;
 
   const RustAlbumQueryDto({
@@ -222,7 +225,8 @@ class RustCategoryDto {
   final String name;
   final String iconUrl;
 
-  /// `#rrggbb`；空表示服务端没给（Dart 侧用默认色）。
+  /// `#rrggbb`; empty when the server did not provide one (Dart uses a
+  /// default color).
   final String colorHex;
 
   const RustCategoryDto({
@@ -303,7 +307,8 @@ class RustHomeFeedDto {
 }
 
 class RustHomeItemDto {
-  /// 0 playlist、1 album、2 artist、3 likedSongs、4 podcast、5 episode（与 Dart `HomeItemKind` 顺序一致）。
+  /// 0 playlist, 1 album, 2 artist, 3 likedSongs, 4 podcast, 5 episode
+  /// (same order as Dart `HomeItemKind`).
   final int kind;
   final String uri;
   final String title;
@@ -365,7 +370,7 @@ class RustHomeItemDto {
 class RustHomeSectionDto {
   final String uri;
 
-  /// 0 shelf、1 recents、2 feed（与 Dart `HomeSectionKind` 顺序一致）。
+  /// 0 shelf, 1 recents, 2 feed (same order as Dart `HomeSectionKind`).
   final int kind;
   final String title;
   final String subtitle;
@@ -410,7 +415,8 @@ class RustHomeSectionDto {
 class RustLibraryTrackDto {
   final RustTrackDto track;
 
-  /// `addedAt.isoString` 原样字符串（交给 Dart `DateTime.tryParse`）。
+  /// The raw `addedAt.isoString` string (passed to Dart
+  /// `DateTime.tryParse`).
   final String? addedAtIso;
 
   const RustLibraryTrackDto({required this.track, this.addedAtIso});

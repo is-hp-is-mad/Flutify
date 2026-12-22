@@ -203,7 +203,9 @@ void main() {
             ((y * (size.height - 1)).round() * 390 +
                 (x * (size.width - 1)).round()) *
             4;
-        return (bytes.getUint8(i) + bytes.getUint8(i + 1) + bytes.getUint8(i + 2))
+        return (bytes.getUint8(i) +
+                bytes.getUint8(i + 1) +
+                bytes.getUint8(i + 2))
             .toDouble();
       };
     }

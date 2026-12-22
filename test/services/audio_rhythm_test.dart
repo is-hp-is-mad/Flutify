@@ -90,10 +90,7 @@ void main() {
     test('a correction right after a beat stays on the same light', () {
       final follower = playing();
       follower
-        ..advance(
-          frame,
-          const RhythmSample(beat: 0.6, energy: 0.8, live: true),
-        )
+        ..advance(frame, const RhythmSample(beat: 0.6, energy: 0.8, live: true))
         ..advance(frame, quiet)
         ..advance(frame, beat);
       for (var i = 0; i < 3; i++) {

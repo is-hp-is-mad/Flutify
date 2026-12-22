@@ -7,7 +7,8 @@ import '../frb_generated.dart';
 import 'backend.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// 单飞获取 Web `access_token`；`force_refresh` 为 true 时忽略缓存，用会话里的 `sp_dc` 重新铸造。
+/// Single-flight fetch of the web `access_token`; when `force_refresh` is
+/// true, ignores the cache and mints a new one from the session's `sp_dc`.
 Future<RustTokenResult> rustSessionEnsureWebAccessToken({
   required bool forceRefresh,
   required String proxy,
@@ -16,7 +17,8 @@ Future<RustTokenResult> rustSessionEnsureWebAccessToken({
   proxy: proxy,
 );
 
-/// 单飞获取 Web 播放器 `client-token`；`force_refresh` 为 true 时忽略缓存重新申请。
+/// Single-flight fetch of the web player `client-token`; when
+/// `force_refresh` is true, ignores the cache and requests a new one.
 Future<RustTokenResult> rustSessionEnsureClientToken({
   required bool forceRefresh,
   required String proxy,
