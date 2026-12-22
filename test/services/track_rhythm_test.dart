@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutify_app/services/audio/audio_rhythm.dart';
@@ -37,27 +38,66 @@ void main() {
     expect(TrackRhythm.parse(<String, dynamic>{}), isNull);
   });
 
-  test('leaves out every other beat of a very fast track', () {
-    // 210 bpm in 4/4, starting with a pick-up beat before the first bar.
-    const beat = 60 / 210;
-    final rhythm = TrackRhythm.parse({
-      'bars': [
-        for (var i = 0; i < 8; i++) {'start': beat + i * 4 * beat},
-      ],
-      'beats': [
-        for (var i = 0; i < 32; i++) {'start': i * beat, 'confidence': 0.5},
-      ],
-    })!;
-    final times = rhythm.beatTimes;
-    for (var i = 1; i < times.length; i++) {
-      expect(times[i] - times[i - 1], greaterThanOrEqualTo(0.325));
+  group('very fast tracks', () {
+    /// Beat numbers kept of a track at [bpm] whose bars start at beat 1 (so
+    /// with a pick-up beat), its beat times varying by up to [jitter] seconds.
+    List<int> kept(double bpm, {int perBar = 4, double jitter = 0}) {
+      final beat = 60 / bpm;
+      final random = math.Random(7);
+      final starts = [
+        for (var i = 0; i < 240; i++)
+          1 + i * beat + (random.nextDouble() * 2 - 1) * jitter,
+      ];
+      final rhythm = TrackRhythm.parse({
+        'bars': [
+          for (var i = 1; i < 240; i += perBar) {'start': starts[i]},
+        ],
+        'beats': [
+          for (final start in starts) {'start': start, 'confidence': 0.5},
+        ],
+      })!;
+      return [for (final time in rhythm.beatTimes) starts.indexOf(time)];
     }
-    expect(times.length, 16);
-    // The downbeats are the ones that stay.
-    for (var i = 0; i < 7; i++) {
-      final downbeat = beat + i * 4 * beat;
-      expect(times.any((t) => (t - downbeat).abs() < 0.001), isTrue);
-    }
+
+    test('light up every second beat, the downbeat first', () {
+      for (final bpm in [188.0, 210.0, 240.0]) {
+        final beats = kept(bpm, jitter: 0.004);
+        expect(beats, [for (var i = 1; i < 240; i += 2) i], reason: '$bpm');
+      }
+    });
+
+    test('in three-four time light up the downbeats', () {
+      expect(kept(210, perBar: 3), [for (var i = 1; i < 240; i += 3) i]);
+    });
+
+    test('at the limit stay with one way of counting', () {
+      for (final bpm in [184.0, 184.6, 185.0, 186.0]) {
+        for (final jitter in [0.0, 0.002, 0.005]) {
+          final beats = kept(bpm, jitter: jitter);
+          var changes = 0;
+          for (var i = 2; i < beats.length; i++) {
+            final step = beats[i] - beats[i - 1];
+            expect(step, lessThanOrEqualTo(2));
+            if (step != beats[i - 1] - beats[i - 2]) changes++;
+          }
+          expect(changes, lessThanOrEqualTo(1), reason: '$bpm, $jitter');
+        }
+      }
+    });
+
+    test('just below the limit keep every beat', () {
+      expect(kept(174, jitter: 0.005), [for (var i = 0; i < 240; i++) i]);
+    });
+
+    test('two entries for one beat count once, whatever the tempo', () {
+      final rhythm = TrackRhythm.parse({
+        'beats': [
+          for (final start in [0.0, 0.5, 0.6, 1.0, 1.5])
+            {'start': start, 'confidence': 0.5},
+        ],
+      })!;
+      expect(rhythm.beatTimes, [0.0, 0.5, 1.0, 1.5]);
+    });
   });
 
   test('reports a beat only for the stretch that contains it', () {

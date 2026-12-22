@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutify_app/services/audio/audio_rhythm.dart';
@@ -191,13 +192,14 @@ void main() {
       final phase = painterOf(tester).phase.value;
       await tester.pump(const Duration(milliseconds: 34));
       expect(brightest(tester), inExclusiveRange(0, lit));
+      expect(LiquidArtworkBackground.debugRunningTimers, 1);
       for (var i = 0; i < 90; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
       expect(painterOf(tester).rhythm!.value, same(RhythmLook.still));
       // The covers stood still all the while, and nothing keeps running.
       expect(painterOf(tester).phase.value, phase);
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(LiquidArtworkBackground.debugRunningTimers, 0);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -205,6 +207,7 @@ void main() {
       await playSome(tester);
       await tester.pumpWidget(host(lyrics: true, tickers: false));
       expect(painterOf(tester).rhythm!.value, same(RhythmLook.still));
+      expect(LiquidArtworkBackground.debugRunningTimers, 0);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
@@ -235,6 +238,54 @@ void main() {
         child: AppleMusicBackground(imageUrl: '', rhythm: rhythm),
       ),
     );
+
+    testWidgets('tells motion switched off from merely being covered', (
+      tester,
+    ) async {
+      Object? last(String key) =>
+          calls.lastWhere((c) => c.method == 'configure').arguments[key];
+      Widget app({bool powerSaving = false, bool reduceMotion = false}) {
+        final tokens = FlutifyTokens.fallback.copyWith(
+          powerSaving: powerSaving,
+        );
+        return MaterialApp(
+          theme: ThemeData(extensions: [tokens]),
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduceMotion),
+            child: const AppleMusicBackground(imageUrl: '', rhythm: true),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect((last('active'), last('still')), (true, false));
+
+      // A sheet on top: paused, but the frame may stay as it is.
+      final context = tester.element(find.byType(AppleMusicBackground));
+      unawaited(
+        showModalBottomSheet<void>(
+          context: context,
+          builder: (_) => const SizedBox(height: 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect((last('active'), last('still')), (false, false));
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      expect((last('active'), last('still')), (true, false));
+
+      await tester.pumpWidget(app(powerSaving: true));
+      await tester.pumpAndSettle();
+      expect((last('active'), last('still')), (false, true));
+
+      await tester.pumpWidget(app(reduceMotion: true));
+      await tester.pumpAndSettle();
+      expect((last('active'), last('still')), (false, true));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('hands the native side three light colors with the cover', (
       tester,

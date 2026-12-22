@@ -387,7 +387,14 @@ private class MicroArtwork(
                     // A few slow frames in a row also happen while the player
                     // opens; only a device that stays slow gives up.
                     overruns = if (SystemClock.elapsedRealtimeNanos() - start > 15_000_000) overruns + 1 else 0
-                    if (overruns >= 12) { staticMode = true; dirty = true; setTap(false) }
+                    if (overruns >= 12) {
+                        // The next frame is the last one composed, so the beat
+                        // ends here: later fade frames wouldn't reach it.
+                        staticMode = true
+                        setTap(false)
+                        settleRhythm()
+                        dirty = true
+                    }
                 }
             }
             val canvas = surface.lockCanvas(null)
