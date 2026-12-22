@@ -886,10 +886,10 @@ class _PlayerGlassScene extends StatelessWidget {
     paused: paused,
     // Android's flowing background only produces a frame every 42ms (every
     // 33ms while it follows the beat, too soft for the glass to show the
-    // difference), so the glass capturing every 42ms is enough; otherwise a 120Hz screen would
-    // take full-screen captures and recompute every glass's refraction
-    // texture 120 times a second, making the phone hotter and slower over
-    // time
+    // difference), so the glass capturing every 42ms is enough; otherwise a
+    // 120Hz screen would take full-screen captures and recompute every
+    // glass's refraction texture 120 times a second, making the phone hotter
+    // and slower over time
     minCaptureInterval: android
         ? const Duration(milliseconds: 42)
         : Duration.zero,

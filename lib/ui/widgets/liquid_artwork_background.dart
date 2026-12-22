@@ -348,7 +348,6 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   void _syncAnimation() {
     final visible = _tickerEnabled && _foreground;
     _flowing = widget.animate && visible;
-    _syncRhythm(_flowing && widget.rhythm);
     if (!visible) _settleRhythm();
     // Leaving the lyrics stops the flow, but a beat still glowing has to fade
     // first: the frozen background would keep it lit behind the controls.
@@ -357,6 +356,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     } else {
       _stop();
     }
+    // After _start, which restarts the clock this reads.
+    _syncRhythm(_flowing && widget.rhythm);
   }
 
   /// Back to the plain look, with the lights of the current cover from the
