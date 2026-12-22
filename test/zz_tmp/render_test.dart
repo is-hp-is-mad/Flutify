@@ -68,7 +68,11 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
+    final b = TestWidgetsFlutterBinding.ensureInitialized();
+    b.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => Directory.systemTemp.createTempSync('zz').path,
+    );
     final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
     for (final family in manifest.cast<Map<String, dynamic>>()) {
       final loader = FontLoader(family['family'] as String);

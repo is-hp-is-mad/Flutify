@@ -228,7 +228,11 @@ class HyperProgressiveBlur extends StatelessWidget {
   /// inside an `Opacity` layer there is no background left to blur.
   final double opacity;
 
-  const HyperProgressiveBlur({super.key, required this.color, this.opacity = 1});
+  const HyperProgressiveBlur({
+    super.key,
+    required this.color,
+    this.opacity = 1,
+  });
 
   // LM radii: 40dp at the top edge, about 10dp in between, 0 at the bottom.
   static const double _fullBlur = 40;
@@ -458,7 +462,8 @@ class HyperHeaderClipper extends CustomClipper<Rect> {
   const HyperHeaderClipper(this.below);
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width, size.height + below);
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, 0, size.width, size.height + below);
 
   @override
   bool shouldReclip(HyperHeaderClipper old) => old.below != below;

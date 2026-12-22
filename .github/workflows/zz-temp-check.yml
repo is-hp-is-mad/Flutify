@@ -35,6 +35,20 @@ jobs:
           OUT=/tmp/out/after_skia flutter test test/zz_tmp/render_test.dart || true
           git checkout -q origin/main -- lib
           OUT=/tmp/out/before flutter test --enable-impeller test/zz_tmp/render_test.dart || true
-      - uses: actions/upload-artifact@v4
+      - name: print crops
         if: always()
-        with: { name: shots, path: /tmp/out, retention-days: 3 }
+        run: |
+          pip install -q pillow; cd /tmp/out; ls -R . | head -80
+          python3 - <<'PY'
+          import glob, base64, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('*/*.png')):
+              im = Image.open(f).convert('RGB')
+              d, n = os.path.split(f)
+              if d == 'after_skia' and not ('settings' in n or 'wide' in n): continue
+              im = im.crop((0, 0, 1300, 420) if 'wide' in n else (0, 0, 1200, 2608 if n == 'light_hyper_settings.png' and d != 'after_skia' else 600))
+              b = io.BytesIO(); im.save(b, 'JPEG', quality=92)
+              print('IMG', f); t = base64.b64encode(b.getvalue()).decode()
+              for k in range(0, len(t), 4000): print(t[k:k+4000])
+              print('END')
+          PY
