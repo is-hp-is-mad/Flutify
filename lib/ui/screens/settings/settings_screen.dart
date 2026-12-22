@@ -330,31 +330,30 @@ class _DesktopSettings extends StatelessWidget {
     required Key key,
     required EdgeInsets padding,
     required List<Widget> header,
-  }) =>
-      SingleChildScrollView(
-        key: key,
-        padding: padding,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _groupsMaxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...header,
-                // Fresh group state for each category
-                KeyedSubtree(
-                  key: ValueKey(('groups', selected)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: selected.sections,
-                  ),
-                ),
-              ],
+  }) => SingleChildScrollView(
+    key: key,
+    padding: padding,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _groupsMaxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...header,
+            // Fresh group state for each category
+            KeyedSubtree(
+              key: ValueKey(('groups', selected)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: selected.sections,
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// A category above the groups when the content area is narrow: a [FilterPill]
