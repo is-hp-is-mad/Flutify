@@ -1,12 +1,13 @@
 import 'key_value_store.dart';
 
-/// Player behavior preferences (volume, volume normalization, crossfade,
+/// Player behavior preferences (volume, gain, volume normalization, crossfade,
 /// pause after failure, autoplay, smart previous).
 class PlaybackPrefsStore {
   static const String _keyVolume = 'sp_volume';
   static const String _keyPauseAfterFailures = 'play_pause_after_failures';
   static const String _keyAutoplay = 'play_autoplay';
   static const String _keyNormalize = 'play_normalize';
+  static const String _keyGainDb = 'play_gain_db';
   static const String _keyFadeSeconds = 'play_fade_seconds';
   static const String _keySmartPrevious = 'play_smart_previous';
 
@@ -27,6 +28,10 @@ class PlaybackPrefsStore {
   bool get normalizeVolume => _prefs.getBool(_keyNormalize) ?? false;
   Future<bool> setNormalizeVolume(bool value) =>
       _prefs.setBool(_keyNormalize, value);
+
+  /// Overall output gain in dB (0 = unchanged, negative = quieter).
+  int get volumeGainDb => _prefs.getInt(_keyGainDb) ?? 0;
+  Future<bool> setVolumeGainDb(int value) => _prefs.setInt(_keyGainDb, value);
 
   int get fadeSeconds => _prefs.getInt(_keyFadeSeconds) ?? 0;
   Future<bool> setFadeSeconds(int value) =>

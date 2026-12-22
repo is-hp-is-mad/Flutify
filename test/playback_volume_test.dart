@@ -94,4 +94,49 @@ void main() {
     playback.setFadeSeconds(-5);
     expect(playback.fadeSeconds, 0);
   });
+
+  test('gain scales the output without touching the user volume', () async {
+    playback.setVolumeGainDb(-20);
+    expect(audio.lastVolume, closeTo(0.08, 1e-6));
+    expect(playback.volume, 0.8, reason: '音量条和 Connect 上报的音量不变');
+    expect(storage.playback.volumeGainDb, -20);
+
+    // Works together with normalization
+    loader.normalization[a.id] = const AudioNormalization(
+      trackGainDb: -6.0206,
+      trackPeak: 0.9,
+    );
+    playback.setNormalizeVolume(true);
+    await playback.playTrack(a, contextQueue: const [a, b], context: ctx);
+    expect(audio.lastVolume, closeTo(0.04, 1e-4));
+
+    playback.setVolumeGainDb(0);
+    expect(audio.lastVolume, closeTo(0.4, 1e-3));
+  });
+
+  test('gain previews while dragging are saved only on release', () {
+    playback.setVolumeGainDb(-10, persist: false);
+    expect(audio.lastVolume, closeTo(0.8 * 0.3162, 1e-3));
+    expect(storage.playback.volumeGainDb, 0);
+    playback.setVolumeGainDb(-10);
+    expect(storage.playback.volumeGainDb, -10);
+  });
+
+  test('gain is clamped to attenuation only', () {
+    playback.setVolumeGainDb(6);
+    expect(playback.volumeGainDb, 0);
+    playback.setVolumeGainDb(-99);
+    expect(playback.volumeGainDb, PlaybackProvider.minVolumeGainDb);
+  });
+
+  test('muting and small volume steps still work at the lowest gain', () {
+    playback.setVolumeGainDb(PlaybackProvider.minVolumeGainDb);
+    playback.setVolume(0.05);
+    final quiet = audio.lastVolume!;
+    expect(quiet, greaterThan(0));
+    playback.setVolume(0.03);
+    expect(audio.lastVolume, lessThan(quiet));
+    playback.toggleMute();
+    expect(audio.lastVolume, 0);
+  });
 }

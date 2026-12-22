@@ -1499,6 +1499,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Uses Spotify\'s loudness data to turn loud songs down to a consistent level';
 
   @override
+  String get settingsVolumeGain => 'Volume gain';
+
+  @override
+  String get settingsVolumeGainSubtitle =>
+      'If everything is too loud, for example on headphones, lower this to get more usable range from the volume slider';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
+
+  @override
   String get settingsFade => 'Fade between songs';
 
   @override

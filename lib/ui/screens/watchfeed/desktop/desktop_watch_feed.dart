@@ -143,7 +143,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     if (playback != null) {
       _resumeOnClose = playback.isPlaying;
       if (playback.isPlaying) playback.pause();
-      _player.setBaseVolume(playback.volume);
+      _player.setBaseVolume(playback.volume * playback.volumeGainFactor);
       playback.addListener(_syncVolume);
     }
     _loadMore();
@@ -181,7 +181,9 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   void _syncVolume() {
     final playback = _playback;
-    if (playback != null) _player.setBaseVolume(playback.volume);
+    if (playback != null) {
+      _player.setBaseVolume(playback.volume * playback.volumeGainFactor);
+    }
   }
 
   void _onLifecycle(AppLifecycleState state) {

@@ -4,10 +4,15 @@ import '../audio/audio_engine.dart';
 import '../protocol/audio_normalization.dart';
 import '../storage/playback_prefs_store.dart';
 
-/// Controller for player volume, mute memory, loudness normalization
-/// (ReplayGain) and square-curve fades.
+/// Controller for player volume, mute memory, overall gain, loudness
+/// normalization (ReplayGain) and square-curve fades.
 class PlaybackVolumeController {
   static const int maxFadeSeconds = 12;
+
+  /// Range of the overall gain in dB. The players can't go above their full
+  /// volume, so the gain only attenuates.
+  static const int minGainDb = -30;
+  static const int maxGainDb = 0;
 
   final AudioEngine _audio;
   final PlaybackPrefsStore _storage;
@@ -16,6 +21,7 @@ class PlaybackVolumeController {
   double _volumeBeforeMute;
   bool _normalize;
   int _fadeSeconds;
+  int _gainDb;
   AudioNormalization? _normalization;
   double _fadeFactor = 1.0;
   double _appliedVolume = -1.0;
@@ -24,11 +30,16 @@ class PlaybackVolumeController {
     : _volume = _storage.volume,
       _volumeBeforeMute = _storage.volume > 0 ? _storage.volume : 0.8,
       _normalize = _storage.normalizeVolume,
-      _fadeSeconds = _storage.fadeSeconds.clamp(0, maxFadeSeconds);
+      _fadeSeconds = _storage.fadeSeconds.clamp(0, maxFadeSeconds),
+      _gainDb = _storage.volumeGainDb.clamp(minGainDb, maxGainDb);
 
   double get volume => _volume;
   bool get normalizeVolume => _normalize;
   int get fadeSeconds => _fadeSeconds;
+  int get gainDb => _gainDb;
+
+  /// Multiplier for [gainDb] (0 dB = 1).
+  double get gainFactor => pow(10, _gainDb / 20).toDouble();
 
   void setNormalization(AudioNormalization? normalization) {
     _normalization = normalization;
@@ -55,6 +66,17 @@ class PlaybackVolumeController {
     return true;
   }
 
+  /// [persist] is false while the slider is being dragged. Returns whether the
+  /// gain changed.
+  bool setGainDb(int value, {bool persist = true}) {
+    final next = value.clamp(minGainDb, maxGainDb);
+    if (persist) _storage.setVolumeGainDb(next);
+    if (next == _gainDb) return false;
+    _gainDb = next;
+    apply();
+    return true;
+  }
+
   bool setFadeSeconds(
     int value, {
     required Duration position,
@@ -72,8 +94,16 @@ class PlaybackVolumeController {
 
   void apply() {
     final gain = _normalize ? (_normalization?.volumeFactor ?? 1.0) : 1.0;
-    final effective = (_volume * gain * _fadeFactor).clamp(0.0, 1.0);
-    if ((effective - _appliedVolume).abs() < 0.002) return;
+    final overall = gainFactor;
+    final effective = (_volume * gain * overall * _fadeFactor).clamp(0.0, 1.0);
+    if (effective == _appliedVolume) return;
+    // Skip inaudible steps. The threshold shrinks with the gain, and silence
+    // is always sent: with a low gain the whole range is only a few hundredths
+    // wide, and muting must not be mistaken for a tiny step.
+    if (effective > 0 &&
+        (effective - _appliedVolume).abs() < 0.002 * overall) {
+      return;
+    }
     _appliedVolume = effective;
     _audio.setVolume(effective);
   }

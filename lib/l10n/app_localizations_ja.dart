@@ -1431,6 +1431,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsNormalizeSubtitle => 'Spotify の音量データを使い、大きな音の曲の音量を下げて揃えます';
 
   @override
+  String get settingsVolumeGain => '音量ゲイン';
+
+  @override
+  String get settingsVolumeGainSubtitle =>
+      'ヘッドホンなどで全体の音が大きすぎるときに下げると、音量スライダーで調整しやすくなります';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
+
+  @override
   String get settingsFade => '曲間のフェード';
 
   @override

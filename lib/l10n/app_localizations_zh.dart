@@ -1428,6 +1428,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNormalizeSubtitle => '按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量';
 
   @override
+  String get settingsVolumeGain => '音量增益';
+
+  @override
+  String get settingsVolumeGainSubtitle => '戴耳机觉得整体太响时往左调，音量条会有更大的可调范围';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
+
+  @override
   String get settingsFade => '歌曲间淡入淡出';
 
   @override
@@ -4436,6 +4447,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsNormalizeSubtitle => '按 Spotify 提供的響度資料，把偏響的歌調低到一致的音量';
+
+  @override
+  String get settingsVolumeGain => '音量增益';
+
+  @override
+  String get settingsVolumeGainSubtitle => '戴耳機覺得整體太響時往左調，音量條會有更大的可調範圍';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
 
   @override
   String get settingsFade => '歌曲間淡入淡出';
