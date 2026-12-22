@@ -106,11 +106,7 @@ enum SettingsCategory {
   /// The groups of this category. Each group hides itself when this device
   /// doesn't support it.
   List<Widget> get sections => switch (this) {
-    account => const [
-      AccountCard(),
-      SizedBox(height: 28),
-      ConnectSection(),
-    ],
+    account => const [AccountCard(), SizedBox(height: 28), ConnectSection()],
     playback => const [
       PlaybackSection(),
       GestureSection(),

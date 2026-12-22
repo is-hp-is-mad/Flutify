@@ -366,7 +366,8 @@ void main() {
           expect(buttonRect.right, closeTo(cardRect.right, 0.1));
           expect(cardRect.top - buttonRect.bottom, closeTo(6, 0.1));
           final decoration =
-              tester.widget<AnimatedContainer>(chip).decoration as BoxDecoration;
+              tester.widget<AnimatedContainer>(chip).decoration
+                  as BoxDecoration;
           expect(buttonRect.height, buttonRect.width);
           expect(buttonRect.width, LyricsTranslationButton.playerChipSize);
           expect(

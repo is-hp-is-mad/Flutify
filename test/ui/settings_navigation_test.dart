@@ -84,10 +84,7 @@ void main() {
     await tester.tap(find.byKey(SettingsCategory.playback.key));
     await settle(tester);
     expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('播放与歌词'),
-      ),
+      find.descendant(of: find.byType(AppBar), matching: find.text('播放与歌词')),
       findsOneWidget,
     );
     expect(find.byType(PlaybackSection), findsOneWidget);

@@ -309,24 +309,22 @@ class _DesktopSettings extends StatelessWidget {
     );
   }
 
-  Widget _groups({
-    required EdgeInsets padding,
-    required List<Widget> header,
-  }) => SingleChildScrollView(
-    // A new category starts from its top, with fresh group state
-    key: ValueKey(selected),
-    padding: padding,
-    child: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _groupsMaxWidth),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [...header, ...selected.sections],
+  Widget _groups({required EdgeInsets padding, required List<Widget> header}) =>
+      SingleChildScrollView(
+        // A new category starts from its top, with fresh group state
+        key: ValueKey(selected),
+        padding: padding,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _groupsMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...header, ...selected.sections],
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 /// A category in the desktop layout's left column.

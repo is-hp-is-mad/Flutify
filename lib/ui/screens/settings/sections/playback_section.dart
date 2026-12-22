@@ -37,17 +37,18 @@ class PlaybackSection extends StatelessWidget {
       gainEnabled,
       gainDb,
       fadeSeconds,
-    ) = context.select<PlaybackProvider, (bool, bool, bool, bool, bool, int, int)>(
-      (p) => (
-        p.autoplay,
-        p.pauseAfterFailures,
-        p.smartPrevious,
-        p.normalizeVolume,
-        p.volumeGainEnabled,
-        p.volumeGainDb,
-        p.fadeSeconds,
-      ),
-    );
+    ) = context
+        .select<PlaybackProvider, (bool, bool, bool, bool, bool, int, int)>(
+          (p) => (
+            p.autoplay,
+            p.pauseAfterFailures,
+            p.smartPrevious,
+            p.normalizeVolume,
+            p.volumeGainEnabled,
+            p.volumeGainDb,
+            p.fadeSeconds,
+          ),
+        );
 
     return SettingsSection(
       title: l10n.settingsPlaybackSection,

@@ -272,10 +272,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     final largeLimit = math.min(contentWidth * 0.86, 400.0);
     final hasPreview = hasChild(PlayerSceneSlot.preview);
     // Its text lines up with the artwork's edges
-    final previewWidth = math.min(
-      contentWidth,
-      largeLimit + 2 * previewInset,
-    );
+    final previewWidth = math.min(contentWidth, largeLimit + 2 * previewInset);
     var previewHeight = 0.0;
     if (hasPreview) {
       previewHeight = layoutChild(

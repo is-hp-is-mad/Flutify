@@ -112,8 +112,7 @@ class PlaybackVolumeController {
     // Skip inaudible steps. The threshold shrinks with the gain, and silence
     // is always sent: with a low gain the whole range is only a few hundredths
     // wide, and muting must not be mistaken for a tiny step.
-    if (effective > 0 &&
-        (effective - _appliedVolume).abs() < 0.002 * overall) {
+    if (effective > 0 && (effective - _appliedVolume).abs() < 0.002 * overall) {
       return;
     }
     _appliedVolume = effective;

@@ -151,7 +151,7 @@ void main() {
     playback.setVolumeGainEnabled(true);
     playback.setVolumeGainDb(PlaybackProvider.minVolumeGainDb);
     playback.setVolume(0.05);
-    final quiet = audio.lastVolume!;
+    final quiet = audio.lastVolume;
     expect(quiet, greaterThan(0));
     playback.setVolume(0.03);
     expect(audio.lastVolume, lessThan(quiet));

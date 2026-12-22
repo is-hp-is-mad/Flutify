@@ -995,7 +995,8 @@ class E2ERunner implements AppAutomation {
     // elsewhere) and the queue inside FullPlayerSheet.
     final lyricsBtn =
         _findFirstElement((e) => e.widget is PlayerLyricsPreview) ??
-        _findIcon(Icons.lyrics_rounded) ?? _findIcon(Icons.lyrics_outlined);
+        _findIcon(Icons.lyrics_rounded) ??
+        _findIcon(Icons.lyrics_outlined);
     if (lyricsBtn != null) {
       await _tapElement(lyricsBtn);
       await _pumpFrames(18);

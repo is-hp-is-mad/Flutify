@@ -185,10 +185,7 @@ void main() {
             .read<LyricsTranslationController>();
         await tester.pump(const Duration(seconds: 4));
         await _frames(tester, 5);
-        expect(
-          title.hitTestable(),
-          findsNothing,
-        );
+        expect(title.hitTestable(), findsNothing);
         expect(
           find.byType(LyricsTranslationToggle).hitTestable(),
           findsOneWidget,
@@ -243,10 +240,7 @@ void main() {
         await _frames(tester, 5);
         playback.positionNotifier.value = const Duration(seconds: 24);
         await _frames(tester, 4);
-        expect(
-          title.hitTestable(),
-          findsNothing,
-        );
+        expect(title.hitTestable(), findsNothing);
         final scrollable = tester.state<ScrollableState>(
           find.descendant(
             of: find.byType(LyricsView),
@@ -266,10 +260,7 @@ void main() {
         await tester.dragFrom(const Offset(100, 300), const Offset(0, 60));
         await _frames(tester, 4);
         expect(scrollable.position.pixels, lessThan(beforeDownwardSwipe));
-        expect(
-          title.hitTestable(),
-          findsOneWidget,
-        );
+        expect(title.hitTestable(), findsOneWidget);
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         expect(
           tester
@@ -297,10 +288,7 @@ void main() {
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         await tester.dragFrom(const Offset(100, 300), const Offset(0, 60));
         await _frames(tester, 4);
-        expect(
-          title.hitTestable(),
-          findsOneWidget,
-        );
+        expect(title.hitTestable(), findsOneWidget);
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         expect(
           tester
