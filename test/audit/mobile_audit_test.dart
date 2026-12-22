@@ -13,7 +13,6 @@ import 'package:flutify_app/ui/navigation/app_routes.dart';
 import 'package:flutify_app/ui/screens/auth/login_screen.dart';
 import 'package:flutify_app/ui/screens/home/home_screen.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
-import 'package:flutify_app/ui/screens/player/lyrics/player_lyrics_preview.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutter/material.dart';
@@ -176,7 +175,7 @@ void main() {
       await tester.tap(find.byType(MiniPlayer));
       await settle(tester);
       await shot(tester, '${suffix}_08_player');
-      await tester.tap(find.byType(PlayerLyricsPreview));
+      await tester.tap(find.byTooltip('歌词'));
       await settle(tester);
       await shot(tester, '${suffix}_09_player_lyrics');
       await tester.tap(find.byTooltip('全屏歌词'));

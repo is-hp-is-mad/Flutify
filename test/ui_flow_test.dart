@@ -29,7 +29,6 @@ import 'fakes/fake_library_source.dart';
 import 'fakes/fake_spotify_api_service.dart';
 import 'fakes/fake_track_audio_source.dart';
 import 'fixtures/sample_catalog.dart';
-import 'support/player_lyrics.dart';
 
 /// Smoke tests for the key interaction flows: layout overflows, failed
 /// assertions and the like all fail the test.
@@ -119,15 +118,14 @@ void main() {
     expect(find.text('Synthetic Mix'), findsWidgets);
 
     // Lyrics embedded in the player
-    await openPlayerLyrics(tester);
+    await tester.tap(find.byTooltip('歌词'));
     await settle(tester);
     expect(find.text('First synthetic line'), findsOneWidget);
     // On mobile only the embedded lyrics remain: flowing background and glass
     // controls, without opening a separate full-screen panel.
     expect(find.byType(LyricsBackdrop), findsOneWidget);
-    // Playback controls; the translation button is a plain icon in their
-    // bottom bar.
-    expect(find.byType(LiquidGlass), findsOneWidget);
+    // Playback controls plus the source-translation toolbar button.
+    expect(find.byType(LiquidGlass), findsNWidgets(2));
     expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
     expect(find.byTooltip('全屏歌词'), findsNothing);
     // Android now uses the native micro-bitmap background and Apple's

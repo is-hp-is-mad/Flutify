@@ -43,7 +43,6 @@ import '../ui/screens/library/library_screen.dart';
 import '../ui/screens/player/device_picker_sheet.dart';
 import '../ui/screens/player/full_player_sheet.dart';
 import '../ui/screens/player/immersive_lyrics_screen.dart';
-import '../ui/screens/player/lyrics/player_lyrics_preview.dart';
 import '../ui/screens/player/queue_sheet.dart';
 import '../ui/screens/search/category_screen.dart';
 import '../ui/screens/search/search_screen.dart';
@@ -991,12 +990,9 @@ class E2ERunner implements AppAutomation {
     );
     await _pumpFrames(12);
 
-    // Open the lyrics (preview under the artwork on Android, a button
-    // elsewhere) and the queue inside FullPlayerSheet.
+    // Open the queue dialog / lyrics button inside FullPlayerSheet.
     final lyricsBtn =
-        _findFirstElement((e) => e.widget is PlayerLyricsPreview) ??
-        _findIcon(Icons.lyrics_rounded) ??
-        _findIcon(Icons.lyrics_outlined);
+        _findIcon(Icons.lyrics_rounded) ?? _findIcon(Icons.lyrics_outlined);
     if (lyricsBtn != null) {
       await _tapElement(lyricsBtn);
       await _pumpFrames(18);

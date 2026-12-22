@@ -11,7 +11,6 @@ enum PlayerSceneSlot {
   controls,
   footer,
   artwork,
-  preview,
   lyrics,
   toolbar,
   surface,
@@ -61,16 +60,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     this.queueProgress = 0,
     this.controlsOnLeft = false,
     this.expand = 0,
-    this.previewInset = 0,
-    this.previewMinHeight = 48,
   });
-
-  static const double _previewGap = 16;
-
-  /// Horizontal text inset and least height of the lyrics preview (only used
-  /// when there is a [PlayerSceneSlot.preview] child).
-  final double previewInset;
-  final double previewMinHeight;
 
   /// In landscape, puts the control card on the left and the lyrics / artwork /
   /// queue on the right (the default is the opposite). No effect in portrait.
@@ -266,52 +256,16 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       0.0,
       (landscape ? size.height - 16 : detailTitleY - 8) - contentTop,
     );
-    // The lyrics preview sits right under the large artwork. It gets what the
-    // artwork leaves free, but always enough for one line, since tapping it is
-    // the way into the lyrics; on short screens the artwork gives way.
-    final largeLimit = math.min(contentWidth * 0.86, 400.0);
-    final hasPreview = hasChild(PlayerSceneSlot.preview);
-    // Its text lines up with the artwork's edges
-    final previewWidth = math.min(contentWidth, largeLimit + 2 * previewInset);
-    var previewHeight = 0.0;
-    if (hasPreview) {
-      previewHeight = layoutChild(
-        PlayerSceneSlot.preview,
-        BoxConstraints(
-          minWidth: previewWidth,
-          maxWidth: previewWidth,
-          maxHeight: math.min(
-            contentHeight,
-            math.max(
-              previewMinHeight,
-              contentHeight - _previewGap - largeLimit,
-            ),
-          ),
-        ),
-      ).height;
-    }
-    final previewSpace = hasPreview ? _previewGap + previewHeight : 0.0;
     final largeSize = math.min(
-      largeLimit,
-      hasPreview
-          ? math.max(0.0, contentHeight - previewSpace)
-          : contentHeight * 0.9,
+      math.min(contentWidth * 0.86, 400.0),
+      contentHeight * 0.9,
     );
     final large = Rect.fromLTWH(
       contentLeft + (contentWidth - largeSize) / 2,
-      contentTop + (contentHeight - largeSize - previewSpace) / 2,
+      contentTop + (contentHeight - largeSize) / 2,
       largeSize,
       largeSize,
     );
-    if (hasPreview) {
-      _position(
-        PlayerSceneSlot.preview,
-        Offset(
-          contentLeft + (contentWidth - previewWidth) / 2,
-          large.bottom + _previewGap,
-        ),
-      );
-    }
     final small = Rect.lerp(
       Rect.fromLTWH(
         cardLeft + inset,
@@ -406,8 +360,6 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       queueProgress != oldDelegate.queueProgress ||
       controlsOnLeft != oldDelegate.controlsOnLeft ||
       expand != oldDelegate.expand ||
-      previewInset != oldDelegate.previewInset ||
-      previewMinHeight != oldDelegate.previewMinHeight ||
       controlsHeightReduction != oldDelegate.controlsHeightReduction ||
       footerHeightReduction != oldDelegate.footerHeightReduction ||
       geometry != oldDelegate.geometry;
