@@ -107,6 +107,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen> {
     _titles = [if (widget.title.isNotEmpty) widget.title];
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     _taskbarLyrics = context.read<TaskbarLyricsControls?>();
+    // The overall gain applies to previews as well.
+    final playback = context.read<PlaybackProvider?>();
+    if (playback != null) _player.setBaseVolume(playback.volumeGainFactor);
     // This page is the player: pause main playback on entry (the official feed
     // takes over the sound too).
     WidgetsBinding.instance.addPostFrameCallback((_) => _pauseMainPlayback());

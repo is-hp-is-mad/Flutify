@@ -43,9 +43,11 @@ import '../ui/screens/library/library_screen.dart';
 import '../ui/screens/player/device_picker_sheet.dart';
 import '../ui/screens/player/full_player_sheet.dart';
 import '../ui/screens/player/immersive_lyrics_screen.dart';
+import '../ui/screens/player/lyrics/player_lyrics_preview.dart';
 import '../ui/screens/player/queue_sheet.dart';
 import '../ui/screens/search/category_screen.dart';
 import '../ui/screens/search/search_screen.dart';
+import '../ui/screens/settings/settings_category.dart';
 import '../ui/screens/settings/settings_screen.dart';
 import '../ui/screens/settings/widgets/shortcuts_dialog.dart';
 import '../ui/shell/desktop/desktop_top_bar.dart';
@@ -989,9 +991,12 @@ class E2ERunner implements AppAutomation {
     );
     await _pumpFrames(12);
 
-    // Open the queue dialog / lyrics button inside FullPlayerSheet.
+    // Open the lyrics (preview under the artwork on Android, a button
+    // elsewhere) and the queue inside FullPlayerSheet.
     final lyricsBtn =
-        _findIcon(Icons.lyrics_rounded) ?? _findIcon(Icons.lyrics_outlined);
+        _findFirstElement((e) => e.widget is PlayerLyricsPreview) ??
+        _findIcon(Icons.lyrics_rounded) ??
+        _findIcon(Icons.lyrics_outlined);
     if (lyricsBtn != null) {
       await _tapElement(lyricsBtn);
       await _pumpFrames(18);
@@ -1132,14 +1137,17 @@ class E2ERunner implements AppAutomation {
       throw StateError('UpdateService missing from widget tree');
     }
 
-    // Smoothly scroll the settings page across all groups (including
-    // animation debugging, update channel, and About).
-    final scroll = _findDescendantScrollable(settingsEl);
-    if (scroll != null && scroll.position.maxScrollExtent > 0) {
-      final total = scroll.position.maxScrollExtent;
-      for (var frac in [0.25, 0.5, 0.75, 1.0]) {
-        await _smoothScroll(scroll, total * frac, steps: 8);
+    // Open every category and smoothly scroll across its groups.
+    for (final category in SettingsCategory.values) {
+      final page = await _openSettingsCategory(category);
+      final scroll = _findDescendantScrollable(page);
+      if (scroll != null && scroll.position.maxScrollExtent > 0) {
+        final total = scroll.position.maxScrollExtent;
+        for (final frac in [0.5, 1.0]) {
+          await _smoothScroll(scroll, total * frac, steps: 8);
+        }
       }
+      await _leaveSettingsCategory(page);
     }
 
     // Exercise the animation debugging runtime toggle and restore it.
@@ -1161,6 +1169,7 @@ class E2ERunner implements AppAutomation {
       throw StateError('Expected UpdateChannel.beta');
     }
 
+    await _openSettingsCategory(SettingsCategory.about);
     final channelField =
         _findVisibleText(l10n.updatesChannelBeta) ??
         _findVisibleText(l10n.updatesChannelRelease);
@@ -1315,6 +1324,31 @@ class E2ERunner implements AppAutomation {
       ),
     );
     await _pumpFrames(10);
+  }
+
+  /// Opens [category] in settings and returns the page that shows its groups:
+  /// the settings page itself in the desktop layout, a page of its own on
+  /// phones.
+  Future<Element> _openSettingsCategory(SettingsCategory category) async {
+    final entry = _requireElement(
+      (e) => e.widget.key == category.key,
+      'settings category ${category.name}',
+    );
+    await Scrollable.ensureVisible(entry, alignment: 0.5);
+    await _pumpFrames(2);
+    await _tapElement(entry);
+    await _pumpFrames(12);
+    final page = _findFirstElement(
+      (e) => e.widget is SettingsScreen,
+      reverse: true,
+    )!;
+    return page;
+  }
+
+  Future<void> _leaveSettingsCategory(Element page) async {
+    if ((page.widget as SettingsScreen).category == null) return;
+    Navigator.of(page).pop();
+    await _pumpFrames(12);
   }
 
   Future<void> _popContentRoute() async {

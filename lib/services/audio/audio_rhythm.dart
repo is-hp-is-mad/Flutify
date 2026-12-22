@@ -36,7 +36,7 @@ class RhythmSample {
 /// comes out silent, so the page can't measure the music. The runner instead
 /// records what Flutify itself plays (process loopback, Windows 10 2004 or
 /// later; windows/runner/audio_rhythm.cpp) and runs the beat analysis there;
-/// this class reads the result about 30 times a second, once for everyone:
+/// this class reads the result about 60 times a second, once for everyone:
 /// each background reads through its own [AudioRhythmReader], so two visible
 /// backgrounds both see every beat instead of splitting them.
 ///
@@ -171,8 +171,9 @@ class AudioRhythm {
     _live = false;
     _energy = 0;
     if (_running) {
+      // Twice per background frame, so a beat waits less for the next one.
       _poller = Timer.periodic(
-        const Duration(microseconds: 33333),
+        const Duration(microseconds: 16667),
         (_) => unawaited(_poll()),
       );
     }
@@ -220,57 +221,156 @@ class AudioRhythmReader {
   }
 }
 
+/// What one frame of the lyrics background looks like with the rhythm; the
+/// painter turns it into motion and light.
+@immutable
+class RhythmLook {
+  /// Extra zoom of the whole background (0 = none).
+  final double zoom;
+
+  /// How much the two overlaid covers grow around their own centers.
+  final double swell;
+
+  /// How much the dimming layer lifts; slightly negative between beats, so
+  /// that the next one stands out.
+  final double lift;
+
+  /// Brightness of each of the [RhythmFollower.lightCount] lights, 0..1.
+  final List<double> lights;
+
+  const RhythmLook({
+    required this.zoom,
+    required this.swell,
+    required this.lift,
+    required this.lights,
+  });
+
+  /// The plain flow.
+  static const RhythmLook still = RhythmLook(
+    zoom: 0,
+    swell: 0,
+    lift: 0,
+    lights: [0, 0, 0],
+  );
+}
+
 /// Turns rhythm readings into the background's motion, frame by frame. The
 /// same numbers as the native Android background (AppleMusicBackgroundPlugin),
-/// so both platforms move alike:
+/// so both platforms move alike.
 ///
-/// - a beat raises [pulse] over ~90 ms and lets it fall over ~320 ms. On a
-///   beat the background swells by [zoom] (8% on a full beat, plus up to 3%
-///   in loud passages), lights up by [glow] (the dimming layer lifts by up
-///   to a quarter on a full beat, and a little more in loud passages), and
-///   the covers swirl ahead ([advance] returns up to about 7x the plain
-///   speed on a loud beat, 0.5x at silence). All three rise over a few
-///   frames and fall slowly: nothing jumps from one frame to the next, since
-///   an instant jump on every beat read as flicker on a phone;
-/// - [liveMix] eases in and out over ~350 ms when music starts or pauses, so
-///   switching between the beat and the plain random flow never jumps.
+/// The background is blurred so much that zooming and turning alone hardly
+/// show, and brightening all of it at once looks like flicker long before it
+/// looks like a beat. So each beat lights up one place: a glow in the cover's
+/// colors ([RhythmLook.lights]), at the next of three places every time. The
+/// rest moves along with it: the covers swell and swirl ahead, the dimming
+/// lifts a little.
+///
+/// A beat rises over [_rise] (four frames, never a jump) and falls slowly.
+/// The readings run about that much ahead of the sound ([beatLead]), so the
+/// brightest moment falls on the beat instead of after it.
 class RhythmFollower {
-  double _target = 0;
-  double _pulse = 0;
+  static const int lightCount = 3;
+
+  /// How far ahead of the sound beats are handed out: the rise plus the way
+  /// through the frame pipeline, about.
+  static const Duration beatLead = Duration(milliseconds: 100);
+
+  static const double _rise = 120;
+  static const double _fall = 300;
+  static const double _lightFall = 450;
+
+  /// Readings closer together than this are one beat (the second one makes it
+  /// stronger).
+  static const double _sameBeat = 200;
+
+  final _Envelope _beat = _Envelope(_fall);
+  final List<_Envelope> _lights = [
+    for (var i = 0; i < lightCount; i++) _Envelope(_lightFall),
+  ];
+  int _light = lightCount - 1;
+  double _sinceBeat = double.infinity;
   double _energy = 0;
   double _liveMix = 0;
 
   /// The beat pulse as drawn (already weighted by [liveMix]), 0..1.
-  double get pulse => _pulse * _liveMix;
+  double get pulse => _beat.value * _liveMix;
 
-  /// How much the rhythm drives the motion right now, 0..1.
+  /// How much the rhythm drives the motion right now, 0..1. Eases over
+  /// ~350 ms when music starts or pauses, so nothing jumps.
   double get liveMix => _liveMix;
 
-  /// Extra zoom of the background (0 = none).
-  double get zoom => _liveMix * (0.08 * _pulse + 0.03 * _energy);
-
-  /// How much the dimming layer lifts (0 = as usual, 0.37 at most).
-  double get glow => _liveMix * (0.25 * _pulse + 0.12 * _energy);
+  RhythmLook get look => RhythmLook(
+    zoom: _liveMix * 0.05 * _beat.value,
+    swell: _liveMix * 0.10 * _beat.value,
+    lift: _liveMix * (-0.06 + 0.20 * _beat.value),
+    lights: [
+      for (final light in _lights)
+        _liveMix * math.min(1, light.value + 0.10 * _energy),
+    ],
+  );
 
   /// Advances by [dt] with the latest [reading] and returns the flow speed
   /// (1 = the plain random flow).
   double advance(Duration dt, RhythmSample reading) {
     final ms = dt.inMicroseconds / 1000;
-    _target *= math.exp(-ms / 320);
-    if (reading.live) _target = math.max(_target, reading.beat);
-    final rise = _target > _pulse ? math.min(1.0, ms / 90) : 1.0;
-    _pulse += (_target - _pulse) * rise;
+    _sinceBeat += ms;
+    if (reading.live && reading.beat > 0) {
+      if (_sinceBeat > _sameBeat) {
+        _light = (_light + 1) % lightCount;
+        _sinceBeat = 0;
+      }
+      // Weak beats are beats too: 0.45..1 becomes 0.64..1.
+      final strength = 0.35 + 0.65 * reading.beat;
+      _beat.hit(strength);
+      _lights[_light].hit(strength);
+    }
+    _beat.advance(ms, _rise);
+    for (final light in _lights) {
+      light.advance(ms, _rise);
+    }
     final level = reading.live ? reading.energy : 0.0;
     _energy += (level - _energy) * math.min(1, ms / 300);
     final target = reading.live ? 1.0 : 0.0;
     _liveMix += (target - _liveMix) * math.min(1, ms / 350);
-    return 1.0 + _liveMix * (-0.5 + 2.2 * _energy + 5.0 * _pulse);
+    return 1.0 + _liveMix * (-0.4 + 1.6 * _energy + 8.0 * _beat.value);
   }
 
   void reset() {
-    _target = 0;
-    _pulse = 0;
+    _beat.reset();
+    for (final light in _lights) {
+      light.reset();
+    }
+    _light = lightCount - 1;
+    _sinceBeat = double.infinity;
     _energy = 0;
     _liveMix = 0;
+  }
+}
+
+/// Rises steadily to the strength of a hit, then falls off exponentially.
+class _Envelope {
+  final double fall;
+  double value = 0;
+  double _target = 0;
+
+  _Envelope(this.fall);
+
+  void hit(double strength) {
+    if (strength > value) _target = math.max(_target, strength);
+  }
+
+  void advance(double ms, double rise) {
+    if (_target > value) {
+      value = math.min(_target, value + ms / rise);
+      if (value >= _target) _target = 0;
+    } else {
+      _target = 0;
+      value *= math.exp(-ms / fall);
+    }
+  }
+
+  void reset() {
+    value = 0;
+    _target = 0;
   }
 }

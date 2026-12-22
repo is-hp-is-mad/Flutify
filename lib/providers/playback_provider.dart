@@ -2319,6 +2319,30 @@ class PlaybackProvider extends ChangeNotifier
     }
   }
 
+  static const int minVolumeGainDb = PlaybackVolumeController.minGainDb;
+  static const int maxVolumeGainDb = PlaybackVolumeController.maxGainDb;
+
+  /// Overall gain on top of [volume] (settings page "Playback" group,
+  /// persisted), off by default.
+  bool get volumeGainEnabled => _volumeCtrl.gainEnabled;
+
+  void setVolumeGainEnabled(bool value) {
+    if (_volumeCtrl.setGainEnabled(value)) notifyListeners();
+  }
+
+  /// The overall gain in dB, used while [volumeGainEnabled]. It never changes
+  /// [volume] itself, so the volume slider and the volume reported to Spotify
+  /// Connect stay as the user set them.
+  int get volumeGainDb => _volumeCtrl.gainDb;
+
+  /// Multiplier for [volumeGainDb]; 1 while the gain is off.
+  double get volumeGainFactor => _volumeCtrl.gainFactor;
+
+  /// [persist] is false while dragging, like [setVolume].
+  void setVolumeGainDb(int value, {bool persist = true}) {
+    if (_volumeCtrl.setGainDb(value, persist: persist)) notifyListeners();
+  }
+
   /// Crossfade duration between songs (seconds); 0 means off.
   int get fadeSeconds => _volumeCtrl.fadeSeconds;
 

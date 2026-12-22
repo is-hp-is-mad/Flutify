@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../services/audio/audio_rhythm.dart';
 import '../../services/audio/track_rhythm.dart';
 import 'liquid_artwork_painter.dart';
+import 'rhythm_palette.dart';
 
 /// The "flowing cover" background of the Apple Music lyrics page.
 ///
@@ -33,8 +34,9 @@ import 'liquid_artwork_painter.dart';
 ///   rate halves the GPU load.
 ///
 /// Rhythm ([rhythm]): while it's on and [animate], each 30fps tick also reads
-/// the beats of the playing track ([RhythmFollower]): beats swell the cover a
-/// little and loudness changes the flow speed. The beats come from what
+/// the beats of the playing track ([RhythmFollower]): each beat lights up a
+/// place of the background and swirls the covers ahead, and loudness changes
+/// the flow speed. The beats come from what
 /// Flutify is playing ([AudioRhythm], Windows) or, when that gives nothing
 /// (macOS, Linux, older Windows), from Spotify's beat analysis lined up with
 /// the playback position ([trackRhythm]). Without either it eases back to the
@@ -78,6 +80,10 @@ class LiquidArtworkBackground extends StatefulWidget {
   @visibleForTesting
   static Future<ByteData?> Function(ui.Image image)? debugReadPixels;
 
+  /// For tests: how many backgrounds have their frame timer running.
+  @visibleForTesting
+  static int debugRunningTimers = 0;
+
   @override
   State<LiquidArtworkBackground> createState() =>
       _LiquidArtworkBackgroundState();
@@ -109,13 +115,25 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   /// Clock reading of the previous tick, in microseconds.
   int _lastTickMicros = 0;
 
-  /// Extra zoom and lift of the dimming handed to the painter (0 while not
+  /// Motion and light handed to the painter ([RhythmLook.still] while not
   /// following the rhythm).
-  final ValueNotifier<double> _zoom = ValueNotifier<double>(0);
-  final ValueNotifier<double> _glow = ValueNotifier<double>(0);
+  final ValueNotifier<RhythmLook> _look = ValueNotifier<RhythmLook>(
+    RhythmLook.still,
+  );
+
+  /// Colors of the lights, easing towards those of the current cover.
+  final ValueNotifier<RhythmPalette> _palette = ValueNotifier<RhythmPalette>(
+    RhythmPalette.neutral,
+  );
+  RhythmPalette _coverPalette = RhythmPalette.neutral;
   final RhythmFollower _follower = RhythmFollower();
   final AudioRhythmReader _audio = AudioRhythmReader();
   bool _holdsRhythm = false;
+
+  /// The covers turn. Off outside the lyrics view, where the timer only runs
+  /// on until the last beat has faded.
+  bool _flowing = false;
+  int _paletteSteps = 0;
 
   /// False while the window is hidden or minimized: no flow, no capture.
   bool _foreground = true;
@@ -282,6 +300,10 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
         n++;
       }
       if (n == 0) return;
+      _coverPalette = RhythmPalette.fromRgba(data);
+      if (identical(_look.value, RhythmLook.still)) {
+        _palette.value = _coverPalette;
+      }
       final dim = widget.dark ? 0.5 : 0.3;
       LiquidArtworkBackground.luminance.value = sum / n * (1 - dim);
     } catch (_) {
@@ -328,13 +350,27 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   // ---- Rotation animation ----
 
   void _syncAnimation() {
-    final running = widget.animate && _tickerEnabled && _foreground;
-    if (running) {
+    final visible = _tickerEnabled && _foreground;
+    _flowing = widget.animate && visible;
+    if (!visible) _settleRhythm();
+    // Leaving the lyrics stops the flow, but a beat still glowing has to fade
+    // first: the frozen background would keep it lit behind the controls.
+    if (_flowing || !identical(_look.value, RhythmLook.still)) {
       _start();
     } else {
       _stop();
     }
-    _syncRhythm(running && widget.rhythm);
+    // After _start, which restarts the clock this reads.
+    _syncRhythm(_flowing && widget.rhythm);
+  }
+
+  /// Back to the plain look, with the lights of the current cover from the
+  /// next beat on.
+  void _settleRhythm() {
+    _follower.reset();
+    _look.value = RhythmLook.still;
+    _palette.value = _coverPalette;
+    _paletteSteps = 0;
   }
 
   void _syncRhythm(bool want) {
@@ -344,8 +380,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       AudioRhythm.acquire();
       _audioLiveMicros = _clock.elapsedMicroseconds;
     } else {
-      // The zoom eases out in _tick (or stays put while the flow is
-      // stopped) instead of snapping back, which read as a flash.
+      // The beat eases out in _tick instead of snapping back, which read as a
+      // flash.
       AudioRhythm.release();
     }
   }
@@ -357,12 +393,14 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       ..start();
     _lastTickMicros = 0;
     _timer = Timer.periodic(_frameInterval, (_) => _tick());
+    LiquidArtworkBackground.debugRunningTimers++;
   }
 
   void _stop() {
     if (_timer == null) return;
     _timer!.cancel();
     _timer = null;
+    LiquidArtworkBackground.debugRunningTimers--;
     _clock.stop();
   }
 
@@ -376,15 +414,31 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       // jitter (and of the fake clock in widget tests).
       final reading = _holdsRhythm ? _currentReading(now) : RhythmSample.silent;
       speed = _follower.advance(_frameInterval, reading);
-      _zoom.value = _follower.zoom;
-      _glow.value = _follower.glow;
-      if (!_holdsRhythm && _follower.liveMix <= 0.004) {
-        _follower.reset();
-        _zoom.value = 0;
-        _glow.value = 0;
+      if (!identical(_palette.value, _coverPalette)) {
+        // About half a second from one cover's colors to the next one's.
+        _paletteSteps++;
+        _palette.value = _paletteSteps >= 45
+            ? _coverPalette
+            : RhythmPalette.lerp(_palette.value, _coverPalette, 0.1);
+      } else {
+        _paletteSteps = 0;
+      }
+      if (_follower.liveMix <= 0.004) {
+        // Eased out, or no beats to follow (yet): exactly the plain flow.
+        if (_holdsRhythm) {
+          _look.value = RhythmLook.still;
+        } else {
+          _settleRhythm();
+        }
+      } else {
+        _look.value = _follower.look;
       }
     }
-    _phase.value += dt.inMicroseconds / 1e6 * speed;
+    if (_flowing) {
+      _phase.value += dt.inMicroseconds / 1e6 * speed;
+    } else if (identical(_look.value, RhythmLook.still)) {
+      _stop();
+    }
   }
 
   /// The captured audio's reading, or the analysis when the audio has given
@@ -409,13 +463,13 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _artwork?.dispose();
     _previous?.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
+    _stop();
     _syncRhythm(false);
     _fadeCurve.dispose();
     _fade.dispose();
     _phase.dispose();
-    _zoom.dispose();
-    _glow.dispose();
+    _look.dispose();
+    _palette.dispose();
     super.dispose();
   }
 
@@ -434,8 +488,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
               previous: _previous?.image,
               previousPhase: _previousPhase,
               dark: widget.dark,
-              zoom: _zoom,
-              glow: _glow,
+              rhythm: _look,
+              palette: _palette,
             ),
           ),
         ],

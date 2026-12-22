@@ -9,6 +9,7 @@ import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/player/immersive_lyrics_screen.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
+import 'package:flutify_app/ui/screens/settings/settings_category.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -68,7 +69,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, const Size(500, 900));
-    pushSettings(tester);
+    pushSettings(tester, category: SettingsCategory.account);
     await settle(tester);
 
     // The only text field is for the Connect device name; credential fields are
@@ -87,6 +88,10 @@ void main() {
     final fields = tester.widgetList<TextField>(find.byType(TextField));
     expect(fields, hasLength(1));
     expect(fields.single.decoration?.hintText, 'Web Player');
+    Navigator.of(settingsContext(tester)).pop();
+    await settle(tester);
+    pushSettings(tester, category: SettingsCategory.appearance);
+    await settle(tester);
 
     // Theme mode → dark; pure black background
     final themeDropdown = find.byKey(const ValueKey('theme-mode'));

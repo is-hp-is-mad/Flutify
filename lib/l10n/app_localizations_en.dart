@@ -1080,7 +1080,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'When your music ends, keep playing similar songs';
 
   @override
-  String get settingsCustomSection => 'Custom features';
+  String get settingsGestureSection => 'Swipe gestures';
+
+  @override
+  String get settingsCategoryAccount => 'Account & Connect';
+
+  @override
+  String get settingsCategoryPlayback => 'Playback & lyrics';
+
+  @override
+  String get settingsCategoryAppearance => 'Appearance & language';
+
+  @override
+  String get settingsCategoryStorage => 'Storage & backup';
+
+  @override
+  String get settingsCategoryStartup => 'Startup & shortcuts';
+
+  @override
+  String get settingsCategoryAbout => 'App info';
 
   @override
   String get settingsSmartPrevious => 'Smart previous';
@@ -1126,7 +1144,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      'While music plays, the lyrics background swells, lights up and swirls with the beat; when paused it flows freely as before';
+      'While music plays, every beat lights up a new spot of the lyrics background in the cover\'s colors and swirls it along; when paused it flows freely as before';
 
   @override
   String get toastPlayNext => 'Play Next';
@@ -1497,6 +1515,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsNormalizeSubtitle =>
       'Uses Spotify\'s loudness data to turn loud songs down to a consistent level';
+
+  @override
+  String get settingsVolumeGain => 'Volume gain';
+
+  @override
+  String get settingsVolumeGainSubtitle =>
+      'Turn on to lower the overall output when everything is too loud, for example on headphones';
+
+  @override
+  String get settingsVolumeGainAmount => 'Gain amount';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
 
   @override
   String get settingsFade => 'Fade between songs';
@@ -2865,7 +2898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistSyncPromptBody =>
-      'In older versions, playlists you saved, created or imported from a backup stayed on this device, so the official app and web player could not see them. Saving and unsaving now sync to your account, and you can sync the leftover playlists now.\n\nYou can also find this later in Settings → Playlist backup.';
+      'In older versions, playlists you saved, created or imported from a backup stayed on this device, so the official app and web player could not see them. Saving and unsaving now sync to your account, and you can sync the leftover playlists now.\n\nYou can also find this later in Settings → Storage & backup → Playlist backup.';
 
   @override
   String get playlistSyncPromptLater => 'Not now';

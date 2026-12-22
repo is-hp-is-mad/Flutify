@@ -10,7 +10,8 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
 /// Playback: auto-pause after several tracks in a row fail to play (on by
-/// default), volume normalization, crossfade between tracks.
+/// default), smart previous, volume normalization, overall gain, crossfade
+/// between tracks.
 ///
 /// All of these apply only to local playback; when controlling another device
 /// (Spotify Connect), that device's own settings decide.
@@ -31,12 +32,23 @@ class PlaybackSection extends StatelessWidget {
     final (
       autoplay,
       pauseAfterFailures,
+      smartPrevious,
       normalize,
+      gainEnabled,
+      gainDb,
       fadeSeconds,
-    ) = context.select<PlaybackProvider, (bool, bool, bool, int)>(
-      (p) =>
-          (p.autoplay, p.pauseAfterFailures, p.normalizeVolume, p.fadeSeconds),
-    );
+    ) = context
+        .select<PlaybackProvider, (bool, bool, bool, bool, bool, int, int)>(
+          (p) => (
+            p.autoplay,
+            p.pauseAfterFailures,
+            p.smartPrevious,
+            p.normalizeVolume,
+            p.volumeGainEnabled,
+            p.volumeGainDb,
+            p.fadeSeconds,
+          ),
+        );
 
     return SettingsSection(
       title: l10n.settingsPlaybackSection,
@@ -64,6 +76,12 @@ class PlaybackSection extends StatelessWidget {
           onChanged: playback.setAutoplay,
         ),
         SettingsSwitchTile(
+          title: l10n.settingsSmartPrevious,
+          subtitle: l10n.settingsSmartPreviousSubtitle,
+          value: smartPrevious,
+          onChanged: playback.setSmartPrevious,
+        ),
+        SettingsSwitchTile(
           title: l10n.settingsPauseAfterFailures,
           subtitle: l10n.settingsPauseAfterFailuresSubtitle(
             PlaybackProvider.failureLimit,
@@ -77,6 +95,30 @@ class PlaybackSection extends StatelessWidget {
           value: normalize,
           onChanged: playback.setNormalizeVolume,
         ),
+        SettingsSwitchTile(
+          title: l10n.settingsVolumeGain,
+          subtitle: l10n.settingsVolumeGainSubtitle,
+          value: gainEnabled,
+          onChanged: playback.setVolumeGainEnabled,
+        ),
+        if (gainEnabled)
+          SettingsSliderTile(
+            title: l10n.settingsVolumeGainAmount,
+            value: gainDb.toDouble(),
+            min: PlaybackProvider.minVolumeGainDb.toDouble(),
+            max: PlaybackProvider.maxVolumeGainDb.toDouble(),
+            divisions:
+                PlaybackProvider.maxVolumeGainDb -
+                PlaybackProvider.minVolumeGainDb,
+            labelOf: (v) => l10n.settingsDecibels(_signedDb(v.round())),
+            // Heard while dragging, so the level can be picked by ear
+            onPreview: (v) {
+              if (v != null) {
+                playback.setVolumeGainDb(v.round(), persist: false);
+              }
+            },
+            onChanged: (v) => playback.setVolumeGainDb(v.round()),
+          ),
         SettingsSliderTile(
           title: l10n.settingsFade,
           subtitle: l10n.settingsFadeSubtitle,
@@ -92,6 +134,10 @@ class PlaybackSection extends StatelessWidget {
     );
   }
 }
+
+/// Minus sign instead of a hyphen, as wide as a digit, so the label doesn't
+/// shift while dragging.
+String _signedDb(int db) => db < 0 ? '\u2212${-db}' : '$db';
 
 /// "Default repeat mode": shared by the settings page and onboarding.
 class DefaultRepeatTile extends StatelessWidget {

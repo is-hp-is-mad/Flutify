@@ -1039,7 +1039,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAutoplaySubtitle => '列表播完后自动播放相似的歌曲';
 
   @override
-  String get settingsCustomSection => '自定义功能';
+  String get settingsGestureSection => '滑动手势';
+
+  @override
+  String get settingsCategoryAccount => '帐号与连接';
+
+  @override
+  String get settingsCategoryPlayback => '播放与歌词';
+
+  @override
+  String get settingsCategoryAppearance => '外观与语言';
+
+  @override
+  String get settingsCategoryStorage => '存储与备份';
+
+  @override
+  String get settingsCategoryStartup => '启动与快捷键';
+
+  @override
+  String get settingsCategoryAbout => '应用信息';
 
   @override
   String get settingsSmartPrevious => '智能上一首';
@@ -1083,7 +1101,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动';
+      '播放时每一拍都会在歌词背景的不同位置亮起封面颜色的光，并带着画面转动，暂停时回到原来的自由流动';
 
   @override
   String get toastPlayNext => '下个播放';
@@ -1426,6 +1444,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsNormalizeSubtitle => '按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量';
+
+  @override
+  String get settingsVolumeGain => '音量增益';
+
+  @override
+  String get settingsVolumeGainSubtitle => '戴耳机觉得整体太响时打开，可以把输出音量整体调低';
+
+  @override
+  String get settingsVolumeGainAmount => '增益大小';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
 
   @override
   String get settingsFade => '歌曲间淡入淡出';
@@ -2676,7 +2708,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playlistSyncPromptBody =>
-      '旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 歌单备份」找到入口。';
+      '旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 存储与备份 → 歌单备份」找到入口。';
 
   @override
   String get playlistSyncPromptLater => '以后再说';
@@ -4049,7 +4081,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAutoplaySubtitle => '清單播完後自動播放相似的歌曲';
 
   @override
-  String get settingsCustomSection => '自訂功能';
+  String get settingsGestureSection => '滑動手勢';
+
+  @override
+  String get settingsCategoryAccount => '帳戶與連線';
+
+  @override
+  String get settingsCategoryPlayback => '播放與歌詞';
+
+  @override
+  String get settingsCategoryAppearance => '外觀與語言';
+
+  @override
+  String get settingsCategoryStorage => '儲存與備份';
+
+  @override
+  String get settingsCategoryStartup => '啟動與快捷鍵';
+
+  @override
+  String get settingsCategoryAbout => '應用程式資訊';
 
   @override
   String get settingsSmartPrevious => '智慧上一首';
@@ -4093,7 +4143,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '播放時歌詞背景跟著音樂的節拍放大、變亮、加速轉動，暫停時回到原本的自由流動';
+      '播放時每一拍都會在歌詞背景的不同位置亮起封面顏色的光，並帶著畫面轉動，暫停時回到原本的自由流動';
 
   @override
   String get toastPlayNext => '下一首播放';
@@ -4178,7 +4228,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsLanguageEn => 'English';
 
   @override
-  String get settingsStorageSection => '存儲';
+  String get settingsStorageSection => '儲存空間';
 
   @override
   String get settingsAudioCache => '音訊快取';
@@ -4436,6 +4486,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsNormalizeSubtitle => '按 Spotify 提供的響度資料，把偏響的歌調低到一致的音量';
+
+  @override
+  String get settingsVolumeGain => '音量增益';
+
+  @override
+  String get settingsVolumeGainSubtitle => '戴耳機覺得整體太響時打開，可以把輸出音量整體調低';
+
+  @override
+  String get settingsVolumeGainAmount => '增益大小';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
 
   @override
   String get settingsFade => '歌曲間淡入淡出';
@@ -5686,7 +5750,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get playlistSyncPromptBody =>
-      '舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 播放清單備份」找到入口。';
+      '舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 儲存與備份 → 播放清單備份」找到入口。';
 
   @override
   String get playlistSyncPromptLater => '現在不要';

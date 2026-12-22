@@ -1036,7 +1036,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAutoplaySubtitle => 'リストの再生が終わったら似た曲を自動で再生します';
 
   @override
-  String get settingsCustomSection => 'カスタム機能';
+  String get settingsGestureSection => 'スワイプ操作';
+
+  @override
+  String get settingsCategoryAccount => 'アカウントと接続';
+
+  @override
+  String get settingsCategoryPlayback => '再生と歌詞';
+
+  @override
+  String get settingsCategoryAppearance => '外観と言語';
+
+  @override
+  String get settingsCategoryStorage => 'ストレージとバックアップ';
+
+  @override
+  String get settingsCategoryStartup => '起動とショートカット';
+
+  @override
+  String get settingsCategoryAbout => 'アプリ情報';
 
   @override
   String get settingsSmartPrevious => 'スマート前の曲';
@@ -1080,7 +1098,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '再生中は歌詞の背景が曲のビートに合わせて広がり、明るくなり、渦を巻きます。一時停止中はこれまでどおり自由に流れます';
+      '再生中は曲のビートごとに、歌詞の背景の違う場所がジャケットの色で光り、渦を巻きます。一時停止中はこれまでどおり自由に流れます';
 
   @override
   String get toastPlayNext => '次に再生';
@@ -1429,6 +1447,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNormalizeSubtitle => 'Spotify の音量データを使い、大きな音の曲の音量を下げて揃えます';
+
+  @override
+  String get settingsVolumeGain => '音量ゲイン';
+
+  @override
+  String get settingsVolumeGainSubtitle =>
+      'ヘッドホンなどで全体の音が大きすぎるときにオンにすると、出力全体を下げられます';
+
+  @override
+  String get settingsVolumeGainAmount => 'ゲインの大きさ';
+
+  @override
+  String settingsDecibels(String value) {
+    return '$value dB';
+  }
 
   @override
   String get settingsFade => '曲間のフェード';
@@ -2712,7 +2745,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get playlistSyncPromptBody =>
-      '以前のバージョンで保存・作成・バックアップから取り込んだプレイリストはこのデバイスにしか保存されておらず、公式アプリや Web プレーヤーには表示されませんでした。現在は保存・解除がアカウントに同期されます。残っているプレイリストもここで同期できます。\n\n後から「設定 → プレイリストのバックアップ」でも開けます。';
+      '以前のバージョンで保存・作成・バックアップから取り込んだプレイリストはこのデバイスにしか保存されておらず、公式アプリや Web プレーヤーには表示されませんでした。現在は保存・解除がアカウントに同期されます。残っているプレイリストもここで同期できます。\n\n後から「設定 → ストレージとバックアップ → プレイリストのバックアップ」でも開けます。';
 
   @override
   String get playlistSyncPromptLater => '後で';

@@ -5,6 +5,7 @@ import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/ui/screens/settings/settings_category.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,15 +76,22 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 500));
 
-          pushSettings(tester);
-          for (var i = 0; i < 6; i++) {
-            await tester.pump(const Duration(milliseconds: 100));
+          // The category list, then every category
+          for (final category in [null, ...SettingsCategory.values]) {
+            pushSettings(tester, category: category);
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            expect(
+              find.byType(SettingsScreen),
+              findsOneWidget,
+              reason: '宽度 $width，分类 $category',
+            );
+            Navigator.of(tester.element(find.byType(SettingsScreen))).pop();
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
           }
-          expect(
-            find.byType(SettingsScreen),
-            findsOneWidget,
-            reason: '宽度 $width',
-          );
           // Overflow is reported by the framework directly (with the creation site of
           // the offending widget); print the width here to help locate it
           debugPrint('layout sweep ok: width=$width fontScale=$fontScale');

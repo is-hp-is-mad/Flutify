@@ -69,12 +69,16 @@ class GlassPreview extends StatelessWidget {
                       size: 20,
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      context.l10n.settingsGlassPreview,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                    Flexible(
+                      child: Text(
+                        context.l10n.settingsGlassPreview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ],

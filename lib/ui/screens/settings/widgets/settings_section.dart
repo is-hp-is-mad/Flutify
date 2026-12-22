@@ -86,7 +86,8 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-/// A row in a group: title + optional description + control on the right.
+/// A row in a group: optional icon + title + optional description + control on
+/// the right.
 ///
 /// Under soft glass, when [below] / [trailing] is a [SettingsMenuField], the
 /// dropdown is always placed on the right and the whole row is tappable.
@@ -98,6 +99,7 @@ class SettingsSection extends StatelessWidget {
 class SettingsTile extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final Widget? trailing;
   final Widget? below;
   final VoidCallback? onTap;
@@ -106,6 +108,7 @@ class SettingsTile extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.leading,
     this.trailing,
     this.below,
     this.onTap,
@@ -140,6 +143,7 @@ class SettingsTile extends StatelessWidget {
 
     Widget row(Widget? side) => Row(
       children: [
+        if (leading != null) ...[leading!, const SizedBox(width: 14)],
         Expanded(child: heading),
         if (side != null) ...[const SizedBox(width: 12), side],
       ],

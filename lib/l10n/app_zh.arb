@@ -604,7 +604,31 @@
   "settingsPlaybackSection": "播放",
   "settingsAutoplay": "自动播放",
   "settingsAutoplaySubtitle": "列表播完后自动播放相似的歌曲",
-  "settingsCustomSection": "自定义功能",
+  "settingsGestureSection": "滑动手势",
+  "settingsCategoryAccount": "帐号与连接",
+  "@settingsCategoryAccount": {
+    "description": "设置分类：帐号与 Spotify Connect"
+  },
+  "settingsCategoryPlayback": "播放与歌词",
+  "@settingsCategoryPlayback": {
+    "description": "设置分类：播放与歌词"
+  },
+  "settingsCategoryAppearance": "外观与语言",
+  "@settingsCategoryAppearance": {
+    "description": "设置分类：外观、材质、字号、动效、语言"
+  },
+  "settingsCategoryStorage": "存储与备份",
+  "@settingsCategoryStorage": {
+    "description": "设置分类：缓存、歌单备份、隐私"
+  },
+  "settingsCategoryStartup": "启动与快捷键",
+  "@settingsCategoryStartup": {
+    "description": "桌面端设置分类：启动与快捷键（手机上没有快捷键，直接用「启动」）"
+  },
+  "settingsCategoryAbout": "应用信息",
+  "@settingsCategoryAbout": {
+    "description": "设置分类：更新、版本、日志、许可"
+  },
   "settingsSmartPrevious": "智能上一首",
   "settingsSmartPreviousSubtitle": "播放不到 3.5 秒时点「上一首」切到上一首，否则从头播放这首歌",
   "settingsSwipePlayNext": "右滑下个播放",
@@ -617,7 +641,7 @@
   "settingsLyricsKeepAwakeWarningMessage": "打开歌词期间屏幕会一直亮着、不会自动熄灭，耗电也会增加。\n\nOLED / AMOLED 屏幕长时间显示同一画面（如歌词背景、按钮）可能留下残影，也就是烧屏。不用时请关闭歌词界面或锁屏。",
   "settingsLyricsKeepAwakeEnable": "仍然开启",
   "settingsLyricsRhythm": "歌词背景随节奏律动",
-  "settingsLyricsRhythmSubtitle": "播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动",
+  "settingsLyricsRhythmSubtitle": "播放时每一拍都会在歌词背景的不同位置亮起封面颜色的光，并带着画面转动，暂停时回到原来的自由流动",
   "toastPlayNext": "下个播放",
   "settingsPauseAfterFailures": "连续无法播放时暂停",
   "settingsPauseAfterFailuresSubtitle": "连续 {count} 首无法播放就停下，不再继续自动跳过",
@@ -765,6 +789,27 @@
   "settingsOff": "关",
   "settingsNormalize": "音量均衡",
   "settingsNormalizeSubtitle": "按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量",
+  "settingsVolumeGain": "音量增益",
+  "@settingsVolumeGain": {
+    "description": "设置「播放」里整体衰减输出音量的开关标题，默认关闭"
+  },
+  "settingsVolumeGainSubtitle": "戴耳机觉得整体太响时打开，可以把输出音量整体调低",
+  "@settingsVolumeGainSubtitle": {
+    "description": "音量增益开关的说明"
+  },
+  "settingsVolumeGainAmount": "增益大小",
+  "@settingsVolumeGainAmount": {
+    "description": "音量增益打开后的滑动条标题"
+  },
+  "settingsDecibels": "{value} dB",
+  "@settingsDecibels": {
+    "description": "音量增益的数值",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "settingsFade": "歌曲间淡入淡出",
   "settingsFadeSubtitle": "结尾逐渐淡出，下一首淡入",
   "settingsSeconds": "{count} 秒",
@@ -1527,7 +1572,7 @@
       }
     }
   },
-  "playlistSyncPromptBody": "旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 歌单备份」找到入口。",
+  "playlistSyncPromptBody": "旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 存储与备份 → 歌单备份」找到入口。",
   "playlistSyncPromptLater": "以后再说",
   "playlistSyncPromptGo": "去同步",
   "playerCanvasPlay": "播放 Canvas",

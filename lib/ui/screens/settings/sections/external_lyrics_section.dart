@@ -20,6 +20,16 @@ import '../widgets/settings_section.dart';
 class ExternalLyricsSection extends StatefulWidget {
   const ExternalLyricsSection({super.key});
 
+  static bool available(BuildContext context) => _controlsOf(context) != null;
+
+  static LyricMetadataControls? _controlsOf(BuildContext context) {
+    try {
+      return context.read<LyricMetadataControls?>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   State<ExternalLyricsSection> createState() => _ExternalLyricsSectionState();
 }
@@ -32,11 +42,7 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
   @override
   void initState() {
     super.initState();
-    try {
-      _controls = context.read<LyricMetadataControls?>();
-    } on ProviderNotFoundException {
-      _controls = null;
-    }
+    _controls = ExternalLyricsSection._controlsOf(context);
     if (_controls == null) return;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_recheck());

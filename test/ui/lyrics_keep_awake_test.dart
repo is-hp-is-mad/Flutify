@@ -4,7 +4,7 @@ import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/screen_awake/screen_awake.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/theme/md3e_theme.dart';
-import 'package:flutify_app/ui/screens/settings/sections/custom_features_section.dart';
+import 'package:flutify_app/ui/screens/settings/widgets/lyrics_keep_awake_tile.dart';
 import 'package:flutify_app/ui/widgets/lyrics_keep_awake.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -140,7 +140,7 @@ void main() {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(app(const CustomFeaturesSection()));
+    await tester.pumpWidget(app(const LyricsKeepAwakeTile()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Keep screen on for lyrics'));

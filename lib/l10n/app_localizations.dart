@@ -1979,11 +1979,47 @@ abstract class AppLocalizations {
   /// **'列表播完后自动播放相似的歌曲'**
   String get settingsAutoplaySubtitle;
 
-  /// No description provided for @settingsCustomSection.
+  /// No description provided for @settingsGestureSection.
   ///
   /// In zh, this message translates to:
-  /// **'自定义功能'**
-  String get settingsCustomSection;
+  /// **'滑动手势'**
+  String get settingsGestureSection;
+
+  /// 设置分类：帐号与 Spotify Connect
+  ///
+  /// In zh, this message translates to:
+  /// **'帐号与连接'**
+  String get settingsCategoryAccount;
+
+  /// 设置分类：播放与歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'播放与歌词'**
+  String get settingsCategoryPlayback;
+
+  /// 设置分类：外观、材质、字号、动效、语言
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与语言'**
+  String get settingsCategoryAppearance;
+
+  /// 设置分类：缓存、歌单备份、隐私
+  ///
+  /// In zh, this message translates to:
+  /// **'存储与备份'**
+  String get settingsCategoryStorage;
+
+  /// 桌面端设置分类：启动与快捷键（手机上没有快捷键，直接用「启动」）
+  ///
+  /// In zh, this message translates to:
+  /// **'启动与快捷键'**
+  String get settingsCategoryStartup;
+
+  /// 设置分类：更新、版本、日志、许可
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get settingsCategoryAbout;
 
   /// No description provided for @settingsSmartPrevious.
   ///
@@ -2060,7 +2096,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLyricsRhythmSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动'**
+  /// **'播放时每一拍都会在歌词背景的不同位置亮起封面颜色的光，并带着画面转动，暂停时回到原来的自由流动'**
   String get settingsLyricsRhythmSubtitle;
 
   /// No description provided for @toastPlayNext.
@@ -2710,6 +2746,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量'**
   String get settingsNormalizeSubtitle;
+
+  /// 设置「播放」里整体衰减输出音量的开关标题，默认关闭
+  ///
+  /// In zh, this message translates to:
+  /// **'音量增益'**
+  String get settingsVolumeGain;
+
+  /// 音量增益开关的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'戴耳机觉得整体太响时打开，可以把输出音量整体调低'**
+  String get settingsVolumeGainSubtitle;
+
+  /// 音量增益打开后的滑动条标题
+  ///
+  /// In zh, this message translates to:
+  /// **'增益大小'**
+  String get settingsVolumeGainAmount;
+
+  /// 音量增益的数值
+  ///
+  /// In zh, this message translates to:
+  /// **'{value} dB'**
+  String settingsDecibels(String value);
 
   /// No description provided for @settingsFade.
   ///
@@ -4952,7 +5012,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistSyncPromptBody.
   ///
   /// In zh, this message translates to:
-  /// **'旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 歌单备份」找到入口。'**
+  /// **'旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 存储与备份 → 歌单备份」找到入口。'**
   String get playlistSyncPromptBody;
 
   /// No description provided for @playlistSyncPromptLater.

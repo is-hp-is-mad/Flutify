@@ -30,6 +30,18 @@ class TrackRhythm {
     required this.segmentEnergies,
   });
 
+  /// Faster than this (about 185 BPM), lighting up every beat would mean more
+  /// than about three flashes a second, so every second beat is left out. The
+  /// analysis of the audio itself keeps the same distance (rhythm_analyzer.h).
+  static const double _fastGap = 0.325;
+
+  /// A fast stretch ends only above this, so a tempo right at the limit
+  /// doesn't switch back and forth.
+  static const double _slowGap = 0.34;
+
+  /// Closer together than this, two entries are the same beat.
+  static const double _sameBeat = 0.2;
+
   /// Parses the analysis JSON; null when it has no beats.
   static TrackRhythm? parse(Map<String, dynamic> json) {
     double number(Object? v) => v is num ? v.toDouble() : 0;
@@ -56,8 +68,7 @@ class TrackRhythm {
     final bars = [for (final item in list('bars')) number(item['start'])];
     final beats = list('beats');
     if (beats.isEmpty) return null;
-    final beatTimes = Float64List(beats.length);
-    final beatStrengths = Float32List(beats.length);
+    final all = <_Beat>[];
     var bar = 0;
     for (var i = 0; i < beats.length; i++) {
       final start = number(beats[i]['start']);
@@ -66,16 +77,53 @@ class TrackRhythm {
         bar++;
       }
       final downbeat = bar < bars.length && (bars[bar] - start).abs() <= 0.05;
-      beatTimes[i] = start;
       final strength = 0.45 + 0.35 * confidence + (downbeat ? 0.2 : 0.0);
-      beatStrengths[i] = strength.clamp(0.45, 1.0);
+      final beat = _Beat(start, strength.clamp(0.45, 1.0), downbeat);
+      if (all.isEmpty || start - all.last.start >= _sameBeat) {
+        all.add(beat);
+      } else if (beat.strength > all.last.strength) {
+        all.last = beat;
+      }
     }
+    final kept = _thinned(all);
     return TrackRhythm(
-      beatTimes: beatTimes,
-      beatStrengths: beatStrengths,
+      beatTimes: Float64List.fromList([for (final b in kept) b.start]),
+      beatStrengths: Float32List.fromList([for (final b in kept) b.strength]),
       segmentTimes: segmentTimes,
       segmentEnergies: segmentEnergies,
     );
+  }
+
+  /// Leaves out every second beat where the track is fast ([_fastGap]),
+  /// counted from the downbeat of each bar. The tempo is the median of the
+  /// gaps around a beat, never a single gap: beat times vary by a few
+  /// milliseconds.
+  static List<_Beat> _thinned(List<_Beat> beats) {
+    if (beats.length < 3) return beats;
+    final gaps = <double>[];
+    for (var i = 1; i < beats.length; i++) {
+      gaps.add(beats[i].start - beats[i - 1].start);
+    }
+    final kept = <_Beat>[];
+    var fast = false;
+    var inBar = 0;
+    for (var i = 0; i < beats.length; i++) {
+      final from = math.max(0, math.min(i - 8, gaps.length - 16));
+      final around = gaps.sublist(from, math.min(gaps.length, from + 16))
+        ..sort();
+      final gap = around[around.length ~/ 2];
+      fast = gap < (fast ? _slowGap : _fastGap);
+      if (beats[i].downbeat) inBar = 0;
+      final everySecond = inBar.isEven;
+      inBar++;
+      if (fast) {
+        // In an odd bar the last beat gives way to the next downbeat.
+        final beforeDownbeat = i + 1 < beats.length && beats[i + 1].downbeat;
+        if (!everySecond || (beforeDownbeat && !beats[i].downbeat)) continue;
+      }
+      kept.add(beats[i]);
+    }
+    return kept;
   }
 
   /// Parses raw response bytes (for `compute`).
@@ -118,6 +166,15 @@ class TrackRhythm {
     if (beat > 0) beat = math.max(0.45, beat * (0.6 + 0.4 * energy));
     return RhythmSample(beat: beat, energy: energy, live: true);
   }
+}
+
+/// One beat while parsing.
+class _Beat {
+  final double start;
+  final double strength;
+  final bool downbeat;
+
+  const _Beat(this.start, this.strength, this.downbeat);
 }
 
 /// Follows the playback position between position updates and turns a
@@ -169,6 +226,9 @@ class TrackRhythmClock {
     if (trackId == _trackId) _rhythm = rhythm;
   }
 
+  static final double _lead =
+      RhythmFollower.beatLead.inMicroseconds / Duration.microsecondsPerSecond;
+
   /// Seconds into the track right now, extrapolated since the last update.
   double get _now =>
       _anchor + (_playing ? _sinceAnchor.elapsedMicroseconds / 1e6 : 0.0);
@@ -195,13 +255,14 @@ class TrackRhythmClock {
     // Only a real seek starts over; small steps either way are handled by
     // read() without losing the beats in between.
     final last = _last;
-    if (last != null && (seconds < last - 0.5 || seconds > last + 1.0)) {
+    final ahead = seconds + _lead;
+    if (last != null && (ahead < last - 0.5 || ahead > last + 1.0)) {
       _last = null;
     }
   }
 
-  /// The beats passed since the previous call; [RhythmSample.silent] while
-  /// paused or without analysis.
+  /// The beats passed since the previous call, [RhythmFollower.beatLead] ahead
+  /// of the sound; [RhythmSample.silent] while paused or without analysis.
   RhythmSample read() {
     final rhythm = _rhythm;
     if (rhythm == null ||
@@ -210,7 +271,7 @@ class TrackRhythmClock {
       _last = null;
       return RhythmSample.silent;
     }
-    final now = _now;
+    final now = _now + _lead;
     final from = _last;
     _last = math.max(now, from ?? now);
     if (from == null || now <= from || now - from > 1) {

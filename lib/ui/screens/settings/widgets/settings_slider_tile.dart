@@ -153,7 +153,11 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
                 SizedBox(width: constraints.maxWidth * 0.32, child: titleText),
                 Expanded(child: slider),
                 const SizedBox(width: 8),
-                SizedBox(width: 48, child: valueText),
+                // Fixed, so that the slider keeps its length while dragging
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(52),
+                  child: valueText,
+                ),
               ],
             ),
           );

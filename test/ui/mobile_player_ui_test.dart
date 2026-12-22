@@ -33,6 +33,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+import '../support/player_lyrics.dart';
 
 /// Step 5 mobile UI: frosted-glass bottom navigation, capsule mini player,
 /// the fullscreen player's embedded views and swipe-to-skip.
@@ -276,9 +277,19 @@ void main() {
         reason: 'every platform keeps the shared artwork in the queue card',
       );
 
-      await tester.tap(
-        find.descendant(of: player, matching: find.byTooltip('歌词')),
-      );
+      if (platform == TargetPlatform.android) {
+        // Android has no lyrics button: the queue button leads back to the
+        // artwork (the control card folds in the queue), then its preview
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('队列')),
+        );
+        await settle(tester);
+        await openPlayerLyrics(tester);
+      } else {
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('歌词')),
+        );
+      }
       await settle(tester);
       expect(
         find.descendant(of: player, matching: find.byType(LyricsView)),
@@ -286,10 +297,15 @@ void main() {
       );
       expect(find.byTooltip('全屏歌词'), findsNothing);
 
-      // Tap the current view's button again to go back to the cover
-      await tester.tap(
-        find.descendant(of: player, matching: find.byTooltip('歌词')),
-      );
+      // Tap the current view's button again (Android: the small artwork) to go
+      // back to the cover
+      if (platform == TargetPlatform.android) {
+        await closePlayerLyrics(tester);
+      } else {
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('歌词')),
+        );
+      }
       await settle(tester);
       expect(
         find.descendant(of: player, matching: find.byType(SwipeableArtwork)),
@@ -314,11 +330,7 @@ void main() {
         await tester.tap(find.byType(MiniPlayer));
         await settle(tester);
         final player = find.byType(FullPlayerSheet);
-        final lyricsButton = find.descendant(
-          of: player,
-          matching: find.byTooltip('歌词'),
-        );
-        await tester.tap(lyricsButton);
+        await openPlayerLyrics(tester);
         await settle(tester);
         final lyricsState = tester.state(find.byType(LyricsView));
         final card = find.byKey(const ValueKey('lyrics-control-card'));
@@ -339,8 +351,19 @@ void main() {
               )
               .first,
         );
+        final firstButton = tester.getRect(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: player,
+                  matching: find.byIcon(Icons.translate_rounded),
+                ),
+                matching: find.byType(IconButton),
+              )
+              .first,
+        );
         final blank = Offset(
-          (deviceButton.right + tester.getRect(lyricsButton).left) / 2,
+          (deviceButton.right + firstButton.left) / 2,
           folded.center.dy,
         );
         expect(blank.dx, greaterThan(deviceButton.right));
@@ -389,9 +412,7 @@ void main() {
           await tester.tap(find.byType(MiniPlayer));
           await settle(tester);
           final player = find.byType(FullPlayerSheet);
-          await tester.tap(
-            find.descendant(of: player, matching: find.byTooltip('歌词')),
-          );
+          await openPlayerLyrics(tester);
           await settle(tester);
           final card = find.byKey(const ValueKey('lyrics-control-card'));
           final expanded = tester.getRect(card);
@@ -640,12 +661,7 @@ void main() {
       final playback = await pumpPlaying(tester);
       await tester.tap(find.byType(MiniPlayer));
       await settle(tester);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FullPlayerSheet),
-          matching: find.byTooltip('歌词'),
-        ),
-      );
+      await openPlayerLyrics(tester);
       await settle(tester);
       // The track changes while the full-screen player covers the pill.
       await playback.nextTrack();
@@ -895,12 +911,7 @@ void main() {
     final originalBarriers = find.byType(ModalBarrier).evaluate().length;
     await tester.tap(find.byType(MiniPlayer));
     await settle(tester);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(FullPlayerSheet),
-        matching: find.byTooltip('歌词'),
-      ),
-    );
+    await openPlayerLyrics(tester);
     await settle(tester);
     final close = find.descendant(
       of: find.byType(FullPlayerSheet),

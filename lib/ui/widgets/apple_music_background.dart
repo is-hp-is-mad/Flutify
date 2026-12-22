@@ -10,6 +10,7 @@ import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
 import '../../services/audio/track_rhythm.dart';
 import '../../theme/flutify_tokens.dart';
+import 'rhythm_palette.dart';
 
 /// A tiny native Canvas texture, enlarged by Flutter rather than blurred at
 /// screen resolution. One instance owns artwork transitions across player tabs.
@@ -53,6 +54,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   String? _loadedUrl;
   int _revision = 0;
   Uint8List? _bytes;
+  RhythmPalette _palette = RhythmPalette.neutral;
   bool _imageReady = false;
   bool _foreground = true;
   bool _configurationScheduled = false;
@@ -98,7 +100,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
         return;
       }
       setState(() => _texture = id);
-      if (_imageReady) unawaited(_send('artwork', {'id': id, 'bytes': _bytes}));
+      if (_imageReady) _sendArtwork(id);
       if (_configuration != null) {
         unawaited(_send('configure', {'id': id, ..._configuration!}));
       }
@@ -146,7 +148,12 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
           final data = await info.image.toByteData(
             format: ui.ImageByteFormat.png,
           );
-          _acceptArtwork(data?.buffer.asUint8List(), revision);
+          final pixels = await info.image.toByteData();
+          _acceptArtwork(
+            data?.buffer.asUint8List(),
+            revision,
+            pixels == null ? null : RhythmPalette.fromRgba(pixels),
+          );
         } catch (_) {
           _acceptArtwork(null, revision);
         } finally {
@@ -159,13 +166,28 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
     _stream!.addListener(_listener!);
   }
 
-  void _acceptArtwork(Uint8List? bytes, int revision) {
+  void _acceptArtwork(
+    Uint8List? bytes,
+    int revision, [
+    RhythmPalette? palette,
+  ]) {
     if (!mounted || revision != _revision) return;
     _bytes = bytes;
+    _palette = palette ?? RhythmPalette.neutral;
     _imageReady = true;
-    if (_texture != null) {
-      unawaited(_send('artwork', {'id': _texture, 'bytes': bytes}));
-    }
+    final id = _texture;
+    if (id != null) _sendArtwork(id);
+  }
+
+  void _sendArtwork(int id) {
+    unawaited(
+      _send('artwork', {
+        'id': id,
+        'bytes': _bytes,
+        'lights': [for (final color in _palette.colors) color.toARGB32()],
+        'lightStrength': _palette.strength,
+      }),
+    );
   }
 
   @override
@@ -230,12 +252,38 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
       final state = await _channel.invokeMethod<int>('rhythmLive', {'id': id});
       _nativeStatic = state == -1;
       _nativeLive = state == 1;
+      await _logRhythm(id, state ?? 0);
       if (_nativeLive) _sinceNativeLive.reset();
     } on PlatformException {
       // Keep using the analysis.
     } on MissingPluginException {
       // Headless widget tests: same.
     }
+  }
+
+  int? _loggedState;
+  int _liveSeconds = 0;
+
+  /// Where the beat comes from, and once per stretch of playback what the
+  /// tracker found, for the diagnostic log: whether the background follows
+  /// the music can't be told from a report otherwise.
+  Future<void> _logRhythm(int id, int state) async {
+    _liveSeconds = state == 1 ? _liveSeconds + 1 : 0;
+    if (state != _loggedState) {
+      _loggedState = state;
+      debugPrint(
+        '[rhythm] source=${switch (state) {
+          1 => 'decoded audio',
+          -1 => 'off (device too slow)',
+          _ => 'waiting / beat analysis',
+        }}',
+      );
+    }
+    if (_liveSeconds != 12) return;
+    final report = await _channel.invokeMethod<String>('rhythmReport', {
+      'id': id,
+    });
+    debugPrint('[rhythm] $report');
   }
 
   @override
@@ -251,18 +299,21 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   Widget build(BuildContext context) {
     final density = MediaQuery.devicePixelRatioOf(context);
     final reducedMotion = context.reduceMotion;
+    // Motion is off altogether, not just while something covers the lyrics.
+    final still =
+        reducedMotion ||
+        PerfFlags.staticBackground ||
+        DebugToggles.of(context).isOff(DebugToggle.flowingBackground) ||
+        context.tokens.powerSaving;
     final active =
         _foreground &&
         TickerMode.valuesOf(context).enabled &&
         // Pause while the player screen is covered by a sheet such as the share
-        // panel or the "⋯" menu: the background produces a frame every 42 ms,
-        // and every frame forces the sheet on top to re-blur the whole
-        // background, which makes the pop-up animation drop frames.
+        // panel or the "⋯" menu: the background produces 24 to 30
+        // frames a second, and every frame forces the sheet on top to re-blur
+        // the whole background, which makes the pop-up animation drop frames.
         (ModalRoute.isCurrentOf(context) ?? true) &&
-        !reducedMotion &&
-        !PerfFlags.staticBackground &&
-        !DebugToggles.of(context).isOff(DebugToggle.flowingBackground) &&
-        !context.tokens.powerSaving;
+        !still;
     return ExcludeSemantics(
       child: IgnorePointer(
         child: LayoutBuilder(
@@ -272,6 +323,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
               'height': (box.maxHeight * density).round().clamp(1, 8192),
               'density': density,
               'active': active,
+              'still': still,
               'reducedEffects': widget.reducedEffects,
               'reduceMotion': reducedMotion,
               'dark': widget.dark,

@@ -10,6 +10,7 @@ import '../../../../services/lyrics/lyrics_language.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
+import '../widgets/lyrics_keep_awake_tile.dart';
 import '../widgets/lyrics_source_order_tile.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
@@ -17,7 +18,7 @@ import '../widgets/settings_slider_tile.dart';
 
 /// Lyrics: karaoke animation, font size, alignment, current line position,
 /// prefer rich lyrics, source order, AMLL mirror, translation / pronunciation
-/// preferences and full-screen settings.
+/// preferences, rhythm background, keep-awake and full-screen settings.
 ///
 /// Applies to every lyrics view (right pane, phone lyrics panel, full-screen
 /// player, immersive lyrics, including remote mode).
@@ -136,6 +137,15 @@ class LyricsSection extends StatelessWidget {
           onChanged: (v) =>
               provider.update(provider.prefs.copyWith(lyricsFocusPosition: v)),
         ),
+        SettingsSwitchTile(
+          title: l10n.settingsLyricsRhythm,
+          subtitle: l10n.settingsLyricsRhythmSubtitle,
+          value: prefs.lyricsRhythmBackground,
+          onChanged: (v) => provider.update(
+            provider.prefs.copyWith(lyricsRhythmBackground: v),
+          ),
+        ),
+        const LyricsKeepAwakeTile(),
         SettingsSwitchTile(
           title: l10n.settingsLyricsFallback,
           subtitle: l10n.settingsLyricsFallbackSubtitle,

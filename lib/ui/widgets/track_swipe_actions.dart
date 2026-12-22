@@ -16,7 +16,7 @@ import '../shell/shell_breakpoints.dart';
 import 'toast/app_toast.dart';
 
 /// Swipe gestures on playlist / album track rows (active once enabled under
-/// the settings page's `自定义功能`, phone layout only):
+/// the settings page's `滑动手势`, phone layout only):
 /// swipe right for "play next", swipe left to add to the library (or remove
 /// it if already there); both sync to the Spotify account.
 ///
