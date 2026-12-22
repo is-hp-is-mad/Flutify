@@ -9,6 +9,7 @@ import '../../../theme/flutify_tokens.dart';
 import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/liquid_glass.dart';
+import 'lyrics/player_lyrics_preview.dart';
 import 'player_lyrics_layout.dart';
 import 'player_lyrics_motion.dart';
 
@@ -39,6 +40,7 @@ class AndroidPlayerScene extends StatefulWidget {
     this.footerHeightReduction = 0,
     required this.artworkBuilder,
     required this.lyrics,
+    this.lyricsPreview,
     required this.translation,
     required this.queue,
     this.onArtworkTap,
@@ -79,6 +81,9 @@ class AndroidPlayerScene extends StatefulWidget {
   final Widget Function(BuildContext context, double size, double progress)
   artworkBuilder;
   final Widget lyrics;
+
+  /// A few lyric lines under the large artwork, shown only in the artwork view.
+  final Widget? lyricsPreview;
   final Widget translation;
   final Widget queue;
   final VoidCallback? onArtworkTap;
@@ -531,6 +536,8 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             controlsHeightReduction:
                                 widget.controlsHeightReduction,
                             footerHeightReduction: widget.footerHeightReduction,
+                            previewInset: PlayerLyricsPreview.horizontalInset,
+                            previewMinHeight: PlayerLyricsPreview.minHeight,
                           ),
                           children: [
                             // Android: once opened, lyrics stay resident
@@ -737,6 +744,32 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                                           widget.footer!,
                                     ),
                             ),
+                            // Gone once the artwork has landed in the card,
+                            // so it follows no lyrics behind the lyrics view
+                            if (widget.lyricsPreview != null && progress < 1)
+                              slot(
+                                PlayerSceneSlot.preview,
+                                ExcludeFocus(
+                                  excluding: _cardMode,
+                                  child: ExcludeSemantics(
+                                    excluding: _cardMode,
+                                    child: IgnorePointer(
+                                      ignoring: _cardMode || progress >= 0.4,
+                                      child: Opacity(
+                                        // Out of the way before the artwork
+                                        // and the lyrics cross it
+                                        opacity: (1 - progress * 2.5).clamp(
+                                          0.0,
+                                          1.0,
+                                        ),
+                                        child: RepaintBoundary(
+                                          child: widget.lyricsPreview,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             slot(
                               PlayerSceneSlot.artwork,
                               _body(

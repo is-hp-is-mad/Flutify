@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+import '../support/player_lyrics.dart';
 
 void main() {
   const track = SpotifyTrack(
@@ -333,12 +334,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         if (sheet == 'full player') {
-          await tester.tap(
-            find.descendant(
-              of: find.byType(FullPlayerSheet),
-              matching: find.byTooltip('歌词'),
-            ),
-          );
+          await openPlayerLyrics(tester);
           for (var frame = 0; frame < 8; frame++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
@@ -346,18 +342,20 @@ void main() {
         expect(find.byType(BreathingDots), findsOneWidget);
         expect(find.text('First words'), findsOneWidget);
         expect(find.text('第一句歌词'), findsOneWidget);
-        final hitRect = tester.getRect(find.byType(LyricsTranslationButton));
-        final chip = find.descendant(
-          of: find.byType(LyricsTranslationButton),
-          matching: find.byType(AnimatedContainer),
-        );
-        // Layout aligns the visible chip, not its transparent touch ring.
-        final buttonRect = tester.getRect(chip);
-        expect(hitRect.width, LyricsTranslationButton.playerTapSize);
-        expect(hitRect.height, LyricsTranslationButton.playerTapSize);
-        expect(hitRect.center.dx, closeTo(buttonRect.center.dx, 0.1));
-        expect(hitRect.center.dy, closeTo(buttonRect.center.dy, 0.1));
+        final Finder translate;
         if (sheet == 'lyrics sheet') {
+          translate = find.byType(LyricsTranslationButton);
+          final hitRect = tester.getRect(find.byType(LyricsTranslationButton));
+          final chip = find.descendant(
+            of: find.byType(LyricsTranslationButton),
+            matching: find.byType(AnimatedContainer),
+          );
+          // Layout aligns the visible chip, not its transparent touch ring.
+          final buttonRect = tester.getRect(chip);
+          expect(hitRect.width, LyricsTranslationButton.playerTapSize);
+          expect(hitRect.height, LyricsTranslationButton.playerTapSize);
+          expect(hitRect.center.dx, closeTo(buttonRect.center.dx, 0.1));
+          expect(hitRect.center.dy, closeTo(buttonRect.center.dy, 0.1));
           final title = find.descendant(
             of: find.byType(LyricsSheet),
             matching: find.text(track.name),
@@ -367,30 +365,38 @@ void main() {
           );
           expect(buttonRect.right, closeTo(cardRect.right, 0.1));
           expect(cardRect.top - buttonRect.bottom, closeTo(6, 0.1));
+          final decoration =
+              tester.widget<AnimatedContainer>(chip).decoration as BoxDecoration;
+          expect(buttonRect.height, buttonRect.width);
+          expect(buttonRect.width, LyricsTranslationButton.playerChipSize);
+          expect(
+            decoration.borderRadius,
+            BorderRadius.circular(LyricsTranslationButton.playerChipSize / 2),
+          );
+          final icon = tester.widget<Icon>(
+            find.descendant(
+              of: find.byType(LyricsTranslationButton),
+              matching: find.byIcon(Icons.translate_rounded),
+            ),
+          );
+          expect(icon.size, LyricsTranslationButton.playerChipIconSize);
         } else {
-          final cardRect = tester.getRect(
+          // The player screen keeps the button in the control card's bottom
+          // bar, next to the other view buttons
+          translate = find.byType(LyricsTranslationToggle);
+          expect(find.byType(LyricsTranslationButton), findsNothing);
+          final card = tester.getRect(
             find.byKey(const ValueKey('lyrics-control-card')),
           );
-          expect(buttonRect.right, closeTo(cardRect.right, 0.1));
-          expect(cardRect.top - buttonRect.bottom, closeTo(8, 0.1));
+          final button = tester.getRect(translate);
+          expect(card.contains(button.center), isTrue);
+          expect(
+            button.center.dy,
+            closeTo(tester.getCenter(find.byTooltip('队列')).dy, 0.1),
+          );
         }
-        final decoration =
-            tester.widget<AnimatedContainer>(chip).decoration as BoxDecoration;
-        expect(buttonRect.height, buttonRect.width);
-        expect(buttonRect.width, LyricsTranslationButton.playerChipSize);
-        expect(
-          decoration.borderRadius,
-          BorderRadius.circular(LyricsTranslationButton.playerChipSize / 2),
-        );
-        final icon = tester.widget<Icon>(
-          find.descendant(
-            of: find.byType(LyricsTranslationButton),
-            matching: find.byIcon(Icons.translate_rounded),
-          ),
-        );
-        expect(icon.size, LyricsTranslationButton.playerChipIconSize);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.byType(LyricsTranslationButton));
+        await tester.tap(translate);
         for (var frame = 0; frame < 8; frame++) {
           await tester.pump(const Duration(milliseconds: 100));
         }

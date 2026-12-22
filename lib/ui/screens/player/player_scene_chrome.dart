@@ -440,6 +440,10 @@ class PlayerSceneBottomBar extends StatelessWidget {
   final Widget? translation;
   final Widget? pin;
 
+  /// Whether there is a lyrics button. The Android player has none: its lyrics
+  /// open from the preview under the artwork and close from the small artwork.
+  final bool showLyrics;
+
   /// When non-null, the device entry expands the device list in place at the
   /// bottom of the card instead of opening a popup.
   final ValueNotifier<bool>? devicesOpen;
@@ -451,6 +455,7 @@ class PlayerSceneBottomBar extends StatelessWidget {
     this.lyricsProgress,
     this.translation,
     this.pin,
+    this.showLyrics = true,
     this.devicesOpen,
   });
 
@@ -565,11 +570,12 @@ class PlayerSceneBottomBar extends StatelessWidget {
           ),
           ?translation,
           ?pin,
-          toggle(
-            PlayerView.lyrics,
-            Icons.lyrics_outlined,
-            context.l10n.lyricsTitle,
-          ),
+          if (showLyrics)
+            toggle(
+              PlayerView.lyrics,
+              Icons.lyrics_outlined,
+              context.l10n.lyricsTitle,
+            ),
           toggle(
             PlayerView.queue,
             Icons.queue_music_rounded,
