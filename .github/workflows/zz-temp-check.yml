@@ -54,6 +54,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.44.0', channel: stable, cache: true}
       - run: flutter pub get
-      - run: flutter test --update-goldens test/zz_tmp/shots_test.dart || true
+      - run: flutter test --update-goldens test/zz_tmp/shots.dart || true
       - run: |
           for f in build/shots/*.png; do echo "SHOT-BEGIN $(basename $f)"; base64 -w 2000 "$f"; echo "SHOT-END"; done
