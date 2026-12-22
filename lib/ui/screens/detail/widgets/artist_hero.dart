@@ -159,6 +159,12 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
     final barOverhang = hyper
         ? HyperAppBarBackground.overhang * ((t - 0.95) / 0.05).clamp(0.0, 1.0)
         : 0.0;
+    // Soft glass: once pinned, the page scrolls on behind the title bar and has
+    // to stay visible there (the page itself has this color). Transparent
+    // instead of left out, so the video next to it keeps its state
+    final baseColor = hyper && t >= 1
+        ? pageColor.withValues(alpha: 0)
+        : pageColor;
 
     // With a light studio header image (e.g. a portrait on white) not yet
     // collapsed, the top bar uses a light base with dark text; with a dark
@@ -232,9 +238,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
           fit: StackFit.expand,
           clipBehavior: Clip.none, // clipped by the ClipRect around it
           children: [
-            // Soft glass: once pinned, the page scrolls on behind the title bar
-            // and has to stay visible there (the page itself has this color)
-            if (!hyper || t < 1) ColoredBox(color: pageColor),
+            ColoredBox(color: baseColor),
 
             // Header and its bottom extension; no longer painted after
             // fading out, but state is kept (the video player is not rebuilt)
@@ -295,7 +299,9 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
             if (photoOpacity < 1)
               IgnorePointer(
                 child: ColoredBox(
-                  color: pageColor.withValues(alpha: 1 - photoOpacity),
+                  color: baseColor.withValues(
+                    alpha: baseColor.a * (1 - photoOpacity),
+                  ),
                 ),
               ),
 
