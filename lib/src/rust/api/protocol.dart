@@ -6,32 +6,31 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Parses `spotify:track:xxx` (and `album` / `playlist` / `artist`) or an
-/// `open.spotify.com` share link.
+/// 解析 `spotify:track:xxx`（及 `album` / `playlist` / `artist`）或 `open.spotify.com` 分享链接。
 SpotifyLinkTarget? parseSpotifyLink({required String input}) =>
     RustLib.instance.api.crateApiProtocolParseSpotifyLink(input: input);
 
-/// Parses a 16-byte raw GID from a 22-character base62 ID.
+/// 从 22 位 base62 ID 解析出 16 字节原始 GID。
 Uint8List spotifyIdFromBase62({required String src}) =>
     RustLib.instance.api.crateApiProtocolSpotifyIdFromBase62(src: src);
 
-/// Parses a 16-byte raw GID from a 32-character hex GID.
+/// 从 32 位十六进制 GID 解析出 16 字节原始 GID。
 Uint8List spotifyIdFromBase16({required String src}) =>
     RustLib.instance.api.crateApiProtocolSpotifyIdFromBase16(src: src);
 
-/// Converts a 16-byte raw GID to 22-character base62.
+/// 16 字节原始 GID 转 22 位 base62。
 String spotifyIdToBase62({required List<int> raw}) =>
     RustLib.instance.api.crateApiProtocolSpotifyIdToBase62(raw: raw);
 
-/// Converts a 16-byte raw GID to 32-character lowercase hex.
+/// 16 字节原始 GID 转 32 位小写十六进制。
 String spotifyIdToBase16({required List<int> raw}) =>
     RustLib.instance.api.crateApiProtocolSpotifyIdToBase16(raw: raw);
 
-/// Parses a 16-byte Spotify audio loudness header; returns None if invalid.
+/// 解析 16 字节 Spotify 音频响度头；不合法时返回 None。
 NormalizationInfo? parseAudioNormalization({required List<int> bytes}) =>
     RustLib.instance.api.crateApiProtocolParseAudioNormalization(bytes: bytes);
 
-/// Computes the player volume multiplier from gain and peak ([0.0, 1.0]).
+/// 按增益与峰值计算播放器音量倍率（[0.0, 1.0]）。
 double normalizationVolumeFactor({
   required double trackGainDb,
   required double trackPeak,
@@ -40,24 +39,19 @@ double normalizationVolumeFactor({
   trackPeak: trackPeak,
 );
 
-/// Generates the 6-digit web player TOTP for a given millisecond timestamp
-/// using the built-in V61 key.
+/// 使用内置 V61 密钥直接生成指定毫秒时间戳的 6 位 Web 播放器 TOTP。
 String generateWebPlayerTotpV61({required PlatformInt64 timestampMs}) => RustLib
     .instance
     .api
     .crateApiProtocolGenerateWebPlayerTotpV61(timestampMs: timestampMs);
 
-/// SHA-256 of a file (lowercase hex). Slow for large files, so it runs on a
-/// background thread (not sync) and does not block Dart.
+/// 文件 SHA-256（小写十六进制）。大文件耗时，在后台线程执行（非 sync），不阻塞 Dart。
 Future<String> sha256File({required String path}) =>
     RustLib.instance.api.crateApiProtocolSha256File(path: path);
 
-/// Sends a request through the Rust HTTP/2 client. An empty [proxy] means
-/// direct, otherwise it is the proxy address chosen on the Dart side
-/// (`http://[user:pass@]host:port` / `socks5h://…`); the gateway is handled
-/// on the Dart side and does not go through here.
-/// Errors start with `connect:` (not sent; safe to retry over another
-/// channel) / `timeout:` / `request:`.
+/// 经 Rust HTTP/2 客户端发请求。[proxy] 为空表示直连，否则为 Dart 侧选出的代理地址
+/// （`http://[user:pass@]host:port` / `socks5h://…`）；网关由 Dart 侧处理，不走这里。
+/// 错误以 `connect:`（未发出，可安全改走其他通道）/ `timeout:` / `request:` 开头。
 Future<HttpResponseData> httpSend({
   required String proxy,
   required String method,
@@ -74,7 +68,7 @@ Future<HttpResponseData> httpSend({
   timeoutMs: timeoutMs,
 );
 
-/// HTTP header (name / value).
+/// HTTP 头（名称 / 值）。
 class HttpHeaderEntry {
   final String name;
   final String value;
@@ -93,13 +87,13 @@ class HttpHeaderEntry {
           value == other.value;
 }
 
-/// HTTP response (full body).
+/// HTTP 响应（完整响应体）。
 class HttpResponseData {
   final int status;
   final List<HttpHeaderEntry> headers;
   final Uint8List body;
 
-  /// The protocol actually negotiated (`HTTP/2.0` / `HTTP/1.1`).
+  /// 实际协商到的协议（`HTTP/2.0` / `HTTP/1.1`）。
   final String version;
 
   const HttpResponseData({
@@ -124,7 +118,7 @@ class HttpResponseData {
           version == other.version;
 }
 
-/// Audio loudness normalization data.
+/// 音频响度均衡数据。
 class NormalizationInfo {
   final double trackGainDb;
   final double trackPeak;
@@ -150,7 +144,7 @@ class NormalizationInfo {
           volumeFactor == other.volumeFactor;
 }
 
-/// A parsed Spotify share link / URI target.
+/// 解析出的 Spotify 分享链接 / URI 目标。
 class SpotifyLinkTarget {
   final String kind;
   final String id;

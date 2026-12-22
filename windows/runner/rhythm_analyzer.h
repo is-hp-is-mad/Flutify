@@ -25,7 +25,8 @@
 //      keeps going through beats the drums skip and lands on time.
 //   While no steady tempo stands out (free time, the first seconds), single
 //   clear onsets count as beats instead.
-//   Never more than one beat every 300 ms.
+//   Never more than about three beats a second: faster than that, lights
+//   going on and off count as flashing.
 namespace rhythm {
 
 struct Hop {
@@ -128,7 +129,7 @@ class Analyzer {
     } else if (sounding) {
       const bool steady = period_ > 0 && clarity_ > kSteady;
       if (steady) {
-        if (due_ && since_beat_ >= 0.3f) {
+        if (due_ && since_beat_ >= kShortestGap) {
           // The hit itself may still be to come: assume the usual strength.
           float expected = std::max(salience, usual_accent_);
           if (lead_hops_ == 0) {
@@ -140,7 +141,7 @@ class Analyzer {
           loudest_since_beat_ = 0;
           beat_ahead_ = true;
         }
-      } else if (salience > 0.65f && since_beat_ >= 0.3f) {
+      } else if (salience > 0.65f && since_beat_ >= kShortestGap) {
         beat = salience;
         beat_ahead_ = false;
       }
@@ -155,7 +156,7 @@ class Analyzer {
         if (beat == 0 && strength > last_strength_ + 0.05f) beat = strength;
       }
       if (beat > 0) {
-        if (since_beat_ >= 0.3f) since_beat_ = 0;
+        if (since_beat_ >= kShortestGap) since_beat_ = 0;
         last_strength_ = beat;
       }
     }
@@ -180,10 +181,11 @@ class Analyzer {
   static constexpr float kWeights[kBands] = {0.5f, 0.35f, 0.15f};
   static constexpr int kHistory = 1024;
   static constexpr int kMask = kHistory - 1;
-  // Beat periods considered, in hops of 10 ms: 187 to 60 BPM.
-  static constexpr int kShortest = 32;
+  // Beat periods considered, in hops of 10 ms: 176 to 60 BPM.
+  static constexpr int kShortest = 34;
   static constexpr int kLongest = 100;
   static constexpr float kSteady = 0.2f;
+  static constexpr float kShortestGap = 0.325f;
 
   // Drops the tempo and the onsets it came from.
   void Forget() {

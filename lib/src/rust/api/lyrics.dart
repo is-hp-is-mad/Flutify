@@ -8,12 +8,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `map_alignment`, `map_line`, `map_rich_lyrics`, `map_word`
 
-/// Parses Apple Music / `amll-ttml-db` TTML rich lyrics.
+/// 解析 Apple Music / `amll-ttml-db` TTML 富歌词。
 RichLyricsDto parseTtmlLyrics({required String xml}) =>
     RustLib.instance.api.crateApiLyricsParseTtmlLyrics(xml: xml);
 
-/// Decrypts and parses QQ Music QRC rich lyrics (plus the optional `trans`
-/// translation and `roma` per-word romanization).
+/// 解密并解析 QQ 音乐 QRC 富歌词（以及可选的 `trans` 译文与 `roma` 逐词罗马音）。
 RichLyricsDto decryptAndParseQrc({
   required String lyricHex,
   String? transHexOrText,
@@ -24,9 +23,7 @@ RichLyricsDto decryptAndParseQrc({
   romaHexOrText: romaHexOrText,
 );
 
-/// Parses NetEase Cloud Music YRC word-synced lyrics, optionally aligning
-/// `translation_lrc` (`ytlrc`/`tlyric`) and `roma_lrc`
-/// (`yromalrc`/`romalrc`).
+/// 解析网易云 YRC 逐字歌词，并可选对齐 `translation_lrc`（`ytlrc`/`tlyric`）与 `roma_lrc`（`yromalrc`/`romalrc`）。
 RichLyricsDto parseYrcLyrics({
   required String yrcText,
   String? translationLrc,
@@ -37,73 +34,63 @@ RichLyricsDto parseYrcLyrics({
   romaLrc: romaLrc,
 );
 
-/// Parses enhanced LRC (supports inline `<mm:ss.xx>` word tags; without word
-/// tags it degrades to `LINE_SYNCED`).
+/// 解析增强型 LRC（支持行内 `<mm:ss.xx>` 逐词标签，无词标签时退化为 `LINE_SYNCED`）。
 RichLyricsDto parseEnhancedLrc({required String lrcText}) =>
     RustLib.instance.api.crateApiLyricsParseEnhancedLrc(lrcText: lrcText);
 
-/// Parses LRC text with the same semantics as the Dart `LrcParser.parse`.
+/// 解析 LRC 文本，语义与 Dart 版 `LrcParser.parse` 一致。
 List<LrcLine> parseLrc({required String lrc}) =>
     RustLib.instance.api.crateApiLyricsParseLrc(lrc: lrc);
 
-/// Script detection for short text (track title / artist); returns
-/// `LyricLang.index`.
+/// 短文本（曲名 / 歌手）文种识别，返回 `LyricLang.index`。
 int detectLyricLang({required String text}) =>
     RustLib.instance.api.crateApiLyricsDetectLyricLang(text: text);
 
-/// Main language detection for lyrics body text; returns `LyricLang.index`.
+/// 歌词正文主语言识别，返回 `LyricLang.index`。
 int mainLyricLang({required String text}) =>
     RustLib.instance.api.crateApiLyricsMainLyricLang(text: text);
 
-/// How well the lyrics text matches the target language (0 to 100).
+/// 歌词文字与目标语言的吻合度（0 ~ 100）。
 double scoreLyricLang({required int target, required String text}) => RustLib
     .instance
     .api
     .crateApiLyricsScoreLyricLang(target: target, text: text);
 
-/// The dominant script category of a lyrics line (0..=7, or -1 when it has no
-/// letters).
+/// 一行歌词的主导文字大类（0..=7，无字母时为 -1）。
 int lyricLineFamily({required String text}) =>
     RustLib.instance.api.crateApiLyricsLyricLineFamily(text: text);
 
-/// Counts Traditional-only characters (the number of characters changed by an
-/// OpenCC `ZhHans` conversion).
+/// 统计繁体专用字数（基于 OpenCC `ZhHans` 转换变化字数）。
 int zhCountTraditional({required String text}) =>
     RustLib.instance.api.crateApiLyricsZhCountTraditional(text: text);
 
-/// Counts Simplified-only characters (the number of characters changed by an
-/// OpenCC `ZhHant` conversion).
+/// 统计简体专用字数（基于 OpenCC `ZhHant` 转换变化字数）。
 int zhCountSimplified({required String text}) =>
     RustLib.instance.api.crateApiLyricsZhCountSimplified(text: text);
 
-/// Converts between Simplified and Traditional characters with OpenCC
-/// phrase-level disambiguation (`to_simplified = true` converts to
-/// Simplified, otherwise to Traditional).
+/// 基于 OpenCC 词组级消歧转换简繁字形（`to_simplified = true` 转简体，否则转繁体）。
 String zhConvert({required String text, required bool toSimplified}) => RustLib
     .instance
     .api
     .crateApiLyricsZhConvert(text: text, toSimplified: toSimplified);
 
-/// Whether the text contains translation / romanization marker words.
+/// 判断文本是否含翻译 / 罗马音标记词。
 bool hasTranslationMarker({required String text}) =>
     RustLib.instance.api.crateApiLyricsHasTranslationMarker(text: text);
 
-/// Whether a single line is a translation / production credit line.
+/// 判断单行是否为翻译 / 制作署名行。
 bool isTranslationCreditLine({required String text}) =>
     RustLib.instance.api.crateApiLyricsIsTranslationCreditLine(text: text);
 
-/// Tries to split side-by-side bilingual LRC into original + translation;
-/// returns `None` if it is not a side-by-side structure.
+/// 尝试将双语对照 LRC 拆分为「原文 + 译文」；非对照结构返回 `None`。
 List<BilingualLine>? tryMergeBilingualLines({required List<LrcLine> lines}) =>
     RustLib.instance.api.crateApiLyricsTryMergeBilingualLines(lines: lines);
 
-/// Whether the whole lyrics are mixed bilingual (not line-by-line
-/// side-by-side).
+/// 判断整首歌词是否为双语混排（非逐句对照）。
 bool isMixedScriptLines({required List<String> lines}) =>
     RustLib.instance.api.crateApiLyricsIsMixedScriptLines(lines: lines);
 
-/// Compares the query artist with a candidate artist: `0 = match`,
-/// `1 = mismatch`, `2 = unknown`.
+/// 比对查询歌手与候选歌手：`0 = match`，`1 = mismatch`，`2 = unknown`。
 int compareArtists({
   required String queryArtist,
   required String candidateArtist,
@@ -112,11 +99,11 @@ int compareArtists({
   candidateArtist: candidateArtist,
 );
 
-/// Strips `feat.` / `ft.` / `featuring` credits from a track title.
+/// 清理曲名中的 `feat.` / `ft.` / `featuring` 署名。
 String cleanLyricsSearchTitle({required String title}) =>
     RustLib.instance.api.crateApiLyricsCleanLyricsSearchTitle(title: title);
 
-/// A split bilingual lyrics line (original + translation).
+/// 拆分后的双语歌词行（原文 + 译文）。
 class BilingualLine {
   final PlatformInt64 startTimeMs;
   final String words;
@@ -142,7 +129,7 @@ class BilingualLine {
           translation == other.translation;
 }
 
-/// One line of synced lyrics (`start_time_ms` in milliseconds).
+/// 一行同步歌词（`start_time_ms` 为毫秒）。
 class LrcLine {
   final PlatformInt64 startTimeMs;
   final String words;
@@ -161,11 +148,10 @@ class LrcLine {
           words == other.words;
 }
 
-/// Duet voice alignment DTO (maps to Dart `LyricAlignment`).
+/// 对唱声部对齐方式 DTO（对应 Dart `LyricAlignment`）。
 enum RichLyricAlignmentDto { start, end, full }
 
-/// DTO for one line of rich synced lyrics (with span end, per-word timing
-/// slices, background vocals, translation, pronunciation and duet voice).
+/// 单行富同步歌词 DTO（含区间终点、逐词时间片、伴唱、译文、发音与对唱声部）。
 class RichLyricLineDto {
   final PlatformInt64 startTimeMs;
   final PlatformInt64? endTimeMs;
@@ -229,7 +215,7 @@ class RichLyricLineDto {
           alignment == other.alignment;
 }
 
-/// DTO for a single word / syllable timing slice.
+/// 单个逐字/逐音节时间片 DTO。
 class RichLyricWordDto {
   final PlatformInt64 startTimeMs;
   final PlatformInt64 endTimeMs;
@@ -265,7 +251,7 @@ class RichLyricWordDto {
           isWhitespace == other.isWhitespace;
 }
 
-/// DTO for a whole parsed set of rich synced lyrics.
+/// 整首富同步歌词解析 DTO。
 class RichLyricsDto {
   final String syncType;
   final String language;

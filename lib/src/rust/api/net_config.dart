@@ -6,24 +6,21 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Replaces the current network config (also used as the default proxy for
-/// Rust sessions).
+/// 替换当前网络配置（同时作为 Rust 会话的默认代理）。
 void rustNetConfigure({required RustNetConfig config}) =>
     RustLib.instance.api.crateApiNetConfigRustNetConfigure(config: config);
 
-/// The resolved network config.
+/// 解析后的网络配置。
 class RustNetConfig {
-  /// Proxy for Spotify hosts: `''` for direct, otherwise
-  /// `http://[user:pass@]host:port` / `socks5h://host:port`.
+  /// Spotify 主机应走的代理：`''` 直连，否则 `http://[user:pass@]host:port` / `socks5h://host:port`。
   final String proxy;
 
-  /// Self-hosted gateway prefix (a validated `https://host/prefix`); empty
-  /// means the gateway is disabled.
+  /// 自建网关前缀（已校验的 `https://host/prefix`）；空表示未启用网关。
   final String gatewayBase;
   final String gatewayUsername;
   final String gatewayPassword;
 
-  /// Proxy used to reach the gateway host (same format as [proxy]).
+  /// 连接网关主机所用的代理（格式同 [proxy]）。
   final String gatewayProxy;
 
   const RustNetConfig({

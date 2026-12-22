@@ -7,37 +7,33 @@ import '../frb_generated.dart';
 import 'backend.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// `watch-feed-view/v1/feed` Protobuf response → one page.
+/// `watch-feed-view/v1/feed` Protobuf 响应 → 一页。
 Future<RustWatchFeedPageDto> rustParseWatchFeed({required List<int> bytes}) =>
     RustLib.instance.api.crateApiWatchfeedRustParseWatchFeed(bytes: bytes);
 
-/// `browsita/v1/browse` Protobuf response → the first WatchFeed section; None
-/// if there is none.
+/// `browsita/v1/browse` Protobuf 响应 → 第一个 WatchFeed 区块；没有则 None。
 Future<RustWatchFeedShelfDto?> rustParseWatchFeedBrowseShelf({
   required List<int> bytes,
 }) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedBrowseShelf(
   bytes: bytes,
 );
 
-/// `watch-feed-entrypoints/v1/discovery-from-seed` Protobuf response → card
-/// row; None when there is no content.
+/// `watch-feed-entrypoints/v1/discovery-from-seed` Protobuf 响应 → 卡片行；没有内容为 None。
 Future<RustWatchFeedShelfDto?> rustParseWatchFeedSeedShelf({
   required List<int> bytes,
 }) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedSeedShelf(
   bytes: bytes,
 );
 
-/// The `data` object (JSON text) of a Pathfinder `watchFeedEntity` response
-/// → one page.
+/// Pathfinder `watchFeedEntity` 响应的 `data` 对象（JSON 文本）→ 一页。
 Future<RustWatchFeedEntityPageDto> rustParseWatchFeedEntity({
   required String dataJson,
 }) => RustLib.instance.api.crateApiWatchfeedRustParseWatchFeedEntity(
   dataJson: dataJson,
 );
 
-/// The `data` object (JSON text) of a Pathfinder `watchFeedView` response →
-/// one page; [previous_items] are the item URIs seen on earlier pages
-/// (written into the next page token).
+/// Pathfinder `watchFeedView` 响应的 `data` 对象（JSON 文本）→ 一页；
+/// [previous_items] 为之前各页已出现的条目 uri（写进下一页令牌）。
 Future<RustWatchFeedPageDto> rustParseWatchFeedDiscoveryView({
   required String dataJson,
   required List<String> previousItems,
@@ -46,7 +42,7 @@ Future<RustWatchFeedPageDto> rustParseWatchFeedDiscoveryView({
   previousItems: previousItems,
 );
 
-/// One page of the desktop entity feed (Pathfinder `watchFeedEntity`).
+/// 桌面版实体 feed（Pathfinder `watchFeedEntity`）的一页。
 class RustWatchFeedEntityPageDto {
   final List<RustWatchFeedItemDto> items;
   final PlatformInt64 totalCount;

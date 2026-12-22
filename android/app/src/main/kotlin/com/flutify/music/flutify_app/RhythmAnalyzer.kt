@@ -141,7 +141,7 @@ class RhythmAnalyzer {
             warmupHops--
         } else if (sounding) {
             if (period > 0f && clarity > STEADY) {
-                if (due && sinceBeat >= 0.3f) {
+                if (due && sinceBeat >= SHORTEST_GAP) {
                     // The hit itself may still be to come: assume the usual
                     // strength.
                     var expected = max(salience, usualAccent)
@@ -150,7 +150,7 @@ class RhythmAnalyzer {
                     loudestSinceBeat = 0f
                     beatAhead = true
                 }
-            } else if (salience > 0.65f && sinceBeat >= 0.3f) {
+            } else if (salience > 0.65f && sinceBeat >= SHORTEST_GAP) {
                 beat = salience
                 beatAhead = false
             }
@@ -165,7 +165,7 @@ class RhythmAnalyzer {
                 if (beat == 0f && strength > lastStrength + 0.05f) beat = strength
             }
             if (beat > 0f) {
-                if (sinceBeat >= 0.3f) sinceBeat = 0f
+                if (sinceBeat >= SHORTEST_GAP) sinceBeat = 0f
                 lastStrength = beat
             }
         }
@@ -321,10 +321,11 @@ class RhythmAnalyzer {
         const val HISTORY = 1024
         const val MASK = HISTORY - 1
 
-        // Beat periods considered, in hops of 10 ms: 187 to 60 BPM.
-        const val SHORTEST = 32
+        // Beat periods considered, in hops of 10 ms: 176 to 60 BPM.
+        const val SHORTEST = 34
         const val LONGEST = 100
         const val STEADY = 0.2f
+        const val SHORTEST_GAP = 0.325f
         const val STAY = 0.3f
         const val TIGHTNESS = 8f
     }

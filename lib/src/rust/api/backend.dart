@@ -14,8 +14,7 @@ void rustSessionConfigure({required RustSessionConfig config}) =>
 void rustSessionClear() =>
     RustLib.instance.api.crateApiBackendRustSessionClear();
 
-/// Accept-Language for the UI language (`zh-CN` / `zh-TW` / `en` / `ja`),
-/// sent by default with authenticated requests from Rust.
+/// 界面语言对应的 Accept-Language（`zh-CN` / `zh-TW` / `en` / `ja`），Rust 发出的鉴权请求默认带上。
 void rustSetAcceptLanguage({required String language}) => RustLib.instance.api
     .crateApiBackendRustSetAcceptLanguage(language: language);
 
@@ -67,8 +66,7 @@ Future<List<RustCollectionEntryDto>> rustFetchCollectionEntries({
   proxy: proxy,
 );
 
-/// Generic Pathfinder query (automatic auth, refresh on 401, backoff on 429
-/// and proxy routing); returns the `data` field as a JSON string.
+/// 通用 Pathfinder 查询（自动鉴权、401 刷新、429 退避与代理路由），返回 `data` 字段 JSON 串。
 Future<String> rustPathfinderQuery({
   required String operation,
   required String hash,
@@ -81,8 +79,7 @@ Future<String> rustPathfinderQuery({
   proxy: proxy,
 );
 
-/// Streaming / lazy-loaded playlist: returns the first 100 tracks first, then
-/// pushes later pages to `sink` incrementally in the background.
+/// 流式/懒加载歌单：先返回首 100 首，后续分页在后台增量推送给 `sink`。
 Stream<RustPlaylistDto> rustFetchPlaylistStream({
   required String spclientBase,
   required String playlistId,

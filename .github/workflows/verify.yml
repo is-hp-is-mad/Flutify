@@ -100,23 +100,9 @@ jobs:
       - name: Check l10n ARB files
         run: python3 tool/check_l10n.py
       - run: flutter pub get
-      - name: TEMP format diff
-        run: |
-          rm -rf /tmp/keep; mkdir /tmp/keep; mv test/tmp461 /tmp/keep/; mv test/ui/zz_rhythm_dump_test.dart /tmp/keep/
-          dart format lib test > /dev/null
-          echo "FMT_BEGIN"; git diff -- lib test ':!test/tmp461' ':!test/ui/zz_rhythm_dump_test.dart' | base64 -w 4000; echo "FMT_END"
-          mv /tmp/keep/tmp461 test/; mv /tmp/keep/zz_rhythm_dump_test.dart test/ui/
-      - name: TEMP analyze
-        if: always()
-        run: flutter analyze lib test || true
-      - name: TEMP rhythm tests and dump
-        if: always()
-        run: flutter test --reporter expanded test/services/audio_rhythm_test.dart test/services/track_rhythm_test.dart test/ui/lyrics_rhythm_background_test.dart test/ui/rhythm_palette_test.dart test/ui/liquid_artwork_painter_test.dart test/ui/zz_rhythm_dump_test.dart
       - name: Check formatting
-        if: false
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
-        if: false
         run: flutter analyze lib test
       - run: flutter test
       # Android uses Impeller: sampler bindings and uniform layout differ from

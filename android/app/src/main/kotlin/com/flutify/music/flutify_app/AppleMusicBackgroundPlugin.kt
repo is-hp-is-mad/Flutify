@@ -328,8 +328,8 @@ private class MicroArtwork(
             val y = h * (LIGHT_Y[i] + .07f * cos(seconds * .17 + i * 1.7).toFloat())
             val reach = scale * (.42f + .20f * level)
             val color = shownColors[i]
-            drawLight(canvas, x, y, reach, 1f, 1f, 1f, .6f * amount, overlay)
-            drawLight(canvas, x, y, reach, color[0], color[1], color[2], .2f * amount, screen)
+            drawLight(canvas, x, y, reach, 1f, 1f, 1f, .95f * amount, overlay)
+            drawLight(canvas, x, y, reach, color[0], color[1], color[2], .32f * amount, screen)
         }
     }
 
@@ -422,7 +422,7 @@ private class MicroArtwork(
     }
 
     private fun swell(): Float = liveMix * .10f * beatEnvelope.value
-    private fun lift(): Float = liveMix * (-.06f + .20f * beatEnvelope.value)
+    private fun lift(): Float = liveMix * shownStrength * (-.06f + .20f * beatEnvelope.value)
     private fun lightLevel(i: Int): Float = liveMix * min(1f, lights[i].value + .10f * energy)
 
     /// Advances the beat and the lights and returns the flow speed for this

@@ -133,7 +133,8 @@ class LiquidArtworkPainter extends CustomPainter {
     final seconds = phase.value;
     final scale = math.sqrt(size.width * size.height);
     final base = dark ? 0x80 / 255 : 0x4D / 255;
-    final dim = base * (1 - look.lift.clamp(-0.2, 0.4));
+    // Bright covers get less of the lift too.
+    final dim = base * (1 - (look.lift * light.strength).clamp(-0.2, 0.4));
     const columns = _gridColumns + 1;
     const rows = _gridRows + 1;
     final positions = Float32List(columns * rows * 2);
@@ -163,10 +164,10 @@ class LiquidArtworkPainter extends CustomPainter {
           final near = 1 - math.sqrt(dx * dx + dy * dy) / reach;
           if (near <= 0) continue;
           final amount = near * near * (3 - 2 * near) * level * light.strength;
-          gain *= 1 + 0.6 * amount;
-          red += 0.2 * amount * light.colors[i].r;
-          green += 0.2 * amount * light.colors[i].g;
-          blue += 0.2 * amount * light.colors[i].b;
+          gain *= 1 + 0.95 * amount;
+          red += 0.32 * amount * light.colors[i].r;
+          green += 0.32 * amount * light.colors[i].g;
+          blue += 0.32 * amount * light.colors[i].b;
         }
         final shade = (1 - (1 - dim) * gain).clamp(0.0, 1.0) * shown;
         shades[at] = (shade * 255).round() << 24;
