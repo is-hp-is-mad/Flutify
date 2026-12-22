@@ -1,15 +1,24 @@
+import 'dart:io';
+
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
+import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/settings/sections/appearance_section.dart';
 import 'package:flutify_app/ui/screens/settings/sections/connect_section.dart';
+import 'package:flutify_app/ui/screens/settings/sections/network_section.dart';
 import 'package:flutify_app/ui/screens/settings/sections/playback_section.dart';
 import 'package:flutify_app/ui/screens/settings/settings_category.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/account_card.dart';
+import 'package:flutify_app/ui/screens/settings/widgets/device_name_field.dart';
+import 'package:flutify_app/ui/widgets/filter_pill.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
@@ -52,6 +61,25 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));
   }
+
+  test('every group file is used by a category', () {
+    final source = File(
+      'lib/ui/screens/settings/settings_category.dart',
+    ).readAsStringSync();
+    final files = Directory('lib/ui/screens/settings/sections')
+        .listSync()
+        .map((file) => file.uri.pathSegments.last)
+        .where((name) => name.endsWith('_section.dart'));
+    expect(files, isNotEmpty);
+    for (final name in files) {
+      final type = name
+          .replaceAll('.dart', '')
+          .split('_')
+          .map((word) => word[0].toUpperCase() + word.substring(1))
+          .join();
+      expect(source, contains('$type()'), reason: '$type 没有归进任何分类');
+    }
+  });
 
   test('no group is listed in two categories', () {
     final groups = [
@@ -118,7 +146,8 @@ void main() {
     );
 
     // The selection survives resizing
-    tester.view.physicalSize = const Size(820, 900);
+    // With the sidebar and the now playing panel this leaves the least room
+    tester.view.physicalSize = const Size(1280, 900);
     await settle(tester);
     expect(groups, findsOneWidget);
     expect(
@@ -128,7 +157,51 @@ void main() {
     await tester.tap(find.byKey(SettingsCategory.playback.key));
     await settle(tester);
     expect(find.byType(PlaybackSection), findsOneWidget);
+    // The desktop layout has no row swipes
+    expect(find.text('滑动手势'), findsNothing);
+
+    // Keyboard and screen readers reach the categories too
+    final network = find.byKey(SettingsCategory.network.key);
+    Focus.of(
+      tester.element(
+        find.descendant(of: network, matching: find.byType(FilterPill)),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(find.byType(NetworkSection), findsOneWidget);
+    expect(
+      tester.getSemantics(network),
+      isSemantics(isButton: true, isSelected: true),
+    );
     expect(tester.takeException(), isNull);
+    await tearDownApp(tester);
+  });
+
+  testWidgets('an edited field is saved when another category is tapped', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1440, 900));
+    pushSettings(tester);
+    await settle(tester);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(DeviceNameField),
+        matching: find.byType(TextField),
+      ),
+      'My tablet',
+    );
+    await tester.tap(find.byKey(SettingsCategory.appearance.key));
+    await settle(tester);
+    expect(
+      tester
+          .element(find.byType(MainShell, skipOffstage: false))
+          .read<PreferencesProvider>()
+          .prefs
+          .connectDeviceName,
+      'My tablet',
+    );
     await tearDownApp(tester);
   });
 }

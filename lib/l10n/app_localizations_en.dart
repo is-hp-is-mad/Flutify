@@ -2898,7 +2898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistSyncPromptBody =>
-      'In older versions, playlists you saved, created or imported from a backup stayed on this device, so the official app and web player could not see them. Saving and unsaving now sync to your account, and you can sync the leftover playlists now.\n\nYou can also find this later in Settings → Playlist backup.';
+      'In older versions, playlists you saved, created or imported from a backup stayed on this device, so the official app and web player could not see them. Saving and unsaving now sync to your account, and you can sync the leftover playlists now.\n\nYou can also find this later in Settings → Storage & backup → Playlist backup.';
 
   @override
   String get playlistSyncPromptLater => 'Not now';

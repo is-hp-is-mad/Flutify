@@ -148,19 +148,19 @@ class AppPreferences {
   final bool appleMusicArtistMedia;
 
   /// Swipe right on a playlist / album track row on phones to "Play next"
-  /// (settings "Custom features", off by default).
+  /// (settings "Swipe gestures", off by default).
   final bool swipeToPlayNext;
 
   /// Swipe left on a playlist / album track row on phones to add to / remove
   /// from the library (synced to the Spotify account's Liked Songs).
   final bool swipeToLibrary;
 
-  /// Keep the screen on while the lyrics view is open (settings "Custom
-  /// features", off by default; OLED screens risk burn-in).
+  /// Keep the screen on while the lyrics view is open (settings
+  /// "Lyrics", off by default; OLED screens risk burn-in).
   final bool lyricsKeepScreenOn;
 
   /// The lyrics background follows the beat of the playing track (settings
-  /// "Custom features", on by default); paused it keeps the plain flow.
+  /// "Lyrics", on by default); paused it keeps the plain flow.
   final bool lyricsRhythmBackground;
   final List<String> lyricsExcludedLanguages;
   final bool lyricsExcludeInterfaceLanguage;

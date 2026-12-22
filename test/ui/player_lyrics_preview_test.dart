@@ -173,8 +173,36 @@ void main() {
       );
       await openPlayerLyrics(tester);
       await _frames(tester);
-      expect(find.byType(LyricsView), findsOneWidget);
+      // Not counting the one in the desktop layout's right panel
+      expect(
+        find.descendant(
+          of: find.byType(FullPlayerSheet),
+          matching: find.byType(LyricsView),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the artwork is reachable again after the card has folded', (
+    tester,
+  ) async {
+    await _open(tester);
+    await openPlayerLyrics(tester);
+    await _frames(tester);
+    final title = find.byKey(const ValueKey('player-card-title'));
+    await tester.pump(const Duration(seconds: 4));
+    await _frames(tester);
+    expect(title.hitTestable(), findsNothing);
+
+    // Pulling the lyrics down brings the card back, small artwork included
+    await tester.dragFrom(const Offset(100, 300), const Offset(0, 60));
+    await _frames(tester);
+    expect(title.hitTestable(), findsOneWidget);
+    await closePlayerLyrics(tester);
+    await _frames(tester);
+    expect(lyricsPreview.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

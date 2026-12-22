@@ -2330,8 +2330,9 @@ class PlaybackProvider extends ChangeNotifier
     if (_volumeCtrl.setGainEnabled(value)) notifyListeners();
   }
 
-  /// The overall gain in dB, used while [volumeGainEnabled]. It never changes [volume] itself, so the volume slider
-  /// and the volume reported to Spotify Connect stay as the user set them.
+  /// The overall gain in dB, used while [volumeGainEnabled]. It never changes
+  /// [volume] itself, so the volume slider and the volume reported to Spotify
+  /// Connect stay as the user set them.
   int get volumeGainDb => _volumeCtrl.gainDb;
 
   /// Multiplier for [volumeGainDb]; 1 while the gain is off.

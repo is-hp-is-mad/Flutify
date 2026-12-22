@@ -597,7 +597,7 @@
   "settingsLanguageSystem": "跟隨系統",
   "settingsLanguageZh": "简体中文",
   "settingsLanguageEn": "English",
-  "settingsStorageSection": "存儲",
+  "settingsStorageSection": "儲存空間",
   "settingsAudioCache": "音訊快取",
   "settingsAudioCacheUsage": "已用 {used}，上限 {limit}",
   "@settingsAudioCacheUsage": {
@@ -1444,7 +1444,7 @@
       }
     }
   },
-  "playlistSyncPromptBody": "舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 播放清單備份」找到入口。",
+  "playlistSyncPromptBody": "舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 儲存與備份 → 播放清單備份」找到入口。",
   "playlistSyncPromptLater": "現在不要",
   "playlistSyncPromptGo": "前往同步",
   "playerCanvasPlay": "播放 Canvas",

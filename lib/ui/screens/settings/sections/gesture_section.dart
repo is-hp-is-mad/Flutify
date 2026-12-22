@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../shell/shell_breakpoints.dart';
 import '../widgets/settings_section.dart';
 
 /// Swipe gestures on playlist / album track rows (phone layout). Both are off
@@ -10,8 +11,13 @@ import '../widgets/settings_section.dart';
 class GestureSection extends StatelessWidget {
   const GestureSection({super.key});
 
+  /// The desktop layout has no row swipes.
+  static bool available(BuildContext context) =>
+      !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width);
+
   @override
   Widget build(BuildContext context) {
+    if (!available(context)) return const SizedBox.shrink();
     final l10n = context.l10n;
     final preferences = context.read<PreferencesProvider>();
     final (swipeToPlayNext, swipeToLibrary) = context

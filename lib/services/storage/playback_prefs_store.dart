@@ -35,8 +35,9 @@ class PlaybackPrefsStore {
       _prefs.setBool(_keyGainEnabled, value);
 
   /// Overall output gain in dB (0 = unchanged, negative = quieter). Applies
-  /// only while [volumeGainEnabled].
-  int get volumeGainDb => _prefs.getInt(_keyGainDb) ?? 0;
+  /// only while [volumeGainEnabled]. Starts below 0 so that switching it on is
+  /// heard right away.
+  int get volumeGainDb => _prefs.getInt(_keyGainDb) ?? -10;
   Future<bool> setVolumeGainDb(int value) => _prefs.setInt(_keyGainDb, value);
 
   int get fadeSeconds => _prefs.getInt(_keyFadeSeconds) ?? 0;

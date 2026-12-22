@@ -5012,7 +5012,7 @@ abstract class AppLocalizations {
   /// No description provided for @playlistSyncPromptBody.
   ///
   /// In zh, this message translates to:
-  /// **'旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 歌单备份」找到入口。'**
+  /// **'旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 存储与备份 → 歌单备份」找到入口。'**
   String get playlistSyncPromptBody;
 
   /// No description provided for @playlistSyncPromptLater.

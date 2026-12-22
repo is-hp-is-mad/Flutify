@@ -153,7 +153,12 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
                 SizedBox(width: constraints.maxWidth * 0.32, child: titleText),
                 Expanded(child: slider),
                 const SizedBox(width: 8),
-                SizedBox(width: 48, child: valueText),
+                // A minimum, so that the slider keeps its length for most
+                // values and long ones never wrap
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48),
+                  child: valueText,
+                ),
               ],
             ),
           );

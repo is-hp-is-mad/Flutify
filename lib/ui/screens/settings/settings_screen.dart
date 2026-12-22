@@ -56,7 +56,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (desktop) {
       return _DesktopSettings(
         selected: _selected,
-        onSelected: (category) => setState(() => _selected = category),
+        onSelected: (category) {
+          // Text fields save when they lose focus, and a tap elsewhere doesn't
+          // take it from them on touch screens
+          FocusManager.instance.primaryFocus?.unfocus();
+          setState(() => _selected = category);
+        },
       );
     }
     final category = widget.category;
@@ -240,10 +245,10 @@ class _DesktopSettings extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final category in SettingsCategory.values)
-                      FilterPill(
+                      _CategoryPill(
                         key: category.key,
-                        label: category.title(context),
-                        isSelected: category == selected,
+                        category: category,
+                        selected: category == selected,
                         onTap: () => onSelected(category),
                       ),
                   ],
@@ -327,6 +332,63 @@ class _DesktopSettings extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// A category above the groups when the content area is narrow: a [FilterPill]
+/// that also works from the keyboard and tells screen readers its state.
+class _CategoryPill extends StatefulWidget {
+  const _CategoryPill({
+    super.key,
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SettingsCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_CategoryPill> createState() => _CategoryPillState();
+}
+
+class _CategoryPillState extends State<_CategoryPill> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: widget.selected,
+    child: FocusableActionDetector(
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: _focused
+                ? BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                  )
+                : BorderSide.none,
+          ),
+        ),
+        child: FilterPill(
+          label: widget.category.title(context),
+          isSelected: widget.selected,
+          onTap: widget.onTap,
+        ),
+      ),
+    ),
+  );
 }
 
 /// A category in the desktop layout's left column.

@@ -2708,7 +2708,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playlistSyncPromptBody =>
-      '旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 歌单备份」找到入口。';
+      '旧版本中收藏、新建或从备份导入的歌单只保存在本机，官方客户端和网页版看不到。现在收藏 / 取消收藏会同步到帐号，之前遗留的歌单可补同步。\n\n之后也可在「设置 → 存储与备份 → 歌单备份」找到入口。';
 
   @override
   String get playlistSyncPromptLater => '以后再说';
@@ -4228,7 +4228,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsLanguageEn => 'English';
 
   @override
-  String get settingsStorageSection => '存儲';
+  String get settingsStorageSection => '儲存空間';
 
   @override
   String get settingsAudioCache => '音訊快取';
@@ -5750,7 +5750,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get playlistSyncPromptBody =>
-      '舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 播放清單備份」找到入口。';
+      '舊版本中收藏、建立或從備份匯入的播放清單只儲存在本機，官方用戶端和網頁版看不到。現在收藏 / 取消收藏會同步到帳戶，之前遺留的播放清單可補同步。\n\n之後也可在「設定 → 儲存與備份 → 播放清單備份」找到入口。';
 
   @override
   String get playlistSyncPromptLater => '現在不要';

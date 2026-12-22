@@ -70,7 +70,7 @@ enum SettingsCategory {
       account => [l10n.accountTitle, l10n.settingsConnectSection],
       playback => [
         l10n.settingsPlaybackSection,
-        l10n.settingsGestureSection,
+        if (GestureSection.available(context)) l10n.settingsGestureSection,
         l10n.settingsLyricsSection,
         if (TaskbarLyricsSection.available(context))
           l10n.settingsTaskbarLyricsSection,

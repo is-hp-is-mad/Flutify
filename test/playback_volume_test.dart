@@ -97,6 +97,7 @@ void main() {
 
   test('gain is off by default and changes nothing until switched on', () {
     expect(playback.volumeGainEnabled, isFalse);
+    expect(playback.volumeGainDb, lessThan(0), reason: '打开开关就能听出变化');
     playback.setVolumeGainDb(-20);
     playback.setVolume(0.5);
     expect(playback.volumeGainFactor, 1);
@@ -133,11 +134,11 @@ void main() {
 
   test('gain previews while dragging are saved only on release', () {
     playback.setVolumeGainEnabled(true);
-    playback.setVolumeGainDb(-10, persist: false);
-    expect(audio.lastVolume, closeTo(0.8 * 0.3162, 1e-3));
-    expect(storage.playback.volumeGainDb, 0);
-    playback.setVolumeGainDb(-10);
+    playback.setVolumeGainDb(-20, persist: false);
+    expect(audio.lastVolume, closeTo(0.08, 1e-6));
     expect(storage.playback.volumeGainDb, -10);
+    playback.setVolumeGainDb(-20);
+    expect(storage.playback.volumeGainDb, -20);
   });
 
   test('gain is clamped to attenuation only', () {

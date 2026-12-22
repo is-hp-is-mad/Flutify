@@ -289,7 +289,7 @@ void main() {
     );
     await tester.ensureVisible(gain);
     await settle(tester);
-    expect(find.text('0 dB'), findsOneWidget);
+    expect(find.text('\u221210 dB'), findsOneWidget);
     await tester.drag(gain, const Offset(-1000, 0));
     await settle(tester);
     expect(storage.playback.volumeGainDb, PlaybackProvider.minVolumeGainDb);
