@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -143,6 +141,9 @@ class TrackTableHeader extends StatelessWidget {
 
   static const double height = 40;
 
+  /// How far the soft glass fade reaches below the pinned header.
+  static const double _overhang = 24;
+
   @override
   Widget build(BuildContext context) {
     return SliverLayoutBuilder(
@@ -168,53 +169,34 @@ class TrackTableHeader extends StatelessWidget {
           // transparent with no background, so no abrupt color block appears
           bar = content;
         } else if (hyper) {
-          // Pinned at 64dp: continues the top bar's [60, 52, 44, 36] with
-          // the lower half of the gradient blur [28, 20, 12, 4]; the top-edge
-          // tint of 0.65 blends seamlessly with the top bar's bottom edge at
-          // 0.65, and the bottom edge feathers smoothly to 0.18
-          final effectiveColor = tone ?? scheme.surface;
-          bar = Stack(
-            fit: StackFit.expand,
-            children: [
-              Column(
-                children: [
-                  for (final radius in const [28.0, 20.0, 12.0, 4.0])
-                    Expanded(
-                      child: ClipRect(
-                        child: BackdropFilter.grouped(
-                          filter: ImageFilter.blur(
-                            sigmaX: HyperBlendSurface.blurSigma(radius),
-                            sigmaY: HyperBlendSurface.blurSigma(radius),
-                            tileMode: TileMode.mirror,
-                          ),
-                          child: const SizedBox.expand(),
+          final color = tone ?? scheme.surface;
+          bar = HyperBlendSurface.solidOnly(context)
+              ? ColoredBox(color: color, child: content)
+              : Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    // One fade for the title bar and this header together: it
+                    // starts at the top of the title bar pinned above (which
+                    // is painted over it and fades out at its own edge) and
+                    // ends a little below the header. Comes in over the first
+                    // few pixels, before a row reaches the labels
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: -constraints.overlap,
+                      bottom: -_overhang,
+                      child: HyperProgressiveBlur(
+                        color: color,
+                        opacity: (constraints.scrollOffset / 12).clamp(
+                          0.0,
+                          1.0,
                         ),
                       ),
                     ),
-                ],
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      effectiveColor.withValues(alpha: 0.65),
-                      effectiveColor.withValues(alpha: 0.18),
-                    ],
-                  ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      width: 0.6,
-                    ),
-                  ),
-                ),
-                child: const SizedBox.expand(),
-              ),
-              content,
-            ],
-          );
+                    content,
+                  ],
+                );
         } else {
           bar = DecoratedBox(
             decoration: BoxDecoration(

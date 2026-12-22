@@ -269,9 +269,18 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
         : const Color(0xFF15161B);
     final bottom = flat ? tone : CollectionTint.heroBottom(tone, scheme);
 
+    final glassBar = !flat && context.tokens.hyperMaterial;
+    // In the wide layout the table header pins right below and carries the fade
+    // on, so the bar has to end at its own edge
+    final barOverhang = glassBar && !wide && barOpacity > 0
+        ? HyperAppBarBackground.overhang
+        : 0.0;
+
     return ClipRect(
+      clipper: HyperHeaderClipper(barOverhang),
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none, // clipped above
         children: [
           // The background moves up and fades out with the content, and is
           // gone entirely once pinned, leaving room for the tinted glass
@@ -318,80 +327,50 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
             height: minExtent,
             child: IgnorePointer(
               ignoring: barOpacity == 0,
-              child: Opacity(
-                opacity: barOpacity,
-                child: !flat && context.tokens.hyperMaterial
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          HyperAppBarBackground(
-                            tintColor: tone,
-                            showBottomLine: !wide,
-                            isDesktop: wide,
-                          ),
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              showBack ? 60 : 16,
-                              topPadding,
-                              16,
-                              0,
-                            ),
-                            child: Row(
-                              children: [
-                                if (hero.collapsedAction != null) ...[
-                                  hero.collapsedAction!,
-                                  const SizedBox(width: 12),
-                                ],
-                                Expanded(
-                                  child: Text(
-                                    hero.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: barForeground,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    : ColoredBox(
-                        color: barColor,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            showBack ? 60 : 16,
-                            topPadding,
-                            16,
-                            0,
-                          ),
-                          child: Row(
-                            children: [
-                              if (hero.collapsedAction != null) ...[
-                                hero.collapsedAction!,
-                                const SizedBox(width: 12),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  hero.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: barForeground,
-                                      ),
-                                ),
-                              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (glassBar)
+                    HyperAppBarBackground(
+                      tintColor: tone,
+                      opacity: barOpacity,
+                      extend: barOverhang,
+                    ),
+                  Opacity(
+                    opacity: barOpacity,
+                    child: ColoredBox(
+                      color: glassBar ? Colors.transparent : barColor,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          showBack ? 60 : 16,
+                          topPadding,
+                          16,
+                          0,
+                        ),
+                        child: Row(
+                          children: [
+                            if (hero.collapsedAction != null) ...[
+                              hero.collapsedAction!,
+                              const SizedBox(width: 12),
                             ],
-                          ),
+                            Expanded(
+                              child: Text(
+                                hero.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: barForeground,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

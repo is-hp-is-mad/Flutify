@@ -1,5 +1,5 @@
 // Costs behind the "constant frame drops" of the soft glass UI on Android:
-// the floating bottom bar's shadow and outline, the top bar's segmented
+// the floating bottom bar's shadow and outline, the top bar's progressive
 // blur, and the settings page's soft glass preview.
 // Verify also runs this with `flutter test --enable-impeller`: under
 // Impeller shadows, outlines and glass all render offscreen first, while
@@ -127,16 +127,16 @@ void main() {
     expect(n, 0);
   });
 
-  testWidgets('顶栏的分段模糊共用一份背景', (tester) async {
+  testWidgets('顶栏的渐变模糊只有两层，共用一份背景', (tester) async {
     _phone(tester);
     await tester.pumpWidget(
       _app(const SizedBox(height: 120, child: HyperAppBarBackground())),
     );
     // ignore: invalid_use_of_protected_member
     final layers = _backdrops(tester.binding.renderViews.first.debugLayer);
-    expect(layers, hasLength(HyperAppBarBackground.bandRadii.length));
+    expect(layers, hasLength(HyperProgressiveBlur.radii.length));
     // One shared BackdropKey: Impeller breaks the render pass and copies the
-    // full screen only once, not once per segment
+    // full screen only once, not once per level
     expect(layers.map((l) => l.backdropKey).toSet(), hasLength(1));
     expect(layers.first.backdropKey, isNotNull);
   });
