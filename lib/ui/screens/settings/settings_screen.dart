@@ -170,7 +170,7 @@ class _MobileSettingsState extends State<_MobileSettings> {
       appBar: AppBar(
         title: Text(widget.title),
         backgroundColor: hyper ? Colors.transparent : null,
-        flexibleSpace: hyper ? const HyperAppBarBackground() : null,
+        flexibleSpace: hyper ? HyperAppBarBackground.appBar() : null,
         leading: hyper
             ? HyperBackButton(
                 floating: _floating,

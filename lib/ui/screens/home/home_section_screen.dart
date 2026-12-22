@@ -75,7 +75,7 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
                 ? Colors.transparent
                 : null,
             flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
+                ? HyperAppBarBackground.appBar()
                 : null,
             title: Text(
               context.l10n.homeSectionTitle(_section.title),

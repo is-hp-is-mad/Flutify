@@ -154,6 +154,11 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
     final tokens = context.tokens;
     final hyper = tokens.hyperMaterial;
     final barColor = Color.lerp(pageColor, Colors.black, 0.16)!;
+    // The fade grows out below the bar over the last bit of the collapse, when
+    // the photo (taller than the header while it scrolls away) is gone
+    final barOverhang = hyper
+        ? HyperAppBarBackground.overhang * ((t - 0.95) / 0.05).clamp(0.0, 1.0)
+        : 0.0;
 
     // With a light studio header image (e.g. a portrait on white) not yet
     // collapsed, the top bar uses a light base with dark text; with a dark
@@ -226,7 +231,9 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
         return Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: pageColor),
+            // Soft glass: once pinned, the page scrolls on behind the title bar
+            // and has to stay visible there (the page itself has this color)
+            if (!hyper || t < 1) ColoredBox(color: pageColor),
 
             // Header and its bottom extension; no longer painted after
             // fading out, but state is kept (the video player is not rebuilt)
@@ -407,55 +414,56 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
               height: minExtent,
               child: IgnorePointer(
                 ignoring: barOpacity == 0,
-                child: Opacity(
-                  opacity: barOpacity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (hyper)
-                        HyperAppBarBackground(
-                          tintColor: pageColor,
-                          showBottomLine: !wide,
-                          isDesktop: wide,
-                        )
-                      else
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: barColor,
-                            border: Border(
-                              bottom: BorderSide(
-                                color: scheme.dividerColor,
-                                width: 0.5,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (hyper)
+                      HyperAppBarBackground(
+                        tintColor: pageColor,
+                        opacity: barOpacity,
+                        extend: barOverhang,
+                      ),
+                    Opacity(
+                      opacity: barOpacity,
+                      child: DecoratedBox(
+                        decoration: hyper
+                            ? const BoxDecoration()
+                            : BoxDecoration(
+                                color: barColor,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: scheme.dividerColor,
+                                    width: 0.5,
+                                  ),
+                                ),
                               ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            showBack ? 72 : 20,
+                            topPadding,
+                            rightReserved,
+                            0,
+                          ),
+                          child: Align(
+                            alignment: showBack
+                                ? Alignment.center
+                                : Alignment.centerLeft,
+                            child: Text(
+                              hero.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 17,
+                                    color: Colors.white,
+                                  ),
                             ),
                           ),
                         ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          showBack ? 72 : 20,
-                          topPadding,
-                          rightReserved,
-                          0,
-                        ),
-                        child: Align(
-                          alignment: showBack
-                              ? Alignment.center
-                              : Alignment.centerLeft,
-                          child: Text(
-                            hero.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 17,
-                                  color: Colors.white,
-                                ),
-                          ),
-                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -554,7 +562,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBarsStyle(statusBrightness),
-      child: ClipRect(child: layers),
+      child: ClipRect(clipper: HyperHeaderClipper(barOverhang), child: layers),
     );
   }
 

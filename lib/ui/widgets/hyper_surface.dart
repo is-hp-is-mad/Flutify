@@ -76,7 +76,7 @@ class HyperBlendSurface extends StatelessWidget {
     _barBlur,
     _menuBlur,
     _dialogBlur,
-    ...HyperAppBarBackground.bandRadii,
+    ...HyperProgressiveBlur.radii,
   ];
 
   static bool _dark(BuildContext context) =>
@@ -208,122 +208,309 @@ class HyperBlendSurface extends StatelessWidget {
   }
 }
 
-/// Top bar background (miuix ActionBarContainer's gradient blur): blurred at
-/// the top and gradually sharper downwards. Put it in an AppBar's
-/// `flexibleSpace`, and make the AppBar itself transparent.
+/// Progressive blur of the content behind it: strongest at the top, fading out
+/// continuously to nothing at the bottom, tinted with [color] on the way.
 ///
-/// `BackdropFilter` can't take a gradient mask (the mask's offscreen layer has
-/// no background to sample), so it is split into a few bands whose blur radius
-/// shrinks band by band to near 0, topped with a window-colored layer fading
-/// the same way to hide the seams.
+/// Same math as HyperOS (libhwui 019_3917 and ActionBarContainer's
+/// OverlayMaskConfig): every row interpolates between the sharp content, a
+/// slightly blurred copy and a fully blurred copy, so neither the blur nor the
+/// tint ever changes in steps.
+///
+/// A `ShaderMask` around a `BackdropFilter` can't do this (its offscreen layer
+/// has no background to sample). Instead each blur level fades itself out from
+/// the inside: its child is drawn into the filter's own layer with
+/// [BlendMode.dstIn], which erases the blurred copy by the mask before it is
+/// put over the content.
+class HyperProgressiveBlur extends StatelessWidget {
+  final Color color;
+
+  /// Strength of the whole effect. Use this instead of an `Opacity` around it:
+  /// inside an `Opacity` layer there is no background left to blur.
+  final double opacity;
+
+  const HyperProgressiveBlur({super.key, required this.color, this.opacity = 1});
+
+  // LM radii: 40dp at the top edge, about 10dp in between, 0 at the bottom.
+  static const double _fullBlur = 40;
+  static const double _midBlur = 10;
+
+  /// Blur radius of each level, strongest first.
+  static const List<double> radii = [_fullBlur, _midBlur];
+
+  // OverlayMaskConfig's DEFAULT_POSITIONS and DEFAULT_ALPHA_FACTORS.
+  static const List<double> tintStops = [
+    0.0,
+    0.5,
+    0.555,
+    0.605,
+    0.65,
+    0.69,
+    0.725,
+    0.76,
+    0.785,
+    0.815,
+    0.84,
+    0.865,
+    0.89,
+    0.915,
+    0.94,
+    0.97,
+    1.0,
+  ];
+  static const List<double> tintAlphas = [
+    0.98,
+    0.98,
+    0.97,
+    0.94,
+    0.91,
+    0.86,
+    0.80,
+    0.74,
+    0.67,
+    0.59,
+    0.51,
+    0.42,
+    0.34,
+    0.25,
+    0.16,
+    0.08,
+    0.0,
+  ];
+
+  /// Share of the blur at [y] (0 top, 1 bottom) where the middle level is all
+  /// there is; above it the full level takes over.
+  static const double _midShare = 0.45;
+
+  /// The full level only shows above this height (where [_blurAt] drops to
+  /// [_midShare]), so nothing below it has to be blurred twice.
+  static const double _fullExtent = 0.54;
+
+  static double _blurAt(double y) => 1 - y * y * (3 - 2 * y);
+
+  static double _midAlpha(double y) => (_blurAt(y) / _midShare).clamp(0.0, 1.0);
+
+  static double _fullAlpha(double y) =>
+      ((_blurAt(y) - _midShare) / (1 - _midShare)).clamp(0.0, 1.0);
+
+  Widget _level(double radius, double Function(double) mask, double extent) {
+    final sigma = HyperBlendSurface.blurSigma(radius);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: FractionallySizedBox(
+        widthFactor: 1,
+        heightFactor: extent,
+        child: ClipRect(
+          child: BackdropFilter.grouped(
+            filter: ImageFilter.blur(
+              sigmaX: sigma,
+              sigmaY: sigma,
+              tileMode: TileMode.mirror,
+            ),
+            child: CustomPaint(
+              painter: _FadeOutPainter(mask, extent, opacity),
+              // Never raster-cached: a cached copy would lose the blend mode.
+              willChange: true,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (opacity <= 0) return const SizedBox.shrink();
+    final tint = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            for (final a in tintAlphas) color.withValues(alpha: a * opacity),
+          ],
+          stops: tintStops,
+        ),
+      ),
+      child: const SizedBox.expand(),
+    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: DesktopWindow.fullscreenTransition,
+      builder: (context, transitioning, _) {
+        // No background blur during a full-screen switch (see
+        // [HyperBlendSurface]); the tint alone still hides the content.
+        if (transitioning) return tint;
+        // Both levels read the same background: on Impeller (Android) every
+        // separate BackdropFilter interrupts rendering once to copy the whole
+        // screen; grouped, it's copied only once.
+        return BackdropGroup(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _level(_midBlur, _midAlpha, 1),
+              _level(_fullBlur, _fullAlpha, _fullExtent),
+              tint,
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Multiplies what is already in the layer by [mask] from top to bottom. The
+/// painted area is the top [extent] of the height the mask is defined over.
+class _FadeOutPainter extends CustomPainter {
+  final double Function(double) mask;
+  final double extent;
+  final double opacity;
+
+  const _FadeOutPainter(this.mask, this.extent, this.opacity);
+
+  static const int _steps = 24;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      // Slightly larger, so rounding can't leave an unmasked line at the edge.
+      rect.inflate(2),
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.linear(
+          rect.topLeft,
+          rect.bottomLeft,
+          [
+            for (var i = 0; i <= _steps; i++)
+              Color.fromRGBO(0, 0, 0, mask(extent * i / _steps) * opacity),
+          ],
+          [for (var i = 0; i <= _steps; i++) i / _steps],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FadeOutPainter old) =>
+      old.mask != mask || old.extent != extent || old.opacity != opacity;
+}
+
+/// Top bar background: a [HyperProgressiveBlur] that also reaches [extend]
+/// below the bar, so the title keeps a calm background and the fade has room
+/// to end. For an `AppBar` use [HyperAppBarBackground.appBar].
+///
+/// With battery saver on or background blur off it is the plain color, exactly
+/// as tall as the bar.
 class HyperAppBarBackground extends StatelessWidget {
   final Color? tintColor;
-  final bool showBottomLine;
-  final bool isDesktop;
+
+  /// Strength while the bar fades in; don't wrap this in an `Opacity` (see
+  /// [HyperProgressiveBlur.opacity]).
+  final double opacity;
+
+  /// How far the fade reaches below the bar. Painted outside this widget's
+  /// bounds; taps there still go to the content.
+  final double extend;
 
   const HyperAppBarBackground({
     super.key,
     this.tintColor,
-    this.showBottomLine = true,
-    this.isDesktop = false,
+    this.opacity = 1,
+    this.extend = overhang,
   });
 
-  /// Mobile: LM radius of each band from top to bottom, feathering smoothly to
-  /// zero.
-  static const List<double> bandRadii = [60, 52, 44, 36, 28, 20, 12, 4];
+  /// Where HyperOS ends the fade: 28dp below the bar.
+  static const double overhang = 28;
 
-  /// Desktop: LM radius of each band from top to bottom, blending smoothly into
-  /// the header's lower half [28, 20, 12, 4].
-  static const List<double> desktopBandRadii = [60, 52, 44, 36];
-
-  // Mask positions taken from miuix's gradientBlur.
-  static const List<double> _tintAlpha = [0.82, 0.70, 0.48, 0.24, 0.0];
-  static const List<double> _tintStops = [0, 0.48, 0.70, 0.88, 1.0];
-
-  // Mobile tint glass: highly saturated, crisp and bright, with the bottom edge
-  // feathering smoothly to zero.
-  static const List<double> _translucentTintAlpha = [
-    0.90,
-    0.78,
-    0.55,
-    0.25,
-    0.0,
-  ];
-
-  // Desktop tint glass: keeps the translucent gradient, with a 0.65 floor at
-  // the bottom edge so it meets the header seamlessly.
-  static const List<double> _desktopTintAlpha = [0.92, 0.85, 0.76, 0.65];
-  static const List<double> _desktopTintStops = [0.0, 0.35, 0.70, 1.0];
+  /// For an `AppBar`'s `flexibleSpace` (make the bar itself transparent): only
+  /// appears once content has scrolled under the bar, so the first items below
+  /// the bar aren't faded while the page is at the top.
+  static Widget appBar() => const _HyperScrolledUnderBackground();
 
   @override
   Widget build(BuildContext context) {
-    final window = Theme.of(context).colorScheme.surface;
-    final effectiveColor = tintColor ?? window;
-    final alphas = isDesktop
-        ? _desktopTintAlpha
-        : (tintColor != null ? _translucentTintAlpha : _tintAlpha);
-    final stops = isDesktop ? _desktopTintStops : _tintStops;
-    final activeBandRadii = isDesktop ? desktopBandRadii : bandRadii;
-    final solid = ColoredBox(color: effectiveColor);
-    if (context.tokens.powerSaving ||
-        PerfFlags.noBackdrop ||
-        DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
-      return solid;
+    final color = tintColor ?? Theme.of(context).colorScheme.surface;
+    if (HyperBlendSurface.solidOnly(context)) {
+      return ColoredBox(
+        color: color.withValues(alpha: color.a * opacity),
+        child: const SizedBox.expand(),
+      );
     }
-    return ValueListenableBuilder<bool>(
-      valueListenable: DesktopWindow.fullscreenTransition,
-      builder: (context, transitioning, _) {
-        if (transitioning) return solid;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            // The blur bands don't overlap and nothing else is drawn between
-            // them, so they share one background: on Impeller (Android) every
-            // separate BackdropFilter interrupts rendering once to copy the
-            // whole screen, so 8 bands means 8 copies per frame; grouped, it's
-            // copied only once.
-            BackdropGroup(
-              child: Column(
-                children: [
-                  for (final radius in activeBandRadii)
-                    Expanded(
-                      child: ClipRect(
-                        child: BackdropFilter.grouped(
-                          filter: ImageFilter.blur(
-                            sigmaX: HyperBlendSurface.blurSigma(radius),
-                            sigmaY: HyperBlendSurface.blurSigma(radius),
-                            tileMode: TileMode.mirror,
-                          ),
-                          child: const SizedBox.expand(),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    for (final a in alphas) effectiveColor.withValues(alpha: a),
-                  ],
-                  stops: stops,
-                ),
-              ),
-            ),
-            if (tintColor != null && showBottomLine)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 0.6,
-                child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
-              ),
-          ],
-        );
-      },
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: -extend,
+          child: HyperProgressiveBlur(color: color, opacity: opacity),
+        ),
+      ],
+    );
+  }
+}
+
+/// Clips a pinned header's content to its own height, plus [below] for the part
+/// of [HyperAppBarBackground] that reaches past it.
+class HyperHeaderClipper extends CustomClipper<Rect> {
+  final double below;
+
+  const HyperHeaderClipper(this.below);
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width, size.height + below);
+
+  @override
+  bool shouldReclip(HyperHeaderClipper old) => old.below != below;
+}
+
+class _HyperScrolledUnderBackground extends StatefulWidget {
+  const _HyperScrolledUnderBackground();
+
+  @override
+  State<_HyperScrolledUnderBackground> createState() =>
+      _HyperScrolledUnderBackgroundState();
+}
+
+class _HyperScrolledUnderBackgroundState
+    extends State<_HyperScrolledUnderBackground> {
+  ScrollNotificationObserverState? _observer;
+  bool _scrolled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _observer?.removeListener(_onScroll);
+    _observer = ScrollNotificationObserver.maybeOf(context);
+    _observer?.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _observer?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  // The page's own vertical list only, not shelves scrolling sideways in it.
+  void _onScroll(ScrollNotification n) {
+    if (n is! ScrollUpdateNotification ||
+        n.depth != 0 ||
+        n.metrics.axis != Axis.vertical) {
+      return;
+    }
+    final scrolled = n.metrics.extentBefore > 0.5;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (HyperBlendSurface.solidOnly(context)) {
+      return const HyperAppBarBackground();
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _scrolled ? 1 : 0),
+      duration: const Duration(milliseconds: 220),
+      builder: (_, v, _) => HyperAppBarBackground(opacity: v),
     );
   }
 }

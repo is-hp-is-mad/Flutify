@@ -1,0 +1,40 @@
+name: zz temp check
+on:
+  push:
+    branches: ['claude/project-thread-brtvhp']
+permissions:
+  contents: read
+concurrency:
+  group: zz-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44.0', channel: stable, cache: true }
+      - run: flutter pub get
+      - name: format diff
+        run: |
+          mv test/zz_tmp /tmp/zz; dart format lib test >/dev/null
+          echo FMT_BEGIN; git diff -- lib test/ui | base64 -w 4000; echo FMT_END
+          flutter analyze lib test || true
+          git checkout -q -- lib test; rm -rf test/zz_tmp; cp -r /tmp/zz test/zz_tmp
+      - name: targeted tests
+        if: always()
+        run: |
+          flutter test test/ui/hyper_progressive_blur_test.dart test/ui/hyper_theme_test.dart test/ui/hyper_chrome_cost_test.dart
+          flutter test --enable-impeller test/ui/hyper_progressive_blur_test.dart test/ui/hyper_chrome_cost_test.dart
+      - name: render
+        if: always()
+        run: |
+          OUT=/tmp/out/after flutter test --enable-impeller test/zz_tmp/render_test.dart || true
+          OUT=/tmp/out/after_skia flutter test test/zz_tmp/render_test.dart || true
+          git checkout -q origin/main -- lib
+          OUT=/tmp/out/before flutter test --enable-impeller test/zz_tmp/render_test.dart || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: /tmp/out, retention-days: 3 }

@@ -73,7 +73,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ? Colors.transparent
                 : widget.category.color.withAlpha(36),
             flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
+                ? HyperAppBarBackground.appBar()
                 : null,
             title: Text(
               context.l10n.categoryName(

@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('顶栏是渐变模糊：逐条减弱，省电模式不模糊', (tester) async {
+  testWidgets('顶栏是渐变模糊，省电模式不模糊', (tester) async {
     Future<void> pump(AppearanceSettings settings) => tester.pumpWidget(
       MaterialApp(
         theme: MD3ETheme.build(Brightness.light, settings, accent),
@@ -71,11 +71,7 @@ void main() {
 
     await pump(hyper);
     final filters = find.byType(BackdropFilter);
-    expect(filters, findsNWidgets(HyperAppBarBackground.bandRadii.length));
-    final radii = HyperAppBarBackground.bandRadii;
-    for (var i = 1; i < radii.length; i++) {
-      expect(radii[i], lessThan(radii[i - 1]));
-    }
+    expect(filters, findsNWidgets(HyperProgressiveBlur.radii.length));
 
     await pump(
       const AppearanceSettings(

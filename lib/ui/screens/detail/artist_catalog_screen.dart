@@ -225,7 +225,7 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                 ? Colors.transparent
                 : null,
             flexibleSpace: context.tokens.hyperMaterial
-                ? const HyperAppBarBackground()
+                ? HyperAppBarBackground.appBar()
                 : null,
             leading: context.tokens.hyperMaterial
                 ? Center(
