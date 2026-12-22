@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
@@ -24,6 +25,16 @@ import '../support/open_settings.dart';
 import '../support/player_lyrics.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    final cacheDir = Directory('build/shots_cache')
+      ..createSync(recursive: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => cacheDir.absolute.path,
+        );
+  });
   Future<void> loadFonts() async {
     final manifest =
         jsonDecode(await rootBundle.loadString('FontManifest.json'))
@@ -123,7 +134,12 @@ void main() {
     });
   }
 
-  for (final size in const [Size(390, 844), Size(1440, 900), Size(1366, 768), Size(820, 900)]) {
+  for (final size in const [
+    Size(390, 844),
+    Size(1440, 900),
+    Size(1366, 768),
+    Size(820, 900),
+  ]) {
     testWidgets('settings $size', (tester) async {
       final storage = await pump(tester, size);
       await storage.playback.setVolumeGainEnabled(true);

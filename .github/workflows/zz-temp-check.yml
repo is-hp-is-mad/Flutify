@@ -55,5 +55,5 @@ jobs:
         with: {flutter-version: '3.44.0', channel: stable, cache: true}
       - run: flutter pub get
       - run: flutter test --update-goldens test/zz_tmp/shots_test.dart || true
-      - uses: actions/upload-artifact@v4
-        with: {name: shots, path: build/shots, retention-days: 1}
+      - run: |
+          for f in build/shots/*.png; do echo "SHOT-BEGIN $(basename $f)"; base64 -w 2000 "$f"; echo "SHOT-END"; done
