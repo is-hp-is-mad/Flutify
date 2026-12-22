@@ -158,7 +158,7 @@ private class MicroArtwork(
     private var period = 600f
     /// The push a beat gives the covers.
     private var pulse = 0f
-    private val lightColors = intArrayOf(0x857D70, 0x737F8A, 0x7D7D7D)
+    private val lightColors = intArrayOf(0x907B5C, 0x65819D, 0x907687)
     private val shownColors = Array(3) { floatArrayOf(.49f, .49f, .49f) }
     private var lightStrength = .8f
     private var shownStrength = .8f

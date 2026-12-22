@@ -20,7 +20,7 @@ class RhythmPalette {
 
   /// For covers without color (or not read yet).
   static const RhythmPalette neutral = RhythmPalette(
-    colors: [Color(0xFF857D70), Color(0xFF737F8A), Color(0xFF7D7D7D)],
+    colors: [Color(0xFF907B5C), Color(0xFF65819D), Color(0xFF907687)],
     strength: 0.8,
   );
 
@@ -59,11 +59,11 @@ class RhythmPalette {
     // About as bright as the cover looks under the dimming layer.
     final behind = 0.5 * luma / count + 0.05;
     if (colorfulness / count < 0.02) {
-      // Without hues only brightness is left to tell the places apart.
+      // Without hues of its own a faint tint tells the places apart: brighter
+      // than the cover, or darker where white lyrics leave no room above.
+      final tint = behind + (behind > 0.35 ? -0.10 : 0.28);
       return RhythmPalette(
-        colors: [
-          for (final color in neutral.colors) _withLuma(color, behind + 0.28),
-        ],
+        colors: [for (final color in neutral.colors) _withLuma(color, tint)],
         strength: neutral.strength,
       );
     }
@@ -81,35 +81,36 @@ class RhythmPalette {
       if (distinct) picked.add(bin);
       if (picked.length == RhythmFollower.lightCount) break;
     }
-    final colors = [
+    final vivid = [
       for (final bin in picked)
-        _withLuma(
-          _vivid(
-            sums[bin * 3] / weight[bin],
-            sums[bin * 3 + 1] / weight[bin],
-            sums[bin * 3 + 2] / weight[bin],
-          ),
-          glow,
+        _vivid(
+          sums[bin * 3] / weight[bin],
+          sums[bin * 3 + 1] / weight[bin],
+          sums[bin * 3 + 2] / weight[bin],
         ),
     ];
+    // Where the cover itself has a light's color already, the light would
+    // hardly show: with fewer than three hues the others lean to either side.
+    final first = vivid.first;
+    if (vivid.length < RhythmFollower.lightCount) vivid.add(_lean(first, 35));
+    if (vivid.length < RhythmFollower.lightCount) vivid.add(_lean(first, -35));
     return RhythmPalette(
-      colors: [
-        for (var i = 0; i < RhythmFollower.lightCount; i++)
-          colors[i % colors.length],
-      ],
-      strength: 0.6,
+      colors: [for (final color in vivid) _withLuma(color.toColor(), glow)],
+      strength: 0.65,
     );
   }
 
+  static HSVColor _lean(HSVColor color, double degrees) =>
+      color.withHue((color.hue + degrees) % 360);
+
   /// The same hue at full value and clearly colored, even from a pale cover.
-  static Color _vivid(double r, double g, double b) {
+  static HSVColor _vivid(double r, double g, double b) {
     final hsv = HSVColor.fromColor(
       Color.from(alpha: 1, red: r, green: g, blue: b),
     );
     return hsv
         .withValue(1)
-        .withSaturation((hsv.saturation * 1.3).clamp(0.42, 0.85))
-        .toColor();
+        .withSaturation((hsv.saturation * 1.3).clamp(0.48, 0.85));
   }
 
   /// [color] made darker, or mixed with white, until it is as bright as
