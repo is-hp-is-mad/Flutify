@@ -58,8 +58,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         selected: _selected,
         onSelected: (category) {
           // Text fields save when they lose focus, and a tap elsewhere doesn't
-          // take it from them on touch screens
-          FocusManager.instance.primaryFocus?.unfocus();
+          // take it from them on touch screens. Anything else keeps the focus:
+          // without it the shell gets no keyboard shortcuts
+          final focus = FocusManager.instance.primaryFocus;
+          if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+              null) {
+            focus!.unfocus();
+          }
           setState(() => _selected = category);
         },
       );
@@ -236,6 +241,9 @@ class _DesktopSettings extends StatelessWidget {
         builder: (context, constraints) {
           if (constraints.maxWidth < _sideBySideWidth) {
             return _groups(
+              // The categories scroll along here, so the view stays the same:
+              // the one just picked keeps the focus
+              key: const ValueKey('settings-groups'),
               padding: EdgeInsets.fromLTRB(_margin, 28, _margin, bottom),
               header: [
                 heading,
@@ -292,6 +300,8 @@ class _DesktopSettings extends StatelessWidget {
                   ),
                   Expanded(
                     child: _groups(
+                      // A new category starts from its top
+                      key: ValueKey(selected),
                       padding: EdgeInsets.fromLTRB(_gap, 34, _margin, bottom),
                       header: [
                         Padding(
@@ -316,10 +326,13 @@ class _DesktopSettings extends StatelessWidget {
     );
   }
 
-  Widget _groups({required EdgeInsets padding, required List<Widget> header}) =>
+  Widget _groups({
+    required Key key,
+    required EdgeInsets padding,
+    required List<Widget> header,
+  }) =>
       SingleChildScrollView(
-        // A new category starts from its top, with fresh group state
-        key: ValueKey(selected),
+        key: key,
         padding: padding,
         child: Align(
           alignment: Alignment.topCenter,
@@ -327,7 +340,17 @@ class _DesktopSettings extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: _groupsMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [...header, ...selected.sections],
+              children: [
+                ...header,
+                // Fresh group state for each category
+                KeyedSubtree(
+                  key: ValueKey(('groups', selected)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: selected.sections,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

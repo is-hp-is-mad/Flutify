@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
+import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
@@ -24,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+import '../fixtures/sample_catalog.dart';
 import '../support/open_settings.dart';
 
 /// Finding things in settings (#153): the same categories on phones (a list
@@ -172,10 +174,48 @@ void main() {
     await settle(tester);
     expect(find.byType(NetworkSection), findsOneWidget);
     expect(
+      Focus.of(
+        tester.element(
+          find.descendant(of: network, matching: find.byType(FilterPill)),
+        ),
+      ).hasPrimaryFocus,
+      isTrue,
+      reason: '选中后焦点还在这一项上，Tab 从这里继续',
+    );
+    expect(
       tester.getSemantics(network),
       isSemantics(isButton: true, isSelected: true),
     );
     expect(tester.takeException(), isNull);
+    await tearDownApp(tester);
+  });
+
+  testWidgets('keyboard shortcuts still work after picking categories', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(1440, 900));
+    final playback = tester
+        .element(find.byType(MainShell))
+        .read<PlaybackProvider>();
+    await playback.playTrack(
+      SampleCatalog.track1,
+      contextQueue: const [SampleCatalog.track1],
+    );
+    await settle(tester);
+    expect(playback.isPlaying, isTrue);
+    pushSettings(tester);
+    await settle(tester);
+    for (final category in [
+      SettingsCategory.appearance,
+      SettingsCategory.network,
+      SettingsCategory.about,
+    ]) {
+      await tester.tap(find.byKey(category.key));
+      await settle(tester);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(playback.isPlaying, isFalse);
     await tearDownApp(tester);
   });
 
