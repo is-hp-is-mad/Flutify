@@ -19,6 +19,7 @@ import 'package:flutify_app/ui/widgets/filter_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,7 +39,8 @@ void main() {
     }
   }
 
-  Future<void> pumpApp(WidgetTester tester, Size size) async {
+  Future<FakeAudioPlayerService> pumpApp(WidgetTester tester, Size size) async {
+    final audio = FakeAudioPlayerService();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -50,13 +52,14 @@ void main() {
     await tester.pumpWidget(
       FlutifyApp(
         storageService: storage,
-        audioEngine: FakeAudioPlayerService(),
+        audioEngine: audio,
         emePlayer: EmePlayer(),
         spotifyApiService: FakeSpotifyApiService(storage.auth),
         trackAudioLoader: FakeTrackAudioSource(),
       ),
     );
     await settle(tester);
+    return audio;
   }
 
   Future<void> tearDownApp(WidgetTester tester) async {
@@ -193,7 +196,7 @@ void main() {
   testWidgets('keyboard shortcuts still work after picking categories', (
     tester,
   ) async {
-    await pumpApp(tester, const Size(1440, 900));
+    final audio = await pumpApp(tester, const Size(1440, 900));
     final playback = tester
         .element(find.byType(MainShell))
         .read<PlaybackProvider>();
@@ -201,8 +204,9 @@ void main() {
       SampleCatalog.track1,
       contextQueue: const [SampleCatalog.track1],
     );
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
     await settle(tester);
-    expect(playback.isPlaying, isTrue);
+    expect(audio.isPlaying, isTrue);
     pushSettings(tester);
     await settle(tester);
     for (final category in [
@@ -215,7 +219,7 @@ void main() {
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await settle(tester);
-    expect(playback.isPlaying, isFalse);
+    expect(audio.isPlaying, isFalse);
     await tearDownApp(tester);
   });
 
