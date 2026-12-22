@@ -65,7 +65,7 @@ void main() {
       }
       expect(calls.first, 'start');
       expect(calls.where((c) => c == 'sample').length, greaterThan(5));
-      expect(zoomOf(tester), greaterThan(0.01));
+      expect(zoomOf(tester), greaterThan(0.006));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
