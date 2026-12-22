@@ -1,0 +1,33 @@
+name: TEMP check
+on:
+  push:
+    branches: ['claude/project-thread-phdcqi']
+permissions:
+  contents: read
+concurrency:
+  group: temp-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - run: python3 tool/check_l10n.py
+      - run: flutter pub get
+      - name: TEMP format diff
+        run: |
+          flutter gen-l10n
+          dart format lib test > /dev/null
+          echo "PATCH-BEGIN"; git diff -- lib test | gzip -9 | base64 -w 200; echo "PATCH-END"
+      - name: Analyze
+        if: always()
+        run: flutter analyze lib test
+      - name: Test
+        if: always()
+        run: flutter test --reporter expanded > /tmp/t.log 2>&1 || { grep -nE '\[E\]' /tmp/t.log | head -100; echo ======; grep -vE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: ' /tmp/t.log | head -c 400000; exit 1; }
