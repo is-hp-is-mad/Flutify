@@ -86,16 +86,6 @@ class LiquidArtworkPainter extends CustomPainter {
     if (size.isEmpty) return;
     final look = _look;
     final still = identical(look, RhythmLook.still);
-    final extra = look.zoom.clamp(0.0, 0.2);
-    canvas.save();
-    if (extra > 0) {
-      final center = size.center(Offset.zero);
-      canvas
-        ..clipRect(Offset.zero & size)
-        ..translate(center.dx, center.dy)
-        ..scale(1 + extra)
-        ..translate(-center.dx, -center.dy);
-    }
     final previous = this.previous;
     if (previous != null) {
       _paintBackground(canvas, size, previous, previousPhase, 1);
@@ -105,7 +95,6 @@ class LiquidArtworkPainter extends CustomPainter {
     if (image != null && alpha > 0) {
       _paintBackground(canvas, size, image, phase.value, alpha);
     }
-    canvas.restore();
     if (!still) {
       final shown = previous != null ? 1.0 : (image != null ? alpha : 0.0);
       if (shown > 0) _paintLight(canvas, size, look, shown);
@@ -123,18 +112,17 @@ class LiquidArtworkPainter extends CustomPainter {
   static const int _gridColumns = 18;
   static const int _gridRows = 24;
 
-  /// The dimming layer with the lights in it: a coarse grid of colors, since
-  /// everything here is as soft as the background. Under a light the dimming
-  /// thins out, so the cover itself lights up in its own colors, and a little
-  /// of the light's color comes on top, which is what shows on dark covers.
-  /// Two plain draws, whatever the number of lights.
+  /// The dimming layer with the lights over it: a coarse grid of colors, since
+  /// everything here is as soft as the background. A light blends the picture
+  /// towards its color, which [RhythmPalette] keeps close to the brightness of
+  /// the cover. Two plain draws, whatever the number of lights: one darkens by
+  /// all that lies on top, the other adds the colors.
   void _paintLight(Canvas canvas, Size size, RhythmLook look, double shown) {
     final light = palette?.value ?? RhythmPalette.neutral;
     final seconds = phase.value;
     final scale = math.sqrt(size.width * size.height);
-    final base = dark ? 0x80 / 255 : 0x4D / 255;
-    // Bright covers get less of the lift too.
-    final dim = base * (1 - (look.lift * light.strength).clamp(-0.2, 0.4));
+    final dim = dark ? 0x80 / 255 : 0x4D / 255;
+    final white = dark ? 0x0D / 255 : 0x1A / 255;
     const columns = _gridColumns + 1;
     const rows = _gridRows + 1;
     final positions = Float32List(columns * rows * 2);
@@ -147,8 +135,8 @@ class LiquidArtworkPainter extends CustomPainter {
         final y = size.height * row / _gridRows;
         positions[at * 2] = x;
         positions[at * 2 + 1] = y;
-        var gain = 1.0;
-        var red = 0.0, green = 0.0, blue = 0.0;
+        var kept = (1 - dim) * (1 - white);
+        var red = white, green = white, blue = white;
         for (var i = 0; i < lightPlaces.length; i++) {
           final level = look.lights[i];
           if (level <= 0) continue;
@@ -160,20 +148,17 @@ class LiquidArtworkPainter extends CustomPainter {
               y -
               size.height *
                   (place.dy + 0.07 * math.cos(seconds * 0.17 + i * 1.7));
-          final reach = scale * (0.42 + 0.12 * level);
+          final reach = scale * (0.62 + 0.10 * level);
           final near = 1 - math.sqrt(dx * dx + dy * dy) / reach;
           if (near <= 0) continue;
           final amount = near * near * (3 - 2 * near) * level * light.strength;
-          gain *= 1 + 0.55 * amount;
-          red += 0.18 * amount * light.colors[i].r;
-          green += 0.18 * amount * light.colors[i].g;
-          blue += 0.18 * amount * light.colors[i].b;
+          kept *= 1 - amount;
+          red += (light.colors[i].r - red) * amount;
+          green += (light.colors[i].g - green) * amount;
+          blue += (light.colors[i].b - blue) * amount;
         }
-        final shade = (1 - (1 - dim) * gain).clamp(0.0, 1.0) * shown;
-        shades[at] = (shade * 255).round() << 24;
-        final white = dark ? 0x0D / 255 : 0x1A / 255;
-        int channel(double tint) =>
-            ((white + tint).clamp(0.0, 1.0) * shown * 255).round();
+        shades[at] = ((1 - kept) * shown * 255).round() << 24;
+        int channel(double tint) => (tint * shown * 255).round();
         tints[at] =
             0xFF000000 |
             channel(red) << 16 |
@@ -193,7 +178,7 @@ class LiquidArtworkPainter extends CustomPainter {
     }
 
     draw(shades, BlendMode.srcOver);
-    draw(tints, BlendMode.screen);
+    draw(tints, BlendMode.plus);
   }
 
   static final Uint16List _gridIndices = _buildGridIndices();

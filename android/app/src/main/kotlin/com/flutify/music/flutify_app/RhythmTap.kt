@@ -25,10 +25,10 @@ object RhythmTap {
     /// About ten seconds of hops.
     private const val CAPACITY = 1024
 
-    /// Beats are handed out this much before they are heard: a beat takes
-    /// ~120 ms to reach full brightness and a frame or two to reach the
-    /// screen, and without the head start all of that came after the sound.
-    const val LEAD_US = 100_000L
+    /// Beats are handed out this much before they are heard: a light takes
+    /// ~200 ms to open and a frame or two to reach the screen, and without
+    /// the head start most of that came after the sound.
+    const val LEAD_US = 140_000L
 
     @Volatile
     var enabled = false

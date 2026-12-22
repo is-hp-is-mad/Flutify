@@ -23,68 +23,80 @@ void main() {
       return follower;
     }
 
-    /// Frames until the pulse is highest after one [hit].
-    (int, double) peakAfter(RhythmFollower follower, RhythmSample hit) {
-      var best = 0.0;
-      var at = 0;
-      for (var i = 0; i < 12; i++) {
-        follower.advance(frame, i == 0 ? hit : quiet);
-        if (follower.pulse > best) {
-          best = follower.pulse;
-          at = i + 1;
-        }
-      }
-      return (at, best);
-    }
+    double brightest(RhythmFollower follower) =>
+        follower.look.lights.reduce(math.max);
+
+    /// The brightest light after each of [frames] frames, the first with [hit].
+    List<double> after(RhythmFollower follower, RhythmSample hit, int frames) =>
+        [
+          for (var i = 0; i < frames; i++)
+            () {
+              follower.advance(frame, i == 0 ? hit : quiet);
+              return brightest(follower);
+            }(),
+        ];
+
+    /// Beats every [gap] frames; returns the lights of every frame.
+    List<List<double>> song(RhythmFollower follower, int gap, int beats) => [
+      for (var i = 0; i < gap * beats; i++)
+        () {
+          follower.advance(frame, i % gap == 0 ? beat : quiet);
+          return follower.look.lights;
+        }(),
+    ];
 
     test('stays on the plain flow without live readings', () {
       final follower = RhythmFollower();
       for (var i = 0; i < 30; i++) {
         expect(follower.advance(frame, RhythmSample.silent), 1.0);
       }
-      expect(follower.pulse, 0);
       expect(follower.liveMix, 0);
       expect(follower.look.lights, [0, 0, 0]);
-      expect(follower.look.lift, 0);
+      expect(follower.look.swell, 0);
     });
 
-    test('a beat rises over a few frames, in time for the sound', () {
-      final follower = playing();
-      follower.advance(frame, beat);
-      // No jump to full strength within one frame: that read as flicker.
-      expect(follower.pulse, lessThan(0.35));
-
-      final (frames, peak) = peakAfter(playing(), beat);
-      expect(peak, greaterThan(0.9));
-      // The readings come this much early, so the peak meets the beat.
-      expect(
-        (frame * frames - RhythmFollower.beatLead).inMilliseconds.abs(),
-        lessThan(50),
-      );
-    });
-
-    test('a weak beat still shows clearly', () {
-      const weak = RhythmSample(beat: 0.45, energy: 0.8, live: true);
-      final (_, peak) = peakAfter(playing(), weak);
-      expect(peak, greaterThan(0.6));
-    });
-
-    test('beats light one place after the other', () {
-      final follower = playing();
-      final brightest = <int>[];
-      for (var i = 0; i < 4; i++) {
-        for (var j = 0; j < 15; j++) {
-          follower.advance(frame, j == 0 ? beat : quiet);
-          if (j != 4) continue;
-          final lights = follower.look.lights;
-          final top = lights.reduce(math.max);
-          expect(top, greaterThan(0.8));
-          brightest.add(lights.indexOf(top));
-          // The other places stay calm: the screen as a whole never flashes.
-          expect(lights.where((l) => l > 0.5), hasLength(1));
-        }
+    test('a light opens softly and stands open on the beat', () {
+      final levels = after(playing(), beat, 8);
+      expect(levels.last, greaterThan(0.75));
+      // Never a jump from one frame to the next: that read as flicker.
+      for (var i = 1; i < levels.length; i++) {
+        expect(levels[i] - levels[i - 1], lessThan(0.3));
       }
-      expect(brightest, [0, 1, 2, 0]);
+      // The readings come this much early, so it is nearly open by then.
+      final onBeat = RhythmFollower.beatLead.inMicroseconds ~/ 33333;
+      expect(levels[onBeat], greaterThan(0.8 * levels.last));
+      expect(levels[onBeat - 3], lessThan(0.5 * levels.last));
+    });
+
+    test('a weak beat still shows clearly, but less than a strong one', () {
+      const weak = RhythmSample(beat: 0.5, energy: 0.8, live: true);
+      final soft = after(playing(), weak, 8).last;
+      final strong = after(playing(), beat, 8).last;
+      expect(soft, greaterThan(0.45));
+      expect(soft, lessThan(0.75 * strong));
+    });
+
+    test('quiet passages glow less than loud ones', () {
+      final follower = RhythmFollower();
+      const low = RhythmSample(beat: 0, energy: 0.1, live: true);
+      for (var i = 0; i < 60; i++) {
+        follower.advance(frame, low);
+      }
+      final quietly = after(follower, beat, 8).last;
+      expect(quietly, lessThan(0.85 * after(playing(), beat, 8).last));
+    });
+
+    test('the light moves on from place to place without a dark moment', () {
+      for (final gap in [11, 15, 24]) {
+        final lights = song(playing(), gap, 12).sublist(gap * 6);
+        for (var i = 0; i < 6; i++) {
+          final late = lights[i * gap + 8];
+          expect(late.indexOf(late.reduce(math.max)), i % 3, reason: '$gap');
+        }
+        final sums = [for (final l in lights) l[0] + l[1] + l[2]];
+        final least = sums.reduce(math.min);
+        expect(least, greaterThan(0.6 * sums.reduce(math.max)));
+      }
     });
 
     test('a correction right after a beat stays on the same light', () {
@@ -93,22 +105,20 @@ void main() {
         ..advance(frame, const RhythmSample(beat: 0.6, energy: 0.8, live: true))
         ..advance(frame, quiet)
         ..advance(frame, beat);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 6; i++) {
         follower.advance(frame, quiet);
       }
       final lights = follower.look.lights;
-      expect(lights[0], greaterThan(0.8));
-      expect(lights[1], lessThan(0.2));
+      expect(lights[0], greaterThan(0.75));
+      expect(lights[1], lessThan(0.15));
     });
 
-    test('dims a little between beats, so that the next one stands out', () {
+    test('the last light sinks to a rest when the beats stop', () {
       final follower = playing();
-      expect(follower.look.lift, lessThan(0));
-      peakAfter(follower, quiet);
-      for (var i = 0; i < 4; i++) {
-        follower.advance(frame, i == 0 ? beat : quiet);
-      }
-      expect(follower.look.lift, greaterThan(0.05));
+      song(follower, 15, 6);
+      final lit = brightest(follower);
+      final rested = after(follower, quiet, 90).last;
+      expect(rested, inExclusiveRange(0.2 * lit, 0.6 * lit));
     });
 
     test('louder music flows faster, silence slower', () {
@@ -123,7 +133,7 @@ void main() {
           const RhythmSample(beat: 0, energy: 0, live: true),
         );
       }
-      expect(loudSpeed, greaterThan(1.7));
+      expect(loudSpeed, greaterThan(1.5));
       expect(softSpeed, closeTo(0.6, 0.05));
     });
 

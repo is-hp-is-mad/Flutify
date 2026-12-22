@@ -415,11 +415,11 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       final reading = _holdsRhythm ? _currentReading(now) : RhythmSample.silent;
       speed = _follower.advance(_frameInterval, reading);
       if (!identical(_palette.value, _coverPalette)) {
-        // About half a second from one cover's colors to the next one's.
+        // About a second from one cover's colors to the next one's.
         _paletteSteps++;
-        _palette.value = _paletteSteps >= 45
+        _palette.value = _paletteSteps >= 75
             ? _coverPalette
-            : RhythmPalette.lerp(_palette.value, _coverPalette, 0.1);
+            : RhythmPalette.lerp(_palette.value, _coverPalette, 0.06);
       } else {
         _paletteSteps = 0;
       }

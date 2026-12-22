@@ -33,23 +33,52 @@ void main() {
     expect(palette.colors, hasLength(RhythmFollower.lightCount));
     expect(_hue(palette.colors[0]), closeTo(0, 8));
     expect(_hue(palette.colors[1]), closeTo(228, 8));
-    // Only two hues: the third light repeats the first.
-    expect(palette.colors[2], palette.colors[0]);
+    // Only two hues: the third light leans away from the first.
+    expect(_hue(palette.colors[2]), closeTo(35, 8));
   });
+
+  double luma(Color c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
   test('even dark and blue covers give lights that show', () {
     for (final color in const [Color(0xFF200408), Color(0xFF000030)]) {
       final light = RhythmPalette.fromRgba(_cover([color])).colors.first;
-      final luma = 0.2126 * light.r + 0.7152 * light.g + 0.0722 * light.b;
-      expect(luma, greaterThan(0.27), reason: '$color');
+      expect(luma(light), greaterThan(0.25), reason: '$color');
     }
   });
 
-  test('bright covers get weaker lights, gray ones neutral colors', () {
-    final white = RhythmPalette.fromRgba(_cover(const [Color(0xFFF4F4F4)]));
-    final black = RhythmPalette.fromRgba(_cover(const [Color(0xFF080808)]));
-    expect(white.strength, lessThan(0.5));
-    expect(black.strength, greaterThan(0.9));
-    expect(white.colors, RhythmPalette.neutral.colors);
+  test('pale covers get colorful lights that white lyrics stand on', () {
+    final light = RhythmPalette.fromRgba(
+      _cover(const [Color(0xFFF2DDE4)]),
+    ).colors.first;
+    expect(luma(light), inInclusiveRange(0.4, 0.53));
+    expect(HSVColor.fromColor(light).saturation, greaterThan(0.35));
+  });
+
+  test('one-colored covers still get three lights that differ', () {
+    for (final color in const [Color(0xFF781818), Color(0xFF2050A0)]) {
+      final hues = RhythmPalette.fromRgba(
+        _cover([color]),
+      ).colors.map(_hue).toList();
+      final hue = _hue(color);
+      double apart(double a, double b) => (a - b + 540) % 360 - 180;
+      expect(apart(hues[0], hue), closeTo(0, 3));
+      expect(apart(hues[1], hue), closeTo(35, 3));
+      expect(apart(hues[2], hue), closeTo(-35, 3));
+    }
+  });
+
+  test('covers without color get faint tints that stand out', () {
+    for (final (gray, step) in const [
+      (Color(0xFF080808), 0.2),
+      (Color(0xFF707070), 0.25),
+      (Color(0xFFF4F4F4), -0.08),
+    ]) {
+      final behind = 0.5 * gray.r + 0.05;
+      for (final light in RhythmPalette.fromRgba(_cover([gray])).colors) {
+        final change = luma(light) - behind;
+        expect(change / step, greaterThanOrEqualTo(0.95), reason: '$gray');
+        expect(HSVColor.fromColor(light).saturation, lessThan(0.4));
+      }
+    }
   });
 }

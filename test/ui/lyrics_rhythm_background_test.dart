@@ -48,14 +48,15 @@ void main() {
       ),
     );
 
-    double zoomOf(WidgetTester tester) {
+    double lightOf(WidgetTester tester) {
       final paint = tester.widget<CustomPaint>(
         find.descendant(
           of: find.byType(LiquidArtworkBackground),
           matching: find.byType(CustomPaint),
         ),
       );
-      return (paint.painter! as LiquidArtworkPainter).rhythm!.value.zoom;
+      final painter = paint.painter! as LiquidArtworkPainter;
+      return painter.rhythm!.value.lights.reduce(math.max);
     }
 
     testWidgets('follows the beat while playing', (tester) async {
@@ -65,7 +66,7 @@ void main() {
       }
       expect(calls.first, 'start');
       expect(calls.where((c) => c == 'sample').length, greaterThan(5));
-      expect(zoomOf(tester), greaterThan(0.006));
+      expect(lightOf(tester), greaterThan(0.2));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -96,7 +97,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 34));
       }
       expect(calls, isEmpty);
-      expect(zoomOf(tester), 0);
+      expect(lightOf(tester), 0);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -107,21 +108,21 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
-      expect(zoomOf(tester), greaterThan(0));
+      expect(lightOf(tester), greaterThan(0));
 
-      final playing = zoomOf(tester);
+      final playing = lightOf(tester);
 
       await tester.pumpWidget(host(rhythm: false));
       await tester.pump(const Duration(milliseconds: 34));
       expect(calls.last, 'stop');
       // Eases back instead of snapping to the plain flow in one frame.
-      expect(zoomOf(tester), greaterThan(0));
-      expect(zoomOf(tester), lessThan(playing));
+      expect(lightOf(tester), greaterThan(0));
+      expect(lightOf(tester), lessThan(playing));
       final samples = calls.where((c) => c == 'sample').length;
       for (var i = 0; i < 70; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
-      expect(zoomOf(tester), 0);
+      expect(lightOf(tester), 0);
       expect(calls.where((c) => c == 'sample').length, samples);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -181,7 +182,7 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 34));
       }
-      expect(brightest(tester), greaterThan(0.3));
+      expect(brightest(tester), greaterThan(0.2));
     }
 
     testWidgets('the light fades out instead of freezing', (tester) async {
@@ -190,7 +191,10 @@ void main() {
 
       await tester.pumpWidget(host(lyrics: false));
       final phase = painterOf(tester).phase.value;
-      await tester.pump(const Duration(milliseconds: 34));
+      // A place that is just opening may go on for a moment.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
       expect(brightest(tester), inExclusiveRange(0, lit));
       expect(LiquidArtworkBackground.debugRunningTimers, 1);
       for (var i = 0; i < 90; i++) {
@@ -294,7 +298,7 @@ void main() {
       await tester.pumpAndSettle();
       final artwork = calls.lastWhere((c) => c.method == 'artwork').arguments;
       expect(artwork['lights'], hasLength(RhythmFollower.lightCount));
-      expect(artwork['lightStrength'], inInclusiveRange(0.3, 1));
+      expect(artwork['lightStrength'], inInclusiveRange(0.5, 0.9));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
