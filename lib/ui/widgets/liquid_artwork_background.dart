@@ -125,6 +125,10 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   final RhythmFollower _follower = RhythmFollower();
   final AudioRhythmReader _audio = AudioRhythmReader();
   bool _holdsRhythm = false;
+
+  /// The covers turn. Off outside the lyrics view, where the timer only runs
+  /// on until the last beat has faded.
+  bool _flowing = false;
   int _paletteSteps = 0;
 
   /// False while the window is hidden or minimized: no flow, no capture.
@@ -342,13 +346,27 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   // ---- Rotation animation ----
 
   void _syncAnimation() {
-    final running = widget.animate && _tickerEnabled && _foreground;
-    if (running) {
+    final visible = _tickerEnabled && _foreground;
+    _flowing = widget.animate && visible;
+    if (!visible) _settleRhythm();
+    // Leaving the lyrics stops the flow, but a beat still glowing has to fade
+    // first: the frozen background would keep it lit behind the controls.
+    if (_flowing || !identical(_look.value, RhythmLook.still)) {
       _start();
     } else {
       _stop();
     }
-    _syncRhythm(running && widget.rhythm);
+    // After _start, which restarts the clock this reads.
+    _syncRhythm(_flowing && widget.rhythm);
+  }
+
+  /// Back to the plain look, with the lights of the current cover from the
+  /// next beat on.
+  void _settleRhythm() {
+    _follower.reset();
+    _look.value = RhythmLook.still;
+    _palette.value = _coverPalette;
+    _paletteSteps = 0;
   }
 
   void _syncRhythm(bool want) {
@@ -358,8 +376,8 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       AudioRhythm.acquire();
       _audioLiveMicros = _clock.elapsedMicroseconds;
     } else {
-      // The zoom eases out in _tick (or stays put while the flow is
-      // stopped) instead of snapping back, which read as a flash.
+      // The beat eases out in _tick instead of snapping back, which read as a
+      // flash.
       AudioRhythm.release();
     }
   }
@@ -401,13 +419,20 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       }
       if (_follower.liveMix <= 0.004) {
         // Eased out, or no beats to follow (yet): exactly the plain flow.
-        if (!_holdsRhythm) _follower.reset();
-        _look.value = RhythmLook.still;
+        if (_holdsRhythm) {
+          _look.value = RhythmLook.still;
+        } else {
+          _settleRhythm();
+        }
       } else {
         _look.value = _follower.look;
       }
     }
-    _phase.value += dt.inMicroseconds / 1e6 * speed;
+    if (_flowing) {
+      _phase.value += dt.inMicroseconds / 1e6 * speed;
+    } else if (identical(_look.value, RhythmLook.still)) {
+      _stop();
+    }
   }
 
   /// The captured audio's reading, or the analysis when the audio has given

@@ -37,6 +37,29 @@ void main() {
     expect(TrackRhythm.parse(<String, dynamic>{}), isNull);
   });
 
+  test('leaves out every other beat of a very fast track', () {
+    // 210 bpm in 4/4, starting with a pick-up beat before the first bar.
+    const beat = 60 / 210;
+    final rhythm = TrackRhythm.parse({
+      'bars': [
+        for (var i = 0; i < 8; i++) {'start': beat + i * 4 * beat},
+      ],
+      'beats': [
+        for (var i = 0; i < 32; i++) {'start': i * beat, 'confidence': 0.5},
+      ],
+    })!;
+    final times = rhythm.beatTimes;
+    for (var i = 1; i < times.length; i++) {
+      expect(times[i] - times[i - 1], greaterThanOrEqualTo(0.325));
+    }
+    expect(times.length, 16);
+    // The downbeats are the ones that stay.
+    for (var i = 0; i < 7; i++) {
+      final downbeat = beat + i * 4 * beat;
+      expect(times.any((t) => (t - downbeat).abs() < 0.001), isTrue);
+    }
+  });
+
   test('reports a beat only for the stretch that contains it', () {
     final rhythm = TrackRhythm.parse(_analysis())!;
     expect(rhythm.between(4.4, 4.49).beat, 0);

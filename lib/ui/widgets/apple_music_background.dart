@@ -299,18 +299,21 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   Widget build(BuildContext context) {
     final density = MediaQuery.devicePixelRatioOf(context);
     final reducedMotion = context.reduceMotion;
+    // Motion is off altogether, not just while something covers the lyrics.
+    final still =
+        reducedMotion ||
+        PerfFlags.staticBackground ||
+        DebugToggles.of(context).isOff(DebugToggle.flowingBackground) ||
+        context.tokens.powerSaving;
     final active =
         _foreground &&
         TickerMode.valuesOf(context).enabled &&
         // Pause while the player screen is covered by a sheet such as the share
-        // panel or the "⋯" menu: the background produces a frame every 42 ms,
-        // and every frame forces the sheet on top to re-blur the whole
-        // background, which makes the pop-up animation drop frames.
+        // panel or the "⋯" menu: the background produces 24 to 30
+        // frames a second, and every frame forces the sheet on top to re-blur
+        // the whole background, which makes the pop-up animation drop frames.
         (ModalRoute.isCurrentOf(context) ?? true) &&
-        !reducedMotion &&
-        !PerfFlags.staticBackground &&
-        !DebugToggles.of(context).isOff(DebugToggle.flowingBackground) &&
-        !context.tokens.powerSaving;
+        !still;
     return ExcludeSemantics(
       child: IgnorePointer(
         child: LayoutBuilder(
@@ -320,6 +323,7 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
               'height': (box.maxHeight * density).round().clamp(1, 8192),
               'density': density,
               'active': active,
+              'still': still,
               'reducedEffects': widget.reducedEffects,
               'reduceMotion': reducedMotion,
               'dark': widget.dark,

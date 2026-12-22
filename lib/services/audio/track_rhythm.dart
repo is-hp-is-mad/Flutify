@@ -30,6 +30,11 @@ class TrackRhythm {
     required this.segmentEnergies,
   });
 
+  /// Beats closer together than this are too fast to light up one by one (more
+  /// than about three flashes a second), so every other one is left out. The
+  /// analysis of the audio itself keeps the same distance (rhythm_analyzer.h).
+  static const double _shortestGap = 0.325;
+
   /// Parses the analysis JSON; null when it has no beats.
   static TrackRhythm? parse(Map<String, dynamic> json) {
     double number(Object? v) => v is num ? v.toDouble() : 0;
@@ -56,8 +61,9 @@ class TrackRhythm {
     final bars = [for (final item in list('bars')) number(item['start'])];
     final beats = list('beats');
     if (beats.isEmpty) return null;
-    final beatTimes = Float64List(beats.length);
-    final beatStrengths = Float32List(beats.length);
+    final beatTimes = <double>[];
+    final beatStrengths = <double>[];
+    var lastIsDownbeat = false;
     var bar = 0;
     for (var i = 0; i < beats.length; i++) {
       final start = number(beats[i]['start']);
@@ -66,13 +72,20 @@ class TrackRhythm {
         bar++;
       }
       final downbeat = bar < bars.length && (bars[bar] - start).abs() <= 0.05;
-      beatTimes[i] = start;
+      if (beatTimes.isNotEmpty && start - beatTimes.last < _shortestGap) {
+        // Of two close beats the downbeat stays.
+        if (!downbeat || lastIsDownbeat) continue;
+        beatTimes.removeLast();
+        beatStrengths.removeLast();
+      }
+      beatTimes.add(start);
       final strength = 0.45 + 0.35 * confidence + (downbeat ? 0.2 : 0.0);
-      beatStrengths[i] = strength.clamp(0.45, 1.0);
+      beatStrengths.add(strength.clamp(0.45, 1.0));
+      lastIsDownbeat = downbeat;
     }
     return TrackRhythm(
-      beatTimes: beatTimes,
-      beatStrengths: beatStrengths,
+      beatTimes: Float64List.fromList(beatTimes),
+      beatStrengths: Float32List.fromList(beatStrengths),
       segmentTimes: segmentTimes,
       segmentEnergies: segmentEnergies,
     );
