@@ -10,7 +10,8 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
 /// Playback: auto-pause after several tracks in a row fail to play (on by
-/// default), volume normalization, overall gain, crossfade between tracks.
+/// default), smart previous, volume normalization, overall gain, crossfade
+/// between tracks.
 ///
 /// All of these apply only to local playback; when controlling another device
 /// (Spotify Connect), that device's own settings decide.
@@ -31,13 +32,15 @@ class PlaybackSection extends StatelessWidget {
     final (
       autoplay,
       pauseAfterFailures,
+      smartPrevious,
       normalize,
       gainDb,
       fadeSeconds,
-    ) = context.select<PlaybackProvider, (bool, bool, bool, int, int)>(
+    ) = context.select<PlaybackProvider, (bool, bool, bool, bool, int, int)>(
       (p) => (
         p.autoplay,
         p.pauseAfterFailures,
+        p.smartPrevious,
         p.normalizeVolume,
         p.volumeGainDb,
         p.fadeSeconds,
@@ -68,6 +71,12 @@ class PlaybackSection extends StatelessWidget {
           subtitle: l10n.settingsAutoplaySubtitle,
           value: autoplay,
           onChanged: playback.setAutoplay,
+        ),
+        SettingsSwitchTile(
+          title: l10n.settingsSmartPrevious,
+          subtitle: l10n.settingsSmartPreviousSubtitle,
+          value: smartPrevious,
+          onChanged: playback.setSmartPrevious,
         ),
         SettingsSwitchTile(
           title: l10n.settingsPauseAfterFailures,

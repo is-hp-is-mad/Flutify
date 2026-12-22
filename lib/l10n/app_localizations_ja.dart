@@ -1036,7 +1036,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAutoplaySubtitle => 'リストの再生が終わったら似た曲を自動で再生します';
 
   @override
-  String get settingsCustomSection => 'カスタム機能';
+  String get settingsGestureSection => 'スワイプ操作';
+
+  @override
+  String get settingsCategoryAccount => 'アカウントと接続';
+
+  @override
+  String get settingsCategoryPlayback => '再生と歌詞';
+
+  @override
+  String get settingsCategoryAppearance => '外観と言語';
+
+  @override
+  String get settingsCategoryStorage => 'ストレージとバックアップ';
+
+  @override
+  String get settingsCategoryStartup => '起動とショートカット';
+
+  @override
+  String get settingsCategoryAbout => 'アプリ情報';
 
   @override
   String get settingsSmartPrevious => 'スマート前の曲';

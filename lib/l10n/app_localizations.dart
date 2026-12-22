@@ -1979,11 +1979,47 @@ abstract class AppLocalizations {
   /// **'列表播完后自动播放相似的歌曲'**
   String get settingsAutoplaySubtitle;
 
-  /// No description provided for @settingsCustomSection.
+  /// No description provided for @settingsGestureSection.
   ///
   /// In zh, this message translates to:
-  /// **'自定义功能'**
-  String get settingsCustomSection;
+  /// **'滑动手势'**
+  String get settingsGestureSection;
+
+  /// 设置分类：帐号与 Spotify Connect
+  ///
+  /// In zh, this message translates to:
+  /// **'帐号与连接'**
+  String get settingsCategoryAccount;
+
+  /// 设置分类：播放与歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'播放与歌词'**
+  String get settingsCategoryPlayback;
+
+  /// 设置分类：外观、材质、字号、动效、语言
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与语言'**
+  String get settingsCategoryAppearance;
+
+  /// 设置分类：缓存、歌单备份、隐私
+  ///
+  /// In zh, this message translates to:
+  /// **'存储与备份'**
+  String get settingsCategoryStorage;
+
+  /// 桌面端设置分类：启动与快捷键（手机上没有快捷键，直接用「启动」）
+  ///
+  /// In zh, this message translates to:
+  /// **'启动与快捷键'**
+  String get settingsCategoryStartup;
+
+  /// 设置分类：更新、版本、日志、许可
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get settingsCategoryAbout;
 
   /// No description provided for @settingsSmartPrevious.
   ///

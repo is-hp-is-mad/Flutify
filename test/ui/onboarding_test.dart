@@ -14,6 +14,7 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/onboarding/onboarding_prompt.dart';
 import 'package:flutify_app/ui/screens/onboarding/onboarding_screen.dart';
+import 'package:flutify_app/ui/screens/settings/settings_category.dart';
 import 'package:flutify_app/ui/shell/desktop/desktop_window.dart';
 import 'package:flutify_app/ui/shell/desktop/window_caption_buttons.dart';
 import 'package:flutify_app/ui/shell/desktop/window_frame.dart';
@@ -433,7 +434,7 @@ void main() {
     );
     tester.view.physicalSize = const Size(500, 6400);
     await settle(tester, 2);
-    pushSettings(tester);
+    pushSettings(tester, category: SettingsCategory.startup);
     await settle(tester);
 
     await tapText(tester, '入门引导');

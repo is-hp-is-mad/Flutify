@@ -23,7 +23,7 @@ import '../widgets/taskbar_lyrics_preview.dart';
 class TaskbarLyricsSection extends StatelessWidget {
   const TaskbarLyricsSection({super.key});
 
-  static bool _available(BuildContext context) {
+  static bool available(BuildContext context) {
     try {
       return context.read<TaskbarLyricsControls?>() != null;
     } on ProviderNotFoundException {
@@ -33,7 +33,7 @@ class TaskbarLyricsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!_available(context)) return const SizedBox.shrink();
+    if (!available(context)) return const SizedBox.shrink();
     final l10n = context.l10n;
     final provider = context.read<PreferencesProvider>();
     final prefs = context.select<PreferencesProvider, AppPreferences>(

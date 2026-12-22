@@ -9,16 +9,14 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../core/constants/app_info.dart';
 import '../../../../core/utils/file_log.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../shell/shell_breakpoints.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_section.dart';
-import '../widgets/shortcuts_dialog.dart';
 
-/// About: version, keyboard shortcuts (desktop layout only), open-source
-/// licenses (Flutter's built-in license page, covering all dependencies).
+/// About: version, diagnostic log, open-source licenses (Flutter's built-in
+/// license page, covering all dependencies).
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key});
 
@@ -26,9 +24,6 @@ class AboutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final desktop = ShellBreakpoints.isDesktop(
-      MediaQuery.sizeOf(context).width,
-    );
     final chevron = Icon(Icons.chevron_right_rounded, color: muted);
 
     return SettingsSection(
@@ -41,12 +36,6 @@ class AboutSection extends StatelessWidget {
             style: TextStyle(color: muted),
           ),
         ),
-        if (desktop)
-          SettingsTile(
-            title: l10n.settingsShortcuts,
-            trailing: chevron,
-            onTap: () => ShortcutsDialog.show(context),
-          ),
         SettingsTile(
           title: l10n.settingsCopyLog,
           subtitle: l10n.settingsCopyLogSubtitle,

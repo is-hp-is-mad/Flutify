@@ -7,13 +7,16 @@ import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/models/proxy_mode.dart';
+import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/protocol/audio_cache_store.dart';
 import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/navigation/tab_navigator.dart';
 import 'package:flutify_app/ui/screens/settings/sections/language_section.dart';
+import 'package:flutify_app/ui/screens/settings/settings_category.dart';
 import 'package:flutify_app/ui/screens/settings/settings_screen.dart';
+import 'package:flutify_app/ui/screens/settings/widgets/settings_slider_tile.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/shortcuts_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,7 +75,7 @@ void main() {
     }
   }
 
-  // Plenty of height: the mobile settings page is a lazy single column, so
+  // Plenty of height: a mobile settings page is a lazy single column, so
   // every group fits on one screen and the test needs no scrolling
   Future<void> pumpApp(
     WidgetTester tester, {
@@ -101,8 +104,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  Future<void> openSettings(WidgetTester tester) async {
-    pushSettings(tester);
+  Future<void> openSettings(
+    WidgetTester tester,
+    SettingsCategory category,
+  ) async {
+    pushSettings(tester, category: category);
     await settle(tester);
   }
 
@@ -170,7 +176,7 @@ void main() {
 
   testWidgets('language switches the UI locale and persists', (tester) async {
     await pumpApp(tester);
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.appearance);
 
     await selectLanguage(tester, 'English');
     final context = tester.element(find.byType(SettingsScreen));
@@ -200,7 +206,7 @@ void main() {
         ),
       ),
     );
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.appearance);
     await tester.scrollUntilVisible(
       find.byType(LanguageSection),
       500,
@@ -225,7 +231,7 @@ void main() {
     'desktop language menu supports keyboard selection and cancel',
     (tester) async {
       await pumpApp(tester, size: const Size(1440, 2400));
-      await openSettings(tester);
+      await openSettings(tester, SettingsCategory.appearance);
       final dropdown = find.byKey(const ValueKey('interface-language'));
       await tester.ensureVisible(dropdown);
       tester.widget<FilledButton>(dropdown).focusNode!.requestFocus();
@@ -261,7 +267,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.playback);
 
     await tapText(tester, '居中');
     expect(savedPrefs().lyricsAlign, LyricsAlign.center);
@@ -269,6 +275,23 @@ void main() {
     await tapText(tester, '音量均衡');
     expect(storage.playback.normalizeVolume, isTrue);
 
+    // The gain slider commits on release; dragging to the far left is the
+    // lowest gain
+    final gain = find.descendant(
+      of: find.ancestor(
+        of: find.text('音量增益'),
+        matching: find.byType(SettingsSliderTile),
+      ),
+      matching: find.byType(Slider),
+    );
+    await tester.ensureVisible(gain);
+    await settle(tester);
+    expect(find.text('0 dB'), findsOneWidget);
+    await tester.drag(gain, const Offset(-1000, 0));
+    await settle(tester);
+    expect(storage.playback.volumeGainDb, PlaybackProvider.minVolumeGainDb);
+
+    await openSettings(tester, SettingsCategory.account);
     // Turning off Connect: the lead-time slider hides along with it
     expect(find.text('远程歌词提前'), findsOneWidget);
     await tapText(tester, '启用 Spotify Connect');
@@ -279,7 +302,7 @@ void main() {
   testWidgets('storage: usage, limit change and clear', (tester) async {
     final loader = _FakeCachingLoader();
     await pumpApp(tester, loader: loader);
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.storage);
 
     expect(find.text('已用 3 MB，上限 512 MB'), findsOneWidget);
 
@@ -299,7 +322,7 @@ void main() {
 
   testWidgets('network: proxy mode and manual server persist', (tester) async {
     await pumpApp(tester);
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.network);
 
     expect(savedPrefs().proxyMode, ProxyMode.system);
     final proxyDropdown = find.byKey(const ValueKey('proxy-mode'));
@@ -337,7 +360,7 @@ void main() {
 
   testWidgets('privacy: clearing search history empties it', (tester) async {
     await pumpApp(tester, seed: (s) => s.library.addRecentSearch('lofi'));
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.storage);
 
     await tapText(tester, '清除搜索记录');
     expect(storage.library.recentSearches, isEmpty);
@@ -370,9 +393,10 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, size: const Size(1440, 2400));
-    await openSettings(tester);
+    await openSettings(tester, SettingsCategory.about);
 
     expect(find.text(AppInfo.displayVersion), findsOneWidget);
+    await tapText(tester, '启动与快捷键');
     await tapText(tester, '键盘快捷键');
     expect(find.byType(ShortcutsDialog), findsOneWidget);
     expect(find.text('Space'), findsOneWidget);

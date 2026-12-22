@@ -1039,7 +1039,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAutoplaySubtitle => '列表播完后自动播放相似的歌曲';
 
   @override
-  String get settingsCustomSection => '自定义功能';
+  String get settingsGestureSection => '滑动手势';
+
+  @override
+  String get settingsCategoryAccount => '帐号与连接';
+
+  @override
+  String get settingsCategoryPlayback => '播放与歌词';
+
+  @override
+  String get settingsCategoryAppearance => '外观与语言';
+
+  @override
+  String get settingsCategoryStorage => '存储与备份';
+
+  @override
+  String get settingsCategoryStartup => '启动与快捷键';
+
+  @override
+  String get settingsCategoryAbout => '应用信息';
 
   @override
   String get settingsSmartPrevious => '智能上一首';
@@ -4060,7 +4078,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAutoplaySubtitle => '清單播完後自動播放相似的歌曲';
 
   @override
-  String get settingsCustomSection => '自訂功能';
+  String get settingsGestureSection => '滑動手勢';
+
+  @override
+  String get settingsCategoryAccount => '帳戶與連線';
+
+  @override
+  String get settingsCategoryPlayback => '播放與歌詞';
+
+  @override
+  String get settingsCategoryAppearance => '外觀與語言';
+
+  @override
+  String get settingsCategoryStorage => '儲存與備份';
+
+  @override
+  String get settingsCategoryStartup => '啟動與快捷鍵';
+
+  @override
+  String get settingsCategoryAbout => '應用程式資訊';
 
   @override
   String get settingsSmartPrevious => '智慧上一首';

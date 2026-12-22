@@ -66,9 +66,9 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），运行需 `libmpv`，全曲播放调用系统 Chrome/Chromium（含 Widevine），详见 [Linux 说明](docs/LINUX.md) |
 
 ### 快速上手
-1. 首次打开进入「设置 → 账号 → 登录」，在弹出的 Spotify 官方登录页完成登录。
+1. 首次打开进入「设置 → 登录」，在弹出的 Spotify 官方登录页完成登录。
 2. 若当前网络无法直连 Spotify，可在「设置 → 网络」配置系统/手动 HTTP 代理，或开启「Spotify 反代」并配合自动地区检测（通过 `https://cloudflare.com/cdn-cgi/trace` 判断出口国家/地区）。
-3. 桌面端可在「设置 → 存储」分别为音频、封面与歌词调整缓存目录（修改时支持自动迁移旧缓存）。
+3. 桌面端可在「设置 → 存储与备份」分别为音频、封面与歌词调整缓存目录（修改时支持自动迁移旧缓存）。
 
 ---
 

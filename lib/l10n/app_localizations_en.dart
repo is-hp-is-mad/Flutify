@@ -1080,7 +1080,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'When your music ends, keep playing similar songs';
 
   @override
-  String get settingsCustomSection => 'Custom features';
+  String get settingsGestureSection => 'Swipe gestures';
+
+  @override
+  String get settingsCategoryAccount => 'Account & Connect';
+
+  @override
+  String get settingsCategoryPlayback => 'Playback & lyrics';
+
+  @override
+  String get settingsCategoryAppearance => 'Appearance & language';
+
+  @override
+  String get settingsCategoryStorage => 'Storage & backup';
+
+  @override
+  String get settingsCategoryStartup => 'Startup & shortcuts';
+
+  @override
+  String get settingsCategoryAbout => 'App info';
 
   @override
   String get settingsSmartPrevious => 'Smart previous';

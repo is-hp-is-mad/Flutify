@@ -604,7 +604,31 @@
   "settingsPlaybackSection": "播放",
   "settingsAutoplay": "自动播放",
   "settingsAutoplaySubtitle": "列表播完后自动播放相似的歌曲",
-  "settingsCustomSection": "自定义功能",
+  "settingsGestureSection": "滑动手势",
+  "settingsCategoryAccount": "帐号与连接",
+  "@settingsCategoryAccount": {
+    "description": "设置分类：帐号与 Spotify Connect"
+  },
+  "settingsCategoryPlayback": "播放与歌词",
+  "@settingsCategoryPlayback": {
+    "description": "设置分类：播放与歌词"
+  },
+  "settingsCategoryAppearance": "外观与语言",
+  "@settingsCategoryAppearance": {
+    "description": "设置分类：外观、材质、字号、动效、语言"
+  },
+  "settingsCategoryStorage": "存储与备份",
+  "@settingsCategoryStorage": {
+    "description": "设置分类：缓存、歌单备份、隐私"
+  },
+  "settingsCategoryStartup": "启动与快捷键",
+  "@settingsCategoryStartup": {
+    "description": "桌面端设置分类：启动与快捷键（手机上没有快捷键，直接用「启动」）"
+  },
+  "settingsCategoryAbout": "应用信息",
+  "@settingsCategoryAbout": {
+    "description": "设置分类：更新、版本、日志、许可"
+  },
   "settingsSmartPrevious": "智能上一首",
   "settingsSmartPreviousSubtitle": "播放不到 3.5 秒时点「上一首」切到上一首，否则从头播放这首歌",
   "settingsSwipePlayNext": "右滑下个播放",
