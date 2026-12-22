@@ -263,7 +263,8 @@ class RhythmLook {
 /// looks like a beat. So each beat lights up one place: a glow in the cover's
 /// colors ([RhythmLook.lights]), at the next of three places every time. The
 /// rest moves along with it: the covers swell and swirl ahead, the dimming
-/// lifts a little.
+/// lifts a little. All of it stays gentle: on a phone, about twice these
+/// amounts still read as flicker, even though they were on the beat.
 ///
 /// A beat rises over [_rise] (four frames, never a jump) and falls slowly.
 /// The readings run about that much ahead of the sound ([beatLead]), so the
@@ -300,9 +301,9 @@ class RhythmFollower {
   double get liveMix => _liveMix;
 
   RhythmLook get look => RhythmLook(
-    zoom: _liveMix * 0.05 * _beat.value,
-    swell: _liveMix * 0.10 * _beat.value,
-    lift: _liveMix * (-0.06 + 0.20 * _beat.value),
+    zoom: _liveMix * 0.03 * _beat.value,
+    swell: _liveMix * 0.06 * _beat.value,
+    lift: _liveMix * (-0.02 + 0.10 * _beat.value),
     lights: [
       for (final light in _lights)
         _liveMix * math.min(1, light.value + 0.10 * _energy),
@@ -332,7 +333,7 @@ class RhythmFollower {
     _energy += (level - _energy) * math.min(1, ms / 300);
     final target = reading.live ? 1.0 : 0.0;
     _liveMix += (target - _liveMix) * math.min(1, ms / 350);
-    return 1.0 + _liveMix * (-0.4 + 1.6 * _energy + 8.0 * _beat.value);
+    return 1.0 + _liveMix * (-0.4 + 1.6 * _energy + 2.5 * _beat.value);
   }
 
   void reset() {

@@ -160,14 +160,14 @@ class LiquidArtworkPainter extends CustomPainter {
               y -
               size.height *
                   (place.dy + 0.07 * math.cos(seconds * 0.17 + i * 1.7));
-          final reach = scale * (0.42 + 0.20 * level);
+          final reach = scale * (0.42 + 0.12 * level);
           final near = 1 - math.sqrt(dx * dx + dy * dy) / reach;
           if (near <= 0) continue;
           final amount = near * near * (3 - 2 * near) * level * light.strength;
-          gain *= 1 + 0.95 * amount;
-          red += 0.32 * amount * light.colors[i].r;
-          green += 0.32 * amount * light.colors[i].g;
-          blue += 0.32 * amount * light.colors[i].b;
+          gain *= 1 + 0.55 * amount;
+          red += 0.18 * amount * light.colors[i].r;
+          green += 0.18 * amount * light.colors[i].g;
+          blue += 0.18 * amount * light.colors[i].b;
         }
         final shade = (1 - (1 - dim) * gain).clamp(0.0, 1.0) * shown;
         shades[at] = (shade * 255).round() << 24;

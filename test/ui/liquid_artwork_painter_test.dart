@@ -229,7 +229,7 @@ void main() {
       final place = LiquidArtworkPainter.lightPlaces[0];
       expect(
         lit(place.dx, place.dy + 0.07),
-        greaterThan(plain(place.dx, place.dy + 0.07) * 1.35),
+        greaterThan(plain(place.dx, place.dy + 0.07) * 1.2),
       );
       expect(lit(0.9, 0.95), closeTo(plain(0.9, 0.95), 6));
     });
