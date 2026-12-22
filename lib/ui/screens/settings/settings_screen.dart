@@ -204,7 +204,9 @@ class _DesktopSettings extends StatelessWidget {
   final SettingsCategory selected;
   final ValueChanged<SettingsCategory> onSelected;
 
-  static const double _sideBySideWidth = 760;
+  /// Leaves the groups about as wide as on a phone. A 1366 px window with the
+  /// sidebar and the now playing panel open still has this much.
+  static const double _sideBySideWidth = 660;
   static const double _railWidth = 208;
   static const double _groupsMaxWidth = 760;
   static const double _margin = 32;

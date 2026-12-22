@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/artist.dart';
@@ -11,7 +13,6 @@ import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
 import 'package:flutify_app/ui/screens/player/player_expansion.dart';
-import 'package:flutify_app/ui/widgets/mini_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -76,7 +77,8 @@ Future<PlaybackProvider> _open(
       .read<PlaybackProvider>();
   await playback.playTrack(_track, contextQueue: [_track]);
   await _frames(tester);
-  await tester.tap(find.byType(MiniPlayer));
+  // Not through the mini player: wide windows have none
+  unawaited(FullPlayerSheet.show(tester.element(find.byType(MainShell))));
   await _frames(tester);
   return playback;
 }
