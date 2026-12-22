@@ -28,7 +28,6 @@ import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_home.dart';
 import '../support/open_settings.dart';
-import '../support/player_lyrics.dart';
 
 /// When tablets, foldables and Windows windows rotate, the width crosses the
 /// 800 breakpoint and the main UI switches between the phone and desktop
@@ -118,7 +117,11 @@ void main() {
     await settle(tester);
     unawaited(FullPlayerSheet.show(shell(tester)));
     await settle(tester);
-    await openPlayerLyrics(tester);
+    final lyricsButton = find.descendant(
+      of: find.byType(FullPlayerSheet),
+      matching: find.byTooltip(shell(tester).l10n.lyricsTitle),
+    );
+    await tester.tap(lyricsButton.first);
     await settle(tester);
     expect(find.byType(LyricsView), findsWidgets);
   }

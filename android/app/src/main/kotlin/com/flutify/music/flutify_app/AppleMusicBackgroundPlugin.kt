@@ -346,10 +346,10 @@ private class MicroArtwork(
             if (amount < .004f) continue
             val x = w * (LIGHT_X[i] + .10f * sin(seconds * .21 + i * 2).toFloat())
             val y = h * (LIGHT_Y[i] + .07f * cos(seconds * .17 + i * 1.7).toFloat())
-            val reach = scale * (.42f + .20f * level)
+            val reach = scale * (.42f + .12f * level)
             val color = shownColors[i]
-            drawLight(canvas, x, y, reach, 1f, 1f, 1f, .95f * amount, overlay)
-            drawLight(canvas, x, y, reach, color[0], color[1], color[2], .32f * amount, screen)
+            drawLight(canvas, x, y, reach, 1f, 1f, 1f, .55f * amount, overlay)
+            drawLight(canvas, x, y, reach, color[0], color[1], color[2], .18f * amount, screen)
         }
     }
 
@@ -400,7 +400,7 @@ private class MicroArtwork(
             val canvas = surface.lockCanvas(null)
             try {
                 canvas.drawColor(Color.BLACK)
-                val zoom = 1f + liveMix * .05f * beatEnvelope.value
+                val zoom = 1f + liveMix * .03f * beatEnvelope.value
                 previous?.let { draw(canvas, it, 255, zoom) }
                 val alpha = if (previous == null) 255 else (255 * fadeCurve.getInterpolation(((clock - fadeStart) / 1000f).coerceIn(0f, 1f))).roundToInt()
                 blurred?.let {
@@ -448,8 +448,8 @@ private class MicroArtwork(
         pushedAt = SystemClock.uptimeMillis()
     }
 
-    private fun swell(): Float = liveMix * .10f * beatEnvelope.value
-    private fun lift(): Float = liveMix * shownStrength * (-.06f + .20f * beatEnvelope.value)
+    private fun swell(): Float = liveMix * .06f * beatEnvelope.value
+    private fun lift(): Float = liveMix * shownStrength * (-.02f + .10f * beatEnvelope.value)
     private fun lightLevel(i: Int): Float = liveMix * min(1f, lights[i].value + .10f * energy)
 
     /// Advances the beat and the lights and returns the flow speed for this
@@ -504,7 +504,7 @@ private class MicroArtwork(
         }
         energy += ((if (live) level else 0f) - energy) * min(1f, step / 300f)
         liveMix += ((if (live) 1f else 0f) - liveMix) * min(1f, step / 350f)
-        return 1.0 + liveMix * (-.4 + 1.6 * energy + 8.0 * beatEnvelope.value)
+        return 1.0 + liveMix * (-.4 + 1.6 * energy + 2.5 * beatEnvelope.value)
     }
 
     fun close() {

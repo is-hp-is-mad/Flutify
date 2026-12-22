@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,7 +17,6 @@ import 'lyrics/glass_icon_button.dart';
 import 'lyrics/lyrics_backdrop.dart';
 import 'lyrics/lyrics_translation_controls.dart';
 import 'lyrics/lyrics_view.dart';
-import 'lyrics/player_lyrics_preview.dart';
 import 'player_destinations_sheet.dart';
 import 'player_expansion.dart';
 import 'player_scene_chrome.dart';
@@ -230,18 +228,6 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
   Widget _scaled(Widget child, {double gain = 0.14}) =>
       PlayerSceneExpandScale(scale: _expandN, gain: gain, child: child);
 
-  /// Android (#152): the artwork view previews the lyrics and tapping the
-  /// preview opens them; the small artwork in the control card leads back. So
-  /// the bottom bar needs no lyrics button, and the translation button takes
-  /// its place in the lyrics view. The immersive page (controls on the left)
-  /// keeps its own layout.
-  bool get _lyricsFromPreview =>
-      defaultTargetPlatform == TargetPlatform.android && !widget.controlsOnLeft;
-
-  /// The translation button is in the bottom bar rather than floating above the
-  /// control card.
-  bool get _translationInBar => widget.controlsOnLeft || _lyricsFromPreview;
-
   void _toggle(PlayerView view) {
     final next = _view == view ? PlayerView.artwork : view;
     FrameStats.watch('播放页切到 ${next.name}');
@@ -263,10 +249,6 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     final track = widget.track;
     final remote = widget.remote;
     final expansion = widget.expansionAnimation;
-    final immersiveEntry =
-        widget.immersiveEntry &&
-        !widget.controlsOnLeft &&
-        MediaQuery.sizeOf(context).width >= 800;
     return GlassMenuScope(
       child: LyricsTranslationScope(
         child: AndroidPlayerScene(
@@ -366,8 +348,8 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
               onToggle: _toggle,
               lyricsProgress: progress,
               devicesOpen: _devicesOpen,
-              // The pin sits in the card's bottom bar, left of the view
-              // buttons, closest to the card it pins; in portrait it appears
+              // The pin sits in the card's bottom bar, left of the lyrics
+              // button, closest to the card it pins; in portrait it appears
               // only in the lyrics / queue views (when the card collapses
               // automatically)
               pin:
@@ -378,9 +360,10 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                       onChanged: widget.onPinnedChanged!,
                     )
                   : null,
-              showLyrics: !_lyricsFromPreview,
-              // Lyrics view only
-              translation: _translationInBar && _view == PlayerView.lyrics
+              // With the control card on the left, the translation toggle moves
+              // into the bottom bar (lyrics view only) instead of floating
+              // beside the lyrics
+              translation: widget.controlsOnLeft && _view == PlayerView.lyrics
                   ? const LyricsTranslationToggle()
                   : null,
             ),
@@ -486,18 +469,7 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
             ),
           ),
           lyrics: _lyrics(),
-          lyricsPreview: _lyricsFromPreview
-              ? PlayerExpansionReveal(
-                  animation: expansion,
-                  child: PlayerLyricsPreview(
-                    key: ValueKey((track.id, remote)),
-                    track: track,
-                    remote: remote,
-                    onTap: () => _toggle(PlayerView.lyrics),
-                  ),
-                )
-              : null,
-          translation: _translationInBar && !immersiveEntry
+          translation: widget.controlsOnLeft
               ? const SizedBox.shrink()
               // The scene aligns this box with the card; nudge it by the touch
               // ring so the *visible* chip edge lines up instead.
@@ -509,12 +481,12 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (!_translationInBar)
-                        const LyricsTranslationButton.player(),
+                      const LyricsTranslationButton.player(),
                       // The desktop dialog also offers an entry to immersive
                       // full-screen lyrics. Both buttons carry 4 of transparent
                       // touch margin, so the visible gap is still 8.
-                      if (immersiveEntry)
+                      if (widget.immersiveEntry &&
+                          MediaQuery.sizeOf(context).width >= 800) ...[
                         GlassIconButton(
                           icon: Icons.open_in_full_rounded,
                           size: 36,
@@ -523,6 +495,7 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                           tooltip: context.l10n.lyricsImmersive,
                           onPressed: () => ImmersiveLyricsScreen.open(context),
                         ),
+                      ],
                     ],
                   ),
                 ),

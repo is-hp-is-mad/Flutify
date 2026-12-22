@@ -10,6 +10,7 @@ import 'package:flutify_app/services/lyrics/lyrics_translation.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/glass_icon_button.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyric_line_view.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_translation_controls.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/lyrics_view.dart';
@@ -24,7 +25,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
-import '../support/player_lyrics.dart';
 
 const _track = SpotifyTrack(
   id: 'scene-track',
@@ -100,12 +100,16 @@ void main() {
         preferences.prefs.copyWith(lyricsAutoTranslate: autoTranslate),
       );
       await _frames(tester);
-      final translationButton = find.byType(LyricsTranslationToggle);
+      final lyricsButton = find.descendant(
+        of: player,
+        matching: find.byTooltip('歌词'),
+      );
+      final translationButton = find.byType(LyricsTranslationButton);
       final translationIcon = find.descendant(
         of: translationButton,
-        matching: find.byType(IconButton),
+        matching: find.byType(GlassIconButton),
       );
-      await openPlayerLyrics(tester);
+      await tester.tap(lyricsButton);
       await _frames(tester);
       if (!autoTranslate) {
         expect(find.text('第 0 行歌词译文'), findsNothing);
@@ -118,17 +122,28 @@ void main() {
       final translations = controller.lines;
       expect(find.text('第 0 行歌词译文'), findsOneWidget);
 
-      // Twice, to include a second remount with an unchanged shared
-      // translation controller.
-      for (var round = 0; round < 2; round++) {
-        await closePlayerLyrics(tester);
+      // Exercise both the small cover and the footer toggle, including a
+      // second remount with an unchanged shared translation controller.
+      for (final viaCover in [true, false]) {
+        if (viaCover) {
+          final cover = find.descendant(
+            of: player,
+            matching: find.byType(PlayerArtworkHero),
+          );
+          await tester.tapAt(tester.getCenter(cover));
+        } else {
+          await tester.tap(lyricsButton);
+        }
         await _frames(tester);
         expect(find.byType(LyricsView), findsNothing);
-        await openPlayerLyrics(tester);
+        await tester.tap(lyricsButton);
         await _frames(tester);
 
         expect(controller.lines, same(translations));
-        expect(tester.widget<IconButton>(translationIcon).isSelected, isTrue);
+        expect(
+          tester.widget<GlassIconButton>(translationIcon).selected,
+          isTrue,
+        );
         expect(find.text('第 0 行歌词译文'), findsOneWidget);
         expect(
           tester
@@ -142,12 +157,12 @@ void main() {
       // automatic translation is enabled in preferences.
       await tester.tap(translationButton);
       await _frames(tester);
-      await closePlayerLyrics(tester);
+      await tester.tap(lyricsButton);
       await _frames(tester);
       expect(find.byType(LyricsView), findsNothing);
-      await openPlayerLyrics(tester);
+      await tester.tap(lyricsButton);
       await _frames(tester);
-      expect(tester.widget<IconButton>(translationIcon).isSelected, isFalse);
+      expect(tester.widget<GlassIconButton>(translationIcon).selected, isFalse);
       expect(find.text('第 0 行歌词译文'), findsNothing);
       await tester.tap(translationButton);
       await _frames(tester);
@@ -165,7 +180,9 @@ void main() {
       (tester) async {
         final playback = await _open(tester, width: width);
         final player = find.byType(FullPlayerSheet);
-        await openPlayerLyrics(tester);
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('歌词')),
+        );
         await _frames(tester);
         final hero = find.descendant(
           of: player,
@@ -176,20 +193,30 @@ void main() {
         final card = tester.getRect(
           find.byKey(const ValueKey('lyrics-control-card')),
         );
-        // The title leaves with the folded card, the bottom bar stays
-        final title = find.byKey(const ValueKey('player-card-title'));
+        final translation = tester.getRect(
+          find.descendant(
+            of: find.byType(LyricsTranslationButton),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
         expect(card.bottom, greaterThan(800));
+        expect(translation.bottom, closeTo(card.top - 8, 0.01));
         final lyricsState = tester.state(find.byType(LyricsView));
         final translationController = tester
-            .element(find.byType(LyricsTranslationToggle))
+            .element(find.byType(LyricsTranslationButton))
             .read<LyricsTranslationController>();
         await tester.pump(const Duration(seconds: 4));
         await _frames(tester, 5);
-        expect(title.hitTestable(), findsNothing);
         expect(
-          find.byType(LyricsTranslationToggle).hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
+          findsNothing,
+        );
+        expect(
+          find
+              .descendant(of: player, matching: find.byTooltip('歌词'))
+              .hitTestable(),
           findsOneWidget,
-          reason: 'the bottom device/translation/queue row survives folding',
+          reason: 'the bottom lyrics/device/queue row survives folding',
         );
         final deviceButton = tester.getRect(
           find
@@ -202,27 +229,23 @@ void main() {
               )
               .first,
         );
-        final queueButton = tester.getRect(
-          find.descendant(of: player, matching: find.byTooltip('队列')),
+        final lyricsButton = tester.getRect(
+          find.descendant(of: player, matching: find.byTooltip('歌词')),
         );
-        // In the bottom bar the translation button and the pin sit left of the
-        // queue button, and the blank space is between the device capsule and
-        // the translation button
-        final translateButton = tester.getRect(
-          find.byType(LyricsTranslationToggle),
-        );
+        // In the bottom bar the pin sits left of the lyrics button, and the blank
+        // space is between the device capsule and the pin
         final pinButton = tester.getRect(
           find.descendant(
             of: player,
             matching: find.byIcon(Icons.push_pin_outlined),
           ),
         );
-        expect(pinButton.right, lessThan(queueButton.left));
-        expect(translateButton.right, lessThanOrEqualTo(pinButton.left));
+        expect(pinButton.right, lessThan(lyricsButton.left));
         await tester.tapAt(
           Offset(
-            (deviceButton.right + translateButton.left) / 2,
-            queueButton.center.dy,
+            // The pin button's hit area is 48 wide, centered on the icon
+            (deviceButton.right + pinButton.center.dx - 24) / 2,
+            lyricsButton.center.dy,
           ),
         );
         await _frames(tester, 4);
@@ -232,7 +255,7 @@ void main() {
         );
         expect(tester.state(find.byType(LyricsView)), same(lyricsState));
         expect(
-          title.hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
           findsOneWidget,
           reason: 'the folded footer blank space still reveals the card',
         );
@@ -240,7 +263,10 @@ void main() {
         await _frames(tester, 5);
         playback.positionNotifier.value = const Duration(seconds: 24);
         await _frames(tester, 4);
-        expect(title.hitTestable(), findsNothing);
+        expect(
+          find.byType(LyricsTranslationButton).hitTestable(),
+          findsNothing,
+        );
         final scrollable = tester.state<ScrollableState>(
           find.descendant(
             of: find.byType(LyricsView),
@@ -252,7 +278,7 @@ void main() {
         await _frames(tester, 4);
         expect(scrollable.position.pixels, greaterThan(beforeUpwardSwipe));
         expect(
-          title.hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
           findsNothing,
           reason: 'upward lyric browsing must leave the card folded',
         );
@@ -260,11 +286,14 @@ void main() {
         await tester.dragFrom(const Offset(100, 300), const Offset(0, 60));
         await _frames(tester, 4);
         expect(scrollable.position.pixels, lessThan(beforeDownwardSwipe));
-        expect(title.hitTestable(), findsOneWidget);
+        expect(
+          find.byType(LyricsTranslationButton).hitTestable(),
+          findsOneWidget,
+        );
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         expect(
           tester
-              .element(find.byType(LyricsTranslationToggle))
+              .element(find.byType(LyricsTranslationButton))
               .read<LyricsTranslationController>(),
           same(translationController),
         );
@@ -281,32 +310,35 @@ void main() {
         expect(foldedCard.top, greaterThan(card.top));
         expect(foldedCard.bottom, closeTo(card.bottom, 0.01));
         expect(
-          title.hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
           findsNothing,
           reason: 'upward lyric browsing actively folds a visible card',
         );
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         await tester.dragFrom(const Offset(100, 300), const Offset(0, 60));
         await _frames(tester, 4);
-        expect(title.hitTestable(), findsOneWidget);
+        expect(
+          find.byType(LyricsTranslationButton).hitTestable(),
+          findsOneWidget,
+        );
         expect(tester.state(find.byType(LyricsView)), lyricsState);
         expect(
           tester
-              .element(find.byType(LyricsTranslationToggle))
+              .element(find.byType(LyricsTranslationButton))
               .read<LyricsTranslationController>(),
           same(translationController),
         );
         await tester.pump(const Duration(milliseconds: 3500));
         await _frames(tester, 5);
         expect(
-          title.hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
           findsNothing,
           reason: 'manual lyric browsing re-arms the next idle cycle',
         );
         playback.positionNotifier.value = const Duration(seconds: 32);
         await _frames(tester, 4);
         expect(
-          title.hitTestable(),
+          find.byType(LyricsTranslationButton).hitTestable(),
           findsNothing,
           reason: 'later playback updates must not wake the folded card',
         );
@@ -326,7 +358,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
     tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-    await openPlayerLyrics(tester);
+    await tester.tap(find.byTooltip('歌词'));
     await _frames(tester);
     for (final size in [const Size(320, 560), const Size(844, 390)]) {
       tester.view.physicalSize = size;
@@ -347,7 +379,7 @@ void main() {
     'scene width cap follows the layout orientation, not the window',
     (tester) async {
       await _open(tester);
-      await openPlayerLyrics(tester);
+      await tester.tap(find.byTooltip('歌词'));
       await _frames(tester);
       final card = find.byKey(const ValueKey('lyrics-control-card'));
 
@@ -385,24 +417,22 @@ void main() {
 
   for (final width in [320.0, 360.0, 390.0, 480.0]) {
     testWidgets(
-      'the pin sits in the card footer left of the queue button ($width wide)',
+      'the pin sits in the card footer left of the lyrics button ($width wide)',
       (tester) async {
         await _open(tester, width: width);
         // The cover view needs no pinning, so the pin does not appear
         expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
-        await openPlayerLyrics(tester);
+        await tester.tap(find.byTooltip('歌词'));
         await _frames(tester);
         final card = find.byKey(const ValueKey('lyrics-control-card'));
         final pin = find.byIcon(Icons.push_pin_outlined);
         expect(pin, findsOneWidget);
         final pinRect = tester.getRect(pin);
-        final queueRect = tester.getRect(
-          find.byIcon(Icons.queue_music_rounded),
-        );
-        // In the bottom bar, right next to the left of the queue button
-        expect(pinRect.center.dy, closeTo(queueRect.center.dy, 1));
-        expect(pinRect.right, lessThan(queueRect.left));
-        expect(queueRect.left - pinRect.right, lessThan(30));
+        final lyricsRect = tester.getRect(find.byIcon(Icons.lyrics_outlined));
+        // In the bottom bar, right next to the left of the lyrics button
+        expect(pinRect.center.dy, closeTo(lyricsRect.center.dy, 1));
+        expect(pinRect.right, lessThan(lyricsRect.left));
+        expect(lyricsRect.left - pinRect.right, lessThan(30));
         expect(tester.getRect(card).contains(pinRect.center), isTrue);
         // The device capsule on the left still has room for its text
         final device = tester.getRect(find.byIcon(Icons.devices_rounded));

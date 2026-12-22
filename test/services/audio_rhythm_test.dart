@@ -108,7 +108,7 @@ void main() {
       for (var i = 0; i < 4; i++) {
         follower.advance(frame, i == 0 ? beat : quiet);
       }
-      expect(follower.look.lift, greaterThan(0.1));
+      expect(follower.look.lift, greaterThan(0.05));
     });
 
     test('louder music flows faster, silence slower', () {

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,9 @@ import '../../../models/home_feed.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/spotify_provider.dart';
 import '../../../services/spotify_api_service.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../navigation/app_routes.dart';
+import '../../shell/desktop/desktop_window.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/empty_state.dart';
@@ -88,6 +92,10 @@ class _HomeScreenState extends State<HomeScreen> {
       (s) => s.isLoadingFeed,
     );
     final provider = context.read<SpotifyProvider>();
+    final statusBar = MediaQuery.paddingOf(context).top;
+    // Soft glass: the list runs on behind the status bar and fades out there;
+    // other materials end it below the status bar
+    final underStatusBar = !desktop && context.tokens.hyperMaterial;
 
     return Scaffold(
       body: Stack(
@@ -103,6 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: HomeTopGradient(tint: _hoverTint),
           ),
           SafeArea(
+            top: !underStatusBar,
             bottom: false,
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
@@ -113,9 +122,12 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               child: RefreshIndicator(
                 onRefresh: _refresh,
+                edgeOffset: underStatusBar ? statusBar : 0,
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
+                    if (underStatusBar)
+                      SliverToBoxAdapter(child: SizedBox(height: statusBar)),
                     HomeChipBar(
                       chips: home.chips,
                       selected: facet,
@@ -167,21 +179,24 @@ class _HomeScreenState extends State<HomeScreen> {
               top: 0,
               left: 0,
               right: 0,
-              height: MediaQuery.paddingOf(context).top + 20,
+              height: underStatusBar ? statusBar : statusBar + 20,
               child: ValueListenableBuilder<double>(
                 valueListenable: _scrollOffset,
                 builder: (context, offset, _) {
                   final t = (offset / 36.0).clamp(0.0, 1.0);
                   if (t <= 0.001) return const SizedBox.shrink();
                   return IgnorePointer(
-                    child: Opacity(
-                      opacity: t,
-                      child: HyperAppBarBackground(
-                        tintColor: theme.scaffoldBackgroundColor,
-                        showBottomLine: false,
-                        isDesktop: false,
-                      ),
-                    ),
+                    child: underStatusBar
+                        ? HyperAppBarBackground(
+                            tintColor: theme.scaffoldBackgroundColor,
+                            opacity: t,
+                          )
+                        : Opacity(
+                            opacity: t,
+                            child: _StatusBarBlur(
+                              color: theme.scaffoldBackgroundColor,
+                            ),
+                          ),
                   );
                 },
               ),
@@ -313,5 +328,65 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     flushShelves();
     return slivers;
+  }
+}
+
+/// Status bar background of the materials other than soft glass: bands whose
+/// blur shrinks downwards, under a tint fading the same way.
+class _StatusBarBlur extends StatelessWidget {
+  final Color color;
+
+  const _StatusBarBlur({required this.color});
+
+  static const List<double> _bandRadii = [60, 52, 44, 36, 28, 20, 12, 4];
+  static const List<double> _tintAlpha = [0.90, 0.78, 0.55, 0.25, 0.0];
+  static const List<double> _tintStops = [0, 0.48, 0.70, 0.88, 1.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final solid = ColoredBox(color: color);
+    if (HyperBlendSurface.solidOnly(context)) return solid;
+    return ValueListenableBuilder<bool>(
+      valueListenable: DesktopWindow.fullscreenTransition,
+      builder: (context, transitioning, _) {
+        if (transitioning) return solid;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            BackdropGroup(
+              child: Column(
+                children: [
+                  for (final radius in _bandRadii)
+                    Expanded(
+                      child: ClipRect(
+                        child: BackdropFilter.grouped(
+                          filter: ImageFilter.blur(
+                            sigmaX: HyperBlendSurface.blurSigma(radius),
+                            sigmaY: HyperBlendSurface.blurSigma(radius),
+                            tileMode: TileMode.mirror,
+                          ),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    for (final a in _tintAlpha) color.withValues(alpha: a),
+                  ],
+                  stops: _tintStops,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
