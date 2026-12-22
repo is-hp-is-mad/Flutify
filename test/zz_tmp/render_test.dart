@@ -123,7 +123,9 @@ void main() {
           await settle(tester);
           AppRoutes.openArtist(tester.element(find.byType(MainShell)), _artist);
           await settle(tester);
-          for (final d in [600.0, 600.0, 90.0]) {
+          tester.view.physicalSize = const Size(1200, 1500);
+          await settle(tester);
+          for (final d in [400.0, 400.0]) {
  await tester.drag(find.descendant(of: find.byType(ArtistDetailScreen), matching: find.byType(Scrollable)).first, Offset(0, -d));
  await settle(tester);
 }

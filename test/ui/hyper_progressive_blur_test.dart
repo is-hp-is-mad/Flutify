@@ -160,7 +160,11 @@ void main() {
                 fallback: const Color(0xFF7A4A58),
                 child: CustomScrollView(
                   slivers: [
-                    const CollectionHero(typeLabel: '', title: '', imageUrl: ''),
+                    const CollectionHero(
+                      typeLabel: '',
+                      title: '',
+                      imageUrl: '',
+                    ),
                     SliverToBoxAdapter(
                       child: CustomPaint(
                         painter: _Stripes(),
