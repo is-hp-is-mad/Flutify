@@ -7,6 +7,7 @@ class PlaybackPrefsStore {
   static const String _keyPauseAfterFailures = 'play_pause_after_failures';
   static const String _keyAutoplay = 'play_autoplay';
   static const String _keyNormalize = 'play_normalize';
+  static const String _keyGainEnabled = 'play_gain_enabled';
   static const String _keyGainDb = 'play_gain_db';
   static const String _keyFadeSeconds = 'play_fade_seconds';
   static const String _keySmartPrevious = 'play_smart_previous';
@@ -29,7 +30,12 @@ class PlaybackPrefsStore {
   Future<bool> setNormalizeVolume(bool value) =>
       _prefs.setBool(_keyNormalize, value);
 
-  /// Overall output gain in dB (0 = unchanged, negative = quieter).
+  bool get volumeGainEnabled => _prefs.getBool(_keyGainEnabled) ?? false;
+  Future<bool> setVolumeGainEnabled(bool value) =>
+      _prefs.setBool(_keyGainEnabled, value);
+
+  /// Overall output gain in dB (0 = unchanged, negative = quieter). Applies
+  /// only while [volumeGainEnabled].
   int get volumeGainDb => _prefs.getInt(_keyGainDb) ?? 0;
   Future<bool> setVolumeGainDb(int value) => _prefs.setInt(_keyGainDb, value);
 

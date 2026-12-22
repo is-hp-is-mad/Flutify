@@ -21,6 +21,7 @@ class PlaybackVolumeController {
   double _volumeBeforeMute;
   bool _normalize;
   int _fadeSeconds;
+  bool _gainEnabled;
   int _gainDb;
   AudioNormalization? _normalization;
   double _fadeFactor = 1.0;
@@ -31,15 +32,18 @@ class PlaybackVolumeController {
       _volumeBeforeMute = _storage.volume > 0 ? _storage.volume : 0.8,
       _normalize = _storage.normalizeVolume,
       _fadeSeconds = _storage.fadeSeconds.clamp(0, maxFadeSeconds),
+      _gainEnabled = _storage.volumeGainEnabled,
       _gainDb = _storage.volumeGainDb.clamp(minGainDb, maxGainDb);
 
   double get volume => _volume;
   bool get normalizeVolume => _normalize;
   int get fadeSeconds => _fadeSeconds;
+  bool get gainEnabled => _gainEnabled;
   int get gainDb => _gainDb;
 
-  /// Multiplier for [gainDb] (0 dB = 1).
-  double get gainFactor => pow(10, _gainDb / 20).toDouble();
+  /// Multiplier for [gainDb] (0 dB = 1); 1 while the gain is switched off.
+  double get gainFactor =>
+      _gainEnabled ? pow(10, _gainDb / 20).toDouble() : 1.0;
 
   void setNormalization(AudioNormalization? normalization) {
     _normalization = normalization;
@@ -62,6 +66,14 @@ class PlaybackVolumeController {
     if (value == _normalize) return false;
     _normalize = value;
     _storage.setNormalizeVolume(value);
+    apply();
+    return true;
+  }
+
+  bool setGainEnabled(bool value) {
+    if (value == _gainEnabled) return false;
+    _gainEnabled = value;
+    _storage.setVolumeGainEnabled(value);
     apply();
     return true;
   }

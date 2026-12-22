@@ -34,14 +34,16 @@ class PlaybackSection extends StatelessWidget {
       pauseAfterFailures,
       smartPrevious,
       normalize,
+      gainEnabled,
       gainDb,
       fadeSeconds,
-    ) = context.select<PlaybackProvider, (bool, bool, bool, bool, int, int)>(
+    ) = context.select<PlaybackProvider, (bool, bool, bool, bool, bool, int, int)>(
       (p) => (
         p.autoplay,
         p.pauseAfterFailures,
         p.smartPrevious,
         p.normalizeVolume,
+        p.volumeGainEnabled,
         p.volumeGainDb,
         p.fadeSeconds,
       ),
@@ -92,22 +94,30 @@ class PlaybackSection extends StatelessWidget {
           value: normalize,
           onChanged: playback.setNormalizeVolume,
         ),
-        SettingsSliderTile(
+        SettingsSwitchTile(
           title: l10n.settingsVolumeGain,
           subtitle: l10n.settingsVolumeGainSubtitle,
-          value: gainDb.toDouble(),
-          min: PlaybackProvider.minVolumeGainDb.toDouble(),
-          max: PlaybackProvider.maxVolumeGainDb.toDouble(),
-          divisions:
-              PlaybackProvider.maxVolumeGainDb -
-              PlaybackProvider.minVolumeGainDb,
-          labelOf: (v) => l10n.settingsDecibels(_signedDb(v.round())),
-          // Heard while dragging, so the level can be picked by ear
-          onPreview: (v) {
-            if (v != null) playback.setVolumeGainDb(v.round(), persist: false);
-          },
-          onChanged: (v) => playback.setVolumeGainDb(v.round()),
+          value: gainEnabled,
+          onChanged: playback.setVolumeGainEnabled,
         ),
+        if (gainEnabled)
+          SettingsSliderTile(
+            title: l10n.settingsVolumeGainAmount,
+            value: gainDb.toDouble(),
+            min: PlaybackProvider.minVolumeGainDb.toDouble(),
+            max: PlaybackProvider.maxVolumeGainDb.toDouble(),
+            divisions:
+                PlaybackProvider.maxVolumeGainDb -
+                PlaybackProvider.minVolumeGainDb,
+            labelOf: (v) => l10n.settingsDecibels(_signedDb(v.round())),
+            // Heard while dragging, so the level can be picked by ear
+            onPreview: (v) {
+              if (v != null) {
+                playback.setVolumeGainDb(v.round(), persist: false);
+              }
+            },
+            onChanged: (v) => playback.setVolumeGainDb(v.round()),
+          ),
         SettingsSliderTile(
           title: l10n.settingsFade,
           subtitle: l10n.settingsFadeSubtitle,

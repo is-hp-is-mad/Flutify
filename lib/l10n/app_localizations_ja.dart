@@ -1453,7 +1453,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsVolumeGainSubtitle =>
-      'ヘッドホンなどで全体の音が大きすぎるときに下げると、音量スライダーで調整しやすくなります';
+      'ヘッドホンなどで全体の音が大きすぎるときにオンにすると、出力全体を下げられます';
+
+  @override
+  String get settingsVolumeGainAmount => 'ゲインの大きさ';
 
   @override
   String settingsDecibels(String value) {

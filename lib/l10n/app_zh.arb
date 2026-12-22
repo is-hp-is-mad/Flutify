@@ -791,11 +791,15 @@
   "settingsNormalizeSubtitle": "按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量",
   "settingsVolumeGain": "音量增益",
   "@settingsVolumeGain": {
-    "description": "设置「播放」里整体衰减输出音量的滑动条标题"
+    "description": "设置「播放」里整体衰减输出音量的开关标题，默认关闭"
   },
-  "settingsVolumeGainSubtitle": "戴耳机觉得整体太响时往左调，音量条会有更大的可调范围",
+  "settingsVolumeGainSubtitle": "戴耳机觉得整体太响时打开，可以把输出音量整体调低",
   "@settingsVolumeGainSubtitle": {
-    "description": "音量增益滑动条的说明"
+    "description": "音量增益开关的说明"
+  },
+  "settingsVolumeGainAmount": "增益大小",
+  "@settingsVolumeGainAmount": {
+    "description": "音量增益打开后的滑动条标题"
   },
   "settingsDecibels": "{value} dB",
   "@settingsDecibels": {

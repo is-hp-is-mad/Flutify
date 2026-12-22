@@ -1521,7 +1521,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsVolumeGainSubtitle =>
-      'If everything is too loud, for example on headphones, lower this to get more usable range from the volume slider';
+      'Turn on to lower the overall output when everything is too loud, for example on headphones';
+
+  @override
+  String get settingsVolumeGainAmount => 'Gain amount';
 
   @override
   String settingsDecibels(String value) {

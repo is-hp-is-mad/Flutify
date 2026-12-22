@@ -1449,7 +1449,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsVolumeGain => '音量增益';
 
   @override
-  String get settingsVolumeGainSubtitle => '戴耳机觉得整体太响时往左调，音量条会有更大的可调范围';
+  String get settingsVolumeGainSubtitle => '戴耳机觉得整体太响时打开，可以把输出音量整体调低';
+
+  @override
+  String get settingsVolumeGainAmount => '增益大小';
 
   @override
   String settingsDecibels(String value) {
@@ -4488,7 +4491,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsVolumeGain => '音量增益';
 
   @override
-  String get settingsVolumeGainSubtitle => '戴耳機覺得整體太響時往左調，音量條會有更大的可調範圍';
+  String get settingsVolumeGainSubtitle => '戴耳機覺得整體太響時打開，可以把輸出音量整體調低';
+
+  @override
+  String get settingsVolumeGainAmount => '增益大小';
 
   @override
   String settingsDecibels(String value) {

@@ -2747,17 +2747,23 @@ abstract class AppLocalizations {
   /// **'按 Spotify 提供的响度数据，把偏响的歌调低到一致的音量'**
   String get settingsNormalizeSubtitle;
 
-  /// 设置「播放」里整体衰减输出音量的滑动条标题
+  /// 设置「播放」里整体衰减输出音量的开关标题，默认关闭
   ///
   /// In zh, this message translates to:
   /// **'音量增益'**
   String get settingsVolumeGain;
 
-  /// 音量增益滑动条的说明
+  /// 音量增益开关的说明
   ///
   /// In zh, this message translates to:
-  /// **'戴耳机觉得整体太响时往左调，音量条会有更大的可调范围'**
+  /// **'戴耳机觉得整体太响时打开，可以把输出音量整体调低'**
   String get settingsVolumeGainSubtitle;
+
+  /// 音量增益打开后的滑动条标题
+  ///
+  /// In zh, this message translates to:
+  /// **'增益大小'**
+  String get settingsVolumeGainAmount;
 
   /// 音量增益的数值
   ///

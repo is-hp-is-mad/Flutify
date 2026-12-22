@@ -275,11 +275,14 @@ void main() {
     await tapText(tester, '音量均衡');
     expect(storage.playback.normalizeVolume, isTrue);
 
-    // The gain slider commits on release; dragging to the far left is the
-    // lowest gain
+    // The gain is off by default and its slider shows only when it is on. The
+    // slider commits on release; dragging to the far left is the lowest gain
+    expect(find.text('增益大小'), findsNothing);
+    await tapText(tester, '音量增益');
+    expect(storage.playback.volumeGainEnabled, isTrue);
     final gain = find.descendant(
       of: find.ancestor(
-        of: find.text('音量增益'),
+        of: find.text('增益大小'),
         matching: find.byType(SettingsSliderTile),
       ),
       matching: find.byType(Slider),

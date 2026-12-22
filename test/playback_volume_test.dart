@@ -95,7 +95,24 @@ void main() {
     expect(playback.fadeSeconds, 0);
   });
 
+  test('gain is off by default and changes nothing until switched on', () {
+    expect(playback.volumeGainEnabled, isFalse);
+    playback.setVolumeGainDb(-20);
+    playback.setVolume(0.5);
+    expect(playback.volumeGainFactor, 1);
+    expect(audio.lastVolume, 0.5);
+
+    playback.setVolumeGainEnabled(true);
+    expect(storage.playback.volumeGainEnabled, isTrue);
+    expect(audio.lastVolume, closeTo(0.05, 1e-6));
+
+    playback.setVolumeGainEnabled(false);
+    expect(audio.lastVolume, 0.5);
+    expect(playback.volumeGainDb, -20, reason: '关掉再打开还是原来的数值');
+  });
+
   test('gain scales the output without touching the user volume', () async {
+    playback.setVolumeGainEnabled(true);
     playback.setVolumeGainDb(-20);
     expect(audio.lastVolume, closeTo(0.08, 1e-6));
     expect(playback.volume, 0.8, reason: '音量条和 Connect 上报的音量不变');
@@ -115,6 +132,7 @@ void main() {
   });
 
   test('gain previews while dragging are saved only on release', () {
+    playback.setVolumeGainEnabled(true);
     playback.setVolumeGainDb(-10, persist: false);
     expect(audio.lastVolume, closeTo(0.8 * 0.3162, 1e-3));
     expect(storage.playback.volumeGainDb, 0);
@@ -130,6 +148,7 @@ void main() {
   });
 
   test('muting and small volume steps still work at the lowest gain', () {
+    playback.setVolumeGainEnabled(true);
     playback.setVolumeGainDb(PlaybackProvider.minVolumeGainDb);
     playback.setVolume(0.05);
     final quiet = audio.lastVolume!;
