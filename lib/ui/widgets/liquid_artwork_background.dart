@@ -80,6 +80,10 @@ class LiquidArtworkBackground extends StatefulWidget {
   @visibleForTesting
   static Future<ByteData?> Function(ui.Image image)? debugReadPixels;
 
+  /// For tests: how many backgrounds have their frame timer running.
+  @visibleForTesting
+  static int debugRunningTimers = 0;
+
   @override
   State<LiquidArtworkBackground> createState() =>
       _LiquidArtworkBackgroundState();
@@ -389,12 +393,14 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       ..start();
     _lastTickMicros = 0;
     _timer = Timer.periodic(_frameInterval, (_) => _tick());
+    LiquidArtworkBackground.debugRunningTimers++;
   }
 
   void _stop() {
     if (_timer == null) return;
     _timer!.cancel();
     _timer = null;
+    LiquidArtworkBackground.debugRunningTimers--;
     _clock.stop();
   }
 
@@ -457,7 +463,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
     _artwork?.dispose();
     _previous?.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
+    _stop();
     _syncRhythm(false);
     _fadeCurve.dispose();
     _fade.dispose();
