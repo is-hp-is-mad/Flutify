@@ -325,7 +325,7 @@
   "settingsLyricsKeepAwakeWarningMessage": "歌詞を開いている間は画面が点灯したままになり、自動で消えません。電池の消費も増えます。\n\nOLED / AMOLED 画面で同じ表示（歌詞の背景やボタンなど）が長く続くと、残像が残る「焼き付き」が起きることがあります。使わないときは歌詞を閉じるか画面をロックしてください。",
   "settingsLyricsKeepAwakeEnable": "オンにする",
   "settingsLyricsRhythm": "歌詞の背景をビートに合わせて動かす",
-  "settingsLyricsRhythmSubtitle": "再生中は歌詞の背景が曲のビートに合わせて広がり、明るくなり、渦を巻きます。一時停止中はこれまでどおり自由に流れます",
+  "settingsLyricsRhythmSubtitle": "再生中は曲のビートごとに、歌詞の背景の違う場所がジャケットの色で光り、渦を巻きます。一時停止中はこれまでどおり自由に流れます",
   "toastPlayNext": "次に再生",
   "settingsPauseAfterFailures": "再生に失敗し続けたら一時停止",
   "settingsPauseAfterFailuresSubtitle": "{count} 曲連続で再生できなかったら、自動スキップを停止します",

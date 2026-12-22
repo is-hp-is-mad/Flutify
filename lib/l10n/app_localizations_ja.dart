@@ -1098,7 +1098,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '再生中は歌詞の背景が曲のビートに合わせて広がり、明るくなり、渦を巻きます。一時停止中はこれまでどおり自由に流れます';
+      '再生中は曲のビートごとに、歌詞の背景の違う場所がジャケットの色で光り、渦を巻きます。一時停止中はこれまでどおり自由に流れます';
 
   @override
   String get toastPlayNext => '次に再生';

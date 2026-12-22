@@ -2096,7 +2096,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLyricsRhythmSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动'**
+  /// **'播放时每一拍都会在歌词背景的不同位置亮起封面颜色的光，并带着画面转动，暂停时回到原来的自由流动'**
   String get settingsLyricsRhythmSubtitle;
 
   /// No description provided for @toastPlayNext.

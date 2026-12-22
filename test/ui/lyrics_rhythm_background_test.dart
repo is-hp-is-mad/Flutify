@@ -52,7 +52,7 @@ void main() {
           matching: find.byType(CustomPaint),
         ),
       );
-      return (paint.painter! as LiquidArtworkPainter).zoom!.value;
+      return (paint.painter! as LiquidArtworkPainter).rhythm!.value.zoom;
     }
 
     testWidgets('follows the beat while playing', (tester) async {
@@ -149,6 +149,18 @@ void main() {
         child: AppleMusicBackground(imageUrl: '', rhythm: rhythm),
       ),
     );
+
+    testWidgets('hands the native side three light colors with the cover', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(rhythm: true));
+      await tester.pumpAndSettle();
+      final artwork = calls.lastWhere((c) => c.method == 'artwork').arguments;
+      expect(artwork['lights'], hasLength(RhythmFollower.lightCount));
+      expect(artwork['lightStrength'], inInclusiveRange(0.3, 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
 
     Object? lastRhythm() =>
         calls.lastWhere((c) => c.method == 'configure').arguments['rhythm'];

@@ -392,7 +392,7 @@
   "settingsLyricsKeepAwakeWarningMessage": "While lyrics are open, the screen stays on and won't turn off by itself, which also uses more battery.\n\nOn OLED / AMOLED screens, showing the same image for a long time (such as the lyrics background or buttons) can leave a permanent ghost image, known as burn-in. Close the lyrics or lock your phone when you're not using it.",
   "settingsLyricsKeepAwakeEnable": "Turn on anyway",
   "settingsLyricsRhythm": "Lyrics background follows the beat",
-  "settingsLyricsRhythmSubtitle": "While music plays, the lyrics background swells, lights up and swirls with the beat; when paused it flows freely as before",
+  "settingsLyricsRhythmSubtitle": "While music plays, every beat lights up a new spot of the lyrics background in the cover's colors and swirls it along; when paused it flows freely as before",
   "toastPlayNext": "Play Next",
   "settingsPauseAfterFailures": "Pause when songs keep failing",
   "settingsPauseAfterFailuresSubtitle": "{count, plural, =1{Stop auto-skipping after 1 unplayable song} other{Stop auto-skipping after {count} unplayable songs in a row}}",

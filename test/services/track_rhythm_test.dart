@@ -83,10 +83,11 @@ void main() {
       final clock = TrackRhythmClock()
         ..setTrack('a')
         ..setRhythm('a', TrackRhythm.parse(_analysis()));
-      clock.updatePosition(const Duration(milliseconds: 4400), playing: true);
+      clock.updatePosition(const Duration(milliseconds: 4300), playing: true);
       expect(clock.read().beat, 0);
-      // The position stream jumps ahead past the beat at 4.5 s: still heard.
-      clock.updatePosition(const Duration(milliseconds: 4560), playing: true);
+      // The position stream jumps ahead past the beat at 4.5 s (beats come
+      // RhythmFollower.beatLead early): still heard.
+      clock.updatePosition(const Duration(milliseconds: 4460), playing: true);
       expect(clock.read().beat, greaterThan(0.45));
 
       // A seek starts over without a made-up beat for the skipped part.

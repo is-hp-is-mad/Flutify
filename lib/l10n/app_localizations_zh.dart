@@ -1101,7 +1101,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '播放时歌词背景跟着音乐的节拍放大、变亮、加速转动，暂停时回到原来的自由流动';
+      '播放时每一拍都会在歌词背景的不同位置亮起封面颜色的光，并带着画面转动，暂停时回到原来的自由流动';
 
   @override
   String get toastPlayNext => '下个播放';
@@ -4143,7 +4143,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsLyricsRhythmSubtitle =>
-      '播放時歌詞背景跟著音樂的節拍放大、變亮、加速轉動，暫停時回到原本的自由流動';
+      '播放時每一拍都會在歌詞背景的不同位置亮起封面顏色的光，並帶著畫面轉動，暫停時回到原本的自由流動';
 
   @override
   String get toastPlayNext => '下一首播放';
