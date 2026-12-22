@@ -18,9 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// phones show the category list and desktop the first category. It may be
 /// called again while settings are open: the new page goes on top.
 void pushSettings(WidgetTester tester, {SettingsCategory? category}) {
-  final shell = tester.element(
-    find.byType(MainShell, skipOffstage: false),
-  );
+  final shell = tester.element(find.byType(MainShell, skipOffstage: false));
   final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(shell).width);
   final navigator = desktop
       ? AppRoutes.contentNavigator!()!

@@ -46,3 +46,14 @@ jobs:
           grep -vE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: ' /tmp/t.log | head -c 300000
           tail -3 /tmp/t.log
           exit $code
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.0', channel: stable, cache: true}
+      - run: flutter pub get
+      - run: flutter test --update-goldens test/zz_tmp/shots_test.dart || true
+      - uses: actions/upload-artifact@v4
+        with: {name: shots, path: build/shots, retention-days: 1}
