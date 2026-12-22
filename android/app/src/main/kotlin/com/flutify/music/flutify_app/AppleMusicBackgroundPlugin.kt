@@ -180,6 +180,10 @@ private class MicroArtwork(
             // forever. Settle on the latest artwork before rendering one frame.
             previous?.recycle(); previous = null
             queued?.let { queued = null; beginArtwork(it) }
+            // Motion switched off (battery saver, reduced motion): don't stay
+            // lit from the last beat. Merely covered by a sheet, the frozen
+            // frame stays as it is: a sudden change behind it reads as a flash.
+            if (call.argument<Boolean>("still") == true) settleRhythm()
         }
         val nextReduced = call.argument<Boolean>("reducedEffects") ?: false
         val nextDark = call.argument<Boolean>("dark") ?: true
@@ -192,7 +196,7 @@ private class MicroArtwork(
         reduced = nextReduced; dark = nextDark
         slow = call.argument<Boolean>("reduceMotion") ?: false
         // Devices already judged too slow (static mode) don't follow the beat:
-        // a rhythm frame every 42 ms is the very cost static mode avoids.
+        // a rhythm frame every 33 ms is the very cost static mode avoids.
         setTap((call.argument<Boolean>("rhythm") ?: false) && !staticMode)
         entry.surfaceTexture().setDefaultBufferSize(max(1, width / divisor), max(1, height / divisor))
         schedule()
@@ -220,7 +224,23 @@ private class MicroArtwork(
     fun setLights(colors: List<Number>?, strength: Float) {
         colors?.forEachIndexed { i, color -> if (i < lightColors.size) lightColors[i] = color.toInt() }
         lightStrength = strength.coerceIn(0f, 1f)
+        // Nothing fades while the background stands still: a new cover then
+        // starts plain instead of under the light of the previous one.
+        if (!active) settleRhythm()
     }
+
+    /// Back to the plain look at once, with the current cover's colors ready
+    /// for the next beat.
+    private fun settleRhythm() {
+        if (liveMix > 0f) dirty = true
+        beatEnvelope.reset(); lights.forEach { it.reset() }
+        light = lights.size - 1; sinceBeat = 1e6f
+        energy = 0f; liveMix = 0f
+        shownStrength = lightStrength
+        for (i in lights.indices) for (channel in 0..2) shownColors[i][channel] = lightChannel(i, channel)
+    }
+
+    private fun lightChannel(i: Int, channel: Int): Float = (lightColors[i] shr (16 - 8 * channel) and 0xFF) / 255f
 
     private fun beginArtwork(image: Bitmap) {
         previous = if (active) blurred?.copy(Bitmap.Config.ARGB_8888, false) else null
@@ -443,9 +463,7 @@ private class MicroArtwork(
             level = rhythm.energy
         } else if (liveMix <= .004f) {
             // Fully eased out: back to the plain flow.
-            beatEnvelope.reset(); lights.forEach { it.reset() }
-            light = lights.size - 1; sinceBeat = 1e6f
-            energy = 0f; liveMix = 0f
+            settleRhythm()
             tapLive = false
             return 1.0
         }
@@ -475,8 +493,7 @@ private class MicroArtwork(
         val ease = min(1f, step / 350f)
         shownStrength += (lightStrength - shownStrength) * ease
         for (i in lights.indices) for (channel in 0..2) {
-            val wanted = (lightColors[i] shr (16 - 8 * channel) and 0xFF) / 255f
-            shownColors[i][channel] += (wanted - shownColors[i][channel]) * ease
+            shownColors[i][channel] += (lightChannel(i, channel) - shownColors[i][channel]) * ease
         }
         energy += ((if (live) level else 0f) - energy) * min(1f, step / 300f)
         liveMix += ((if (live) 1f else 0f) - liveMix) * min(1f, step / 350f)

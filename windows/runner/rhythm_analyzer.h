@@ -6,7 +6,7 @@
 
 // Lyrics background rhythm: turns a mono PCM stream into one (beat, energy)
 // pair every 10 ms. Kept free of Windows headers so it can be unit-tested on
-// any host; the Android side (RhythmAnalyzer in RhythmTap.kt) is a
+// any host; the Android side (RhythmAnalyzer.kt) is a
 // line-by-line port, so both platforms pulse on the same beats.
 //
 // - energy: loudness of the hop relative to the recent peak (an automatic

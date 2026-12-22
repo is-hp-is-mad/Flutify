@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutify_app/services/audio/audio_rhythm.dart';
 import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/widgets/apple_music_background.dart';
@@ -121,6 +123,90 @@ void main() {
       expect(zoomOf(tester), 0);
       expect(calls.where((c) => c == 'sample').length, samples);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('leaving the lyrics right after a beat', () {
+    // As in the group above: a capture that reports a beat at every reading.
+    const channel = MethodChannel('com.flutify/audio_rhythm');
+
+    setUp(() {
+      AudioRhythm.debugReset();
+      AudioRhythm.debugSupportedOverride = true;
+      AudioRhythm.stopDelay = Duration.zero;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            return switch (call.method) {
+              'start' => true,
+              'sample' => <Object?>[0.9, 0.6, 1.0],
+              _ => null,
+            };
+          });
+    });
+
+    tearDown(() {
+      AudioRhythm.debugSupportedOverride = null;
+      AudioRhythm.debugReset();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    Widget host({required bool lyrics, bool tickers = true}) => MaterialApp(
+      home: TickerMode(
+        enabled: tickers,
+        child: LiquidArtworkBackground(
+          imageUrl: '',
+          animate: lyrics,
+          rhythm: lyrics,
+        ),
+      ),
+    );
+
+    LiquidArtworkPainter painterOf(WidgetTester tester) {
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(LiquidArtworkBackground),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      return paint.painter! as LiquidArtworkPainter;
+    }
+
+    double brightest(WidgetTester tester) =>
+        painterOf(tester).rhythm!.value.lights.reduce(math.max);
+
+    Future<void> playSome(WidgetTester tester) async {
+      await tester.pumpWidget(host(lyrics: true));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(brightest(tester), greaterThan(0.3));
+    }
+
+    testWidgets('the light fades out instead of freezing', (tester) async {
+      await playSome(tester);
+      final lit = brightest(tester);
+
+      await tester.pumpWidget(host(lyrics: false));
+      final phase = painterOf(tester).phase.value;
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(brightest(tester), inExclusiveRange(0, lit));
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 34));
+      }
+      expect(painterOf(tester).rhythm!.value, same(RhythmLook.still));
+      // The covers stood still all the while, and nothing keeps running.
+      expect(painterOf(tester).phase.value, phase);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('hidden, it goes plain at once', (tester) async {
+      await playSome(tester);
+      await tester.pumpWidget(host(lyrics: true, tickers: false));
+      expect(painterOf(tester).rhythm!.value, same(RhythmLook.still));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 

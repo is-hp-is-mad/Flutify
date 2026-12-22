@@ -884,8 +884,9 @@ class _PlayerGlassScene extends StatelessWidget {
     // texture, or the first frame after tapping "⋯" would stutter
     animate: !android || (ModalRoute.isCurrentOf(context) ?? true),
     paused: paused,
-    // Android's flowing background only produces a frame every 42ms, so the
-    // glass capturing every 42ms is enough; otherwise a 120Hz screen would
+    // Android's flowing background only produces a frame every 42ms (every
+    // 33ms while it follows the beat, too soft for the glass to show the
+    // difference), so the glass capturing every 42ms is enough; otherwise a 120Hz screen would
     // take full-screen captures and recompute every glass's refraction
     // texture 120 times a second, making the phone hotter and slower over
     // time
