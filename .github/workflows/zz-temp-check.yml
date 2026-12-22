@@ -30,4 +30,12 @@ jobs:
         run: flutter analyze lib test
       - name: Test
         if: always()
-        run: flutter test --reporter expanded > /tmp/t.log 2>&1 || { grep -nE '\[E\]' /tmp/t.log | head -100; echo ======; grep -vE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: ' /tmp/t.log | head -c 400000; exit 1; }
+        run: |
+          set +e
+          flutter test --reporter expanded > /tmp/t.log 2>&1
+          code=$?
+          grep -nE '\[E\]' /tmp/t.log | head -100
+          echo ======
+          grep -vE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: ' /tmp/t.log | head -c 400000
+          tail -3 /tmp/t.log
+          exit $code
