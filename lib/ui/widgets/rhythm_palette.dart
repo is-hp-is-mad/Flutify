@@ -8,19 +8,19 @@ import '../../services/audio/audio_rhythm.dart';
 /// Colors and strength of the lights that beats switch on in the lyrics
 /// background ([RhythmLook.lights]), taken from the cover.
 class RhythmPalette {
-  /// One color per light: the cover's most present hues, vivid and light
-  /// enough to glow.
+  /// One color per light: the cover's most present hues, a little brighter
+  /// than the dimmed cover on dark ones, about as bright and more colorful on
+  /// pale ones. White lyrics stay readable on all of them.
   final List<Color> colors;
 
-  /// 0.3..1: bright covers need less light, and white lyrics must stay
-  /// readable on them.
+  /// How far a fully open light blends the picture towards its color, 0..1.
   final double strength;
 
   const RhythmPalette({required this.colors, required this.strength});
 
   /// For covers without color (or not read yet).
   static const RhythmPalette neutral = RhythmPalette(
-    colors: [Color(0xFFE6DDCF), Color(0xFFCFDBE6), Color(0xFFDCDCDC)],
+    colors: [Color(0xFF857D70), Color(0xFF737F8A), Color(0xFF7D7D7D)],
     strength: 0.8,
   );
 
@@ -56,10 +56,18 @@ class RhythmPalette {
       sums[bin * 3 + 2] += b * w;
     }
     if (count == 0) return neutral;
-    final strength = (1 - 0.7 * luma / count).clamp(0.3, 1.0);
+    // About as bright as the cover looks under the dimming layer.
+    final behind = 0.5 * luma / count + 0.05;
     if (colorfulness / count < 0.02) {
-      return RhythmPalette(colors: neutral.colors, strength: strength);
+      // Without hues only brightness is left to tell the places apart.
+      return RhythmPalette(
+        colors: [
+          for (final color in neutral.colors) _withLuma(color, behind + 0.28),
+        ],
+        strength: neutral.strength,
+      );
     }
+    final glow = behind + (behind > 0.35 ? 0.05 : 0.17);
 
     final order = List<int>.generate(_hues, (i) => i)
       ..sort((a, b) => weight[b].compareTo(weight[a]));
@@ -75,10 +83,13 @@ class RhythmPalette {
     }
     final colors = [
       for (final bin in picked)
-        _glowing(
-          sums[bin * 3] / weight[bin],
-          sums[bin * 3 + 1] / weight[bin],
-          sums[bin * 3 + 2] / weight[bin],
+        _withLuma(
+          _vivid(
+            sums[bin * 3] / weight[bin],
+            sums[bin * 3 + 1] / weight[bin],
+            sums[bin * 3 + 2] / weight[bin],
+          ),
+          glow,
         ),
     ];
     return RhythmPalette(
@@ -86,27 +97,33 @@ class RhythmPalette {
         for (var i = 0; i < RhythmFollower.lightCount; i++)
           colors[i % colors.length],
       ],
-      strength: strength,
+      strength: 0.6,
     );
   }
 
-  /// The same hue at full value, a bit more saturated, and never as dark as
-  /// pure blue.
-  static Color _glowing(double r, double g, double b) {
+  /// The same hue at full value and clearly colored, even from a pale cover.
+  static Color _vivid(double r, double g, double b) {
     final hsv = HSVColor.fromColor(
       Color.from(alpha: 1, red: r, green: g, blue: b),
     );
-    final vivid = hsv
+    return hsv
         .withValue(1)
-        .withSaturation((hsv.saturation * 1.3).clamp(0.0, 0.85))
+        .withSaturation((hsv.saturation * 1.3).clamp(0.42, 0.85))
         .toColor();
-    final luma = 0.2126 * vivid.r + 0.7152 * vivid.g + 0.0722 * vivid.b;
-    if (luma >= 0.28) return vivid;
-    return Color.lerp(
-      vivid,
-      const Color(0xFFFFFFFF),
-      (0.28 - luma) / (1 - luma),
-    )!;
+  }
+
+  /// [color] made darker, or mixed with white, until it is as bright as
+  /// [wanted], within what shows on black and what white text can stand on.
+  static Color _withLuma(Color color, double wanted) {
+    final target = wanted.clamp(0.26, 0.52);
+    final luma = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+    return luma > target
+        ? Color.lerp(const Color(0xFF000000), color, target / luma)!
+        : Color.lerp(
+            color,
+            const Color(0xFFFFFFFF),
+            (target - luma) / (1 - luma),
+          )!;
   }
 
   /// Between two palettes, for easing from one cover to the next.

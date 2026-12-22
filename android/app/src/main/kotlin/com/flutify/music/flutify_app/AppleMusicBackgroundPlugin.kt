@@ -141,26 +141,27 @@ private class MicroArtwork(
     private var meshVariant = 0
     private val tick = Runnable { render() }
 
-    // Rhythm: while the lyrics view is open with "follow the beat" on, each
-    // beat of the playing track lights up one place of the background in the
-    // cover's colors (the next of three places every time), lifts the dimming
-    // a little and swells and swirls the covers ahead; loud passages flow
-    // faster. Paused or without analysis it eases back to the plain flow
+    // Rhythm: while the lyrics view is open with "follow the beat" on, a soft
+    // glow in one of the cover's colors moves on to the next of three places
+    // with each beat of the playing track, and the covers swell and swirl
+    // ahead a little; loud passages flow faster. Paused or without analysis it eases back to the plain flow
     // above. Beats come from ExoPlayer's decoded audio (RhythmTap) or,
     // when that is silent (local files), from Spotify's beat analysis that
     // Dart pushes in ("rhythm" calls). Same numbers as RhythmFollower (audio_rhythm.dart).
     private var holdsTap = false
     private val rhythm = RhythmTap.Sample()
-    private val beatEnvelope = Envelope(300f)
-    private val lights = Array(3) { Envelope(450f) }
+    private val lights = Array(3) { Glow() }
     private var light = 2
     private var sinceBeat = 1e6f
-    private val lightColors = intArrayOf(0xE6DDCF, 0xCFDBE6, 0xDCDCDC)
-    private val shownColors = Array(3) { floatArrayOf(.86f, .86f, .86f) }
+    private var resting = true
+    /// Usual time between beats, in milliseconds.
+    private var period = 600f
+    /// The push a beat gives the covers.
+    private var pulse = 0f
+    private val lightColors = intArrayOf(0x857D70, 0x737F8A, 0x7D7D7D)
+    private val shownColors = Array(3) { floatArrayOf(.49f, .49f, .49f) }
     private var lightStrength = .8f
     private var shownStrength = .8f
-    private val overlay = PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
-    private val screen = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
     private var energy = 0f
     private var liveMix = 0f
     private var pushedBeat = 0f
@@ -233,8 +234,9 @@ private class MicroArtwork(
     /// for the next beat.
     private fun settleRhythm() {
         if (liveMix > 0f) dirty = true
-        beatEnvelope.reset(); lights.forEach { it.reset() }
+        lights.forEach { it.reset() }
         light = lights.size - 1; sinceBeat = 1e6f
+        resting = true; period = 600f; pulse = 0f
         energy = 0f; liveMix = 0f
         shownStrength = lightStrength
         for (i in lights.indices) for (channel in 0..2) shownColors[i][channel] = lightChannel(i, channel)
@@ -306,10 +308,7 @@ private class MicroArtwork(
             source = distorted!!
         }
         Canvas(source).apply {
-            // The rhythm lifts the dimming on a beat and deepens it a little in
-            // between (lift, 0 without rhythm).
-            val dim = ((if (dark) 0x80 else 0x4D) * (1f - lift())).roundToInt()
-            drawColor(dim shl 24)
+            drawColor((if (dark) 0x80 else 0x4D) shl 24)
             drawColor(if (dark) 0x0DFFFFFF else 0x1AFFFFFF)
         }
         input!!.copyFrom(source)
@@ -319,9 +318,9 @@ private class MicroArtwork(
         dirty = false
     }
 
-    private fun draw(canvas: Canvas, image: Bitmap, alpha: Int, zoom: Float = 1f) {
+    private fun draw(canvas: Canvas, image: Bitmap, alpha: Int) {
         val shader = BitmapShader(image, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
-        val span = 1.3f * zoom
+        val span = 1.3f
         shader.setLocalMatrix(Matrix().apply {
             setScale(canvas.width * span / image.width, canvas.height * span / image.height)
             postTranslate(-canvas.width * (span - 1) / 2, -canvas.height * (span - 1) / 2)
@@ -331,44 +330,36 @@ private class MicroArtwork(
         paint.shader = null; paint.alpha = 255
     }
 
-    /// The lights over the finished background: each one makes what is under
-    /// it glow in its own colors (overlay) and adds a little of the light's
-    /// color (screen), which is what shows on dark covers. Same places, sizes
-    /// and strengths as LiquidArtworkPainter._paintLight.
+    /// The lights over the finished background: each one blends what is under
+    /// it towards its color. Same places, sizes and strengths as
+    /// LiquidArtworkPainter._paintLight.
     private fun drawLights(canvas: Canvas, shown: Float) {
         val w = canvas.width.toFloat()
         val h = canvas.height.toFloat()
         val scale = sqrt(w * h)
         val seconds = elapsed / 1000
         for (i in lights.indices) {
-            val level = lightLevel(i)
+            val level = liveMix * lights[i].value
             val amount = level * shownStrength * shown
             if (amount < .004f) continue
             val x = w * (LIGHT_X[i] + .10f * sin(seconds * .21 + i * 2).toFloat())
             val y = h * (LIGHT_Y[i] + .07f * cos(seconds * .17 + i * 1.7).toFloat())
-            val reach = scale * (.42f + .12f * level)
-            val color = shownColors[i]
-            drawLight(canvas, x, y, reach, 1f, 1f, 1f, .55f * amount, overlay)
-            drawLight(canvas, x, y, reach, color[0], color[1], color[2], .18f * amount, screen)
+            val reach = scale * (.62f + .10f * level)
+            drawLight(canvas, x, y, reach, shownColors[i], amount)
         }
     }
 
-    private fun drawLight(
-        canvas: Canvas, x: Float, y: Float, reach: Float,
-        red: Float, green: Float, blue: Float, alpha: Float, mode: Xfermode,
-    ) {
-        val rgb = Color.rgb((red * 255).roundToInt(), (green * 255).roundToInt(), (blue * 255).roundToInt()) and 0xFFFFFF
+    private fun drawLight(canvas: Canvas, x: Float, y: Float, reach: Float, color: FloatArray, alpha: Float) {
+        val rgb = Color.rgb((color[0] * 255).roundToInt(), (color[1] * 255).roundToInt(), (color[2] * 255).roundToInt()) and 0xFFFFFF
         val stops = IntArray(LIGHT_STOPS.size) { i ->
             // A smooth step from the middle to the edge.
             val near = 1f - LIGHT_STOPS[i]
             ((alpha * near * near * (3 - 2 * near) * 255).roundToInt() shl 24) or rgb
         }
         paint.shader = RadialGradient(x, y, reach, stops, LIGHT_STOPS, Shader.TileMode.CLAMP)
-        paint.xfermode = mode
         paint.isDither = true
         canvas.drawRect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), paint)
         paint.isDither = false
-        paint.xfermode = null
         paint.shader = null
     }
 
@@ -400,11 +391,10 @@ private class MicroArtwork(
             val canvas = surface.lockCanvas(null)
             try {
                 canvas.drawColor(Color.BLACK)
-                val zoom = 1f + liveMix * .03f * beatEnvelope.value
-                previous?.let { draw(canvas, it, 255, zoom) }
+                previous?.let { draw(canvas, it, 255) }
                 val alpha = if (previous == null) 255 else (255 * fadeCurve.getInterpolation(((clock - fadeStart) / 1000f).coerceIn(0f, 1f))).roundToInt()
                 blurred?.let {
-                    draw(canvas, it, alpha, zoom)
+                    draw(canvas, it, alpha)
                     if (liveMix > .004f && artwork != null) drawLights(canvas, if (previous == null) alpha / 255f else 1f)
                 }
             } finally { surface.unlockCanvasAndPost(canvas) }
@@ -420,7 +410,7 @@ private class MicroArtwork(
         val easing = holdsTap || liveMix > .004f
         if (active && (dirty || !staticMode || previous != null || easing)) {
             // On the beat 30 frames a second, counted from the start of this
-            // one: the rise of a beat takes four of them.
+            // one: a light opens in six of them.
             val wait = if (easing) max(1L, 33 - (SystemClock.uptimeMillis() - now)) else 42L
             handler.postDelayed(tick, wait)
         }
@@ -448,17 +438,14 @@ private class MicroArtwork(
         pushedAt = SystemClock.uptimeMillis()
     }
 
-    private fun swell(): Float = liveMix * .06f * beatEnvelope.value
-    private fun lift(): Float = liveMix * shownStrength * (-.02f + .10f * beatEnvelope.value)
-    private fun lightLevel(i: Int): Float = liveMix * min(1f, lights[i].value + .10f * energy)
+    private fun swell(): Float = liveMix * .04f * pulse
 
     /// Advances the beat and the lights and returns the flow speed for this
     /// frame (1 = the plain random flow).
     ///
-    /// A beat rises over ~120 ms and falls slowly, so nothing flashes: an
-    /// instant jump on every beat read as flicker on the device. The readings
-    /// run that much ahead of the sound (RhythmTap.LEAD_US), so the brightest
-    /// moment falls on the beat.
+    /// Nothing goes on and off, which read as flicker on the device: the next
+    /// place opens while the last one closes, so the picture as a whole keeps
+    /// its brightness. See RhythmFollower (audio_rhythm.dart) for the design.
     private fun followRhythm(dt: Long): Double {
         var live = false
         var beat = 0f
@@ -485,26 +472,40 @@ private class MicroArtwork(
         pushedBeat = 0f
         val step = dt.toFloat()
         sinceBeat += step
+        energy += ((if (live) level else 0f) - energy) * min(1f, step / 600f)
         if (live && beat > 0f) {
-            // Closer together than this is one beat, made stronger.
-            if (sinceBeat > 200f) {
-                light = (light + 1) % lights.size
-                sinceBeat = 0f
-            }
-            val strength = .35f + .65f * beat
-            beatEnvelope.hit(strength)
-            lights[light].hit(strength)
+            hit(beat)
+        } else if (!resting && sinceBeat > 2 * period) {
+            resting = true
+            lights[light].glide(.4f * lights[light].target, 1200f)
         }
-        beatEnvelope.advance(step)
         lights.forEach { it.advance(step) }
-        val ease = min(1f, step / 350f)
+        pulse += (lights[light].value * exp(-sinceBeat / (.5f * period)) - pulse) * min(1f, step / 70f)
+        val ease = min(1f, step / 550f)
         shownStrength += (lightStrength - shownStrength) * ease
         for (i in lights.indices) for (channel in 0..2) {
             shownColors[i][channel] += (lightChannel(i, channel) - shownColors[i][channel]) * ease
         }
-        energy += ((if (live) level else 0f) - energy) * min(1f, step / 300f)
-        liveMix += ((if (live) 1f else 0f) - liveMix) * min(1f, step / 350f)
-        return 1.0 + liveMix * (-.4 + 1.6 * energy + 2.5 * beatEnvelope.value)
+        liveMix += ((if (live) 1f else 0f) - liveMix) * min(1f, step / 450f)
+        return 1.0 + liveMix * (-.4 + 1.2 * energy + 2.0 * pulse)
+    }
+
+    private fun hit(beat: Float) {
+        // Closer together than this is one beat, made stronger.
+        val next = sinceBeat > 200f
+        if (next) {
+            // A longer gap is a break in the music, not its tempo.
+            if (sinceBeat < 1500f) period += (sinceBeat - period) * .35f
+            sinceBeat = 0f
+            light = (light + 1) % lights.size
+            resting = false
+        }
+        val amount = (.22f + .88f * beat) * (.55f + .45f * energy) * (.78f + .22f * smooth((period - 300f) / 300f))
+        if (next || amount > lights[light].target) {
+            lights[light].glide(min(1f, amount), max(80f, min(200f, .42f * period) - sinceBeat))
+        }
+        if (!next) return
+        for (i in lights.indices) if (i != light) lights[i].glide(.12f * amount, .7f * period)
     }
 
     fun close() {
@@ -516,33 +517,41 @@ private class MicroArtwork(
         listOf(artwork, queued, previous, buffer, blurred, distorted).forEach { it?.recycle() }
     }
 
-    /// Rises steadily to the strength of a hit, then falls off exponentially.
-    private class Envelope(private val fall: Float) {
+    /// One light: glides from where it is to [target], slow at both ends.
+    private class Glow {
         var value = 0f
             private set
-        private var target = 0f
+        var target = 0f
+            private set
+        private var from = 0f
+        private var time = 0f
+        private var duration = 1f
 
-        fun hit(strength: Float) {
-            if (strength > value) target = max(target, strength)
+        fun glide(to: Float, over: Float) {
+            from = value
+            target = to
+            time = 0f
+            duration = over
         }
 
         fun advance(step: Float) {
-            if (target > value) {
-                value = min(target, value + step / 120f)
-                if (value >= target) target = 0f
-            } else {
-                target = 0f
-                value *= exp(-step / fall)
-            }
+            time += step
+            value = from + (target - from) * smooth(time / duration)
         }
 
         fun reset() {
             value = 0f
             target = 0f
+            from = 0f
         }
     }
 
     private companion object {
+        fun smooth(x: Float): Float {
+            val t = x.coerceIn(0f, 1f)
+            return t * t * (3 - 2 * t)
+        }
+
         val LIGHT_X = floatArrayOf(.24f, .80f, .28f)
         val LIGHT_Y = floatArrayOf(.22f, .48f, .80f)
         val LIGHT_STOPS = floatArrayOf(0f, .2f, .4f, .6f, .8f, 1f)

@@ -212,7 +212,7 @@ void main() {
 
     test('without a beat it looks like the plain flow', () async {
       final plain = await render(null);
-      const idle = RhythmLook(zoom: 0, swell: 0, lift: 0, lights: [0, 0, 0]);
+      const idle = RhythmLook(swell: 0, lights: [0, 0, 0]);
       final mesh = await render(idle);
       for (final x in const [0.0, 0.3, 0.7, 1.0]) {
         for (final y in const [0.0, 0.25, 0.6, 1.0]) {
@@ -223,9 +223,7 @@ void main() {
 
     test('a beat lights up its own place and leaves the rest alone', () async {
       final plain = await render(null);
-      final lit = await render(
-        const RhythmLook(zoom: 0, swell: 0, lift: 0, lights: [1, 0, 0]),
-      );
+      final lit = await render(const RhythmLook(swell: 0, lights: [1, 0, 0]));
       final place = LiquidArtworkPainter.lightPlaces[0];
       expect(
         lit(place.dx, place.dy + 0.07),
@@ -235,7 +233,7 @@ void main() {
     });
 
     test('the lights fade in with the first cover', () async {
-      const look = RhythmLook(zoom: 0, swell: 0, lift: 0, lights: [1, 1, 1]);
+      const look = RhythmLook(swell: 0, lights: [1, 1, 1]);
       final hidden = await render(look, fade: 0);
       expect(hidden(0.3, 0.3), 0);
     });
