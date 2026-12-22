@@ -278,8 +278,11 @@ void main() {
       );
 
       if (platform == TargetPlatform.android) {
-        // Android has no lyrics button: back to the artwork, then its preview
-        await closePlayerLyrics(tester);
+        // Android has no lyrics button: the queue button leads back to the
+        // artwork (the control card folds in the queue), then its preview
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('队列')),
+        );
         await settle(tester);
         await openPlayerLyrics(tester);
       } else {

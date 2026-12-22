@@ -13,7 +13,7 @@ final Finder lyricsPreview = find.descendant(
 
 Future<void> openPlayerLyrics(WidgetTester tester) => tester.tap(lyricsPreview);
 
-/// Leaves the lyrics or the queue for the artwork view.
+/// Leaves the lyrics for the artwork view.
 Future<void> closePlayerLyrics(WidgetTester tester) => tester.tapAt(
   tester.getCenter(
     find.descendant(

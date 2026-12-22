@@ -15,9 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// so tests must take the same path to cover the desktop layout.
 ///
 /// With [category] the page opens on that category right away; otherwise
-/// phones show the category list and desktop the first category.
+/// phones show the category list and desktop the first category. It may be
+/// called again while settings are open: the new page goes on top.
 void pushSettings(WidgetTester tester, {SettingsCategory? category}) {
-  final shell = tester.element(find.byType(MainShell));
+  final shell = tester.element(
+    find.byType(MainShell, skipOffstage: false),
+  );
   final desktop = ShellBreakpoints.isDesktop(MediaQuery.sizeOf(shell).width);
   final navigator = desktop
       ? AppRoutes.contentNavigator!()!
