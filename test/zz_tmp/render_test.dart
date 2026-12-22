@@ -113,7 +113,7 @@ void main() {
         await settle(tester);
         await shot(tester, '${tag}_home');
         if (material == GlassMaterial.hyper) {
-          pushSettings(tester, category: SettingsCategory.values.first);
+          pushSettings(tester, category: SettingsCategory.values.firstWhere((c) => c.name.toLowerCase().contains('appear')));
           await settle(tester);
           await shot(tester, '${tag}_settings_rest');
           await tester.drag(find.descendant(of: find.byType(SettingsScreen), matching: find.byType(ListView)).first, const Offset(0, -260));
@@ -123,7 +123,10 @@ void main() {
           await settle(tester);
           AppRoutes.openArtist(tester.element(find.byType(MainShell)), _artist);
           await settle(tester);
-          await tester.drag(find.descendant(of: find.byType(ArtistDetailScreen), matching: find.byType(Scrollable)).first, const Offset(0, -900));
+          for (final d in [600.0, 600.0, 90.0]) {
+ await tester.drag(find.descendant(of: find.byType(ArtistDetailScreen), matching: find.byType(Scrollable)).first, Offset(0, -d));
+ await settle(tester);
+}
           await settle(tester);
           await shot(tester, '${tag}_artist');
         }

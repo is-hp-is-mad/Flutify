@@ -280,6 +280,7 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
       clipper: HyperHeaderClipper(barOverhang),
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none, // clipped above
         children: [
           // The background moves up and fades out with the content, and is
           // gone entirely once pinned, leaving room for the tinted glass

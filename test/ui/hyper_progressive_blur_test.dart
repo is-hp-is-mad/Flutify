@@ -5,8 +5,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/theme/md3e_theme.dart';
+import 'package:flutify_app/ui/screens/detail/widgets/collection_hero.dart';
 import 'package:flutify_app/ui/widgets/hyper_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -44,8 +46,35 @@ ThemeData _hyper(Brightness brightness, {bool powerSaving = false}) =>
       const Color(0xFF1ED760),
     );
 
+/// What is left of the stripes in each physical row, 0 to 255.
+Future<List<int>> _contrast(WidgetTester tester, GlobalKey key) async {
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  late ByteData data;
+  late int width, height;
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: _dpr);
+    width = image.width;
+    height = image.height;
+    data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    image.dispose();
+  });
+  return [
+    for (var y = 0; y < height; y++)
+      () {
+        var lo = 255, hi = 0;
+        // Away from the sides, where the blur mirrors the stripes
+        for (var x = width ~/ 4; x < width * 3 ~/ 4; x++) {
+          final v = data.getUint8((y * width + x) * 4 + 1);
+          lo = math.min(lo, v);
+          hi = math.max(hi, v);
+        }
+        return hi - lo;
+      }(),
+  ];
+}
+
 void main() {
-  /// What is left of the stripes in each physical row, 0 to 255.
   Future<List<int>> contrast(WidgetTester tester, Widget fade) async {
     tester.view.physicalSize = const Size(_width * _dpr, 200 * _dpr);
     tester.view.devicePixelRatio = _dpr;
@@ -71,30 +100,7 @@ void main() {
         ),
       ),
     );
-    final boundary =
-        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    late ByteData data;
-    late int width, height;
-    await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: _dpr);
-      width = image.width;
-      height = image.height;
-      data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-      image.dispose();
-    });
-    return [
-      for (var y = 0; y < height; y++)
-        () {
-          var lo = 255, hi = 0;
-          // Away from the sides, where the blur mirrors the stripes
-          for (var x = width ~/ 4; x < width * 3 ~/ 4; x++) {
-            final v = data.getUint8((y * width + x) * 4 + 1);
-            lo = math.min(lo, v);
-            hi = math.max(hi, v);
-          }
-          return hi - lo;
-        }(),
-    ];
+    return _contrast(tester, key);
   }
 
   testWidgets('从上到下连续过渡，没有分段', (tester) async {
@@ -133,6 +139,57 @@ void main() {
     // Tint alone at half strength would leave 51% of the stripes
     expect(rows.first, lessThan(255 * 0.45));
   });
+
+  for (final wide in [false, true]) {
+    testWidgets('歌单标题栏收起后往下连续过渡（${wide ? '宽' : '窄'}布局）', (tester) async {
+      ArtworkPalette.enabled = false;
+      final size = wide ? const Size(900, 500) : const Size(390, 600);
+      tester.view.physicalSize = size * _dpr;
+      tester.view.devicePixelRatio = _dpr;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: _hyper(Brightness.light),
+          home: RepaintBoundary(
+            key: key,
+            child: Scaffold(
+              body: CollectionTintScope(
+                imageUrl: '',
+                fallback: const Color(0xFF7A4A58),
+                child: CustomScrollView(
+                  slivers: [
+                    const CollectionHero(typeLabel: '', title: '', imageUrl: ''),
+                    SliverToBoxAdapter(
+                      child: CustomPaint(
+                        painter: _Stripes(),
+                        child: const SizedBox(height: 3000),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+      await tester.pumpAndSettle();
+      final rows = await _contrast(tester, key);
+      const end = 64 + HyperAppBarBackground.overhang;
+      for (var y = 1; y < (end + 10) * _dpr; y++) {
+        expect(
+          (rows[y] - rows[y - 1]).abs(),
+          lessThanOrEqualTo(10),
+          reason: '第 $y 行有分界',
+        );
+      }
+      expect(rows.first, lessThan(12));
+      expect(rows[((end + 2) * _dpr).round()], 255);
+    });
+  }
 
   testWidgets('AppBar 只在内容滑到下面时出现，回到顶部收起', (tester) async {
     Widget page({bool powerSaving = false}) => MaterialApp(

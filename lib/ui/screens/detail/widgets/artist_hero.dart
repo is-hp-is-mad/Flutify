@@ -230,6 +230,7 @@ class _ArtistHeroDelegate extends SliverPersistentHeaderDelegate {
 
         return Stack(
           fit: StackFit.expand,
+          clipBehavior: Clip.none, // clipped by the ClipRect around it
           children: [
             // Soft glass: once pinned, the page scrolls on behind the title bar
             // and has to stay visible there (the page itself has this color)
