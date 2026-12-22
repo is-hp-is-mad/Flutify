@@ -1,9 +1,13 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+
+import '../../services/audio/audio_rhythm.dart';
+import 'rhythm_palette.dart';
 
 /// Painter for the flowing cover background. The recipe matches the native
 /// Android background (AppleMusicBackgroundPlugin.kt), so both sides show the
@@ -57,15 +61,12 @@ class LiquidArtworkPainter extends CustomPainter {
   final double previousPhase;
   final bool dark;
 
-  /// Extra zoom from the lyrics background rhythm (RhythmFollower.zoom, up
-  /// to about 11%), around the center. Null or 0 draws exactly as
-  /// before.
-  final ValueListenable<double>? zoom;
+  /// The lyrics background's rhythm for this frame. Null or
+  /// [RhythmLook.still] draws exactly the plain flow.
+  final ValueListenable<RhythmLook>? rhythm;
 
-  /// How much the dimming layer lifts with the rhythm (RhythmFollower.glow,
-  /// 0..0.4): the covers light up on a beat. Null or 0 draws exactly as
-  /// before.
-  final ValueListenable<double>? glow;
+  /// Colors of the lights that beats switch on.
+  final ValueListenable<RhythmPalette>? palette;
 
   LiquidArtworkPainter({
     required this.phase,
@@ -74,14 +75,18 @@ class LiquidArtworkPainter extends CustomPainter {
     this.previous,
     this.previousPhase = 0,
     this.dark = true,
-    this.zoom,
-    this.glow,
-  }) : super(repaint: Listenable.merge([phase, fade, zoom, glow]));
+    this.rhythm,
+    this.palette,
+  }) : super(repaint: Listenable.merge([phase, fade, rhythm]));
+
+  RhythmLook get _look => rhythm?.value ?? RhythmLook.still;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final extra = (zoom?.value ?? 0.0).clamp(0.0, 0.2);
+    final look = _look;
+    final still = identical(look, RhythmLook.still);
+    final extra = look.zoom.clamp(0.0, 0.2);
     canvas.save();
     if (extra > 0) {
       final center = size.center(Offset.zero);
@@ -101,6 +106,118 @@ class LiquidArtworkPainter extends CustomPainter {
       _paintBackground(canvas, size, image, phase.value, alpha);
     }
     canvas.restore();
+    if (!still) {
+      final shown = previous != null ? 1.0 : (image != null ? alpha : 0.0);
+      if (shown > 0) _paintLight(canvas, size, look, shown);
+    }
+  }
+
+  /// Where each light sits, as fractions of the background; they wander
+  /// slowly around these places.
+  static const List<Offset> lightPlaces = [
+    Offset(0.24, 0.22),
+    Offset(0.80, 0.48),
+    Offset(0.28, 0.80),
+  ];
+
+  static const int _gridColumns = 18;
+  static const int _gridRows = 24;
+
+  /// The dimming layer with the lights in it: a coarse grid of colors, since
+  /// everything here is as soft as the background. Under a light the dimming
+  /// thins out, so the cover itself lights up in its own colors, and a little
+  /// of the light's color comes on top, which is what shows on dark covers.
+  /// Two plain draws, whatever the number of lights.
+  void _paintLight(Canvas canvas, Size size, RhythmLook look, double shown) {
+    final light = palette?.value ?? RhythmPalette.neutral;
+    final seconds = phase.value;
+    final scale = math.sqrt(size.width * size.height);
+    final base = dark ? 0x80 / 255 : 0x4D / 255;
+    final dim = base * (1 - look.lift.clamp(-0.2, 0.4));
+    const columns = _gridColumns + 1;
+    const rows = _gridRows + 1;
+    final positions = Float32List(columns * rows * 2);
+    final shades = Int32List(columns * rows);
+    final tints = Int32List(columns * rows);
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        final at = row * columns + column;
+        final x = size.width * column / _gridColumns;
+        final y = size.height * row / _gridRows;
+        positions[at * 2] = x;
+        positions[at * 2 + 1] = y;
+        var gain = 1.0;
+        var red = 0.0, green = 0.0, blue = 0.0;
+        for (var i = 0; i < lightPlaces.length; i++) {
+          final level = look.lights[i];
+          if (level <= 0) continue;
+          final place = lightPlaces[i];
+          final dx =
+              x -
+              size.width * (place.dx + 0.10 * math.sin(seconds * 0.21 + i * 2));
+          final dy =
+              y -
+              size.height *
+                  (place.dy + 0.07 * math.cos(seconds * 0.17 + i * 1.7));
+          final reach = scale * (0.42 + 0.20 * level);
+          final near = 1 - math.sqrt(dx * dx + dy * dy) / reach;
+          if (near <= 0) continue;
+          final amount =
+              near * near * (3 - 2 * near) * level * light.strength;
+          gain *= 1 + 0.6 * amount;
+          red += 0.2 * amount * light.colors[i].r;
+          green += 0.2 * amount * light.colors[i].g;
+          blue += 0.2 * amount * light.colors[i].b;
+        }
+        final shade = (1 - (1 - dim) * gain).clamp(0.0, 1.0) * shown;
+        shades[at] = (shade * 255).round() << 24;
+        final white = dark ? 0x0D / 255 : 0x1A / 255;
+        int channel(double tint) =>
+            ((white + tint).clamp(0.0, 1.0) * shown * 255).round();
+        tints[at] =
+            0xFF000000 |
+            channel(red) << 16 |
+            channel(green) << 8 |
+            channel(blue);
+      }
+    }
+    void draw(Int32List colors, BlendMode mode) {
+      final mesh = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        positions,
+        colors: colors,
+        indices: _gridIndices,
+      );
+      canvas.drawVertices(mesh, BlendMode.dst, Paint()..blendMode = mode);
+      mesh.dispose();
+    }
+
+    draw(shades, BlendMode.srcOver);
+    draw(tints, BlendMode.screen);
+  }
+
+  static final Uint16List _gridIndices = _buildGridIndices();
+
+  static Uint16List _buildGridIndices() {
+    final indices = Uint16List(_gridColumns * _gridRows * 6);
+    var at = 0;
+    for (var row = 0; row < _gridRows; row++) {
+      for (var column = 0; column < _gridColumns; column++) {
+        final corner = row * (_gridColumns + 1) + column;
+        final below = corner + _gridColumns + 1;
+        for (final index in [
+          corner,
+          corner + 1,
+          below,
+          corner + 1,
+          below + 1,
+          below,
+        ]) {
+          indices[at++] = index;
+        }
+      }
+    }
+    return indices;
   }
 
   /// Rotates and composites the cached low-resolution blurred covers at the
@@ -224,14 +341,14 @@ class LiquidArtworkPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    // Dim + slight brighten (same order and values as native); the rhythm
-    // lifts the dimming on a beat.
-    final lift = 1 - (glow?.value ?? 0.0).clamp(0.0, 0.4);
+    // With the rhythm on, [_paintLight] dims (and lights) everything at the
+    // end instead.
+    if (!identical(_look, RhythmLook.still)) return;
+    // Dim + slight brighten (same order and values as native).
     canvas
       ..drawRect(
         Rect.fromLTWH(0, 0, w, h),
-        Paint()
-          ..color = Color.fromRGBO(0, 0, 0, (dark ? 0x80 : 0x4D) / 255 * lift),
+        Paint()..color = Color(dark ? 0x80000000 : 0x4D000000),
       )
       ..drawRect(
         Rect.fromLTWH(0, 0, w, h),
@@ -255,6 +372,14 @@ class LiquidArtworkPainter extends CustomPainter {
         Matrix4.translationValues(-cx, -cy, 0);
 
     var m = about(side / 2, side / 2);
+    final swell = _look.swell;
+    if (index > 0 && swell > 0) {
+      m =
+          Matrix4.translationValues(side / 2, side / 2, 0) *
+          Matrix4.diagonal3Values(1 + swell, 1 + swell, 1) *
+          Matrix4.translationValues(-side / 2, -side / 2, 0) *
+          m;
+    }
     m = Matrix4.translationValues((w - side) / 2, (h - side) / 2, 0) * m;
     if (index == 1) {
       m = Matrix4.translationValues(-0.95 * w, -0.7 * h, 0) * m;
@@ -286,8 +411,8 @@ class LiquidArtworkPainter extends CustomPainter {
       oldDelegate.dark != dark ||
       oldDelegate.phase != phase ||
       oldDelegate.fade != fade ||
-      oldDelegate.zoom != zoom ||
-      oldDelegate.glow != glow;
+      oldDelegate.rhythm != rhythm ||
+      oldDelegate.palette != palette;
 }
 
 class _BakedArtwork {

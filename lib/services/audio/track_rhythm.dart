@@ -169,6 +169,9 @@ class TrackRhythmClock {
     if (trackId == _trackId) _rhythm = rhythm;
   }
 
+  static final double _lead =
+      RhythmFollower.beatLead.inMicroseconds / Duration.microsecondsPerSecond;
+
   /// Seconds into the track right now, extrapolated since the last update.
   double get _now =>
       _anchor + (_playing ? _sinceAnchor.elapsedMicroseconds / 1e6 : 0.0);
@@ -195,13 +198,14 @@ class TrackRhythmClock {
     // Only a real seek starts over; small steps either way are handled by
     // read() without losing the beats in between.
     final last = _last;
-    if (last != null && (seconds < last - 0.5 || seconds > last + 1.0)) {
+    final ahead = seconds + _lead;
+    if (last != null && (ahead < last - 0.5 || ahead > last + 1.0)) {
       _last = null;
     }
   }
 
-  /// The beats passed since the previous call; [RhythmSample.silent] while
-  /// paused or without analysis.
+  /// The beats passed since the previous call, [RhythmFollower.beatLead] ahead
+  /// of the sound; [RhythmSample.silent] while paused or without analysis.
   RhythmSample read() {
     final rhythm = _rhythm;
     if (rhythm == null ||
@@ -210,7 +214,7 @@ class TrackRhythmClock {
       _last = null;
       return RhythmSample.silent;
     }
-    final now = _now;
+    final now = _now + _lead;
     final from = _last;
     _last = math.max(now, from ?? now);
     if (from == null || now <= from || now - from > 1) {

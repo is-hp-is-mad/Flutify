@@ -26,9 +26,9 @@ import '../../../widgets/liquid_artwork_background.dart';
 /// this holds even when the host page forces a dark theme.
 ///
 /// While a track plays and "Background follows the beat" is on (settings,
-/// on by default), the flow follows the music: each beat swells the
-/// background, lights it up and swirls the covers ahead, and louder passages
-/// keep it brighter and faster. The beats come from the
+/// on by default), the flow follows the music: each beat lights up a new spot
+/// in the cover's colors and swirls the covers ahead, and louder passages flow
+/// faster. The beats come from the
 /// playing audio where it can be read (Android DRM tracks, Windows) and
 /// otherwise from Spotify's beat analysis of the track, lined up with the
 /// playback position. Paused, or with neither, it falls back to the plain

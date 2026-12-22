@@ -7,111 +7,28 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.exp
+import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sqrt
-
-/// Lyrics background rhythm: turns mono PCM into one (beat, energy) pair every
-/// ~20 ms. A line-by-line port of windows/runner/rhythm_analyzer.h (see the
-/// comments there), so both platforms pulse on the same beats.
-class RhythmAnalyzer {
-    class Hop {
-        var beat = 0f
-        var energy = 0f
-        var audible = false
-    }
-
-    private var sampleRate = 44100
-    private var hopLength = 882
-    private var hopSeconds = 0.02f
-    private var lowpassCoefficient = 0f
-    private var peakDecay = 0f
-    private var meanAlpha = 0f
-    private var count = 0
-    private var lowpass = 0f
-    private var sumBass = 0f
-    private var sumFull = 0f
-    private var bassPeak = 0f
-    private var fullPeak = 0f
-    private var previousBass = 0f
-    private var previousFull = 0f
-    private var fluxMean = 0f
-    private var fluxVariance = 0f
-    private var sinceBeat = 0f
-    private var warmupHops = 25
-    private var energy = 0f
-
-    fun reset(rate: Int) {
-        sampleRate = max(8000, rate)
-        hopLength = sampleRate / 50
-        hopSeconds = hopLength.toFloat() / sampleRate
-        lowpassCoefficient = (1.0 - exp(-2.0 * Math.PI * 150.0 / sampleRate)).toFloat()
-        peakDecay = exp(-hopSeconds / 6f)
-        meanAlpha = 1f - exp(-hopSeconds / 0.8f)
-        count = 0; lowpass = 0f; sumBass = 0f; sumFull = 0f
-        bassPeak = 0f; fullPeak = 0f; previousBass = 0f; previousFull = 0f
-        fluxMean = 0f; fluxVariance = 0f; sinceBeat = 0f; energy = 0f
-        // The peaks start at zero, so the first audible hops always look like
-        // a huge onset: learn the level for half a second first.
-        warmupHops = 25
-    }
-
-    /// Feeds one mono sample in [-1, 1]; returns true and fills [out] when a
-    /// hop completes.
-    fun push(sample: Float, out: Hop): Boolean {
-        lowpass += lowpassCoefficient * (sample - lowpass)
-        sumBass += lowpass * lowpass
-        sumFull += sample * sample
-        if (++count < hopLength) return false
-        val bass = sqrt(sumBass / count)
-        val full = sqrt(sumFull / count)
-        count = 0; sumBass = 0f; sumFull = 0f
-
-        bassPeak = max(bass, bassPeak * peakDecay)
-        fullPeak = max(full, fullPeak * peakDecay)
-        val b = bass / max(bassPeak, 1e-3f)
-        val f = full / max(fullPeak, 1e-3f)
-        val flux = 0.75f * max(0f, b - previousBass) + 0.25f * max(0f, f - previousFull)
-        previousBass = b
-        previousFull = f
-
-        val audible = full > 0.003f
-        val deviation = sqrt(max(fluxVariance, 0f))
-        val threshold = fluxMean + 1.6f * deviation + 0.07f
-        sinceBeat += hopSeconds
-        var beat = 0f
-        if (warmupHops > 0) {
-            warmupHops--
-        } else if (audible && flux > threshold && sinceBeat >= 0.3f) {
-            beat = (0.45f + (flux - threshold) / (3 * deviation + 0.08f)).coerceIn(0.45f, 1f)
-            sinceBeat = 0f
-        }
-        val delta = flux - fluxMean
-        fluxMean += meanAlpha * delta
-        fluxVariance += meanAlpha * (delta * delta - fluxVariance)
-
-        val target = if (audible) f else 0f
-        energy += (target - energy) * if (target > energy) 0.5f else 0.08f
-
-        out.beat = beat
-        out.energy = energy.coerceIn(0f, 1f)
-        out.audible = audible
-        return true
-    }
-}
 
 /// Shared between the playback thread (writer, [RhythmTapAudioSink]) and the
 /// lyrics background's render thread (reader, [sample]).
 ///
 /// The sink sees decoded PCM before it reaches AudioTrack, i.e. ahead of what
 /// is heard. Every hop is stored with its media timestamp, and [sample] only
-/// releases hops up to the position the sink itself reports as audible, so the
-/// background pulses with the sound rather than a buffer ahead of it.
+/// releases hops up to the position the sink itself reports as audible (plus
+/// [LEAD_US], see there), so the background pulses with the sound rather than
+/// a buffer ahead of it.
 ///
 /// Nothing is analysed unless a lyrics background with rhythm turned on is
 /// alive ([acquire] / [release]).
 object RhythmTap {
-    private const val CAPACITY = 512
+    /// About ten seconds of hops.
+    private const val CAPACITY = 1024
+
+    /// Beats are handed out this much before they are heard: a beat takes
+    /// ~120 ms to reach full brightness and a frame or two to reach the
+    /// screen, and without the head start all of that came after the sound.
+    const val LEAD_US = 100_000L
 
     @Volatile
     var enabled = false
@@ -147,7 +64,8 @@ object RhythmTap {
     fun release() {
         holders = max(0, holders - 1)
         enabled = holders > 0
-        if (!enabled) clear()
+        // What is buffered stays: after a pause the same sound goes on, and
+        // sample() skips whatever has long been heard.
     }
 
     fun clear() {
@@ -174,6 +92,24 @@ object RhythmTap {
                 head = (head + 1) % CAPACITY
             }
         }
+    }
+
+    @Volatile
+    private var tempo = 0f
+
+    @Volatile
+    private var clarity = 0f
+
+    internal fun tempo(beatsPerMinute: Float, clearness: Float) {
+        tempo = beatsPerMinute
+        clarity = clearness
+    }
+
+    /// One line for the diagnostic log.
+    fun describe(): String = synchronized(lock) {
+        val last = if (size > 0) times[(head + size - 1) % CAPACITY] else C.TIME_UNSET
+        val ahead = if (size > 0 && positionUs != C.TIME_UNSET) (last - positionUs) / 1000 else -1L
+        "bpm=%.1f clarity=%.2f ahead=%dms playing=%b".format(java.util.Locale.ROOT, tempo, clarity, ahead, playing)
     }
 
     internal fun position(us: Long) {
@@ -203,11 +139,12 @@ object RhythmTap {
                 out.live = false
                 return
             }
-            val audibleUs = positionUs + age * 1000
+            val audibleUs = positionUs + age * 1000 + LEAD_US
             var released = false
             while (size > 0 && times[head] <= audibleUs) {
                 if (times[head] > consumedUs) {
-                    out.beat = max(out.beat, beats[head])
+                    // Not beats that passed while nobody was looking.
+                    if (times[head] > audibleUs - 200_000) out.beat = max(out.beat, beats[head])
                     lastEnergy = energies[head]
                     released = true
                 }
@@ -232,12 +169,16 @@ class RhythmTapAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var sampleRate = 0
     private var lastBufferUs = C.TIME_UNSET
 
+    /// Where the next buffer starts if the sound goes on without a gap.
+    private var expectedUs = C.TIME_UNSET
+
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
         encoding = if (format.sampleMimeType == MimeTypes.AUDIO_RAW) format.pcmEncoding else C.ENCODING_INVALID
         channels = format.channelCount
         sampleRate = format.sampleRate
         if (sampleRate > 0) analyzer.reset(sampleRate)
+        expectedUs = C.TIME_UNSET
         super.configure(audioSinkConfig)
     }
 
@@ -261,6 +202,10 @@ class RhythmTapAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
         val data = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val frameBytes = bytesPerSample * channels
         val frames = data.remaining() / frameBytes
+        // The analysis was off for a while (lyrics closed): the tempo tracker
+        // must not join the sound before and after the gap.
+        if (expectedUs != C.TIME_UNSET && abs(startUs - expectedUs) > 100_000) analyzer.reset(sampleRate)
+        expectedUs = startUs + frames * 1_000_000L / sampleRate
         var offset = data.position()
         for (frame in 0 until frames) {
             var sum = 0f
@@ -272,6 +217,7 @@ class RhythmTapAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
                 RhythmTap.record(startUs + frame * 1_000_000L / sampleRate, hop.beat, hop.energy)
             }
         }
+        RhythmTap.tempo(analyzer.beatsPerMinute, analyzer.steadiness)
     }
 
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
@@ -293,6 +239,7 @@ class RhythmTapAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     override fun flush() {
         // Seek or track change: drop hops of the old position.
         lastBufferUs = C.TIME_UNSET
+        expectedUs = C.TIME_UNSET
         if (sampleRate > 0) analyzer.reset(sampleRate)
         RhythmTap.clear()
         super.flush()

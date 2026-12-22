@@ -190,7 +190,9 @@ void AudioRhythm::CaptureLoop() {
   SetEvent(ready_event_);
 
   rhythm::Analyzer analyzer;
-  analyzer.Reset(kSampleRate);
+  // Predicted beats 100 ms early: a beat takes ~120 ms to reach full
+  // brightness (RhythmFollower) and a frame or two to reach the screen.
+  analyzer.Reset(kSampleRate, 10);
   rhythm::Hop hop;
   bool failed = false;
   while (started && !failed && !stopping_.load()) {
