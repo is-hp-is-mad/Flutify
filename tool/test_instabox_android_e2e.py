@@ -1,12 +1,15 @@
 """Unit tests for InstaBox persistent Android E2E & Settings upgrade helper."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import instabox_android_e2e as ib  # noqa: E402
@@ -101,6 +104,57 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertEqual(ib.determine_upgrade_action(2414001, 2414001, has_baseline_apk=False), "already_latest")
         with self.assertRaises(RuntimeError):
             ib.determine_upgrade_action(2500000, 2414001, has_baseline_apk=False)
+
+    def _walk_settings(self, screens):
+        """Run `open_update_section`: a home screen first, then one entry of `screens` per UI dump."""
+
+        def node(label):
+            return f'<node text="" content-desc="{label}" package="{ib.PACKAGE_ID}" bounds="[10,20][110,90]" />'
+
+        dumps = iter([node("设置"), *("".join(map(node, labels)) or node("") for labels in screens)])
+
+        def handle(cmd):
+            out = f"<hierarchy>{next(dumps)}</hierarchy>" if "uiautomator dump" in cmd[-1] else ""
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        runner = FakeRunner(handle)
+        with mock.patch.object(ib.time, "sleep"):
+            nodes, _ = ib.open_update_section(runner, "box")
+        self.assertIsNotNone(ib.find_node_by_labels(nodes, ib.LABELS_UPDATE_CHECK))
+        scripts = [c[-1] for c in runner.calls]
+        return sum("input tap" in c for c in scripts), sum("input swipe" in c for c in scripts)
+
+    def test_settings_walk_opens_app_info_category(self) -> None:
+        # The category's page is titled like its row: the row is tapped once, then the page is scrolled.
+        taps, swipes = self._walk_settings(
+            [["网络", "应用信息\n软件更新 · 关于"], ["应用信息"], ["应用信息", "检查更新"]]
+        )
+        self.assertEqual((taps, swipes), (2, 1))
+
+    def test_settings_walk_scrolls_the_single_page_of_older_builds(self) -> None:
+        taps, swipes = self._walk_settings([["播放"], [], ["歌词"], ["网络"], ["检查更新"]])
+        self.assertEqual((taps, swipes), (1, 4))
+
+    def test_settings_walk_reports_a_stalled_phone(self) -> None:
+        for reason, screen in (("showed no labels", []), ("did not move", ["播放"])):
+            with self.subTest(reason), self.assertRaisesRegex(ib.SettingsStalled, reason):
+                self._walk_settings([screen] * 5)
+
+    def _upgrade_with_walk_error(self, error):
+        with (
+            mock.patch.object(ib, "open_update_section", side_effect=error) as walk,
+            mock.patch.object(ib, "restart_android") as restart,
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            self.assertRaisesRegex(RuntimeError, str(error)),
+        ):
+            ib.drive_settings_upgrade(
+                FakeRunner(), "box", 200, "v0.19.2-selftest", previous_vc=100, previous_vn="0.19.1-selftest"
+            )
+        return walk.call_count, restart.call_count, out.getvalue().count("::warning::")
+
+    def test_settings_upgrade_restarts_android_only_when_stalled_and_still_fails_after_the_limit(self) -> None:
+        self.assertEqual(self._upgrade_with_walk_error(ib.SettingsStalled("blank")), (3, 2, 3))
+        self.assertEqual(self._upgrade_with_walk_error(RuntimeError("missing section")), (1, 0, 0))
 
     def test_uiautomator_settings_and_package_installer_finders(self) -> None:
         home_xml_new = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
