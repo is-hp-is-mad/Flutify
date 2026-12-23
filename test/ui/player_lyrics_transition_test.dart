@@ -1,6 +1,8 @@
+import 'package:flutify_app/services/screen_reader/screen_reader.dart';
 import 'package:flutify_app/ui/screens/player/android_player_scene.dart';
 import 'package:flutify_app/ui/screens/player/player_lyrics_motion.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -8,6 +10,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(390, 800),
     bool reduceMotion = false,
+    bool accessibleNavigation = false,
     VoidCallback? onPlay,
     VoidCallback? onLyricsTap,
     GestureDragUpdateCallback? onLyricsDrag,
@@ -24,7 +27,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
-          data: MediaQueryData(size: size, disableAnimations: reduceMotion),
+          data: MediaQueryData(
+            size: size,
+            disableAnimations: reduceMotion,
+            accessibleNavigation: accessibleNavigation,
+          ),
           child: Material(
             child: AnimatedBuilder(
               animation: Listenable.merge([
@@ -143,6 +150,54 @@ void main() {
       }
     },
   );
+
+  testWidgets('only a screen reader keeps the lyrics card open', (
+    tester,
+  ) async {
+    const channel = 'flutify/screen_reader';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel(channel),
+      (call) async => false,
+    );
+    ScreenReader.debugReset();
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(const MethodChannel(channel), null);
+      ScreenReader.debugReset();
+    });
+    Future<void> setTouchExploration(bool enabled) async {
+      await messenger.handlePlatformMessage(
+        channel,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('touchExplorationChanged', enabled),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    // Any accessibility service (password manager, auto-clicker...) that read
+    // the screen once leaves Flutter's own flag on.
+    final mode = await pumpScene(
+      tester,
+      reduceMotion: true,
+      accessibleNavigation: true,
+    );
+    mode.value = true;
+    await tester.pump();
+    expect(find.text('Play').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3500));
+    expect(find.text('Play').hitTestable(), findsNothing);
+
+    await setTouchExploration(true);
+    expect(find.text('Play').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.text('Play').hitTestable(), findsOneWidget);
+
+    await setTouchExploration(false);
+    await tester.pump(const Duration(milliseconds: 3500));
+    expect(find.text('Play').hitTestable(), findsNothing);
+  });
 
   testWidgets('modal suspension holds card open then re-arms after dismissal', (
     tester,

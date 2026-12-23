@@ -92,6 +92,8 @@ class MainActivity : AudioServiceActivity() {
         AudioOutputPlugin.register(flutterEngine, this)
         // Custom feature "keep screen on for lyrics"
         ScreenAwakePlugin.register(flutterEngine, this)
+        // Screen reader state: the player keeps its controls open for it
+        ScreenReaderPlugin.register(flutterEngine, applicationContext)
         // "Restart" on the startup failure page: kills the whole process and
         // reopens (swiping away and reopening does not help when the cached
         // engine is stuck)

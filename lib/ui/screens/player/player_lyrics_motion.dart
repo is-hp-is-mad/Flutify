@@ -72,7 +72,7 @@ class PlayerLyricsController extends ChangeNotifier {
   bool _idle = false;
   bool _active = true;
   bool _reduceMotion = false;
-  bool _accessibleNavigation = false;
+  bool _screenReader = false;
   bool _interactionSuspended = false;
   bool _pinned = false;
   bool _disposed = false;
@@ -89,16 +89,12 @@ class PlayerLyricsController extends ChangeNotifier {
   double get lyricsProgress =>
       (transition.value - queueTransition.value).clamp(0.0, 1.0);
 
-  void configure({
-    required bool reduceMotion,
-    required bool accessibleNavigation,
-  }) {
-    if (_reduceMotion == reduceMotion &&
-        _accessibleNavigation == accessibleNavigation) {
+  void configure({required bool reduceMotion, required bool screenReader}) {
+    if (_reduceMotion == reduceMotion && _screenReader == screenReader) {
       return;
     }
     _reduceMotion = reduceMotion;
-    _accessibleNavigation = accessibleNavigation;
+    _screenReader = screenReader;
     _gestureStartedFolded = false;
     if (reduceMotion) {
       transition.value = _lyrics || _queue ? 1 : 0;
@@ -107,7 +103,7 @@ class PlayerLyricsController extends ChangeNotifier {
       translationReveal.value = _lyrics ? 1 : 0;
       chrome.value = _idle ? 0 : 1;
     }
-    if (accessibleNavigation) {
+    if (screenReader) {
       activity();
     } else {
       _scheduleIdle();
@@ -125,7 +121,7 @@ class PlayerLyricsController extends ChangeNotifier {
     // Another held finger cannot reopen the queue card either.
     final keepFolded =
         queue &&
-        !_accessibleNavigation &&
+        !_screenReader &&
         !_interactionSuspended &&
         (_idle || _gestureStartedFolded);
     _gestureStartedFolded = false;
@@ -137,7 +133,7 @@ class PlayerLyricsController extends ChangeNotifier {
         queue &&
         !keepFolded &&
         _active &&
-        !_accessibleNavigation &&
+        !_screenReader &&
         !_interactionSuspended;
     _timer?.cancel();
     if (keepFolded) {
@@ -232,7 +228,7 @@ class PlayerLyricsController extends ChangeNotifier {
         movement.dy.abs() > kTouchSlop &&
         movement.dy.abs() > movement.dx.abs()) {
       if (movement.dy < 0) {
-        if (_active && !_accessibleNavigation && !_interactionSuspended) {
+        if (_active && !_screenReader && !_interactionSuspended) {
           _fold();
         }
       } else {
@@ -301,7 +297,7 @@ class PlayerLyricsController extends ChangeNotifier {
         _pinned ||
         (!_lyrics && !_queue) ||
         _idle ||
-        _accessibleNavigation ||
+        _screenReader ||
         _interactionSuspended ||
         _pointers.isNotEmpty ||
         transition.isAnimating ||

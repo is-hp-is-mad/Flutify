@@ -82,11 +82,11 @@ void main() {
     (tester) async {
       final motion = PlayerLyricsController(vsync: const TestVSync());
       try {
-        motion.configure(reduceMotion: true, accessibleNavigation: true);
+        motion.configure(reduceMotion: true, screenReader: true);
         motion.setView(lyrics: false, queue: true);
         await tester.pump(const Duration(seconds: 5));
         expect(motion.controlsVisible, isTrue);
-        motion.configure(reduceMotion: true, accessibleNavigation: false);
+        motion.configure(reduceMotion: true, screenReader: false);
         expect(motion.controlsVisible, isTrue);
         await tester.pump(const Duration(milliseconds: 3499));
         expect(motion.controlsVisible, isTrue);
@@ -103,7 +103,7 @@ void main() {
   ) async {
     final motion = PlayerLyricsController(vsync: const TestVSync());
     try {
-      motion.configure(reduceMotion: true, accessibleNavigation: false);
+      motion.configure(reduceMotion: true, screenReader: false);
       motion.setLyrics(true);
       await tester.pump(const Duration(milliseconds: 3500));
       expect(motion.controlsVisible, isFalse);
@@ -179,11 +179,11 @@ void main() {
         reason: 'scrolling during entry does not cancel the default fold',
       );
 
-      motion.configure(reduceMotion: true, accessibleNavigation: true);
+      motion.configure(reduceMotion: true, screenReader: true);
       await tester.pump(const Duration(seconds: 5));
       expect(motion.chrome.value, 1);
       motion.setView(lyrics: false, queue: false);
-      motion.configure(reduceMotion: false, accessibleNavigation: false);
+      motion.configure(reduceMotion: false, screenReader: false);
       motion.setView(lyrics: false, queue: true);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
@@ -202,7 +202,7 @@ void main() {
     ) async {
       final motion = PlayerLyricsController(vsync: const TestVSync());
       addTearDown(motion.dispose);
-      motion.configure(reduceMotion: reduced, accessibleNavigation: false);
+      motion.configure(reduceMotion: reduced, screenReader: false);
       motion.setView(lyrics: false, queue: true);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 501));
@@ -253,7 +253,7 @@ void main() {
   testWidgets('wheel and hover still wake folded lyrics', (tester) async {
     final motion = PlayerLyricsController(vsync: const TestVSync());
     addTearDown(motion.dispose);
-    motion.configure(reduceMotion: true, accessibleNavigation: false);
+    motion.configure(reduceMotion: true, screenReader: false);
     motion.setLyrics(true);
     await tester.pump(PlayerLyricsMotion.idleDelay);
     expect(motion.controlsVisible, isFalse);
@@ -301,7 +301,7 @@ void main() {
           );
         }
       }
-      motion.configure(reduceMotion: true, accessibleNavigation: false);
+      motion.configure(reduceMotion: true, screenReader: false);
       expect(motion.transition.value, 1);
       expect(motion.lyricsProgress, 1);
       expect(motion.queueTransition.value, 0);
@@ -318,17 +318,17 @@ void main() {
     tester,
   ) async {
     final motion = PlayerLyricsController(vsync: const TestVSync());
-    motion.configure(reduceMotion: true, accessibleNavigation: false);
+    motion.configure(reduceMotion: true, screenReader: false);
     motion.setLyrics(true);
     for (var cycle = 0; cycle < 3; cycle++) {
       motion.activity();
       for (var second = 0; second < 3; second++) {
         await tester.pump(const Duration(seconds: 1));
-        motion.configure(reduceMotion: true, accessibleNavigation: false);
+        motion.configure(reduceMotion: true, screenReader: false);
       }
       await tester.pump(const Duration(milliseconds: 500));
       expect(motion.controlsVisible, isFalse, reason: 'idle cycle $cycle');
-      motion.configure(reduceMotion: true, accessibleNavigation: false);
+      motion.configure(reduceMotion: true, screenReader: false);
       expect(motion.chrome.value, 0);
     }
     motion.dispose();
@@ -338,7 +338,7 @@ void main() {
     tester,
   ) async {
     final motion = PlayerLyricsController(vsync: const TestVSync());
-    motion.configure(reduceMotion: true, accessibleNavigation: false);
+    motion.configure(reduceMotion: true, screenReader: false);
     motion.setLyrics(true);
     await tester.pump(const Duration(milliseconds: 3500));
     motion.pointerMove(99, const Offset(0, 60));
@@ -352,7 +352,7 @@ void main() {
   ) async {
     final motion = PlayerLyricsController(vsync: const TestVSync());
     addTearDown(motion.dispose);
-    motion.configure(reduceMotion: true, accessibleNavigation: false);
+    motion.configure(reduceMotion: true, screenReader: false);
     motion.setLyrics(true);
     await tester.pump(PlayerLyricsMotion.idleDelay);
     final movement = Offset(0, kTouchSlop / 2 + 1);
@@ -381,7 +381,7 @@ void main() {
     ) async {
       final motion = PlayerLyricsController(vsync: const TestVSync());
       addTearDown(motion.dispose);
-      motion.configure(reduceMotion: reduced, accessibleNavigation: false);
+      motion.configure(reduceMotion: reduced, screenReader: false);
       motion.setLyrics(true);
       await tester.pump();
       await tester.pump(
@@ -482,7 +482,7 @@ void main() {
       addTearDown(motion.dispose);
       motion.configure(
         reduceMotion: true,
-        accessibleNavigation: guard == 'accessibility',
+        screenReader: guard == 'accessibility',
       );
       motion.setView(lyrics: guard != 'queue', queue: guard == 'queue');
       await tester.pump();
@@ -566,7 +566,7 @@ void main() {
     'reduced motion, accessibility, lifecycle and disposal are safe',
     (tester) async {
       final motion = PlayerLyricsController(vsync: const TestVSync());
-      motion.configure(reduceMotion: true, accessibleNavigation: false);
+      motion.configure(reduceMotion: true, screenReader: false);
       motion.setLyrics(true);
       expect(motion.transition.value, 1);
       motion.setActive(false);
@@ -575,7 +575,7 @@ void main() {
       motion.setActive(true);
       await tester.pump(const Duration(milliseconds: 3500));
       expect(motion.chrome.value, 0);
-      motion.configure(reduceMotion: true, accessibleNavigation: true);
+      motion.configure(reduceMotion: true, screenReader: true);
       await tester.pump(const Duration(seconds: 8));
       expect(motion.controlsVisible, isTrue);
       motion.setLyrics(false);

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_glass.dart';
 
+import '../../../services/screen_reader/screen_reader.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
@@ -142,6 +143,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   /// and the flat, unblurred material (0), see [_androidCard].
   late final AnimationController _cardGlass;
   bool _reduceMotion = false;
+  final Listenable _screenReaderChanges = ScreenReader.changes;
   bool _expanded = false;
   bool _initialExpandDone = false;
   bool get _cardMode => widget.lyricsMode || widget.queueMode;
@@ -163,6 +165,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
       value: _lastTransition >= 1 ? 1 : 0,
     );
     _motion.transition.addListener(_syncCardGlass);
+    _screenReaderChanges.addListener(_configureMotion);
     _queueMounted = widget.queueMode;
     _lyricsMounted = widget.lyricsMode;
     _appActive =
@@ -256,14 +259,16 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     _motion.passiveActivity();
   }
 
+  void _configureMotion() => _motion.configure(
+    reduceMotion: _reduceMotion,
+    screenReader: ScreenReader.isActive(context),
+  );
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = context.reduceMotion;
-    _motion.configure(
-      reduceMotion: context.reduceMotion,
-      accessibleNavigation: MediaQuery.accessibleNavigationOf(context),
-    );
+    _configureMotion();
     _motion.setView(lyrics: widget.lyricsMode, queue: widget.queueMode);
     _motion.setInteractionSuspended(widget.interactionSuspended);
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
@@ -319,6 +324,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _screenReaderChanges.removeListener(_configureMotion);
     widget.activity?.removeListener(_externalActivity);
     _motion.removeListener(_reportChrome);
     _expand.dispose();
