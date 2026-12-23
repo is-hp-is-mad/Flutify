@@ -166,6 +166,8 @@ LABELS_SETTINGS = (
     "账号",
     "Account",
 )
+# Settings category that holds UpdateSection on phones (since v0.19.469); older builds list every group at once.
+LABELS_SETTINGS_ABOUT = ("应用信息", "App info", "應用程式資訊", "アプリ情報")
 LABELS_ALL_TAB = ("全部", "All")
 LABELS_UPDATE_VIEW = ("查看更新", "View update")
 LABELS_UPDATE_CHECK = ("检查更新", "Check for updates", "檢查更新", "更新を確認")
@@ -381,6 +383,33 @@ adb devices
         timeout=BOX_EXEC_MAX_TIMEOUT,
     )
     return state
+
+
+def restart_android(runner: Runner, box_name: str) -> None:
+    """Restart the Android container of the box and wait until it is booted and reachable again.
+
+    Installed apps and their data stay. The box is suspended between runs, and after many resumes its
+    Android gets unstable: the picture stops, system services hang or crash.
+    """
+    print(f"[instabox] Restarting Android on '{box_name}'...")
+    restart_cmd = """
+set -eu
+timeout 120 docker restart instabox-android >/dev/null
+for i in $(seq 1 90); do
+  adb_boot_completed && break
+  sleep 2
+done
+adb_boot_completed || { echo "Android did not finish booting after the restart" >&2; exit 1; }
+adb_heal
+# boot_completed comes a little before the launcher and package services settle
+sleep 10
+"""
+    runner.exec_box(
+        box_name,
+        ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 30) + restart_cmd,
+        check=True,
+        timeout=BOX_EXEC_MAX_TIMEOUT,
+    )
 
 
 def clean_environment(
@@ -932,21 +961,20 @@ exit 1
     )
 
 
-def drive_settings_upgrade(
-    runner: Runner,
-    box_name: str,
-    target_vc: int,
-    target_tag: str,
-    *,
-    previous_vc: int,
-    previous_vn: str,
-    target_apk: Path | None = None,
-) -> dict[str, Any]:
-    """Launch installed Flutify in normal mode and drive Settings -> self-test upgrade."""
-    print(
-        f"[upgrade] Starting in-app Settings upgrade from vCode={previous_vc} "
-        f"({previous_vn}) -> target vCode={target_vc} ({target_tag})"
-    )
+class SettingsStalled(RuntimeError):
+    """The phone stopped showing the app, so the walk to UpdateSection can't go on."""
+
+
+SETTINGS_WALK_ATTEMPTS = 3
+SETTINGS_STALLED_DUMPS = 4
+
+
+def open_update_section(runner: Runner, box_name: str) -> tuple[list[dict[str, Any]], tuple[int, int]]:
+    """Launch Flutify and walk Settings to UpdateSection (or stop at an open UpdateDialog).
+
+    Returns the last UI nodes and the screen size; raises `SettingsStalled` when the UI can't be read
+    or no longer moves.
+    """
     runner.exec_box(
         box_name,
         f"adb shell appops set {shlex.quote(PACKAGE_ID)} REQUEST_INSTALL_PACKAGES allow && "
@@ -971,7 +999,7 @@ def drive_settings_upgrade(
         time.sleep(2)
 
     if not nodes:
-        raise RuntimeError("Flutify did not expose any UI nodes within 40s after launch")
+        raise SettingsStalled("Flutify did not expose any UI nodes within 40s after launch")
 
     # Open Settings directly (prefer Settings flow even if startup toast appears, so channel switching is exercised).
     settings_pt = find_settings_tap_target(nodes)
@@ -981,13 +1009,17 @@ def drive_settings_upgrade(
     else:
         view_btn = find_node_by_labels(nodes, LABELS_UPDATE_VIEW)
         if view_btn is None:
-            raise RuntimeError("Could not find Settings button or Update toast on home screen")
+            raise SettingsStalled("Could not find Settings button or Update toast on home screen")
         adb_tap(runner, box_name, view_btn["center"])
         time.sleep(2)
 
-    # Scroll inside Settings until UpdateSection is visible (unless already inside UpdateDialog).
+    # Open the App info category when Settings has categories, else scroll the single long page, until
+    # UpdateSection is visible (unless already inside UpdateDialog).
     # Note: Do not match LABELS_UPDATE_VIEW here because the 15s startup AppToast also has
     # a `查看更新` / "View update" button while the screen is still at the top of Settings.
+    opened_about = False
+    stalled_dumps = 0
+    last_labels: list[str] | None = None
     for step in range(35):
         nodes = dump_ui_nodes(runner, box_name)
         if (
@@ -995,14 +1027,61 @@ def drive_settings_upgrade(
             or find_node_by_labels(nodes, LABELS_UPDATE_CHECK) is not None
             or find_node_by_labels(nodes, LABELS_UPDATE_CHECKING) is not None
         ):
-            break
+            return nodes, (width, height)
+        about = None if opened_about else find_node_by_labels(nodes, LABELS_SETTINGS_ABOUT)
+        if about is not None:
+            adb_tap(runner, box_name, about["center"])
+            opened_about = True
+            last_labels = None
+            time.sleep(2)
+            continue
+        labels = [lbl for n in nodes for lbl in _node_labels(n)]
+        stalled_dumps = stalled_dumps + 1 if not labels or labels == last_labels else 0
+        last_labels = labels
+        if stalled_dumps >= SETTINGS_STALLED_DUMPS:
+            raise SettingsStalled(
+                f"Settings {'did not move' if labels else 'showed no labels'} in {stalled_dumps} UI dumps "
+                f"in a row (step {step}, App info opened={opened_about}, "
+                f"visible={redact_sensitive(str(labels[:12]))})"
+            )
         adb_swipe_down_settings(runner, box_name, width, height)
         time.sleep(0.8)
-    else:
-        visible = [lbl for n in nodes for lbl in _node_labels(n)][:12]
-        raise RuntimeError(
-            f"Could not scroll to UpdateSection inside Settings (visible={redact_sensitive(str(visible))})"
-        )
+
+    raise RuntimeError(
+        "Could not reach UpdateSection inside Settings "
+        f"(App info opened={opened_about}, visible={redact_sensitive(str((last_labels or [])[:12]))})"
+    )
+
+
+def drive_settings_upgrade(
+    runner: Runner,
+    box_name: str,
+    target_vc: int,
+    target_tag: str,
+    *,
+    previous_vc: int,
+    previous_vn: str,
+    target_apk: Path | None = None,
+) -> dict[str, Any]:
+    """Launch installed Flutify in normal mode and drive Settings -> self-test upgrade."""
+    print(
+        f"[upgrade] Starting in-app Settings upgrade from vCode={previous_vc} "
+        f"({previous_vn}) -> target vCode={target_vc} ({target_tag})"
+    )
+    stalls: list[str] = []
+    while True:
+        try:
+            nodes, (width, height) = open_update_section(runner, box_name)
+            break
+        except SettingsStalled as exc:
+            stalls.append(str(exc))
+            # A warning on the run, so a stall is never hidden by the retry that follows it.
+            print(f"::warning::[upgrade] Settings stalled ({len(stalls)}/{SETTINGS_WALK_ATTEMPTS}): {exc}")
+            if len(stalls) >= SETTINGS_WALK_ATTEMPTS:
+                raise RuntimeError(
+                    f"Settings still stalled after {len(stalls)} tries with Android restarts between them: {exc}"
+                ) from exc
+            restart_android(runner, box_name)
 
     # If dialog isn't already open, ensure self-test channel and trigger Check for updates.
     if find_node_by_labels(nodes, LABELS_DOWNLOAD + LABELS_INSTALL_APK) is None:
@@ -1257,6 +1336,7 @@ def drive_settings_upgrade(
         "previousVersionName": previous_vn,
         "newVersionCode": final_vc,
         "newVersionName": final_vn or "",
+        "settingsStalls": stalls,
     }
 
 
@@ -1353,7 +1433,8 @@ def run_android_e2e(
 ) -> None:
     """Full orchestrated lifecycle for reused InstaBox Android E2E + Settings upgrade."""
     runner = runner or Runner()
-    ensure_box_ready(runner, box_name)
+    if ensure_box_ready(runner, box_name) == "reused":
+        restart_android(runner, box_name)
     out_dir.mkdir(parents=True, exist_ok=True)
     receipt_path = out_dir / "upgrade_result.json"
 
