@@ -5578,6 +5578,396 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重新走一遍首次使用时的设置引导'**
   String get settingsOnboardingSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'超级歌词'**
+  String get superScreenTitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'整块屏幕只放歌词。电脑上直接全屏，手机上横过来看。'**
+  String get superScreenIntro;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'打开超级歌词'**
+  String get superScreenOpen;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'退出超级歌词'**
+  String get superScreenExit;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'这里收起，其他屏幕继续显示'**
+  String get superScreenKeepOthers;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'调节'**
+  String get superScreenAdjust;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'把手机横过来'**
+  String get superScreenRotate;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'长按，或连按两下返回键退出'**
+  String get superScreenHelpExit;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'长按退出'**
+  String get superScreenHelpExitRear;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'按 Esc、单击右键或长按退出'**
+  String get superScreenHelpExitDesktop;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'双击暂停'**
+  String get superScreenHelpPause;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'双击或 {keys} 暂停'**
+  String superScreenHelpPauseKeys(String keys);
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'左划下一首，右划上一首'**
+  String get superScreenHelpSkip;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'左划下一首，右划上一首，也可以按 {keys}'**
+  String superScreenHelpSkipKeys(String keys);
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'单击一下，角落会再次显示这些提示'**
+  String get superScreenHelpAgain;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'再按一次返回键退出'**
+  String get superScreenBackAgain;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'进入'**
+  String get superScreenEnter;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'下次不再显示'**
+  String get superScreenGuideSkip;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'进入前显示操作说明'**
+  String get superScreenShowGuide;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'在 Flutify 里放歌，歌词会显示在这里'**
+  String get superScreenOpenApp;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'极简'**
+  String get superScreenMinimal;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'只显示当前这一句，下面的内容全部隐藏'**
+  String get superScreenMinimalSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'上一句'**
+  String get superScreenShowPrevious;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'下一句'**
+  String get superScreenShowNext;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'译文'**
+  String get superScreenShowTranslation;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'需要在歌词设置里打开「社区歌词翻译」'**
+  String get superScreenShowTranslationSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'封面'**
+  String get superScreenShowCover;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'歌名和歌手'**
+  String get superScreenShowTitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'进度条'**
+  String get superScreenShowProgress;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'时钟'**
+  String get superScreenShowClock;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'字号'**
+  String get superScreenFontScale;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'字重'**
+  String get superScreenWeight;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'常规'**
+  String get superScreenWeightRegular;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'粗体'**
+  String get superScreenWeightBold;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'对齐'**
+  String get superScreenAlign;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'左'**
+  String get superScreenAlignLeft;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'居中'**
+  String get superScreenAlignCenter;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'右'**
+  String get superScreenAlignRight;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'文字颜色'**
+  String get superScreenTextColor;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'白色'**
+  String get superScreenTextColorWhite;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'封面色'**
+  String get superScreenTextColorCover;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'主题色'**
+  String get superScreenTextColorAccent;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'背景'**
+  String get superScreenBackground;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'流动封面'**
+  String get superScreenBackgroundFlow;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'封面色'**
+  String get superScreenBackgroundColor;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'纯黑'**
+  String get superScreenBackgroundBlack;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'背景压暗'**
+  String get superScreenDim;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'边距'**
+  String get superScreenMargin;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'换句动画'**
+  String get superScreenAnimation;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'滑动'**
+  String get superScreenAnimationSlide;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'缩放'**
+  String get superScreenAnimationScale;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'淡入'**
+  String get superScreenAnimationFade;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get superScreenAnimationNone;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词提前'**
+  String get superScreenLead;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'正数提前，负数延后'**
+  String get superScreenLeadSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'其他屏幕'**
+  String get superScreenDisplays;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'打开后歌词会同时显示在那块屏幕上'**
+  String get superScreenDisplaysSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'没有检测到其他屏幕'**
+  String get superScreenNoDisplays;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'屏幕 {number}'**
+  String superScreenDisplayNumber(int number);
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'手机背屏'**
+  String get superScreenDisplayRear;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'系统没有允许在这块屏幕上显示'**
+  String get superScreenDisplayRefused;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'背屏左侧留空'**
+  String get superScreenRearInset;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'避开摄像头'**
+  String get superScreenRearInsetSubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'背屏要在锁屏前打开。系统把背屏切回时钟后，回到 Flutify 会自动重新显示。'**
+  String get superScreenRearNote;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get superScreenReset;
 }
 
 class _AppLocalizationsDelegate

@@ -89,6 +89,7 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
     它作为第二个系统媒体控制端挂在 `MediaControlsSync` 上（`MultiMediaControls`），因此和 SMTC 一样自动跟随本机 / Connect 远程播放，按键路由也相同。
     窗口跑在独立线程（跨进程子窗口会与 explorer 共享输入队列，不能占用 Flutter 主线程），UIA 定位小组件按钮，explorer 重启后自动重新嵌入。
     设置 → 播放与歌词 → 任务栏歌词：开关（默认关闭）、文字颜色（自动按任务栏背景取黑 / 白、白、黑、跟随 Flutify 强调色、自定义）、不透明度，顶部带实时预览。
+  - **超级歌词**（电脑与安卓横屏）：全屏大字歌词，参数可调，可以同时显示到其他显示器和小米手机背屏，见 [SUPER_LYRICS.md](SUPER_LYRICS.md)。
   - **播放队列管理器 (Queue)**：与 Spotify 一致的双层队列——"Next in queue"（用户手动添加，优先播放）+ "Next from: 上下文"，两段均支持拖拽排序、滑动删除、点击跳播、一键清空。
   - **播放上下文 (Playback Context)**：记录"正在从哪个歌单 / 专辑 / 艺人 / 搜索播放"，全屏播放器顶部显示「正在播放歌单」等，详情页播放键可在"播放整个上下文 / 暂停 / 继续"间切换。
   - **真随机与循环**：随机模式基于打乱的播放顺序表，切换时以当前曲目为起点重建；列表循环在末尾回绕，单曲循环重播。
@@ -265,6 +266,7 @@ d:/Flutify/app/
 │   │   ├── media_controls/               # 系统媒体控制：Windows SMTC（原生通道）/ audio_service（Android、iOS）+ 播放状态同步
 │   │   │                                 #   multi_media_controls.dart：多个控制端合一（SMTC + 任务栏歌词）
 │   │   ├── lyrics/                       # LRCLIB 歌词补全：LRC 解析、文种识别、简繁对照、翻译版过滤、选词、磁盘缓存、合并器
+│   │   ├── super_screen/                 # 超级歌词：显示状态、消息、其他屏幕的原生通道（flutify/super_screen）
 │   │   ├── taskbar_lyrics/               # 任务栏歌词：原生通道（flutify/taskbar_lyrics）与作为媒体控制端的推送逻辑
 │   │   ├── downloading_audio_source.dart # 把下载中的音频接到 just_audio（StreamAudioSource）
 │   │   ├── playback_session_store.dart   # 上次播放会话（曲目 / 队列 / 进度）的文件存储

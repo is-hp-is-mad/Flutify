@@ -10,6 +10,7 @@ import '../../screens/player/lyrics/glass_icon_button.dart';
 import '../../screens/player/lyrics/lyrics_backdrop.dart';
 import '../../screens/player/lyrics/lyrics_translation_controls.dart';
 import '../../screens/player/lyrics/lyrics_view.dart';
+import '../../screens/player/super_screen_page.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/marquee_text.dart';
 import '../shell_layout_controller.dart';
@@ -120,6 +121,15 @@ class PanelLyricsCard extends StatelessWidget {
                         size: 36,
                         onPressed: () => ImmersiveLyricsScreen.open(context),
                       ),
+                      if (SuperScreenPage.available(context)) ...[
+                        const SizedBox(width: 8),
+                        GlassIconButton(
+                          icon: Icons.tv_rounded,
+                          tooltip: l10n.superScreenOpen,
+                          size: 36,
+                          onPressed: () => SuperScreenPage.open(context),
+                        ),
+                      ],
                     ],
                   ),
                 ),

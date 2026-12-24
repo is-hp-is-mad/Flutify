@@ -12,6 +12,7 @@
 #include "motion_video_plugin.h"
 #include "protocol_handler.h"
 #include "snap_layout.h"
+#include "super_screen.h"
 #include "system_proxy_windows.h"
 #include "taskbar_lyrics.h"
 #include "win32_window.h"
@@ -51,6 +52,8 @@ class FlutterWindow : public Win32Window {
   // Taskbar lyrics (a lyrics window embedded in the Windows taskbar).
   std::unique_ptr<TaskbarLyrics> taskbar_lyrics_;
   std::unique_ptr<MotionVideoPlugin> motion_video_;
+  // Super lyrics on other monitors.
+  std::unique_ptr<SuperScreen> super_screen_;
   // Lyrics background rhythm (process loopback capture).
   std::unique_ptr<AudioRhythm> audio_rhythm_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> trust_store_;

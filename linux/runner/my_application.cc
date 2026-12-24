@@ -9,6 +9,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "motion_video_plugin.h"
+#include "super_screen.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -111,6 +112,8 @@ static void my_application_activate(GApplication* application) {
       "flutify/protocol", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
       self->protocol_channel, protocol_method_cb, self, nullptr);
+
+  super_screen_attach(window, view);
 
   self->window = window;
   g_object_add_weak_pointer(G_OBJECT(window),

@@ -42,8 +42,11 @@ class AppDelegate: FlutterAppDelegate {
     // macOS convention: the red traffic light only hides the window (music
     // keeps playing in the background); clicking the Dock icon restores the
     // main window
-    if !flag {
-      sender.windows.first(where: { $0 is MainFlutterWindow })?.makeKeyAndOrderFront(self)
+    let main = sender.windows.first(where: { $0 is MainFlutterWindow })
+    // Super lyrics on another display also count as a visible window.
+    let hidden = main.map { !$0.isVisible && !$0.isMiniaturized } ?? false
+    if !flag || hidden {
+      main?.makeKeyAndOrderFront(self)
     }
     return true
   }

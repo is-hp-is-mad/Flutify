@@ -44,6 +44,10 @@ import 'rhythm_palette.dart';
 class LiquidArtworkBackground extends StatefulWidget {
   final String imageUrl;
 
+  /// Used instead of [imageUrl] where the cover is already at hand and no
+  /// image cache is available (the super screen on another display).
+  final ImageProvider<Object>? image;
+
   /// Background color while the cover hasn't loaded or failed to load; the
   /// native side uses pure black here.
   final Color fallback;
@@ -62,7 +66,8 @@ class LiquidArtworkBackground extends StatefulWidget {
 
   const LiquidArtworkBackground({
     super.key,
-    required this.imageUrl,
+    this.imageUrl = '',
+    this.image,
     this.fallback = Colors.black,
     this.animate = true,
     this.dark = true,
@@ -196,7 +201,10 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   @override
   void didUpdateWidget(LiquidArtworkBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.imageUrl != oldWidget.imageUrl) _resolveImage();
+    if (widget.imageUrl != oldWidget.imageUrl ||
+        widget.image != oldWidget.image) {
+      _resolveImage();
+    }
     // The dimming layer changed, so the published luminance must change too
     // (menu material and lyrics blend mode depend on it).
     final artwork = _artwork;
@@ -209,14 +217,16 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
   // ---- Cover loading ----
 
   void _resolveImage() {
-    if (widget.imageUrl.isEmpty) {
+    final image =
+        widget.image ??
+        (widget.imageUrl.isEmpty
+            ? null
+            : CachedNetworkImageProvider(widget.imageUrl));
+    if (image == null) {
       _setStream(null);
       return;
     }
-    final provider = ResizeImage(
-      CachedNetworkImageProvider(widget.imageUrl),
-      width: 128,
-    );
+    final provider = ResizeImage(image, width: 128);
     _setStream(provider.resolve(createLocalImageConfiguration(context)));
   }
 

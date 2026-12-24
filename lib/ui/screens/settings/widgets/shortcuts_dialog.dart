@@ -42,6 +42,7 @@ class ShortcutsDialog extends StatefulWidget {
         AppShortcut.back => l10n.shortcutBack,
         AppShortcut.forward => l10n.shortcutForward,
         AppShortcut.immersive => l10n.shortcutImmersive,
+        AppShortcut.superScreen => l10n.superScreenTitle,
       };
 
   /// Keys that can't be changed: the fixed keys in full-screen lyrics and the

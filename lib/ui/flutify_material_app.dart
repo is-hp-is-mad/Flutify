@@ -29,6 +29,7 @@ import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
 import 'widgets/playlist_sync_prompt.dart';
+import 'widgets/super_screen_binding.dart';
 import 'widgets/taskbar_lyrics_binding.dart';
 import 'widgets/update_prompt.dart';
 
@@ -138,9 +139,11 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                       child: MacMenuBar(
                         child: TaskbarLyricsBinding(
                           child: LyricBridgeBinding(
-                            child:
-                                widget.automation?.wrapContent(content) ??
-                                content,
+                            child: SuperScreenBinding(
+                              child:
+                                  widget.automation?.wrapContent(content) ??
+                                  content,
+                            ),
                           ),
                         ),
                       ),

@@ -2,6 +2,7 @@ package com.flutify.music.flutify_app
 
 import android.content.Context
 import android.content.Intent
+import com.flutify.music.flutify_app.superscreen.SuperScreenPlugin
 import com.flutify.music.flutify_app.widget.WidgetBridgePlugin
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.ryanheise.audioservice.AudioServicePlugin
@@ -94,6 +95,8 @@ class MainActivity : AudioServiceActivity() {
         ScreenAwakePlugin.register(flutterEngine, this)
         // Screen reader state: the player keeps its controls open for it
         ScreenReaderPlugin.register(flutterEngine, applicationContext)
+        // Super lyrics on external displays and on Xiaomi's rear display
+        SuperScreenPlugin.register(flutterEngine, this)
         // "Restart" on the startup failure page: kills the whole process and
         // reopens (swiping away and reopening does not help when the cached
         // engine is stuck)

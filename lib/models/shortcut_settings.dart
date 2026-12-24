@@ -14,7 +14,8 @@ enum AppShortcut {
   search,
   back,
   forward,
-  immersive;
+  immersive,
+  superScreen;
 
   /// Actions that can be global shortcuts (working even when the window is
   /// not in the foreground): playback controls only.

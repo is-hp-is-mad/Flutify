@@ -35,6 +35,36 @@ Flutify 不打包、不修改该浏览器，其许可证归 Google / 各发行�
 | MiSans 字体（小米） | `assets/fonts/MiSans/` | 《MiSans 字体知识产权许可协议》：可免费用于个人与商业用途（含嵌入软件分发）；不得改编、二次开发或单独出售字体。版权归小米所有，以 <https://hyperos.mi.com/font/> 为准 |
 | hls.js | `assets/js/hls.min.js` | Apache License 2.0，<https://github.com/video-dev/hls.js> |
 
+## 改写自其他项目的代码
+
+| 项目 | 用在哪里 | 许可证 |
+|---|---|---|
+| [hyperos-neon-pick-tuner](https://github.com/AndreySkyFoxSidorov/hyperos-neon-pick-tuner) | 超级歌词显示到小米手机背屏：`android/app/src/main/kotlin/com/flutify/music/flutify_app/superscreen/` 下的 `RearDisplays.kt`、`RearScreenActivity.kt`，以及 `SuperScreenPlugin.kt` 里保持背屏显示的部分 | MIT |
+
+```
+MIT License
+
+Copyright (c) 2026 AndreySkyFoxSidorov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Dart / Flutter 依赖
 
 全部为宽松许可证（BSD、MIT、Apache-2.0、公有领域），无 GPL / LGPL 依赖。完整清单与许可证全文可在 App 内

@@ -37,6 +37,7 @@ import '../services/protocol/audio_cache_store.dart';
 import '../services/protocol/track_audio_loader.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage_service.dart';
+import '../services/super_screen/super_screen_controls.dart';
 import '../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../services/updates/update_service.dart';
 import '../services/widget/widget_bridge.dart';
@@ -117,6 +118,10 @@ class FlutifyApp extends StatelessWidget {
   /// part of [mediaControls]; passed here so the UI can bind them.
   final LyricMetadataControls? lyricBridge;
 
+  /// Super screen lyrics (computers and Android). Already part of
+  /// [mediaControls]; passed here so the UI can bind and open it.
+  final SuperScreenControls? superScreen;
+
   /// Android home-screen widget bridge. Pushes playback state to the native
   /// Glance widget from the same diffing point as the media controls. Null on
   /// other platforms.
@@ -160,6 +165,7 @@ class FlutifyApp extends StatelessWidget {
     this.smartLyricsCache,
     this.taskbarLyrics,
     this.lyricBridge,
+    this.superScreen,
     this.widgetBridge,
     this.playbackRegionGate,
     this.updateService,
@@ -222,6 +228,7 @@ class FlutifyApp extends StatelessWidget {
         ),
         Provider<TaskbarLyricsControls?>.value(value: taskbarLyrics),
         Provider<LyricMetadataControls?>.value(value: lyricBridge),
+        ListenableProvider<SuperScreenControls?>.value(value: superScreen),
         Provider<WidgetBridge?>.value(value: widgetBridge),
         Provider<AudioCacheStore?>.value(
           value: trackAudioLoader is AudioCacheStore

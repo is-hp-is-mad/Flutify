@@ -3044,6 +3044,207 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsOnboardingSubtitle => '重新走一遍首次使用时的设置引导';
+
+  @override
+  String get superScreenTitle => '超级歌词';
+
+  @override
+  String get superScreenIntro => '整块屏幕只放歌词。电脑上直接全屏，手机上横过来看。';
+
+  @override
+  String get superScreenOpen => '打开超级歌词';
+
+  @override
+  String get superScreenExit => '退出超级歌词';
+
+  @override
+  String get superScreenKeepOthers => '这里收起，其他屏幕继续显示';
+
+  @override
+  String get superScreenAdjust => '调节';
+
+  @override
+  String get superScreenRotate => '把手机横过来';
+
+  @override
+  String get superScreenHelpExit => '长按，或连按两下返回键退出';
+
+  @override
+  String get superScreenHelpExitRear => '长按退出';
+
+  @override
+  String get superScreenHelpExitDesktop => '按 Esc、单击右键或长按退出';
+
+  @override
+  String get superScreenHelpPause => '双击暂停';
+
+  @override
+  String superScreenHelpPauseKeys(String keys) {
+    return '双击或 $keys 暂停';
+  }
+
+  @override
+  String get superScreenHelpSkip => '左划下一首，右划上一首';
+
+  @override
+  String superScreenHelpSkipKeys(String keys) {
+    return '左划下一首，右划上一首，也可以按 $keys';
+  }
+
+  @override
+  String get superScreenHelpAgain => '单击一下，角落会再次显示这些提示';
+
+  @override
+  String get superScreenBackAgain => '再按一次返回键退出';
+
+  @override
+  String get superScreenEnter => '进入';
+
+  @override
+  String get superScreenGuideSkip => '下次不再显示';
+
+  @override
+  String get superScreenShowGuide => '进入前显示操作说明';
+
+  @override
+  String get superScreenOpenApp => '在 Flutify 里放歌，歌词会显示在这里';
+
+  @override
+  String get superScreenMinimal => '极简';
+
+  @override
+  String get superScreenMinimalSubtitle => '只显示当前这一句，下面的内容全部隐藏';
+
+  @override
+  String get superScreenShowPrevious => '上一句';
+
+  @override
+  String get superScreenShowNext => '下一句';
+
+  @override
+  String get superScreenShowTranslation => '译文';
+
+  @override
+  String get superScreenShowTranslationSubtitle => '需要在歌词设置里打开「社区歌词翻译」';
+
+  @override
+  String get superScreenShowCover => '封面';
+
+  @override
+  String get superScreenShowTitle => '歌名和歌手';
+
+  @override
+  String get superScreenShowProgress => '进度条';
+
+  @override
+  String get superScreenShowClock => '时钟';
+
+  @override
+  String get superScreenFontScale => '字号';
+
+  @override
+  String get superScreenWeight => '字重';
+
+  @override
+  String get superScreenWeightRegular => '常规';
+
+  @override
+  String get superScreenWeightBold => '粗体';
+
+  @override
+  String get superScreenAlign => '对齐';
+
+  @override
+  String get superScreenAlignLeft => '左';
+
+  @override
+  String get superScreenAlignCenter => '居中';
+
+  @override
+  String get superScreenAlignRight => '右';
+
+  @override
+  String get superScreenTextColor => '文字颜色';
+
+  @override
+  String get superScreenTextColorWhite => '白色';
+
+  @override
+  String get superScreenTextColorCover => '封面色';
+
+  @override
+  String get superScreenTextColorAccent => '主题色';
+
+  @override
+  String get superScreenBackground => '背景';
+
+  @override
+  String get superScreenBackgroundFlow => '流动封面';
+
+  @override
+  String get superScreenBackgroundColor => '封面色';
+
+  @override
+  String get superScreenBackgroundBlack => '纯黑';
+
+  @override
+  String get superScreenDim => '背景压暗';
+
+  @override
+  String get superScreenMargin => '边距';
+
+  @override
+  String get superScreenAnimation => '换句动画';
+
+  @override
+  String get superScreenAnimationSlide => '滑动';
+
+  @override
+  String get superScreenAnimationScale => '缩放';
+
+  @override
+  String get superScreenAnimationFade => '淡入';
+
+  @override
+  String get superScreenAnimationNone => '无';
+
+  @override
+  String get superScreenLead => '歌词提前';
+
+  @override
+  String get superScreenLeadSubtitle => '正数提前，负数延后';
+
+  @override
+  String get superScreenDisplays => '其他屏幕';
+
+  @override
+  String get superScreenDisplaysSubtitle => '打开后歌词会同时显示在那块屏幕上';
+
+  @override
+  String get superScreenNoDisplays => '没有检测到其他屏幕';
+
+  @override
+  String superScreenDisplayNumber(int number) {
+    return '屏幕 $number';
+  }
+
+  @override
+  String get superScreenDisplayRear => '手机背屏';
+
+  @override
+  String get superScreenDisplayRefused => '系统没有允许在这块屏幕上显示';
+
+  @override
+  String get superScreenRearInset => '背屏左侧留空';
+
+  @override
+  String get superScreenRearInsetSubtitle => '避开摄像头';
+
+  @override
+  String get superScreenRearNote => '背屏要在锁屏前打开。系统把背屏切回时钟后，回到 Flutify 会自动重新显示。';
+
+  @override
+  String get superScreenReset => '恢复默认';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6087,4 +6288,206 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsOnboardingSubtitle => '重新進行一次首次使用時的設定引導';
+
+  @override
+  String get superScreenTitle => '超級歌詞';
+
+  @override
+  String get superScreenIntro => '整塊螢幕只放歌詞。電腦上直接全螢幕，手機上橫過來看。';
+
+  @override
+  String get superScreenOpen => '開啟超級歌詞';
+
+  @override
+  String get superScreenExit => '退出超級歌詞';
+
+  @override
+  String get superScreenKeepOthers => '這裡收起，其他螢幕繼續顯示';
+
+  @override
+  String get superScreenAdjust => '調整';
+
+  @override
+  String get superScreenRotate => '把手機橫過來';
+
+  @override
+  String get superScreenHelpExit => '長按，或連按兩下返回鍵退出';
+
+  @override
+  String get superScreenHelpExitRear => '長按退出';
+
+  @override
+  String get superScreenHelpExitDesktop => '按 Esc、按一下右鍵或長按退出';
+
+  @override
+  String get superScreenHelpPause => '按兩下暫停';
+
+  @override
+  String superScreenHelpPauseKeys(String keys) {
+    return '按兩下或 $keys 暫停';
+  }
+
+  @override
+  String get superScreenHelpSkip => '左滑下一首，右滑上一首';
+
+  @override
+  String superScreenHelpSkipKeys(String keys) {
+    return '左滑下一首，右滑上一首，也可以按 $keys';
+  }
+
+  @override
+  String get superScreenHelpAgain => '點一下，角落會再次顯示這些提示';
+
+  @override
+  String get superScreenBackAgain => '再按一次返回鍵退出';
+
+  @override
+  String get superScreenEnter => '進入';
+
+  @override
+  String get superScreenGuideSkip => '下次不再顯示';
+
+  @override
+  String get superScreenShowGuide => '進入前顯示操作說明';
+
+  @override
+  String get superScreenOpenApp => '在 Flutify 裡播放歌曲，歌詞會顯示在這裡';
+
+  @override
+  String get superScreenMinimal => '極簡';
+
+  @override
+  String get superScreenMinimalSubtitle => '只顯示目前這一句，下面的內容全部隱藏';
+
+  @override
+  String get superScreenShowPrevious => '上一句';
+
+  @override
+  String get superScreenShowNext => '下一句';
+
+  @override
+  String get superScreenShowTranslation => '譯文';
+
+  @override
+  String get superScreenShowTranslationSubtitle => '需要在歌詞設定裡開啟「社群歌詞翻譯」';
+
+  @override
+  String get superScreenShowCover => '封面';
+
+  @override
+  String get superScreenShowTitle => '歌名和歌手';
+
+  @override
+  String get superScreenShowProgress => '進度條';
+
+  @override
+  String get superScreenShowClock => '時鐘';
+
+  @override
+  String get superScreenFontScale => '字級';
+
+  @override
+  String get superScreenWeight => '字重';
+
+  @override
+  String get superScreenWeightRegular => '一般';
+
+  @override
+  String get superScreenWeightBold => '粗體';
+
+  @override
+  String get superScreenAlign => '對齊';
+
+  @override
+  String get superScreenAlignLeft => '左';
+
+  @override
+  String get superScreenAlignCenter => '置中';
+
+  @override
+  String get superScreenAlignRight => '右';
+
+  @override
+  String get superScreenTextColor => '文字顏色';
+
+  @override
+  String get superScreenTextColorWhite => '白色';
+
+  @override
+  String get superScreenTextColorCover => '封面色';
+
+  @override
+  String get superScreenTextColorAccent => '主題色';
+
+  @override
+  String get superScreenBackground => '背景';
+
+  @override
+  String get superScreenBackgroundFlow => '流動封面';
+
+  @override
+  String get superScreenBackgroundColor => '封面色';
+
+  @override
+  String get superScreenBackgroundBlack => '純黑';
+
+  @override
+  String get superScreenDim => '背景壓暗';
+
+  @override
+  String get superScreenMargin => '邊距';
+
+  @override
+  String get superScreenAnimation => '換句動畫';
+
+  @override
+  String get superScreenAnimationSlide => '滑動';
+
+  @override
+  String get superScreenAnimationScale => '縮放';
+
+  @override
+  String get superScreenAnimationFade => '淡入';
+
+  @override
+  String get superScreenAnimationNone => '無';
+
+  @override
+  String get superScreenLead => '歌詞提前';
+
+  @override
+  String get superScreenLeadSubtitle => '正數提前，負數延後';
+
+  @override
+  String get superScreenDisplays => '其他螢幕';
+
+  @override
+  String get superScreenDisplaysSubtitle => '開啟後歌詞會同時顯示在那塊螢幕上';
+
+  @override
+  String get superScreenNoDisplays => '沒有偵測到其他螢幕';
+
+  @override
+  String superScreenDisplayNumber(int number) {
+    return '螢幕 $number';
+  }
+
+  @override
+  String get superScreenDisplayRear => '手機背面螢幕';
+
+  @override
+  String get superScreenDisplayRefused => '系統沒有允許在這塊螢幕上顯示';
+
+  @override
+  String get superScreenRearInset => '背面螢幕左側留白';
+
+  @override
+  String get superScreenRearInsetSubtitle => '避開相機';
+
+  @override
+  String get superScreenRearNote =>
+      '背面螢幕要在鎖定前開啟。系統把背面螢幕切回時鐘後，回到 Flutify 會自動重新顯示。';
+
+  @override
+  String get superScreenReset => '恢復預設';
 }

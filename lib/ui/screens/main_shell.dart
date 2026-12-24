@@ -43,6 +43,7 @@ import '../widgets/track_hotkeys.dart';
 import 'home/home_screen.dart';
 import 'library/library_screen.dart';
 import 'player/immersive_lyrics_screen.dart';
+import 'player/super_screen_page.dart';
 import 'search/search_screen.dart';
 import 'settings/settings_screen.dart';
 import 'settings/widgets/shortcuts_dialog.dart';
@@ -334,6 +335,8 @@ class _MainShellState extends State<MainShell> {
       },
       ?AppShortcuts.activator(settings, AppShortcut.immersive): () =>
           ImmersiveLyricsScreen.open(context),
+      ?AppShortcuts.activator(settings, AppShortcut.superScreen): () =>
+          SuperScreenPage.open(context),
       // On Mac keyboards F11 defaults to "Show Desktop": also bind ⌘⇧F (the
       // same key as Apple Music's full-screen player; the same item is in
       // the menu bar's "Window" menu)

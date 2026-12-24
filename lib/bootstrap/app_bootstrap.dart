@@ -56,6 +56,8 @@ import '../services/playback_session_store.dart';
 import '../services/protocol/eme_track_audio_source.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage_service.dart';
+import '../services/super_screen/super_screen_channel.dart';
+import '../services/super_screen/super_screen_controls.dart';
 import '../services/taskbar_lyrics/taskbar_lyrics_channel.dart';
 import '../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../services/updates/update_installer.dart';
@@ -292,10 +294,13 @@ Future<Widget> initializeFlutifyApp(
               (await artworkCache.getSingleFile(url)).path,
         )
       : null;
+  final superScreen = Platform.isIOS
+      ? null
+      : SuperScreenControls(MethodChannelSuperScreen());
   final baseControls = lyricBridge ?? systemControls;
-  final mediaControls = taskbarLyrics == null
+  final mediaControls = superScreen == null
       ? baseControls
-      : MultiMediaControls([?baseControls, taskbarLyrics]);
+      : MultiMediaControls([?baseControls, ?taskbarLyrics, superScreen]);
 
   final amllLyrics = AmllTtmlLyricsSource(
     http.Client(),
@@ -400,6 +405,7 @@ Future<Widget> initializeFlutifyApp(
     qqLyricsTranslation: qqLyricsTranslation,
     smartLyricsCache: smartLyricsCache,
     taskbarLyrics: taskbarLyrics,
+    superScreen: superScreen,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
     playbackRegionGate: playbackRegionGate,
