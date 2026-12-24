@@ -31,13 +31,13 @@
 |---|---|
 | Windows | 每块显示器一个无边框置顶窗口（`windows/runner/super_screen.cpp`） |
 | macOS | 每块显示器一个无边框 `NSWindow`（`macos/Runner/SuperScreenChannel.swift`） |
-| Linux | 每块显示器一个 GTK 全屏窗口（`linux/runner/super_screen.cc`） |
+| Linux | 每块显示器一个 GTK 全屏窗口，关闭时只隐藏，下次继续用（`linux/runner/super_screen.cc`） |
 | Android 外接屏 | `Presentation`（`superscreen/SuperScreenMirror.kt`） |
 | 小米背屏 | 普通 Activity（`superscreen/RearScreenActivity.kt`） |
 
 ## 小米手机背屏
 
-适用于 17 Pro、17 Pro Max、18 Pro、18 Pro Max。不需要 root 或 Shizuku。代码按公开资料编写，还没有在这些手机上实测。
+适用于 17 Pro、17 Pro Max、18 Pro、18 Pro Max。不需要 root 或 Shizuku。代码按公开资料编写，在安卓模拟器的第二块屏幕（976×596）上验证过显示、手势和 adb 打开，还没有在这些手机上实测。
 
 澎湃 OS 不允许其他应用的悬浮窗和 `Presentation` 出现在背屏，但允许声明了
 `<meta-data android:name="miui.rear.policy" android:value="1" />` 的 Activity 用 `setLaunchDisplayId` 启动到背屏；没有这条声明时启动会被取消。
