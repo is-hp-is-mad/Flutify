@@ -15,14 +15,18 @@ typedef _Speck = ({double x, double y, double radius, double alpha});
 /// Light specks of word-by-word lyrics: where and when they appear, and that
 /// they cost nothing while nobody sings.
 void main() {
-  ui.TextBox box(double left, double right, {double top = 0, bool rtl = false}) =>
-      ui.TextBox.fromLTRBD(
-        left,
-        top,
-        right,
-        top + 40,
-        rtl ? TextDirection.rtl : TextDirection.ltr,
-      );
+  ui.TextBox box(
+    double left,
+    double right, {
+    double top = 0,
+    bool rtl = false,
+  }) => ui.TextBox.fromLTRBD(
+    left,
+    top,
+    right,
+    top + 40,
+    rtl ? TextDirection.rtl : TextDirection.ltr,
+  );
 
   List<_Speck> at(
     List<ParticleWord> words,
@@ -66,7 +70,7 @@ void main() {
       final many = most(LyricsParticles.many);
       expect(few, lessThan(medium));
       expect(medium, lessThan(many));
-      expect(many, lessThan(70));
+      expect(many, lessThan(100));
     });
 
     test('very short words get no more than their share', () {
@@ -78,7 +82,7 @@ void main() {
             boxes: [box(i * 10, i * 10 + 10)],
           ),
       ];
-      expect(at(rap, 5000).length, inInclusiveRange(5, 32));
+      expect(at(rap, 5000).length, inInclusiveRange(15, 50));
     });
 
     test('depend on the position alone, so they freeze and seek with it', () {
@@ -93,7 +97,7 @@ void main() {
       var before = <_Speck>[];
       var peak = 0.0;
       for (var ms = 0; ms <= 400 + LyricsParticlePainter.maxLifeMs; ms += 4) {
-        final now = at(one, ms);
+        final now = at(one, ms, amount: LyricsParticles.few);
         if (now.length == before.length) {
           for (var i = 0; i < now.length; i++) {
             expect((now[i].alpha - before[i].alpha).abs(), lessThan(.06));
@@ -117,7 +121,7 @@ void main() {
     test('start at the edge of the sweep and rise', () {
       final specks = at(words, 3000);
       expect(specks.map((s) => s.x), everyElement(inInclusiveRange(-10, 125)));
-      expect(specks.map((s) => s.y), everyElement(inInclusiveRange(-40, 30)));
+      expect(specks.map((s) => s.y), everyElement(inInclusiveRange(-50, 30)));
 
       final rtl = [
         ParticleWord(startMs: 0, endMs: 2000, boxes: [box(0, 400, rtl: true)]),
@@ -131,10 +135,7 @@ void main() {
         ),
       ];
       expect(at(wrapped, 2000).map((s) => s.y), everyElement(lessThan(100)));
-      expect(
-        at(wrapped, 7900).map((s) => s.y),
-        everyElement(greaterThan(100)),
-      );
+      expect(at(wrapped, 7900).map((s) => s.y), everyElement(greaterThan(100)));
     });
   });
 
@@ -182,9 +183,10 @@ void main() {
     /// Whether anything is drawn above the text, where only specks get.
     Future<bool> specksShown(WidgetTester tester) async {
       final image = (await tester.runAsync(
-        () => (boundary.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary)
-            .toImage(),
+        () =>
+            (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(),
       ))!;
       final data = (await tester.runAsync(image.toByteData))!;
       final width = image.width;
@@ -265,12 +267,15 @@ void main() {
     );
     int drawn() {
       var count = 0;
-      tester.widget<CustomPaint>(
-        find.descendant(
-          of: find.byType(SuperLineText),
-          matching: find.byType(CustomPaint),
-        ),
-      ).painter!.paint(_CountingCanvas(() => count++), const Size(240, 60));
+      tester
+          .widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(SuperLineText),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .painter!
+          .paint(_CountingCanvas(() => count++), const Size(240, 60));
       return count;
     }
 

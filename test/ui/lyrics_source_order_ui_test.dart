@@ -3,6 +3,7 @@ import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/providers/preferences_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/settings/sections/lyrics_section.dart';
+import 'package:flutify_app/ui/screens/settings/widgets/lyrics_particles_tile.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/lyrics_source_order_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,9 +225,21 @@ void main() {
       expect(prefs.prefs.lyricsPreferRich, isTrue);
       expect(prefs.prefs.lyricsAutoPronunciation, isFalse);
 
+      final particles = find.byType(LyricsParticlesTile);
+      await tester.ensureVisible(particles);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: particles, matching: find.text('多')),
+      );
+      await tester.pumpAndSettle();
+      expect(prefs.prefs.lyricsParticles, LyricsParticles.many);
+
+      await tester.ensureVisible(find.text('逐字卡拉 OK 与富动效'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('逐字卡拉 OK 与富动效'));
       await tester.pumpAndSettle();
       expect(prefs.prefs.lyricsKaraoke, isFalse);
+      expect(particles, findsNothing);
 
       await tester.tap(find.text('优先获取逐字富歌词'));
       await tester.pumpAndSettle();

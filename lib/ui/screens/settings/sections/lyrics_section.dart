@@ -66,9 +66,8 @@ class LyricsSection extends StatelessWidget {
           if (prefs.lyricsKaraoke)
             LyricsParticlesTile(
               selected: prefs.lyricsParticles,
-              onChanged: (v) => provider.update(
-                provider.prefs.copyWith(lyricsParticles: v),
-              ),
+              onChanged: (v) =>
+                  provider.update(provider.prefs.copyWith(lyricsParticles: v)),
             ),
           SettingsSwitchTile(
             title: l10n.lyricsPreferRichTitle,

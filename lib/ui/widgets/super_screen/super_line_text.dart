@@ -334,11 +334,7 @@ class SuperLinePainter extends CustomPainter {
 
   late final List<ParticleWord> _particleWords = [
     for (final (i, word) in words.indexed)
-      ParticleWord(
-        startMs: word.startMs,
-        endMs: word.endMs,
-        boxes: _boxes[i],
-      ),
+      ParticleWord(startMs: word.startMs, endMs: word.endMs, boxes: _boxes[i]),
   ];
 
   /// The part of the text sung at [ms], as rectangles.

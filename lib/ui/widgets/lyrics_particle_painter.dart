@@ -98,7 +98,7 @@ abstract final class LyricsParticlePainter {
     if (amount == LyricsParticles.off || fontSize <= 0) return;
     // Larger text gets larger specks, but not in proportion: on a super screen
     // they would turn into blobs.
-    final size = 1.25 * math.pow(fontSize / 30, .7);
+    final size = 1.55 * math.pow(fontSize / 30, .75);
     for (final word in words) {
       final start = word.startMs;
       final duration = math.max(1, word.endMs - start);
@@ -122,8 +122,8 @@ abstract final class LyricsParticlePainter {
 
         final u = age / life;
         final eased = 1 - (1 - u) * (1 - u);
-        final rise = fontSize * (.4 + .6 * _random(start, i, 3));
-        final side = fontSize * .5 * (_random(start, i, 4) - .4);
+        final rise = fontSize * (.55 + .7 * _random(start, i, 3));
+        final side = fontSize * .9 * (_random(start, i, 4) - .4);
         final sway =
             fontSize *
             .06 *
@@ -134,11 +134,14 @@ abstract final class LyricsParticlePainter {
         draw(
           at.x + (at.rtl ? -forward : forward),
           at.top +
-              at.height * (.28 + .4 * _random(start, i, 7)) -
+              at.height * (.14 + .38 * _random(start, i, 7)) -
               rise * eased * (1 + .25 * held),
           size * (.7 + .9 * depth * depth) * (1 - .35 * u),
-          appear * appear * (3 - 2 * appear) * math.pow(1 - u, 1.2) *
-              (.6 + .4 * depth),
+          appear *
+              appear *
+              (3 - 2 * appear) *
+              math.pow(1 - u, .9) *
+              (.7 + .3 * depth),
         );
       }
     }
