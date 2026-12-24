@@ -25,6 +25,7 @@ import 'lyrics/lyrics_backdrop.dart';
 import 'lyrics/lyrics_translation_controls.dart';
 import 'player_scene_chrome.dart' show PlayerMenuTheme;
 import 'player_scene_view.dart';
+import 'super_screen_page.dart';
 
 /// Desktop immersive lyrics: a window shell around the player scene shared by
 /// all platforms ([PlayerSceneView]).
@@ -164,6 +165,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
     _activity.dispose();
     _devicesOpen.dispose();
     DesktopWindow.fullScreen.removeListener(_onSystemFullScreen);
+    final handedOver = _handedOver;
     // dispose runs at the end of the frame; changing a ValueNotifier
     // synchronously here would make the outer widgets (WindowFrame,
     // LiquidGlass) call setState while the widget tree is locked, and the frame
@@ -171,6 +173,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
     // restoring the window frame / leaving full screen until this frame has
     // been committed.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (handedOver) return;
       DesktopWindow.immersiveWindow.value = false;
       DesktopWindow.setFullScreen(false);
     });
@@ -218,6 +221,20 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
     _lastHover = event.position;
     _activity.value++;
   }
+
+  /// Closes this page and opens the super screen, which takes over the window
+  /// (and the job of leaving system full screen).
+  Future<void> _openSuperScreen() async {
+    final navigator = Navigator.of(context);
+    _handedOver = true;
+    DesktopWindow.fullScreen.removeListener(_onSystemFullScreen);
+    await _close();
+    if (navigator.mounted) {
+      await SuperScreenPage.open(navigator.context, fromFullScreen: true);
+    }
+  }
+
+  bool _handedOver = false;
 
   void _onControlsVisible(bool visible) {
     if (mounted && _idle == visible) setState(() => _idle = !visible);
@@ -432,6 +449,12 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                                             ? l10n.lyricsFillWindow
                                             : l10n.lyricsFillScreen,
                                         onPressed: _toggleMode,
+                                      ),
+                                    if (SuperScreenPage.available(context))
+                                      _CapsuleIcon(
+                                        icon: Icons.tv_rounded,
+                                        tooltip: l10n.superScreenOpen,
+                                        onPressed: _openSuperScreen,
                                       ),
                                   ],
                                 ),

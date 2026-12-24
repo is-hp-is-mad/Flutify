@@ -3265,4 +3265,211 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsOnboardingSubtitle =>
       'Go through the first-run setup guide again';
+
+  @override
+  String get superScreenTitle => 'Super lyrics';
+
+  @override
+  String get superScreenIntro =>
+      'Lyrics fill the whole screen. Full screen on a computer, landscape on a phone.';
+
+  @override
+  String get superScreenOpen => 'Open super lyrics';
+
+  @override
+  String get superScreenExit => 'Close super lyrics';
+
+  @override
+  String get superScreenKeepOthers => 'Close here, keep the other displays';
+
+  @override
+  String get superScreenAdjust => 'Adjust';
+
+  @override
+  String get superScreenRotate => 'Turn your phone sideways';
+
+  @override
+  String get superScreenHelpExit => 'Long-press, or press back twice, to leave';
+
+  @override
+  String get superScreenHelpExitDesktop =>
+      'Press Esc, right-click or long-press to leave';
+
+  @override
+  String get superScreenHelpPause => 'Double-tap to pause';
+
+  @override
+  String superScreenHelpPauseKeys(String keys) {
+    return 'Double-click or $keys to pause';
+  }
+
+  @override
+  String get superScreenHelpSkip => 'Swipe left for next, right for previous';
+
+  @override
+  String superScreenHelpSkipKeys(String keys) {
+    return 'Swipe left for next, right for previous, or use $keys';
+  }
+
+  @override
+  String get superScreenHelpAgain => 'Tap once to see this again in the corner';
+
+  @override
+  String get superScreenBackAgain => 'Press back again to leave';
+
+  @override
+  String get superScreenEnter => 'Start';
+
+  @override
+  String get superScreenGuideSkip => 'Don\'t show this again';
+
+  @override
+  String get superScreenShowGuide => 'Show the controls before opening';
+
+  @override
+  String get superScreenOpenApp =>
+      'Play something in Flutify and the lyrics show up here';
+
+  @override
+  String get superScreenMinimal => 'Minimal';
+
+  @override
+  String get superScreenMinimalSubtitle =>
+      'Only the current line, everything below is hidden';
+
+  @override
+  String get superScreenShowPrevious => 'Previous line';
+
+  @override
+  String get superScreenShowNext => 'Next line';
+
+  @override
+  String get superScreenShowTranslation => 'Translation';
+
+  @override
+  String get superScreenShowTranslationSubtitle =>
+      'Turn on “Community lyric translations” in the lyrics settings first';
+
+  @override
+  String get superScreenShowCover => 'Cover';
+
+  @override
+  String get superScreenShowTitle => 'Title and artist';
+
+  @override
+  String get superScreenShowProgress => 'Progress bar';
+
+  @override
+  String get superScreenShowClock => 'Clock';
+
+  @override
+  String get superScreenFontScale => 'Text size';
+
+  @override
+  String get superScreenWeight => 'Text weight';
+
+  @override
+  String get superScreenWeightRegular => 'Regular';
+
+  @override
+  String get superScreenWeightBold => 'Bold';
+
+  @override
+  String get superScreenAlign => 'Alignment';
+
+  @override
+  String get superScreenAlignLeft => 'Left';
+
+  @override
+  String get superScreenAlignCenter => 'Center';
+
+  @override
+  String get superScreenAlignRight => 'Right';
+
+  @override
+  String get superScreenTextColor => 'Text color';
+
+  @override
+  String get superScreenTextColorWhite => 'White';
+
+  @override
+  String get superScreenTextColorCover => 'Cover';
+
+  @override
+  String get superScreenTextColorAccent => 'Accent';
+
+  @override
+  String get superScreenBackground => 'Background';
+
+  @override
+  String get superScreenBackgroundFlow => 'Flowing cover';
+
+  @override
+  String get superScreenBackgroundColor => 'Cover color';
+
+  @override
+  String get superScreenBackgroundBlack => 'Black';
+
+  @override
+  String get superScreenDim => 'Darken background';
+
+  @override
+  String get superScreenMargin => 'Margin';
+
+  @override
+  String get superScreenAnimation => 'Line change';
+
+  @override
+  String get superScreenAnimationSlide => 'Slide';
+
+  @override
+  String get superScreenAnimationScale => 'Zoom';
+
+  @override
+  String get superScreenAnimationFade => 'Fade';
+
+  @override
+  String get superScreenAnimationNone => 'None';
+
+  @override
+  String get superScreenLead => 'Lyrics timing';
+
+  @override
+  String get superScreenLeadSubtitle =>
+      'Positive is earlier, negative is later';
+
+  @override
+  String get superScreenDisplays => 'Other displays';
+
+  @override
+  String get superScreenDisplaysSubtitle =>
+      'Turn one on to show the lyrics there too';
+
+  @override
+  String get superScreenNoDisplays => 'No other display found';
+
+  @override
+  String superScreenDisplayNumber(int number) {
+    return 'Display $number';
+  }
+
+  @override
+  String get superScreenDisplayRear => 'Rear display';
+
+  @override
+  String get superScreenDisplayRefused =>
+      'The system didn\'t allow this display';
+
+  @override
+  String get superScreenRearInset => 'Rear display left margin';
+
+  @override
+  String get superScreenRearInsetSubtitle => 'Keeps clear of the cameras';
+
+  @override
+  String get superScreenRearNote =>
+      'Turn the rear display on before you lock the phone. If the system brings its clock back, opening Flutify shows the lyrics again.';
+
+  @override
+  String get superScreenReset => 'Reset to defaults';
 }

@@ -1,0 +1,75 @@
+# 超级歌词
+
+整块屏幕只放歌词的模式。电脑上是系统全屏，手机上锁定横屏；iOS 没有这个功能。
+
+## 使用
+
+- 入口：播放页和歌词面板上的电视图标、设置里的「超级歌词」，电脑上还有 `Shift+F11`（可在快捷键设置里改）。
+- 进入前有操作说明，勾选「下次不再显示」后不再弹出，设置里可以重新打开。
+- 长按、单击右键、`Esc` 或连按两下返回键：退出。
+- 双击或播放 / 暂停快捷键：暂停、继续。
+- 左划下一首、右划上一首（触控板双指同样有效，一次滑动只切一首），方向与播放页封面的 `SwipeableArtwork` 一致；也可以用切歌快捷键。
+- 单击：角落再次显示小字提示，旁边有「调节」按钮。
+
+系统读屏开启时手势归读屏使用，提示会一直显示，并多一个退出按钮。
+
+## 结构
+
+| 部分 | 位置 |
+|---|---|
+| 设置 | `lib/models/super_screen_settings.dart` |
+| 显示内容与消息 | `lib/services/super_screen/super_screen_state.dart` |
+| 控制（媒体控制端、歌词与封面加载、屏幕开关） | `lib/services/super_screen/super_screen_controls.dart` |
+| 原生通道 | `lib/services/super_screen/super_screen_channel.dart` |
+| 界面 | `lib/ui/widgets/super_screen/`、`lib/ui/screens/player/super_screen_page.dart` |
+| 其他屏幕上的界面 | `lib/ui/super_screen_mirror_app.dart` |
+
+其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。
+应用把每次变化作为一条消息同时用于自己的画面和其他屏幕，原生代码只转发消息。
+
+| 平台 | 其他屏幕的显示方式 |
+|---|---|
+| Windows | 每块显示器一个无边框置顶窗口（`windows/runner/super_screen.cpp`） |
+| macOS | 每块显示器一个无边框 `NSWindow`（`macos/Runner/SuperScreenChannel.swift`） |
+| Linux | 每块显示器一个 GTK 全屏窗口（`linux/runner/super_screen.cc`） |
+| Android 外接屏 | `Presentation`（`superscreen/SuperScreenMirror.kt`） |
+| 小米背屏 | 普通 Activity（`superscreen/RearScreenActivity.kt`） |
+
+## 小米手机背屏
+
+适用于 17 Pro、17 Pro Max、18 Pro、18 Pro Max。不需要 root 或 Shizuku。代码按公开资料编写，还没有在这些手机上实测。
+
+澎湃 OS 不允许其他应用的悬浮窗和 `Presentation` 出现在背屏，但允许声明了
+`<meta-data android:name="miui.rear.policy" android:value="1" />` 的 Activity 用 `setLaunchDisplayId` 启动到背屏；没有这条声明时启动会被取消。
+
+- 要在锁屏前打开。锁屏后从后台启动会被系统拦下。
+- 系统会在背屏休眠时切回自己的时钟。Flutify 在前台时每 3 秒检查一次，不见了就重新显示，两次启动至少间隔 5 秒。
+- 画面左侧约三成被摄像头挡住，默认留空 31%，可以在设置里调。
+
+### 用 adb 打开
+
+先在 Flutify 里放歌，再执行（背屏的编号一般是 1）：
+
+```
+adb shell am start --display 1 -n com.flutify.music.flutify_app/.superscreen.RearScreenActivity
+```
+
+在背屏上长按即可退出，也可以执行：
+
+```
+adb shell am force-stop com.flutify.music.flutify_app
+```
+
+后一条会把 Flutify 整个关掉。两条命令都不改系统设置。背屏编号可以这样查：
+
+```
+adb shell dumpsys display | grep mDisplayId
+```
+
+### 资料来源
+
+- [hyperos-neon-pick-tuner](https://github.com/AndreySkyFoxSidorov/hyperos-neon-pick-tuner)（MIT）：背屏的查找、启动和保持显示改写自这个项目，许可证见 `THIRD_PARTY_NOTICES.md`。
+- [MiRearScreenSwitcher #26](https://github.com/AntiOblivionis/MiRearScreenSwitcher/issues/26)：系统拦截规则的分析。
+- [dsh-rear-screen 开发指南](https://github.com/littleming1025/dsh-rear-screen/blob/main/docs/开发指南.md)：Activity 的建议配置。
+
+folia-rear-lyrics、folia-android、HyperRear（AGPL-3.0）和 ZHITool（GPL-3.0）的代码没有使用：这两种许可证要求整个 Flutify 改用同样的许可证。

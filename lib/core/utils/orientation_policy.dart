@@ -14,18 +14,40 @@ class OrientationPolicy {
 
   static const double _phoneShortestSide = 600;
 
+  static bool _landscape = false;
+
+  /// A page currently holds the screen in landscape (see [setLandscape]).
+  static bool get landscape => _landscape;
+
+  static const List<DeviceOrientation> _landscapeOrientations = [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ];
+
+  /// Holds the screen in landscape, also on phones, until called with false.
+  /// Only takes effect with the next [apply].
+  static void setLandscape(bool on) => _landscape = on;
+
   /// Returning `false` means it cannot be decided yet: during a background
   /// launch the engine has no UI and the size is 0, so a tablet must not be
   /// locked to portrait as a phone; call again once the UI is up (see
   /// SystemUiSetup).
   static Future<bool> apply() async {
     if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return true;
+    if (_landscape) {
+      await SystemChrome.setPreferredOrientations(_landscapeOrientations);
+      return true;
+    }
     final views = PlatformDispatcher.instance.views;
     if (views.isEmpty) return false;
     final view = views.first;
     if (view.physicalSize.isEmpty || view.devicePixelRatio <= 0) return false;
     final logical = view.physicalSize / view.devicePixelRatio;
-    if (logical.shortestSide >= _phoneShortestSide) return true;
+    if (logical.shortestSide >= _phoneShortestSide) {
+      // Lifts an earlier landscape lock; tablets have no other.
+      await SystemChrome.setPreferredOrientations(const []);
+      return true;
+    }
     await SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,
     ]);

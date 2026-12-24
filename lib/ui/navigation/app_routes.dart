@@ -34,6 +34,7 @@ class AppRoutes {
   // is not enough.
   static const fullPlayerRouteName = '/player';
   static const immersiveLyricsRouteName = '/immersive-lyrics';
+  static const superScreenRouteName = '/super-screen';
 
   /// Registered by MainShell: returns the current tab's NavigatorState.
   static NavigatorState? Function()? contentNavigator;
@@ -145,7 +146,8 @@ class AppRoutes {
       !route.isFirst &&
       (route is PopupRoute ||
           route.settings.name == fullPlayerRouteName ||
-          route.settings.name == immersiveLyricsRouteName);
+          route.settings.name == immersiveLyricsRouteName ||
+          route.settings.name == superScreenRouteName);
 
   static Future<void> _push(BuildContext context, Widget page) async {
     // Grab both Navigators first: the context may be invalid after the

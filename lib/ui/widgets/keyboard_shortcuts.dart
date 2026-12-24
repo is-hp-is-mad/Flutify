@@ -96,6 +96,10 @@ abstract final class AppShortcuts {
       alt: true,
     ),
     AppShortcut.immersive => KeyCombo(LogicalKeyboardKey.f11.keyId),
+    AppShortcut.superScreen => KeyCombo(
+      LogicalKeyboardKey.f11.keyId,
+      shift: true,
+    ),
   };
 
   /// The effective binding; null when the user cleared this shortcut.

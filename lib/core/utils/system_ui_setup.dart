@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -38,7 +40,11 @@ class SystemUiSetup {
     void Function(String message)? log,
   }) : _enableEdgeToEdge =
            enableEdgeToEdge ??
-           (() => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)),
+           (() => SystemChrome.setEnabledSystemUIMode(
+             OrientationPolicy.landscape
+                 ? SystemUiMode.immersiveSticky
+                 : SystemUiMode.edgeToEdge,
+           )),
        _applyOrientation = applyOrientation ?? OrientationPolicy.apply,
        _log = log ?? debugPrint;
 
@@ -76,6 +82,15 @@ class SystemUiSetup {
     final ok = await _attemptOnce('startup');
     if (!ok) _scheduleRetry();
     return ok;
+  }
+
+  /// Turns the phone to landscape with the system bars hidden ([on]), or back
+  /// to the normal state. Survives leaving and reopening the app.
+  Future<void> setLandscape(bool on) async {
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+    OrientationPolicy.setLandscape(on);
+    await _running;
+    await _attemptOnce(on ? 'landscape' : 'landscape off');
   }
 
   Future<bool> _attemptOnce(String reason) {

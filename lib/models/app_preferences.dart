@@ -7,6 +7,7 @@ import 'playback_state.dart' show SpotifyRepeatMode;
 import 'proxy_mode.dart';
 import 'shortcut_settings.dart';
 import 'spotify_gateway.dart';
+import 'super_screen_settings.dart';
 
 /// Network proxy: follow system / none (direct) / manual HTTP proxy (defined
 /// in `proxy_mode.dart`).
@@ -246,6 +247,9 @@ class AppPreferences {
   /// the music playing.
   final bool closeToTray;
 
+  /// Super screen lyrics: look and displays.
+  final SuperScreenSettings superScreen;
+
   const AppPreferences({
     this.language = AppLanguage.zh,
     this.lyricsScale = 1.0,
@@ -301,6 +305,7 @@ class AppPreferences {
     this.audioOutputDevice = '',
     this.shortcuts = const ShortcutSettings(),
     this.closeToTray = false,
+    this.superScreen = SuperScreenSettings.defaults,
   });
 
   static const AppPreferences defaults = AppPreferences();
@@ -377,6 +382,7 @@ class AppPreferences {
     String? audioOutputDevice,
     ShortcutSettings? shortcuts,
     bool? closeToTray,
+    SuperScreenSettings? superScreen,
   }) {
     return AppPreferences(
       language: language ?? this.language,
@@ -462,6 +468,7 @@ class AppPreferences {
       audioOutputDevice: audioOutputDevice ?? this.audioOutputDevice,
       shortcuts: shortcuts ?? this.shortcuts,
       closeToTray: closeToTray ?? this.closeToTray,
+      superScreen: superScreen ?? this.superScreen,
     );
   }
 
@@ -521,6 +528,7 @@ class AppPreferences {
     'audioOutputDevice': audioOutputDevice,
     'shortcuts': shortcuts.toJson(),
     'closeToTray': closeToTray,
+    'superScreen': superScreen.toJson(),
   };
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
@@ -721,6 +729,7 @@ class AppPreferences {
           : d.audioOutputDevice,
       shortcuts: ShortcutSettings.fromJson(json['shortcuts']),
       closeToTray: flag(json['closeToTray'], d.closeToTray),
+      superScreen: SuperScreenSettings.fromJson(json['superScreen']),
     );
   }
 
@@ -804,7 +813,8 @@ class AppPreferences {
       other.flymeStatusBarLyrics == flymeStatusBarLyrics &&
       other.audioOutputDevice == audioOutputDevice &&
       other.shortcuts == shortcuts &&
-      other.closeToTray == closeToTray;
+      other.closeToTray == closeToTray &&
+      other.superScreen == superScreen;
 
   @override
   int get hashCode => Object.hashAll([
@@ -864,5 +874,6 @@ class AppPreferences {
     audioOutputDevice,
     shortcuts,
     closeToTray,
+    superScreen,
   ]);
 }

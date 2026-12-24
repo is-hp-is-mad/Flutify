@@ -228,7 +228,8 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
       if (route.isFirst) return true;
       final name = route.settings.name;
       return name != AppRoutes.fullPlayerRouteName &&
-          name != AppRoutes.immersiveLyricsRouteName;
+          name != AppRoutes.immersiveLyricsRouteName &&
+          name != AppRoutes.superScreenRouteName;
     });
   }
 

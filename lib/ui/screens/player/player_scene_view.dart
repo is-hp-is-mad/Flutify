@@ -21,6 +21,7 @@ import 'player_destinations_sheet.dart';
 import 'player_expansion.dart';
 import 'player_scene_chrome.dart';
 import 'queue_list.dart';
+import 'super_screen_page.dart';
 import 'widgets/canvas_artwork.dart';
 import 'widgets/swipeable_artwork.dart';
 
@@ -481,6 +482,16 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (widget.immersiveEntry &&
+                          SuperScreenPage.available(context))
+                        GlassIconButton(
+                          icon: Icons.tv_rounded,
+                          size: 36,
+                          tapSize:
+                              36 + 2 * LyricsTranslationButton.playerTapInset,
+                          tooltip: context.l10n.superScreenOpen,
+                          onPressed: () => SuperScreenPage.open(context),
+                        ),
                       const LyricsTranslationButton.player(),
                       // The desktop dialog also offers an entry to immersive
                       // full-screen lyrics. Both buttons carry 4 of transparent

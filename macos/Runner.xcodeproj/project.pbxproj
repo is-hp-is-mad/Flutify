@@ -25,6 +25,7 @@
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		224B58EFAD0140078A5595D6 /* SystemProxyChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29B584EDF6C4FE48062E31D /* SystemProxyChannel.swift */; };
+		5C1E7A90B2D34F6E9A0711C2 /* SuperScreenChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D42F0B816CE4A3FB5E90D13 /* SuperScreenChannel.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
@@ -74,6 +75,7 @@
 		33CC10ED2044A3C60003C045 /* Flutify.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Flutify.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A29B584EDF6C4FE48062E31D /* SystemProxyChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemProxyChannel.swift; sourceTree = "<group>"; };
+		7D42F0B816CE4A3FB5E90D13 /* SuperScreenChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperScreenChannel.swift; sourceTree = "<group>"; };
 		C4308C1FB4F84147B502C3BA /* MediaControlsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaControlsChannel.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -189,6 +191,7 @@
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				A01700000000000000000002 /* TrafficLightAligner.swift */,
 				A29B584EDF6C4FE48062E31D /* SystemProxyChannel.swift */,
+				7D42F0B816CE4A3FB5E90D13 /* SuperScreenChannel.swift */,
 				C4308C1FB4F84147B502C3BA /* MediaControlsChannel.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -461,6 +464,7 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				224B58EFAD0140078A5595D6 /* SystemProxyChannel.swift in Sources */,
+				5C1E7A90B2D34F6E9A0711C2 /* SuperScreenChannel.swift in Sources */,
 				CF4EFD63673F4FFF9021C3F1 /* MediaControlsChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -20,6 +20,7 @@ import 'sections/region_check_section.dart';
 import 'sections/shortcuts_section.dart';
 import 'sections/startup_section.dart';
 import 'sections/storage_section.dart';
+import 'sections/super_screen_section.dart';
 import 'sections/taskbar_lyrics_section.dart';
 import 'sections/text_shape_section.dart';
 import 'sections/update_section.dart';
@@ -72,6 +73,7 @@ enum SettingsCategory {
         l10n.settingsPlaybackSection,
         if (GestureSection.available(context)) l10n.settingsGestureSection,
         l10n.settingsLyricsSection,
+        if (SuperScreenSection.available(context)) l10n.superScreenTitle,
         if (TaskbarLyricsSection.available(context))
           l10n.settingsTaskbarLyricsSection,
         if (ExternalLyricsSection.available(context))
@@ -111,6 +113,7 @@ enum SettingsCategory {
       PlaybackSection(),
       GestureSection(),
       LyricsSection(),
+      SuperScreenSection(),
       TaskbarLyricsSection(),
       ExternalLyricsSection(),
     ],

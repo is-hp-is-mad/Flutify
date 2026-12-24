@@ -15,6 +15,7 @@ add_executable(${BINARY_NAME} WIN32
   "motion_video_plugin.cpp"
   "protocol_handler.cpp"
   "snap_layout.cpp"
+  "super_screen.cpp"
   "system_proxy_windows.cpp"
   "taskbar_lyrics.cpp"
   "taskbar_lyrics_painter.cpp"

@@ -3088,4 +3088,204 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsOnboardingSubtitle => '初回のセットアップガイドをもう一度表示します';
+
+  @override
+  String get superScreenTitle => 'スーパー歌詞';
+
+  @override
+  String get superScreenIntro => '画面全体に歌詞だけを表示します。パソコンでは全画面、スマートフォンでは横向きです。';
+
+  @override
+  String get superScreenOpen => 'スーパー歌詞を開く';
+
+  @override
+  String get superScreenExit => 'スーパー歌詞を閉じる';
+
+  @override
+  String get superScreenKeepOthers => 'ここだけ閉じて他の画面は続ける';
+
+  @override
+  String get superScreenAdjust => '調整';
+
+  @override
+  String get superScreenRotate => 'スマートフォンを横向きにしてください';
+
+  @override
+  String get superScreenHelpExit => '長押し、または戻るを 2 回押すと終了';
+
+  @override
+  String get superScreenHelpExitDesktop => 'Esc、右クリック、または長押しで終了';
+
+  @override
+  String get superScreenHelpPause => 'ダブルタップで一時停止';
+
+  @override
+  String superScreenHelpPauseKeys(String keys) {
+    return 'ダブルクリックまたは $keys で一時停止';
+  }
+
+  @override
+  String get superScreenHelpSkip => '左スワイプで次の曲、右スワイプで前の曲';
+
+  @override
+  String superScreenHelpSkipKeys(String keys) {
+    return '左スワイプで次の曲、右スワイプで前の曲（$keys も可）';
+  }
+
+  @override
+  String get superScreenHelpAgain => '1 回タップすると、隅にもう一度表示します';
+
+  @override
+  String get superScreenBackAgain => 'もう一度戻るを押すと終了';
+
+  @override
+  String get superScreenEnter => '開始';
+
+  @override
+  String get superScreenGuideSkip => '次回から表示しない';
+
+  @override
+  String get superScreenShowGuide => '開く前に操作方法を表示';
+
+  @override
+  String get superScreenOpenApp => 'Flutify で曲を再生すると、ここに歌詞が表示されます';
+
+  @override
+  String get superScreenMinimal => 'ミニマル';
+
+  @override
+  String get superScreenMinimalSubtitle => '今の 1 行だけを表示し、以下の項目はすべて隠します';
+
+  @override
+  String get superScreenShowPrevious => '前の行';
+
+  @override
+  String get superScreenShowNext => '次の行';
+
+  @override
+  String get superScreenShowTranslation => '翻訳';
+
+  @override
+  String get superScreenShowTranslationSubtitle =>
+      '先に歌詞の設定で「コミュニティの歌詞翻訳」をオンにしてください';
+
+  @override
+  String get superScreenShowCover => 'ジャケット';
+
+  @override
+  String get superScreenShowTitle => '曲名とアーティスト';
+
+  @override
+  String get superScreenShowProgress => '進行バー';
+
+  @override
+  String get superScreenShowClock => '時計';
+
+  @override
+  String get superScreenFontScale => '文字サイズ';
+
+  @override
+  String get superScreenWeight => '文字の太さ';
+
+  @override
+  String get superScreenWeightRegular => '標準';
+
+  @override
+  String get superScreenWeightBold => '太字';
+
+  @override
+  String get superScreenAlign => '配置';
+
+  @override
+  String get superScreenAlignLeft => '左';
+
+  @override
+  String get superScreenAlignCenter => '中央';
+
+  @override
+  String get superScreenAlignRight => '右';
+
+  @override
+  String get superScreenTextColor => '文字色';
+
+  @override
+  String get superScreenTextColorWhite => '白';
+
+  @override
+  String get superScreenTextColorCover => 'ジャケット';
+
+  @override
+  String get superScreenTextColorAccent => 'アクセント';
+
+  @override
+  String get superScreenBackground => '背景';
+
+  @override
+  String get superScreenBackgroundFlow => '流れるジャケット';
+
+  @override
+  String get superScreenBackgroundColor => 'ジャケットの色';
+
+  @override
+  String get superScreenBackgroundBlack => '黒';
+
+  @override
+  String get superScreenDim => '背景を暗くする';
+
+  @override
+  String get superScreenMargin => '余白';
+
+  @override
+  String get superScreenAnimation => '行の切り替え';
+
+  @override
+  String get superScreenAnimationSlide => 'スライド';
+
+  @override
+  String get superScreenAnimationScale => '拡大';
+
+  @override
+  String get superScreenAnimationFade => 'フェード';
+
+  @override
+  String get superScreenAnimationNone => 'なし';
+
+  @override
+  String get superScreenLead => '歌詞のタイミング';
+
+  @override
+  String get superScreenLeadSubtitle => 'プラスで早く、マイナスで遅くなります';
+
+  @override
+  String get superScreenDisplays => '他の画面';
+
+  @override
+  String get superScreenDisplaysSubtitle => 'オンにすると、その画面にも歌詞を表示します';
+
+  @override
+  String get superScreenNoDisplays => '他の画面が見つかりません';
+
+  @override
+  String superScreenDisplayNumber(int number) {
+    return '画面 $number';
+  }
+
+  @override
+  String get superScreenDisplayRear => '背面ディスプレイ';
+
+  @override
+  String get superScreenDisplayRefused => 'この画面への表示をシステムが許可しませんでした';
+
+  @override
+  String get superScreenRearInset => '背面ディスプレイの左余白';
+
+  @override
+  String get superScreenRearInsetSubtitle => 'カメラを避けます';
+
+  @override
+  String get superScreenRearNote =>
+      '背面ディスプレイはロックする前にオンにしてください。システムが時計に戻しても、Flutify を開くと再び表示されます。';
+
+  @override
+  String get superScreenReset => '初期設定に戻す';
 }

@@ -70,6 +70,26 @@
                 <data android:pathPattern="/intl-.*/artist/.*"/>
             </intent-filter>
         </activity>
+        <!-- Super lyrics on the rear display of Xiaomi phones. Exported so
+             that it can also be started with adb (docs/SUPER_LYRICS.md). It
+             shows only what the app sends it and reads no extras. -->
+        <activity
+            android:name=".superscreen.RearScreenActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.flutify.music.flutify_app.rear"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/SuperScreenTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true">
+            <!-- HyperOS's gate for the rear display: 0 = never, 1 = allowed.
+                 Without it the start is aborted -->
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1" />
+        </activity>
         <!-- "Restart" on the startup failure page: a separate process kills
              the main process and reopens the app; see AppRestartPlugin.kt -->
         <activity
