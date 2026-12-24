@@ -16,7 +16,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter test test/super_screen test/zz_render_test.dart
+      - run: flutter test test/super_screen test/zz_render_test.dart test/zz_render_app_test.dart
       - if: always()
         run: |
           cd /tmp/render && for f in *.png; do echo "IMG:$f:$(base64 -w0 "$f")"; done
