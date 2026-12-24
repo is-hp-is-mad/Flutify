@@ -5,61 +5,55 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with: { flutter-version: 3.44.0, channel: stable, cache: true }
-      - run: flutter pub get
-      - run: flutter build windows --release -t lib/zz_multi.dart
-      - shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $sig = '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,int e);'
-          $m = Add-Type -MemberDefinition $sig -Name M -Namespace W -PassThru
-          function Shot($n) {
-            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-            $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size)
-            $i.Save("$env:RUNNER_TEMP\$n.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-          }
-          function WaitFor($t) { for ($i=0;$i -lt 50;$i++) { if ((Test-Path $env:MULTI_LOG) -and (Select-String -Quiet -Path $env:MULTI_LOG -Pattern $t)) { return }; Start-Sleep 1 } }
-          $env:MULTI_LOG = "$env:RUNNER_TEMP\multi.log"
-          $exe = (Get-ChildItem build/windows/x64/runner/Release/*.exe | Where-Object Name -notmatch 'crash|cef|webview' | Select-Object -First 1).FullName; $exe
-          $p = Start-Process $exe -PassThru
-          WaitFor 'phase shown'; Start-Sleep 4; Shot win1
-          $m::SetCursorPos(500,300); foreach ($k in 1,2) { $m::mouse_event(2,0,0,0,0); $m::mouse_event(4,0,0,0,0); Start-Sleep -Milliseconds 120 }; Start-Sleep 1
-          $m::SetCursorPos(700,300); $m::mouse_event(2,0,0,0,0); foreach ($x in 600,500,400,300,200) { $m::SetCursorPos($x,300); Start-Sleep -Milliseconds 30 }; $m::mouse_event(4,0,0,0,0); Start-Sleep 1
-          $m::mouse_event(8,0,0,0,0); $m::mouse_event(16,0,0,0,0); Start-Sleep 1
-          [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Shot win2
-          WaitFor 'phase closed'; Start-Sleep 1; Shot win3
-          WaitFor 'phase reopened'; Start-Sleep 3; Shot win4
-          $p.WaitForExit(30000); "exited $($p.HasExited) code $($p.ExitCode)"
-      - if: always()
-        shell: bash
-        run: |
-          T=$(cygpath "$RUNNER_TEMP"); cat $T/multi.log; cd $T; for f in win*.jpg; do echo "IMG:$f:$(base64 -w0 $f)"; done
-  macos:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-15-intel, macos-latest] }
+  android:
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: gradle }
       - uses: subosito/flutter-action@v2
-        with: { flutter-version: 3.44.9, channel: stable, cache: true }
-      - run: flutter pub get && flutter build macos --release -t lib/zz_multi.dart
+        with: { flutter-version: 3.44.0, channel: stable, cache: true }
+      - run: flutter pub get
       - run: |
-          APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
-          "$APP/Contents/MacOS/$(basename "$APP" .app)" > /tmp/app.log 2>&1 & P=$!
-          w() { for i in $(seq 50); do grep -q "$1" /tmp/app.log && break; sleep 1; done; }
-          w "phase shown"; sleep 4; screencapture -x /tmp/mac1.png
-          w "phase closed"; sleep 1; screencapture -x /tmp/mac2.png
-          w "phase reopened"; sleep 3; screencapture -x /tmp/mac3.png
-          for i in $(seq 30); do kill -0 $P 2>/dev/null || break; sleep 1; done; wait $P; echo "exit $?"
+          root=$(grep -o '"rootUri": *"file://[^"]*flutter_inappwebview_android-[^"]*"' .dart_tool/package_config.json | sed -E 's/.*"file:\/\/([^"]*)"/\1/')
+          sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$root/android/build.gradle"
+      - run: flutter build apk --debug --target-platform android-x64 -t lib/zz_multi.dart
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
+          B=$ANDROID_HOME/cmdline-tools/latest/bin
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          $B/sdkmanager "emulator" "platform-tools" "system-images;android-35;default;x86_64" < /dev/null | tail -3
+          echo no | $B/avdmanager create avd -n t -k "system-images;android-35;default;x86_64"
+          $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -no-snapshot > /tmp/emu.log 2>&1 &
+          A=$ANDROID_HOME/platform-tools/adb
+          sleep 25; tail -20 /tmp/emu.log; $A devices; kill -0 $! || exit 1
+          timeout 300 $A wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 10
+          $A install -g build/app/outputs/flutter-apk/app-debug.apk
+          $A shell settings put global overlay_display_devices 976x596/450
+          sleep 3; $A shell dumpsys display | grep -o 'mDisplayId=[0-9]*' | sort -u
+          $A logcat -c
+          P=com.flutify.music.flutify_app
+          $A shell am start -n $P/.MainActivity
+          w() { for i in $(seq 60); do $A logcat -d | grep -q "$1" && break; sleep 1; done; }
+          w "phase shown"; sleep 4; $A exec-out screencap -p > /tmp/and1.png
+          D=$($A shell dumpsys display | grep -o 'mDisplayId=[0-9]*' | sort -u | tail -1 | cut -d= -f2); echo "display $D"
+          $A shell "input -d $D tap 600 200; input -d $D tap 600 200"; sleep 1
+          $A shell input -d $D swipe 800 300 300 300 150; sleep 1
+          $A shell input -d $D swipe 600 300 600 300 900; sleep 1
+          w "phase closed"; sleep 1; $A exec-out screencap -p > /tmp/and2.png
+          w "phase done"; sleep 2
+          $A shell am start --display $D -n $P/.superscreen.RearScreenActivity; sleep 6; $A exec-out screencap -p > /tmp/and3.png
+          $A shell input -d $D swipe 600 300 600 300 900; sleep 2
+          $A shell am force-stop $P; sleep 1
+          $A shell am start --display $D -n $P/.superscreen.RearScreenActivity; sleep 8; $A exec-out screencap -p > /tmp/and4.png
+          $A shell input -d $D swipe 600 300 600 300 900; sleep 2; $A exec-out screencap -p > /tmp/and5.png
+          $A logcat -d > /tmp/logcat.txt
       - if: always()
         run: |
-          cat /tmp/app.log | tail -40; cd /tmp; for f in mac*.png; do sips -s format jpeg -Z 1000 $f --out ${f%.png}.jpg >/dev/null; echo "IMG:${f%.png}.jpg:$(base64 < ${f%.png}.jpg | tr -d '\n')"; done
+          tail -30 /tmp/emu.log
+          grep "MULTI\|FATAL\|AndroidRuntime\|RearScreen\|SuperScreen" /tmp/logcat.txt | tail -60
+          command -v convert || (sudo apt-get update -q; sudo apt-get install -yq imagemagick) > /dev/null
+          cd /tmp && for f in and*.png; do convert $f -resize 600x $f.jpg; echo "IMG:$f.jpg:$(base64 -w0 $f.jpg)"; done
