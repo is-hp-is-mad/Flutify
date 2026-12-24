@@ -56,8 +56,16 @@ class SuperScreenHelp {
         : l10n.superScreenHelpSkipKeys(keys);
   }
 
-  static List<String> all(AppLocalizations l10n, ShortcutSettings shortcuts) =>
-      [exit(l10n), pause(l10n, shortcuts), skip(l10n, shortcuts)];
+  /// [rear]: the display on the back of a phone, which has no back button.
+  static List<String> all(
+    AppLocalizations l10n,
+    ShortcutSettings shortcuts, {
+    bool rear = false,
+  }) => [
+    rear ? l10n.superScreenHelpExitRear : exit(l10n),
+    pause(l10n, shortcuts),
+    skip(l10n, shortcuts),
+  ];
 }
 
 /// Operates the super screen without any visible controls, the same way on
@@ -84,6 +92,9 @@ class SuperScreenGestures extends StatefulWidget {
   /// nothing to go back from.
   final bool Function()? onBack;
 
+  /// This is the rear display of a phone: tiny, and with cameras on the left.
+  final bool rear;
+
   const SuperScreenGestures({
     super.key,
     required this.child,
@@ -92,6 +103,7 @@ class SuperScreenGestures extends StatefulWidget {
     this.onAdjust,
     this.onKeepDisplays,
     this.onBack,
+    this.rear = false,
   });
 
   static const Duration hintTime = Duration(seconds: 4);
@@ -257,7 +269,11 @@ class _SuperScreenGesturesState extends State<SuperScreenGestures> {
     final visible = reader || _hint != _Hint.none;
     final text = _hint == _Hint.backAgain
         ? l10n.superScreenBackAgain
-        : SuperScreenHelp.all(l10n, widget.shortcuts).join(' · ');
+        : SuperScreenHelp.all(
+            l10n,
+            widget.shortcuts,
+            rear: widget.rear,
+          ).join(' · ');
     Widget button(IconData icon, String label, VoidCallback onPressed) =>
         IconButton(
           icon: Icon(icon, size: 18),
@@ -275,7 +291,12 @@ class _SuperScreenGesturesState extends State<SuperScreenGestures> {
           opacity: visible ? 1 : 0,
           duration: context.motion(const Duration(milliseconds: 220)),
           child: Padding(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.fromLTRB(
+              widget.rear ? MediaQuery.sizeOf(context).width * 0.31 : 10,
+              10,
+              10,
+              widget.rear ? 6 : 10,
+            ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.5),
@@ -286,12 +307,17 @@ class _SuperScreenGesturesState extends State<SuperScreenGestures> {
                 children: [
                   Flexible(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                      padding: widget.rear
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            )
+                          : const EdgeInsets.fromLTRB(14, 8, 14, 8),
                       child: Text(
                         text,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: MD3ETypography.fontFamily,
-                          fontSize: 12,
+                          fontSize: widget.rear ? 9 : 12,
                           height: 1.4,
                           color: Colors.white70,
                           decoration: TextDecoration.none,

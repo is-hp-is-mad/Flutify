@@ -99,6 +99,67 @@ class SuperLineText extends StatelessWidget {
     ellipsis: maxLines == null ? null : '…',
   )..layout(maxWidth: width);
 
+  /// Runs that must stay in one piece. Han characters and kana may break
+  /// anywhere, so they don't count.
+  static final RegExp _words = RegExp(
+    r'[^\s\u2E80-\u30FF\u3400-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]+',
+  );
+
+  /// Width of the longest word for each pixel of font size.
+  static double _longestWord(
+    String text,
+    TextStyle style,
+    TextDirection direction,
+  ) {
+    var longest = 0.0;
+    for (final match in _words.allMatches(text)) {
+      final painter = TextPainter(
+        text: TextSpan(text: match[0], style: style.copyWith(fontSize: 100)),
+        textDirection: direction,
+      )..layout();
+      longest = math.max(longest, painter.width / 100);
+      painter.dispose();
+    }
+    return longest;
+  }
+
+  /// The narrowest width that keeps [text] on as many lines as [width] does:
+  /// lines of about the same length instead of one leftover word.
+  static double _balanced(
+    String text,
+    TextStyle style,
+    TextDirection direction,
+    double width,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+    );
+    int linesAt(double width) {
+      painter.layout(maxWidth: width);
+      return painter.computeLineMetrics().length;
+    }
+
+    final lines = linesAt(width);
+    var high = width;
+    if (lines > 1) {
+      var low = math.max(
+        width / 2,
+        _longestWord(text, style, direction) * (style.fontSize ?? 0),
+      );
+      for (var i = 0; i < 7 && low < high; i++) {
+        final middle = (low + high) / 2;
+        if (linesAt(middle) > lines) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+    }
+    painter.dispose();
+    return high;
+  }
+
   /// The largest font size up to [max] at which [text] fits [box] without
   /// breaking a word apart.
   static double fit({
@@ -124,14 +185,7 @@ class SuperLineText extends StatelessWidget {
       return ok;
     }
 
-    // The longest word, measured without a limit: in a layout that is too
-    // narrow for it, the word is already broken and counts as its parts.
-    final free = TextPainter(
-      text: TextSpan(text: text, style: style.copyWith(fontSize: 100)),
-      textDirection: direction,
-    )..layout();
-    final word = free.minIntrinsicWidth / 100;
-    free.dispose();
+    final word = _longestWord(text, style, direction);
     final top = word <= 0 ? max : math.min(max, box.width / word);
     if (top <= 1) return 1;
     if (fits(top)) return top;
@@ -163,12 +217,20 @@ class SuperLineText extends StatelessWidget {
           maxLines: maxLines,
         );
         if (maxLines != null) size = math.max(size, maxFontSize * _minShare);
+        final width = maxLines == null
+            ? _balanced(
+                text,
+                style.copyWith(fontSize: size),
+                direction,
+                box.width,
+              )
+            : box.width;
         final painter = _layout(
           text,
           style.copyWith(fontSize: size),
           align,
           direction,
-          box.width,
+          width,
           maxLines,
         );
         return Semantics(
@@ -182,7 +244,7 @@ class SuperLineText extends StatelessWidget {
                     style.copyWith(fontSize: size, color: dimColor),
                     align,
                     direction,
-                    box.width,
+                    width,
                     maxLines,
                   ),
             words: words,

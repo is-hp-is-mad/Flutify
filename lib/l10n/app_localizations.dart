@@ -5630,6 +5630,12 @@ abstract class AppLocalizations {
   /// 超级歌词
   ///
   /// In zh, this message translates to:
+  /// **'长按退出'**
+  String get superScreenHelpExitRear;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
   /// **'按 Esc、单击右键或长按退出'**
   String get superScreenHelpExitDesktop;
 

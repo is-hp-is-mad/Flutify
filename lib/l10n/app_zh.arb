@@ -1891,6 +1891,8 @@
   "@superScreenRotate": {"description": "超级歌词"},
   "superScreenHelpExit": "长按，或连按两下返回键退出",
   "@superScreenHelpExit": {"description": "超级歌词"},
+  "superScreenHelpExitRear": "长按退出",
+  "@superScreenHelpExitRear": {"description": "超级歌词"},
   "superScreenHelpExitDesktop": "按 Esc、单击右键或长按退出",
   "@superScreenHelpExitDesktop": {"description": "超级歌词"},
   "superScreenHelpPause": "双击暂停",

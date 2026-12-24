@@ -1413,6 +1413,7 @@
   "superScreenAdjust": "調整",
   "superScreenRotate": "スマートフォンを横向きにしてください",
   "superScreenHelpExit": "長押し、または戻るを 2 回押すと終了",
+  "superScreenHelpExitRear": "長押しで終了",
   "superScreenHelpExitDesktop": "Esc、右クリック、または長押しで終了",
   "superScreenHelpPause": "ダブルタップで一時停止",
   "superScreenHelpPauseKeys": "ダブルクリックまたは {keys} で一時停止",

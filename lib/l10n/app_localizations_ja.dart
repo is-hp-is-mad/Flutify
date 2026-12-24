@@ -3114,6 +3114,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get superScreenHelpExit => '長押し、または戻るを 2 回押すと終了';
 
   @override
+  String get superScreenHelpExitRear => '長押しで終了';
+
+  @override
   String get superScreenHelpExitDesktop => 'Esc、右クリック、または長押しで終了';
 
   @override

@@ -1413,6 +1413,7 @@
   "superScreenAdjust": "Adjust",
   "superScreenRotate": "Turn your phone sideways",
   "superScreenHelpExit": "Long-press, or press back twice, to leave",
+  "superScreenHelpExitRear": "Long-press to leave",
   "superScreenHelpExitDesktop": "Press Esc, right-click or long-press to leave",
   "superScreenHelpPause": "Double-tap to pause",
   "superScreenHelpPauseKeys": "Double-click or {keys} to pause",

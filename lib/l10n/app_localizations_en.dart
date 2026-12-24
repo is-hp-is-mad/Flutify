@@ -3292,6 +3292,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get superScreenHelpExit => 'Long-press, or press back twice, to leave';
 
   @override
+  String get superScreenHelpExitRear => 'Long-press to leave';
+
+  @override
   String get superScreenHelpExitDesktop =>
       'Press Esc, right-click or long-press to leave';
 

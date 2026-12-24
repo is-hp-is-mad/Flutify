@@ -179,9 +179,7 @@ void main() {
       lessThanOrEqualTo(tester.getRect(list).left),
     );
     expect(find.text('Song One'), findsWidgets);
-    await tester.tap(
-      find.descendant(of: list, matching: find.byType(Switch)).first,
-    );
+    await tester.tap(find.descendant(of: list, matching: find.text('极简')));
     await settle(tester);
     expect(shell.read<PreferencesProvider>().prefs.superScreen.minimal, isTrue);
     expect(controls.state.settings.minimal, isTrue);

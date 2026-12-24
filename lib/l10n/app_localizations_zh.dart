@@ -3070,6 +3070,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get superScreenHelpExit => '长按，或连按两下返回键退出';
 
   @override
+  String get superScreenHelpExitRear => '长按退出';
+
+  @override
   String get superScreenHelpExitDesktop => '按 Esc、单击右键或长按退出';
 
   @override
@@ -6309,6 +6312,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get superScreenHelpExit => '長按，或連按兩下返回鍵退出';
+
+  @override
+  String get superScreenHelpExitRear => '長按退出';
 
   @override
   String get superScreenHelpExitDesktop => '按 Esc、按一下右鍵或長按退出';

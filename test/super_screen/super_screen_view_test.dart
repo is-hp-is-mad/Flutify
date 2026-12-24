@@ -212,6 +212,8 @@ void main() {
     // The test font is as wide as it is high.
     expect(size, closeTo(300 / 21, 0.5));
     expect(fit('x', Size.zero), 1);
+    // Han characters break anywhere: two lines of four beat one of eight.
+    expect(fit('昨夜的风还没有停', const Size(400, 260)), closeTo(100, 1));
   });
 
   test('words are found in the line, or the sweep is left out', () {

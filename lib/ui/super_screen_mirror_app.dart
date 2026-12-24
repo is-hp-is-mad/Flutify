@@ -77,6 +77,7 @@ class _Mirror extends StatelessWidget {
       child: SuperScreenGestures(
         onCommand: onCommand,
         shortcuts: state.shortcuts,
+        rear: state.rear,
         child: SuperScreenView(
           state: state,
           idleText: context.l10n.superScreenOpenApp,
