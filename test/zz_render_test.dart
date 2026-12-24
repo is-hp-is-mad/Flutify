@@ -25,13 +25,18 @@ Future<Uint8List> cover() async {
   );
   c.drawCircle(const Offset(190, 120), 70, Paint()..color = Colors.white70);
   final i = await r.endRecording().toImage(300, 300);
-  return (await i.toByteData(format: ui.ImageByteFormat.png))!.buffer
-      .asUint8List();
+  return (await i.toByteData(
+    format: ui.ImageByteFormat.png,
+  ))!.buffer.asUint8List();
 }
 
 void main() {
   const lines = [
-    LyricLine(startTimeMs: 0, words: '昨夜的风还没有停', translation: 'Last night\'s wind has not stopped'),
+    LyricLine(
+      startTimeMs: 0,
+      words: '昨夜的风还没有停',
+      translation: 'Last night\'s wind has not stopped',
+    ),
     LyricLine(
       startTimeMs: 5000,
       words: 'And I keep walking through the quiet streets',
@@ -76,7 +81,11 @@ void main() {
         reduceMotion: true,
       ),
       SuperScreenState.trackMessage(
-        const SuperScreenTrack(title: '安静的街', artist: '示例歌手', durationMs: 20000),
+        const SuperScreenTrack(
+          title: '安静的街',
+          artist: '示例歌手',
+          durationMs: 20000,
+        ),
       ),
       SuperScreenState.artMessage(art),
       SuperScreenState.lyricsMessage(lines, karaoke: true),
@@ -105,7 +114,9 @@ void main() {
       final image = await b.toImage(pixelRatio: ratio * 900 / size.width);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       Directory('/tmp/render').createSync();
-      File('/tmp/render/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+      File(
+        '/tmp/render/$name.png',
+      ).writeAsBytesSync(data!.buffer.asUint8List());
     });
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -132,10 +143,53 @@ void main() {
     const d = SuperScreenSettings();
     const pc = Size(1920, 1080);
     await shot(tester, 'pc_default', pc, 1.25, d, hint: true);
-    await shot(tester, 'pc_all', pc, 1.25, d.copyWith(showPrevious: true, showClock: true, showProgress: true, align: SuperScreenAlign.left));
-    await shot(tester, 'pc_minimal', pc, 1.25, d.copyWith(minimal: true, background: SuperScreenBackground.black));
-    await shot(tester, 'phone', const Size(2608, 1200), 2.8, d.copyWith(background: SuperScreenBackground.color, textColor: SuperScreenTextColor.cover), positionMs: 1000);
-    await shot(tester, 'rear', const Size(976, 596), 2.8125, d, rear: true, hint: true);
-    await shot(tester, 'rear_minimal', const Size(904, 572), 2.8125, d.copyWith(minimal: true), rear: true, positionMs: 1000);
+    await shot(
+      tester,
+      'pc_all',
+      pc,
+      1.25,
+      d.copyWith(
+        showPrevious: true,
+        showClock: true,
+        showProgress: true,
+        align: SuperScreenAlign.left,
+      ),
+    );
+    await shot(
+      tester,
+      'pc_minimal',
+      pc,
+      1.25,
+      d.copyWith(minimal: true, background: SuperScreenBackground.black),
+    );
+    await shot(
+      tester,
+      'phone',
+      const Size(2608, 1200),
+      2.8,
+      d.copyWith(
+        background: SuperScreenBackground.color,
+        textColor: SuperScreenTextColor.cover,
+      ),
+      positionMs: 1000,
+    );
+    await shot(
+      tester,
+      'rear',
+      const Size(976, 596),
+      2.8125,
+      d,
+      rear: true,
+      hint: true,
+    );
+    await shot(
+      tester,
+      'rear_minimal',
+      const Size(904, 572),
+      2.8125,
+      d.copyWith(minimal: true),
+      rear: true,
+      positionMs: 1000,
+    );
   });
 }

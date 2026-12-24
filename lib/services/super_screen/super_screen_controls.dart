@@ -130,12 +130,18 @@ class SuperScreenControls extends ChangeNotifier
   void leave({bool keepDisplays = false}) {
     _page = false;
     if (!keepDisplays) _closeDisplays();
+    _deactivate();
     notifyListeners();
   }
 
   /// Shows or hides the super screen on display [id], and remembers it for
   /// the next time.
   Future<void> setDisplay(String id, {required bool on}) async {
+    if (on) {
+      // The app's window may have moved there in the meantime.
+      await refreshDisplays();
+      if (_displays.any((d) => d.id == id && d.current)) return;
+    }
     final chosen = [
       for (final other in state.settings.displays)
         if (other != id) other,
@@ -175,7 +181,10 @@ class SuperScreenControls extends ChangeNotifier
     if (opened) {
       _open.add(id);
     } else {
+      // It may have been there for a moment and reported as ready.
+      _open.remove(id);
       _refused.add(id);
+      _deactivate();
     }
     notifyListeners();
   }
@@ -189,6 +198,7 @@ class SuperScreenControls extends ChangeNotifier
     } else {
       return;
     }
+    _deactivate();
     notifyListeners();
   }
 
@@ -206,11 +216,14 @@ class SuperScreenControls extends ChangeNotifier
         if (_cancelled.contains(id)) return;
         // Also reached when it was opened from outside the app.
         _open.add(id);
+        _refused.remove(id);
         _activate();
         unawaited(_sendAll(id));
         notifyListeners();
       case SuperScreenClosed(:final id):
-        if (_open.remove(id)) notifyListeners();
+        if (!_open.remove(id)) return;
+        _deactivate();
+        notifyListeners();
       case SuperScreenCommanded(:final command):
         run(command);
     }
@@ -305,6 +318,15 @@ class SuperScreenControls extends ChangeNotifier
   /// Something shows the super screen from now on: load what the track needs.
   void _activate() {
     if (!_loaded) _load();
+  }
+
+  /// Nothing shows it any more: what failed to load gets another chance the
+  /// next time.
+  void _deactivate() {
+    if (active || (state.lines.isNotEmpty && state.art != null)) return;
+    _loaded = false;
+    _generation++;
+    _retryTimer?.cancel();
   }
 
   void _load() {
@@ -410,6 +432,7 @@ class SuperScreenControls extends ChangeNotifier
   @override
   Future<void> setTrack(MediaTrackInfo? track) async {
     final same = track != null && track.id == _track?.id;
+    final newArt = same && track.artUrl != _track?.artUrl;
     _track = track;
     _send(
       SuperScreenState.trackMessage(
@@ -422,8 +445,12 @@ class SuperScreenControls extends ChangeNotifier
               ),
       ),
     );
-    // Only details changed (the duration became known): keep the lyrics.
-    if (same) return;
+    // Only details changed (the duration or the cover became known): keep the
+    // lyrics.
+    if (same) {
+      if (newArt && _loaded) unawaited(_loadArt(track.artUrl, _generation));
+      return;
+    }
     _generation++;
     _retryTimer?.cancel();
     _loaded = false;

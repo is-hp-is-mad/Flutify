@@ -119,17 +119,24 @@ class SuperLineText extends StatelessWidget {
         textDirection: direction,
         maxLines: maxLines,
       )..layout(maxWidth: box.width);
-      final ok =
-          painter.height <= box.height &&
-          painter.minIntrinsicWidth <= box.width + 0.5 &&
-          !painter.didExceedMaxLines;
+      final ok = painter.height <= box.height && !painter.didExceedMaxLines;
       painter.dispose();
       return ok;
     }
 
-    if (fits(max)) return max;
+    // The longest word, measured without a limit: in a layout that is too
+    // narrow for it, the word is already broken and counts as its parts.
+    final free = TextPainter(
+      text: TextSpan(text: text, style: style.copyWith(fontSize: 100)),
+      textDirection: direction,
+    )..layout();
+    final word = free.minIntrinsicWidth / 100;
+    free.dispose();
+    final top = word <= 0 ? max : math.min(max, box.width / word);
+    if (top <= 1) return 1;
+    if (fits(top)) return top;
     var low = 1.0;
-    var high = max;
+    var high = top;
     for (var i = 0; i < 9; i++) {
       final middle = (low + high) / 2;
       if (fits(middle)) {

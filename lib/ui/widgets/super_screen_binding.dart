@@ -32,6 +32,7 @@ class _SuperScreenBindingState extends State<SuperScreenBinding> {
   SuperScreenControls? _controls;
   StreamSubscription<String>? _lyricsCached;
   Timer? _positionTimer;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
@@ -53,6 +54,9 @@ class _SuperScreenBindingState extends State<SuperScreenBinding> {
           ),
         );
       };
+    // The phone's displays are unknown while the app was only started in the
+    // background to play.
+    _lifecycle = AppLifecycleListener(onResume: controls.refreshDisplays);
     _lyricsCached = spotify.lyricsCached.listen(controls.lyricsCached);
   }
 
@@ -113,6 +117,7 @@ class _SuperScreenBindingState extends State<SuperScreenBinding> {
   @override
   void dispose() {
     _positionTimer?.cancel();
+    _lifecycle?.dispose();
     unawaited(_lyricsCached?.cancel());
     _controls
       ?..removeListener(_onControls)

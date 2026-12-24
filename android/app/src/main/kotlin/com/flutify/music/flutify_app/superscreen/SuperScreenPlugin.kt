@@ -31,6 +31,7 @@ object SuperScreenPlugin {
     private const val REAR_CHECK_MS = 3000L
     private const val REAR_LAUNCH_PAUSE_MS = 5000L
     private const val REAR_OPEN_TIMEOUT_MS = 3000L
+    private const val REAR_CLOSE_TIMEOUT_MS = 12000L
 
     private val handler = Handler(Looper.getMainLooper())
     private val mirrors = HashMap<String, SuperScreenMirror>()
@@ -41,6 +42,9 @@ object SuperScreenPlugin {
 
     /** The user wants the lyrics on the rear display. */
     private var rearWanted = false
+
+    /** The activity there is finishing because the app closed it. */
+    private var rearClosing = false
     private var lastRearLaunch = 0L
 
     fun register(engine: FlutterEngine, activity: MainActivity) {
@@ -66,6 +70,18 @@ object SuperScreenPlugin {
                 else -> result.notImplemented()
             }
         }
+        // A mirror that outlived an earlier engine has to be found again.
+        for (mirror in mirrors.values) mirror.announced = false
+        engine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
+            override fun onPreEngineRestart() = Unit
+
+            // Nobody is left to send lyrics or to answer commands.
+            override fun onEngineWillDestroy() {
+                if (this@SuperScreenPlugin.channel !== channel) return
+                this@SuperScreenPlugin.channel = null
+                for (key in mirrors.keys.toList()) close(key)
+            }
+        })
         listenForDisplays(context)
         // A Presentation belongs to the activity that showed it.
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -143,14 +159,22 @@ object SuperScreenPlugin {
         }
     }
 
-    /** HyperOS can refuse without an error, so wait until it really shows. */
+    /**
+     * HyperOS can refuse without an error, so wait until it really shows. One
+     * that is still closing goes first.
+     */
     private fun openRear(context: Context, display: Display, result: MethodChannel.Result) {
         rearWanted = true
-        launchRear(context, display)
-        val deadline = now() + REAR_OPEN_TIMEOUT_MS
+        var launched = false
+        var deadline = now() + REAR_CLOSE_TIMEOUT_MS
         handler.post(object : Runnable {
             override fun run() {
-                if (RearScreenActivity.isShowing) {
+                if (!launched && !rearClosing && rearWanted) {
+                    launched = true
+                    launchRear(context, display)
+                    deadline = now() + REAR_OPEN_TIMEOUT_MS
+                }
+                if (launched && RearScreenActivity.isShowing) {
                     watchRear(context)
                     result.success(true)
                 } else if (now() >= deadline || !rearWanted) {
@@ -205,17 +229,19 @@ object SuperScreenPlugin {
     }
 
     internal fun onRearClosed() {
-        val byUser = rearWanted
-        rearWanted = false
+        // When the app closed it, it may already want it back.
+        if (!rearClosing) rearWanted = false
+        rearClosing = false
         release(RearDisplays.REAR_KEY)
-        if (byUser) channel?.invokeMethod("closed", RearDisplays.REAR_KEY)
+        // Also after the app's own close: a late "ready" may have come between.
+        channel?.invokeMethod("closed", RearDisplays.REAR_KEY)
     }
 
     private fun close(key: String) {
         if (key == RearDisplays.REAR_KEY) {
             rearWanted = false
             // Otherwise released when the activity is gone.
-            if (!RearScreenActivity.finishRunning()) release(key)
+            if (RearScreenActivity.finishRunning()) rearClosing = true else release(key)
             return
         }
         presentations.remove(key)?.apply {

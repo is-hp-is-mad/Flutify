@@ -248,6 +248,55 @@ void main() {
     expect(controls.state.positionMs, 10200);
   });
 
+  test('a display that was ready before the refusal is not kept', () async {
+    create();
+    final gate = platform.gate = Completer<void>();
+    unawaited(controls.setDisplay('rear', on: true));
+    await pumpEventQueue();
+    platform.controller.add(const SuperScreenReady('rear'));
+    await pumpEventQueue();
+    platform.refuse = true;
+    gate.complete();
+    await pumpEventQueue();
+    expect(controls.isShowing('rear'), isFalse);
+    expect(controls.isRefused('rear'), isTrue);
+    expect(controls.active, isFalse);
+  });
+
+  test('never covers the display the app moved to', () async {
+    create();
+    await pumpEventQueue();
+    platform.connected = const [
+      SuperScreenDisplay(
+        id: 'external:TV',
+        name: 'TV',
+        width: 1920,
+        height: 1080,
+        current: true,
+      ),
+    ];
+    await controls.setDisplay('external:TV', on: true);
+    expect(platform.opened, isEmpty);
+    expect(controls.otherDisplays, isEmpty);
+  });
+
+  test('lyrics that failed are loaded again the next time', () async {
+    create();
+    var asked = 0;
+    controls.lyricsLoader = (_) async {
+      if (++asked == 1) throw Exception('offline');
+      return synced;
+    };
+    await controls.setTrack(track);
+    await controls.enter();
+    await pumpEventQueue();
+    controls.leave();
+    await controls.enter();
+    await pumpEventQueue();
+    expect(asked, 2);
+    expect(controls.state.lines, hasLength(1));
+  });
+
   test('never asks for periodic updates', () {
     create();
     expect(controls.needsPeriodicTimeline, isFalse);

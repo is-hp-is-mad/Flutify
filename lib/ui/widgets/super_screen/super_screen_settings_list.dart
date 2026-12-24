@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -228,8 +230,20 @@ class SuperScreenSettingsList extends StatelessWidget {
 }
 
 /// A switch for every other display: on means it shows the super screen now.
-class SuperScreenDisplayList extends StatelessWidget {
+class SuperScreenDisplayList extends StatefulWidget {
   const SuperScreenDisplayList({super.key});
+
+  @override
+  State<SuperScreenDisplayList> createState() => _SuperScreenDisplayListState();
+}
+
+class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
+  @override
+  void initState() {
+    super.initState();
+    // Which display is the app's own changes when its window is moved.
+    unawaited(context.read<SuperScreenControls?>()?.refreshDisplays());
+  }
 
   @override
   Widget build(BuildContext context) {

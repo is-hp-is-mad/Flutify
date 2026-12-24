@@ -67,7 +67,8 @@ class ImmersiveLyricsScreen extends StatefulWidget {
   static bool _open = false;
 
   static Future<void> open(BuildContext context) async {
-    if (_open) return;
+    // Also reached from the Mac menu bar while the super screen is open.
+    if (_open || SuperScreenPage.isOpen) return;
     _open = true;
     try {
       await _push(context);

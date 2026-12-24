@@ -43,6 +43,9 @@ class SuperScreenPage extends StatefulWidget {
 
   static bool _open = false;
 
+  /// The super screen is open, or still fading out.
+  static bool get isOpen => _open;
+
   /// Whether this device has a super screen at all.
   static bool available(BuildContext context) =>
       context.read<SuperScreenControls?>() != null;
@@ -65,19 +68,19 @@ class SuperScreenPage extends StatefulWidget {
         return;
       }
       if (!navigator.mounted) return;
-      await navigator.push(
-        PageRouteBuilder<void>(
-          settings: const RouteSettings(name: AppRoutes.superScreenRouteName),
-          transitionDuration: fadeIn,
-          reverseTransitionDuration: fadeOut,
-          pageBuilder: (_, _, _) => SuperScreenPage(
-            restoreFullScreen:
-                !fromFullScreen && DesktopWindow.fullScreen.value,
-          ),
-          transitionsBuilder: (_, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
+      // Read once: the page itself changes it, and the builder runs again.
+      final restore = !fromFullScreen && DesktopWindow.fullScreen.value;
+      final route = PageRouteBuilder<void>(
+        settings: const RouteSettings(name: AppRoutes.superScreenRouteName),
+        transitionDuration: fadeIn,
+        reverseTransitionDuration: fadeOut,
+        pageBuilder: (_, _, _) => SuperScreenPage(restoreFullScreen: restore),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
       );
+      unawaited(navigator.push(route));
+      // Until it has faded out and given the window back.
+      await route.completed;
     } finally {
       _open = false;
     }
@@ -178,6 +181,12 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
         defaultTargetPlatform == TargetPlatform.android &&
         MediaQuery.orientationOf(context) == Orientation.portrait;
 
+    final view = SuperScreenView(
+      state: _controls.state,
+      idleText: l10n.playerNothingPlayingTitle,
+      backdrop: LyricsBackdrop(imageUrl: track?.coverUrl ?? ''),
+    );
+
     return Theme(
       data: theme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -201,15 +210,7 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
                     onKeepDisplays: elsewhere
                         ? () => _close(keepDisplays: true)
                         : null,
-                    child: portraitPhone
-                        ? const _RotateHint()
-                        : SuperScreenView(
-                            state: _controls.state,
-                            idleText: l10n.playerNothingPlayingTitle,
-                            backdrop: LyricsBackdrop(
-                              imageUrl: track?.coverUrl ?? '',
-                            ),
-                          ),
+                    child: portraitPhone ? _Upright(child: view) : view,
                   ),
                 ),
                 AnimatedSize(
@@ -284,6 +285,41 @@ class _AdjustPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks to turn a phone that is still upright. Where the system doesn't let the
+/// app turn the screen (split screen, some tablets) the lyrics follow anyway.
+class _Upright extends StatefulWidget {
+  final Widget child;
+
+  const _Upright({required this.child});
+
+  @override
+  State<_Upright> createState() => _UprightState();
+}
+
+class _UprightState extends State<_Upright> {
+  bool _waiting = true;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      const Duration(seconds: 4),
+      () => setState(() => _waiting = false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _waiting ? const _RotateHint() : widget.child;
 }
 
 /// Shown while a phone is still upright. Fades in late, because the phone
