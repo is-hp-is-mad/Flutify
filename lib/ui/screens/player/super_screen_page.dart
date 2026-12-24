@@ -58,19 +58,18 @@ class SuperScreenPage extends StatefulWidget {
     _open = true;
     try {
       final navigator = Navigator.of(context, rootNavigator: true);
+      final fadeIn = context.motion(const Duration(milliseconds: 320));
+      final fadeOut = context.motion(const Duration(milliseconds: 220));
       if (!await SuperScreenGuide.confirm(navigator.context)) {
         if (fromFullScreen) _leaveFullScreen();
         return;
       }
       if (!navigator.mounted) return;
-      final root = navigator.context;
       await navigator.push(
         PageRouteBuilder<void>(
           settings: const RouteSettings(name: AppRoutes.superScreenRouteName),
-          transitionDuration: root.motion(const Duration(milliseconds: 320)),
-          reverseTransitionDuration: root.motion(
-            const Duration(milliseconds: 220),
-          ),
+          transitionDuration: fadeIn,
+          reverseTransitionDuration: fadeOut,
           pageBuilder: (_, _, _) => SuperScreenPage(
             restoreFullScreen:
                 !fromFullScreen && DesktopWindow.fullScreen.value,

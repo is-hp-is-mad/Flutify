@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/lyrics.dart';
