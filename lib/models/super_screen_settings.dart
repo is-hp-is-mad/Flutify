@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'lyrics_particles.dart';
+
 /// Horizontal alignment of the super screen text.
 enum SuperScreenAlign { left, center, right }
 
@@ -50,6 +52,9 @@ class SuperScreenSettings {
   final int margin;
   final SuperScreenAnimation animation;
 
+  /// Light specks rising from the word being sung.
+  final LyricsParticles particles;
+
   /// Positive shows lines earlier, negative later (ms).
   final int leadMs;
 
@@ -80,6 +85,7 @@ class SuperScreenSettings {
     this.dim = 20,
     this.margin = 6,
     this.animation = SuperScreenAnimation.slide,
+    this.particles = LyricsParticles.medium,
     this.leadMs = 0,
     this.rearInset = defaultRearInset,
     this.showGuide = true,
@@ -124,6 +130,7 @@ class SuperScreenSettings {
     int? dim,
     int? margin,
     SuperScreenAnimation? animation,
+    LyricsParticles? particles,
     int? leadMs,
     int? rearInset,
     bool? showGuide,
@@ -145,6 +152,7 @@ class SuperScreenSettings {
     dim: dim ?? this.dim,
     margin: margin ?? this.margin,
     animation: animation ?? this.animation,
+    particles: particles ?? this.particles,
     leadMs: leadMs ?? this.leadMs,
     rearInset: rearInset ?? this.rearInset,
     showGuide: showGuide ?? this.showGuide,
@@ -168,6 +176,7 @@ class SuperScreenSettings {
     'dim': dim,
     'margin': margin,
     'animation': animation.name,
+    'particles': particles.name,
     'leadMs': leadMs,
     'rearInset': rearInset,
     'showGuide': showGuide,
@@ -210,6 +219,7 @@ class SuperScreenSettings {
       dim: number('dim', d.dim, 0, maxDim),
       margin: number('margin', d.margin, 0, maxMargin),
       animation: pick(SuperScreenAnimation.values, 'animation', d.animation),
+      particles: pick(LyricsParticles.values, 'particles', d.particles),
       leadMs: number('leadMs', d.leadMs, -maxLeadMs, maxLeadMs),
       rearInset: number('rearInset', d.rearInset, 0, maxRearInset),
       showGuide: flag('showGuide', d.showGuide),
@@ -240,6 +250,7 @@ class SuperScreenSettings {
       other.dim == dim &&
       other.margin == margin &&
       other.animation == animation &&
+      other.particles == particles &&
       other.leadMs == leadMs &&
       other.rearInset == rearInset &&
       other.showGuide == showGuide &&
@@ -265,6 +276,7 @@ class SuperScreenSettings {
     dim,
     margin,
     animation,
+    particles,
     leadMs,
     rearInset,
     showGuide,

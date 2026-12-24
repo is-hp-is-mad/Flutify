@@ -8,7 +8,9 @@ import 'package:flutter/scheduler.dart';
 
 import '../../../../core/debug_toggles.dart';
 import '../../../../models/lyrics.dart';
+import '../../../../models/lyrics_particles.dart';
 import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/lyrics_particle_painter.dart';
 import 'apple_music_motion.dart';
 
 /// Apple Music 7.0 (`C4011x` & `FullWidthAlphaGradientFlexboxLayout`)
@@ -27,6 +29,8 @@ import 'apple_music_motion.dart';
 /// - **Duet alignment (`85%` width)** & **collapsible background vocals
 ///   (`x-bg`, `height = 0` when inactive)** with reflow callback to keep
 ///   `LyricsView`'s scroll anchor rock-solid.
+/// - **Light specks** ([particles]) rising from the sweep of the main vocals,
+///   painted above the line without a layer of their own.
 class KaraokeLineView extends StatefulWidget {
   final LyricLine line;
   final ValueListenable<Duration> position;
@@ -46,6 +50,7 @@ class KaraokeLineView extends StatefulWidget {
   final double translationProgress;
   final bool showPronunciation;
   final double pronunciationProgress;
+  final LyricsParticles particles;
   final VoidCallback? onTap;
   final MouseCursor cursor;
   final VoidCallback? onBackgroundReflow;
@@ -66,6 +71,7 @@ class KaraokeLineView extends StatefulWidget {
     this.translationProgress = 1,
     this.showPronunciation = false,
     this.pronunciationProgress = 1,
+    this.particles = LyricsParticles.off,
     this.onTap,
     this.cursor = MouseCursor.defer,
     this.onBackgroundReflow,
@@ -574,6 +580,7 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
                 isActive: widget.isActive,
                 isBackground: true,
                 allowEmphasis: false,
+                particles: LyricsParticles.off,
                 reduceMotion: _reduceMotion,
                 flatAlpha:
                     widget.isActive || widget.isBrowsing || widget.unsynced
@@ -648,6 +655,9 @@ class _KaraokeLineViewState extends State<KaraokeLineView>
           isActive: widget.isActive,
           isBackground: false,
           allowEmphasis: allowEmphasis,
+          particles: _powerSaving || _reduceMotion || _lineMotionOff
+              ? LyricsParticles.off
+              : widget.particles,
           reduceMotion: _reduceMotion,
           flatAlpha: lineAlpha,
           peakAlpha: activePeakAlpha,
@@ -945,6 +955,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
   final bool isActive;
   final bool isBackground;
   final bool allowEmphasis;
+  final LyricsParticles particles;
   final bool reduceMotion;
   final double flatAlpha;
   final double peakAlpha;
@@ -966,6 +977,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
     required this.isActive,
     required this.isBackground,
     required this.allowEmphasis,
+    required this.particles,
     required this.reduceMotion,
     required this.flatAlpha,
     required this.peakAlpha,
@@ -992,6 +1004,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
     isActive: isActive,
     isBackground: isBackground,
     allowEmphasis: allowEmphasis,
+    particles: particles,
     reduceMotion: reduceMotion,
     flatAlpha: flatAlpha,
     peakAlpha: peakAlpha,
@@ -1022,6 +1035,7 @@ class _KaraokeWrap extends LeafRenderObjectWidget {
       ..isActive = isActive
       ..isBackground = isBackground
       ..allowEmphasis = allowEmphasis
+      ..particles = particles
       ..reduceMotion = reduceMotion
       ..flatAlpha = flatAlpha
       ..peakAlpha = peakAlpha
@@ -1227,6 +1241,7 @@ class _RenderKaraokeWrap extends RenderBox {
     required this._isActive,
     required this._isBackground,
     required this._allowEmphasis,
+    required this._particles,
     required this._reduceMotion,
     required this._flatAlpha,
     required this._peakAlpha,
@@ -1335,6 +1350,13 @@ class _RenderKaraokeWrap extends RenderBox {
     markNeedsPaint();
   }
 
+  LyricsParticles _particles;
+  set particles(LyricsParticles v) {
+    if (_particles == v) return;
+    _particles = v;
+    markNeedsPaint();
+  }
+
   bool _reduceMotion;
   set reduceMotion(bool v) {
     if (_reduceMotion == v) return;
@@ -1396,6 +1418,9 @@ class _RenderKaraokeWrap extends RenderBox {
   double? _cachedFlatRubyProgress;
   final List<_PlacedWord> _tokens = [];
   final List<_VisualRun> _runs = [];
+
+  /// The words as the specks need them; null after a layout.
+  List<ParticleWord>? _particleWords;
 
   @override
   void attach(PipelineOwner owner) {
@@ -1614,6 +1639,7 @@ class _RenderKaraokeWrap extends RenderBox {
   @override
   void performLayout() {
     if (_tokensDirty) _rebuildTokens();
+    _particleWords = null;
     final maxWidth = constraints.maxWidth.isFinite
         ? constraints.maxWidth
         : 10000.0;
@@ -2411,5 +2437,49 @@ class _RenderKaraokeWrap extends RenderBox {
 
     canvas.restore();
     _physics.markFrameMotion(anyMoving);
+    _paintParticles(canvas, offset, tMs);
+  }
+
+  /// Light specks leaving the sweep, above the finished line so that its mask
+  /// doesn't dim them. They fade out together with a line that was left.
+  void _paintParticles(Canvas canvas, Offset offset, int tMs) {
+    if (_particles == LyricsParticles.off || _isBackground) return;
+    final words = _particleWords ??= [
+      for (final run in _runs)
+        for (final item in run.items)
+          if (!item.isWhitespace)
+            ParticleWord(
+              startMs: item.word.startTimeMs,
+              endMs: item.word.endTimeMs,
+              boxes: [
+                ui.TextBox.fromLTRBD(
+                  item.mainX,
+                  run.mainTop,
+                  item.mainX + item.mainWidth,
+                  run.mainTop + item.mainHeight,
+                  _lineIsRtl ? TextDirection.rtl : TextDirection.ltr,
+                ),
+              ],
+            ),
+    ];
+    const dim = AppleMusicMotion.inactiveAlpha;
+    canvas
+      ..save()
+      ..translate(offset.dx, offset.dy);
+    LyricsParticlePainter.paint(
+      canvas,
+      words: words,
+      ms: tMs,
+      amount: _particles,
+      fontSize: _textScaler.scale(_textStyle.fontSize ?? 30),
+      color: Colors.white,
+      opacity: _isActive
+          ? 1
+          : ((_peakAlpha - dim) / (AppleMusicMotion.activeAlpha - dim)).clamp(
+              0.0,
+              1.0,
+            ),
+    );
+    canvas.restore();
   }
 }

@@ -2911,6 +2911,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsKaraokeSubtitle => '开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示';
 
   @override
+  String get lyricsParticlesTitle => '逐字粒子';
+
+  @override
+  String get lyricsParticlesSubtitle => '唱到哪里，细小的光点就从哪里飘起。只对逐字歌词生效';
+
+  @override
+  String get lyricsParticlesOff => '关闭';
+
+  @override
+  String get lyricsParticlesFew => '少';
+
+  @override
+  String get lyricsParticlesMedium => '适中';
+
+  @override
+  String get lyricsParticlesMany => '多';
+
+  @override
   String get lyricsPreferRichTitle => '优先获取逐字富歌词';
 
   @override
@@ -6152,6 +6170,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lyricsKaraokeSubtitle => '開啟逐字羽化掃光、彈簧上浮、對唱左右聲部與伴唱展開動效；關閉後以逐行模式顯示';
+
+  @override
+  String get lyricsParticlesTitle => '逐字粒子';
+
+  @override
+  String get lyricsParticlesSubtitle => '唱到哪裡，細小的光點就從哪裡飄起。只對逐字歌詞生效';
+
+  @override
+  String get lyricsParticlesOff => '關閉';
+
+  @override
+  String get lyricsParticlesFew => '少';
+
+  @override
+  String get lyricsParticlesMedium => '適中';
+
+  @override
+  String get lyricsParticlesMany => '多';
 
   @override
   String get lyricsPreferRichTitle => '優先取得逐字富歌詞';

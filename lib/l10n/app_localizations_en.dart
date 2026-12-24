@@ -3121,6 +3121,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display';
 
   @override
+  String get lyricsParticlesTitle => 'Word-by-word particles';
+
+  @override
+  String get lyricsParticlesSubtitle =>
+      'Tiny specks of light rise from the word being sung. Only for word-by-word lyrics';
+
+  @override
+  String get lyricsParticlesOff => 'Off';
+
+  @override
+  String get lyricsParticlesFew => 'Few';
+
+  @override
+  String get lyricsParticlesMedium => 'Medium';
+
+  @override
+  String get lyricsParticlesMany => 'Many';
+
+  @override
   String get lyricsPreferRichTitle => 'Prefer word-by-word rich lyrics';
 
   @override

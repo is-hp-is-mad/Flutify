@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../models/lyrics.dart';
+import '../../../models/lyrics_particles.dart';
+import '../lyrics_particle_painter.dart';
 
 /// Where one word of a line sits in the text and when it is sung.
 @immutable
@@ -54,8 +56,8 @@ class SuperWord {
 /// Text in the largest size that fits its box, up to [maxFontSize].
 ///
 /// With [words] it is drawn in [dimColor] and filled with the text color word
-/// by word as [positionMs] moves on; only the painting repeats for that, not
-/// the layout.
+/// by word as [positionMs] moves on, with [particles] rising from the word
+/// being sung; only the painting repeats for that, not the layout.
 class SuperLineText extends StatelessWidget {
   final String text;
 
@@ -67,6 +69,7 @@ class SuperLineText extends StatelessWidget {
   final List<SuperWord> words;
   final Color dimColor;
   final ValueListenable<int>? positionMs;
+  final LyricsParticles particles;
 
   const SuperLineText(
     this.text, {
@@ -78,6 +81,7 @@ class SuperLineText extends StatelessWidget {
     this.words = const [],
     this.dimColor = Colors.white38,
     this.positionMs,
+    this.particles = LyricsParticles.off,
   });
 
   /// Below this share of [maxFontSize] a text with [maxLines] is cut off
@@ -249,6 +253,7 @@ class SuperLineText extends StatelessWidget {
                   ),
             words: words,
             positionMs: positionMs,
+            particles: particles,
           ),
         );
       },
@@ -262,12 +267,14 @@ class _SuperLine extends StatefulWidget {
   final TextPainter? dimPainter;
   final List<SuperWord> words;
   final ValueListenable<int>? positionMs;
+  final LyricsParticles particles;
 
   const _SuperLine({
     required this.painter,
     required this.dimPainter,
     required this.words,
     required this.positionMs,
+    required this.particles,
   });
 
   @override
@@ -297,6 +304,7 @@ class _SuperLineState extends State<_SuperLine> {
       dimPainter: widget.dimPainter,
       words: widget.words,
       positionMs: widget.positionMs,
+      particles: widget.particles,
     ),
   );
 }
@@ -306,12 +314,14 @@ class SuperLinePainter extends CustomPainter {
   final TextPainter? dimPainter;
   final List<SuperWord> words;
   final ValueListenable<int>? positionMs;
+  final LyricsParticles particles;
 
   SuperLinePainter({
     required this.painter,
     required this.dimPainter,
     required this.words,
     required this.positionMs,
+    this.particles = LyricsParticles.off,
   }) : super(repaint: dimPainter == null ? null : positionMs);
 
   /// Boxes of every word, looked up once per layout.
@@ -319,6 +329,15 @@ class SuperLinePainter extends CustomPainter {
     for (final word in words)
       painter.getBoxesForSelection(
         TextSelection(baseOffset: word.start, extentOffset: word.end),
+      ),
+  ];
+
+  late final List<ParticleWord> _particleWords = [
+    for (final (i, word) in words.indexed)
+      ParticleWord(
+        startMs: word.startMs,
+        endMs: word.endMs,
+        boxes: _boxes[i],
       ),
   ];
 
@@ -366,7 +385,8 @@ class SuperLinePainter extends CustomPainter {
       return;
     }
     dim.paint(canvas, Offset.zero);
-    final sung = sungAt(positionMs?.value ?? 0);
+    final ms = positionMs?.value ?? 0;
+    final sung = sungAt(ms);
     if (sung.isEmpty) return;
     final path = Path();
     sung.forEach(path.addRect);
@@ -375,11 +395,21 @@ class SuperLinePainter extends CustomPainter {
       ..clipPath(path);
     painter.paint(canvas, Offset.zero);
     canvas.restore();
+    final style = painter.text?.style;
+    LyricsParticlePainter.paint(
+      canvas,
+      words: _particleWords,
+      ms: ms,
+      amount: particles,
+      fontSize: style?.fontSize ?? 0,
+      color: style?.color ?? Colors.white,
+    );
   }
 
   @override
   bool shouldRepaint(SuperLinePainter oldDelegate) =>
       oldDelegate.painter != painter ||
       oldDelegate.dimPainter != dimPainter ||
-      oldDelegate.positionMs != positionMs;
+      oldDelegate.positionMs != positionMs ||
+      oldDelegate.particles != particles;
 }

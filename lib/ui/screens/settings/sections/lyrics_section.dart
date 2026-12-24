@@ -11,12 +11,13 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../widgets/lyrics_keep_awake_tile.dart';
+import '../widgets/lyrics_particles_tile.dart';
 import '../widgets/lyrics_source_order_tile.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Lyrics: karaoke animation, font size, alignment, current line position,
+/// Lyrics: karaoke animation, light specks, font size, alignment, current line position,
 /// prefer rich lyrics, source order, AMLL mirror, translation / pronunciation
 /// preferences, rhythm background, keep-awake and full-screen settings.
 ///
@@ -62,6 +63,13 @@ class LyricsSection extends StatelessWidget {
             onChanged: (v) =>
                 provider.update(provider.prefs.copyWith(lyricsKaraoke: v)),
           ),
+          if (prefs.lyricsKaraoke)
+            LyricsParticlesTile(
+              selected: prefs.lyricsParticles,
+              onChanged: (v) => provider.update(
+                provider.prefs.copyWith(lyricsParticles: v),
+              ),
+            ),
           SettingsSwitchTile(
             title: l10n.lyricsPreferRichTitle,
             subtitle: l10n.lyricsPreferRichSubtitle,

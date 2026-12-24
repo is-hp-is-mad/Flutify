@@ -5339,6 +5339,42 @@ abstract class AppLocalizations {
   /// **'开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示'**
   String get lyricsKaraokeSubtitle;
 
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'逐字粒子'**
+  String get lyricsParticlesTitle;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'唱到哪里，细小的光点就从哪里飘起。只对逐字歌词生效'**
+  String get lyricsParticlesSubtitle;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get lyricsParticlesOff;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'少'**
+  String get lyricsParticlesFew;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'适中'**
+  String get lyricsParticlesMedium;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'多'**
+  String get lyricsParticlesMany;
+
   /// No description provided for @lyricsPreferRichTitle.
   ///
   /// In zh, this message translates to:

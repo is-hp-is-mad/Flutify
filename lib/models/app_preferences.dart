@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'lyrics_particles.dart';
 import 'lyrics_source.dart';
 import 'playback_state.dart' show SpotifyRepeatMode;
 import 'proxy_mode.dart';
@@ -11,6 +12,7 @@ import 'super_screen_settings.dart';
 
 /// Network proxy: follow system / none (direct) / manual HTTP proxy (defined
 /// in `proxy_mode.dart`).
+export 'lyrics_particles.dart';
 export 'lyrics_source.dart';
 
 /// UI language: follow system / always Chinese / always English.
@@ -183,6 +185,10 @@ class AppPreferences {
   /// [richLyricsEnabled] is on).
   final bool lyricsKaraoke;
 
+  /// Light specks rising from the word being sung (only with
+  /// [lyricsKaraoke]).
+  final LyricsParticles lyricsParticles;
+
   /// Prefer word-synced rich lyrics (only when [richLyricsEnabled] is on):
   /// if the first hit is only line-synced, keep querying the AMLL / QQ /
   /// NetEase / LRCLIB word-synced sources.
@@ -289,6 +295,7 @@ class AppPreferences {
     this.lyricsBilingual = false,
     this.richLyricsEnabled = false,
     this.lyricsKaraoke = true,
+    this.lyricsParticles = LyricsParticles.medium,
     this.lyricsPreferRich = true,
     this.lyricsAutoPronunciation = false,
     this.amllMirrorUrl = '',
@@ -366,6 +373,7 @@ class AppPreferences {
     bool? lyricsBilingual,
     bool? richLyricsEnabled,
     bool? lyricsKaraoke,
+    LyricsParticles? lyricsParticles,
     bool? lyricsPreferRich,
     bool? lyricsAutoPronunciation,
     String? amllMirrorUrl,
@@ -441,6 +449,7 @@ class AppPreferences {
       lyricsBilingual: lyricsBilingual ?? this.lyricsBilingual,
       richLyricsEnabled: richLyricsEnabled ?? this.richLyricsEnabled,
       lyricsKaraoke: lyricsKaraoke ?? this.lyricsKaraoke,
+      lyricsParticles: lyricsParticles ?? this.lyricsParticles,
       lyricsPreferRich: lyricsPreferRich ?? this.lyricsPreferRich,
       lyricsAutoPronunciation:
           lyricsAutoPronunciation ?? this.lyricsAutoPronunciation,
@@ -512,6 +521,7 @@ class AppPreferences {
     'lyricsBilingual': lyricsBilingual,
     'richLyricsEnabled': richLyricsEnabled,
     'lyricsKaraoke': lyricsKaraoke,
+    'lyricsParticles': lyricsParticles.name,
     'lyricsPreferRich': lyricsPreferRich,
     'lyricsAutoPronunciation': lyricsAutoPronunciation,
     'amllMirrorUrl': amllMirrorUrl,
@@ -667,6 +677,11 @@ class AppPreferences {
       lyricsBilingual: flag(json['lyricsBilingual'], d.lyricsBilingual),
       richLyricsEnabled: flag(json['richLyricsEnabled'], d.richLyricsEnabled),
       lyricsKaraoke: flag(json['lyricsKaraoke'], d.lyricsKaraoke),
+      lyricsParticles: pick(
+        LyricsParticles.values,
+        json['lyricsParticles'],
+        d.lyricsParticles,
+      ),
       lyricsPreferRich: flag(json['lyricsPreferRich'], d.lyricsPreferRich),
       lyricsAutoPronunciation: flag(
         json['lyricsAutoPronunciation'],
@@ -798,6 +813,7 @@ class AppPreferences {
       other.lyricsBilingual == lyricsBilingual &&
       other.richLyricsEnabled == richLyricsEnabled &&
       other.lyricsKaraoke == lyricsKaraoke &&
+      other.lyricsParticles == lyricsParticles &&
       other.lyricsPreferRich == lyricsPreferRich &&
       other.lyricsAutoPronunciation == lyricsAutoPronunciation &&
       other.amllMirrorUrl == amllMirrorUrl &&
@@ -858,6 +874,7 @@ class AppPreferences {
     lyricsBilingual,
     richLyricsEnabled,
     lyricsKaraoke,
+    lyricsParticles,
     lyricsPreferRich,
     lyricsAutoPronunciation,
     amllMirrorUrl,

@@ -2951,6 +2951,24 @@ class AppLocalizationsJa extends AppLocalizations {
       '単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します';
 
   @override
+  String get lyricsParticlesTitle => '単語ごとのパーティクル';
+
+  @override
+  String get lyricsParticlesSubtitle => '歌っている箇所から小さな光の粒が舞い上がります。単語同期歌詞でのみ有効です';
+
+  @override
+  String get lyricsParticlesOff => 'オフ';
+
+  @override
+  String get lyricsParticlesFew => '少なめ';
+
+  @override
+  String get lyricsParticlesMedium => '標準';
+
+  @override
+  String get lyricsParticlesMany => '多め';
+
+  @override
   String get lyricsPreferRichTitle => '単語同期リッチ歌詞を優先';
 
   @override
