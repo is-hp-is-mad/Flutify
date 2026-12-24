@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'models/lyrics.dart';
 import 'models/shortcut_settings.dart';
@@ -104,5 +105,10 @@ Future<void> main(List<String> args) async {
     return;
   }
   log('phase exit');
-  exit(0);
+  if (Platform.isWindows || Platform.isMacOS) {
+    await windowManager.ensureInitialized();
+    await windowManager.destroy();
+  } else {
+    exit(0);
+  }
 }
