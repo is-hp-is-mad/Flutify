@@ -53,9 +53,9 @@ void main() {
       final loader = FontLoader(family);
       for (final w in ['Regular', 'Medium', 'Demibold', 'Bold']) {
         loader.addFont(
-          File('assets/fonts/MiSans/MiSans-$w.ttf').readAsBytes().then(
-            (b) => ByteData.sublistView(b),
-          ),
+          File(
+            'assets/fonts/MiSans/MiSans-$w.ttf',
+          ).readAsBytes().then((b) => ByteData.sublistView(b)),
         );
       }
       await loader.load();
@@ -146,7 +146,12 @@ void main() {
   for (final (name, line, size, color) in [
     ('zh', zh, const Size(1280, 720), SuperScreenTextColor.white),
     ('en', en, const Size(1280, 720), SuperScreenTextColor.cover),
-    ('rear', zh, const Size(976 / 2.8125, 596 / 2.8125), SuperScreenTextColor.white),
+    (
+      'rear',
+      zh,
+      const Size(976 / 2.8125, 596 / 2.8125),
+      SuperScreenTextColor.white,
+    ),
   ]) {
     testWidgets('super $name', (tester) async {
       tester.view
@@ -173,7 +178,11 @@ void main() {
             reduceMotion: false,
           ),
           SuperScreenState.trackMessage(
-            const SuperScreenTrack(title: 'Song', artist: 'Singer', durationMs: 9000),
+            const SuperScreenTrack(
+              title: 'Song',
+              artist: 'Singer',
+              durationMs: 9000,
+            ),
           ),
           SuperScreenState.lyricsMessage([
             line,
@@ -215,7 +224,15 @@ void main() {
         ParticleWord(
           startMs: i * 250,
           endMs: (i + 1) * 250,
-          boxes: [ui.TextBox.fromLTRBD(i * 20.0, 0, i * 20.0 + 20, 40, TextDirection.ltr)],
+          boxes: [
+            ui.TextBox.fromLTRBD(
+              i * 20.0,
+              0,
+              i * 20.0 + 20,
+              40,
+              TextDirection.ltr,
+            ),
+          ],
         ),
     ];
     for (final amount in LyricsParticles.values) {
@@ -243,7 +260,9 @@ void main() {
         draw: (_, _, _, _) => specks++,
       );
       // ignore: avoid_print
-      print('COST ${amount.name}: ${us.toStringAsFixed(1)} us/frame, $specks specks');
+      print(
+        'COST ${amount.name}: ${us.toStringAsFixed(1)} us/frame, $specks specks',
+      );
     }
   });
 }

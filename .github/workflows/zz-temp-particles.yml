@@ -32,7 +32,7 @@ jobs:
       - if: always()
         run: flutter test test/ui/lyrics_particles_test.dart test/super_screen test/models/app_preferences_test.dart test/ui/karaoke_line_repaint_test.dart test/ui/karaoke_line_view_test.dart test/ui/karaoke_float_motion_test.dart test/ui/lyrics_source_order_ui_test.dart
       - if: always()
-        run: flutter test test/zz_particles_render_test.dart
+        run: flutter test --enable-impeller test/zz_particles_render_test.dart test/ui/lyrics_particles_test.dart test/ui/karaoke_line_view_test.dart
       - name: sheets
         if: always()
         run: |

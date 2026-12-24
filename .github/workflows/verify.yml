@@ -107,4 +107,4 @@ jobs:
       - run: flutter test
       # Android uses Impeller: sampler bindings and uniform layout differ from
       # Skia, so the glass shaders get a separate run on Impeller
-      - run: flutter test --enable-impeller test/hyper_glass_impeller_test.dart test/hyper_glass_repaint_cost_test.dart test/ui/android_player_frame_cost_test.dart test/ui/hyper_chrome_cost_test.dart test/ui/hyper_progressive_blur_test.dart test/ui/player_expansion_cost_test.dart test/hyper_glass_pixel_snap_test.dart test/ui/hyper_glass_preview_cost_test.dart
+      - run: flutter test --enable-impeller test/hyper_glass_impeller_test.dart test/hyper_glass_repaint_cost_test.dart test/ui/android_player_frame_cost_test.dart test/ui/hyper_chrome_cost_test.dart test/ui/hyper_progressive_blur_test.dart test/ui/player_expansion_cost_test.dart test/hyper_glass_pixel_snap_test.dart test/ui/hyper_glass_preview_cost_test.dart test/ui/lyrics_particles_test.dart
