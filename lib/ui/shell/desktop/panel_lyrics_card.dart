@@ -24,9 +24,9 @@ import '../shell_layout_controller.dart';
 ///   a small cover + track title / artist instead, so it's clear what's
 ///   playing.
 ///
-/// Glass buttons at the top right, in this order: translation, super lyrics
-/// (where available), expand / collapse (toggles
-/// [ShellLayoutController.lyricsExpanded]) and immersive lyrics.
+/// Glass buttons at the top right, in this order: translation, expand /
+/// collapse (toggles [ShellLayoutController.lyricsExpanded]), super lyrics
+/// (where available) and immersive lyrics.
 class PanelLyricsCard extends StatelessWidget {
   final SpotifyTrack track;
   final bool remote;
@@ -104,15 +104,6 @@ class PanelLyricsCard extends StatelessWidget {
                             : _CardLabel(text: l10n.lyricsTitle),
                       ),
                       const LyricsTranslationButton(),
-                      if (SuperScreenPage.available(context)) ...[
-                        const SizedBox(width: 8),
-                        GlassIconButton(
-                          icon: Icons.tv_rounded,
-                          tooltip: l10n.superScreenOpen,
-                          size: 36,
-                          onPressed: () => SuperScreenPage.open(context),
-                        ),
-                      ],
                       const SizedBox(width: 8),
                       GlassIconButton(
                         icon: expanded
@@ -124,6 +115,15 @@ class PanelLyricsCard extends StatelessWidget {
                         size: 36,
                         onPressed: layout.toggleLyricsExpanded,
                       ),
+                      if (SuperScreenPage.available(context)) ...[
+                        const SizedBox(width: 8),
+                        GlassIconButton(
+                          icon: Icons.tv_rounded,
+                          tooltip: l10n.superScreenOpen,
+                          size: 36,
+                          onPressed: () => SuperScreenPage.open(context),
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       GlassIconButton(
                         icon: Icons.fullscreen_rounded,
