@@ -6046,6 +6046,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'恢复默认'**
   String get superScreenReset;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭超级歌词'**
+  String get superScreenStop;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'超级歌词正在「{name}」上显示'**
+  String superScreenOnDisplay(String name);
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'在新屏幕上启动超级歌词？'**
+  String get superScreenNewDisplayTitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'刚接上「{name}」。歌词会铺满那块屏幕，现在这块屏幕照常用。'**
+  String superScreenNewDisplayBody(String name);
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'启动'**
+  String get superScreenNewDisplayStart;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'以后不再询问'**
+  String get superScreenNewDisplayNever;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'接上新屏幕时询问'**
+  String get superScreenAskNewDisplay;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'问要不要在那块屏幕上启动超级歌词'**
+  String get superScreenAskNewDisplaySubtitle;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。'**
+  String get superScreenDisplaysDesktop;
 }
 
 class _AppLocalizationsDelegate

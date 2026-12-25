@@ -19,6 +19,7 @@ import '../models/appearance.dart';
 import '../self_test/e2e_runner.dart';
 import '../self_test/launch_args.dart';
 import '../self_test/mock_services.dart';
+import '../self_test/mock_super_screen_platform.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/routed_audio_engine.dart';
 import '../services/audio_player_service.dart';
@@ -91,11 +92,22 @@ Future<Widget> _initializeMockApp(
   await DesktopWindow.init(mock.storageService.preferences);
   DesktopWindow.addBeforeCloseHook(() => mock.coverServer.close());
 
+  // Computers only. The self test needs a second display, which CI machines
+  // lack.
+  final mobile = Platform.isAndroid || Platform.isIOS;
+  final testScreens = mobile || launchArgs.e2eOutputDir == null
+      ? null
+      : MockSuperScreenPlatform();
+  final superScreen = mobile
+      ? null
+      : SuperScreenControls(testScreens ?? MethodChannelSuperScreen());
+
   final e2eRunner = launchArgs.e2eOutputDir == null
       ? null
       : E2ERunner(
           requestedOutputDir: launchArgs.e2eOutputDir!,
           bootstrap: mock,
+          superScreen: testScreens,
           onCompleteExit: (_) async {
             if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
               await DesktopWindow.quit();
@@ -110,6 +122,10 @@ Future<Widget> _initializeMockApp(
         );
 
   return FlutifyApp(
+    mediaControls: superScreen == null
+        ? null
+        : MultiMediaControls([superScreen]),
+    superScreen: superScreen,
     storageService: mock.storageService,
     audioEngine: mock.audioEngine,
     emePlayer: mock.emePlayer,

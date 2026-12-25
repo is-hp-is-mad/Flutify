@@ -17,6 +17,19 @@
 
 系统读屏开启时手势归读屏使用，提示会一直显示，并多一个退出按钮。
 
+## 电脑上的其他屏幕
+
+在设置或「调节」面板的「其他屏幕」里打开一块屏幕后，歌词只在那块屏幕上显示，Flutify 的窗口回到原来的样子，它所在的屏幕可以照常用。选好的屏幕会记住，之后再打开超级歌词会直接在那边显示；把开关关掉，或者那块屏幕没接上时，仍在窗口所在的屏幕全屏。
+
+关掉的办法：
+
+- 在那块屏幕上：`Esc`、单击右键、长按、`Alt+F4`（Windows、Linux）。
+- 在 Flutify 窗口里：再点一次电视图标（显示时是亮的）、再按一次 `Shift+F11`、开始时提示条上的「关闭」，或设置里的开关。窗口里的 `Esc` 不影响歌词。
+
+运行中接上屏幕时，会弹窗问要不要在那块屏幕上启动，设置里的「接上新屏幕时询问」可以关掉。启动时就接着的屏幕不问。显示器休眠再唤醒对系统来说也是断开再接上，这种情况不问（Windows、macOS 会告诉应用显示器休眠了）。正在放歌而窗口最小化或收进托盘时，会先把窗口显示出来，不抢键盘；没放歌时，弹窗等窗口下次打开再出现。
+
+手机上不变：外接屏、背屏和手机自己的屏幕可以同时显示。
+
 ## 结构
 
 | 部分 | 位置 |
@@ -29,12 +42,12 @@
 | 逐字粒子（与歌词页共用） | `lib/ui/widgets/lyrics_particles/` |
 | 其他屏幕上的界面 | `lib/ui/super_screen_mirror_app.dart` |
 
-其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。
+其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。Windows 上这个引擎放在单独的进程里：同一个进程里的引擎共用显卡驱动的状态，关掉一个时另一个还在画，可能让整个应用退出。
 应用把每次变化作为一条消息同时用于自己的画面和其他屏幕，原生代码只转发消息。
 
 | 平台 | 其他屏幕的显示方式 |
 |---|---|
-| Windows | 每块显示器一个无边框置顶窗口（`windows/runner/super_screen.cpp`） |
+| Windows | 每块显示器一个进程，画一个无边框置顶窗口（`windows/runner/super_screen.cpp`、`super_screen_mirror.cpp`），用管道传消息，关闭时直接结束进程；Flutify 退出时系统会一起结束它们 |
 | macOS | 每块显示器一个无边框 `NSWindow`（`macos/Runner/SuperScreenChannel.swift`） |
 | Linux | 每块显示器一个 GTK 全屏窗口，关闭时只隐藏，下次继续用（`linux/runner/super_screen.cc`） |
 | Android 外接屏 | `Presentation`（`superscreen/SuperScreenMirror.kt`） |

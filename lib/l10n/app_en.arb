@@ -1482,5 +1482,14 @@
   "superScreenRearInset": "Rear display left margin",
   "superScreenRearInsetSubtitle": "Keeps clear of the cameras",
   "superScreenRearNote": "Turn the rear display on before you lock the phone. If the system brings its clock back, opening Flutify shows the lyrics again.",
-  "superScreenReset": "Reset to defaults"
+  "superScreenReset": "Reset to defaults",
+  "superScreenStop": "Close super lyrics",
+  "superScreenOnDisplay": "Super lyrics are on {name}",
+  "superScreenNewDisplayTitle": "Start super lyrics on the new display?",
+  "superScreenNewDisplayBody": "{name} was just connected. The lyrics fill that display, and this one stays free for other work.",
+  "superScreenNewDisplayStart": "Start",
+  "superScreenNewDisplayNever": "Don't ask again",
+  "superScreenAskNewDisplay": "Ask when a display is connected",
+  "superScreenAskNewDisplaySubtitle": "Offers to start super lyrics on that display",
+  "superScreenDisplaysDesktop": "The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again."
 }

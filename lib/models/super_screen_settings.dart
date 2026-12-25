@@ -68,6 +68,9 @@ class SuperScreenSettings {
   /// Explain the gestures each time before the super screen opens.
   final bool showGuide;
 
+  /// Offer to start on a display that was just connected (computers only).
+  final bool askNewDisplay;
+
   /// Other displays used last time, by the id the platform gives them.
   final List<String> displays;
 
@@ -93,6 +96,7 @@ class SuperScreenSettings {
     this.leadMs = 0,
     this.rearInset = defaultRearInset,
     this.showGuide = true,
+    this.askNewDisplay = true,
     this.displays = const [],
   });
 
@@ -139,6 +143,7 @@ class SuperScreenSettings {
     int? leadMs,
     int? rearInset,
     bool? showGuide,
+    bool? askNewDisplay,
     List<String>? displays,
   }) => SuperScreenSettings(
     minimal: minimal ?? this.minimal,
@@ -162,6 +167,7 @@ class SuperScreenSettings {
     leadMs: leadMs ?? this.leadMs,
     rearInset: rearInset ?? this.rearInset,
     showGuide: showGuide ?? this.showGuide,
+    askNewDisplay: askNewDisplay ?? this.askNewDisplay,
     displays: displays == null ? this.displays : List.unmodifiable(displays),
   );
 
@@ -187,6 +193,7 @@ class SuperScreenSettings {
     'leadMs': leadMs,
     'rearInset': rearInset,
     'showGuide': showGuide,
+    'askNewDisplay': askNewDisplay,
     'displays': displays,
   };
 
@@ -231,6 +238,7 @@ class SuperScreenSettings {
       leadMs: number('leadMs', d.leadMs, -maxLeadMs, maxLeadMs),
       rearInset: number('rearInset', d.rearInset, 0, maxRearInset),
       showGuide: flag('showGuide', d.showGuide),
+      askNewDisplay: flag('askNewDisplay', d.askNewDisplay),
       displays: displays is List
           ? List.unmodifiable(
               displays.whereType<String>().where((v) => v.isNotEmpty).toSet(),
@@ -263,6 +271,7 @@ class SuperScreenSettings {
       other.leadMs == leadMs &&
       other.rearInset == rearInset &&
       other.showGuide == showGuide &&
+      other.askNewDisplay == askNewDisplay &&
       listEquals(other.displays, displays);
 
   @override
@@ -290,6 +299,7 @@ class SuperScreenSettings {
     leadMs,
     rearInset,
     showGuide,
+    askNewDisplay,
     Object.hashAll(displays),
   );
 }

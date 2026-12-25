@@ -41,8 +41,7 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->GetRegistrarForPlugin("MotionVideoPlugin"),
       messenger);
   audio_rhythm_ = std::make_unique<AudioRhythm>(messenger);
-  super_screen_ =
-      std::make_unique<SuperScreen>(GetHandle(), project_, messenger);
+  super_screen_ = std::make_unique<SuperScreen>(GetHandle(), messenger);
   protocol_ = std::make_unique<protocol_handler::ProtocolChannel>(
       messenger, std::move(initial_link_));
   protocol_handler::MarkMainWindow(GetHandle());
@@ -94,7 +93,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (taskbar_lyrics_ && taskbar_lyrics_->HandleMessage(message, wparam, lparam)) {
     return 0;
   }
-  if (super_screen_) super_screen_->HandleMessage(message);
+  if (super_screen_) super_screen_->HandleMessage(message, wparam, lparam);
   // A link forwarded from a second instance (may be empty: the program was just
   // opened again)
   if (auto link = protocol_handler::ReadForwardedLink(message, lparam)) {

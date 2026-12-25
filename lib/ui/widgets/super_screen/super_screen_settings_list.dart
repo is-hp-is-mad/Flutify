@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/super_screen_settings.dart';
 import '../../../providers/preferences_provider.dart';
+import '../../../services/super_screen/super_screen_channel.dart';
 import '../../../services/super_screen/super_screen_controls.dart';
 import '../../screens/settings/widgets/lyrics_particles_tile.dart';
 import '../../screens/settings/widgets/settings_section.dart';
@@ -21,6 +22,14 @@ void updateSuperScreen(
   final prefs = provider.prefs;
   provider.update(prefs.copyWith(superScreen: change(prefs.superScreen)));
 }
+
+/// What to call [display] in the interface.
+String displayName(AppLocalizations l10n, SuperScreenDisplay display) =>
+    display.rear
+    ? l10n.superScreenDisplayRear
+    : display.name.isEmpty
+    ? l10n.superScreenDisplayNumber(2)
+    : display.name;
 
 /// Everything about the look of the super screen. The same list is used in
 /// the settings and next to the lyrics on the super screen itself.
@@ -231,7 +240,13 @@ class SuperScreenSettingsList extends StatelessWidget {
             SettingsTile(
               title: l10n.superScreenReset,
               onTap: () =>
-                  update((s) => SuperScreenSettings(displays: s.displays)),
+                  // Which displays and when to ask is not about the look.
+                  update(
+                    (s) => SuperScreenSettings(
+                      askNewDisplay: s.askNewDisplay,
+                      displays: s.displays,
+                    ),
+                  ),
             ),
           ],
         ),
@@ -241,6 +256,9 @@ class SuperScreenSettingsList extends StatelessWidget {
 }
 
 /// A switch for every other display: on means it shows the super screen now.
+/// On a computer it stays on when the user leaves, because the display is used
+/// again the next time; turning it off brings the lyrics back to the app's own
+/// window.
 class SuperScreenDisplayList extends StatefulWidget {
   const SuperScreenDisplayList({super.key});
 
@@ -262,11 +280,16 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
     if (controls == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final displays = controls.otherDisplays;
+    final settings = context.select<PreferencesProvider, SuperScreenSettings>(
+      (p) => p.prefs.superScreen,
+    );
     var number = 1;
     return SettingsSection(
       title: l10n.superScreenDisplays,
       footer: displays.any((d) => d.rear)
           ? l10n.superScreenRearNote
+          : controls.separate
+          ? l10n.superScreenDisplaysDesktop
           : l10n.superScreenDisplaysSubtitle,
       children: [
         if (displays.isEmpty)
@@ -274,17 +297,27 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
         else
           for (final display in displays)
             SettingsSwitchTile(
-              title: display.rear
-                  ? l10n.superScreenDisplayRear
-                  : display.name.isEmpty
+              title: !display.rear && display.name.isEmpty
                   ? l10n.superScreenDisplayNumber(++number)
-                  : display.name,
+                  : displayName(l10n, display),
               subtitle: controls.isRefused(display.id)
                   ? l10n.superScreenDisplayRefused
                   : '${display.width} × ${display.height}',
-              value: controls.isShowing(display.id),
+              value:
+                  controls.isShowing(display.id) ||
+                  (controls.separate &&
+                      settings.displays.contains(display.id) &&
+                      !controls.isRefused(display.id)),
               onChanged: (v) => controls.setDisplay(display.id, on: v),
             ),
+        if (controls.separate)
+          SettingsSwitchTile(
+            title: l10n.superScreenAskNewDisplay,
+            subtitle: l10n.superScreenAskNewDisplaySubtitle,
+            value: settings.askNewDisplay,
+            onChanged: (v) =>
+                updateSuperScreen(context, (s) => s.copyWith(askNewDisplay: v)),
+          ),
       ],
     );
   }

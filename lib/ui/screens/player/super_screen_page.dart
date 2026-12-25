@@ -23,6 +23,7 @@ import '../../widgets/super_screen/super_screen_gestures.dart';
 import '../../widgets/super_screen/super_screen_guide.dart';
 import '../../widgets/super_screen/super_screen_settings_list.dart';
 import '../../widgets/super_screen/super_screen_view.dart';
+import '../../widgets/toast/app_toast.dart';
 import 'lyrics/lyrics_backdrop.dart';
 
 /// The super screen in Flutify's own window: nothing but large lyrics, system
@@ -33,8 +34,11 @@ import 'lyrics/lyrics_backdrop.dart';
 ///   [SuperScreenGestures]);
 /// - "Adjust" (a small button beside the corner hint) opens the settings next
 ///   to the lyrics, so every change shows at once;
-/// - Other displays chosen in the settings show the lyrics too, and close
-///   together with this page unless the user keeps them.
+/// - On a phone, other displays chosen in the settings show the lyrics too,
+///   and close together with this page unless the user keeps them;
+/// - On a computer they show the lyrics instead of this page, so the window
+///   and its display stay free for other work. Choosing one in the adjust
+///   panel closes this page.
 class SuperScreenPage extends StatefulWidget {
   /// Go back to system full screen when closing.
   final bool restoreFullScreen;
@@ -50,14 +54,35 @@ class SuperScreenPage extends StatefulWidget {
   static bool available(BuildContext context) =>
       context.read<SuperScreenControls?>() != null;
 
-  /// Opens the super screen; does nothing where it is not available or while
-  /// it is already open. [fromFullScreen]: the page that opens this one had
-  /// the window in full screen itself and leaves it to this page to end that.
+  /// The lyrics are on other displays only, and [open] would close them.
+  static bool isElsewhere(BuildContext context) => context
+      .select<SuperScreenControls?, bool>((c) => c != null && _elsewhere(c));
+
+  static bool _elsewhere(SuperScreenControls controls) =>
+      controls.separate && controls.showsElsewhere && !controls.pageOpen;
+
+  /// Closes the lyrics on the other displays; false when they are not there.
+  static bool closeElsewhere(BuildContext context) {
+    final controls = context.read<SuperScreenControls?>();
+    if (controls == null || !_elsewhere(controls)) return false;
+    controls.leave();
+    return true;
+  }
+
+  /// Opens the super screen, or closes it when it is on other displays only;
+  /// does nothing where it is not available or while it is already open.
+  /// [fromFullScreen]: the page that opens this one had the window in full
+  /// screen itself and leaves it to this page to end that.
   static Future<void> open(
     BuildContext context, {
     bool fromFullScreen = false,
   }) async {
     if (_open || !available(context)) return;
+    if (closeElsewhere(context)) {
+      if (fromFullScreen) _leaveFullScreen();
+      return;
+    }
+    final controls = context.read<SuperScreenControls>();
     _open = true;
     try {
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -65,6 +90,11 @@ class SuperScreenPage extends StatefulWidget {
       final fadeOut = context.motion(const Duration(milliseconds: 220));
       if (!await SuperScreenGuide.confirm(navigator.context)) {
         if (fromFullScreen) _leaveFullScreen();
+        return;
+      }
+      if (controls.separate && await controls.showOnChosen()) {
+        if (fromFullScreen) _leaveFullScreen();
+        if (navigator.mounted) _tellWhere(navigator.context, controls);
         return;
       }
       if (!navigator.mounted) return;
@@ -84,6 +114,19 @@ class SuperScreenPage extends StatefulWidget {
     } finally {
       _open = false;
     }
+  }
+
+  /// Says where the lyrics are, and offers to close them again.
+  static void _tellWhere(BuildContext context, SuperScreenControls controls) {
+    final names = controls.shown.map((d) => displayName(context.l10n, d));
+    if (names.isEmpty) return;
+    AppToast.show(
+      context,
+      context.l10n.superScreenOnDisplay(names.join(' / ')),
+      icon: Icons.tv_rounded,
+      actionLabel: context.l10n.commonClose,
+      onAction: controls.leave,
+    );
   }
 
   static void _leaveFullScreen() {
@@ -135,9 +178,17 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
     super.dispose();
   }
 
-  /// Left from another display: this page goes too.
+  /// Left from another display: this page goes too. On a computer it also
+  /// goes once another display has taken over.
   void _onControls() {
-    if (_entered && !_controls.pageOpen) _close();
+    if (!_entered || _closing) return;
+    if (!_controls.pageOpen) {
+      _close();
+    } else if (_controls.separate && _controls.shown.isNotEmpty) {
+      final navigator = Navigator.of(context, rootNavigator: true);
+      _close(keepDisplays: true);
+      SuperScreenPage._tellWhere(navigator.context, _controls);
+    }
   }
 
   void _close({bool keepDisplays = false}) {

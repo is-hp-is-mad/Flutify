@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_locale.dart';
@@ -63,24 +65,49 @@ class SuperScreenMirrorApp extends StatelessWidget {
   );
 }
 
-class _Mirror extends StatelessWidget {
+class _Mirror extends StatefulWidget {
   final SuperScreenState state;
   final ValueChanged<SuperScreenCommand> onCommand;
 
   const _Mirror({required this.state, required this.onCommand});
 
+  /// The app normally sends its content right away. Only a view that was opened
+  /// without it (adb on a phone's rear display) is still empty after this.
+  static const Duration idleAfter = Duration(seconds: 2);
+
+  @override
+  State<_Mirror> createState() => _MirrorState();
+}
+
+class _MirrorState extends State<_Mirror> {
+  bool _waited = false;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_Mirror.idleAfter, () => setState(() => _waited = true));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     final art = state.art;
     return Material(
       color: Colors.black,
       child: SuperScreenGestures(
-        onCommand: onCommand,
+        onCommand: widget.onCommand,
         shortcuts: state.shortcuts,
         rear: state.rear,
         child: SuperScreenView(
           state: state,
-          idleText: context.l10n.superScreenOpenApp,
+          idleText: _waited ? context.l10n.superScreenOpenApp : '',
           backdrop: LiquidArtworkBackground(
             image: art == null ? null : MemoryImage(art),
             animate: !state.reduceMotion,

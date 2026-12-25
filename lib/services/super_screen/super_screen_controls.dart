@@ -24,6 +24,8 @@ import 'super_screen_state.dart';
 ///   ([enter] / [leave]);
 /// - Every other display gets a view of its own; each message goes to [state]
 ///   and to all of them;
+/// - On a computer ([separate]) the other displays are used instead of the
+///   app's own window, which stays free for other work;
 /// - Lyrics and cover are only loaded while something shows them.
 class SuperScreenControls extends ChangeNotifier
     implements SystemMediaControls {
@@ -36,8 +38,12 @@ class SuperScreenControls extends ChangeNotifier
       Duration(seconds: 30),
       Duration(seconds: 90),
     ],
+    bool? separate,
+    DateTime Function()? now,
   }) : _http = client ?? http.Client(),
-       state = state ?? SuperScreenState() {
+       state = state ?? SuperScreenState(),
+       separate = separate ?? _onComputer,
+       _now = now ?? DateTime.now {
     _subscription = _platform.events.listen(_onEvent);
     unawaited(refreshDisplays());
   }
@@ -45,6 +51,24 @@ class SuperScreenControls extends ChangeNotifier
   final SuperScreenPlatform _platform;
   final http.Client _http;
   final SuperScreenState state;
+
+  /// The lyrics are either in the app's own window or on other displays, never
+  /// on both. True on a computer; a phone shows them on all of them.
+  final bool separate;
+
+  final DateTime Function() _now;
+
+  /// Starting on another display takes a second or two at most.
+  static const Duration openTimeout = Duration(seconds: 20);
+
+  static bool get _onComputer =>
+      !kIsWeb &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => true,
+        _ => false,
+      };
 
   /// Waits before asking for lyrics again when none came back.
   final List<Duration> retryDelays;
@@ -101,6 +125,12 @@ class SuperScreenControls extends ChangeNotifier
   /// Another display shows the super screen.
   bool get showsElsewhere => _open.isNotEmpty || _opening.isNotEmpty;
 
+  /// The displays that really show it by now, not only about to.
+  List<SuperScreenDisplay> get shown => [
+    for (final display in _displays)
+      if (_open.contains(display.id) && !_opening.contains(display.id)) display,
+  ];
+
   /// The super screen page of the app's own window should be open. It turns
   /// false when the user leaves the super screen from another display.
   bool get pageOpen => _page;
@@ -111,18 +141,33 @@ class SuperScreenControls extends ChangeNotifier
   // Opening and closing
   // ---------------------------------------------------------------------------
 
-  /// The page opened: also show the displays used last time.
+  /// The page opened: also show the displays used last time, unless they are
+  /// used instead of the page ([separate]).
   Future<void> enter() async {
     _page = true;
     _activate();
     notifyListeners();
     await refreshDisplays();
-    if (!_page) return;
-    for (final display in otherDisplays) {
-      if (state.settings.displays.contains(display.id)) {
-        unawaited(_openDisplay(display.id));
-      }
+    if (!_page || separate) return;
+    for (final display in _chosenDisplays) {
+      unawaited(_openDisplay(display.id));
     }
+  }
+
+  List<SuperScreenDisplay> get _chosenDisplays => [
+    for (final display in otherDisplays)
+      if (state.settings.displays.contains(display.id)) display,
+  ];
+
+  /// Shows the super screen on the displays used last time. Returns whether
+  /// at least one of them shows it; false when none is connected.
+  Future<bool> showOnChosen() async {
+    await refreshDisplays();
+    final chosen = _chosenDisplays;
+    if (chosen.isEmpty || _disposed) return false;
+    _activate();
+    await Future.wait([for (final d in chosen) _openDisplay(d.id)]);
+    return shown.isNotEmpty;
   }
 
   /// The page closed. The other displays close with it unless
@@ -158,9 +203,100 @@ class SuperScreenControls extends ChangeNotifier
 
   Future<void> refreshDisplays() async {
     final displays = await _platform.displays();
-    if (_disposed || listEquals(displays, _displays)) return;
+    if (_disposed) return;
+    if (displays.isNotEmpty) _known ??= {for (final d in displays) d.id};
+    if (listEquals(displays, _displays)) return;
     _displays = displays;
     _refused.clear();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Displays that were just connected
+  // ---------------------------------------------------------------------------
+
+  /// Connecting a display changes the arrangement several times in a row, and
+  /// swapping two cables looks like that too.
+  static const Duration settleTime = Duration(milliseconds: 1500);
+
+  /// Monitors that sleep are disconnected for the system. The ones that are
+  /// back within this time after waking up are not new.
+  static const Duration wakeTime = Duration(seconds: 10);
+
+  /// A loose cable doesn't ask again and again.
+  static const Duration quietTime = Duration(seconds: 30);
+
+  Timer? _settleTimer;
+  Timer? _wakeTimer;
+  bool _asleep = false;
+
+  /// Connected when this was last looked at; null until the first list.
+  Set<String>? _known;
+  final List<String> _new = [];
+  final Map<String, DateTime> _answered = {};
+
+  /// A display that was connected while the app runs and that nobody has been
+  /// asked about yet ([answerNewDisplay]). Never on a phone.
+  SuperScreenDisplay? get newDisplay {
+    for (final display in otherDisplays) {
+      if (_new.contains(display.id)) return display;
+    }
+    return null;
+  }
+
+  /// The user was asked about display [id], or doesn't want to be.
+  void answerNewDisplay(String id) {
+    if (!_new.remove(id)) return;
+    _answered[id] = _now();
+    notifyListeners();
+  }
+
+  Future<void> _onDisplaysChanged() async {
+    _settleTimer?.cancel();
+    if (separate) {
+      _settleTimer = Timer(settleTime, () => unawaited(_findNewDisplays()));
+    }
+    await refreshDisplays();
+  }
+
+  void _onSleep({required bool asleep}) {
+    _wakeTimer?.cancel();
+    if (asleep) {
+      _asleep = true;
+    } else {
+      _wakeTimer = Timer(wakeTime, () => unawaited(_onAwake()));
+    }
+  }
+
+  Future<void> _onAwake() async {
+    await refreshDisplays();
+    if (_known != null) _known = {for (final d in _displays) d.id};
+    _asleep = false;
+  }
+
+  Future<void> _findNewDisplays() async {
+    await refreshDisplays();
+    final before = _known;
+    if (_disposed || before == null) return;
+    final connected = {for (final d in _displays) d.id};
+    _new.removeWhere((id) => !connected.contains(id));
+    if (_asleep) {
+      // Keeps the ones that are gone in mind: they are only asleep.
+      _known = {...before, ...connected};
+    } else {
+      _known = connected;
+      for (final display in otherDisplays) {
+        final id = display.id;
+        final answered = _answered[id];
+        if (before.contains(id) ||
+            isShowing(id) ||
+            _new.contains(id) ||
+            (answered != null && _now().difference(answered) < quietTime)) {
+          continue;
+        }
+        _new.add(id);
+      }
+    }
     notifyListeners();
   }
 
@@ -171,7 +307,15 @@ class SuperScreenControls extends ChangeNotifier
     notifyListeners();
     // Still being opened for an earlier request: that one takes over.
     if (_cancelled.remove(id)) return;
-    final opened = await _platform.open(id);
+    final opened = await _platform
+        .open(id)
+        .timeout(
+          openTimeout,
+          onTimeout: () {
+            unawaited(_platform.close(id));
+            return false;
+          },
+        );
     if (_disposed) return;
     if (_cancelled.remove(id)) {
       if (opened) unawaited(_platform.close(id));
@@ -211,7 +355,9 @@ class SuperScreenControls extends ChangeNotifier
   void _onEvent(SuperScreenEvent event) {
     switch (event) {
       case SuperScreenDisplaysChanged():
-        unawaited(refreshDisplays());
+        unawaited(_onDisplaysChanged());
+      case SuperScreenSleep(:final asleep):
+        _onSleep(asleep: asleep);
       case SuperScreenReady(:final id):
         if (_cancelled.contains(id)) return;
         // Also reached when it was opened from outside the app.
@@ -489,6 +635,8 @@ class SuperScreenControls extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _retryTimer?.cancel();
+    _settleTimer?.cancel();
+    _wakeTimer?.cancel();
     unawaited(_subscription.cancel());
     _http.close();
     state.dispose();
