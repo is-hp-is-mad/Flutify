@@ -245,6 +245,45 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     }
   }
 
+  /// Buttons floating over the lyrics. All carry 4 of transparent touch
+  /// margin, so the visible gap between them is 8.
+  Widget _lyricsActions(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    final wide = window.width >= 800;
+    // Same test as the desktop dialog in FullPlayerSheet: there the order
+    // matches the right panel's lyrics card (translation, super lyrics,
+    // immersive); phones keep translation at the card's edge.
+    final desktop = wide && window.height >= 600;
+    final superLyrics =
+        widget.immersiveEntry && SuperScreenPage.available(context)
+        ? GlassIconButton(
+            icon: Icons.tv_rounded,
+            size: 36,
+            tapSize: 36 + 2 * LyricsTranslationButton.playerTapInset,
+            tooltip: context.l10n.superScreenOpen,
+            onPressed: () => SuperScreenPage.open(context),
+          )
+        : null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!desktop) ?superLyrics,
+        const LyricsTranslationButton.player(),
+        if (desktop) ?superLyrics,
+        // The desktop dialog also offers an entry to immersive full-screen
+        // lyrics.
+        if (widget.immersiveEntry && wide)
+          GlassIconButton(
+            icon: Icons.open_in_full_rounded,
+            size: 36,
+            tapSize: 36 + 2 * LyricsTranslationButton.playerTapInset,
+            tooltip: context.l10n.lyricsImmersive,
+            onPressed: () => ImmersiveLyricsScreen.open(context),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final track = widget.track;
@@ -479,36 +518,7 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                     LyricsTranslationButton.playerTapInset,
                     LyricsTranslationButton.playerTapInset,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.immersiveEntry &&
-                          SuperScreenPage.available(context))
-                        GlassIconButton(
-                          icon: Icons.tv_rounded,
-                          size: 36,
-                          tapSize:
-                              36 + 2 * LyricsTranslationButton.playerTapInset,
-                          tooltip: context.l10n.superScreenOpen,
-                          onPressed: () => SuperScreenPage.open(context),
-                        ),
-                      const LyricsTranslationButton.player(),
-                      // The desktop dialog also offers an entry to immersive
-                      // full-screen lyrics. Both buttons carry 4 of transparent
-                      // touch margin, so the visible gap is still 8.
-                      if (widget.immersiveEntry &&
-                          MediaQuery.sizeOf(context).width >= 800) ...[
-                        GlassIconButton(
-                          icon: Icons.open_in_full_rounded,
-                          size: 36,
-                          tapSize:
-                              36 + 2 * LyricsTranslationButton.playerTapInset,
-                          tooltip: context.l10n.lyricsImmersive,
-                          onPressed: () => ImmersiveLyricsScreen.open(context),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: _lyricsActions(context),
                 ),
           queue: const QueueList(horizontalPadding: 16),
         ),
