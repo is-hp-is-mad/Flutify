@@ -11,6 +11,7 @@ import '../../../../models/lyrics.dart';
 import '../../../../models/lyrics_particles.dart';
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/lyrics_particles/glyph_points.dart';
+import '../../../widgets/lyrics_particles/particle_pace.dart';
 import '../../../widgets/lyrics_particles/particle_painter.dart';
 import 'apple_music_motion.dart';
 
@@ -1196,6 +1197,10 @@ class _PlacedWord {
   double mainX = 0;
   double rubyX = 0;
 
+  /// When the voice moves on to the next word, which can be before this one
+  /// ends. Known once the line has particles.
+  late int sungMs = word.endTimeMs;
+
   _PlacedWord({
     required this.word,
     required this.mainWhitePainter,
@@ -1435,6 +1440,7 @@ class _RenderKaraokeWrap extends RenderBox {
   /// The words as the particles need them, each with the letter it stands for
   /// where a word rises letter by letter; null after a layout.
   List<(ParticleWord, _VisualRun, _PlacedWord, _CharGlyph?)>? _particleWords;
+  ParticlePace? _pace;
 
   @override
   void attach(PipelineOwner owner) {
@@ -1877,6 +1883,7 @@ class _RenderKaraokeWrap extends RenderBox {
     required double runWidth,
     required double feather,
     required bool isRubyPass,
+    bool inTurn = false,
   }) {
     if (run.items.isEmpty || runWidth <= 0) return 0.0;
 
@@ -1912,8 +1919,9 @@ class _RenderKaraokeWrap extends RenderBox {
       if (tMs < item.word.startTimeMs) {
         break;
       }
-      final dur = math.max(1, item.word.durationMs);
-      if (tMs <= item.word.endTimeMs) {
+      final endMs = inTurn ? item.sungMs : item.word.endTimeMs;
+      final dur = math.max(1, endMs - item.word.startTimeMs);
+      if (tMs <= endMs) {
         final frac = ((tMs - item.word.startTimeMs) / dur).clamp(0.0, 1.0);
         final segStart = math.max(basePos, startFrac);
         final segEnd = math.max(segStart, targetEnd);
@@ -1924,9 +1932,8 @@ class _RenderKaraokeWrap extends RenderBox {
       if (isLast) {
         // 500ms end-of-run trailing feather clearance so the rightmost 30dp
         // feather fully clears to peak alpha on both CJK and Latin lines.
-        final clearT =
-            ((tMs - item.word.endTimeMs) / AppleMusicMotion.endRunClearanceMs)
-                .clamp(0.0, 1.0);
+        final clearT = ((tMs - endMs) / AppleMusicMotion.endRunClearanceMs)
+            .clamp(0.0, 1.0);
         final clearTarget = 1.0 + feather;
         if (basePos < clearTarget) {
           basePos = basePos + (clearTarget - basePos) * clearT;
@@ -2369,15 +2376,7 @@ class _RenderKaraokeWrap extends RenderBox {
     );
 
     final particles = _showsParticles && _particlesReady();
-    final sweepMs = particles
-        ? LyricsParticlePainter.textMs(
-            tMs,
-            lineEndMs: _particleWords!.fold(
-              0,
-              (end, word) => math.max(end, word.$1.endMs),
-            ),
-          )
-        : tMs;
+    final sweepMs = particles ? _pace!.textMs(tMs) : tMs;
 
     void paintSweepStrip({
       required double stripTop,
@@ -2445,6 +2444,7 @@ class _RenderKaraokeWrap extends RenderBox {
         runWidth: runWidth,
         feather: feather,
         isRubyPass: false,
+        inTurn: particles,
       );
       run.sweepX = mainPos * runWidth;
       if (run.hasRuby &&
@@ -2467,6 +2467,7 @@ class _RenderKaraokeWrap extends RenderBox {
           runWidth: runWidth,
           feather: feather,
           isRubyPass: true,
+          inTurn: particles,
         );
         paintSweepStrip(
           stripTop: splitY,
@@ -2515,46 +2516,57 @@ class _RenderKaraokeWrap extends RenderBox {
   );
 
   List<(ParticleWord, _VisualRun, _PlacedWord, _CharGlyph?)>
-  _placeParticleWords() => [
-    for (final run in _runs)
-      for (final item in run.items)
-        if (!item.isWhitespace)
-          if (item.isSplitLift && item.chars.length > 1)
-            for (final ch in item.chars)
-              (
-                ParticleWord(
-                  text: ch.ch,
-                  startMs: ch.startMs,
-                  endMs: ch.startMs + item.word.durationMs ~/ item.chars.length,
-                  left: item.mainX + ch.localX,
-                  baseline: run.mainTop + ch.baselineY,
-                  width: ch.width,
-                  rtl: _lineIsRtl,
-                ),
-                run,
-                item,
-                ch,
-              )
-          else
-            (
-              ParticleWord(
-                text: item.word.text,
-                startMs: item.word.startTimeMs,
-                endMs: item.word.endTimeMs,
-                left: item.mainX,
-                baseline:
-                    run.mainTop +
-                    item.mainWhitePainter.computeDistanceToActualBaseline(
-                      TextBaseline.alphabetic,
-                    ),
-                width: item.mainWidth,
-                rtl: _lineIsRtl,
-              ),
-              run,
-              item,
-              null,
+  _placeParticleWords() {
+    final placed = <(ParticleWord, _VisualRun, _PlacedWord, _CharGlyph?)>[];
+    final items = [
+      for (final run in _runs)
+        for (final item in run.items)
+          if (!item.isWhitespace) (run, item),
+    ];
+    for (final (i, (run, item)) in items.indexed) {
+      final startMs = item.word.startTimeMs;
+      item.sungMs = ParticlePace.endOf(
+        startMs,
+        item.word.endTimeMs,
+        i + 1 < items.length ? items[i + 1].$2.word.startTimeMs : null,
+      );
+      if (item.isSplitLift && item.chars.length > 1) {
+        final durationMs = item.sungMs - startMs;
+        final count = item.chars.length;
+        for (final (k, ch) in item.chars.indexed) {
+          final word = ParticleWord(
+            text: ch.ch,
+            startMs: startMs + durationMs * k ~/ count,
+            endMs: startMs + durationMs * (k + 1) ~/ count,
+            left: item.mainX + ch.localX,
+            baseline: run.mainTop + ch.baselineY,
+            width: ch.width,
+            rtl: _lineIsRtl,
+          );
+          placed.add((word, run, item, ch));
+        }
+        continue;
+      }
+      final word = ParticleWord(
+        text: item.word.text,
+        startMs: startMs,
+        endMs: item.sungMs,
+        left: item.mainX,
+        baseline:
+            run.mainTop +
+            item.mainWhitePainter.computeDistanceToActualBaseline(
+              TextBaseline.alphabetic,
             ),
-  ];
+        width: item.mainWidth,
+        rtl: _lineIsRtl,
+      );
+      placed.add((word, run, item, null));
+    }
+    _pace = LyricsParticlePainter.pace([
+      for (final (word, _, _, _) in placed) word,
+    ], _particleFontSize);
+    return placed;
+  }
 
   /// The word being sung built out of particles, above the finished line so
   /// that its mask doesn't dim them.

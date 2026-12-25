@@ -18,7 +18,10 @@ class GlyphPoints {
   /// From the baseline, negative above it.
   final Float32List y;
 
-  GlyphPoints._(this.x, this.y);
+  /// How many points from the start are far enough apart for large shapes.
+  final int coarse;
+
+  GlyphPoints._(this.x, this.y, this.coarse);
 
   int get length => x.length;
 
@@ -26,7 +29,7 @@ class GlyphPoints {
   static const double _em = 64;
 
   /// Distances between points, in pixels at [_em].
-  static const List<double> _spacing = [16, 10.5, 7.2, 5.2, 4, 3, 2.3, 1.8];
+  static const List<double> _spacing = [20, 10.5, 7.2, 5.2, 4, 3, 2.3, 1.8];
 
   static const int _maxCached = 600;
 
@@ -146,7 +149,21 @@ class GlyphPoints {
       x[i] = (picked[i] % width + .5 - margin) / _em;
       y[i] = (picked[i] ~/ width + .5 - margin - baseline) / _em;
     }
-    return GlyphPoints._(x, y);
+    return GlyphPoints._(x, y, coarseOf(picked, width));
+  }
+
+  /// How many of [picked] belong to the coarsest distance.
+  @visibleForTesting
+  static int coarseOf(List<int> picked, int width) {
+    final limit = _spacing.first * _spacing.first;
+    for (var i = 1; i < picked.length; i++) {
+      for (var k = 0; k < i; k++) {
+        final dx = picked[i] % width - picked[k] % width;
+        final dy = picked[i] ~/ width - picked[k] ~/ width;
+        if (dx * dx + dy * dy < limit) return i;
+      }
+    }
+    return picked.length;
   }
 
   /// How far particles stay away from the edge of a stroke, in pixels: they

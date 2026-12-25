@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 
 import '../../../models/lyrics_particles.dart';
 import 'glyph_points.dart';
+import 'particle_pace.dart';
 import 'particle_sprites.dart';
 
 /// A letter of a held word that is drawn larger and shifted for a moment.
@@ -35,6 +36,11 @@ class ParticleWord {
 
   GlyphPoints? _points;
 
+  /// How long before the voice the particles come where the word starts, and
+  /// where it ends.
+  double _leadIn = 0;
+  double _leadOut = 0;
+
   ParticleWord({
     required this.text,
     required this.startMs,
@@ -46,12 +52,10 @@ class ParticleWord {
   });
 }
 
-/// How the particles of one kind arrive and move. Distances are in em.
+/// How the particles of one kind look and arrive. Distances are in em.
 class _Look {
-  /// Share of the particles drawn as the shape of the kind; the others are
-  /// the fine dust between them.
-  final double shapes;
-  final double shapeSize;
+  /// Radius of the shapes of the kind; between them is fine dust.
+  final double size;
 
   /// Brightness of the dust, so that the shapes stand out from it.
   final double dust;
@@ -66,79 +70,55 @@ class _Look {
   final Offset from;
   final Offset spread;
 
-  /// Turns per second, at most, of a shape; negative values never turn.
-  final double turn;
-
-  /// Whether shapes may start at any angle.
-  final bool anyAngle;
-
   const _Look({
-    this.shapes = .1,
-    this.shapeSize = .08,
-    this.dust = 1,
+    required this.size,
+    this.dust = .6,
     this.tint = const Color(0xFFFFFFFF),
     this.shapeTint = 0,
     this.dustTint = 0,
     this.from = Offset.zero,
-    this.spread = const Offset(.9, .8),
-    this.turn = 0,
-    this.anyAngle = false,
+    this.spread = const Offset(.7, .6),
   });
 
   static const Map<LyricsParticleKind, _Look> of = {
-    LyricsParticleKind.specks: _Look(shapes: .06, shapeSize: .066),
+    LyricsParticleKind.specks: _Look(size: .085, dust: 1),
     LyricsParticleKind.snow: _Look(
-      shapes: .1,
-      shapeSize: .078,
-      dust: .72,
+      size: .18,
       tint: Color(0xFFD9EEFF),
       shapeTint: .35,
       dustTint: .5,
       from: Offset(.05, -.5),
-      spread: Offset(.5, .5),
-      turn: .1,
-      anyAngle: true,
+      spread: Offset(.5, .4),
     ),
     LyricsParticleKind.stars: _Look(
-      shapes: .075,
-      shapeSize: .095,
-      dust: .75,
+      size: .21,
       tint: Color(0xFFFFEBB0),
       shapeTint: .7,
       dustTint: .25,
-      spread: Offset(1.1, 1),
     ),
     LyricsParticleKind.petals: _Look(
-      shapes: .12,
-      shapeSize: .072,
-      dust: .75,
+      size: .185,
       tint: Color(0xFFFFA9C6),
       shapeTint: .8,
       dustTint: .4,
-      from: Offset(.35, -.35),
-      spread: Offset(.5, .5),
-      turn: .12,
-      anyAngle: true,
+      from: Offset(.4, -.35),
+      spread: Offset(.4, .4),
     ),
     LyricsParticleKind.bubbles: _Look(
-      shapes: .11,
-      shapeSize: .068,
-      dust: .7,
+      size: .16,
       tint: Color(0xFFBDEBFF),
       shapeTint: .45,
       dustTint: .35,
       from: Offset(0, .45),
-      spread: Offset(.4, .4),
+      spread: Offset(.4, .3),
     ),
     LyricsParticleKind.embers: _Look(
-      shapes: .13,
-      shapeSize: .075,
-      dust: .85,
+      size: .29,
       tint: Color(0xFFFF9A4A),
       shapeTint: .75,
       dustTint: .45,
-      from: Offset(0, .4),
-      spread: Offset(.7, .5),
+      from: Offset(0, .45),
+      spread: Offset(.5, .3),
     ),
   };
 }
@@ -156,22 +136,11 @@ abstract final class LyricsParticlePainter {
 
   /// A word gives up its particles this long after its end even where the
   /// sweep waits in it for the next one.
-  static const int _coolMs = _textLagMs + 60;
-  static const int _fadeMs = 240;
+  static const int _coolMs = ParticlePace.lagMs;
+  static const int _fadeMs = 180;
 
-  /// How long the text waits behind the song, so that a letter is there as
-  /// particles before it becomes solid.
-  static const int _textLagMs = 220;
-
-  /// The time up to which the text is solid at [ms]. It catches up towards the
-  /// end of the line, which is finished when the next one takes over.
-  static int textMs(int ms, {required int lineEndMs}) =>
-      ms -
-      (_textLagMs * ((lineEndMs - ms) / (2 * _textLagMs)).clamp(0.0, 1.0))
-          .round();
-
-  /// How long before the sweep reaches its place a particle appears.
-  static const double _leadMs = 300;
+  /// Smallest radius of a shape that can be told apart, in device pixels.
+  static const double _minShape = 6;
 
   /// Distance between neighbours when all of [GlyphPoints] are used, in em.
   static const double _closest = .032;
@@ -216,13 +185,32 @@ abstract final class LyricsParticlePainter {
     return ready;
   }
 
+  /// The pace of a line of [words], and with it how early their particles come.
+  static ParticlePace pace(List<ParticleWord> words, double fontSize) {
+    final pace = ParticlePace([
+      for (final word in words)
+        (
+          startMs: word.startMs,
+          endMs: word.endMs,
+          width: word.width / fontSize,
+        ),
+    ]);
+    for (final word in words) {
+      word
+        .._leadIn = pace.leadMs(word.startMs)
+        .._leadOut = pace.leadMs(word.endMs);
+    }
+    return pace;
+  }
+
   /// Particles for each point of [GlyphPoints], 0 to 1.
   static double _share(double density, double pixelsPerEm) =>
       math.pow(density / LyricsParticles.maxDensity, 1.15) *
       // Closer together than about 2.6 pixels they would merge.
       (pixelsPerEm * pixelsPerEm / 6000).clamp(.04, 1.0);
 
-  /// Draws the particles of [words], all of which have to be [ready].
+  /// Draws the particles of [words], all of which have to be [ready] and to
+  /// have their [pace].
   ///
   /// The text becomes solid over a width of [edge] behind the front of each
   /// word, and the particles disappear with that. Returns how many were drawn.
@@ -253,10 +241,11 @@ abstract final class LyricsParticlePainter {
     final fill = .95 + .35 * math.pow(share, 2);
     final dustRadius =
         fontSize * math.max(math.min(spacing * fill, .046), 1.3 / pixels);
-    final shapeRadius = fontSize * math.max(look.shapeSize, 2.4 / pixels);
+    final shapeRadius = fontSize * math.max(look.size, _minShape / pixels);
 
     final dustRow = ParticleSprites.rowFor(dustRadius * deviceScale * 2.4);
-    final shapeRow = ParticleSprites.rowFor(shapeRadius * deviceScale * 2.4);
+    // Larger than needed: the shapes grow, and small ones stay sharper.
+    final shapeRow = ParticleSprites.rowFor(shapeRadius * deviceScale * 3.4);
     final dustSquare = ParticleSprites.square(null, dustRow);
     final shapeSquare = ParticleSprites.square(particles.kind, shapeRow);
     final dustScale = ParticleSprites.scaleFor(dustRadius, dustRow);
@@ -267,11 +256,13 @@ abstract final class LyricsParticlePainter {
     final shapeColor = rgb(look.shapeTint);
 
     final clock = ms / 1000;
+    // Fewer of the shapes, too, but never so few that the kind is lost.
+    final shapeShare = .3 + .7 * particles.density / LyricsParticles.maxDensity;
     var n = 0;
     for (final word in words) {
       final glyph = word._points;
       if (glyph == null ||
-          ms <= word.startMs - _leadMs ||
+          ms <= word.startMs - word._leadIn ||
           word.front >= word.width + edge) {
         continue;
       }
@@ -281,7 +272,7 @@ abstract final class LyricsParticlePainter {
       final xs = glyph.x;
       final ys = glyph.y;
       final count = math.min(glyph.length, (glyph.length * share).ceil());
-      final shapes = (count * look.shapes).ceil();
+      final shapes = math.min(count, (glyph.coarse * shapeShare).ceil());
       final duration = math.max(1, word.endMs - word.startMs);
       final perEm = word.width <= 0 ? 0.0 : fontSize / word.width;
       final letters = word.letters;
@@ -296,18 +287,35 @@ abstract final class LyricsParticlePainter {
         // How solid the text is here. The last part belongs to it alone.
         final solid = (word.front - along * word.width) / edge;
         if (solid >= .92) continue;
+        final lead = word._leadIn + (word._leadOut - word._leadIn) * along;
         final age =
-            ms - word.startMs - along * duration + _leadMs * (.6 + .4 * r1);
+            ms - word.startMs - along * duration + lead * (.6 + .4 * r1);
         if (age <= 0) continue;
         final r2 = _random[(r + 1) & _tableMask];
         final r3 = _random[(r + 2) & _tableMask];
         final r4 = _random[(r + 3) & _tableMask];
 
+        final isShape = i < shapes;
         var alpha = .82 + .18 * _sin(clock * (.22 + .2 * r4) + r3);
-        var dx = .013 * _sin(clock * (.13 + .12 * r2) + r4);
-        var dy = .013 * _sin(clock * (.13 + .12 * r3) + r1);
+        var scale = .78 + .44 * r1;
+        var angle = 0.0;
+        double dx;
+        double dy;
+        if (isShape) {
+          (alpha, scale, angle, dx, dy) = _move(
+            particles.kind,
+            clock,
+            r2,
+            r3,
+            r4,
+          );
+        } else {
+          alpha *= look.dust;
+          dx = .013 * _sin(clock * (.13 + .12 * r2) + r4);
+          dy = .013 * _sin(clock * (.13 + .12 * r3) + r1);
+        }
         if (solid > .45) alpha *= (.92 - solid) / .47;
-        final flight = age / (260 + 140 * r2);
+        final flight = age / (lead * (.87 + .47 * r2));
         if (flight < 1) {
           final left = (1 - flight) * (1 - flight) * (1 - flight);
           dx += left * (look.from.dx + look.spread.dx * (r3 - .5));
@@ -331,14 +339,11 @@ abstract final class LyricsParticlePainter {
         x += word.left + dx * fontSize;
         y += word.baseline + word.lift + dy * fontSize;
 
-        final isShape = i < shapes;
-        if (!isShape) alpha *= look.dust;
         final square = isShape ? shapeSquare : dustSquare;
-        final scale = (isShape ? shapeScale : dustScale) * (.78 + .44 * r1);
+        scale *= isShape ? shapeScale : dustScale;
         var cos = scale;
         var sin = 0.0;
-        if (isShape && look.anyAngle) {
-          final angle = r4 + clock * look.turn * (r2 - .5) * 2;
+        if (angle != 0) {
           cos = scale * _sin(angle + .25);
           sin = scale * _sin(angle);
         }
@@ -369,5 +374,78 @@ abstract final class LyricsParticlePainter {
       Paint()..filterQuality = FilterQuality.low,
     );
     return n;
+  }
+
+  /// How a shape moves at [clock] seconds: brightness, size, angle in turns and
+  /// the distance from its place in em. Everything repeats, as a held word can
+  /// take any time.
+  static (double, double, double, double, double) _move(
+    LyricsParticleKind kind,
+    double clock,
+    double r2,
+    double r3,
+    double r4,
+  ) {
+    // From 0 to 1 over and over, faint at both ends.
+    double round(double seconds) => (clock / seconds + r3) % 1;
+    double ends(double t) => math.min(1, 5 * math.min(t, 1 - t));
+    switch (kind) {
+      case LyricsParticleKind.specks:
+        return (
+          .8 + .2 * _sin(clock * (.5 + .3 * r4) + r3),
+          .8 + .4 * r2,
+          0,
+          .02 * _sin(clock * .4 + r4),
+          .02 * _sin(clock * .3 + r2),
+        );
+      case LyricsParticleKind.snow:
+        // Sinks, swaying and slowly turning.
+        final t = round(1.5 + .5 * r2);
+        return (
+          ends(t),
+          .85 + .3 * r4,
+          r4 + clock * .16 * (r2 < .5 ? 1 : -1),
+          .05 * _sin(t + r2),
+          .34 * (t - .5),
+        );
+      case LyricsParticleKind.stars:
+        // Stays, and flashes up.
+        final t = round(.8 + .5 * r2);
+        final flash = _sin(t / 2);
+        return (.35 + .65 * flash, .35 + .8 * flash, 0, 0, 0);
+      case LyricsParticleKind.petals:
+        // Rocks from side to side on its way down.
+        final t = round(1.4 + .5 * r2);
+        final rock = _sin(2 * t + r4);
+        return (
+          ends(t),
+          .85 + .3 * r2,
+          .1 + .3 * (r4 - .5) + .11 * rock,
+          -.26 * (t - .5) + .05 * rock,
+          .24 * (t - .5) - .025 * _sin(4 * t + 2 * r4),
+        );
+      case LyricsParticleKind.bubbles:
+        // Rises, growing, and bursts.
+        final t = round(1.1 + .5 * r2);
+        final burst = math.max(0.0, (t - .88) / .12);
+        return (
+          math.min(1, 6 * t) * (1 - burst),
+          (.55 + .55 * t + .25 * burst) * (.8 + .4 * r4),
+          0,
+          .045 * _sin(1.5 * t + r2),
+          -.36 * (t - .5),
+        );
+      case LyricsParticleKind.embers:
+        // Shoots up and flickers.
+        final t = round(.55 + .3 * r2);
+        final aside = r4 - .5;
+        return (
+          ends(t) * (.85 + .15 * _sin(clock * 5 + r2)),
+          (1.15 - .4 * t) * (.8 + .4 * r2),
+          .12 * aside,
+          .22 * aside * (t - .5),
+          -.56 * (t - .5),
+        );
+    }
   }
 }

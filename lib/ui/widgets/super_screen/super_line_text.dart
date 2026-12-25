@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../models/lyrics.dart';
 import '../../../models/lyrics_particles.dart';
 import '../lyrics_particles/glyph_points.dart';
+import '../lyrics_particles/particle_pace.dart';
 import '../lyrics_particles/particle_painter.dart';
 
 /// Where one word of a line sits in the text and when it is sung.
@@ -364,6 +365,26 @@ class SuperLinePainter extends CustomPainter {
     for (final (word, _, _) in _placedWords) word,
   ];
 
+  late final ParticlePace _pace = LyricsParticlePainter.pace(
+    _particleWords,
+    _fontSize,
+  );
+
+  /// [words] one after another, as the particles need them.
+  late final List<SuperWord> _inTurn = [
+    for (final (i, word) in words.indexed)
+      SuperWord(
+        start: word.start,
+        end: word.end,
+        startMs: word.startMs,
+        endMs: ParticlePace.endOf(
+          word.startMs,
+          word.endMs,
+          i + 1 < words.length ? words[i + 1].startMs : null,
+        ),
+      ),
+  ];
+
   /// The words as the particles need them. One that is wrapped over several
   /// lines is taken apart into its letters. Each with the index of its word
   /// and how far into that it starts.
@@ -388,7 +409,7 @@ class SuperLinePainter extends CustomPainter {
     }
 
     final placed = <(ParticleWord, int, double)>[];
-    for (final (i, word) in words.indexed) {
+    for (final (i, word) in _inTurn.indexed) {
       final boxes = _boxes[i];
       if (boxes.length == 1) {
         placed.add((
@@ -429,7 +450,9 @@ class SuperLinePainter extends CustomPainter {
 
   /// The part of the text sung at [ms], as rectangles.
   @visibleForTesting
-  List<Rect> sungAt(int ms) => [for (final part in _sungAt(ms, 0)) part.rect];
+  List<Rect> sungAt(int ms) => [
+    for (final part in _sungAt(words, ms, 0)) part.rect,
+  ];
 
   /// How far the sweep has come in word [i], including its soft end.
   double _reached(int i, double progress, double edge) {
@@ -439,7 +462,11 @@ class SuperLinePainter extends CustomPainter {
 
   /// The same with where the sweep is in a part that is still growing (null in
   /// a finished one). Its soft end is [edge] wide and has to leave the word too.
-  List<({Rect rect, double? front, bool rtl})> _sungAt(int ms, double edge) {
+  List<({Rect rect, double? front, bool rtl})> _sungAt(
+    List<SuperWord> words,
+    int ms,
+    double edge,
+  ) {
     final sung = <({Rect rect, double? front, bool rtl})>[];
     for (var i = 0; i < words.length; i++) {
       final progress = words[i].progressAt(ms);
@@ -498,17 +525,16 @@ class SuperLinePainter extends CustomPainter {
         particles.visible &&
         style != null &&
         LyricsParticlePainter.ready(_particleWords, style);
-    final sungMs = withParticles
-        ? LyricsParticlePainter.textMs(ms, lineEndMs: words.last.endMs)
-        : ms;
+    final sungMs = withParticles ? _pace.textMs(ms) : ms;
+    final sung = withParticles ? _inTurn : words;
     final edge = _fontSize * (withParticles ? _particleEdge : _edge);
     if (withParticles || reveal) {
-      _paintSoft(canvas, size, sungMs, edge);
+      _paintSoft(canvas, size, sung, sungMs, edge);
     } else {
-      final sung = sungAt(ms);
-      if (sung.isEmpty) return;
+      final rects = sungAt(ms);
+      if (rects.isEmpty) return;
       final path = Path();
-      sung.forEach(path.addRect);
+      rects.forEach(path.addRect);
       canvas
         ..save()
         ..clipPath(path);
@@ -517,7 +543,7 @@ class SuperLinePainter extends CustomPainter {
     }
     if (!withParticles) return;
     for (final (word, i, offset) in _placedWords) {
-      word.front = _reached(i, words[i].progressAt(sungMs), edge) - offset;
+      word.front = _reached(i, sung[i].progressAt(sungMs), edge) - offset;
     }
     LyricsParticlePainter.paint(
       canvas,
@@ -532,8 +558,14 @@ class SuperLinePainter extends CustomPainter {
   }
 
   /// The sung text with a soft end [edge] wide where it is being sung.
-  void _paintSoft(Canvas canvas, Size size, int ms, double edge) {
-    final parts = _sungAt(ms, edge);
+  void _paintSoft(
+    Canvas canvas,
+    Size size,
+    List<SuperWord> words,
+    int ms,
+    double edge,
+  ) {
+    final parts = _sungAt(words, ms, edge);
     if (parts.isEmpty) return;
     final path = Path();
     for (final part in parts) {

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using taskbar_lyrics::Event;
 using Button = TaskbarLyricsPainter::Button;
@@ -720,6 +721,8 @@ void TaskbarLyricsWindow::Render() {
   TaskbarLyricsPainter::Karaoke karaoke{nullptr, -1, 0.0f};
   float eased = 1;
   bool particles = false;
+  std::vector<taskbar_lyrics::Word> words_in_turn;
+  std::optional<ParticlePace> pace;
   std::wstring signature;
   if (control) {
     signature = L"C|" + title_ + L"|" + artist_ + L"|" + (playing_ ? L"1" : L"0") + L"|" +
@@ -754,14 +757,17 @@ void TaskbarLyricsWindow::Render() {
       current = lines_[index].text.empty() ? L"\u266A \u266A \u266A" : lines_[index].text;
       current_trans = lines_[index].translation;
       if (index > 0) previous = lines_[index - 1].text;
-      const auto& words = lines_[index].words;
+      if (style_.particle_density > 0) {
+        words_in_turn = ParticlePace::InTurn(lines_[index].words);
+        pace.emplace(words_in_turn, lines_[index].text);
+      }
+      const auto& words = pace ? words_in_turn : lines_[index].words;
       if (!words.empty() && !lines_[index].text.empty()) {
         // Word-by-word sweep progress (same as in the app): the last word that has
         // started; while it is still being sung it advances in proportion to time,
         // and in the gap between words it rests at the end of the previous word
         const int64_t now_ms = PositionMs();
-        const int64_t sung_ms =
-            style_.particle_density > 0 ? TaskbarLyricsPainter::ParticleTextMs(now_ms, words.back().end_ms) : now_ms;
+        const int64_t sung_ms = pace ? pace->TextMs(now_ms) : now_ms;
         karaoke.words = &words;
         bool running = false;
         for (size_t i = 0; i < words.size(); i++) {
@@ -798,10 +804,11 @@ void TaskbarLyricsWindow::Render() {
         karaoke.now_ms = now_ms;
         karaoke.particle_density = style_.particle_density;
         karaoke.particle_kind = style_.particle_kind;
-        particles = style_.particle_density > 0 &&
+        karaoke.pace = pace ? &*pace : nullptr;
+        particles = pace &&
                     std::any_of(words.begin(), words.end(), [now_ms](const taskbar_lyrics::Word& word) {
-                      return now_ms > word.start_ms - TaskbarLyricsPainter::kParticleLeadMs - kKaraokeWakeMs &&
-                             now_ms < word.end_ms + TaskbarLyricsPainter::kParticleCoolMs;
+                      return now_ms > word.start_ms - ParticlePace::kLeadMs - kKaraokeWakeMs &&
+                             now_ms < word.end_ms + ParticlePace::kCoolMs;
                     });
         karaoke_running_ = (running || floating || particles) && playing_;
       }
