@@ -371,19 +371,20 @@ class SuperLinePainter extends CustomPainter {
   );
 
   /// [words] one after another, as the particles need them.
-  late final List<SuperWord> _inTurn = [
-    for (final (i, word) in words.indexed)
-      SuperWord(
-        start: word.start,
-        end: word.end,
-        startMs: word.startMs,
-        endMs: ParticlePace.endOf(
-          word.startMs,
-          word.endMs,
-          i + 1 < words.length ? words[i + 1].startMs : null,
+  late final List<SuperWord> _inTurn = () {
+    final ends = ParticlePace.endsOf([
+      for (final word in words) (startMs: word.startMs, endMs: word.endMs),
+    ]);
+    return [
+      for (final (i, word) in words.indexed)
+        SuperWord(
+          start: word.start,
+          end: word.end,
+          startMs: word.startMs,
+          endMs: ends[i],
         ),
-      ),
-  ];
+    ];
+  }();
 
   /// The words as the particles need them. One that is wrapped over several
   /// lines is taken apart into its letters. Each with the index of its word

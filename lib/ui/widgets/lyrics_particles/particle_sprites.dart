@@ -259,9 +259,9 @@ class ParticleSprites {
   /// A spark with its tail below.
   static final Path _ember = Path()
     ..moveTo(0, 1)
-    ..quadraticBezierTo(-.19, -.1, -.2, -.72)
-    ..arcToPoint(const Offset(.2, -.72), radius: const Radius.circular(.2))
-    ..quadraticBezierTo(.19, -.1, 0, 1)
+    ..quadraticBezierTo(-.23, -.1, -.23, -.72)
+    ..arcToPoint(const Offset(.23, -.72), radius: const Radius.circular(.23))
+    ..quadraticBezierTo(.23, -.1, 0, 1)
     ..close();
 
   static void _drawEmber(Canvas canvas, Color color) {

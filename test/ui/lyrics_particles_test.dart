@@ -147,6 +147,16 @@ void main() {
       expect(at(words, 1700), at(words, 1700), reason: 'follow a seek');
     });
 
+    test('a word is over when the next one starts', () {
+      List<int> ends(List<(int, int)> words) => ParticlePace.endsOf([
+        for (final (startMs, endMs) in words) (startMs: startMs, endMs: endMs),
+      ]);
+      expect(ends([(0, 300), (300, 500), (600, 4000)]), [300, 500, 4000]);
+      expect(ends([(0, 900), (200, 900), (500, 4000)]), [200, 500, 800]);
+      expect(ends([(0, 50), (0, 50)]), [50, 50]);
+      expect(ends([]), isEmpty);
+    });
+
     test('the text follows the song and is done with it', () {
       final pace = ParticlePace([
         for (var i = 0; i < 10; i++)
@@ -318,7 +328,7 @@ void main() {
             for (var i = 0; i < count; i++)
               LyricWord(
                 startTimeMs: starts[i],
-                endTimeMs: starts[i + 1] + (i < count - 1 ? overlap : 0),
+                endTimeMs: starts[i + 1] + overlap,
                 text: '字',
               ),
           ],
@@ -347,7 +357,7 @@ void main() {
         var behind = 0.0;
         var ahead = 0.0;
         // Any position on its own, as frames can be dropped.
-        for (var ms = 0; ms <= starts.last; ms += 7) {
+        for (var ms = 0; ms <= starts.last + 400; ms += 7) {
           position.value = Duration(milliseconds: ms);
           await tester.pump();
           final canvas = _AtlasContext();
@@ -372,6 +382,7 @@ void main() {
         }
         expect(behind, inInclusiveRange(.5, 1.7));
         expect(ahead, inInclusiveRange(.2, 1.7));
+        expect(shown(), isFalse, reason: 'the last word is over, too');
       });
     }
 

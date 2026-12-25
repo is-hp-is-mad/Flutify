@@ -1197,8 +1197,7 @@ class _PlacedWord {
   double mainX = 0;
   double rubyX = 0;
 
-  /// When the voice moves on to the next word, which can be before this one
-  /// ends. Known once the line has particles.
+  /// When the voice is done with the word, which can be before it ends. Known once the line has particles.
   late int sungMs = word.endTimeMs;
 
   _PlacedWord({
@@ -2523,13 +2522,13 @@ class _RenderKaraokeWrap extends RenderBox {
         for (final item in run.items)
           if (!item.isWhitespace) (run, item),
     ];
+    final ends = ParticlePace.endsOf([
+      for (final (_, item) in items)
+        (startMs: item.word.startTimeMs, endMs: item.word.endTimeMs),
+    ]);
     for (final (i, (run, item)) in items.indexed) {
       final startMs = item.word.startTimeMs;
-      item.sungMs = ParticlePace.endOf(
-        startMs,
-        item.word.endTimeMs,
-        i + 1 < items.length ? items[i + 1].$2.word.startTimeMs : null,
-      );
+      item.sungMs = ends[i];
       if (item.isSplitLift && item.chars.length > 1) {
         final durationMs = item.sungMs - startMs;
         final count = item.chars.length;

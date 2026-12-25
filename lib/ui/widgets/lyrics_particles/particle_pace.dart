@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// How fast a line is sung, which keeps its particles close to the voice.
 ///
 /// Particles come a moment before the voice and the text becomes solid a
@@ -18,10 +20,29 @@ class ParticlePace {
   /// How long after its end a word is solid at the latest.
   static const int lagMs = _lagMs;
 
-  /// The end of a word from [startMs] to [endMs]. Some lyrics have words that
-  /// go on after the next one has started; the voice has moved on by then.
-  static int endOf(int startMs, int endMs, int? nextMs) =>
-      nextMs != null && nextMs > startMs && nextMs < endMs ? nextMs : endMs;
+  /// When the voice is done with each of [words], which are in order.
+  ///
+  /// Some lyrics have words that go on after the next one has started; the
+  /// voice has moved on by then. The last word of such a line can't be trusted
+  /// either, and gets no longer than the longest one before it.
+  static List<int> endsOf(List<({int startMs, int endMs})> words) {
+    final ends = [for (final word in words) word.endMs];
+    var overlaps = 0;
+    var longest = 0;
+    for (var i = 0; i + 1 < words.length; i++) {
+      final (:startMs, :endMs) = words[i];
+      final nextMs = words[i + 1].startMs;
+      if (nextMs > startMs && nextMs < endMs) {
+        ends[i] = nextMs;
+        overlaps++;
+      }
+      longest = math.max(longest, ends[i] - startMs);
+    }
+    if (overlaps * 2 > words.length) {
+      ends.last = math.min(ends.last, words.last.startMs + longest);
+    }
+    return ends;
+  }
 
   /// How far the voice has come at [ms], in em.
   double _sungAt(double ms) {

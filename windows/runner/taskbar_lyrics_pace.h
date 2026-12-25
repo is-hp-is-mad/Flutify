@@ -22,13 +22,24 @@ class ParticlePace {
   // How long before and after a word there can be particles
   static constexpr int64_t kCoolMs = kLagMs + 180;
 
-  // The words of [line], one after another: some lyrics have words that go on
-  // after the next one has started, but the voice has moved on by then.
+  // The words of a line, one after another: some lyrics have words that go on
+  // after the next one has started, but the voice has moved on by then. The last
+  // word of such a line can't be trusted either, and gets no longer than the
+  // longest one before it.
   static std::vector<taskbar_lyrics::Word> InTurn(std::vector<taskbar_lyrics::Word> words) {
+    size_t overlaps = 0;
+    int64_t longest = 0;
     for (size_t i = 0; i + 1 < words.size(); i++) {
-      if (words[i + 1].start_ms > words[i].start_ms) {
-        words[i].end_ms = (std::min)(words[i].end_ms, words[i + 1].start_ms);
+      auto& word = words[i];
+      const int64_t next_ms = words[i + 1].start_ms;
+      if (next_ms > word.start_ms && next_ms < word.end_ms) {
+        word.end_ms = next_ms;
+        overlaps++;
       }
+      longest = (std::max)(longest, word.end_ms - word.start_ms);
+    }
+    if (overlaps * 2 > words.size()) {
+      words.back().end_ms = (std::min)(words.back().end_ms, words.back().start_ms + longest);
     }
     return words;
   }

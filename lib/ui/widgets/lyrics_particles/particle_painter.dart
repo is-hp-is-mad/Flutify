@@ -105,7 +105,7 @@ class _Look {
       spread: Offset(.4, .4),
     ),
     LyricsParticleKind.bubbles: _Look(
-      size: .16,
+      size: .185,
       tint: Color(0xFFBDEBFF),
       shapeTint: .45,
       dustTint: .35,
@@ -113,9 +113,9 @@ class _Look {
       spread: Offset(.4, .3),
     ),
     LyricsParticleKind.embers: _Look(
-      size: .29,
-      tint: Color(0xFFFF9A4A),
-      shapeTint: .75,
+      size: .31,
+      tint: Color(0xFFFFA24D),
+      shapeTint: .6,
       dustTint: .45,
       from: Offset(0, .45),
       spread: Offset(.5, .3),
@@ -140,7 +140,7 @@ abstract final class LyricsParticlePainter {
   static const int _fadeMs = 180;
 
   /// Smallest radius of a shape that can be told apart, in device pixels.
-  static const double _minShape = 6;
+  static const double _minShape = 6.4;
 
   /// Distance between neighbours when all of [GlyphPoints] are used, in em.
   static const double _closest = .032;
@@ -412,7 +412,7 @@ abstract final class LyricsParticlePainter {
         // Stays, and flashes up.
         final t = round(.8 + .5 * r2);
         final flash = _sin(t / 2);
-        return (.35 + .65 * flash, .35 + .8 * flash, 0, 0, 0);
+        return (.4 + .6 * flash, .5 + .65 * flash, 0, 0, 0);
       case LyricsParticleKind.petals:
         // Rocks from side to side on its way down.
         final t = round(1.4 + .5 * r2);
