@@ -1,0 +1,39 @@
+name: zz-temp-crash
+on:
+  push:
+    branches: [claude/super-lyrics-multiscreen-j3ayzs]
+    paths: [zz_trigger]
+permissions:
+  contents: read
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.44.0, channel: stable, cache: true }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/windows/x64/mpv-dev-*.7z
+            build/windows/x64/libmpv-*
+            ${{ runner.temp }}/inno-6.7.3
+          key: windows-x64-native-deps-${{ hashFiles('packages/media_kit_libs_windows_audio/windows/CMakeLists.txt') }}-inno-6.7.3
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: windows-x64-sccache-none
+          restore-keys: windows-x64-sccache-
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - shell: pwsh
+        run: |
+          "SCCACHE_DIR=$(Join-Path $env:RUNNER_TEMP 'sccache')" >> $env:GITHUB_ENV
+          "RUSTC_WRAPPER=sccache" >> $env:GITHUB_ENV
+          "CMAKE_C_COMPILER_LAUNCHER=sccache" >> $env:GITHUB_ENV
+          "CMAKE_CXX_COMPILER_LAUNCHER=sccache" >> $env:GITHUB_ENV
+      - run: flutter pub get
+      - run: flutter build windows --release --dart-define=FLUTIFY_RELEASE_TAG=v0.0.1-selftest
+      - name: run
+        shell: pwsh
+        run: ./zz_run.ps1
