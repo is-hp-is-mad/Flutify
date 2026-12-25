@@ -12,10 +12,9 @@ class WindowsInput {
             void Function(int, int, int, int)
           >('keybd_event'),
       _move = user32
-          .lookupFunction<
-            Int32 Function(Int32, Int32),
-            int Function(int, int)
-          >('SetCursorPos'),
+          .lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
+            'SetCursorPos',
+          ),
       _mouse = user32
           .lookupFunction<
             Void Function(Uint32, Uint32, Uint32, Uint32, IntPtr),
