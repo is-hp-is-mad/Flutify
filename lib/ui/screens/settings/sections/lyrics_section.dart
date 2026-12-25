@@ -17,8 +17,8 @@ import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Lyrics: karaoke animation, light specks, font size, alignment, current line position,
-/// prefer rich lyrics, source order, AMLL mirror, translation / pronunciation
+/// Lyrics: karaoke animation, particles, font size, alignment, current line
+/// position, prefer rich lyrics, source order, AMLL mirror, translation / pronunciation
 /// preferences, rhythm background, keep-awake and full-screen settings.
 ///
 /// Applies to every lyrics view (right pane, phone lyrics panel, full-screen

@@ -2954,19 +2954,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsParticlesTitle => '単語ごとのパーティクル';
 
   @override
-  String get lyricsParticlesSubtitle => '歌っている箇所から小さな光の粒が舞い上がります。単語同期歌詞でのみ有効です';
+  String get lyricsParticlesSubtitle => '歌った文字を粒子で形づくります。単語同期歌詞でのみ有効です';
 
   @override
   String get lyricsParticlesOff => 'オフ';
 
   @override
-  String get lyricsParticlesFew => '少なめ';
+  String get lyricsParticlesKind => '粒子の種類';
 
   @override
-  String get lyricsParticlesMedium => '標準';
+  String get lyricsParticlesSpecks => '光の粒';
 
   @override
-  String get lyricsParticlesMany => '多め';
+  String get lyricsParticlesSnow => '雪';
+
+  @override
+  String get lyricsParticlesStars => '星';
+
+  @override
+  String get lyricsParticlesPetals => '花びら';
+
+  @override
+  String get lyricsParticlesBubbles => '泡';
+
+  @override
+  String get lyricsParticlesEmbers => '火花';
+
+  @override
+  String get lyricsParticlesSample => 'うたう';
 
   @override
   String get lyricsPreferRichTitle => '単語同期リッチ歌詞を優先';
@@ -3164,6 +3179,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get superScreenGuideSkip => '次回から表示しない';
+
+  @override
+  String get superScreenReveal => '歌った単語から表示';
+
+  @override
+  String get superScreenRevealSubtitle => 'まだ歌っていない単語と次の行を隠します。単語同期歌詞でのみ有効です';
 
   @override
   String get superScreenShowGuide => '開く前に操作方法を表示';

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../models/lyrics.dart';
 import '../../../models/lyrics_particles.dart';
-import '../lyrics_particle_painter.dart';
+import '../lyrics_particles/glyph_points.dart';
+import '../lyrics_particles/particle_painter.dart';
 
 /// Where one word of a line sits in the text and when it is sung.
 @immutable
@@ -56,8 +58,9 @@ class SuperWord {
 /// Text in the largest size that fits its box, up to [maxFontSize].
 ///
 /// With [words] it is drawn in [dimColor] and filled with the text color word
-/// by word as [positionMs] moves on, with [particles] rising from the word
-/// being sung; only the painting repeats for that, not the layout.
+/// by word as [positionMs] moves on, with [particles] gathering in its strokes;
+/// only the painting repeats for that, not the layout. With [reveal] a word
+/// can't be seen at all before it is sung.
 class SuperLineText extends StatelessWidget {
   final String text;
 
@@ -70,6 +73,7 @@ class SuperLineText extends StatelessWidget {
   final Color dimColor;
   final ValueListenable<int>? positionMs;
   final LyricsParticles particles;
+  final bool reveal;
 
   const SuperLineText(
     this.text, {
@@ -82,6 +86,7 @@ class SuperLineText extends StatelessWidget {
     this.dimColor = Colors.white38,
     this.positionMs,
     this.particles = LyricsParticles.off,
+    this.reveal = false,
   });
 
   /// Below this share of [maxFontSize] a text with [maxLines] is cut off
@@ -254,6 +259,7 @@ class SuperLineText extends StatelessWidget {
             words: words,
             positionMs: positionMs,
             particles: particles,
+            reveal: reveal,
           ),
         );
       },
@@ -268,6 +274,7 @@ class _SuperLine extends StatefulWidget {
   final List<SuperWord> words;
   final ValueListenable<int>? positionMs;
   final LyricsParticles particles;
+  final bool reveal;
 
   const _SuperLine({
     required this.painter,
@@ -275,6 +282,7 @@ class _SuperLine extends StatefulWidget {
     required this.words,
     required this.positionMs,
     required this.particles,
+    required this.reveal,
   });
 
   @override
@@ -305,6 +313,8 @@ class _SuperLineState extends State<_SuperLine> {
       words: widget.words,
       positionMs: widget.positionMs,
       particles: widget.particles,
+      reveal: widget.reveal,
+      deviceScale: MediaQuery.devicePixelRatioOf(context),
     ),
   );
 }
@@ -315,6 +325,8 @@ class SuperLinePainter extends CustomPainter {
   final List<SuperWord> words;
   final ValueListenable<int>? positionMs;
   final LyricsParticles particles;
+  final bool reveal;
+  final double deviceScale;
 
   SuperLinePainter({
     required this.painter,
@@ -322,52 +334,131 @@ class SuperLinePainter extends CustomPainter {
     required this.words,
     required this.positionMs,
     this.particles = LyricsParticles.off,
-  }) : super(repaint: dimPainter == null ? null : positionMs);
+    this.reveal = false,
+    this.deviceScale = 1,
+  }) : super(
+         repaint: dimPainter == null
+             ? null
+             : particles.visible
+             ? Listenable.merge([positionMs, GlyphPoints.revision])
+             : positionMs,
+       );
+
+  /// Width of the soft edge of the sweep, in em.
+  static const double _edge = .4;
+
+  double get _fontSize => painter.text?.style?.fontSize ?? 0;
 
   /// Boxes of every word, looked up once per layout.
   late final List<List<TextBox>> _boxes = [
-    for (final word in words)
-      painter.getBoxesForSelection(
-        TextSelection(baseOffset: word.start, extentOffset: word.end),
-      ),
+    for (final word in words) _boxesOf(word.start, word.end),
   ];
 
-  late final List<ParticleWord> _particleWords = [
-    for (final (i, word) in words.indexed)
-      ParticleWord(startMs: word.startMs, endMs: word.endMs, boxes: _boxes[i]),
-  ];
+  List<TextBox> _boxesOf(int start, int end) => painter.getBoxesForSelection(
+    TextSelection(baseOffset: start, extentOffset: end),
+  );
+
+  /// The words as the particles need them. One that is wrapped over several
+  /// lines is taken apart into its letters.
+  late final List<ParticleWord> _particleWords = () {
+    final text = painter.text?.toPlainText() ?? '';
+    final lines = painter.computeLineMetrics();
+    ParticleWord place(int start, int end, int startMs, int endMs, TextBox b) {
+      final middle = (b.top + b.bottom) / 2;
+      final line = lines.firstWhere(
+        (line) => middle < line.baseline + line.descent,
+        orElse: () => lines.last,
+      );
+      return ParticleWord(
+        text: text.substring(start, end),
+        startMs: startMs,
+        endMs: endMs,
+        left: b.left,
+        baseline: line.baseline,
+        width: b.right - b.left,
+        rtl: b.direction == TextDirection.rtl,
+      );
+    }
+
+    final placed = <ParticleWord>[];
+    for (final (i, word) in words.indexed) {
+      final boxes = _boxes[i];
+      if (boxes.length == 1) {
+        placed.add(
+          place(word.start, word.end, word.startMs, word.endMs, boxes.single),
+        );
+        continue;
+      }
+      final letters = text.substring(word.start, word.end).characters.toList();
+      final duration = word.endMs - word.startMs;
+      var at = word.start;
+      for (final (k, letter) in letters.indexed) {
+        final end = at + letter.length;
+        final boxes = _boxesOf(at, end);
+        if (boxes.isNotEmpty && letter.trim().isNotEmpty) {
+          placed.add(
+            place(
+              at,
+              end,
+              word.startMs + duration * k ~/ letters.length,
+              word.startMs + duration * (k + 1) ~/ letters.length,
+              boxes.first,
+            ),
+          );
+        }
+        at = end;
+      }
+    }
+    return placed;
+  }();
 
   /// The part of the text sung at [ms], as rectangles.
   @visibleForTesting
-  List<Rect> sungAt(int ms) {
-    final sung = <Rect>[];
+  List<Rect> sungAt(int ms) => [for (final part in _sungAt(ms, 0)) part.rect];
+
+  /// The same with where the sweep is in a part that is still growing (null in
+  /// a finished one). Its soft end is [edge] wide and has to leave the word too.
+  List<({Rect rect, double? front, bool rtl})> _sungAt(int ms, double edge) {
+    final sung = <({Rect rect, double? front, bool rtl})>[];
     for (var i = 0; i < words.length; i++) {
       final progress = words[i].progressAt(ms);
       if (progress <= 0) continue;
       // A word wrapped over two lines fills one after the other.
       final boxes = _boxes[i];
       final total = boxes.fold(0.0, (sum, box) => sum + box.right - box.left);
-      var left = total * progress;
+      var left = (total + edge) * progress;
       for (final box in boxes) {
         if (left <= 0) break;
+        final growing = edge > 0 && left < box.right - box.left + edge;
+        final reached = left;
         final width = math.min(left, box.right - box.left);
         left -= width;
-        // Taller than the glyphs' box, so accents are never cut off.
-        sung.add(
-          box.direction == TextDirection.rtl
+        final rtl = box.direction == TextDirection.rtl;
+        // A bit wider than the box where the word starts, but not into the
+        // soft end of the word before.
+        final before = growing ? 0 : 1;
+        sung.add((
+          // Taller than the glyphs' box, so accents are never cut off.
+          rect: rtl
               ? Rect.fromLTRB(
                   box.right - width,
                   box.top - 2,
-                  box.right + 1,
+                  box.right + before,
                   box.bottom + 2,
                 )
               : Rect.fromLTRB(
-                  box.left - 1,
+                  box.left - before,
                   box.top - 2,
                   box.left + width,
                   box.bottom + 2,
                 ),
-        );
+          front: !growing
+              ? null
+              : rtl
+              ? box.right - reached
+              : box.left + reached,
+          rtl: rtl,
+        ));
       }
     }
     return sung;
@@ -380,26 +471,85 @@ class SuperLinePainter extends CustomPainter {
       painter.paint(canvas, Offset.zero);
       return;
     }
-    dim.paint(canvas, Offset.zero);
     final ms = positionMs?.value ?? 0;
-    final sung = sungAt(ms);
-    if (sung.isEmpty) return;
-    final path = Path();
-    sung.forEach(path.addRect);
-    canvas
-      ..save()
-      ..clipPath(path);
-    painter.paint(canvas, Offset.zero);
-    canvas.restore();
+    if (!reveal) dim.paint(canvas, Offset.zero);
     final style = painter.text?.style;
+    final withParticles =
+        particles.visible &&
+        style != null &&
+        LyricsParticlePainter.ready(_particleWords, style);
+    if (withParticles || reveal) {
+      _paintSoft(canvas, size, ms, withParticles ? _bodyAlpha : 1);
+    } else {
+      final sung = sungAt(ms);
+      if (sung.isEmpty) return;
+      final path = Path();
+      sung.forEach(path.addRect);
+      canvas
+        ..save()
+        ..clipPath(path);
+      painter.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+    if (!withParticles) return;
     LyricsParticlePainter.paint(
       canvas,
       words: _particleWords,
       ms: ms,
-      amount: particles,
-      fontSize: style?.fontSize ?? 0,
-      color: style?.color ?? Colors.white,
+      particles: particles,
+      fontSize: _fontSize,
+      deviceScale: deviceScale,
+      color: style.color ?? Colors.white,
     );
+  }
+
+  /// Opacity of the sung text on top of the dim one, so that both together are
+  /// as bright as the text under the particles should be.
+  double get _bodyAlpha {
+    final wanted = LyricsParticlePainter.bodyAlpha(particles);
+    final below = reveal ? 0.0 : dimPainter?.text?.style?.color?.a ?? 0;
+    return ((wanted - below) / (1 - below)).clamp(0.0, 1.0);
+  }
+
+  /// The sung text at [opacity], with a soft edge where it is being sung.
+  void _paintSoft(Canvas canvas, Size size, int ms, double opacity) {
+    if (opacity <= 0) return;
+    final edge = _fontSize * _edge;
+    final parts = _sungAt(ms, edge);
+    if (parts.isEmpty) return;
+    final path = Path();
+    for (final part in parts) {
+      path.addRect(part.rect);
+    }
+    // One layer for the whole line: it is there for as long as a word grows
+    // or the text isn't fully opaque.
+    final layer = opacity < 1 || parts.any((part) => part.front != null);
+    canvas
+      ..save()
+      ..clipPath(path);
+    if (layer) {
+      canvas.saveLayer(
+        (Offset.zero & size).inflate(4),
+        Paint()..color = Colors.black.withValues(alpha: opacity),
+      );
+    }
+    painter.paint(canvas, Offset.zero);
+    for (final (:rect, :front, :rtl) in parts) {
+      if (front == null) continue;
+      final back = rtl ? front + edge : front - edge;
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset(back, 0),
+            Offset(front, 0),
+            const [Colors.white, Color(0x00FFFFFF)],
+          ),
+      );
+    }
+    if (layer) canvas.restore();
+    canvas.restore();
   }
 
   @override
@@ -407,5 +557,7 @@ class SuperLinePainter extends CustomPainter {
       oldDelegate.painter != painter ||
       oldDelegate.dimPainter != dimPainter ||
       oldDelegate.positionMs != positionMs ||
-      oldDelegate.particles != particles;
+      oldDelegate.particles != particles ||
+      oldDelegate.reveal != reveal ||
+      oldDelegate.deviceScale != deviceScale;
 }

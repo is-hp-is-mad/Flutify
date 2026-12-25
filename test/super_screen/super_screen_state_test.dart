@@ -28,7 +28,11 @@ void main() {
         dim: 45,
         margin: 12,
         animation: SuperScreenAnimation.scale,
-        particles: LyricsParticles.many,
+        particles: LyricsParticles(
+          density: 100,
+          kind: LyricsParticleKind.petals,
+        ),
+        revealWords: true,
         leadMs: -300,
         rearInset: 20,
         showGuide: false,

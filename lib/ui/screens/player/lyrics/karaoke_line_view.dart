@@ -10,7 +10,8 @@ import '../../../../core/debug_toggles.dart';
 import '../../../../models/lyrics.dart';
 import '../../../../models/lyrics_particles.dart';
 import '../../../../theme/flutify_tokens.dart';
-import '../../../widgets/lyrics_particle_painter.dart';
+import '../../../widgets/lyrics_particles/glyph_points.dart';
+import '../../../widgets/lyrics_particles/particle_painter.dart';
 import 'apple_music_motion.dart';
 
 /// Apple Music 7.0 (`C4011x` & `FullWidthAlphaGradientFlexboxLayout`)
@@ -29,8 +30,9 @@ import 'apple_music_motion.dart';
 /// - **Duet alignment (`85%` width)** & **collapsible background vocals
 ///   (`x-bg`, `height = 0` when inactive)** with reflow callback to keep
 ///   `LyricsView`'s scroll anchor rock-solid.
-/// - **Light specks** ([particles]) rising from the sweep of the main vocals,
-///   painted above the line without a layer of their own.
+/// - **Particles** ([particles]) that gather in the strokes of the main vocals
+///   as they are sung, over fainter text; painted above the line with one draw
+///   call and without a layer of their own.
 class KaraokeLineView extends StatefulWidget {
   final LyricLine line;
   final ValueListenable<Duration> position;
@@ -1149,6 +1151,9 @@ class _CharGlyph {
   /// means not laid out yet); when the level doesn't change it is reused as is,
   /// without calling `layout()` again every frame.
   int glowLevel = -1;
+
+  /// Progress of the rise in the last painted frame.
+  double lift = 0;
   final double localX;
   final double width;
   final double baselineY;
@@ -1183,6 +1188,9 @@ class _PlacedWord {
   final double mainHeight;
   final double rubyWidth;
   final double rubyHeight;
+
+  /// Progress of the rise in the last painted frame.
+  double lift = 0;
   double slotX = 0;
   double mainX = 0;
   double rubyX = 0;
@@ -1419,20 +1427,29 @@ class _RenderKaraokeWrap extends RenderBox {
   final List<_PlacedWord> _tokens = [];
   final List<_VisualRun> _runs = [];
 
-  /// The words as the specks need them; null after a layout.
-  List<ParticleWord>? _particleWords;
+  /// The words as the particles need them, each with the letter it stands for
+  /// where a word rises letter by letter; null after a layout.
+  List<(ParticleWord, _PlacedWord, _CharGlyph?)>? _particleWords;
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _repaint.addListener(markNeedsPaint);
+    GlyphPoints.revision.addListener(_onGlyphPoints);
   }
 
   @override
   void detach() {
     _repaint.removeListener(markNeedsPaint);
+    GlyphPoints.revision.removeListener(_onGlyphPoints);
     super.detach();
   }
+
+  void _onGlyphPoints() {
+    if (_useSweepLayer && _showsParticles) markNeedsPaint();
+  }
+
+  bool get _showsParticles => _particles.visible && !_isBackground;
 
   void _disposeTokens() {
     for (final t in _tokens) {
@@ -1929,17 +1946,21 @@ class _RenderKaraokeWrap extends RenderBox {
   @visibleForTesting
   static int get debugGlowLayoutCount => _debugGlowLayouts;
 
-  void _paintEmphasisWord(
-    Canvas canvas,
-    Offset origin,
+  bool _isEmphasized(_PlacedWord item, int tMs) =>
+      _allowEmphasis &&
+      !_isBackground &&
+      item.isEmphasisEligible &&
+      item.chars.isNotEmpty &&
+      tMs >= item.word.startTimeMs &&
+      tMs <= item.word.endTimeMs + 3200;
+
+  /// Size, glow and outward shift of every letter of a held word at [tMs].
+  ({List<double> scales, List<double> glows, List<double> dx}) _emphasisAt(
     _PlacedWord item,
-    double runMainTop,
-    double liftY,
     int tMs,
   ) {
     final chars = item.chars;
     final n = chars.length;
-    if (n == 0) return;
     final durMs = item.word.durationMs;
     final durSec = (durMs / 1000.0).clamp(1.0, 2.0);
     final peakScale = ui.lerpDouble(
@@ -1988,7 +2009,20 @@ class _RenderKaraokeWrap extends RenderBox {
       dx[k] = rightAccum + extraW[k] * 0.5;
       rightAccum += extraW[k];
     }
+    return (scales: scales, glows: glows, dx: dx);
+  }
 
+  void _paintEmphasisWord(
+    Canvas canvas,
+    Offset origin,
+    _PlacedWord item,
+    double runMainTop,
+    double liftY,
+    int tMs,
+  ) {
+    final chars = item.chars;
+    final (:scales, :glows, :dx) = _emphasisAt(item, tMs);
+    final n = chars.length;
     for (var k = 0; k < n; k++) {
       final ch = chars[k];
       final scale = scales[k];
@@ -2076,11 +2110,7 @@ class _RenderKaraokeWrap extends RenderBox {
       return;
     }
     final devScale = _deviceScaleY;
-    final maxDev = math.min(
-      -1.0,
-      (AppleMusicMotion.syllableLiftDp * factor * devScale).roundToDouble(),
-    );
-    final liftDev = maxDev * progress.clamp(0.0, 1.0);
+    final liftDev = _liftInPixels(progress, factor);
     if (devScale >= AppleMusicMotion.smoothFloatMaxDeviceScale) {
       draw(liftDev / devScale);
       return;
@@ -2108,6 +2138,14 @@ class _RenderKaraokeWrap extends RenderBox {
     canvas.restore();
     canvas.restore();
   }
+
+  double _liftInPixels(double progress, double factor) =>
+      math.min(
+        -1.0,
+        (AppleMusicMotion.syllableLiftDp * factor * _deviceScaleY)
+            .roundToDouble(),
+      ) *
+      progress.clamp(0.0, 1.0);
 
   /// Current rise progress of a word (or a single CJK character) in the active
   /// line; returns null when it shouldn't rise (settling back).
@@ -2139,6 +2177,8 @@ class _RenderKaraokeWrap extends RenderBox {
     if (!_useSweepLayer) {
       _physics.ensureCount(_springCount);
       _syncFlatPainters();
+      // Lines on screen are sung soon: have their particles ready by then.
+      if (_showsParticles) _particlesReady(urgent: false);
       final clockSec = _clockSecGetter();
       var anyMoving = false;
       for (final run in _runs) {
@@ -2235,17 +2275,10 @@ class _RenderKaraokeWrap extends RenderBox {
           reduceMotion: _reduceMotion,
         );
         if (_physics.isMoving(item.springIndex)) anyMoving = true;
+        item.lift = wordLift;
         final wordAt = Offset(offset.dx + item.mainX, offset.dy + run.mainTop);
 
-        final runEmphasis =
-            _allowEmphasis &&
-            !_isBackground &&
-            item.isEmphasisEligible &&
-            item.chars.isNotEmpty &&
-            tMs >= item.word.startTimeMs &&
-            tMs <= item.word.endTimeMs + 3200;
-
-        if (runEmphasis) {
+        if (_isEmphasized(item, tMs)) {
           _paintFloating(
             canvas,
             progress: wordLift,
@@ -2264,6 +2297,7 @@ class _RenderKaraokeWrap extends RenderBox {
               reduceMotion: _reduceMotion,
             );
             if (_physics.isMoving(ch.springIndex)) anyMoving = true;
+            ch.lift = chLift;
             final chAt = Offset(
               offset.dx + item.mainX + ch.localX,
               offset.dy + run.mainTop,
@@ -2320,7 +2354,20 @@ class _RenderKaraokeWrap extends RenderBox {
       0.01,
       0.5,
     );
-    final peakColor = Colors.white.withValues(alpha: _peakAlpha);
+    // Particles take over most of the light of the sung text, and give it back
+    // while a line that was left fades out.
+    final particles = _showsParticles && _particlesReady();
+    final presence = _particlePresence;
+    final peakColor = Colors.white.withValues(
+      alpha: particles
+          ? _peakAlpha *
+                ui.lerpDouble(
+                  1,
+                  LyricsParticlePainter.bodyAlpha(_particles),
+                  presence,
+                )!
+          : _peakAlpha,
+    );
     final unsungColor = Colors.white.withValues(alpha: _unsungAlpha);
     final rubyPeakColor = Colors.white.withValues(
       alpha: _peakAlpha * 0.9 * rubyProg,
@@ -2437,48 +2484,98 @@ class _RenderKaraokeWrap extends RenderBox {
 
     canvas.restore();
     _physics.markFrameMotion(anyMoving);
-    _paintParticles(canvas, offset, tMs);
+    if (particles) _paintParticles(canvas, offset, tMs, presence);
   }
 
-  /// Light specks leaving the sweep, above the finished line so that its mask
-  /// doesn't dim them. They fade out together with a line that was left.
-  void _paintParticles(Canvas canvas, Offset offset, int tMs) {
-    if (_particles == LyricsParticles.off || _isBackground) return;
-    final words = _particleWords ??= [
-      for (final run in _runs)
-        for (final item in run.items)
-          if (!item.isWhitespace)
-            ParticleWord(
-              startMs: item.word.startTimeMs,
-              endMs: item.word.endTimeMs,
-              boxes: [
-                ui.TextBox.fromLTRBD(
-                  item.mainX,
-                  run.mainTop,
-                  item.mainX + item.mainWidth,
-                  run.mainTop + item.mainHeight,
-                  _lineIsRtl ? TextDirection.rtl : TextDirection.ltr,
-                ),
-              ],
-            ),
-    ];
+  /// 1 in the active line, falling to 0 as a line that was left fades.
+  double get _particlePresence {
+    if (_isActive) return 1;
     const dim = AppleMusicMotion.inactiveAlpha;
+    return ((_peakAlpha - dim) / (AppleMusicMotion.activeAlpha - dim)).clamp(
+      0.0,
+      1.0,
+    );
+  }
+
+  double get _particleFontSize => _textScaler.scale(_textStyle.fontSize ?? 30);
+
+  bool _particlesReady({bool urgent = true}) => LyricsParticlePainter.ready(
+    [for (final (word, _, _) in _particleWords ??= _placeParticleWords()) word],
+    _textStyle.copyWith(fontSize: _particleFontSize),
+    urgent: urgent,
+  );
+
+  List<(ParticleWord, _PlacedWord, _CharGlyph?)> _placeParticleWords() => [
+    for (final run in _runs)
+      for (final item in run.items)
+        if (!item.isWhitespace)
+          if (item.isSplitLift && item.chars.length > 1)
+            for (final ch in item.chars)
+              (
+                ParticleWord(
+                  text: ch.ch,
+                  startMs: ch.startMs,
+                  endMs: ch.startMs + item.word.durationMs ~/ item.chars.length,
+                  left: item.mainX + ch.localX,
+                  baseline: run.mainTop + ch.baselineY,
+                  width: ch.width,
+                  rtl: _lineIsRtl,
+                ),
+                item,
+                ch,
+              )
+          else
+            (
+              ParticleWord(
+                text: item.word.text,
+                startMs: item.word.startTimeMs,
+                endMs: item.word.endTimeMs,
+                left: item.mainX,
+                baseline:
+                    run.mainTop +
+                    item.mainWhitePainter.computeDistanceToActualBaseline(
+                      TextBaseline.alphabetic,
+                    ),
+                width: item.mainWidth,
+                rtl: _lineIsRtl,
+              ),
+              item,
+              null,
+            ),
+  ];
+
+  /// The sung words built out of particles, above the finished line so that
+  /// its mask doesn't dim them.
+  void _paintParticles(Canvas canvas, Offset offset, int tMs, double presence) {
+    final words = _particleWords ??= _placeParticleWords();
+    for (final (word, item, ch) in words) {
+      final lift = ch?.lift ?? item.lift;
+      word.lift = lift <= 0 ? 0 : _liftInPixels(lift, 1) / _deviceScaleY;
+      word.letters = null;
+      if (ch != null || !_isEmphasized(item, tMs)) continue;
+      final (:scales, glows: _, :dx) = _emphasisAt(item, tMs);
+      word.letters = [
+        for (final (k, letter) in item.chars.indexed)
+          (
+            end: letter.localX + letter.width,
+            center: letter.localX + letter.width / 2,
+            scale: scales[k],
+            dx: dx[k],
+          ),
+      ];
+    }
     canvas
       ..save()
       ..translate(offset.dx, offset.dy);
     LyricsParticlePainter.paint(
       canvas,
-      words: words,
+      words: [for (final (word, _, _) in words) word],
       ms: tMs,
-      amount: _particles,
-      fontSize: _textScaler.scale(_textStyle.fontSize ?? 30),
+      particles: _particles,
+      fontSize: _particleFontSize,
+      deviceScale: _deviceScaleY,
       color: Colors.white,
-      opacity: _isActive
-          ? 1
-          : ((_peakAlpha - dim) / (AppleMusicMotion.activeAlpha - dim)).clamp(
-              0.0,
-              1.0,
-            ),
+      opacity: presence,
     );
     canvas.restore();
   }

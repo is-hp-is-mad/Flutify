@@ -196,6 +196,12 @@ class SuperScreenSettingsList extends StatelessWidget {
               selected: settings.particles,
               onChanged: (v) => update((s) => s.copyWith(particles: v)),
             ),
+            SettingsSwitchTile(
+              title: l10n.superScreenReveal,
+              subtitle: l10n.superScreenRevealSubtitle,
+              value: settings.revealWords,
+              onChanged: (v) => update((s) => s.copyWith(revealWords: v)),
+            ),
             SettingsSliderTile(
               title: l10n.superScreenLead,
               subtitle: l10n.superScreenLeadSubtitle,

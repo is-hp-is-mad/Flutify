@@ -72,6 +72,41 @@ void main() {
       line.text,
   ];
 
+  testWidgets('can keep words hidden until they are sung', (tester) async {
+    const timed = [
+      LyricLine(
+        startTimeMs: 1000,
+        words: 'one two',
+        wordTimings: [
+          LyricWord(startTimeMs: 1000, endTimeMs: 1400, text: 'one '),
+          LyricWord(startTimeMs: 1500, endTimeMs: 1900, text: 'two'),
+        ],
+      ),
+      LyricLine(startTimeMs: 2000, words: 'plain line'),
+      LyricLine(startTimeMs: 3000, words: 'third line'),
+    ];
+    const settings = SuperScreenSettings(revealWords: true);
+    await pump(
+      tester,
+      stateWith(settings, lyrics: timed, positionMs: 1200, karaoke: true),
+    );
+    // The next line would give away what comes.
+    expect(texts(tester), ['one two']);
+    expect(
+      tester.widget<SuperLineText>(find.byType(SuperLineText)).reveal,
+      isTrue,
+    );
+
+    // Nothing to hide without word timings.
+    await pump(
+      tester,
+      stateWith(settings, lyrics: timed, positionMs: 2500, karaoke: true),
+    );
+    expect(texts(tester), ['plain line', 'third line']);
+    await pump(tester, stateWith(settings, lyrics: timed, positionMs: 1200));
+    expect(texts(tester), ['one two', 'plain line']);
+  });
+
   testWidgets('shows the lines that are switched on', (tester) async {
     await pump(tester, stateWith(const SuperScreenSettings()));
     expect(texts(tester), ['second line', '第二句', 'third line']);

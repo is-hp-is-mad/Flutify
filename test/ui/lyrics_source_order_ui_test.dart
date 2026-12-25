@@ -229,10 +229,19 @@ void main() {
       await tester.ensureVisible(particles);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: particles, matching: find.text('多')),
+        find.descendant(of: particles, matching: find.text('雪花')),
       );
       await tester.pumpAndSettle();
-      expect(prefs.prefs.lyricsParticles, LyricsParticles.many);
+      expect(prefs.prefs.lyricsParticles.kind, LyricsParticleKind.snow);
+      final slider = find.descendant(
+        of: particles,
+        matching: find.byType(Slider),
+      );
+      await tester.drag(slider, const Offset(-900, 0));
+      await tester.pumpAndSettle();
+      expect(prefs.prefs.lyricsParticles.visible, isFalse);
+      expect(prefs.prefs.lyricsParticles.kind, LyricsParticleKind.snow);
+      expect(find.text('雪花'), findsNothing);
 
       await tester.ensureVisible(find.text('逐字卡拉 OK 与富动效'));
       await tester.pumpAndSettle();

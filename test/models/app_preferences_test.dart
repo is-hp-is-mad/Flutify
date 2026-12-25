@@ -29,7 +29,10 @@ void main() {
       lyricsRhythmBackground: false,
       richLyricsEnabled: true,
       lyricsKaraoke: false,
-      lyricsParticles: LyricsParticles.few,
+      lyricsParticles: LyricsParticles(
+        density: 85,
+        kind: LyricsParticleKind.snow,
+      ),
       lyricsPreferRich: false,
       lyricsAutoPronunciation: true,
       amllMirrorUrl: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
@@ -241,7 +244,7 @@ void main() {
   test('rich lyrics preferences defaults, round-trip, and sanitisation', () {
     expect(AppPreferences.defaults.richLyricsEnabled, isFalse);
     expect(AppPreferences.defaults.lyricsKaraoke, isTrue);
-    expect(AppPreferences.defaults.lyricsParticles, LyricsParticles.medium);
+    expect(AppPreferences.defaults.lyricsParticles, LyricsParticles.defaults);
     expect(AppPreferences.defaults.lyricsPreferRich, isTrue);
     expect(AppPreferences.defaults.lyricsAutoPronunciation, isFalse);
     expect(AppPreferences.defaults.amllMirrorUrl, '');
@@ -274,7 +277,7 @@ void main() {
     });
     expect(bad.richLyricsEnabled, isFalse);
     expect(bad.lyricsKaraoke, isTrue);
-    expect(bad.lyricsParticles, LyricsParticles.medium);
+    expect(bad.lyricsParticles, LyricsParticles.defaults);
     expect(bad.lyricsPreferRich, isTrue);
     expect(bad.lyricsAutoPronunciation, isFalse);
     expect(bad.amllMirrorUrl, '');

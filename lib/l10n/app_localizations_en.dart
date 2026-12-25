@@ -3125,19 +3125,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsParticlesSubtitle =>
-      'Tiny specks of light rise from the word being sung. Only for word-by-word lyrics';
+      'Particles build each word as it is sung. Only for word-by-word lyrics';
 
   @override
   String get lyricsParticlesOff => 'Off';
 
   @override
-  String get lyricsParticlesFew => 'Few';
+  String get lyricsParticlesKind => 'Kind of particle';
 
   @override
-  String get lyricsParticlesMedium => 'Medium';
+  String get lyricsParticlesSpecks => 'Specks';
 
   @override
-  String get lyricsParticlesMany => 'Many';
+  String get lyricsParticlesSnow => 'Snow';
+
+  @override
+  String get lyricsParticlesStars => 'Stars';
+
+  @override
+  String get lyricsParticlesPetals => 'Petals';
+
+  @override
+  String get lyricsParticlesBubbles => 'Bubbles';
+
+  @override
+  String get lyricsParticlesEmbers => 'Sparks';
+
+  @override
+  String get lyricsParticlesSample => 'Sing it';
 
   @override
   String get lyricsPreferRichTitle => 'Prefer word-by-word rich lyrics';
@@ -3344,6 +3359,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get superScreenGuideSkip => 'Don\'t show this again';
+
+  @override
+  String get superScreenReveal => 'Show words as they are sung';
+
+  @override
+  String get superScreenRevealSubtitle =>
+      'Words that have not been sung yet stay hidden, and so does the next line. Only for word-by-word lyrics';
 
   @override
   String get superScreenShowGuide => 'Show the controls before opening';
