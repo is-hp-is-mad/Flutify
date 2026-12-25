@@ -98,23 +98,6 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   }
 
-  /// Opens the page through the note.
-  Future<void> open(WidgetTester tester, BuildContext shell) async {
-    unawaited(SuperScreenPage.open(shell));
-    await settle(tester);
-    await tester.tap(find.text('进入'));
-    await settle(tester);
-    expect(find.byType(SuperScreenPage), findsOneWidget);
-  }
-
-  List<String> lines(WidgetTester tester) => [
-    for (final line in tester.widgetList<SuperLineText>(
-      find.byType(SuperLineText),
-    ))
-      line.text,
-  ];
-
-
   Future<void> shot(WidgetTester tester, String name) async {
     await tester.runAsync(() async {
       final image = await captureImage(
