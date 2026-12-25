@@ -33,6 +33,10 @@ void main() {
         density: 85,
         kind: LyricsParticleKind.snow,
       ),
+      taskbarLyricsParticles: LyricsParticles(
+        density: 40,
+        kind: LyricsParticleKind.stars,
+      ),
       lyricsPreferRich: false,
       lyricsAutoPronunciation: true,
       amllMirrorUrl: 'https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main',
@@ -245,6 +249,9 @@ void main() {
     expect(AppPreferences.defaults.richLyricsEnabled, isFalse);
     expect(AppPreferences.defaults.lyricsKaraoke, isTrue);
     expect(AppPreferences.defaults.lyricsParticles, LyricsParticles.defaults);
+    // Small text, always in view: only on request.
+    expect(AppPreferences.defaults.taskbarLyricsParticles.visible, isFalse);
+    expect(AppPreferences.fromJson({}).taskbarLyricsParticles.visible, isFalse);
     expect(AppPreferences.defaults.lyricsPreferRich, isTrue);
     expect(AppPreferences.defaults.lyricsAutoPronunciation, isFalse);
     expect(AppPreferences.defaults.amllMirrorUrl, '');

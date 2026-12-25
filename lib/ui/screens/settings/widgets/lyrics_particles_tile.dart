@@ -11,16 +11,20 @@ import 'settings_section.dart';
 import 'settings_slider_tile.dart';
 
 /// How densely particles fill the words of word-by-word lyrics, and what they
-/// look like. The lyrics screen and the super screen each keep their own
-/// choice.
+/// look like. The lyrics screen, the super screen and the taskbar lyrics each
+/// keep their own choice.
 class LyricsParticlesTile extends StatelessWidget {
   final LyricsParticles selected;
   final ValueChanged<LyricsParticles> onChanged;
+
+  /// How large the lyrics are where this applies.
+  final double previewFontSize;
 
   const LyricsParticlesTile({
     super.key,
     required this.selected,
     required this.onChanged,
+    this.previewFontSize = 38,
   });
 
   @override
@@ -41,6 +45,7 @@ class LyricsParticlesTile extends StatelessWidget {
           onChanged: (v) => onChanged(selected.copyWith(density: v.round())),
           thumbPreview: (context, v) => LyricsParticlesPreview(
             particles: selected.copyWith(density: v.round()),
+            fontSize: previewFontSize,
           ),
           thumbPreviewTrigger: selected.kind,
         ),
@@ -161,8 +166,13 @@ class _KindIcon extends CustomPainter {
 /// A few words sung over and over the way the settings make them look.
 class LyricsParticlesPreview extends StatefulWidget {
   final LyricsParticles particles;
+  final double fontSize;
 
-  const LyricsParticlesPreview({super.key, required this.particles});
+  const LyricsParticlesPreview({
+    super.key,
+    required this.particles,
+    this.fontSize = 38,
+  });
 
   static const Size size = Size(208, 92);
 
@@ -172,8 +182,8 @@ class LyricsParticlesPreview extends StatefulWidget {
 
 class _LyricsParticlesPreviewState extends State<LyricsParticlesPreview>
     with SingleTickerProviderStateMixin {
-  static const int _letterMs = 330;
-  static const int _pauseMs = 1300;
+  static const int _letterMs = 480;
+  static const int _pauseMs = 700;
   static const int _fadeMs = 220;
 
   late final Ticker _ticker = createTicker(_onTick);
@@ -211,7 +221,8 @@ class _LyricsParticlesPreviewState extends State<LyricsParticlesPreview>
     }
     if (context.reduceMotion) {
       _ticker.stop();
-      _ms.value = _sungMs + 1000;
+      // Halfway, as finished words have no particles
+      _ms.value = _sungMs * 5 ~/ 8;
     } else if (!_ticker.isActive) {
       _ticker.start();
     }
@@ -269,7 +280,7 @@ class _LyricsParticlesPreviewState extends State<LyricsParticlesPreview>
                         leadingDistribution: TextLeadingDistribution.even,
                         decoration: TextDecoration.none,
                       ),
-                      maxFontSize: 38,
+                      maxFontSize: widget.fontSize,
                       maxLines: 1,
                       words: _words,
                       positionMs: _ms,

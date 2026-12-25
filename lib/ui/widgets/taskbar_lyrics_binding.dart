@@ -10,6 +10,7 @@ import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
 import '../../services/taskbar_lyrics/taskbar_lyrics_channel.dart';
 import '../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
+import '../../theme/flutify_tokens.dart';
 import '../shell/desktop/desktop_window.dart';
 
 /// Wires taskbar lyrics to the UI state (placed in MaterialApp.builder since
@@ -117,6 +118,9 @@ class _TaskbarLyricsBindingState extends State<TaskbarLyricsBinding> {
         accentOnLight: onLight,
         opacity: prefs.taskbarLyricsOpacity,
         fontScale: prefs.taskbarLyricsFontScale,
+        particles: context.reduceMotion || context.tokens.powerSaving
+            ? LyricsParticles.off
+            : prefs.taskbarLyricsParticles,
         openLabel: l10n.taskbarLyricsMenuOpen,
         refetchLabel: l10n.taskbarLyricsMenuRefetch,
         disableLabel: l10n.taskbarLyricsMenuDisable,

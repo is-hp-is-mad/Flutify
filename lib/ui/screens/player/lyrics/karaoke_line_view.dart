@@ -31,8 +31,9 @@ import 'apple_music_motion.dart';
 ///   (`x-bg`, `height = 0` when inactive)** with reflow callback to keep
 ///   `LyricsView`'s scroll anchor rock-solid.
 /// - **Particles** ([particles]) that gather in the strokes of the main vocals
-///   as they are sung, over fainter text; painted above the line with one draw
-///   call and without a layer of their own.
+///   where the sweep is, and are gone where the text behind it is fully lit;
+///   painted above the line with one draw call and without a layer of their
+///   own.
 class KaraokeLineView extends StatefulWidget {
   final LyricLine line;
   final ValueListenable<Duration> position;
@@ -1226,6 +1227,10 @@ class _VisualRun {
   double contentWidth = 0;
   bool hasRuby = false;
 
+  /// How far the sweep has come in the last painted frame, from the side the
+  /// line starts to be read.
+  double sweepX = 0;
+
   double get top => mainTop;
   double get bottom => hasRuby ? rubyBottom : mainBottom;
 }
@@ -1429,7 +1434,7 @@ class _RenderKaraokeWrap extends RenderBox {
 
   /// The words as the particles need them, each with the letter it stands for
   /// where a word rises letter by letter; null after a layout.
-  List<(ParticleWord, _PlacedWord, _CharGlyph?)>? _particleWords;
+  List<(ParticleWord, _VisualRun, _PlacedWord, _CharGlyph?)>? _particleWords;
 
   @override
   void attach(PipelineOwner owner) {
@@ -2354,20 +2359,7 @@ class _RenderKaraokeWrap extends RenderBox {
       0.01,
       0.5,
     );
-    // Particles take over most of the light of the sung text, and give it back
-    // while a line that was left fades out.
-    final particles = _showsParticles && _particlesReady();
-    final presence = _particlePresence;
-    final peakColor = Colors.white.withValues(
-      alpha: particles
-          ? _peakAlpha *
-                ui.lerpDouble(
-                  1,
-                  LyricsParticlePainter.bodyAlpha(_particles),
-                  presence,
-                )!
-          : _peakAlpha,
-    );
+    final peakColor = Colors.white.withValues(alpha: _peakAlpha);
     final unsungColor = Colors.white.withValues(alpha: _unsungAlpha);
     final rubyPeakColor = Colors.white.withValues(
       alpha: _peakAlpha * 0.9 * rubyProg,
@@ -2375,6 +2367,17 @@ class _RenderKaraokeWrap extends RenderBox {
     final rubyUnsungColor = Colors.white.withValues(
       alpha: _unsungAlpha * 0.9 * rubyProg,
     );
+
+    final particles = _showsParticles && _particlesReady();
+    final sweepMs = particles
+        ? LyricsParticlePainter.textMs(
+            tMs,
+            lineEndMs: _particleWords!.fold(
+              0,
+              (end, word) => math.max(end, word.$1.endMs),
+            ),
+          )
+        : tMs;
 
     void paintSweepStrip({
       required double stripTop,
@@ -2438,11 +2441,12 @@ class _RenderKaraokeWrap extends RenderBox {
           : (run.bottom + _runs[i + 1].top) * 0.5;
       final mainPos = _computeRunSweepPos(
         run,
-        tMs: tMs,
+        tMs: sweepMs,
         runWidth: runWidth,
         feather: feather,
         isRubyPass: false,
       );
+      run.sweepX = mainPos * runWidth;
       if (run.hasRuby &&
           rubyProg > 0.01 &&
           run.rubyBottom > run.mainBottom + 0.5) {
@@ -2459,7 +2463,7 @@ class _RenderKaraokeWrap extends RenderBox {
         );
         final rubyPos = _computeRunSweepPos(
           run,
-          tMs: tMs,
+          tMs: sweepMs,
           runWidth: runWidth,
           feather: feather,
           isRubyPass: true,
@@ -2484,7 +2488,9 @@ class _RenderKaraokeWrap extends RenderBox {
 
     canvas.restore();
     _physics.markFrameMotion(anyMoving);
-    if (particles) _paintParticles(canvas, offset, tMs, presence);
+    if (particles) {
+      _paintParticles(canvas, offset, tMs, feather * runWidth);
+    }
   }
 
   /// 1 in the active line, falling to 0 as a line that was left fades.
@@ -2500,12 +2506,16 @@ class _RenderKaraokeWrap extends RenderBox {
   double get _particleFontSize => _textScaler.scale(_textStyle.fontSize ?? 30);
 
   bool _particlesReady({bool urgent = true}) => LyricsParticlePainter.ready(
-    [for (final (word, _, _) in _particleWords ??= _placeParticleWords()) word],
+    [
+      for (final (word, _, _, _) in _particleWords ??= _placeParticleWords())
+        word,
+    ],
     _textStyle.copyWith(fontSize: _particleFontSize),
     urgent: urgent,
   );
 
-  List<(ParticleWord, _PlacedWord, _CharGlyph?)> _placeParticleWords() => [
+  List<(ParticleWord, _VisualRun, _PlacedWord, _CharGlyph?)>
+  _placeParticleWords() => [
     for (final run in _runs)
       for (final item in run.items)
         if (!item.isWhitespace)
@@ -2521,6 +2531,7 @@ class _RenderKaraokeWrap extends RenderBox {
                   width: ch.width,
                   rtl: _lineIsRtl,
                 ),
+                run,
                 item,
                 ch,
               )
@@ -2539,16 +2550,20 @@ class _RenderKaraokeWrap extends RenderBox {
                 width: item.mainWidth,
                 rtl: _lineIsRtl,
               ),
+              run,
               item,
               null,
             ),
   ];
 
-  /// The sung words built out of particles, above the finished line so that
-  /// its mask doesn't dim them.
-  void _paintParticles(Canvas canvas, Offset offset, int tMs, double presence) {
-    final words = _particleWords ??= _placeParticleWords();
-    for (final (word, item, ch) in words) {
+  /// The word being sung built out of particles, above the finished line so
+  /// that its mask doesn't dim them.
+  void _paintParticles(Canvas canvas, Offset offset, int tMs, double feather) {
+    final words = _particleWords!;
+    for (final (word, run, item, ch) in words) {
+      word.front =
+          run.sweepX -
+          (_lineIsRtl ? size.width - word.left - word.width : word.left);
       final lift = ch?.lift ?? item.lift;
       word.lift = lift <= 0 ? 0 : _liftInPixels(lift, 1) / _deviceScaleY;
       word.letters = null;
@@ -2569,13 +2584,14 @@ class _RenderKaraokeWrap extends RenderBox {
       ..translate(offset.dx, offset.dy);
     LyricsParticlePainter.paint(
       canvas,
-      words: [for (final (word, _, _) in words) word],
+      words: [for (final (word, _, _, _) in words) word],
       ms: tMs,
       particles: _particles,
       fontSize: _particleFontSize,
       deviceScale: _deviceScaleY,
       color: Colors.white,
-      opacity: presence,
+      edge: feather,
+      opacity: _particlePresence,
     );
     canvas.restore();
   }

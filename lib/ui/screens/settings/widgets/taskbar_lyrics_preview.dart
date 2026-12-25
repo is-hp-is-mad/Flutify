@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../../models/lyrics_particles.dart';
 import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/super_screen/super_line_text.dart';
 
 /// Live preview of taskbar lyrics: a section of a Windows 11 taskbar (weather
 /// widget + lyrics + centered icons); the sample lyrics scroll up a line every
@@ -27,6 +30,9 @@ class TaskbarLyricsPreview extends StatefulWidget {
   /// on, the real taskbar draws a sweep over word-synced lyrics).
   final bool karaoke;
 
+  /// Particles at the sweep.
+  final LyricsParticles particles;
+
   const TaskbarLyricsPreview({
     super.key,
     required this.color,
@@ -34,6 +40,7 @@ class TaskbarLyricsPreview extends StatefulWidget {
     required this.lightTaskbar,
     this.fontScale = 1.0,
     this.karaoke = false,
+    this.particles = LyricsParticles.off,
   });
 
   @override
@@ -66,8 +73,19 @@ class _TaskbarLyricsPreviewState extends State<TaskbarLyricsPreview> {
   /// Per-word sweep illustration: from the moment it comes in, each line is
   /// swept left to right over most of its display time, with a soft sweep edge;
   /// the unsung part is dimmed to about 55% brightness, as on the native side.
-  Widget _sweep(BuildContext context, Widget text) {
+  Widget _sweep(BuildContext context, Text text) {
     if (!widget.karaoke) return text;
+    if (widget.particles.visible &&
+        !context.reduceMotion &&
+        !context.tokens.powerSaving) {
+      return _ParticleLine(
+        key: ValueKey(_index),
+        text: text.data!,
+        style: DefaultTextStyle.of(context).style.merge(text.style),
+        particles: widget.particles,
+        duration: _interval * 0.8,
+      );
+    }
     return TweenAnimationBuilder<double>(
       key: ValueKey(_index),
       tween: Tween(begin: 0, end: 1),
@@ -215,6 +233,85 @@ class _TaskbarLyricsPreviewState extends State<TaskbarLyricsPreview> {
             ],
             const Spacer(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line sung letter by letter over [duration], with particles.
+class _ParticleLine extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  final LyricsParticles particles;
+  final Duration duration;
+
+  const _ParticleLine({
+    super.key,
+    required this.text,
+    required this.style,
+    required this.particles,
+    required this.duration,
+  });
+
+  @override
+  State<_ParticleLine> createState() => _ParticleLineState();
+}
+
+class _ParticleLineState extends State<_ParticleLine>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<int> _ms = ValueNotifier(0);
+  late final Ticker _ticker = createTicker((elapsed) {
+    _ms.value = elapsed.inMilliseconds;
+    if (elapsed > widget.duration) _ticker.stop();
+  });
+  late final List<SuperWord> _words = () {
+    final letters = widget.text.characters;
+    final each = widget.duration.inMilliseconds / letters.length;
+    var at = 0;
+    return [
+      for (final (i, letter) in letters.indexed)
+        SuperWord(
+          start: at,
+          end: at += letter.length,
+          startMs: (i * each).round(),
+          endMs: ((i + 1) * each).round(),
+        ),
+    ];
+  }();
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _ms.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = widget.style.fontSize ?? 14;
+    final color = widget.style.color ?? Colors.white;
+    return SizedBox(
+      height: size * (widget.style.height ?? 1.2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SuperLineText(
+          widget.text,
+          style: widget.style,
+          maxFontSize: size,
+          align: TextAlign.left,
+          maxLines: 1,
+          words: _words,
+          // As dim as on the native side
+          dimColor: color.withValues(alpha: color.a * .55),
+          positionMs: _ms,
+          particles: widget.particles,
         ),
       ),
     );

@@ -2914,7 +2914,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsParticlesTitle => '逐字粒子';
 
   @override
-  String get lyricsParticlesSubtitle => '唱到的字由粒子拼成，只对逐字歌词生效';
+  String get lyricsParticlesSubtitle => '唱到的位置由粒子聚成字，只对逐字歌词生效';
 
   @override
   String get lyricsParticlesOff => '关闭';
@@ -6196,7 +6196,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsParticlesTitle => '逐字粒子';
 
   @override
-  String get lyricsParticlesSubtitle => '唱到的字由粒子拼成，只對逐字歌詞生效';
+  String get lyricsParticlesSubtitle => '唱到的位置由粒子聚成字，只對逐字歌詞生效';
 
   @override
   String get lyricsParticlesOff => '關閉';
