@@ -2,6 +2,7 @@ name: zz-temp-crash
 on:
   push:
     branches: [claude/super-lyrics-multiscreen-j3ayzs]
+    paths: [zz_trigger]
 permissions:
   contents: read
 jobs:
