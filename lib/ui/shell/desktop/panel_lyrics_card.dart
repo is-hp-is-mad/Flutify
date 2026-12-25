@@ -119,7 +119,12 @@ class PanelLyricsCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         GlassIconButton(
                           icon: Icons.tv_rounded,
-                          tooltip: l10n.superScreenOpen,
+                          selected: SuperScreenPage.isElsewhere(context)
+                              ? true
+                              : null,
+                          tooltip: SuperScreenPage.isElsewhere(context)
+                              ? l10n.superScreenStop
+                              : l10n.superScreenOpen,
                           size: 36,
                           onPressed: () => SuperScreenPage.open(context),
                         ),

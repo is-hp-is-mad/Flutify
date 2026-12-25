@@ -1,0 +1,22 @@
+name: zz-temp-quick
+on:
+  push:
+    branches: [claude/super-lyrics-multiscreen-j3ayzs]
+permissions:
+  contents: read
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.44.0, channel: stable, cache: true }
+      - run: flutter pub get
+      - run: |
+          dart format lib test > /dev/null; git diff
+      - run: flutter gen-l10n && dart format lib/l10n > /dev/null; git diff --stat
+      - if: always()
+        run: flutter analyze
+      - if: always()
+        run: flutter test test/super_screen test/ui/desktop_lyrics_button_order_test.dart test/architecture test/models

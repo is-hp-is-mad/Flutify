@@ -43,11 +43,18 @@ void main() {
   late FakeSuperScreenPlatform platform;
   late SuperScreenControls controls;
 
-  void create() {
+  void create({
+    bool? separate,
+    DateTime Function()? now,
+    List<SuperScreenDisplay>? connected,
+  }) {
     platform = FakeSuperScreenPlatform();
+    if (connected != null) platform.connected = connected;
     controls = SuperScreenControls(
       platform,
       client: MockClient((_) async => http.Response('', 404)),
+      separate: separate,
+      now: now,
     );
   }
 
@@ -300,6 +307,154 @@ void main() {
   test('never asks for periodic updates', () {
     create();
     expect(controls.needsPeriodicTimeline, isFalse);
+  });
+
+  group('on a computer', () {
+    const tv = 'external:TV';
+    const main = SuperScreenDisplay(
+      id: 'main',
+      name: 'Laptop',
+      width: 1920,
+      height: 1080,
+      current: true,
+    );
+    const other = SuperScreenDisplay(
+      id: tv,
+      name: 'TV',
+      width: 1920,
+      height: 1080,
+    );
+
+    test('the page leaves the other displays alone', () async {
+      create(separate: true);
+      configure([tv]);
+      await controls.enter();
+      await pumpEventQueue();
+      expect(platform.opened, isEmpty);
+      expect(controls.pageOpen, isTrue);
+    });
+
+    test('the displays used last time show it without the page', () async {
+      create(separate: true);
+      configure([tv]);
+      expect(await controls.showOnChosen(), isTrue);
+      expect(platform.opened, {tv});
+      expect(controls.shown.single.id, tv);
+      expect(controls.pageOpen, isFalse);
+      controls.leave();
+      await pumpEventQueue();
+      expect(platform.opened, isEmpty);
+      expect(controls.active, isFalse);
+    });
+
+    test('says when none of them can', () async {
+      create(separate: true);
+      configure(['unplugged']);
+      expect(await controls.showOnChosen(), isFalse);
+      configure([tv]);
+      platform.refuse = true;
+      expect(await controls.showOnChosen(), isFalse);
+      expect(controls.active, isFalse);
+    });
+
+    /// Runs [body] on a computer that starts with only its own display.
+    void plugging(
+      void Function(
+        FakeAsync async,
+        void Function(List<SuperScreenDisplay> displays) connect,
+      )
+      body, {
+      bool separate = true,
+    }) => fakeAsync((async) {
+      final start = DateTime(2026);
+      create(
+        separate: separate,
+        now: () => start.add(async.elapsed),
+        connected: const [main],
+      );
+      async.flushMicrotasks();
+      void connect(List<SuperScreenDisplay> displays) {
+        platform.connected = displays;
+        platform.controller.add(const SuperScreenDisplaysChanged());
+        async.elapse(SuperScreenControls.settleTime);
+      }
+
+      body(async, connect);
+    });
+
+    test('a display that was there from the start is not new', () {
+      fakeAsync((async) {
+        create(separate: true);
+        async.flushMicrotasks();
+        platform.controller.add(const SuperScreenDisplaysChanged());
+        async.elapse(SuperScreenControls.settleTime);
+        expect(controls.newDisplay, isNull);
+      });
+    });
+
+    test('a display that was just connected is offered once', () {
+      plugging((async, connect) {
+        connect(const [main, other]);
+        expect(controls.newDisplay?.id, tv);
+        controls.answerNewDisplay(tv);
+        expect(controls.newDisplay, isNull);
+        // Another resolution, or asleep and awake again.
+        connect(const [main, other]);
+        connect(const [main]);
+        connect(const [main, other]);
+        expect(controls.newDisplay, isNull);
+        connect(const [main]);
+        async.elapse(SuperScreenControls.quietTime);
+        connect(const [main, other]);
+        expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('unplugging it before the answer takes the question back', () {
+      plugging((async, connect) {
+        connect(const [main, other]);
+        expect(controls.newDisplay, isNotNull);
+        connect(const [main]);
+        expect(controls.newDisplay, isNull);
+        connect(const [main, other]);
+        expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('one that went away while in use is offered again', () {
+      plugging((async, connect) {
+        connect(const [main, other]);
+        controls.answerNewDisplay(tv);
+        unawaited(controls.setDisplay(tv, on: true));
+        async.flushMicrotasks();
+        expect(controls.shown, hasLength(1));
+        platform.controller.add(const SuperScreenClosed(tv));
+        connect(const [main]);
+        expect(controls.active, isFalse);
+        connect(const [main, other]);
+        expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('a short interruption is not a new display', () {
+      plugging((async, connect) {
+        connect(const [main, other]);
+        controls.answerNewDisplay(tv);
+        async.elapse(SuperScreenControls.quietTime);
+        platform.connected = const [main];
+        platform.controller.add(const SuperScreenDisplaysChanged());
+        async.elapse(const Duration(milliseconds: 500));
+        connect(const [main, other]);
+        expect(controls.newDisplay, isNull);
+      });
+    });
+
+    test('a phone never offers one', () {
+      plugging(separate: false, (async, connect) {
+        connect(const [main, other]);
+        expect(controls.newDisplay, isNull);
+      });
+    });
   });
 
   test('the mirror argument is what the native sides pass', () {
