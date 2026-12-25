@@ -228,6 +228,9 @@ class AppPreferences {
   /// still shrinks or wraps it automatically.
   final int taskbarLyricsFontScale;
 
+  /// Particles in the taskbar lyrics; off by default, the text there is small.
+  final LyricsParticles taskbarLyricsParticles;
+
   /// Bluetooth lyrics (Android): see [BluetoothLyricsMode].
   final BluetoothLyricsMode bluetoothLyrics;
 
@@ -305,6 +308,7 @@ class AppPreferences {
     this.taskbarLyricsCustomColor = defaultTaskbarLyricsCustomColor,
     this.taskbarLyricsOpacity = 100,
     this.taskbarLyricsFontScale = 100,
+    this.taskbarLyricsParticles = LyricsParticles.off,
     this.bluetoothLyrics = BluetoothLyricsMode.off,
     this.bluetoothLyricsTranslation = false,
     this.bluetoothLyricsDevices = const [],
@@ -383,6 +387,7 @@ class AppPreferences {
     int? taskbarLyricsCustomColor,
     int? taskbarLyricsOpacity,
     int? taskbarLyricsFontScale,
+    LyricsParticles? taskbarLyricsParticles,
     BluetoothLyricsMode? bluetoothLyrics,
     bool? bluetoothLyricsTranslation,
     List<String>? bluetoothLyricsDevices,
@@ -468,6 +473,8 @@ class AppPreferences {
       taskbarLyricsOpacity: taskbarLyricsOpacity ?? this.taskbarLyricsOpacity,
       taskbarLyricsFontScale:
           taskbarLyricsFontScale ?? this.taskbarLyricsFontScale,
+      taskbarLyricsParticles:
+          taskbarLyricsParticles ?? this.taskbarLyricsParticles,
       bluetoothLyrics: bluetoothLyrics ?? this.bluetoothLyrics,
       bluetoothLyricsTranslation:
           bluetoothLyricsTranslation ?? this.bluetoothLyricsTranslation,
@@ -531,6 +538,7 @@ class AppPreferences {
     'taskbarLyricsCustomColor': taskbarLyricsCustomColor,
     'taskbarLyricsOpacity': taskbarLyricsOpacity,
     'taskbarLyricsFontScale': taskbarLyricsFontScale,
+    'taskbarLyricsParticles': taskbarLyricsParticles.toJson(),
     'bluetoothLyrics': bluetoothLyrics.name,
     'bluetoothLyricsTranslation': bluetoothLyricsTranslation,
     'bluetoothLyricsDevices': bluetoothLyricsDevices,
@@ -714,6 +722,9 @@ class AppPreferences {
               maxTaskbarLyricsFontScale,
             )
           : d.taskbarLyricsFontScale,
+      taskbarLyricsParticles: json['taskbarLyricsParticles'] == null
+          ? d.taskbarLyricsParticles
+          : LyricsParticles.fromJson(json['taskbarLyricsParticles']),
       bluetoothLyrics: pick(
         BluetoothLyricsMode.values,
         json['bluetoothLyrics'],
@@ -819,6 +830,7 @@ class AppPreferences {
       other.taskbarLyricsCustomColor == taskbarLyricsCustomColor &&
       other.taskbarLyricsOpacity == taskbarLyricsOpacity &&
       other.taskbarLyricsFontScale == taskbarLyricsFontScale &&
+      other.taskbarLyricsParticles == taskbarLyricsParticles &&
       other.bluetoothLyrics == bluetoothLyrics &&
       other.bluetoothLyricsTranslation == bluetoothLyricsTranslation &&
       listEquals(other.bluetoothLyricsDevices, bluetoothLyricsDevices) &&
@@ -880,6 +892,7 @@ class AppPreferences {
     taskbarLyricsCustomColor,
     taskbarLyricsOpacity,
     taskbarLyricsFontScale,
+    taskbarLyricsParticles,
     bluetoothLyrics,
     bluetoothLyricsTranslation,
     Object.hashAll(bluetoothLyricsDevices),

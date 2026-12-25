@@ -22,6 +22,11 @@ class ParticleWord {
   final double width;
   final bool rtl;
 
+  /// How far the sweep has come, from where the word starts to be read; its
+  /// soft end lies behind it. Negative before the word, and larger than
+  /// [width] once the soft end is leaving it.
+  double front = 0;
+
   /// How far the text is currently moved down (negative: up).
   double lift = 0;
 
@@ -138,23 +143,35 @@ class _Look {
   };
 }
 
-/// Builds sung words out of particles: they gather in the strokes of a letter
-/// as the sweep reaches it and stay there.
+/// Builds words out of particles where they are being sung: they gather in the
+/// strokes of a letter as the sweep reaches it, and give way to the text as
+/// that becomes solid behind the sweep. Text that has been sung has none.
 ///
 /// Every particle is a function of the playback position alone. Nothing is
 /// simulated or kept between frames, so the particles hang still while
 /// paused, follow a seek, and look the same on every display.
 abstract final class LyricsParticlePainter {
-  /// How long after the last word particles keep stirring. Lines stop being
-  /// repainted every frame some time after that.
-  static const int _restMs = 1400;
-
-  /// Most particles of one line; a long line at a high density gets fewer per
-  /// letter instead.
+  /// Most particles drawn at a time.
   static const int maxPerLine = 5000;
 
+  /// A word gives up its particles this long after its end even where the
+  /// sweep waits in it for the next one.
+  static const int _coolMs = _textLagMs + 60;
+  static const int _fadeMs = 240;
+
+  /// How long the text waits behind the song, so that a letter is there as
+  /// particles before it becomes solid.
+  static const int _textLagMs = 220;
+
+  /// The time up to which the text is solid at [ms]. It catches up towards the
+  /// end of the line, which is finished when the next one takes over.
+  static int textMs(int ms, {required int lineEndMs}) =>
+      ms -
+      (_textLagMs * ((lineEndMs - ms) / (2 * _textLagMs)).clamp(0.0, 1.0))
+          .round();
+
   /// How long before the sweep reaches its place a particle appears.
-  static const double _leadMs = 280;
+  static const double _leadMs = 300;
 
   /// Distance between neighbours when all of [GlyphPoints] are used, in em.
   static const double _closest = .032;
@@ -199,27 +216,16 @@ abstract final class LyricsParticlePainter {
     return ready;
   }
 
-  /// Opacity of the plain text under the particles: enough of it to read the
-  /// words, little enough for the particles to stand out.
-  static double bodyAlpha(LyricsParticles particles) {
-    if (!particles.visible) return 1;
-    final free = 1 - particles.density / LyricsParticles.maxDensity;
-    return .34 + .5 * math.pow(free, 1.6);
-  }
-
   /// Particles for each point of [GlyphPoints], 0 to 1.
-  static double _share(double density, double pixelsPerEm, int points) =>
-      math.min(
-        math.pow(density / LyricsParticles.maxDensity, 1.15) *
-            // Closer together than about 2.6 pixels they would merge.
-            (pixelsPerEm * pixelsPerEm / 6000).clamp(.2, 1.0),
-        maxPerLine / math.max(1, points + 64),
-      );
+  static double _share(double density, double pixelsPerEm) =>
+      math.pow(density / LyricsParticles.maxDensity, 1.15) *
+      // Closer together than about 2.6 pixels they would merge.
+      (pixelsPerEm * pixelsPerEm / 6000).clamp(.04, 1.0);
 
   /// Draws the particles of [words], all of which have to be [ready].
   ///
-  /// [opacity] falls to 0 as a line is left, and lets its words drift apart.
-  /// Returns the number of particles drawn.
+  /// The text becomes solid over a width of [edge] behind the front of each
+  /// word, and the particles disappear with that. Returns how many were drawn.
   static int paint(
     Canvas canvas, {
     required List<ParticleWord> words,
@@ -228,24 +234,20 @@ abstract final class LyricsParticlePainter {
     required double fontSize,
     required double deviceScale,
     required Color color,
+    required double edge,
     double opacity = 1,
   }) {
     final sprites = ParticleSprites.instance;
     if (sprites == null ||
         !particles.visible ||
         opacity <= 0 ||
+        edge <= 0 ||
         fontSize <= 0) {
       return 0;
     }
     final look = _Look.of[particles.kind]!;
-    var points = 0;
-    var restMs = 0;
-    for (final word in words) {
-      points += word._points?.length ?? 0;
-      restMs = math.max(restMs, word.endMs + _restMs);
-    }
     final pixels = fontSize * deviceScale;
-    final share = _share(particles.density.toDouble(), pixels, points);
+    final share = _share(particles.density.toDouble(), pixels);
     final spacing = _closest / math.sqrt(share);
     // Towards the top of the scale they also grow into each other.
     final fill = .95 + .35 * math.pow(share, 2);
@@ -264,12 +266,18 @@ abstract final class LyricsParticlePainter {
     final dustColor = rgb(look.dustTint);
     final shapeColor = rgb(look.shapeTint);
 
-    final clock = math.min(ms, restMs) / 1000;
-    final apart = (1 - opacity) * (1 - opacity) * .5;
+    final clock = ms / 1000;
     var n = 0;
     for (final word in words) {
       final glyph = word._points;
-      if (glyph == null || ms <= word.startMs - _leadMs) continue;
+      if (glyph == null ||
+          ms <= word.startMs - _leadMs ||
+          word.front >= word.width + edge) {
+        continue;
+      }
+      final cooled = (ms - word.endMs - _coolMs) / _fadeMs;
+      if (cooled >= 1) continue;
+      final warmth = cooled <= 0 ? opacity : opacity * (1 - cooled);
       final xs = glyph.x;
       final ys = glyph.y;
       final count = math.min(glyph.length, (glyph.length * share).ceil());
@@ -283,12 +291,13 @@ abstract final class LyricsParticlePainter {
       for (var i = count - 1; i >= 0 && n < maxPerLine; i--) {
         final r = seed + i * 5;
         final r1 = _random[r & _tableMask];
-        final along = (xs[i] * perEm).clamp(0.0, 1.0);
+        final across = (xs[i] * perEm).clamp(0.0, 1.0);
+        final along = word.rtl ? 1 - across : across;
+        // How solid the text is here. The last part belongs to it alone.
+        final solid = (word.front - along * word.width) / edge;
+        if (solid >= .92) continue;
         final age =
-            ms -
-            word.startMs -
-            (word.rtl ? 1 - along : along) * duration +
-            _leadMs * (.55 + .45 * r1);
+            ms - word.startMs - along * duration + _leadMs * (.6 + .4 * r1);
         if (age <= 0) continue;
         final r2 = _random[(r + 1) & _tableMask];
         final r3 = _random[(r + 2) & _tableMask];
@@ -297,7 +306,8 @@ abstract final class LyricsParticlePainter {
         var alpha = .82 + .18 * _sin(clock * (.22 + .2 * r4) + r3);
         var dx = .013 * _sin(clock * (.13 + .12 * r2) + r4);
         var dy = .013 * _sin(clock * (.13 + .12 * r3) + r1);
-        final flight = age / (420 + 320 * r2);
+        if (solid > .45) alpha *= (.92 - solid) / .47;
+        final flight = age / (260 + 140 * r2);
         if (flight < 1) {
           final left = (1 - flight) * (1 - flight) * (1 - flight);
           dx += left * (look.from.dx + look.spread.dx * (r3 - .5));
@@ -305,10 +315,6 @@ abstract final class LyricsParticlePainter {
           // Faint until it is close to its place.
           final near = 1 - left;
           alpha *= near * near;
-        }
-        if (apart > 0) {
-          dx += apart * (r2 - .5);
-          dy += apart * (r3 - .6);
         }
 
         var x = xs[i] * fontSize;
@@ -347,7 +353,7 @@ abstract final class LyricsParticlePainter {
         _squares[at + 2] = square.right;
         _squares[at + 3] = square.bottom;
         _colors[n] =
-            ((alpha * opacity * 255).round().clamp(0, 255) << 24) |
+            ((alpha * warmth * 255).round().clamp(0, 255) << 24) |
             (isShape ? shapeColor : dustColor);
         n++;
       }

@@ -201,6 +201,21 @@ void main() {
     expect(platform.calls, ['style:auto']);
   });
 
+  test('粒子设置随样式一起发给原生端', () {
+    const particles = LyricsParticles(
+      density: 70,
+      kind: LyricsParticleKind.petals,
+    );
+    const with70 = TaskbarLyricsStyle(particles: particles);
+    expect(with70, isNot(const TaskbarLyricsStyle()));
+    expect(with70.toMap(), containsPair('particleDensity', 70));
+    expect(with70.toMap(), containsPair('particleKind', 'petals'));
+    expect(
+      const TaskbarLyricsStyle().toMap(),
+      containsPair('particleDensity', 0),
+    );
+  });
+
   test('原生事件：按键转成媒体事件，菜单走回调 / 重新获取', () async {
     var opened = 0, disabled = 0;
     controls.onOpen = () => opened++;

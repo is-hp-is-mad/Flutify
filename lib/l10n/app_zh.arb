@@ -1791,7 +1791,7 @@
   "lyricsKaraokeSubtitle": "开启逐字羽化扫光、弹簧上浮、对唱左右声部与伴唱展开动效；关闭后按逐行模式显示",
   "lyricsParticlesTitle": "逐字粒子",
   "@lyricsParticlesTitle": {"description": "逐字歌词的粒子效果"},
-  "lyricsParticlesSubtitle": "唱到的字由粒子拼成，只对逐字歌词生效",
+  "lyricsParticlesSubtitle": "唱到的位置由粒子聚成字，只对逐字歌词生效",
   "@lyricsParticlesSubtitle": {"description": "逐字歌词的粒子效果"},
   "lyricsParticlesOff": "关闭",
   "@lyricsParticlesOff": {"description": "逐字歌词的粒子效果"},

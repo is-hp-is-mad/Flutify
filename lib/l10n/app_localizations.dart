@@ -5348,7 +5348,7 @@ abstract class AppLocalizations {
   /// 逐字歌词的粒子效果
   ///
   /// In zh, this message translates to:
-  /// **'唱到的字由粒子拼成，只对逐字歌词生效'**
+  /// **'唱到的位置由粒子聚成字，只对逐字歌词生效'**
   String get lyricsParticlesSubtitle;
 
   /// 逐字歌词的粒子效果

@@ -1345,7 +1345,7 @@
   "lyricsKaraokeTitle": "Word-by-word karaoke & rich motion",
   "lyricsKaraokeSubtitle": "Enable feathered syllable sweep, spring lift, duet alignment, and background vocals; turn off for line-by-line display",
   "lyricsParticlesTitle": "Word-by-word particles",
-  "lyricsParticlesSubtitle": "Particles build each word as it is sung. Only for word-by-word lyrics",
+  "lyricsParticlesSubtitle": "Particles form the letters where the song is right now. Only for word-by-word lyrics",
   "lyricsParticlesOff": "Off",
   "lyricsParticlesKind": "Kind of particle",
   "lyricsParticlesSpecks": "Specks",

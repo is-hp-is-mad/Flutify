@@ -16,6 +16,7 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 using taskbar_lyrics::ColorMode;
 using taskbar_lyrics::Event;
+using taskbar_lyrics::ParticleKind;
 
 const EncodableValue* Find(const EncodableMap& map, const char* key) {
   auto it = map.find(EncodableValue(key));
@@ -94,6 +95,15 @@ void ParseWords(const EncodableMap& args, std::vector<taskbar_lyrics::LyricLine>
     }
     if (valid) line.words = std::move(words);
   }
+}
+
+ParticleKind ParseParticleKind(const std::wstring& name) {
+  if (name == L"snow") return ParticleKind::kSnow;
+  if (name == L"stars") return ParticleKind::kStars;
+  if (name == L"petals") return ParticleKind::kPetals;
+  if (name == L"bubbles") return ParticleKind::kBubbles;
+  if (name == L"embers") return ParticleKind::kEmbers;
+  return ParticleKind::kSpecks;
 }
 
 ColorMode ParseMode(const std::wstring& name) {
@@ -182,6 +192,9 @@ void TaskbarLyrics::OnMethodCall(const flutter::MethodCall<EncodableValue>& call
         style.opacity = style.opacity < 15 ? 15 : (style.opacity > 100 ? 100 : style.opacity);
         style.font_scale = static_cast<int>(GetInt(*args, "fontScale", 100));
         style.font_scale = style.font_scale < 80 ? 80 : (style.font_scale > 130 ? 130 : style.font_scale);
+        const auto density = static_cast<int>(GetInt(*args, "particleDensity", 0));
+        style.particle_density = density < 0 ? 0 : (density > 100 ? 100 : density);
+        style.particle_kind = ParseParticleKind(GetText(*args, "particleKind"));
         if (const EncodableValue* labels = Find(*args, "labels")) {
           if (const auto* map = std::get_if<EncodableMap>(labels)) {
             shared_.labels.open = GetText(*map, "open");
