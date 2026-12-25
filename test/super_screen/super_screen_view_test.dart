@@ -303,4 +303,21 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('another display waits a moment before it says it is idle', (
+    tester,
+  ) async {
+    final state = SuperScreenState(clockMs: () => 0);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      SuperScreenMirrorApp(state: state, onCommand: (_) {}),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(texts(tester).join(), isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(texts(tester).join(), contains('Flutify'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
