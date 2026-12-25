@@ -63,6 +63,7 @@ import '../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../services/updates/update_installer.dart';
 import '../services/updates/update_service.dart';
 import '../services/widget/widget_bridge.dart';
+import '../zz_repro.dart';
 import '../ui/shell/desktop/desktop_window.dart';
 import '../ui/widgets/hyper_icons.dart';
 
@@ -109,7 +110,10 @@ Future<Widget> _initializeMockApp(
           },
         );
 
+  final zzScreen = SuperScreenControls(ZzPlatform());
   return FlutifyApp(
+    mediaControls: MultiMediaControls([zzScreen]),
+    superScreen: zzScreen,
     storageService: mock.storageService,
     audioEngine: mock.audioEngine,
     emePlayer: mock.emePlayer,
@@ -127,7 +131,9 @@ Future<Widget> _initializeMockApp(
     updateService: mock.updateService,
     audioOutputBackend: mock.audioOutputBackend,
     enableConnectReceiver: false,
-    automation: e2eRunner,
+    automation: Platform.environment['ZZ_LOG'] != null
+        ? ZzRepro(mock, zzScreen)
+        : e2eRunner,
   );
 }
 
