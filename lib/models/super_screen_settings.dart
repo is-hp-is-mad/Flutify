@@ -52,8 +52,11 @@ class SuperScreenSettings {
   final int margin;
   final SuperScreenAnimation animation;
 
-  /// Light specks rising from the word being sung.
+  /// The particles that build the words as they are sung.
   final LyricsParticles particles;
+
+  /// Keeps a word hidden until it is sung. Only for lines with word timings.
+  final bool revealWords;
 
   /// Positive shows lines earlier, negative later (ms).
   final int leadMs;
@@ -85,7 +88,8 @@ class SuperScreenSettings {
     this.dim = 20,
     this.margin = 6,
     this.animation = SuperScreenAnimation.slide,
-    this.particles = LyricsParticles.medium,
+    this.particles = LyricsParticles.defaults,
+    this.revealWords = false,
     this.leadMs = 0,
     this.rearInset = defaultRearInset,
     this.showGuide = true,
@@ -131,6 +135,7 @@ class SuperScreenSettings {
     int? margin,
     SuperScreenAnimation? animation,
     LyricsParticles? particles,
+    bool? revealWords,
     int? leadMs,
     int? rearInset,
     bool? showGuide,
@@ -153,6 +158,7 @@ class SuperScreenSettings {
     margin: margin ?? this.margin,
     animation: animation ?? this.animation,
     particles: particles ?? this.particles,
+    revealWords: revealWords ?? this.revealWords,
     leadMs: leadMs ?? this.leadMs,
     rearInset: rearInset ?? this.rearInset,
     showGuide: showGuide ?? this.showGuide,
@@ -176,7 +182,8 @@ class SuperScreenSettings {
     'dim': dim,
     'margin': margin,
     'animation': animation.name,
-    'particles': particles.name,
+    'particles': particles.toJson(),
+    'revealWords': revealWords,
     'leadMs': leadMs,
     'rearInset': rearInset,
     'showGuide': showGuide,
@@ -219,7 +226,8 @@ class SuperScreenSettings {
       dim: number('dim', d.dim, 0, maxDim),
       margin: number('margin', d.margin, 0, maxMargin),
       animation: pick(SuperScreenAnimation.values, 'animation', d.animation),
-      particles: pick(LyricsParticles.values, 'particles', d.particles),
+      particles: LyricsParticles.fromJson(json['particles']),
+      revealWords: flag('revealWords', d.revealWords),
       leadMs: number('leadMs', d.leadMs, -maxLeadMs, maxLeadMs),
       rearInset: number('rearInset', d.rearInset, 0, maxRearInset),
       showGuide: flag('showGuide', d.showGuide),
@@ -251,6 +259,7 @@ class SuperScreenSettings {
       other.margin == margin &&
       other.animation == animation &&
       other.particles == particles &&
+      other.revealWords == revealWords &&
       other.leadMs == leadMs &&
       other.rearInset == rearInset &&
       other.showGuide == showGuide &&
@@ -277,6 +286,7 @@ class SuperScreenSettings {
     margin,
     animation,
     particles,
+    revealWords,
     leadMs,
     rearInset,
     showGuide,

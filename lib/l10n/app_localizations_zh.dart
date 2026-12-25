@@ -2914,19 +2914,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsParticlesTitle => '逐字粒子';
 
   @override
-  String get lyricsParticlesSubtitle => '唱到哪里，细小的光点就从哪里飘起。只对逐字歌词生效';
+  String get lyricsParticlesSubtitle => '唱到的字由粒子拼成，只对逐字歌词生效';
 
   @override
   String get lyricsParticlesOff => '关闭';
 
   @override
-  String get lyricsParticlesFew => '少';
+  String get lyricsParticlesKind => '粒子种类';
 
   @override
-  String get lyricsParticlesMedium => '适中';
+  String get lyricsParticlesSpecks => '光点';
 
   @override
-  String get lyricsParticlesMany => '多';
+  String get lyricsParticlesSnow => '雪花';
+
+  @override
+  String get lyricsParticlesStars => '星光';
+
+  @override
+  String get lyricsParticlesPetals => '花瓣';
+
+  @override
+  String get lyricsParticlesBubbles => '气泡';
+
+  @override
+  String get lyricsParticlesEmbers => '火花';
+
+  @override
+  String get lyricsParticlesSample => '唱到哪里';
 
   @override
   String get lyricsPreferRichTitle => '优先获取逐字富歌词';
@@ -3120,6 +3135,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get superScreenGuideSkip => '下次不再显示';
+
+  @override
+  String get superScreenReveal => '唱到才出现';
+
+  @override
+  String get superScreenRevealSubtitle => '还没唱到的词先不显示，下一句也一起隐藏。只对逐字歌词生效';
 
   @override
   String get superScreenShowGuide => '进入前显示操作说明';
@@ -6175,19 +6196,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lyricsParticlesTitle => '逐字粒子';
 
   @override
-  String get lyricsParticlesSubtitle => '唱到哪裡，細小的光點就從哪裡飄起。只對逐字歌詞生效';
+  String get lyricsParticlesSubtitle => '唱到的字由粒子拼成，只對逐字歌詞生效';
 
   @override
   String get lyricsParticlesOff => '關閉';
 
   @override
-  String get lyricsParticlesFew => '少';
+  String get lyricsParticlesKind => '粒子種類';
 
   @override
-  String get lyricsParticlesMedium => '適中';
+  String get lyricsParticlesSpecks => '光點';
 
   @override
-  String get lyricsParticlesMany => '多';
+  String get lyricsParticlesSnow => '雪花';
+
+  @override
+  String get lyricsParticlesStars => '星光';
+
+  @override
+  String get lyricsParticlesPetals => '花瓣';
+
+  @override
+  String get lyricsParticlesBubbles => '氣泡';
+
+  @override
+  String get lyricsParticlesEmbers => '火花';
+
+  @override
+  String get lyricsParticlesSample => '唱到哪裡';
 
   @override
   String get lyricsPreferRichTitle => '優先取得逐字富歌詞';
@@ -6382,6 +6418,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get superScreenGuideSkip => '下次不再顯示';
+
+  @override
+  String get superScreenReveal => '唱到才出現';
+
+  @override
+  String get superScreenRevealSubtitle => '還沒唱到的詞先不顯示，下一句也一起隱藏。只對逐字歌詞生效';
 
   @override
   String get superScreenShowGuide => '進入前顯示操作說明';

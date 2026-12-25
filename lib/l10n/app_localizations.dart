@@ -5348,7 +5348,7 @@ abstract class AppLocalizations {
   /// 逐字歌词的粒子效果
   ///
   /// In zh, this message translates to:
-  /// **'唱到哪里，细小的光点就从哪里飘起。只对逐字歌词生效'**
+  /// **'唱到的字由粒子拼成，只对逐字歌词生效'**
   String get lyricsParticlesSubtitle;
 
   /// 逐字歌词的粒子效果
@@ -5360,20 +5360,50 @@ abstract class AppLocalizations {
   /// 逐字歌词的粒子效果
   ///
   /// In zh, this message translates to:
-  /// **'少'**
-  String get lyricsParticlesFew;
+  /// **'粒子种类'**
+  String get lyricsParticlesKind;
 
   /// 逐字歌词的粒子效果
   ///
   /// In zh, this message translates to:
-  /// **'适中'**
-  String get lyricsParticlesMedium;
+  /// **'光点'**
+  String get lyricsParticlesSpecks;
 
   /// 逐字歌词的粒子效果
   ///
   /// In zh, this message translates to:
-  /// **'多'**
-  String get lyricsParticlesMany;
+  /// **'雪花'**
+  String get lyricsParticlesSnow;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'星光'**
+  String get lyricsParticlesStars;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'花瓣'**
+  String get lyricsParticlesPetals;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'气泡'**
+  String get lyricsParticlesBubbles;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'火花'**
+  String get lyricsParticlesEmbers;
+
+  /// 逐字歌词的粒子效果
+  ///
+  /// In zh, this message translates to:
+  /// **'唱到哪里'**
+  String get lyricsParticlesSample;
 
   /// No description provided for @lyricsPreferRichTitle.
   ///
@@ -5722,6 +5752,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'下次不再显示'**
   String get superScreenGuideSkip;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'唱到才出现'**
+  String get superScreenReveal;
+
+  /// 超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'还没唱到的词先不显示，下一句也一起隐藏。只对逐字歌词生效'**
+  String get superScreenRevealSubtitle;
 
   /// 超级歌词
   ///

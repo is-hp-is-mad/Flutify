@@ -270,13 +270,18 @@ class _SuperScreenViewState extends State<SuperScreenView>
       );
     } else {
       final line = lines[_index];
+      final words = _state.karaoke ? SuperWord.of(line) : const <SuperWord>[];
       block = _Block(
         id: 'line:$_index:${line.startTimeMs}',
         text: line.words.trim().isEmpty ? '♪' : line.words,
         translation: settings.translationVisible ? line.translation : '',
         previous: settings.previousVisible ? at(_index - 1) : '',
-        next: settings.nextVisible ? at(_index + 1) : '',
-        words: _state.karaoke ? SuperWord.of(line) : const [],
+        // It would give away words that haven't been sung.
+        next:
+            settings.nextVisible && !(settings.revealWords && words.isNotEmpty)
+            ? at(_index + 1)
+            : '',
+        words: words,
       );
     }
     final animation = _state.reduceMotion
@@ -432,6 +437,7 @@ class _BlockView extends StatelessWidget {
               dimColor: color.withValues(alpha: 0.38),
               positionMs: positionMs,
               particles: particles,
+              reveal: settings.revealWords,
             ),
           ),
         );

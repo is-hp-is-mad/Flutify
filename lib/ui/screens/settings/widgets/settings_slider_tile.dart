@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../theme/flutify_tokens.dart';
@@ -37,6 +40,13 @@ class SettingsSliderTile extends StatefulWidget {
   /// Commits on release / tap.
   final ValueChanged<double> onChanged;
 
+  /// Shows what a value looks like in a bubble next to the thumb: while it is
+  /// dragged, and under a mouse pointer for the value it points at.
+  final Widget Function(BuildContext context, double value)? thumbPreview;
+
+  /// The bubble of [thumbPreview] also shows for a moment when this changes.
+  final Object? thumbPreviewTrigger;
+
   const SettingsSliderTile({
     super.key,
     required this.title,
@@ -50,6 +60,8 @@ class SettingsSliderTile extends StatefulWidget {
     this.maxIcon,
     this.onPreview,
     required this.onChanged,
+    this.thumbPreview,
+    this.thumbPreviewTrigger,
   });
 
   static const double wideBreakpoint = 460;
@@ -61,18 +73,160 @@ class SettingsSliderTile extends StatefulWidget {
 class _SettingsSliderTileState extends State<SettingsSliderTile> {
   double? _draft;
 
+  /// Stays attached while the row switches between its two layouts.
+  final GlobalKey _sliderKey = GlobalKey();
+  final OverlayPortalController _bubble = OverlayPortalController();
+  Timer? _bubbleTimer;
+
+  /// The value a mouse pointer is over.
+  double? _hovered;
+
+  @override
+  void didUpdateWidget(SettingsSliderTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.thumbPreview != null &&
+        oldWidget.thumbPreviewTrigger != widget.thumbPreviewTrigger) {
+      // The overlay can't change while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showBubble(const Duration(milliseconds: 2600));
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _bubbleTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Shows the bubble until [_hideBubble], or for [duration].
+  void _showBubble([Duration? duration]) {
+    if (widget.thumbPreview == null) return;
+    _bubbleTimer?.cancel();
+    _bubbleTimer = duration == null
+        ? null
+        : Timer(duration, () {
+            if (mounted && _hovered == null) _bubble.hide();
+          });
+    if (!_bubble.isShowing) _bubble.show();
+  }
+
+  void _hideBubble() {
+    _bubbleTimer?.cancel();
+    _bubble.hide();
+  }
+
+  void _onHover(double x, double width) {
+    final inset = _trackInset;
+    final t = ((x - inset) / math.max(1, width - inset * 2)).clamp(0.0, 1.0);
+    final steps = widget.divisions;
+    final snapped = steps == null ? t : (t * steps).round() / steps;
+    setState(() => _hovered = widget.min + (widget.max - widget.min) * snapped);
+    _showBubble();
+  }
+
+  /// Where the middle of the thumb is at both ends of the slider. As Material
+  /// lays it out: half of the overlay or the thumb, whichever is larger.
+  double get _trackInset {
+    if (context.tokens.hyperMaterial) return 0;
+    final theme = SliderTheme.of(context);
+    final overlay = theme.overlayShape ?? const RoundSliderOverlayShape();
+    final thumb = theme.thumbShape ?? const RoundSliderThumbShape();
+    return math.max(
+          overlay.getPreferredSize(true, widget.divisions != null).width,
+          thumb.getPreferredSize(true, widget.divisions != null).width,
+        ) /
+        2;
+  }
+
+  /// Above the slider, below it where there is no room.
+  Widget _buildBubble(BuildContext context) {
+    final slider = _sliderKey.currentContext?.findRenderObject();
+    final overlay = Overlay.of(this.context).context.findRenderObject();
+    final build = widget.thumbPreview;
+    if (build == null ||
+        slider is! RenderBox ||
+        !slider.hasSize ||
+        overlay is! RenderBox) {
+      return const SizedBox.shrink();
+    }
+    final value = _draft ?? _hovered ?? _current;
+    final range = widget.max - widget.min;
+    final inset = _trackInset;
+    final thumb = slider.localToGlobal(
+      Offset(
+        inset +
+            (slider.size.width - inset * 2) *
+                (range <= 0 ? 0 : (value - widget.min) / range),
+        0,
+      ),
+      ancestor: overlay,
+    );
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: CustomSingleChildLayout(
+            delegate: _BubbleLayout(
+              anchor: thumb,
+              anchorHeight: slider.size.height,
+              padding: MediaQuery.paddingOf(this.context),
+            ),
+            child: build(this.context, value),
+          ),
+        ),
+      ),
+    );
+  }
+
   double get _current => (_draft ?? widget.value).clamp(widget.min, widget.max);
 
   void _onDrag(double value) {
     setState(() => _draft = value);
     widget.onPreview?.call(value);
+    _showBubble();
   }
 
   void _onEnd(double value) {
     widget.onChanged(value);
     setState(() => _draft = null);
     widget.onPreview?.call(null);
+    // Long enough to see what a tap has chosen
+    if (_hovered == null) _showBubble(const Duration(milliseconds: 900));
   }
+
+  // Divisions are only used for snapping; no tick marks are drawn (the iOS
+  // slider looks cleaner)
+  Widget _buildSlider(BuildContext context) => SliderTheme(
+    data: SliderTheme.of(context).copyWith(
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.never,
+    ),
+    child: Slider(
+      value: _current,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      onChanged: _onDrag,
+      onChangeEnd: _onEnd,
+    ),
+  );
+
+  Widget _withBubble(Widget slider) => OverlayPortal(
+    key: _sliderKey,
+    controller: _bubble,
+    overlayChildBuilder: _buildBubble,
+    child: LayoutBuilder(
+      builder: (context, constraints) => MouseRegion(
+        onHover: (event) =>
+            _onHover(event.localPosition.dx, constraints.maxWidth),
+        onExit: (_) {
+          _hovered = null;
+          if (_draft == null) _hideBubble();
+        },
+        child: slider,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +258,7 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    final slider = context.tokens.hyperMaterial
+    final bar = context.tokens.hyperMaterial
         ? _HyperSeekBar(
             value: _current,
             min: widget.min,
@@ -116,32 +270,19 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
             // this point may still be from the previous frame
             onDragEnd: () => _onEnd(_current),
           )
+        : widget.minIcon == null && widget.maxIcon == null
+        ? _buildSlider(context)
         : Row(
             children: [
               if (widget.minIcon != null)
                 Icon(widget.minIcon, size: 16, color: muted),
-              Expanded(
-                // Divisions are only used for snapping; no tick marks are drawn
-                // (the iOS slider looks cleaner)
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    tickMarkShape: SliderTickMarkShape.noTickMark,
-                    showValueIndicator: ShowValueIndicator.never,
-                  ),
-                  child: Slider(
-                    value: _current,
-                    min: widget.min,
-                    max: widget.max,
-                    divisions: widget.divisions,
-                    onChanged: _onDrag,
-                    onChangeEnd: _onEnd,
-                  ),
-                ),
-              ),
+              Expanded(child: _buildSlider(context)),
               if (widget.maxIcon != null)
                 Icon(widget.maxIcon, size: 22, color: muted),
             ],
           );
+
+    final slider = widget.thumbPreview == null ? bar : _withBubble(bar);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -170,7 +311,14 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
               Row(
                 children: [
                   Expanded(child: titleText),
-                  valueText,
+                  // So that a longer value doesn't wrap the subtitle and move
+                  // the slider away under the finger
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: MediaQuery.textScalerOf(context).scale(44),
+                    ),
+                    child: valueText,
+                  ),
                 ],
               ),
               slider,
@@ -180,6 +328,45 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
       },
     );
   }
+}
+
+/// Puts the bubble above a slider whose top is [anchor], or below when it
+/// doesn't fit there, and keeps it on the screen.
+class _BubbleLayout extends SingleChildLayoutDelegate {
+  final Offset anchor;
+  final double anchorHeight;
+  final EdgeInsets padding;
+
+  const _BubbleLayout({
+    required this.anchor,
+    required this.anchorHeight,
+    required this.padding,
+  });
+
+  static const double _margin = 8;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().deflate(const EdgeInsets.all(_margin));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final right = math.max(_margin, size.width - childSize.width - _margin);
+    final above = anchor.dy - childSize.height - 6;
+    return Offset(
+      (anchor.dx - childSize.width / 2).clamp(_margin, right),
+      above >= padding.top + _margin
+          ? above
+          // Further away than above, where no finger is in between
+          : anchor.dy + anchorHeight + 20,
+    );
+  }
+
+  @override
+  bool shouldRelayout(_BubbleLayout oldDelegate) =>
+      oldDelegate.anchor != anchor ||
+      oldDelegate.anchorHeight != anchorHeight ||
+      oldDelegate.padding != padding;
 }
 
 /// The miuix progress bar: a 28-high capsule filled from the left, draggable
