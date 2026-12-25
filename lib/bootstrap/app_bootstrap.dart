@@ -110,9 +110,19 @@ Future<Widget> _initializeMockApp(
           },
         );
 
-  final zzScreen = SuperScreenControls(ZzPlatform());
+  final zzScreen = SuperScreenControls(
+    MethodChannelSuperScreen(),
+    separate: Platform.environment['ZZ_OLD'] == '1' ? false : null,
+  );
+  final zzSystem = await SystemMediaControls.create(
+    artworkFile: (url) async => '',
+  );
+  final zzTaskbar = Platform.isWindows
+      ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
+      : null;
   return FlutifyApp(
-    mediaControls: MultiMediaControls([zzScreen]),
+    mediaControls: MultiMediaControls([?zzSystem, ?zzTaskbar, zzScreen]),
+    taskbarLyrics: zzTaskbar,
     superScreen: zzScreen,
     storageService: mock.storageService,
     audioEngine: mock.audioEngine,

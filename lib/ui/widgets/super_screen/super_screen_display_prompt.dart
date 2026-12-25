@@ -51,11 +51,12 @@ class _SuperScreenDisplayPromptState extends State<SuperScreenDisplayPrompt> {
 
   Future<void> _ask() async {
     final controls = _controls!;
+    final preferences = context.read<PreferencesProvider>();
     // One at a time, when several were connected at once.
-    while (mounted) {
+    while (true) {
       final display = controls.newDisplay;
-      if (display == null) break;
-      if (!context.read<PreferencesProvider>().prefs.superScreen.askNewDisplay) {
+      if (display == null || !mounted) break;
+      if (!preferences.prefs.superScreen.askNewDisplay) {
         controls.answerNewDisplay(display.id);
         continue;
       }

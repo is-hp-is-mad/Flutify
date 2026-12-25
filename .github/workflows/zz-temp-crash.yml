@@ -36,4 +36,5 @@ jobs:
       - run: flutter build windows --release --dart-define=FLUTIFY_RELEASE_TAG=v0.0.1-selftest
       - name: run
         shell: pwsh
+        env: { ZZ_OLD: "1" }
         run: ./zz_run.ps1

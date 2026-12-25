@@ -4,27 +4,29 @@ New-Item $k -Force | Out-Null
 New-ItemProperty $k -Name DumpFolder -Value $dumps -PropertyType ExpandString -Force | Out-Null
 New-ItemProperty $k -Name DumpType -Value 2 -PropertyType DWord -Force | Out-Null
 $engine = "$(Split-Path (Split-Path (Get-Command flutter).Source))\bin\cache\artifacts\engine\windows-x64-release"
-dir $engine | Out-String
-$cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"; "cdb $(Test-Path $cdb)"
-Get-CimInstance Win32_VideoController | Format-List Name, VideoModeDescription
+$dbg = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64"
 $exe = "$PWD\build\windows\x64\runner\Release\Flutify.exe"
-foreach ($run in 1..3) {
-  $log = "$PWD\zz$run.log"; $env:ZZ_LOG = $log; $env:ZZ_ROUNDS = '12'
-  if ($run -eq 1) { $env:ZZ_SHOT = '1' } else { $env:ZZ_SHOT = '0' }
+$env:ZZ_SPLIT = '1'; $env:ZZ_ROUNDS = '15'
+$old = $env:ZZ_OLD
+$runs = @(
+  @{n='liquid'; g='liquid'; p='0'; heap=$false},
+  @{n='hyper-player'; g='hyper'; p='1'; heap=$false},
+  @{n='liquid-heap'; g='liquid'; p='1'; heap=$true},
+  @{n='hyper-heap'; g='hyper'; p='0'; heap=$true}
+)
+foreach ($r in $runs) {
+  $log = "$PWD\zz-$($r.n).log"; $env:ZZ_LOG = $log; $env:ZZ_GLASS = $r.g; $env:ZZ_PLAYER = $r.p
+  if ($r.n -eq 'liquid') { $env:ZZ_SHOT = '1' } else { $env:ZZ_SHOT = '0' }
+  if ($r.heap) { & "$dbg\gflags.exe" /p /enable Flutify.exe /full | Out-Null } else { & "$dbg\gflags.exe" /p /disable Flutify.exe | Out-Null }
   $p = Start-Process $exe -ArgumentList '--mock' -PassThru; $null = $p.Handle
-  if ($run -eq 3) {
-    # A screen reader or input method that walks the accessibility tree.
-    $uia = Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PWD\zz_uia.ps1","$($p.Id)" -PassThru
-  }
-  $ok = $p.WaitForExit(240000)
-  "=== run $run finished=$ok exit=$('0x{0:X8}' -f $p.ExitCode)"
+  $ok = $p.WaitForExit(170000)
+  "=== run $($r.n) finished=$ok exit=$('0x{0:X8}' -f $p.ExitCode)"
   if (-not $ok) { Stop-Process -Id $p.Id -Force }
-  if ($uia) { Stop-Process -Id $uia.Id -Force -ErrorAction SilentlyContinue }
   Get-Content $log -ErrorAction SilentlyContinue
 }
-Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object { $_.Message }
+Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { ($_.Message -split "`n")[0..3] }
 foreach ($d in Get-ChildItem $dumps) {
   "##### $($d.Name) $($d.Length)"
-  if (Test-Path $cdb) { & $cdb -z $d.FullName -y "$engine;srv*C:\sym*https://msdl.microsoft.com/download/symbols" -c ".ecxr;kn 60;~*kn 40;q" 2>&1 | Select-Object -Last 700 }
+  & "$dbg\cdb.exe" -z $d.FullName -y "$engine;srv*C:\sym*https://msdl.microsoft.com/download/symbols" -c ".ecxr;kn 60;~*kn 40;q" 2>&1 | Select-Object -Skip 40 -First 600
 }
 Get-ChildItem shot-*.png | ForEach-Object { "IMG:$($_.Name):" + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }

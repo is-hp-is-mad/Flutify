@@ -301,10 +301,8 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
             value: context.select<PreferencesProvider, bool>(
               (p) => p.prefs.superScreen.askNewDisplay,
             ),
-            onChanged: (v) => updateSuperScreen(
-              context,
-              (s) => s.copyWith(askNewDisplay: v),
-            ),
+            onChanged: (v) =>
+                updateSuperScreen(context, (s) => s.copyWith(askNewDisplay: v)),
           ),
       ],
     );
