@@ -20,8 +20,3 @@ jobs:
         run: flutter analyze lib test
       - if: always()
         run: flutter test test/super_screen test/ui/desktop_lyrics_button_order_test.dart test/architecture test/models
-      - if: always()
-        run: |
-          flutter test test/zz_render_test.dart || true
-          sudo apt-get install -yq imagemagick > /dev/null 2>&1 || true
-          for f in zz_*.png; do convert $f -resize 800x -quality 80 $f.jpg; echo "IMG:$f.jpg:$(base64 -w0 $f.jpg)"; done
