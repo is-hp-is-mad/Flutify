@@ -254,13 +254,18 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     // matches the right panel's lyrics card (translation, super lyrics,
     // immersive); phones keep translation at the card's edge.
     final desktop = wide && window.height >= 600;
-    final superLyrics =
-        widget.immersiveEntry && SuperScreenPage.available(context)
+    final available =
+        widget.immersiveEntry && SuperScreenPage.available(context);
+    final elsewhere = available && SuperScreenPage.isElsewhere(context);
+    final superLyrics = available
         ? GlassIconButton(
             icon: Icons.tv_rounded,
+            selected: elsewhere ? true : null,
             size: 36,
             tapSize: 36 + 2 * LyricsTranslationButton.playerTapInset,
-            tooltip: context.l10n.superScreenOpen,
+            tooltip: elsewhere
+                ? context.l10n.superScreenStop
+                : context.l10n.superScreenOpen,
             onPressed: () => SuperScreenPage.open(context),
           )
         : null;

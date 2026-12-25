@@ -3330,4 +3330,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get superScreenReset => '初期設定に戻す';
+
+  @override
+  String get superScreenStop => 'スーパー歌詞を閉じる';
+
+  @override
+  String superScreenOnDisplay(String name) {
+    return 'スーパー歌詞を「$name」に表示しています';
+  }
+
+  @override
+  String get superScreenNewDisplayTitle => '新しい画面でスーパー歌詞を始めますか？';
+
+  @override
+  String superScreenNewDisplayBody(String name) {
+    return '「$name」が接続されました。歌詞はその画面いっぱいに表示され、今の画面はそのまま使えます。';
+  }
+
+  @override
+  String get superScreenNewDisplayStart => '始める';
+
+  @override
+  String get superScreenNewDisplayNever => '今後は確認しない';
+
+  @override
+  String get superScreenAskNewDisplay => '画面を接続したときに確認';
+
+  @override
+  String get superScreenAskNewDisplaySubtitle => 'その画面でスーパー歌詞を始めるか確認します';
+
+  @override
+  String get superScreenDisplaysDesktop =>
+      '歌詞はその画面だけに表示され、今の画面はそのまま使えます。その画面で Esc、右クリック、長押しのいずれか、またはこちらのテレビのボタンで閉じます。';
 }

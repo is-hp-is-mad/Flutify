@@ -3516,4 +3516,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get superScreenReset => 'Reset to defaults';
+
+  @override
+  String get superScreenStop => 'Close super lyrics';
+
+  @override
+  String superScreenOnDisplay(String name) {
+    return 'Super lyrics are on $name';
+  }
+
+  @override
+  String get superScreenNewDisplayTitle =>
+      'Start super lyrics on the new display?';
+
+  @override
+  String superScreenNewDisplayBody(String name) {
+    return '$name was just connected. The lyrics fill that display, and this one stays free for other work.';
+  }
+
+  @override
+  String get superScreenNewDisplayStart => 'Start';
+
+  @override
+  String get superScreenNewDisplayNever => 'Don\'t ask again';
+
+  @override
+  String get superScreenAskNewDisplay => 'Ask when a display is connected';
+
+  @override
+  String get superScreenAskNewDisplaySubtitle =>
+      'Offers to start super lyrics on that display';
+
+  @override
+  String get superScreenDisplaysDesktop =>
+      'The lyrics show only on that display, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here.';
 }

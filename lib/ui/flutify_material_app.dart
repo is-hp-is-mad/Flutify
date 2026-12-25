@@ -29,6 +29,7 @@ import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
 import 'widgets/playlist_sync_prompt.dart';
+import 'widgets/super_screen/super_screen_display_prompt.dart';
 import 'widgets/super_screen_binding.dart';
 import 'widgets/taskbar_lyrics_binding.dart';
 import 'widgets/update_prompt.dart';
@@ -157,9 +158,11 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
       },
       home: UpdatePromptBinding(
         child: PlaylistSyncPromptBinding(
-          child: widget.showOnboarding
-              ? const OnboardingPromptBinding(child: MainShell())
-              : const MainShell(),
+          child: SuperScreenDisplayPrompt(
+            child: widget.showOnboarding
+                ? const OnboardingPromptBinding(child: MainShell())
+                : const MainShell(),
+          ),
         ),
       ),
     );

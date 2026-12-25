@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/super_screen_settings.dart';
 import '../../../providers/preferences_provider.dart';
+import '../../../services/super_screen/super_screen_channel.dart';
 import '../../../services/super_screen/super_screen_controls.dart';
 import '../../screens/settings/widgets/lyrics_particles_tile.dart';
 import '../../screens/settings/widgets/settings_section.dart';
@@ -21,6 +22,14 @@ void updateSuperScreen(
   final prefs = provider.prefs;
   provider.update(prefs.copyWith(superScreen: change(prefs.superScreen)));
 }
+
+/// What to call [display] in the interface.
+String displayName(AppLocalizations l10n, SuperScreenDisplay display) =>
+    display.rear
+    ? l10n.superScreenDisplayRear
+    : display.name.isEmpty
+    ? l10n.superScreenDisplayNumber(2)
+    : display.name;
 
 /// Everything about the look of the super screen. The same list is used in
 /// the settings and next to the lyrics on the super screen itself.
@@ -267,6 +276,8 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
       title: l10n.superScreenDisplays,
       footer: displays.any((d) => d.rear)
           ? l10n.superScreenRearNote
+          : controls.separate
+          ? l10n.superScreenDisplaysDesktop
           : l10n.superScreenDisplaysSubtitle,
       children: [
         if (displays.isEmpty)
@@ -274,17 +285,27 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
         else
           for (final display in displays)
             SettingsSwitchTile(
-              title: display.rear
-                  ? l10n.superScreenDisplayRear
-                  : display.name.isEmpty
+              title: !display.rear && display.name.isEmpty
                   ? l10n.superScreenDisplayNumber(++number)
-                  : display.name,
+                  : displayName(l10n, display),
               subtitle: controls.isRefused(display.id)
                   ? l10n.superScreenDisplayRefused
                   : '${display.width} × ${display.height}',
               value: controls.isShowing(display.id),
               onChanged: (v) => controls.setDisplay(display.id, on: v),
             ),
+        if (controls.separate)
+          SettingsSwitchTile(
+            title: l10n.superScreenAskNewDisplay,
+            subtitle: l10n.superScreenAskNewDisplaySubtitle,
+            value: context.select<PreferencesProvider, bool>(
+              (p) => p.prefs.superScreen.askNewDisplay,
+            ),
+            onChanged: (v) => updateSuperScreen(
+              context,
+              (s) => s.copyWith(askNewDisplay: v),
+            ),
+          ),
       ],
     );
   }

@@ -1482,5 +1482,14 @@
   "superScreenRearInset": "背面ディスプレイの左余白",
   "superScreenRearInsetSubtitle": "カメラを避けます",
   "superScreenRearNote": "背面ディスプレイはロックする前にオンにしてください。システムが時計に戻しても、Flutify を開くと再び表示されます。",
-  "superScreenReset": "初期設定に戻す"
+  "superScreenReset": "初期設定に戻す",
+  "superScreenStop": "スーパー歌詞を閉じる",
+  "superScreenOnDisplay": "スーパー歌詞を「{name}」に表示しています",
+  "superScreenNewDisplayTitle": "新しい画面でスーパー歌詞を始めますか？",
+  "superScreenNewDisplayBody": "「{name}」が接続されました。歌詞はその画面いっぱいに表示され、今の画面はそのまま使えます。",
+  "superScreenNewDisplayStart": "始める",
+  "superScreenNewDisplayNever": "今後は確認しない",
+  "superScreenAskNewDisplay": "画面を接続したときに確認",
+  "superScreenAskNewDisplaySubtitle": "その画面でスーパー歌詞を始めるか確認します",
+  "superScreenDisplaysDesktop": "歌詞はその画面だけに表示され、今の画面はそのまま使えます。その画面で Esc、右クリック、長押しのいずれか、またはこちらのテレビのボタンで閉じます。"
 }

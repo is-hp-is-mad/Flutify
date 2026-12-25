@@ -226,6 +226,7 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
   /// Closes this page and opens the super screen, which takes over the window
   /// (and the job of leaving system full screen).
   Future<void> _openSuperScreen() async {
+    if (SuperScreenPage.closeElsewhere(context)) return;
     final navigator = Navigator.of(context);
     _handedOver = true;
     DesktopWindow.fullScreen.removeListener(_onSystemFullScreen);
@@ -454,7 +455,10 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                                     if (SuperScreenPage.available(context))
                                       _CapsuleIcon(
                                         icon: Icons.tv_rounded,
-                                        tooltip: l10n.superScreenOpen,
+                                        tooltip:
+                                            SuperScreenPage.isElsewhere(context)
+                                            ? l10n.superScreenStop
+                                            : l10n.superScreenOpen,
                                         onPressed: _openSuperScreen,
                                       ),
                                   ],

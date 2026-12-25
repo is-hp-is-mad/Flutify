@@ -40,7 +40,9 @@ class SuperScreenSection extends StatelessWidget {
           footer: l10n.superScreenIntro,
           children: [
             SettingsTile(
-              title: l10n.superScreenOpen,
+              title: SuperScreenPage.isElsewhere(context)
+                  ? l10n.superScreenStop
+                  : l10n.superScreenOpen,
               trailing: chevron,
               onTap: () => SuperScreenPage.open(context),
             ),

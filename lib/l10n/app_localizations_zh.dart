@@ -3284,6 +3284,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get superScreenReset => '恢复默认';
+
+  @override
+  String get superScreenStop => '关闭超级歌词';
+
+  @override
+  String superScreenOnDisplay(String name) {
+    return '超级歌词正在「$name」上显示';
+  }
+
+  @override
+  String get superScreenNewDisplayTitle => '在新屏幕上启动超级歌词？';
+
+  @override
+  String superScreenNewDisplayBody(String name) {
+    return '刚接上「$name」。歌词会铺满那块屏幕，现在这块屏幕照常用。';
+  }
+
+  @override
+  String get superScreenNewDisplayStart => '启动';
+
+  @override
+  String get superScreenNewDisplayNever => '以后不再询问';
+
+  @override
+  String get superScreenAskNewDisplay => '接上新屏幕时询问';
+
+  @override
+  String get superScreenAskNewDisplaySubtitle => '问要不要在那块屏幕上启动超级歌词';
+
+  @override
+  String get superScreenDisplaysDesktop =>
+      '打开后歌词只在那块屏幕上显示，现在这块屏幕照常用。在那边按 Esc、单击右键或长按退出，在这边再点一次电视图标也能关掉。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6568,4 +6600,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get superScreenReset => '恢復預設';
+
+  @override
+  String get superScreenStop => '關閉超級歌詞';
+
+  @override
+  String superScreenOnDisplay(String name) {
+    return '超級歌詞正在「$name」上顯示';
+  }
+
+  @override
+  String get superScreenNewDisplayTitle => '在新螢幕上啟動超級歌詞？';
+
+  @override
+  String superScreenNewDisplayBody(String name) {
+    return '剛接上「$name」。歌詞會鋪滿那塊螢幕，現在這塊螢幕照常使用。';
+  }
+
+  @override
+  String get superScreenNewDisplayStart => '啟動';
+
+  @override
+  String get superScreenNewDisplayNever => '以後不再詢問';
+
+  @override
+  String get superScreenAskNewDisplay => '接上新螢幕時詢問';
+
+  @override
+  String get superScreenAskNewDisplaySubtitle => '詢問要不要在那塊螢幕上啟動超級歌詞';
+
+  @override
+  String get superScreenDisplaysDesktop =>
+      '開啟後歌詞只在那塊螢幕上顯示，現在這塊螢幕照常使用。在那邊按 Esc、按一下右鍵或長按退出，在這邊再點一次電視圖示也能關閉。';
 }
