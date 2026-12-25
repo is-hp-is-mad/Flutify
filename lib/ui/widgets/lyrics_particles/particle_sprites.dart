@@ -56,6 +56,8 @@ class ParticleSprites {
                   canvas,
                   LyricsParticleKind.values[column - 1],
                   const Color(0xFFFFFFFF),
+                  shaded: true,
+                  small: size < 48,
                 );
           canvas.restore();
         }
@@ -110,7 +112,16 @@ class ParticleSprites {
     _soft(color, const [1, 1, .28, 0], const [0, .42, .62, 1]),
   );
 
-  static void drawShape(Canvas canvas, LyricsParticleKind kind, Color color) {
+  /// With [shaded] it lies on a soft shadow, so that it stands out from the
+  /// bright letter it is part of. A [small] one has no fine details.
+  static void drawShape(
+    Canvas canvas,
+    LyricsParticleKind kind,
+    Color color, {
+    bool shaded = false,
+    bool small = false,
+  }) {
+    if (shaded) _drawShade(canvas, kind, small: small);
     switch (kind) {
       case LyricsParticleKind.specks:
         canvas.drawCircle(
@@ -119,7 +130,7 @@ class ParticleSprites {
           _soft(color, const [1, 1, .4, .12, 0], const [0, .3, .45, .7, 1]),
         );
       case LyricsParticleKind.snow:
-        _drawFlake(canvas, color);
+        _drawFlake(canvas, color, small: small);
       case LyricsParticleKind.stars:
         _drawStar(canvas, color);
       case LyricsParticleKind.petals:
@@ -131,100 +142,147 @@ class ParticleSprites {
     }
   }
 
-  static void _drawFlake(Canvas canvas, Color color) {
+  static void _drawShade(
+    Canvas canvas,
+    LyricsParticleKind kind, {
+    required bool small,
+  }) {
     final paint = Paint()
-      ..color = color
+      ..color = const Color(0xA6000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .09)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = .15;
-    for (var arm = 0; arm < 6; arm++) {
-      canvas
-        ..save()
-        ..rotate(arm * math.pi / 3)
-        ..drawLine(Offset.zero, const Offset(0, -.9), paint)
-        ..drawLine(const Offset(0, -.5), const Offset(.26, -.76), paint)
-        ..drawLine(const Offset(0, -.5), const Offset(-.26, -.76), paint)
-        ..restore();
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = .22;
+    switch (kind) {
+      // These shine.
+      case LyricsParticleKind.specks || LyricsParticleKind.embers:
+        break;
+      case LyricsParticleKind.snow:
+        canvas.drawPath(small ? _arms : _flake, paint..strokeWidth = .4);
+      case LyricsParticleKind.stars:
+        canvas.drawPath(_star, paint);
+      case LyricsParticleKind.petals:
+        canvas.drawPath(_petal, paint);
+      case LyricsParticleKind.bubbles:
+        canvas.drawCircle(Offset.zero, .82, paint..strokeWidth = .42);
     }
   }
 
-  static void _drawStar(Canvas canvas, Color color) {
+  static final Path _flake = _flakeOf(branches: true);
+  static final Path _arms = _flakeOf(branches: false);
+
+  static Path _flakeOf({required bool branches}) {
+    final path = Path();
+    for (var arm = 0; arm < 6; arm++) {
+      Offset at(double x, double y) {
+        final turn = arm * math.pi / 3;
+        return Offset(
+          x * math.cos(turn) - y * math.sin(turn),
+          x * math.sin(turn) + y * math.cos(turn),
+        );
+      }
+
+      void line(Offset from, Offset to) => path
+        ..moveTo(from.dx, from.dy)
+        ..lineTo(to.dx, to.dy);
+      line(Offset.zero, at(0, branches ? -.9 : -1));
+      if (!branches) continue;
+      line(at(0, -.48), at(.3, -.78));
+      line(at(0, -.48), at(-.3, -.78));
+    }
+    return path;
+  }
+
+  static void _drawFlake(Canvas canvas, Color color, {required bool small}) =>
+      canvas.drawPath(
+        small ? _arms : _flake,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = small ? .2 : .17,
+      );
+
+  static final Path _star = () {
     final path = Path()..moveTo(0, -1);
     for (var i = 1; i <= 4; i++) {
       final end = i * math.pi / 2;
       final between = end - math.pi / 4;
       path.quadraticBezierTo(
-        .16 * math.sin(between),
-        -.16 * math.cos(between),
+        .2 * math.sin(between),
+        -.2 * math.cos(between),
         math.sin(end),
         -math.cos(end),
       );
     }
-    canvas
-      ..drawCircle(
-        Offset.zero,
-        1,
-        _soft(color, const [.6, .16, 0], const [0, .4, .9]),
-      )
-      ..drawPath(path..close(), Paint()..color = color);
-  }
+    return path..close();
+  }();
 
-  static void _drawPetal(Canvas canvas, Color color) {
-    final path = Path()
-      ..moveTo(0, .95)
-      ..cubicTo(-.85, .35, -.7, -.7, -.2, -.92)
-      ..quadraticBezierTo(-.06, -.86, 0, -.66)
-      ..quadraticBezierTo(.06, -.86, .2, -.92)
-      ..cubicTo(.7, -.7, .85, .35, 0, .95)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          const Offset(0, -.9),
-          const Offset(0, 1),
-          [color, color.withValues(alpha: .62)],
-        ),
-    );
-  }
+  static void _drawStar(Canvas canvas, Color color) =>
+      canvas.drawPath(_star, Paint()..color = color);
+
+  static final Path _petal = Path()
+    ..moveTo(0, 1)
+    ..cubicTo(-.72, .5, -.78, -.5, -.3, -.98)
+    ..quadraticBezierTo(-.1, -.86, 0, -.52)
+    ..quadraticBezierTo(.1, -.86, .3, -.98)
+    ..cubicTo(.78, -.5, .72, .5, 0, 1)
+    ..close();
+
+  static void _drawPetal(Canvas canvas, Color color) => canvas.drawPath(
+    _petal,
+    Paint()
+      ..shader = ui.Gradient.linear(const Offset(0, -.9), const Offset(0, 1), [
+        color,
+        color.withValues(alpha: .7),
+      ]),
+  );
 
   static void _drawBubble(Canvas canvas, Color color) {
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = .18;
     canvas
-      ..drawCircle(
-        Offset.zero,
-        .84,
-        Paint()..color = color.withValues(alpha: .16),
-      )
-      ..drawCircle(
-        Offset.zero,
-        .82,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = .16,
-      )
+      ..drawCircle(Offset.zero, .82, line)
       ..drawArc(
-        const Rect.fromLTRB(-.5, -.5, .5, .5),
+        const Rect.fromLTRB(-.44, -.44, .44, .44),
         math.pi * 1.05,
         math.pi * .42,
         false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = .17,
+        line,
       );
   }
+
+  /// A spark with its tail below.
+  static final Path _ember = Path()
+    ..moveTo(0, 1)
+    ..quadraticBezierTo(-.23, -.1, -.23, -.72)
+    ..arcToPoint(const Offset(.23, -.72), radius: const Radius.circular(.23))
+    ..quadraticBezierTo(.23, -.1, 0, 1)
+    ..close();
 
   static void _drawEmber(Canvas canvas, Color color) {
     canvas
       ..save()
-      ..scale(.55, 1)
+      ..translate(0, -.55)
+      ..scale(.5)
       ..drawCircle(
         Offset.zero,
         1,
-        _soft(color, const [1, 1, .35, 0], const [0, .34, .6, 1]),
+        _soft(color, const [.9, .4, 0], const [0, .45, 1]),
       )
-      ..restore();
+      ..restore()
+      ..drawPath(
+        _ember,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            const Offset(0, -.3),
+            const Offset(0, 1),
+            [color, color.withValues(alpha: .2)],
+          ),
+      );
   }
 }

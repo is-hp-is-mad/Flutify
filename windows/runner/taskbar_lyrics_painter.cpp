@@ -581,13 +581,14 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     g->ResetClip();
   }
   // Only for the line in its place: while it slides up it hasn't started
-  if (karaoke.particle_density <= 0 || sung_alpha < 250) return;
+  if (karaoke.particle_density <= 0 || !karaoke.pace || sung_alpha < 250) return;
   std::map<int, std::pair<float, float>> widths;  // word -> total width, width of the pieces so far
   for (const Piece& piece : pieces) widths[piece.word].first += piece.right - piece.left;
   for (const Piece& piece : pieces) {
     auto& [total, before] = widths[piece.word];
     const auto& word = words[static_cast<size_t>(piece.word)];
-    if (karaoke.now_ms > word.start_ms - kParticleLeadMs && karaoke.now_ms < word.end_ms + kParticleCoolMs) {
+    if (karaoke.now_ms > word.start_ms - ParticlePace::kLeadMs &&
+        karaoke.now_ms < word.end_ms + ParticlePace::kCoolMs) {
       // How far the front of the soft edge has come in the whole word
       const float passed = piece.word < current_word    ? total + feather
                            : piece.word == current_word ? (total + feather) * fraction
@@ -638,7 +639,7 @@ const TaskbarLyricsPainter::Points& TaskbarLyricsPainter::PointsFor(const Karaok
   }
   std::vector<uint8_t> taken(static_cast<size_t>(width) * height);
   std::vector<int> picked;
-  for (const double spacing : {5.0, 3.4, 2.4, 1.7}) {
+  for (const double spacing : {6.5, 3.4, 2.4, 1.7}) {
     const double distance = spacing * scale;
     const int reach = static_cast<int>(distance);
     const auto take = [&](int pixel) {
@@ -656,6 +657,7 @@ const TaskbarLyricsPainter::Points& TaskbarLyricsPainter::PointsFor(const Karaok
       picked.push_back(pixel);
       take(pixel);
     }
+    if (points.coarse == 0) points.coarse = picked.size();
   }
   points.all.reserve(picked.size());
   for (const int pixel : picked) {
@@ -698,57 +700,119 @@ ParticleLook LookOf(taskbar_lyrics::ParticleKind kind) {
   return {Color(255, 255, 255, 255), 0.0f, 0.0f, 0.0f};
 }
 
-// One particle that is more than a dot, [radius] large.
-void DrawShape(Graphics* g, taskbar_lyrics::ParticleKind kind, const Color& color, float x, float y, float radius,
-               float angle) {
+// How a shape moves; the same as in the app, where the comments are. Distances
+// are in text heights, everything repeats.
+struct ParticleMove {
+  float alpha, size, angle, dx, dy;
+};
+
+ParticleMove MoveOf(taskbar_lyrics::ParticleKind kind, float clock, float r2, float r3, float r4) {
   using Kind = taskbar_lyrics::ParticleKind;
-  constexpr float kPi = 3.14159265f;
+  static constexpr float kTurn = 6.2831853f;
+  const auto round = [&](float seconds) {
+    const float t = clock / seconds + r3;
+    return t - std::floor(t);
+  };
+  const auto ends = [](float t) { return (std::min)(1.0f, 5 * (std::min)(t, 1 - t)); };
+  const auto sine = [](float turns) { return std::sin(turns * kTurn); };
   switch (kind) {
     case Kind::kSnow: {
-      const Gdiplus::Pen pen(color, (std::max)(radius * 0.3f, 0.7f));
-      for (int i = 0; i < 3; i++) {
-        const float dx = std::cos(angle + i * kPi / 3) * radius, dy = std::sin(angle + i * kPi / 3) * radius;
-        g->DrawLine(&pen, x - dx, y - dy, x + dx, y + dy);
-      }
-      return;
+      const float t = round(1.5f + 0.5f * r2);
+      return {ends(t), 0.9f + 0.2f * r4, r4 * kTurn + clock * (r2 < 0.5f ? 1.0f : -1.0f), 0.05f * sine(t + r2),
+              0.34f * (t - 0.5f)};
     }
+    case Kind::kStars: {
+      const float flash = sine(round(0.8f + 0.5f * r2) / 2);
+      return {0.35f + 0.65f * flash, 0.4f + 0.7f * flash, 0, 0, 0};
+    }
+    case Kind::kPetals: {
+      const float t = round(1.4f + 0.5f * r2);
+      const float rock = sine(2 * t + r4);
+      return {ends(t), 0.9f + 0.2f * r2, (0.1f + 0.3f * (r4 - 0.5f) + 0.11f * rock) * kTurn,
+              -0.26f * (t - 0.5f) + 0.05f * rock, 0.24f * (t - 0.5f)};
+    }
+    case Kind::kBubbles: {
+      const float t = round(1.1f + 0.5f * r2);
+      const float burst = (std::max)(0.0f, (t - 0.88f) / 0.12f);
+      return {(std::min)(1.0f, 6 * t) * (1 - burst), 0.7f + 0.45f * t + 0.2f * burst, 0, 0.045f * sine(1.5f * t + r2),
+              -0.36f * (t - 0.5f)};
+    }
+    case Kind::kEmbers: {
+      const float t = round(0.55f + 0.3f * r2);
+      return {ends(t) * (0.75f + 0.25f * sine(clock * 5 + r2)), 1.15f - 0.4f * t, 0.12f * (r4 - 0.5f) * kTurn, 0,
+              -0.56f * (t - 0.5f)};
+    }
+    case Kind::kSpecks:
+      break;
+  }
+  return {0.8f + 0.2f * sine(clock * (0.5f + 0.3f * r4) + r3), 0.8f + 0.4f * r2, 0, 0, 0};
+}
+
+// One particle that is more than a dot, [radius] large, with a line in
+// [outline] around it that sets it off from the text.
+void DrawShape(Graphics* g, taskbar_lyrics::ParticleKind kind, const Color& color, const Color& outline, float x,
+               float y, float radius, float angle) {
+  using Kind = taskbar_lyrics::ParticleKind;
+  constexpr float kPi = 3.14159265f;
+  const auto state = g->Save();
+  g->TranslateTransform(x, y);
+  g->RotateTransform(angle * 180 / kPi);
+  g->ScaleTransform(radius, radius);
+  // Lines stay visible however small the shape is
+  const float thin = (std::max)(0.2f, 0.9f / radius);
+  const float edge = (std::max)(0.18f, 0.8f / radius);
+  const SolidBrush brush(color);
+  GraphicsPath path;
+  switch (kind) {
+    case Kind::kSnow:
+      for (int i = 0; i < 3; i++) {
+        const float dx = std::sin(i * kPi / 3), dy = std::cos(i * kPi / 3);
+        path.StartFigure();
+        path.AddLine(-dx, -dy, dx, dy);
+      }
+      break;
     case Kind::kStars: {
       PointF points[8];
       for (int i = 0; i < 8; i++) {
-        const float r = i % 2 == 0 ? radius * 1.25f : radius * 0.36f;
-        points[i] = PointF(x + std::sin(i * kPi / 4) * r, y - std::cos(i * kPi / 4) * r);
+        const float r = i % 2 == 0 ? 1.15f : 0.32f;
+        points[i] = PointF(std::sin(i * kPi / 4) * r, -std::cos(i * kPi / 4) * r);
       }
-      const SolidBrush brush(color);
-      g->FillPolygon(&brush, points, 8);
-      return;
+      path.AddPolygon(points, 8);
+      break;
     }
-    case Kind::kBubbles: {
-      const Gdiplus::Pen pen(color, (std::max)(radius * 0.28f, 0.7f));
-      g->DrawEllipse(&pen, x - radius, y - radius, radius * 2, radius * 2);
+    case Kind::kBubbles:
+      path.AddEllipse(-0.85f, -0.85f, 1.7f, 1.7f);
+      break;
+    case Kind::kPetals:
+      // A drop with a notch at its wide end
+      path.AddBezier(0.0f, 1.0f, -0.8f, 0.5f, -0.85f, -0.6f, -0.35f, -1.0f);
+      path.AddLine(-0.35f, -1.0f, 0.0f, -0.5f);
+      path.AddLine(0.0f, -0.5f, 0.35f, -1.0f);
+      path.AddBezier(0.35f, -1.0f, 0.85f, -0.6f, 0.8f, 0.5f, 0.0f, 1.0f);
+      path.CloseFigure();
+      break;
+    case Kind::kEmbers:
+      // A spark with its tail below
+      path.AddArc(-0.26f, -1.0f, 0.52f, 0.52f, 180, 180);
+      path.AddLine(0.26f, -0.74f, 0.0f, 1.0f);
+      path.CloseFigure();
+      break;
+    case Kind::kSpecks:
+      g->FillEllipse(&brush, -0.8f, -0.8f, 1.6f, 1.6f);
+      g->Restore(state);
       return;
-    }
-    case Kind::kPetals: {
-      // A leaf with two pointed ends
-      const float ax = std::cos(angle) * radius, ay = std::sin(angle) * radius;
-      const PointF ends[2] = {PointF(x - ax, y - ay), PointF(x + ax, y + ay)};
-      GraphicsPath path;
-      path.AddBezier(ends[0], PointF(x - ay, y + ax), PointF(x - ay, y + ax), ends[1]);
-      path.AddBezier(ends[1], PointF(x + ay, y - ax), PointF(x + ay, y - ax), ends[0]);
-      const SolidBrush brush(color);
-      g->FillPath(&brush, &path);
-      return;
-    }
-    case Kind::kEmbers: {
-      const SolidBrush brush(color);
-      g->FillEllipse(&brush, x - radius * 0.5f, y - radius, radius, radius * 2);
-      return;
-    }
-    case Kind::kSpecks: {
-      const SolidBrush brush(color);
-      g->FillEllipse(&brush, x - radius * 0.8f, y - radius * 0.8f, radius * 1.6f, radius * 1.6f);
-      return;
-    }
   }
+  const bool line = kind == Kind::kSnow || kind == Kind::kBubbles;
+  Gdiplus::Pen around(outline, (line ? thin : 0) + 2 * edge);
+  around.SetLineJoin(Gdiplus::LineJoinRound);
+  g->DrawPath(&around, &path);
+  if (line) {
+    const Gdiplus::Pen pen(color, thin);
+    g->DrawPath(&pen, &path);
+  } else {
+    g->FillPath(&brush, &path);
+  }
+  g->Restore(state);
 }
 
 }  // namespace
@@ -759,13 +823,18 @@ void TaskbarLyricsPainter::DrawParticles(const Canvas& canvas, const KaraokeRow&
                                          const taskbar_lyrics::Word& word, float left, float right, float before,
                                          float total, float passed, float feather, float lift, bool rtl) {
   const double scale = canvas.scale * canvas.font_scale;
-  const auto& points = PointsFor(row, scale).all;
+  const Points& spread = PointsFor(row, scale);
+  const auto& points = spread.all;
   if (points.empty() || total <= 0 || row.x_scale <= 0) return;
   const float unit = static_cast<float>(scale);
   const float text_height = 14.0f * unit;
   const size_t count = static_cast<size_t>(
       std::ceil(static_cast<double>(points.size()) * std::pow(karaoke.particle_density / 100.0, 1.15)));
-  const size_t shapes = count / 5;
+  const bool dots = karaoke.particle_kind == taskbar_lyrics::ParticleKind::kSpecks;
+  // Fewer of the shapes, too, but never so few that the kind is lost
+  const size_t shapes = (std::min)(
+      count, static_cast<size_t>(std::ceil(static_cast<double>(spread.coarse) *
+                                           (0.3 + 0.7 * karaoke.particle_density / 100.0))));
   const ParticleLook look = LookOf(karaoke.particle_kind);
   // On a light taskbar the text is dark, and a light tint would vanish
   const int luma = (canvas.color.GetR() * 299 + canvas.color.GetG() * 587 + canvas.color.GetB() * 114) / 1000;
@@ -773,9 +842,16 @@ void TaskbarLyricsPainter::DrawParticles(const Canvas& canvas, const KaraokeRow&
   const auto mix = [&](BYTE text, BYTE tint, float amount) {
     return static_cast<BYTE>(std::lround(text + (tint * shade - text) * amount));
   };
-  const float cool = 1.0f - (std::clamp)(static_cast<float>(karaoke.now_ms - word.end_ms - (kParticleCoolMs - 200)) /
-                                             200.0f, 0.0f, 1.0f);
+  const float cool = 1.0f - (std::clamp)(static_cast<float>(karaoke.now_ms - word.end_ms - ParticlePace::kLagMs) /
+                                             static_cast<float>(ParticlePace::kCoolMs - ParticlePace::kLagMs),
+                                         0.0f, 1.0f);
+  const auto lead_in = static_cast<float>(karaoke.pace->LeadMs(word.start_ms));
+  const auto lead_out = static_cast<float>(karaoke.pace->LeadMs(word.end_ms));
   const float duration = static_cast<float>((std::max)(int64_t{1}, word.end_ms - word.start_ms));
+  // A shape needs a few pixels to be told apart
+  const float radius = dots                                                                ? 1.5f * unit
+                       : karaoke.particle_kind == taskbar_lyrics::ParticleKind::kEmbers ? (std::max)(4.4f * unit, 5.4f)
+                                                                                         : (std::max)(3.5f * unit, 4.4f);
   const float middle = row.rect.Height / 2;
   for (size_t i = 0; i < count; i++) {
     const float x = points[i].X * row.x_scale;
@@ -785,23 +861,26 @@ void TaskbarLyricsPainter::DrawParticles(const Canvas& canvas, const KaraokeRow&
     const float solid = (passed - along) / feather;
     if (solid >= 1) continue;
     const float r1 = Random(i, 1), r2 = Random(i, 2), r3 = Random(i, 3), r4 = Random(i, 4);
+    const float lead = lead_in + (lead_out - lead_in) * along / total;
     const float age = static_cast<float>(karaoke.now_ms - word.start_ms) - along / total * duration +
-                      static_cast<float>(kParticleLeadMs) * (0.6f + 0.4f * r1);
+                      lead * (0.6f + 0.4f * r1);
     if (age <= 0) continue;
     const float time = static_cast<float>(karaoke.now_ms % 600000) / 1000.0f;
-    float alpha = (0.8f + 0.2f * std::sin(6.2832f * (time * (0.25f + 0.2f * r4) + r3))) * cool;
-    float dx = 0, dy = 0;
-    const float flight = age / (260.0f + 140.0f * r2);
+    const bool shape = i < shapes;
+    ParticleMove move{0.8f + 0.2f * std::sin(6.2832f * (time * (0.25f + 0.2f * r4) + r3)), 1, 0, 0, 0};
+    if (shape) move = MoveOf(karaoke.particle_kind, time, r2, r3, r4);
+    float alpha = move.alpha * cool * (shape || dots ? 1.0f : 0.6f);
+    float dx = move.dx * text_height, dy = move.dy * text_height;
+    const float flight = age / (lead * (0.87f + 0.47f * r2));
     if (flight < 1) {
       const float rest = (1 - flight) * (1 - flight) * (1 - flight);
-      dx = rest * (look.from_x + 0.7f * (r3 - 0.5f)) * text_height;
-      dy = rest * (look.from_y + 0.7f * (r4 - 0.5f)) * text_height;
+      dx += rest * (look.from_x + 0.7f * (r3 - 0.5f)) * text_height;
+      dy += rest * (look.from_y + 0.7f * (r4 - 0.5f)) * text_height;
       alpha *= (1 - rest) * (1 - rest);
     }
     if (solid > 0.45f) alpha *= (1 - solid) / 0.55f;
     const int opacity = static_cast<int>(std::lround(alpha * 255)) * canvas.opacity / 100;
     if (opacity <= 3) continue;
-    const bool shape = i < shapes;
     const float amount = shape ? look.amount : look.amount * 0.5f;
     const Color color(static_cast<BYTE>(opacity), mix(canvas.color.GetR(), look.tint.GetR(), amount),
                       mix(canvas.color.GetG(), look.tint.GetG(), amount),
@@ -809,11 +888,14 @@ void TaskbarLyricsPainter::DrawParticles(const Canvas& canvas, const KaraokeRow&
     const float px = row.rect.X + x + dx;
     const float py = row.rect.Y + middle + (points[i].Y - middle) * row.x_scale - lift + dy;
     if (shape) {
-      DrawShape(canvas.graphics, karaoke.particle_kind, color, px, py, (1.5f + 0.5f * r2) * unit, r3 * 6.2832f);
+      const BYTE dark = luma < 128 ? 255 : 0;
+      DrawShape(canvas.graphics, karaoke.particle_kind, color,
+                Color(static_cast<BYTE>(opacity * 3 / 5), dark, dark, dark), px, py,
+                radius * move.size, move.angle);
     } else {
-      const float radius = (0.72f + 0.28f * r1) * unit;
+      const float dust = (0.72f + 0.28f * r1) * unit;
       const SolidBrush brush(color);
-      canvas.graphics->FillEllipse(&brush, px - radius, py - radius, radius * 2, radius * 2);
+      canvas.graphics->FillEllipse(&brush, px - dust, py - dust, dust * 2, dust * 2);
     }
   }
 }

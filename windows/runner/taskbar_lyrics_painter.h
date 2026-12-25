@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gdiplus_include.h"
+#include "taskbar_lyrics_pace.h"
 #include "taskbar_lyrics_state.h"
 
 // GDI+ drawing for taskbar lyrics (used only on the taskbar window thread).
@@ -74,19 +75,9 @@ class TaskbarLyricsPainter {
     // Particles at the sweep: 0 = none, up to 100
     int particle_density = 0;
     taskbar_lyrics::ParticleKind particle_kind = taskbar_lyrics::ParticleKind::kSpecks;
+    // Needed for particles
+    const ParticlePace* pace = nullptr;
   };
-
-  // From how long before a word until how long after it there are particles.
-  static constexpr int64_t kParticleLeadMs = 300;
-  static constexpr int64_t kParticleCoolMs = 460;
-  // With particles the text waits a moment behind the song, so that a letter is
-  // there as particles before it becomes solid. It catches up towards the end
-  // of the line, which is finished when the next one takes over.
-  static int64_t ParticleTextMs(int64_t now_ms, int64_t line_end_ms) {
-    constexpr int64_t kLagMs = 220;
-    const int64_t left = line_end_ms - now_ms;
-    return now_ms - (left <= 0 ? 0 : left >= 2 * kLagMs ? kLagMs : left / 2);
-  }
 
   TaskbarLyricsPainter();
   ~TaskbarLyricsPainter();
@@ -146,6 +137,8 @@ class TaskbarLyricsPainter {
   // coarse to fine, so a lower density takes fewer from the start.
   struct Points {
     std::vector<Gdiplus::PointF> all;
+    // How many from the start are far enough apart for large shapes
+    size_t coarse = 0;
   };
   const Points& PointsFor(const KaraokeRow& row, double scale);
   // The particles of one word in one row. [left, right] is where it is in the

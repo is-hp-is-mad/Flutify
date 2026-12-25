@@ -6,9 +6,11 @@ import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/lyrics_particles.dart';
 import 'package:flutify_app/theme/flutify_tokens.dart';
+import 'package:flutify_app/ui/screens/player/lyrics/apple_music_motion.dart';
 import 'package:flutify_app/ui/screens/player/lyrics/karaoke_line_view.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/lyrics_particles_tile.dart';
 import 'package:flutify_app/ui/widgets/lyrics_particles/glyph_points.dart';
+import 'package:flutify_app/ui/widgets/lyrics_particles/particle_pace.dart';
 import 'package:flutify_app/ui/widgets/lyrics_particles/particle_painter.dart';
 import 'package:flutify_app/ui/widgets/super_screen/super_line_text.dart';
 import 'package:flutter/gestures.dart';
@@ -101,6 +103,7 @@ void main() {
       double? front,
     }) {
       final canvas = _AtlasCanvas();
+      LyricsParticlePainter.pace(words, 40);
       for (final word in words) {
         final sung = (ms - word.startMs) / (word.endMs - word.startMs);
         word.front = front ?? sung.clamp(0, 1) * (word.width + 30);
@@ -144,16 +147,36 @@ void main() {
       expect(at(words, 1700), at(words, 1700), reason: 'follow a seek');
     });
 
+    test('a word is over when the next one starts', () {
+      List<int> ends(List<(int, int)> words) => ParticlePace.endsOf([
+        for (final (startMs, endMs) in words) (startMs: startMs, endMs: endMs),
+      ]);
+      expect(ends([(0, 300), (300, 500), (600, 4000)]), [300, 500, 4000]);
+      expect(ends([(0, 900), (200, 900), (500, 4000)]), [200, 500, 800]);
+      expect(ends([(0, 50), (0, 50)]), [50, 50]);
+      expect(ends([]), isEmpty);
+    });
+
     test('the text follows the song and is done with it', () {
+      final pace = ParticlePace([
+        for (var i = 0; i < 10; i++)
+          (startMs: i * 300, endMs: i * 300 + 300, width: 1),
+      ]);
       var before = -1000;
       for (var ms = 0; ms <= 4000; ms += 10) {
-        final text = LyricsParticlePainter.textMs(ms, lineEndMs: 3000);
+        final text = pace.textMs(ms);
         expect(text, inInclusiveRange(before, ms));
+        expect(text, greaterThanOrEqualTo(ms - ParticlePace.lagMs));
         before = text;
       }
-      expect(LyricsParticlePainter.textMs(1000, lineEndMs: 3000), 780);
-      expect(LyricsParticlePainter.textMs(3000, lineEndMs: 3000), 3000);
-      expect(LyricsParticlePainter.textMs(3500, lineEndMs: 3000), 3500);
+      // Never more than half a letter behind.
+      expect(pace.textMs(1500), closeTo(1500 - .45 * 300, 2));
+      expect(pace.textMs(3000), 3000);
+      expect(pace.textMs(3500), 3500);
+      // A pause: nothing to wait for.
+      final slow = ParticlePace([(startMs: 0, endMs: 6000, width: 2)]);
+      expect(slow.textMs(3000), 3000 - ParticlePace.lagMs);
+      expect(slow.leadMs(3000), 300);
     });
 
     testWidgets('a word waiting for the next one cools down', (tester) async {
@@ -280,6 +303,88 @@ void main() {
       expect(shown(), isFalse);
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
+
+    // The words of some lyrics go on long after the next one has started.
+    for (final overlap in [0, 1500]) {
+      testWidgets('stay at the voice in fast rap, overlap $overlap', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(1400, 600)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const fontSize = 34.0;
+        const each = [45, 70, 60, 90, 50];
+        const count = 30;
+        final starts = [0];
+        for (var i = 0; i < count; i++) {
+          starts.add(starts.last + each[i % each.length]);
+        }
+        final rap = LyricLine(
+          startTimeMs: 0,
+          endTimeMs: starts.last,
+          words: '字' * count,
+          wordTimings: [
+            for (var i = 0; i < count; i++)
+              LyricWord(
+                startTimeMs: starts[i],
+                endTimeMs: starts[i + 1] + overlap,
+                text: '字',
+              ),
+          ],
+        );
+        final position = ValueNotifier(Duration.zero);
+        addTearDown(position.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: [FlutifyTokens.fallback],
+            ),
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: KaraokeLineView(
+                line: rap,
+                position: position,
+                isPlaying: false,
+                isActive: true,
+                fontSize: fontSize,
+                particles: full,
+              ),
+            ),
+          ),
+        );
+        await settle(tester);
+        var behind = 0.0;
+        var ahead = 0.0;
+        // Any position on its own, as frames can be dropped.
+        for (var ms = 0; ms <= starts.last + 400; ms += 7) {
+          position.value = Duration(milliseconds: ms);
+          await tester.pump();
+          final canvas = _AtlasContext();
+          _find(
+            find.byType(KaraokeLineView).evaluate().single.renderObject!,
+            '_RenderKaraokeWrap',
+          ).paint(canvas, Offset.zero);
+          final now = ms + AppleMusicMotion.wordLeadMs;
+          var voice = count.toDouble();
+          for (var i = 0; i < count; i++) {
+            if (now < starts[i + 1]) {
+              voice = i + (now - starts[i]) / (starts[i + 1] - starts[i]);
+              break;
+            }
+          }
+          for (final (i, p) in canvas.canvas.particles.indexed) {
+            if (canvas.canvas.colors[i] >>> 24 < 40) continue;
+            final at = p.dx / (fontSize - .35);
+            behind = math.max(behind, voice - at);
+            ahead = math.max(ahead, at - voice);
+          }
+        }
+        expect(behind, inInclusiveRange(.5, 1.7));
+        expect(ahead, inInclusiveRange(.2, 1.7));
+        expect(shown(), isFalse, reason: 'the last word is over, too');
+      });
+    }
 
     testWidgets('stay away with reduced motion and power saving', (
       tester,
