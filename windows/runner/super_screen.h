@@ -2,29 +2,28 @@
 #define RUNNER_SUPER_SCREEN_H_
 
 #include <flutter/binary_messenger.h>
-#include <flutter/dart_project.h>
 #include <flutter/encodable_value.h>
-#include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
 #include <windows.h>
 
 #include <map>
 #include <memory>
 #include <string>
-#include <vector>
-
-class SuperScreenWindow;
 
 // Super lyrics on other monitors (channel `flutify/super_screen`).
 //
-// Each monitor the user turns on gets a borderless window with a Flutter
-// engine of its own, running the same program with an argument that makes it
-// draw only the lyrics. That engine has none of the app's plugins; the
-// messages from the app are passed on without looking into them.
+// Each monitor the user turns on gets a process of its own: the same program,
+// started with an argument that makes it draw only the lyrics in a borderless
+// window (see super_screen_mirror.h). The messages from the app are passed on
+// without looking into them.
+//
+// A process rather than a second Flutter engine in this one: engines in one
+// process share the state of the graphics driver, and closing one while the
+// other draws can end the whole app. A process is simply ended, and whatever
+// goes wrong in it stays there.
 class SuperScreen {
  public:
-  SuperScreen(HWND main_window, const flutter::DartProject& project,
-              flutter::BinaryMessenger* messenger);
+  SuperScreen(HWND main_window, flutter::BinaryMessenger* messenger);
   ~SuperScreen();
 
   SuperScreen(const SuperScreen&) = delete;
@@ -37,22 +36,29 @@ class SuperScreen {
  private:
   using Value = flutter::EncodableValue;
 
+  // The connection to the process on one monitor.
+  struct Link;
+  // What those processes said, waiting for the main window's thread.
+  struct Inbox;
+
   void HandleCall(const flutter::MethodCall<Value>& call,
                   std::unique_ptr<flutter::MethodResult<Value>> result);
   bool Open(const std::string& id);
+  void Send(const std::string& id, const Value& message);
   void Close(const std::string& id);
-  void OnDisplaysChanged();
+  void ReadInbox();
   void Tell(const std::string& method, const std::string& argument);
 
-  // Runs from the main window's message loop, so that a window is never
-  // destroyed while one of its own messages is being handled.
-  void CloseLater(const std::string& id);
+  static void ReadFrom(std::shared_ptr<Link> link,
+                       std::shared_ptr<Inbox> inbox);
+  static void WriteTo(std::shared_ptr<Link> link);
 
   HWND main_window_;
-  flutter::DartProject project_;
+  // Ends the other processes together with this one, however it ends.
+  HANDLE job_ = nullptr;
   std::unique_ptr<flutter::MethodChannel<Value>> channel_;
-  std::map<std::string, std::unique_ptr<SuperScreenWindow>> windows_;
-  std::vector<std::string> closing_;
+  std::map<std::string, std::shared_ptr<Link>> links_;
+  std::shared_ptr<Inbox> inbox_;
 };
 
 #endif  // RUNNER_SUPER_SCREEN_H_

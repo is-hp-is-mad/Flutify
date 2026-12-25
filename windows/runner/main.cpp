@@ -5,6 +5,7 @@
 #include "flutter_window.h"
 #include "media_identity.h"
 #include "protocol_handler.h"
+#include "super_screen_mirror.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -19,6 +20,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
+
+  // Super lyrics on another monitor: only draws, in a process of its own
+  if (const auto exit_code = RunSuperScreenMirror(command_line_arguments)) {
+    return *exit_code;
+  }
+
   // Set the app user model ID: SMTC (taskbar/lock-screen media card, volume
   // flyout) uses it to show the app name; otherwise Windows shows `未知应用`.
   // Works together with the version info (FileDescription) in Runner.rc.
@@ -26,8 +35,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
   const std::string link =
       protocol_handler::FindLinkArgument(command_line_arguments);
 

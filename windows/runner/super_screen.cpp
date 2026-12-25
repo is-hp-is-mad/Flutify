@@ -1,256 +1,152 @@
 #include "super_screen.h"
 
+#include <flutter/standard_message_codec.h>
 #include <flutter/standard_method_codec.h>
-#include <flutter_windows.h>
 
-#include <algorithm>
-#include <functional>
-#include <optional>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 
-#include "resource.h"
-#include "utils.h"
+#include "super_screen_mirror.h"
+#include "super_screen_monitors.h"
+#include "super_screen_pipe.h"
 
 namespace {
 
-constexpr wchar_t kWindowClass[] = L"FLUTIFY_SUPER_SCREEN";
-constexpr char kMirrorArgument[] = "--super-screen-mirror";
+// Posted to the main window: `Inbox` is not empty.
+constexpr UINT kInboxMessage = WM_APP + 0x53;
 
-// Posted to the main window: destroy the windows in `closing_`.
-constexpr UINT kCloseMessage = WM_APP + 0x53;
-
-struct Monitor {
-  HMONITOR handle;
-  std::wstring device;
-  std::string id;
-  std::string name;
-  RECT rect;
-};
-
-// The names monitors give themselves ("DELL U2720Q"), by GDI device name.
-// EnumDisplayDevices only knows the driver's name, usually "Generic PnP
-// Monitor".
-std::map<std::wstring, std::wstring> MonitorNames() {
-  std::map<std::wstring, std::wstring> names;
-  UINT32 path_count = 0;
-  UINT32 mode_count = 0;
-  if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count,
-                                  &mode_count) != ERROR_SUCCESS) {
-    return names;
-  }
-  std::vector<DISPLAYCONFIG_PATH_INFO> paths(path_count);
-  std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
-  if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths.data(),
-                         &mode_count, modes.data(),
-                         nullptr) != ERROR_SUCCESS) {
-    return names;
-  }
-  paths.resize(path_count);
-  for (const auto& path : paths) {
-    DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-    source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
-    source.header.size = sizeof(source);
-    source.header.adapterId = path.sourceInfo.adapterId;
-    source.header.id = path.sourceInfo.id;
-    DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
-    target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
-    target.header.size = sizeof(target);
-    target.header.adapterId = path.targetInfo.adapterId;
-    target.header.id = path.targetInfo.id;
-    if (DisplayConfigGetDeviceInfo(&source.header) == ERROR_SUCCESS &&
-        DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS &&
-        target.monitorFriendlyDeviceName[0] != L'\0') {
-      names[source.viewGdiDeviceName] = target.monitorFriendlyDeviceName;
-    }
-  }
-  return names;
+// Two handles for a pipe that only the other process's end can inherit.
+bool CreatePipeFor(HANDLE* ours, HANDLE* theirs, bool they_read) {
+  SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+  HANDLE read = nullptr;
+  HANDLE write = nullptr;
+  if (!CreatePipe(&read, &write, &inherit, 1 << 16)) return false;
+  *ours = they_read ? write : read;
+  *theirs = they_read ? read : write;
+  SetHandleInformation(*ours, HANDLE_FLAG_INHERIT, 0);
+  return true;
 }
 
-BOOL CALLBACK AddMonitor(HMONITOR handle, HDC, LPRECT, LPARAM param) {
-  MONITORINFOEXW info{};
-  info.cbSize = sizeof(info);
-  if (!GetMonitorInfoW(handle, &info)) return TRUE;
-  Monitor monitor{handle, info.szDevice, {}, {}, info.rcMonitor};
-  // The device interface name stays the same for one monitor on one port;
-  // `\\.\DISPLAY2` can move to another monitor after a restart.
-  DISPLAY_DEVICEW device{};
-  device.cb = sizeof(device);
-  if (EnumDisplayDevicesW(info.szDevice, 0, &device,
-                          EDD_GET_DEVICE_INTERFACE_NAME)) {
-    monitor.id = Utf8FromUtf16(device.DeviceID);
-    DISPLAY_DEVICEW friendly{};
-    friendly.cb = sizeof(friendly);
-    if (EnumDisplayDevicesW(info.szDevice, 0, &friendly, 0)) {
-      monitor.name = Utf8FromUtf16(friendly.DeviceString);
+std::wstring ProgramPath() {
+  std::wstring path(MAX_PATH, L'\0');
+  while (true) {
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(),
+                                            static_cast<DWORD>(path.size()));
+    if (length < path.size()) {
+      path.resize(length);
+      return path;
     }
+    path.resize(path.size() * 2);
   }
-  if (monitor.id.empty()) monitor.id = Utf8FromUtf16(info.szDevice);
-  reinterpret_cast<std::vector<Monitor>*>(param)->push_back(std::move(monitor));
-  return TRUE;
 }
 
-std::vector<Monitor> Monitors() {
-  std::vector<Monitor> monitors;
-  EnumDisplayMonitors(nullptr, nullptr, AddMonitor,
-                      reinterpret_cast<LPARAM>(&monitors));
-  if (GetEnvironmentVariableW(L"ZZ_SPLIT", nullptr, 0) != 0) {  // ZZTEMP
-    Monitor right = monitors[0];
-    right.id = "zz-right";
-    right.name = "ZZ";
-    right.handle = nullptr;
-    const LONG middle = (right.rect.left + right.rect.right) / 2;
-    monitors[0].rect.right = middle;
-    right.rect.left = middle;
-    monitors.push_back(right);
-    return monitors;
+// Starts this program for [monitor]. It inherits only the two pipe ends.
+HANDLE StartMirror(const SuperScreenMonitor& monitor, HANDLE read, HANDLE write,
+                   HANDLE job) {
+  const std::wstring program = ProgramPath();
+  std::wstring command =
+      L"\"" + program + L"\" \"" + kSuperScreenMirrorSwitch + monitor.key +
+      L"\" " + kSuperScreenPipesSwitch +
+      std::to_wstring(reinterpret_cast<uintptr_t>(read)) + L"," +
+      std::to_wstring(reinterpret_cast<uintptr_t>(write));
+
+  SIZE_T size = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+  std::vector<char> storage(size);
+  auto* attributes =
+      reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+  if (!InitializeProcThreadAttributeList(attributes, 1, 0, &size)) {
+    return nullptr;
   }
-  const auto names = MonitorNames();
-  for (Monitor& monitor : monitors) {
-    const auto name = names.find(monitor.device);
-    if (name != names.end()) {
-      monitor.name = Utf8FromUtf16(name->second.c_str());
-    }
-  }
-  return monitors;
+  HANDLE inherited[] = {read, write};
+  STARTUPINFOEXW startup{};
+  startup.StartupInfo.cb = sizeof(startup);
+  startup.lpAttributeList = attributes;
+  PROCESS_INFORMATION process{};
+  const bool started =
+      UpdateProcThreadAttribute(attributes, 0,
+                                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited,
+                                sizeof(inherited), nullptr, nullptr) &&
+      CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, TRUE,
+                     CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr,
+                     nullptr, &startup.StartupInfo, &process);
+  DeleteProcThreadAttributeList(attributes);
+  if (!started) return nullptr;
+  if (job != nullptr) AssignProcessToJobObject(job, process.hProcess);
+  ResumeThread(process.hThread);
+  CloseHandle(process.hThread);
+  return process.hProcess;
 }
 
 }  // namespace
 
-// One borderless window that fills a monitor.
-class SuperScreenWindow {
- public:
-  using Call = std::function<void(const std::string& method,
-                                  const std::string& argument)>;
+// Shared by the main window and the two threads that wait on the pipes, so
+// that nobody has to wait for them.
+struct SuperScreen::Link {
+  std::string id;
+  HANDLE process = nullptr;
+  HANDLE read = nullptr;
+  HANDLE write = nullptr;
 
-  SuperScreenWindow(const RECT& rect, const flutter::DartProject& project,
-                    std::function<void()> on_close, Call on_call)
-      : on_close_(std::move(on_close)) {
-    HINSTANCE instance = GetModuleHandle(nullptr);
-    static const ATOM window_class = [instance] {
-      WNDCLASSW wc{};
-      wc.lpszClassName = kWindowClass;
-      wc.hInstance = instance;
-      wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-      wc.hIcon = LoadIcon(instance, MAKEINTRESOURCE(IDI_APP_ICON));
-      wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-      wc.lpfnWndProc = WndProc;
-      return RegisterClassW(&wc);
-    }();
-    if (window_class == 0) return;
-    const int width = rect.right - rect.left;
-    const int height = rect.bottom - rect.top;
-    window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kWindowClass, L"Flutify",
-                              WS_POPUP | WS_CLIPCHILDREN, rect.left, rect.top,
-                              width, height, nullptr, nullptr, instance, this);
-    if (window_ == nullptr) return;
+  std::mutex mutex;
+  std::condition_variable changed;
+  std::deque<std::vector<uint8_t>> queue;
+  bool stopped = false;
 
-    controller_ = std::make_unique<flutter::FlutterViewController>(
-        width, height, project);
-    if (!controller_->engine() || !controller_->view()) {
-      controller_ = nullptr;
-      return;
-    }
-    channel_ =
-        std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-            controller_->engine()->messenger(), "flutify/super_screen_mirror",
-            &flutter::StandardMethodCodec::GetInstance());
-    channel_->SetMethodCallHandler(
-        [on_call = std::move(on_call)](const auto& call, auto result) {
-          const auto* argument = std::get_if<std::string>(call.arguments());
-          result->Success();
-          on_call(call.method_name(), argument ? *argument : std::string());
-        });
-    child_ = controller_->view()->GetNativeWindow();
-    SetParent(child_, window_);
-    MoveWindow(child_, 0, 0, width, height, TRUE);
-    // The main window keeps the keyboard until this one is clicked.
-    SetWindowPos(window_, HWND_TOPMOST, rect.left, rect.top, width, height,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-  }
-
-  ~SuperScreenWindow() {
-    // Released before the engine it belongs to.
-    channel_ = nullptr;
-    controller_ = nullptr;
-    if (window_ != nullptr) {
-      SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
-      DestroyWindow(window_);
+  ~Link() {
+    for (HANDLE handle : {process, read, write}) {
+      if (handle != nullptr) CloseHandle(handle);
     }
   }
 
-  SuperScreenWindow(const SuperScreenWindow&) = delete;
-  SuperScreenWindow& operator=(const SuperScreenWindow&) = delete;
-
-  bool valid() const { return controller_ != nullptr; }
-
-  void MoveTo(const RECT& rect) {
-    SetWindowPos(window_, nullptr, rect.left, rect.top, rect.right - rect.left,
-                 rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOZORDER);
-  }
-
-  void Send(const flutter::EncodableValue& message) {
-    channel_->InvokeMethod("message",
-                           std::make_unique<flutter::EncodableValue>(message));
-  }
-
- private:
-  static LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wparam,
-                                  LPARAM lparam) noexcept {
-    if (message == WM_NCCREATE) {
-      auto* create = reinterpret_cast<CREATESTRUCTW*>(lparam);
-      SetWindowLongPtrW(window, GWLP_USERDATA,
-                        reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+  // Both threads end by themselves once the process is gone.
+  void Stop() {
+    TerminateProcess(process, 0);
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      stopped = true;
     }
-    auto* self = reinterpret_cast<SuperScreenWindow*>(
-        GetWindowLongPtrW(window, GWLP_USERDATA));
-    return self ? self->Handle(window, message, wparam, lparam)
-                : DefWindowProcW(window, message, wparam, lparam);
+    changed.notify_all();
   }
-
-  LRESULT Handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (controller_) {
-      if (auto result = controller_->HandleTopLevelWindowProc(window, message,
-                                                              wparam, lparam)) {
-        return *result;
-      }
-    }
-    switch (message) {
-      case WM_SIZE:
-        if (child_ != nullptr) {
-          MoveWindow(child_, 0, 0, LOWORD(lparam), HIWORD(lparam), TRUE);
-        }
-        return 0;
-      case WM_ACTIVATE:
-        if (LOWORD(wparam) != WA_INACTIVE && child_ != nullptr) {
-          SetFocus(child_);
-        }
-        return 0;
-      case WM_DPICHANGED:
-        // The window always fills its monitor; see MoveTo.
-        return 0;
-      case WM_FONTCHANGE:
-        if (controller_) controller_->engine()->ReloadSystemFonts();
-        return 0;
-      case WM_CLOSE:
-        // Alt+F4.
-        on_close_();
-        return 0;
-    }
-    return DefWindowProcW(window, message, wparam, lparam);
-  }
-
-  std::function<void()> on_close_;
-  HWND window_ = nullptr;
-  HWND child_ = nullptr;
-  std::unique_ptr<flutter::FlutterViewController> controller_;
-  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 };
 
-SuperScreen::SuperScreen(HWND main_window, const flutter::DartProject& project,
-                         flutter::BinaryMessenger* messenger)
-    : main_window_(main_window), project_(project) {
-  project_.set_dart_entrypoint_arguments({kMirrorArgument});
+struct SuperScreen::Inbox {
+  struct Entry {
+    std::shared_ptr<Link> link;
+    // "closed" when the process is gone.
+    std::string method;
+    std::string argument;
+  };
+
+  explicit Inbox(HWND window) : window(window) {}
+
+  void Add(Entry entry) {
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      entries.push_back(std::move(entry));
+    }
+    PostMessageW(window, kInboxMessage, 0, 0);
+  }
+
+  const HWND window;
+  std::mutex mutex;
+  std::vector<Entry> entries;
+};
+
+SuperScreen::SuperScreen(HWND main_window, flutter::BinaryMessenger* messenger)
+    : main_window_(main_window), inbox_(std::make_shared<Inbox>(main_window)) {
+  job_ = CreateJobObjectW(nullptr, nullptr);
+  if (job_ != nullptr) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags =
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(job_, JobObjectExtendedLimitInformation, &limits,
+                            sizeof(limits));
+  }
   channel_ = std::make_unique<flutter::MethodChannel<Value>>(
       messenger, "flutify/super_screen",
       &flutter::StandardMethodCodec::GetInstance());
@@ -260,8 +156,8 @@ SuperScreen::SuperScreen(HWND main_window, const flutter::DartProject& project,
 }
 
 SuperScreen::~SuperScreen() {
-  windows_.clear();
-  channel_ = nullptr;
+  for (const auto& [id, link] : links_) link->Stop();
+  if (job_ != nullptr) CloseHandle(job_);
 }
 
 void SuperScreen::HandleCall(
@@ -272,7 +168,7 @@ void SuperScreen::HandleCall(
     const HMONITOR current =
         MonitorFromWindow(main_window_, MONITOR_DEFAULTTONEAREST);
     flutter::EncodableList displays;
-    for (const Monitor& monitor : Monitors()) {
+    for (const auto& monitor : SuperScreenMonitors()) {
       displays.push_back(Value(flutter::EncodableMap{
           {Value("id"), Value(monitor.id)},
           {Value("name"), Value(monitor.name)},
@@ -297,8 +193,7 @@ void SuperScreen::HandleCall(
       const auto message = arguments->find(Value("message"));
       if (target != arguments->end() && message != arguments->end()) {
         if (const auto* key = std::get_if<std::string>(&target->second)) {
-          const auto window = windows_.find(*key);
-          if (window != windows_.end()) window->second->Send(message->second);
+          Send(*key, message->second);
         }
       }
     }
@@ -309,58 +204,104 @@ void SuperScreen::HandleCall(
 }
 
 bool SuperScreen::Open(const std::string& id) {
-  if (windows_.count(id) != 0) return true;
-  for (const Monitor& monitor : Monitors()) {
+  if (links_.count(id) != 0) return true;
+  for (const auto& monitor : SuperScreenMonitors()) {
     if (monitor.id != id) continue;
-    auto window = std::make_unique<SuperScreenWindow>(
-        monitor.rect, project_, [this, id] { CloseLater(id); },
-        [this, id](const std::string& method, const std::string& argument) {
-          Tell(method, method == "command" ? argument : id);
-        });
-    if (!window->valid()) return false;
-    windows_[id] = std::move(window);
+    auto link = std::make_shared<Link>();
+    link->id = id;
+    HANDLE read = nullptr;
+    HANDLE write = nullptr;
+    if (CreatePipeFor(&link->write, &read, true) &&
+        CreatePipeFor(&link->read, &write, false)) {
+      link->process = StartMirror(monitor, read, write, job_);
+    }
+    // Only the other process keeps these: a pipe ends with its last handle.
+    for (HANDLE handle : {read, write}) {
+      if (handle != nullptr) CloseHandle(handle);
+    }
+    if (link->process == nullptr) return false;
+    links_[id] = link;
+    std::thread(ReadFrom, link, inbox_).detach();
+    std::thread(WriteTo, link).detach();
     return true;
   }
   return false;
 }
 
-void SuperScreen::Close(const std::string& id) { windows_.erase(id); }
+void SuperScreen::Send(const std::string& id, const Value& message) {
+  const auto link = links_.find(id);
+  if (link == links_.end()) return;
+  auto bytes =
+      flutter::StandardMessageCodec::GetInstance().EncodeMessage(message);
+  {
+    std::lock_guard<std::mutex> lock(link->second->mutex);
+    link->second->queue.push_back(std::move(*bytes));
+  }
+  link->second->changed.notify_all();
+}
 
-void SuperScreen::CloseLater(const std::string& id) {
-  closing_.push_back(id);
-  PostMessageW(main_window_, kCloseMessage, 0, 0);
+void SuperScreen::Close(const std::string& id) {
+  const auto link = links_.find(id);
+  if (link == links_.end()) return;
+  link->second->Stop();
+  links_.erase(link);
+}
+
+// static
+void SuperScreen::ReadFrom(std::shared_ptr<Link> link,
+                           std::shared_ptr<Inbox> inbox) {
+  std::vector<uint8_t> bytes;
+  while (ReadSuperScreenFrame(link->read, &bytes)) {
+    const std::string line(bytes.begin(), bytes.end());
+    const size_t end = line.find('\n');
+    if (end == std::string::npos) continue;
+    inbox->Add({link, line.substr(0, end), line.substr(end + 1)});
+  }
+  inbox->Add({link, "closed", ""});
+}
+
+// static
+void SuperScreen::WriteTo(std::shared_ptr<Link> link) {
+  while (true) {
+    std::vector<uint8_t> bytes;
+    {
+      std::unique_lock<std::mutex> lock(link->mutex);
+      link->changed.wait(
+          lock, [&] { return link->stopped || !link->queue.empty(); });
+      if (link->stopped) return;
+      bytes = std::move(link->queue.front());
+      link->queue.pop_front();
+    }
+    if (!WriteSuperScreenFrame(link->write, bytes)) return;
+  }
 }
 
 void SuperScreen::HandleMessage(UINT message) {
   if (message == WM_DISPLAYCHANGE) {
-    OnDisplaysChanged();
-  } else if (message == kCloseMessage && !closing_.empty()) {
-    const auto closing = std::exchange(closing_, {});
-    for (const auto& id : closing) {
-      if (windows_.erase(id) != 0) Tell("closed", id);
-    }
+    // The other processes follow their monitors by themselves.
+    Tell("displaysChanged", "");
+  } else if (message == kInboxMessage) {
+    ReadInbox();
   }
 }
 
-void SuperScreen::OnDisplaysChanged() {
-  const auto monitors = Monitors();
-  std::vector<std::string> gone;
-  for (const auto& [id, window] : windows_) {
-    const auto monitor =
-        std::find_if(monitors.begin(), monitors.end(),
-                     [&id = id](const Monitor& m) { return m.id == id; });
-    if (monitor == monitors.end()) {
-      gone.push_back(id);
-    } else {
-      // Another resolution or arrangement.
-      window->MoveTo(monitor->rect);
+void SuperScreen::ReadInbox() {
+  std::vector<Inbox::Entry> entries;
+  {
+    std::lock_guard<std::mutex> lock(inbox_->mutex);
+    entries.swap(inbox_->entries);
+  }
+  for (const auto& entry : entries) {
+    const std::string& id = entry.link->id;
+    const auto link = links_.find(id);
+    // Closed in the meantime, maybe opened again.
+    if (link == links_.end() || link->second != entry.link) continue;
+    if (entry.method == "closed") {
+      entry.link->Stop();
+      links_.erase(link);
     }
+    Tell(entry.method, entry.method == "command" ? entry.argument : id);
   }
-  for (const auto& id : gone) {
-    windows_.erase(id);
-    Tell("closed", id);
-  }
-  Tell("displaysChanged", "");
 }
 
 void SuperScreen::Tell(const std::string& method, const std::string& argument) {

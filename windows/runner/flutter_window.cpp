@@ -41,8 +41,7 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->GetRegistrarForPlugin("MotionVideoPlugin"),
       messenger);
   audio_rhythm_ = std::make_unique<AudioRhythm>(messenger);
-  super_screen_ =
-      std::make_unique<SuperScreen>(GetHandle(), project_, messenger);
+  super_screen_ = std::make_unique<SuperScreen>(GetHandle(), messenger);
   protocol_ = std::make_unique<protocol_handler::ProtocolChannel>(
       messenger, std::move(initial_link_));
   protocol_handler::MarkMainWindow(GetHandle());

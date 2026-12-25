@@ -42,12 +42,12 @@
 | 逐字粒子（与歌词页共用） | `lib/ui/widgets/lyrics_particles/` |
 | 其他屏幕上的界面 | `lib/ui/super_screen_mirror_app.dart` |
 
-其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。
+其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。Windows 上这个引擎放在单独的进程里：同一个进程里的引擎共用显卡驱动的状态，关掉一个时另一个还在画，可能让整个应用退出。
 应用把每次变化作为一条消息同时用于自己的画面和其他屏幕，原生代码只转发消息。
 
 | 平台 | 其他屏幕的显示方式 |
 |---|---|
-| Windows | 每块显示器一个无边框置顶窗口（`windows/runner/super_screen.cpp`） |
+| Windows | 每块显示器一个进程，画一个无边框置顶窗口（`windows/runner/super_screen.cpp`、`super_screen_mirror.cpp`），用管道传消息，关闭时直接结束进程；Flutify 退出时系统会一起结束它们 |
 | macOS | 每块显示器一个无边框 `NSWindow`（`macos/Runner/SuperScreenChannel.swift`） |
 | Linux | 每块显示器一个 GTK 全屏窗口，关闭时只隐藏，下次继续用（`linux/runner/super_screen.cc`） |
 | Android 外接屏 | `Presentation`（`superscreen/SuperScreenMirror.kt`） |
