@@ -147,6 +147,7 @@ TaskbarLyricsPainter::~TaskbarLyricsPainter() {
   // font cache
   widths_.clear();
   ranges_.clear();
+  points_.clear();
   fonts_.clear();
   system_families_.clear();
   bold_family_.reset();
@@ -231,9 +232,10 @@ void TaskbarLyricsPainter::DrawText(const Canvas& canvas, const std::wstring& te
 // reused by a new font, so both must be cleared together or stale widths would
 // be hit.
 void TaskbarLyricsPainter::TrimCaches() {
-  if (fonts_.size() > 96 || widths_.size() > 512 || ranges_.size() > 64) {
+  if (fonts_.size() > 96 || widths_.size() > 512 || ranges_.size() > 64 || points_.size() > 24) {
     widths_.clear();
     ranges_.clear();
+    points_.clear();
     fonts_.clear();
   }
 }
@@ -577,6 +579,242 @@ void TaskbarLyricsPainter::DrawKaraoke(const Canvas& canvas, const std::vector<K
     g->ExcludeClip(handled[r].get());
     DrawText(canvas, row.text, row.draw_font, row.rect, unsung_alpha);
     g->ResetClip();
+  }
+  // Only for the line in its place: while it slides up it hasn't started
+  if (karaoke.particle_density <= 0 || sung_alpha < 250) return;
+  std::map<int, std::pair<float, float>> widths;  // word -> total width, width of the pieces so far
+  for (const Piece& piece : pieces) widths[piece.word].first += piece.right - piece.left;
+  for (const Piece& piece : pieces) {
+    auto& [total, before] = widths[piece.word];
+    const auto& word = words[static_cast<size_t>(piece.word)];
+    if (karaoke.now_ms > word.start_ms - kParticleLeadMs && karaoke.now_ms < word.end_ms + kParticleCoolMs) {
+      // How far the front of the soft edge has come in the whole word
+      const float passed = piece.word < current_word    ? total + feather
+                           : piece.word == current_word ? (total + feather) * fraction
+                                                        : 0.0f;
+      DrawParticles(canvas, rows[piece.row], karaoke, word, piece.left, piece.right, before, total, passed, feather,
+                    max_lift * lift_of(piece.word), IsRtl(rows[piece.row].text));
+    }
+    before += piece.right - piece.left;
+  }
+}
+
+const TaskbarLyricsPainter::Points& TaskbarLyricsPainter::PointsFor(const KaraokeRow& row, double scale) {
+  const int width = static_cast<int>(std::ceil(row.rect.Width));
+  const int height = static_cast<int>(std::ceil(row.rect.Height));
+  const std::wstring key = std::to_wstring(reinterpret_cast<uintptr_t>(row.measure_font)) + L"|" +
+                           std::to_wstring(width) + L"x" + std::to_wstring(height) + L"|" + row.text;
+  auto it = points_.find(key);
+  if (it != points_.end()) return it->second;
+  Points& points = points_[key];
+  if (width <= 0 || height <= 0) return points;
+
+  Gdiplus::Bitmap bitmap(width, height, PixelFormat32bppPARGB);
+  {
+    Graphics g(&bitmap);
+    g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
+    SolidBrush brush(Color(255, 255, 255, 255));
+    g.DrawString(row.text.c_str(), static_cast<INT>(row.text.size()), row.measure_font,
+                 RectF(0, 0, row.rect.Width, row.rect.Height), text_format_.get(), &brush);
+  }
+  Gdiplus::BitmapData data;
+  const Rect all(0, 0, width, height);
+  if (bitmap.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) != Gdiplus::Ok) return points;
+  std::vector<int> ink;
+  for (int y = 0; y < height; y++) {
+    const auto* line = reinterpret_cast<const uint32_t*>(static_cast<const BYTE*>(data.Scan0) + y * data.Stride);
+    for (int x = 0; x < width; x++) {
+      if ((line[x] >> 24) > 140) ink.push_back(y * width + x);
+    }
+  }
+  bitmap.UnlockBits(&data);
+  // Shuffled the same way every time
+  uint32_t seed = 2463534242u;
+  for (size_t i = ink.size(); i > 1; i--) {
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    std::swap(ink[i - 1], ink[seed % i]);
+  }
+  std::vector<uint8_t> taken(static_cast<size_t>(width) * height);
+  std::vector<int> picked;
+  for (const double spacing : {5.0, 3.4, 2.4, 1.7}) {
+    const double distance = spacing * scale;
+    const int reach = static_cast<int>(distance);
+    const auto take = [&](int pixel) {
+      const int px = pixel % width, py = pixel / width;
+      for (int y = (std::max)(0, py - reach); y <= (std::min)(height - 1, py + reach); y++) {
+        for (int x = (std::max)(0, px - reach); x <= (std::min)(width - 1, px + reach); x++) {
+          if ((x - px) * (x - px) + (y - py) * (y - py) < distance * distance) taken[y * width + x] = 1;
+        }
+      }
+    };
+    std::fill(taken.begin(), taken.end(), static_cast<uint8_t>(0));
+    for (const int pixel : picked) take(pixel);
+    for (const int pixel : ink) {
+      if (taken[pixel]) continue;
+      picked.push_back(pixel);
+      take(pixel);
+    }
+  }
+  points.all.reserve(picked.size());
+  for (const int pixel : picked) {
+    points.all.emplace_back(static_cast<float>(pixel % width) + 0.5f, static_cast<float>(pixel / width) + 0.5f);
+  }
+  return points;
+}
+
+namespace {
+
+// Fixed pseudo-random number in [0, 1) for one property of one particle.
+float Random(size_t index, uint32_t property) {
+  uint32_t v = static_cast<uint32_t>(index) * 374761393u + property * 668265263u;
+  v = (v ^ (v >> 13)) * 1274126177u;
+  return static_cast<float>((v ^ (v >> 16)) & 0xFFFF) / 65536.0f;
+}
+
+struct ParticleLook {
+  Color tint;
+  float amount;    // how much of the tint is mixed into the text color
+  float from_x, from_y;  // where particles come from, in text heights
+};
+
+ParticleLook LookOf(taskbar_lyrics::ParticleKind kind) {
+  using Kind = taskbar_lyrics::ParticleKind;
+  switch (kind) {
+    case Kind::kSnow:
+      return {Color(255, 150, 210, 255), 0.5f, 0.05f, -0.45f};
+    case Kind::kStars:
+      return {Color(255, 255, 214, 90), 0.75f, 0.0f, 0.0f};
+    case Kind::kPetals:
+      return {Color(255, 255, 130, 170), 0.8f, 0.3f, -0.3f};
+    case Kind::kBubbles:
+      return {Color(255, 110, 205, 255), 0.6f, 0.0f, 0.4f};
+    case Kind::kEmbers:
+      return {Color(255, 255, 130, 40), 0.85f, 0.0f, 0.4f};
+    case Kind::kSpecks:
+      break;
+  }
+  return {Color(255, 255, 255, 255), 0.0f, 0.0f, 0.0f};
+}
+
+// One particle that is more than a dot, [radius] large.
+void DrawShape(Graphics* g, taskbar_lyrics::ParticleKind kind, const Color& color, float x, float y, float radius,
+               float angle) {
+  using Kind = taskbar_lyrics::ParticleKind;
+  constexpr float kPi = 3.14159265f;
+  switch (kind) {
+    case Kind::kSnow: {
+      const Gdiplus::Pen pen(color, (std::max)(radius * 0.3f, 0.7f));
+      for (int i = 0; i < 3; i++) {
+        const float dx = std::cos(angle + i * kPi / 3) * radius, dy = std::sin(angle + i * kPi / 3) * radius;
+        g->DrawLine(&pen, x - dx, y - dy, x + dx, y + dy);
+      }
+      return;
+    }
+    case Kind::kStars: {
+      PointF points[8];
+      for (int i = 0; i < 8; i++) {
+        const float r = i % 2 == 0 ? radius * 1.25f : radius * 0.36f;
+        points[i] = PointF(x + std::sin(i * kPi / 4) * r, y - std::cos(i * kPi / 4) * r);
+      }
+      const SolidBrush brush(color);
+      g->FillPolygon(&brush, points, 8);
+      return;
+    }
+    case Kind::kBubbles: {
+      const Gdiplus::Pen pen(color, (std::max)(radius * 0.28f, 0.7f));
+      g->DrawEllipse(&pen, x - radius, y - radius, radius * 2, radius * 2);
+      return;
+    }
+    case Kind::kPetals: {
+      // A leaf with two pointed ends
+      const float ax = std::cos(angle) * radius, ay = std::sin(angle) * radius;
+      const PointF ends[2] = {PointF(x - ax, y - ay), PointF(x + ax, y + ay)};
+      GraphicsPath path;
+      path.AddBezier(ends[0], PointF(x - ay, y + ax), PointF(x - ay, y + ax), ends[1]);
+      path.AddBezier(ends[1], PointF(x + ay, y - ax), PointF(x + ay, y - ax), ends[0]);
+      const SolidBrush brush(color);
+      g->FillPath(&brush, &path);
+      return;
+    }
+    case Kind::kEmbers: {
+      const SolidBrush brush(color);
+      g->FillEllipse(&brush, x - radius * 0.5f, y - radius, radius, radius * 2);
+      return;
+    }
+    case Kind::kSpecks: {
+      const SolidBrush brush(color);
+      g->FillEllipse(&brush, x - radius * 0.8f, y - radius * 0.8f, radius * 1.6f, radius * 1.6f);
+      return;
+    }
+  }
+}
+
+}  // namespace
+
+// Everything here follows from the playback position alone, like in the app:
+// particles hang still while paused and follow a seek.
+void TaskbarLyricsPainter::DrawParticles(const Canvas& canvas, const KaraokeRow& row, const Karaoke& karaoke,
+                                         const taskbar_lyrics::Word& word, float left, float right, float before,
+                                         float total, float passed, float feather, float lift, bool rtl) {
+  const double scale = canvas.scale * canvas.font_scale;
+  const auto& points = PointsFor(row, scale).all;
+  if (points.empty() || total <= 0 || row.x_scale <= 0) return;
+  const float unit = static_cast<float>(scale);
+  const float text_height = 14.0f * unit;
+  const size_t count = static_cast<size_t>(
+      std::ceil(static_cast<double>(points.size()) * std::pow(karaoke.particle_density / 100.0, 1.15)));
+  const size_t shapes = count / 5;
+  const ParticleLook look = LookOf(karaoke.particle_kind);
+  // On a light taskbar the text is dark, and a light tint would vanish
+  const int luma = (canvas.color.GetR() * 299 + canvas.color.GetG() * 587 + canvas.color.GetB() * 114) / 1000;
+  const float shade = luma < 128 ? 0.72f : 1.0f;
+  const auto mix = [&](BYTE text, BYTE tint, float amount) {
+    return static_cast<BYTE>(std::lround(text + (tint * shade - text) * amount));
+  };
+  const float cool = 1.0f - (std::clamp)(static_cast<float>(karaoke.now_ms - word.end_ms - (kParticleCoolMs - 200)) /
+                                             200.0f, 0.0f, 1.0f);
+  const float duration = static_cast<float>((std::max)(int64_t{1}, word.end_ms - word.start_ms));
+  const float middle = row.rect.Height / 2;
+  for (size_t i = 0; i < count; i++) {
+    const float x = points[i].X * row.x_scale;
+    if (x < left || x > right) continue;
+    const float along = before + (rtl ? right - x : x - left);
+    // How far the text has become solid here
+    const float solid = (passed - along) / feather;
+    if (solid >= 1) continue;
+    const float r1 = Random(i, 1), r2 = Random(i, 2), r3 = Random(i, 3), r4 = Random(i, 4);
+    const float age = static_cast<float>(karaoke.now_ms - word.start_ms) - along / total * duration +
+                      static_cast<float>(kParticleLeadMs) * (0.6f + 0.4f * r1);
+    if (age <= 0) continue;
+    const float time = static_cast<float>(karaoke.now_ms % 600000) / 1000.0f;
+    float alpha = (0.8f + 0.2f * std::sin(6.2832f * (time * (0.25f + 0.2f * r4) + r3))) * cool;
+    float dx = 0, dy = 0;
+    const float flight = age / (260.0f + 140.0f * r2);
+    if (flight < 1) {
+      const float rest = (1 - flight) * (1 - flight) * (1 - flight);
+      dx = rest * (look.from_x + 0.7f * (r3 - 0.5f)) * text_height;
+      dy = rest * (look.from_y + 0.7f * (r4 - 0.5f)) * text_height;
+      alpha *= (1 - rest) * (1 - rest);
+    }
+    if (solid > 0.45f) alpha *= (1 - solid) / 0.55f;
+    const int opacity = static_cast<int>(std::lround(alpha * 255)) * canvas.opacity / 100;
+    if (opacity <= 3) continue;
+    const bool shape = i < shapes;
+    const float amount = shape ? look.amount : look.amount * 0.5f;
+    const Color color(static_cast<BYTE>(opacity), mix(canvas.color.GetR(), look.tint.GetR(), amount),
+                      mix(canvas.color.GetG(), look.tint.GetG(), amount),
+                      mix(canvas.color.GetB(), look.tint.GetB(), amount));
+    const float px = row.rect.X + x + dx;
+    const float py = row.rect.Y + middle + (points[i].Y - middle) * row.x_scale - lift + dy;
+    if (shape) {
+      DrawShape(canvas.graphics, karaoke.particle_kind, color, px, py, (1.5f + 0.5f * r2) * unit, r3 * 6.2832f);
+    } else {
+      const float radius = (0.72f + 0.28f * r1) * unit;
+      const SolidBrush brush(color);
+      canvas.graphics->FillEllipse(&brush, px - radius, py - radius, radius * 2, radius * 2);
+    }
   }
 }
 

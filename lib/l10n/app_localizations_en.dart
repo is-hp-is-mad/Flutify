@@ -3125,7 +3125,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsParticlesSubtitle =>
-      'Particles build each word as it is sung. Only for word-by-word lyrics';
+      'Particles form the letters where the song is right now. Only for word-by-word lyrics';
 
   @override
   String get lyricsParticlesOff => 'Off';

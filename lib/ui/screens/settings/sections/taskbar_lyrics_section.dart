@@ -10,6 +10,7 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../../widgets/app_button.dart';
 import '../widgets/custom_color_dialog.dart';
+import '../widgets/lyrics_particles_tile.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -69,6 +70,7 @@ class TaskbarLyricsSection extends StatelessWidget {
               lightTaskbar: lightTaskbar,
               fontScale: prefs.taskbarLyricsFontScale / 100,
               karaoke: prefs.richLyricsEnabled && prefs.lyricsKaraoke,
+              particles: prefs.taskbarLyricsParticles,
             ),
           ),
         ),
@@ -140,6 +142,13 @@ class TaskbarLyricsSection extends StatelessWidget {
             onChanged: (v) =>
                 update((p) => p.copyWith(taskbarLyricsFontScale: v.round())),
           ),
+          if (prefs.richLyricsEnabled && prefs.lyricsKaraoke)
+            LyricsParticlesTile(
+              selected: prefs.taskbarLyricsParticles,
+              onChanged: (v) =>
+                  update((p) => p.copyWith(taskbarLyricsParticles: v)),
+              previewFontSize: 14 * prefs.taskbarLyricsFontScale / 100,
+            ),
         ],
       ],
     );

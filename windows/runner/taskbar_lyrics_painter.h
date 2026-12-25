@@ -1,6 +1,7 @@
 #ifndef RUNNER_TASKBAR_LYRICS_PAINTER_H_
 #define RUNNER_TASKBAR_LYRICS_PAINTER_H_
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -30,6 +31,8 @@
 //   the in-app player screen);
 //   all three layouts work the same way (when wrapped, each row is clipped
 //   separately), and the translation line always shows as a whole;
+//   optionally particles gather in the strokes where the line is being sung
+//   and are gone where the text behind the sweep is fully lit;
 // - Control bar: cover + title / artist + previous / play-pause / next (when
 //   there are no synced lyrics or the mouse hovers).
 // Fonts prefer the app's bundled MiSans; text MiSans lacks, such as Korean /
@@ -67,7 +70,23 @@ class TaskbarLyricsPainter {
     int index;
     float fraction;
     const std::vector<float>* lifts = nullptr;
+    int64_t now_ms = 0;
+    // Particles at the sweep: 0 = none, up to 100
+    int particle_density = 0;
+    taskbar_lyrics::ParticleKind particle_kind = taskbar_lyrics::ParticleKind::kSpecks;
   };
+
+  // From how long before a word until how long after it there are particles.
+  static constexpr int64_t kParticleLeadMs = 300;
+  static constexpr int64_t kParticleCoolMs = 460;
+  // With particles the text waits a moment behind the song, so that a letter is
+  // there as particles before it becomes solid. It catches up towards the end
+  // of the line, which is finished when the next one takes over.
+  static int64_t ParticleTextMs(int64_t now_ms, int64_t line_end_ms) {
+    constexpr int64_t kLagMs = 220;
+    const int64_t left = line_end_ms - now_ms;
+    return now_ms - (left <= 0 ? 0 : left >= 2 * kLagMs ? kLagMs : left / 2);
+  }
 
   TaskbarLyricsPainter();
   ~TaskbarLyricsPainter();
@@ -123,6 +142,19 @@ class TaskbarLyricsPainter {
   };
   void DrawKaraoke(const Canvas& canvas, const std::vector<KaraokeRow>& rows, const Karaoke& karaoke,
                    int sung_alpha, int unsung_alpha);
+  // Points spread over the ink of a row, relative to its layout rect; from
+  // coarse to fine, so a lower density takes fewer from the start.
+  struct Points {
+    std::vector<Gdiplus::PointF> all;
+  };
+  const Points& PointsFor(const KaraokeRow& row, double scale);
+  // The particles of one word in one row. [left, right] is where it is in the
+  // row; [passed] is how far the sweep has come in it, [before, total] which
+  // part of the whole word it is.
+  void DrawParticles(const Canvas& canvas, const KaraokeRow& row, const Karaoke& karaoke,
+                     const taskbar_lyrics::Word& word, float left, float right, float before, float total,
+                     float passed, float feather, float lift, bool rtl);
+
   // The word being sung: a horizontal gradient draws a soft sweep edge ([edge]
   // is the gradient center's x, [feather] the transition width).
   // [left, right] is this segment's horizontal extent (absolute coordinates);
@@ -156,6 +188,8 @@ class TaskbarLyricsPainter {
   // address, living and dying with the font cache): laid out once per line
   // change, after which each frame only changes the clipping
   std::map<std::wstring, std::vector<std::pair<float, float>>> ranges_;
+  // Cache of particle places, keyed the same way: worked out once per line
+  std::map<std::wstring, Points> points_;
 
   std::unique_ptr<Gdiplus::StringFormat> text_format_;
 };

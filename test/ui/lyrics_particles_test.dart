@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -14,8 +15,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Words built out of particles: where the particles are, how many, and that
-/// they cost nothing while nobody sings.
+/// Particles where word-by-word lyrics are being sung: where they are, how many,
+/// and that they cost nothing while nobody sings.
 void main() {
   const style = TextStyle(fontSize: 40, color: Colors.white);
   const full = LyricsParticles(density: LyricsParticles.maxDensity);
@@ -93,12 +94,17 @@ void main() {
       fail('never ready');
     }
 
-    List<Offset> at(
+    _AtlasCanvas draw(
       List<ParticleWord> words,
       int ms, {
       LyricsParticles particles = full,
+      double? front,
     }) {
       final canvas = _AtlasCanvas();
+      for (final word in words) {
+        final sung = (ms - word.startMs) / (word.endMs - word.startMs);
+        word.front = front ?? sung.clamp(0, 1) * (word.width + 30);
+      }
       LyricsParticlePainter.paint(
         canvas,
         words: words,
@@ -107,72 +113,103 @@ void main() {
         fontSize: 40,
         deviceScale: 3,
         color: Colors.white,
+        edge: 30,
       );
-      return canvas.particles;
+      return canvas;
     }
 
-    testWidgets('fill a word as it is sung, and stay in it', (tester) async {
+    List<Offset> at(
+      List<ParticleWord> words,
+      int ms, {
+      LyricsParticles particles = full,
+      double? front,
+    }) => draw(words, ms, particles: particles, front: front).particles;
+
+    testWidgets('are only where the song is', (tester) async {
       await load(tester, words);
       expect(at(words, 0), isEmpty);
       expect(at(words, 1500, particles: LyricsParticles.off), isEmpty);
-      final half = at(words, 1500);
-      final first = at(words, 2000);
-      final all = at(words, 3800);
-      expect(half, isNotEmpty);
-      expect(first.length, greaterThan(half.length));
-      expect(all.length, greaterThan(first.length * 1.5));
-      // At rest: inside the words, give or take a gentle sway. The test font
-      // draws squares from the baseline up.
-      for (final p in all) {
-        expect(p.dx, inInclusiveRange(-2, 162));
-        expect(p.dy, inInclusiveRange(-2, 52));
+      // Around the front of the sweep: ahead of it on their way, and behind it
+      // until the text has become solid.
+      for (final (ms, front) in [(1300, 24.0), (1600, 48), (2400, 112)]) {
+        final now = at(words, ms);
+        expect(now, isNotEmpty);
+        for (final p in now) {
+          expect(p.dx, inInclusiveRange(front - 34, front + 60));
+          expect(p.dy, inInclusiveRange(-20, 70));
+        }
       }
-      // Long after the line they no longer move, so no frame is needed.
-      expect(at(words, 9000), at(words, 20000));
+      // Nothing is left once the line has been sung.
+      expect(at(words, 3500), isEmpty);
       expect(at(words, 1700), at(words, 1700), reason: 'follow a seek');
+    });
+
+    test('the text follows the song and is done with it', () {
+      var before = -1000;
+      for (var ms = 0; ms <= 4000; ms += 10) {
+        final text = LyricsParticlePainter.textMs(ms, lineEndMs: 3000);
+        expect(text, inInclusiveRange(before, ms));
+        before = text;
+      }
+      expect(LyricsParticlePainter.textMs(1000, lineEndMs: 3000), 780);
+      expect(LyricsParticlePainter.textMs(3000, lineEndMs: 3000), 3000);
+      expect(LyricsParticlePainter.textMs(3500, lineEndMs: 3000), 3500);
+    });
+
+    testWidgets('a word waiting for the next one cools down', (tester) async {
+      await load(tester, words);
+      expect(at(words, 1990, front: 70), isNotEmpty);
+      expect(at([words.first], 2600, front: 70), isEmpty);
     });
 
     testWidgets('density and kind decide how many there are', (tester) async {
       await load(tester, words);
       final counts = [
         for (final density in [5, 30, 60, 100])
-          at(words, 5000, particles: LyricsParticles(density: density)).length,
+          at(words, 1500, particles: LyricsParticles(density: density)).length,
       ];
       expect(counts, [...counts]..sort());
       expect(counts.first, greaterThan(0));
       expect(counts.last, greaterThan(counts[1] * 2.5));
       for (final kind in LyricsParticleKind.values) {
         expect(
-          at(words, 5000, particles: full.copyWith(kind: kind)).length,
+          at(words, 1500, particles: full.copyWith(kind: kind)).length,
           counts.last,
         );
       }
     });
 
-    testWidgets('a long line stays within bounds', (tester) async {
-      final long = [
-        for (var i = 0; i < 60; i++) word('ab', i * 100, i * 100 + 100, i * 80),
-      ];
+    testWidgets('a line timed as one word stays within bounds', (tester) async {
+      final long = [word('abcdefghijklmnopqrstuvwxyz' * 3, 0, 9000, 0)];
       await load(tester, long);
-      final count = at(long, 60000).length;
-      expect(count, lessThanOrEqualTo(LyricsParticlePainter.maxPerLine));
-      expect(count, greaterThan(LyricsParticlePainter.maxPerLine * .8));
+      for (var ms = 0; ms < 9500; ms += 250) {
+        expect(
+          at(long, ms).length,
+          lessThanOrEqualTo(LyricsParticlePainter.maxPerLine),
+        );
+      }
     });
 
-    testWidgets('move without a jump', (tester) async {
-      final one = [word('a', 0, 400, 0)];
+    testWidgets('come and go without a jump', (tester) async {
+      final one = [word('a', 300, 900, 0)];
       await load(tester, one);
-      var before = <Offset>[];
-      for (var ms = 0; ms <= 2500; ms += 8) {
-        final now = at(one, ms, particles: const LyricsParticles(density: 10));
-        if (now.length == before.length) {
-          for (var i = 0; i < now.length; i++) {
-            expect((now[i] - before[i]).distance, lessThan(1.5));
+      bool near(_AtlasCanvas canvas, Offset p) =>
+          canvas.particles.any((q) => (p - q).distance < 2.5);
+      var before = _AtlasCanvas();
+      var most = 0;
+      for (var ms = 0; ms <= 1500; ms += 8) {
+        final now = draw(one, ms);
+        for (final (a, b) in [(before, now), (now, before)]) {
+          for (final (i, p) in a.particles.indexed) {
+            // Whichever appears or disappears was all but invisible.
+            if (a.colors[i] >>> 24 > 24) expect(near(b, p), isTrue);
           }
         }
         before = now;
+        most = math.max(most, now.particles.length);
       }
-      expect(before, isNotEmpty);
+      expect(most, greaterThan(30));
+      expect(before.particles, isEmpty);
     });
   });
 
@@ -220,12 +257,17 @@ void main() {
     }
 
     testWidgets('build the line being sung, and only that one', (tester) async {
-      final position = ValueNotifier(const Duration(milliseconds: 800));
+      final position = ValueNotifier(const Duration(milliseconds: 400));
       addTearDown(position.dispose);
       await tester.pumpWidget(host(position));
       expect(shown(), isFalse, reason: 'plain text until they are known');
       await settle(tester);
       expect(shown(), isTrue);
+
+      position.value = const Duration(milliseconds: 900);
+      await tester.pump();
+      expect(shown(), isFalse, reason: 'plain text once the line is over');
+      position.value = const Duration(milliseconds: 400);
 
       await tester.pumpWidget(host(position, particles: LyricsParticles.off));
       await tester.pump();
@@ -242,7 +284,7 @@ void main() {
     testWidgets('stay away with reduced motion and power saving', (
       tester,
     ) async {
-      final position = ValueNotifier(const Duration(milliseconds: 800));
+      final position = ValueNotifier(const Duration(milliseconds: 400));
       addTearDown(position.dispose);
       await tester.pumpWidget(host(position, reduceMotion: true));
       await settle(tester);
@@ -254,17 +296,15 @@ void main() {
       expect(shown(), isFalse);
     });
 
-    testWidgets('stay in the line without keeping a ticker running', (
-      tester,
-    ) async {
-      final position = ValueNotifier(const Duration(milliseconds: 800));
+    testWidgets('leave nothing behind, and no ticker running', (tester) async {
+      final position = ValueNotifier(const Duration(milliseconds: 400));
       addTearDown(position.dispose);
       await tester.pumpWidget(host(position, playing: true));
       await settle(tester);
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(shown(), isTrue);
+      expect(shown(), isFalse);
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
   });
@@ -314,12 +354,13 @@ void main() {
 
     testWidgets('draws them in the text color', (tester) async {
       expect(
-        (await draw(tester, 900, particles: LyricsParticles.off)).particles,
+        (await draw(tester, 600, particles: LyricsParticles.off)).particles,
         isEmpty,
       );
-      final canvas = await draw(tester, 900);
+      final canvas = await draw(tester, 600);
       expect(canvas.particles.length, greaterThan(50));
       expect(canvas.colors.map((c) => c & 0xFFFFFF).toSet(), {0xFF8040});
+      expect((await draw(tester, 3000)).particles, isEmpty);
     });
 
     testWidgets('reveal draws nothing before a word is sung', (tester) async {

@@ -43,6 +43,10 @@ struct LyricLine {
 // background is), white, black, follow the accent color, custom.
 enum class ColorMode { kAuto, kWhite, kBlack, kAccent, kCustom };
 
+// What the particles of the word-by-word sweep look like; same order as
+// LyricsParticleKind on the Dart side.
+enum class ParticleKind { kSpecks, kSnow, kStars, kPetals, kBubbles, kEmbers };
+
 struct Style {
   ColorMode mode = ColorMode::kAuto;
   uint32_t custom = 0xFF1ED760;
@@ -52,6 +56,9 @@ struct Style {
   uint32_t accent_on_light = 0xFF1DB954;
   int font_scale = 100;  // lyrics font size percentage (80 ~ 130)
   int opacity = 100;  // overall text opacity (15 ~ 100)
+  // Particles where a line is being sung: how dense (0 = none, up to 100)
+  int particle_density = 0;
+  ParticleKind particle_kind = ParticleKind::kSpecks;
 };
 
 // Context menu and placeholder text (in the app's UI language).

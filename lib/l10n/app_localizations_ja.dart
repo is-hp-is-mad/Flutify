@@ -2954,7 +2954,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsParticlesTitle => '単語ごとのパーティクル';
 
   @override
-  String get lyricsParticlesSubtitle => '歌った文字を粒子で形づくります。単語同期歌詞でのみ有効です';
+  String get lyricsParticlesSubtitle => '歌っている箇所の文字を粒子で形づくります。単語同期歌詞でのみ有効です';
 
   @override
   String get lyricsParticlesOff => 'オフ';

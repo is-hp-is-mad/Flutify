@@ -712,11 +712,14 @@ void TaskbarLyricsWindow::Render() {
   const Gdiplus::Color color = TextColor();
   const std::wstring style_sig = std::to_wstring(color.GetValue()) + L"|" + std::to_wstring(style_.opacity) + L"|" +
                                  std::to_wstring(style_.font_scale) + L"|" +
+                                 std::to_wstring(style_.particle_density) + L"," +
+                                 std::to_wstring(static_cast<int>(style_.particle_kind)) + L"|" +
                                  std::to_wstring(w) + L"x" + std::to_wstring(h);
 
   std::wstring previous, current, next, current_trans;
   TaskbarLyricsPainter::Karaoke karaoke{nullptr, -1, 0.0f};
   float eased = 1;
+  bool particles = false;
   std::wstring signature;
   if (control) {
     signature = L"C|" + title_ + L"|" + artist_ + L"|" + (playing_ ? L"1" : L"0") + L"|" +
@@ -757,18 +760,20 @@ void TaskbarLyricsWindow::Render() {
         // started; while it is still being sung it advances in proportion to time,
         // and in the gap between words it rests at the end of the previous word
         const int64_t now_ms = PositionMs();
+        const int64_t sung_ms =
+            style_.particle_density > 0 ? TaskbarLyricsPainter::ParticleTextMs(now_ms, words.back().end_ms) : now_ms;
         karaoke.words = &words;
         bool running = false;
         for (size_t i = 0; i < words.size(); i++) {
           const auto& word = words[i];
-          if (now_ms < word.start_ms) {
-            running = word.start_ms - now_ms <= kKaraokeWakeMs;
+          if (sung_ms < word.start_ms) {
+            running = word.start_ms - sung_ms <= kKaraokeWakeMs;
             break;
           }
           karaoke.index = static_cast<int>(i);
-          if (now_ms < word.end_ms) {
+          if (sung_ms < word.end_ms) {
             karaoke.fraction =
-                static_cast<float>(now_ms - word.start_ms) / static_cast<float>(word.end_ms - word.start_ms);
+                static_cast<float>(sung_ms - word.start_ms) / static_cast<float>(word.end_ms - word.start_ms);
             running = true;
             break;
           }
@@ -790,7 +795,15 @@ void TaskbarLyricsWindow::Render() {
           }
         }
         karaoke.lifts = &karaoke_lifts_;
-        karaoke_running_ = (running || floating) && playing_;
+        karaoke.now_ms = now_ms;
+        karaoke.particle_density = style_.particle_density;
+        karaoke.particle_kind = style_.particle_kind;
+        particles = style_.particle_density > 0 &&
+                    std::any_of(words.begin(), words.end(), [now_ms](const taskbar_lyrics::Word& word) {
+                      return now_ms > word.start_ms - TaskbarLyricsPainter::kParticleLeadMs - kKaraokeWakeMs &&
+                             now_ms < word.end_ms + TaskbarLyricsPainter::kParticleCoolMs;
+                    });
+        karaoke_running_ = (running || floating || particles) && playing_;
       }
     }
     if (index + 1 < static_cast<int>(lines_.size())) next = lines_[index + 1].text;
@@ -803,6 +816,8 @@ void TaskbarLyricsWindow::Render() {
         for (float lift : karaoke_lifts_) {
           signature += std::to_wstring(std::lround(lift * kFloatSteps)) + L",";
         }
+        // They move even where the sweep hardly does, in a long held word
+        if (particles) signature += L"|P" + std::to_wstring(karaoke.now_ms / kKaraokeFrameMs);
       }
     }
   }

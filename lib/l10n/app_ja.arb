@@ -1345,7 +1345,7 @@
   "lyricsKaraokeTitle": "単語ごとのカラオケとリッチモーション",
   "lyricsKaraokeSubtitle": "単語単位のスイープ演出、スプリング浮上、デュエット左右配置、コーラス展開を有効にします。オフにすると行単位で表示します",
   "lyricsParticlesTitle": "単語ごとのパーティクル",
-  "lyricsParticlesSubtitle": "歌った文字を粒子で形づくります。単語同期歌詞でのみ有効です",
+  "lyricsParticlesSubtitle": "歌っている箇所の文字を粒子で形づくります。単語同期歌詞でのみ有効です",
   "lyricsParticlesOff": "オフ",
   "lyricsParticlesKind": "粒子の種類",
   "lyricsParticlesSpecks": "光の粒",
