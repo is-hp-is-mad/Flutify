@@ -1104,7 +1104,18 @@ class E2ERunner implements AppAutomation {
       },
       'button again': () => SuperScreenPage.open(ctx),
     };
-    for (final MapEntry(key: way, value: leave) in ways.entries) {
+    final zz = int.parse(Platform.environment['ZZ_REPEAT'] ?? '1');
+    if (zz > 1) {
+      final appearance = ctx.read<AppearanceProvider>();
+      appearance.update(
+        appearance.settings.copyWith(glassMaterial: GlassMaterial.hyper),
+      );
+      unawaited(FullPlayerSheet.show(ctx));
+      await _pumpFrames(30);
+    }
+    for (final MapEntry(key: way, value: leave) in [
+      for (var i = 0; i < zz; i++) ...ways.entries,
+    ]) {
       _enterPhase('super_lyrics_leave_${way.replaceAll(' ', '_')}');
       count = platform.started;
       await SuperScreenPage.open(ctx);

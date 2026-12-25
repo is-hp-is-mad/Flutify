@@ -4,19 +4,23 @@ New-Item $k -Force | Out-Null
 New-ItemProperty $k -Name DumpFolder -Value $dumps -PropertyType ExpandString -Force | Out-Null
 New-ItemProperty $k -Name DumpType -Value 2 -PropertyType DWord -Force | Out-Null
 $exe = "$PWD\build\windows\x64\runner\Release\Flutify.exe"
-$out = "$PWD\e2e"; New-Item -ItemType Directory $out -Force | Out-Null
-$p = Start-Process $exe -ArgumentList '--mock', "--self-test-e2e=$out" -PassThru; $null = $p.Handle
-$n = 0; $most = 0
-while (-not $p.WaitForExit(700) -and $n -lt 330) {
-  $n++
-  $c = @(Get-Process Flutify -ErrorAction SilentlyContinue).Count; if ($c -gt $most) { $most = $c }
-  if ($c -gt 1 -and $script:shots -lt 6) { $script:shots++; & "$PWD\zz_shot.ps1" "p$n" }
+$dbg = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64"
+foreach ($r in @(@{n='plain'; k='8'; heap=$false}, @{n='heap'; k='4'; heap=$true})) {
+  $out = "$PWD\e2e-$($r.n)"; New-Item -ItemType Directory $out -Force | Out-Null
+  $env:ZZ_REPEAT = $r.k
+  if ($r.heap) { & "$dbg\gflags.exe" /p /enable Flutify.exe /full | Out-Null }
+  $p = Start-Process $exe -ArgumentList '--mock', "--self-test-e2e=$out" -PassThru; $null = $p.Handle
+  $ok = $p.WaitForExit(330000)
+  "=== $($r.n) finished=$ok exit=$('0x{0:X8}' -f $p.ExitCode)"
+  if (-not $ok) { Stop-Process -Id $p.Id -Force; Start-Sleep 2; "after killing the app: $(@(Get-Process Flutify -ErrorAction SilentlyContinue).Count) left" }
+  Get-Content "$out\report.json" -ErrorAction SilentlyContinue | Select-String 'name|passed|detail|error'
 }
-"exit=$('0x{0:X8}' -f $p.ExitCode) most processes at once=$most"
-Start-Sleep 1
-"left over: $(@(Get-Process Flutify -ErrorAction SilentlyContinue).Count)"
-Get-Content "$out\report.json" -ErrorAction SilentlyContinue | Select-Object -First 200
-# The app dies: the lyrics window has to go too.
-$log = Get-ChildItem $dumps; "dumps: $($log.Count)"
-Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { ($_.Message -split "`n")[0..3] }
-Get-ChildItem shot-*.png | ForEach-Object { "IMG:$($_.Name):" + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }
+"dumps: $(@(Get-ChildItem $dumps).Count)"
+# The app dies while the lyrics are on: their window has to go too.
+$env:ZZ_REPEAT = '8'
+& "$dbg\gflags.exe" /p /disable Flutify.exe | Out-Null
+$p = Start-Process $exe -ArgumentList '--mock', "--self-test-e2e=$PWD\e2e-kill" -PassThru
+$n = 0; while (@(Get-Process Flutify -ErrorAction SilentlyContinue).Count -lt 2 -and $n -lt 600) { Start-Sleep -Milliseconds 200; $n++ }
+"running: $(@(Get-Process Flutify -ErrorAction SilentlyContinue).Count)"
+Stop-Process -Id $p.Id -Force; Start-Sleep 2
+"left after the app died: $(@(Get-Process Flutify -ErrorAction SilentlyContinue).Count)"
