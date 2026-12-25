@@ -95,7 +95,7 @@ class ZzRepro implements AppAutomation {
       );
       await _wait(2500);
       final appearance = shell.read<AppearanceProvider>();
-      appearance.updateSettings(
+      appearance.update(
         appearance.settings.copyWith(
           glassMaterial: Platform.environment['ZZ_GLASS'] == 'hyper'
               ? GlassMaterial.hyper
