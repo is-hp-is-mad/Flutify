@@ -38,21 +38,22 @@ class SystemUiSetup {
       Duration(seconds: 8),
     ],
     void Function(String message)? log,
-  }) : _enableEdgeToEdge =
-           enableEdgeToEdge ??
-           (() => SystemChrome.setEnabledSystemUIMode(
-             OrientationPolicy.landscape
-                 ? SystemUiMode.immersiveSticky
-                 : SystemUiMode.edgeToEdge,
-           )),
+    bool? mobile,
+  }) : _enableEdgeToEdge = enableEdgeToEdge ?? _BarsMode().apply,
+       _mobile = mobile ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS)),
        _applyOrientation = applyOrientation ?? OrientationPolicy.apply,
        _log = log ?? debugPrint;
 
   /// The instance used by the app.
-  static final SystemUiSetup instance = SystemUiSetup();
+  static SystemUiSetup get instance => _instance;
+  static SystemUiSetup _instance = SystemUiSetup();
+
+  @visibleForTesting
+  static set instance(SystemUiSetup value) => _instance = value;
 
   final Future<void> Function() _enableEdgeToEdge;
   final Future<bool> Function() _applyOrientation;
+  final bool _mobile;
   final void Function(String message) _log;
 
   /// How long to wait for a single platform message at most. With an activity
@@ -87,7 +88,7 @@ class SystemUiSetup {
   /// Turns the phone to landscape with the system bars hidden ([on]), or back
   /// to the normal state. Survives leaving and reopening the app.
   Future<void> setLandscape(bool on) async {
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+    if (!_mobile) return;
     OrientationPolicy.setLandscape(on);
     await _running;
     await _attemptOnce(on ? 'landscape' : 'landscape off');
@@ -165,5 +166,31 @@ class SystemUiSetup {
     _retryTimer = null;
     _lifecycle?.dispose();
     _lifecycle = null;
+  }
+}
+
+/// Hides the system bars while a page holds the screen in landscape, and
+/// brings them back afterwards.
+class _BarsMode {
+  bool _hidden = false;
+
+  Future<void> apply() async {
+    if (OrientationPolicy.landscape) {
+      _hidden = true;
+      return SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+    await Future.wait([
+      // On Android, edge-to-edge only changes how the content is laid out and
+      // leaves bars that immersive mode has hidden as they are: they have to
+      // be shown first.
+      if (_hidden)
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: SystemUiOverlay.values,
+        ),
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+    ]);
+    // Without an answer this stays set, for the next return to the foreground.
+    if (!OrientationPolicy.landscape) _hidden = false;
   }
 }

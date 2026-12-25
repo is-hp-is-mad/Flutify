@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
+import 'package:flutify_app/core/utils/orientation_policy.dart';
+import 'package:flutify_app/core/utils/system_ui_setup.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/models/track.dart';
@@ -10,6 +12,7 @@ import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/services/super_screen/super_screen_channel.dart';
 import 'package:flutify_app/services/super_screen/super_screen_controls.dart';
+import 'package:flutify_app/theme/system_bars.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/player/super_screen_page.dart';
 import 'package:flutify_app/ui/widgets/super_screen/super_line_text.dart';
@@ -26,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_spotify_api_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+import '../support/fake_android_bars.dart';
 import '../support/fake_super_screen_platform.dart';
 
 const _first = SpotifyTrack(id: 'one', name: 'Song One', durationMs: 180000);
@@ -217,5 +221,117 @@ void main() {
     expect(find.byType(SuperScreenPage), findsNothing);
     expect(platform.opened, {'rear'});
     await tearDownApp(tester);
+  });
+
+  group('the system bars of a phone come back', () {
+    late FakeAndroidBars bars;
+
+    Future<BuildContext> pumpPhone(WidgetTester tester) async {
+      bars = FakeAndroidBars.install();
+      final original = SystemUiSetup.instance;
+      final setup = SystemUiSetup(mobile: true, log: (_) {});
+      SystemUiSetup.instance = setup;
+      addTearDown(() {
+        setup.dispose();
+        SystemUiSetup.instance = original;
+        OrientationPolicy.setLandscape(false);
+      });
+      await setup.apply();
+      final shell = await pumpApp(tester);
+      expect(bars.visible, isTrue);
+      return shell;
+    }
+
+    /// Opens the page, leaves it with [leave] and looks at the bars.
+    Future<void> check(
+      WidgetTester tester,
+      Future<void> Function(BuildContext shell) leave,
+    ) async {
+      final shell = await pumpPhone(tester);
+      await open(tester, shell);
+      expect(bars.visible, isFalse);
+      await leave(shell);
+      await settle(tester);
+      expect(find.byType(SuperScreenPage), findsNothing);
+      expect(bars.visible, isTrue);
+      expect(bars.edgeToEdge, isTrue);
+      await tearDownApp(tester);
+    }
+
+    testWidgets('after a long press', (tester) async {
+      await check(tester, (_) => tester.longPressAt(const Offset(500, 300)));
+    });
+
+    testWidgets('after the back button twice', (tester) async {
+      await check(tester, (_) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.binding.handlePopRoute();
+      });
+    });
+
+    testWidgets('after leaving on another display', (tester) async {
+      await check(tester, (_) async {
+        await controls.setDisplay('rear', on: true);
+        await settle(tester);
+        platform.controller.add(
+          const SuperScreenCommanded(SuperScreenCommand.exit),
+        );
+      });
+    });
+
+    testWidgets('after something else closes the page', (tester) async {
+      await check(tester, (shell) async {
+        final navigator = Navigator.of(shell, rootNavigator: true);
+        final route = ModalRoute.of(
+          tester.element(find.byType(SuperScreenPage)),
+        )!;
+        navigator.removeRoute(route);
+      });
+    });
+
+    testWidgets('after the app was left and opened again', (tester) async {
+      await check(tester, (_) async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await settle(tester);
+        // Still open, so still full screen.
+        expect(bars.visible, isFalse);
+        await tester.longPressAt(const Offset(500, 300));
+      });
+    });
+
+    testWidgets('in the style of the page below', (tester) async {
+      final shell = await pumpPhone(tester);
+      final light = systemBarsStyle(Brightness.light);
+      final dark = systemBarsStyle(Brightness.dark);
+      unawaited(
+        Navigator.of(shell, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: light,
+              child: const Scaffold(),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(SystemChrome.latestStyle, light);
+      await open(tester, shell);
+      expect(SystemChrome.latestStyle, dark);
+      await tester.longPressAt(const Offset(500, 300));
+      await settle(tester);
+      expect(bars.visible, isTrue);
+      expect(SystemChrome.latestStyle, light);
+      await tearDownApp(tester);
+    });
   });
 }
