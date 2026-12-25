@@ -1890,6 +1890,7 @@ class _LyricsViewState extends State<LyricsView>
             translationProgress: _translationReveal.value,
             showPronunciation: showPronunciation,
             pronunciationProgress: pronunciationProgress,
+            particles: _style.lyricsParticles,
             cursor: widget.lineCursor,
             onTap: _isSynced ? () => _seekToLine(line) : null,
             onBackgroundReflow: _onBackgroundReflow,

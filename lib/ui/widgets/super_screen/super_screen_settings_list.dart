@@ -7,6 +7,7 @@ import '../../../l10n/l10n.dart';
 import '../../../models/super_screen_settings.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../../services/super_screen/super_screen_controls.dart';
+import '../../screens/settings/widgets/lyrics_particles_tile.dart';
 import '../../screens/settings/widgets/settings_section.dart';
 import '../../screens/settings/widgets/settings_segmented.dart';
 import '../../screens/settings/widgets/settings_slider_tile.dart';
@@ -190,6 +191,10 @@ class SuperScreenSettingsList extends StatelessWidget {
                 selected: settings.animation,
                 onChanged: (v) => update((s) => s.copyWith(animation: v)),
               ),
+            ),
+            LyricsParticlesTile(
+              selected: settings.particles,
+              onChanged: (v) => update((s) => s.copyWith(particles: v)),
             ),
             SettingsSliderTile(
               title: l10n.superScreenLead,

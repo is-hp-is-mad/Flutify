@@ -143,12 +143,15 @@ class _SuperScreenBindingState extends State<SuperScreenBinding> {
         .toARGB32();
     final locale = Localizations.localeOf(context).toLanguageTag();
     final reduceMotion = context.reduceMotion;
+    final powerSaving = context.tokens.powerSaving;
     // The super screen listens to the result, and nothing may rebuild while
     // this widget is building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       controls.configure(
-        settings: prefs.superScreen,
+        settings: powerSaving
+            ? prefs.superScreen.copyWith(particles: LyricsParticles.off)
+            : prefs.superScreen,
         shortcuts: prefs.shortcuts,
         karaoke: prefs.richLyricsEnabled && prefs.lyricsKaraoke,
         accent: accent,

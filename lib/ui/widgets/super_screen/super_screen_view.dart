@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../models/lyrics_particles.dart';
 import '../../../models/super_screen_settings.dart';
 import '../../../services/super_screen/super_screen_state.dart';
 import '../../../theme/md3e_typography.dart';
@@ -296,6 +297,9 @@ class _SuperScreenViewState extends State<SuperScreenView>
         settings: settings,
         color: color,
         positionMs: _lyricsMs,
+        particles: _state.reduceMotion
+            ? LyricsParticles.off
+            : settings.particles,
       ),
     );
   }
@@ -356,6 +360,7 @@ class _BlockView extends StatelessWidget {
   final SuperScreenSettings settings;
   final Color color;
   final ValueNotifier<int> positionMs;
+  final LyricsParticles particles;
 
   const _BlockView({
     super.key,
@@ -363,6 +368,7 @@ class _BlockView extends StatelessWidget {
     required this.settings,
     required this.color,
     required this.positionMs,
+    required this.particles,
   });
 
   @override
@@ -425,6 +431,7 @@ class _BlockView extends StatelessWidget {
               words: words,
               dimColor: color.withValues(alpha: 0.38),
               positionMs: positionMs,
+              particles: particles,
             ),
           ),
         );

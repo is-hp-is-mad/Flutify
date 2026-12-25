@@ -11,6 +11,8 @@
 - 左划下一首、右划上一首（触控板双指同样有效，一次滑动只切一首），方向与播放页封面的 `SwipeableArtwork` 一致；也可以用切歌快捷键。
 - 单击：角落再次显示小字提示，旁边有「调节」按钮。
 
+歌词带逐字时间时，唱到的位置会飘起细小的光点，数量在设置里的「逐字粒子」调，可以关闭。歌词页也有同样的效果，在设置的「歌词」里单独调。开启「减少动态效果」或省电模式后不显示。
+
 系统读屏开启时手势归读屏使用，提示会一直显示，并多一个退出按钮。
 
 ## 结构
@@ -22,6 +24,7 @@
 | 控制（媒体控制端、歌词与封面加载、屏幕开关） | `lib/services/super_screen/super_screen_controls.dart` |
 | 原生通道 | `lib/services/super_screen/super_screen_channel.dart` |
 | 界面 | `lib/ui/widgets/super_screen/`、`lib/ui/screens/player/super_screen_page.dart` |
+| 逐字粒子（与歌词页共用） | `lib/ui/widgets/lyrics_particle_painter.dart` |
 | 其他屏幕上的界面 | `lib/ui/super_screen_mirror_app.dart` |
 
 其他屏幕各有一个独立的 Flutter 引擎，用参数 `--super-screen-mirror` 启动同一个 `main`，只负责显示，没有插件，也不访问账号。
