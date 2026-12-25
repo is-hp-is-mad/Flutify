@@ -79,18 +79,6 @@ std::vector<SuperScreenMonitor> SuperScreenMonitors() {
   std::vector<SuperScreenMonitor> monitors;
   EnumDisplayMonitors(nullptr, nullptr, AddMonitor,
                       reinterpret_cast<LPARAM>(&monitors));
-  if (GetEnvironmentVariableW(L"ZZ_SPLIT", nullptr, 0) != 0) {  // ZZTEMP
-    SuperScreenMonitor right = monitors[0];
-    right.id = "zz-right";
-    right.key = L"zz-right";
-    right.name = "ZZ";
-    right.handle = nullptr;
-    const LONG middle = (right.rect.left + right.rect.right) / 2;
-    monitors[0].rect.right = middle;
-    right.rect.left = middle;
-    monitors.push_back(right);
-    return monitors;
-  }
   const auto names = MonitorNames();
   for (SuperScreenMonitor& monitor : monitors) {
     const auto name = names.find(monitor.device);

@@ -19,6 +19,7 @@ import '../models/appearance.dart';
 import '../self_test/e2e_runner.dart';
 import '../self_test/launch_args.dart';
 import '../self_test/mock_services.dart';
+import '../self_test/mock_super_screen_platform.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/routed_audio_engine.dart';
 import '../services/audio_player_service.dart';
@@ -63,7 +64,6 @@ import '../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../services/updates/update_installer.dart';
 import '../services/updates/update_service.dart';
 import '../services/widget/widget_bridge.dart';
-import '../zz_repro.dart';
 import '../ui/shell/desktop/desktop_window.dart';
 import '../ui/widgets/hyper_icons.dart';
 
@@ -92,11 +92,22 @@ Future<Widget> _initializeMockApp(
   await DesktopWindow.init(mock.storageService.preferences);
   DesktopWindow.addBeforeCloseHook(() => mock.coverServer.close());
 
+  // Computers only. The self test needs a second display, which CI machines
+  // lack.
+  final mobile = Platform.isAndroid || Platform.isIOS;
+  final testScreens = mobile || launchArgs.e2eOutputDir == null
+      ? null
+      : MockSuperScreenPlatform();
+  final superScreen = mobile
+      ? null
+      : SuperScreenControls(testScreens ?? MethodChannelSuperScreen());
+
   final e2eRunner = launchArgs.e2eOutputDir == null
       ? null
       : E2ERunner(
           requestedOutputDir: launchArgs.e2eOutputDir!,
           bootstrap: mock,
+          superScreen: testScreens,
           onCompleteExit: (_) async {
             if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
               await DesktopWindow.quit();
@@ -110,20 +121,11 @@ Future<Widget> _initializeMockApp(
           },
         );
 
-  final zzScreen = SuperScreenControls(
-    MethodChannelSuperScreen(),
-    separate: Platform.environment['ZZ_OLD'] == '1' ? false : null,
-  );
-  final zzSystem = await SystemMediaControls.create(
-    artworkFile: (url) async => '',
-  );
-  final zzTaskbar = Platform.isWindows
-      ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
-      : null;
   return FlutifyApp(
-    mediaControls: MultiMediaControls([?zzSystem, ?zzTaskbar, zzScreen]),
-    taskbarLyrics: zzTaskbar,
-    superScreen: zzScreen,
+    mediaControls: superScreen == null
+        ? null
+        : MultiMediaControls([superScreen]),
+    superScreen: superScreen,
     storageService: mock.storageService,
     audioEngine: mock.audioEngine,
     emePlayer: mock.emePlayer,
@@ -141,9 +143,7 @@ Future<Widget> _initializeMockApp(
     updateService: mock.updateService,
     audioOutputBackend: mock.audioOutputBackend,
     enableConnectReceiver: false,
-    automation: Platform.environment['ZZ_LOG'] != null
-        ? ZzRepro(mock, zzScreen)
-        : e2eRunner,
+    automation: e2eRunner,
   );
 }
 

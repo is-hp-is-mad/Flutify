@@ -27,7 +27,9 @@ import '../providers/appearance_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/playback_provider.dart';
+import '../providers/preferences_provider.dart';
 import '../providers/spotify_provider.dart';
+import '../services/super_screen/super_screen_controls.dart';
 import '../services/updates/update_service.dart';
 import '../ui/app_automation.dart';
 import '../ui/navigation/app_routes.dart';
@@ -44,6 +46,7 @@ import '../ui/screens/player/device_picker_sheet.dart';
 import '../ui/screens/player/full_player_sheet.dart';
 import '../ui/screens/player/immersive_lyrics_screen.dart';
 import '../ui/screens/player/queue_sheet.dart';
+import '../ui/screens/player/super_screen_page.dart';
 import '../ui/screens/search/category_screen.dart';
 import '../ui/screens/search/search_screen.dart';
 import '../ui/screens/settings/settings_category.dart';
@@ -57,6 +60,8 @@ import '../ui/widgets/track_actions/track_credits_view.dart';
 import '../ui/widgets/track_menu.dart';
 import 'e2e_report.dart';
 import 'mock_services.dart';
+import 'mock_super_screen_platform.dart';
+import 'windows_input.dart';
 
 export 'e2e_report.dart' show E2ECheckResult;
 
@@ -91,6 +96,9 @@ class E2ERunner implements AppAutomation {
 
   final String requestedOutputDir;
   final MockBootstrap bootstrap;
+
+  /// Computers only: super lyrics on another display.
+  final MockSuperScreenPlatform? superScreen;
   final Future<void> Function(int exitCode)? onCompleteExit;
 
   final Stopwatch _clock = Stopwatch();
@@ -119,6 +127,7 @@ class E2ERunner implements AppAutomation {
   E2ERunner({
     required this.requestedOutputDir,
     required this.bootstrap,
+    this.superScreen,
     this.onCompleteExit,
   });
 
@@ -158,6 +167,12 @@ class E2ERunner implements AppAutomation {
         'playback_player_lyrics_connect',
         _checkPlaybackPlayerLyricsConnect,
       );
+      if (superScreen != null) {
+        await _runCheck(
+          'super_lyrics_on_another_display',
+          _checkSuperLyricsElsewhere,
+        );
+      }
       await _runCheck('themes_and_hyper_glass_matrix', _checkThemesMatrix);
       await _runCheck(
         'settings_update_channel_and_shortcuts',
@@ -1023,6 +1038,83 @@ class E2ERunner implements AppAutomation {
     await _closeRootOverlays();
 
     return 'Mock playback active, lyrics lines=${lyrics.lines.length}, FullPlayer, Queue, DevicePicker, ImmersiveLyrics ok';
+  }
+
+  /// Starts super lyrics on another display and leaves in every way there is.
+  /// The app has to survive each of them, with its own window free all along.
+  Future<String> _checkSuperLyricsElsewhere() async {
+    const other = MockSuperScreenPlatform.other;
+    final platform = superScreen!;
+    final ctx = _activeShellContext();
+    final controls = ctx.read<SuperScreenControls?>()!;
+    final preferences = ctx.read<PreferencesProvider>();
+    final before = preferences.prefs;
+    preferences.update(
+      before.copyWith(
+        superScreen: before.superScreen.copyWith(showGuide: false),
+      ),
+    );
+
+    bool pageShown() =>
+        _findFirstElement((e) => e.widget is SuperScreenPage) != null;
+
+    /// Waits until the lyrics on the other display have really started.
+    Future<void> waitStarted(int count) async {
+      await _waitUntil(
+        () => platform.started > count && controls.shown.length == 1,
+        timeout: const Duration(seconds: 20),
+      );
+      await _waitUntil(() => !pageShown());
+      await _pumpFrames(20, step: const Duration(milliseconds: 40));
+    }
+
+    Future<void> waitClosed() async {
+      await _waitUntil(() => !controls.active);
+      await _pumpFrames(12, step: const Duration(milliseconds: 40));
+      if (pageShown()) throw StateError('Super lyrics page came back');
+    }
+
+    // From the window's own full screen, as the adjust panel does it.
+    var count = platform.started;
+    unawaited(SuperScreenPage.open(ctx));
+    await _waitUntil(pageShown);
+    await _pumpFrames(20, step: const Duration(milliseconds: 40));
+    await controls.setDisplay(other, on: true);
+    await waitStarted(count);
+    controls.leave();
+    await waitClosed();
+
+    final input = Platform.isWindows ? WindowsInput() : null;
+    final display = controls.otherDisplays.single;
+    final x = display.width ~/ 2;
+    final y = display.height ~/ 3;
+    final ways = <String, Future<void> Function()>{
+      // The button and the shortcut in the app's own window.
+      'button': () => SuperScreenPage.open(ctx),
+      if (input != null) ...{
+        'escape': () async {
+          await input.press(x, y);
+          // A second press within a moment would pause instead.
+          await _pumpFrames(20, step: const Duration(milliseconds: 40));
+          await input.escape();
+        },
+        'right click': () => input.press(x, y, right: true),
+        'long press': () =>
+            input.press(x, y, hold: const Duration(milliseconds: 900)),
+      },
+      'button again': () => SuperScreenPage.open(ctx),
+    };
+    for (final MapEntry(key: way, value: leave) in ways.entries) {
+      _enterPhase('super_lyrics_leave_${way.replaceAll(' ', '_')}');
+      count = platform.started;
+      await SuperScreenPage.open(ctx);
+      await waitStarted(count);
+      await leave();
+      await waitClosed();
+    }
+
+    preferences.update(before);
+    return 'Started ${platform.started} times, left by ${ways.keys.join(', ')}';
   }
 
   Future<String> _checkThemesMatrix() async {
