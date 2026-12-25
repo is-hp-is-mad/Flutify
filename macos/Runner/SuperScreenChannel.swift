@@ -18,6 +18,7 @@ final class SuperScreenChannel {
   private weak var mainWindow: NSWindow?
   private var mirrors: [String: SuperScreenWindow] = [:]
   private var screenObserver: NSObjectProtocol?
+  private var sleepObservers: [NSObjectProtocol] = []
 
   private init(messenger: FlutterBinaryMessenger, mainWindow: NSWindow) {
     channel = FlutterMethodChannel(name: "flutify/super_screen", binaryMessenger: messenger)
@@ -47,6 +48,18 @@ final class SuperScreenChannel {
       forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
     ) { [weak self] _ in
       self?.screensChanged()
+    }
+    // Sleeping displays can be reported as unplugged.
+    for (name, method) in [
+      (NSWorkspace.screensDidSleepNotification, "sleep"),
+      (NSWorkspace.screensDidWakeNotification, "wake"),
+    ] {
+      sleepObservers.append(
+        NSWorkspace.shared.notificationCenter.addObserver(
+          forName: name, object: nil, queue: .main
+        ) { [weak self] _ in
+          self?.channel.invokeMethod(method, arguments: nil)
+        })
     }
   }
 

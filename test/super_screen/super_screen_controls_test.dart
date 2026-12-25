@@ -392,19 +392,55 @@ void main() {
       });
     });
 
-    test('a display that was just connected is offered once', () {
+    test('a display is offered once each time it is connected', () {
       plugging((async, connect) {
         connect(const [main, other]);
         expect(controls.newDisplay?.id, tv);
         controls.answerNewDisplay(tv);
         expect(controls.newDisplay, isNull);
-        // Another resolution, or asleep and awake again.
+        // Another resolution.
         connect(const [main, other]);
+        // A loose cable.
         connect(const [main]);
         connect(const [main, other]);
         expect(controls.newDisplay, isNull);
         connect(const [main]);
         async.elapse(SuperScreenControls.quietTime);
+        connect(const [main, other]);
+        expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('one that was there from the start is offered when it is back', () {
+      fakeAsync((async) {
+        create(separate: true, connected: const [main, other]);
+        async.flushMicrotasks();
+        platform.connected = const [main];
+        platform.controller.add(const SuperScreenDisplaysChanged());
+        async.elapse(SuperScreenControls.settleTime);
+        expect(controls.newDisplay, isNull);
+        platform.connected = const [main, other];
+        platform.controller.add(const SuperScreenDisplaysChanged());
+        async.elapse(SuperScreenControls.settleTime);
+        expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('displays that slept are not new', () {
+      plugging((async, connect) {
+        void sleep(bool asleep) =>
+            platform.controller.add(SuperScreenSleep(asleep: asleep));
+        connect(const [main, other]);
+        controls.answerNewDisplay(tv);
+        sleep(true);
+        connect(const [main]);
+        async.elapse(const Duration(hours: 9));
+        sleep(false);
+        connect(const [main, other]);
+        async.elapse(SuperScreenControls.wakeTime);
+        expect(controls.newDisplay, isNull);
+        // Unplugged for real, now that everything is awake.
+        connect(const [main]);
         connect(const [main, other]);
         expect(controls.newDisplay?.id, tv);
       });
@@ -428,11 +464,26 @@ void main() {
         unawaited(controls.setDisplay(tv, on: true));
         async.flushMicrotasks();
         expect(controls.shown, hasLength(1));
+        async.elapse(SuperScreenControls.quietTime);
         platform.controller.add(const SuperScreenClosed(tv));
         connect(const [main]);
         expect(controls.active, isFalse);
         connect(const [main, other]);
         expect(controls.newDisplay?.id, tv);
+      });
+    });
+
+    test('a display that never starts is given up', () {
+      plugging((async, connect) {
+        connect(const [main, other]);
+        platform.gate = Completer<void>();
+        unawaited(controls.setDisplay(tv, on: true));
+        async.elapse(SuperScreenControls.openTimeout);
+        expect(controls.active, isFalse);
+        expect(controls.isRefused(tv), isTrue);
+        platform.gate!.complete();
+        async.flushMicrotasks();
+        expect(controls.active, isFalse);
       });
     });
 

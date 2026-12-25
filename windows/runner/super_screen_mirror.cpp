@@ -114,6 +114,8 @@ class MirrorWindow {
   }
 
   LRESULT Handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    // Alt+F4. Not left to Flutter, which would ask Dart and shut down.
+    if (message == WM_CLOSE) Quit(0);
     if (controller_) {
       if (auto result = controller_->HandleTopLevelWindowProc(window, message,
                                                               wparam, lparam)) {
@@ -151,9 +153,6 @@ class MirrorWindow {
       case kMessagesWaiting:
         Deliver();
         return 0;
-      case WM_CLOSE:
-        // Alt+F4.
-        Quit(0);
     }
     return DefWindowProcW(window, message, wparam, lparam);
   }

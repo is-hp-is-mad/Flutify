@@ -181,7 +181,7 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
   /// Left from another display: this page goes too. On a computer it also
   /// goes once another display has taken over.
   void _onControls() {
-    if (!_entered) return;
+    if (!_entered || _closing) return;
     if (!_controls.pageOpen) {
       _close();
     } else if (_controls.separate && _controls.shown.isNotEmpty) {

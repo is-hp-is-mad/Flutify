@@ -240,7 +240,13 @@ class SuperScreenSettingsList extends StatelessWidget {
             SettingsTile(
               title: l10n.superScreenReset,
               onTap: () =>
-                  update((s) => SuperScreenSettings(displays: s.displays)),
+                  // Which displays and when to ask is not about the look.
+                  update(
+                    (s) => SuperScreenSettings(
+                      askNewDisplay: s.askNewDisplay,
+                      displays: s.displays,
+                    ),
+                  ),
             ),
           ],
         ),
@@ -250,6 +256,9 @@ class SuperScreenSettingsList extends StatelessWidget {
 }
 
 /// A switch for every other display: on means it shows the super screen now.
+/// On a computer it stays on when the user leaves, because the display is used
+/// again the next time; turning it off brings the lyrics back to the app's own
+/// window.
 class SuperScreenDisplayList extends StatefulWidget {
   const SuperScreenDisplayList({super.key});
 
@@ -271,6 +280,9 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
     if (controls == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final displays = controls.otherDisplays;
+    final settings = context.select<PreferencesProvider, SuperScreenSettings>(
+      (p) => p.prefs.superScreen,
+    );
     var number = 1;
     return SettingsSection(
       title: l10n.superScreenDisplays,
@@ -291,16 +303,18 @@ class _SuperScreenDisplayListState extends State<SuperScreenDisplayList> {
               subtitle: controls.isRefused(display.id)
                   ? l10n.superScreenDisplayRefused
                   : '${display.width} × ${display.height}',
-              value: controls.isShowing(display.id),
+              value:
+                  controls.isShowing(display.id) ||
+                  (controls.separate &&
+                      settings.displays.contains(display.id) &&
+                      !controls.isRefused(display.id)),
               onChanged: (v) => controls.setDisplay(display.id, on: v),
             ),
         if (controls.separate)
           SettingsSwitchTile(
             title: l10n.superScreenAskNewDisplay,
             subtitle: l10n.superScreenAskNewDisplaySubtitle,
-            value: context.select<PreferencesProvider, bool>(
-              (p) => p.prefs.superScreen.askNewDisplay,
-            ),
+            value: settings.askNewDisplay,
             onChanged: (v) =>
                 updateSuperScreen(context, (s) => s.copyWith(askNewDisplay: v)),
           ),

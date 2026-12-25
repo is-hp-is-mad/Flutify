@@ -70,6 +70,13 @@ class SuperScreenDisplaysChanged extends SuperScreenEvent {
   const SuperScreenDisplaysChanged();
 }
 
+/// The displays were switched off to save power, or are on again. Only
+/// reported where sleeping displays count as disconnected.
+class SuperScreenSleep extends SuperScreenEvent {
+  final bool asleep;
+  const SuperScreenSleep({required this.asleep});
+}
+
 /// The view on display [id] runs and waits for its content. Also sent when it
 /// was opened from outside the app (adb on a phone's rear display).
 class SuperScreenReady extends SuperScreenEvent {
@@ -100,7 +107,8 @@ abstract class SuperScreenPlatform {
 
   Future<List<SuperScreenDisplay>> displays();
 
-  /// Shows a view on display [id]; false when the system refuses.
+  /// Shows a view on display [id]; false when that fails or the system
+  /// refuses.
   Future<bool> open(String id);
 
   Future<void> close(String id);
@@ -132,6 +140,10 @@ class MethodChannelSuperScreen implements SuperScreenPlatform {
       switch (call.method) {
         case 'displaysChanged':
           _events.add(const SuperScreenDisplaysChanged());
+        case 'sleep':
+          _events.add(const SuperScreenSleep(asleep: true));
+        case 'wake':
+          _events.add(const SuperScreenSleep(asleep: false));
         case 'ready':
           _events.add(SuperScreenReady(id));
         case 'closed':

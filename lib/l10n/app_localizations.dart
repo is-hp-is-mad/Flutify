@@ -6098,7 +6098,7 @@ abstract class AppLocalizations {
   /// 超级歌词
   ///
   /// In zh, this message translates to:
-  /// **'打开后歌词只在那块屏幕上显示，现在这块屏幕照常用。在那边按 Esc、单击右键或长按退出，在这边再点一次电视图标也能关掉。'**
+  /// **'歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。'**
   String get superScreenDisplaysDesktop;
 }
 

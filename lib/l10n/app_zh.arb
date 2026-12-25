@@ -2047,6 +2047,6 @@
   "@superScreenAskNewDisplay": {"description": "超级歌词"},
   "superScreenAskNewDisplaySubtitle": "问要不要在那块屏幕上启动超级歌词",
   "@superScreenAskNewDisplaySubtitle": {"description": "超级歌词"},
-  "superScreenDisplaysDesktop": "打开后歌词只在那块屏幕上显示，现在这块屏幕照常用。在那边按 Esc、单击右键或长按退出，在这边再点一次电视图标也能关掉。",
+  "superScreenDisplaysDesktop": "歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。",
   "@superScreenDisplaysDesktop": {"description": "超级歌词"}
 }

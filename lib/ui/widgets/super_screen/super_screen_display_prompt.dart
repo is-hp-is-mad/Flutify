@@ -166,7 +166,6 @@ class _NewDisplayDialogState extends State<_NewDisplayDialog> {
           child: Text(l10n.commonCancel),
         ),
         AppButton.filled(
-          autofocus: true,
           onPressed: () => _answer(true),
           child: Text(l10n.superScreenNewDisplayStart),
         ),

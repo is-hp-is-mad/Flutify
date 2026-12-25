@@ -1775,5 +1775,5 @@
   "superScreenNewDisplayNever": "以後不再詢問",
   "superScreenAskNewDisplay": "接上新螢幕時詢問",
   "superScreenAskNewDisplaySubtitle": "詢問要不要在那塊螢幕上啟動超級歌詞",
-  "superScreenDisplaysDesktop": "開啟後歌詞只在那塊螢幕上顯示，現在這塊螢幕照常使用。在那邊按 Esc、按一下右鍵或長按退出，在這邊再點一次電視圖示也能關閉。"
+  "superScreenDisplaysDesktop": "歌詞只在開啟的螢幕上顯示，現在這塊螢幕照常使用，下次也直接在那邊開啟。退出時在那邊按 Esc、按一下右鍵或長按，或在這邊再點一次電視圖示。關掉開關就改回在這裡全螢幕。"
 }

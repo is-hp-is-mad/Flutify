@@ -1491,5 +1491,5 @@
   "superScreenNewDisplayNever": "Don't ask again",
   "superScreenAskNewDisplay": "Ask when a display is connected",
   "superScreenAskNewDisplaySubtitle": "Offers to start super lyrics on that display",
-  "superScreenDisplaysDesktop": "The lyrics show only on that display, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here."
+  "superScreenDisplaysDesktop": "The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again."
 }

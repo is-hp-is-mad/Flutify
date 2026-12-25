@@ -93,7 +93,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (taskbar_lyrics_ && taskbar_lyrics_->HandleMessage(message, wparam, lparam)) {
     return 0;
   }
-  if (super_screen_) super_screen_->HandleMessage(message);
+  if (super_screen_) super_screen_->HandleMessage(message, wparam, lparam);
   // A link forwarded from a second instance (may be empty: the program was just
   // opened again)
   if (auto link = protocol_handler::ReadForwardedLink(message, lparam)) {

@@ -313,6 +313,38 @@ void main() {
       await tearDownApp(tester);
     });
 
+    testWidgets('turning the display off brings it back to the window', (
+      tester,
+    ) async {
+      final shell = await startOnTv(tester);
+      platform.controller.add(
+        const SuperScreenCommanded(SuperScreenCommand.exit),
+      );
+      await settle(tester);
+      expectClosed();
+      // Still chosen, which the switch in the settings shows.
+      unawaited(
+        Navigator.of(shell, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(
+              body: SingleChildScrollView(child: SuperScreenDisplayList()),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.text('TV'));
+      await settle(tester);
+      expectClosed();
+      expect(
+        shell.read<PreferencesProvider>().prefs.superScreen.displays,
+        isEmpty,
+      );
+      await open(tester, shell);
+      expect(platform.opened, isEmpty);
+      await tearDownApp(tester);
+    });
+
     testWidgets('without the chosen display it opens in the window', (
       tester,
     ) async {

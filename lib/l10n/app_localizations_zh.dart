@@ -3315,7 +3315,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get superScreenDisplaysDesktop =>
-      '打开后歌词只在那块屏幕上显示，现在这块屏幕照常用。在那边按 Esc、单击右键或长按退出，在这边再点一次电视图标也能关掉。';
+      '歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6631,5 +6631,5 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get superScreenDisplaysDesktop =>
-      '開啟後歌詞只在那塊螢幕上顯示，現在這塊螢幕照常使用。在那邊按 Esc、按一下右鍵或長按退出，在這邊再點一次電視圖示也能關閉。';
+      '歌詞只在開啟的螢幕上顯示，現在這塊螢幕照常使用，下次也直接在那邊開啟。退出時在那邊按 Esc、按一下右鍵或長按，或在這邊再點一次電視圖示。關掉開關就改回在這裡全螢幕。';
 }

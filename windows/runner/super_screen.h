@@ -30,8 +30,8 @@ class SuperScreen {
   SuperScreen& operator=(const SuperScreen&) = delete;
 
   // Called with every message of the main window; watches for monitors being
-  // plugged in or removed.
-  void HandleMessage(UINT message);
+  // plugged in, removed or put to sleep.
+  void HandleMessage(UINT message, WPARAM wparam, LPARAM lparam);
 
  private:
   using Value = flutter::EncodableValue;
@@ -43,7 +43,9 @@ class SuperScreen {
 
   void HandleCall(const flutter::MethodCall<Value>& call,
                   std::unique_ptr<flutter::MethodResult<Value>> result);
-  bool Open(const std::string& id);
+  // Answers [result] once the lyrics are there, or can't be.
+  void Open(const std::string& id,
+            std::unique_ptr<flutter::MethodResult<Value>> result);
   void Send(const std::string& id, const Value& message);
   void Close(const std::string& id);
   void ReadInbox();
@@ -56,6 +58,8 @@ class SuperScreen {
   HWND main_window_;
   // Ends the other processes together with this one, however it ends.
   HANDLE job_ = nullptr;
+  HPOWERNOTIFY power_ = nullptr;
+  bool asleep_ = false;
   std::unique_ptr<flutter::MethodChannel<Value>> channel_;
   std::map<std::string, std::shared_ptr<Link>> links_;
   std::shared_ptr<Inbox> inbox_;

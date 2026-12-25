@@ -225,11 +225,13 @@ class DesktopWindow {
   }
 
   /// Brings the window back when it is minimized or hidden in the tray; leaves
-  /// it alone when it is only covered by other windows.
+  /// it alone when it is only covered by other windows. The program in use
+  /// keeps the keyboard.
   static Future<void> reveal() async {
     if (!_enabled) return;
     if (await windowManager.isMinimized() || !await windowManager.isVisible()) {
-      await bringToFront();
+      await windowManager.show(inactive: true);
+      if (await windowManager.isMinimized()) await windowManager.restore();
     }
   }
 

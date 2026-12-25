@@ -19,6 +19,13 @@ namespace {
 // Posted to the main window: `Inbox` is not empty.
 constexpr UINT kInboxMessage = WM_APP + 0x53;
 
+// GUID_CONSOLE_DISPLAY_STATE, which the SDK only declares.
+constexpr GUID kDisplayState = {
+    0x6fe69556,
+    0x704a,
+    0x47a0,
+    {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+
 // Two handles for a pipe that only the other process's end can inherit.
 bool CreatePipeFor(HANDLE* ours, HANDLE* theirs, bool they_read) {
   SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
@@ -97,6 +104,15 @@ struct SuperScreen::Link {
   std::deque<std::vector<uint8_t>> queue;
   bool stopped = false;
 
+  // Only for the main window's thread: the call that started this, until it
+  // is answered.
+  std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> opening;
+
+  void Answer(bool opened) {
+    if (!opening) return;
+    std::exchange(opening, nullptr)->Success(flutter::EncodableValue(opened));
+  }
+
   ~Link() {
     for (HANDLE handle : {process, read, write}) {
       if (handle != nullptr) CloseHandle(handle);
@@ -147,6 +163,8 @@ SuperScreen::SuperScreen(HWND main_window, flutter::BinaryMessenger* messenger)
     SetInformationJobObject(job_, JobObjectExtendedLimitInformation, &limits,
                             sizeof(limits));
   }
+  power_ = RegisterPowerSettingNotification(main_window_, &kDisplayState,
+                                            DEVICE_NOTIFY_WINDOW_HANDLE);
   channel_ = std::make_unique<flutter::MethodChannel<Value>>(
       messenger, "flutify/super_screen",
       &flutter::StandardMethodCodec::GetInstance());
@@ -156,7 +174,11 @@ SuperScreen::SuperScreen(HWND main_window, flutter::BinaryMessenger* messenger)
 }
 
 SuperScreen::~SuperScreen() {
-  for (const auto& [id, link] : links_) link->Stop();
+  if (power_ != nullptr) UnregisterPowerSettingNotification(power_);
+  for (const auto& [id, link] : links_) {
+    link->Answer(false);
+    link->Stop();
+  }
   if (job_ != nullptr) CloseHandle(job_);
 }
 
@@ -181,7 +203,7 @@ void SuperScreen::HandleCall(
     }
     result->Success(Value(std::move(displays)));
   } else if (call.method_name() == "open" && id != nullptr) {
-    result->Success(Value(Open(*id)));
+    Open(*id, std::move(result));
   } else if (call.method_name() == "close" && id != nullptr) {
     Close(*id);
     result->Success();
@@ -203,8 +225,12 @@ void SuperScreen::HandleCall(
   }
 }
 
-bool SuperScreen::Open(const std::string& id) {
-  if (links_.count(id) != 0) return true;
+void SuperScreen::Open(const std::string& id,
+                       std::unique_ptr<flutter::MethodResult<Value>> result) {
+  if (links_.count(id) != 0) {
+    result->Success(Value(true));
+    return;
+  }
   for (const auto& monitor : SuperScreenMonitors()) {
     if (monitor.id != id) continue;
     auto link = std::make_shared<Link>();
@@ -219,13 +245,14 @@ bool SuperScreen::Open(const std::string& id) {
     for (HANDLE handle : {read, write}) {
       if (handle != nullptr) CloseHandle(handle);
     }
-    if (link->process == nullptr) return false;
+    if (link->process == nullptr) break;
+    link->opening = std::move(result);
     links_[id] = link;
     std::thread(ReadFrom, link, inbox_).detach();
     std::thread(WriteTo, link).detach();
-    return true;
+    return;
   }
-  return false;
+  result->Success(Value(false));
 }
 
 void SuperScreen::Send(const std::string& id, const Value& message) {
@@ -243,8 +270,10 @@ void SuperScreen::Send(const std::string& id, const Value& message) {
 void SuperScreen::Close(const std::string& id) {
   const auto link = links_.find(id);
   if (link == links_.end()) return;
-  link->second->Stop();
+  const auto closing = link->second;
   links_.erase(link);
+  closing->Stop();
+  closing->Answer(false);
 }
 
 // static
@@ -276,12 +305,24 @@ void SuperScreen::WriteTo(std::shared_ptr<Link> link) {
   }
 }
 
-void SuperScreen::HandleMessage(UINT message) {
+void SuperScreen::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == WM_DISPLAYCHANGE) {
     // The other processes follow their monitors by themselves.
     Tell("displaysChanged", "");
   } else if (message == kInboxMessage) {
     ReadInbox();
+  } else if (message == WM_POWERBROADCAST &&
+             wparam == PBT_POWERSETTINGCHANGE) {
+    const auto* setting =
+        reinterpret_cast<const POWERBROADCAST_SETTING*>(lparam);
+    if (setting->PowerSetting != kDisplayState) return;
+    // 0 is off, 1 on, 2 dimmed. Sleeping monitors are often reported as
+    // unplugged.
+    const bool asleep = setting->Data[0] == 0;
+    if (asleep != asleep_) {
+      asleep_ = asleep;
+      Tell(asleep ? "sleep" : "wake", "");
+    }
   }
 }
 
@@ -297,8 +338,11 @@ void SuperScreen::ReadInbox() {
     // Closed in the meantime, maybe opened again.
     if (link == links_.end() || link->second != entry.link) continue;
     if (entry.method == "closed") {
-      entry.link->Stop();
       links_.erase(link);
+      entry.link->Stop();
+      entry.link->Answer(false);
+    } else if (entry.method == "ready") {
+      entry.link->Answer(true);
     }
     Tell(entry.method, entry.method == "command" ? entry.argument : id);
   }

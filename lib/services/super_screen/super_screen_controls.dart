@@ -58,6 +58,9 @@ class SuperScreenControls extends ChangeNotifier
 
   final DateTime Function() _now;
 
+  /// Starting on another display takes a second or two at most.
+  static const Duration openTimeout = Duration(seconds: 20);
+
   static bool get _onComputer =>
       !kIsWeb &&
       switch (defaultTargetPlatform) {
@@ -216,19 +219,21 @@ class SuperScreenControls extends ChangeNotifier
   /// swapping two cables looks like that too.
   static const Duration settleTime = Duration(milliseconds: 1500);
 
-  /// Monitors disappear while they sleep and come back when they wake up: the
-  /// same one is not offered again within this time.
-  static const Duration quietTime = Duration(hours: 12);
+  /// Monitors that sleep are disconnected for the system. The ones that are
+  /// back within this time after waking up are not new.
+  static const Duration wakeTime = Duration(seconds: 10);
+
+  /// A loose cable doesn't ask again and again.
+  static const Duration quietTime = Duration(seconds: 30);
 
   Timer? _settleTimer;
+  Timer? _wakeTimer;
+  bool _asleep = false;
 
   /// Connected when this was last looked at; null until the first list.
   Set<String>? _known;
   final List<String> _new = [];
-  final Map<String, DateTime> _offered = {};
-
-  /// Showed the lyrics when they disappeared.
-  final Set<String> _lost = {};
+  final Map<String, DateTime> _answered = {};
 
   /// A display that was connected while the app runs and that nobody has been
   /// asked about yet ([answerNewDisplay]). Never on a phone.
@@ -242,7 +247,7 @@ class SuperScreenControls extends ChangeNotifier
   /// The user was asked about display [id], or doesn't want to be.
   void answerNewDisplay(String id) {
     if (!_new.remove(id)) return;
-    _offered[id] = _now();
+    _answered[id] = _now();
     notifyListeners();
   }
 
@@ -254,27 +259,43 @@ class SuperScreenControls extends ChangeNotifier
     await refreshDisplays();
   }
 
+  void _onSleep({required bool asleep}) {
+    _wakeTimer?.cancel();
+    if (asleep) {
+      _asleep = true;
+    } else {
+      _wakeTimer = Timer(wakeTime, () => unawaited(_onAwake()));
+    }
+  }
+
+  Future<void> _onAwake() async {
+    await refreshDisplays();
+    if (_known != null) _known = {for (final d in _displays) d.id};
+    _asleep = false;
+  }
+
   Future<void> _findNewDisplays() async {
     await refreshDisplays();
     final before = _known;
     if (_disposed || before == null) return;
     final connected = {for (final d in _displays) d.id};
-    for (final id in before.difference(connected)) {
-      // It went away while in use: worth asking again when it is back.
-      if (_lost.remove(id)) _offered.remove(id);
-    }
-    _known = connected;
     _new.removeWhere((id) => !connected.contains(id));
-    for (final display in otherDisplays) {
-      final id = display.id;
-      final offered = _offered[id];
-      if (before.contains(id) ||
-          isShowing(id) ||
-          _new.contains(id) ||
-          (offered != null && _now().difference(offered) < quietTime)) {
-        continue;
+    if (_asleep) {
+      // Keeps the ones that are gone in mind: they are only asleep.
+      _known = {...before, ...connected};
+    } else {
+      _known = connected;
+      for (final display in otherDisplays) {
+        final id = display.id;
+        final answered = _answered[id];
+        if (before.contains(id) ||
+            isShowing(id) ||
+            _new.contains(id) ||
+            (answered != null && _now().difference(answered) < quietTime)) {
+          continue;
+        }
+        _new.add(id);
       }
-      _new.add(id);
     }
     notifyListeners();
   }
@@ -286,7 +307,15 @@ class SuperScreenControls extends ChangeNotifier
     notifyListeners();
     // Still being opened for an earlier request: that one takes over.
     if (_cancelled.remove(id)) return;
-    final opened = await _platform.open(id);
+    final opened = await _platform
+        .open(id)
+        .timeout(
+          openTimeout,
+          onTimeout: () {
+            unawaited(_platform.close(id));
+            return false;
+          },
+        );
     if (_disposed) return;
     if (_cancelled.remove(id)) {
       if (opened) unawaited(_platform.close(id));
@@ -327,6 +356,8 @@ class SuperScreenControls extends ChangeNotifier
     switch (event) {
       case SuperScreenDisplaysChanged():
         unawaited(_onDisplaysChanged());
+      case SuperScreenSleep(:final asleep):
+        _onSleep(asleep: asleep);
       case SuperScreenReady(:final id):
         if (_cancelled.contains(id)) return;
         // Also reached when it was opened from outside the app.
@@ -337,7 +368,6 @@ class SuperScreenControls extends ChangeNotifier
         notifyListeners();
       case SuperScreenClosed(:final id):
         if (!_open.remove(id)) return;
-        _lost.add(id);
         _deactivate();
         notifyListeners();
       case SuperScreenCommanded(:final command):
@@ -606,6 +636,7 @@ class SuperScreenControls extends ChangeNotifier
     _disposed = true;
     _retryTimer?.cancel();
     _settleTimer?.cancel();
+    _wakeTimer?.cancel();
     unawaited(_subscription.cancel());
     _http.close();
     state.dispose();

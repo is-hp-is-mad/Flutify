@@ -3549,5 +3549,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get superScreenDisplaysDesktop =>
-      'The lyrics show only on that display, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here.';
+      'The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again.';
 }

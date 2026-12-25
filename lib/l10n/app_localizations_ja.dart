@@ -3361,5 +3361,5 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get superScreenDisplaysDesktop =>
-      '歌詞はその画面だけに表示され、今の画面はそのまま使えます。その画面で Esc、右クリック、長押しのいずれか、またはこちらのテレビのボタンで閉じます。';
+      '歌詞はオンにした画面だけに表示され、今の画面はそのまま使えます。次回もその画面で開きます。閉じるには、その画面で Esc、右クリック、長押しのいずれか、またはこちらのテレビのボタンを使います。オフにすると、この画面の全画面表示に戻ります。';
 }
