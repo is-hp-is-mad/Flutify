@@ -22,8 +22,8 @@ import '../fakes/fake_track_audio_source.dart';
 import '../fixtures/sample_catalog.dart';
 import '../support/fake_super_screen_platform.dart';
 
-/// Order of the glass buttons over the lyrics: on desktop translation, super
-/// lyrics, expand / collapse, immersive; phones keep translation last.
+/// Order of the glass buttons over the lyrics: on desktop translation, expand /
+/// collapse, super lyrics, immersive; phones keep translation last.
 void main() {
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
@@ -132,8 +132,8 @@ void main() {
 
     await expectOrder(tester, card, const [
       Icons.translate_rounded,
-      Icons.tv_rounded,
       Icons.open_in_full_rounded,
+      Icons.tv_rounded,
       Icons.fullscreen_rounded,
     ]);
 
@@ -141,8 +141,8 @@ void main() {
     await settle(tester);
     await expectOrder(tester, card, const [
       Icons.translate_rounded,
-      Icons.tv_rounded,
       Icons.close_fullscreen_rounded,
+      Icons.tv_rounded,
       Icons.fullscreen_rounded,
     ]);
     await tearDownApp(tester);
