@@ -39,6 +39,9 @@ class GlyphPoints {
   static bool _listening = false;
   static int _session = 0;
 
+  /// Nothing is tried before this after a failure.
+  static DateTime? _pausedUntil;
+
   /// Counts up whenever points asked for through [of] have become available.
   static final ValueNotifier<int> revision = ValueNotifier(0);
 
@@ -57,6 +60,7 @@ class GlyphPoints {
       _cache[word] = points;
       return points;
     }
+    if (_pausedUntil?.isAfter(DateTime.now()) ?? false) return null;
     (urgent ? _urgent : _later).add(word);
     if (!_running) {
       _running = true;
@@ -74,6 +78,7 @@ class GlyphPoints {
   static void debugReset() {
     _session++;
     _running = false;
+    _pausedUntil = null;
     _urgent.clear();
     _later.clear();
     _cache.clear();
@@ -86,14 +91,20 @@ class GlyphPoints {
     await null;
     while (session == _session && (_urgent.isNotEmpty || _later.isNotEmpty)) {
       final word = (_urgent.isNotEmpty ? _urgent : _later).first;
-      GlyphPoints points;
+      GlyphPoints? points;
       try {
         points = await _sample(word);
       } catch (_) {
-        // Without points the word is drawn as plain text.
-        points = GlyphPoints._(Float32List(0), Float32List(0));
+        // The GPU can be out of reach, as for an app in the background. Text
+        // stays plain until a later try works out.
       }
       if (session != _session) return;
+      if (points == null) {
+        _pausedUntil = DateTime.now().add(const Duration(seconds: 2));
+        _urgent.clear();
+        _later.clear();
+        break;
+      }
       _urgent.remove(word);
       _later.remove(word);
       _cache[word] = points;
