@@ -407,6 +407,37 @@ void main() {
     expect(ids(account.playlists.single.tracks), [track1.id]);
   });
 
+  test('备份文件很大时在后台读：读完之前不写盘，读完接着备份', () async {
+    final tracks = [
+      for (var i = 0; i < 4000; i++)
+        track1.copyWith(id: 'track$i', uri: 'spotify:track:track$i'),
+    ];
+    final saved = jsonEncode([
+      BackupAccount(
+        id: 'local_user',
+        displayName: 'Local User',
+        isCurrentAccount: true,
+        playlists: [withTracks(open, tracks).copyWith(publicAccess: true)],
+      ).toJson(),
+    ]);
+    expect(saved.length, greaterThan(1 << 20));
+    diskFile.writeAsStringSync(saved);
+    await libraryHas([listed(open)]);
+    final service = create()..configure(enabled: true);
+    expect(service.accounts, isEmpty);
+    library.toggleLike(track2);
+    expect(diskFile.readAsStringSync(), saved);
+
+    await service.backupAllAccounts();
+    expect(own(service, open).tracks, hasLength(tracks.length));
+    expect(own(service, open).publicAccess, isTrue);
+    expect(ids(service.currentAccountBackup!.likedTracks), [track2.id]);
+    await service.pendingPersist;
+    final reloaded = create();
+    await reloaded.backupAllAccounts();
+    expect(own(reloaded, open).tracks, hasLength(tracks.length));
+  });
+
   group('自己抓取时', () {
     const total = 700;
     late List<String> requested;
@@ -497,6 +528,8 @@ void main() {
   });
 
   group('设置里的列表', () {
+    // The services are created inside runAsync: their futures belong to the
+    // zone they were made in, and the test's own clock never runs those
     Future<void> pump(WidgetTester tester, PlaylistBackupService service) =>
         tester.pumpWidget(
           MultiProvider(
@@ -532,9 +565,12 @@ void main() {
       api.readable[open] = withTracks(open, [track1, track2]);
       api.readable[closed] = withTracks(closed, [track3]);
       preferences.update(preferences.prefs.copyWith(backupEnabled: true));
-      final service = create();
-      await tester.runAsync(service.backupAllAccounts);
-      await pump(tester, service);
+      final service = await tester.runAsync(() async {
+        final service = create();
+        await service.backupAllAccounts();
+        return service;
+      });
+      await pump(tester, service!);
 
       expect(find.text('local_user（Local User）（本帐号）'), findsOneWidget);
       expect(find.text('来自本帐号 · Someone · 2 首歌曲'), findsOneWidget);
@@ -568,17 +604,20 @@ void main() {
     testWidgets('和其他帐号的歌单一起显示时封面对齐', (tester) async {
       preferences.update(preferences.prefs.copyWith(backupEnabled: true));
       await tester.runAsync(() => libraryHas([listed(open, name: 'Mine')]));
-      final service = create(
-        remote: (_) async => BackupAccountSnapshot(
-          id: 'friend',
-          displayName: 'Friend',
-          playlists: [
-            withTracks(other, [track1], name: 'Theirs'),
-          ],
-        ),
-      );
-      await tester.runAsync(() => service.addAccountWithSpDc('friend-dc'));
-      await pump(tester, service);
+      final service = await tester.runAsync(() async {
+        final service = create(
+          remote: (_) async => BackupAccountSnapshot(
+            id: 'friend',
+            displayName: 'Friend',
+            playlists: [
+              withTracks(other, [track1], name: 'Theirs'),
+            ],
+          ),
+        );
+        await service.addAccountWithSpDc('friend-dc');
+        return service;
+      });
+      await pump(tester, service!);
       expect(
         tester.getTopLeft(find.text('Mine')).dx,
         tester.getTopLeft(find.text('Theirs')).dx,

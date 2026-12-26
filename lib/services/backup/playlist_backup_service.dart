@@ -135,6 +135,10 @@ class PlaylistBackupService extends ChangeNotifier {
     _library?.addListener(_onLibraryChanged);
     _preferences?.addListener(_onPreferencesChanged);
     _rescheduleTimer();
+    if (!_loading) _afterLoad();
+  }
+
+  void _afterLoad() {
     if (_enabled && _autoCurrentAccount) {
       _backupCurrentAccountImmediate();
     }
@@ -290,7 +294,8 @@ class PlaylistBackupService extends ChangeNotifier {
 
   void _backupCurrentAccountImmediate() {
     final library = _library;
-    if (library == null) return;
+    // Runs again once the saved backup is there
+    if (library == null || _loading) return;
     // Only write when it really is this account and the library has finished
     // loading:
     // - Signed out / just signed out: the library was cleared, and empty data
@@ -415,8 +420,8 @@ class PlaylistBackupService extends ChangeNotifier {
     );
   }
 
-  /// The backup record of the currently signed-in account (in settings
-  /// it is marked as this account's own; it only appears as a "previously signed-in account"
+  /// The backup record of the currently signed-in account (settings mark it as
+  /// this account's own; it only becomes a "previously signed-in account"
   /// after switching to another account). Only a record marked as the current
   /// account that is also the account signed in right now counts: after an
   /// account switch, even if the new account has not been backed up yet
@@ -546,6 +551,7 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
     try {
       final snapshot = await _fetchSnapshot(credentials);
+      await _loaded;
       final resolvedEmail = snapshot.email.trim().isNotEmpty
           ? snapshot.email.trim()
           : credentials.email.trim();
@@ -637,6 +643,8 @@ class PlaylistBackupService extends ChangeNotifier {
     _runningAllBackups = true;
     final alreadyRead = <String>{};
     try {
+      await _loaded;
+      if (_disposed) return;
       await _backupAccounts(alreadyRead);
       if (_disposed) return;
       await _updatePlaylists(alreadyRead: alreadyRead);
@@ -1028,7 +1036,54 @@ class PlaylistBackupService extends ChangeNotifier {
     );
   }
 
+  /// With the tracks of every playlist the file can reach many MB: from this
+  /// size on it is read on another isolate.
+  static const int _backgroundLoadBytes = 1 << 20;
+
+  /// The saved backup is still being read: nothing may be written until then.
+  bool _loading = false;
+  Future<void> _loaded = Future.value();
+
   void _loadFromDisk() {
+    final file = _diskFile;
+    try {
+      if (file != null &&
+          file.existsSync() &&
+          file.lengthSync() >= _backgroundLoadBytes) {
+        _loading = true;
+        _loaded = _loadInBackground(file);
+        return;
+      }
+    } on FileSystemException catch (_) {}
+    _loadNow();
+  }
+
+  Future<void> _loadInBackground(File file) async {
+    List<BackupAccount>? accounts;
+    try {
+      accounts = await _readInBackground(file.path);
+    } catch (e) {
+      debugPrint('[Backup] 后台读取备份失败: $e');
+    }
+    _loading = false;
+    if (_disposed) return;
+    if (accounts != null) {
+      _accounts = accounts;
+    } else {
+      _loadNow();
+    }
+    _afterLoad();
+    _notify();
+  }
+
+  // Static, so that the closure doesn't try to take the service along
+  static Future<List<BackupAccount>?> _readInBackground(String path) =>
+      Isolate.run(() => _readBackupFile(File(path)));
+
+  static Future<String> _encodeInBackground(List<BackupAccount> accounts) =>
+      Isolate.run(() => jsonEncode([for (final a in accounts) a.toJson()]));
+
+  void _loadNow() {
     final file = _diskFile;
     if (file != null) {
       final fromFile = _readBackupFile(file);
@@ -1073,8 +1128,10 @@ class PlaylistBackupService extends ChangeNotifier {
   /// Write queue: a backup can be large (all playlist tracks of several
   /// accounts), so encoding runs in a background Isolate and the file is
   /// written asynchronously without freezing the UI. Back-to-back triggers
-  /// run serially, and the content of the last one is what ends up on disk.
+  /// run serially, and the content of the last one is what ends up on disk;
+  /// the ones it has overtaken are skipped.
   Future<void> _persistQueue = Future.value();
+  int _persistRevision = 0;
 
   /// Waits for queued writes to finish (for tests).
   @visibleForTesting
@@ -1094,13 +1151,14 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 
   void _persistToDisk() {
-    final serialized = [for (final a in _accounts) a.toJson()];
+    if (_loading) return;
+    final accounts = _accounts;
     final file = _diskFile;
     if (file == null) {
       unawaited(
         _libraryCache.writeJsonList(
           LibraryCacheStore.keyPlaylistBackups,
-          serialized,
+          accounts.map((a) => a.toJson()),
         ),
       );
       return;
@@ -1108,9 +1166,11 @@ class PlaylistBackupService extends ChangeNotifier {
     // With a separate file, do not write into SharedPreferences: the backup
     // can be large, and the preferences file is rewritten in full on every
     // save.
+    final revision = ++_persistRevision;
     _persistQueue = _persistQueue.then((_) async {
+      if (revision != _persistRevision) return;
       try {
-        final text = await Isolate.run(() => jsonEncode(serialized));
+        final text = await _encodeInBackground(accounts);
         if (RustCore.ready) {
           try {
             await rust.rustWriteBackupFileAtomic(
