@@ -1,5 +1,5 @@
-//! Statically translated engine in pure Rust, with no external files
-//! (embeds a compressed 1.65 MB instruction / data snapshot, PPL1).
+//! 100% pure-Rust static lifted execution engine (zero DLL, zero Unicorn, zero C compiler, zero external files).
+//! Embeds a compressed instruction/data snapshot (PPL1) targeting Windows/Linux/macOS/HarmonyOS/Android/iOS/WASM.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -1247,7 +1247,7 @@ struct GlobalEngine {
 
 static ENGINE: OnceLock<Mutex<GlobalEngine>> = OnceLock::new();
 
-/// Thread-safe 16-byte -> 16-byte key entry point with an in-memory cache
+/// Thread-safe, memory-cached pure-Rust 16B -> 16B audio key extraction entry point.
 pub fn extract_audio_key_cached(obf_key: &[u8; 16]) -> Result<[u8; 16]> {
     let mtx = ENGINE.get_or_init(|| {
         let vm = LiftedVm::new().expect("failed to initialize embedded PPL1 VM");

@@ -9,7 +9,7 @@ use crate::{PlayPlayError, Result, SPOTIFY_AUDIO_IV, SPOTIFY_CLIENT_ID};
 
 type Aes128Ctr = ctr::Ctr128BE<aes::Aes128>;
 
-/// Standard AES-128-CTR streaming decryption from any offset, in pure Rust
+/// Pure-Rust hardware-accelerated AES-128-CTR arbitrary-offset streaming decryption.
 pub fn decrypt_aes128_ctr_range(audio_key: &[u8; 16], file_offset: u64, encrypted: &[u8]) -> Vec<u8> {
     if encrypted.is_empty() {
         return Vec::new();
@@ -33,7 +33,7 @@ fn default_client_id() -> String {
     SPOTIFY_CLIENT_ID.to_string()
 }
 
-/// Signs an RFC 9449 DPoP ES256 (P-256) JWT
+/// Signs an RFC 9449 DPoP ES256 (P-256) JWT.
 pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Result<String> {
     let signing_key = SigningKey::from_pkcs8_pem(pem)
         .map_err(|e| PlayPlayError::Crypto(format!("invalid P-256 PEM: {e}")))?;

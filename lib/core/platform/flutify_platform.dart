@@ -56,7 +56,7 @@ class FlutifyPlatform {
   static bool get supportsEmbeddedDrm => supportsInAppWebView;
 
   /// Whether the native `com.flutify/motion_video` texture player is available.
-  static bool get supportsMotionVideo => !isTest && !kIsWeb && !isOhos;
+  static bool get supportsMotionVideo => !kIsWeb && !isOhos;
 
   /// Whether the native `com.flutify/apple_music_background` texture plugin is
   /// available.
