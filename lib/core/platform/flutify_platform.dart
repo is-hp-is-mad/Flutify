@@ -60,8 +60,7 @@ class FlutifyPlatform {
 
   /// Whether the native `com.flutify/apple_music_background` texture plugin is
   /// available.
-  static bool get supportsNativeAppleMusicBackground =>
-      !isTest && !kIsWeb && !isOhos;
+  static bool get supportsNativeAppleMusicBackground => !kIsWeb && !isOhos;
 
   /// Linux desktop: no embedded WebView, so login uses system browser OAuth
   /// and full-track playback uses the protocol path (AP key + AES-CTR).

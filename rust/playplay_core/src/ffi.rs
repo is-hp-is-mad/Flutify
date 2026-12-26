@@ -1,5 +1,5 @@
-//! C-ABI 导出层：供 Flutify (Dart FFI) / HarmonyOS NEXT / Android / iOS 直接调用
-//! 零 DLL、零 Unicorn、100% 纯 Rust。
+//! C ABI exports for Flutify (Dart FFI) on HarmonyOS NEXT / Android / iOS
+//! and desktop, in pure Rust.
 
 use std::ffi::CStr;
 use std::os::raw::c_char;
@@ -12,7 +12,7 @@ use rand_core::OsRng;
 use crate::crypto::{decrypt_aes128_ctr_range, make_dpop_jwt};
 use crate::lifted::extract_audio_key_cached;
 
-/// C-ABI: 16B obfuscated_key -> 16B 明文 AES-128 音频密钥 K0（返回 0 成功）
+/// C ABI: 16-byte obfuscated_key -> 16-byte AES-128 key K0 (0 on success)
 #[no_mangle]
 pub unsafe extern "C" fn playplay_extract_key(
     obf_key: *const u8,
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn playplay_extract_key(
     }
 }
 
-/// C-ABI: 标准 AES-128-CTR 任意偏移解密（返回 0 成功）
+/// C ABI: AES-128-CTR decryption from any offset (0 on success)
 #[no_mangle]
 pub unsafe extern "C" fn playplay_decrypt_range(
     aes_key: *const u8,
@@ -55,8 +55,8 @@ pub unsafe extern "C" fn playplay_decrypt_range(
     0
 }
 
-/// C-ABI: 生成新的 ES256 (P-256) PKCS8 PEM 私钥用于 RFC 9449 DPoP 绑定
-/// 返回写入字节数（>0），或负值错误码。
+/// C ABI: creates an ES256 (P-256) PKCS8 PEM private key for DPoP binding
+/// Returns the number of bytes written (> 0), or a negative error code.
 #[no_mangle]
 pub unsafe extern "C" fn playplay_generate_es256_pem(
     out_buf: *mut u8,
@@ -80,8 +80,8 @@ pub unsafe extern "C" fn playplay_generate_es256_pem(
     bytes.len() as i32
 }
 
-/// C-ABI: 使用 P-256 PEM 私钥签发 RFC 9449 DPoP ES256 JWT（nonce 可为 NULL）
-/// 返回写入字节数（>0），或负值错误码。
+/// C ABI: signs a DPoP ES256 JWT with a P-256 PEM key (nonce may be NULL)
+/// Returns the number of bytes written (> 0), or a negative error code.
 #[no_mangle]
 pub unsafe extern "C" fn playplay_make_dpop_jwt(
     pem_cstr: *const c_char,
