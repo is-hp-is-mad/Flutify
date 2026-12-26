@@ -447,10 +447,7 @@ class _BackupSectionState extends State<BackupSection> {
             if (own != null) ...[
               _BackupAccountTile(account: own),
               for (final playlist in ownShown)
-                _BackedUpPlaylistTile(
-                  playlist: playlist,
-                  thisAccount: own,
-                ),
+                _BackedUpPlaylistTile(playlist: playlist, thisAccount: own),
               if (ownShown.length < ownPlaylists.length)
                 SettingsTile(
                   title: l10n.commonShowAll,

@@ -620,10 +620,7 @@ void main() {
       final cover = tester.getTopLeft(find.byType(CoverImage).last);
       expect(cover.dx, account.dx);
       expect(cover.dy, greaterThan(account.dy));
-      expect(
-        tester.getTopLeft(find.text('Theirs')).dy,
-        lessThan(account.dy),
-      );
+      expect(tester.getTopLeft(find.text('Theirs')).dy, lessThan(account.dy));
       expect(find.text('1 首歌曲 · Someone'), findsOneWidget);
     });
   });
