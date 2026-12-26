@@ -4,6 +4,8 @@
 
 # Flutify
 
+[فارسی](README.fa.md)
+
 **Flutter + Rust (`flutify_core`)** 驱动的跨平台 Spotify 第三方客户端 · Windows (x64 / ARM64) · Android · macOS · Linux
 
 [下载安装](https://github.com/is-hp-is-mad/Flutify/releases)
