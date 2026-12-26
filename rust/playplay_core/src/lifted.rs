@@ -1,5 +1,5 @@
-//! 100% 纯 Rust 静态翻译执行引擎（零 DLL、零 Unicorn、零 C 编译器、零外部文件）
-//! 内嵌 1.65 MB 压缩指令/数据快照 (PPL1)，可编译到 Windows/Linux/macOS/HarmonyOS/Android/iOS/WASM。
+//! 100% pure-Rust static lifted execution engine (zero DLL, zero Unicorn, zero C compiler, zero external files).
+//! Embeds a compressed instruction/data snapshot (PPL1) targeting Windows/Linux/macOS/HarmonyOS/Android/iOS/WASM.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -1247,7 +1247,7 @@ struct GlobalEngine {
 
 static ENGINE: OnceLock<Mutex<GlobalEngine>> = OnceLock::new();
 
-/// 线程安全、带内存缓存的纯 Rust 16B -> 16B 换密钥入口
+/// Thread-safe, memory-cached pure-Rust 16B -> 16B audio key extraction entry point.
 pub fn extract_audio_key_cached(obf_key: &[u8; 16]) -> Result<[u8; 16]> {
     let mtx = ENGINE.get_or_init(|| {
         let vm = LiftedVm::new().expect("failed to initialize embedded PPL1 VM");
