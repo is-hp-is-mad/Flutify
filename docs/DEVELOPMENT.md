@@ -427,12 +427,10 @@ $env:FLUTIFY_AUDIT='1'; & "D:\flutter-sdk\3.44.0\flutter\bin\flutter.bat" test -
 > 测试环境下阴影不做模糊（`debugDisableShadows`），封面下方的实色"台阶"是测试渲染特有的，实机为柔和投影。
 
 ### 5. 云端构建（GitHub Actions）
-本地没有 Android 开发环境也能出包：推送到 `main` 或手动运行 **Actions → Build** 只构建（产物在本次运行的 Artifacts 里）；
-推送 `v*` 标签（如 `v0.04-beta`）构建完成后自动发布到 Releases，标签带 `beta` / `alpha` / `rc` 时标为预发布。
+本地没有 Android 开发环境也能出包：有写权限的人推送到 `main` 会自动打包并发布自测版（`vX.Y.Z-selftest`），PR 只构建不发布。
 
-手动发布：在 **Actions → Build → Run workflow** 选择要发布的分支或标签，勾选 `publish_release`，填写 `release_tag`（例如 `v0.04-beta`）。
-若该标签已存在，必须指向本次构建的提交。Windows x64、原生 ARM64 和 Android 全部构建及校验通过后才执行 **Publish release**，
-发布两个 Windows 便携包、两个安装包、四个 Android APK 和 `SHA256SUMS.txt`。不勾选发布时跳过发布 Job 是预期行为。
+发 beta 和正式版：在 **Actions → Build → Run workflow** 选择通道，填写要提升的标签。发 beta 之前必须先在 `main` 上写好这一版的更新说明，
+否则流程会在打包前停下，写法见 [build-and-signing.md](build-and-signing.md#更新说明发-beta-前必须写)。beta 发布满 24 小时且没有新 issue 时会自动转成正式版。
 
 macOS 使用单独的 FairPlay / WebKit 播放链路；CI 只上传未签名自测产物，不参与 Windows / Android 的 Release 发布，详见 [MACOS.md](MACOS.md)。
 

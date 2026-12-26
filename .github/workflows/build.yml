@@ -5,10 +5,13 @@
 #   PRs or external contributors only compile and never publish.
 # - beta: run manually, choose channel=beta, enter the self-test tag to
 #   promote, and tick "personally verified" to build and publish (prerelease).
+#   Needs written notes for that version on main first
+#   (docs/releases/vX.Y.Z.md), or it stops before building.
 # - release: stable. Runs daily at 10:00 Beijing time and publishes
 #   automatically only if the latest beta has been out for 24 hours with no
 #   new issues opened since; it can also be run manually to promote a given
-#   beta tag to stable.
+#   beta tag to stable. Reuses the notes of its beta; see
+#   tool/release_notes.cjs.
 # The third tag segment is the "effective version number": a self-test build
 # uses this workflow's run number (incremented on every build); a promoted
 # build keeps the number of its source (beta = its self-test, stable = its
@@ -92,6 +95,15 @@ jobs:
           CONFIRMED: ${{ inputs.confirmed_tested }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: node tool/release_config.cjs
+      # A beta without written notes for exactly this version stops here, before
+      # the long build. A stable release only gets a warning.
+      - name: Check written release notes
+        if: steps.config.outputs.channel == 'beta' || steps.config.outputs.channel == 'release'
+        env:
+          RELEASE_TAG: ${{ steps.config.outputs.tag }}
+          CHANNEL: ${{ steps.config.outputs.channel }}
+          SOURCE_TAG: ${{ steps.config.outputs.source }}
+        run: node tool/release_notes.cjs check
 
   android:
     name: Android APK
@@ -624,7 +636,19 @@ jobs:
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
           sha256sum Flutify-* > SHA256SUMS.txt
 
+      # Written notes are read from the commit the workflow runs on: they may be
+      # merged after the promoted commit, which may also predate the script
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-source
+          persist-credentials: false
+          sparse-checkout: |
+            tool
+            docs/releases
+
       - name: Prepare release notes
+        id: notes
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
@@ -632,11 +656,12 @@ jobs:
           SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           out="$RUNNER_TEMP/release-notes.md"
-          case "$CHANNEL" in
-            self-test) printf '%s\n\n' '> **self-test 自测版**：开发者自测用，未经验证，不得用于实际使用。' > "$out" ;;
-            beta) printf '%s\n\n' "> **beta 测试版**：由 ${SOURCE_TAG} 经人工确认后提升。" > "$out" ;;
-            *) printf '%s\n\n' "> **正式版**：由 ${SOURCE_TAG} 提升。" > "$out" ;;
-          esac
+          # Beta and stable use the notes written for exactly this version
+          if [ "$CHANNEL" != self-test ]; then
+            node .workflow-source/tool/release_notes.cjs compose "$out"
+            exit 0
+          fi
+          printf '%s\n\n' '> **self-test 自测版**：开发者自测用，未经验证，不得用于实际使用。' > "$out"
           # Important notes shared by all three channels (picked by base
           # version: v0.18.222-selftest -> docs/releases/v0.18-notice.md), put
           # first
@@ -648,35 +673,24 @@ jobs:
           # Self-test: list the actual commits since the previous self-test tag
           # (which must be an ancestor of this commit) instead of using the
           # notes file shared by the whole version series
-          if [ "$CHANNEL" = self-test ]; then
-            short=$(git rev-parse --short "$SHA")
-            prev=$(git tag --list 'v*-selftest' --merged "$SHA" --sort=-v:refname | grep -vxF "$RELEASE_TAG" | head -n 1 || true)
-            {
-              printf '## 本次改动\n\n'
-              if [ -n "$prev" ]; then
-                count=$(git rev-list --count --no-merges "$prev..$SHA")
-                printf '基于提交 `%s`，相对上一个自测版 %s 共 %s 个提交：\n\n' "$short" "$prev" "$count"
-                if [ "$count" -gt 0 ]; then
-                  git log --no-merges --format='- %s（%h）' "$prev..$SHA"
-                else
-                  printf '%s\n' '- 没有新提交（与上一个自测版代码相同，仅重新构建）。'
-                fi
+          short=$(git rev-parse --short "$SHA")
+          prev=$(git tag --list 'v*-selftest' --merged "$SHA" --sort=-v:refname | grep -vxF "$RELEASE_TAG" | head -n 1 || true)
+          {
+            printf '## 本次改动\n\n'
+            if [ -n "$prev" ]; then
+              count=$(git rev-list --count --no-merges "$prev..$SHA")
+              printf '基于提交 `%s`，相对上一个自测版 %s 共 %s 个提交：\n\n' "$short" "$prev" "$count"
+              if [ "$count" -gt 0 ]; then
+                git log --no-merges --format='- %s（%h）' "$prev..$SHA"
               else
-                printf '基于提交 `%s`，找不到更早的自测版标签，列出最近 20 个提交：\n\n' "$short"
-                git log --no-merges -n 20 --format='- %s（%h）' "$SHA"
+                printf '%s\n' '- 没有新提交（与上一个自测版代码相同，仅重新构建）。'
               fi
-              printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
-            } >> "$out"
-            exit 0
-          fi
-          # Notes file is picked by base version:
-          # v0.18.151-beta -> docs/releases/v0.18.md
-          notes="docs/releases/$(printf '%s' "$RELEASE_TAG" | sed -E 's/^(v[0-9]+\.[0-9]+).*/\1/').md"
-          if [ -f "$notes" ]; then
-            cat "$notes" >> "$out"
-          else
-            printf '%s\n' 'Windows x64 / ARM64 提供安装版和便携版；Android 提供三种 ABI 与通用 APK；macOS 提供未做 Developer ID 签名和 Apple 公证的测试 ZIP；Linux x64 提供实验性 .deb 与发行版中立的 tar.gz。全部平台构建及产物校验通过后发布，校验和见 SHA256SUMS.txt。' '构建通过不代表所有设备兼容性问题已完成实机验证，已知问题见 README。' >> "$out"
-          fi
+            else
+              printf '基于提交 `%s`，找不到更早的自测版标签，列出最近 20 个提交：\n\n' "$short"
+              git log --no-merges -n 20 --format='- %s（%h）' "$SHA"
+            fi
+            printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
+          } >> "$out"
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -686,7 +700,9 @@ jobs:
           prerelease: ${{ needs.prepare.outputs.prerelease }}
           make_latest: ${{ needs.prepare.outputs.latest }}
           body_path: ${{ runner.temp }}/release-notes.md
-          generate_release_notes: true
+          # Written notes bring their own compare link; GitHub's list would
+          # compare a beta with the previous self-test
+          generate_release_notes: ${{ steps.notes.outputs.written != 'true' }}
           fail_on_unmatched_files: true
           files: dist/*
 
