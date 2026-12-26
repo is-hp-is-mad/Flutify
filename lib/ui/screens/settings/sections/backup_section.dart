@@ -27,7 +27,10 @@ import '../widgets/settings_section.dart';
 /// - Shows each backup account's own "Liked Songs" (tapping opens that
 ///   account's liked songs directly, without jumping to the local account);
 /// - For both backed-up playlists and songs, a selected subset can be imported
-///   into the current account in one go.
+///   into the current account in one go;
+/// - The signed-in account's own backup follows in the same list, marked as
+///   this account's. There is nothing to import from it, so it has no
+///   checkboxes.
 class BackupSection extends StatefulWidget {
   const BackupSection({super.key, this.loginExternalAccount});
 
@@ -44,6 +47,11 @@ class BackupSection extends StatefulWidget {
 class _BackupSectionState extends State<BackupSection> {
   final Set<String> _selectedPlaylistIds = {};
   bool _initializedSelection = false;
+
+  /// The account's own library can be long: only the first few playlists show
+  /// until the rest is asked for.
+  static const int _ownPreviewCount = 10;
+  bool _showAllOwn = false;
 
   static String _intervalLabel(AppLocalizations l10n, int minutes) {
     if (minutes % 1440 == 0) return l10n.backupIntervalDays(minutes ~/ 1440);
@@ -219,12 +227,19 @@ class _BackupSectionState extends State<BackupSection> {
       );
     }
 
-    // The current account's own backup isn't shown; after switching to another
-    // account it appears as a "previously signed-in account"
+    // Accounts to import from. The signed-in account's own backup is shown
+    // apart from them; after switching to another account it becomes a
+    // "previously signed-in account" here
     final accounts = backupService?.visibleAccounts ?? const <BackupAccount>[];
     final playlists =
         backupService?.allBackedUpPlaylists ?? const <SpotifyPlaylist>[];
+    final own = backupService?.currentAccountBackup;
+    final ownPlaylists = own?.backedUpPlaylists ?? const <SpotifyPlaylist>[];
+    final ownShown = _showAllOwn || ownPlaylists.length <= _ownPreviewCount
+        ? ownPlaylists
+        : ownPlaylists.sublist(0, _ownPreviewCount);
     final backingUp = backupService?.isBackingUp ?? false;
+    final updating = backupService?.isUpdatingAll ?? false;
     final importing = backupService?.isImporting ?? false;
 
     if (!_initializedSelection && playlists.isNotEmpty) {
@@ -334,8 +349,14 @@ class _BackupSectionState extends State<BackupSection> {
             SettingsTile(
               title: l10n.backupNow,
               subtitle: l10n.backupNowSubtitle,
-              trailing: const Icon(Icons.backup_rounded),
-              onTap: backingUp
+              trailing: updating
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: FlutifySpinner(size: 20),
+                    )
+                  : const Icon(Icons.backup_rounded),
+              onTap: backingUp || updating
                   ? null
                   : () => _backupNow(context, backupService),
             ),
@@ -423,6 +444,18 @@ class _BackupSectionState extends State<BackupSection> {
                         playlist,
                       ),
               ),
+            if (own != null) ...[
+              _BackupAccountTile(account: own),
+              for (final playlist in ownShown)
+                _BackedUpPlaylistTile(playlist: playlist, thisAccount: own),
+              if (ownShown.length < ownPlaylists.length)
+                SettingsTile(
+                  title: l10n.commonShowAll,
+                  subtitle: l10n.playlistCount(own.playlists.length),
+                  trailing: const Icon(Icons.expand_more_rounded),
+                  onTap: () => setState(() => _showAllOwn = true),
+                ),
+            ],
           ],
         ],
       ],
@@ -432,12 +465,14 @@ class _BackupSectionState extends State<BackupSection> {
 
 class _BackupAccountTile extends StatelessWidget {
   final BackupAccount account;
-  final ValueChanged<bool> onToggleSync;
+
+  /// Null for the signed-in account: it isn't synced to itself.
+  final ValueChanged<bool>? onToggleSync;
   final VoidCallback? onRemove;
 
   const _BackupAccountTile({
     required this.account,
-    required this.onToggleSync,
+    this.onToggleSync,
     this.onRemove,
   });
 
@@ -448,7 +483,10 @@ class _BackupAccountTile extends StatelessWidget {
     // this device before (only the last snapshot is kept and it is never
     // refreshed remotely)
     final l10n = context.l10n;
-    final badge = account.spDc.isEmpty && account.accessToken.isEmpty
+    final onToggleSync = this.onToggleSync;
+    final badge = onToggleSync == null
+        ? l10n.backupBadgeCurrent
+        : account.spDc.isEmpty && account.accessToken.isEmpty
         ? l10n.backupBadgePrevious
         : l10n.backupBadgeExternal;
     return SettingsTile(
@@ -457,27 +495,29 @@ class _BackupAccountTile extends StatelessWidget {
         l10n.likedSongCount(account.likedTracks.length),
         l10n.playlistCount(account.playlists.length),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message: l10n.backupIncludeInSync,
-            child: AppSwitch(
-              value: account.syncToLocal,
-              onChanged: onToggleSync,
+      trailing: onToggleSync == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: l10n.backupIncludeInSync,
+                  child: AppSwitch(
+                    value: account.syncToLocal,
+                    onChanged: onToggleSync,
+                  ),
+                ),
+                if (onRemove != null)
+                  IconButton(
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      color: colorScheme.error,
+                    ),
+                    tooltip: l10n.backupRemoveAccount,
+                    onPressed: onRemove,
+                  ),
+              ],
             ),
-          ),
-          if (onRemove != null)
-            IconButton(
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: colorScheme.error,
-              ),
-              tooltip: l10n.backupRemoveAccount,
-              onPressed: onRemove,
-            ),
-        ],
-      ),
     );
   }
 }
@@ -489,18 +529,26 @@ class _BackupAccountTile extends StatelessWidget {
 ///   songs or playlist (some tracks can also be selected for import on the
 ///   detail page);
 /// - The "Pick tracks" button on the right opens a dialog to select some tracks
-///   in this playlist and import them into this account in one go.
+///   in this playlist and import them into this account in one go;
+/// - A mark after the subtitle says whether the playlist is public.
+///
+/// Rows of the signed-in account's own backup ([thisAccount]) say so and
+/// have nothing to select.
 class _BackedUpPlaylistTile extends StatelessWidget {
   final SpotifyPlaylist playlist;
   final bool selected;
-  final ValueChanged<bool?> onSelectedChanged;
+  final ValueChanged<bool?>? onSelectedChanged;
   final VoidCallback? onPickTracks;
+
+  /// Set for a playlist of the signed-in account's own backup.
+  final BackupAccount? thisAccount;
 
   const _BackedUpPlaylistTile({
     required this.playlist,
-    required this.selected,
-    required this.onSelectedChanged,
+    this.selected = false,
+    this.onSelectedChanged,
     this.onPickTracks,
+    this.thisAccount,
   });
 
   @override
@@ -516,6 +564,25 @@ class _BackedUpPlaylistTile extends StatelessWidget {
     final count = playlist.tracks.isNotEmpty
         ? playlist.tracks.length
         : playlist.totalTracks;
+    // The track count alone would read as if they were all saved
+    final songs = playlist.tracks.isEmpty && count > 0
+        ? l10n.backupTracksNotSaved(l10n.songCount(count))
+        : l10n.songCount(count);
+    // The count comes before the owner, so that a narrow row cuts off the
+    // owner. This account as the owner goes without saying
+    final own = thisAccount;
+    final owner = playlist.ownerName;
+    final subtitle = own == null
+        ? l10n.subtitleJoin(songs, owner)
+        : l10n.subtitleJoin(
+            l10n.backupFromThisAccount,
+            owner == own.title || owner == own.displayName
+                ? songs
+                : l10n.subtitleJoin(songs, owner),
+          );
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
 
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
@@ -525,7 +592,10 @@ class _BackedUpPlaylistTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            AppCheckbox(value: selected, onChanged: onSelectedChanged),
+            if (onSelectedChanged != null)
+              AppCheckbox(value: selected, onChanged: onSelectedChanged),
+            // Without a checkbox this lines the cover up with the account's
+            // name above
             const SizedBox(width: 4),
             if (isLiked)
               Container(
@@ -562,16 +632,21 @@ class _BackedUpPlaylistTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    l10n.subtitleJoin(
-                      playlist.ownerName,
-                      l10n.songCount(count),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: subtitleStyle,
+                        ),
+                      ),
+                      if (playlist.publicAccess case final public?) ...[
+                        const SizedBox(width: 8),
+                        _PublicMark(public: public, style: subtitleStyle),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -590,6 +665,38 @@ class _BackedUpPlaylistTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Whether a playlist can be opened without signing in, as an icon and a word.
+class _PublicMark extends StatelessWidget {
+  const _PublicMark({required this.public, this.style});
+
+  final bool public;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Tooltip(
+      message: public ? l10n.backupPublicHint : l10n.backupNotPublicHint,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            public ? Icons.public_rounded : Icons.lock_outline_rounded,
+            size: 14,
+            color: style?.color,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            public ? l10n.backupPublic : l10n.backupNotPublic,
+            maxLines: 1,
+            style: style,
+          ),
+        ],
       ),
     );
   }

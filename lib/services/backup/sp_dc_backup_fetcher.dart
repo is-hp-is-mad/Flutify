@@ -60,6 +60,39 @@ class SpDcBackupFetcher {
     return _fetchWithDart(session);
   }
 
+  /// Opens a reader for single playlists with this account's own session,
+  /// falling back to the account signed in on this device (see
+  /// [BackupPlaylistReader]). Used for the playlists that
+  /// [fetchWithSession] only listed.
+  Future<BackupPlaylistReader> openPlaylistReader(
+    BackupSessionCredentials session,
+  ) async {
+    var token = '';
+    // The stored page token has usually expired by now, so a fresh one comes
+    // first
+    if (session.spDc.trim().isNotEmpty) {
+      try {
+        final minted = await WebTokenService.mintTokenForSpDc(
+          session.spDc.trim(),
+          client: _useRustBackend ? null : _client,
+        );
+        token = minted.token;
+      } catch (_) {}
+    }
+    if (token.isEmpty) token = session.accessToken.trim();
+    final headers = _headersFor(token, session.clientToken.trim());
+    return (playlist) => _fetchSingleSpClientPlaylist(playlist, headers);
+  }
+
+  static Map<String, String> _headersFor(String token, String clientToken) => {
+    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    if (clientToken.isNotEmpty) 'client-token': clientToken,
+    'Accept': 'application/json',
+    'Accept-Language': AppLocale.spotifyLanguage,
+    'User-Agent': SpotifyClientProfile.web.userAgent,
+    ...SpotifyClientProfile.web.headers,
+  };
+
   Future<BackupAccountSnapshot> _fetchWithRust(
     BackupSessionCredentials session,
     String proxy,
@@ -126,16 +159,7 @@ class SpDcBackupFetcher {
       } catch (_) {}
     }
 
-    Map<String, String> buildHeaders(String bearer) => <String, String>{
-      if (bearer.isNotEmpty) 'Authorization': 'Bearer $bearer',
-      if (clientToken.isNotEmpty) 'client-token': clientToken,
-      'Accept': 'application/json',
-      'Accept-Language': AppLocale.spotifyLanguage,
-      'User-Agent': SpotifyClientProfile.web.userAgent,
-      ...SpotifyClientProfile.web.headers,
-    };
-
-    var headers = buildHeaders(token);
+    var headers = _headersFor(token, clientToken);
 
     // 1. Read the unique identifiers (email + unique username id): prefer
     // Pathfinder profileAttributes, then /v1/me, and finally APWelcome
@@ -198,7 +222,7 @@ class SpDcBackupFetcher {
           );
           if (refreshed.token.isNotEmpty && refreshed.token != token) {
             token = refreshed.token;
-            headers = buildHeaders(token);
+            headers = _headersFor(token, clientToken);
             likedTracks = await _fetchSpClientLikedTracks(id, headers);
           }
         } catch (_) {}
@@ -346,6 +370,29 @@ class SpDcBackupFetcher {
     }
   }
 
+  /// One page of a playlist; null when the server refuses it.
+  Future<Map<String, dynamic>?> _playlistPage(
+    String id,
+    int offset,
+    Map<String, String> headers,
+  ) async {
+    final res = await _client.get(
+      Uri.parse(
+        '$_spclient/playlist/v2/playlist/${Uri.encodeComponent(id)}'
+        '?decorate=attributes,length,owner&from=$offset&length=$_playlistLimit',
+      ),
+      headers: headers,
+    );
+    if (res.statusCode != 200) return null;
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  static int _itemCount(Map<String, dynamic> page) {
+    final contents = page['contents'];
+    final items = contents is Map<String, dynamic> ? contents['items'] : null;
+    return items is List ? items.length : 0;
+  }
+
   Future<SpotifyPlaylist?> _fetchSingleSpClientPlaylist(
     SpotifyPlaylist base,
     Map<String, String> headers,
@@ -354,23 +401,41 @@ class SpDcBackupFetcher {
     // token (supports that account's personal Summer Mix / radio and private
     // playlists)
     try {
-      final res = await _client.get(
-        Uri.parse(
-          '$_spclient/playlist/v2/playlist/${Uri.encodeComponent(base.id)}'
-          '?decorate=attributes,length,owner&from=0&length=$_playlistLimit',
-        ),
-        headers: headers,
-      );
-      if (res.statusCode == 200) {
-        final data =
-            jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-        final parsed = PathfinderParsers.playlistV2(base.id, data);
-        if (parsed != null && parsed.trackUris.isNotEmpty) {
-          final tracks = await _resolveTrackUris(
-            parsed.trackUris,
-            parsed.addedAt,
-            headers,
-          );
+      final data = await _playlistPage(base.id, 0, headers);
+      final parsed = data == null
+          ? null
+          : PathfinderParsers.playlistV2(base.id, data);
+      if (data != null && parsed != null) {
+        final uris = [...parsed.trackUris];
+        final addedAt = {...parsed.addedAt};
+        // Long playlists come in pages. A page that can't be read fails the
+        // whole playlist: half of it must not replace a complete backup
+        var offset = _itemCount(data);
+        while (offset > 0 && offset < parsed.playlist.totalTracks) {
+          final page = await _playlistPage(base.id, offset, headers);
+          final count = page == null ? 0 : _itemCount(page);
+          final next = page == null
+              ? null
+              : PathfinderParsers.playlistV2(base.id, {
+                  ...page,
+                  'attributes': data['attributes'],
+                });
+          if (count == 0 || next == null) {
+            throw const FormatException('Playlist page missing');
+          }
+          uris.addAll(next.trackUris);
+          for (final entry in next.addedAt.entries) {
+            addedAt.putIfAbsent(entry.key, () => entry.value);
+          }
+          offset += count;
+        }
+        if (uris.isNotEmpty) {
+          final tracks = await _resolveTrackUris(uris, addedAt, headers);
+          // Details come in batches, and a failed batch is skipped: a big gap
+          // is not the playlist's real content
+          if (tracks.length < uris.length * 0.8) {
+            throw const FormatException('Playlist tracks incomplete');
+          }
           if (tracks.isNotEmpty) {
             return parsed.playlist.copyWith(
               name: parsed.playlist.name.isNotEmpty
@@ -396,9 +461,6 @@ class SpDcBackupFetcher {
         return full.copyWith(
           name: full.name.isNotEmpty ? full.name : base.name,
           images: full.images.isNotEmpty ? full.images : base.images,
-          totalTracks: full.tracks.isNotEmpty
-              ? full.tracks.length
-              : full.totalTracks,
         );
       } catch (_) {}
     }
@@ -422,9 +484,13 @@ class SpDcBackupFetcher {
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final rawPlaylists = RootlistParser.parse(json);
       final result = <SpotifyPlaylist>[];
-      for (final p in rawPlaylists.take(_maxPlaylistsWithTracks)) {
+      for (final p in rawPlaylists) {
         if (p.id.isEmpty) continue;
-        final full = await _fetchSingleSpClientPlaylist(p, headers);
+        // Every playlist keeps at least its ID; the tracks of the rest are
+        // read over the following backups
+        final full = result.length < _maxPlaylistsWithTracks
+            ? await _fetchSingleSpClientPlaylist(p, headers)
+            : null;
         result.add(full ?? p);
       }
       return result;
@@ -497,11 +563,12 @@ class SpDcBackupFetcher {
         (json) => json['items'],
       );
       final playlists = <SpotifyPlaylist>[];
-      for (final item in rawPlaylists.take(_maxPlaylistsWithTracks)) {
+      for (final item in rawPlaylists) {
         if (item is! Map<String, dynamic>) continue;
         var playlist = SpotifyPlaylist.fromJson(item);
         if (playlist.id.isEmpty) continue;
-        if (playlist.tracks.isEmpty) {
+        if (playlist.tracks.isEmpty &&
+            playlists.length < _maxPlaylistsWithTracks) {
           final full = await _fetchSingleSpClientPlaylist(playlist, headers);
           if (full != null) playlist = full;
         }

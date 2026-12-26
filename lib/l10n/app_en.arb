@@ -986,6 +986,13 @@
   },
   "backupBadgePrevious": "Previously logged in",
   "backupBadgeExternal": "External backup account",
+  "backupBadgeCurrent": "This account",
+  "backupFromThisAccount": "From this account",
+  "backupPublic": "Public",
+  "backupNotPublic": "Not public",
+  "backupPublicHint": "Opens without logging in",
+  "backupNotPublicHint": "Can't be opened without logging in",
+  "backupTracksNotSaved": "{songs} (not saved)",
   "backupAccountTitle": "{title} ({badge})",
   "@backupAccountTitle": {
     "placeholders": {

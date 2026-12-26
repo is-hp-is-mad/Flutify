@@ -17,6 +17,7 @@ import '../storage/library_cache_store.dart';
 import '../storage/preferences_store.dart';
 import 'backup_models.dart';
 import 'backup_ports.dart';
+import 'public_playlist_checker.dart';
 import 'sp_dc_backup_fetcher.dart';
 
 export 'backup_models.dart';
@@ -29,6 +30,10 @@ export 'sp_dc_backup_fetcher.dart';
 ///   the current account's Liked Songs.
 /// - For both backed-up songs and playlists, a subset can be selected and
 ///   imported into the current account in one go.
+/// - Every full update also asks Spotify, without any account, which of the
+///   playlists are public ([SpotifyPlaylist.publicAccess]), and reads the
+///   tracks of the playlists that came without them. Saved tracks are kept
+///   when a playlist can't be read any more.
 class PlaylistBackupService extends ChangeNotifier {
   static const int minIntervalMinutes = AppPreferences.minBackupIntervalMinutes;
   static const int defaultIntervalMinutes =
@@ -43,6 +48,8 @@ class PlaylistBackupService extends ChangeNotifier {
   final BackupPreferencesPort? _preferences;
   final SpotifyApiService? _apiService;
   final BackupRemoteFetcher? _customRemoteFetcher;
+  final PublicPlaylistChecker? _publicChecker;
+  final Duration _requestGap;
   final SpDcBackupFetcher _sessionFetcher;
   final File? _diskFile;
 
@@ -60,7 +67,28 @@ class PlaylistBackupService extends ChangeNotifier {
   bool _runningAllBackups = false;
   BackupFailure? _lastFailure;
   Timer? _timer;
+  Timer? _overdueTimer;
   bool _disposed = false;
+
+  /// A full update that is overdue starts this long after launch, once the
+  /// library has had time to load.
+  static const Duration overdueDelay = Duration(minutes: 1);
+
+  /// Playlists read one by one per full update; with more than this, the rest
+  /// take their turn at the next updates.
+  static const int maxReadsPerUpdate = 60;
+
+  /// This many requests in a row without an answer mean offline or rate
+  /// limited: the rest waits for the next update.
+  static const int maxFailuresInRow = 4;
+
+  /// When a playlist was last asked about and last read since launch, so that
+  /// every one gets its turn even when an update stops early.
+  final Map<String, DateTime> _checkedAt = {};
+  final Map<String, DateTime> _readAt = {};
+
+  /// Playlist updates run one after another.
+  Future<void> _playlistUpdates = Future.value();
 
   /// Remembers the local saved-item references last written to disk, so the
   /// backup is rewritten immediately only when they actually change.
@@ -75,12 +103,19 @@ class PlaylistBackupService extends ChangeNotifier {
     this._preferences,
     SpotifyApiService? apiService,
     BackupRemoteFetcher? remoteFetcher,
+    PublicPlaylistChecker? publicChecker,
+    this._requestGap = const Duration(milliseconds: 250),
     SpDcBackupFetcher? sessionFetcher,
     File? diskFile,
     DateTime Function()? now,
     bool? enablePeriodicTimer,
   }) : _apiService = apiService,
        _customRemoteFetcher = remoteFetcher,
+       _publicChecker =
+           publicChecker ??
+           (Platform.environment.containsKey('FLUTTER_TEST')
+               ? null
+               : PublicPlaylistChecker()),
        _sessionFetcher =
            sessionFetcher ?? SpDcBackupFetcher(apiService: apiService),
        _diskFile = diskFile ?? defaultDiskFile,
@@ -99,6 +134,10 @@ class PlaylistBackupService extends ChangeNotifier {
     _library?.addListener(_onLibraryChanged);
     _preferences?.addListener(_onPreferencesChanged);
     _rescheduleTimer();
+    if (!_loading) _afterLoad();
+  }
+
+  void _afterLoad() {
     if (_enabled && _autoCurrentAccount) {
       _backupCurrentAccountImmediate();
     }
@@ -114,6 +153,10 @@ class PlaylistBackupService extends ChangeNotifier {
   Duration get effectiveInterval =>
       Duration(minutes: max(minIntervalMinutes, _intervalMinutes));
   bool get isBackingUp => _activeBackupCount > 0;
+
+  /// A full update is running. It goes on after [isBackingUp] ends, playlist
+  /// by playlist, and importing or adding an account is fine meanwhile.
+  bool get isUpdatingAll => _runningAllBackups;
   String? get lastError => _lastFailure?.message;
 
   /// Structured reason matching [lastError]; the UI shows a localized
@@ -151,7 +194,8 @@ class PlaylistBackupService extends ChangeNotifier {
   ///   songs).
   /// - Includes each account's saved playlists (when different accounts have
   ///   overlapping playlists with the same ID or name, their tracks are
-  ///   merged automatically).
+  ///   merged automatically; public playlists only by ID, see
+  ///   [BackupLibraryPort.isSamePlaylist]).
   List<SpotifyPlaylist> get allBackedUpPlaylists {
     final likedPlaylists = <SpotifyPlaylist>[];
     final seenLikedIds = <String>{};
@@ -175,11 +219,7 @@ class PlaylistBackupService extends ChangeNotifier {
           totalTracks: p.tracks.isNotEmpty ? p.tracks.length : p.totalTracks,
         );
         final existingIdx = mergedPlaylists.indexWhere(
-          (existing) =>
-              existing.id == normalized.id ||
-              (normalized.name.trim().isNotEmpty &&
-                  existing.name.trim().toLowerCase() ==
-                      normalized.name.trim().toLowerCase()),
+          (existing) => BackupLibraryPort.isSamePlaylist(existing, normalized),
         );
         if (existingIdx >= 0) {
           mergedPlaylists[existingIdx] = BackupLibraryPort.mergePlaylists(
@@ -253,7 +293,8 @@ class PlaylistBackupService extends ChangeNotifier {
 
   void _backupCurrentAccountImmediate() {
     final library = _library;
-    if (library == null) return;
+    // Runs again once the saved backup is there
+    if (library == null || _loading) return;
     // Only write when it really is this account and the library has finished
     // loading:
     // - Signed out / just signed out: the library was cleared, and empty data
@@ -314,8 +355,15 @@ class PlaylistBackupService extends ChangeNotifier {
       isCurrentAccount: true,
       syncToLocal: existing?.syncToLocal ?? true,
       lastBackupAt: _now(),
+      playlistsUpdatedAt: existing?.playlistsUpdatedAt,
       likedTracks: List.unmodifiable(liked),
-      playlists: List.unmodifiable(playlists),
+      playlists: _keepSaved(
+        playlists,
+        existing?.playlists ?? const [],
+        // The library's copy of an imported playlist stays as it was at the
+        // import; once the real one has been read, the backup is newer
+        keepTracks: _readAt.containsKey,
+      ),
     );
     accounts = [
       for (var i = 0; i < accounts.length; i++)
@@ -326,9 +374,56 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
   }
 
-  /// The backup record of the currently signed-in account (not shown in
-  /// settings; it only appears as a "previously signed-in account" after
-  /// switching to another account). Only a record marked as the current
+  /// Puts what is already saved into a newer playlist list: the public mark,
+  /// and whatever the newer entry lacks. The library lists the account's
+  /// playlists without tracks, and a playlist that its owner made private or
+  /// deleted comes back without a name or tracks, so an empty value never
+  /// replaces a saved one.
+  static List<SpotifyPlaylist> _keepSaved(
+    List<SpotifyPlaylist> next,
+    List<SpotifyPlaylist> saved, {
+    bool Function(String id)? keepTracks,
+  }) {
+    final byId = {for (final p in saved) p.id: p};
+    return List.unmodifiable([
+      for (final p in next)
+        if (byId[p.id] case final old?)
+          _keepSavedFields(
+            old.tracks.isNotEmpty && (keepTracks?.call(p.id) ?? false)
+                ? p.copyWith(tracks: const [])
+                : p,
+            old,
+          )
+        else
+          p,
+    ]);
+  }
+
+  static SpotifyPlaylist _keepSavedFields(
+    SpotifyPlaylist next,
+    SpotifyPlaylist saved,
+  ) {
+    // A playlist made on this device has no other source than the library
+    if (!next.hasSpotifyId) return next;
+    // Far fewer tracks than Spotify says there are means that only part of the
+    // playlist was read. (A few can be missing for good: episodes count too.)
+    final partial =
+        next.tracks.isEmpty ||
+        (next.tracks.length < saved.tracks.length &&
+            next.tracks.length < next.totalTracks * 0.8);
+    return next.copyWith(
+      name: next.name.isEmpty ? saved.name : null,
+      description: next.name.isEmpty ? saved.description : null,
+      ownerName: next.name.isEmpty ? saved.ownerName : null,
+      images: next.images.isEmpty ? saved.images : null,
+      tracks: partial ? saved.tracks : null,
+      publicAccess: saved.publicAccess,
+    );
+  }
+
+  /// The backup record of the currently signed-in account (settings mark it as
+  /// this account's own; it only becomes a "previously signed-in account"
+  /// after switching to another account). Only a record marked as the current
   /// account that is also the account signed in right now counts: after an
   /// account switch, even if the new account has not been backed up yet
   /// (e.g. automatic backup is off), the old account's record shows up as a
@@ -341,8 +436,14 @@ class PlaylistBackupService extends ChangeNotifier {
         (email.isNotEmpty && account.email.trim() == email);
   }
 
-  /// Accounts shown under "Playlist backup" in settings: the signed-in
-  /// account's own backup is hidden.
+  /// The signed-in account's own backup, null when there is none yet. Shown
+  /// in the settings as this account's; there is nothing to import from it.
+  BackupAccount? get currentAccountBackup =>
+      _accounts.where(isLiveCurrentAccount).firstOrNull;
+
+  /// Accounts whose playlists can be imported (listed under "Playlist backup"
+  /// in settings): the signed-in account's own backup is not one of them, see
+  /// [currentAccountBackup].
   List<BackupAccount> get visibleAccounts => [
     for (final a in _accounts)
       if (!isLiveCurrentAccount(a)) a,
@@ -361,6 +462,8 @@ class PlaylistBackupService extends ChangeNotifier {
     final current = _accounts[index];
     final next = updated.copyWith(
       syncToLocal: current.syncToLocal,
+      playlistsUpdatedAt: current.playlistsUpdatedAt,
+      playlists: _keepSaved(updated.playlists, current.playlists),
       profileDir: updated.profileDir.isNotEmpty
           ? updated.profileDir
           : current.profileDir,
@@ -378,24 +481,15 @@ class PlaylistBackupService extends ChangeNotifier {
     final candidates = List<BackupAccount>.from(_accounts);
     for (final account in candidates) {
       if (account.isCurrentAccount) continue;
+      // Single playlists without tracks are filled in by the full updates
       final needsHydrate =
           account.likedTracks.isEmpty ||
-          account.playlists.any((p) => p.tracks.isEmpty);
+          (account.playlists.isNotEmpty &&
+              account.playlists.every((p) => p.tracks.isEmpty));
       if (needsHydrate &&
           (account.accessToken.isNotEmpty || account.spDc.isNotEmpty)) {
         try {
-          final snap = await _fetchSnapshot(
-            BackupSessionCredentials(
-              spDc: account.spDc,
-              accessToken: account.accessToken,
-              clientToken: account.clientToken,
-              userId: account.id,
-              email: account.email,
-              displayName: account.displayName,
-              avatarUrl: account.avatarUrl,
-              profileDir: account.profileDir,
-            ),
-          );
+          final snap = await _fetchSnapshot(_credentialsOf(account));
           if (_disposed) return;
           if (snap.likedTracks.isNotEmpty ||
               snap.playlists.any((p) => p.tracks.isNotEmpty)) {
@@ -420,6 +514,18 @@ class PlaylistBackupService extends ChangeNotifier {
       _notify();
     }
   }
+
+  static BackupSessionCredentials _credentialsOf(BackupAccount account) =>
+      BackupSessionCredentials(
+        spDc: account.spDc,
+        accessToken: account.accessToken,
+        clientToken: account.clientToken,
+        userId: account.id,
+        email: account.email,
+        displayName: account.displayName,
+        avatarUrl: account.avatarUrl,
+        profileDir: account.profileDir,
+      );
 
   Future<BackupAccountSnapshot> _fetchSnapshot(
     BackupSessionCredentials credentials,
@@ -446,6 +552,7 @@ class PlaylistBackupService extends ChangeNotifier {
     _notify();
     try {
       final snapshot = await _fetchSnapshot(credentials);
+      await _loaded;
       final resolvedEmail = snapshot.email.trim().isNotEmpty
           ? snapshot.email.trim()
           : credentials.email.trim();
@@ -473,8 +580,14 @@ class PlaylistBackupService extends ChangeNotifier {
             ? _accounts[existingIndex].syncToLocal
             : true,
         lastBackupAt: _now(),
-        likedTracks: List.unmodifiable(snapshot.likedTracks),
-        playlists: List.unmodifiable(snapshot.playlists),
+        likedTracks: snapshot.likedTracks.isEmpty && existingIndex >= 0
+            ? _accounts[existingIndex].likedTracks
+            : List.unmodifiable(snapshot.likedTracks),
+        playlists: snapshot.playlists.isEmpty && existingIndex >= 0
+            ? _accounts[existingIndex].playlists
+            : _keepSaved(snapshot.playlists, [
+                if (existingIndex >= 0) ..._accounts[existingIndex].playlists,
+              ]),
       );
       if (existingIndex >= 0) {
         _accounts = [..._accounts]..[existingIndex] = account;
@@ -482,6 +595,14 @@ class PlaylistBackupService extends ChangeNotifier {
         _accounts = [..._accounts, account];
       }
       _persistToDisk();
+      // The playlist IDs are saved; which of them are public, and the tracks
+      // that didn't come along, follow in the background
+      unawaited(
+        _updatePlaylists(
+          only: account.uniqueId,
+          alreadyRead: _idsWithTracks(snapshot.playlists),
+        ),
+      );
       return account;
     } catch (e) {
       _lastFailure = BackupFailure('备份账号失败：$e', detail: '$e');
@@ -520,6 +641,22 @@ class PlaylistBackupService extends ChangeNotifier {
   Future<void> backupAllAccounts() async {
     if (_runningAllBackups) return;
     _runningAllBackups = true;
+    final alreadyRead = <String>{};
+    try {
+      await _loaded;
+      if (_disposed) return;
+      await _backupAccounts(alreadyRead);
+      if (_disposed) return;
+      await _updatePlaylists(alreadyRead: alreadyRead);
+    } finally {
+      _runningAllBackups = false;
+      _notify();
+    }
+  }
+
+  /// The first half of a full update: fetches what every account has now.
+  /// Adds the playlists that came with their tracks to [alreadyRead].
+  Future<void> _backupAccounts(Set<String> alreadyRead) async {
     _activeBackupCount++;
     _lastFailure = null;
     _notify();
@@ -533,19 +670,9 @@ class PlaylistBackupService extends ChangeNotifier {
         if (account.isCurrentAccount) continue;
         if (account.spDc.isEmpty && account.accessToken.isEmpty) continue;
         try {
-          final snapshot = await _fetchSnapshot(
-            BackupSessionCredentials(
-              spDc: account.spDc,
-              accessToken: account.accessToken,
-              clientToken: account.clientToken,
-              userId: account.id,
-              email: account.email,
-              displayName: account.displayName,
-              avatarUrl: account.avatarUrl,
-              profileDir: account.profileDir,
-            ),
-          );
+          final snapshot = await _fetchSnapshot(_credentialsOf(account));
           if (_disposed) return;
+          alreadyRead.addAll(_idsWithTracks(snapshot.playlists));
           final updated = account.copyWith(
             id: snapshot.id.isNotEmpty ? snapshot.id : account.id,
             email: snapshot.email.trim().isNotEmpty
@@ -554,8 +681,13 @@ class PlaylistBackupService extends ChangeNotifier {
             displayName: snapshot.displayName,
             avatarUrl: snapshot.avatarUrl,
             lastBackupAt: _now(),
-            likedTracks: List.unmodifiable(snapshot.likedTracks),
-            playlists: List.unmodifiable(snapshot.playlists),
+            // The fetcher reports lists it couldn't read as empty
+            likedTracks: snapshot.likedTracks.isEmpty
+                ? null
+                : List.unmodifiable(snapshot.likedTracks),
+            playlists: snapshot.playlists.isEmpty
+                ? null
+                : List.unmodifiable(snapshot.playlists),
           );
           if (_mergeExternalAccount(updated)) changed = true;
         } catch (e) {
@@ -571,10 +703,193 @@ class PlaylistBackupService extends ChangeNotifier {
         _persistToDisk();
       }
     } finally {
-      _runningAllBackups = false;
       if (_activeBackupCount > 0) _activeBackupCount--;
       _notify();
     }
+  }
+
+  static Set<String> _idsWithTracks(List<SpotifyPlaylist> playlists) => {
+    for (final p in playlists)
+      if (p.tracks.isNotEmpty) p.id,
+  };
+
+  /// The second half of a full update, for all accounts or [only] one:
+  /// 1. asks for every playlist, without signing in, whether it is public;
+  /// 2. reads the playlists whose tracks didn't come with the account's own
+  ///    data ([alreadyRead] did), public or not.
+  ///
+  /// No answer leaves the previous mark and tracks as they are.
+  Future<void> _updatePlaylists({
+    String? only,
+    Set<String> alreadyRead = const {},
+  }) => _playlistUpdates = _playlistUpdates.then((_) async {
+    try {
+      await _checkPublic(only);
+      await _readPlaylists(only, alreadyRead);
+    } catch (e) {
+      debugPrint('[Backup] 更新歌单失败: $e');
+    }
+    if (_disposed) return;
+    final now = _now();
+    final updated = {for (final a in _accountsFor(only)) a.uniqueId};
+    _accounts = List.unmodifiable([
+      for (final a in _accounts)
+        updated.contains(a.uniqueId) ? a.copyWith(playlistsUpdatedAt: now) : a,
+    ]);
+    _persistToDisk();
+    _notify();
+  });
+
+  /// The accounts a full update covers, or [only] one of them. The signed-in
+  /// account is left alone while its automatic backup is off.
+  Iterable<BackupAccount> _accountsFor(String? only) => _accounts.where(
+    (a) =>
+        (only == null || a.uniqueId == only) &&
+        (_autoCurrentAccount || !isLiveCurrentAccount(a)),
+  );
+
+  Future<void> _checkPublic(String? only) async {
+    final checker = _publicChecker;
+    if (checker == null) return;
+    final ids = _oldestFirst(
+      {
+        for (final account in _accountsFor(only))
+          for (final p in account.playlists)
+            if (p.hasSpotifyId) p.id,
+      }.toList(),
+      (id) => _checkedAt[id] ?? DateTime.fromMillisecondsSinceEpoch(0),
+    );
+    final answers = <String, bool>{};
+    var failures = 0;
+    for (final id in ids) {
+      final answer = await checker.isPublic(id);
+      if (_disposed) return;
+      _checkedAt[id] = _now();
+      if (answer != null) {
+        failures = 0;
+        answers[id] = answer;
+      } else if (++failures >= maxFailuresInRow) {
+        break;
+      }
+      await Future<void>.delayed(_requestGap);
+      if (_disposed) return;
+    }
+    if (answers.isEmpty) return;
+    _editPlaylists((p) => p.copyWith(publicAccess: answers[p.id]));
+    _notify();
+  }
+
+  Future<void> _readPlaylists(String? only, Set<String> alreadyRead) async {
+    final now = _now();
+    for (final id in alreadyRead) {
+      _readAt[id] = now;
+    }
+    // Another account may have the same playlist: it gets the tracks as well
+    final read = {
+      for (final account in _accounts)
+        for (final p in account.playlists)
+          if (alreadyRead.contains(p.id) && p.tracks.isNotEmpty) p.id: p,
+    };
+    _editPlaylists((p) {
+      final source = read[p.id];
+      return source == null || identical(source, p)
+          ? p
+          : _withTracksOf(source, p);
+    });
+
+    final queued = <String>{...read.keys};
+    // Playlists without tracks go first, then the ones read longest ago
+    final queue = _oldestFirst(
+      [
+        for (final account in _accountsFor(only))
+          for (final p in account.playlists)
+            if (p.hasSpotifyId && queued.add(p.id)) (account, p),
+      ],
+      (item) =>
+          _readAt[item.$2.id] ??
+          DateTime.fromMillisecondsSinceEpoch(item.$2.tracks.isEmpty ? 0 : 1),
+    );
+
+    final readers = <String, BackupPlaylistReader?>{};
+    var reads = 0;
+    var failures = 0;
+    for (final (account, playlist) in queue) {
+      if (reads >= maxReadsPerUpdate) break;
+      final reader = readers.containsKey(account.uniqueId)
+          ? readers[account.uniqueId]
+          : readers[account.uniqueId] = await _readerFor(account);
+      if (_disposed) return;
+      if (reader == null) continue;
+      reads++;
+      SpotifyPlaylist? full;
+      try {
+        full = await reader(playlist);
+      } catch (_) {}
+      if (_disposed) return;
+      _readAt[playlist.id] = _now();
+      if (full != null) {
+        failures = 0;
+        final source = full;
+        _editPlaylists(
+          (p) => p.id == playlist.id ? _withTracksOf(source, p) : p,
+        );
+      } else if (playlist.publicAccess != false &&
+          ++failures >= maxFailuresInRow) {
+        // A playlist that isn't public may well be closed to this account
+        // too, but the others should have answered
+        break;
+      }
+      await Future<void>.delayed(_requestGap);
+      if (_disposed) return;
+    }
+  }
+
+  /// How to read [account]'s playlists: with its own session, or with the
+  /// signed-in account when it is that one or has no session any more (that
+  /// still reaches everything public). Null when nothing can read them.
+  Future<BackupPlaylistReader?> _readerFor(BackupAccount account) async {
+    final hasSession =
+        account.spDc.isNotEmpty || account.accessToken.isNotEmpty;
+    if (hasSession && !isLiveCurrentAccount(account)) {
+      if (_customRemoteFetcher != null) return null;
+      return _sessionFetcher.openPlaylistReader(_credentialsOf(account));
+    }
+    final api = _apiService;
+    if (api == null || !api.isConfigured) return null;
+    return (playlist) => api.getPlaylist(playlist.id);
+  }
+
+  /// [entry] with the tracks just read into [source]. The entry's own name and
+  /// owner stay: the list it comes from knows them better.
+  static SpotifyPlaylist _withTracksOf(
+    SpotifyPlaylist source,
+    SpotifyPlaylist entry,
+  ) => _keepSavedFields(
+    entry.copyWith(
+      tracks: List.unmodifiable(source.tracks),
+      totalTracks: source.totalTracks,
+      name: entry.name.isEmpty ? source.name : null,
+      images: entry.images.isEmpty ? source.images : null,
+    ),
+    entry,
+  );
+
+  static List<T> _oldestFirst<T>(List<T> items, DateTime Function(T item) at) {
+    final indexed = items.indexed.toList()
+      ..sort((a, b) {
+        final byTime = at(a.$2).compareTo(at(b.$2));
+        return byTime != 0 ? byTime : a.$1 - b.$1;
+      });
+    return [for (final (_, item) in indexed) item];
+  }
+
+  void _editPlaylists(SpotifyPlaylist Function(SpotifyPlaylist p) edit) {
+    _accounts = List.unmodifiable([
+      for (final a in _accounts)
+        a.copyWith(
+          playlists: List.unmodifiable([for (final p in a.playlists) edit(p)]),
+        ),
+    ]);
   }
 
   /// A background import is running (settings disables the import button
@@ -597,7 +912,10 @@ class PlaylistBackupService extends ChangeNotifier {
   /// - If the selection includes an account's "Liked Songs" (`backup_liked_*`),
   ///   its songs are merged into the current account's Liked Songs.
   /// - Regular playlists are imported into the current account's playlist
-  ///   list with their real playlist IDs.
+  ///   list with their real playlist IDs. A public one is kept purely by ID,
+  ///   so it stays the live playlist; the others also bring their saved
+  ///   tracks, which may be all that is left of them (see
+  ///   `LibraryProvider.upsertLocalPlaylists`).
   Future<BackupSyncResult> importSelectedPlaylists(
     List<SpotifyPlaylist> playlists,
   ) async {
@@ -696,13 +1014,75 @@ class PlaylistBackupService extends ChangeNotifier {
   void _rescheduleTimer() {
     _timer?.cancel();
     _timer = null;
+    _overdueTimer?.cancel();
+    _overdueTimer = null;
     if (!_enabled || !_enablePeriodicTimer) return;
+    // The periodic timer starts over at every launch: without this, an app
+    // that is never open for a whole interval would never update
+    _overdueTimer = Timer(overdueDelay, () {
+      if (_isUpdateOverdue) unawaited(backupAllAccounts());
+    });
     _timer = Timer.periodic(effectiveInterval, (_) {
       unawaited(backupAllAccounts());
     });
   }
 
+  bool get _isUpdateOverdue {
+    final due = _now().subtract(effectiveInterval);
+    return _accountsFor(null).any(
+      (a) =>
+          a.playlistsUpdatedAt == null || a.playlistsUpdatedAt!.isBefore(due),
+    );
+  }
+
+  /// With the tracks of every playlist the file can reach many MB: from this
+  /// size on it is read on another isolate.
+  static const int _backgroundLoadBytes = 1 << 20;
+
+  /// The saved backup is still being read: nothing may be written until then.
+  bool _loading = false;
+  Future<void> _loaded = Future.value();
+
   void _loadFromDisk() {
+    final file = _diskFile;
+    try {
+      if (file != null &&
+          file.existsSync() &&
+          file.lengthSync() >= _backgroundLoadBytes) {
+        _loading = true;
+        _loaded = _loadInBackground(file);
+        return;
+      }
+    } on FileSystemException catch (_) {}
+    _loadNow();
+  }
+
+  Future<void> _loadInBackground(File file) async {
+    List<BackupAccount>? accounts;
+    try {
+      accounts = await _readInBackground(file.path);
+    } catch (e) {
+      debugPrint('[Backup] 后台读取备份失败: $e');
+    }
+    _loading = false;
+    if (_disposed) return;
+    if (accounts != null) {
+      _accounts = accounts;
+    } else {
+      _loadNow();
+    }
+    _afterLoad();
+    _notify();
+  }
+
+  // Static, so that the closure doesn't try to take the service along
+  static Future<List<BackupAccount>?> _readInBackground(String path) =>
+      Isolate.run(() => _readBackupFile(File(path)));
+
+  static Future<String> _encodeInBackground(List<BackupAccount> accounts) =>
+      Isolate.run(() => jsonEncode([for (final a in accounts) a.toJson()]));
+
+  void _loadNow() {
     final file = _diskFile;
     if (file != null) {
       final fromFile = _readBackupFile(file);
@@ -747,8 +1127,10 @@ class PlaylistBackupService extends ChangeNotifier {
   /// Write queue: a backup can be large (all playlist tracks of several
   /// accounts), so encoding runs in a background Isolate and the file is
   /// written asynchronously without freezing the UI. Back-to-back triggers
-  /// run serially, and the content of the last one is what ends up on disk.
+  /// run serially, and the content of the last one is what ends up on disk;
+  /// the ones it has overtaken are skipped.
   Future<void> _persistQueue = Future.value();
+  int _persistRevision = 0;
 
   /// Waits for queued writes to finish (for tests).
   @visibleForTesting
@@ -768,13 +1150,14 @@ class PlaylistBackupService extends ChangeNotifier {
   }
 
   void _persistToDisk() {
-    final serialized = [for (final a in _accounts) a.toJson()];
+    if (_loading) return;
+    final accounts = _accounts;
     final file = _diskFile;
     if (file == null) {
       unawaited(
         _libraryCache.writeJsonList(
           LibraryCacheStore.keyPlaylistBackups,
-          serialized,
+          accounts.map((a) => a.toJson()),
         ),
       );
       return;
@@ -782,9 +1165,11 @@ class PlaylistBackupService extends ChangeNotifier {
     // With a separate file, do not write into SharedPreferences: the backup
     // can be large, and the preferences file is rewritten in full on every
     // save.
+    final revision = ++_persistRevision;
     _persistQueue = _persistQueue.then((_) async {
+      if (revision != _persistRevision) return;
       try {
-        final text = await Isolate.run(() => jsonEncode(serialized));
+        final text = await _encodeInBackground(accounts);
         if (RustCore.ready) {
           try {
             await rust.rustWriteBackupFileAtomic(
@@ -818,6 +1203,7 @@ class PlaylistBackupService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _overdueTimer?.cancel();
     _library?.removeListener(_onLibraryChanged);
     _preferences?.removeListener(_onPreferencesChanged);
     super.dispose();

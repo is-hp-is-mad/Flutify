@@ -309,6 +309,9 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
   void _rebuildPlaylists() {
     final localIds = _localPlaylists.map((p) => p.id).toSet();
     final localNames = _localPlaylists
+        // Public playlists are kept by ID: one of the account's own playlists
+        // that merely has the same name stays visible
+        .where((p) => p.publicAccess != true)
         .map((p) => p.name.trim().toLowerCase())
         .where((n) => n.isNotEmpty)
         .toSet();
@@ -474,10 +477,17 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
     SpotifyPlaylist? copy;
     Future<SpotifyPlaylist> createCopy() async {
       final uri = await source.createPlaylist(playlist.name, playlist.tracks);
-      return playlist.copyWith(
+      // A new playlist: whether the original was public says nothing about it
+      return SpotifyPlaylist(
         id: uri.split(':').last,
+        name: playlist.name,
         uri: uri,
+        description: playlist.description,
         ownerName: _userName,
+        images: playlist.images,
+        tracks: playlist.tracks,
+        totalTracks: playlist.totalTracks,
+        primaryColor: playlist.primaryColor,
       );
     }
 
@@ -577,12 +587,8 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
     SpotifyPlaylist incoming,
   ) => BackupLibraryPort.mergePlaylists(base, incoming);
 
-  static bool _isSamePlaylist(SpotifyPlaylist a, SpotifyPlaylist b) {
-    if (a.id.isNotEmpty && b.id.isNotEmpty && a.id == b.id) return true;
-    final nameA = a.name.trim().toLowerCase();
-    final nameB = b.name.trim().toLowerCase();
-    return nameA.isNotEmpty && nameA == nameB;
-  }
+  static bool _isSamePlaylist(SpotifyPlaylist a, SpotifyPlaylist b) =>
+      BackupLibraryPort.isSamePlaylist(a, b);
 
   /// Bulk-likes tracks (for one-click backup import): merges locally in one
   /// go, writes storage once, and notifies the UI once. Syncing to Spotify
@@ -645,7 +651,8 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
 
   /// Merges a backed-up playlist into the local playlists (if a playlist with
   /// the same ID or name exists, merges and deduplicates tracks; otherwise
-  /// inserts it at the top and persists).
+  /// inserts it at the top and persists). A public playlist is kept by ID
+  /// instead, see [_keepById].
   void upsertLocalPlaylist(SpotifyPlaylist playlist) {
     _mergeLocalPlaylist(playlist);
     _rebuildPlaylists();
@@ -653,7 +660,27 @@ class LibraryProvider extends ChangeNotifier implements BackupLibraryPort {
     notifyListeners();
   }
 
+  /// Keeps a public playlist under its own ID: the saved tracks are only what
+  /// is shown until Spotify answers, so a newer copy replaces them instead of
+  /// being merged. Nothing to do when the account already has the playlist.
+  void _keepById(SpotifyPlaylist playlist) {
+    final index = _localPlaylists.indexWhere((p) => p.id == playlist.id);
+    if (index >= 0) {
+      final current = _localPlaylists[index];
+      _localPlaylists = [..._localPlaylists]
+        ..[index] = playlist.tracks.isEmpty
+            ? playlist.copyWith(tracks: current.tracks)
+            : playlist;
+    } else if (!_remotePlaylists.any((p) => p.id == playlist.id)) {
+      _localPlaylists = [playlist, ..._localPlaylists];
+    }
+  }
+
   void _mergeLocalPlaylist(SpotifyPlaylist playlist) {
+    if (playlist.publicAccess == true) {
+      _keepById(playlist);
+      return;
+    }
     final localIdx = _localPlaylists.indexWhere(
       (p) => _isSamePlaylist(p, playlist),
     );
