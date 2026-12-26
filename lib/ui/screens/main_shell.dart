@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../l10n/l10n.dart';
 import '../../models/album.dart';
 import '../../models/app_preferences.dart';
@@ -19,6 +20,7 @@ import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
 import '../../services/deep_link/spotify_link_handler.dart';
+import '../../services/display/ohos_display_service.dart';
 import '../../services/storage/preferences_store.dart';
 import '../../theme/artist_artwork_scheme.dart';
 import '../navigation/app_routes.dart';
@@ -31,6 +33,7 @@ import '../shell/desktop/desktop_window.dart';
 import '../shell/desktop/mac_menu_bar.dart';
 import '../shell/mobile/android_floating_bar.dart';
 import '../shell/mobile/mobile_bottom_bar.dart';
+import '../shell/ohos/ohos_cover_screen.dart';
 import '../shell/shell_breakpoints.dart';
 import '../shell/shell_chrome.dart';
 import '../shell/shell_layout_controller.dart';
@@ -102,6 +105,11 @@ class _MainShellState extends State<MainShell> {
   /// and hides based on it.
   final FloatingBarFold _barFold = FloatingBarFold();
 
+  /// Whether the user explicitly expanded the full shell while on a HarmonyOS
+  /// outer/cover screen; resets automatically when unfolding back to the inner
+  /// screen.
+  bool _ohosCoverExpanded = false;
+
   // Each tab's root page is created once and not rebuilt on tab switches or
   // window size changes
   late final List<Widget> _roots = [
@@ -135,6 +143,9 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(SpotifyLinkHandler.attach(_onExternalLink));
     });
+    if (FlutifyPlatform.isOhos) {
+      OhosDisplayService.instance.ensureStarted();
+    }
   }
 
   late final MacMenuActions _menuActions;
@@ -414,8 +425,30 @@ class _MainShellState extends State<MainShell> {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      PlaybackErrorListener(child: _buildLayout(context));
+  Widget build(BuildContext context) {
+    if (!FlutifyPlatform.isOhos) {
+      return PlaybackErrorListener(child: _buildLayout(context));
+    }
+    return PlaybackErrorListener(
+      child: ListenableBuilder(
+        listenable: OhosDisplayService.instance,
+        builder: (context, _) {
+          final size = MediaQuery.sizeOf(context);
+          final isOuter = OhosDisplayService.instance.state
+              .isOuterScreenForSize(size);
+          if (!isOuter && _ohosCoverExpanded) {
+            _ohosCoverExpanded = false;
+          }
+          if (isOuter && !_ohosCoverExpanded) {
+            return OhosCoverScreen(
+              onExpandFullUi: () => setState(() => _ohosCoverExpanded = true),
+            );
+          }
+          return _buildLayout(context);
+        },
+      ),
+    );
+  }
 
   Widget _buildLayout(BuildContext context) {
     // Rebuild right after rebinding keys: the binding table is generated in

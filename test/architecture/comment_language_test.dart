@@ -17,6 +17,7 @@ const _roots = [
   'lib',
   'linux',
   'macos',
+  'ohos',
   'packages',
   'rust',
   'rust_builder',

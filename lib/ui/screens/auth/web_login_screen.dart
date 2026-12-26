@@ -15,6 +15,7 @@ import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/auth/login_region_check.dart';
+import '../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../services/auth/web_login_flow.dart';
 import '../../../services/auth/web_token_exception.dart';
 import '../../../services/auth/web_token_service.dart';
@@ -93,6 +94,11 @@ class WebLoginScreen extends StatefulWidget {
     // LinuxWebLoginScreen).
     if (FlutifyPlatform.isLinuxDesktop) {
       return LinuxWebLoginScreen.open(context);
+    }
+    // Platforms without flutter_inappwebview (such as HarmonyOS) fall back to
+    // the manual sp_dc login screen instead of crashing on InAppWebView.
+    if (!FlutifyPlatform.supportsInAppWebView) {
+      return ManualLoginScreen.open(context);
     }
     return Navigator.of(context, rootNavigator: true).push<WebLoginResult?>(
       MaterialPageRoute(
@@ -175,6 +181,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     final tokens = context.read<WebTokenService>();
     _tokens = tokens;
     final auth = context.read<AuthProvider?>();
+    final playPlayAuth = context.read<PlayPlayDesktopAuthService?>();
     _flow = WebLoginFlow(
       // Key point: CookieManager must use the same WebViewEnvironment as the
       // WebView. Using the default environment conflicts with EME's custom
@@ -200,6 +207,20 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
           rethrow;
         }
         await auth?.completeWebSignIn();
+        // Zero-click silent Desktop OAuth2 PKCE + DPoP authorization inside the
+        // already-authenticated WebView (reuses kConsentAutoApproveScript).
+        if (playPlayAuth != null && !playPlayAuth.hasDesktopCredentials) {
+          try {
+            await playPlayAuth.authorizeViaWebView((url) async {
+              final ctrl = _controller;
+              if (ctrl != null) {
+                await ctrl.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+              }
+            });
+          } catch (e) {
+            debugPrint('[playplay-auth] Silent auto-auth skipped: $e');
+          }
+        }
       },
       onFinished: (_) => _finish(WebLoginResult(spDc: _flow.spDc)),
     );

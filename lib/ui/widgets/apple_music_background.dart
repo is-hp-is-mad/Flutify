@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
+import '../../core/platform/flutify_platform.dart';
 import '../../services/audio/track_rhythm.dart';
 import '../../theme/flutify_tokens.dart';
 import 'rhythm_palette.dart';
@@ -92,6 +93,10 @@ class _AppleMusicBackgroundState extends State<AppleMusicBackground>
   }
 
   Future<void> _create() async {
+    if (!FlutifyPlatform.supportsNativeAppleMusicBackground) {
+      _nativeStatic = true;
+      return;
+    }
     try {
       final id = await _channel.invokeMethod<int>('create');
       if (id == null) return;

@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/share_target.dart';
 import '../../../services/auth/auth_constants.dart';
@@ -29,12 +29,7 @@ class EmbedWebView extends StatefulWidget {
   });
 
   static bool enabled =
-      !kIsWeb &&
-      (Platform.isWindows ||
-          Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS) &&
-      !Platform.environment.containsKey('FLUTTER_TEST');
+      FlutifyPlatform.supportsInAppWebView && !FlutifyPlatform.isTest;
 
   /// Settings for the embed page WebView. Android defaults to hybrid
   /// composition: while the WebView is on screen, the whole Flutter frame is

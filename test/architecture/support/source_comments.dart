@@ -121,7 +121,7 @@ class CommentSyntax {
       'kt' || 'kts' || 'gradle' => kotlin,
       'swift' => swift,
       'c' || 'cc' || 'cpp' || 'h' || 'hpp' || 'm' || 'mm' || 'frag' => cFamily,
-      'js' || 'cjs' || 'mjs' || 'ts' => javaScript,
+      'js' || 'cjs' || 'mjs' || 'ts' || 'ets' => javaScript,
       'py' ||
       'sh' ||
       'yml' ||

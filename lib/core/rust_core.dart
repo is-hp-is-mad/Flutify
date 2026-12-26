@@ -5,6 +5,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
 import '../src/rust/frb_generated.dart';
+import 'platform/flutify_platform.dart';
 
 /// Load state of the Rust core (flutify_core).
 ///
@@ -52,9 +53,9 @@ class RustCore {
       final dir = File(Platform.resolvedExecutable).parent.path;
       return ExternalLibrary.open('$dir${Platform.pathSeparator}$stem.dll');
     }
-    if (Platform.isLinux) {
+    if (Platform.isLinux || FlutifyPlatform.isOhos) {
       // Resolved by the dynamic linker via the executable's RPATH
-      // ($ORIGIN/lib)
+      // ($ORIGIN/lib on Linux, libs/<abi> in the HAP on HarmonyOS)
       return ExternalLibrary.open('lib$stem.so');
     }
     if (Platform.isMacOS) {

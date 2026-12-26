@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../platform/flutify_platform.dart';
 import 'orientation_policy.dart';
 
 /// System UI setup at startup: edge-to-edge content and the phone portrait
@@ -40,7 +39,7 @@ class SystemUiSetup {
     void Function(String message)? log,
     bool? mobile,
   }) : _enableEdgeToEdge = enableEdgeToEdge ?? _BarsMode().apply,
-       _mobile = mobile ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS)),
+       _mobile = mobile ?? FlutifyPlatform.isMobile,
        _applyOrientation = applyOrientation ?? OrientationPolicy.apply,
        _log = log ?? debugPrint;
 

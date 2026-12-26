@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import 'system_proxy.dart';
 
 /// Wires up the macOS system proxy native channel (MethodChannel
@@ -58,6 +59,27 @@ void installWindowsSystemProxyReader() {
       return '';
     } on PlatformException {
       return '';
+    }
+  };
+}
+
+/// Wires up the HarmonyOS system proxy native channel (MethodChannel
+/// `flutify/system_proxy`).
+///
+/// The native side (`ohos/entry/src/main/ets/plugins/SystemProxyPlugin.ets`)
+/// queries `@ohos.net.connection`'s `getDefaultHttpProxy()`.
+void installOhosSystemProxyReader() {
+  if (!FlutifyPlatform.isOhos) return;
+  const channel = MethodChannel('flutify/system_proxy');
+  SystemProxyReader.ohosSettingsReader = () async {
+    try {
+      return await channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getSystemProxy',
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   };
 }

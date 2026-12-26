@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/auth/login_region_check.dart';
@@ -54,6 +55,9 @@ class BackupAccountLoginScreen extends StatefulWidget {
   final LoginRegionProbe? regionProbe;
 
   static Future<BackupLoginResult?> open(BuildContext context) {
+    if (!FlutifyPlatform.supportsInAppWebView) {
+      return Future.value();
+    }
     return Navigator.of(context, rootNavigator: true).push<BackupLoginResult?>(
       MaterialPageRoute(
         fullscreenDialog: true,

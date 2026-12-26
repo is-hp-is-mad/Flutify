@@ -5,6 +5,9 @@ import '../../../../l10n/l10n.dart';
 import '../../../../models/playback_state.dart' show SpotifyRepeatMode;
 import '../../../../providers/playback_provider.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/app_modal.dart';
+import '../../../widgets/flutify_dialog.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -29,6 +32,10 @@ class PlaybackSection extends StatelessWidget {
     final appleMusicArtistMedia = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.appleMusicArtistMedia,
     );
+    final useDesktopPlayPlayApi = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.useDesktopPlayPlayApi,
+    );
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final (
       autoplay,
       pauseAfterFailures,
@@ -53,6 +60,32 @@ class PlaybackSection extends StatelessWidget {
     return SettingsSection(
       title: l10n.settingsPlaybackSection,
       children: [
+        SettingsSwitchTile(
+          title: isZh
+              ? '使用 Desktop API (PlayPlay v5) 播放'
+              : 'Use Desktop API (PlayPlay v5) playback',
+          subtitle: isZh
+              ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。'
+              : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk).',
+          value: useDesktopPlayPlayApi,
+          onChanged: (v) async {
+            if (!v) {
+              preferences.update(
+                preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
+              );
+              return;
+            }
+            final confirmed = await _DesktopApiRiskDialog.show(
+              context,
+              isZh: isZh,
+            );
+            if (confirmed == true && context.mounted) {
+              preferences.update(
+                preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
+              );
+            }
+          },
+        ),
         SettingsSwitchTile(
           title: l10n.settingsCanvas,
           subtitle: l10n.settingsCanvasSubtitle,
@@ -182,6 +215,130 @@ class DefaultRepeatTile extends StatelessWidget {
           playback.updateDefaultRepeatMode(v);
         },
       ),
+    );
+  }
+}
+
+/// Risk confirmation dialog shown before enabling Desktop API (PlayPlay v5).
+/// The confirm button stays disabled until the user explicitly ticks the
+/// ban-risk acknowledgment checkbox.
+class _DesktopApiRiskDialog extends StatefulWidget {
+  final bool isZh;
+
+  const _DesktopApiRiskDialog({required this.isZh});
+
+  static Future<bool?> show(BuildContext context, {required bool isZh}) {
+    return showAppDialog<bool>(
+      context: context,
+      builder: (_) => _DesktopApiRiskDialog(isZh: isZh),
+    );
+  }
+
+  @override
+  State<_DesktopApiRiskDialog> createState() => _DesktopApiRiskDialogState();
+}
+
+class _DesktopApiRiskDialogState extends State<_DesktopApiRiskDialog> {
+  bool _accepted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isZh = widget.isZh;
+
+    return FlutifyDialog(
+      title: isZh ? '切换到 Desktop API 风险提示' : 'Desktop API Risk Warning',
+      content: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: 380,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.error.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: colorScheme.error,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isZh
+                              ? 'Desktop API (PlayPlay v5) 属于非官方协议调用方式，可能违反 Spotify 服务条款，存在账号受限、冻结或永久封禁（封号）的风险。\n\n建议优先使用默认 WebView (EME) 模式，或仅在备用小号上启用此功能。'
+                              : 'Desktop API (PlayPlay v5) uses unofficial protocol calls that may violate Spotify Terms of Service and carries a risk of account restriction, suspension, or permanent ban.\n\nUsing the default WebView (EME) mode or a secondary account is strongly recommended.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(() => _accepted = !_accepted),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Checkbox(
+                          value: _accepted,
+                          onChanged: (v) =>
+                              setState(() => _accepted = v ?? false),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            isZh
+                                ? '我已知晓并自愿承担使用 Desktop API 可能带来的封号风险'
+                                : 'I understand and accept the risk of account suspension or ban',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        AppButton.text(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.commonCancel),
+        ),
+        AppButton.filled(
+          enabled: _accepted,
+          onPressed: _accepted ? () => Navigator.pop(context, true) : null,
+          child: Text(isZh ? '确认切换' : 'Confirm Switch'),
+        ),
+      ],
     );
   }
 }

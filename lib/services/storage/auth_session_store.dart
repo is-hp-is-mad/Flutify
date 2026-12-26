@@ -24,6 +24,14 @@ class AuthSessionStore {
   static const String _keyWebAccessToken = 'sp_web_access_token';
   static const String _keyWebAccessTokenExpiry = 'sp_web_access_token_expiry';
 
+  static const String _keyPlayPlayRefreshToken = 'sp_playplay_refresh_token';
+  static const String _keyPlayPlayDpopPem = 'sp_playplay_dpop_pem';
+  static const String _keyPlayPlayAccessToken = 'sp_playplay_access_token';
+  static const String _keyPlayPlayAccessExpiry = 'sp_playplay_access_expiry';
+  static const String _keyPlayPlayClientToken = 'sp_playplay_client_token';
+  static const String _keyPlayPlayClientTokenExpiry =
+      'sp_playplay_client_token_expiry';
+
   static const String _keyAuthMethod = 'sp_auth_method';
   static const String _desktopSession = 'desktop';
   static const List<String> _legacyKeys = [
@@ -241,6 +249,41 @@ class AuthSessionStore {
 
   String get webAccessToken => _prefs.getString(_keyWebAccessToken) ?? '';
   int get webAccessTokenExpiry => _prefs.getInt(_keyWebAccessTokenExpiry) ?? 0;
+
+  String get playPlayRefreshToken =>
+      _prefs.getString(_keyPlayPlayRefreshToken) ?? '';
+  String get playPlayDpopPem => _prefs.getString(_keyPlayPlayDpopPem) ?? '';
+  String get playPlayAccessToken =>
+      _prefs.getString(_keyPlayPlayAccessToken) ?? '';
+  int get playPlayAccessExpiry => _prefs.getInt(_keyPlayPlayAccessExpiry) ?? 0;
+  String get playPlayClientToken =>
+      _prefs.getString(_keyPlayPlayClientToken) ?? '';
+  int get playPlayClientTokenExpiry =>
+      _prefs.getInt(_keyPlayPlayClientTokenExpiry) ?? 0;
+
+  Future<bool> setPlayPlayCredentials({
+    required String refreshToken,
+    required String dpopPem,
+    required String accessToken,
+    required int accessExpiryMs,
+  }) async {
+    final results = await Future.wait([
+      _prefs.setString(_keyPlayPlayRefreshToken, refreshToken),
+      _prefs.setString(_keyPlayPlayDpopPem, dpopPem),
+      _prefs.setString(_keyPlayPlayAccessToken, accessToken),
+      _prefs.setInt(_keyPlayPlayAccessExpiry, accessExpiryMs),
+    ]);
+    return results.every((ok) => ok);
+  }
+
+  Future<bool> setPlayPlayClientToken(String token, int expiryMs) async {
+    final results = await Future.wait([
+      _prefs.setString(_keyPlayPlayClientToken, token),
+      _prefs.setInt(_keyPlayPlayClientTokenExpiry, expiryMs),
+    ]);
+    return results.every((ok) => ok);
+  }
+
   Future<bool> setWebAccessToken(String token, int expiryMs) async {
     final results = await Future.wait([
       _prefs.setString(_keyWebAccessToken, token),
@@ -288,6 +331,12 @@ class AuthSessionStore {
         _keySpDc,
         _keyWebAccessToken,
         _keyWebAccessTokenExpiry,
+        _keyPlayPlayRefreshToken,
+        _keyPlayPlayDpopPem,
+        _keyPlayPlayAccessToken,
+        _keyPlayPlayAccessExpiry,
+        _keyPlayPlayClientToken,
+        _keyPlayPlayClientTokenExpiry,
       ].map(_prefs.remove),
     );
     if (results.any((ok) => !ok)) {

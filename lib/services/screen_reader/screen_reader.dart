@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/platform/flutify_platform.dart';
+
 /// Whether the user navigates with a screen reader.
 ///
 /// On Android this is touch exploration (see ScreenReaderPlugin.kt).
@@ -24,8 +26,13 @@ class ScreenReader {
     return _touchExploration;
   }
 
+  static bool get _usesNativeChannel =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          FlutifyPlatform.isOhos);
+
   static bool isActive(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.android) {
+    if (!_usesNativeChannel) {
       return MediaQuery.accessibleNavigationOf(context);
     }
     _start();
@@ -33,7 +40,7 @@ class ScreenReader {
   }
 
   static void _start() {
-    if (_started || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (_started || !_usesNativeChannel) {
       return;
     }
     _started = true;

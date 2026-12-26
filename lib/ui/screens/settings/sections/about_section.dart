@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/constants/app_info.dart';
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../core/utils/file_log.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../widgets/app_button.dart';
@@ -132,7 +133,7 @@ class AboutSection extends StatelessWidget {
 
     try {
       String? targetPath;
-      if (!Platform.isAndroid && !Platform.isIOS) {
+      if (!FlutifyPlatform.isMobile) {
         final location = await getSaveLocation(
           suggestedName: fileName,
           acceptedTypeGroups: [

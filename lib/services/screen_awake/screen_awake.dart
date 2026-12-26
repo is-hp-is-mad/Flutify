@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/flutify_platform.dart';
+
 /// Keeps the screen on (Android: window FLAG_KEEP_SCREEN_ON, see
-/// ScreenAwakePlugin.kt).
+/// ScreenAwakePlugin.kt; HarmonyOS: window.setWindowKeepScreenOn, see
+/// ScreenAwakePlugin.ets).
 ///
 /// Counted per holder: during transition animations the old and new lyrics
 /// screens briefly coexist, and auto screen-off resumes only when the last one
@@ -26,7 +29,11 @@ class ScreenAwake {
   }
 
   static void _apply(bool on) {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            !FlutifyPlatform.isOhos)) {
+      return;
+    }
     _channel.invokeMethod<void>('setKeepScreenOn', on).catchError((Object e) {
       debugPrint('[screen_awake] 设置常亮失败：$e');
     });
