@@ -36,7 +36,7 @@
 - **기기 이름 변경**: Connect에 표시되는 현재 기기의 이름을 설정에서 바꿀 수 있습니다
 
 ### 🎨 화면, 조작, 네트워크
-- **Material 3 Expressive와 유리 재질**: 소프트 라이트 글라스(Hyper Glass), 리퀴드 글라스(Liquid Glass), 다크/라이트 및 완전한 검은색 배경을 지원하며, 강조 색상은 앨범 커버에 맞춰 자동으로 바뀔 수 있습니다
+- **재질과 테마**: MD3E(Material 3 Expressive)와 소프트 라이트 글라스(Hyper Glass) 두 가지 재질 중에서 고를 수 있고, 다크/라이트 및 완전한 검은색 배경을 지원하며, 강조 색상은 앨범 커버에 맞춰 자동으로 바뀔 수 있습니다
 - **반응형 화면과 단축키**: 데스크톱에서는 3단 레이아웃을 쓰고, 창이 좁아지면 모바일용 플로팅 하단 바로 자동 전환됩니다. 시스템 미디어 제어(SMTC / MPRIS / MediaSession / 잠금 화면), 앱 내 단축키, 사용자 지정 전역 단축키를 지원합니다
 - **네트워크 경로와 캐시 관리**: 시스템 프록시 / 수동 HTTP 프록시, 작업별로 분리된 Rust HTTP/2 연결 풀, 선택 사항인 `FlutifyPS` HTTPS 리버스 프록시와 네트워크 출구 국가/지역에 따른 자동 전환을 지원합니다. 데스크톱에서는 오디오, 커버, 가사 캐시를 각각 다른 폴더로 옮길 수 있고, 한도에 따라 자동으로 정리됩니다
 - **앱 내 업데이트**: `self-test` / `beta` / `release` 채널의 업데이트를 확인하고 설치할 수 있습니다
@@ -68,6 +68,8 @@ Flutify는 **Flutter 표현 계층 + 응집도 높은 도메인 서비스 포트
 | **macOS** | `*-macos.zip` | FairPlay EME 재생 지원 포함. Developer ID 서명과 Apple 공증을 받지 않았습니다. 자세한 내용은 [macOS 설명](docs/MACOS.md) 참고 |
 | **Linux** | `*-linux-x64.deb` 또는 `*-linux-x64.tar.gz` | Debian/Ubuntu에서는 `.deb`를 사용하세요(`sudo apt install ./Flutify-*-linux-x64.deb`). 실행하려면 `libmpv`가 필요하고, 전곡 재생에는 시스템의 Chrome/Chromium(Widevine 포함)을 사용합니다. 자세한 내용은 [Linux 설명](docs/LINUX.md) 참고 |
 
+**HarmonyOS(테스트 지원, API 12+)**: HarmonyOS는 현재 테스트 지원 단계이며 작동하지 않을 수 있습니다. Releases에서는 HarmonyOS 설치 파일을 제공하지 않으므로 직접 빌드하고 직접 서명한 뒤 설치해야 합니다. 방법은 [HarmonyOS 설명](docs/HARMONYOS.md)을 참고하세요.
+
 ### 빠른 시작
 1. 처음 실행하면 ‘Settings → Log in’(설정 → 로그인)으로 들어가, 열리는 Spotify 공식 로그인 페이지에서 로그인합니다.
 2. 현재 네트워크에서 Spotify에 직접 연결할 수 없다면 ‘Settings → Network’(설정 → 네트워크)에서 시스템/수동 HTTP 프록시를 설정하거나, ‘Spotify gateway’(Spotify 리버스 프록시)를 켜고 자동 지역 감지와 함께 사용할 수 있습니다(`https://cloudflare.com/cdn-cgi/trace`로 출구 국가/지역을 판단).
@@ -90,6 +92,7 @@ Flutify는 **Flutter 표현 계층 + 응집도 높은 도메인 서비스 포트
 
 - **macOS**: Developer ID 서명과 공증을 받지 않아, 처음 열 때 시스템의 ‘개인정보 보호 및 보안’에서 허용해야 합니다.
 - **Linux**: WebView가 내장되어 있지 않습니다. 전곡 재생에는 컴퓨터에 설치된 Google Chrome / Chromium(Widevine 포함)과 `libmpv`가 필요하고, 일부 데스크톱 환경에서는 시스템 트레이/작업 표시줄 확장 기능이 제한됩니다. 자세한 내용은 [Linux 설명](docs/LINUX.md)을 참고하세요.
+- **HarmonyOS(테스트 지원)**: 작동하지 않을 수 있습니다. 로그인하려면 `sp_dc`를 직접 입력해야 합니다. 기본 재생 방식으로는 암호화된 곡을 재생할 수 없고 암호화되지 않은 오디오(일부 팟캐스트 등)만 재생할 수 있으며, 슈퍼 가사를 다른 화면에 따로 표시하는 기능도 아직 지원하지 않습니다. 자세한 내용은 [HarmonyOS 설명](docs/HARMONYOS.md)을 참고하세요.
 
 문제가 있으면 언제든지 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)를 등록해 주세요.
 

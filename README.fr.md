@@ -36,7 +36,7 @@ Client Spotify tiers et multiplateforme, développé avec **Flutter + Rust (`flu
 - **Nom d'appareil personnalisé** : le nom sous lequel cet appareil apparaît dans Connect se modifie dans les réglages
 
 ### 🎨 Apparence, interactions et réseau
-- **Material 3 Expressive et matières en verre** : verre à lumière douce (Hyper Glass), verre liquide (Liquid Glass), arrière-plans sombre, clair et noir pur. La couleur d'accentuation peut suivre automatiquement la pochette de l'album
+- **Matières et thèmes** : deux matières au choix, MD3E (Material 3 Expressive) et verre à lumière douce (Hyper Glass), avec des arrière-plans sombre, clair et noir pur. La couleur d'accentuation peut suivre automatiquement la pochette de l'album
 - **Interface adaptative et raccourcis** : trois colonnes sur ordinateur, puis passage automatique à l'interface mobile avec barre inférieure flottante lorsque la fenêtre devient étroite. Prise en charge des commandes multimédias du système (SMTC / MPRIS / MediaSession / écran de verrouillage), des raccourcis dans l'application et de raccourcis globaux personnalisés
 - **Routage réseau et gestion du cache** : prise en charge du proxy système ou d'un proxy HTTP manuel, de pools de connexions HTTP/2 en Rust isolés par tâche et, en option, du proxy inverse HTTPS `FlutifyPS` avec basculement automatique selon le pays ou la région de sortie du réseau. Sur ordinateur, les caches audio, des pochettes et des paroles peuvent être déplacés dans des dossiers distincts et sont nettoyés automatiquement selon la limite fixée
 - **Mises à jour dans l'application** : recherche et installation des mises à jour des canaux `self-test` / `beta` / `release`
@@ -68,6 +68,8 @@ Téléchargez le paquet correspondant à votre plateforme depuis [Releases](http
 | **macOS** | `*-macos.zip` | Inclut la lecture FairPlay EME. Sans signature Developer ID ni notarisation par Apple, voir les [notes pour macOS](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` ou `*-linux-x64.tar.gz` | Sous Debian/Ubuntu, utilisez le `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). `libmpv` est nécessaire, et la lecture intégrale utilise le Chrome/Chromium du système (avec Widevine), voir les [notes pour Linux](docs/LINUX.md) |
 
+**HarmonyOS (prise en charge en test, API 12+)** : la prise en charge de HarmonyOS est en phase de test et peut ne pas fonctionner. Releases ne propose pas de paquet HarmonyOS ; vous devez le compiler et le signer vous-même avant de l'installer. La marche à suivre figure dans les [notes pour HarmonyOS](docs/HARMONYOS.md).
+
 ### Prise en main
 1. À la première ouverture, allez dans « Settings → Log in » (réglages → connexion) et connectez-vous sur la page officielle de Spotify qui s'affiche.
 2. Si votre réseau ne permet pas d'accéder directement à Spotify, configurez le proxy système ou un proxy HTTP manuel dans « Settings → Network » (réglages → réseau), ou activez « Spotify gateway » (proxy inverse pour Spotify) avec la détection automatique de la région (le pays ou la région de sortie est déterminé via `https://cloudflare.com/cdn-cgi/trace`).
@@ -90,6 +92,7 @@ Pour le déploiement, consultez le [guide de déploiement et de connexion de Flu
 
 - **macOS** : l'application n'a ni signature Developer ID ni notarisation ; à la première ouverture, il faut l'autoriser dans « Confidentialité et sécurité » du système.
 - **Linux** : aucun WebView n'est intégré. La lecture intégrale nécessite que Google Chrome / Chromium (avec Widevine) et `libmpv` soient installés sur la machine, et les fonctions liées à la zone de notification et à la barre des tâches sont limitées sur certains bureaux, voir les [notes pour Linux](docs/LINUX.md).
+- **HarmonyOS (prise en charge en test)** : peut ne pas fonctionner. La connexion se fait en saisissant `sp_dc` manuellement. Le mode de lecture par défaut ne peut pas lire les titres chiffrés, seulement l'audio non chiffré (certains podcasts, par exemple), et les super paroles ne peuvent pas encore être affichées séparément sur d'autres écrans, voir les [notes pour HarmonyOS](docs/HARMONYOS.md).
 
 En cas de problème, n'hésitez pas à ouvrir une [Issue](https://github.com/is-hp-is-mad/Flutify/issues).
 
