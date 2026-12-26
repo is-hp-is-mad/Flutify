@@ -4,7 +4,7 @@
 
 # Flutify
 
-[简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [فارسی](README.fa.md)
+[简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
 <p dir="rtl">با Flutify می‌توانید روی ویندوز، اندروید، مک و لینوکس به آهنگ‌ها و پادکست‌های Spotify گوش بدهید. این کلاینت غیررسمی با <strong>Flutter</strong> و <strong>Rust</strong> (<code>flutify_core</code>) ساخته شده است.</p>
 
