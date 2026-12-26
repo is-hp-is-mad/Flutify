@@ -2589,7 +2589,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String backupTracksNotSaved(String songs) {
-    return '$songs，曲目还没保存';
+    return '$songs（未保存）';
   }
 
   @override
@@ -5926,7 +5926,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String backupTracksNotSaved(String songs) {
-    return '$songs，曲目尚未儲存';
+    return '$songs（未儲存）';
   }
 
   @override

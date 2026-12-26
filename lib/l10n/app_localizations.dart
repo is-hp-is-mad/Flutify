@@ -4844,7 +4844,7 @@ abstract class AppLocalizations {
   /// 歌单已列入备份但曲目还没读到，songs 是已格式化的歌曲数
   ///
   /// In zh, this message translates to:
-  /// **'{songs}，曲目还没保存'**
+  /// **'{songs}（未保存）'**
   String backupTracksNotSaved(String songs);
 
   /// No description provided for @backupAccountTitle.

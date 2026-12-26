@@ -450,8 +450,6 @@ class _BackupSectionState extends State<BackupSection> {
                 _BackedUpPlaylistTile(
                   playlist: playlist,
                   thisAccount: own,
-                  // Covers line up with the rows above that have a checkbox
-                  reserveCheckbox: playlists.isNotEmpty,
                 ),
               if (ownShown.length < ownPlaylists.length)
                 SettingsTile(
@@ -548,16 +546,12 @@ class _BackedUpPlaylistTile extends StatelessWidget {
   /// Set for a playlist of the signed-in account's own backup.
   final BackupAccount? thisAccount;
 
-  /// Leaves the checkbox's room empty when there is none.
-  final bool reserveCheckbox;
-
   const _BackedUpPlaylistTile({
     required this.playlist,
     this.selected = false,
     this.onSelectedChanged,
     this.onPickTracks,
     this.thisAccount,
-    this.reserveCheckbox = false,
   });
 
   @override
@@ -601,20 +595,11 @@ class _BackedUpPlaylistTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            if (onSelectedChanged != null || reserveCheckbox) ...[
-              Visibility(
-                visible: onSelectedChanged != null,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: AppCheckbox(
-                  value: selected,
-                  onChanged: onSelectedChanged,
-                ),
-              ),
-              const SizedBox(width: 4),
-            ] else
-              const SizedBox(width: 4),
+            if (onSelectedChanged != null)
+              AppCheckbox(value: selected, onChanged: onSelectedChanged),
+            // Without a checkbox this lines the cover up with the account's
+            // name above
+            const SizedBox(width: 4),
             if (isLiked)
               Container(
                 width: 48,

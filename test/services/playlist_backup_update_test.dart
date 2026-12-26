@@ -12,6 +12,7 @@ import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/settings/sections/backup_section.dart';
 import 'package:flutify_app/ui/widgets/app_button.dart';
+import 'package:flutify_app/ui/widgets/cover_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -596,7 +597,7 @@ void main() {
       expect(find.text('显示全部'), findsNothing);
     });
 
-    testWidgets('和其他帐号的歌单一起显示时封面对齐', (tester) async {
+    testWidgets('和其他帐号的歌单一起显示：各在各的帐号下面，封面和帐号名对齐', (tester) async {
       preferences.update(preferences.prefs.copyWith(backupEnabled: true));
       await tester.runAsync(() => libraryHas([listed(open, name: 'Mine')]));
       final service = await tester.runAsync(() async {
@@ -613,9 +614,15 @@ void main() {
         return service;
       });
       await pump(tester, service!);
+      final account = tester.getTopLeft(
+        find.text('local_user（Local User）（本帐号）'),
+      );
+      final cover = tester.getTopLeft(find.byType(CoverImage).last);
+      expect(cover.dx, account.dx);
+      expect(cover.dy, greaterThan(account.dy));
       expect(
-        tester.getTopLeft(find.text('Mine')).dx,
-        tester.getTopLeft(find.text('Theirs')).dx,
+        tester.getTopLeft(find.text('Theirs')).dy,
+        lessThan(account.dy),
       );
       expect(find.text('1 首歌曲 · Someone'), findsOneWidget);
     });

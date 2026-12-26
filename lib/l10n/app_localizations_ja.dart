@@ -2626,7 +2626,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String backupTracksNotSaved(String songs) {
-    return '$songs（曲は未保存）';
+    return '$songs（未保存）';
   }
 
   @override
