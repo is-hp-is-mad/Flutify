@@ -104,7 +104,7 @@ class PlaylistBackupService extends ChangeNotifier {
     SpotifyApiService? apiService,
     BackupRemoteFetcher? remoteFetcher,
     PublicPlaylistChecker? publicChecker,
-    Duration requestGap = const Duration(milliseconds: 250),
+    this._requestGap = const Duration(milliseconds: 250),
     SpDcBackupFetcher? sessionFetcher,
     File? diskFile,
     DateTime Function()? now,
@@ -116,7 +116,6 @@ class PlaylistBackupService extends ChangeNotifier {
            (Platform.environment.containsKey('FLUTTER_TEST')
                ? null
                : PublicPlaylistChecker()),
-       _requestGap = requestGap,
        _sessionFetcher =
            sessionFetcher ?? SpDcBackupFetcher(apiService: apiService),
        _diskFile = diskFile ?? defaultDiskFile,
@@ -579,8 +578,7 @@ class PlaylistBackupService extends ChangeNotifier {
             ? _accounts[existingIndex].syncToLocal
             : true,
         lastBackupAt: _now(),
-        likedTracks:
-            snapshot.likedTracks.isEmpty && existingIndex >= 0
+        likedTracks: snapshot.likedTracks.isEmpty && existingIndex >= 0
             ? _accounts[existingIndex].likedTracks
             : List.unmodifiable(snapshot.likedTracks),
         playlists: snapshot.playlists.isEmpty && existingIndex >= 0
@@ -887,9 +885,7 @@ class PlaylistBackupService extends ChangeNotifier {
     _accounts = List.unmodifiable([
       for (final a in _accounts)
         a.copyWith(
-          playlists: List.unmodifiable([
-            for (final p in a.playlists) edit(p),
-          ]),
+          playlists: List.unmodifiable([for (final p in a.playlists) edit(p)]),
         ),
     ]);
   }
@@ -1032,7 +1028,8 @@ class PlaylistBackupService extends ChangeNotifier {
   bool get _isUpdateOverdue {
     final due = _now().subtract(effectiveInterval);
     return _accountsFor(null).any(
-      (a) => a.playlistsUpdatedAt == null || a.playlistsUpdatedAt!.isBefore(due),
+      (a) =>
+          a.playlistsUpdatedAt == null || a.playlistsUpdatedAt!.isBefore(due),
     );
   }
 

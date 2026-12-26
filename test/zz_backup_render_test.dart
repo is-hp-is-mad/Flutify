@@ -103,7 +103,7 @@ void main() {
 
     Future<void> shoot(String name, double width, Brightness b,
         GlassMaterial glass, String lang, PlaylistBackupService s) async {
-      tester.view.physicalSize = Size(width, 1900);
+      tester.view.physicalSize = Size(width, 1500);
       tester.view.devicePixelRatio = 1;
       final key = GlobalKey();
       final theme = MD3ETheme.build(

@@ -992,7 +992,7 @@
   "backupNotPublic": "Not public",
   "backupPublicHint": "Opens without logging in",
   "backupNotPublicHint": "Can't be opened without logging in",
-  "backupTracksNotSaved": "{songs}, tracks not saved yet",
+  "backupTracksNotSaved": "{songs} (not saved)",
   "backupAccountTitle": "{title} ({badge})",
   "@backupAccountTitle": {
     "placeholders": {

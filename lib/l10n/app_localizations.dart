@@ -4805,6 +4805,48 @@ abstract class AppLocalizations {
   /// **'外部备份帐号'**
   String get backupBadgeExternal;
 
+  /// No description provided for @backupBadgeCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'本帐号'**
+  String get backupBadgeCurrent;
+
+  /// No description provided for @backupFromThisAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自本帐号'**
+  String get backupFromThisAccount;
+
+  /// No description provided for @backupPublic.
+  ///
+  /// In zh, this message translates to:
+  /// **'公开'**
+  String get backupPublic;
+
+  /// No description provided for @backupNotPublic.
+  ///
+  /// In zh, this message translates to:
+  /// **'非公开'**
+  String get backupNotPublic;
+
+  /// No description provided for @backupPublicHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'不登录也能查看'**
+  String get backupPublicHint;
+
+  /// No description provided for @backupNotPublicHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'不登录查看不到'**
+  String get backupNotPublicHint;
+
+  /// 歌单已列入备份但曲目还没读到，songs 是已格式化的歌曲数
+  ///
+  /// In zh, this message translates to:
+  /// **'{songs}，曲目还没保存'**
+  String backupTracksNotSaved(String songs);
+
   /// No description provided for @backupAccountTitle.
   ///
   /// In zh, this message translates to:

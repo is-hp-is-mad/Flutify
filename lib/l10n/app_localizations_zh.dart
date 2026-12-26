@@ -2570,6 +2570,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupBadgeExternal => '外部备份帐号';
 
   @override
+  String get backupBadgeCurrent => '本帐号';
+
+  @override
+  String get backupFromThisAccount => '来自本帐号';
+
+  @override
+  String get backupPublic => '公开';
+
+  @override
+  String get backupNotPublic => '非公开';
+
+  @override
+  String get backupPublicHint => '不登录也能查看';
+
+  @override
+  String get backupNotPublicHint => '不登录查看不到';
+
+  @override
+  String backupTracksNotSaved(String songs) {
+    return '$songs，曲目还没保存';
+  }
+
+  @override
   String backupAccountTitle(String title, String badge) {
     return '$title（$badge）';
   }
@@ -5882,6 +5905,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupBadgeExternal => '外部備份帳戶';
+
+  @override
+  String get backupBadgeCurrent => '本帳戶';
+
+  @override
+  String get backupFromThisAccount => '來自本帳戶';
+
+  @override
+  String get backupPublic => '公開';
+
+  @override
+  String get backupNotPublic => '非公開';
+
+  @override
+  String get backupPublicHint => '不登入也能查看';
+
+  @override
+  String get backupNotPublicHint => '不登入無法查看';
+
+  @override
+  String backupTracksNotSaved(String songs) {
+    return '$songs，曲目尚未儲存';
+  }
 
   @override
   String backupAccountTitle(String title, String badge) {

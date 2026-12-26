@@ -1276,7 +1276,7 @@
   "backupNotPublic": "非公開",
   "backupPublicHint": "不登入也能查看",
   "backupNotPublicHint": "不登入無法查看",
-  "backupTracksNotSaved": "{songs}，曲目尚未儲存",
+  "backupTracksNotSaved": "{songs}（未儲存）",
   "backupAccountTitle": "{title}（{badge}）",
   "@backupAccountTitle": {
     "placeholders": {

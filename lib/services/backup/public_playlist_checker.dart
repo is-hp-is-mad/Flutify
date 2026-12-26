@@ -44,7 +44,10 @@ class PublicPlaylistChecker {
             },
           )
           .timeout(timeout);
-      return parse(playlistId, utf8.decode(res.bodyBytes, allowMalformed: true));
+      return parse(
+        playlistId,
+        utf8.decode(res.bodyBytes, allowMalformed: true),
+      );
     } catch (_) {
       return null;
     }

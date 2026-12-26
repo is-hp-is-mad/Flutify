@@ -56,6 +56,7 @@ class _FakeApi extends SpotifyApiService {
 
 /// A made-up playlist id in Spotify's format.
 String _id(String name) => name.padRight(22, '0');
+String _numbered(int i) => 'p${'$i'.padLeft(21, '0')}';
 
 void main() {
   const track1 = SampleCatalog.track1;
@@ -146,10 +147,8 @@ void main() {
     await library.refresh();
   }
 
-  SpotifyPlaylist own(PlaylistBackupService service, String id) => service
-      .currentAccountBackup!
-      .playlists
-      .firstWhere((p) => p.id == id);
+  SpotifyPlaylist own(PlaylistBackupService service, String id) =>
+      service.currentAccountBackup!.playlists.firstWhere((p) => p.id == id);
 
   List<String> ids(List<SpotifyTrack> tracks) => [for (final t in tracks) t.id];
 
@@ -211,7 +210,7 @@ void main() {
     });
 
     test('查不出结果时保留上次的标记，连续没有答复就停下等下次', () async {
-      final many = [for (var i = 0; i < 9; i++) _id('p$i')];
+      final many = [for (var i = 0; i < 9; i++) _numbered(i)];
       await libraryHas([for (final id in many) listed(id, name: id)]);
       checker.answers = {for (final id in many) id: true};
       final service = create()..configure(enabled: true);
@@ -250,7 +249,7 @@ void main() {
 
     test('歌单太多时分几次读，每个都轮得到', () async {
       const limit = PlaylistBackupService.maxReadsPerUpdate;
-      final many = [for (var i = 0; i < limit + 5; i++) _id('p$i')];
+      final many = [for (var i = 0; i < limit + 5; i++) _numbered(i)];
       await libraryHas([for (final id in many) listed(id, name: id)]);
       for (final id in many) {
         api.readable[id] = withTracks(id, [track1], name: id);
@@ -453,7 +452,7 @@ void main() {
                 'contents': {
                   'items': [
                     for (var i = 0; i < count; i++)
-                      {'uri': 'spotify:playlist:${_id('p$i')}'},
+                      {'uri': 'spotify:playlist:${_numbered(i)}'},
                   ],
                   'metaItems': [
                     for (var i = 0; i < count; i++)
@@ -522,7 +521,7 @@ void main() {
       expect(result.playlists, hasLength(34));
       expect(result.playlists[29].tracks, hasLength(1));
       expect(result.playlists[30].tracks, isEmpty);
-      expect(result.playlists[33].id, _id('p33'));
+      expect(result.playlists[33].id, _numbered(33));
       expect(requested, hasLength(30));
     });
   });
@@ -530,28 +529,24 @@ void main() {
   group('设置里的列表', () {
     // The services are created inside runAsync: their futures belong to the
     // zone they were made in, and the test's own clock never runs those
-    Future<void> pump(WidgetTester tester, PlaylistBackupService service) =>
-        tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider<PreferencesProvider>.value(
-                value: preferences,
-              ),
-              ChangeNotifierProvider<LibraryProvider>.value(value: library),
-              ChangeNotifierProvider<PlaylistBackupService>.value(
-                value: service,
-              ),
-            ],
-            child: const MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              locale: Locale('zh'),
-              home: Scaffold(
-                body: SingleChildScrollView(child: BackupSection()),
-              ),
-            ),
-          ),
-        );
+    Future<void> pump(
+      WidgetTester tester,
+      PlaylistBackupService service,
+    ) => tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PreferencesProvider>.value(value: preferences),
+          ChangeNotifierProvider<LibraryProvider>.value(value: library),
+          ChangeNotifierProvider<PlaylistBackupService>.value(value: service),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale('zh'),
+          home: Scaffold(body: SingleChildScrollView(child: BackupSection())),
+        ),
+      ),
+    );
 
     testWidgets('本帐号的歌单直接列出来并标注来源和公不公开', (tester) async {
       await tester.runAsync(() async {
@@ -573,9 +568,9 @@ void main() {
       await pump(tester, service!);
 
       expect(find.text('local_user（Local User）（本帐号）'), findsOneWidget);
-      expect(find.text('来自本帐号 · Someone · 2 首歌曲'), findsOneWidget);
-      expect(find.text('来自本帐号 · Someone · 1 首歌曲'), findsOneWidget);
-      expect(find.text('来自本帐号 · Someone · 2 首歌曲，曲目还没保存'), findsOneWidget);
+      expect(find.text('来自本帐号 · 2 首歌曲 · Someone'), findsOneWidget);
+      expect(find.text('来自本帐号 · 1 首歌曲 · Someone'), findsOneWidget);
+      expect(find.text('来自本帐号 · 2 首歌曲（未保存） · Someone'), findsOneWidget);
       expect(find.text('公开'), findsOneWidget);
       expect(find.text('非公开'), findsOneWidget);
       // Nothing to select, nothing to import
@@ -586,7 +581,7 @@ void main() {
     testWidgets('本帐号歌单多时先显示一部分，点显示全部展开', (tester) async {
       await tester.runAsync(
         () => libraryHas([
-          for (var i = 0; i < 14; i++) listed(_id('p$i'), name: 'List $i'),
+          for (var i = 0; i < 14; i++) listed(_numbered(i), name: 'List $i'),
         ]),
       );
       preferences.update(preferences.prefs.copyWith(backupEnabled: true));
@@ -622,7 +617,7 @@ void main() {
         tester.getTopLeft(find.text('Mine')).dx,
         tester.getTopLeft(find.text('Theirs')).dx,
       );
-      expect(find.text('Someone · 1 首歌曲'), findsOneWidget);
+      expect(find.text('1 首歌曲 · Someone'), findsOneWidget);
     });
   });
 }

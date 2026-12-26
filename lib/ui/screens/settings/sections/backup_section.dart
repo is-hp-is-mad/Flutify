@@ -449,14 +449,14 @@ class _BackupSectionState extends State<BackupSection> {
               for (final playlist in ownShown)
                 _BackedUpPlaylistTile(
                   playlist: playlist,
-                  fromThisAccount: true,
+                  thisAccount: own,
                   // Covers line up with the rows above that have a checkbox
                   reserveCheckbox: playlists.isNotEmpty,
                 ),
               if (ownShown.length < ownPlaylists.length)
                 SettingsTile(
                   title: l10n.commonShowAll,
-                  subtitle: l10n.playlistCount(ownPlaylists.length),
+                  subtitle: l10n.playlistCount(own.playlists.length),
                   trailing: const Icon(Icons.expand_more_rounded),
                   onTap: () => setState(() => _showAllOwn = true),
                 ),
@@ -503,26 +503,26 @@ class _BackupAccountTile extends StatelessWidget {
       trailing: onToggleSync == null
           ? null
           : Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message: l10n.backupIncludeInSync,
-            child: AppSwitch(
-              value: account.syncToLocal,
-              onChanged: onToggleSync,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: l10n.backupIncludeInSync,
+                  child: AppSwitch(
+                    value: account.syncToLocal,
+                    onChanged: onToggleSync,
+                  ),
+                ),
+                if (onRemove != null)
+                  IconButton(
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      color: colorScheme.error,
+                    ),
+                    tooltip: l10n.backupRemoveAccount,
+                    onPressed: onRemove,
+                  ),
+              ],
             ),
-          ),
-          if (onRemove != null)
-            IconButton(
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: colorScheme.error,
-              ),
-              tooltip: l10n.backupRemoveAccount,
-              onPressed: onRemove,
-            ),
-        ],
-      ),
     );
   }
 }
@@ -537,14 +537,16 @@ class _BackupAccountTile extends StatelessWidget {
 ///   in this playlist and import them into this account in one go;
 /// - A mark after the subtitle says whether the playlist is public.
 ///
-/// Rows of the signed-in account's own backup ([fromThisAccount]) say so and
+/// Rows of the signed-in account's own backup ([thisAccount]) say so and
 /// have nothing to select.
 class _BackedUpPlaylistTile extends StatelessWidget {
   final SpotifyPlaylist playlist;
   final bool selected;
   final ValueChanged<bool?>? onSelectedChanged;
   final VoidCallback? onPickTracks;
-  final bool fromThisAccount;
+
+  /// Set for a playlist of the signed-in account's own backup.
+  final BackupAccount? thisAccount;
 
   /// Leaves the checkbox's room empty when there is none.
   final bool reserveCheckbox;
@@ -554,7 +556,7 @@ class _BackedUpPlaylistTile extends StatelessWidget {
     this.selected = false,
     this.onSelectedChanged,
     this.onPickTracks,
-    this.fromThisAccount = false,
+    this.thisAccount,
     this.reserveCheckbox = false,
   });
 
@@ -575,13 +577,18 @@ class _BackedUpPlaylistTile extends StatelessWidget {
     final songs = playlist.tracks.isEmpty && count > 0
         ? l10n.backupTracksNotSaved(l10n.songCount(count))
         : l10n.songCount(count);
-    // This account's "Liked Songs" are already named after it
-    final details = fromThisAccount && isLiked
-        ? songs
-        : l10n.subtitleJoin(playlist.ownerName, songs);
-    final subtitle = fromThisAccount
-        ? l10n.subtitleJoin(l10n.backupFromThisAccount, details)
-        : details;
+    // The count comes before the owner, so that a narrow row cuts off the
+    // owner. This account as the owner goes without saying
+    final own = thisAccount;
+    final owner = playlist.ownerName;
+    final subtitle = own == null
+        ? l10n.subtitleJoin(songs, owner)
+        : l10n.subtitleJoin(
+            l10n.backupFromThisAccount,
+            owner == own.title || owner == own.displayName
+                ? songs
+                : l10n.subtitleJoin(songs, owner),
+          );
     final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );

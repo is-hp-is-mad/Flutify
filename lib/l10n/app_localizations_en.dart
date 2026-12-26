@@ -2747,6 +2747,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupBadgeExternal => 'External backup account';
 
   @override
+  String get backupBadgeCurrent => 'This account';
+
+  @override
+  String get backupFromThisAccount => 'From this account';
+
+  @override
+  String get backupPublic => 'Public';
+
+  @override
+  String get backupNotPublic => 'Not public';
+
+  @override
+  String get backupPublicHint => 'Opens without logging in';
+
+  @override
+  String get backupNotPublicHint => 'Can\'t be opened without logging in';
+
+  @override
+  String backupTracksNotSaved(String songs) {
+    return '$songs, tracks not saved yet';
+  }
+
+  @override
   String backupAccountTitle(String title, String badge) {
     return '$title ($badge)';
   }

@@ -992,7 +992,7 @@
   "backupNotPublic": "非公開",
   "backupPublicHint": "ログインなしで閲覧できます",
   "backupNotPublicHint": "ログインしないと閲覧できません",
-  "backupTracksNotSaved": "{songs}（曲は未保存）",
+  "backupTracksNotSaved": "{songs}（未保存）",
   "backupAccountTitle": "{title}（{badge}）",
   "@backupAccountTitle": {
     "placeholders": {

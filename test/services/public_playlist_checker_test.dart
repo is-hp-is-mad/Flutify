@@ -59,7 +59,8 @@ void main() {
     // Another playlist's page is no answer for this one
     expect(
       await check(
-        () => http.Response(found.replaceAll(id, 'zzzzzzzzzzzzzzzzzzzzzz'), 200),
+        () =>
+            http.Response(found.replaceAll(id, 'zzzzzzzzzzzzzzzzzzzzzz'), 200),
       ),
       isNull,
     );
