@@ -2,6 +2,17 @@
 
 工作流：`.github/workflows/build.yml`。推送 `main` 或手动运行默认触发 `self-test` 通道：在全平台编译并通过 [action-gh-release](https://github.com/softprops/action-gh-release) 发布带 `Pre-release` 标注的 `vX.Y.<run>-selftest` 后，自动基于同批产物执行 Windows / Linux / macOS / InstaBox Android 全端 Mock E2E（0.3s 截图与性能曲线），其中复用的 InstaBox Android box 不销毁也不卸载 Flutify，先通过设置原地升级到刚发布的最新 `self-test` 版本再测试。手动提升并确认后可发 `beta` 或 `release` 正式版。
 
+## 更新说明（发 beta 前必须写）
+
+每个要发 beta 的版本都要有自己的说明文件，放在 `main` 的 `docs/releases/` 下，文件名是三段版本号，不带 `-selftest` / `-beta`：把 `v0.19.521-selftest` 提升为 beta，就写 `docs/releases/v0.19.521.md`。逻辑和测试在 `tool/release_notes.cjs`、`tool/test_release_notes.cjs`。
+
+1. 自测版发布并确认要提升后，按它的版本号新建说明文件，合并到 `main`。自测版的提交里没有这个文件也没关系，流程读的是运行时 `main` 上的内容。只改 `docs/` 不会触发新的自测版。
+2. 正文从 `## 新功能` 这样的小标题开始写。通道横幅、`## 安装包` 和版本对比链接由流程加，不用写。没在真机上验证过的内容要写明。
+3. 手动运行 Build 发 beta。缺文件、文件是空的、或者和别的版本一模一样，`Validate build and release target` 会在打包前直接失败，并写明缺哪个文件。补上以后要新开一次 Build，不能点 Re-run，重跑用的还是旧提交。
+4. 正式版自动沿用同一份文件，不用再写。文件不能用时照常发布，换成自动生成的说明，不会拿别的版本的说明顶上。
+
+`docs/releases/vX.Y-notice.md` 是整个系列共用的重要提示，三个通道都会放在最前面，不需要时删掉。旧的 `vX.Y.md` 系列文件只作存档，流程不再读取。自测版的说明是自动列出的提交，不用写。
+
 ## Fork 与功能分支自测
 
 `.github/workflows/self-test.yml` 是独立的 **Self-test** 工作流，不读取任何仓库签名 Secrets，不写标签或发布 Release。它仅服务于非 `main` 分支与 PR 门禁，避免推送 `main` 时与 `build.yml` 重复编译四端；在 fork 中手动运行原 `Build`，仍然需要正式签名配置。
