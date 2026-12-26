@@ -37,7 +37,24 @@ abstract interface class BackupLibraryPort implements Listenable {
       images: base.images.isNotEmpty ? base.images : incoming.images,
       tracks: mergedTracks,
       totalTracks: mergedTracks.isNotEmpty ? mergedTracks.length : maxTotal,
+      // The mark belongs to one playlist ID, so a playlist that only has the
+      // same name doesn't pass its mark on
+      publicAccess:
+          base.publicAccess ??
+          (base.id == incoming.id ? incoming.publicAccess : null),
     );
+  }
+
+  /// Whether two playlists count as one: the same ID, or the same name when
+  /// neither is known to be public.
+  ///
+  /// A public playlist stands for whatever its ID shows on Spotify right now,
+  /// so tracks of another playlist with the same name must not be mixed in.
+  static bool isSamePlaylist(SpotifyPlaylist a, SpotifyPlaylist b) {
+    if (a.id.isNotEmpty && a.id == b.id) return true;
+    if (a.publicAccess == true || b.publicAccess == true) return false;
+    final name = a.name.trim().toLowerCase();
+    return name.isNotEmpty && name == b.name.trim().toLowerCase();
   }
 
   bool get isLoading;

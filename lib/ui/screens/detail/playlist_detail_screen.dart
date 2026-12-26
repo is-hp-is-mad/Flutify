@@ -148,6 +148,16 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     }
   }
 
+  /// What to show until (or instead of) the server's answer: the library's
+  /// entry, unless only the opened one brought tracks. The library lists the
+  /// account's playlists without tracks, and one opened from the backup has
+  /// them even when Spotify no longer does.
+  SpotifyPlaylist _snapshotOf(SpotifyPlaylist? inLibrary) =>
+      inLibrary == null ||
+          (inLibrary.tracks.isEmpty && widget.playlist.tracks.isNotEmpty)
+      ? widget.playlist
+      : inLibrary;
+
   /// Lazy / streaming playlist fetch: the first batch of 100 tracks renders
   /// as soon as it arrives, and the rest fill in incrementally in the
   /// background.
@@ -184,13 +194,12 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                 // With a local snapshot (e.g. a backed-up playlist the owner
                 // has since made private), keep showing the snapshot rather
                 // than treating it as an error
-                final snapshot =
-                    context
-                        .read<LibraryProvider>()
-                        .findPlaylist(widget.playlist.id)
-                        ?.tracks ??
-                    widget.playlist.tracks;
-                if (_fetched == null && snapshot.isEmpty) _error = e;
+                final snapshot = _snapshotOf(
+                  context.read<LibraryProvider>().findPlaylist(
+                    widget.playlist.id,
+                  ),
+                );
+                if (_fetched == null && snapshot.tracks.isEmpty) _error = e;
                 _loading = false;
                 _loadingMore = false;
                 _refreshing = false;
@@ -233,7 +242,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       (p) => p?.prefs.playlistTrackSorts[widget.playlist.id],
     );
 
-    final playlist = _fetched ?? libraryVersion ?? widget.playlist;
+    final playlist = _fetched ?? _snapshotOf(libraryVersion);
     final tracks = playlist.tracks;
     final isLikedSongs = playlist.id == LibraryProvider.likedSongsId;
     final isBackupLikedSongs = playlist.id.startsWith(
@@ -651,7 +660,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     setState(() => _playPending = false);
 
     final playlist =
-        _fetched ?? library.findPlaylist(widget.playlist.id) ?? widget.playlist;
+        _fetched ?? _snapshotOf(library.findPlaylist(widget.playlist.id));
     final tracks = playlist.tracks;
     if (tracks.isEmpty) return;
     if (_refreshFailed || (isLikedSongs && library.loadError != null)) {

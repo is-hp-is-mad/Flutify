@@ -305,12 +305,14 @@ async fn fetch_playlists(input: &BackupFetchInput, user: &str) -> Vec<BackendPla
         Err(_) => return Vec::new(),
     };
     let mut result = Vec::new();
-    for summary in summaries
-        .into_iter()
-        .filter(|p| !p.id.is_empty())
-        .take(MAX_PLAYLISTS_WITH_TRACKS)
-    {
-        let full = fetch_single_playlist(input, &summary).await;
+    for (index, summary) in summaries.into_iter().filter(|p| !p.id.is_empty()).enumerate() {
+        // Every playlist keeps at least its ID; Dart reads the tracks of the
+        // rest over the following backups
+        let full = if index < MAX_PLAYLISTS_WITH_TRACKS {
+            fetch_single_playlist(input, &summary).await
+        } else {
+            None
+        };
         result.push(full.unwrap_or_else(|| playlist_from_summary(summary)));
     }
     result

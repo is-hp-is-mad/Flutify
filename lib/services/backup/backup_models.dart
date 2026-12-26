@@ -65,6 +65,11 @@ class BackupSessionCredentials {
 typedef BackupRemoteFetcher =
     Future<BackupAccountSnapshot> Function(String spDc);
 
+/// Reads one playlist with all its tracks; null (or an exception) when it
+/// can't be read in full.
+typedef BackupPlaylistReader =
+    Future<SpotifyPlaylist?> Function(SpotifyPlaylist playlist);
+
 /// On-disk snapshot of a single backed-up account.
 ///
 /// - Both the key and the display use the unique account identifier
@@ -116,6 +121,11 @@ class BackupAccount {
   final bool syncToLocal;
 
   final DateTime? lastBackupAt;
+
+  /// When a full update last went through this account's playlists (public or
+  /// not, tracks). [lastBackupAt] can't tell: for the signed-in account it
+  /// also moves with every change in the library.
+  final DateTime? playlistsUpdatedAt;
   final List<SpotifyTrack> likedTracks;
   final List<SpotifyPlaylist> playlists;
 
@@ -131,6 +141,7 @@ class BackupAccount {
     this.isCurrentAccount = false,
     this.syncToLocal = true,
     this.lastBackupAt,
+    this.playlistsUpdatedAt,
     this.likedTracks = const [],
     this.playlists = const [],
   });
@@ -208,6 +219,7 @@ class BackupAccount {
     bool? isCurrentAccount,
     bool? syncToLocal,
     DateTime? lastBackupAt,
+    DateTime? playlistsUpdatedAt,
     List<SpotifyTrack>? likedTracks,
     List<SpotifyPlaylist>? playlists,
   }) {
@@ -223,6 +235,7 @@ class BackupAccount {
       isCurrentAccount: isCurrentAccount ?? this.isCurrentAccount,
       syncToLocal: syncToLocal ?? this.syncToLocal,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+      playlistsUpdatedAt: playlistsUpdatedAt ?? this.playlistsUpdatedAt,
       likedTracks: likedTracks ?? this.likedTracks,
       playlists: playlists ?? this.playlists,
     );
@@ -240,6 +253,7 @@ class BackupAccount {
     'isCurrentAccount': isCurrentAccount,
     'syncToLocal': syncToLocal,
     'lastBackupAt': lastBackupAt?.toIso8601String(),
+    'playlistsUpdatedAt': playlistsUpdatedAt?.toIso8601String(),
     'likedTracks': [for (final t in likedTracks) t.toJson()],
     'playlists': [for (final p in playlists) p.toJson()],
   };
@@ -255,7 +269,8 @@ class BackupAccount {
   factory BackupAccount.fromJson(Map<String, dynamic> json) {
     final rawLiked = json['likedTracks'];
     final rawPlaylists = json['playlists'];
-    final lastBackupRaw = json['lastBackupAt'];
+    DateTime? time(Object? raw) =>
+        raw is String ? DateTime.tryParse(raw) : null;
     final playlists = rawPlaylists is List
         ? rawPlaylists
               .whereType<Map<String, dynamic>>()
@@ -284,9 +299,8 @@ class BackupAccount {
       profileDir: json['profileDir'] as String? ?? '',
       isCurrentAccount: json['isCurrentAccount'] as bool? ?? false,
       syncToLocal: json['syncToLocal'] as bool? ?? true,
-      lastBackupAt: lastBackupRaw is String
-          ? DateTime.tryParse(lastBackupRaw)
-          : null,
+      lastBackupAt: time(json['lastBackupAt']),
+      playlistsUpdatedAt: time(json['playlistsUpdatedAt']),
       likedTracks: rawLiked is List
           ? rawLiked
                 .whereType<Map<String, dynamic>>()

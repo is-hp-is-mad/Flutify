@@ -1270,6 +1270,13 @@
   },
   "backupBadgePrevious": "先前登入的帳戶",
   "backupBadgeExternal": "外部備份帳戶",
+  "backupBadgeCurrent": "本帳戶",
+  "backupFromThisAccount": "來自本帳戶",
+  "backupPublic": "公開",
+  "backupNotPublic": "非公開",
+  "backupPublicHint": "不登入也能查看",
+  "backupNotPublicHint": "不登入無法查看",
+  "backupTracksNotSaved": "{songs}，曲目尚未儲存",
   "backupAccountTitle": "{title}（{badge}）",
   "@backupAccountTitle": {
     "placeholders": {

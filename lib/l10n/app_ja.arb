@@ -986,6 +986,13 @@
   },
   "backupBadgePrevious": "以前ログインしたアカウント",
   "backupBadgeExternal": "外部バックアップアカウント",
+  "backupBadgeCurrent": "このアカウント",
+  "backupFromThisAccount": "このアカウントから",
+  "backupPublic": "公開",
+  "backupNotPublic": "非公開",
+  "backupPublicHint": "ログインなしで閲覧できます",
+  "backupNotPublicHint": "ログインしないと閲覧できません",
+  "backupTracksNotSaved": "{songs}（曲は未保存）",
   "backupAccountTitle": "{title}（{badge}）",
   "@backupAccountTitle": {
     "placeholders": {

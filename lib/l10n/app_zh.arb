@@ -1398,6 +1398,21 @@
   },
   "backupBadgePrevious": "以前登录的帐号",
   "backupBadgeExternal": "外部备份帐号",
+  "backupBadgeCurrent": "本帐号",
+  "backupFromThisAccount": "来自本帐号",
+  "backupPublic": "公开",
+  "backupNotPublic": "非公开",
+  "backupPublicHint": "不登录也能查看",
+  "backupNotPublicHint": "不登录查看不到",
+  "backupTracksNotSaved": "{songs}，曲目还没保存",
+  "@backupTracksNotSaved": {
+    "description": "歌单已列入备份但曲目还没读到，songs 是已格式化的歌曲数",
+    "placeholders": {
+      "songs": {
+        "type": "String"
+      }
+    }
+  },
   "backupAccountTitle": "{title}（{badge}）",
   "@backupAccountTitle": {
     "placeholders": {

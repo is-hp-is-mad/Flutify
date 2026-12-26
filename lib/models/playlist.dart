@@ -13,6 +13,13 @@ class SpotifyPlaylist {
   final bool isPublic;
   final String? primaryColor;
 
+  /// Whether the playlist can be read without signing in, as last seen by the
+  /// playlist backup; null means it has not been determined.
+  ///
+  /// Not the same as [isPublic], which is the owner's own setting as the Web
+  /// API reports it.
+  final bool? publicAccess;
+
   const SpotifyPlaylist({
     required this.id,
     required this.name,
@@ -24,9 +31,15 @@ class SpotifyPlaylist {
     this.totalTracks = 0,
     this.isPublic = true,
     this.primaryColor,
+    this.publicAccess,
   });
 
   String get coverUrl => images.isNotEmpty ? images.first.url : '';
+
+  /// The id is a real Spotify playlist id (base62, 22 characters) rather than
+  /// one made up on this device (`local_…`, `imported_…`, `backup_liked_…`).
+  bool get hasSpotifyId => _spotifyId.hasMatch(id);
+  static final RegExp _spotifyId = RegExp(r'^[0-9A-Za-z]{22}$');
 
   /// Playback context URI (built from the id when uri is missing).
   String get contextUri => uri.isNotEmpty ? uri : 'spotify:playlist:$id';
@@ -42,6 +55,7 @@ class SpotifyPlaylist {
     int? totalTracks,
     bool? isPublic,
     String? primaryColor,
+    bool? publicAccess,
   }) {
     return SpotifyPlaylist(
       id: id ?? this.id,
@@ -54,6 +68,7 @@ class SpotifyPlaylist {
       totalTracks: totalTracks ?? this.totalTracks,
       isPublic: isPublic ?? this.isPublic,
       primaryColor: primaryColor ?? this.primaryColor,
+      publicAccess: publicAccess ?? this.publicAccess,
     );
   }
 
@@ -105,6 +120,7 @@ class SpotifyPlaylist {
       totalTracks: total,
       isPublic: json['public'] as bool? ?? true,
       primaryColor: json['primary_color'] as String?,
+      publicAccess: json['public_access'] as bool?,
     );
   }
 
@@ -121,5 +137,6 @@ class SpotifyPlaylist {
     },
     'public': isPublic,
     'primary_color': primaryColor,
+    'public_access': ?publicAccess,
   };
 }
