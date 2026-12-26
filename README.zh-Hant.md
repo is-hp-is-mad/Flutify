@@ -36,7 +36,7 @@
 - **自訂裝置名稱**：可在設定中自訂目前裝置在 Connect 顯示的名稱
 
 ### 🎨 外觀、互動與網路
-- **Material 3 Expressive 與玻璃材質**：支援柔光玻璃（Hyper Glass）、液態玻璃（Liquid Glass）、深/淺色及純黑背景，強調色可自動跟隨專輯封面
+- **材質與主題**：可選 MD3E（Material 3 Expressive）與柔光玻璃（Hyper Glass）兩種材質，支援深/淺色及純黑背景，強調色可自動跟隨專輯封面
 - **響應式版面與快速鍵**：桌面三欄版面，視窗變窄時自動切換為行動版懸浮底欄互動；支援系統媒體控制（SMTC / MPRIS / MediaSession / 鎖定畫面）、應用程式內快速鍵與自訂全域快速鍵
 - **網路路由與快取管理**：支援系統代理 / 手動 HTTP 代理、依任務隔離的 Rust HTTP/2 連線池，以及可選的 `FlutifyPS` HTTPS 反代與依網路出口國家/地區自動切換；桌面版支援音訊、封面、歌詞快取分目錄遷移，並依上限自動清理
 - **應用程式內更新**：支援檢查並安裝 `self-test` / `beta` / `release` 通道更新
@@ -68,6 +68,8 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支援；未做 Developer ID 簽署與 Apple 公證，詳見 [macOS 說明](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），執行需要 `libmpv`，全曲播放會呼叫系統的 Chrome/Chromium（含 Widevine），詳見 [Linux 說明](docs/LINUX.md) |
 
+**HarmonyOS（測試支援，API 12+）**：鴻蒙目前是測試支援，可能無法使用。Releases 不提供鴻蒙安裝檔，需要自行建置並自行簽署後安裝，步驟見 [HarmonyOS 說明](docs/HARMONYOS.md)。
+
 ### 快速上手
 1. 首次開啟時進入「設定 → 登入」，在彈出的 Spotify 官方登入頁完成登入。
 2. 若目前網路無法直接連上 Spotify，可在「設定 → 網路」設定系統/手動 HTTP 代理，或開啟「Spotify 反代」並搭配自動地區偵測（透過 `https://cloudflare.com/cdn-cgi/trace` 判斷出口國家/地區）。
@@ -90,6 +92,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 
 - **macOS**：未做 Developer ID 簽署與公證，首次開啟需在系統「隱私權與安全性」中允許。
 - **Linux**：不內建 WebView，全曲播放仰賴本機已安裝的 Google Chrome / Chromium（含 Widevine）及 `libmpv`，部分桌面的系統匣/工作列擴充能力受限，詳見 [Linux 說明](docs/LINUX.md)。
+- **HarmonyOS（測試支援）**：可能無法使用；登入需手動填入 `sp_dc`；預設播放方式無法播放加密歌曲，只能播放未加密的音訊（如部分 Podcast）；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
 
 遇到問題歡迎提交 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)。
 

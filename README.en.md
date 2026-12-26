@@ -36,7 +36,7 @@ An unofficial cross-platform Spotify client built with **Flutter + Rust (`flutif
 - **Custom device name**: set the name this device shows in Connect from Settings
 
 ### 🎨 Appearance, interaction and network
-- **Material 3 Expressive and glass materials**: soft-light glass (Hyper Glass), liquid glass (Liquid Glass), and dark, light and pure black backgrounds. The accent colour can follow the album artwork automatically
+- **Materials and themes**: choose between two materials, MD3E (Material 3 Expressive) and soft-light glass (Hyper Glass), with dark, light and pure black backgrounds. The accent colour can follow the album artwork automatically
 - **Responsive layout and shortcuts**: a three-column desktop layout that switches to the mobile layout with a floating bottom bar when the window gets narrow. Supports system media controls (SMTC / MPRIS / MediaSession / lock screen), in-app shortcuts and custom global shortcuts
 - **Network routing and cache management**: supports the system proxy or a manual HTTP proxy, Rust HTTP/2 connection pools isolated by task, and an optional `FlutifyPS` HTTPS reverse proxy (the "Spotify gateway") that can switch automatically based on the country/region of your network exit. On desktop, the audio, artwork and lyrics caches can each be moved to their own folder and are cleaned up automatically when they reach the limit
 - **In-app updates**: check for and install updates from the `self-test` / `beta` / `release` channels
@@ -68,6 +68,8 @@ Download the package for your platform from [Releases](https://github.com/is-hp-
 | **macOS** | `*-macos.zip` | Includes FairPlay EME playback. Not signed with a Developer ID or notarized by Apple; see the [macOS notes](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`). Requires `libmpv`; full-track playback uses the system Chrome/Chromium (with Widevine). See the [Linux notes](docs/LINUX.md) |
 
+**HarmonyOS (test support, API 12+)**: HarmonyOS support is for testing only and may not work. Releases does not offer a HarmonyOS package; you need to build it and sign it yourself before installing. See the [HarmonyOS notes](docs/HARMONYOS.md).
+
 ### Quick start
 1. When you open the app for the first time, go to "Settings → Log in" and log in on the official Spotify login page that opens.
 2. If your network can't reach Spotify directly, set up the system proxy or a manual HTTP proxy in "Settings → Network", or turn on "Spotify gateway" together with automatic region detection (which uses `https://cloudflare.com/cdn-cgi/trace` to determine the country/region of your network exit).
@@ -90,6 +92,7 @@ For deployment, see the [FlutifyPS deployment and setup guide](https://github.co
 
 - **macOS**: not signed with a Developer ID or notarized, so you need to allow it in the system's "Privacy & Security" settings the first time you open it.
 - **Linux**: there is no built-in WebView. Full-track playback depends on Google Chrome / Chromium (with Widevine) and `libmpv` being installed on your machine, and system tray / taskbar extensions are limited on some desktops. See the [Linux notes](docs/LINUX.md).
+- **HarmonyOS (test support)**: it may not work. You log in by entering `sp_dc` manually. The default playback method can't play encrypted songs, only unencrypted audio (such as some podcasts), and super lyrics can't yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
 
 If you run into a problem, feel free to open an [issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

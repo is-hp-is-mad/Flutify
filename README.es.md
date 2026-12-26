@@ -36,7 +36,7 @@ Cliente de Spotify de terceros y multiplataforma, creado con **Flutter + Rust (`
 - **Nombre de dispositivo personalizado**: en los ajustes puedes cambiar el nombre con el que este dispositivo aparece en Connect
 
 ### 🎨 Apariencia, interacción y red
-- **Material 3 Expressive y materiales de cristal**: cristal de luz suave (Hyper Glass), cristal líquido (Liquid Glass) y fondos oscuro, claro y negro puro. El color de énfasis puede seguir automáticamente la portada del álbum
+- **Materiales y temas**: puedes elegir entre dos materiales, MD3E (Material 3 Expressive) y cristal de luz suave (Hyper Glass), con fondos oscuro, claro y negro puro. El color de énfasis puede seguir automáticamente la portada del álbum
 - **Diseño adaptable y atajos**: diseño de tres columnas en el escritorio que, al estrechar la ventana, cambia automáticamente a la interfaz móvil con barra inferior flotante. Compatible con los controles multimedia del sistema (SMTC / MPRIS / MediaSession / pantalla de bloqueo), atajos dentro de la aplicación y atajos globales personalizados
 - **Rutas de red y gestión de la caché**: compatible con el proxy del sistema o un proxy HTTP manual, grupos de conexiones HTTP/2 en Rust aislados por tarea y, de forma opcional, el proxy inverso HTTPS `FlutifyPS` con cambio automático según el país o la región de salida de la red. En el escritorio, las cachés de audio, portadas y letras se pueden mover a carpetas distintas y se limpian automáticamente según el límite
 - **Actualizaciones desde la aplicación**: permite buscar e instalar actualizaciones de los canales `self-test` / `beta` / `release`
@@ -68,6 +68,8 @@ Descarga desde [Releases](https://github.com/is-hp-is-mad/Flutify/releases) el p
 | **macOS** | `*-macos.zip` | Incluye reproducción con FairPlay EME. No tiene firma Developer ID ni certificación (notarización) de Apple; consulta las [notas de macOS](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` o `*-linux-x64.tar.gz` | En Debian/Ubuntu usa el `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). Necesita `libmpv`, y la reproducción de canciones completas usa el Chrome/Chromium del sistema (con Widevine); consulta las [notas de Linux](docs/LINUX.md) |
 
+**HarmonyOS (compatibilidad de prueba, API 12+)**: la compatibilidad con HarmonyOS está en fase de prueba y es posible que no funcione. Releases no ofrece ningún paquete para HarmonyOS; tienes que compilarlo y firmarlo tú mismo antes de instalarlo. Los pasos están en las [notas de HarmonyOS](docs/HARMONYOS.md).
+
 ### Primeros pasos
 1. Al abrir la aplicación por primera vez, entra en «Settings → Log in» (ajustes → iniciar sesión) e inicia sesión en la página oficial de Spotify que se abre.
 2. Si tu red no puede conectarse directamente a Spotify, configura el proxy del sistema o un proxy HTTP manual en «Settings → Network» (ajustes → red), o activa «Spotify gateway» (proxy inverso de Spotify) junto con la detección automática de la región (usa `https://cloudflare.com/cdn-cgi/trace` para determinar el país o la región de salida).
@@ -90,6 +92,7 @@ Para desplegarlo, consulta la [guía de despliegue y conexión de FlutifyPS](htt
 
 - **macOS**: no tiene firma Developer ID ni notarización, así que la primera vez hay que permitir su apertura en «Privacidad y seguridad» del sistema.
 - **Linux**: no incluye WebView. La reproducción de canciones completas depende de que Google Chrome / Chromium (con Widevine) y `libmpv` estén instalados en el equipo, y en algunos escritorios las funciones de la bandeja del sistema y la barra de tareas son limitadas; consulta las [notas de Linux](docs/LINUX.md).
+- **HarmonyOS (compatibilidad de prueba)**: es posible que no funcione. Para iniciar sesión hay que introducir `sp_dc` manualmente. El modo de reproducción predeterminado no puede reproducir canciones cifradas, solo audio sin cifrar (como algunos pódcast), y las superletras todavía no se pueden mostrar por separado en otras pantallas; consulta las [notas de HarmonyOS](docs/HARMONYOS.md).
 
 Si tienes algún problema, puedes abrir un [Issue](https://github.com/is-hp-is-mad/Flutify/issues).
 
