@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-temp-backup
+  group: zz-temp-backup-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   check:
