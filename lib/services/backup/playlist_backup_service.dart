@@ -403,6 +403,8 @@ class PlaylistBackupService extends ChangeNotifier {
     SpotifyPlaylist next,
     SpotifyPlaylist saved,
   ) {
+    // A playlist made on this device has no other source than the library
+    if (!next.hasSpotifyId) return next;
     // Far fewer tracks than Spotify says there are means that only part of the
     // playlist was read. (A few can be missing for good: episodes count too.)
     final partial =

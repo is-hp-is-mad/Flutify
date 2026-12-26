@@ -266,6 +266,15 @@ void main() {
       );
     });
 
+    test('本机自建的歌单以音乐库为准：清空了备份也跟着空', () async {
+      final service = create()..configure(enabled: true);
+      final mine = library.createPlaylist('Mine');
+      library.addTrackToPlaylist(mine.id, track1);
+      expect(own(service, mine.id).tracks, hasLength(1));
+      library.removeTrackFromPlaylist(mine.id, track1.id);
+      expect(own(service, mine.id).tracks, isEmpty);
+    });
+
     test('不放进可导入的列表', () async {
       await libraryHas([listed(open)]);
       final service = create()..configure(enabled: true);
