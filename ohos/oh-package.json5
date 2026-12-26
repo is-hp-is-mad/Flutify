@@ -1,0 +1,12 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "flutify_app",
+  "version": "1.0.0",
+  "description": "Flutify HarmonyOS host project",
+  "dependencies": {
+    "@ohos/flutter_ohos": "file:./har/flutter.har"
+  },
+  "devDependencies": {
+    "@ohos/hypium": "1.0.19"
+  }
+}

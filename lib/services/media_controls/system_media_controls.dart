@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import 'audio_service_media_controls.dart';
 import 'macos_media_controls.dart';
+import 'ohos_media_controls.dart';
 import 'windows_media_controls.dart';
 
 /// Track info handed to the system for display.
@@ -89,6 +91,7 @@ abstract class SystemMediaControls {
     try {
       if (Platform.isWindows) return WindowsMediaControls();
       if (Platform.isMacOS) return MacOSMediaControls();
+      if (FlutifyPlatform.isOhos) return OhosMediaControls();
       if (Platform.isAndroid || Platform.isIOS) {
         return await AudioServiceMediaControls.init(artworkFile: artworkFile);
       }

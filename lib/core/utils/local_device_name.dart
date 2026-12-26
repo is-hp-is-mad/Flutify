@@ -1,6 +1,13 @@
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/services.dart';
+
+import '../platform/flutify_platform.dart';
+
+const MethodChannel _ohosDeviceInfoChannel = MethodChannel(
+  'flutify/device_info',
+);
 
 /// This device's "device name", for one-tap filling of the Connect device
 /// name:
@@ -9,10 +16,19 @@ import 'package:device_info_plus/device_info_plus.dart';
 ///   `俊信的 MacBook Pro`), not the raw hostname;
 /// - Android: manufacturer + model (e.g. Xiaomi 23127PN0CC); the system has
 ///   no readable user-defined name;
+/// - HarmonyOS: marketName or brand + model from `@ohos.deviceInfo`;
 /// - other platforms / read failure: the hostname, or an empty string if
 ///   that is unavailable too.
 Future<String> localDeviceName() async {
   try {
+    if (FlutifyPlatform.isOhos) {
+      final name =
+          (await _ohosDeviceInfoChannel.invokeMethod<String>(
+            'getDeviceName',
+          ))?.trim() ??
+          '';
+      if (name.isNotEmpty) return name;
+    }
     final info = DeviceInfoPlugin();
     if (Platform.isWindows) return (await info.windowsInfo).computerName;
     if (Platform.isMacOS) {

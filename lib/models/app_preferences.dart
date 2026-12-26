@@ -259,6 +259,11 @@ class AppPreferences {
   /// Super screen lyrics: look and displays.
   final SuperScreenSettings superScreen;
 
+  /// Playback engine mode: false (default) uses WebView / Widevine EME;
+  /// true enables the native Rust Desktop API (PlayPlay v5 + AES-128-CTR)
+  /// playback path after explicit ban-risk confirmation in Settings.
+  final bool useDesktopPlayPlayApi;
+
   const AppPreferences({
     this.language = AppLanguage.zh,
     this.lyricsScale = 1.0,
@@ -317,6 +322,7 @@ class AppPreferences {
     this.shortcuts = const ShortcutSettings(),
     this.closeToTray = false,
     this.superScreen = SuperScreenSettings.defaults,
+    this.useDesktopPlayPlayApi = false,
   });
 
   static const AppPreferences defaults = AppPreferences();
@@ -396,6 +402,7 @@ class AppPreferences {
     ShortcutSettings? shortcuts,
     bool? closeToTray,
     SuperScreenSettings? superScreen,
+    bool? useDesktopPlayPlayApi,
   }) {
     return AppPreferences(
       language: language ?? this.language,
@@ -485,6 +492,8 @@ class AppPreferences {
       shortcuts: shortcuts ?? this.shortcuts,
       closeToTray: closeToTray ?? this.closeToTray,
       superScreen: superScreen ?? this.superScreen,
+      useDesktopPlayPlayApi:
+          useDesktopPlayPlayApi ?? this.useDesktopPlayPlayApi,
     );
   }
 
@@ -547,6 +556,7 @@ class AppPreferences {
     'shortcuts': shortcuts.toJson(),
     'closeToTray': closeToTray,
     'superScreen': superScreen.toJson(),
+    'useDesktopPlayPlayApi': useDesktopPlayPlayApi,
   };
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
@@ -752,6 +762,10 @@ class AppPreferences {
       shortcuts: ShortcutSettings.fromJson(json['shortcuts']),
       closeToTray: flag(json['closeToTray'], d.closeToTray),
       superScreen: SuperScreenSettings.fromJson(json['superScreen']),
+      useDesktopPlayPlayApi: flag(
+        json['useDesktopPlayPlayApi'],
+        d.useDesktopPlayPlayApi,
+      ),
     );
   }
 
@@ -838,7 +852,8 @@ class AppPreferences {
       other.audioOutputDevice == audioOutputDevice &&
       other.shortcuts == shortcuts &&
       other.closeToTray == closeToTray &&
-      other.superScreen == superScreen;
+      other.superScreen == superScreen &&
+      other.useDesktopPlayPlayApi == useDesktopPlayPlayApi;
 
   @override
   int get hashCode => Object.hashAll([
@@ -901,5 +916,6 @@ class AppPreferences {
     shortcuts,
     closeToTray,
     superScreen,
+    useDesktopPlayPlayApi,
   ]);
 }

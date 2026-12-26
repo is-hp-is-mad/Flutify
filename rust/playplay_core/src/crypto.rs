@@ -1,0 +1,78 @@
+use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+use p256::pkcs8::DecodePrivateKey;
+use serde::{Deserialize, Serialize};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::{PlayPlayError, Result, SPOTIFY_AUDIO_IV, SPOTIFY_CLIENT_ID};
+
+type Aes128Ctr = ctr::Ctr128BE<aes::Aes128>;
+
+/// 纯 Rust 硬件加速标准 AES-128-CTR 任意偏移流式解密（零 DLL、零 Unicorn）
+pub fn decrypt_aes128_ctr_range(audio_key: &[u8; 16], file_offset: u64, encrypted: &[u8]) -> Vec<u8> {
+    if encrypted.is_empty() {
+        return Vec::new();
+    }
+    let mut out = encrypted.to_vec();
+    let mut cipher = Aes128Ctr::new(audio_key.into(), (&SPOTIFY_AUDIO_IV).into());
+    cipher.seek(file_offset);
+    cipher.apply_keystream(&mut out);
+    out
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PortableCredentials {
+    #[serde(default = "default_client_id")]
+    pub client_id: String,
+    pub refresh_token: String,
+    pub dpop_private_key_pem: String,
+}
+
+fn default_client_id() -> String {
+    SPOTIFY_CLIENT_ID.to_string()
+}
+
+/// 签发 RFC 9449 DPoP ES256 (P-256) JWT
+pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Result<String> {
+    let signing_key = SigningKey::from_pkcs8_pem(pem)
+        .map_err(|e| PlayPlayError::Crypto(format!("invalid P-256 PEM: {e}")))?;
+    let verifying_key = signing_key.verifying_key();
+    let point = verifying_key.to_encoded_point(false);
+    let x = point.x().ok_or_else(|| PlayPlayError::Crypto("missing EC x".into()))?;
+    let y = point.y().ok_or_else(|| PlayPlayError::Crypto("missing EC y".into()))?;
+
+    let jwk = serde_json::json!({
+        "crv": "P-256",
+        "kty": "EC",
+        "x": URL_SAFE_NO_PAD.encode(x),
+        "y": URL_SAFE_NO_PAD.encode(y),
+    });
+    let hdr = serde_json::json!({
+        "alg": "ES256",
+        "typ": "dpop+jwt",
+        "jwk": jwk,
+    });
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let jti = format!("{now:x}{:x}", now.wrapping_mul(6364136223846793005));
+    let mut pay = serde_json::json!({
+        "htm": htm,
+        "htu": htu,
+        "iat": now,
+        "jti": jti,
+    });
+    if let Some(n) = nonce {
+        pay["nonce"] = serde_json::Value::String(n.to_string());
+    }
+
+    let hdr_b64 = URL_SAFE_NO_PAD.encode(hdr.to_string().as_bytes());
+    let pay_b64 = URL_SAFE_NO_PAD.encode(pay.to_string().as_bytes());
+    let signing_input = format!("{hdr_b64}.{pay_b64}");
+
+    let sig: Signature = signing_key.sign(signing_input.as_bytes());
+    let sig_b64 = URL_SAFE_NO_PAD.encode(sig.to_bytes());
+    Ok(format!("{signing_input}.{sig_b64}"))
+}

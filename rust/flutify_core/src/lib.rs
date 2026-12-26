@@ -44,3 +44,8 @@ pub mod web_totp;
 pub mod ws;
 pub mod yrc;
 pub mod zh_script;
+
+// Re-export pure-Rust PlayPlay v5 C-ABI symbols (playplay_extract_key,
+// playplay_decrypt_range, playplay_generate_es256_pem, playplay_make_dpop_jwt)
+// directly from rust_lib_flutify for zero-codegen dart:ffi invocation.
+pub use playplay_core::ffi::*;

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/platform/flutify_platform.dart';
 import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../audio/audio_engine.dart';
@@ -254,6 +255,7 @@ class EmePlayer {
       await LinuxChromeManager.instance.clearBrowserCookies();
       return;
     }
+    if (!FlutifyPlatform.supportsInAppWebView) return;
     final environment = await ensureEnvironment();
     final cleared = await CookieManager.instance(
       webViewEnvironment: environment,

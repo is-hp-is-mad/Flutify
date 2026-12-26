@@ -27,6 +27,7 @@ tokio-socks = "0.5"
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
 webpki-roots = "0.26"
 zhconv = { version = "0.4.2", default-features = false, features = ["opencc-hans", "opencc-hant"] }
+playplay-core = { path = "../playplay_core", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

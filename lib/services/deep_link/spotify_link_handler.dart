@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/flutify_platform.dart';
+
 /// `spotify:` / `open.spotify.com` links opened from the system (Windows,
 /// Android, macOS, Linux).
 ///
@@ -27,7 +29,8 @@ class SpotifyLinkHandler {
       (Platform.isWindows ||
           Platform.isAndroid ||
           Platform.isMacOS ||
-          Platform.isLinux);
+          Platform.isLinux ||
+          FlutifyPlatform.isOhos);
 
   /// Whether "set as default" is possible in the app: Windows only; on
   /// Android it's decided by the system's app chooser.

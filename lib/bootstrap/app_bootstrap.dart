@@ -11,6 +11,7 @@ import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../app/flutify_app.dart';
+import '../core/platform/flutify_platform.dart';
 import '../core/rust_core.dart';
 import '../core/utils/local_device_name.dart';
 import '../core/utils/system_ui_setup.dart';
@@ -24,6 +25,7 @@ import '../services/audio/audio_engine.dart';
 import '../services/audio/routed_audio_engine.dart';
 import '../services/audio_player_service.dart';
 import '../services/auth/login_region_check.dart';
+import '../services/auth/playplay_desktop_auth_service.dart';
 import '../services/auth/session_http_client.dart';
 import '../services/auth/spotify_auth_service.dart';
 import '../services/auth/web_token_service.dart';
@@ -36,6 +38,7 @@ import '../services/eme/eme_player.dart';
 import '../services/eme/license_client.dart';
 import '../services/eme/native_drm_audio_engine.dart';
 import '../services/eme/native_drm_player.dart';
+import '../services/eme/unsupported_drm_audio_engine.dart';
 import '../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
 import '../services/lyrics/amll_ttml_source.dart';
@@ -55,6 +58,7 @@ import '../services/network/windows_trust_store.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/eme_track_audio_source.dart';
+import '../services/protocol/playplay_track_audio_source.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage_service.dart';
 import '../services/super_screen/super_screen_channel.dart';
@@ -94,7 +98,7 @@ Future<Widget> _initializeMockApp(
 
   // Computers only. The self test needs a second display, which CI machines
   // lack.
-  final mobile = Platform.isAndroid || Platform.isIOS;
+  final mobile = FlutifyPlatform.isMobile;
   final testScreens = mobile || launchArgs.e2eOutputDir == null
       ? null
       : MockSuperScreenPlatform();
@@ -173,8 +177,10 @@ Future<Widget> initializeFlutifyApp(
 
   // just_audio has no Windows / Linux implementation of its own, so the
   // media_kit backend must be registered before any AudioPlayer is created;
-  // Android / iOS still use just_audio's native implementation.
-  JustAudioMediaKit.ensureInitialized();
+  // Android / iOS / HarmonyOS do not use libmpv / media_kit.
+  if (Platform.isWindows || Platform.isLinux) {
+    JustAudioMediaKit.ensureInitialized();
+  }
 
   // Rust core (pilot: LRC parsing); on failure every call site falls back to
   // the Dart implementation automatically
@@ -195,16 +201,19 @@ Future<Widget> initializeFlutifyApp(
   if (_savedHyperMaterial(storageService.preferences)) {
     await HyperIcons.ensure();
   }
-  storageService.auth.clearWebViewCookies = EmePlayer.clearSessionCookies;
-  try {
-    await storageService.auth.retryCookieCleanup();
-  } catch (_) {
-    debugPrint('[auth] WebView Cookie 清理未完成，下次登录前重试');
+  if (FlutifyPlatform.supportsInAppWebView || FlutifyPlatform.isLinuxDesktop) {
+    storageService.auth.clearWebViewCookies = EmePlayer.clearSessionCookies;
+    try {
+      await storageService.auth.retryCookieCleanup();
+    } catch (_) {
+      debugPrint('[auth] WebView Cookie 清理未完成，下次登录前重试');
+    }
   }
   await CacheDirectoryAccess.restore();
 
   installMacOSSystemProxyReader();
   installWindowsSystemProxyReader();
+  installOhosSystemProxyReader();
   ProxyHttpOverrides.install(NetworkProxy.instance);
   ProxyHttpOverrides.certificateRejectionLogger = debugPrint;
   if (Platform.isWindows) {
@@ -243,7 +252,11 @@ Future<Widget> initializeFlutifyApp(
     clientToken: authService.ensureClientToken,
   );
   final AudioEngine drmEngine;
-  if (Platform.isAndroid) {
+  if (FlutifyPlatform.isOhos) {
+    // HarmonyOS DRM audio decryption is intentionally omitted; local/non-DRM
+    // playback still routes through AudioPlayerService (just_audio).
+    drmEngine = UnsupportedDrmAudioEngine();
+  } else if (Platform.isAndroid) {
     drmEngine = NativeDrmAudioEngine(
       server: emePlayer,
       player: NativeDrmPlayer(),
@@ -380,15 +393,34 @@ Future<Widget> initializeFlutifyApp(
     clientToken: () => authService.ensureClientToken(),
   );
 
-  audioCacheLocation.audioInUse = emeTrackSource.isCacheFileInUse;
+  final playPlayDesktopAuth = PlayPlayDesktopAuthService(
+    storageService.auth,
+    SessionHttpClient(storageService.auth, http.Client()),
+  );
+  unawaited(playPlayDesktopAuth.tryImportLocalDbrts());
+
+  final trackAudioSource = PlayPlayTrackAudioSource(
+    desktopAuth: playPlayDesktopAuth,
+    fallback: emeTrackSource,
+    cacheDirectory: supportDir.path,
+    useDesktopApi: () => AppPreferences.decode(
+      storageService.preferences.preferencesJson,
+    ).useDesktopPlayPlayApi,
+    cacheDirectoryProvider: () =>
+        audioCacheLocation.rootFor(CacheCategory.audio),
+    cacheLock: audioCacheLocation.lock,
+    client: SessionHttpClient(storageService.auth, http.Client()),
+  );
+
+  audioCacheLocation.audioInUse = trackAudioSource.isCacheFileInUse;
   audioCacheLocation.prepareLegacyArtwork = () =>
       ArtworkCache.prepareLegacy(audioCacheLocation.legacyArtworkDirectory!);
   audioCacheLocation.prepareLyricsMigration = smartLyricsCache.flushUnlocked;
   reportStage('Migrating old cache');
   await audioCacheLocation.resumeMigrations();
-  emeTrackSource.maxCacheBytes =
+  trackAudioSource.maxCacheBytes =
       storageService.cache.audioCacheLimitMb * 1024 * 1024;
-  audioCacheLocation.addListener(() => unawaited(emeTrackSource.trimCache()));
+  audioCacheLocation.addListener(() => unawaited(trackAudioSource.trimCache()));
   audioCacheLocation.artworkMaintenance = artworkCache.maintain;
   CachedNetworkImageProvider.defaultCacheManager = artworkCache;
 
@@ -410,7 +442,8 @@ Future<Widget> initializeFlutifyApp(
     spotifyApiService: spotifyApiService,
     authService: authService,
     webTokenService: webTokenService,
-    trackAudioLoader: emeTrackSource,
+    playPlayDesktopAuth: playPlayDesktopAuth,
+    trackAudioLoader: trackAudioSource,
     playbackSessionStore: sessionStore,
     mediaControls: mediaControls,
     networkProxy: NetworkProxy.instance,

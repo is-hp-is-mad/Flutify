@@ -19,10 +19,31 @@ class FlutifyPlatform {
   static bool get isTest =>
       !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
+  /// Test override for [isOhos]. Leave null in production.
+  @visibleForTesting
+  static bool? debugIsOhosOverride;
+
+  /// Whether we are running on HarmonyOS / OpenHarmony (`ohos`).
+  ///
+  /// Uses `Platform.operatingSystem == 'ohos'` rather than an SDK-specific
+  /// getter so the codebase compiles cleanly on both upstream Flutter and the
+  /// OpenHarmony Flutter SDK.
+  static bool get isOhos =>
+      !kIsWeb && (debugIsOhosOverride ?? Platform.operatingSystem == 'ohos');
+
+  /// Whether we are running on a mobile platform (Android, iOS, or HarmonyOS).
+  static bool get isMobile =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || isOhos);
+
   /// Whether the current platform has a `flutter_inappwebview` implementation
   /// (embedded WebView available).
+  ///
+  /// Both Linux desktop and HarmonyOS lack an official `flutter_inappwebview`
+  /// backend, so WebView-based login, share embeds, and EME playback must
+  /// degrade cleanly instead of instantiating `InAppWebView`.
   static bool get supportsInAppWebView =>
       !kIsWeb &&
+      !isOhos &&
       (Platform.isWindows ||
           Platform.isAndroid ||
           Platform.isIOS ||
@@ -31,8 +52,16 @@ class FlutifyPlatform {
   /// Whether DRM full-track playback via Widevine / FairPlay in an embedded
   /// WebView is supported.
   /// Linux desktop lacks this and uses the protocol path (AP audio key +
-  /// AES-CTR) instead.
+  /// AES-CTR) instead; HarmonyOS DRM decryption is intentionally omitted.
   static bool get supportsEmbeddedDrm => supportsInAppWebView;
+
+  /// Whether the native `com.flutify/motion_video` texture player is available.
+  static bool get supportsMotionVideo => !isTest && !kIsWeb && !isOhos;
+
+  /// Whether the native `com.flutify/apple_music_background` texture plugin is
+  /// available.
+  static bool get supportsNativeAppleMusicBackground =>
+      !isTest && !kIsWeb && !isOhos;
 
   /// Linux desktop: no embedded WebView, so login uses system browser OAuth
   /// and full-track playback uses the protocol path (AP key + AES-CTR).

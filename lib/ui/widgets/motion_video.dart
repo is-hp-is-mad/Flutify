@@ -105,7 +105,7 @@ class MotionVideo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (FlutifyPlatform.isTest || !active) return placeholder;
+    if (!FlutifyPlatform.supportsMotionVideo || !active) return placeholder;
     final hasBytes = bytes != null && bytes!.isNotEmpty;
     final hasUrl = url != null && url!.startsWith('https://');
     if (!hasBytes && !hasUrl) return placeholder;

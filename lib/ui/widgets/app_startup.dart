@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../core/utils/file_log.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/md3e_theme.dart';
@@ -113,7 +114,9 @@ class _AppStartupState extends State<AppStartup> {
   Future<void> Function()? get _restartAction {
     final custom = widget.restart;
     if (custom != null) return custom;
-    if (!kIsWeb && Platform.isAndroid) return AppStartup.restartProcess;
+    if (!kIsWeb && (Platform.isAndroid || FlutifyPlatform.isOhos)) {
+      return AppStartup.restartProcess;
+    }
     return null;
   }
 

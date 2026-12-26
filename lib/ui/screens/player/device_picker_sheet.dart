@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
@@ -718,9 +719,10 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
 
   @override
   Widget build(BuildContext context) {
-    final isAndroid = !kIsWeb && Platform.isAndroid;
+    final usesSystemSwitcher =
+        !kIsWeb && (Platform.isAndroid || FlutifyPlatform.isOhos);
     final hasService = _read(context) != null;
-    if (!isAndroid && !hasService) return const SizedBox.shrink();
+    if (!usesSystemSwitcher && !hasService) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final l10n = context.l10n;
     return ValueListenableBuilder<PlaybackEngineKind?>(
@@ -747,7 +749,7 @@ class _LocalOutputSectionState extends State<_LocalOutputSection> {
                   ),
                 ),
               );
-        if (isAndroid) {
+        if (usesSystemSwitcher) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

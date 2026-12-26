@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Flutify music client for HarmonyOS"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Flutify main ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Flutify"
+    }
+  ]
+}

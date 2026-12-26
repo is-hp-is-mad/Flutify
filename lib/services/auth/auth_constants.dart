@@ -50,10 +50,10 @@ class SpotifyAuthConstants {
   static String get webUserAgent => webUserAgentForPlatform(_currentOs);
 
   /// Returns the web browser UA for the given platform name (`android` /
-  /// `macos` / `linux` / `windows`).
+  /// `ohos` / `macos` / `linux` / `windows`).
   static String webUserAgentForPlatform(String operatingSystem) =>
       switch (operatingSystem) {
-        'android' => androidWebUserAgent,
+        'android' || 'ohos' => androidWebUserAgent,
         'macos' => macosWebUserAgent,
         'linux' => linuxWebUserAgent,
         _ => windowsWebUserAgent,
@@ -66,7 +66,7 @@ class SpotifyAuthConstants {
 
   static String podcastUserAgentForPlatform(String operatingSystem) =>
       switch (operatingSystem) {
-        'android' => 'Mozilla/5.0 (Linux; Android 14; Mobile)',
+        'android' || 'ohos' => 'Mozilla/5.0 (Linux; Android 14; Mobile)',
         'macos' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         'linux' => 'Mozilla/5.0 (X11; Linux x86_64)',
         _ => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
@@ -96,7 +96,8 @@ class SpotifyAuthConstants {
   static ({String os, String osVersion, String deviceType}) jsSdkPlatformFor(
     String operatingSystem,
   ) => switch (operatingSystem) {
-    'android' => (os: 'android', osVersion: '14', deviceType: 'smartphone'),
+    'android' ||
+    'ohos' => (os: 'android', osVersion: '14', deviceType: 'smartphone'),
     'macos' => (os: 'osx', osVersion: '10.15.7', deviceType: 'computer'),
     'linux' => (os: 'linux', osVersion: 'x86_64', deviceType: 'computer'),
     _ => (os: 'windows', osVersion: 'NT 10.0', deviceType: 'computer'),
@@ -109,7 +110,7 @@ class SpotifyAuthConstants {
 
   static String webPlatformIdentifierFor(String operatingSystem) =>
       switch (operatingSystem) {
-        'android' => 'web_player android 14;chrome 131.0.0.0;mobile',
+        'android' || 'ohos' => 'web_player android 14;chrome 131.0.0.0;mobile',
         'macos' => 'web_player osx 10.15.7;chrome 154.0.0.0;desktop',
         'linux' => 'web_player linux x86_64;chrome 154.0.0.0;desktop',
         _ => 'web_player windows 10;chrome 154.0.0.0;desktop',

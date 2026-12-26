@@ -37,8 +37,12 @@ const ANDROID_WEB_USER_AGENT: &str =
 
 /// Returns the web browser UA for the current compile target (aligned with
 /// Dart `SpotifyAuthConstants.webUserAgent`).
+///
+/// On HarmonyOS (`target_env = "ohos"`), Rust also sets `target_os = "linux"`,
+/// so the `ohos` branch must come before `linux`. It uses the mobile Chrome UA
+/// because Spotify's web endpoints do not recognize OpenHarmony tokens.
 pub fn web_user_agent() -> &'static str {
-    if cfg!(target_os = "android") {
+    if cfg!(target_os = "android") || cfg!(target_env = "ohos") {
         ANDROID_WEB_USER_AGENT
     } else if cfg!(target_os = "macos") {
         MACOS_WEB_USER_AGENT
@@ -49,12 +53,12 @@ pub fn web_user_agent() -> &'static str {
     }
 }
 
-/// UA for the Connect playback side (track-playback): Android registers as
-/// the desktop web player (the mobile web player
+/// UA for the Connect playback side (track-playback): Android and HarmonyOS
+/// register as the desktop web player (the mobile web player
 /// does not show up in other devices' device lists); aligned with Dart
 /// `SpotifyAuthConstants.connectReceiverOs`.
 pub fn connect_receiver_user_agent() -> &'static str {
-    if cfg!(target_os = "android") {
+    if cfg!(target_os = "android") || cfg!(target_env = "ohos") {
         WINDOWS_WEB_USER_AGENT
     } else {
         web_user_agent()
@@ -65,7 +69,7 @@ pub fn connect_receiver_user_agent() -> &'static str {
 /// `open.spotify.com` podcast SSR pages), with the OS matched to the current
 /// platform.
 pub fn podcast_user_agent() -> &'static str {
-    if cfg!(target_os = "android") {
+    if cfg!(target_os = "android") || cfg!(target_env = "ohos") {
         "Mozilla/5.0 (Linux; Android 14; Mobile)"
     } else if cfg!(target_os = "macos") {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
@@ -79,7 +83,7 @@ pub fn podcast_user_agent() -> &'static str {
 /// Platform field of `clienttoken`'s `js_sdk_data`, kept consistent with the
 /// current OS and UA.
 fn js_sdk_platform() -> (&'static str, &'static str, &'static str) {
-    if cfg!(target_os = "android") {
+    if cfg!(target_os = "android") || cfg!(target_env = "ohos") {
         ("android", "14", "smartphone")
     } else if cfg!(target_os = "macos") {
         ("osx", "10.15.7", "computer")

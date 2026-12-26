@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import '../platform/flutify_platform.dart';
 
 /// Screen orientation policy: phones are locked to portrait; tablets and
 /// desktop are unrestricted.
@@ -33,7 +33,7 @@ class OrientationPolicy {
   /// locked to portrait as a phone; call again once the UI is up (see
   /// SystemUiSetup).
   static Future<bool> apply() async {
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return true;
+    if (!FlutifyPlatform.isMobile) return true;
     if (_landscape) {
       await SystemChrome.setPreferredOrientations(_landscapeOrientations);
       return true;

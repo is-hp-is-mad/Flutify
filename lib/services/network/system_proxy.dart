@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../core/platform/flutify_platform.dart';
 import 'proxy_endpoint.dart';
 import 'system_proxy_macos.dart';
 
@@ -162,6 +163,30 @@ class SystemProxyReader {
   /// [windowsAutoProxyReader] is true.
   static Future<String> Function(String url)? windowsProxyResolver;
 
+  /// Flutter side injects it at startup (installOhosSystemProxyReader in
+  /// `system_proxy_channel.dart`). Returns `{host, port, exclusionList}` from
+  /// `@ohos.net.connection` (`getDefaultHttpProxy`), or null when unavailable.
+  static Future<Map<dynamic, dynamic>?> Function()? ohosSettingsReader;
+
+  /// Parses the map returned by `SystemProxyPlugin.ets` (`host`, `port`,
+  /// `exclusionList`).
+  static SystemProxySettings fromOhos(Map<dynamic, dynamic> map) {
+    final host = (map['host'] as String?)?.trim() ?? '';
+    final rawPort = map['port'];
+    final port = rawPort is int
+        ? rawPort
+        : (rawPort is num ? rawPort.toInt() : int.tryParse('$rawPort') ?? 0);
+    if (host.isEmpty || port <= 0) return SystemProxySettings.none;
+    final endpoint = ProxyEndpoint(host, port);
+    final rawExclusions = map['exclusionList'];
+    final bypass = <String>[
+      if (rawExclusions is Iterable)
+        for (final item in rawExclusions)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+    ];
+    return SystemProxySettings(http: endpoint, https: endpoint, bypass: bypass);
+  }
+
   static Future<SystemProxySettings> read() async {
     if (Platform.isWindows) {
       var settings = SystemProxySettings.none;
@@ -202,6 +227,17 @@ class SystemProxyReader {
         try {
           final map = await reader().timeout(const Duration(seconds: 2));
           if (map != null) return systemProxySettingsFromMacOS(map);
+        } catch (_) {
+          // Fall through to environment variables
+        }
+      }
+    }
+    if (FlutifyPlatform.isOhos) {
+      final reader = ohosSettingsReader;
+      if (reader != null) {
+        try {
+          final map = await reader().timeout(const Duration(seconds: 2));
+          if (map != null) return fromOhos(map);
         } catch (_) {
           // Fall through to environment variables
         }
