@@ -624,7 +624,11 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
           onPressed: () => _finish(null),
         ),
         actions: [
-          if (stage == WebLoginStage.webSignIn || stage == WebLoginStage.failed)
+          // On HarmonyOS the WebView is a separate plugin port: when it cannot
+          // even be prepared, pasting sp_dc is the only way left to sign in
+          if (stage == WebLoginStage.webSignIn ||
+              stage == WebLoginStage.failed ||
+              (FlutifyPlatform.isOhos && _preparationError != null))
             TextButton(
               onPressed: _openManualLogin,
               child: Text(context.l10n.manualLoginEntry),

@@ -68,7 +68,7 @@ Flutify は **Flutter のプレゼンテーション層 + 凝集度の高いド�
 | **macOS** | `*-macos.zip` | FairPlay EME での再生に対応。Developer ID 署名と Apple の公証は受けていません。詳しくは [macOS の説明](docs/MACOS.md)を参照 |
 | **Linux** | `*-linux-x64.deb` または `*-linux-x64.tar.gz` | Debian/Ubuntu では `.deb` を使います（`sudo apt install ./Flutify-*-linux-x64.deb`）。実行には `libmpv` が必要で、全曲再生にはシステムの Chrome/Chromium（Widevine を含むもの）を使用します。詳しくは [Linux の説明](docs/LINUX.md)を参照 |
 
-**HarmonyOS（テスト対応、API 12+）**：HarmonyOS は現在テスト対応の段階で、動作しない可能性があります。Releases では HarmonyOS 用パッケージを配布していないため、ご自身でビルドし、ご自身で署名してからインストールする必要があります。手順は [HarmonyOS の説明](docs/HARMONYOS.md)を参照してください。
+**HarmonyOS（テスト対応、API 17+）**：HarmonyOS は現在テスト対応の段階で、動作しない可能性があります。Releases では HarmonyOS 用パッケージを配布していないため、ご自身でビルドし、ご自身で署名してからインストールする必要があります。手順は [HarmonyOS の説明](docs/HARMONYOS.md)を参照してください。
 
 ### クイックスタート
 1. 初めて起動したら「設定 → ログイン」を開き、表示される Spotify 公式ログインページでログインします。
@@ -92,7 +92,7 @@ Flutify は **Flutter のプレゼンテーション層 + 凝集度の高いド�
 
 - **macOS**：Developer ID 署名と公証を受けていないため、初回起動時にシステムの「プライバシーとセキュリティ」で許可する必要があります。
 - **Linux**：WebView は内蔵していません。全曲再生には、インストール済みの Google Chrome / Chromium（Widevine を含むもの）と `libmpv` が必要です。一部のデスクトップ環境では、システムトレイ / タスクバーの拡張機能が制限されます。詳しくは [Linux の説明](docs/LINUX.md)を参照してください。
-- **HarmonyOS（テスト対応）**：動作しない可能性があります。ログインには `sp_dc` の手動入力が必要です。標準の再生方式では暗号化された曲を再生できず、暗号化されていない音声（一部のポッドキャストなど）だけを再生できます。スーパー歌詞を他の画面に単独で表示することもまだできません。詳しくは [HarmonyOS の説明](docs/HARMONYOS.md)を参照してください。
+- **HarmonyOS（テスト対応）**：動作しない可能性があります。アプリ内の Spotify のウェブページでログインできます（実機では未確認）。うまくいかない場合は `sp_dc` を手動で入力してください。標準の再生方式では暗号化された曲を再生できず、暗号化されていない音声（一部のポッドキャストなど）だけを再生できます。スーパー歌詞を他の画面に単独で表示することもまだできません。詳しくは [HarmonyOS の説明](docs/HARMONYOS.md)を参照してください。
 
 問題があれば、お気軽に [Issue](https://github.com/is-hp-is-mad/Flutify/issues) を作成してください。
 

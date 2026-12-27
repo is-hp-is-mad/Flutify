@@ -68,7 +68,7 @@ Descarga desde [Releases](https://github.com/is-hp-is-mad/Flutify/releases) el p
 | **macOS** | `*-macos.zip` | Incluye reproducción con FairPlay EME. No tiene firma Developer ID ni certificación (notarización) de Apple; consulta las [notas de macOS](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` o `*-linux-x64.tar.gz` | En Debian/Ubuntu usa el `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). Necesita `libmpv`, y la reproducción de canciones completas usa el Chrome/Chromium del sistema (con Widevine); consulta las [notas de Linux](docs/LINUX.md) |
 
-**HarmonyOS (compatibilidad de prueba, API 12+)**: la compatibilidad con HarmonyOS está en fase de prueba y es posible que no funcione. Releases no ofrece ningún paquete para HarmonyOS; tienes que compilarlo y firmarlo tú mismo antes de instalarlo. Los pasos están en las [notas de HarmonyOS](docs/HARMONYOS.md).
+**HarmonyOS (compatibilidad de prueba, API 17+)**: la compatibilidad con HarmonyOS está en fase de prueba y es posible que no funcione. Releases no ofrece ningún paquete para HarmonyOS; tienes que compilarlo y firmarlo tú mismo antes de instalarlo. Los pasos están en las [notas de HarmonyOS](docs/HARMONYOS.md).
 
 ### Primeros pasos
 1. Al abrir la aplicación por primera vez, entra en «Settings → Log in» (ajustes → iniciar sesión) e inicia sesión en la página oficial de Spotify que se abre.
@@ -92,7 +92,7 @@ Para desplegarlo, consulta la [guía de despliegue y conexión de FlutifyPS](htt
 
 - **macOS**: no tiene firma Developer ID ni notarización, así que la primera vez hay que permitir su apertura en «Privacidad y seguridad» del sistema.
 - **Linux**: no incluye WebView. La reproducción de canciones completas depende de que Google Chrome / Chromium (con Widevine) y `libmpv` estén instalados en el equipo, y en algunos escritorios las funciones de la bandeja del sistema y la barra de tareas son limitadas; consulta las [notas de Linux](docs/LINUX.md).
-- **HarmonyOS (compatibilidad de prueba)**: es posible que no funcione. Para iniciar sesión hay que introducir `sp_dc` manualmente. El modo de reproducción predeterminado no puede reproducir canciones cifradas, solo audio sin cifrar (como algunos pódcast), y las superletras todavía no se pueden mostrar por separado en otras pantallas; consulta las [notas de HarmonyOS](docs/HARMONYOS.md).
+- **HarmonyOS (compatibilidad de prueba)**: es posible que no funcione. Puedes iniciar sesión en la página web de Spotify dentro de la aplicación (aún sin probar en un dispositivo real); si no funciona, introduce `sp_dc` manualmente. El modo de reproducción predeterminado no puede reproducir canciones cifradas, solo audio sin cifrar (como algunos pódcast), y las superletras todavía no se pueden mostrar por separado en otras pantallas; consulta las [notas de HarmonyOS](docs/HARMONYOS.md).
 
 Si tienes algún problema, puedes abrir un [Issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

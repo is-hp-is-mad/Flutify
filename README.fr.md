@@ -68,7 +68,7 @@ Téléchargez le paquet correspondant à votre plateforme depuis [Releases](http
 | **macOS** | `*-macos.zip` | Inclut la lecture FairPlay EME. Sans signature Developer ID ni notarisation par Apple, voir les [notes pour macOS](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` ou `*-linux-x64.tar.gz` | Sous Debian/Ubuntu, utilisez le `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). `libmpv` est nécessaire, et la lecture intégrale utilise le Chrome/Chromium du système (avec Widevine), voir les [notes pour Linux](docs/LINUX.md) |
 
-**HarmonyOS (prise en charge en test, API 12+)** : la prise en charge de HarmonyOS est en phase de test et peut ne pas fonctionner. Releases ne propose pas de paquet HarmonyOS ; vous devez le compiler et le signer vous-même avant de l'installer. La marche à suivre figure dans les [notes pour HarmonyOS](docs/HARMONYOS.md).
+**HarmonyOS (prise en charge en test, API 17+)** : la prise en charge de HarmonyOS est en phase de test et peut ne pas fonctionner. Releases ne propose pas de paquet HarmonyOS ; vous devez le compiler et le signer vous-même avant de l'installer. La marche à suivre figure dans les [notes pour HarmonyOS](docs/HARMONYOS.md).
 
 ### Prise en main
 1. À la première ouverture, allez dans « Settings → Log in » (réglages → connexion) et connectez-vous sur la page officielle de Spotify qui s'affiche.
@@ -92,7 +92,7 @@ Pour le déploiement, consultez le [guide de déploiement et de connexion de Flu
 
 - **macOS** : l'application n'a ni signature Developer ID ni notarisation ; à la première ouverture, il faut l'autoriser dans « Confidentialité et sécurité » du système.
 - **Linux** : aucun WebView n'est intégré. La lecture intégrale nécessite que Google Chrome / Chromium (avec Widevine) et `libmpv` soient installés sur la machine, et les fonctions liées à la zone de notification et à la barre des tâches sont limitées sur certains bureaux, voir les [notes pour Linux](docs/LINUX.md).
-- **HarmonyOS (prise en charge en test)** : peut ne pas fonctionner. La connexion se fait en saisissant `sp_dc` manuellement. Le mode de lecture par défaut ne peut pas lire les titres chiffrés, seulement l'audio non chiffré (certains podcasts, par exemple), et les super paroles ne peuvent pas encore être affichées séparément sur d'autres écrans, voir les [notes pour HarmonyOS](docs/HARMONYOS.md).
+- **HarmonyOS (prise en charge en test)** : peut ne pas fonctionner. La connexion peut se faire sur la page web de Spotify dans l'application (pas encore essayée sur un appareil réel) ; si elle ne fonctionne pas, saisissez `sp_dc` manuellement. Le mode de lecture par défaut ne peut pas lire les titres chiffrés, seulement l'audio non chiffré (certains podcasts, par exemple), et les super paroles ne peuvent pas encore être affichées séparément sur d'autres écrans, voir les [notes pour HarmonyOS](docs/HARMONYOS.md).
 
 En cas de problème, n'hésitez pas à ouvrir une [Issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

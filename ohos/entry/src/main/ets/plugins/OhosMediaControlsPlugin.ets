@@ -20,12 +20,19 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
   private channel: MethodChannel | null = null;
   private context: common.UIAbilityContext | null = null;
   private session: avSession.AVSession | null = null;
+  private pendingSession: Promise<avSession.AVSession> | null = null;
   private bgTaskRunning = false;
 
   register(messenger: BinaryMessenger, context: common.UIAbilityContext): void {
     this.context = context;
     this.channel = new MethodChannel(messenger, OhosMediaControlsPlugin.CHANNEL);
     this.channel.setMethodCallHandler(this);
+    // An ability can hold only one AVSession, and the just_audio port creates
+    // an unnamed one for itself with its first player. Claim the slot before
+    // Dart starts, or the media card would stay empty and its buttons dead.
+    this.createSession().catch(() => {
+      // Retried when the first track is set.
+    });
   }
 
   onMethodCall(call: MethodCall, result: MethodResult): void {
@@ -47,13 +54,34 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
   }
 
   private async ensureSession(): Promise<avSession.AVSession | null> {
+    const session = await this.createSession();
+    if (session !== null) {
+      await session.activate();
+    }
+    return session;
+  }
+
+  /** Creates the session once, without showing it in the system yet. */
+  private async createSession(): Promise<avSession.AVSession | null> {
     if (this.session !== null) {
       return this.session;
     }
     if (this.context === null) {
       return null;
     }
-    const created = await avSession.createAVSession(this.context, 'Flutify', 'audio');
+    if (this.pendingSession === null) {
+      this.pendingSession = avSession.createAVSession(this.context, 'Flutify', 'audio');
+    }
+    let created: avSession.AVSession;
+    try {
+      created = await this.pendingSession;
+    } finally {
+      this.pendingSession = null;
+    }
+    if (this.session !== null) {
+      return this.session;
+    }
+    this.session = created;
     created.on('play', () => this.sendButton('play'));
     created.on('pause', () => this.sendButton('pause'));
     created.on('stop', () => this.sendButton('stop'));
@@ -62,8 +90,6 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
     created.on('seek', (time: number) => {
       this.channel?.invokeMethod('seek', Math.max(0, Math.round(time)));
     });
-    await created.activate();
-    this.session = created;
     return created;
   }
 
@@ -74,10 +100,9 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
   private async handleSetTrack(args: Map<string, Object> | null): Promise<void> {
     if (args === null || args === undefined) {
       await this.stopBackgroundTask();
+      // Hidden, not destroyed: see `register` for why the slot is kept.
       if (this.session !== null) {
         await this.session.deactivate();
-        await this.session.destroy();
-        this.session = null;
       }
       return;
     }

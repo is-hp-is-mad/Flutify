@@ -1,0 +1,23 @@
+name: OHOS branch checks
+on:
+  push:
+    branches: ['claude/ohos-webview-login-w9bak0']
+permissions:
+  contents: read
+concurrency:
+  group: ohos-dart-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.0', channel: stable, cache: true}
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test || (dart format lib test; git diff)
+      - run: flutter analyze lib test
+        if: always()
+      - run: flutter test test/ui/ohos_web_login_test.dart test/services/ohos_support_test.dart test/ui/web_login_cleanup_test.dart test/ui/web_login_region_test.dart test/core test/architecture
+        if: always()

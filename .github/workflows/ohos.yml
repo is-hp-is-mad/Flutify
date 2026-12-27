@@ -45,23 +45,14 @@ jobs:
           cd $HOME/ohos
           f=$(curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2); echo $f
           curl -fsSL -o ohpm.zip https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/$f; unzip -q ohpm.zip; rm ohpm.zip; ls command-line-tools command-line-tools/ohpm/bin; mv command-line-tools/ohpm ohpm; ls command-line-tools/sdk/* | head; rm -rf command-line-tools; df -h / | tail -1; ohpm/bin/ohpm -v
-      - name: peek
-        if: always()
-        continue-on-error: true
-        run: |
-          cd $HOME/ohos/sdk/$OHOS_SDK_API/ets
-          grep -n "AVCastPickerHelper" -B6 -A60 api/@ohos.multimedia.avsession.d.ts | grep -v '^\S*\s*\*\s*$' | sed -n 1,150p
-          grep -n "startRenderFrame\|setMediaMuted\|audioInterruptMode\|videoSizeChange\|surfaceId" api/@ohos.multimedia.media.d.ts | head -30
-          cd $HOME; git clone -q --depth 1 -b br_v0.10.6_ohos https://gitcode.com/CPF-Flutter/fluttertpc_just_audio.git ja; grep -n -i "avsession\|session" ja/just_audio/ohos/src/main/ets/components/plugin/*.ets | head -60
-          git clone -q --depth 1 -b 6.1.5-ohos-1.0.2 https://gitcode.com/CPF-Flutter/flutter_inappwebview.git iaw
-          cd iaw/flutter_inappwebview_ohos; sed -n 30,110p ohos/src/main/ets/components/plugin/webview/InAppWebViewManager.ets; grep -n -i "windowId\|onCreateWindow\|onWindowNew" -r ohos lib | head -40; sed -n 270,345p lib/src/in_app_webview/in_app_webview.dart
-          cd $HOME/ohos/flutter; find . -name "video_player_ohos" -maxdepth 8 | head -3
       - name: pub get
         run: |
           export PATH=$HOME/ohos/flutter/bin:$PATH
           ./tool/ohos_prepare.sh
           flutter config --no-analytics >/dev/null 2>&1 || true
-          flutter pub get
+          export GIT_LFS_SKIP_SMUDGE=1
+          time flutter pub get
+          sed -n 695,745p $(find ~/.pub-cache/git -name MediaAvPlayer.ets | head -1)
           git status --short; cat ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
       - name: build
         run: |

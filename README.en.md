@@ -68,7 +68,7 @@ Download the package for your platform from [Releases](https://github.com/is-hp-
 | **macOS** | `*-macos.zip` | Includes FairPlay EME playback. Not signed with a Developer ID or notarized by Apple; see the [macOS notes](docs/MACOS.md) |
 | **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`). Requires `libmpv`; full-track playback uses the system Chrome/Chromium (with Widevine). See the [Linux notes](docs/LINUX.md) |
 
-**HarmonyOS (test support, API 12+)**: HarmonyOS support is for testing only and may not work. Releases does not offer a HarmonyOS package; you need to build it and sign it yourself before installing. See the [HarmonyOS notes](docs/HARMONYOS.md).
+**HarmonyOS (test support, API 17+)**: HarmonyOS support is for testing only and may not work. Releases does not offer a HarmonyOS package; you need to build it and sign it yourself before installing. See the [HarmonyOS notes](docs/HARMONYOS.md).
 
 ### Quick start
 1. When you open the app for the first time, go to "Settings → Log in" and log in on the official Spotify login page that opens.
@@ -92,7 +92,7 @@ For deployment, see the [FlutifyPS deployment and setup guide](https://github.co
 
 - **macOS**: not signed with a Developer ID or notarized, so you need to allow it in the system's "Privacy & Security" settings the first time you open it.
 - **Linux**: there is no built-in WebView. Full-track playback depends on Google Chrome / Chromium (with Widevine) and `libmpv` being installed on your machine, and system tray / taskbar extensions are limited on some desktops. See the [Linux notes](docs/LINUX.md).
-- **HarmonyOS (test support)**: it may not work. You log in by entering `sp_dc` manually. The default playback method can't play encrypted songs, only unencrypted audio (such as some podcasts), and super lyrics can't yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
+- **HarmonyOS (test support)**: it may not work. You can log in on Spotify's web page inside the app (not yet tried on a real device); if that doesn't work, enter `sp_dc` manually. The default playback method can't play encrypted songs, only unencrypted audio (such as some podcasts), and super lyrics can't yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
 
 If you run into a problem, feel free to open an [issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

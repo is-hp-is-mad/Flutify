@@ -251,11 +251,19 @@ class EmePlayer {
   /// Clear the same cookie store used by login and EME, including HttpOnly
   /// cookies. Do not remove CDM data or an external browser's profile.
   static Future<void> clearSessionCookies() async {
-    if (Platform.isLinux) {
+    if (Platform.isLinux && !FlutifyPlatform.isOhos) {
       await LinuxChromeManager.instance.clearBrowserCookies();
       return;
     }
     if (!FlutifyPlatform.supportsInAppWebView) return;
+    if (FlutifyPlatform.isOhos) {
+      // ArkWeb rejects cookie calls until its engine is loaded, and a sign-out
+      // may well happen before any page was opened. Asking for the user agent
+      // loads it.
+      try {
+        await InAppWebViewController.getDefaultUserAgent();
+      } catch (_) {}
+    }
     final environment = await ensureEnvironment();
     final cleared = await CookieManager.instance(
       webViewEnvironment: environment,
