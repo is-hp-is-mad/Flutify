@@ -1,0 +1,78 @@
+name: HarmonyOS
+on:
+  push:
+    branches: ['claude/ohos-webview-login-w9bak0']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ohos-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
+  OHOS_SDK_VERSION: '7.0'
+  OHOS_SDK_API: '26'
+  HVIGOR_VERSION: 6.26.22
+  OHPM_VERSION: 5.1.0
+jobs:
+  hap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the HarmonyOS toolchain
+        run: |
+          set -x
+          mkdir -p $HOME/ohos && cd $HOME/ohos
+          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter &
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
+          for p in aa ab; do curl -fsSL -o sdk.$p $base.$p & done
+          curl -fsSL -o sdk.sha256 $base.sha256
+          wait
+          test "$(cat sdk.a? | sha256sum | cut -d' ' -f1)" = "$(cut -d' ' -f1 sdk.sha256)"
+          cat sdk.a? | tar xz --wildcards '*linux*'; rm sdk.a?
+          mkdir -p sdk/$OHOS_SDK_API
+          for z in $(find . -path '*linux*' -name '*.zip'); do unzip -q $z -d sdk/$OHOS_SDK_API; rm $z; done
+          ls sdk/$OHOS_SDK_API
+          curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*"' || true
+          mkdir hvigor && cd hvigor
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION 2>&1 | tail -20
+          ls node_modules/@ohos node_modules/@ohos/hvigor node_modules/@ohos/hvigor/bin
+      - name: ohpm
+        run: |
+          cd $HOME/ohos
+          f=$(curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2); echo $f
+          curl -fsSL -o ohpm.zip https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/$f; unzip -q ohpm.zip; ls; ls ohpm ohpm/bin; cat ohpm/bin/ohpm | head -40
+      - name: pub get
+        run: |
+          export PATH=$HOME/ohos/flutter/bin:$PATH
+          ./tool/ohos_prepare.sh
+          flutter config --no-analytics >/dev/null 2>&1 || true
+          flutter pub get
+          git status --short; cat ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
+      - name: build
+        run: |
+          export PATH=$HOME/ohos/flutter/bin:$HOME/ohos/ohpm/bin:$HOME/ohos/bin:$PATH
+          mkdir -p $HOME/ohos/bin
+          printf '#!/bin/bash\nexec node "$HOME/ohos/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' > $HOME/ohos/bin/hvigorw; chmod +x $HOME/ohos/bin/hvigorw
+          export OHOS_BASE_SDK_HOME=$HOME/ohos/sdk OHOS_SDK_HOME=$HOME/ohos/sdk HOS_SDK_HOME=$HOME/ohos/sdk NODE_PATH=$HOME/ohos/hvigor/node_modules
+          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": 26/; s/"5.0.5(17)"/17/; s/"targetSdkVersion": "26.0.0"/"targetSdkVersion": 26/' ohos/build-profile.json5
+          flutter doctor -v | sed -n 1,60p
+          flutter build hap --release --target-platform ohos-arm64 -v 2>&1 | tail -250
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+      - run: |
+          mkdir -p $HOME/ohos && cd $HOME/ohos
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
+          for p in aa ab; do curl -fsSL -o sdk.$p $base.$p & done; wait
+          cat sdk.a? | tar xz --wildcards '*linux/native*'; unzip -q $(find . -name 'native*.zip') -d .; ls
+      - run: OHOS_NDK_HOME=$HOME/ohos/native ./tool/build_rust_ohos.sh arm64-v8a
+      - run: ls -la ohos/entry/libs/arm64-v8a; file ohos/entry/libs/arm64-v8a/*

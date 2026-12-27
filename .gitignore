@@ -82,3 +82,6 @@ tool/**/*.exp
 # Docs kept locally only
 docs/RISK_REVIEW.md
 docs/WIDEVINE.md
+
+# HarmonyOS dependency overrides, copied here by tool/ohos_prepare.sh
+/pubspec_overrides.yaml

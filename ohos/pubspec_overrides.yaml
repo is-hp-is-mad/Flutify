@@ -1,0 +1,70 @@
+# HarmonyOS-only dependency overrides.
+#
+# Copied to the repository root by tool/ohos_prepare.sh before a HarmonyOS
+# build. It must not live in the root permanently: pub would then use these
+# ports on every platform.
+#
+# A root pubspec_overrides.yaml replaces the whole `dependency_overrides`
+# section of pubspec.yaml, so the local patches listed there are repeated here.
+dependency_overrides:
+  hotkey_manager_linux:
+    path: packages/hotkey_manager_linux
+  tray_manager:
+    path: packages/tray_manager
+  flutter_inappwebview_windows:
+    path: packages/flutter_inappwebview_windows
+
+  # Embedded WebView (ArkWeb): web login, region check, share preview.
+  flutter_inappwebview:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_inappwebview.git
+      path: flutter_inappwebview
+      ref: 6.1.5-ohos-1.0.2
+  flutter_inappwebview_platform_interface:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_inappwebview.git
+      path: flutter_inappwebview_platform_interface
+      ref: 6.1.5-ohos-1.0.2
+
+  # Playback of unencrypted audio.
+  just_audio:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_just_audio.git
+      path: just_audio
+      ref: 9124d3f2f389498f99a2c586514c0ce38368767b
+  audio_session:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_audio_session.git
+      ref: 0.2.2-ohos-1.0.1
+
+  # Storage, network state, links and files.
+  shared_preferences:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/shared_preferences/shared_preferences
+      ref: shared_preferences-v2.5.5-ohos-1.0.0
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: br_path_provider-v2.1.5_ohos
+  url_launcher:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/url_launcher/url_launcher
+      ref: url_launcher_v6.3.2-ohos-1.0.3
+  file_selector:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/file_selector/file_selector
+      ref: file_selector-v1.1.0-ohos-1.0.3
+  sqflite:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_sqflite.git
+      path: sqflite
+      ref: 2.4.2-ohos-1.0.1
+  connectivity_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      path: packages/connectivity_plus/connectivity_plus
+      ref: connectivity_plus-7.0.0-ohos.1.0.0
