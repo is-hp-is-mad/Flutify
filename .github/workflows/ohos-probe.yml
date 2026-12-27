@@ -1,0 +1,42 @@
+# Temporary probe: which HarmonyOS toolchain pieces are publicly available.
+name: OHOS probe
+on:
+  push:
+    branches: ['claude/ohos-webview-login-w9bak0']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Flutter-OH tags and bootstrap
+        continue-on-error: true
+        run: |
+          set -x
+          for r in https://gitcode.com/CPF-Flutter/flutter_flutter.git https://gitcode.com/openharmony-tpc/flutter_flutter.git; do
+            timeout 120 git ls-remote --tags $r | sed 's/.*refs.tags.//' | grep -E '^3\.4|^3\.35' | sort -V | tail -40
+            timeout 120 git ls-remote --heads $r | sed 's/.*refs.heads.//' | sort -V | tail -60
+          done
+          timeout 900 git clone --depth 1 -b 3.44.9+ohos-1.0.0 https://gitcode.com/CPF-Flutter/flutter_flutter.git $HOME/fl || ls
+          cd $HOME/fl && cat bin/internal/engine.ohos.version bin/internal/engine.version 2>/dev/null; grep -rn "git@\|atomgit" packages/flutter_tools/pubspec.yaml || true
+          export PATH=$HOME/fl/bin:$PATH
+          timeout 900 flutter --version; flutter doctor -v || true
+          ls packages/flutter_tools/templates/app/ohos* -R | head -60 || true
+          grep -rn "hvigorw\|DEVECO_SDK_HOME\|OHOS_SDK_HOME\|HOS_SDK_HOME" packages/flutter_tools/lib/src/ohos/*.dart | head -40
+      - name: SDK sources
+        continue-on-error: true
+        run: |
+          for u in https://repo.huaweicloud.com/openharmony/os/ https://repo.huaweicloud.com/harmonyos/ohpm/ https://ohpm.openharmony.cn/ohpm/@ohos%2fhypium https://repo.harmonyos.com/npm/@ohos%2fhvigor https://repo.harmonyos.com/npm/@ohos%2fhvigor-ohos-plugin https://repo.harmonyos.com/npm/@ohos%2fohpm https://flutter-ohos.obs.cn-south-1.myhuaweicloud.com/; do
+            echo "== $u"; curl -sL -m 60 -o /tmp/o -w '%{http_code} %{size_download} %{content_type}\n' "$u"; head -c 600 /tmp/o; echo
+          done
+          curl -sL https://repo.huaweicloud.com/openharmony/os/ | grep -o 'href="[^"]*"' | tail -40
+          curl -sL https://repo.harmonyos.com/npm/@ohos%2fhvigor | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['dist-tags'],list(d['versions'])[-20:]);v=d['versions'][list(d['versions'])[-1]];print(v.get('license'),v.get('dependencies'))"
+          curl -sL https://repo.harmonyos.com/npm/@ohos%2fhvigor-ohos-plugin | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['dist-tags'],list(d['versions'])[-20:]);v=d['versions'][list(d['versions'])[-1]];print(v.get('license'))"
+          curl -sL https://api.github.com/repos/openharmony-rs/ohos-sdk/releases?per_page=20 | python3 -c "import json,sys;[print(r['tag_name'],r['published_at'],[a['name'] for a in r['assets']]) for r in json.load(sys.stdin)]"
+      - name: Plugin ports
+        continue-on-error: true
+        run: |
+          for r in flutter_inappwebview flutter_packages fluttertpc_just_audio fluttertpc_audio_session fluttertpc_connectivity_plus flutter_plus_plugins fluttertpc_flutter_plus_plugins fluttertpc_audio_service fluttertpc_flutter_cache_manager flutter_sqflite fluttertpc_sqflite fluttertpc_device_info_plus fluttertpc_package_info_plus; do
+            echo "== $r"; GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --heads --tags https://gitcode.com/CPF-Flutter/$r.git 2>&1 | sed 's/^[0-9a-f]*\s*//' | tail -45
+          done
