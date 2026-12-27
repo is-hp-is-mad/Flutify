@@ -1,93 +1,119 @@
+# HarmonyOS build check: compiles the Rust core, the Dart code and the ArkTS
+# code, and packages them into a HAP. It uses the public OpenHarmony SDK, which
+# needs no Huawei account; DevEco Studio's own SDK is what a real build uses,
+# see docs/HARMONYOS.md. The HAP is unsigned and is not published.
 name: HarmonyOS
+
 on:
   push:
     branches: ['claude/ohos-webview-login-w9bak0']
     paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: ohos-${{ github.sha }}
+  group: ohos-${{ github.ref }}
   cancel-in-progress: true
+
 env:
   FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
   OHOS_SDK_VERSION: '7.0'
-  OHOS_SDK_API: '26'
+  OHOS_SDK_API: 26.0.0
   HVIGOR_VERSION: 6.26.22
   OHPM_VERSION: 5.1.0
+  # The plugin repositories keep sample videos in LFS, closed to anonymous use
+  GIT_LFS_SKIP_SMUDGE: 1
+
 jobs:
   hap:
+    name: Unsigned HAP
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-ohos
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust/flutify_core
-      - name: Install the HarmonyOS toolchain
+
+      - name: Install Flutter and the OpenHarmony SDK
         run: |
-          set -x
-          mkdir -p $HOME/ohos && cd $HOME/ohos
-          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter &
+          mkdir -p ~/ohos/sdk/$OHOS_SDK_API && cd ~/ohos
+          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter
           base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
-          for p in aa ab; do curl -fsSL -o sdk.$p $base.$p & done
-          curl -fsSL -o sdk.sha256 $base.sha256
-          wait
-          test "$(cat sdk.a? | sha256sum | cut -d' ' -f1)" = "$(cut -d' ' -f1 sdk.sha256)"
-          cat sdk.a? | tar xz --wildcards '*linux*'; rm sdk.a?
-          # From API 26 hvigor expects the full version as the directory name
-          mkdir -p sdk/$OHOS_SDK_API.0.0
-          ln -s $OHOS_SDK_API.0.0 sdk/$OHOS_SDK_API
-          for z in $(find . -path '*linux*' -name '*.zip'); do unzip -q $z -d sdk/$OHOS_SDK_API; rm $z; done
+          curl -fsSL -o sdk.aa $base.aa
+          curl -fsSL -o sdk.ab $base.ab
+          echo "$(curl -fsSL $base.sha256 | cut -d' ' -f1)  -" > sdk.sha256
+          cat sdk.aa sdk.ab | sha256sum -c sdk.sha256
+          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*'
+          find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk/$OHOS_SDK_API \; -delete
+          rm sdk.a?
           # `flutter build hap` looks for DevEco Studio's marker file
-          echo '{"data": {"apiVersion": "26"}}' > sdk/$OHOS_SDK_API/sdk-pkg.json
-          curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*"' || true
-          mkdir hvigor && cd hvigor
+          echo "{\"data\": {\"apiVersion\": \"${OHOS_SDK_API%%.*}\"}}" > sdk/$OHOS_SDK_API/sdk-pkg.json
+
+      - name: Install hvigor and ohpm
+        run: |
+          mkdir -p ~/ohos/hvigor ~/ohos/bin && cd ~/ohos/hvigor
           echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION 2>&1 | tail -20
-          ls node_modules/@ohos node_modules/@ohos/hvigor node_modules/@ohos/hvigor/bin
-      - name: ohpm
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION
+          cd ..
+          page=https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION
+          zip=$(curl -fsSL $page/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2)
+          curl -fsSL -o ohpm.zip "$page/$zip"
+          unzip -q ohpm.zip 'command-line-tools/ohpm/*' && rm ohpm.zip
+          printf '#!/bin/bash\nexec node "%s/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' ~/ohos > bin/hvigorw
+          chmod +x bin/hvigorw
+          { echo ~/ohos/bin; echo ~/ohos/command-line-tools/ohpm/bin; echo ~/ohos/flutter/bin; } >> "$GITHUB_PATH"
+          { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk
+            echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
+
+      # The project targets HarmonyOS. OpenHarmony writes the versions
+      # differently and calls phones "default".
+      - name: Switch the project to the OpenHarmony SDK
         run: |
-          cd $HOME/ohos
-          f=$(curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2); echo $f
-          curl -fsSL -o ohpm.zip https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/$f; unzip -q ohpm.zip; rm ohpm.zip; ls command-line-tools command-line-tools/ohpm/bin; mv command-line-tools/ohpm ohpm; ls command-line-tools/sdk/* | head; rm -rf command-line-tools; df -h / | tail -1; ohpm/bin/ohpm -v
-      - name: Set up the environment
-        run: |
-          ohos=$HOME/ohos
-          mkdir -p $ohos/bin
-          printf '#!/bin/bash\nexec node "%s/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' $ohos > $ohos/bin/hvigorw
-          chmod +x $ohos/bin/hvigorw
-          { echo $ohos/bin; echo $ohos/ohpm/bin; echo $ohos/flutter/bin; } >> $GITHUB_PATH
-          { echo OHOS_SDK_HOME=$ohos/sdk; echo HOS_SDK_HOME=$ohos/sdk; echo OHOS_BASE_SDK_HOME=$ohos/sdk
-            echo NODE_PATH=$ohos/hvigor/node_modules; echo GIT_LFS_SKIP_SMUDGE=1; } >> $GITHUB_ENV
-          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": "26.0.0"/; s/"5.0.5(17)"/17/' ohos/build-profile.json5
+          sed -i "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"5.0.5(17)\"/17/" ohos/build-profile.json5
           sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
-      # Several of these plugin repositories are large and slow to clone
+
+      # Several of the plugin repositories are large and slow to clone
       - uses: actions/cache/restore@v4
         id: pub
         with:
           path: ~/.pub-cache
           key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
-      - name: pub get
-        run: |
-          which flutter hvigorw ohpm
-          dart tool/ohos_prepare.dart
-          flutter doctor -v 2>&1 | grep -A25 -i "harmony" | head -30
-          flutter pub get 2>&1 | tail -8
+
+      - run: dart tool/ohos_prepare.dart
+
+      - run: flutter pub get
+
       - uses: actions/cache/save@v4
         if: steps.pub.outputs.cache-hit != 'true'
         with:
           path: ~/.pub-cache
           key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+
       - name: Build the Rust core
-        if: github.event_name != 'push'
         run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
-      - name: build
+
+      # After packaging, `flutter build hap` exits with an error because the
+      # project has no signing configuration. A missing or incomplete HAP is
+      # what counts as a failure here.
+      - name: Build the HAP
         run: |
-          set -o pipefail
-          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { sed 's/\x1b\[[0-9;]*m//g' build.log > plain.log; echo '=== errors'; grep -n -iE -A6 'error|Failed :' plain.log | grep -v 'WARN' | cut -c1-500 | head -600; echo '=== tail'; tail -40 plain.log | cut -c1-500; exit 1; }
-      - run: find ohos -name '*.hap' | xargs -r ls -la
+          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || true
+          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
+          if [ -z "$hap" ]; then
+            sed -i 's/\x1b\[[0-9;]*m//g' build.log
+            grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
+            tail -40 build.log | cut -c1-500
+            exit 1
+          fi
+          ls -l "$hap"
+          unzip -l "$hap" > contents.txt
+          for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
