@@ -13,6 +13,9 @@ import '../storage/auth_session_store.dart';
 /// Zero-click Spotify Desktop OAuth2 PKCE + RFC 9449 DPoP ES256 authentication
 /// service for PlayPlay v5 playback.
 ///
+/// Nothing is requested or imported while the Desktop API setting is off (see
+/// [isEnabled]); credentials stored earlier are left alone.
+///
 /// How zero-click authorization works:
 /// 1. Immediately after Flutify's WebView finishes `open.spotify.com` sign-in,
 ///    the WebView already holds valid Spotify session cookies.
@@ -34,11 +37,22 @@ class PlayPlayDesktopAuthService {
   final AuthSessionStore _storage;
   final http.Client _client;
 
+  /// Whether the user has turned on Desktop API playback. Asked each time
+  /// before obtaining credentials, so a change in settings counts right away.
+  final bool Function() isEnabled;
+
+  final File? Function() _localDbrtsFile;
+
   Future<String>? _accessInFlight;
   Future<String>? _clientTokenInFlight;
 
-  PlayPlayDesktopAuthService(this._storage, [http.Client? client])
-    : _client = client ?? http.Client();
+  PlayPlayDesktopAuthService(
+    this._storage, {
+    required this.isEnabled,
+    http.Client? client,
+    @visibleForTesting File? Function()? localDbrtsFile,
+  }) : _client = client ?? http.Client(),
+       _localDbrtsFile = localDbrtsFile ?? _defaultDbrtsFile;
 
   bool get hasDesktopCredentials =>
       _storage.playPlayRefreshToken.isNotEmpty &&
@@ -56,12 +70,14 @@ class PlayPlayDesktopAuthService {
   }
 
   /// Zero-click OAuth2 PKCE + DPoP authorization inside the already-signed-in
-  /// WebView. Returns `true` if Desktop PlayPlay credentials were obtained.
+  /// WebView. Returns `true` if Desktop PlayPlay credentials are available.
+  /// Does nothing while the Desktop API setting is off.
   Future<bool> authorizeViaWebView(
     Future<void> Function(String url) navigateWebView, {
     Duration timeout = const Duration(seconds: 25),
   }) async {
     if (hasDesktopCredentials) return true;
+    if (!isEnabled()) return false;
 
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final redirectUri = 'http://127.0.0.1:${server.port}/login';
@@ -193,10 +209,12 @@ class PlayPlayDesktopAuthService {
   }
 
   /// Optional zero-network fallback on desktop: imports local Spotify Desktop
-  /// `dbrts` (DpopBoundRefreshTokenStorage) if present.
+  /// `dbrts` (DpopBoundRefreshTokenStorage) if present. The file isn't read
+  /// while the Desktop API setting is off.
   Future<bool> tryImportLocalDbrts() async {
     if (hasDesktopCredentials) return true;
-    final File? f = _defaultDbrtsFile();
+    if (!isEnabled()) return false;
+    final File? f = _localDbrtsFile();
     if (f == null || !f.existsSync()) return false;
     try {
       final raw = await f.readAsBytes();

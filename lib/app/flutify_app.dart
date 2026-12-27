@@ -77,8 +77,8 @@ class FlutifyApp extends StatelessWidget {
   /// settings hide the web sign-in entry and no Connect receiver runs.
   final WebTokenService? webTokenService;
 
-  /// Desktop PlayPlay v5 DPoP auth service (auto-authorized silently after web
-  /// sign-in with zero clicks).
+  /// Desktop PlayPlay v5 DPoP auth service (with the Desktop API setting on,
+  /// auto-authorized silently after web sign-in with zero clicks).
   final PlayPlayDesktopAuthService? playPlayDesktopAuth;
 
   /// Source of full-track audio (protocol pipeline). When null, no track can
