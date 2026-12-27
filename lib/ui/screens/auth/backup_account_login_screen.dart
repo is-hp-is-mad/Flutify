@@ -14,6 +14,7 @@ import '../../../services/auth/webview_error_logger.dart';
 import '../../../services/eme/eme_player.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
+import 'ios_account_links.dart';
 
 /// Result of the standalone WebView profile sign-in page: credentials and the
 /// account's unique identifier (email / unique user ID) taken directly from
@@ -151,7 +152,10 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
   bool _busy = false;
   bool _done = false;
   int _openSpotifyTicks = 0;
-  String _webViewUserAgent = SpotifyAuthConstants.webUserAgent;
+  final IosAccountLinks? _iosLinks = Platform.isIOS ? IosAccountLinks() : null;
+  late String _webViewUserAgent = _iosLinks == null
+      ? SpotifyAuthConstants.webUserAgent
+      : '';
 
   @override
   void initState() {
@@ -468,6 +472,9 @@ return '';
                 thirdPartyCookiesEnabled: true,
                 userAgent: _webViewUserAgent,
               ),
+              shouldOverrideUrlLoading: _iosLinks == null
+                  ? null
+                  : (_, action) => _iosLinks.navigate(context, action),
               onWebViewCreated: (controller) => _controller = controller,
               onReceivedError: (_, request, error) =>
                   WebViewErrorLogger.logResourceError(

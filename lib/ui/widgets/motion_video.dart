@@ -73,14 +73,14 @@ Uint8List normalizeFmp4Tfdt(Uint8List bytes) {
   return copy;
 }
 
-/// Plays an MP4 muted and looped (filling the box, center-cropped); all four
+/// Plays an MP4 muted and looped (filling the box, center-cropped); all
 /// platforms use a native texture (`com.flutify/motion_video`):
 ///
 /// - Android: ExoPlayer hardware-decodes into a Flutter `SurfaceProducer`
 ///   texture;
 /// - Windows: libmpv decodes into a Flutter PixelBuffer texture;
 /// - Linux: libmpv decodes into a Flutter `FlPixelBufferTexture` texture;
-/// - macOS: AVPlayer + `AVPlayerItemVideoOutput` hardware-decodes into a
+/// - macOS / iOS: AVPlayer + `AVPlayerItemVideoOutput` hardware-decodes into a
 ///   Flutter `CVPixelBuffer` texture.
 ///
 /// Shows [placeholder] before the first frame, on failure or on timeout; when

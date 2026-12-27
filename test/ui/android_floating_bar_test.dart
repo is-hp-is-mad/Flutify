@@ -9,6 +9,8 @@ import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/main_shell.dart';
+import 'package:flutify_app/ui/screens/player/full_player_sheet.dart';
+import 'package:flutify_app/ui/screens/player/player_expansion.dart';
 import 'package:flutify_app/ui/shell/mobile/android_floating_bar.dart';
 import 'package:flutify_app/ui/shell/mobile/mobile_bottom_bar.dart';
 import 'package:flutify_app/ui/widgets/mini_player.dart';
@@ -16,6 +18,7 @@ import 'package:flutify_app/ui/widgets/player_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hyper_glass/hyper_ui.dart' show HyperBottomBar;
 import 'package:provider/provider.dart';
@@ -24,9 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
 
-/// Soft-glass floating bottom bar on Android and narrow desktop windows:
-/// size, collapsing/expanding with scroll, switching tabs; iOS keeps the
-/// original bottom bar.
+/// Shared floating bottom bar: scrolling, tap targets and player transitions.
 void main() {
   const tracks = [
     SpotifyTrack(id: 'synthetic-1', name: 'Synthetic One', durationMs: 180000),
@@ -55,8 +56,15 @@ void main() {
     WidgetTester tester, {
     TargetPlatform platform = TargetPlatform.android,
     bool playing = true,
+    GlassMaterial material = GlassMaterial.hyper,
   }) async {
     debugDefaultTargetPlatformOverride = platform;
+    if (material == GlassMaterial.native) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        (call) async => null,
+      );
+    }
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     tester.view.padding = const FakeViewPadding(bottom: 34);
@@ -78,9 +86,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final shell = tester.element(find.byType(MainShell));
     final appearance = shell.read<AppearanceProvider>();
-    appearance.update(
-      appearance.settings.copyWith(glassMaterial: GlassMaterial.hyper),
-    );
+    appearance.update(appearance.settings.copyWith(glassMaterial: material));
     await tester.pump();
     if (playing) {
       await shell.read<PlaybackProvider>().playTrack(
@@ -290,10 +296,171 @@ void main() {
     }
   });
 
-  shellTest('iOS 保持原来的柔光玻璃底栏', (tester) async {
+  shellTest('iOS 首次播放时音乐条弹出，切歌时保持原位', (tester) async {
+    await pumpShell(tester, platform: TargetPlatform.iOS, playing: false);
+    final playback = tester
+        .element(find.byType(MainShell))
+        .read<PlaybackProvider>();
+    final entrance = find.byKey(const ValueKey('floating-bar-entrance'));
+    expect(entrance, findsNothing);
+    await playback.playTrack(tracks.first, contextQueue: tracks);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.widget<Opacity>(entrance).opacity, inExclusiveRange(0, 1));
+    await settle(tester);
+    expect(tester.widget<Opacity>(entrance).opacity, 1);
+    await playback.playTrack(tracks.last, contextQueue: tracks);
+    await tester.pump();
+    expect(tester.widget<Opacity>(entrance).opacity, 1);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final material in GlassMaterial.values) {
+    shellTest('iOS $material 上滑页面收起，轻点左钮或回到顶部展开', (tester) async {
+      await pumpShell(tester, platform: TargetPlatform.iOS, material: material);
+      final open = rectOf(tester, 'floating-bar-player');
+      final page = tester.element(find.byType(CustomScrollView).first);
+      void scroll(double pixels) {
+        ScrollUpdateNotification(
+          metrics: FixedScrollMetrics(
+            minScrollExtent: 0,
+            maxScrollExtent: 600,
+            pixels: pixels,
+            viewportDimension: 844,
+            axisDirection: AxisDirection.down,
+            devicePixelRatio: 1,
+          ),
+          scrollDelta: pixels == 0 ? -80 : 80,
+          context: page,
+        ).dispatch(page);
+      }
+
+      final navGlass = find.descendant(
+        of: find.byKey(const ValueKey('floating-bar-nav')),
+        matching: find.byType(UiKitView),
+      );
+      final glass = material == GlassMaterial.native
+          ? tester.state(navGlass)
+          : null;
+      scroll(80);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(rectOf(tester, 'floating-bar-player').width, lessThan(open.width));
+      if (glass != null) expect(tester.state(navGlass), same(glass));
+      await settle(tester);
+      expect(heart(), findsNothing);
+      expectRect(
+        rectOf(tester, 'mini-player-expansion-source'),
+        const Rect.fromLTWH(80, 742, 230, 56),
+      );
+      await tester.tap(find.byKey(const ValueKey('floating-bar-expand')));
+      await settle(tester);
+      expectRect(rectOf(tester, 'floating-bar-player'), open);
+      expect(heart(), findsOneWidget);
+      fold(tester).value = true;
+      await settle(tester);
+      scroll(0);
+      await settle(tester);
+      expectRect(rectOf(tester, 'floating-bar-player'), open);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  shellTest('iOS 缩小后从音乐条拖开播放页，回落到原位置', (tester) async {
+    await pumpShell(
+      tester,
+      platform: TargetPlatform.iOS,
+      material: GlassMaterial.native,
+    );
+    fold(tester).value = true;
+    await settle(tester);
+    final bar = rectOf(tester, 'mini-player-expansion-source');
+    final artwork = tester.getRect(find.byType(PlayerArtworkHero));
+    final drag = await tester.startGesture(bar.center);
+    await drag.moveBy(const Offset(0, -30));
+    await tester.pump(const Duration(milliseconds: 16));
+    await drag.moveBy(const Offset(0, -30));
+    await tester.pump(const Duration(milliseconds: 16));
+    await drag.moveBy(const Offset(0, -230));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    final transition = tester.widget<PlayerExpansionTransition>(
+      find.byType(PlayerExpansionTransition),
+    );
+    expectRect(transition.origin!.bounds, bar);
+    expect(transition.animation.value, inExclusiveRange(0.25, 0.6));
+    final progress = transition.animation.value;
+    final flight = rectOf(tester, 'player-artwork-flight');
+    final sheet = tester.state(find.byType(FullPlayerSheet));
+    await drag.up();
+    await settle(tester);
+    expect(tester.state(find.byType(FullPlayerSheet)), same(sheet));
+    final target = tester.getRect(find.byType(PlayerArtworkHero));
+    expectRect(flight, Rect.lerp(artwork, target, progress)!);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(FullPlayerSheet), findsNothing);
+    expectRect(rectOf(tester, 'mini-player-expansion-source'), bar);
+    expect(tester.takeException(), isNull);
+  });
+
+  shellTest('iOS 短拉或取消后可再次点开播放器', (tester) async {
     await pumpShell(tester, platform: TargetPlatform.iOS);
+    final bar = rectOf(tester, 'mini-player-expansion-source');
+    for (final cancel in [false, true]) {
+      final drag = await tester.startGesture(bar.center);
+      await drag.moveBy(const Offset(0, -30));
+      await drag.moveBy(Offset(0, cancel ? -340 : -50));
+      await tester.pump();
+      expect(find.byType(PlayerExpansionTransition), findsOneWidget);
+      if (cancel) {
+        await drag.cancel();
+      } else {
+        await drag.up();
+      }
+      await settle(tester);
+      expect(find.byType(FullPlayerSheet), findsNothing);
+      expectRect(rectOf(tester, 'mini-player-expansion-source'), bar);
+    }
+    await tester.tapAt(bar.center);
+    await settle(tester);
+    expect(find.byType(FullPlayerSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  shellTest('iOS 减弱动效时立即收起、展开和关闭', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpShell(tester, platform: TargetPlatform.iOS);
+    fold(tester).value = true;
+    await tester.pump();
+    expect(rectOf(tester, 'floating-bar-player').width, 230);
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(FullPlayerSheet), findsOneWidget);
+    expect(find.byKey(const ValueKey('player-artwork-flight')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(FullPlayerSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  shellTest('iOS 关闭上滑缩小后保持双层底栏', (tester) async {
+    await pumpShell(tester, platform: TargetPlatform.iOS);
+    final provider = tester
+        .element(find.byType(MainShell))
+        .read<AppearanceProvider>();
+    provider.update(provider.settings.copyWith(collapseMiniPlayer: false));
+    await settle(tester);
     expect(find.byType(AndroidFloatingBar), findsNothing);
     expect(find.byType(HyperBottomBar), findsOneWidget);
+    expect(
+      tester.widget<MobileBottomBar>(find.byType(MobileBottomBar)).fold,
+      isNull,
+    );
   });
 
   for (final platform in [

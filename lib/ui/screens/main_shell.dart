@@ -101,8 +101,7 @@ class _MainShellState extends State<MainShell> {
 
   final ShellLayoutController _layout = ShellLayoutController();
 
-  /// Scroll position of mobile pages; the Android floating bottom bar shows
-  /// and hides based on it.
+  /// Scroll position of mobile pages drives the floating bottom bar.
   final FloatingBarFold _barFold = FloatingBarFold();
 
   /// Whether the user explicitly expanded the full shell while on a HarmonyOS
@@ -514,8 +513,13 @@ class _MainShellState extends State<MainShell> {
     // make the whole window jitter).
     // When the top of the current tab is a full-screen immersive page (the
     // discovery feed), the whole chrome is hidden, see ShellChrome.
+    final allowFold =
+        !FlutifyPlatform.isIOS ||
+        context.select<AppearanceProvider?, bool>(
+          (p) => p?.settings.collapseMiniPlayer ?? true,
+        );
     final pages = NotificationListener<ScrollNotification>(
-      onNotification: _barFold.handle,
+      onNotification: allowFold ? _barFold.handle : null,
       child: _pages(),
     );
     return ListenableBuilder(
@@ -545,7 +549,7 @@ class _MainShellState extends State<MainShell> {
                   child: MobileBottomBar(
                     selectedIndex: _currentIndex,
                     onSelected: _select,
-                    fold: _barFold,
+                    fold: allowFold ? _barFold : null,
                   ),
                 ),
         );

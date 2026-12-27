@@ -6,14 +6,17 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy, HyperTheme, SpringValue;
 import 'package:provider/provider.dart';
 
 import '../../../core/perf_flags.dart';
+import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../widgets/connect/connect_actions.dart';
 import '../../widgets/hyper_surface.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/mini_player_frame.dart';
 import '../desktop/desktop_window.dart';
+import 'ios_glass_navigation.dart';
 
 /// Collapse state driven by vertical page scrolling: scrolling down to read
 /// collapses the bottom bar, it only expands again back at the top, and
@@ -68,7 +71,7 @@ class FloatingBarFold extends ValueNotifier<bool> {
   }
 }
 
-/// Floating bottom bar for Android and narrow desktop windows with soft glass:
+/// Floating bottom bar shared by iOS, Android and narrow desktop windows:
 /// a mini player capsule + a three-item navigation pill (layout and motion of
 /// Apple Music on iOS 26).
 ///
@@ -262,15 +265,17 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final items = [
-      (l10n.navHome, Icons.home_outlined, Icons.home_filled),
-      (l10n.navSearch, Icons.search_rounded, Icons.search_rounded),
-      (
-        l10n.navLibrary,
-        Icons.library_music_outlined,
-        Icons.library_music_rounded,
-      ),
-    ];
+    final items = FlutifyPlatform.isIOS
+        ? IosGlassNavigation.itemsFor(context)
+        : [
+            (l10n.navHome, Icons.home_outlined, Icons.home_filled),
+            (l10n.navSearch, Icons.search_rounded, Icons.search_rounded),
+            (
+              l10n.navLibrary,
+              Icons.library_music_outlined,
+              Icons.library_music_rounded,
+            ),
+          ];
     final hasTrack = context.select<PlaybackProvider, bool>(
       (p) => p.currentTrack != null,
     );
@@ -290,7 +295,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
             _right.c,
             _lift.c,
           ]),
-          child: player,
+          child: FlutifyPlatform.isIOS ? _appear(context, player) : player,
           builder: (context, player) => _layout(
             context,
             items: items,
@@ -301,6 +306,58 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
           ),
         ),
       ),
+    );
+  }
+
+  // The dock inserts the whole player on first playback. Its inner
+  // AnimatedSwitcher only animates subsequent changes, so animate the
+  // insertion here, keeping the UIKit surface mounted throughout.
+  Widget _appear(BuildContext context, Widget player) {
+    if (context.reduceMotion) return player;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutBack,
+      child: player,
+      builder: (context, t, child) => Opacity(
+        key: const ValueKey('floating-bar-entrance'),
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, 14 * (1 - t)),
+          child: Transform.scale(
+            alignment: Alignment.bottomCenter,
+            scale: 0.92 + 0.08 * t,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _surface(BuildContext context, double height, Widget child) {
+    final tokens = context.tokens;
+    if (tokens.hyperMaterial) {
+      return HyperBlendSurface(
+        material: HyperBlendSurface.bar(context),
+        borderRadius: BorderRadius.circular(height / 2),
+        bloom: HyperBlendSurface.barBloom(context),
+        shadow: true,
+        child: child,
+      );
+    }
+    // UIKit clamps the capsule radius to half the current height. A stable
+    // creation parameter keeps the same platform view throughout the spring.
+    final radius = BorderRadius.circular(tokens.squareCorners ? 10 : 32);
+    return LiquidGlass(
+      borderRadius: radius,
+      child: tokens.useNativeGlass
+          ? child
+          : ColoredBox(
+              color: Theme.of(context).colorScheme.surface.withValues(
+                alpha: (0.5 + tokens.glassOpacity * 0.5),
+              ),
+              child: child,
+            ),
     );
   }
 
@@ -315,7 +372,9 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final dark = HyperTheme.isDark(context);
     final tokens = context.tokens;
     final colorScheme = Theme.of(context).colorScheme;
-    final ink = Hy.text(dark);
+    final ios = FlutifyPlatform.isIOS;
+    final ink = ios ? colorScheme.onSurface : Hy.text(dark);
+    final activeInk = ios ? colorScheme.primary : ink;
     final capsuleColor = dark
         ? const Color(0x1fffffff)
         : const Color(0x0f000000);
@@ -331,16 +390,17 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
     final folded = t < 0.01 ? 0.0 : t.clamp(0.0, 1.0);
     final open = folded < 0.5;
 
+    final margin = ios ? math.max(_margin, (width - 480) / 2) : _margin;
     final navBottom = height - bottom;
     final full = Rect.fromLTRB(
-      _margin,
+      margin,
       navBottom - _navHeight,
-      width - _margin,
+      width - margin,
       navBottom,
     );
-    final leftDock = Rect.fromLTWH(_margin, navBottom - _dock, _dock, _dock);
+    final leftDock = Rect.fromLTWH(margin, navBottom - _dock, _dock, _dock);
     final rightDock = Rect.fromLTWH(
-      width - _margin - _dock,
+      width - margin - _dock,
       navBottom - _dock,
       _dock,
       _dock,
@@ -402,7 +462,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
           width: item,
           icon: i == selected ? selectedIcon : icon,
           label: label,
-          ink: ink,
+          ink: i == selected ? activeInk : ink,
           iconAlpha: i == _anchor
               ? 1
               : (1 - folded / (i == AndroidFloatingBar.searchIndex ? 0.3 : 0.5))
@@ -484,12 +544,10 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
             onHorizontalDragUpdate: open ? (d) => _dragUpdate(d, item) : null,
             onHorizontalDragEnd: open ? (_) => _dragEnd() : null,
             onHorizontalDragCancel: open ? _dragEnd : null,
-            child: HyperBlendSurface(
-              material: HyperBlendSurface.bar(context),
-              borderRadius: BorderRadius.circular(pill.height / 2),
-              bloom: HyperBlendSurface.barBloom(context),
-              shadow: true,
-              child: SizedBox.expand(child: Stack(children: pillContent)),
+            child: _surface(
+              context,
+              pill.height,
+              SizedBox.expand(child: Stack(children: pillContent)),
             ),
           ),
         ),
@@ -513,12 +571,10 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                         widget.onSelected(AndroidFloatingBar.searchIndex);
                         _expand();
                       },
-                      child: HyperBlendSurface(
-                        material: HyperBlendSurface.bar(context),
-                        borderRadius: BorderRadius.circular(search.height / 2),
-                        bloom: HyperBlendSurface.barBloom(context),
-                        shadow: true,
-                        child: Stack(
+                      child: _surface(
+                        context,
+                        search.height,
+                        Stack(
                           fit: StackFit.expand,
                           children: [
                             if (index == AndroidFloatingBar.searchIndex)
@@ -533,9 +589,11 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                               ),
                             ExcludeSemantics(
                               child: Icon(
-                                Icons.search_rounded,
+                                items[AndroidFloatingBar.searchIndex].$2,
                                 size: _iconSize,
-                                color: ink,
+                                color: index == AndroidFloatingBar.searchIndex
+                                    ? activeInk
+                                    : ink,
                               ),
                             ),
                           ],
@@ -557,6 +615,7 @@ class _AndroidFloatingBarState extends State<AndroidFloatingBar>
                 size: capsuleOpen.inflate(4 * lift).size,
                 lift: lift.clamp(0.0, 1.0),
                 refract:
+                    !tokens.useNativeGlass &&
                     !transitioning &&
                     !tokens.powerSaving &&
                     !PerfFlags.noBackdrop &&

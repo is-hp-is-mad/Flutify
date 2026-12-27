@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../core/utils/frame_stats.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
@@ -101,9 +104,13 @@ class FullPlayerSheet extends StatefulWidget {
       return;
     }
     final navigator = Navigator.of(context, rootNavigator: true);
-    await navigator.push<void>(
-      _fullScreenRoute(context, captureRoute, interactive: interactive),
+    final route = _fullScreenRoute(
+      context,
+      captureRoute,
+      interactive: interactive,
     );
+    if (route.previewKey != null && !await route.previewOpen()) return;
+    await navigator.push<void>(route);
   });
 
   /// Narrow windows (phones, narrow portrait Windows windows) share the same
@@ -148,7 +155,7 @@ class FullPlayerSheet extends StatefulWidget {
           ? Duration.zero
           : PlayerExpansionMotion.reverseDuration,
       pageBuilder: (sheetContext, animation, secondaryAnimation) {
-        captureRoute(sheetContext);
+        if (route.navigator != null) captureRoute(sheetContext);
         final media = MediaQuery.of(sheetContext);
         return themes.wrap(
           MediaQuery(
@@ -157,6 +164,7 @@ class FullPlayerSheet extends StatefulWidget {
               disableAnimations: reduceMotion,
             ),
             child: FullPlayerSheet(
+              key: route.previewKey,
               fullscreen: true,
               expansionAnimation: animation,
               initialView: initialView,
@@ -182,22 +190,14 @@ class FullPlayerSheet extends StatefulWidget {
 
   /// Swipe up on the mini bar: opens the player screen from the mini bar,
   /// following the finger (swiping up again mid-collapse grabs it again).
-  static void beginOpenDrag(BuildContext context) {
-    if (_isDesktop(context)) return;
+  static _PlayerPageRoute? _beginOpenDrag(BuildContext context) {
+    if (_isDesktop(context)) return null;
     final navigator = Navigator.of(context, rootNavigator: true);
     if (_PlayerPageRoute._active[navigator] == null) {
       _show(context, interactive: true);
     }
-    _PlayerPageRoute._active[navigator]?.dragStart();
+    return _PlayerPageRoute._active[navigator]?..dragStart();
   }
-
-  static void updateOpenDrag(BuildContext context, double dy) =>
-      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]
-          ?.dragUpdate(dy);
-
-  static void endOpenDrag(BuildContext context, double velocity) =>
-      _PlayerPageRoute._active[Navigator.of(context, rootNavigator: true)]
-          ?.dragEnd(velocity);
 
   @override
   State<FullPlayerSheet> createState() => _FullPlayerSheetState();
@@ -258,29 +258,35 @@ class PlayerOpenDrag extends StatefulWidget {
 }
 
 class _PlayerOpenDragState extends State<PlayerOpenDrag> {
-  bool _driving = false;
+  _PlayerPageRoute? _route;
+
+  @override
+  void dispose() {
+    // A track can disappear while the finger is still down.
+    _route?.cancelPreview();
+    super.dispose();
+  }
 
   void _end(double velocity) {
-    if (!_driving) return;
-    _driving = false;
-    FullPlayerSheet.endOpenDrag(context, velocity);
+    _route?.dragEnd(velocity);
+    _route = null;
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onVerticalDragUpdate: (d) {
-      if (!_driving) {
-        // Dragging the mini bar down does nothing: only dragging up starts
-        // opening
-        if (d.delta.dy >= 0) return;
-        _driving = true;
-        FullPlayerSheet.beginOpenDrag(context);
-      }
-      FullPlayerSheet.updateOpenDrag(context, d.delta.dy);
-    },
-    onVerticalDragEnd: (d) => _end(d.primaryVelocity ?? 0),
-    onVerticalDragCancel: () => _end(0),
-    child: widget.child,
+  Widget build(BuildContext context) => Listener(
+    // An accepted vertical drag reports pointer cancellation as a drag end.
+    // Mark the preview cancelled before the gesture recognizer settles it.
+    onPointerCancel: (_) => _route?.cancelPreview(),
+    child: GestureDetector(
+      onVerticalDragUpdate: (d) {
+        if (_route == null && d.delta.dy >= 0) return;
+        _route ??= FullPlayerSheet._beginOpenDrag(context);
+        _route?.dragUpdate(d.delta.dy);
+      },
+      onVerticalDragEnd: (d) => _end(d.primaryVelocity ?? 0),
+      onVerticalDragCancel: () => _end(0),
+      child: widget.child,
+    ),
   );
 }
 
@@ -323,6 +329,90 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   /// Opened by swiping up on the mini bar: P stays at 0 waiting for the
   /// finger instead of springing open automatically.
   bool interactiveOpen;
+
+  // Navigator.push cancels active pointers. During an iOS swipe, render
+  // the same page in the root overlay until release. The global key moves
+  // the live player into the route without restarting its artwork or audio.
+  late final GlobalKey? previewKey = interactiveOpen && FlutifyPlatform.isIOS
+      ? GlobalKey()
+      : null;
+  AnimationController? _preview;
+  late final _release = Completer<double?>();
+  double _releaseVelocity = 0;
+
+  Future<bool> previewOpen() async {
+    final progress = _preview = AnimationController(vsync: navigatorState);
+    final entry = OverlayEntry(
+      builder: (context) => AbsorbPointer(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FadeTransition(
+              opacity: progress.drive(CurveTween(curve: barrierCurve)),
+              child: ColoredBox(color: barrierColor!),
+            ),
+            transitionsBuilder(
+              context,
+              progress,
+              kAlwaysDismissedAnimation,
+              pageBuilder(context, progress, kAlwaysDismissedAnimation),
+            ),
+          ],
+        ),
+      ),
+    );
+    origin?.setArtworkHidden?.call(true);
+    navigatorState.overlay!.insert(entry);
+    var opening = false;
+    try {
+      final velocity = await _release.future;
+      _releaseVelocity = velocity ?? 0;
+      opening =
+          velocity != null &&
+          navigatorState.mounted &&
+          PlayerExpansionMotion.shouldExpand(
+            progress.value,
+            velocity,
+            opening: true,
+          );
+      if (opening) {
+        interactiveOpen = false;
+        return true;
+      }
+      if (navigatorState.mounted && progress.value > 0) {
+        await progress.animateBackWith(
+          PlayerExpansionMotion.simulation(
+            from: progress.value,
+            to: 0,
+            velocity: _releaseVelocity,
+          ),
+        );
+      }
+      return false;
+    } finally {
+      entry.remove();
+      entry.dispose();
+      if (!opening) {
+        progress.dispose();
+        _preview = null;
+        dispose();
+      }
+    }
+  }
+
+  void cancelPreview() {
+    if (_preview != null && !_release.isCompleted) _release.complete(null);
+  }
+
+  @override
+  AnimationController createAnimationController() {
+    final progress = _preview;
+    if (progress == null) return super.createAnimationController();
+    _preview = null;
+    return progress
+      ..duration = transitionDuration
+      ..reverseDuration = reverseTransitionDuration;
+  }
 
   bool _dragging = false;
   bool _dismissing = false;
@@ -386,7 +476,11 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
       return PlayerExpansionMotion.simulation(from: controller!.value, to: 0);
     }
     if (interactiveOpen) return _HoldSimulation(0);
-    return PlayerExpansionMotion.simulation(from: controller!.value, to: 1);
+    return PlayerExpansionMotion.simulation(
+      from: controller!.value,
+      to: 1,
+      velocity: _releaseVelocity,
+    );
   }
 
   /// User close (close button, system back, Esc): P first springs back to 0
@@ -459,6 +553,11 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   }
 
   void dragUpdate(double dy) {
+    final preview = _preview;
+    if (preview != null && !_release.isCompleted) {
+      preview.value = (preview.value - dy / _travel).clamp(0.0, 1.0);
+      return;
+    }
     final c = controller;
     if (!_dragging || c == null) return;
     if (reduceMotion) {
@@ -469,6 +568,10 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
   }
 
   void dragEnd(double velocity) {
+    if (_preview != null && !_release.isCompleted) {
+      _release.complete((-velocity / _travel).clamp(-30.0, 30.0));
+      return;
+    }
     final c = controller;
     if (!_dragging || c == null) return;
     _dragging = false;
@@ -640,11 +743,11 @@ class _DeferPop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
-    if (route is! _PlayerPageRoute) return child;
+    if (route != null && route is! _PlayerPageRoute) return child;
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) route.dismiss();
+        if (!didPop && route is _PlayerPageRoute) route.dismiss();
       },
       child: child,
     );

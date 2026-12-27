@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-以 **Flutter + Rust（`flutify_core`）** 打造的跨平台 Spotify 第三方用戶端 · Windows (x64 / ARM64) · Android · macOS · Linux
+以 **Flutter + Rust（`flutify_core`）** 打造的跨平台 Spotify 第三方用戶端 · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
 
 [下載安裝](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -66,6 +66,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安裝版或可攜式版本 |
 | **Android** | `*-android-arm64-v8a.apk` | 絕大多數手機選這個版本；不確定架構可選 `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支援；未做 Developer ID 簽署與 Apple 公證，詳見 [macOS 說明](docs/MACOS.md) |
+| **iOS 15+（僅自測版）** | `*-ios-unsigned.ipa` | 未簽署，需用自己的 Apple 帳戶簽署後安裝，尚未在實機上完整驗證，詳見 [iOS 說明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），執行需要 `libmpv`，全曲播放會呼叫系統的 Chrome/Chromium（含 Widevine），詳見 [Linux 說明](docs/LINUX.md) |
 
 **HarmonyOS（測試支援，API 17+）**：鴻蒙目前是測試支援，可能無法使用。Releases 不提供鴻蒙安裝檔，需要自行建置並自行簽署後安裝，步驟見 [HarmonyOS 說明](docs/HARMONYOS.md)。
@@ -91,6 +92,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 ## 🧪 已知注意事項
 
 - **macOS**：未做 Developer ID 簽署與公證，首次開啟需在系統「隱私權與安全性」中允許。
+- **iOS**：安裝包未簽署，iPhone 無法直接安裝；用免費 Apple 帳戶簽署的應用程式 7 天後需要重新簽署，詳見 [iOS 說明](docs/IOS.md)。
 - **Linux**：不內建 WebView，全曲播放仰賴本機已安裝的 Google Chrome / Chromium（含 Widevine）及 `libmpv`，部分桌面的系統匣/工作列擴充能力受限，詳見 [Linux 說明](docs/LINUX.md)。
 - **HarmonyOS（測試支援）**：可能無法使用；可以在應用程式內的 Spotify 網頁登入（還沒在實機上試過），不行時手動填入 `sp_dc`；預設播放方式無法播放加密歌曲，只能播放未加密的音訊（如部分 Podcast）；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
 

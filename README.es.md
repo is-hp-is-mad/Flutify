@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-Cliente de Spotify de terceros y multiplataforma, creado con **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · Linux
+Cliente de Spotify de terceros y multiplataforma, creado con **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
 
 [Descargar](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -66,6 +66,7 @@ Descarga desde [Releases](https://github.com/is-hp-is-mad/Flutify/releases) el p
 | **Windows ARM64** | `*-windows-arm64-setup.exe` o `*-windows-arm64.zip` | Versión nativa ARM64, con instalador o portátil |
 | **Android** | `*-android-arm64-v8a.apk` | La adecuada para la gran mayoría de los móviles. Si no conoces la arquitectura, puedes elegir `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Incluye reproducción con FairPlay EME. No tiene firma Developer ID ni certificación (notarización) de Apple; consulta las [notas de macOS](docs/MACOS.md) |
+| **iOS 15+ (solo versiones de autoprueba)** | `*-ios-unsigned.ipa` | Sin firmar: hay que firmarlo con tu propia cuenta de Apple para instalarlo. Aún no se ha verificado del todo en un dispositivo real; consulta las [notas de iOS](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` o `*-linux-x64.tar.gz` | En Debian/Ubuntu usa el `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). Necesita `libmpv`, y la reproducción de canciones completas usa el Chrome/Chromium del sistema (con Widevine); consulta las [notas de Linux](docs/LINUX.md) |
 
 **HarmonyOS (compatibilidad de prueba, API 17+)**: la compatibilidad con HarmonyOS está en fase de prueba y es posible que no funcione. Releases no ofrece ningún paquete para HarmonyOS; tienes que compilarlo y firmarlo tú mismo antes de instalarlo. Los pasos están en las [notas de HarmonyOS](docs/HARMONYOS.md).
@@ -91,6 +92,7 @@ Para desplegarlo, consulta la [guía de despliegue y conexión de FlutifyPS](htt
 ## 🧪 Limitaciones conocidas
 
 - **macOS**: no tiene firma Developer ID ni notarización, así que la primera vez hay que permitir su apertura en «Privacidad y seguridad» del sistema.
+- **iOS**: el paquete no está firmado, así que el iPhone no lo instala directamente. Las apps firmadas con una cuenta de Apple gratuita deben volver a firmarse a los 7 días; consulta las [notas de iOS](docs/IOS.md).
 - **Linux**: no incluye WebView. La reproducción de canciones completas depende de que Google Chrome / Chromium (con Widevine) y `libmpv` estén instalados en el equipo, y en algunos escritorios las funciones de la bandeja del sistema y la barra de tareas son limitadas; consulta las [notas de Linux](docs/LINUX.md).
 - **HarmonyOS (compatibilidad de prueba)**: es posible que no funcione. Puedes iniciar sesión en la página web de Spotify dentro de la aplicación (aún sin probar en un dispositivo real); si no funciona, introduce `sp_dc` manualmente. El modo de reproducción predeterminado no puede reproducir canciones cifradas, solo audio sin cifrar (como algunos pódcast), y las superletras todavía no se pueden mostrar por separado en otras pantallas; consulta las [notas de HarmonyOS](docs/HARMONYOS.md).
 

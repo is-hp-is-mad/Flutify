@@ -57,7 +57,7 @@ class RemoteMiniPlayer extends StatelessWidget {
           child: PlayerExpansionSource(
             key: const ValueKey('mini-player-expansion-source'),
             color: background,
-            translucent: tokens.hyperMaterial,
+            translucent: tokens.translucentBar,
             borderRadius: MiniPlayerStyle.surfaceRadius(context),
             // Two copies inside the expanding shell (without the cover): white
             // text on the cover color, and the plain one on glass.

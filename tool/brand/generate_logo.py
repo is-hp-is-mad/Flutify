@@ -8,6 +8,7 @@ App 内的 `FlutifyMark`（lib/ui/screens/auth/widgets/flutify_mark.dart）按�
 输出：
   assets/brand/flutify_logo.svg / flutify_logo_1024.png / flutify_glyph.svg
   windows/runner/resources/app_icon.ico
+  ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png（满幅方形，圆角由系统裁）
   android/app/src/main/res/mipmap-*/ic_launcher.png（旧版启动器）
   android/app/src/main/res/mipmap-*/ic_launcher_foreground.png + mipmap-anydpi-v26/ic_launcher.xml（自适应图标）
 """
@@ -165,6 +166,14 @@ def render_logo(px, inset=0.0):
     return img.resize((px, px), Image.LANCZOS)
 
 
+def render_ios(px):
+    """iOS 图标：满幅不透明方形，圆角由系统裁切，自带圆角会在四边露出白边。"""
+    s = px * SS
+    img = gradient(s)
+    draw_glyph(img, s, fill=(255, 255, 255))
+    return img.resize((px, px), Image.LANCZOS)
+
+
 def render_foreground(px):
     """自适应图标前景：108dp 画布，字形缩进 72dp 区域（安全区 66dp 内留足余量）。"""
     s = px * SS
@@ -186,6 +195,10 @@ def write_rasters():
     frames = [render_logo(n, inset=0.03) for n in ico_sizes]
     base.save(os.path.join(ROOT, 'windows', 'runner', 'resources', 'app_icon.ico'),
               sizes=[(n, n) for n in ico_sizes], append_images=frames)
+
+    # iOS: one opaque full-bleed image, Xcode derives every size from it
+    render_ios(1024).save(os.path.join(
+        ROOT, 'ios', 'Runner', 'Assets.xcassets', 'AppIcon.appiconset', 'Icon-App-1024x1024@1x.png'))
 
     # Android
     res = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')

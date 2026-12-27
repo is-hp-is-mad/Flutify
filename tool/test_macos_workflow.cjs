@@ -31,6 +31,23 @@ test('macOS builds using the validated build label; its tests run as a parallel 
   assert.match(macos, /name: macos/);
 });
 
+test('iOS packages an unsigned .ipa for self-test builds and never blocks a promoted build', () => {
+  const ios = job('ios');
+  assert.match(ios, /needs: prepare/);
+  // The job itself always runs: a skipped job would skip Publish with it
+  assert.match(ios, /\n    if: needs\.prepare\.outputs\.build == 'true'\n/);
+  assert.match(ios, /BUILD_IPA: \$\{\{ needs\.prepare\.outputs\.channel == 'self-test' \}\}/);
+  assert.match(ios, /runs-on: .*'macos-latest' \|\| 'ubuntu-latest'/);
+  const steps = ios.slice(ios.indexOf('\n    steps:')).split(/\n      - /).slice(1);
+  for (const step of steps) {
+    assert.match(step, /if: (env\.BUILD_IPA == 'true'|steps\.sccache\.outcome == 'success')/);
+  }
+  assert.match(ios, /flutter build ios --release --no-codesign/);
+  assert.match(ios, /Flutify-\$\{BUILD_LABEL\}-ios-unsigned\.ipa/);
+  assert.match(ios, /tool\/verify_ios_ipa\.py/);
+  assert.match(ios, /name: ios\n/);
+});
+
 test('Linux tests, builds and packages a .deb and a portable tarball using the validated build label', () => {
   const linux = job('linux');
   assert.match(linux, /needs: prepare/);
@@ -44,10 +61,12 @@ test('Linux tests, builds and packages a .deb and a portable tarball using the v
 
 test('release waits for all platforms and includes their packages in checksums', () => {
   const release = job('release');
-  assert.match(release, /needs: \[prepare, android, windows, macos, macos-tests, linux\]/);
-  assert.match(release, /pattern: '\{android,windows-\*,macos,linux\}'/);
+  assert.match(release, /needs: \[prepare, android, windows, macos, ios, macos-tests, linux\]/);
+  assert.match(release, /pattern: '\{android,windows-\*,macos,ios,linux\}'/);
   assert.match(release, /merge-multiple: true/);
   assert.match(release, /android-universal\.apk macos\.zip linux-x64\.deb linux-x64\.tar\.gz; do/);
-  assert.match(release, /-eq 11/);
+  assert.match(release, /expected=11\n/);
+  assert.match(release, /if \[ "\$CHANNEL" = self-test \]; then\n.*ios-unsigned\.ipa.*\n\s+expected=12\n/);
+  assert.match(release, /-eq "\$expected"/);
   assert.match(release, /sha256sum Flutify-\*/);
 });

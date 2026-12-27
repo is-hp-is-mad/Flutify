@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-Client Spotify tiers et multiplateforme, développé avec **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · Linux
+Client Spotify tiers et multiplateforme, développé avec **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
 
 [Télécharger](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -66,6 +66,7 @@ Téléchargez le paquet correspondant à votre plateforme depuis [Releases](http
 | **Windows ARM64** | `*-windows-arm64-setup.exe` ou `*-windows-arm64.zip` | Version ARM64 native, avec installateur ou portable |
 | **Android** | `*-android-arm64-v8a.apk` | Convient à la grande majorité des téléphones. Si vous ne connaissez pas l'architecture, vous pouvez choisir `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Inclut la lecture FairPlay EME. Sans signature Developer ID ni notarisation par Apple, voir les [notes pour macOS](docs/MACOS.md) |
+| **iOS 15+ (versions d'autotest uniquement)** | `*-ios-unsigned.ipa` | Non signé : signez-le avec votre propre compte Apple pour l'installer. Pas encore entièrement vérifié sur un appareil réel, voir les [notes pour iOS](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` ou `*-linux-x64.tar.gz` | Sous Debian/Ubuntu, utilisez le `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). `libmpv` est nécessaire, et la lecture intégrale utilise le Chrome/Chromium du système (avec Widevine), voir les [notes pour Linux](docs/LINUX.md) |
 
 **HarmonyOS (prise en charge en test, API 17+)** : la prise en charge de HarmonyOS est en phase de test et peut ne pas fonctionner. Releases ne propose pas de paquet HarmonyOS ; vous devez le compiler et le signer vous-même avant de l'installer. La marche à suivre figure dans les [notes pour HarmonyOS](docs/HARMONYOS.md).
@@ -91,6 +92,7 @@ Pour le déploiement, consultez le [guide de déploiement et de connexion de Flu
 ## 🧪 Limites connues
 
 - **macOS** : l'application n'a ni signature Developer ID ni notarisation ; à la première ouverture, il faut l'autoriser dans « Confidentialité et sécurité » du système.
+- **iOS** : le paquet n'est pas signé, l'iPhone ne l'installe donc pas tel quel. Les apps signées avec un compte Apple gratuit doivent être signées à nouveau au bout de 7 jours, voir les [notes pour iOS](docs/IOS.md).
 - **Linux** : aucun WebView n'est intégré. La lecture intégrale nécessite que Google Chrome / Chromium (avec Widevine) et `libmpv` soient installés sur la machine, et les fonctions liées à la zone de notification et à la barre des tâches sont limitées sur certains bureaux, voir les [notes pour Linux](docs/LINUX.md).
 - **HarmonyOS (prise en charge en test)** : peut ne pas fonctionner. La connexion peut se faire sur la page web de Spotify dans l'application (pas encore essayée sur un appareil réel) ; si elle ne fonctionne pas, saisissez `sp_dc` manuellement. Le mode de lecture par défaut ne peut pas lire les titres chiffrés, seulement l'audio non chiffré (certains podcasts, par exemple), et les super paroles ne peuvent pas encore être affichées séparément sur d'autres écrans, voir les [notes pour HarmonyOS](docs/HARMONYOS.md).
 

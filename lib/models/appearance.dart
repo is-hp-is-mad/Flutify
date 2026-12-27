@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Corner style: affects every rounded corner on cards, covers, panels,
@@ -28,6 +29,14 @@ enum GlassMaterial {
   /// Soft-light glass (Beta): HyperOS 4's refractive glass and color-mixing
   /// blur (packages/hyper_glass).
   hyper,
+
+  /// UIKit Liquid Glass on iOS 26+, system material on older iOS.
+  native;
+
+  static List<GlassMaterial> get available =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      ? values
+      : const [liquid, hyper];
 }
 
 /// Preset accent colors. The first is the default Spotify green.
@@ -80,6 +89,9 @@ class AppearanceSettings {
   /// swipe / hover animations (the system "reduce motion" also applies).
   final bool reduceMotion;
 
+  /// Collapse the iOS mini player and navigation when scrolling a page.
+  final bool collapseMiniPlayer;
+
   /// Power saving mode: glass no longer blurs what is below in real time
   /// (uses a translucent frosted base instead), and the lyrics page's flowing
   /// background stands still.
@@ -111,6 +123,7 @@ class AppearanceSettings {
     this.fontScale = 1.0,
     this.cornerStyle = CornerStyle.standard,
     this.reduceMotion = false,
+    this.collapseMiniPlayer = true,
     this.powerSaving = false,
     this.frameRateLimit = 0,
     this.increaseContrast = false,
@@ -129,6 +142,7 @@ class AppearanceSettings {
     double? fontScale,
     CornerStyle? cornerStyle,
     bool? reduceMotion,
+    bool? collapseMiniPlayer,
     bool? powerSaving,
     int? frameRateLimit,
     bool? increaseContrast,
@@ -144,6 +158,7 @@ class AppearanceSettings {
       fontScale: fontScale ?? this.fontScale,
       cornerStyle: cornerStyle ?? this.cornerStyle,
       reduceMotion: reduceMotion ?? this.reduceMotion,
+      collapseMiniPlayer: collapseMiniPlayer ?? this.collapseMiniPlayer,
       powerSaving: powerSaving ?? this.powerSaving,
       frameRateLimit: frameRateLimit ?? this.frameRateLimit,
       increaseContrast: increaseContrast ?? this.increaseContrast,
@@ -161,6 +176,7 @@ class AppearanceSettings {
     'fontScale': fontScale,
     'cornerStyle': cornerStyle.name,
     'reduceMotion': reduceMotion,
+    'collapseMiniPlayer': collapseMiniPlayer,
     'powerSaving': powerSaving,
     'frameRateLimit': frameRateLimit,
     'increaseContrast': increaseContrast,
@@ -182,7 +198,7 @@ class AppearanceSettings {
           ? json['dynamicAccent'] as bool
           : d.dynamicAccent,
       glassMaterial: pick(
-        GlassMaterial.values,
+        GlassMaterial.available,
         json['glassMaterial'],
         d.glassMaterial,
       ),
@@ -201,6 +217,9 @@ class AppearanceSettings {
       reduceMotion: json['reduceMotion'] is bool
           ? json['reduceMotion'] as bool
           : d.reduceMotion,
+      collapseMiniPlayer: json['collapseMiniPlayer'] is bool
+          ? json['collapseMiniPlayer'] as bool
+          : d.collapseMiniPlayer,
       powerSaving: json['powerSaving'] is bool
           ? json['powerSaving'] as bool
           : d.powerSaving,
@@ -231,6 +250,7 @@ class AppearanceSettings {
       other.fontScale == fontScale &&
       other.cornerStyle == cornerStyle &&
       other.reduceMotion == reduceMotion &&
+      other.collapseMiniPlayer == collapseMiniPlayer &&
       other.powerSaving == powerSaving &&
       other.frameRateLimit == frameRateLimit &&
       other.increaseContrast == increaseContrast;
@@ -247,6 +267,7 @@ class AppearanceSettings {
     fontScale,
     cornerStyle,
     reduceMotion,
+    collapseMiniPlayer,
     powerSaving,
     frameRateLimit,
     increaseContrast,
