@@ -22,6 +22,7 @@ import '../models/track.dart';
 import '../models/track_credits.dart';
 import '../models/user_profile.dart';
 import 'apple_music/apple_music_artist_service.dart';
+import 'auth/catalog_diagnostics.dart';
 import 'auth/client_profile.dart';
 import 'auth/playplay_desktop_auth_service.dart';
 import 'auth/session_http_client.dart';
@@ -82,7 +83,8 @@ class SpotifyDataException implements Exception {
 ///   blocked.
 class SpotifyApiService {
   final AuthSessionStore _storage;
-  final http.Client _client;
+  final CatalogDiagnostics _client;
+  CatalogDiagnostics get diagnostics => _client;
   late final CanvasService canvas = CanvasService(
     _client,
     headers: _headers,
@@ -190,7 +192,25 @@ class SpotifyApiService {
     WatchFeedDecoder? watchFeedDecoder,
   ]) : _watchFeedDecoder = watchFeedDecoder,
        _hasCustomClient = client != null,
-       _client = SessionHttpClient(_storage, client ?? http.Client());
+       _client = CatalogDiagnostics(
+         SessionHttpClient(_storage, client ?? http.Client()),
+       );
+
+  /// Check the actual request headers on an uncached, read-only playlist
+  /// request. Only an explicit tap in the diagnostics panel triggers this.
+  Future<void> checkPlaylistAccess() async {
+    final epoch = _storage.sessionEpoch;
+    final user = _storage.username;
+    if (!_useDesktop || user.isEmpty) throw SpotifyDataException.notSignedIn;
+    final headers = await _headers();
+    _storage.checkSession(epoch);
+    if (_storage.username != user) throw SpotifyDataException.notSignedIn;
+    final url = Uri.parse(
+      '${SpotifyEndpoints.defaultSpClientBase}/playlist/v2/user/'
+      '${Uri.encodeComponent(user)}/rootlist?from=0&length=1',
+    );
+    await _client.get(url, headers: headers).timeout(const Duration(seconds: 20));
+  }
 
   void attachAuth(SpotifyAuthService auth) {
     _auth = auth;

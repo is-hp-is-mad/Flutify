@@ -12,6 +12,7 @@ import '../../auth/desktop_oauth_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
+import 'desktop_diagnostics_tile.dart';
 
 /// Playback: auto-pause after several tracks in a row fail to play (on by
 /// default), smart previous, volume normalization, overall gain, crossfade
@@ -88,6 +89,7 @@ class PlaybackSection extends StatelessWidget {
             }
           },
         ),
+        DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
         SettingsSwitchTile(
           title: l10n.settingsCanvas,
           subtitle: l10n.settingsCanvasSubtitle,
