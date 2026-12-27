@@ -65,6 +65,7 @@ jobs:
           { echo OHOS_SDK_HOME=$ohos/sdk; echo HOS_SDK_HOME=$ohos/sdk; echo OHOS_BASE_SDK_HOME=$ohos/sdk
             echo NODE_PATH=$ohos/hvigor/node_modules; echo GIT_LFS_SKIP_SMUDGE=1; } >> $GITHUB_ENV
           sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": "26.0.0"/; s/"5.0.5(17)"/17/' ohos/build-profile.json5
+          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
       # Several of these plugin repositories are large and slow to clone
       - uses: actions/cache/restore@v4
         id: pub
