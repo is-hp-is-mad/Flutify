@@ -96,14 +96,22 @@ class _FakeWebView extends PlatformInAppWebViewWidget {
   void dispose() {}
 }
 
+/// Pumps until the login page has gone through its preparation steps. The
+/// WebView environment future is shared by the whole app and completes outside
+/// the fake clock (see `setUpAll`), so real async has to run in between.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
   }
 }
 
 void main() {
   late _FakeWebViewPlatform platform;
+
+  // Created once per process: in a widget test's own zone it would never
+  // complete for the tests after it.
+  setUpAll(EmePlayer.ensureEnvironment);
 
   setUp(() {
     FlutifyPlatform.debugIsOhosOverride = true;
@@ -182,7 +190,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('鸿蒙退出登录：先载入网页引擎再清 Cookie', (tester) async {
+  test('鸿蒙退出登录：先载入网页引擎再清 Cookie', () async {
     platform.cookies['sp_dc'] = 'main';
     await EmePlayer.clearSessionCookies();
     expect(platform.log, ['engine', 'clear']);

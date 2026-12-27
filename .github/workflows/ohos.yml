@@ -2,11 +2,12 @@ name: HarmonyOS
 on:
   push:
     branches: ['claude/ohos-webview-login-w9bak0']
+    paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ohos-${{ github.ref }}
+  group: ohos-${{ github.sha }}
   cancel-in-progress: true
 env:
   FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
