@@ -996,6 +996,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGlassMaterialLiquid => 'MD3E';
 
   @override
+  String get settingsGlassMaterialNative => '原生液态玻璃';
+
+  @override
+  String get settingsNativeGlassNote =>
+      'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。';
+
+  @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';
 
   @override
@@ -2111,6 +2118,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String webLoginOldWebViewHint(String version) {
     return '系统 WebView 版本较旧（Chrome $version），Apple 等第三方登录页可能打不开。可以先用浏览器给 Spotify 帐号设置密码（用 Apple 隐藏了邮箱的，填 Apple 生成的那个邮箱），再回到这里用邮箱 + 密码登录；也可以在应用商店更新「Android System WebView」后再试。';
   }
+
+  @override
+  String get webLoginSignUp => '注册 Spotify';
+
+  @override
+  String get webLoginBrowserFailed => '无法打开 Spotify 页面，请检查网络后重试。';
 
   @override
   String get webLoginSetPassword => '去设置密码';
@@ -4333,6 +4346,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGlassMaterialLiquid => 'MD3E';
 
   @override
+  String get settingsGlassMaterialNative => '原生液態玻璃';
+
+  @override
+  String get settingsNativeGlassNote =>
+      'iOS 26 及以上使用系統液態玻璃，舊版本使用系統毛玻璃效果。省電模式下會停用原生玻璃。';
+
+  @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';
 
   @override
@@ -5447,6 +5467,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String webLoginOldWebViewHint(String version) {
     return '系統 WebView 版本較舊（Chrome $version），Apple 等第三方登入頁可能無法開啟。可以先用瀏覽器為 Spotify 帳戶設定密碼（用 Apple 隱藏了電子郵件的，填 Apple 產生的那個地址），再回到這裡用電子郵件 + 密碼登入；也可以在應用程式商店更新「Android System WebView」後再試。';
   }
+
+  @override
+  String get webLoginSignUp => '註冊 Spotify';
+
+  @override
+  String get webLoginBrowserFailed => '無法開啟 Spotify 頁面，請檢查網路後再試。';
 
   @override
   String get webLoginSetPassword => '設定密碼';

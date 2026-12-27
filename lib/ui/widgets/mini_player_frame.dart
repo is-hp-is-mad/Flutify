@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../theme/flutify_tokens.dart';
 import '../screens/player/player_expansion.dart';
 import 'hyper_surface.dart';
+import 'native_glass.dart';
 
 /// The mini player's outer frame (shared by local and remote).
 ///
@@ -28,12 +29,12 @@ abstract final class MiniPlayerStyle {
   /// Text and icon color. When [onSurface] is false it is drawn on the cover
   /// color (the copy used in the expand animation).
   static Color foreground(BuildContext context, {bool onSurface = true}) =>
-      onSurface && context.tokens.hyperMaterial
+      onSurface && context.tokens.translucentBar
       ? Theme.of(context).colorScheme.onSurface
       : Colors.white;
 
   static Color secondary(BuildContext context, {bool onSurface = true}) =>
-      onSurface && context.tokens.hyperMaterial
+      onSurface && context.tokens.translucentBar
       ? Theme.of(context).colorScheme.onSurfaceVariant
       : Colors.white70;
 
@@ -53,19 +54,26 @@ abstract final class MiniPlayerStyle {
   static PlayerPillMaterial? expansionMaterial(
     BuildContext context,
     Widget row,
-  ) => context.tokens.hyperMaterial ? (surface: _glass, row: row) : null;
+  ) => context.tokens.translucentBar ? (surface: _glass, row: row) : null;
 
   static Widget _glass(
     BuildContext context,
     BorderRadius radius, [
     Widget child = const SizedBox.expand(),
-  ]) => HyperBlendSurface(
-    material: HyperBlendSurface.bar(context),
-    borderRadius: radius,
-    bloom: HyperBlendSurface.barBloom(context),
-    shadow: true,
-    child: child,
-  );
+  ]) {
+    if (context.tokens.useNativeGlass) {
+      // The expansion shell animates its own clip. Keep UIKit's radius stable
+      // to avoid creating a new platform view for every frame of the flight.
+      return NativeGlass(borderRadius: surfaceRadius(context), child: child);
+    }
+    return HyperBlendSurface(
+      material: HyperBlendSurface.bar(context),
+      borderRadius: radius,
+      bloom: HyperBlendSurface.barBloom(context),
+      shadow: true,
+      child: child,
+    );
+  }
 }
 
 /// Outer margins and width.
@@ -85,7 +93,7 @@ class MiniPlayerBounds extends StatelessWidget {
         child: child,
       );
     }
-    if (!context.tokens.hyperMaterial) {
+    if (!context.tokens.translucentBar) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
         child: child,
@@ -191,7 +199,7 @@ class MiniPlayerSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    if (tokens.hyperMaterial) {
+    if (tokens.translucentBar) {
       return MiniPlayerStyle._glass(
         context,
         MiniPlayerStyle.surfaceRadius(context),
@@ -268,7 +276,7 @@ class _MiniPlayerSwipeState extends State<MiniPlayerSwipe>
 
   @override
   Widget build(BuildContext context) {
-    if (!context.tokens.hyperMaterial) {
+    if (!context.tokens.translucentBar) {
       return GestureDetector(
         onHorizontalDragEnd: (details) {
           final v = details.primaryVelocity ?? 0;

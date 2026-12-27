@@ -993,6 +993,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsGlassMaterialLiquid => 'MD3E';
 
   @override
+  String get settingsGlassMaterialNative => 'ネイティブのLiquid Glass';
+
+  @override
+  String get settingsNativeGlassNote =>
+      'iOS 26以降ではLiquid Glass、それ以前ではシステムのぼかしを使用します。省電力モードでは無効になります。';
+
+  @override
   String get settingsGlassMaterialHyper => 'ソフトライトガラス（Beta）';
 
   @override
@@ -2130,6 +2137,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String webLoginOldWebViewHint(String version) {
     return 'システムの WebView が古いため（Chrome $version）、Apple などのログインページが動作しない場合があります。先にブラウザで Spotify のパスワードを設定し（Apple でメールを非公開にした場合は Apple が作成したアドレスを使用）、ここでメールアドレスとパスワードでログインしてください。アプリストアで「Android System WebView」を更新してから再試行することもできます。';
   }
+
+  @override
+  String get webLoginSignUp => 'Spotify に登録';
+
+  @override
+  String get webLoginBrowserFailed => 'Spotify のページを開けません。接続を確認してもう一度お試しください。';
 
   @override
   String get webLoginSetPassword => 'パスワードを設定';

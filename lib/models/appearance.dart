@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Corner style: affects every rounded corner on cards, covers, panels,
@@ -28,6 +29,14 @@ enum GlassMaterial {
   /// Soft-light glass (Beta): HyperOS 4's refractive glass and color-mixing
   /// blur (packages/hyper_glass).
   hyper,
+
+  /// UIKit Liquid Glass on iOS 26+, system material on older iOS.
+  native;
+
+  static List<GlassMaterial> get available =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      ? values
+      : const [liquid, hyper];
 }
 
 /// Preset accent colors. The first is the default Spotify green.
@@ -182,7 +191,7 @@ class AppearanceSettings {
           ? json['dynamicAccent'] as bool
           : d.dynamicAccent,
       glassMaterial: pick(
-        GlassMaterial.values,
+        GlassMaterial.available,
         json['glassMaterial'],
         d.glassMaterial,
       ),

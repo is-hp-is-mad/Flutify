@@ -53,6 +53,10 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
   /// The material is set to "Soft glass (Beta)": glass surfaces, menus, and
   /// dialogs use the HyperOS material.
   final bool hyperMaterial;
+  final bool nativeMaterial;
+
+  bool get useNativeGlass => nativeMaterial && !powerSaving;
+  bool get translucentBar => hyperMaterial || useNativeGlass;
 
   const FlutifyTokens({
     required this.accent,
@@ -64,6 +68,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     required this.squareCorners,
     this.powerSaving = false,
     this.hyperMaterial = false,
+    this.nativeMaterial = false,
   });
 
   /// Built from the appearance settings and the accent color this theme
@@ -79,6 +84,9 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       squareCorners: s.cornerStyle == CornerStyle.square,
       powerSaving: s.powerSaving,
       hyperMaterial: s.glassMaterial == GlassMaterial.hyper,
+      nativeMaterial:
+          s.glassMaterial == GlassMaterial.native &&
+          GlassMaterial.available.contains(GlassMaterial.native),
     );
   }
 
@@ -121,6 +129,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     bool? squareCorners,
     bool? powerSaving,
     bool? hyperMaterial,
+    bool? nativeMaterial,
   }) {
     return FlutifyTokens(
       accent: accent ?? this.accent,
@@ -132,6 +141,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       squareCorners: squareCorners ?? this.squareCorners,
       powerSaving: powerSaving ?? this.powerSaving,
       hyperMaterial: hyperMaterial ?? this.hyperMaterial,
+      nativeMaterial: nativeMaterial ?? this.nativeMaterial,
     );
   }
 
@@ -148,6 +158,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       squareCorners: t < 0.5 ? squareCorners : other.squareCorners,
       powerSaving: t < 0.5 ? powerSaving : other.powerSaving,
       hyperMaterial: t < 0.5 ? hyperMaterial : other.hyperMaterial,
+      nativeMaterial: t < 0.5 ? nativeMaterial : other.nativeMaterial,
     );
   }
 }

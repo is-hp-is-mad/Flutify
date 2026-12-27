@@ -10,6 +10,7 @@ import '../../widgets/hyper_surface.dart';
 import '../../widgets/mini_player.dart';
 import '../desktop/desktop_window.dart';
 import 'android_floating_bar.dart';
+import 'ios_glass_navigation.dart';
 
 /// Mobile bottom area: a floating capsule mini player + a floating pill-shaped
 /// liquid-glass bottom navigation (iOS style).
@@ -102,6 +103,9 @@ class _GlassNavigationPill extends StatelessWidget {
     final sigma = tokens.glassSigma * 0.8;
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
+    if (tokens.useNativeGlass) {
+      return IosGlassNavigation(index: selectedIndex, onSelected: onSelected);
+    }
     if (tokens.hyperMaterial) {
       return Padding(
         padding: EdgeInsets.only(bottom: bottomSafe + 12),
