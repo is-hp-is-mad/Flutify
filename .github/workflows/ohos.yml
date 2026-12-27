@@ -34,7 +34,8 @@ jobs:
           cat sdk.a? | tar xz --wildcards '*linux*'; rm sdk.a?
           mkdir -p sdk/$OHOS_SDK_API
           for z in $(find . -path '*linux*' -name '*.zip'); do unzip -q $z -d sdk/$OHOS_SDK_API; rm $z; done
-          ls sdk/$OHOS_SDK_API
+          # `flutter build hap` looks for DevEco Studio's marker file
+          echo '{"data": {"apiVersion": "26"}}' > sdk/$OHOS_SDK_API/sdk-pkg.json
           curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*"' || true
           mkdir hvigor && cd hvigor
           echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
@@ -56,18 +57,21 @@ jobs:
           { echo OHOS_SDK_HOME=$ohos/sdk; echo HOS_SDK_HOME=$ohos/sdk; echo OHOS_BASE_SDK_HOME=$ohos/sdk
             echo NODE_PATH=$ohos/hvigor/node_modules; echo GIT_LFS_SKIP_SMUDGE=1; } >> $GITHUB_ENV
           sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": 26/; s/"5.0.5(17)"/17/; s/"targetSdkVersion": "26.0.0"/"targetSdkVersion": 26/' ohos/build-profile.json5
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml', 'pubspec.lock') }}
       - name: pub get
         run: |
           which flutter hvigorw ohpm
           ./tool/ohos_prepare.sh
           flutter doctor -v 2>&1 | grep -A25 -i "harmony" | head -30
           flutter pub get 2>&1 | tail -8
-          git status --short; cat ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
-          sed -n 695,745p $(find ~/.pub-cache/git -name MediaAvPlayer.ets | head -1)
+          grep -n "onErrorCallback" -A40 $(find ~/.pub-cache/git -name AudioPlayer.ets | head -1) | head -90
       - name: build
         run: |
           set -o pipefail
-          flutter build hap --release --target-platform ohos-arm64 -v 2>&1 | tail -300
+          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { grep -v 'Found plugin' build.log | tail -400; exit 1; }
       - run: find ohos -name '*.hap' | xargs -r ls -la
   rust:
     runs-on: ubuntu-latest
