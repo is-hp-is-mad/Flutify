@@ -1,0 +1,24 @@
+name: OHOS probe
+on:
+  push:
+    branches: ['claude/ohos-webview-login-w9bak0']
+    paths: ['.github/workflows/ohos-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir h && cd h
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@6.26.22 @ohos/hvigor-ohos-plugin@6.26.22 2>&1 | tail -3
+          ls node_modules/@ohos
+          echo "=== who"
+          grep -rlE "management mode has changed|00308018" node_modules/@ohos | head -20
+          for f in $(grep -rlE "management mode has changed|00308018" node_modules/@ohos | grep '\.js$' | head -4); do echo "=== $f"; wc -c $f; grep -oE ".{600}(management mode has changed|00308018).{900}" $f | head -3; done
+          echo "=== sdkmanager"
+          find node_modules/@ohos/sdkmanager-common -name '*.js' | head -80
+          for f in $(find node_modules/@ohos/sdkmanager-common -name '*.js' | grep -iE 'layout|path|local|handler|loader|location' | head -25); do echo "=== $f"; head -c 5000 $f; echo; done
