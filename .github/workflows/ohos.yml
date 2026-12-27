@@ -55,6 +55,13 @@ jobs:
           rm sdk.a?
           # `flutter build hap` looks for DevEco Studio's marker file
           echo "{\"data\": {\"apiVersion\": \"${OHOS_SDK_API%%.*}\"}}" > sdk/$OHOS_SDK_API/sdk-pkg.json
+          # The first use of `dart` downloads 200 MB from a server in China, which
+          # may drop the connection halfway, so try more than once.
+          for try in 1 2 3 4 5; do
+            flutter/bin/dart --version && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
 
       - name: Install hvigor and ohpm
         run: |
