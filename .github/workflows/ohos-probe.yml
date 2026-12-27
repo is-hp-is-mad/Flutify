@@ -16,9 +16,7 @@ jobs:
           npm init -y >/dev/null
           npm install --no-audit --no-fund @ohos/hvigor@6.26.22 @ohos/hvigor-ohos-plugin@6.26.22 2>&1 | tail -3
           ls node_modules/@ohos
-          echo "=== who"
-          grep -rlE "management mode has changed|00308018" node_modules/@ohos | head -20
-          for f in $(grep -rlE "management mode has changed|00308018" node_modules/@ohos | grep '\.js$' | head -4); do echo "=== $f"; wc -c $f; grep -oE ".{600}(management mode has changed|00308018).{900}" $f | head -3; done
-          echo "=== sdkmanager"
-          find node_modules/@ohos/sdkmanager-common -name '*.js' | head -80
-          for f in $(find node_modules/@ohos/sdkmanager-common -name '*.js' | grep -iE 'layout|path|local|handler|loader|location' | head -25); do echo "=== $f"; head -c 5000 $f; echo; done
+          b=node_modules/@ohos/hvigor-ohos-plugin/node_modules/@ohos
+          cd $b
+          find sdkmanager-common/build/src -name '*.js' | grep -v arkuix
+          for f in sdkmanager-common/build/src/ohos/api/oh-sdk-info-handler.js $(find sdkmanager-common/build/src hos-sdkmanager-common/build/src -name '*.js' | grep -v arkuix | grep -iE 'layout|path|local|loader|location|sdk-util|component'); do echo "=== $f"; head -c 7000 $f; echo; done
