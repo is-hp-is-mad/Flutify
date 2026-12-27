@@ -83,5 +83,6 @@ tool/**/*.exp
 docs/RISK_REVIEW.md
 docs/WIDEVINE.md
 
-# HarmonyOS dependency overrides, copied here by tool/ohos_prepare.sh
+# HarmonyOS dependencies, written by tool/ohos_prepare.dart
 /pubspec_overrides.yaml
+/ohos/.adapted_packages/

@@ -66,15 +66,13 @@ $env:OHOS_NDK_HOME = "C:\path\to\openharmony\native"
 脚本会自动编译 `rust/flutify_core` 并将产物复制到 `ohos/entry/libs/arm64-v8a/librust_lib_flutify.so`。
 
 ### 3. 切换到鸿蒙版插件
-网页组件、音频播放、存储、网络状态、链接和文件选择等插件需要换成鸿蒙移植版，清单在 `ohos/pubspec_overrides.yaml`。下面的脚本把它复制到仓库根目录（已被 git 忽略）：
+网页组件、音频播放、存储、网络状态、链接和文件选择等插件需要换成鸿蒙移植版，清单在 `ohos/pubspec_overrides.yaml`。另外 `material_ui`、`cupertino_ui`、`material_3_expressive` 三个界面包不认识鸿蒙 Flutter 新增的平台值，原样编译会报错，需要用改过的本地副本。下面的命令一次做完（用鸿蒙版 Flutter 自带的 `dart`，各系统通用），写出的文件都已被 git 忽略：
 
 ```bash
-./tool/ohos_prepare.sh
+dart tool/ohos_prepare.dart
 ```
 
-Windows 上直接复制即可：`copy ohos\pubspec_overrides.yaml pubspec_overrides.yaml`。
-
-构建其他平台前要换回来：`./tool/ohos_prepare.sh --undo`，或者删掉根目录的 `pubspec_overrides.yaml` 并还原 `pubspec.lock`。
+构建其他平台前要换回来：`dart tool/ohos_prepare.dart --undo`，它会删掉这些文件并还原 `pubspec.lock`。
 
 ### 4. 构建 HAP 包
 ```bash

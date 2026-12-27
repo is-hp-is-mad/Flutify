@@ -16,8 +16,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.44.0', channel: stable, cache: true}
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test || (dart format lib test; git diff)
-      - run: flutter analyze lib test
+      - run: dart format --output=none --set-exit-if-changed lib test tool/ohos_prepare.dart || (dart format lib test tool/ohos_prepare.dart; git diff)
+      - run: flutter analyze lib test tool/ohos_prepare.dart
         if: always()
       - run: timeout 420 flutter test --timeout 60s test/ui/ohos_web_login_test.dart test/services/ohos_support_test.dart test/ui/web_login_cleanup_test.dart test/ui/web_login_region_test.dart test/core test/architecture
         if: always()

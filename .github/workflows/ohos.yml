@@ -74,7 +74,7 @@ jobs:
       - name: pub get
         run: |
           which flutter hvigorw ohpm
-          ./tool/ohos_prepare.sh
+          dart tool/ohos_prepare.dart
           flutter doctor -v 2>&1 | grep -A25 -i "harmony" | head -30
           flutter pub get 2>&1 | tail -8
       - uses: actions/cache/save@v4
