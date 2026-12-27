@@ -2135,6 +2135,18 @@ abstract class AppLocalizations {
   /// **'动效'**
   String get settingsMotionSection;
 
+  /// iOS 动效设置，控制页面滚动时是否缩小音乐条和导航栏
+  ///
+  /// In zh, this message translates to:
+  /// **'上滑时缩小音乐条'**
+  String get settingsCollapseMiniPlayer;
+
+  /// 说明如何收起和展开 iOS 底栏
+  ///
+  /// In zh, this message translates to:
+  /// **'上滑浏览页面时收起底栏。回到顶部或轻点左侧按钮即可展开。'**
+  String get settingsCollapseMiniPlayerSubtitle;
+
   /// No description provided for @settingsReduceMotion.
   ///
   /// In zh, this message translates to:

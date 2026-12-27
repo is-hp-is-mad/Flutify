@@ -399,6 +399,8 @@
   "settingsPauseAfterFailures": "Pause when songs keep failing",
   "settingsPauseAfterFailuresSubtitle": "{count, plural, =1{Stop auto-skipping after 1 unplayable song} other{Stop auto-skipping after {count} unplayable songs in a row}}",
   "settingsMotionSection": "Motion",
+  "settingsCollapseMiniPlayer": "Collapse mini player on scroll",
+  "settingsCollapseMiniPlayerSubtitle": "Swipe up on a page to collapse the bottom bar. Scroll to the top or tap the left button to expand it.",
   "settingsReduceMotion": "Reduce motion",
   "settingsReduceMotionSubtitle": "Turns off flowing backgrounds, transitions and hover animations",
   "settingsIncreaseContrast": "Increase Contrast",

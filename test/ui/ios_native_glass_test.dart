@@ -4,6 +4,7 @@ import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/ui/screens/settings/sections/glass_section.dart';
+import 'package:flutify_app/ui/screens/settings/sections/motion_section.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_slider_tile.dart';
 import 'package:flutify_app/ui/shell/mobile/ios_glass_navigation.dart';
 import 'package:flutify_app/ui/widgets/mini_player_frame.dart';
@@ -87,6 +88,37 @@ void main() {
         AppearanceProvider(prefs).settings.glassMaterial,
         GlassMaterial.native,
       );
+    },
+    variant: ios,
+  );
+
+  testWidgets(
+    'Scroll folding defaults on for existing settings and can be disabled',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = (await StorageService.init()).preferences;
+      final appearance = AppearanceProvider(prefs);
+      expect(AppearanceSettings.fromJson({}).collapseMiniPlayer, isTrue);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: appearance,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: SingleChildScrollView(child: MotionSection())),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Collapse mini player on scroll'));
+      await tester.pumpAndSettle();
+      expect(appearance.settings.collapseMiniPlayer, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      appearance.dispose();
+      final restored = AppearanceProvider(prefs);
+      expect(restored.settings.collapseMiniPlayer, isFalse);
+      restored.dispose();
     },
     variant: ios,
   );

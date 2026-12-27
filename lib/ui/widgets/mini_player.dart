@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../core/utils/artwork_palette.dart';
 import '../../l10n/l10n.dart';
 import '../../models/track.dart';
@@ -238,10 +239,12 @@ class _MiniPlayerRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Android floating bar: as wide as the navigation, no device button;
-        // the heart folds away as it sinks, regardless of the current width
+        // Keep the iOS device shortcut while expanded. Test the resting
+        // width so it fades with the heart instead of jumping mid-fold.
         final dock = MiniPlayerDock.maybeOf(context);
-        final showDevice = dock == null && width >= 340;
+        final showDevice = dock == null
+            ? width >= 340
+            : FlutifyPlatform.isIOS && MediaQuery.sizeOf(context).width >= 372;
         final showLike = dock != null || width >= 260;
         final artwork = MiniPlayerStyle.artworkSize(context);
         final foreground = MiniPlayerStyle.foreground(
@@ -312,16 +315,21 @@ class _MiniPlayerRow extends StatelessWidget {
               ),
 
               if (showDevice)
-                IconButton(
-                  tooltip: activeDeviceName ?? context.l10n.deviceConnectTitle,
-                  icon: Icon(
-                    Icons.devices_rounded,
-                    color: activeDeviceName != null
-                        ? colorScheme.primary
-                        : secondary,
-                    size: 20,
+                MiniPlayerFoldAway(
+                  fold: dock,
+                  collapse: true,
+                  child: IconButton(
+                    tooltip:
+                        activeDeviceName ?? context.l10n.deviceConnectTitle,
+                    icon: Icon(
+                      Icons.devices_rounded,
+                      color: activeDeviceName != null
+                          ? colorScheme.primary
+                          : secondary,
+                      size: 20,
+                    ),
+                    onPressed: () => DevicePickerSheet.show(context),
                   ),
-                  onPressed: () => DevicePickerSheet.show(context),
                 ),
 
               if (showLike)

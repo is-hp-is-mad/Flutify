@@ -1174,6 +1174,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMotionSection => 'Motion';
 
   @override
+  String get settingsCollapseMiniPlayer => 'Collapse mini player on scroll';
+
+  @override
+  String get settingsCollapseMiniPlayerSubtitle =>
+      'Swipe up on a page to collapse the bottom bar. Scroll to the top or tap the left button to expand it.';
+
+  @override
   String get settingsReduceMotion => 'Reduce motion';
 
   @override

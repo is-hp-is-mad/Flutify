@@ -655,6 +655,10 @@
     }
   },
   "settingsMotionSection": "动效",
+  "settingsCollapseMiniPlayer": "上滑时缩小音乐条",
+  "settingsCollapseMiniPlayerSubtitle": "上滑浏览页面时收起底栏。回到顶部或轻点左侧按钮即可展开。",
+  "@settingsCollapseMiniPlayer": {"description": "iOS 动效设置，控制页面滚动时是否缩小音乐条和导航栏"},
+  "@settingsCollapseMiniPlayerSubtitle": {"description": "说明如何收起和展开 iOS 底栏"},
   "settingsReduceMotion": "减弱动效",
   "settingsReduceMotionSubtitle": "关闭流动背景、过渡与悬停等装饰性动画",
   "settingsIncreaseContrast": "增加对比度",

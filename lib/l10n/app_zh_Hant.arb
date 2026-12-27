@@ -577,6 +577,8 @@
     }
   },
   "settingsMotionSection": "動效",
+  "settingsCollapseMiniPlayer": "上滑時縮小音樂列",
+  "settingsCollapseMiniPlayerSubtitle": "上滑瀏覽頁面時收合底列。回到頂端或輕點左側按鈕即可展開。",
   "settingsReduceMotion": "減弱動效",
   "settingsReduceMotionSubtitle": "關閉流動背景、過渡與懸停等裝飾性動畫",
   "settingsIncreaseContrast": "增加對比度",

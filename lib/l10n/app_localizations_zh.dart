@@ -1125,6 +1125,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsMotionSection => '动效';
 
   @override
+  String get settingsCollapseMiniPlayer => '上滑时缩小音乐条';
+
+  @override
+  String get settingsCollapseMiniPlayerSubtitle =>
+      '上滑浏览页面时收起底栏。回到顶部或轻点左侧按钮即可展开。';
+
+  @override
   String get settingsReduceMotion => '减弱动效';
 
   @override
@@ -4473,6 +4480,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsMotionSection => '動效';
+
+  @override
+  String get settingsCollapseMiniPlayer => '上滑時縮小音樂列';
+
+  @override
+  String get settingsCollapseMiniPlayerSubtitle =>
+      '上滑瀏覽頁面時收合底列。回到頂端或輕點左側按鈕即可展開。';
 
   @override
   String get settingsReduceMotion => '減弱動效';

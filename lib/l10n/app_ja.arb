@@ -332,6 +332,8 @@
   "settingsPauseAfterFailures": "再生に失敗し続けたら一時停止",
   "settingsPauseAfterFailuresSubtitle": "{count} 曲連続で再生できなかったら、自動スキップを停止します",
   "settingsMotionSection": "アニメーション",
+  "settingsCollapseMiniPlayer": "スクロール時にミニプレーヤーを縮小",
+  "settingsCollapseMiniPlayerSubtitle": "ページを上にスワイプすると下部バーが縮小します。先頭に戻るか、左のボタンをタップすると元に戻ります。",
   "settingsReduceMotion": "動きを減らす",
   "settingsReduceMotionSubtitle": "動く背景、画面切り替え、ホバー時のアニメーションを無効にします",
   "settingsIncreaseContrast": "コントラストを上げる",

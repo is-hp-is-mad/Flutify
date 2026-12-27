@@ -1122,6 +1122,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsMotionSection => 'アニメーション';
 
   @override
+  String get settingsCollapseMiniPlayer => 'スクロール時にミニプレーヤーを縮小';
+
+  @override
+  String get settingsCollapseMiniPlayerSubtitle =>
+      'ページを上にスワイプすると下部バーが縮小します。先頭に戻るか、左のボタンをタップすると元に戻ります。';
+
+  @override
   String get settingsReduceMotion => '動きを減らす';
 
   @override

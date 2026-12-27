@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart'
     show HyperBottomBar, HyperBottomBarItem;
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../widgets/hyper_surface.dart';
@@ -18,10 +19,8 @@ import 'ios_glass_navigation.dart';
 /// Use with `Scaffold(extendBody: true)`: content scrolled under the navigation
 /// pill shows through the blur. The gradient mask sits in the navigation area
 /// so no rectangular white edge appears below the mini player. The total height
-/// reaches pages via MediaQuery's bottom padding (see ContentBottomSpacer). On
-/// Android and narrow desktop windows, soft glass is replaced by an
-/// [AndroidFloatingBar] that collapses with scrolling; other platforms and
-/// materials are unchanged.
+/// reaches pages via MediaQuery's bottom padding (see ContentBottomSpacer).
+/// iOS shares the scrollable bar across all materials when enabled.
 class MobileBottomBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -39,7 +38,8 @@ class MobileBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AndroidFloatingBar.enabled(context)) {
+    if ((FlutifyPlatform.isIOS && fold != null) ||
+        AndroidFloatingBar.enabled(context)) {
       return AndroidFloatingBar(
         selectedIndex: selectedIndex,
         onSelected: onSelected,

@@ -18,11 +18,13 @@ abstract final class MiniPlayerStyle {
   /// ones).
   static const double _hyperMaxWidth = 480;
 
-  static double artworkSize(BuildContext context) =>
-      context.tokens.hyperMaterial ? 36 : 44;
+  static bool _compact(BuildContext context) =>
+      context.tokens.hyperMaterial || MiniPlayerDock.maybeOf(context) != null;
 
-  static EdgeInsets rowPadding(BuildContext context) =>
-      context.tokens.hyperMaterial
+  static double artworkSize(BuildContext context) =>
+      _compact(context) ? 36 : 44;
+
+  static EdgeInsets rowPadding(BuildContext context) => _compact(context)
       ? const EdgeInsets.fromLTRB(8, 5, 6, 5)
       : const EdgeInsets.fromLTRB(7, 7, 8, 9);
 
@@ -84,7 +86,7 @@ class MiniPlayerBounds extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The Android floating bar positions and sizes itself; when collapsed,
+    // The floating bar positions and sizes itself; when collapsed,
     // the row stays 56dp tall after the heart hides so it does not misalign
     // with the frame height
     if (MiniPlayerDock.maybeOf(context) != null) {
@@ -116,7 +118,7 @@ class MiniPlayerBounds extends StatelessWidget {
   }
 }
 
-/// The mini player inside the Android floating bar: the floating bar
+/// The mini player inside the floating bar: the floating bar
 /// positions the frame (without the margins of [MiniPlayerBounds]), and
 /// [fold] is the sink progress (0 above the navigation, 1 tucked between the
 /// two round buttons).

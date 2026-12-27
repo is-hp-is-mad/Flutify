@@ -15,10 +15,9 @@ class IosGlassNavigation extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelected;
 
-  @override
-  Widget build(BuildContext context) {
+  static List<(String, IconData, IconData)> itemsFor(BuildContext context) {
     final labels = context.l10n;
-    final items = [
+    return [
       (labels.navHome, CupertinoIcons.house, CupertinoIcons.house_fill),
       (labels.navSearch, CupertinoIcons.search, CupertinoIcons.search),
       (
@@ -27,6 +26,11 @@ class IosGlassNavigation extends StatelessWidget {
         CupertinoIcons.music_albums_fill,
       ),
     ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = itemsFor(context);
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(context.tokens.squareCorners ? 10 : 32);
     return Padding(
