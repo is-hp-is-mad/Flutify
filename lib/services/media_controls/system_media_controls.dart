@@ -86,6 +86,7 @@ abstract class SystemMediaControls {
   /// unsupported platforms (Linux / Web).
   static Future<SystemMediaControls?> create({
     ArtworkFileResolver? artworkFile,
+    NowPlayingSink? iosNowPlaying,
   }) async {
     if (kIsWeb) return null;
     try {
@@ -93,7 +94,10 @@ abstract class SystemMediaControls {
       if (Platform.isMacOS) return MacOSMediaControls();
       if (FlutifyPlatform.isOhos) return OhosMediaControls();
       if (Platform.isAndroid || Platform.isIOS) {
-        return await AudioServiceMediaControls.init(artworkFile: artworkFile);
+        return await AudioServiceMediaControls.init(
+          artworkFile: artworkFile,
+          nowPlaying: Platform.isIOS ? iosNowPlaying : null,
+        );
       }
     } catch (e) {
       debugPrint('系统媒体控制初始化失败：$e');

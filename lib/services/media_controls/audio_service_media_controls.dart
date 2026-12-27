@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart';
 
 import 'system_media_controls.dart';
 
+/// Only paths returned by our artwork cache may be shared with the local page.
+typedef NowPlayingSink =
+    void Function(MediaTrackInfo? track, String? artworkPath);
+
 typedef ArtworkFileResolver = Future<String?> Function(String url);
 
 /// Android / iOS: notification, lock screen and Bluetooth headset button
@@ -17,15 +21,25 @@ class AudioServiceMediaControls implements SystemMediaControls {
 
   final ArtworkFileResolver? _artworkFile;
 
+  final NowPlayingSink? _nowPlaying;
   int _trackSeq = 0;
 
-  AudioServiceMediaControls._(this._handler, this._artworkFile);
+  AudioServiceMediaControls._(
+    this._handler,
+    this._artworkFile,
+    this._nowPlaying,
+  );
 
   @visibleForTesting
-  AudioServiceMediaControls.withHandler(this._handler, [this._artworkFile]);
+  AudioServiceMediaControls.withHandler(
+    this._handler, [
+    this._artworkFile,
+    this._nowPlaying,
+  ]);
 
   static Future<AudioServiceMediaControls> init({
     ArtworkFileResolver? artworkFile,
+    NowPlayingSink? nowPlaying,
   }) async {
     final handler = await AudioService.init(
       builder: FlutifyAudioHandler.new,
@@ -41,7 +55,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
         artDownscaleHeight: 512,
       ),
     );
-    return AudioServiceMediaControls._(handler, artworkFile);
+    return AudioServiceMediaControls._(handler, artworkFile, nowPlaying);
   }
 
   @override
@@ -54,23 +68,34 @@ class AudioServiceMediaControls implements SystemMediaControls {
   Future<void> setTrack(MediaTrackInfo? track) async {
     final seq = ++_trackSeq;
     if (track == null) {
+      _nowPlaying?.call(null, null);
       _handler.mediaItem.add(null);
       _handler.playbackState.add(
         PlaybackState(processingState: AudioProcessingState.idle),
       );
       return;
     }
-    final artUri = _artworkFile == null
-        ? _remoteArtUri(track.artUrl)
-        : await _resolveArtUri(track.artUrl);
+    // WKWebView may become the active iOS media session before the cover
+    // is cached. Publish the text immediately on both surfaces.
+    final mirror = _nowPlaying;
+    if (mirror != null) {
+      _handler.mediaItem.add(_mediaItem(track, null));
+      mirror(track, null);
+      if (track.artUrl.isEmpty) return;
+    }
+    final path = _artworkFile == null
+        ? null
+        : await _resolveArtPath(track.artUrl);
     if (seq != _trackSeq) return;
+    final artUri = path == null ? _remoteArtUri(track.artUrl) : Uri.file(path);
     _handler.mediaItem.add(_mediaItem(track, artUri));
+    if (path != null) mirror?.call(track, path);
   }
 
   static Uri? _remoteArtUri(String url) =>
       url.isEmpty ? null : Uri.tryParse(url);
 
-  Future<Uri?> _resolveArtUri(String url) async {
+  Future<String?> _resolveArtPath(String url) async {
     if (url.isEmpty) return null;
     String? path;
     try {
@@ -78,8 +103,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
     } catch (_) {
       path = null;
     }
-    if (path != null && path.isNotEmpty) return Uri.file(path);
-    return _remoteArtUri(url);
+    return path != null && path.isNotEmpty ? path : null;
   }
 
   static MediaItem _mediaItem(MediaTrackInfo track, Uri? artUri) => MediaItem(

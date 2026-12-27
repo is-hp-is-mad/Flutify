@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/web_token_exception.dart';
+import 'ios_hls_playlist.dart';
 import 'license_client.dart';
 import 'streaming_download.dart';
 
@@ -37,6 +38,19 @@ class EmeLoopbackServer {
   final void Function(String name, Object error, bool webSignInSuggested)
   _onRelayError;
 
+  final bool _iosPlayback;
+  IosHlsPlaylist? _playlist;
+  bool _useLocalhost = Platform.isIOS;
+  ({String path, File file})? _artwork;
+
+  String? get artworkPath => _artwork?.path;
+
+  void setArtwork(int revision, String? filePath) {
+    _artwork = filePath == null
+        ? null
+        : (path: '/artwork/$revision', file: File(filePath));
+  }
+
   HttpServer? _server;
   Future<void>? _starting;
 
@@ -52,10 +66,14 @@ class EmeLoopbackServer {
     required this._certFetcher,
     required this._fairPlayMode,
     required this._onRelayError,
-  });
+    bool? iosPlayback,
+  }) : _iosPlayback = iosPlayback ?? Platform.isIOS;
 
   int? get port => _server?.port;
-  String get origin => 'http://127.0.0.1:${_server!.port}';
+  String get origin {
+    final host = _useLocalhost ? 'localhost' : '127.0.0.1';
+    return 'http://$host:${_server!.port}';
+  }
 
   Future<void> ensureStarted() =>
       _starting ??= _start().catchError((Object error, StackTrace stack) {
@@ -63,7 +81,17 @@ class EmeLoopbackServer {
         Error.throwWithStackTrace(error, stack);
       });
 
+  /// Recreate a failed listener and try the other loopback spelling.
+  /// The bind address and Host/Origin restrictions stay the same.
+  Future<void> rebind() async {
+    await close();
+    _useLocalhost = !_useLocalhost;
+    await ensureStarted();
+  }
+
   Future<void> close() async {
+    _starting = null;
+    _playlist = null;
     final s = _server;
     _server = null;
     await s?.close(force: true);
@@ -89,6 +117,8 @@ class EmeLoopbackServer {
           request.response.headers.contentType = ContentType.html;
           request.response.write(_emePageHtml());
           await request.response.close();
+        } else if (_iosPlayback && path == _artwork?.path) {
+          await _serveArtwork(request, _artwork!.file);
         } else if (path == '/hls.js') {
           request.response.headers.contentType = ContentType(
             'application',
@@ -101,10 +131,35 @@ class EmeLoopbackServer {
             'application',
             'vnd.apple.mpegurl',
           );
-          request.response.write(_localM3u8() ?? '#EXTM3U');
+          final text = _localM3u8() ?? '#EXTM3U';
+          if (_iosPlayback) {
+            final gen = _playGen();
+            final requested = request.uri.queryParameters['gen'];
+            if (requested != null && requested != '$gen') {
+              request.response.statusCode = HttpStatus.gone;
+              await request.response.close();
+              return;
+            }
+            request.response.headers.set(
+              HttpHeaders.cacheControlHeader,
+              'no-store',
+            );
+            _playlist = IosHlsPlaylist.fromLocal(text, origin, gen);
+            debugPrint('[ios-hls] fragments=${_playlist?.slices.length ?? 0}');
+          }
+          request.response.write(_playlist?.text ?? text);
           await request.response.close();
         } else if (path == '/audio/current.m4a') {
           await _serveAudio(request);
+        } else if (_iosPlayback && path.startsWith('/audio/')) {
+          final playlist = _playlist;
+          final slice = playlist?.slices[path];
+          if (slice == null || playlist?.generation != _playGen()) {
+            request.response.statusCode = HttpStatus.gone;
+            await request.response.close();
+          } else {
+            await _serveAudio(request, slice: slice);
+          }
         } else if (path == '/license' && request.method == 'POST') {
           await _relayLicense(request);
         } else if (path == '/cert') {
@@ -160,7 +215,36 @@ class EmeLoopbackServer {
     return builder.takeBytes();
   }
 
-  Future<void> _serveAudio(HttpRequest request) async {
+  // The request never supplies a file name. Only the current cache entry
+  // is reachable, with the same loopback Host/Origin checks as the player.
+  Future<void> _serveArtwork(HttpRequest request, File file) async {
+    final response = request.response;
+    final size = await file.length();
+    if (size < 12 || size > 8 * 1024 * 1024) {
+      response.statusCode = HttpStatus.unsupportedMediaType;
+      await response.close();
+      return;
+    }
+    final bytes = await file.readAsBytes();
+    final type = switch (bytes) {
+      [0xff, 0xd8, 0xff, ...] => 'jpeg',
+      [0x89, 0x50, 0x4e, 0x47, ...] => 'png',
+      [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ...] =>
+        'webp',
+      _ => null,
+    };
+    if (type == null || !identical(file, _artwork?.file)) {
+      response.statusCode = HttpStatus.notFound;
+    } else {
+      response.headers.contentType = ContentType('image', type);
+      response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+      response.contentLength = bytes.length;
+      if (request.method != 'HEAD') response.add(bytes);
+    }
+    await response.close();
+  }
+
+  Future<void> _serveAudio(HttpRequest request, {HlsSlice? slice}) async {
     final file = _audioFile();
     if (file == null) {
       request.response.statusCode = 404;
@@ -170,6 +254,12 @@ class EmeLoopbackServer {
     final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
     final response = request.response;
     response.headers.contentType = ContentType('audio', 'mp4');
+    response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+    if (_iosPlayback) {
+      response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+    }
+    final offset = slice?.start ?? 0;
+    final generation = _playGen();
 
     final dl = StreamingDownloads.of(file.path);
 
@@ -196,7 +286,12 @@ class EmeLoopbackServer {
       final need =
           endExclusive ?? (dl.expectedTotal > 0 ? dl.expectedTotal : start + 1);
       try {
-        await dl.waitFor(need);
+        final length = slice?.length;
+        await dl.waitFor(
+          length == null
+              ? need
+              : offset + (endExclusive ?? length).clamp(0, length),
+        );
       } catch (e) {
         response.statusCode = 503;
         await response.close();
@@ -209,8 +304,21 @@ class EmeLoopbackServer {
       }
     }
 
-    final total = (dl != null && !dl.done) ? dl.available : file.lengthSync();
+    if (slice != null && generation != _playGen()) {
+      response.statusCode = HttpStatus.gone;
+      await response.close();
+      return;
+    }
+    final available = (dl != null && !dl.done)
+        ? dl.available
+        : file.lengthSync();
+    final total = slice?.length ?? available;
     final end = (endExclusive ?? total).clamp(0, total);
+    if (offset + end > available) {
+      response.statusCode = HttpStatus.serviceUnavailable;
+      await response.close();
+      return;
+    }
     final len = end - start;
     if (len <= 0) {
       response.statusCode = 416;
@@ -225,7 +333,14 @@ class EmeLoopbackServer {
       );
     }
     response.headers.set(HttpHeaders.contentLengthHeader, len);
-    await file.openRead(start, end).pipe(response);
+    if (request.method == 'HEAD') {
+      await response.close();
+      return;
+    }
+    await file.openRead(offset + start, offset + end).pipe(response);
+    if (_iosPlayback && (offset == 0 || request.uri.path.endsWith('/1.m4s'))) {
+      debugPrint('[ios-hls] served status=${response.statusCode} bytes=$len');
+    }
   }
 
   Future<void> _relayLicense(HttpRequest request) async {

@@ -9,7 +9,34 @@ const String emePageHtml = r'''
 <script src="/hls.js"></script>
 <script>
 'use strict';
+const iosPlayback = document.documentElement.hasAttribute('data-ios');
 let hls = null, audio = null, telemetryTimer = null;
+// Keep the WebKit media session in sync with the native Now Playing card.
+if (iosPlayback) {
+  let revision = -1;
+  window.flutifyNowPlaying = (info) => {
+    if (info.revision <= revision) return;
+    revision = info.revision;
+    document.title = info.title || 'Flutify';
+    if (audio) audio.title = info.title;
+    if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
+    const publish = (artwork) => {
+      if (info.revision !== revision) return;
+      try {
+        navigator.mediaSession.metadata = info.title ? new MediaMetadata({
+          title: info.title, artist: info.artist, album: info.album, artwork
+        }) : null;
+      } catch (_) {}
+    };
+    publish([]);
+    if (!info.artwork || !info.title) return;
+    const image = new Image();
+    image.onload = () => publish([{
+      src: image.src, sizes: image.naturalWidth + 'x' + image.naturalHeight
+    }]);
+    image.src = info.artwork;
+  };
+}
 // 最近一次 emeSetVolume 的音量：每首歌都新建 audio 元素（默认 1.0），建好就沿用它
 let pageVolume = 1;
 // 本机输出设备（按系统设备名匹配；空串 = 系统默认）。每首歌新建 audio 元素后都要重新应用
@@ -54,7 +81,9 @@ const acceptIntent = (gen, revision, playing) => {
 };
 const playIfRequested = (el, gen) => {
   if (audio !== el || gen !== intentGen || !playRequested) return;
-  el.muted = true;
+  // Our iOS WKWebView permits audio from the app's own play controls.
+  // Start in the intended audio mode instead of waiting to unmute a hidden element.
+  el.muted = !iosPlayback;
   el.play().then(() => {
     if (audio === el && gen === intentGen && playRequested) el.muted = false;
     else el.pause();
@@ -150,7 +179,7 @@ try {
 // 注意不能用 WebAudio（createMediaElementSource）接管元素输出来测电平：受 EME 保护的
 // 媒体经 WebAudio 一律输出静音，明文 lead-in（约前 10s）有声、进入加密段即无声。
 const watchStall = (el, gsend) => {
-  let timer = null, lastT = -1;
+  let timer = null, lastT = -1, stalledTicks = 0;
   const stop = () => {
     if (!timer) return;
     clearInterval(timer);
@@ -160,12 +189,26 @@ const watchStall = (el, gsend) => {
   const start = () => {
     if (timer || audio !== el) return;
     lastT = -1;
+    stalledTicks = 0;
     timer = setInterval(() => {
       if (audio !== el) { stop(); return; }
       const t = el.currentTime || 0;
       const stuck = !el.paused && !el.ended && (el.readyState < 3 || Math.abs(t - lastT) < 0.05);
       lastT = t;
-      if (!stuck) return;
+      if (!stuck) { stalledTicks = 0; return; }
+      if (iosPlayback && playRequested) {
+        stalledTicks++;
+        if (stalledTicks === 4 && el.readyState >= 1 && !el.seeking) {
+          // Re-select the current position once, without replacing the session.
+          try { el.currentTime = t; } catch (_) {}
+        }
+        if (stalledTicks >= 12) {
+          stop();
+          el.pause();
+          gsend('error', {msg: 'iOS HLS 播放超时，未收到音频帧 (readyState=' + el.readyState + ')'});
+          return;
+        }
+      }
       const end = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : -1;
       gsend('log', {msg: '遥测（疑似卡住）t=' + t.toFixed(1) + ' rdy=' + el.readyState +
         ' net=' + el.networkState + ' buf→' + end.toFixed(1) + ' paused=' + el.paused +
@@ -173,6 +216,11 @@ const watchStall = (el, gsend) => {
     }, 2000);
     telemetryTimer = timer;
   };
+  if (iosPlayback) {
+    // load() fires emptied before the first play, so restart on play/waiting.
+    el.addEventListener('play', start);
+    el.addEventListener('waiting', start);
+  }
   el.addEventListener('playing', start);
   ['pause', 'ended', 'error', 'emptied'].forEach((n) => el.addEventListener(n, stop));
   start();
@@ -468,7 +516,12 @@ window.emePlayNativeFps = (gen, fileIdHex, autoplay = true, revision = 0, positi
           {msg: 'FPS keyerror code=' + (session.error && session.error.code) + ' systemCode=' + (session.error && session.error.systemCode)}));
       } catch (err) { gsend('error', {msg: 'needkey 处理异常: ' + err}); }
     });
-    el.src = '/audio.m3u8';
+    if (iosPlayback) {
+      el.title = document.title;
+      el.preload = 'auto';
+      el.setAttribute('playsinline', '');
+    }
+    el.src = '/audio.m3u8' + (iosPlayback ? '?gen=' + myGen : '');
     el.load();
     playIfRequested(el, myGen);
     gsend('log', {msg: '原生 HLS 已启动（FairPlay 旧版 EME）'});
