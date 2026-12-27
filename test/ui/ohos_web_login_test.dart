@@ -107,7 +107,8 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  late _FakeWebViewPlatform platform;
+  // One for the whole file: the plugin keeps its first cookie manager.
+  final platform = _FakeWebViewPlatform();
 
   // Created once per process: in a widget test's own zone it would never
   // complete for the tests after it.
@@ -115,7 +116,10 @@ void main() {
 
   setUp(() {
     FlutifyPlatform.debugIsOhosOverride = true;
-    platform = _FakeWebViewPlatform();
+    platform
+      ..broken = false
+      ..log.clear()
+      ..cookies.clear();
     InAppWebViewPlatform.instance = platform;
     LoginRegionCheck.resetForTest();
   });
