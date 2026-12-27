@@ -212,10 +212,14 @@ void main() {
       (url) => url.endsWith('1') ? first.future : second.future,
       (track, path) => updates.add((track?.id, path)),
     );
-    final a = controls.setTrack(info(id: 'a', artUrl: 'https://example.test/1'));
+    final a = controls.setTrack(
+      info(id: 'a', artUrl: 'https://example.test/1'),
+    );
     expect(handler.mediaItem.value?.title, 'Title');
     expect(handler.mediaItem.value?.artUri, isNull);
-    final b = controls.setTrack(info(id: 'b', artUrl: 'https://example.test/2'));
+    final b = controls.setTrack(
+      info(id: 'b', artUrl: 'https://example.test/2'),
+    );
     expect(handler.mediaItem.value?.id, 'b');
     second.complete('/tmp/b.jpg');
     await b;

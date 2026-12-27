@@ -74,6 +74,22 @@ void main() {
     expect(wrongPort.$1, HttpStatus.forbidden);
   });
 
+  test('a live listener is left alone', () async {
+    final before = server.port;
+    expect(await server.responds(), isTrue);
+    await server.revive();
+    expect(server.port, before);
+  });
+
+  test('a dead listener comes back on the same port', () async {
+    final before = server.origin;
+    await server.listener!.close(force: true);
+    expect(await server.responds(), isFalse);
+    await server.revive();
+    expect(server.origin, before);
+    expect(await get('/eme'), (HttpStatus.ok, '<html>ready</html>'));
+  });
+
   test('closing clears the completed startup future', () async {
     await server.close();
     expect(server.port, isNull);

@@ -69,10 +69,16 @@ class EmeLoopbackServer {
     bool? iosPlayback,
   }) : _iosPlayback = iosPlayback ?? Platform.isIOS;
 
-  int? get port => _server?.port;
+  int? get port => _server == null ? null : _port;
+  int _port = 0;
+
+  /// Lets tests take the socket away behind the service's back.
+  @visibleForTesting
+  HttpServer? get listener => _server;
+
   String get origin {
     final host = _useLocalhost ? 'localhost' : '127.0.0.1';
-    return 'http://$host:${_server!.port}';
+    return 'http://$host:$_port';
   }
 
   Future<void> ensureStarted() =>
@@ -81,12 +87,46 @@ class EmeLoopbackServer {
         Error.throwWithStackTrace(error, stack);
       });
 
+  /// Whether the listener still answers. iOS can take its socket away while
+  /// the app is suspended, without reporting an error to Dart.
+  Future<bool> responds() async {
+    if (_server == null) return false;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 2)
+      ..findProxy = (_) => 'DIRECT';
+    try {
+      final uri = Uri.parse('http://127.0.0.1:$_port/ping');
+      final request = await client.getUrl(uri);
+      final response = await request.close().timeout(
+        const Duration(seconds: 2),
+      );
+      await response.drain<void>();
+      return response.statusCode == HttpStatus.noContent;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// Recreate a failed listener and try the other loopback spelling.
   /// The bind address and Host/Origin restrictions stay the same.
   Future<void> rebind() async {
     await close();
     _useLocalhost = !_useLocalhost;
     await ensureStarted();
+  }
+
+  /// Replace a listener that stopped answering, on the same port, so the
+  /// loaded page and the playlist it is reading stay valid. If the port is
+  /// taken the origin changes and the page has to be loaded again.
+  Future<void> revive() async {
+    final port = this.port;
+    if (port == null || await responds()) return;
+    final playlist = _playlist;
+    await close();
+    await (_starting = _start(port));
+    if (this.port == port) _playlist = playlist;
   }
 
   Future<void> close() async {
@@ -97,14 +137,21 @@ class EmeLoopbackServer {
     await s?.close(force: true);
   }
 
-  Future<void> _start() async {
+  Future<void> _start([int port = 0]) async {
     if (_isDisposed()) return;
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    HttpServer server;
+    try {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    } on SocketException {
+      if (port == 0) rethrow;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    }
     if (_isDisposed()) {
       await server.close(force: true);
       return;
     }
     _server = server;
+    _port = server.port;
     server.listen((request) async {
       if (!isOwnRequest(request.headers, server.port)) {
         request.response.statusCode = HttpStatus.forbidden;
@@ -116,6 +163,9 @@ class EmeLoopbackServer {
         if (path == '/eme') {
           request.response.headers.contentType = ContentType.html;
           request.response.write(_emePageHtml());
+          await request.response.close();
+        } else if (_iosPlayback && path == '/ping') {
+          request.response.statusCode = HttpStatus.noContent;
           await request.response.close();
         } else if (_iosPlayback && path == _artwork?.path) {
           await _serveArtwork(request, _artwork!.file);

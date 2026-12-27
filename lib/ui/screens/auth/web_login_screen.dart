@@ -165,10 +165,12 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
 
   // Leave WKWebView's UA untouched, including on iPad, where WebKit
   // chooses between mobile and desktop presentation.
-  final IosAccountLinks? _iosLinks =
-      !kIsWeb && Platform.isIOS ? IosAccountLinks() : null;
-  late String _webViewUserAgent =
-      _iosLinks == null ? SpotifyAuthConstants.webUserAgent : '';
+  final IosAccountLinks? _iosLinks = !kIsWeb && Platform.isIOS
+      ? IosAccountLinks()
+      : null;
+  late String _webViewUserAgent = _iosLinks == null
+      ? SpotifyAuthConstants.webUserAgent
+      : '';
 
   bool get _androidPopups => !kIsWeb && Platform.isAndroid;
 

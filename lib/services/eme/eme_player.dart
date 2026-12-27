@@ -536,6 +536,17 @@ class EmePlayer {
 
   Future<void> _ensureServer() => _loopback.ensureStarted();
 
+  /// A paused app is suspended in the background, and iOS may take the
+  /// listener's socket away meanwhile. The page then stays loaded but every
+  /// media request fails, so check before asking it to play.
+  Future<void> _reviveServer() async {
+    if (_loopback.port == null) return;
+    final before = _origin;
+    await _loopback.revive();
+    if (_disposed || _loopback.port == null || _origin == before) return;
+    if (_headless != null) await _restartWebView();
+  }
+
   @visibleForTesting
   static bool isOwnRequest(HttpHeaders headers, int port) =>
       EmeLoopbackServer.isOwnRequest(headers, port);
@@ -577,6 +588,7 @@ class EmePlayer {
     _intentRevision++;
     _wantsPlay = autoplay;
     await _ensureServer();
+    if (Platform.isIOS) await _reviveServer();
     if (_disposed || gen != _playGen) return;
     _licensePoster = licensePoster;
     _certFetcher = certFetcher;
@@ -748,7 +760,10 @@ class EmePlayer {
 
   Future<void> resume() {
     _wantsPlay = true;
-    return _js('emeResume($_playGen, ${++_intentRevision})');
+    final intent = 'emeResume($_playGen, ${++_intentRevision})';
+    if (!Platform.isIOS) return _js(intent);
+    // The revision is already taken: a pause that comes in meanwhile wins
+    return _reviveServer().then((_) => _js(intent));
   }
 
   Future<void> stop() {
@@ -960,5 +975,6 @@ class _PlayerPageLoadError extends StateError {
       type == WebResourceErrorType.HOST_LOOKUP ||
       type == WebResourceErrorType.NETWORK_CONNECTION_LOST ||
       type ==
-          WebResourceErrorType.APP_TRANSPORT_SECURITY_REQUIRES_SECURE_CONNECTION;
+          WebResourceErrorType
+              .APP_TRANSPORT_SECURITY_REQUIRES_SECURE_CONNECTION;
 }

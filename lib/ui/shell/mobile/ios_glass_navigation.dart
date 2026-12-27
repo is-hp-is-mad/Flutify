@@ -32,7 +32,9 @@ class IosGlassNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = itemsFor(context);
     final colors = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(context.tokens.squareCorners ? 10 : 32);
+    final radius = BorderRadius.circular(
+      context.tokens.squareCorners ? 10 : 32,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,

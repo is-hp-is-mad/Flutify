@@ -17,6 +17,8 @@ final class MotionVideoChannel {
     )
     self.cacheDir = FileManager.default.temporaryDirectory
       .appendingPathComponent("flutify_motion_video", isDirectory: true)
+    // Clips left behind when the system ended the app last time.
+    try? FileManager.default.removeItem(at: cacheDir)
 
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else { return }
@@ -130,6 +132,8 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
     self.player.isMuted = true
     self.player.volume = 0
     self.player.actionAtItemEnd = .none
+    // Looping artwork is decoration: it must not keep the screen on.
+    self.player.preventsDisplaySleepDuringVideoPlayback = false
     self.tempFile = tempFile
     self.wantPlaying = playing
     self.textures = textures
@@ -150,8 +154,7 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
       let start = self.item.seekableTimeRanges.first?.timeRangeValue.start ?? .zero
       self.player.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
         DispatchQueue.main.async {
-          guard let self = self, !self.released, self.wantPlaying else { return }
-          self.player.play()
+          self?.playIfReady()
         }
       }
     }
@@ -161,9 +164,7 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
         guard let self = self, !self.released else { return }
         switch item.status {
         case .readyToPlay:
-          if self.wantPlaying {
-            self.player.play()
-          }
+          self.playIfReady()
         case .failed:
           self.channel?.invokeMethod(
             "error",
@@ -176,6 +177,17 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
     }
 
     if wantPlaying { setPlaying(true) }
+  }
+
+  /// Starts the clip once it has loaded, with its own sound track switched
+  /// off. A muted sound track still joins the app's audio session, where it
+  /// can interrupt the song that WebKit is playing.
+  private func playIfReady() {
+    guard !released, wantPlaying, item.status == .readyToPlay else { return }
+    for track in item.tracks where track.assetTrack?.mediaType == .audio {
+      track.isEnabled = false
+    }
+    player.play()
   }
 
   private func startPolling() {
@@ -226,7 +238,7 @@ private final class IOSMotionVideo: NSObject, FlutterTexture {
     wantPlaying = playing
     if playing {
       startPolling()
-      player.play()
+      playIfReady()
     } else {
       timer?.invalidate()
       timer = nil

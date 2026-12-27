@@ -633,7 +633,9 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     // is a solid blurred rounded rectangle that shows through translucent glass
     // (and leaves a diagonal seam visible inside the glass).
     if (context.tokens.useNativeGlass) {
-      return Stack(children: [Positioned.fromRect(rect: shell, child: themed)]);
+      return Stack(
+        children: [Positioned.fromRect(rect: shell, child: themed)],
+      );
     }
     if (context.tokens.hyperMaterial) {
       return Stack(

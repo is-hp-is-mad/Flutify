@@ -14,7 +14,7 @@ const deferred = () => {
 };
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
-function harness() {
+function harness({ ios = false } = {}) {
   const audios = [], players = [], sessions = [];
   class Events {
     listeners = new Map();
@@ -42,6 +42,7 @@ function harness() {
     load() {}
     remove() { this.removed = true; }
     removeAttribute(name) { delete this[name]; }
+    setAttribute(name, value) { this[name] = value; }
     canPlayType() { return 'probably'; }
     webkitSetMediaKeys(keys) { this.webkitKeys = keys; }
   }
@@ -68,6 +69,9 @@ function harness() {
   Object.assign(context, {
     Hls, WebKitMediaKeys, TextDecoder, performance: { now: () => 0 },
     document: {
+      title: '',
+      // The Dart side marks the page with data-ios on iPhone and iPad
+      documentElement: { hasAttribute: name => ios && name === 'data-ios' },
       createElement: () => new Media(),
       body: { appendChild: a => audios.push(a) },
     },
@@ -81,14 +85,15 @@ function harness() {
   return { context, audios, players, sessions };
 }
 
-for (const mode of ['hls', 'fairplay']) {
+for (const mode of ['hls', 'fairplay', 'fairplay on iOS']) {
+  const ios = mode === 'fairplay on iOS';
   const start = (h, gen, autoplay = true, revision = 1, position = 0) => mode === 'hls'
     ? h.context.emePlayHls(false, gen, autoplay, revision, position)
     : h.context.emePlayNativeFps(gen, '0123456789abcdef', autoplay, revision, position);
   const manifest = h => { if (mode === 'hls') h.players.at(-1).emit('manifest'); };
 
   test(`${mode}: paused preparation preserves position and waits for explicit resume`, async () => {
-    const h = harness();
+    const h = harness({ ios });
     assert.equal(await start(h, 1, false, 1, 42), 'ok');
     const a = h.audios.at(-1);
     manifest(h);
@@ -102,7 +107,7 @@ for (const mode of ['hls', 'fairplay']) {
   });
 
   test(`${mode}: a pause delivered before delayed start overrides autoplay`, async () => {
-    const h = harness();
+    const h = harness({ ios });
     h.context.emePause(1, 2);
     assert.equal(await start(h, 1, true), 'ok');
     manifest(h);
@@ -113,7 +118,7 @@ for (const mode of ['hls', 'fairplay']) {
   });
 
   test(`${mode}: late play acknowledgement cannot unmute after pause`, async () => {
-    const h = harness();
+    const h = harness({ ios });
     await start(h, 1, false);
     const a = h.audios.at(-1);
     a.playDone = deferred();
@@ -122,11 +127,12 @@ for (const mode of ['hls', 'fairplay']) {
     a.playDone.resolve();
     await flush();
     assert.equal(a.paused, true);
-    assert.equal(a.muted, true);
+    // iOS starts with sound on, the pause alone has to silence it
+    assert.equal(a.muted, !ios);
   });
 
   test(`${mode}: stop rejects stale starts and stale resume commands`, async () => {
-    const h = harness();
+    const h = harness({ ios });
     await start(h, 1, false);
     h.context.emeStop(2, 2);
     assert.equal(await start(h, 1), 'cancelled');
@@ -174,4 +180,12 @@ test('FairPlay: stale license completion cannot update the previous session', as
   license.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
   await flush();
   assert.equal(h.sessions[0].updates, 0);
+});
+
+test('iOS: the playlist address names the generation, other platforms keep the plain one', async () => {
+  for (const ios of [true, false]) {
+    const h = harness({ ios });
+    await h.context.emePlayNativeFps(7, '0123456789abcdef', false, 1, 0);
+    assert.equal(h.audios.at(-1).src, ios ? '/audio.m3u8?gen=7' : '/audio.m3u8');
+  }
 });

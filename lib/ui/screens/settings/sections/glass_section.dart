@@ -37,10 +37,7 @@ class _GlassSectionState extends State<GlassSection> {
       children: [
         const GlassMaterialTile(),
         if (settings.glassMaterial == GlassMaterial.native) ...[
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: GlassPreview(),
-          ),
+          const Padding(padding: EdgeInsets.all(12), child: GlassPreview()),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
