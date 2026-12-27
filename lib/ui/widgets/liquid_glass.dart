@@ -8,6 +8,7 @@ import '../../core/perf_flags.dart';
 import '../../theme/flutify_tokens.dart';
 import '../shell/desktop/desktop_window.dart';
 import 'hyper_surface.dart';
+import 'native_glass.dart';
 
 /// A restrained iOS-style glass container.
 ///
@@ -71,6 +72,14 @@ class LiquidGlass extends StatelessWidget {
     final tokens = context.tokens;
     final radius = borderRadius ?? tokens.radius(28);
     final sigma = blur ?? tokens.glassSigma;
+    if (tokens.useNativeGlass &&
+        !PerfFlags.noBackdrop &&
+        !DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
+      return NativeGlass(
+        borderRadius: radius,
+        child: Padding(padding: padding, child: child),
+      );
+    }
     if (tokens.hyperMaterial && !tokens.powerSaving) {
       final hyper = _hyper(context, radius);
       if (hyper != null) return hyper;

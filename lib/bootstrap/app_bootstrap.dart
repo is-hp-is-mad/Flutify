@@ -244,8 +244,12 @@ Future<Widget> initializeFlutifyApp(
   // --- EME (Widevine) full-track playback path ---
   final webTokenService = WebTokenService(storageService.auth);
   final emePlayer = EmePlayer();
-  reportStage('Starting local playback service');
-  await emePlayer.init();
+  // iOS can suspend the app during sign-in. Bind its loopback listener
+  // just before the first WebView load instead of keeping an idle socket.
+  if (!Platform.isIOS) {
+    reportStage('Starting local playback service');
+    await emePlayer.init();
+  }
   final licenseClient = WidevineLicenseClient(
     client: SessionHttpClient(storageService.auth, http.Client()),
     webToken: webTokenService.ensureWebAccessToken,
@@ -309,6 +313,7 @@ Future<Widget> initializeFlutifyApp(
 
   reportStage('Connecting system media controls');
   final systemControls = await SystemMediaControls.create(
+    iosNowPlaying: emePlayer.updateNowPlaying,
     artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path,
   );
   final taskbarLyrics = Platform.isWindows

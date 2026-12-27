@@ -13,6 +13,7 @@ import '../../../core/utils/frame_stats.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../freeze_when_covered.dart';
+import '../native_glass.dart';
 
 /// The "⋯" more menu: an Apple Music context-menu-style morph of "source button
 /// → glass blob → menu" (analysis and rationale in
@@ -631,6 +632,11 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
     // Soft glass uses the hollow system shadow like the bottom bar: a BoxShadow
     // is a solid blurred rounded rectangle that shows through translucent glass
     // (and leaves a diagonal seam visible inside the glass).
+    if (context.tokens.useNativeGlass) {
+      return Stack(
+        children: [Positioned.fromRect(rect: shell, child: themed)],
+      );
+    }
     if (context.tokens.hyperMaterial) {
       return Stack(
         children: [
@@ -688,6 +694,15 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   Widget _glass(BuildContext context, BorderRadius radius, Widget child) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.tokens;
+    if (tokens.useNativeGlass &&
+        !PerfFlags.noBackdrop &&
+        !DebugToggles.of(context).isOff(DebugToggle.glassBackdrop)) {
+      // UIKit fits the capsule to the growing frame without remounting it.
+      return NativeGlass(
+        borderRadius: BorderRadius.circular(_radius),
+        child: child,
+      );
+    }
     return ClipRRect(
       borderRadius: radius,
       child: ValueListenableBuilder<bool>(

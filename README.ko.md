@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-**Flutter + Rust(`flutify_core`)** 기반의 크로스 플랫폼 Spotify 서드파티 클라이언트 · Windows (x64 / ARM64) · Android · macOS · Linux
+**Flutter + Rust(`flutify_core`)** 기반의 크로스 플랫폼 Spotify 서드파티 클라이언트 · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
 
 [다운로드](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -66,6 +66,7 @@ Flutify는 **Flutter 표현 계층 + 응집도 높은 도메인 서비스 포트
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 또는 `*-windows-arm64.zip` | 네이티브 ARM64 설치 버전 또는 휴대용 버전 |
 | **Android** | `*-android-arm64-v8a.apk` | 대부분의 휴대폰은 이 버전을 선택하세요. 아키텍처를 잘 모르겠다면 `*-android-universal.apk`를 선택하면 됩니다 |
 | **macOS** | `*-macos.zip` | FairPlay EME 재생 지원 포함. Developer ID 서명과 Apple 공증을 받지 않았습니다. 자세한 내용은 [macOS 설명](docs/MACOS.md) 참고 |
+| **iOS 15 이상(셀프 테스트 버전만)** | `*-ios-unsigned.ipa` | 서명되지 않아 본인의 Apple 계정으로 서명한 뒤 설치해야 합니다. 실제 기기에서 아직 충분히 검증되지 않았습니다. 자세한 내용은 [iOS 설명](docs/IOS.md) 참고 |
 | **Linux** | `*-linux-x64.deb` 또는 `*-linux-x64.tar.gz` | Debian/Ubuntu에서는 `.deb`를 사용하세요(`sudo apt install ./Flutify-*-linux-x64.deb`). 실행하려면 `libmpv`가 필요하고, 전곡 재생에는 시스템의 Chrome/Chromium(Widevine 포함)을 사용합니다. 자세한 내용은 [Linux 설명](docs/LINUX.md) 참고 |
 
 **HarmonyOS(테스트 지원, API 12+)**: HarmonyOS는 현재 테스트 지원 단계이며 작동하지 않을 수 있습니다. Releases에서는 HarmonyOS 설치 파일을 제공하지 않으므로 직접 빌드하고 직접 서명한 뒤 설치해야 합니다. 방법은 [HarmonyOS 설명](docs/HARMONYOS.md)을 참고하세요.
@@ -91,6 +92,7 @@ Flutify는 **Flutter 표현 계층 + 응집도 높은 도메인 서비스 포트
 ## 🧪 알려진 주의 사항
 
 - **macOS**: Developer ID 서명과 공증을 받지 않아, 처음 열 때 시스템의 ‘개인정보 보호 및 보안’에서 허용해야 합니다.
+- **iOS**: 설치 파일이 서명되지 않아 iPhone에 바로 설치할 수 없습니다. 무료 Apple 계정으로 서명한 앱은 7일마다 다시 서명해야 합니다. 자세한 내용은 [iOS 설명](docs/IOS.md)을 참고하세요.
 - **Linux**: WebView가 내장되어 있지 않습니다. 전곡 재생에는 컴퓨터에 설치된 Google Chrome / Chromium(Widevine 포함)과 `libmpv`가 필요하고, 일부 데스크톱 환경에서는 시스템 트레이/작업 표시줄 확장 기능이 제한됩니다. 자세한 내용은 [Linux 설명](docs/LINUX.md)을 참고하세요.
 - **HarmonyOS(테스트 지원)**: 작동하지 않을 수 있습니다. 로그인하려면 `sp_dc`를 직접 입력해야 합니다. 기본 재생 방식으로는 암호화된 곡을 재생할 수 없고 암호화되지 않은 오디오(일부 팟캐스트 등)만 재생할 수 있으며, 슈퍼 가사를 다른 화면에 따로 표시하는 기능도 아직 지원하지 않습니다. 자세한 내용은 [HarmonyOS 설명](docs/HARMONYOS.md)을 참고하세요.
 

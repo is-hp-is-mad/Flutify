@@ -24,6 +24,7 @@ import '../../widgets/app_button.dart';
 import '../settings/sections/connect_section.dart';
 import '../settings/sections/playback_section.dart';
 import '../settings/widgets/accent_picker.dart';
+import '../settings/widgets/glass_material_tile.dart';
 import '../settings/widgets/lyrics_source_order_tile.dart';
 import '../settings/widgets/settings_menu_field.dart';
 import '../settings/widgets/settings_section.dart';
@@ -132,7 +133,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         body: l10n.onboardingAppearanceBody,
         tiles: const [
           _ThemeTile(),
-          _MaterialTile(),
+          GlassMaterialTile(),
           _AccentTile(),
           _DynamicAccentTile(),
         ],
@@ -474,32 +475,6 @@ class _ThemeTile extends StatelessWidget {
         },
         onChanged: (m) =>
             provider.update(provider.settings.copyWith(themeMode: m)),
-      ),
-    );
-  }
-}
-
-class _MaterialTile extends StatelessWidget {
-  const _MaterialTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final provider = context.read<AppearanceProvider>();
-    final material = context.select<AppearanceProvider, GlassMaterial>(
-      (p) => p.settings.glassMaterial,
-    );
-    return SettingsTile(
-      title: l10n.settingsGlassMaterial,
-      below: SettingsSegmented<GlassMaterial>(
-        values: GlassMaterial.values,
-        selected: material,
-        labelOf: (m) => switch (m) {
-          GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
-          GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
-        },
-        onChanged: (m) =>
-            provider.update(provider.settings.copyWith(glassMaterial: m)),
       ),
     );
   }

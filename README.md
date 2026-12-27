@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-**Flutter + Rust (`flutify_core`)** 驱动的跨平台 Spotify 第三方客户端 · Windows (x64 / ARM64) · Android · macOS · Linux
+**Flutter + Rust (`flutify_core`)** 驱动的跨平台 Spotify 第三方客户端 · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
 
 [下载安装](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -66,6 +66,7 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安装版或便携版 |
 | **Android** | `*-android-arm64-v8a.apk` | 绝大多数手机选此版本；不确定架构可选 `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支持；未做 Developer ID 签名与 Apple 公证，详见 [macOS 说明](docs/MACOS.md) |
+| **iOS 15+（仅自测版）** | `*-ios-unsigned.ipa` | 未签名，需用自己的 Apple 帐户签名后安装，尚未在真机上完整验证，详见 [iOS 说明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），运行需 `libmpv`，全曲播放调用系统 Chrome/Chromium（含 Widevine），详见 [Linux 说明](docs/LINUX.md) |
 
 **HarmonyOS（测试支持，API 12+）**：鸿蒙目前是测试支持，可能不可用。Releases 不提供鸿蒙安装包，需要自行构建并自行签名后安装，步骤见 [HarmonyOS 说明](docs/HARMONYOS.md)。
@@ -91,6 +92,7 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 ## 🧪 已知注意事项
 
 - **macOS**：未做 Developer ID 签名与公证，首次打开需在系统「隐私与安全性」中放行。
+- **iOS**：安装包未签名，iPhone 不能直接安装；用免费 Apple 帐户签名的应用 7 天后要重新签名，详见 [iOS 说明](docs/IOS.md)。
 - **Linux**：不内置 WebView，全曲播放依赖本机已安装的 Google Chrome / Chromium（含 Widevine）及 `libmpv`，部分桌面系统托盘/任务栏扩展能力受限，详见 [Linux 说明](docs/LINUX.md)。
 - **HarmonyOS（测试支持）**：可能不可用；登录需手动填入 `sp_dc`；默认播放方式放不了加密歌曲，只能播放未加密的音频（如部分播客）；超级歌词还不能单独显示到其他屏幕，详见 [HarmonyOS 说明](docs/HARMONYOS.md)。
 

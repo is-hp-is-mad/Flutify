@@ -1,4 +1,5 @@
-# Builds and publishes the Android / Windows / macOS / Linux installers. Every
+# Builds and publishes the Android / Windows / macOS / Linux installers, plus an
+# unsigned iOS .ipa on the self-test channel only. Every
 # build is tagged and released; the only difference is the channel:
 # - self-test: pushes to main by people with repo write / admin access publish
 #   automatically, for developer self-testing (prerelease). Builds triggered by
@@ -18,7 +19,8 @@
 # beta), so it never ranks above newer self-test builds:
 #   v0.18.135-selftest / v0.18.135-beta / v0.18.135. See
 #   tool/release_config.cjs for the rules.
-# The macOS package is not Developer ID signed or notarized by Apple.
+# The macOS package is not Developer ID signed or notarized by Apple. The iOS
+# package is not signed at all: whoever installs it signs it themselves.
 name: Build
 
 on:
@@ -169,6 +171,7 @@ jobs:
         run: |
           node --test tool/test_consent_auto_approve.cjs
           python3 -m unittest discover -s tool -p test_verify_android_apks.py
+          python3 -m unittest discover -s tool -p test_verify_ios_ipa.py
 
       # flutter_inappwebview_android 1.1.3 still references
       # proguard-android.txt, which is a hard error from AGP 9 on; swap in the
@@ -483,6 +486,93 @@ jobs:
           name: macos
           path: ${{ env.ZIP_NAME }}
 
+  ios:
+    # Self-test builds only. Beta and stable promote an older commit, which may
+    # predate the iOS project, so there the job succeeds with every step
+    # skipped (a skipped job would skip Publish with it) and does not take up a
+    # macOS runner.
+    name: iOS
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    env:
+      BUILD_LABEL: ${{ needs.prepare.outputs.label }}
+      BUILD_IPA: ${{ needs.prepare.outputs.channel == 'self-test' }}
+    runs-on: ${{ needs.prepare.outputs.channel == 'self-test' && 'macos-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.BUILD_IPA == 'true'
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        if: env.BUILD_IPA == 'true'
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION_MACOS }}
+          channel: stable
+          cache: true
+
+      - uses: actions/cache@v4
+        if: env.BUILD_IPA == 'true'
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+          key: ios-pods-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            ios-pods-
+
+      - uses: actions/cache@v4
+        if: env.BUILD_IPA == 'true'
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: ios-sccache-${{ hashFiles('rust/flutify_core/Cargo.lock', 'rust/flutify_core/src/**') }}
+          restore-keys: |
+            ios-sccache-
+
+      - name: Set up sccache
+        if: env.BUILD_IPA == 'true'
+        id: sccache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Use sccache for Rust
+        if: steps.sccache.outcome == 'success'
+        shell: bash
+        run: |
+          echo "SCCACHE_DIR=$RUNNER_TEMP/sccache" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+
+      - if: env.BUILD_IPA == 'true'
+        run: flutter pub get
+
+      # The bundle version may only hold digits: v0.19.540-selftest -> 0.19.540
+      - name: Build without code signing
+        if: env.BUILD_IPA == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          IOS_BUILD_NAME=$(python3 -c 'import sys; sys.path.insert(0, "tool"); from verify_ios_ipa import bundle_version; print(bundle_version(sys.argv[1]))' "$RELEASE_TAG")
+          flutter build ios --release --no-codesign --build-name="$IOS_BUILD_NAME" --build-number="$GITHUB_RUN_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
+
+      - name: Package and verify the unsigned .ipa
+        if: env.BUILD_IPA == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          mkdir -p dist ipa/Payload
+          ditto build/ios/iphoneos/Runner.app ipa/Payload/Runner.app
+          ipa="$PWD/dist/Flutify-${BUILD_LABEL}-ios-unsigned.ipa"
+          (cd ipa && zip -qry "$ipa" Payload)
+          python3 tool/verify_ios_ipa.py "$ipa" "$RELEASE_TAG" "$GITHUB_RUN_NUMBER"
+
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_IPA == 'true'
+        with:
+          name: ios
+          path: dist/*.ipa
+          if-no-files-found: error
+
   macos-tests:
     # The full test suite takes about 13 minutes on the macOS runner and used
     # to run serially with macOS packaging on the critical path; it is split
@@ -606,7 +696,7 @@ jobs:
   release:
     name: Publish release
     if: needs.prepare.outputs.publish == 'true'
-    needs: [prepare, android, windows, macos, macos-tests, linux]
+    needs: [prepare, android, windows, macos, ios, macos-tests, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -621,19 +711,25 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: '{android,windows-*,macos,linux}'
+          pattern: '{android,windows-*,macos,ios,linux}'
           path: dist
           merge-multiple: true
 
       - name: Verify all packages and generate checksums
         env:
           BUILD_LABEL: ${{ needs.prepare.outputs.label }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
           cd dist
+          expected=11
+          if [ "$CHANNEL" = self-test ]; then
+            test -s "Flutify-${BUILD_LABEL}-ios-unsigned.ipa" || { echo 'Missing package: ios-unsigned.ipa'; exit 1; }
+            expected=12
+          fi
           for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip linux-x64.deb linux-x64.tar.gz; do
             test -s "Flutify-${BUILD_LABEL}-${suffix}" || { echo "Missing package: ${suffix}"; exit 1; }
           done
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
           sha256sum Flutify-* > SHA256SUMS.txt
 
       # Written notes are read from the commit the workflow runs on: they may be
@@ -689,7 +785,7 @@ jobs:
               printf '基于提交 `%s`，找不到更早的自测版标签，列出最近 20 个提交：\n\n' "$short"
               git log --no-merges -n 20 --format='- %s（%h）' "$SHA"
             fi
-            printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
+            printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，iOS 15 及以上未签名 .ipa（要自己签名后才能安装，见 docs/IOS.md），Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
           } >> "$out"
 
       - uses: softprops/action-gh-release@v2

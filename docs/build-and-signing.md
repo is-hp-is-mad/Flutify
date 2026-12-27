@@ -76,6 +76,14 @@ Flutter 固定为 3.44.0。官方发布清单没有该版本的整套 Windows AR
 
 本地 x64 构建成功不能替代 ARM64 runner 或 Android CI 验证；CI 构建成功也不能替代真机登录、DRM 播放、媒体键和 WebView 检查。
 
+## iOS
+
+`ios` job 只在 `self-test` 通道打包（PR 上也构建，不发布），产出 `Flutify-<label>-ios-unsigned.ipa`。仓库没有 Apple 签名证书，所以这个包没有签名，安装的人要用自己的 Apple 帐户签名，步骤见 [IOS.md](IOS.md)。
+
+提升 beta 或正式版时，这个 job 照常成功但跳过所有步骤，发布校验也不要求 `.ipa`：被提升的可能是还没有 iOS 工程的旧提交。以后要让 beta 和正式版也带 `.ipa`，改 job 里的 `BUILD_IPA`、`runs-on` 和 release 里的文件数检查。
+
+`tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明和 arm64 架构。
+
 ## Linux x64
 
 `linux` job 在 `ubuntu-latest` 上构建实验性的 Linux x64 版本，并同时产出两种发行格式：

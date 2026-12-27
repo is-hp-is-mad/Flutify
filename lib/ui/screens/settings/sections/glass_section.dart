@@ -4,19 +4,13 @@ import 'package:provider/provider.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
 import '../../../../providers/appearance_provider.dart';
+import '../widgets/glass_material_tile.dart';
 import '../widgets/glass_preview.dart';
 import '../widgets/hyper_glass_preview.dart';
 import '../widgets/settings_section.dart';
-import '../widgets/settings_segmented.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Material: switches between "MD3E" and "Soft glass (Beta)", each with its own
-/// preview and options.
-///
-/// MD3E: live preview + blur strength + opacity; while a slider is dragged only
-/// the draft value goes to the preview (a local repaint), and it is written to
-/// the global appearance on release. Soft glass: an animated preview (a glass
-/// card + an expandable blurred menu).
+/// Preview the selected material. Only MD3E exposes manual blur and tint.
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
 
@@ -41,20 +35,19 @@ class _GlassSectionState extends State<GlassSection> {
     return SettingsSection(
       title: l10n.settingsGlassSection,
       children: [
-        SettingsTile(
-          title: l10n.settingsGlassMaterial,
-          below: SettingsSegmented<GlassMaterial>(
-            values: GlassMaterial.values,
-            selected: settings.glassMaterial,
-            labelOf: (m) => switch (m) {
-              GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
-              GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
-            },
-            onChanged: (m) =>
-                provider.update(settings.copyWith(glassMaterial: m)),
+        const GlassMaterialTile(),
+        if (settings.glassMaterial == GlassMaterial.native) ...[
+          const Padding(padding: EdgeInsets.all(12), child: GlassPreview()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              l10n.settingsNativeGlassNote,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-        ),
-        if (settings.glassMaterial == GlassMaterial.hyper) ...[
+        ] else if (settings.glassMaterial == GlassMaterial.hyper) ...[
           const Padding(
             padding: EdgeInsets.all(12),
             child: HyperGlassPreview(),

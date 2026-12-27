@@ -1895,6 +1895,18 @@ abstract class AppLocalizations {
   /// **'MD3E'**
   String get settingsGlassMaterialLiquid;
 
+  /// No description provided for @settingsGlassMaterialNative.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生液态玻璃'**
+  String get settingsGlassMaterialNative;
+
+  /// No description provided for @settingsNativeGlassNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。'**
+  String get settingsNativeGlassNote;
+
   /// No description provided for @settingsGlassMaterialHyper.
   ///
   /// In zh, this message translates to:
@@ -2122,6 +2134,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'动效'**
   String get settingsMotionSection;
+
+  /// iOS 动效设置，控制页面滚动时是否缩小音乐条和导航栏
+  ///
+  /// In zh, this message translates to:
+  /// **'上滑时缩小音乐条'**
+  String get settingsCollapseMiniPlayer;
+
+  /// 说明如何收起和展开 iOS 底栏
+  ///
+  /// In zh, this message translates to:
+  /// **'上滑浏览页面时收起底栏。回到顶部或轻点左侧按钮即可展开。'**
+  String get settingsCollapseMiniPlayerSubtitle;
 
   /// No description provided for @settingsReduceMotion.
   ///
@@ -3964,6 +3988,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'系统 WebView 版本较旧（Chrome {version}），Apple 等第三方登录页可能打不开。可以先用浏览器给 Spotify 帐号设置密码（用 Apple 隐藏了邮箱的，填 Apple 生成的那个邮箱），再回到这里用邮箱 + 密码登录；也可以在应用商店更新「Android System WebView」后再试。'**
   String webLoginOldWebViewHint(String version);
+
+  /// iOS 登录页打开 Spotify 注册页面的按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'注册 Spotify'**
+  String get webLoginSignUp;
+
+  /// iOS 无法打开 Spotify 注册或重设密码页时提示
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开 Spotify 页面，请检查网络后重试。'**
+  String get webLoginBrowserFailed;
 
   /// Android Web 登录页旧 WebView 提示上的按钮：在系统浏览器打开 Spotify 设置/重置密码页
   ///

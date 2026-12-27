@@ -1036,6 +1036,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGlassMaterialLiquid => 'MD3E';
 
   @override
+  String get settingsGlassMaterialNative => 'Native Liquid Glass';
+
+  @override
+  String get settingsNativeGlassNote =>
+      'Uses Liquid Glass on iOS 26 or later and system blur on earlier versions. Power saving mode turns off native glass.';
+
+  @override
   String get settingsGlassMaterialHyper => 'Soft-light glass (Beta)';
 
   @override
@@ -1165,6 +1172,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMotionSection => 'Motion';
+
+  @override
+  String get settingsCollapseMiniPlayer => 'Collapse mini player on scroll';
+
+  @override
+  String get settingsCollapseMiniPlayerSubtitle =>
+      'Swipe up on a page to collapse the bottom bar. Scroll to the top or tap the left button to expand it.';
 
   @override
   String get settingsReduceMotion => 'Reduce motion';
@@ -2243,6 +2257,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String webLoginOldWebViewHint(String version) {
     return 'The system WebView is old (Chrome $version), so login pages from Apple and other providers may not work. Set a Spotify password in your browser first (if you hid your email with Apple, use the address Apple created), then log in here with your email and password. Or update “Android System WebView” in your app store and try again.';
   }
+
+  @override
+  String get webLoginSignUp => 'Sign up for Spotify';
+
+  @override
+  String get webLoginBrowserFailed =>
+      'Couldn’t open the Spotify page. Check your connection and try again.';
 
   @override
   String get webLoginSetPassword => 'Set password';

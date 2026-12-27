@@ -31,6 +31,10 @@ class FlutifyPlatform {
   static bool get isOhos =>
       !kIsWeb && (debugIsOhosOverride ?? Platform.operatingSystem == 'ohos');
 
+  /// Uses the Flutter target so widget tests can exercise iOS interactions.
+  static bool get isIOS =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
   /// Whether we are running on a mobile platform (Android, iOS, or HarmonyOS).
   static bool get isMobile =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS || isOhos);

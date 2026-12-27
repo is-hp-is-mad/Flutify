@@ -180,13 +180,13 @@ class PlayerBarGlassCapsule extends StatelessWidget {
       ),
       child: Builder(
         builder: (context) {
-          final hyper = tokens.hyperMaterial;
+          final translucent = tokens.translucentBar;
           final corner = tokens.corner(28);
-          // In hyperMaterial mode, drop the solid outer black shadow and use
+          // On translucent bars, drop the solid outer black shadow and use
           // HyperBlendSurface's own ViewShadow(hollow: true) instead, so the
           // BackdropFilter doesn't blur the pure black shadow into the glass
           // and make it look grey and dirty.
-          final shadow = hyper
+          final shadow = translucent
               ? null
               : BoxDecoration(
                   borderRadius: tokens.radius(28),
@@ -205,10 +205,10 @@ class PlayerBarGlassCapsule extends StatelessWidget {
               child: child,
             ),
           );
-          // In hyperMaterial mode, drop the extra dark background layer to
+          // On translucent bars, drop the extra dark background layer to
           // restore the clean translucency and the crisp diffuse hairline
           // border.
-          final glassChild = hyper
+          final glassChild = translucent
               ? barContent
               : ColoredBox(
                   color: colorScheme.surfaceContainerLowest.withAlpha(

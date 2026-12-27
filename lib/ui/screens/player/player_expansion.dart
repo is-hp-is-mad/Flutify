@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../../theme/md3e_shapes.dart';
 import '../../widgets/cover_image.dart';
@@ -89,6 +90,17 @@ class PlayerExpansionMotion {
         ratio: 1,
       );
 
+  // A short, lightly damped iOS spring. Keep the same simulation when the
+  // finger lets go so the sheet and cover inherit a single release velocity.
+  static final _iosPresent = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 410),
+    bounce: 0.08,
+  );
+  static final _iosDismiss = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 340),
+    bounce: 0.06,
+  );
+
   static double _stiffness(double response) =>
       math.pow(2 * math.pi / response, 2).toDouble();
 
@@ -110,7 +122,9 @@ class PlayerExpansionMotion {
   }) {
     final expanding = to >= from;
     return SpringSimulation(
-      expanding ? presentSpring : dismissSpring,
+      FlutifyPlatform.isIOS
+          ? (expanding ? _iosPresent : _iosDismiss)
+          : (expanding ? presentSpring : dismissSpring),
       from,
       to,
       velocity,
@@ -146,6 +160,9 @@ class PlayerExpansionMotion {
   /// slope of [Curves.easeOutCubic] at P=0 doesn't amplify the remaining tail
   /// into an abrupt last-frame stop of the bottom bar's height and width.
   static double morph(double p) {
+    // A folded phone bar is much narrower than the screen. Spread its
+    // widening over the full drag to avoid a jump on the first few pixels.
+    if (FlutifyPlatform.isIOS) return p * (2 - p);
     final u = (p / morphEnd).clamp(0.0, 1.0);
     const toeK = 0.015;
     final toe = (u / (u + toeK)) * (1 + toeK);
@@ -696,19 +713,23 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
     final flying = !reduceMotion && from != null && p < 0.999;
     Widget? flight;
     if (flying) {
-      final a = PlayerExpansionMotion.artwork(p);
-      final maxTargetCorner = targetCorner * scale;
+      // On iOS interpolate between the two actual cover frames. Using the
+      // moving sheet as a destination would apply its translation twice.
+      final matched = FlutifyPlatform.isIOS;
+      final a = matched ? p : PlayerExpansionMotion.artwork(p);
+      final maxTargetCorner = matched ? targetCorner : targetCorner * scale;
       flight = LayoutBuilder(
         builder: (context, _) {
           final to = _targetArtwork();
-          final end = to == null
-              ? null
-              : Rect.fromLTWH(
-                  bounds.left + to.rect.left * scale,
-                  bounds.top + to.rect.top * scale,
-                  to.rect.width * scale,
-                  to.rect.height * scale,
-                );
+          var end = to?.rect;
+          if (!matched && end != null) {
+            end = Rect.fromLTWH(
+              bounds.left + end.left * scale,
+              bounds.top + end.top * scale,
+              end.width * scale,
+              end.height * scale,
+            );
+          }
           final rect = end == null ? from.rect : Rect.lerp(from.rect, end, a)!;
           final endRadius = end == null
               ? from.rect.shortestSide / 2

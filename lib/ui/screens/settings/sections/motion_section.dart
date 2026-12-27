@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
 import '../../../../providers/appearance_provider.dart';
@@ -25,6 +26,14 @@ class MotionSection extends StatelessWidget {
     return SettingsSection(
       title: l10n.settingsMotionSection,
       children: [
+        if (FlutifyPlatform.isIOS)
+          SettingsSwitchTile(
+            title: l10n.settingsCollapseMiniPlayer,
+            subtitle: l10n.settingsCollapseMiniPlayerSubtitle,
+            value: settings.collapseMiniPlayer,
+            onChanged: (v) =>
+                provider.update(settings.copyWith(collapseMiniPlayer: v)),
+          ),
         SettingsSwitchTile(
           title: l10n.settingsReduceMotion,
           subtitle: l10n.settingsReduceMotionSubtitle,
