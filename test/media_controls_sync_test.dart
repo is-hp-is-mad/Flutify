@@ -232,7 +232,10 @@ void main() {
     final remote = _FakeOverride()..set(active: true);
     sync.override = remote;
     await send('nexttrack');
-    expect((remote.handled.single as MediaButtonEvent).button, MediaButton.next);
+    expect(
+      (remote.handled.single as MediaButtonEvent).button,
+      MediaButton.next,
+    );
     expect(playback.currentTrack?.id, a.id);
     sync.override = null;
     remote.dispose();
