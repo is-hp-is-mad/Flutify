@@ -10,37 +10,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: templates
+      - name: tags
+        continue-on-error: true
+        run: |
+          ls_() { git ls-remote --heads --tags https://gitcode.com/CPF-Flutter/$1.git | sed 's/^[0-9a-f]*\s*//'; }
+          ls_ flutter_packages | grep -E 'path_provider|file_selector' | tail -30
+          ls_ flutter_plus_plugins | grep -E 'heads|connectivity|device_info' | grep -v github.com
+          for r in fluttertpc_audio_session flutter_audio_session audio_session fluttertpc_audio-session; do echo "== $r"; GIT_TERMINAL_PROMPT=0 ls_ $r 2>&1 | grep -v github.com | tail; done
+      - name: just_audio
+        continue-on-error: true
+        run: |
+          git clone -q --depth 1 -b br_v0.10.6_ohos https://gitcode.com/CPF-Flutter/fluttertpc_just_audio.git $HOME/ja; cd $HOME/ja; ls; cat just_audio/pubspec.yaml | head -60; git log -1; ls just_audio/ohos -R | head -40; head -80 README.OpenHarmony_CN.md
+      - name: flutter hvigor
         continue-on-error: true
         run: |
           git clone -q --depth 1 -b 3.44.9+ohos-1.0.0 https://gitcode.com/CPF-Flutter/flutter_flutter.git $HOME/fl
           cd $HOME/fl/packages/flutter_tools
-          for f in $(find templates/app/ohos.tmpl -type f ! -name '*.png' ! -path '*ohosTest*'); do echo "=== $f"; cat $f; echo; done
-          cat lib/src/ohos/hvigor_utils.dart | head -200
-          grep -n "" lib/src/ohos/ohos_sdk.dart | head -330
+          ls hvigor -R | grep -v node_modules | head -40; cat hvigor/src/plugin/*.ts 2>/dev/null | head -400
+          grep -n "useHvigorTsBuilder" -A14 -r lib/src/ohos/*.dart lib/src/project.dart | head -60
+          sed -n 100,330p lib/src/ohos/hvigor.dart
       - name: inappwebview
         continue-on-error: true
         run: |
-          git clone -q -b 6.1.5-ohos-1.0.2 https://gitcode.com/CPF-Flutter/flutter_inappwebview.git $HOME/iaw
-          cd $HOME/iaw; git log --oneline -5; ls; cat flutter_inappwebview/pubspec.yaml; cat flutter_inappwebview_ohos/pubspec.yaml; cat README.OpenHarmony_CN.md README.OpenHarmony.md 2>/dev/null | head -150
-          find flutter_inappwebview_ohos -type f | grep -v example | xargs wc -l | sort -k2 | head -300
-          find flutter_inappwebview_ohos -iname '*cookie*' | xargs cat
-          git diff --stat HEAD~1 | tail -3
-      - name: hvigor licence, ohpm
-        continue-on-error: true
-        run: |
-          mkdir /tmp/h && cd /tmp/h && curl -sL https://repo.harmonyos.com/npm/@ohos%2fhvigor | python3 -c "import json,sys;print(json.load(sys.stdin)['versions']['6.26.22']['dist']['tarball'])" | xargs curl -sLO; tar xzf *.tgz; cat package/LICENSE.txt | head -60; cat package/package.json
-          curl -sL https://repo.huaweicloud.com/harmonyos/ohpm/ | grep -o 'href="[^"]*"' | tail -12
-  sdk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - run: |
-          df -h /
-          mkdir /tmp/s && cd /tmp/s
-          for p in aa ab; do curl -sL -o x.$p https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz.$p & done; wait; ls -la
-          curl -sL https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz.sha256; cat x.* | sha256sum
-          curl -sL https://repo.huaweicloud.com/openharmony/os/7.0-Release/ | grep -o 'href="[^"]*"'
-          curl -sL https://repo.huaweicloud.com/openharmony/os/7.0-Release/ohos-sdk-windows_linux-public.tar.gz.sha256
-          cat x.* | tar xz --wildcards '*linux*'; rm x.*; find . -maxdepth 3; for z in $(find . -name '*.zip'); do unzip -q $z -d /tmp/sdk; done; ls /tmp/sdk; cat /tmp/sdk/*/oh-uni-package.json; ls /tmp/sdk/ets /tmp/sdk/ets/kits | head -120; ls /tmp/sdk/native/build-tools /tmp/sdk/native/llvm/bin | head -30
-          cat /tmp/sdk/ets/component/web.d.ts | grep -n -i "drm\|protected\|EME\|MediaKey" | head; grep -n -i "drm\|protectedmedia" /tmp/sdk/ets/api/@ohos.web.webview.d.ts | head
+          git clone -q --depth 1 -b 6.1.5-ohos-1.0.2 https://gitcode.com/CPF-Flutter/flutter_inappwebview.git $HOME/iaw
+          cd $HOME/iaw/flutter_inappwebview_ohos; grep -rn -i "incognito" ohos lib | head -40; grep -rn "getDefaultUserAgent\|useHybridComposition\|initOhosView\|initSurface\|initExpensive" ohos lib | head -20
+          cat ../CHANGELOG.OpenHarmony.md | head -60
+          cat ohos/src/main/ets/components/plugin/headless_in_webview/HeadlessInAppWebView.ets | sed -n 15,203p
+          cat ohos/build-profile.json5 ohos/oh-package.json5
