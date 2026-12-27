@@ -21,6 +21,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/flutify_core
       - name: Install the HarmonyOS toolchain
         run: |
           set -x
@@ -56,11 +62,13 @@ jobs:
           { echo $ohos/bin; echo $ohos/ohpm/bin; echo $ohos/flutter/bin; } >> $GITHUB_PATH
           { echo OHOS_SDK_HOME=$ohos/sdk; echo HOS_SDK_HOME=$ohos/sdk; echo OHOS_BASE_SDK_HOME=$ohos/sdk
             echo NODE_PATH=$ohos/hvigor/node_modules; echo GIT_LFS_SKIP_SMUDGE=1; } >> $GITHUB_ENV
-          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": 26/; s/"5.0.5(17)"/17/; s/"targetSdkVersion": "26.0.0"/"targetSdkVersion": 26/' ohos/build-profile.json5
-      - uses: actions/cache@v4
+          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": "26.0.0"/; s/"5.0.5(17)"/17/' ohos/build-profile.json5
+      # Several of these plugin repositories are large and slow to clone
+      - uses: actions/cache/restore@v4
+        id: pub
         with:
           path: ~/.pub-cache
-          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml', 'pubspec.lock') }}
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
       - name: pub get
         run: |
           which flutter hvigorw ohpm
@@ -68,23 +76,15 @@ jobs:
           flutter doctor -v 2>&1 | grep -A25 -i "harmony" | head -30
           flutter pub get 2>&1 | tail -8
           grep -n "onErrorCallback" -A40 $(find ~/.pub-cache/git -name AudioPlayer.ets | head -1) | head -90
+      - uses: actions/cache/save@v4
+        if: steps.pub.outputs.cache-hit != 'true'
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+      - name: Build the Rust core
+        run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
       - name: build
         run: |
           set -o pipefail
-          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { grep -v 'Found plugin' build.log | tail -400; exit 1; }
+          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { grep -v 'Found plugin\|executing: unzip\|Exit code 0' build.log | cut -c1-2000 | tail -400; exit 1; }
       - run: find ohos -name '*.hap' | xargs -r ls -la
-  rust:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-unknown-linux-ohos
-      - run: |
-          mkdir -p $HOME/ohos && cd $HOME/ohos
-          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
-          for p in aa ab; do curl -fsSL -o sdk.$p $base.$p & done; wait
-          cat sdk.a? | tar xz --wildcards '*linux/native*'; unzip -q $(find . -name 'native*.zip') -d .; ls
-      - run: OHOS_NDK_HOME=$HOME/ohos/native ./tool/build_rust_ohos.sh arm64-v8a
-      - run: ls -la ohos/entry/libs/arm64-v8a; file ohos/entry/libs/arm64-v8a/*
