@@ -80,6 +80,7 @@ class MediaControlsSync {
 
   MediaSourceOverride? _override;
   StreamSubscription<MediaControlEvent>? _events;
+  StreamSubscription<MediaControlEvent>? _webEvents;
   // The track key has a source prefix, so it's resent even when the local and
   // remote track happen to be the same
   String? _trackKey;
@@ -89,11 +90,17 @@ class MediaControlsSync {
   // Diff key for the widget's up-next list (source name + track id)
   String? _widgetQueueKey;
 
-  MediaControlsSync(this.playback, this.controls, {this.widget}) {
+  MediaControlsSync(
+    this.playback,
+    this.controls, {
+    this.widget,
+    Stream<MediaControlEvent>? webMediaEvents,
+  }) {
     widget?.onPlayQueueItem = _playQueueItem;
     playback.addListener(_sync);
     playback.positionNotifier.addListener(_onPosition);
     _events = controls.events.listen(_onEvent);
+    _webEvents = webMediaEvents?.listen(_onEvent);
     _sync();
     // The last session was already restored synchronously in the
     // PlaybackProvider constructor; still no track means there's no session,
@@ -138,6 +145,15 @@ class MediaControlsSync {
         last.canPrevious != next.canPrevious) {
       _push(next);
     }
+  }
+
+  /// A local WebKit session can replace the system command list without
+  /// changing the queue. Refresh the native controls even if the state
+  /// cached by _sync is unchanged. Leave Connect and the watch feed alone.
+  void refreshLocalControls(Future<void> Function() refreshPage) {
+    if (_remote || _lastTrack == null || _watchFeedHandler != null) return;
+    unawaited(refreshPage());
+    _push(_playbackInfo());
   }
 
   void _onPosition() {
@@ -288,6 +304,7 @@ class MediaControlsSync {
     playback.removeListener(_sync);
     playback.positionNotifier.removeListener(_onPosition);
     _events?.cancel();
+    _webEvents?.cancel();
     controls.dispose();
   }
 }

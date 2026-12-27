@@ -10,7 +10,13 @@ import '../../providers/playback_provider.dart';
 class PlaybackSessionKeeper extends StatefulWidget {
   final Widget child;
 
-  const PlaybackSessionKeeper({super.key, required this.child});
+  final VoidCallback? onInactive;
+
+  const PlaybackSessionKeeper({
+    super.key,
+    required this.child,
+    this.onInactive,
+  });
 
   @override
   State<PlaybackSessionKeeper> createState() => _PlaybackSessionKeeperState();
@@ -23,6 +29,7 @@ class _PlaybackSessionKeeperState extends State<PlaybackSessionKeeper> {
   void initState() {
     super.initState();
     _listener = AppLifecycleListener(
+      onInactive: () => widget.onInactive?.call(),
       onHide: _flush,
       onPause: _flush,
       onDetach: _flush,

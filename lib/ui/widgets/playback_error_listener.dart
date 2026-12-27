@@ -187,6 +187,15 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
         l10n.commonRetry,
         playback.togglePlayPause,
       ),
+      TrackPlaybackFailure.network
+          when error.exception.cause is LocalPlaylistException =>
+        (
+          l10n.playbackErrorUnavailable(track),
+          Icons.music_off_rounded,
+          ToastTone.error,
+          l10n.commonRetry,
+          playback.togglePlayPause,
+        ),
       TrackPlaybackFailure.network => (
         l10n.playbackErrorNetwork(track),
         Icons.wifi_off_rounded,

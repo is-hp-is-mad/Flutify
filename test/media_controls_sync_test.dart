@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/storage_service.dart';
@@ -184,6 +186,91 @@ void main() {
 
     remote.set(active: false);
     expect(controls.tracks.last?.title, a.name);
+  });
+
+  test('iOS 播放页使用系统切歌逻辑，忽略旧事件并保留进度条', () async {
+    sync.dispose();
+    final page = EmePlayer();
+    addTearDown(page.dispose);
+    controls = _FakeControls();
+    sync = MediaControlsSync(
+      playback,
+      controls,
+      webMediaEvents: page.mediaControlEvents,
+    );
+    await playback.playTrack(a, contextQueue: [a, b]);
+    await page.stop(); // Advance the generation without opening a WebView.
+    Future<void> send(String action, {int? generation, double? seconds}) async {
+      page.handleJsEvent([
+        jsonEncode({
+          'type': 'mediaControl',
+          'gen': generation ?? page.playGeneration,
+          'action': action,
+          'seconds': ?seconds,
+        }),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await send('nexttrack', generation: page.playGeneration - 1);
+    await send('seekforward', seconds: 10);
+    expect(playback.currentTrack?.id, a.id);
+    expect(audio.seeks, isEmpty);
+    await send('nexttrack');
+    expect(playback.currentTrack?.id, b.id);
+    await send('previoustrack');
+    expect(playback.currentTrack?.id, a.id);
+    expect(audio.seeks, isEmpty);
+    await send('seekto', seconds: 12.5);
+    expect(audio.seeks.single, const Duration(milliseconds: 12500));
+    await send('pause');
+    expect(audio.isPlaying, isFalse);
+    audio.stateController.add(PlayerState(false, ProcessingState.ready));
+    await send('play');
+    expect(audio.isPlaying, isTrue);
+
+    final remote = _FakeOverride()..set(active: true);
+    sync.override = remote;
+    await send('nexttrack');
+    expect((remote.handled.single as MediaButtonEvent).button, MediaButton.next);
+    expect(playback.currentTrack?.id, a.id);
+    sync.override = null;
+    remote.dispose();
+  });
+
+  test('控制中心重新同步本机切歌键，不改动 Connect 或视频流', () async {
+    var refreshes = 0;
+    Future<void> refresh() async {
+      refreshes++;
+    }
+
+    sync.refreshLocalControls(refresh);
+    expect(refreshes, 0);
+    await playback.playTrack(a, contextQueue: [a, b]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    audio.positionController.add(const Duration(seconds: 7));
+    final before = controls.playbacks.length;
+    sync.refreshLocalControls(refresh);
+    expect(refreshes, 1);
+    expect(controls.playbacks.length, before + 1);
+    expect(controls.playbacks.last.canPrevious, isTrue);
+    expect(controls.playbacks.last.canNext, isTrue);
+    expect(controls.playbacks.last.position, const Duration(seconds: 7));
+    final remote = _FakeOverride()..set(active: true);
+    sync.override = remote;
+    final remoteCount = controls.playbacks.length;
+    sync.refreshLocalControls(refresh);
+    expect(controls.playbacks.length, remoteCount);
+    sync.override = null;
+    remote.dispose();
+    final owner = Object();
+    MediaControlsSync.setWatchFeedHandler(owner, (_) => true);
+    try {
+      sync.refreshLocalControls(refresh);
+      expect(refreshes, 1);
+    } finally {
+      MediaControlsSync.setWatchFeedHandler(owner, null);
+    }
   });
 
   test('系统按键转给播放器', () async {

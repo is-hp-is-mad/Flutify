@@ -5,10 +5,12 @@ import 'dart:typed_data';
 
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/services/auth/playplay_desktop_auth_service.dart';
 import 'package:flutify_app/services/auth/proto_codec.dart';
 import 'package:flutify_app/services/eme/fairplay.dart';
 import 'package:flutify_app/services/eme/streaming_download.dart';
 import 'package:flutify_app/services/protocol/eme_track_audio_source.dart';
+import 'package:flutify_app/services/protocol/playplay_track_audio_source.dart';
 import 'package:flutify_app/services/protocol/track_audio_loader.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +27,8 @@ const _fileId = '1111111111111111111111111111111111111111';
 const _otherFileId = '2222222222222222222222222222222222222222';
 const _prefixBytes = 256 * 1024;
 const _audioBytes = _prefixBytes + 8;
+
+class _UnusedDesktopAuth extends Fake implements PlayPlayDesktopAuthService {}
 
 class _DownloadGate {
   final requested = Completer<void>();
@@ -51,9 +55,15 @@ class _Fixture {
   bool webSessionReady = true;
   bool _gateUsed = false;
 
-  _Fixture(this.root, {this.gate}) {
+  _Fixture(
+    this.root, {
+    this.gate,
+    Duration? timeout,
+    Future<void> Function()? onMedia,
+  }) {
     cacheDirectory = root.path;
     source = EmeTrackAudioSource(
+      setupTimeout: timeout,
       cacheDirectory: root.path,
       cacheDirectoryProvider: () => cacheDirectory,
       accessToken: () async => 'test-token',
@@ -61,6 +71,7 @@ class _Fixture {
       client: MockClient.streaming((request, _) async {
         requests.add(request);
         if (request.url.path.contains('track-playback')) {
+          await onMedia?.call();
           final id = request.url.path.contains(_otherTrackId)
               ? _otherTrackId
               : _trackId;
@@ -176,12 +187,73 @@ void main() {
   setUp(() => debugUseFairPlayOverride = false);
   tearDown(() => debugUseFairPlayOverride = null);
 
-  Future<_Fixture> fixture({_DownloadGate? gate}) async {
+  Future<_Fixture> fixture({
+    _DownloadGate? gate,
+    Duration? timeout,
+    Future<void> Function()? onMedia,
+  }) async {
     final root = await Directory.systemTemp.createTemp('flutify-eme-prefetch-');
-    final fixture = _Fixture(root, gate: gate);
+    final fixture = _Fixture(
+      root,
+      gate: gate,
+      timeout: timeout,
+      onMedia: onMedia,
+    );
     addTearDown(fixture.dispose);
     return fixture;
   }
+
+  test('iOS wrapper streams and reuses a completed prefetch', () async {
+    final gate = _DownloadGate();
+    final f = await fixture(gate: gate);
+    final source = PlayPlayTrackAudioSource(
+      desktopAuth: _UnusedDesktopAuth(),
+      fallback: f.source,
+      cacheDirectory: f.root.path,
+      streamFallback: true,
+      useDesktopApi: () => false,
+    );
+    final opening = source.open(_trackId);
+    await f.waitForPrefix();
+    final audio = await opening.timeout(const Duration(seconds: 2));
+    expect(audio.file.lengthSync(), _prefixBytes);
+    gate.release();
+    await audio.downloadComplete;
+    await source.prefetch(_otherTrackId);
+    await f.settleDownload();
+    final count = f.requests.length;
+    expect((await source.open(_otherTrackId)).trackId, _otherTrackId);
+    expect(f.requests.length, count);
+  });
+
+  test('a stalled setup retries once and ignores the late result', () async {
+    final stalled = Completer<void>();
+    var attempts = 0;
+    final f = await fixture(
+      timeout: const Duration(milliseconds: 150),
+      onMedia: () async {
+        if (++attempts == 1) await stalled.future;
+      },
+    );
+    final audio = await f.source.open(_trackId);
+    await audio.downloadComplete;
+    stalled.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 2);
+    expect(f.requests.where((r) => r.url.host == 'cdn.test'), hasLength(1));
+  });
+
+  test('repeated native timeouts stop after one retry', () async {
+    final f = await fixture(
+      timeout: const Duration(seconds: 1),
+      onMedia: () async => throw http.ClientException('timeout error'),
+    );
+    await expectLater(
+      f.source.open(_trackId),
+      throwsA(isA<TrackPlaybackException>()),
+    );
+    expect(f.requests, hasLength(2));
+  });
 
   test(
     'prefetch waits for the whole song while open can start early',

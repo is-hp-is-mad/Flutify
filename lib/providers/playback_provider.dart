@@ -61,6 +61,15 @@ typedef RemotePlayHandler =
 class PlaybackProvider extends ChangeNotifier
     implements LocalPlaybackMediaPort, ReceiverPlaybackPort {
   final AudioEngine _audio;
+  final void Function(bool)? onTransition;
+  bool _transitionActive = false;
+
+  void _transition(bool active) {
+    if (onTransition == null || _transitionActive == active) return;
+    _transitionActive = active;
+    onTransition!(active);
+  }
+
   final PlaybackPrefsStore _storage;
 
   /// Full-track loader for the protocol path (AP key + CDN decryption). When
@@ -375,6 +384,7 @@ class PlaybackProvider extends ChangeNotifier
     this._storage, {
     Random? random,
     this.audioLoader,
+    this.onTransition,
     this.sessionStore,
     this.regionGate,
     SpotifyRepeatMode? defaultRepeatMode,
@@ -730,6 +740,7 @@ class PlaybackProvider extends ChangeNotifier
   /// playing again after playback moved to another device.
   @override
   Future<void> pause() async {
+    _transition(false);
     ++_playIntent;
     ++_loadGeneration;
     _cancelRetry();
@@ -787,6 +798,9 @@ class PlaybackProvider extends ChangeNotifier
         return;
       }
       _lastPositionEventAt = DateTime.now();
+      if (pos > Duration.zero && _loadedTrackId == _currentTrack?.id) {
+        _transition(false);
+      }
       _applyPosition(pos);
     });
 
@@ -1080,6 +1094,7 @@ class PlaybackProvider extends ChangeNotifier
     notifyListeners();
     if (intent != _playIntent) return;
     if (deferLoad) {
+      _transition(false);
       // Only switch to this track, paused at startAt; it loads when play is
       // pressed (_loadedTrackId mismatch -> reload).
       ++_loadGeneration;
@@ -1121,6 +1136,7 @@ class PlaybackProvider extends ChangeNotifier
     loadProgressNotifier.value = 0;
     _setLoading(true);
     if (generation != _loadGeneration) return;
+    _transition(true);
     // Stop the previous track while the new one loads, to avoid "picked a
     // new song but the old one keeps playing".
     try {
@@ -1306,6 +1322,7 @@ class PlaybackProvider extends ChangeNotifier
     SpotifyTrack track,
     TrackPlaybackException failure,
   ) async {
+    _transition(false);
     final unsuitable = _isUnsuitableTrack(failure);
     final failures = unsuitable ? _consecutiveSkips + 1 : _consecutiveSkips;
     final hitLimit =
@@ -1649,6 +1666,7 @@ class PlaybackProvider extends ChangeNotifier
     if (_disposed) return true;
     if (block == null) return false;
     if (generation != null && generation != _loadGeneration) return true;
+    _transition(false);
     _playbackError = PlaybackError(
       serial: ++_errorSerial,
       track: track,
@@ -2256,6 +2274,7 @@ class PlaybackProvider extends ChangeNotifier
   /// Sign-out / account switch: the last playback session belongs to the old
   /// account, so stop playback and clear it (memory + disk).
   Future<void> discardSession() async {
+    _transition(false);
     ++_playIntent;
     ++_loadGeneration;
     _cancelRetry();
@@ -2442,6 +2461,7 @@ class PlaybackProvider extends ChangeNotifier
 
   @override
   void dispose() {
+    _transition(false);
     _disposed = true;
     _clearPendingPick();
     _clearRetryOnResume();
