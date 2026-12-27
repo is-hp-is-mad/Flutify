@@ -1,6 +1,6 @@
 # Flutify PlayPlay v5 Fork (`flutify-fork`)
 
-本 Fork 基于 `is-hp-is-mad/flutify`，将播放管线升级为 **纯 Rust PlayPlay v5 + 硬件 AES-128-CTR 原生播放**（脱离 WebView2/Widevine EME，零外部 DLL、零 Unicorn），并实现**登录后零点击自动授权 Desktop OAuth2 PKCE + DPoP**。
+本 Fork 基于 `is-hp-is-mad/flutify`，将播放管线升级为 **纯 Rust PlayPlay v5 + 硬件 AES-128-CTR 原生播放**（脱离 WebView2/Widevine EME，零外部 DLL、零 Unicorn），并实现**开启 Desktop API 开关后，登录时零点击自动授权 Desktop OAuth2 PKCE + DPoP**。
 
 ## 核心改动一览
 
@@ -12,9 +12,10 @@
   - `playplay_generate_es256_pem(out_buf, cap)`：生成 RFC 9449 DPoP 所需的 P-256 PKCS8 PEM 私钥
   - `playplay_make_dpop_jwt(pem, htm, htu, nonce, out_buf, cap)`：签发 DPoP ES256 JWT
 
-### 2. 登录后零点击自动授权 (`PlayPlayDesktopAuthService`)
+### 2. 开启开关后，登录时零点击自动授权 (`PlayPlayDesktopAuthService`)
 - 文件：`lib/services/auth/playplay_desktop_auth_service.dart`、`lib/ui/screens/auth/web_login_screen.dart`、`lib/services/storage/auth_session_store.dart`
-- 用户在 Flutify 内置 WebView 完成 `open.spotify.com` 登录并拿到 `sp_dc` 后，在 `completeWebSignIn()` 紧接着**静默触发 `authorizeViaWebView()`**：
+- **只在「使用 Desktop API (PlayPlay v5) 播放」开关打开时进行**。开关关着时（默认），网页登录后不申请 Desktop 授权，应用启动时也不读取本机 Spotify Desktop 的登录；以前已经存下的授权不会被删除。
+- 开关打开时，用户在 Flutify 内置 WebView 完成 `open.spotify.com` 登录并拿到 `sp_dc` 后，在 `completeWebSignIn()` 紧接着**静默触发 `authorizeViaWebView()`**：
   1. 启动本地一次性回环监听 `http://127.0.0.1:<随机端口>/login`；
   2. 在同一个已登录的 WebView 中加载 Desktop OAuth2 PKCE 授权 URL（`client_id = 65b708073fc0480ea92a077233ca87bd`）；
   3. 依托 Spotify 已登录会话自动跳转 + Flutify 原生 `kConsentAutoApproveScript` 自动放行，**全程零点击**；
@@ -26,7 +27,7 @@
 - **默认使用 WebView (EME) 播放**（`AppPreferences.useDesktopPlayPlayApi = false`），确保开箱即用且不主动触发非官方协议调用。
 - 在 **设置 → 播放** 中提供「使用 Desktop API (PlayPlay v5) 播放」开关：
   - 关闭时立即切回默认 WebView (EME)；
-  - 开启时弹出风险提示弹窗，**必须手动勾选「我已知晓并自愿承担封号风险」复选框后**「确认切换」按钮才会解锁，确认后实时生效。
+  - 开启时弹出风险提示弹窗，**必须手动勾选「我已知晓并自愿承担封号风险」复选框后**「确认切换」按钮才会解锁。本机已有 Desktop 授权（或能读到本机 Spotify Desktop 的登录）时，确认后从下一次载入的歌曲开始生效；没有时要重新登录一次 Flutify 才会生效。
 
 ### 4. 原生 Ogg Vorbis 播放源 (`PlayPlayTrackAudioSource`)
 - 文件：`lib/services/protocol/playplay_track_audio_source.dart`、`lib/services/playplay/playplay_native_ffi.dart`、`lib/bootstrap/app_bootstrap.dart`、`lib/app/flutify_app.dart`

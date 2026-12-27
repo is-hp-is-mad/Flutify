@@ -215,6 +215,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
         await auth?.completeWebSignIn();
         // Zero-click silent Desktop OAuth2 PKCE + DPoP authorization inside the
         // already-authenticated WebView (reuses kConsentAutoApproveScript).
+        // The service skips it while the Desktop API setting is off.
         if (playPlayAuth != null && !playPlayAuth.hasDesktopCredentials) {
           try {
             await playPlayAuth.authorizeViaWebView((url) async {

@@ -398,19 +398,23 @@ Future<Widget> initializeFlutifyApp(
     clientToken: () => authService.ensureClientToken(),
   );
 
+  bool desktopApiEnabled() => AppPreferences.decode(
+    storageService.preferences.preferencesJson,
+  ).useDesktopPlayPlayApi;
+
   final playPlayDesktopAuth = PlayPlayDesktopAuthService(
     storageService.auth,
-    SessionHttpClient(storageService.auth, http.Client()),
+    isEnabled: desktopApiEnabled,
+    client: SessionHttpClient(storageService.auth, http.Client()),
   );
+  // Does nothing unless the user has turned on Desktop API playback
   unawaited(playPlayDesktopAuth.tryImportLocalDbrts());
 
   final trackAudioSource = PlayPlayTrackAudioSource(
     desktopAuth: playPlayDesktopAuth,
     fallback: emeTrackSource,
     cacheDirectory: supportDir.path,
-    useDesktopApi: () => AppPreferences.decode(
-      storageService.preferences.preferencesJson,
-    ).useDesktopPlayPlayApi,
+    useDesktopApi: desktopApiEnabled,
     cacheDirectoryProvider: () =>
         audioCacheLocation.rootFor(CacheCategory.audio),
     cacheLock: audioCacheLocation.lock,
