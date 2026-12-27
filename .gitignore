@@ -82,3 +82,7 @@ tool/**/*.exp
 # Docs kept locally only
 docs/RISK_REVIEW.md
 docs/WIDEVINE.md
+
+# HarmonyOS dependencies, written by tool/ohos_prepare.dart
+/pubspec_overrides.yaml
+/ohos/.adapted_packages/

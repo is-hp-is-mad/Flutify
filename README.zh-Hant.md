@@ -69,7 +69,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 | **iOS 15+（僅自測版）** | `*-ios-unsigned.ipa` | 未簽署，需用自己的 Apple 帳戶簽署後安裝，尚未在實機上完整驗證，詳見 [iOS 說明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），執行需要 `libmpv`，全曲播放會呼叫系統的 Chrome/Chromium（含 Widevine），詳見 [Linux 說明](docs/LINUX.md) |
 
-**HarmonyOS（測試支援，API 12+）**：鴻蒙目前是測試支援，可能無法使用。Releases 不提供鴻蒙安裝檔，需要自行建置並自行簽署後安裝，步驟見 [HarmonyOS 說明](docs/HARMONYOS.md)。
+**HarmonyOS（測試支援，API 17+）**：鴻蒙目前是測試支援，可能無法使用。Releases 不提供鴻蒙安裝檔，需要自行建置並自行簽署後安裝，步驟見 [HarmonyOS 說明](docs/HARMONYOS.md)。
 
 ### 快速上手
 1. 首次開啟時進入「設定 → 登入」，在彈出的 Spotify 官方登入頁完成登入。
@@ -94,7 +94,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 - **macOS**：未做 Developer ID 簽署與公證，首次開啟需在系統「隱私權與安全性」中允許。
 - **iOS**：安裝包未簽署，iPhone 無法直接安裝；用免費 Apple 帳戶簽署的應用程式 7 天後需要重新簽署，詳見 [iOS 說明](docs/IOS.md)。
 - **Linux**：不內建 WebView，全曲播放仰賴本機已安裝的 Google Chrome / Chromium（含 Widevine）及 `libmpv`，部分桌面的系統匣/工作列擴充能力受限，詳見 [Linux 說明](docs/LINUX.md)。
-- **HarmonyOS（測試支援）**：可能無法使用；登入需手動填入 `sp_dc`；預設播放方式無法播放加密歌曲，只能播放未加密的音訊（如部分 Podcast）；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
+- **HarmonyOS（測試支援）**：可能無法使用；可以在應用程式內的 Spotify 網頁登入（還沒在實機上試過），不行時手動填入 `sp_dc`；預設播放方式無法播放加密歌曲，只能播放未加密的音訊（如部分 Podcast）；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
 
 遇到問題歡迎提交 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)。
 

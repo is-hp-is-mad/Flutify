@@ -42,13 +42,15 @@ class FlutifyPlatform {
   /// Whether the current platform has a `flutter_inappwebview` implementation
   /// (embedded WebView available).
   ///
-  /// Both Linux desktop and HarmonyOS lack an official `flutter_inappwebview`
-  /// backend, so WebView-based login, share embeds, and EME playback must
-  /// degrade cleanly instead of instantiating `InAppWebView`.
+  /// Linux desktop has none, so WebView-based login, share embeds, and EME
+  /// playback must degrade cleanly there instead of instantiating
+  /// `InAppWebView`. HarmonyOS builds get an ArkWeb implementation from
+  /// `ohos/pubspec_overrides.yaml`; a build made without it reports the
+  /// missing plugin as an error, and the login page keeps its manual entry.
   static bool get supportsInAppWebView =>
       !kIsWeb &&
-      !isOhos &&
-      (Platform.isWindows ||
+      (isOhos ||
+          Platform.isWindows ||
           Platform.isAndroid ||
           Platform.isIOS ||
           Platform.isMacOS);
@@ -57,10 +59,12 @@ class FlutifyPlatform {
   /// WebView is supported.
   /// Linux desktop lacks this and uses the protocol path (AP audio key +
   /// AES-CTR) instead; HarmonyOS DRM decryption is intentionally omitted.
-  static bool get supportsEmbeddedDrm => supportsInAppWebView;
+  /// An embedded WebView alone is not enough: ArkWeb only offers WisePlay and
+  /// ClearKey, neither of which Spotify issues licenses for.
+  static bool get supportsEmbeddedDrm => supportsInAppWebView && !isOhos;
 
   /// Whether the native `com.flutify/motion_video` texture player is available.
-  static bool get supportsMotionVideo => !kIsWeb && !isOhos;
+  static bool get supportsMotionVideo => !kIsWeb;
 
   /// Whether the native `com.flutify/apple_music_background` texture plugin is
   /// available.

@@ -1,6 +1,9 @@
 # HarmonyOS (OHOS) 支持说明
 
-Flutify 已添加 HarmonyOS NEXT / OpenHarmony（API 12+）工程与原生平台通道支持。
+Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。运行要求 HarmonyOS 5.0.5（API 17）及以上，这是鸿蒙版 Flutter 3.44 的最低版本。
+
+> **目前是测试支持**：可能不可用，没有现成安装包，需要自行构建并自行签名。
+> 下表的「✅ 支持」表示代码已经接好，并在 CI 里用公开的 OpenHarmony SDK 编译通过；**还没有在真机上跑过**，用之前请当作未验证。
 
 ## 当前支持范围
 
@@ -15,6 +18,10 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony（API 12+）工程与原生平台
 | `spotify:` / `https://open.spotify.com` 深链接 | ✅ 支持 | `module.json5` `skills` + `SpotifyLinkPlugin.ets` |
 | 系统 HTTP 代理读取 | ✅ 支持 | `SystemProxyPlugin.ets`（`@kit.NetworkKit` `getDefaultHttpProxy`） |
 | 设备名称读取（Spotify Connect 默认名） | ✅ 支持 | `DeviceInfoPlugin.ets`（`@kit.BasicServicesKit` `deviceInfo`） |
+| 应用内网页登录、添加备份帐号、登录前地区检测、分享预览 | ✅ 支持 | ArkWeb，经 `flutter_inappwebview` 的鸿蒙移植版；依赖由 `ohos/pubspec_overrides.yaml` 切换。打不开时登录页右上角仍可手动填 `sp_dc` |
+| 系统音频输出选择 | ✅ 支持 | `AudioOutputPlugin.ets`（`avSession.AVCastPickerHelper`） |
+| 艺人页与歌曲的动态头图 | ✅ 支持 | `MotionVideoPlugin.ets`（`AVPlayer` 解码到 Flutter 纹理，静音循环，不抢音频焦点）；放不了时保留静态图片 |
+| 系统返回手势 | ✅ 支持 | `Index.ets` 把返回事件交给 Flutter 处理 |
 | 启动异常页重启应用 | ✅ 支持 | `AppRestartPlugin.ets`（`applicationContext.restartApp`） |
 | 折叠屏外屏适配（Pocket / Pura X / Mate X） | ✅ 支持 | `OhosDisplayPlugin.ets`（`foldStatusChange` / `foldDisplayModeChange`）+ `OhosDisplayService` + `OhosCoverScreen` 紧凑外屏播放器（支持一键展开完整界面，展开内屏自动恢复） |
 | 外接显示器与折叠副屏枚举（超级歌词） | ⚠️ 部分支持 | `SuperScreenPlugin.ets` 支持主屏、折叠外屏（`rear: true`）与外接屏枚举及折叠/热插拔通知；独立副屏镜像引擎待接入 |
@@ -25,17 +32,22 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony（API 12+）工程与原生平台
 
 以下依赖或原生组件目前没有官方 HarmonyOS 实现，已在代码中做平台隔离与安全降级，避免运行时崩溃：
 
-- **`flutter_inappwebview`**：鸿蒙端 `FlutifyPlatform.supportsInAppWebView` 为 `false`。登录自动降级至 `ManualLoginScreen`（手动填入 `sp_dc`），分享页跳过内嵌预览仅保留链接/iframe 复制，地区检测直接走 HTTP 客户端，退出登录跳过 WebView Cookie 清理。
+- **网页播放器的 DRM（EME）**：网页组件能用，不代表能放加密歌曲。ArkWeb 只提供 WisePlay 和 ClearKey 两种 DRM，Spotify 网页播放器用的是 Widevine / PlayReady / FairPlay，拿不到授权，所以 `FlutifyPlatform.supportsEmbeddedDrm` 在鸿蒙上仍为 `false`，默认播放方式放加密歌曲时会给出明确提示。
 - **`just_audio_media_kit` / `media_kit`**：仅在 Windows / Linux 初始化，鸿蒙端不会加载 `libmpv`。
-- **`MotionVideo`（艺人页动态头图）与 `AppleMusicBackground`（原生流体背景纹理）**：鸿蒙端通过 `supportsMotionVideo` / `supportsNativeAppleMusicBackground` 自动降级为静态封面/调色板背景，不触发缺失通道报错。
+- **`AppleMusicBackground`（原生流体背景纹理）**：鸿蒙端通过 `supportsNativeAppleMusicBackground` 自动降级为调色板背景，不触发缺失通道报错。
+- **超级歌词单独显示到其他屏幕**：能列出外屏和外接屏，但每块屏需要一个独立的 Flutter 引擎窗口，还没做。
 - **`audio_service` / `window_manager` / `hotkey_manager` / `tray_manager` / `file_selector`**：在鸿蒙端均不调用；系统媒体控制由原生 `OhosMediaControlsPlugin.ets`（AVSession）接管。
 
 ## 构建步骤
 
 ### 1. 环境准备
-1. 安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 与 HarmonyOS SDK（API 12 / 5.0.0+）。
-2. 安装 OpenHarmony 适配版 Flutter SDK（[`openharmony-tpc/flutter_flutter`](https://gitee.com/openharmony-sig/flutter_flutter)）。
-3. 配置环境变量 `OHOS_NDK_HOME` 指向 HarmonyOS SDK 下的 `native` 目录（内含 `llvm/bin` 与 `sysroot`）。
+1. 安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 26.0.0 或更新版本，自带 HarmonyOS SDK（编译要求 API 26）、`ohpm` 和 `hvigorw`。
+2. 安装鸿蒙版 Flutter **3.44.9+ohos-1.0.0**（Dart 3.12，本项目要求 Dart 3.12 及以上，3.41 和更早的鸿蒙版 Flutter 用不了）：
+   ```bash
+   git clone --depth 1 -b 3.44.9+ohos-1.0.0 https://gitcode.com/CPF-Flutter/flutter_flutter.git
+   ```
+   把其中的 `bin` 目录加到 `PATH`，放在官方版 Flutter 前面。
+3. 配置环境变量 `DEVECO_SDK_HOME` 指向 DevEco Studio 的 `sdk` 目录，`OHOS_NDK_HOME` 指向其中的 `default/openharmony/native`（内含 `llvm/bin` 与 `sysroot`）。
 
 ### 2. 编译 Rust 核心 (`librust_lib_flutify.so`)
 
@@ -53,15 +65,25 @@ $env:OHOS_NDK_HOME = "C:\path\to\openharmony\native"
 
 脚本会自动编译 `rust/flutify_core` 并将产物复制到 `ohos/entry/libs/arm64-v8a/librust_lib_flutify.so`。
 
-### 3. 适配第三方 Flutter 插件
-在鸿蒙 SDK 环境下构建前，部分依赖原生能力的 pub 插件（如 `shared_preferences`、`path_provider`、`connectivity_plus`、`url_launcher`、`just_audio`、`flutter_inappwebview`）需通过 `pubspec_overrides.yaml` 指向 `openharmony-tpc/flutter_packages` 对应的 OHOS 适配版本。
+### 3. 切换到鸿蒙版插件
+网页组件、音频播放、存储、网络状态、链接和文件选择等插件需要换成鸿蒙移植版，清单在 `ohos/pubspec_overrides.yaml`。另外 `material_ui`、`cupertino_ui`、`material_3_expressive` 三个界面包不认识鸿蒙 Flutter 新增的平台值，原样编译会报错，需要用改过的本地副本。下面的命令一次做完（用鸿蒙版 Flutter 自带的 `dart`，各系统通用），写出的文件都已被 git 忽略：
+
+```bash
+dart tool/ohos_prepare.dart
+```
+
+构建其他平台前要换回来：`dart tool/ohos_prepare.dart --undo`，它会删掉这些文件并还原 `pubspec.lock`。
 
 ### 4. 构建 HAP 包
 ```bash
+# 插件仓库里的示例视频走 Git LFS，匿名下载会失败，跳过它们
+export GIT_LFS_SKIP_SMUDGE=1
 flutter pub get
-flutter build hap --release
+flutter build hap --release --target-platform ohos-arm64
 ```
 签名配置请在 DevEco Studio 中打开 `ohos/` 工程完成，或在 `ohos/build-profile.json5` 中配置 `signingConfigs`。
+
+仓库里的 `HarmonyOS` 工作流（`.github/workflows/ohos.yml`）用公开可下载的 OpenHarmony SDK 跑同样的步骤，只检查能不能编译和打包，产物没有签名，不能直接安装。
 
 ### 5. 在 HarmonyOS PC (`2in1`) 上安装运行
 `ohos/entry/src/main/module.json5` 已声明 `"deviceTypes": ["phone", "tablet", "2in1"]`，可直接安装到鸿蒙电脑（MateBook Fold / MateBook Pro 等 HarmonyOS NEXT PC）：

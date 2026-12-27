@@ -5,6 +5,7 @@ import { AppRestartPlugin } from '../plugins/AppRestartPlugin';
 import { AudioOutputPlugin } from '../plugins/AudioOutputPlugin';
 import { DeviceInfoPlugin } from '../plugins/DeviceInfoPlugin';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
+import { MotionVideoPlugin } from '../plugins/MotionVideoPlugin';
 import { OhosDisplayPlugin } from '../plugins/OhosDisplayPlugin';
 import { OhosMediaControlsPlugin } from '../plugins/OhosMediaControlsPlugin';
 import { ScreenAwakePlugin } from '../plugins/ScreenAwakePlugin';
@@ -55,6 +56,7 @@ export default class EntryAbility extends FlutterAbility {
   configureFlutterEngine(flutterEngine: FlutterEngine): void {
     super.configureFlutterEngine(flutterEngine);
     GeneratedPluginRegistrant.registerWith(flutterEngine);
+    flutterEngine.getPlugins()?.add(new MotionVideoPlugin(this.context));
 
     const messenger = flutterEngine.dartExecutor.getBinaryMessenger();
     this.mediaControlsPlugin.register(messenger, this.context);
@@ -65,7 +67,7 @@ export default class EntryAbility extends FlutterAbility {
     this.systemProxyPlugin.register(messenger);
     this.deviceInfoPlugin.register(messenger);
     this.appRestartPlugin.register(messenger, this.context);
-    this.audioOutputPlugin.register(messenger);
+    this.audioOutputPlugin.register(messenger, this.context);
     this.superScreenPlugin.register(messenger);
   }
 

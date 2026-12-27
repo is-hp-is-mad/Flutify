@@ -29,9 +29,10 @@ void main() {
       FlutifyPlatform.debugIsOhosOverride = true;
       expect(FlutifyPlatform.isOhos, isTrue);
       expect(FlutifyPlatform.isMobile, isTrue);
-      expect(FlutifyPlatform.supportsInAppWebView, isFalse);
+      expect(FlutifyPlatform.supportsInAppWebView, isTrue);
+      // ArkWeb shows web pages, but has no DRM system Spotify accepts
       expect(FlutifyPlatform.supportsEmbeddedDrm, isFalse);
-      expect(FlutifyPlatform.supportsMotionVideo, isFalse);
+      expect(FlutifyPlatform.supportsMotionVideo, isTrue);
       expect(FlutifyPlatform.supportsNativeAppleMusicBackground, isFalse);
       expect(SpotifyLinkHandler.isSupported, isTrue);
     });
@@ -48,6 +49,19 @@ void main() {
         contains('Android'),
       );
       expect(SpotifyAuthConstants.connectReceiverOsFor('ohos'), 'windows');
+      expect(
+        SpotifyAuthConstants.ohosWebViewUserAgent(
+          'Mozilla/5.0 (Phone; OpenHarmony 6.0) AppleWebKit/537.36 (KHTML, '
+          'like Gecko) Chrome/132.0.6834.88 Safari/537.36 '
+          'ArkWeb/6.0.0.47 Mobile',
+        ),
+        'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, '
+        'like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36',
+      );
+      expect(
+        SpotifyAuthConstants.ohosWebViewUserAgent(null),
+        SpotifyAuthConstants.androidWebUserAgent,
+      );
       final sdk = SpotifyAuthConstants.jsSdkPlatformFor('ohos');
       expect(sdk.os, 'android');
       expect(sdk.deviceType, 'smartphone');
