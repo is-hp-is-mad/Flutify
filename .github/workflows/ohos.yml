@@ -46,24 +46,29 @@ jobs:
           cd $HOME/ohos
           f=$(curl -fsSL https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2); echo $f
           curl -fsSL -o ohpm.zip https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION/$f; unzip -q ohpm.zip; rm ohpm.zip; ls command-line-tools command-line-tools/ohpm/bin; mv command-line-tools/ohpm ohpm; ls command-line-tools/sdk/* | head; rm -rf command-line-tools; df -h / | tail -1; ohpm/bin/ohpm -v
+      - name: Set up the environment
+        run: |
+          ohos=$HOME/ohos
+          mkdir -p $ohos/bin
+          printf '#!/bin/bash\nexec node "%s/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' $ohos > $ohos/bin/hvigorw
+          chmod +x $ohos/bin/hvigorw
+          { echo $ohos/bin; echo $ohos/ohpm/bin; echo $ohos/flutter/bin; } >> $GITHUB_PATH
+          { echo OHOS_SDK_HOME=$ohos/sdk; echo HOS_SDK_HOME=$ohos/sdk; echo OHOS_BASE_SDK_HOME=$ohos/sdk
+            echo NODE_PATH=$ohos/hvigor/node_modules; echo GIT_LFS_SKIP_SMUDGE=1; } >> $GITHUB_ENV
+          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": 26/; s/"5.0.5(17)"/17/; s/"targetSdkVersion": "26.0.0"/"targetSdkVersion": 26/' ohos/build-profile.json5
       - name: pub get
         run: |
-          export PATH=$HOME/ohos/flutter/bin:$PATH
+          which flutter hvigorw ohpm
           ./tool/ohos_prepare.sh
-          flutter config --no-analytics >/dev/null 2>&1 || true
-          export GIT_LFS_SKIP_SMUDGE=1
-          time flutter pub get
-          sed -n 695,745p $(find ~/.pub-cache/git -name MediaAvPlayer.ets | head -1)
+          flutter doctor -v 2>&1 | grep -A25 -i "harmony" | head -30
+          flutter pub get 2>&1 | tail -8
           git status --short; cat ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
+          sed -n 695,745p $(find ~/.pub-cache/git -name MediaAvPlayer.ets | head -1)
       - name: build
         run: |
-          export PATH=$HOME/ohos/flutter/bin:$HOME/ohos/ohpm/bin:$HOME/ohos/bin:$PATH
-          mkdir -p $HOME/ohos/bin
-          printf '#!/bin/bash\nexec node "$HOME/ohos/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' > $HOME/ohos/bin/hvigorw; chmod +x $HOME/ohos/bin/hvigorw
-          export OHOS_BASE_SDK_HOME=$HOME/ohos/sdk OHOS_SDK_HOME=$HOME/ohos/sdk HOS_SDK_HOME=$HOME/ohos/sdk NODE_PATH=$HOME/ohos/hvigor/node_modules
-          sed -i 's/"runtimeOS": "HarmonyOS"/"runtimeOS": "OpenHarmony", "compileSdkVersion": 26/; s/"5.0.5(17)"/17/; s/"targetSdkVersion": "26.0.0"/"targetSdkVersion": 26/' ohos/build-profile.json5
-          flutter doctor -v | sed -n 1,60p
-          flutter build hap --release --target-platform ohos-arm64 -v 2>&1 | tail -250
+          set -o pipefail
+          flutter build hap --release --target-platform ohos-arm64 -v 2>&1 | tail -300
+      - run: find ohos -name '*.hap' | xargs -r ls -la
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 40
