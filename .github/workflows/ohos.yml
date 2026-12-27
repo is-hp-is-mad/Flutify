@@ -89,5 +89,5 @@ jobs:
       - name: build
         run: |
           set -o pipefail
-          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { grep -v 'Found plugin\|executing: unzip\|Exit code 0' build.log | cut -c1-2000 | tail -400; exit 1; }
+          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || { sed 's/\x1b\[[0-9;]*m//g' build.log > plain.log; echo '=== errors'; grep -n -iE -A6 'error|Failed :' plain.log | grep -v 'WARN' | cut -c1-500 | head -600; echo '=== tail'; tail -40 plain.log | cut -c1-500; exit 1; }
       - run: find ohos -name '*.hap' | xargs -r ls -la
