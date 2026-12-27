@@ -95,8 +95,8 @@ class WebLoginScreen extends StatefulWidget {
     if (FlutifyPlatform.isLinuxDesktop) {
       return LinuxWebLoginScreen.open(context);
     }
-    // Platforms without flutter_inappwebview (such as HarmonyOS) fall back to
-    // the manual sp_dc login screen instead of crashing on InAppWebView.
+    // Platforms without flutter_inappwebview fall back to the manual sp_dc
+    // login screen instead of crashing on InAppWebView.
     if (!FlutifyPlatform.supportsInAppWebView) {
       return ManualLoginScreen.open(context);
     }
@@ -167,9 +167,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   /// the matching desktop Chrome UA for their OS.
   String _webViewUserAgent = SpotifyAuthConstants.webUserAgent;
 
-  /// Sign-in popups get their own window on Android (see [_openPopup]);
-  /// other platforms keep their current behavior.
-  bool get _androidPopups => !kIsWeb && Platform.isAndroid;
+  /// Sign-in popups get their own window on Android and HarmonyOS (see
+  /// [_openPopup]); other platforms keep their current behavior.
+  bool get _popupWindows =>
+      !kIsWeb && (Platform.isAndroid || FlutifyPlatform.isOhos);
 
   /// Chrome major version of the Android System WebView when it is older
   /// than [SpotifyAuthConstants.minLoginWebViewMajor]; null otherwise.
@@ -360,6 +361,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       if (!mounted || _done || revision != _pageRevision) return;
       if (!kIsWeb && Platform.isAndroid) {
         await _resolveAndroidUserAgent();
+        if (!mounted || _done || revision != _pageRevision) return;
+      }
+      if (FlutifyPlatform.isOhos) {
+        await _resolveOhosUserAgent();
         if (!mounted || _done || revision != _pageRevision) return;
       }
       // Confirm the egress region before loading the sign-in page; with a
@@ -581,6 +586,20 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     );
   }
 
+  Future<void> _resolveOhosUserAgent() async {
+    String? raw;
+    try {
+      raw = await InAppWebViewController.getDefaultUserAgent();
+    } catch (_) {
+      raw = null;
+    }
+    _webViewUserAgent = SpotifyAuthConstants.ohosWebViewUserAgent(raw);
+    debugPrint(
+      '[WebLogin] ArkWeb UA: default=${raw ?? '<unavailable>'} '
+      'used=$_webViewUserAgent',
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // UI
   // ---------------------------------------------------------------------------
@@ -672,10 +691,10 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                       supportZoom: false,
                       thirdPartyCookiesEnabled: true,
                       userAgent: _webViewUserAgent,
-                      supportMultipleWindows: _androidPopups,
-                      javaScriptCanOpenWindowsAutomatically: _androidPopups,
+                      supportMultipleWindows: _popupWindows,
+                      javaScriptCanOpenWindowsAutomatically: _popupWindows,
                     ),
-                    onCreateWindow: _androidPopups
+                    onCreateWindow: _popupWindows
                         ? (_, action) => _openPopup(action)
                         : null,
                     onWebViewCreated: (controller) => _controller = controller,

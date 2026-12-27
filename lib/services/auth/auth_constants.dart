@@ -129,6 +129,19 @@ class SpotifyAuthConstants {
     return cleaned.isEmpty ? androidWebUserAgent : cleaned;
   }
 
+  /// Login page UA on HarmonyOS. ArkWeb's own UA names the device type and
+  /// `OpenHarmony` instead of an OS that sign-in pages know, so this keeps the
+  /// Android UA used everywhere else on HarmonyOS, with the Chrome version
+  /// ArkWeb is really built on.
+  static String ohosWebViewUserAgent(String? raw) {
+    final major = chromeMajorVersion(raw);
+    if (major == null) return androidWebUserAgent;
+    return androidWebUserAgent.replaceFirst(
+      RegExp(r'Chrome/\d+\.'),
+      'Chrome/$major.',
+    );
+  }
+
   /// Chrome major version of a WebView user agent; null when there is none.
   static int? chromeMajorVersion(String? userAgent) {
     final match = RegExp(r'\bChrome/(\d+)\.').firstMatch(userAgent ?? '');

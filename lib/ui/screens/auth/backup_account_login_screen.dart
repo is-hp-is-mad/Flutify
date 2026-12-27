@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/auth/login_region_check.dart';
 import '../../../services/auth/webview_error_logger.dart';
+import '../../../services/eme/eme_player.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
 
@@ -210,11 +211,36 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
       if (!mounted || _done) return;
     }
 
+    if (FlutifyPlatform.isOhos) {
+      await _clearSharedCookies();
+      String? raw;
+      try {
+        raw = await InAppWebViewController.getDefaultUserAgent();
+      } catch (_) {
+        raw = null;
+      }
+      _webViewUserAgent = SpotifyAuthConstants.ohosWebViewUserAgent(raw);
+    }
+
     if (!mounted || _done) return;
     setState(() {
       _regionBlocked = false;
       _envReady = true;
     });
+  }
+
+  /// HarmonyOS: `incognito` does not give this page its own cookies, it reads
+  /// and writes the same store as the main account's sign-in page. Without
+  /// clearing it first, the main account's sp_dc would be taken for the backup
+  /// account's; clearing it again on close keeps the backup account out of the
+  /// next main sign-in. The main session itself lives in the app's own storage
+  /// and is not affected.
+  Future<void> _clearSharedCookies() async {
+    try {
+      await EmePlayer.clearSessionCookies();
+    } catch (e) {
+      debugPrint('[backup-login] WebView Cookie 清理失败：$e');
+    }
   }
 
   void _skipRegionAndContinue() {
@@ -371,6 +397,7 @@ return '';
   void dispose() {
     _done = true;
     _pollTimer?.cancel();
+    if (FlutifyPlatform.isOhos) unawaited(_clearSharedCookies());
     super.dispose();
   }
 
