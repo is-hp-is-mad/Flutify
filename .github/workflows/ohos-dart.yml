@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ohos-dart-${{ github.ref }}
+  group: ohos-dart-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   quick:
@@ -19,5 +19,5 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test || (dart format lib test; git diff)
       - run: flutter analyze lib test
         if: always()
-      - run: flutter test test/ui/ohos_web_login_test.dart test/services/ohos_support_test.dart test/ui/web_login_cleanup_test.dart test/ui/web_login_region_test.dart test/core test/architecture
+      - run: timeout 420 flutter test --timeout 60s test/ui/ohos_web_login_test.dart test/services/ohos_support_test.dart test/ui/web_login_cleanup_test.dart test/ui/web_login_region_test.dart test/core test/architecture
         if: always()
