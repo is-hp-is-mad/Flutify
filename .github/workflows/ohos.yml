@@ -5,8 +5,7 @@
 name: HarmonyOS
 
 on:
-  push:
-    branches: ['claude/ohos-webview-login-w9bak0']
+  pull_request:
     paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
   workflow_dispatch:
 
