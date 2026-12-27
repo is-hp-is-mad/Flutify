@@ -8,6 +8,7 @@ import '../../../../providers/preferences_provider.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
+import '../../auth/desktop_oauth_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -65,8 +66,8 @@ class PlaybackSection extends StatelessWidget {
               ? '使用 Desktop API (PlayPlay v5) 播放'
               : 'Use Desktop API (PlayPlay v5) playback',
           subtitle: isZh
-              ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。首次开启后可能需要重新登录一次才会生效。'
-              : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). You may need to sign in again the first time you turn it on.',
+              ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。开启后会沿用当前 Web 登录请求 Desktop 授权，用于曲库和歌单等接口。'
+              : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). Uses your Web session to request Desktop access for the catalog and playlists.',
           value: useDesktopPlayPlayApi,
           onChanged: (v) async {
             if (!v) {
@@ -83,6 +84,7 @@ class PlaybackSection extends StatelessWidget {
               preferences.update(
                 preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
               );
+              await DesktopOAuthScreen.authorizeIfNeeded(context);
             }
           },
         ),

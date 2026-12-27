@@ -15,7 +15,6 @@ import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/auth/auth_constants.dart';
 import '../../../services/auth/login_region_check.dart';
-import '../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../services/auth/web_login_flow.dart';
 import '../../../services/auth/web_token_exception.dart';
 import '../../../services/auth/web_token_service.dart';
@@ -25,6 +24,7 @@ import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
+import 'desktop_oauth_screen.dart';
 import 'ios_account_links.dart';
 import 'linux_web_login_screen.dart';
 import 'manual_login_screen.dart';
@@ -39,14 +39,8 @@ export '../../../services/auth/web_login_flow.dart' show WebLoginStage;
 /// 2. Once signed in, `sp_dc` (the web session credential, httpOnly) is
 ///    captured automatically and a web token is minted: **everything needed
 ///    is fetched automatically**;
-/// 3. If desktop OAuth is not done yet, it is **filled in silently in the
-///    background**: the same WebView session opens the authorization page
-///    (passes automatically when signed in), the loopback receives the code
-///    and exchanges it for tokens, with no user action needed.
-///
-/// sp_dc is the only credential for minting the "web player access_token"
-/// (needed for the real Widevine keys); desktop OAuth covers the library /
-/// API / Connect. One sign-in provides both.
+/// 3. When requested, Desktop OAuth reuses the Web session after this
+///    route closes, including Linux and manual sign-in.
 ///
 /// Performance note: this is a **one-off sign-in page the user opens
 /// deliberately**, not a background-resident render of open.spotify.com; the
@@ -90,7 +84,15 @@ class WebLoginScreen extends StatefulWidget {
 
   /// Opens the unified sign-in page. Returns the sign-in result (null when
   /// the user cancels / skips).
-  static Future<WebLoginResult?> open(BuildContext context) {
+  static Future<WebLoginResult?> open(BuildContext context) async {
+    final result = await _openWeb(context);
+    if (result?.webSignedIn == true && context.mounted) {
+      await DesktopOAuthScreen.authorizeIfNeeded(context);
+    }
+    return result;
+  }
+
+  static Future<WebLoginResult?> _openWeb(BuildContext context) {
     // Linux has no embedded WebView: grab sp_dc with the system Chrome (see
     // LinuxWebLoginScreen).
     if (FlutifyPlatform.isLinuxDesktop) {
@@ -187,7 +189,6 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     final tokens = context.read<WebTokenService>();
     _tokens = tokens;
     final auth = context.read<AuthProvider?>();
-    final playPlayAuth = context.read<PlayPlayDesktopAuthService?>();
     _flow = WebLoginFlow(
       // Key point: CookieManager must use the same WebViewEnvironment as the
       // WebView. Using the default environment conflicts with EME's custom
@@ -213,21 +214,6 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
           rethrow;
         }
         await auth?.completeWebSignIn();
-        // Zero-click silent Desktop OAuth2 PKCE + DPoP authorization inside the
-        // already-authenticated WebView (reuses kConsentAutoApproveScript).
-        // The service skips it while the Desktop API setting is off.
-        if (playPlayAuth != null && !playPlayAuth.hasDesktopCredentials) {
-          try {
-            await playPlayAuth.authorizeViaWebView((url) async {
-              final ctrl = _controller;
-              if (ctrl != null) {
-                await ctrl.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
-              }
-            });
-          } catch (e) {
-            debugPrint('[playplay-auth] Silent auto-auth skipped: $e');
-          }
-        }
       },
       onFinished: (_) => _finish(WebLoginResult(spDc: _flow.spDc)),
     );

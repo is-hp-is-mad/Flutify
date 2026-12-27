@@ -43,6 +43,7 @@ import '../widgets/keyboard_shortcuts.dart';
 import '../widgets/playback_error_listener.dart';
 import '../widgets/toast/app_toast.dart';
 import '../widgets/track_hotkeys.dart';
+import 'auth/desktop_oauth_screen.dart';
 import 'home/home_screen.dart';
 import 'library/library_screen.dart';
 import 'player/immersive_lyrics_screen.dart';
@@ -140,7 +141,13 @@ class _MainShellState extends State<MainShell> {
     // spotify: links opened from the system: accept them after the first
     // frame (once the navigator is ready)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(SpotifyLinkHandler.attach(_onExternalLink));
+      if (!mounted) return;
+      unawaited(SpotifyLinkHandler.attach(_onExternalLink));
+      // An upgrade can restore a Web login with Desktop enabled but no
+      // verified grant for this account.
+      if (_canNavigateContent) {
+        unawaited(DesktopOAuthScreen.authorizeIfNeeded(context));
+      }
     });
     if (FlutifyPlatform.isOhos) {
       OhosDisplayService.instance.ensureStarted();

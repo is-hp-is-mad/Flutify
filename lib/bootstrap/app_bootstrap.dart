@@ -52,6 +52,7 @@ import '../services/lyrics/qq_translation_source.dart';
 import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/media_controls/multi_media_controls.dart';
 import '../services/media_controls/system_media_controls.dart';
+import '../services/network/http2_client.dart';
 import '../services/network/network_proxy.dart';
 import '../services/network/system_proxy_channel.dart';
 import '../services/network/windows_trust_store.dart';
@@ -405,8 +406,10 @@ Future<Widget> initializeFlutifyApp(
   final playPlayDesktopAuth = PlayPlayDesktopAuthService(
     storageService.auth,
     isEnabled: desktopApiEnabled,
-    client: SessionHttpClient(storageService.auth, http.Client()),
+    // A Desktop OAuth 401 must never invalidate a valid Web session.
+    client: Http2Client(http.Client()),
   );
+  spotifyApiService.attachDesktopAuth(playPlayDesktopAuth);
   // Does nothing unless the user has turned on Desktop API playback
   unawaited(playPlayDesktopAuth.tryImportLocalDbrts());
 
