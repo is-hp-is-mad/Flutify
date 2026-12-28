@@ -1,0 +1,24 @@
+# TEMPORARY, removed before merging: a quick run of the new tests.
+name: zz-one-test
+on:
+  push:
+    branches: ['claude/native-glass-themes-ru5165']
+    paths: ['.github/zz-test']
+permissions:
+  contents: read
+concurrency:
+  group: zz-one-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: timeout 240 flutter test $(cat .github/zz-test)
