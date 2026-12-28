@@ -10,8 +10,8 @@ struct NowPlayingEntry: TimelineEntry {
 
   static let empty = NowPlayingEntry(date: Date(), snapshot: WidgetSnapshot(), cover: nil)
 
-  /// Read at the size it is shown in: the system leaves out a Live Activity view
-  /// whose picture is larger than the view.
+  /// Read at the size it is shown in: widgets have little memory, and pictures in
+  /// a Live Activity should not be larger than their view.
   static func picture(_ url: URL, size: CGFloat = 112) -> CGImage? {
     CGImageSourceCreateWithURL(url as CFURL, nil).flatMap {
       CGImageSourceCreateThumbnailAtIndex(
