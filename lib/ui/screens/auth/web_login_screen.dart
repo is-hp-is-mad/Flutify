@@ -24,6 +24,7 @@ import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
+import '../../widgets/toast/app_toast.dart';
 import 'desktop_oauth_screen.dart';
 import 'ios_account_links.dart';
 import 'linux_web_login_screen.dart';
@@ -170,9 +171,9 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   final IosAccountLinks? _iosLinks = !kIsWeb && Platform.isIOS
       ? IosAccountLinks()
       : null;
-  late String _webViewUserAgent = _iosLinks == null
-      ? SpotifyAuthConstants.webUserAgent
-      : '';
+  late String _webViewUserAgent = FlutifyPlatform.usesWKWebView
+      ? ''
+      : SpotifyAuthConstants.webUserAgent;
 
   /// Sign-in popups get their own window on Android and HarmonyOS (see
   /// [_openPopup]); other platforms keep their current behavior.
@@ -229,7 +230,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     );
     // Consent page auto-click: the React page's buttons render after
     // onLoadStop, so try several times on a short cycle
-    if (_iosLinks == null) {
+    if (!FlutifyPlatform.usesWKWebView) {
       _consentTimer = Timer.periodic(
         const Duration(milliseconds: 900),
         (_) => _tryAutoApprove(),
@@ -332,16 +333,23 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
 
   Future<void> _retry() => _prepareLoginPage(retry: true);
 
-  /// The system browser (on a head unit usually much newer than its WebView)
-  /// can open Spotify's password page; the old WebView here cannot complete
-  /// Apple / Google sign-in.
+  /// Keep password setup separate from the embedded login session.
   Future<void> _openPasswordReset() async {
     try {
-      await launchUrl(
+      final opened = await launchUrl(
         Uri.parse(SpotifyAuthConstants.passwordResetUrl),
         mode: LaunchMode.externalApplication,
       );
-    } catch (_) {}
+      if (opened) return;
+    } catch (_) {
+      // The system may have no browser available.
+    }
+    if (!mounted || _done) return;
+    AppToast.show(
+      context,
+      context.l10n.webLoginBrowserFailed,
+      tone: ToastTone.error,
+    );
   }
 
   Future<void> _prepareLoginPage({bool retry = false}) async {
@@ -556,7 +564,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   void _onNav(String? url) {
     if (url == null || _done || _sessionRejected || !_webViewReady) return;
     _currentUrl = url;
-    if (_iosLinks == null) _tryAutoApprove();
+    if (!FlutifyPlatform.usesWKWebView) _tryAutoApprove();
   }
 
   Future<void> _resolveAndroidUserAgent() async {
@@ -601,6 +609,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final iosLinks = _iosLinks;
+    final useWebKit = FlutifyPlatform.usesWKWebView;
     final stage = _flow.stage;
     final showOverlay = !_regionBlocked && stage == WebLoginStage.preparing;
 
@@ -641,7 +650,9 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
             if (iosLinks != null)
               IosLoginActions(links: iosLinks)
             else
-              const _SocialAccountHint(),
+              _SocialAccountHint(
+                onSetPassword: useWebKit ? _openPasswordReset : null,
+              ),
           if (stage == WebLoginStage.webSignIn && _outdatedWebViewMajor != null)
             _NoticeBar(
               text: context.l10n.webLoginOldWebViewHint(
@@ -683,8 +694,8 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                       ),
                     ),
                     initialUserScripts: UnmodifiableListView<UserScript>([
-                      // Don't replace fetch or log account responses on iOS.
-                      if (iosLinks == null)
+                      // Leave the account page's fetch implementation intact on WebKit.
+                      if (!useWebKit)
                         UserScript(
                           source: _kAccountsFetchErrorLogScript,
                           injectionTime:
@@ -718,11 +729,12 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                           request: request,
                           errorResponse: errorResponse,
                         ),
-                    onConsoleMessage: (_, message) =>
-                        WebViewErrorLogger.logConsoleError(
-                          scope: 'WebLogin',
-                          message: message,
-                        ),
+                    onConsoleMessage: useWebKit
+                        ? null
+                        : (_, message) => WebViewErrorLogger.logConsoleError(
+                            scope: 'WebLogin',
+                            message: message,
+                          ),
                     onUpdateVisitedHistory: (_, url, _) =>
                         _onNav(url?.toString()),
                     onLoadStop: (_, url) => _onNav(url?.toString()),
@@ -972,7 +984,9 @@ class _RegionBlockedView extends StatelessWidget {
 /// Account notice: accounts registered with Google or Apple sign in on this
 /// page with "email + password".
 class _SocialAccountHint extends StatelessWidget {
-  const _SocialAccountHint();
+  const _SocialAccountHint({this.onSetPassword});
+
+  final VoidCallback? onSetPassword;
 
   @override
   Widget build(BuildContext context) {
@@ -998,6 +1012,11 @@ class _SocialAccountHint extends StatelessWidget {
               ),
             ),
           ),
+          if (onSetPassword != null)
+            AppButton.text(
+              onPressed: onSetPassword,
+              child: Text(context.l10n.webLoginSetPassword),
+            ),
         ],
       ),
     );

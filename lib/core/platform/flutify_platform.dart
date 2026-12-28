@@ -35,6 +35,10 @@ class FlutifyPlatform {
   static bool get isIOS =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+  /// Apple sign-in views use WebKit's own browser identity and page APIs.
+  static bool get usesWKWebView =>
+      !kIsWeb && !isOhos && (Platform.isIOS || Platform.isMacOS);
+
   /// Whether we are running on a mobile platform (Android, iOS, or HarmonyOS).
   static bool get isMobile =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS || isOhos);
