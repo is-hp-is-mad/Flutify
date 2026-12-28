@@ -12,7 +12,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   sim:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +25,9 @@ jobs:
           flutter-version: '3.44.9'
           channel: stable
           cache: true
-      - run: xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | head -40
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"
+          xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | head -40
       - run: flutter pub get
       - run: flutter analyze lib test || true
       - run: flutter build ios --simulator --debug -t lib/zz_glass_tour.dart
