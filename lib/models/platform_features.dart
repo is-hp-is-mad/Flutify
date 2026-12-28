@@ -11,7 +11,7 @@ class PlatformFeatures {
   final bool mediaControls;
 
   /// Shortcuts and recently played on the app icon: Windows jump list, macOS
-  /// Dock menu, long press on Android.
+  /// Dock menu, long press on Android and iOS.
   final bool iconMenu;
 
   /// macOS: small player in the menu bar. Off by default because it takes up

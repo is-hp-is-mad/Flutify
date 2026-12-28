@@ -1837,6 +1837,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Touch and hold the Flutify icon to resume playback, search, or open Liked Songs and what you played recently.';
 
   @override
+  String get settingsAppleWidgets => 'Widgets and Shortcuts';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      'Touch and hold an empty spot on the Home Screen to add the Flutify widget (iOS 17+). Play, pause and skip are in the Shortcuts app (iOS 16+) and work with Siri.';
+
+  @override
   String get settingsQuickTile => 'Quick Settings tile';
 
   @override

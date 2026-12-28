@@ -77,7 +77,7 @@ class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding> {
       ),
       // A phone shows only four or five entries and opens the app for each of
       // them; next and previous have their place in the notification there
-      commands: Platform.isAndroid
+      commands: Platform.isAndroid || Platform.isIOS
           ? {
               AppCommand.resume: l10n.shortcutResume,
               AppCommand.search: l10n.shortcutSearch,

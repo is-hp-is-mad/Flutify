@@ -1741,6 +1741,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。';
 
   @override
+  String get settingsAppleWidgets => '小组件和快捷指令';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      '长按主屏幕空白处可以添加 Flutify 小组件（iOS 17 起）。播放、暂停和切歌在「快捷指令」App 里（iOS 16 起），也可以对 Siri 说。';
+
+  @override
   String get settingsQuickTile => '快捷设置磁贴';
 
   @override
@@ -5187,6 +5194,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settingsIconShortcutsSubtitle =>
       '長按主畫面上的 Flutify 圖示，可以繼續播放、搜尋，或開啟已按讚的歌曲和最近播放的內容。';
+
+  @override
+  String get settingsAppleWidgets => '小工具和捷徑';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      '長按主畫面空白處可以加入 Flutify 小工具（iOS 17 起）。播放、暫停和切歌在「捷徑」App 裡（iOS 16 起），也可以對 Siri 說。';
 
   @override
   String get settingsQuickTile => '快速設定方塊';

@@ -55,18 +55,23 @@ class PlatformFeaturesSection extends StatelessWidget {
           ),
         if (services.iconMenu != null)
           SettingsSwitchTile(
-            title: Platform.isAndroid
+            title: Platform.isAndroid || Platform.isIOS
                 ? l10n.settingsIconShortcuts
                 : Platform.isMacOS
                 ? l10n.settingsDockMenu
                 : l10n.settingsJumpList,
-            subtitle: Platform.isAndroid
+            subtitle: Platform.isAndroid || Platform.isIOS
                 ? l10n.settingsIconShortcutsSubtitle
                 : Platform.isMacOS
                 ? l10n.settingsDockMenuSubtitle
                 : l10n.settingsJumpListSubtitle,
             value: features.iconMenu,
             onChanged: (v) => update(features.copyWith(iconMenu: v)),
+          ),
+        if (Platform.isIOS)
+          SettingsTile(
+            title: l10n.settingsAppleWidgets,
+            subtitle: l10n.settingsAppleWidgetsSubtitle,
           ),
         if (services.menuBarPlayer != null)
           SettingsSwitchTile(

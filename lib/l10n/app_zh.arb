@@ -947,6 +947,8 @@
   "settingsJumpListSubtitle": "右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。",
   "settingsIconShortcuts": "长按图标的快捷方式",
   "settingsIconShortcutsSubtitle": "长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。",
+  "settingsAppleWidgets": "小组件和快捷指令",
+  "settingsAppleWidgetsSubtitle": "长按主屏幕空白处可以添加 Flutify 小组件（iOS 17 起）。播放、暂停和切歌在「快捷指令」App 里（iOS 16 起），也可以对 Siri 说。",
   "settingsQuickTile": "快捷设置磁贴",
   "settingsQuickTileSubtitle": "下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。",
   "settingsQuickTileManual": "下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。在快捷设置的编辑页里把 Flutify 拖进去就能用。",

@@ -1,0 +1,7 @@
+"Play ${applicationName}" = "Play ${applicationName}";
+"Resume ${applicationName}" = "Resume ${applicationName}";
+"Pause ${applicationName}" = "Pause ${applicationName}";
+"Next track in ${applicationName}" = "Next track in ${applicationName}";
+"Previous track in ${applicationName}" = "Previous track in ${applicationName}";
+"Open liked songs in ${applicationName}" = "Open liked songs in ${applicationName}";
+"Search in ${applicationName}" = "Search in ${applicationName}";

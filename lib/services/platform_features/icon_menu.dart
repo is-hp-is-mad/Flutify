@@ -15,13 +15,13 @@ import '../storage/preferences_store.dart';
 typedef IconMenuEntry = ({String uri, String label});
 
 /// The menu on the app's own icon: jump list on Windows, Dock menu on macOS,
-/// app shortcuts (long press) on Android.
+/// app shortcuts (long press) on Android and iOS.
 ///
 /// Holds commands plus the playlists, albums and artists that were
 /// played last. The recent ones are stored per account, so signing in as
 /// someone else never shows them. Native side: `windows/runner/jump_list.cpp`,
-/// `macos/Runner/DockMenu.swift` and `AppShortcuts.kt`, channel
-/// `flutify/icon_menu`.
+/// `macos/Runner/DockMenu.swift`, `AppShortcuts.kt` and
+/// `ios/Runner/PlatformFeatures.swift`, channel `flutify/icon_menu`.
 class IconMenu {
   static const int maxRecents = 8;
   static const MethodChannel _channel = MethodChannel('flutify/icon_menu');
@@ -41,7 +41,11 @@ class IconMenu {
   IconMenu(this._store);
 
   static bool get supported =>
-      !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isAndroid);
+      !kIsWeb &&
+      (Platform.isWindows ||
+          Platform.isMacOS ||
+          Platform.isAndroid ||
+          Platform.isIOS);
 
   List<IconMenuEntry> get recents => _recents;
 

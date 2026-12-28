@@ -16,7 +16,8 @@ import '../widgets/settings_section.dart';
 class HomeWidgetsSection extends StatelessWidget {
   const HomeWidgetsSection({super.key});
 
-  static bool available(BuildContext context) => _bridge(context) != null;
+  static bool available(BuildContext context) =>
+      _bridge(context)?.canPin ?? false;
 
   static WidgetBridge? _bridge(BuildContext context) {
     try {

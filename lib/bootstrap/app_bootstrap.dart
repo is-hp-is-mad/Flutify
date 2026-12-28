@@ -324,8 +324,9 @@ Future<Widget> initializeFlutifyApp(
   final lyricBridge = Platform.isAndroid && systemControls != null
       ? LyricMetadataControls(systemControls, MethodChannelLyricBridge())
       : null;
-  final widgetBridge = Platform.isAndroid
+  final widgetBridge = FlutifyPlatform.isMobile && !FlutifyPlatform.isOhos
       ? WidgetBridge(
+          canPin: Platform.isAndroid,
           artworkFile: (url) async =>
               (await artworkCache.getSingleFile(url)).path,
         )

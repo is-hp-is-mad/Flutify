@@ -17,10 +17,10 @@ enum HomeWidgetStyle {
   final String id;
 }
 
-/// Android home-screen widget bridge: pushes playback state to the native
-/// Glance widget over a MethodChannel.
+/// Home-screen widget bridge: pushes playback state to the native widgets over a
+/// MethodChannel (Glance on Android, WidgetKit on iOS 17+).
 ///
-/// The native side stores the state and refreshes the widget. On non-Android
+/// The native side stores the state and refreshes the widget. On other
 /// platforms, or when the native plugin is not registered, invokeMethod
 /// throws [PlatformException] / [MissingPluginException] and we degrade
 /// silently: the widget is a display extra and must not affect the main
@@ -48,12 +48,16 @@ class WidgetBridge {
   /// started.
   Future<bool> Function(int index, String trackId)? onPlayQueueItem;
 
+  /// Whether the app can offer to add a widget itself; on iOS only the person
+  /// can, from the home screen.
+  final bool canPin;
+
   int _generation = 0;
   String? _localeTag;
   String? _coverUrl;
   Future<String?>? _cover;
 
-  WidgetBridge({required this.artworkFile}) {
+  WidgetBridge({required this.artworkFile, this.canPin = true}) {
     _ch.setMethodCallHandler(_handleCall);
   }
 

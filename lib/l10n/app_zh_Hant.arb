@@ -813,6 +813,8 @@
   "settingsJumpListSubtitle": "在工作列的 Flutify 圖示上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。",
   "settingsIconShortcuts": "長按圖示的捷徑",
   "settingsIconShortcutsSubtitle": "長按主畫面上的 Flutify 圖示，可以繼續播放、搜尋，或開啟已按讚的歌曲和最近播放的內容。",
+  "settingsAppleWidgets": "小工具和捷徑",
+  "settingsAppleWidgetsSubtitle": "長按主畫面空白處可以加入 Flutify 小工具（iOS 17 起）。播放、暫停和切歌在「捷徑」App 裡（iOS 16 起），也可以對 Siri 說。",
   "settingsQuickTile": "快速設定方塊",
   "settingsQuickTileSubtitle": "下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。",
   "settingsQuickTileManual": "下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。在快速設定的編輯頁把 Flutify 拖進去就能用。",

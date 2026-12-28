@@ -518,6 +518,8 @@
   "settingsJumpListSubtitle": "タスクバーの Flutify アイコンを右クリックすると、再生を操作したり、最近再生したプレイリスト・アルバム・アーティストを開いたりできます。",
   "settingsIconShortcuts": "アイコン長押しのショートカット",
   "settingsIconShortcutsSubtitle": "ホーム画面の Flutify アイコンを長押しすると、再生の再開、検索、お気に入りの曲や最近再生した項目を開くことができます。",
+  "settingsAppleWidgets": "ウィジェットとショートカット",
+  "settingsAppleWidgetsSubtitle": "ホーム画面の何もない場所を長押しすると Flutify のウィジェットを追加できます（iOS 17 以降）。再生・一時停止・曲送りは「ショートカット」App にあり（iOS 16 以降）、Siri でも使えます。",
   "settingsQuickTile": "クイック設定タイル",
   "settingsQuickTileSubtitle": "通知シェードを下ろすと再生中の曲が表示され、タップで再生・一時停止できます。",
   "settingsQuickTileManual": "通知シェードで再生中の曲を確認し、タップで再生・一時停止できます。クイック設定の編集画面で Flutify を追加すると使えます。",

@@ -1753,6 +1753,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'ホーム画面の Flutify アイコンを長押しすると、再生の再開、検索、お気に入りの曲や最近再生した項目を開くことができます。';
 
   @override
+  String get settingsAppleWidgets => 'ウィジェットとショートカット';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      'ホーム画面の何もない場所を長押しすると Flutify のウィジェットを追加できます（iOS 17 以降）。再生・一時停止・曲送りは「ショートカット」App にあり（iOS 16 以降）、Siri でも使えます。';
+
+  @override
   String get settingsQuickTile => 'クイック設定タイル';
 
   @override

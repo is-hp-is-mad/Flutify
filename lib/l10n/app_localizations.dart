@@ -3281,6 +3281,18 @@ abstract class AppLocalizations {
   /// **'长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。'**
   String get settingsIconShortcutsSubtitle;
 
+  /// No description provided for @settingsAppleWidgets.
+  ///
+  /// In zh, this message translates to:
+  /// **'小组件和快捷指令'**
+  String get settingsAppleWidgets;
+
+  /// No description provided for @settingsAppleWidgetsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'长按主屏幕空白处可以添加 Flutify 小组件（iOS 17 起）。播放、暂停和切歌在「快捷指令」App 里（iOS 16 起），也可以对 Siri 说。'**
+  String get settingsAppleWidgetsSubtitle;
+
   /// No description provided for @settingsQuickTile.
   ///
   /// In zh, this message translates to:
