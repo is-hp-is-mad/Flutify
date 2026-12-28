@@ -58,9 +58,8 @@ jobs:
           xcrun simctl install booted build/ios/iphonesimulator/Runner.app
           xcrun simctl launch booted com.flutify.music.flutifyApp
           wait $h
-          mkdir -p small; for f in shots/*.png; do sips -Z 1100 "$f" --out small/$(basename "$f") >/dev/null; done
-      - uses: actions/upload-artifact@v4
+          mkdir -p small; for f in shots/*.png; do sips -s format jpeg -s formatOptions 72 -Z 1000 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done
+      # The log is the only output that can be read from outside
+      - name: Dump
         if: always()
-        with:
-          name: shots
-          path: small/*.png
+        run: for f in small/*.jpg; do echo "JPG $(basename $f) $(base64 -i $f | tr -d '\n')"; done

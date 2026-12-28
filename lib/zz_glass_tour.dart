@@ -1,5 +1,5 @@
 // TEMPORARY: drives the app in mock mode in the iPhone simulator and asks the
-// host for a screenshot at each stop. Removed before merging.
+// host for a screenshot at each stop. Removed before merging. (2)
 // ignore_for_file: use_build_context_synchronously, avoid_print
 import 'dart:async';
 import 'dart:io';

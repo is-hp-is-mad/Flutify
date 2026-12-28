@@ -19,5 +19,4 @@ jobs:
           find har -name '*.ets' | head -80
           find har f/engine -name 'FlutterPage.ets' -o -name 'FlutterView.ets' -o -name 'FlutterAbility.ets' -o -name 'PlatformViewsController*.ets' -o -name 'DynamicView.ets' -o -name 'Any.ets' | while read x; do cp "$x" "out/$(echo $x | tr / _)"; done
           ls out
-      - uses: actions/upload-artifact@v4
-        with: {name: embed, path: out}
+          for x in out/*; do echo "##### $x"; cat "$x"; done
