@@ -1,3 +1,6 @@
+@Timeout(Duration(seconds: 30))
+library;
+
 import 'package:flutify_app/core/platform/flutify_platform.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/appearance.dart';
@@ -265,6 +268,16 @@ void main() {
   });
 
   group('Menus', () {
+    // The engine turns icons into images outside the test's own clock.
+    Future<void> drawIcons(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+    }
+
     List<PopupMenuEntry<String>> items() => [
       DesktopMenu.heading('排序方式'),
       DesktopMenu.check('recent', '最近', checked: true),
@@ -278,10 +291,9 @@ void main() {
       await glass.initialize();
       answer = (_) => 4;
       final context = await pump(tester);
-      final picked = await tester.runAsync(
-        () => DesktopMenu.show(context, const Offset(100, 200), items()),
-      );
-      expect(picked, 'plain');
+      final picked = DesktopMenu.show(context, const Offset(100, 200), items());
+      await drawIcons(tester);
+      expect(await picked, 'plain');
       final menu = sent('showMenu').single;
       final lines = (menu['items']! as List).cast<Map<Object?, Object?>>();
       expect(
@@ -301,24 +313,23 @@ void main() {
       await glass.initialize();
       answer = (_) => 1;
       final context = await pump(tester);
-      final picked = await tester.runAsync(
-        () => AppleMoreMenu.show<String>(
-          context,
-          [
-            MobileMenu.item('share', Icons.share_rounded, '分享'),
-            MobileMenu.item('add', Icons.add_rounded, '加入歌单'),
-          ],
-          submenus: {
-            'add': AppleSubmenu(
-              title: '加入歌单',
-              items: () => [
-                MobileMenu.item('list', Icons.queue_music_rounded, '我的歌单'),
-              ],
-            ),
-          },
-        ),
+      final picked = AppleMoreMenu.show<String>(
+        context,
+        [
+          MobileMenu.item('share', Icons.share_rounded, '分享'),
+          MobileMenu.item('add', Icons.add_rounded, '加入歌单'),
+        ],
+        submenus: {
+          'add': AppleSubmenu(
+            title: '加入歌单',
+            items: () => [
+              MobileMenu.item('list', Icons.queue_music_rounded, '我的歌单'),
+            ],
+          ),
+        },
       );
-      expect(picked, 'list');
+      await drawIcons(tester);
+      expect(await picked, 'list');
       final menus = sent('showMenu');
       expect(menus, hasLength(2));
       final first = (menus[0]['items']! as List).cast<Map<Object?, Object?>>();
@@ -336,24 +347,12 @@ void main() {
       final context = await pump(tester);
 
       // The call fails.
-      String? chosen;
-      // Drawing the icons needs real time, and so does everything after it.
-      Future<void> realTime() => tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.runAsync(() async {
-        DesktopMenu.show(
-          context,
-          const Offset(100, 200),
-          items(),
-        ).then((value) => chosen = value).ignore();
-      });
-      await realTime();
+      final failed = DesktopMenu.show(context, const Offset(100, 200), items());
+      await drawIcons(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('最近'));
       await tester.pumpAndSettle();
-      await realTime();
-      expect(chosen, 'recent');
+      expect(await failed, 'recent');
 
       // A line that is not just an icon and text.
       calls.clear();
