@@ -29,7 +29,8 @@ class PlatformFeaturesBinding extends StatefulWidget {
       _PlatformFeaturesBindingState();
 }
 
-class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding> {
+class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding>
+    with WidgetsBindingObserver {
   PlatformFeatureServices? _services;
   PlaybackProvider? _playback;
 
@@ -39,6 +40,7 @@ class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding> {
     final services = context.read<PlatformFeatureServices?>();
     if (services == null || services.isEmpty) return;
     _services = services;
+    WidgetsBinding.instance.addObserver(this);
     services.mpris
       ?..onRaise = (() => unawaited(DesktopWindow.bringToFront()))
       ..onQuit = (() => unawaited(DesktopWindow.quit()));
@@ -50,11 +52,19 @@ class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _playback?.removeListener(_onPlayback);
     _services?.mpris
       ?..onRaise = null
       ..onQuit = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(_services?.android?.load());
+    _services?.iconMenu?.retry();
   }
 
   void _onPlayback() =>

@@ -21,12 +21,15 @@ class AndroidFeatures {
   final ValueNotifier<int> sdk = ValueNotifier(0);
 
   AndroidFeatures() {
-    unawaited(_loadSdk());
+    unawaited(load());
   }
 
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
-  Future<void> _loadSdk() async {
+  /// Playback started from a headset button runs without the app's screen, and
+  /// then nothing answers yet; so this is called again once the app is opened.
+  Future<void> load() async {
+    if (sdk.value != 0) return;
     try {
       sdk.value = await _channel.invokeMethod<int>('sdk') ?? 0;
     } on MissingPluginException {

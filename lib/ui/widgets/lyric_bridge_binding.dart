@@ -26,7 +26,8 @@ class LyricBridgeBinding extends StatefulWidget {
   State<LyricBridgeBinding> createState() => _LyricBridgeBindingState();
 }
 
-class _LyricBridgeBindingState extends State<LyricBridgeBinding> {
+class _LyricBridgeBindingState extends State<LyricBridgeBinding>
+    with WidgetsBindingObserver {
   LyricMetadataControls? _controls;
   StreamSubscription<String>? _lyricsCached;
 
@@ -36,6 +37,7 @@ class _LyricBridgeBindingState extends State<LyricBridgeBinding> {
     final controls = context.read<LyricMetadataControls?>();
     _controls = controls;
     if (controls == null) return;
+    WidgetsBinding.instance.addObserver(this);
     final spotify = context.read<SpotifyProvider>();
     controls
       ..lyricsLoader = spotify.fetchLyrics
@@ -45,9 +47,18 @@ class _LyricBridgeBindingState extends State<LyricBridgeBinding> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_lyricsCached?.cancel());
     _controls?.lyricsLoader = null;
     super.dispose();
+  }
+
+  /// Live notifications may have been allowed or blocked in system settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_controls?.recheckLiveLyrics());
+    }
   }
 
   @override

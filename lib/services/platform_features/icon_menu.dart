@@ -83,6 +83,11 @@ class IconMenu {
     if (_add(context)) _push();
   }
 
+  /// Sends the menu again if nothing took it the last time.
+  void retry() {
+    if (_pushed == null) _push();
+  }
+
   bool _add(PlaybackContext context) {
     if (!_enabled || (_account ?? '').isEmpty || context.name.isEmpty) {
       return false;
@@ -166,7 +171,9 @@ class IconMenu {
       _recents = kept;
       _save();
     } on MissingPluginException {
-      // Ignore
+      // No screen yet (playback started from a headset button), or an older
+      // runner: [retry] tries again when the app is opened
+      _pushed = null;
     } on PlatformException catch (e) {
       debugPrint('[icon-menu] 更新失败：${e.message}');
     }
