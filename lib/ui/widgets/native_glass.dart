@@ -130,7 +130,8 @@ class NativeGlassButton extends StatelessWidget {
 Widget? nativeGlassBackButton(BuildContext context) {
   if (!context.tokens.useNativeGlass) return null;
   if (!(ModalRoute.of(context)?.impliesAppBarDismissal ?? false)) return null;
-  return Center(
+  return Align(
+    alignment: AlignmentDirectional.centerEnd,
     child: NativeGlassButton(
       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -138,6 +139,12 @@ Widget? nativeGlassBackButton(BuildContext context) {
     ),
   );
 }
+
+/// The `leadingWidth` of an app bar with [nativeGlassBackButton]: unlike a bare
+/// arrow, the 44 pt circle shows its edge, which lines up with the page's 16 pt
+/// margin.
+double? nativeGlassLeadingWidth(BuildContext context) =>
+    context.tokens.useNativeGlass ? 60 : null;
 
 /// Style of a [MenuAnchor] whose items are laid on one [NativeGlassMenuPanel]:
 /// the menu itself draws nothing.

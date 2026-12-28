@@ -221,7 +221,7 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
           SliverAppBar(
             pinned: true,
             toolbarHeight: 64,
-            leadingWidth: 64,
+            leadingWidth: nativeGlassLeadingWidth(context) ?? 64,
             backgroundColor: context.tokens.hyperMaterial
                 ? Colors.transparent
                 : null,
@@ -238,7 +238,8 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                     ),
                   )
                 : context.tokens.useNativeGlass
-                ? Center(
+                ? Align(
+                    alignment: AlignmentDirectional.centerEnd,
                     child: NativeGlassButton(
                       key: const Key('artist-catalog-back'),
                       icon: const Icon(

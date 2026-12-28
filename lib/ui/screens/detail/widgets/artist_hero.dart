@@ -642,7 +642,8 @@ class _TopGlassSurface extends StatelessWidget {
     final tokens = context.tokens;
     if (tokens.useNativeGlass) {
       return NativeGlass(
-        borderRadius: borderRadius,
+        // The buttons inside are taller than twice [borderRadius].
+        borderRadius: BorderRadius.circular(999),
         // The icons turn dark once the light page is below them.
         brightness: lightFactor > 0.5 ? Brightness.light : Brightness.dark,
         child: Material(type: MaterialType.transparency, child: child),

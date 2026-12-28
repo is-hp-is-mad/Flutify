@@ -343,7 +343,11 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
                       color: glassBar ? Colors.transparent : barColor,
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(
-                          showBack ? 60 : 16,
+                          !showBack
+                              ? 16
+                              : context.tokens.useNativeGlass
+                              ? 72
+                              : 60,
                           topPadding,
                           16,
                           0,
@@ -377,8 +381,9 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
           ),
           if (showBack)
             Positioned(
-              left: 8,
-              // The glass button is 44 across instead of 40: same center.
+              // The glass circle shows its edge: line it up with the page.
+              left: context.tokens.useNativeGlass ? 16 : 8,
+              // It is 44 across instead of 40: same center.
               top: topPadding + (context.tokens.useNativeGlass ? 10 : 12),
               child: HeroBackButton(floating: shrinkOffset > 10),
             ),

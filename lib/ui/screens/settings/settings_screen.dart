@@ -172,6 +172,7 @@ class _MobileSettingsState extends State<_MobileSettings> {
         title: Text(widget.title),
         backgroundColor: hyper ? Colors.transparent : null,
         flexibleSpace: hyper ? HyperAppBarBackground.appBar() : null,
+        leadingWidth: nativeGlassLeadingWidth(context),
         leading: hyper
             ? HyperBackButton(
                 floating: _floating,

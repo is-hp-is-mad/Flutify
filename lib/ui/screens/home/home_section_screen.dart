@@ -72,6 +72,7 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            leadingWidth: nativeGlassLeadingWidth(context),
             leading: nativeGlassBackButton(context),
             backgroundColor: context.tokens.hyperMaterial
                 ? Colors.transparent

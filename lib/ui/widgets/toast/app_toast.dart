@@ -191,6 +191,8 @@ class AppToast {
           ),
           backgroundColor: Colors.transparent,
           elevation: 0,
+          // As wide as the glass bars below it.
+          margin: _nativeMargin(messenger.context),
           padding: EdgeInsets.zero,
           persist: false,
           duration:
@@ -236,6 +238,12 @@ class AppToast {
   /// Soft glass and iOS native glass share one layout, see [_GlassToast].
   static bool _glass(BuildContext context) =>
       context.tokens.hyperMaterial || context.tokens.useNativeGlass;
+
+  static EdgeInsets? _nativeMargin(BuildContext context) =>
+      context.tokens.useNativeGlass &&
+          Theme.of(context).snackBarTheme.width == null
+      ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+      : null;
 
   static IconData _defaultIcon(ToastTone tone) => switch (tone) {
     ToastTone.info => Icons.info_rounded,

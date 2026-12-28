@@ -68,6 +68,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            leadingWidth: nativeGlassLeadingWidth(context),
             leading: nativeGlassBackButton(context),
             // The category color is only a light tint; title readability comes
             // first

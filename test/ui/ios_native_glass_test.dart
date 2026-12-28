@@ -238,7 +238,10 @@ void main() {
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(kToolbarHeight),
               child: Builder(
-                builder: (c) => AppBar(leading: nativeGlassBackButton(c)),
+                builder: (c) => AppBar(
+                  leadingWidth: nativeGlassLeadingWidth(c),
+                  leading: nativeGlassBackButton(c),
+                ),
               ),
             ),
             body: const Text('Second page'),
@@ -249,6 +252,7 @@ void main() {
     await tester.pumpAndSettle();
     final button = find.byType(NativeGlassButton);
     expect(tester.getSize(button), const Size.square(44));
+    expect(tester.getTopLeft(button).dx, 16, reason: 'the page margin');
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Second page'), findsNothing);
