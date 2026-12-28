@@ -9,3 +9,7 @@ local.properties
 *.har
 *.hap
 *.app
+# Written by the HarmonyOS Flutter when it installs its hvigor plugin
+/package.json
+/package-lock.json
+/node_modules/
