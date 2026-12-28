@@ -23,6 +23,7 @@ import '../../../widgets/hyper_surface.dart';
 import '../../../widgets/menu/desktop_menu.dart';
 import '../../../widgets/menu/mobile_menu.dart';
 import '../../../widgets/motion_video.dart';
+import '../../../widgets/native_glass.dart';
 import '../../../widgets/player_controls.dart';
 import '../../../widgets/share/share_sheet.dart';
 import 'artist_info_sheet.dart';
@@ -639,6 +640,14 @@ class _TopGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    if (tokens.useNativeGlass) {
+      return NativeGlass(
+        borderRadius: borderRadius,
+        // The icons turn dark once the light page is below them.
+        brightness: lightFactor > 0.5 ? Brightness.light : Brightness.dark,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
     final darkFill = Color.alphaBlend(
       Colors.white.withValues(alpha: 0.14),
       Colors.black.withValues(alpha: 0.28),
@@ -722,6 +731,27 @@ class _HeroSideCircleButton extends StatelessWidget {
         PerfFlags.noBackdrop ||
         DebugToggles.of(context).isOff(DebugToggle.glassBackdrop);
 
+    final button = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: buttonKey,
+        customBorder: const CircleBorder(),
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onPressed,
+        child: SizedBox.square(dimension: 48, child: Center(child: child)),
+      ),
+    );
+    if (tokens.useNativeGlass) {
+      return Tooltip(
+        message: tooltip,
+        // White icons over the photo.
+        child: NativeGlass(
+          borderRadius: BorderRadius.circular(24),
+          brightness: Brightness.dark,
+          child: button,
+        ),
+      );
+    }
     final body = DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -731,16 +761,7 @@ class _HeroSideCircleButton extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: buttonKey,
-          customBorder: const CircleBorder(),
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onPressed,
-          child: SizedBox.square(dimension: 48, child: Center(child: child)),
-        ),
-      ),
+      child: button,
     );
 
     return Tooltip(

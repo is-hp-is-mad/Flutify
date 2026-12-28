@@ -758,7 +758,10 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                         blur: 28,
                         tint: 0.10,
                         child: ColoredBox(
-                          color: const Color(0xB818181E),
+                          // A fill over Liquid Glass hides it.
+                          color: tokens.useNativeGlass
+                              ? Colors.transparent
+                              : const Color(0xB818181E),
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
                               maxHeight: math.max(
@@ -788,6 +791,22 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
                           ),
                         ),
                       );
+                      if (tokens.useNativeGlass) {
+                        // The rows are white whatever the app theme, so the
+                        // glass has to be dark; UIKit draws its own shadow.
+                        return Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: ColorScheme.fromSeed(
+                              seedColor: tokens.accent,
+                              brightness: Brightness.dark,
+                            ),
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: glassMenu,
+                          ),
+                        );
+                      }
                       return Material(
                         type: MaterialType.transparency,
                         child: hasHyperShadow

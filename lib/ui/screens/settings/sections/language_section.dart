@@ -6,6 +6,7 @@ import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/native_glass.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 
@@ -97,6 +98,18 @@ class _LanguageSectionState extends State<LanguageSection> {
           )
         : null;
 
+    final items = [
+      for (final value in AppLanguage.values)
+        MenuItemButton(
+          onPressed: () => _change(context, value),
+          trailingIcon: language == value
+              ? const Icon(Icons.check_rounded)
+              : const SizedBox(width: 24),
+          style: settingsMenuItemStyle(context, selected: language == value),
+          child: Text(label(value)),
+        ),
+    ];
+
     return SettingsSection(
       title: l10n.settingsLanguageSection,
       children: [
@@ -112,43 +125,15 @@ class _LanguageSectionState extends State<LanguageSection> {
                   alignmentOffset: const Offset(0, 4),
                   onOpen: () => setState(() => _open = true),
                   onClose: () => setState(() => _open = false),
-                  style: MenuStyle(
-                    minimumSize: WidgetStatePropertyAll(
-                      Size(constraints.maxWidth, 0),
-                    ),
-                    maximumSize: WidgetStatePropertyAll(
-                      Size(constraints.maxWidth, double.infinity),
-                    ),
-                    backgroundColor: WidgetStatePropertyAll(
-                      colors.surfaceContainer,
-                    ),
-                    shape: WidgetStatePropertyAll(
-                      RoundedRectangleBorder(borderRadius: radius),
-                    ),
-                    padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-                  ),
-                  menuChildren: [
-                    for (final value in AppLanguage.values)
-                      MenuItemButton(
-                        onPressed: () => _change(context, value),
-                        trailingIcon: language == value
-                            ? const Icon(Icons.check_rounded)
-                            : const SizedBox(width: 24),
-                        style: MenuItemButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          backgroundColor: language == value
-                              ? colors.secondaryContainer
-                              : null,
-                          foregroundColor: language == value
-                              ? colors.onSecondaryContainer
-                              : colors.onSurface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: context.tokens.radius(12),
+                  style: settingsMenuStyle(context, constraints.maxWidth),
+                  menuChildren: context.tokens.useNativeGlass
+                      ? [
+                          NativeGlassMenuPanel(
+                            borderRadius: radius,
+                            children: items,
                           ),
-                        ),
-                        child: Text(label(value)),
-                      ),
-                  ],
+                        ]
+                      : items,
                   builder: (context, controller, child) => Semantics(
                     label: l10n.settingsLanguage,
                     expanded: _open,

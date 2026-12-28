@@ -5,6 +5,7 @@ import '../../../../theme/flutify_tokens.dart';
 import '../../../shell/shell_breakpoints.dart';
 import '../../../widgets/cover_image.dart';
 import '../../../widgets/hyper_surface.dart';
+import '../../../widgets/native_glass.dart';
 
 // Large header for the playlist / album / artist / podcast detail pages
 // (Spotify's new desktop style).
@@ -377,7 +378,8 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
           if (showBack)
             Positioned(
               left: 8,
-              top: topPadding + 12,
+              // The glass button is 44 across instead of 40: same center.
+              top: topPadding + (context.tokens.useNativeGlass ? 10 : 12),
               child: HeroBackButton(floating: shrinkOffset > 10),
             ),
         ],
@@ -625,6 +627,13 @@ class HeroBackButton extends StatelessWidget {
           color: Colors.white,
           onPressed: () => Navigator.of(context).maybePop(),
         ),
+      );
+    }
+    if (context.tokens.useNativeGlass) {
+      return NativeGlassButton(
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        onPressed: () => Navigator.of(context).maybePop(),
       );
     }
     return IconButton(

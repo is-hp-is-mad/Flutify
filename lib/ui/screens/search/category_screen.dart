@@ -10,6 +10,7 @@ import '../../navigation/app_routes.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/hyper_surface.dart';
+import '../../widgets/native_glass.dart';
 import '../detail/widgets/collection_widgets.dart';
 import '../home/widgets/home_shelf.dart';
 
@@ -67,6 +68,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            leading: nativeGlassBackButton(context),
             // The category color is only a light tint; title readability comes
             // first
             backgroundColor: context.tokens.hyperMaterial
