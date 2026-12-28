@@ -20,3 +20,4 @@ jobs:
           jq -r '[.. | objects | select(has("command") and has("startedAt"))] | .[] | [.startedAt[11:19],(.endedAt//"")[11:19],.status,(.exitCode|tostring),(.stdoutBytes|tostring),(.command|gsub("[\\n\\r]";" ")|gsub("command -v timeout.*adb_heal\\(\\).*";"HEAL")|gsub("com.flutify.music.flutify_app";"PKG")|.[0:120])] | @tsv' h.json
 # 1798498513
 # 1798498613
+# 1798498679
