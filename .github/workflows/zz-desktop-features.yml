@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-desktop-features-2
+  group: zz-desktop-features-3
   cancel-in-progress: true
 jobs:
   win:
@@ -60,6 +60,9 @@ jobs:
           "command: exit $($p.ExitCode) after $($sw.ElapsedMilliseconds) ms, window still minimized: $([K]::IsIconic($h))"
           $p = Start-Process build/windows/x64/runner/Release/Flutify.exe -ArgumentList 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy' -PassThru -Wait
           "link: exit $($p.ExitCode), window still minimized: $([K]::IsIconic($h))"
+          foreach ($k in 0x5B,0x12,0x34) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
+          foreach ($k in 0x34,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
+          Start-Sleep 3; Shot 'own'
           ./jl.exe; "exit $LASTEXITCODE"
           foreach ($k in 0x5B,0x12,0x31) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
           foreach ($k in 0x31,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
@@ -69,7 +72,7 @@ jobs:
           Start-Sleep 3; Shot 'jumplist2'
           ./jl.exe delete; "exit $LASTEXITCODE"
           "running: $(-not $app.HasExited)"; Stop-Process -Id $app.Id
-          foreach ($n in 'jumplist1','jumplist2') { "IMG $n.png " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.png")) }
+          foreach ($n in 'own','jumplist2') { "IMG $n.png " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.png")) }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -107,11 +110,11 @@ jobs:
             img="system-images;android-$v;google_apis;x86_64"
             yes | sdkmanager "$img" emulator platform-tools > /dev/null
             echo no | avdmanager create avd -n t$v -k "$img" -d pixel_6 --force
-            emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -prop persist.sys.locale=zh-CN > emu$v.log 2>&1 &
-            adb wait-for-device
+            emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > emu$v.log 2>&1 &
+            timeout 240 adb wait-for-device || { tail -20 emu$v.log; continue; }
             timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
             sleep 20
             echo "== API $v"
-            python3 tool/zz/android_try.py build/app/outputs/flutter-apk/app-release.apk | sed "s/^IMG /IMG a$v-/" || true
+            timeout 600 python3 tool/zz/android_try.py build/app/outputs/flutter-apk/app-release.apk 2>&1 | sed "s/^IMG /IMG a$v-/" || true
             adb emu kill; sleep 8
           done
