@@ -7,9 +7,9 @@ import AppIntents
 /// from the background, where the app is alive as long as it is playing.
 @available(iOS 16.0, macOS 13.0, *)
 enum IntentCommands {
-  /// Set by the app. It stays nil in the widget extension, which only needs
-  /// the types to put them on its buttons.
-  @MainActor static var run: ((String, _ opensApp: Bool) -> Void)?
+  /// Set by the app, used on the main thread only. It stays nil in the widget
+  /// extension, which only needs the types to put them on its buttons.
+  static var run: ((String, _ opensApp: Bool) -> Void)?
 }
 
 @available(iOS 16.0, macOS 13.0, *)
