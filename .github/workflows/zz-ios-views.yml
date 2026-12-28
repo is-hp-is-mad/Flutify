@@ -1,0 +1,22 @@
+# TEMPORARY, removed before merging: builds the iOS app with its widgets and tries it in the simulator.
+name: zz-ios-views
+on:
+  push:
+    branches: ['claude/platform-features-473v5j']
+    paths: ['tool/zz/go-views']
+permissions:
+  contents: read
+concurrency:
+  group: zz-ios-views
+  cancel-in-progress: true
+jobs:
+  views:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out
+          swiftc -target arm64-apple-macos14.0 ios/Shared/*.swift ios/Widgets/NowPlayingView.swift tool/zz/ios_widgets.swift -o "$RUNNER_TEMP/w"
+          "$RUNNER_TEMP/w"
+          for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
