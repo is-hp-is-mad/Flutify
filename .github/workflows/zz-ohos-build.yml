@@ -1,0 +1,115 @@
+# TEMPORARY, removed before merging: ohos.yml without the Rust core.
+# HarmonyOS build check: compiles the Rust core, the Dart code and the ArkTS
+# code, and packages them into a HAP. It uses the public OpenHarmony SDK, which
+# needs no Huawei account; DevEco Studio's own SDK is what a real build uses,
+# see docs/HARMONYOS.md. The HAP is unsigned and is not published.
+name: zz-ohos-build
+
+on:
+  push:
+    branches: ['claude/native-glass-themes-ru5165']
+    paths: ['ohos/**', 'lib/services/immersive/**', '.github/workflows/zz-ohos-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zz-ohos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
+  OHOS_SDK_VERSION: '7.0'
+  OHOS_SDK_API: 26.0.0
+  HVIGOR_VERSION: 6.26.22
+  OHPM_VERSION: 5.1.0
+  # The plugin repositories keep sample videos in LFS, closed to anonymous use
+  GIT_LFS_SKIP_SMUDGE: 1
+
+jobs:
+  hap:
+    name: Unsigned HAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter and the OpenHarmony SDK
+        run: |
+          mkdir -p ~/ohos/sdk/$OHOS_SDK_API && cd ~/ohos
+          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
+          curl -fsSL -o sdk.aa $base.aa
+          curl -fsSL -o sdk.ab $base.ab
+          echo "$(curl -fsSL $base.sha256 | cut -d' ' -f1)  -" > sdk.sha256
+          cat sdk.aa sdk.ab | sha256sum -c sdk.sha256
+          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*'
+          find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk/$OHOS_SDK_API \; -delete
+          rm sdk.a?
+          # `flutter build hap` looks for DevEco Studio's marker file
+          echo "{\"data\": {\"apiVersion\": \"${OHOS_SDK_API%%.*}\"}}" > sdk/$OHOS_SDK_API/sdk-pkg.json
+          # The first use of `dart` downloads 200 MB from a server in China, which
+          # may drop the connection halfway, so try more than once.
+          for try in 1 2 3 4 5; do
+            flutter/bin/dart --version && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
+
+      - name: Install hvigor and ohpm
+        run: |
+          mkdir -p ~/ohos/hvigor ~/ohos/bin && cd ~/ohos/hvigor
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION
+          cd ..
+          page=https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION
+          zip=$(curl -fsSL $page/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2)
+          curl -fsSL -o ohpm.zip "$page/$zip"
+          unzip -q ohpm.zip 'command-line-tools/ohpm/*' && rm ohpm.zip
+          printf '#!/bin/bash\nexec node "%s/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' ~/ohos > bin/hvigorw
+          chmod +x bin/hvigorw
+          { echo ~/ohos/bin; echo ~/ohos/command-line-tools/ohpm/bin; echo ~/ohos/flutter/bin; } >> "$GITHUB_PATH"
+          { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk
+            echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
+
+      # The project targets HarmonyOS. OpenHarmony writes the versions
+      # differently and calls phones "default".
+      - name: Switch the project to the OpenHarmony SDK
+        run: |
+          sed -i "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"5.0.5(17)\"/17/" ohos/build-profile.json5
+          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
+
+      # Several of the plugin repositories are large and slow to clone
+      - uses: actions/cache/restore@v4
+        id: pub
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+
+      - run: dart tool/ohos_prepare.dart
+
+      - run: flutter pub get
+
+      - uses: actions/cache/save@v4
+        if: steps.pub.outputs.cache-hit != 'true'
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+
+      # After packaging, `flutter build hap` exits with an error because the
+      # project has no signing configuration. A missing or incomplete HAP is
+      # what counts as a failure here.
+      - name: Build the HAP
+        run: |
+          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || true
+          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
+          if [ -z "$hap" ]; then
+            sed -i 's/\x1b\[[0-9;]*m//g' build.log
+            grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
+            tail -40 build.log | cut -c1-500
+            exit 1
+          fi
+          ls -l "$hap"
+          unzip -l "$hap" > contents.txt
+          for lib in libflutter libapp; do grep "$lib\.so" contents.txt; done
