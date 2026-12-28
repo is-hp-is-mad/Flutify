@@ -446,6 +446,8 @@ class EmeLoopbackServer {
     }
     response.statusCode = HttpStatus.partialContent;
     response.contentLength = end - start;
+    // Otherwise up to 8 KB of what is here would wait for the next piece
+    response.bufferOutput = false;
     response.headers.set(
       HttpHeaders.contentRangeHeader,
       'bytes $start-${end - 1}/$total',

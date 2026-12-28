@@ -444,7 +444,7 @@ void main() {
     expect(await f.root.list().toList(), isEmpty);
   });
 
-  test('only the latest next song keeps prepared playback metadata', () async {
+  test('songs prefetched one after another open without a request', () async {
     final f = await fixture();
     await f.source.prefetch(_trackId);
     await f.source.prefetch(_otherTrackId);
@@ -455,9 +455,10 @@ void main() {
     expect(next.trackId, _otherTrackId);
     expect(f.requests.length, requestsAfterPrefetch);
 
+    // Only the latest is kept prepared; the older one is whole in the cache
     final older = await f.source.open(_trackId);
     expect(older.trackId, _trackId);
-    expect(f.requests.length, greaterThan(requestsAfterPrefetch));
+    expect(f.requests.length, requestsAfterPrefetch);
   });
 
   test(
