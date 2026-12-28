@@ -82,7 +82,7 @@ $env:OHOS_NDK_HOME = "C:\path\to\openharmony\native"
 node tool/ohos_prepare.cjs
 ```
 
-它写出的文件都已被 git 忽略，只有 `ohos/build-profile.json5` 里的最低系统版本会按 Flutter 版本改动。构建其他平台前要换回来：`node tool/ohos_prepare.cjs --undo`，它会删掉这些文件，还原 `pubspec.lock` 和最低系统版本，签名配置不动。换了 Flutter 版本后重新跑一次，再执行 `flutter clean`。
+它写出的文件都已被 git 忽略，只有 `ohos/build-profile.json5` 里的最低系统版本会按 Flutter 版本改动。构建其他平台前要换回来：`node tool/ohos_prepare.cjs --undo`，它会删掉这些文件，还原 `pubspec.lock` 和最低系统版本，签名配置不动。3.50 的 `flutter pub get` 还会改 `analysis_options.yaml`，提交代码前用 `git checkout -- analysis_options.yaml` 还原。换了 Flutter 版本后重新跑一次，再执行 `flutter clean`。
 
 ### 4. 构建 HAP 包
 ```bash
@@ -120,7 +120,7 @@ flutter build hap --release --target-platform ohos-arm64
 
 ### 6. 只用一台鸿蒙电脑完成编译、签名和安装
 
-> **还没有人在真的鸿蒙电脑上跑过这一节**。步骤按 oh-flutter 的 [HarmonyOS PC 开发指南](https://atomgit.com/oh-flutter/flutter_flutter/blob/3.50.0+ohos-1.4.3/docs/ohos-pc-development.md)和本仓库的脚本整理，每步都写了最可能失败的地方。
+> **还没有人在真的鸿蒙电脑上跑过这一节**。步骤按 oh-flutter 的 [HarmonyOS PC 开发指南](https://atomgit.com/oh-flutter/flutter_flutter/blob/3.50.0+ohos-1.4.3/docs/ohos-pc-development.md)和本仓库的脚本整理，每步都写了最可能失败的地方。第 1 步和第 3 步的命令在 arm64 的 musl 容器里用同一套鸿蒙版工具跑通过，第 2 步和第 4 步只在 Linux 上验证过对应的编译。
 
 **准备系统**
 
@@ -164,9 +164,9 @@ flutter run --release -d ohos-local   # 第 4 步
 
 | 步骤 | 正常的样子 | 最可能失败的地方 |
 |---|---|---|
-| 1. `flutter doctor -v` | 首次会下载鸿蒙版 Dart，HarmonyOS 那一段没有红叉 | 找不到 SDK：检查 `DEVECO_SDK_HOME`。`Permission denied`：上面的扩展程序开关没开 |
+| 1. `flutter doctor -v` | 首次会下载鸿蒙版 Dart，还可能在本机重新编译一次 Flutter 命令，要等一两分钟；HarmonyOS 那一段没有红叉，其他平台的红叉不用管 | 找不到 SDK：检查 `DEVECO_SDK_HOME`。`Permission denied`：上面的扩展程序开关没开 |
 | 2. 编译 Rust | 最后一行是 `Installed …/librust_lib_flutify.so` | `build-script-build` 报 `Permission denied`：链接器没有给生成的程序签名，确认装了 Harmonybrew 的 `ohos-sdk`，脚本会优先用它；`Interrupted system call`：重跑一次 |
-| 3. 切换插件 | 最后一行写着 `Flutter 3.50.0…, HarmonyOS 6.1.1(24) and later` | 版本不是 3.50：`PATH` 里排在前面的是别的 Flutter。插件仓库下载中断：重跑 `flutter pub get` |
+| 3. 切换插件 | 最后一行写着 `Flutter 3.50.0…, HarmonyOS 6.1.1(24) and later` | 版本不是 3.50：`PATH` 里排在前面的是别的 Flutter。插件仓库下载中断：重跑 `flutter pub get`。`Failed to find "npm"`：命令行工具自带的 Node.js 里没有 npm，执行 `brew install node` |
 | 4. 打包、签名、安装 | 第一次会打开浏览器登录华为帐号（要实名），随后自动装好并启动 | 签名失败：把包名和报错记下来，或用 DevEco Studio 打开 `ohos/` 签名。安装时报 `Unauthorized`：在弹窗里点允许，再运行 `hdc kill -r` 后重试 |
 
 装好后窗口全黑的话，把 `ohos/entry/src/main/resources/base/profile/buildinfo.json5` 里 `enable_impeller` 的值改成 `"false"`，再执行一次第 4 步，会换用另一套画面渲染方式。
