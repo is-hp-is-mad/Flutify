@@ -14,9 +14,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          mkdir -p /tmp/libs && cd /tmp
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          curl -fsSL -o sdk.aa $base.aa; curl -fsSL -o sdk.ab $base.ab
+          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*native*zip' && rm sdk.a?
+          z=$(find . -name 'native*.zip' | head -1); unzip -l $z | grep 'libc++_shared.so\|libunwind'
+          unzip -q -j $z '*/lib/aarch64-linux-ohos/libc++_shared.so' -d libs; ls -l libs
+      - run: |
           cat > /tmp/in.sh <<'IN'
           set -x
-          apk add -q bash curl git unzip zip nodejs coreutils findutils grep gawk util-linux-misc openjdk17-jre-headless
+          apk add -q bash curl git unzip zip nodejs coreutils findutils grep gawk util-linux-misc openjdk17-jre-headless gcc musl-dev
+          cat > /tmp/stub.c <<'C'
+          int OH_LOG_Print(int a,int b,unsigned c,const char*d,const char*e,...){return 0;}
+          int OH_LOG_IsLoggable(unsigned a,const char*b,int c){return 0;}
+          void OH_HiTrace_StartAsyncTrace(const char*a,int b){} void OH_HiTrace_FinishAsyncTrace(const char*a,int b){}
+          void OH_HiTrace_CountTrace(const char*a,long b){} void OH_HiTrace_StartTrace(const char*a){} void OH_HiTrace_FinishTrace(void){}
+          void set_fatal_message(const char*a){}
+          C
+          gcc -shared -fPIC -o /usr/lib/libhilog_ndk.z.so /tmp/stub.c; cp /usr/lib/libhilog_ndk.z.so /usr/lib/libhitrace_ndk.z.so; cp /libs/libc++_shared.so /usr/lib/
           mkdir -p /fake; printf '#!/bin/sh\n[ "$1" = "-s" ] && { echo HarmonyOS; exit; }\nexec /bin/uname "$@"\n' > /fake/uname; chmod +x /fake/uname
           export PATH=/fake:/opt/flutter/bin:$PATH GIT_LFS_SKIP_SMUDGE=1
           git config --global --add safe.directory '*'
@@ -36,4 +51,4 @@ jobs:
           find /tmp/asm | head -40
           node tool/ohos_prepare.cjs --undo; git status --short
           IN
-          docker run --rm -v "$PWD:/src" -v /tmp/in.sh:/in.sh alpine:3.22 sh /in.sh 2>&1 | cut -c1-600
+          docker run --rm -v "$PWD:/src" -v /tmp/libs:/libs -v /tmp/in.sh:/in.sh alpine:3.22 sh /in.sh > out.txt 2>&1 || true; grep relocating out.txt | sort -u | sed 's/.*: \(.*\): symbol.*/\1/' | sort -u | head -60; echo ======; grep -v relocating out.txt | cut -c1-600
