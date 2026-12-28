@@ -8,13 +8,13 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: zz-ios-tour-3
+  group: zz-ios-tour-4
   cancel-in-progress: true
 jobs:
   tour:
     strategy:
       fail-fast: false
-      matrix: {t: [menu, widget]}
+      matrix: {t: [island, widget]}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:

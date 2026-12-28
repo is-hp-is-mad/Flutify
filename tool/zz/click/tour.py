@@ -35,9 +35,11 @@ def tap_text(name, *texts, last=False, press=False):
 print('ZZ window', win())
 sim('launch', dev, APP); time.sleep(40)
 def play():
-    sim('openurl', dev, 'spotify:track:4cOdK2wGLETKBW3PvgPWqT'); time.sleep(5)
-    tap_text('open-link', '打开', 'Open', last=True); time.sleep(8)
-    tap_text('allow', '允许', 'Allow'); time.sleep(3); shot('playing')
+    for _ in range(3):
+        w = shot('app'); tap(.30, .551); time.sleep(6)  # the round button on the first card
+        if any('Self-Test' in x[2] or '周杰' in x[2] for x in w): break
+        time.sleep(15)
+    shot('playing')
 def icon():
     home(); w = shot('home')
     if not any('Flutify' in x[2] for x in w):
