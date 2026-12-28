@@ -1,6 +1,6 @@
 # HarmonyOS-only dependency overrides.
 #
-# Copied to the repository root by tool/ohos_prepare.dart before a HarmonyOS
+# Copied to the repository root by tool/ohos_prepare.cjs before a HarmonyOS
 # build. It must not live in the root permanently: pub would then use these
 # ports on every platform.
 #

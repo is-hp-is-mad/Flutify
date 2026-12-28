@@ -1,6 +1,6 @@
 # HarmonyOS (OHOS) 支持说明
 
-Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。运行要求 HarmonyOS 5.0.5（API 17）及以上，这是鸿蒙版 Flutter 3.44 的最低版本。
+Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。最低系统看用哪个鸿蒙版 Flutter 编译：3.44 是 HarmonyOS 5.0.5（API 17），3.50 是 HarmonyOS 6.1.1（API 24）。
 
 > **目前是测试支持**：可能不可用，没有现成安装包，需要自行构建并自行签名。
 > 下表的「✅ 支持」表示代码已经接好，并在 CI 里用公开的 OpenHarmony SDK 编译通过；**还没有在真机上跑过**，用之前请当作未验证。
@@ -57,13 +57,23 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 
 ## 构建步骤
 
-### 1. 环境准备
-1. 安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 26.0.0 或更新版本，自带 HarmonyOS SDK（编译要求 API 26）、`ohpm` 和 `hvigorw`。
-2. 安装鸿蒙版 Flutter **3.44.9+ohos-1.0.0**（Dart 3.12，本项目要求 Dart 3.12 及以上，3.41 和更早的鸿蒙版 Flutter 用不了）：
+### 0. 选一个鸿蒙版 Flutter
+
+两个版本用同一份代码和同一套插件，`tool/ohos_prepare.cjs` 会按 `PATH` 里的 Flutter 版本自动写好最低系统版本。
+
+| 鸿蒙版 Flutter | 来源 | 安装包能装的最低系统 | 适合 |
+|---|---|---|---|
+| **3.44.9+ohos-1.0.0**（Dart 3.12） | [CPF-Flutter](https://gitcode.com/CPF-Flutter/flutter_flutter) | HarmonyOS 5.0.5（API 17） | 在 Windows / macOS / Linux 上编译，想兼容更旧的手机和平板 |
+| **3.50.0+ohos-1.4.3**（Dart 3.14） | [oh-flutter](https://atomgit.com/oh-flutter/flutter_flutter)，社区团队维护的另一个分支 | HarmonyOS 6.1.1（API 24） | **直接在鸿蒙电脑上编译**，见[第 6 节](#6-只用一台鸿蒙电脑完成编译签名和安装)；其他系统也能用 |
+
+最低系统取自各版本引擎包（`flutter.har`）里写的 `minAPIVersion`，各插件没有自己的下限。所以**在鸿蒙电脑上编译出来的包，装不到 HarmonyOS 6.1.1 以下的设备上**，要兼容更旧的设备就换一台电脑用 3.44.9 编译。3.41 和更早的鸿蒙版用不了，本项目要求 Dart 3.12 及以上。
+
+### 1. 环境准备（Windows / macOS / Linux）
+1. 安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 26.0.0 或更新版本，自带 HarmonyOS SDK（编译要求 API 26）、`ohpm`、`hvigorw` 和 Node.js，把后三个加进 `PATH`。
+2. 下载鸿蒙版 Flutter，把其中的 `bin` 目录加到 `PATH`，放在官方版 Flutter 前面：
    ```bash
    git clone --depth 1 -b 3.44.9+ohos-1.0.0 https://gitcode.com/CPF-Flutter/flutter_flutter.git
    ```
-   把其中的 `bin` 目录加到 `PATH`，放在官方版 Flutter 前面。
 3. 配置环境变量 `DEVECO_SDK_HOME` 指向 DevEco Studio 的 `sdk` 目录，`OHOS_NDK_HOME` 指向其中的 `default/openharmony/native`（内含 `llvm/bin` 与 `sysroot`）。
 
 ### 2. 编译 Rust 核心 (`librust_lib_flutify.so`)
@@ -83,13 +93,13 @@ $env:OHOS_NDK_HOME = "C:\path\to\openharmony\native"
 脚本会自动编译 `rust/flutify_core` 并将产物复制到 `ohos/entry/libs/arm64-v8a/librust_lib_flutify.so`。
 
 ### 3. 切换到鸿蒙版插件
-网页组件、音频播放、存储、网络状态、链接和文件选择等插件需要换成鸿蒙移植版，清单在 `ohos/pubspec_overrides.yaml`。另外 `material_ui`、`cupertino_ui`、`material_3_expressive` 三个界面包不认识鸿蒙 Flutter 新增的平台值，原样编译会报错，需要用改过的本地副本。下面的命令一次做完（用鸿蒙版 Flutter 自带的 `dart`，各系统通用），写出的文件都已被 git 忽略：
+网页组件、音频播放、存储、网络状态、链接和文件选择等插件需要换成鸿蒙移植版，清单在 `ohos/pubspec_overrides.yaml`。另外 `material_ui`、`cupertino_ui`、`material_3_expressive` 三个界面包不认识鸿蒙 Flutter 新增的平台值，原样编译会报错，需要用改过的本地副本。下面的命令一次做完，各系统通用：
 
 ```bash
-dart tool/ohos_prepare.dart
+node tool/ohos_prepare.cjs
 ```
 
-构建其他平台前要换回来：`dart tool/ohos_prepare.dart --undo`，它会删掉这些文件并还原 `pubspec.lock`。
+它写出的文件都已被 git 忽略，只有 `ohos/build-profile.json5` 里的最低系统版本会按 Flutter 版本改动。构建其他平台前要换回来：`node tool/ohos_prepare.cjs --undo`，它会删掉这些文件，还原 `pubspec.lock` 和最低系统版本，签名配置不动。3.50 的 `flutter pub get` 还会改 `analysis_options.yaml`，提交代码前用 `git checkout -- analysis_options.yaml` 还原。换了 Flutter 版本后重新跑一次，再执行 `flutter clean`。
 
 ### 4. 构建 HAP 包
 ```bash
@@ -98,9 +108,9 @@ export GIT_LFS_SKIP_SMUDGE=1
 flutter pub get
 flutter build hap --release --target-platform ohos-arm64
 ```
-签名配置请在 DevEco Studio 中打开 `ohos/` 工程完成，或在 `ohos/build-profile.json5` 中配置 `signingConfigs`。
+签名配置请在 DevEco Studio 中打开 `ohos/` 工程完成，或在 `ohos/build-profile.json5` 中配置 `signingConfigs`。3.50 在没有签名配置时会先打开浏览器让你登录华为帐号，自动申请调试签名。只想看能不能编译，加 `--no-codesign`。
 
-仓库里的 `HarmonyOS` 工作流（`.github/workflows/ohos.yml`）用公开可下载的 OpenHarmony SDK 跑同样的步骤，只检查能不能编译和打包，产物没有签名，不能直接安装。
+仓库里的 `HarmonyOS` 工作流（`.github/workflows/ohos.yml`）用公开可下载的 OpenHarmony SDK，把上面两个 Flutter 版本各跑一遍同样的步骤，只检查能不能编译和打包，产物没有签名，不能直接安装。
 
 ### 5. 在 HarmonyOS PC (`2in1`) 上安装运行
 `ohos/entry/src/main/module.json5` 已声明 `"deviceTypes": ["phone", "tablet", "2in1"]`，可直接安装到鸿蒙电脑（MateBook Fold / MateBook Pro 等 HarmonyOS NEXT PC）：
@@ -124,3 +134,58 @@ flutter build hap --release --target-platform ohos-arm64
    - 如需卸载重装：`hdc uninstall com.flutify.music.flutify_app`。
 
 > **提示**：鸿蒙 PC 无法像 Windows 那样双击未签名安装包直接安装；如果要在多台设备分发，可在 AppGallery Connect 申请「内部测试」分发链接，或使用企业签名/上架应用市场。
+
+### 6. 只用一台鸿蒙电脑完成编译、签名和安装
+
+> **还没有人在真的鸿蒙电脑上跑过这一节**。步骤按 oh-flutter 的 [HarmonyOS PC 开发指南](https://atomgit.com/oh-flutter/flutter_flutter/blob/3.50.0+ohos-1.4.3/docs/ohos-pc-development.md)和本仓库的脚本整理，每步都写了最可能失败的地方。第 1 步和第 3 步的命令在 arm64 的 musl 容器里用同一套鸿蒙版工具跑通过，第 2 步和第 4 步只在 Linux 上验证过对应的编译。
+
+**准备系统**
+
+1. 「设置 → 系统 → 开发者选项」里打开「开发者选项」和「无线调试」，「设置 → 隐私和安全 → 高级」里允许运行来自非应用市场的扩展程序。不开后一项，下载来的命令行程序都会报 `Permission denied`。
+2. 准备 HarmonyOS 命令行工具（Command Line Tools）26.0.0 或更新版本，里面有 SDK、`hvigorw`、`ohpm` 和 Node.js，不需要 DevEco Studio。装了 DevEco Studio 或开发者工具的电脑可能已经自带一份，先看这个目录在不在：
+   ```bash
+   ls -d /data/service/hnp/hmos-clt.org/hmos-clt_*
+   ```
+   没有就从华为开发者网站下载，解压到自己的目录。
+3. 安装 [Harmonybrew](https://harmonybrew.atomgit.com)，再装其余工具：
+   ```bash
+   brew install rust ohos-sdk openjdk@17 git bash
+   ```
+
+**配置环境变量**（写进 `~/.zshrc`，路径按实际位置改）
+
+```bash
+export CLT_HOME="$(ls -d /data/service/hnp/hmos-clt.org/hmos-clt_* | tail -1)"
+export DEVECO_SDK_HOME="$CLT_HOME/sdk"
+export HOS_SDK_HOME="$DEVECO_SDK_HOME"
+export NODE_HOME="$CLT_HOME/node"
+export JAVA_HOME="$(brew --prefix openjdk@17)"
+export PATH="$HOME/flutter_flutter/bin:$CLT_HOME/hvigor/bin:$CLT_HOME/ohpm/bin:$NODE_HOME/bin:$JAVA_HOME/bin:$PATH"
+export GIT_LFS_SKIP_SMUDGE=1
+```
+
+**编译并安装**
+
+```bash
+cd ~
+git clone --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git
+# 新下载的 1.4.3 缺这个文件夹时，第一次运行会报 .ohos-host-artifacts.failed 并退出
+mkdir -p flutter_flutter/bin/cache/artifacts/engine
+flutter doctor -v                 # 第 1 步
+git clone https://github.com/is-hp-is-mad/flutify.git && cd flutify
+./tool/build_rust_ohos.sh         # 第 2 步
+node tool/ohos_prepare.cjs        # 第 3 步
+flutter pub get
+flutter run --release -d ohos-local   # 第 4 步
+```
+
+| 步骤 | 正常的样子 | 最可能失败的地方 |
+|---|---|---|
+| 1. `flutter doctor -v` | 首次会下载鸿蒙版 Dart，还可能在本机重新编译一次 Flutter 命令，要等一两分钟；HarmonyOS 那一段没有红叉，其他平台的红叉不用管 | 找不到 SDK：检查 `DEVECO_SDK_HOME`。`Permission denied`：上面的扩展程序开关没开 |
+| 2. 编译 Rust | 最后一行是 `Installed …/librust_lib_flutify.so` | `build-script-build` 报 `Permission denied`：链接器没有给生成的程序签名，确认装了 Harmonybrew 的 `ohos-sdk`，脚本会优先用它；`Interrupted system call`：重跑一次 |
+| 3. 切换插件 | 最后一行写着 `Flutter 3.50.0…, HarmonyOS 6.1.1(24) and later` | 版本不是 3.50：`PATH` 里排在前面的是别的 Flutter。插件仓库下载中断：重跑 `flutter pub get`。`Failed to find "npm"`：命令行工具自带的 Node.js 里没有 npm，执行 `brew install node` |
+| 4. 打包、签名、安装 | 第一次会打开浏览器登录华为帐号（要实名），随后自动装好并启动 | 签名失败：把包名和报错记下来，或用 DevEco Studio 打开 `ohos/` 签名。安装时报 `Unauthorized`：在弹窗里点允许，再运行 `hdc kill -r` 后重试 |
+
+装好后窗口全黑的话，把 `ohos/entry/src/main/resources/base/profile/buildinfo.json5` 里 `enable_impeller` 的值改成 `"false"`，再执行一次第 4 步，会换用另一套画面渲染方式。
+
+只要安装包、不要启动的话，第 4 步换成 `flutter build hap --release`，产物是 `build/ohos/hap/entry-default-signed.hap`。自动签名会把签名配置写进 `ohos/build-profile.json5`，这个文件被 git 跟踪，提交代码时别带上它。
