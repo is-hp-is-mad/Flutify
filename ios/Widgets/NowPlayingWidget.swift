@@ -19,6 +19,19 @@ struct NowPlayingWidget: Widget {
   }
 }
 
+struct NowPlayingView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: NowPlayingEntry
+
+  var body: some View {
+    switch family {
+    case .systemMedium: MediumPlayer(entry: entry)
+    case .accessoryRectangular: LockScreenPlayer(entry: entry)
+    default: SmallPlayer(entry: entry)
+    }
+  }
+}
+
 struct NowPlayingProvider: TimelineProvider {
   func placeholder(in context: Context) -> NowPlayingEntry { .empty }
 
