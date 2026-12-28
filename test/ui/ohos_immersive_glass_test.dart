@@ -336,19 +336,28 @@ void main() {
       final context = await pump(tester);
 
       // The call fails.
-      late Future<String?> picked;
+      String? chosen;
+      // Drawing the icons needs real time, and so does everything after it.
+      Future<void> realTime() => tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
       await tester.runAsync(() async {
-        picked = DesktopMenu.show(context, const Offset(100, 200), items());
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        DesktopMenu.show(
+          context,
+          const Offset(100, 200),
+          items(),
+        ).then((value) => chosen = value).ignore();
       });
+      await realTime();
       await tester.pumpAndSettle();
       await tester.tap(find.text('最近'));
       await tester.pumpAndSettle();
-      expect(await picked, 'recent');
+      await realTime();
+      expect(chosen, 'recent');
 
       // A line that is not just an icon and text.
       calls.clear();
-      picked = DesktopMenu.show(context, const Offset(100, 200), [
+      final picked = DesktopMenu.show(context, const Offset(100, 200), [
         const PopupMenuItem(value: 'x', child: FlutterLogo()),
       ]);
       await tester.pumpAndSettle();
