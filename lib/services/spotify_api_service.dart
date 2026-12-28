@@ -103,9 +103,8 @@ class SpotifyApiService {
   /// new" on the search page plus the feed itself.
   late final WatchFeedService watchFeed = WatchFeedService(
     _client,
-    // The feed has its own Android/Web identity.
-    headers: _webHeaders,
-    useRustBackend: !_hasCustomClient,
+    headers: _headers,
+    useRustSession: () => !_hasCustomClient && !_useDesktopOAuth,
     decoder: _watchFeedDecoder ?? const RustWatchFeedDecoder(),
   );
   final WatchFeedDecoder? _watchFeedDecoder;

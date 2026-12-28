@@ -17,7 +17,7 @@
 - 默认关闭。打开开关、完成 Web 登录或启动时恢复已启用的 Web 会话，都会检查当前账号是否需要 Desktop 授权。已验证的授权可以复用，关闭开关会保留授权，退出账号则清除。
 - 授权页使用登录时的浏览器会话。如果 Spotify 要求确认，用户可在页面中确认或取消。回调地址为 `http://127.0.0.1:8898/login`。WebView 导航和本机回环监听共用一次性校验，拒绝路径或 `state` 不符的回调。
 - 换取令牌后核对账号。拒绝授权、取消或账号不符时保留 Web 登录，并可在播放设置中重试。
-- 曲库、歌单、歌词和 Canvas 使用当前授权对应的访问令牌、client-token 和请求头。Desktop 数据请求不走只保存 Web 会话的 Rust 查询接口。发现流和独立的备份账号保留各自原有的身份。
+- 曲库、歌单、歌词、Canvas 和发现流使用当前授权对应的访问令牌、client-token 和请求头。Desktop 数据请求不走只保存 Web 会话的 Rust 查询接口。发现流的 spclient protobuf 接口仍把平台头声明为 Android（见 `docs/DISCOVERY_FEED.md`）。独立的备份账号保留原有的身份。
 
 ### 3. 播放模式切换与封号风险确认（默认 WebView）
 - 文件：`lib/models/app_preferences.dart`、`lib/ui/screens/settings/sections/playback_section.dart`、`lib/services/protocol/playplay_track_audio_source.dart`、`lib/bootstrap/app_bootstrap.dart`

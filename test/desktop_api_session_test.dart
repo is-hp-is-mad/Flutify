@@ -12,6 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'watchfeed/support/dart_watch_feed_parser.dart';
+import 'watchfeed/watch_feed_fixtures.dart';
+
 void main() {
   const track = SpotifyTrack(id: 't', name: 'Track');
   const playlist = SpotifyPlaylist(id: 'abcdefghijklmnopqrstuv', name: 'List');
@@ -43,6 +46,13 @@ void main() {
     requests = [];
     final client = MockClient((r) async {
       requests.add(r);
+      final feed = switch (r.url.path) {
+        '/browsita/v1/browse' => browseResponse(),
+        '/watch-feed-entrypoints/v1/discovery-from-seed' => seedResponse(),
+        '/watch-feed-view/v1/feed' => feedResponse(items: [previewItem('t')]),
+        _ => null,
+      };
+      if (feed != null) return http.Response.bytes(feed, 200);
       if (r.url.path.endsWith('/rootlist')) {
         final first = r.url.queryParameters['from'] == '0';
         return http.Response(
@@ -106,7 +116,7 @@ void main() {
       }
       return http.Response('{"data":{}}', 200);
     });
-    api = SpotifyApiService(storage, client)
+    api = SpotifyApiService(storage, client, const DartWatchFeedDecoder())
       ..attachAuth(SpotifyAuthService(storage, client))
       ..attachDesktopAuth(
         PlayPlayDesktopAuthService(
@@ -175,5 +185,50 @@ void main() {
       'spotify:playlist:p1',
     ]);
     checkHeaders(SpotifyClientProfile.desktop);
+  });
+
+  test('发现流按当前会话换令牌，protobuf 接口始终声明 Android', () async {
+    Future<void> check(SpotifyClientProfile profile) async {
+      final feed = api.watchFeed;
+      expect((await feed.fetchBrowseShelf())?.entries, isNotEmpty);
+      final seed = await feed.fetchSeedShelf(
+        trackUri: 'spotify:track:t',
+        creatorUri: 'spotify:artist:a',
+      );
+      expect(seed?.entries, isNotEmpty);
+      // The empty watchFeedView result falls back to the protobuf feed
+      final page = await feed.fetchFeed('spotify:watch-feed:discovery-feed:x');
+      expect(page.items, hasLength(1));
+      await feed.fetchEntityFeed('spotify:watch-feed:artist:a');
+
+      final proto = [
+        for (final r in requests)
+          if (r.url.host == 'spclient.wg.spotify.com') r,
+      ];
+      expect(proto, hasLength(3));
+      for (final r in proto) {
+        expect(r.headers['authorization'], 'Bearer ${profile.name}');
+        expect(r.headers['client-token'], '${profile.name}-client');
+        expect(r.headers['app-platform'], 'Android');
+        expect(r.headers['user-agent'], contains('Android'));
+        expect(r.headers.containsKey('origin'), isFalse);
+      }
+      requests.removeWhere(proto.contains);
+      expect(
+        requests.map((r) => (jsonDecode(r.body) as Map)['operationName']),
+        ['watchFeedView', 'watchFeedEntity'],
+      );
+      checkHeaders(profile);
+    }
+
+    await check(SpotifyClientProfile.web);
+    enabled = true;
+    await check(SpotifyClientProfile.desktop);
+    enabled = false;
+    await check(SpotifyClientProfile.web);
+    // Authorized for another account: stays on Web
+    enabled = true;
+    await storage.setUsername('other');
+    await check(SpotifyClientProfile.web);
   });
 }
