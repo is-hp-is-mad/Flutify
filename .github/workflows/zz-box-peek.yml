@@ -14,6 +14,8 @@ jobs:
       BOX: ${{ vars.INSTABOX_ANDROID_BOX }}
     steps:
       - run: |
+          echo 2
           npm install -g instabox
           timeout 90 instabox history "$BOX" --json > h.json
           jq -r '[.. | objects | select(has("command") and has("startedAt"))] | .[] | [.startedAt[11:19],(.endedAt//"")[11:19],.status,(.exitCode|tostring),(.stdoutBytes|tostring),(.command|gsub("[\\n\\r]";" ")|gsub("command -v timeout.*adb_heal\\(\\).*";"HEAL")|gsub("com.flutify.music.flutify_app";"PKG")|.[0:120])] | @tsv' h.json
+# 1798498513
