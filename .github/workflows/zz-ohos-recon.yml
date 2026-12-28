@@ -1,0 +1,36 @@
+# Temporary, removed before merge
+name: zz-ohos-recon
+on:
+  push:
+    branches: [claude/ohos-flutter-350-x9bsyz]
+    paths: ['.github/workflows/zz-ohos-recon.yml']
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GIT_LFS_SKIP_SMUDGE: 1
+    steps:
+      - run: |
+          mkdir out
+          for r in atomgit.com/oh-flutter gitcode.com/oh-flutter gitcode.com/CPF-Flutter; do
+            f=out/refs-$(echo $r | tr / _).txt
+            git ls-remote https://$r/flutter_flutter.git > $f 2>&1 || true
+            echo "== $r: $(wc -l < $f) refs"; grep -E '3\.(44|47|5[0-9])' $f || head -5 $f
+          done
+      - run: |
+          git clone -q --filter=blob:none --no-checkout -b 3.50.0+ohos-1.3.2 https://atomgit.com/oh-flutter/flutter_flutter.git f350 || git clone -q --filter=blob:none --no-checkout -b 3.50.0+ohos-1.3.2 https://gitcode.com/oh-flutter/flutter_flutter.git f350
+          cd f350; git log -15 --format='%h %an <%ae> %ad %s'
+          git checkout -q
+          mkdir -p ../out/f350
+          cp -r README* docs bin dev/ohos* ../out/f350/ 2>/dev/null || true
+          rm -rf ../out/f350/bin/cache
+          cp -r packages/flutter_tools/lib/src/ohos ../out/f350/tools_ohos || true
+          grep -rlE 'ohos' packages/flutter_tools/lib | tee ../out/f350/tools_files.txt | head -100
+          for x in $(cat ../out/f350/tools_files.txt); do mkdir -p ../out/f350/$(dirname $x); cp $x ../out/f350/$x; done
+      - uses: actions/upload-artifact@v4
+        with: {name: recon, path: out}
+      - run: |
+          cd f350; ls docs | head -80; cat docs/ohos-pc-development.md docs/*pc* 2>/dev/null | head -400
