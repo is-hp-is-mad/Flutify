@@ -4,7 +4,7 @@ name: zz-glass-sim
 on:
   push:
     branches: ['claude/native-glass-themes-ru5165']
-    paths: ['lib/zz_glass_tour.dart']
+    paths: ['.github/zz-go']
 permissions:
   contents: read
 concurrency:
