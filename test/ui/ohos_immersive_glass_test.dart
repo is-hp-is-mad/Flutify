@@ -75,7 +75,7 @@ void main() {
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: MD3ETheme.build(settings, Brightness.light),
+        theme: MD3ETheme.build(Brightness.light, settings, settings.accent),
         home: Scaffold(
           body: Builder(
             builder: (c) {
