@@ -158,7 +158,6 @@ class EmeTrackAudioSource
   static Future<void> _storeManifest(File audio, String text) async {
     if (!text.startsWith('#EXTM3U')) return;
     try {
-      await audio.parent.create(recursive: true);
       // Renamed into place, so a half-written file is never read
       final part = File('${audio.path}$_manifestSuffix.part');
       await part.writeAsString(text);
@@ -468,7 +467,8 @@ class EmeTrackAudioSource
                 client: _client,
               ),
             );
-        if (cached == null) unawaited(_storeManifest(dest, m3u8));
+        // A new download stores it once the audio is complete
+        if (cached == null && complete) await _storeManifest(dest, m3u8);
         debugPrint(
           '[eme-src] HLS 清单 ${cached == null ? 'OK' : '沿用'}（${m3u8.length} 字符）',
         );
@@ -490,7 +490,13 @@ class EmeTrackAudioSource
         progress?.call(0.25);
         // Background download; returns once the init segment + first segment
         // are ready, and the rest plays while downloading
-        final dl = _startStreamingDownload(cdnUrls, dest, doneMarker, progress);
+        final dl = _startStreamingDownload(
+          cdnUrls,
+          dest,
+          doneMarker,
+          m3u8,
+          progress,
+        );
         downloadComplete = dl.done;
         await dl.readyForPlayback; // Wait until enough bytes to start playback
         debugPrint('[eme-src] init 段就绪，流式起播（后台继续下载）');
@@ -552,6 +558,7 @@ class EmeTrackAudioSource
     Future<List<String>> cdnUrls,
     File dest,
     File doneMarker,
+    String m3u8,
     void Function(double)? progress,
   ) {
     final existing = _inFlightByPath[dest.path];
@@ -586,6 +593,7 @@ class EmeTrackAudioSource
             _scheduleTrim(const Duration(seconds: 1));
           },
         ).run();
+        await _storeManifest(dest, m3u8);
         // Done: write the .done marker
         await doneMarker.writeAsString('${dest.lengthSync()}');
         if (!handle._ready.isCompleted) handle._ready.complete();

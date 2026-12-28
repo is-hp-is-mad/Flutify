@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutify_app/services/auth/login_region_check.dart';
 import 'package:flutify_app/services/playback/playback_region_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +108,72 @@ void main() {
     // Exceptions go to the caller (PlaybackProvider's try/catch), which files
     // them as "unknown"
     await expectLater(gate.ensureAllowed(), throwsStateError);
+  });
+
+  test('播放中反复复查时，新歌起播沿用上次结果，不再等检测', () async {
+    var probeCalls = 0;
+    var code = 'JP';
+    final gate = PlaybackRegionGate(
+      probe: () async {
+        probeCalls++;
+        return LoginRegion(code);
+      },
+    );
+    expect(await gate.ensureAllowed(), isNull);
+    gate.recheckLive();
+    expect(await gate.ensureAllowed(), isNull);
+    expect(probeCalls, 1);
+
+    // The live check itself does look again, and its verdict counts
+    code = 'CN';
+    expect((await gate.recheck())?.code, 'CN');
+    expect((await gate.ensureAllowed())?.code, 'CN');
+    expect(probeCalls, 2);
+
+    // Blocked, then fixed without a network change event: not held against
+    // the next start
+    code = 'JP';
+    gate.recheckLive();
+    expect(await gate.ensureAllowed(), isNull);
+    expect(probeCalls, 3);
+  });
+
+  test('网络变动前发出的检测，结果不算数', () async {
+    final first = Completer<LoginRegion>();
+    var probeCalls = 0;
+    final gate = PlaybackRegionGate(
+      probe: () => ++probeCalls == 1
+          ? first.future
+          : Future.value(const LoginRegion('CN')),
+    );
+    final before = gate.ensureAllowed();
+    gate.markNetworkChanged();
+    first.complete(const LoginRegion('JP'));
+    expect(await before, isNull);
+    expect((await gate.ensureAllowed())?.code, 'CN');
+  });
+
+  test('预先检测：第一首不用等；关掉检测时不发请求', () async {
+    var quick = 0;
+    var probes = 0;
+    var enabled = false;
+    final gate = PlaybackRegionGate(
+      enabled: () => enabled,
+      probe: () async {
+        probes++;
+        return const LoginRegion('JP');
+      },
+      quickProbe: () async {
+        quick++;
+        return 'JP';
+      },
+    );
+    await gate.warmUp();
+    expect(quick, 0);
+    enabled = true;
+    await gate.warmUp();
+    expect(await gate.ensureAllowed(), isNull);
+    expect((quick, probes), (1, 0));
   });
 
   test('关闭网络变动自动复查时，markNetworkChanged 保留上次检测结果', () async {

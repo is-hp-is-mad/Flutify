@@ -203,14 +203,15 @@ void main() {
     return fixture;
   }
 
-  test('iOS wrapper streams and reuses a completed prefetch', () async {
+  // With the Desktop API off, every platform plays through this wrapper: a
+  // plain load() behind open() made each new song wait for its whole download.
+  test('the wrapper streams and reuses a completed prefetch', () async {
     final gate = _DownloadGate();
     final f = await fixture(gate: gate);
     final source = PlayPlayTrackAudioSource(
       desktopAuth: _UnusedDesktopAuth(),
       fallback: f.source,
       cacheDirectory: f.root.path,
-      streamFallback: true,
       useDesktopApi: () => false,
     );
     final opening = source.open(_trackId);
@@ -224,6 +225,55 @@ void main() {
     final count = f.requests.length;
     expect((await source.open(_otherTrackId)).trackId, _otherTrackId);
     expect(f.requests.length, count);
+  });
+
+  test('a cached song is played again without asking Spotify', () async {
+    final f = await fixture();
+    await f.source.load(_trackId);
+    await f.settleDownload();
+    // Another song takes the place of the prepared one
+    await f.source.prefetch(_otherTrackId);
+    await f.settleDownload();
+    final count = f.requests.length;
+
+    final again = await f.source.open(_trackId);
+
+    expect(again.emeContent!.m3u8, contains('#EXTM3U'));
+    expect(f.requests.length, count);
+    // Opened once more right away, it looks like a retry: ask again
+    await f.source.open(_trackId);
+    expect(f.requests.length, count + 1);
+    expect(f.requests.last.url.path, contains('track-playback'));
+  });
+
+  test('a lost manifest is fetched again, not taken from thin air', () async {
+    final f = await fixture();
+    await f.source.load(_trackId);
+    await f.settleDownload();
+    final manifest = File('${f.file.path}.m3u8');
+    expect(manifest.existsSync(), isTrue);
+    await manifest.delete();
+    final count = f.requests.length;
+
+    await f.source.open(_trackId);
+
+    expect(f.requests.skip(count).map((r) => r.url.path), [
+      contains('sneaktables'),
+    ]);
+    expect(manifest.existsSync(), isTrue);
+  });
+
+  test('a warmed up track is loaded once', () async {
+    final gate = _DownloadGate();
+    final f = await fixture(gate: gate);
+    f.source.warmUp(_trackId);
+    await f.waitForPrefix();
+    final count = f.requests.length;
+    final audio = await f.source.open(_trackId);
+    expect(audio.trackId, _trackId);
+    expect(f.requests.length, count);
+    gate.release();
+    await audio.downloadComplete;
   });
 
   test('a stalled setup retries once and ignores the late result', () async {

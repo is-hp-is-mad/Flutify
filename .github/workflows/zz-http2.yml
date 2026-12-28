@@ -1,0 +1,37 @@
+name: zz-http2
+on:
+  push:
+    branches: [claude/faster-start-http2-rll5u4]
+permissions:
+  contents: read
+concurrency:
+  group: zz-http2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44.0', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze lib test --no-fatal-infos || true
+      - run: flutter test test/zz_timing_test.dart test/http2_client_test.dart test/eme_prefetch_test.dart test/eme_audio_cache_test.dart test/services/playback_region_gate_test.dart test/architecture test/eme test/protocol test/network_proxy_test.dart 2>&1 | tail -150
+      - if: always()
+        run: |
+          git worktree add ../base e1e6041 && cp test/zz_timing_test.dart ../base/test/ && cd ../base && flutter pub get >/dev/null && flutter test test/zz_timing_test.dart 2>&1 | grep -i "zztiming\|passed\|failed\|error" | sed 's/^/BASE /'
+  network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44.0', channel: stable, cache: true }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust/flutify_core }
+      - run: cd rust/flutify_core && cargo test --locked http_client && cargo build --release --locked
+      - run: flutter pub get
+      - run: ZZ_LIB=$PWD/rust/flutify_core/target/release/librust_lib_flutify.so flutter test test/zz_network_test.dart 2>&1 | tail -80
