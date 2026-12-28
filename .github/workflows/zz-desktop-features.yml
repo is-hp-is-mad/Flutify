@@ -1,0 +1,82 @@
+# TEMPORARY, removed before merging: tries the jump list and the menu bar player.
+name: zz-desktop-features
+on:
+  push:
+    branches: ['claude/platform-features-473v5j']
+permissions:
+  contents: read
+concurrency:
+  group: zz-desktop-features
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out
+          swiftc -parse-as-library -target "$(uname -m)-apple-macos12.0" macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/t"
+          "$RUNNER_TEMP/t" out
+      - if: always()
+        run: for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: windows-x64-rust
+          workspaces: |
+            rust/flutify_core -> build/windows/x64/plugins/rust_lib_flutify/cargokit_build
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Test program
+        shell: cmd
+        run: |
+          set W=windows\flutter\ephemeral\cpp_client_wrapper
+          cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /Iwindows\runner /I%W%\include /Iwindows\flutter\ephemeral tool\zz\jump_list_test.cpp windows\runner\jump_list.cpp windows\runner\utils.cpp %W%\core_implementations.cc %W%\standard_codec.cc /Fe:jl.exe /link ole32.lib shell32.lib propsys.lib shlwapi.lib uuid.lib windows\flutter\ephemeral\flutter_windows.dll.lib
+          copy windows\flutter\ephemeral\flutter_windows.dll .
+      - name: Try it
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Add-Type @'
+          using System; using System.Runtime.InteropServices;
+          public static class K { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); }
+          '@
+          function Shot($n) { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\$n.png") }
+          $dir="$env:APPDATA\Microsoft\Windows\Recent\CustomDestinations"
+          ./jl.exe; "exit $LASTEXITCODE"
+          $app = Start-Process build/windows/x64/runner/Release/Flutify.exe -PassThru
+          Start-Sleep 15
+          Get-ChildItem $dir | Format-Table Name,Length,LastWriteTime | Out-String
+          $all = (Get-ChildItem $dir -File | ForEach-Object { [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($_.FullName)) + [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($_.FullName), 1, (Get-Item $_.FullName).Length-1 - ((Get-Item $_.FullName).Length-1)%2) }) -join ''
+          foreach ($t in 'flutify:toggle','flutify:next','flutify:previous') { "$t in list: $($all.Contains($t))" }
+          $h = (Get-Process -Id $app.Id).MainWindowHandle
+          [K]::ShowWindow($h, 6) | Out-Null; Start-Sleep 1
+          $sw=[Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process build/windows/x64/runner/Release/Flutify.exe -ArgumentList 'flutify:next' -PassThru -Wait
+          "command: exit $($p.ExitCode) after $($sw.ElapsedMilliseconds) ms, window still minimized: $([K]::IsIconic($h))"
+          $p = Start-Process build/windows/x64/runner/Release/Flutify.exe -ArgumentList 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy' -PassThru -Wait
+          "link: exit $($p.ExitCode), window still minimized: $([K]::IsIconic($h))"
+          ./jl.exe; "exit $LASTEXITCODE"
+          foreach ($k in 0x5B,0x12,0x31) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
+          foreach ($k in 0x31,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
+          Start-Sleep 3; Shot 'jumplist1'
+          foreach ($k in 0x5B,0x12,0x32) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
+          foreach ($k in 0x32,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
+          Start-Sleep 3; Shot 'jumplist2'
+          ./jl.exe delete; "exit $LASTEXITCODE"
+          "running: $(-not $app.HasExited)"; Stop-Process -Id $app.Id
+          foreach ($n in 'jumplist1','jumplist2') { "IMG $n.png " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.png")) }
