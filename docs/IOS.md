@@ -12,6 +12,13 @@
 3. iOS 16 及以上要在「设置 → 隐私与安全性 → 开发者模式」里打开开发者模式，手机会重启一次。
 4. 首次打开前，在「设置 → 通用 → VPN 与设备管理」里信任自己的开发者帐户。
 
+安装包里带有小组件扩展（iOS 17 及以上可用）。AltStore 和 SideStore 安装时可能会问要不要保留应用扩展：
+
+- **保留**：可以用小组件，会多占一个 App ID。免费帐户 7 天内最多注册 10 个。
+- **移除**：没有小组件，其他功能不受影响。提示 App ID 不够时选这个。
+
+有些签名方式不会保留 App Group，这时小组件只有按钮，不显示正在播放的歌曲。
+
 免费 Apple 帐户签的应用 7 天后会过期，要用同一个工具重新签一次；用同一个帐户覆盖安装，登录状态和设置会保留。付费开发者帐户签的应用有效期是一年。
 
 应用内更新在 iOS 上不能直接安装，新版本要从发布页下载后重新签名安装。
@@ -25,7 +32,7 @@ flutter pub get
 flutter build ios --release --no-codesign
 ```
 
-产物是 `build/ios/iphoneos/Runner.app`。放进名为 `Payload` 的文件夹再压缩成 zip，改后缀为 `.ipa`，就和发布页的文件一样。要直接装到自己的手机，用 Xcode 打开 `ios/Runner.xcworkspace`，在 Signing & Capabilities 里选自己的团队，再运行。
+产物是 `build/ios/iphoneos/Runner.app`。放进名为 `Payload` 的文件夹再压缩成 zip，改后缀为 `.ipa`，就和发布页的文件差不多；发布页的还多一步，把 App Group 写进临时签名，签名工具才知道小组件需要它，命令见 `build.yml` 的「Record the App Group」。要直接装到自己的手机，用 Xcode 打开 `ios/Runner.xcworkspace`，在 Signing & Capabilities 里选自己的团队，再运行。
 
 `Podfile` 和 `Podfile.lock` 纳入版本控制，`Pods` 目录不提交。
 
@@ -35,10 +42,11 @@ flutter build ios --release --no-codesign
 - **登录**：网页登录页上方有「注册 Spotify」和「去设置密码」，都在单独的 Safari 页面里打开。授权页要自己点同意，不会自动点。
 - **材质**：外观设置里多一个「原生液态玻璃」，iOS 26 及以上是系统液态玻璃，更早的版本是系统磨砂。省电模式下不使用。
 - **底栏**：上滑页面时音乐条和导航栏会收起，在「设置 → 外观 → 动效」里可以关闭。
+- **系统集成**：图标长按菜单、小组件和快捷指令，见 [系统集成](SYSTEM_FEATURES.md)。
 - **没有的功能**：超级歌词。
 
 ## CI
 
-`build.yml` 的 `ios` 任务在 PR 和自测版里构建，提升 beta 或正式版时不构建：它们用的是更早的提交，可能还没有 iOS 工程。打包后由 `tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明，以及主程序和所有框架都是 iOS 真机用的 arm64。
+`build.yml` 的 `ios` 任务在 PR 和自测版里构建，提升 beta 或正式版时不构建：它们用的是更早的提交，可能还没有 iOS 工程。打包后由 `tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明、小组件扩展和 App Group，以及主程序、扩展和所有框架都是 iOS 真机用的 arm64。
 
 `CFBundleShortVersionString` 只能是数字，所以 `v0.19.540-selftest` 在系统里显示为 `0.19.540`，构建号是 Build 工作流的运行编号。
