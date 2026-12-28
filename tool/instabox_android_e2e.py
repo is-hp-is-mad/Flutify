@@ -21,6 +21,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -278,8 +279,36 @@ def redact_sensitive(text: str) -> str:
     return out
 
 
+# The connection between a GitHub runner and the InstaBox API drops now and then: in one check 2 of 6 copies of a
+# 72 MB APK ended in "connection reset by peer", others never returned. The CLI neither retries nor times out by
+# itself, so commands that are safe to repeat are repeated here. The box stops a command whose client is gone.
+INSTABOX_REPEATABLE = ("exec", "pull", "cp", "ls")
+INSTABOX_TRIES = 3
+# Repeating a longer step after a hang would not fit into the CI job.
+INSTABOX_REPEAT_MAX_TIMEOUT = 240
+_CONNECTION_LOST_RE = re.compile(
+    r"^instabox: .*(?:connection reset by peer|connection refused|broken pipe|i/o timeout|"
+    r"TLS handshake timeout|unexpected EOF|: EOF)",
+    re.MULTILINE,
+)
+
+
 class Runner:
     """Thin command execution abstraction to enable deterministic unit tests."""
+
+    @staticmethod
+    def _execute(cmd: list[str], timeout: int, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        # The CLI may start helper processes: on a timeout the whole group goes, so that no copy goes on
+        # writing next to the one that replaces it.
+        with subprocess.Popen(
+            cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, start_new_session=True
+        ) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                raise
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
 
     def run(
         self,
@@ -289,16 +318,22 @@ class Runner:
         timeout: int = 120,
         env: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        merged_env = os.environ.copy()
-        if env:
-            merged_env.update(env)
-        proc = subprocess.run(
-            cmd,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            env=merged_env,
-        )
+        merged_env = {**os.environ, **(env or {})}
+        tries = INSTABOX_TRIES if cmd[0] == "instabox" and cmd[1] in INSTABOX_REPEATABLE else 1
+        for attempt in range(1, tries + 1):
+            try:
+                proc = self._execute(cmd, timeout, merged_env)
+            except subprocess.TimeoutExpired:
+                if attempt == tries or timeout > INSTABOX_REPEAT_MAX_TIMEOUT:
+                    raise
+                lost = f"did not return within {timeout} s"
+            else:
+                match = _CONNECTION_LOST_RE.search(proc.stderr or "") if proc.returncode != 0 else None
+                if match is None or attempt == tries:
+                    break
+                lost = "lost its connection"
+            print(f"::warning::[instabox] '{cmd[1]}' {lost}, trying again ({attempt}/{tries - 1})")
+            time.sleep(3 * attempt)
         if check and proc.returncode != 0:
             raise RuntimeError(
                 redact_sensitive(
@@ -421,7 +456,8 @@ def ensure_box_ready(runner: Runner, box_name: str) -> str:
             print(f"::warning::[instabox] Power-cycling '{box_name}': its clock runs backwards")
             # Android first and then sync: a machine that does not power off in time is killed
             runner.exec_box(box_name, "sudo -n systemctl stop instabox-android; sync", check=False, timeout=90)
-            runner.run(["instabox", "restart", box_name, "--timeout", "120s"], check=True, timeout=300)
+            # What counts is the clock afterwards, not whether the answer of this command came through
+            runner.run(["instabox", "restart", box_name, "--timeout", "120s"], check=False, timeout=300)
             if clock_runs_backwards(runner, box_name):
                 raise RuntimeError(f"The clock of '{box_name}' still runs backwards after a power cycle")
 

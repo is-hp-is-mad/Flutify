@@ -251,6 +251,48 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("[REDACTED_EMAIL]", msg)
         self.assertIn("ibk_[REDACTED]", msg)
 
+    def _run_with_fake_cli(self, script, cmd, **kwargs):
+        """`Runner.run` against a fake `instabox` that counts its calls; returns the result, count and output."""
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / "calls"
+            cli = Path(tmp) / "instabox"
+            cli.write_text(f'#!/bin/sh\necho x >> {calls}\nn=$(wc -l < {calls})\n{script}\n')
+            cli.chmod(0o755)
+            env = {"PATH": f"{tmp}:/usr/bin:/bin"}
+            with (
+                mock.patch.dict(ib.os.environ, env),
+                mock.patch.object(ib.time, "sleep"),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                try:
+                    result = ib.Runner().run(["instabox", *cmd], **kwargs)
+                except Exception as exc:  # noqa: BLE001 - the test looks at what was raised
+                    result = exc
+            return result, len(calls.read_text().splitlines()), out.getvalue()
+
+    def test_runner_repeats_a_command_whose_connection_was_lost(self) -> None:
+        reset = "echo 'instabox: push a.apk: read tcp 10.1.0.66:1->35.0.0.1:443: read: connection reset by peer' >&2; exit 1"
+        result, calls, out = self._run_with_fake_cli(f"[ $n -ge 3 ] || {{ {reset}; }}; echo done", ["cp", "a", "b"])
+        self.assertEqual((result.stdout, calls, out.count("::warning::")), ("done\n", 3, 2))
+
+        result, calls, _ = self._run_with_fake_cli(reset, ["pull", "box", "a"])
+        self.assertIsInstance(result, RuntimeError)
+        self.assertEqual(calls, 3)
+
+        # A command that failed on the box is not a lost connection, and a box is never created twice
+        result, calls, _ = self._run_with_fake_cli("echo 'connection reset by peer' >&2; exit 1", ["exec", "box"], check=False)
+        self.assertEqual((result.returncode, calls), (1, 1))
+        self.assertEqual(self._run_with_fake_cli(reset, ["create", "box"])[1], 1)
+
+    def test_runner_repeats_a_command_that_never_returned(self) -> None:
+        result, calls, out = self._run_with_fake_cli("[ $n -ge 2 ] || sleep 30; echo done", ["pull", "box", "a"], timeout=1)
+        self.assertEqual((result.stdout, calls), ("done\n", 2))
+        self.assertIn("did not return within 1 s", out)
+        with mock.patch.object(ib, "INSTABOX_REPEAT_MAX_TIMEOUT", 0):
+            result, calls, _ = self._run_with_fake_cli("sleep 30", ["exec", "box"], timeout=1)
+        self.assertIsInstance(result, subprocess.TimeoutExpired)
+        self.assertEqual(calls, 1)
+
     def test_ensure_box_ready_boot_script_avoids_duplicate_adb_connection(self) -> None:
         def handle(cmd):
             if cmd[:2] == ["instabox", "ls"]:
