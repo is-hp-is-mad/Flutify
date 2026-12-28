@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutify_app/core/utils/artwork_palette.dart';
@@ -148,10 +149,12 @@ void main() {
     });
     await pumpApp(tester, platform: platform, play: false);
     final navigator = Navigator.of(tester.element(find.byType(MainShell)));
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            const Scaffold(body: SingleChildScrollView(child: OhosSection())),
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              const Scaffold(body: SingleChildScrollView(child: OhosSection())),
+        ),
       ),
     );
     await settle(tester);
@@ -170,9 +173,11 @@ void main() {
 
   testWidgets('other platforms have no such group', (tester) async {
     await pumpApp(tester, play: false);
-    Navigator.of(tester.element(find.byType(MainShell))).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: OhosSection()),
+    unawaited(
+      Navigator.of(tester.element(find.byType(MainShell))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: OhosSection()),
+        ),
       ),
     );
     await settle(tester);
