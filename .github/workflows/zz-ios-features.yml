@@ -10,21 +10,14 @@ concurrency:
   group: zz-ios-features
   cancel-in-progress: true
 jobs:
-  views:
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          mkdir out
-          swiftc -target arm64-apple-macos14.0 ios/Shared/*.swift ios/Widgets/NowPlayingView.swift tool/zz/ios_widgets.swift -o "$RUNNER_TEMP/w"
-          "$RUNNER_TEMP/w"
-          for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
   ipa:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"
+          xcodebuild -version; uname -m
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.44.9', channel: stable, cache: true}
       - uses: actions/cache@v4
