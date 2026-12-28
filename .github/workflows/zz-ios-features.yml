@@ -18,6 +18,22 @@ jobs:
       - run: |
           x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"
           xcodebuild -version; uname -m
+      - name: Typecheck
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          swiftc -typecheck -swift-version 5 -sdk "$sdk" -target x86_64-apple-ios17.0-simulator -application-extension ios/Shared/*.swift ios/Widgets/*.swift
+          cat > /tmp/stub.swift <<'S'
+          import Foundation
+          class FlutterMethodCall { var method = ""; var arguments: Any? }
+          typealias FlutterResult = (Any?) -> Void
+          protocol FlutterBinaryMessenger {}
+          let FlutterMethodNotImplemented = NSObject()
+          class FlutterMethodChannel { init(name: String, binaryMessenger: FlutterBinaryMessenger) {}
+            func setMethodCallHandler(_ h: ((FlutterMethodCall, @escaping FlutterResult) -> Void)?) {}
+            func invokeMethod(_ m: String, arguments: Any?) {} }
+          S
+          mkdir /tmp/tc; for f in PlatformFeatures LiveLyrics AppShortcuts; do sed 's/^import Flutter$//' ios/Runner/$f.swift > /tmp/tc/$f.swift; done
+          swiftc -typecheck -swift-version 5 -sdk "$sdk" -target x86_64-apple-ios15.0-simulator /tmp/stub.swift /tmp/tc/*.swift ios/Shared/*.swift
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.44.9', channel: stable, cache: true}
       - uses: actions/cache@v4
