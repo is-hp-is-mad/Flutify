@@ -209,7 +209,9 @@ class SpotifyApiService {
       '${SpotifyEndpoints.defaultSpClientBase}/playlist/v2/user/'
       '${Uri.encodeComponent(user)}/rootlist?from=0&length=1',
     );
-    await _client.get(url, headers: headers).timeout(const Duration(seconds: 20));
+    await _client
+        .get(url, headers: headers)
+        .timeout(const Duration(seconds: 20));
   }
 
   void attachAuth(SpotifyAuthService auth) {

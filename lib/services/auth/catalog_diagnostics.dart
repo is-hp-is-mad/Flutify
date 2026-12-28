@@ -17,7 +17,7 @@ typedef CatalogObservation = ({
   DateTime time,
 });
 
-/// Local test build only. Compare credentials at send time, and keep only
+/// Compare credentials at send time in memory and keep only
 /// the latest result per category. Never store URLs, headers or payloads.
 class CatalogDiagnostics extends http.BaseClient {
   CatalogDiagnostics(this._inner);

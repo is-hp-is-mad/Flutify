@@ -6,7 +6,7 @@ import '../../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../../services/spotify_api_service.dart';
 import '../../../../services/storage/auth_session_store.dart';
 
-/// Visible only in the local diagnostics build.
+/// Shows request identities when the session and API services are available.
 class DesktopDiagnosticsTile extends StatefulWidget {
   const DesktopDiagnosticsTile({super.key});
 
