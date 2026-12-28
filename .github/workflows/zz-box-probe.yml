@@ -21,19 +21,14 @@ jobs:
       - run: npm install -g instabox && instabox --version
       - name: outside facts
         run: |
-          r() { sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[mail]/g; s/ibk_[A-Za-z0-9_-]+/[key]/g'; }
-          instabox get "$BOX" --json | jq 'del(.metadata,.ownerId,.workspaceId,.createdBy,.publicUrl,.urls,.ssh) | walk(if type=="object" then with_entries(select(.key|test("(?i)token|secret|email|url|owner|workspace|user|org|key|env|ip$")|not)) else . end)' | r
-          echo "--- plan"; instabox workspace ls --json | jq '[.. | objects | with_entries(select(.key|test("(?i)^(plan|tier|allowedSpecs|limits)")))|select(length>0)]' | r | head -60
-          echo "--- list"; instabox ls --json | jq '[.. | objects | select(has("state") or has("status")) | {name, state, status, template: (.template|tostring|.[0:80]), createdAt}] | map(.name |= (if .==env.BOX then . else "other" end))' | r | head -60
-          echo "--- templates"; instabox templates --all 2>&1 | grep -i -E 'android|VERSION' | head
-          echo "--- metrics"; instabox metrics "$BOX" --since 24h --json > m.json; head -c 700 m.json; echo
-          jq -r '.. | arrays | select(length>5 and (.[0]|type=="object"))[] | [.[]|tostring] | @tsv' m.json 2>/dev/null | awk 'NR%10==1' | tail -100
-          echo "--- log"; instabox logs "$BOX" --tail 80 | r | cut -c1-220
+          set +e
+          instabox templates --all > t.json 2>/dev/null; head -c 300 t.json; echo
+          jq -c '.. | objects | select((.id? // .name? // "")|tostring|test("android"))|{id,version,latest,creatable,createdAt}' t.json 2>/dev/null | tail -12
+          instabox metrics "$BOX" --since 23h --json > m.json; head -c 900 m.json; echo
+          instabox logs "$BOX" --tail 60 | cut -c1-200 | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[mail]/g'
+      - run: instabox resume "$BOX"
       - name: inside facts
         run: instabox exec "$BOX" --timeout 170 --stdin -- bash -s < tool/zz_box_probe.sh
-      - name: history
-        if: always()
-        run: instabox history "$BOX" | tail -60 | cut -c1-160 | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[mail]/g'
       - name: pause again
         if: always()
         run: instabox suspend "$BOX" --no-wait || true
