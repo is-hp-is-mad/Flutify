@@ -1,0 +1,70 @@
+# TEMPORARY, removed before merging: screenshots of the native glass in the
+# iPhone simulator.
+name: zz-glass-sim
+on:
+  push:
+    branches: ['claude/native-glass-themes-ru5165']
+    paths: ['.github/zz-go']
+permissions:
+  contents: read
+concurrency:
+  group: zz-glass-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sim:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"
+          xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | head -40
+      - run: flutter pub get
+      - run: flutter build ios --simulator --debug -t lib/zz_glass_tour.dart
+      - name: Tour
+        run: |
+          cat > host.py <<'P'
+          import http.server, subprocess, urllib.parse, os, sys, threading
+          os.makedirs('shots', exist_ok=True)
+          done = threading.Event()
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
+                  if u.path == '/shot':
+                      n = q['name'][0]
+                      subprocess.run(['xcrun','simctl','io','booted','screenshot','--type=png',f'shots/{n}.png'], capture_output=True)
+                      print('shot', n, flush=True)
+                  elif u.path == '/log': print('LOG', q['m'][0], flush=True)
+                  elif u.path == '/done': done.set()
+                  self.send_response(200); self.send_header('content-length','0'); self.end_headers()
+              def log_message(self, *a): pass
+          s = http.server.ThreadingHTTPServer(('127.0.0.1', 8123), H)
+          threading.Thread(target=s.serve_forever, daemon=True).start()
+          ok = done.wait(1500)
+          print('done', ok); sys.exit(0)
+          P
+          dev=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          rt=sorted((k for k in d if 'iOS-26' in k and d[k]), key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')])[-1]
+          c=[x for x in d[rt] if x['name'].startswith('iPhone 17')] or [x for x in d[rt] if 'iPhone' in x['name']]
+          print(c[0]['udid'])")
+          xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
+          python3 host.py & h=$!
+          xcrun simctl install booted build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch booted com.flutify.music.flutifyApp
+          wait $h
+          mkdir -p small; for f in shots/*.png; do sips -s format jpeg -s formatOptions 72 -Z 1000 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done
+      # The log is the only output that can be read from outside
+      - name: Dump
+        if: always()
+        run: for f in small/*.jpg; do echo "JPG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
