@@ -1,6 +1,3 @@
-@Timeout(Duration(seconds: 30))
-library;
-
 import 'package:flutify_app/core/platform/flutify_platform.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/models/appearance.dart';
