@@ -377,6 +377,28 @@ void main() {
       ]);
     });
 
+    test(
+      'a piece never holds the end of one phrase and the start of the next',
+      () {
+        List<String> cut(String words) => [
+          for (final chunk in LyricChunks.split(
+            LyricLine(startTimeMs: 0, words: words),
+            endMs: 9000,
+          ))
+            chunk.text,
+        ];
+        expect(cut('故事的小黄花 从出生那年就飘着'), ['故事的', '小黄花', '从出生那', '年就飘着']);
+        expect(cut('消失的下雨天 我好想再淋一遍'), ['消失的', '下雨天', '我好想再', '淋一遍']);
+        expect(cut('看不见 你'), ['看不见 你']);
+        expect(cut('Re So So Si Do Si La'), ['Re So So', 'Si Do Si', 'La']);
+        expect(cut('Supercalifragilistic day'), [
+          'Supercalifragilistic',
+          'day',
+        ]);
+        expect(cut(''), isEmpty);
+      },
+    );
+
     test('no word timings: whole words, spread over the line', () {
       const line = LyricLine(startTimeMs: 0, words: 'Hello darkness my friend');
       final chunks = LyricChunks.split(line, endMs: 3000);
@@ -401,8 +423,8 @@ void main() {
         ],
       );
       final chunks = LyricChunks.split(line);
-      expect(chunks, hasLength(3));
-      expect(chunks[1].startMs, 400);
+      expect(chunks.map((c) => c.startMs), [0, 500]);
+      expect(chunks.map((c) => c.text.length), [5, 5]);
     });
   });
 

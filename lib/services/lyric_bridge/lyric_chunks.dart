@@ -10,37 +10,87 @@ abstract final class LyricChunks {
   /// Longer text would be cut off by the system, or replaced by the icon.
   static const int maxWidth = 10;
 
-  /// The system drops updates that come too fast, so quick words are kept
-  /// together even if the end of the piece is then cut off.
+  /// The system drops updates that come too fast, so a piece sooner than this
+  /// after the last one is left out.
   static const int minDurationMs = 400;
 
   /// Time a letter width takes when the line has no word timings.
   static const int _msPerWidth = 180;
+
+  static final _phraseEnd = RegExp(r'[\s，。！？、；,.!?;]$');
 
   /// [endMs] is when the next line starts, if there is one.
   static List<LyricChunk> split(LyricLine line, {int? endMs}) {
     final units = line.hasWordTimings
         ? _timedUnits(line)
         : _estimatedUnits(line, endMs);
-    final chunks = <LyricChunk>[];
-    var text = '';
-    var startMs = line.startTimeMs;
-    for (final unit in units) {
-      final next = '$text${unit.text}';
-      if (text.trim().isNotEmpty &&
-          width(next.trim()) > maxWidth &&
-          unit.startMs - startMs >= minDurationMs) {
-        chunks.add((startMs: startMs, text: text.trim()));
-        text = unit.text.trimLeft();
-        startMs = unit.startMs;
+    final pieces = <LyricChunk>[];
+    for (final phrase in _phrases(units)) {
+      final text = _join(phrase);
+      final last = pieces.lastOrNull;
+      // Short phrases share a piece; long ones are cut on their own, so that no
+      // piece holds the end of one phrase and the start of another
+      if (last != null && width('${last.text}$text'.trim()) <= maxWidth) {
+        pieces.last = (startMs: last.startMs, text: '${last.text}$text');
       } else {
-        text = next;
+        pieces.addAll(_cut(phrase));
       }
     }
-    if (text.trim().isNotEmpty) {
-      chunks.add((startMs: startMs, text: text.trim()));
+    final chunks = <LyricChunk>[];
+    for (final piece in pieces) {
+      final text = piece.text.trim();
+      final last = chunks.lastOrNull;
+      if (text.isEmpty ||
+          last != null && piece.startMs - last.startMs < minDurationMs) {
+        continue;
+      }
+      chunks.add((startMs: piece.startMs, text: text));
     }
     return chunks;
+  }
+
+  static String _join(Iterable<LyricChunk> units) =>
+      units.map((u) => u.text).join();
+
+  /// Runs of [units] up to a space or a punctuation mark.
+  static List<List<LyricChunk>> _phrases(Iterable<LyricChunk> units) {
+    final phrases = <List<LyricChunk>>[];
+    var open = false;
+    for (final unit in units) {
+      final blank = unit.text.trim().isEmpty;
+      if (open && !unit.text.startsWith(' ') || blank && phrases.isNotEmpty) {
+        phrases.last.add(unit);
+      } else {
+        phrases.add([unit]);
+      }
+      open = !blank && !_phraseEnd.hasMatch(unit.text);
+    }
+    return phrases;
+  }
+
+  /// Pieces of about the same width.
+  static Iterable<LyricChunk> _cut(List<LyricChunk> phrase) sync* {
+    final total = width(_join(phrase).trim());
+    final target = total / (total / maxWidth).ceil().clamp(1, total + 1);
+    var text = '';
+    var startMs = phrase.first.startMs;
+    var done = 0;
+    var cuts = 1;
+    for (final unit in phrase) {
+      final size = width(unit.text.trimRight());
+      if (text.isNotEmpty &&
+          size > 0 &&
+          (done + size / 2 > target * cuts ||
+              width('$text${unit.text}'.trim()) > maxWidth)) {
+        yield (startMs: startMs, text: text);
+        text = '';
+        startMs = unit.startMs;
+        cuts++;
+      }
+      text += unit.text;
+      done += width(unit.text);
+    }
+    yield (startMs: startMs, text: text);
   }
 
   static int width(String text) {

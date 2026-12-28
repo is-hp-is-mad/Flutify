@@ -38,6 +38,10 @@ s=s.replace('        if (!supported || args == null) {','        android.util.Lo
 s=s.replace('        manager.notify(ID, build(context, args))','        val n = build(context, args); android.util.Log.i("ZZLIVE", "promotable=${n.hasPromotableCharacteristics()}"); manager.notify(ID, n)')
 s=s.replace('    fun status(context: Context): String = when {','    fun status(context: Context): String = when {\n        android.util.Log.i("ZZLIVE", "status sdk=${Build.VERSION.SDK_INT} allowed=${allowed(context)}") == -99 -> ""',1)
 open(p,'w').write(s)
+p='android/app/src/main/kotlin/com/flutify/music/flutify_app/PlaybackTileService.kt'
+s=open(p).read()
+s=s.replace('        val tile = qsTile ?: return','        android.util.Log.i("ZZTILE", "show ${state.isPlaying} engine=${engineRunning()} tile=${qsTile != null}")\n        val tile = qsTile ?: return')
+open(p,'w').write(s)
 # iOS gets no launch arguments: always the offline app there
 import sys
 if 'ios' in sys.argv:

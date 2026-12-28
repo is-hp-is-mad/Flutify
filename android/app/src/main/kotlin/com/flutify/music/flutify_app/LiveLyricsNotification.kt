@@ -100,8 +100,13 @@ object LiveLyricsNotification {
         dismissedTrack = null
         shownTrack = track
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, args["channelName"] as? String ?: "Lyrics", NotificationManager.IMPORTANCE_LOW)
-                .apply { setShowBadge(false) },
+            // Not a low importance: phones can hide those on the lock screen
+            NotificationChannel(CHANNEL, args["channelName"] as? String ?: "Lyrics", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply {
+                    setShowBadge(false)
+                    setSound(null, null)
+                    enableVibration(false)
+                },
         )
         manager.notify(ID, build(context, args))
     }
