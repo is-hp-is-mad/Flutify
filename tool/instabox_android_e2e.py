@@ -50,7 +50,14 @@ UI_DUMP_DEVICE_PATH = "/data/local/tmp/flutify_ui.xml"
 # Restarting the host adb server cannot help when adbd inside the emulator itself is stuck: both entries
 # then stay `offline` however often the server restarts (v0.18.289-selftest failed this way twice).
 # So the later attempts escalate on the box side: attempt 3 restarts adbd inside the Android container,
-# attempt 4 restarts the container and waits for Android to boot again before reconnecting.
+# attempt 4 restarts Android and waits for it to boot again before reconnecting.
+#
+# Android runs as the systemd service `instabox-android` (https://instabox.sh/docs/use-cases/android). Restarting
+# its container behind systemd's back (`docker restart`) counts as a crash of the service: systemd restarts it once
+# more, and `instabox-android-adb.service`, which connects adb after each start, then runs against this script.
+# So Android is only restarted through the service, and `android_wait_ready` waits for both.
+#
+# The same page says not to `adb connect` while `emulator-5554` is listed: the phone would show up twice.
 #
 # Every wait is bounded by the step's own deadline: a script sets `ADB_DEADLINE` (epoch seconds, see
 # `adb_budget_sh`) so healing gives up with a clear message before `instabox exec --timeout` kills the
@@ -84,6 +91,26 @@ adb_drop_duplicate() {
 adb_boot_completed() {
   [ "$(timeout 20 docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]
 }
+android_wait_ready() { # seconds
+  ready_end=$(( $(date +%s) + $1 ))
+  while [ "$(date +%s)" -lt "$ready_end" ]; do
+    if adb_boot_completed; then
+      case "$(systemctl is-active instabox-android-adb 2>/dev/null || true)" in
+        activating) ;;
+        *) return 0 ;;
+      esac
+    fi
+    sleep 2
+  done
+  adb_boot_completed
+}
+# Restarts Android through its service; $1 bounds the wait for the boot, in seconds.
+android_restart() {
+  # systemd refuses more than 5 starts in 5 minutes, reset-failed clears that count
+  timeout 20 sudo -n systemctl reset-failed instabox-android >/dev/null 2>&1 || true
+  timeout 120 sudo -n systemctl restart instabox-android >&2 || return 1
+  android_wait_ready "$1"
+}
 adb_kick_device() {
   case "$1" in
     3)
@@ -94,21 +121,15 @@ adb_kick_device() {
       ;;
     4)
       if [ "$ADB_HEAL_CONTAINER_RESTART" != 1 ]; then
-        echo "[adb] not restarting the Android container in this step" >&2
+        echo "[adb] not restarting Android in this step" >&2
         return 0
       fi
       if [ "$(adb_time_left)" -lt 300 ]; then
-        echo "[adb] not enough time left in this step to restart the Android container" >&2
+        echo "[adb] not enough time left in this step to restart Android" >&2
         return 0
       fi
-      echo "[adb] restarting the Android container and waiting for boot" >&2
-      timeout 120 docker restart instabox-android >/dev/null 2>&1 || true
-      for i in $(seq 1 90); do
-        adb_boot_completed && break
-        [ "$(adb_time_left)" -gt 60 ] || break
-        sleep 2
-      done
-      adb_boot_completed || echo "[adb] Android did not finish booting after container restart" >&2
+      echo "[adb] restarting Android and waiting for boot" >&2
+      android_restart 180 || echo "[adb] Android did not finish booting after the restart" >&2
       ;;
   esac
 }
@@ -130,7 +151,7 @@ adb_heal() {
       adb_entries | grep -qE '^emulator-[0-9]+[[:space:]]+device$' && break
       sleep 2
     done
-    if ! adb_entries | grep -qE '[[:space:]]device$'; then
+    if [ -z "$(adb_entries)" ]; then
       timeout 20 adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
     fi
     for i in $(seq 1 15); do
@@ -144,6 +165,27 @@ adb_heal() {
   adb devices >&2 || true
   return 1
 }
+"""
+
+# Reads the clock on one CPU after another and prints how often and how far it ran backwards.
+#
+# A box that was paused and resumed can come back with CPUs whose clocks disagree: measured on `my-android`,
+# a quarter of the reads went back, by up to 25 ms. Android schedules every frame by that clock, so its picture
+# stops at random, its watchdog restarts the system and adb drops. Restarting Android does not help, it runs on
+# the same clock. Power-cycling the box does (`instabox restart`, https://instabox.sh/docs/machines/lifecycle):
+# the root disk and /data stay, so do the installed app and its data.
+CLOCK_CHECK_PY = """
+import os, time
+cpus = sorted(os.sched_getaffinity(0))
+last = back = worst = 0
+for i in range(40000):
+    os.sched_setaffinity(0, {cpus[i % len(cpus)]})
+    now = time.monotonic_ns()
+    if now < last:
+        back += 1
+        worst = max(worst, last - now)
+    last = now
+print(f"clock_backwards={back} worst_us={worst // 1000}")
 """
 
 # `instabox exec --timeout` refuses more than this, see Runner.exec_box.
@@ -334,8 +376,21 @@ def box_exists_in_listing(raw_output: str, box_name: str) -> bool:
     return False
 
 
+def clock_runs_backwards(runner: Runner, box_name: str) -> bool:
+    """Whether the CPUs of the box disagree about the time, see `CLOCK_CHECK_PY`."""
+    res = runner.exec_box(box_name, f"python3 -c {shlex.quote(CLOCK_CHECK_PY)}", check=False, timeout=60)
+    match = re.search(r"clock_backwards=(\d+) worst_us=(\d+)", res.stdout or "")
+    if match is None:
+        print(f"::warning::[instabox] Could not check the clock of '{box_name}'")
+        return False
+    print(f"[instabox] Clock of '{box_name}': {match[1]} of 40000 reads ran backwards, by up to {match[2]} us")
+    return int(match[1]) > 0
+
+
 def ensure_box_ready(runner: Runner, box_name: str) -> str:
     """Create persistent Android box if missing, else resume/start it and wait for Android boot.
+
+    A box whose clock runs backwards is power-cycled first, which keeps its disks.
 
     Returns `'created'` or `'reused'`.
     """
@@ -362,16 +417,17 @@ def ensure_box_ready(runner: Runner, box_name: str) -> str:
             runner.run(["instabox", "start", box_name], check=False, timeout=180)
         # Confirm exec works (idle-paused boxes also auto-wake on exec).
         runner.exec_box(box_name, "true", check=True, timeout=120)
+        if clock_runs_backwards(runner, box_name):
+            print(f"::warning::[instabox] Power-cycling '{box_name}': its clock runs backwards")
+            # Android first and then sync: a machine that does not power off in time is killed
+            runner.exec_box(box_name, "sudo -n systemctl stop instabox-android; sync", check=False, timeout=90)
+            runner.run(["instabox", "restart", box_name, "--timeout", "120s"], check=True, timeout=300)
+            if clock_runs_backwards(runner, box_name):
+                raise RuntimeError(f"The clock of '{box_name}' still runs backwards after a power cycle")
 
     boot_cmd = """
-set -euo pipefail
-for i in $(seq 1 90); do
-  if [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]; then
-    break
-  fi
-  sleep 2
-done
-[ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]
+set -eu
+android_wait_ready 180
 adb_heal
 adb devices
 """
@@ -386,20 +442,14 @@ adb devices
 
 
 def restart_android(runner: Runner, box_name: str) -> None:
-    """Restart the Android container of the box and wait until it is booted and reachable again.
+    """Restart Android on the box through its service and wait until it is booted and reachable again.
 
-    Installed apps and their data stay. The box is suspended between runs, and after many resumes its
-    Android gets unstable: the picture stops, system services hang or crash.
+    Installed apps and their data stay.
     """
     print(f"[instabox] Restarting Android on '{box_name}'...")
     restart_cmd = """
 set -eu
-timeout 120 docker restart instabox-android >/dev/null
-for i in $(seq 1 90); do
-  adb_boot_completed && break
-  sleep 2
-done
-adb_boot_completed || { echo "Android did not finish booting after the restart" >&2; exit 1; }
+android_restart 240 || { echo "Android did not finish booting after the restart" >&2; exit 1; }
 adb_heal
 # boot_completed comes a little before the launcher and package services settle
 sleep 10
@@ -1077,6 +1127,7 @@ def drive_settings_upgrade(
             stalls.append(str(exc))
             # A warning on the run, so a stall is never hidden by the retry that follows it.
             print(f"::warning::[upgrade] Settings stalled ({len(stalls)}/{SETTINGS_WALK_ATTEMPTS}): {exc}")
+            clock_runs_backwards(runner, box_name)
             if len(stalls) >= SETTINGS_WALK_ATTEMPTS:
                 raise RuntimeError(
                     f"Settings still stalled after {len(stalls)} tries with Android restarts between them: {exc}"
@@ -1433,8 +1484,7 @@ def run_android_e2e(
 ) -> None:
     """Full orchestrated lifecycle for reused InstaBox Android E2E + Settings upgrade."""
     runner = runner or Runner()
-    if ensure_box_ready(runner, box_name) == "reused":
-        restart_android(runner, box_name)
+    ensure_box_ready(runner, box_name)
     out_dir.mkdir(parents=True, exist_ok=True)
     receipt_path = out_dir / "upgrade_result.json"
 

@@ -144,6 +144,7 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         with (
             mock.patch.object(ib, "open_update_section", side_effect=error) as walk,
             mock.patch.object(ib, "restart_android") as restart,
+            mock.patch.object(ib, "clock_runs_backwards", return_value=False),
             contextlib.redirect_stdout(io.StringIO()) as out,
             self.assertRaisesRegex(RuntimeError, str(error)),
         ):
@@ -270,15 +271,16 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("adb_heal", boot_cmd)
         self.assertNotIn("wait-for-device", boot_cmd)
         # Restarting only the host adb cannot rescue a hung adbd: the last two rounds
-        # restart adbd inside the box, and failing that restart the emulator container
-        # and wait for boot
+        # restart adbd inside the box, and failing that restart Android through its
+        # systemd service (never its container behind systemd's back) and wait for boot
         self.assertIn("setprop ctl.restart adbd", boot_cmd)
-        self.assertIn("docker restart instabox-android", boot_cmd)
+        self.assertIn("systemctl restart instabox-android", boot_cmd)
+        self.assertNotIn("docker restart", boot_cmd)
         self.assertIn('adb_kick_device "$attempt"', boot_cmd)
 
     def test_adb_heal_escalates_to_adbd_and_container_restart(self) -> None:
         # Run the real adb_heal with fake adb / docker: the device stays offline until
-        # the container restarts
+        # Android restarts
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -299,9 +301,14 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             (bin_dir / "docker").write_text(
                 "#!/bin/sh\n"
                 f'echo "docker $*" >> {log}\n'
-                f'if [ "$1" = restart ]; then touch {state}; fi\n'
                 'case "$*" in *getprop*) echo 1 ;; esac\n'
             )
+            (bin_dir / "sudo").write_text(
+                "#!/bin/sh\n"
+                f'echo "$*" >> {log}\n'
+                f'case "$*" in *"systemctl restart instabox-android"*) touch {state} ;; esac\n'
+            )
+            (bin_dir / "systemctl").write_text("#!/bin/sh\necho inactive\nexit 3\n")
             (bin_dir / "sleep").write_text("#!/bin/sh\nexit 0\n")
             for f in bin_dir.iterdir():
                 f.chmod(0o755)
@@ -313,29 +320,60 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
                     env=env, capture_output=True, text=True, timeout=60,
                 )
 
-            # A running step does not restart the container: only restart adbd, and fail if
+            # A running step does not restart Android: only restart adbd, and fail if
             # that does not help
             proc = heal(ib.adb_budget_sh(600))
             self.assertEqual(proc.returncode, 1, proc.stderr)
             calls = log.read_text()
             self.assertIn("setprop ctl.restart adbd", calls)
-            self.assertNotIn("docker restart", calls)
+            self.assertNotIn("systemctl restart", calls)
+            # The phone is listed, so a second entry for it is never added
+            self.assertNotIn("adb connect", calls)
             log.unlink()
 
-            # Not enough time left for a boot: don't restart the container either
+            # Not enough time left for a boot: don't restart Android either
             proc = heal(ib.adb_budget_sh(200, allow_container_restart=True))
             self.assertEqual(proc.returncode, 1, proc.stderr)
-            self.assertNotIn("docker restart", log.read_text())
+            self.assertNotIn("systemctl restart", log.read_text())
             self.assertIn("not enough time left", proc.stderr)
             log.unlink()
 
-            # Boot / install steps with enough time: restart adbd first, then the container
+            # Boot / install steps with enough time: restart adbd first, then Android
             proc = heal(ib.adb_budget_sh(600, allow_container_restart=True))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             calls = log.read_text()
             self.assertIn("setprop ctl.restart adbd", calls)
-            self.assertIn("docker restart instabox-android", calls)
-            self.assertLess(calls.index("setprop ctl.restart adbd"), calls.index("docker restart instabox-android"))
+            self.assertIn("systemctl restart instabox-android", calls)
+            self.assertLess(calls.index("setprop ctl.restart adbd"), calls.index("systemctl restart instabox-android"))
+
+    def test_ensure_box_ready_power_cycles_a_box_whose_clock_runs_backwards(self) -> None:
+        def prepare(*clocks):
+            readings = iter(clocks)
+
+            def handle(cmd):
+                out = ""
+                if cmd[:2] == ["instabox", "ls"]:
+                    out = '[{"name": "my-android"}]'
+                elif "monotonic_ns" in cmd[-1]:
+                    out = f"clock_backwards={next(readings)} worst_us=25373\n"
+                return subprocess.CompletedProcess(cmd, 0, out, "")
+
+            runner = FakeRunner(handle)
+            with contextlib.redirect_stdout(io.StringIO()):
+                ib.ensure_box_ready(runner, "my-android")
+            return [c for c in runner.calls if c[:2] == ["instabox", "restart"]], runner.calls
+
+        self.assertEqual(prepare(0)[0], [])
+        restarts, calls = prepare(9999, 0)
+        self.assertEqual(restarts, [["instabox", "restart", "my-android", "--timeout", "120s"]])
+        # Android stops and the disks are flushed before the power goes
+        self.assertIn("systemctl stop instabox-android; sync", calls[calls.index(restarts[0]) - 1][-1])
+        with self.assertRaisesRegex(RuntimeError, "still runs backwards"):
+            prepare(9999, 9999)
+
+    def test_clock_check_reports_a_steady_clock(self) -> None:
+        proc = subprocess.run([sys.executable, "-c", ib.CLOCK_CHECK_PY], capture_output=True, text=True, timeout=60)
+        self.assertRegex(proc.stdout, r"^clock_backwards=\d+ worst_us=\d+$", proc.stderr)
 
     def test_adb_heal_gives_up_at_the_step_deadline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
