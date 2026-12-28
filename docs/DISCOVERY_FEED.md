@@ -30,7 +30,7 @@
 - 操作：↑ / ↓ 翻页，← 保存，→ 加入队列，M 静音，空格暂停 / 继续，Esc 关闭；滚轮一次只翻一页，触控板平移由轮播自身吸附；点非当前卡片跳过去。
 - 声音：打开时暂停主播放、关闭时恢复（原本在播的话）；试听音量跟随主播放器音量；窗口切到后台时暂停。
 - 跳转：点歌名或专辑封面 → 关闭本层，进入专辑并定位到这首；点艺人 → 关闭本层进入艺人页；点 #标签 → 在本层里换成该标签的 feed。
-- 数据：实体 feed 走 Pathfinder `watchFeedEntity`（Web 播放器身份，不改平台头；每页 25 条，剩不足 5 条时预加载，最多加载到约 50 条）；#标签 feed 仍走 spclient `watch-feed-view`（服务端不接受 discovery-feed 作为 watchFeedEntity 的参数）。
+- 数据：实体 feed 走 Pathfinder `watchFeedEntity`（跟随当前会话身份，不改平台头；每页 25 条，剩不足 5 条时预加载，最多加载到约 50 条）；#标签 feed 仍走 spclient `watch-feed-view`（服务端不接受 discovery-feed 作为 watchFeedEntity 的参数）。
 - 对话框背景无论颜色来自服务端还是封面取色，组件结构都保持不变：结构一变，轮播会被整个重建并回到初始页（曾导致翻几首后跳回第一首、左栏与卡片对不上）。
 - 未复刻：官方首页的视频卡片行、首次打开的快捷键说明气泡、卡片间的滚动视差。
 
@@ -41,7 +41,8 @@
 ## 设计约定
 
 - 数据只走官方接口，不在本地拼装曲目列表；接口失败时入口隐藏、feed 页显示可重试的错误态，不弹错误提示。
-- 平台身份：会话头沿用现有登录态（Bearer、client-token、语言），但 `app-platform` 声明为 `Android`（`spotify-app-version` 9.2.0.26）。实测保留 `WebPlayer` 时这些接口返回空内容。这是本功能最大的外部风险：Spotify 若校验 client-token 与平台一致，入口会整体隐藏（不影响其他功能）。
+- 会话身份：默认用 Web 登录态；打开 Desktop API 开关且授权有效时，改用 Desktop 的访问令牌和 client-token，并且不走只保存 Web 会话的 Rust 查询接口。Desktop 请求失败或返回空内容时不会自动换回 Web。
+- 平台身份：spclient protobuf 接口沿用会话的 Bearer、client-token 和语言，但 `app-platform` 声明为 `Android`（`spotify-app-version` 9.2.0.26）。用 Web 令牌实测，保留 `WebPlayer` 时这些接口返回空内容，声明 Android 才有数据。Desktop 令牌尚未用真实账号实测，因此同样声明 Android。这是本功能最大的外部风险：Spotify 若校验 client-token 与平台一致，入口会整体隐藏（不影响其他功能）。
 - 协议手写解析（`ProtoMsg` 宽松读取，未知组件跳过、损坏字节截断），不引入 protobuf 代码生成。
 - 不新增依赖：视频沿用 InAppWebView `<video>`，改为直接流式播放 canvaz CDN 地址（不再整段下载转 base64），Linux 退回缩略图；试听用独立的 just_audio 播放器；官方的三段 Lottie（波形、上滑引导、保存彩纸）按关键帧用 CustomPainter / 动画组件自绘，取色复用 `ArtworkColorBuilder`。
 - 曲目行与官方不同：官方点击即播放完整歌曲，这里改为打开所在专辑并定位到该曲（`AlbumDetailScreen.focusTrack`：按 id、其次按歌名匹配，定位时整张曲目表一次建好再 `ensureVisible`；只带 id / 名称的专辑进入后再补全艺人与发行信息）。从 feed 打开的页面压在 feed 之上，期间试听暂停。返回时若用户在那边开始了播放（主播放器在放），试听保持暂停、不打断，直到用户上下 / 左右翻到别的歌或轻点继续；否则 feed 重新接管声音、主播放暂停。

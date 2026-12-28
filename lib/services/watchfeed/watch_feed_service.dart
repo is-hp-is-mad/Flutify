@@ -29,14 +29,19 @@ class WatchFeedException implements Exception {
 /// spclient protobuf APIs.
 ///
 /// Session headers (Bearer, client-token, language) reuse the `_headers` of
-/// [SpotifyApiService], but the platform identity must be declared as
-/// Android: in testing, the same token with `app-platform: WebPlayer` makes
-/// these APIs return empty content (204 / empty 200), while declaring Android
-/// returns full data.
+/// [SpotifyApiService], so they follow its current identity (Web or Desktop).
+/// The protobuf APIs must still declare the platform as Android: in testing,
+/// the same Web token with `app-platform: WebPlayer` makes them return empty
+/// content (204 / empty 200), while declaring Android returns full data.
+/// Desktop tokens have not been tested here; they keep the only declaration
+/// known to return content.
 class WatchFeedService {
   final http.Client _client;
   final Future<Map<String, String>> Function() _headers;
-  final bool useRustBackend;
+
+  /// Whether requests may use the Rust session, decided per request: that
+  /// session always carries Web credentials.
+  final bool Function()? useRustSession;
 
   /// Response parsing (Rust in production; tests can inject a stand-in).
   final WatchFeedDecoder _decoder;
@@ -44,17 +49,17 @@ class WatchFeedService {
   WatchFeedService(
     this._client, {
     required this._headers,
-    this.useRustBackend = false,
+    this.useRustSession,
     this._decoder = const RustWatchFeedDecoder(),
   });
 
-  /// The desktop entity feed goes through Pathfinder (web player identity,
-  /// using the session's original headers without changing the platform).
-  late final PathfinderClient _pathfinder = PathfinderClient(
-    _client,
-    headers: _headers,
-    useRustBackend: useRustBackend,
-  );
+  bool get _useRust => RustCore.ready && (useRustSession?.call() ?? false);
+
+  /// Entity feeds and `watchFeedView` go through Pathfinder with the session's
+  /// original headers, without changing the platform. Stateless, so it is
+  /// built per request to follow [useRustSession].
+  PathfinderClient get _pathfinder =>
+      PathfinderClient(_client, headers: _headers, useRustBackend: _useRust);
 
   /// One page of an entity feed
   /// (`spotify:watch-feed:{artist|album|playlist}:<id>`); the official web
@@ -125,7 +130,7 @@ class WatchFeedService {
   /// Search page "Discover something new": the WatchFeed section in the
   /// browse page; null if there is none.
   Future<WatchFeedShelf?> fetchBrowseShelf({String? timezone}) async {
-    if (useRustBackend && RustCore.ready) {
+    if (_useRust) {
       final proxy = await RustBackendBridge.proxyForUrl(
         '${SpotifyEndpoints.defaultSpClientBase}/browsita/v1/browse',
       );
@@ -151,7 +156,7 @@ class WatchFeedService {
     required String creatorUri,
     String contextUri = '',
   }) async {
-    if (useRustBackend && RustCore.ready) {
+    if (_useRust) {
       final proxy = await RustBackendBridge.proxyForUrl(
         '${SpotifyEndpoints.defaultSpClientBase}/watch-feed-entrypoints/v1/discovery-from-seed',
       );
@@ -255,7 +260,7 @@ class WatchFeedService {
     }
     final spec = WatchFeedRequestSpec.fromUri(feedUri);
     if (spec == null) throw WatchFeedException('无法识别的 feed：$feedUri');
-    if (useRustBackend && RustCore.ready) {
+    if (_useRust) {
       final proxy = await RustBackendBridge.proxyForUrl(
         '${SpotifyEndpoints.defaultSpClientBase}/watch-feed-view/v1/feed',
       );
