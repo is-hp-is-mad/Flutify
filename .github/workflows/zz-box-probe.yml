@@ -19,14 +19,69 @@ jobs:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: npm install -g instabox && instabox resume "$BOX"
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
       - run: |
-          instabox exec "$BOX" --timeout 60 --stdin -- 'python3 -' < tool/zz_clock.py | grep -E 'uptime|MONOTONIC:|android|version'
-          instabox exec "$BOX" --timeout 60 -- 'for i in $(seq 1 60); do [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 1; done; adb devices'
-      - name: vulkan
-        run: instabox exec "$BOX" --timeout 300 --stdin --stream -- "cat > /tmp/w.py; python3 /tmp/w.py 6 1 200 good-clock-vulkan vulkan" < tool/zz_walk.py
-      - name: gles
-        run: instabox exec "$BOX" --timeout 300 --stdin --stream -- "cat > /tmp/w.py; python3 /tmp/w.py 6 0 200 good-clock-gles gles" < tool/zz_walk.py
-      - run: instabox exec "$BOX" --timeout 60 --stdin -- 'docker exec instabox-android rm -f /dev/qemu_pipe; python3 -' < tool/zz_clock.py | grep -E 'uptime|MONOTONIC:|android|version'
+          pip install -q matplotlib
+          for v in 477 552; do gh release download v0.19.$v-selftest -R "$GITHUB_REPOSITORY" -p "Flutify-v0.19.$v-selftest-android-x86_64.apk" -D apk; done; ls -la apk
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: instabox suspend "$BOX"
+      - name: run 1
+        if: always()
+        run: |
+          sleep 45
+          t=apk/Flutify-v0.19.552-selftest-android-x86_64.apk
+          python3 -u tool/instabox_android_e2e.py run --box "$BOX" --target-apk "$t" --target-tag v0.19.552-selftest --repo "$GITHUB_REPOSITORY" --out-dir out1 --no-suspend
+          python3 tool/render_e2e_report.py out1 && python3 tool/render_e2e_report.py out1 --fail-on-error
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - name: back to 477 1
+        if: always()
+        run: |
+          instabox cp -p apk/Flutify-v0.19.477-selftest-android-x86_64.apk "$BOX:/data/home/flutify_stage/old.apk"
+          instabox exec "$BOX" --timeout 170 -- 'adb install -r -d /data/home/flutify_stage/old.apk; adb shell dumpsys package com.flutify.music.flutify_app | grep -m1 versionName'
+          python3 tool/instabox_android_e2e.py cleanup --box "$BOX"
+      - name: run 2
+        if: always()
+        run: |
+          sleep 45
+          t=apk/Flutify-v0.19.552-selftest-android-x86_64.apk
+          python3 -u tool/instabox_android_e2e.py run --box "$BOX" --target-apk "$t" --target-tag v0.19.552-selftest --repo "$GITHUB_REPOSITORY" --out-dir out2 --no-suspend
+          python3 tool/render_e2e_report.py out2 && python3 tool/render_e2e_report.py out2 --fail-on-error
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - name: back to 477 2
+        if: always()
+        run: |
+          instabox cp -p apk/Flutify-v0.19.477-selftest-android-x86_64.apk "$BOX:/data/home/flutify_stage/old.apk"
+          instabox exec "$BOX" --timeout 170 -- 'adb install -r -d /data/home/flutify_stage/old.apk; adb shell dumpsys package com.flutify.music.flutify_app | grep -m1 versionName'
+          python3 tool/instabox_android_e2e.py cleanup --box "$BOX"
+      - name: run 3
+        if: always()
+        run: |
+          sleep 45
+          t=apk/Flutify-v0.19.552-selftest-android-x86_64.apk
+          python3 -u tool/instabox_android_e2e.py run --box "$BOX" --target-apk "$t" --target-tag v0.19.552-selftest --repo "$GITHUB_REPOSITORY" --out-dir out3 --no-suspend
+          python3 tool/render_e2e_report.py out3 && python3 tool/render_e2e_report.py out3 --fail-on-error
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - name: back to 477 3
+        if: always()
+        run: |
+          instabox cp -p apk/Flutify-v0.19.477-selftest-android-x86_64.apk "$BOX:/data/home/flutify_stage/old.apk"
+          instabox exec "$BOX" --timeout 170 -- 'adb install -r -d /data/home/flutify_stage/old.apk; adb shell dumpsys package com.flutify.music.flutify_app | grep -m1 versionName'
+          python3 tool/instabox_android_e2e.py cleanup --box "$BOX"
+      - name: run 4
+        if: always()
+        run: |
+          sleep 45
+          t=apk/Flutify-v0.19.552-selftest-android-x86_64.apk
+          python3 -u tool/instabox_android_e2e.py run --box "$BOX" --target-apk "$t" --target-tag v0.19.552-selftest --repo "$GITHUB_REPOSITORY" --out-dir out4 --no-suspend
+          python3 tool/render_e2e_report.py out4 && python3 tool/render_e2e_report.py out4 --fail-on-error
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - name: back to 477 4
+        if: always()
+        run: |
+          instabox cp -p apk/Flutify-v0.19.477-selftest-android-x86_64.apk "$BOX:/data/home/flutify_stage/old.apk"
+          instabox exec "$BOX" --timeout 170 -- 'adb install -r -d /data/home/flutify_stage/old.apk; adb shell dumpsys package com.flutify.music.flutify_app | grep -m1 versionName'
+          python3 tool/instabox_android_e2e.py cleanup --box "$BOX"
 
       - name: pause again
         if: always()
