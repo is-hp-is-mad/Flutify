@@ -36,7 +36,7 @@ jobs:
           export PATH=/fake:/opt/flutter/bin:$PATH GIT_LFS_SKIP_SMUDGE=1
           git config --global --add safe.directory '*'
           time git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git /opt/flutter
-          time flutter --version
+          mkdir -p /opt/flutter/bin/cache/artifacts/engine; time flutter --version
           cat > /tmp/hello.dart <<'D'
           void main() => print('jit ok');
           D
