@@ -16,11 +16,25 @@ jobs:
       - run: |
           git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git f
           cd f
-          for x in docs/ohos-pc-development.md CHANGELOG.ohos.md bin/internal/shared.sh bin/internal/update_dart_sdk.sh; do echo "##### $x"; cat $x; done
-          ls bin bin/internal docs/releases; cat bin/internal/*ohos*
-      - run: |
-          cd f; head -150 README.md; cat README.OpenHarmony_CN.md | head -200 || true
-      - run: |
-          cd f; cat packages/flutter_tools/lib/src/ohos/ohos_sdk.dart packages/flutter_tools/lib/src/ohos/hvigor.dart | head -1200
-      - run: |
-          cd f; grep -rn "host-tools-url" --include=* bin packages/flutter_tools/lib | head -30; grep -n "ohos" packages/flutter/lib/src/foundation/platform.dart packages/flutter/lib/src/foundation/_platform_io.dart | head
+          ls; ls bin bin/internal docs/releases
+          for x in bin/flutter bin/dart bin/internal/*ohos* bin/internal/shared.sh bin/internal/update_dart_sdk.sh; do echo "##### $x"; cat $x; done
+      - if: always()
+        run: |
+          cd f; for x in $(ls -t docs/releases/*1.4* docs/releases/*ohos* CHANGELOG*ohos* *OHOS*.md 2>/dev/null | sort -u); do echo "##### $x"; head -200 $x; done
+      - if: always()
+        run: |
+          cd f; echo "##### README"; head -200 README.md
+          for r in CPF-Flutter/flutter_inappwebview CPF-Flutter/fluttertpc_just_audio CPF-Flutter/flutter_packages CPF-Flutter/flutter_plus_plugins CPF-Flutter/flutter_sqflite CPF-Flutter/flutter_audio_session; do echo "##### $r"; git ls-remote --tags https://gitcode.com/$r.git | grep -iE 'inappwebview|6\.[12]\.|shared_pref|path_prov|url_laun|file_sel|connectivity|2\.4|0\.2\.|0\.10' | grep ohos | tail -60; done
+      - if: always()
+        run: |
+          cd f; for x in ohos_sdk hvigor ohos_builder hvigor_utils ohos_doctor signing/signing; do echo "##### $x.dart"; cat packages/flutter_tools/lib/src/ohos/$x.dart; done
+      - if: always()
+        run: |
+          cd f; for x in build_hap; do echo "##### $x.dart"; cat packages/flutter_tools/lib/src/commands/$x.dart; done
+          echo "##### minapi flutter"; grep -rnE 'compatibleSdkVersion|minAPIVersion|minSdk|API ?1[0-9]|5\.[01]\.[0-9]\([0-9]+\)' README* docs/platforms/ohos* docs/ohos* packages/flutter_tools/templates packages/flutter_tools/lib/src/ohos engine/src/flutter/shell/platform/ohos --include=* 2>/dev/null | cut -c1-300 | head -80
+      - uses: actions/checkout@v4
+        with: {path: r}
+      - if: always()
+        run: |
+          f/bin/dart --version; f/bin/flutter precache --ohos || true
+          find f/bin/cache/artifacts/engine -name '*.har' | while read h; do echo "== $h"; tar xzOf $h --wildcards '*/module.json*' '*/build-profile.json5' '*/oh-package.json5' '*/BuildProfile.ets' 2>/dev/null | head -80; done

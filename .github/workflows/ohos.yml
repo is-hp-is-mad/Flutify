@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/ohos-flutter-350-x9bsyz]
+    paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
 
 permissions:
   contents: read
