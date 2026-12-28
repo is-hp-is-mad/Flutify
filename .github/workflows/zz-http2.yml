@@ -8,30 +8,26 @@ concurrency:
   group: zz-http2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  timing:
+  alpn:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: subosito/flutter-action@v2
-        with: { flutter-version: '3.44.0', channel: stable, cache: true }
-      - run: flutter pub get
-      - run: flutter analyze lib test --no-fatal-infos || true
-      - run: flutter test test/zz_timing_test.dart test/http2_client_test.dart test/eme_prefetch_test.dart test/eme_audio_cache_test.dart test/services/playback_region_gate_test.dart test/architecture test/eme test/protocol test/network_proxy_test.dart 2>&1 | tail -150
-      - if: always()
-        run: |
-          git worktree add ../base e1e6041 && cp test/zz_timing_test.dart ../base/test/ && cd ../base && flutter pub get >/dev/null && flutter test test/zz_timing_test.dart 2>&1 | grep -i "zztiming\|passed\|failed\|error" | sed 's/^/BASE /'
-  network:
+      - run: |
+          for h in p.scdn.co audio-fa.scdn.co audio-ak.spotifycdn.com audio-gm-fb.spotifycdn.com audio-cf.spotifycdn.com audio4-ak.spotifycdn.com audio4-fa.scdn.co audio-sp.spotifycdn.com heads-fa.scdn.co heads-ak.spotifycdn.com mosaic.scdn.co image-cdn-ak.spotifycdn.com image-cdn-fa.spotifycdn.com speed.cloudflare.com; do
+            echo "ZZALPN $h $(timeout 8 openssl s_client -connect $h:443 -servername $h -alpn h2,http/1.1 </dev/null 2>&1 | grep -i alpn | head -1)"
+          done
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2] }
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '3.44.0', channel: stable, cache: true }
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: rust/flutify_core }
-      - run: cd rust/flutify_core && cargo test --locked http_client && cargo build --release --locked
       - run: flutter pub get
-      - run: ZZ_LIB=$PWD/rust/flutify_core/target/release/librust_lib_flutify.so flutter test test/zz_network_test.dart 2>&1 | tail -80
+      - run: |
+          flutter test --total-shards 3 --shard-index ${{ matrix.shard }} --reporter expanded > /tmp/out.log 2>&1; code=$?
+          grep -nE "\[E\]" /tmp/out.log | head -40
+          grep -nE -A25 "\[E\]" /tmp/out.log | head -400
+          tail -5 /tmp/out.log; exit $code
