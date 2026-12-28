@@ -17,6 +17,7 @@ import '../../models/share_target.dart';
 import '../../models/shortcut_settings.dart';
 import '../../models/track.dart';
 import '../../providers/appearance_provider.dart';
+import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
@@ -178,6 +179,18 @@ class _MainShellState extends State<MainShell> {
         PlaybackShortcuts.actions(context).next();
       case AppCommand.previous:
         PlaybackShortcuts.actions(context).previous();
+      case AppCommand.resume:
+        PlaybackShortcuts.resume(context);
+      case AppCommand.search:
+        // Back from the player, settings or a dialog
+        Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+        if (_currentIndex != _search) _setIndex(_search);
+        _histories[_search].popToRoot();
+      case AppCommand.likedSongs:
+        AppRoutes.openPlaylist(
+          context,
+          context.read<LibraryProvider>().likedSongsPlaylist,
+        );
     }
   }
 

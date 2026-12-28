@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/app_preferences.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
 import '../../services/lyric_bridge/lyric_metadata_controls.dart';
 
-/// Connects Bluetooth (car head unit) lyrics / Flyme status bar lyrics to UI
-/// state:
+/// Connects Bluetooth (car head unit) lyrics / Flyme status bar lyrics / live
+/// lyrics to UI state:
 /// - Lyrics source = SpotifyProvider (sharing cache and completion with in-app
 ///   lyrics and taskbar lyrics);
 /// - On settings changes, syncs the switches, translations and manually added
@@ -61,6 +62,8 @@ class _LyricBridgeBindingState extends State<LyricBridgeBinding> {
       withTranslation: prefs.bluetoothLyricsTranslation,
       extraDevices: prefs.bluetoothLyricsDevices,
       flymeStatusBar: prefs.flymeStatusBarLyrics,
+      liveLyrics: prefs.platformFeatures.liveLyrics,
+      liveLyricsChannelName: context.l10n.liveLyricsChannel,
     );
     return widget.child;
   }

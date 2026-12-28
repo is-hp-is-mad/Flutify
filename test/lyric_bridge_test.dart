@@ -4,6 +4,7 @@ import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/lyrics.dart';
 import 'package:flutify_app/services/audio/audio_output_service.dart';
 import 'package:flutify_app/services/lyric_bridge/lyric_bridge_channel.dart';
+import 'package:flutify_app/services/lyric_bridge/lyric_chunks.dart';
 import 'package:flutify_app/services/lyric_bridge/lyric_metadata_controls.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,17 @@ class _Bridge implements LyricBridgePlatform {
   Future<bool> isFlyme() async => flyme;
   @override
   Future<void> setTicker(String? text) async => tickers.add(text);
+  LiveLyricsStatus live = LiveLyricsStatus.unsupported;
+  final lives = <LiveLyrics?>[];
+  @override
+  Future<LiveLyricsStatus> liveLyricsStatus() async => live;
+  @override
+  Future<void> allowLiveLyrics() async {}
+  @override
+  Future<void> setLiveLyrics(
+    LiveLyrics? lyrics, {
+    required String channelName,
+  }) async => lives.add(lyrics);
   @override
   Future<bool> hasBluetoothPermission() async => true;
   @override
@@ -71,9 +83,12 @@ void main() {
   LyricMetadataControls controls() => created!;
   late DateTime now;
 
-  Future<void> setUpControls({bool flyme = false}) async {
+  Future<void> setUpControls({
+    bool flyme = false,
+    LiveLyricsStatus live = LiveLyricsStatus.unsupported,
+  }) async {
     inner = _Inner();
-    bridge = _Bridge(flyme: flyme);
+    bridge = _Bridge(flyme: flyme)..live = live;
     now = DateTime(2026);
     created = LyricMetadataControls(inner, bridge, now: () => now)
       ..lyricsLoader = (_) async => const SpotifyLyrics(
@@ -94,11 +109,14 @@ void main() {
     bool translation = false,
     List<String> extra = const [],
     bool flyme = false,
+    bool live = false,
   }) => controls().configure(
     mode: mode,
     withTranslation: translation,
     extraDevices: extra,
     flymeStatusBar: flyme,
+    liveLyrics: live,
+    liveLyricsChannelName: '实时歌词',
   );
 
   tearDown(() {
@@ -218,6 +236,140 @@ void main() {
     await controls().setPlayback(_playing(const Duration(seconds: 2)));
     await pumpEventQueue();
     expect(bridge.tickers, isEmpty);
+  });
+
+  group('live lyrics', () {
+    const paused = MediaPlaybackInfo(
+      playing: false,
+      buffering: false,
+      position: Duration(seconds: 2),
+      canNext: true,
+      canPrevious: true,
+    );
+
+    test('one notification for the song, gone when paused', () async {
+      await setUpControls(live: LiveLyricsStatus.ready);
+      configure(mode: BluetoothLyricsMode.off, live: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(Duration.zero));
+      await pumpEventQueue();
+      expect(bridge.lives.last!.line, _track.title);
+      expect(bridge.lives.last!.chip, isEmpty);
+
+      await controls().setPlayback(_playing(const Duration(seconds: 6)));
+      await pumpEventQueue();
+      final shown = bridge.lives.last!;
+      expect(shown.line, 'The legends and the myths');
+      expect(shown.translation, '传说与神话');
+      expect(shown.song, '${_track.title} - ${_track.artist}');
+      expect('The legends and the myths', contains(shown.chip));
+
+      final count = bridge.lives.length;
+      await controls().setPlayback(_playing(const Duration(seconds: 6)));
+      await pumpEventQueue();
+      expect(bridge.lives, hasLength(count), reason: '内容没变不重复下发');
+
+      await controls().setPlayback(paused);
+      await pumpEventQueue();
+      expect(bridge.lives.last, isNull);
+    });
+
+    test('off, or blocked by the system: nothing is posted', () async {
+      await setUpControls(live: LiveLyricsStatus.blocked);
+      configure(mode: BluetoothLyricsMode.off, live: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+      expect(bridge.lives, isEmpty);
+
+      // Allowed in system settings in the meantime
+      bridge.live = LiveLyricsStatus.ready;
+      await controls().recheckLiveLyrics();
+      await pumpEventQueue();
+      expect(bridge.lives.last!.line, "I've been reading books of old");
+
+      configure(mode: BluetoothLyricsMode.off);
+      await pumpEventQueue();
+      expect(bridge.lives.last, isNull);
+    });
+
+    test('next song without synced lyrics removes it', () async {
+      await setUpControls(live: LiveLyricsStatus.ready);
+      configure(mode: BluetoothLyricsMode.off, live: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+
+      final lyrics = Completer<SpotifyLyrics>();
+      controls().lyricsLoader = (_) => lyrics.future;
+      await controls().setTrack(
+        const MediaTrackInfo(
+          id: 't2',
+          title: 'Next',
+          artist: '',
+          album: '',
+          artUrl: '',
+          duration: Duration(minutes: 3),
+        ),
+      );
+      await pumpEventQueue();
+      expect(bridge.lives.last!.line, 'Next', reason: '等歌词时先显示歌名');
+      lyrics.complete(const SpotifyLyrics(lines: []));
+      await pumpEventQueue();
+      expect(bridge.lives.last, isNull);
+    });
+  });
+
+  group('LyricChunks', () {
+    test('word timings: cut at words, each piece starts when it is sung', () {
+      const line = LyricLine(
+        startTimeMs: 1000,
+        words: '我曾经跨过山和大海',
+        wordTimings: [
+          LyricWord(startTimeMs: 1000, endTimeMs: 1300, text: '我'),
+          LyricWord(startTimeMs: 1300, endTimeMs: 1600, text: '曾'),
+          LyricWord(startTimeMs: 1600, endTimeMs: 1900, text: '经'),
+          LyricWord(startTimeMs: 1900, endTimeMs: 2200, text: '跨'),
+          LyricWord(startTimeMs: 2200, endTimeMs: 2500, text: '过'),
+          LyricWord(startTimeMs: 2500, endTimeMs: 2800, text: '山'),
+          LyricWord(startTimeMs: 2800, endTimeMs: 3100, text: '和'),
+          LyricWord(startTimeMs: 3100, endTimeMs: 3400, text: '大'),
+          LyricWord(startTimeMs: 3400, endTimeMs: 3700, text: '海'),
+        ],
+      );
+      expect(LyricChunks.split(line), [
+        (startMs: 1000, text: '我曾经跨过'),
+        (startMs: 2500, text: '山和大海'),
+      ]);
+    });
+
+    test('no word timings: whole words, spread over the line', () {
+      const line = LyricLine(startTimeMs: 0, words: 'Hello darkness my friend');
+      final chunks = LyricChunks.split(line, endMs: 3000);
+      expect(chunks.map((c) => c.text).join(' '), 'Hello darkness my friend');
+      expect(chunks.first.startMs, 0);
+      expect(chunks.last.startMs, lessThan(3000));
+      for (var i = 1; i < chunks.length; i++) {
+        expect(
+          chunks[i].startMs - chunks[i - 1].startMs,
+          greaterThanOrEqualTo(LyricChunks.minDurationMs),
+        );
+      }
+    });
+
+    test('fast words are not cut faster than the system accepts', () {
+      final line = LyricLine(
+        startTimeMs: 0,
+        words: List.filled(20, '快').join(),
+        wordTimings: [
+          for (var i = 0; i < 20; i++)
+            LyricWord(startTimeMs: i * 50, endTimeMs: i * 50 + 50, text: '快'),
+        ],
+      );
+      final chunks = LyricChunks.split(line);
+      expect(chunks, hasLength(3));
+      expect(chunks[1].startMs, 400);
+    });
   });
 
   test('preferences round-trip the new fields', () {

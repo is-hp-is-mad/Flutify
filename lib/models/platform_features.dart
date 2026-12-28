@@ -10,18 +10,27 @@ class PlatformFeatures {
   /// Linux: media card of the desktop, media keys and headset buttons (MPRIS).
   final bool mediaControls;
 
-  /// Playback controls and recently played on the app icon: Windows jump
-  /// list, macOS Dock menu.
+  /// Shortcuts and recently played on the app icon: Windows jump list, macOS
+  /// Dock menu, long press on Android.
   final bool iconMenu;
 
   /// macOS: small player in the menu bar. Off by default because it takes up
   /// space there.
   final bool menuBarPlayer;
 
+  /// Android 14+: the page below shows while the back gesture is held.
+  final bool backPreview;
+
+  /// Android 16+: lyrics in a live notification and its status bar chip. Off
+  /// by default because it adds a second notification next to the player.
+  final bool liveLyrics;
+
   const PlatformFeatures({
     this.mediaControls = true,
     this.iconMenu = true,
     this.menuBarPlayer = false,
+    this.backPreview = true,
+    this.liveLyrics = false,
   });
 
   static const PlatformFeatures defaults = PlatformFeatures();
@@ -30,16 +39,22 @@ class PlatformFeatures {
     bool? mediaControls,
     bool? iconMenu,
     bool? menuBarPlayer,
+    bool? backPreview,
+    bool? liveLyrics,
   }) => PlatformFeatures(
     mediaControls: mediaControls ?? this.mediaControls,
     iconMenu: iconMenu ?? this.iconMenu,
     menuBarPlayer: menuBarPlayer ?? this.menuBarPlayer,
+    backPreview: backPreview ?? this.backPreview,
+    liveLyrics: liveLyrics ?? this.liveLyrics,
   );
 
   Map<String, Object?> toJson() => {
     'mediaControls': mediaControls,
     'iconMenu': iconMenu,
     'menuBarPlayer': menuBarPlayer,
+    'backPreview': backPreview,
+    'liveLyrics': liveLyrics,
   };
 
   factory PlatformFeatures.fromJson(Object? json) {
@@ -54,6 +69,8 @@ class PlatformFeatures {
       mediaControls: flag('mediaControls', d.mediaControls),
       iconMenu: flag('iconMenu', d.iconMenu),
       menuBarPlayer: flag('menuBarPlayer', d.menuBarPlayer),
+      backPreview: flag('backPreview', d.backPreview),
+      liveLyrics: flag('liveLyrics', d.liveLyrics),
     );
   }
 
@@ -62,8 +79,16 @@ class PlatformFeatures {
       other is PlatformFeatures &&
       other.mediaControls == mediaControls &&
       other.iconMenu == iconMenu &&
-      other.menuBarPlayer == menuBarPlayer;
+      other.menuBarPlayer == menuBarPlayer &&
+      other.backPreview == backPreview &&
+      other.liveLyrics == liveLyrics;
 
   @override
-  int get hashCode => Object.hash(mediaControls, iconMenu, menuBarPlayer);
+  int get hashCode => Object.hash(
+    mediaControls,
+    iconMenu,
+    menuBarPlayer,
+    backPreview,
+    liveLyrics,
+  );
 }

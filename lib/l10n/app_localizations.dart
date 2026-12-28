@@ -3269,6 +3269,72 @@ abstract class AppLocalizations {
   /// **'右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。'**
   String get settingsJumpListSubtitle;
 
+  /// No description provided for @settingsIconShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'长按图标的快捷方式'**
+  String get settingsIconShortcuts;
+
+  /// No description provided for @settingsIconShortcutsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。'**
+  String get settingsIconShortcutsSubtitle;
+
+  /// No description provided for @settingsQuickTile.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷设置磁贴'**
+  String get settingsQuickTile;
+
+  /// No description provided for @settingsQuickTileSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。'**
+  String get settingsQuickTileSubtitle;
+
+  /// No description provided for @settingsQuickTileManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。在快捷设置的编辑页里把 Flutify 拖进去就能用。'**
+  String get settingsQuickTileManual;
+
+  /// No description provided for @settingsQuickTileAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加'**
+  String get settingsQuickTileAdd;
+
+  /// No description provided for @settingsQuickTilePresent.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷设置里已经有 Flutify 了'**
+  String get settingsQuickTilePresent;
+
+  /// No description provided for @settingsQuickTileFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统没有添加，请在快捷设置的编辑页里手动添加'**
+  String get settingsQuickTileFailed;
+
+  /// No description provided for @settingsBackPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回手势预览'**
+  String get settingsBackPreview;
+
+  /// No description provided for @settingsBackPreviewSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'从屏幕边缘滑动时先露出上一页，松手才返回，滑回去就取消。'**
+  String get settingsBackPreviewSubtitle;
+
+  /// No description provided for @shortcutResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续播放'**
+  String get shortcutResume;
+
   /// No description provided for @settingsDockMenu.
   ///
   /// In zh, this message translates to:
@@ -4678,6 +4744,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'播放时在魅族 Flyme 的状态栏显示当前歌词行'**
   String get settingsFlymeLyricsSubtitle;
+
+  /// No description provided for @settingsLiveLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时歌词通知'**
+  String get settingsLiveLyrics;
+
+  /// No description provided for @settingsLiveLyricsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放时把正在唱的歌词显示在状态栏和锁屏上，会多出一条通知。'**
+  String get settingsLiveLyricsSubtitle;
+
+  /// No description provided for @settingsLiveLyricsBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统还没有允许'**
+  String get settingsLiveLyricsBlocked;
+
+  /// No description provided for @settingsLiveLyricsBlockedSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要在系统设置里允许 Flutify 发送通知和实时通知。'**
+  String get settingsLiveLyricsBlockedSubtitle;
+
+  /// No description provided for @liveLyricsChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时歌词'**
+  String get liveLyricsChannel;
 
   /// No description provided for @audioOutputTitle.
   ///

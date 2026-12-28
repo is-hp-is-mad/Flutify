@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,10 @@ import 'package:provider/provider.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/platform_features.dart';
 import '../../../../providers/preferences_provider.dart';
+import '../../../../services/platform_features/android_features.dart';
 import '../../../../services/platform_features/platform_feature_services.dart';
+import '../../../widgets/app_button.dart';
+import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_section.dart';
 
 /// What Flutify adds to the system outside its window. Lists only what this
@@ -51,10 +55,14 @@ class PlatformFeaturesSection extends StatelessWidget {
           ),
         if (services.iconMenu != null)
           SettingsSwitchTile(
-            title: Platform.isMacOS
+            title: Platform.isAndroid
+                ? l10n.settingsIconShortcuts
+                : Platform.isMacOS
                 ? l10n.settingsDockMenu
                 : l10n.settingsJumpList,
-            subtitle: Platform.isMacOS
+            subtitle: Platform.isAndroid
+                ? l10n.settingsIconShortcutsSubtitle
+                : Platform.isMacOS
                 ? l10n.settingsDockMenuSubtitle
                 : l10n.settingsJumpListSubtitle,
             value: features.iconMenu,
@@ -67,7 +75,60 @@ class PlatformFeaturesSection extends StatelessWidget {
             value: features.menuBarPlayer,
             onChanged: (v) => update(features.copyWith(menuBarPlayer: v)),
           ),
+        if (services.android case final android?) ...[
+          ValueListenableBuilder(
+            valueListenable: android.sdk,
+            builder: (context, sdk, _) => SettingsTile(
+              title: l10n.settingsQuickTile,
+              subtitle: sdk >= AndroidFeatures.addTileSdk
+                  ? l10n.settingsQuickTileSubtitle
+                  : l10n.settingsQuickTileManual,
+              trailing: sdk >= AndroidFeatures.addTileSdk
+                  ? AppButton.text(
+                      onPressed: () => unawaited(_addTile(context, android)),
+                      child: Text(l10n.settingsQuickTileAdd),
+                    )
+                  : null,
+            ),
+          ),
+          ValueListenableBuilder(
+            valueListenable: android.sdk,
+            builder: (context, sdk, _) => sdk < AndroidFeatures.backPreviewSdk
+                ? const SizedBox.shrink()
+                : SettingsSwitchTile(
+                    title: l10n.settingsBackPreview,
+                    subtitle: l10n.settingsBackPreviewSubtitle,
+                    value: features.backPreview,
+                    onChanged: (v) => update(features.copyWith(backPreview: v)),
+                  ),
+          ),
+        ],
       ],
     );
+  }
+
+  static Future<void> _addTile(
+    BuildContext context,
+    AndroidFeatures android,
+  ) async {
+    final result = await android.addTile();
+    if (!context.mounted) return;
+    switch (result) {
+      // The system has just shown what happened
+      case AddTileResult.added || AddTileResult.declined:
+        break;
+      case AddTileResult.present:
+        AppToast.show(
+          context,
+          context.l10n.settingsQuickTilePresent,
+          tone: ToastTone.success,
+        );
+      case AddTileResult.failed:
+        AppToast.show(
+          context,
+          context.l10n.settingsQuickTileFailed,
+          tone: ToastTone.warning,
+        );
+    }
   }
 }

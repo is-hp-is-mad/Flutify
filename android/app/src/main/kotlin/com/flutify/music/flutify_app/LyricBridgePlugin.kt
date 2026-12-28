@@ -34,6 +34,7 @@ import io.flutter.plugin.common.MethodChannel
  *   connected devices (name / address / whether it is a car), so the Dart
  *   side can decide whether to replace the media info with lyrics (lyrics on
  *   the car head unit screen).
+ * - Live lyrics on Android 16+: see [LiveLyricsNotification].
  */
 class LyricBridgePlugin private constructor(activity: MainActivity) :
     EventChannel.StreamHandler {
@@ -75,6 +76,15 @@ class LyricBridgePlugin private constructor(activity: MainActivity) :
                         "isFlyme" -> result.success(isFlyme())
                         "setTicker" -> {
                             plugin.setTicker(call.argument<String>("text"))
+                            result.success(null)
+                        }
+                        "liveLyricsStatus" -> result.success(LiveLyricsNotification.status(plugin.appContext))
+                        "allowLiveLyrics" -> {
+                            plugin.activityRef.get()?.let(LiveLyricsNotification::allow)
+                            result.success(null)
+                        }
+                        "setLiveLyrics" -> {
+                            LiveLyricsNotification.update(plugin.appContext, call.arguments as? Map<*, *>)
                             result.success(null)
                         }
                         "hasBluetoothPermission" -> result.success(plugin.hasBluetoothPermission())

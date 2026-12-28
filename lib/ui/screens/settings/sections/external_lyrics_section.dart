@@ -13,7 +13,8 @@ import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 
 /// Car and status bar lyrics (Android): Bluetooth lyrics (the car head unit
-/// shows the current lyric line) and Flyme status bar lyrics.
+/// shows the current lyric line), Flyme status bar lyrics and the live lyrics
+/// notification of Android 16.
 ///
 /// The whole group is hidden without [LyricMetadataControls] (non-Android,
 /// tests).
@@ -64,6 +65,7 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
   Future<void> _recheck() async {
     final controls = _controls;
     if (controls == null) return;
+    unawaited(controls.recheckLiveLyrics());
     final granted = await controls.hasBluetoothPermission();
     if (!mounted) return;
     setState(() => _permission = granted);
@@ -155,6 +157,43 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
                 )
               : const SizedBox.shrink(),
         ),
+        ValueListenableBuilder(
+          valueListenable: controls.liveLyrics,
+          builder: (context, status, _) =>
+              status == LiveLyricsStatus.unsupported
+              ? const SizedBox.shrink()
+              : SettingsSwitchTile(
+                  title: l10n.settingsLiveLyrics,
+                  subtitle: l10n.settingsLiveLyricsSubtitle,
+                  value: prefs.platformFeatures.liveLyrics,
+                  onChanged: (v) {
+                    update(
+                      (p) => p.copyWith(
+                        platformFeatures: p.platformFeatures.copyWith(
+                          liveLyrics: v,
+                        ),
+                      ),
+                    );
+                    if (v && status == LiveLyricsStatus.blocked) {
+                      unawaited(controls.allowLiveLyrics());
+                    }
+                  },
+                ),
+        ),
+        if (prefs.platformFeatures.liveLyrics)
+          ValueListenableBuilder(
+            valueListenable: controls.liveLyrics,
+            builder: (context, status, _) => status == LiveLyricsStatus.blocked
+                ? SettingsTile(
+                    title: l10n.settingsLiveLyricsBlocked,
+                    subtitle: l10n.settingsLiveLyricsBlockedSubtitle,
+                    trailing: AppButton.text(
+                      onPressed: () => unawaited(controls.allowLiveLyrics()),
+                      child: Text(l10n.settingsBluetoothPermissionGrant),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
       ],
     );
   }

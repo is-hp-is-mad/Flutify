@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Live lyrics: live notification on Android 16+ (status bar chip) -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <!-- Bluetooth lyrics: identify connected Bluetooth audio devices (name /
          whether it is a car). Android 12+ needs a runtime permission -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
@@ -15,7 +17,8 @@
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"
@@ -116,6 +119,20 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
+        <!-- Quick settings tile: current track, tap to play or pause -->
+        <service
+            android:name=".PlaybackTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_music"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".LiveLyricsDismissReceiver"
+            android:exported="false" />
         <!-- Home-screen widgets (Glance): playback bar / album card / square
              cover / up next. Playback buttons go through the media button
              broadcast to the receiver above -->

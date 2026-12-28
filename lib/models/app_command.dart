@@ -1,10 +1,15 @@
 /// Commands the system sends to Flutify from outside its window (jump list,
-/// Dock menu, ...). They travel as `flutify:<name>` over the same path as
+/// Dock menu, icon shortcuts, ...). They travel as `flutify:<name>` over the same path as
 /// `spotify:` links.
 enum AppCommand {
   toggle,
   next,
-  previous;
+  previous,
+
+  /// Like [toggle], but never pauses.
+  resume,
+  search,
+  likedSongs;
 
   static const String scheme = 'flutify:';
 

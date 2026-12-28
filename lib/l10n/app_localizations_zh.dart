@@ -1734,6 +1734,41 @@ class AppLocalizationsZh extends AppLocalizations {
       '右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。';
 
   @override
+  String get settingsIconShortcuts => '长按图标的快捷方式';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      '长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。';
+
+  @override
+  String get settingsQuickTile => '快捷设置磁贴';
+
+  @override
+  String get settingsQuickTileSubtitle => '下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。';
+
+  @override
+  String get settingsQuickTileManual =>
+      '下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。在快捷设置的编辑页里把 Flutify 拖进去就能用。';
+
+  @override
+  String get settingsQuickTileAdd => '添加';
+
+  @override
+  String get settingsQuickTilePresent => '快捷设置里已经有 Flutify 了';
+
+  @override
+  String get settingsQuickTileFailed => '系统没有添加，请在快捷设置的编辑页里手动添加';
+
+  @override
+  String get settingsBackPreview => '返回手势预览';
+
+  @override
+  String get settingsBackPreviewSubtitle => '从屏幕边缘滑动时先露出上一页，松手才返回，滑回去就取消。';
+
+  @override
+  String get shortcutResume => '继续播放';
+
+  @override
   String get settingsDockMenu => '程序坞菜单';
 
   @override
@@ -2484,6 +2519,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsFlymeLyricsSubtitle => '播放时在魅族 Flyme 的状态栏显示当前歌词行';
+
+  @override
+  String get settingsLiveLyrics => '实时歌词通知';
+
+  @override
+  String get settingsLiveLyricsSubtitle => '播放时把正在唱的歌词显示在状态栏和锁屏上，会多出一条通知。';
+
+  @override
+  String get settingsLiveLyricsBlocked => '系统还没有允许';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      '需要在系统设置里允许 Flutify 发送通知和实时通知。';
+
+  @override
+  String get liveLyricsChannel => '实时歌词';
 
   @override
   String get audioOutputTitle => '本机音频设备';
@@ -5131,6 +5182,41 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '在工作列的 Flutify 圖示上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。';
 
   @override
+  String get settingsIconShortcuts => '長按圖示的捷徑';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      '長按主畫面上的 Flutify 圖示，可以繼續播放、搜尋，或開啟已按讚的歌曲和最近播放的內容。';
+
+  @override
+  String get settingsQuickTile => '快速設定方塊';
+
+  @override
+  String get settingsQuickTileSubtitle => '下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。';
+
+  @override
+  String get settingsQuickTileManual =>
+      '下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。在快速設定的編輯頁把 Flutify 拖進去就能用。';
+
+  @override
+  String get settingsQuickTileAdd => '新增';
+
+  @override
+  String get settingsQuickTilePresent => '快速設定裡已經有 Flutify 了';
+
+  @override
+  String get settingsQuickTileFailed => '系統沒有新增，請在快速設定的編輯頁手動新增';
+
+  @override
+  String get settingsBackPreview => '返回手勢預覽';
+
+  @override
+  String get settingsBackPreviewSubtitle => '從螢幕邊緣滑動時先露出上一頁，放開才返回，滑回去就取消。';
+
+  @override
+  String get shortcutResume => '繼續播放';
+
+  @override
   String get settingsDockMenu => 'Dock 選單';
 
   @override
@@ -5882,6 +5968,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsFlymeLyricsSubtitle => '播放時在魅族 Flyme 的狀態列顯示目前歌詞行';
+
+  @override
+  String get settingsLiveLyrics => '即時歌詞通知';
+
+  @override
+  String get settingsLiveLyricsSubtitle => '播放時把正在唱的歌詞顯示在狀態列和鎖定畫面上，會多出一則通知。';
+
+  @override
+  String get settingsLiveLyricsBlocked => '系統還沒有允許';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      '需要在系統設定裡允許 Flutify 傳送通知和即時通知。';
+
+  @override
+  String get liveLyricsChannel => '即時歌詞';
 
   @override
   String get audioOutputTitle => '本機音訊裝置';

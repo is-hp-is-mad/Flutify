@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../models/app_command.dart';
 import '../../models/platform_features.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
-import '../../services/platform_features/icon_menu.dart';
 import '../../services/platform_features/platform_feature_services.dart';
+import '../../theme/back_gesture_transitions.dart';
 import '../shell/desktop/desktop_window.dart';
 
 /// Wires [PlatformFeatureServices] to the UI state: the switches in settings,
@@ -66,18 +68,27 @@ class _PlatformFeaturesBindingState extends State<PlatformFeaturesBinding> {
       (p) => p.prefs.platformFeatures,
     );
     final l10n = context.l10n;
+    BackGesturePreview.enabled = features.backPreview;
     unawaited(services.mpris?.setEnabled(features.mediaControls));
     services.iconMenu?.configure(
       enabled: features.iconMenu,
       account: context.select<AuthProvider, String?>(
         (a) => a.isSignedIn ? a.username : null,
       ),
-      labels: IconMenuLabels(
-        playPause: l10n.shortcutPlayPause,
-        next: l10n.shortcutNext,
-        previous: l10n.shortcutPrevious,
-        recent: l10n.iconMenuRecent,
-      ),
+      // A phone shows only four or five entries and opens the app for each of
+      // them; next and previous have their place in the notification there
+      commands: Platform.isAndroid
+          ? {
+              AppCommand.resume: l10n.shortcutResume,
+              AppCommand.search: l10n.shortcutSearch,
+              AppCommand.likedSongs: l10n.likedSongs,
+            }
+          : {
+              AppCommand.toggle: l10n.shortcutPlayPause,
+              AppCommand.next: l10n.shortcutNext,
+              AppCommand.previous: l10n.shortcutPrevious,
+            },
+      recentTitle: l10n.iconMenuRecent,
     );
     unawaited(
       services.menuBarPlayer?.configure(

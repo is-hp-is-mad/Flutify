@@ -10,12 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutify/icon_menu');
-  const labels = IconMenuLabels(
-    playPause: '播放/暂停',
-    next: '下一首',
-    previous: '上一首',
-    recent: '最近播放',
-  );
+  const commands = {
+    AppCommand.toggle: '播放/暂停',
+    AppCommand.next: '下一首',
+    AppCommand.previous: '上一首',
+  };
   // Base62 ids decode to 128 bits, so the first character stays small
   String id(int n) => '1${n.toString().padLeft(21, '0')}';
   PlaybackContext playlist(int n) =>
@@ -41,9 +40,13 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  IconMenu menu({String account = 'me', bool enabled = true}) =>
-      IconMenu(store)
-        ..configure(enabled: enabled, account: account, labels: labels);
+  IconMenu menu({String account = 'me', bool enabled = true}) => IconMenu(store)
+    ..configure(
+      enabled: enabled,
+      account: account,
+      commands: commands,
+      recentTitle: '最近播放',
+    );
 
   List<String> labelsOf(Map<Object?, Object?> update) => [
     for (final e in update['recents']! as List) (e as Map)['label'] as String,
@@ -72,7 +75,12 @@ void main() {
     expect(m.recents, hasLength(IconMenu.maxRecents));
     final count = updates.length;
     m.onPlaybackContext(playlist(11));
-    m.configure(enabled: true, account: 'me', labels: labels);
+    m.configure(
+      enabled: true,
+      account: 'me',
+      commands: commands,
+      recentTitle: '最近播放',
+    );
     expect(updates, hasLength(count));
   });
 
@@ -84,10 +92,20 @@ void main() {
 
   test('退出登录或关掉开关会清空已存的记录', () {
     final m = menu()..onPlaybackContext(playlist(1));
-    m.configure(enabled: true, account: null, labels: labels);
+    m.configure(
+      enabled: true,
+      account: null,
+      commands: commands,
+      recentTitle: '最近播放',
+    );
     expect(store.iconMenuRecentsJson, isEmpty);
     expect(labelsOf(updates.last), isEmpty);
-    m.configure(enabled: false, account: 'me', labels: labels);
+    m.configure(
+      enabled: false,
+      account: 'me',
+      commands: commands,
+      recentTitle: '最近播放',
+    );
     expect(updates.last['enabled'], isFalse);
     expect(updates.last['commands'], isEmpty);
   });
@@ -96,7 +114,12 @@ void main() {
     menu().onPlaybackContext(playlist(1));
     final m = menu(account: '');
     expect(m.recents, isEmpty);
-    m.configure(enabled: true, account: 'me', labels: labels);
+    m.configure(
+      enabled: true,
+      account: 'me',
+      commands: commands,
+      recentTitle: '最近播放',
+    );
     expect(m.recents.single.label, '歌单 1');
   });
 

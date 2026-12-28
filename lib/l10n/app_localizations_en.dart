@@ -1830,6 +1830,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'Right-click the Flutify icon on the taskbar to control playback or open recently played playlists, albums and artists.';
 
   @override
+  String get settingsIconShortcuts => 'App icon shortcuts';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      'Touch and hold the Flutify icon to resume playback, search, or open Liked Songs and what you played recently.';
+
+  @override
+  String get settingsQuickTile => 'Quick Settings tile';
+
+  @override
+  String get settingsQuickTileSubtitle =>
+      'Pull down the notification shade to see the current song. Tap to play or pause.';
+
+  @override
+  String get settingsQuickTileManual =>
+      'See the current song in the notification shade and tap to play or pause. To use it, edit Quick Settings and drag Flutify in.';
+
+  @override
+  String get settingsQuickTileAdd => 'Add';
+
+  @override
+  String get settingsQuickTilePresent => 'Flutify is already in Quick Settings';
+
+  @override
+  String get settingsQuickTileFailed =>
+      'The system didn\'t add it. Add it yourself while editing Quick Settings';
+
+  @override
+  String get settingsBackPreview => 'Back gesture preview';
+
+  @override
+  String get settingsBackPreviewSubtitle =>
+      'Swiping from the edge shows the previous page first. Let go to go back, or slide back to stay.';
+
+  @override
+  String get shortcutResume => 'Resume';
+
+  @override
   String get settingsDockMenu => 'Dock menu';
 
   @override
@@ -2647,6 +2685,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsFlymeLyricsSubtitle =>
       'Show the current lyric line in the Meizu Flyme status bar while playing';
+
+  @override
+  String get settingsLiveLyrics => 'Live lyrics notification';
+
+  @override
+  String get settingsLiveLyricsSubtitle =>
+      'Shows the line being sung in the status bar and on the lock screen while playing. Adds one more notification.';
+
+  @override
+  String get settingsLiveLyricsBlocked => 'Not allowed yet';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      'Allow notifications and live notifications for Flutify in system settings.';
+
+  @override
+  String get liveLyricsChannel => 'Live lyrics';
 
   @override
   String get audioOutputTitle => 'Audio output on this device';

@@ -14,39 +14,14 @@ import '../storage/preferences_store.dart';
 /// and comes back over `flutify/protocol` when the entry is chosen.
 typedef IconMenuEntry = ({String uri, String label});
 
-/// Localized texts of the icon menu.
-@immutable
-class IconMenuLabels {
-  final String playPause;
-  final String next;
-  final String previous;
-  final String recent;
-
-  const IconMenuLabels({
-    required this.playPause,
-    required this.next,
-    required this.previous,
-    required this.recent,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      other is IconMenuLabels &&
-      other.playPause == playPause &&
-      other.next == next &&
-      other.previous == previous &&
-      other.recent == recent;
-
-  @override
-  int get hashCode => Object.hash(playPause, next, previous, recent);
-}
-
-/// The menu on the app's own icon: jump list on Windows, Dock menu on macOS.
+/// The menu on the app's own icon: jump list on Windows, Dock menu on macOS,
+/// app shortcuts (long press) on Android.
 ///
-/// Holds playback commands plus the playlists, albums and artists that were
+/// Holds commands plus the playlists, albums and artists that were
 /// played last. The recent ones are stored per account, so signing in as
-/// someone else never shows them. Native side: `windows/runner/jump_list.cpp`
-/// and `macos/Runner/DockMenu.swift`, channel `flutify/icon_menu`.
+/// someone else never shows them. Native side: `windows/runner/jump_list.cpp`,
+/// `macos/Runner/DockMenu.swift` and `AppShortcuts.kt`, channel
+/// `flutify/icon_menu`.
 class IconMenu {
   static const int maxRecents = 8;
   static const MethodChannel _channel = MethodChannel('flutify/icon_menu');
@@ -55,7 +30,8 @@ class IconMenu {
 
   bool _enabled = false;
   String? _account;
-  IconMenuLabels? _labels;
+  Map<AppCommand, String>? _commands;
+  String _recentTitle = '';
   List<IconMenuEntry> _recents = const [];
   PlaybackContext? _lastContext;
 
@@ -65,17 +41,19 @@ class IconMenu {
   IconMenu(this._store);
 
   static bool get supported =>
-      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isAndroid);
 
   List<IconMenuEntry> get recents => _recents;
 
-  /// Applies the switch, language and signed-in account. Turning it off or
+  /// Applies the switch, signed-in account, and the [commands] of this
+  /// platform with their localized names. Turning it off or
   /// signing out ([account] is null) also empties the stored list; an empty
   /// [account] means that its name isn't known yet.
   void configure({
     required bool enabled,
     required String? account,
-    required IconMenuLabels labels,
+    required Map<AppCommand, String> commands,
+    required String recentTitle,
   }) {
     if (account != _account || enabled != _enabled) {
       _account = account;
@@ -89,7 +67,8 @@ class IconMenu {
       final context = _lastContext;
       if (context != null) _add(context);
     }
-    _labels = labels;
+    _commands = commands;
+    _recentTitle = recentTitle;
     _push();
   }
 
@@ -150,18 +129,15 @@ class IconMenu {
   );
 
   void _push() {
-    final labels = _labels;
-    if (labels == null) return;
+    final commands = _commands;
+    if (commands == null) return;
     Object entry(String uri, String label) => {'uri': uri, 'label': label};
     final arguments = {
       'enabled': _enabled,
-      'recentTitle': labels.recent,
+      'recentTitle': _recentTitle,
       'commands': [
-        if (_enabled) ...[
-          entry(AppCommand.toggle.uri, labels.playPause),
-          entry(AppCommand.next.uri, labels.next),
-          entry(AppCommand.previous.uri, labels.previous),
-        ],
+        if (_enabled)
+          for (final c in commands.entries) entry(c.key.uri, c.value),
       ],
       'recents': [for (final r in _recents) entry(r.uri, r.label)],
     };
