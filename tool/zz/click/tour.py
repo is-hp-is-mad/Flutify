@@ -1,0 +1,70 @@
+# TEMPORARY: uses the app in the simulator through the Simulator window.
+import subprocess, sys, time
+which, dev, ocr = sys.argv[1:4]
+APP = 'com.flutify.music.flutifyApp'
+def run(*a, t=90):
+    try: r = subprocess.run(a, capture_output=True, timeout=t, text=True)
+    except subprocess.TimeoutExpired: print('ZZ timeout', a[:4]); return ''
+    if r.returncode: print('ZZ err', a[:4], (r.stderr or r.stdout)[:300], flush=True)
+    return r.stdout
+def sim(*a, **k): return run('xcrun', 'simctl', *a, **k)
+n = 0
+def shot(name):
+    global n; n += 1; f = f'/tmp/tour/{n:02d}-{name}.png'; sim('io', dev, 'screenshot', f)
+    w = [l.split(' ', 2) for l in run(ocr, f).splitlines()]
+    print('ZZ', time.strftime('%X'), name, '|'.join(x[2] for x in w)[:400], flush=True); return w
+def osa(s): return run('osascript', '-e', s).strip()
+def win():
+    v = osa('tell application "System Events" to tell process "Simulator" to get {position, size} of window 1')
+    x, y, w, h = [int(i) for i in v.replace(' ', '').split(',')]
+    bar = h - w * 2622 / 1206
+    return x, y + bar, w, h - bar
+def at(fx, fy): x, y, w, h = win(); return f'{int(x + fx*w)},{int(y + fy*h)}'
+def tap(fx, fy): run('cliclick', 'c:' + at(fx, fy)); time.sleep(2)
+def hold(fx, fy, ms=1500): p = at(fx, fy); run('cliclick', 'm:' + p, 'dd:' + p, f'w:{ms}', 'du:' + p); time.sleep(2)
+def key(k, mods): osa(f'tell application "Simulator" to activate'); osa(f'tell application "System Events" to keystroke "{k}" using {{{mods}}}'); time.sleep(4)
+def home(): key('h', 'command down, shift down')
+def lock(): key('l', 'command down')
+def tap_text(name, *texts, last=False, press=False):
+    w = shot(name)
+    for t in texts:
+        m = [x for x in w if x[2].strip() == t] or [x for x in w if t in x[2]]
+        if m:
+            x = m[-1 if last else 0]; (hold if press else tap)(float(x[0]), float(x[1])); return True
+    print('ZZ no', texts); return False
+print('ZZ window', win())
+sim('launch', dev, APP); time.sleep(40)
+def play():
+    sim('openurl', dev, 'spotify:track:4cOdK2wGLETKBW3PvgPWqT'); time.sleep(5)
+    tap_text('open-link', '打开', 'Open', last=True); time.sleep(8)
+    tap_text('allow', '允许', 'Allow'); time.sleep(3); shot('playing')
+def icon():
+    home(); w = shot('home')
+    if not any('Flutify' in x[2] for x in w):
+        p, q = at(.8, .5), at(.1, .5); run('cliclick', 'dd:' + p, 'dm:' + q, 'du:' + q); time.sleep(3)
+if which == 'island':
+    play(); home(); [shot(f'island{i}') for i in range(3)]
+    hold(.5, .035, 1200); shot('island-open'); home()
+    lock(); shot('locked'); lock(); time.sleep(2); shot('lock-screen'); time.sleep(6); shot('lock-screen2')
+    tap_text('lock-allow', '允许', 'Allow')
+    shot('lock-screen3')
+    print(sim('spawn', dev, 'log', 'show', '--last', '5m', '--style', 'compact', '--predicate', 'process == "liveactivitiesd"')[-6000:])
+if which == 'menu':
+    icon()
+    if tap_text('icon', 'Flutify', press=True):
+        pass
+    if not tap_text('icon-menu', '搜索', 'Search'):
+        w = shot('again'); m = [x for x in w if 'Flutify' in x[2]]
+        if m: hold(float(m[0][0]), float(m[0][1]) - .045, 1500); tap_text('icon-menu2', '搜索', 'Search')
+    time.sleep(5); shot('search')
+    sim('launch', dev, 'com.apple.shortcuts'); time.sleep(15); tap_text('shortcuts', 'Continue', '继续'); time.sleep(4); tap_text('shortcuts2', 'Flutify'); time.sleep(4); shot('shortcuts3')
+if which == 'widget':
+    play(); home(); hold(.5, .66, 1800); shot('jiggle')
+    tap_text('edit', 'Edit', '编辑'); tap_text('edit-menu', 'Add Widget', '添加小组件'); time.sleep(5)
+    w = shot('gallery')
+    if tap_text('gallery', 'Search Widgets', '搜索小组件'):
+        run('cliclick', 't:Flutify'); time.sleep(4)
+    tap_text('found', 'Flutify', last=True); time.sleep(4); tap_text('sizes', 'Add Widget', '添加小组件'); time.sleep(3)
+    home(); shot('on-home'); time.sleep(5); w = shot('on-home2')
+    # The play button is at the top right of the small widget
+    tap(.41, .13); time.sleep(6); shot('after-pause')
