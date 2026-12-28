@@ -2,6 +2,12 @@
 
 工作流：`.github/workflows/build.yml`。推送 `main` 或手动运行默认触发 `self-test` 通道：在全平台编译并通过 [action-gh-release](https://github.com/softprops/action-gh-release) 发布带 `Pre-release` 标注的 `vX.Y.<run>-selftest` 后，自动基于同批产物执行 Windows / Linux / macOS / InstaBox Android 全端 Mock E2E（0.3s 截图与性能曲线），其中复用的 InstaBox Android box 不销毁也不卸载 Flutify，先通过设置原地升级到刚发布的最新 `self-test` 版本再测试。手动提升并确认后可发 `beta` 或 `release` 正式版。
 
+InstaBox 云手机出问题时先看这几条，逻辑都在 `tool/instabox_android_e2e.py`：
+
+- 云手机多次暂停再恢复后，几个 CPU 的时间可能对不上，时钟会往回跳。表现是画面随机停住、安卓系统自己重启、adb 离线，重启安卓没有用。脚本每次恢复后先查时钟，倒走就用 [`instabox restart`](https://instabox.sh/docs/machines/lifecycle) 整机重启，磁盘、Flutify 和它的数据都保留。日志里搜 `Clock of` 能看到结果。
+- 安卓是系统服务 `instabox-android`，要重启就用 `sudo systemctl restart instabox-android`，不要 `docker restart`，否则 systemd 会当成崩溃再拉起一次。
+- `adb devices` 已经列出 `emulator-5554` 时[不要再 `adb connect`](https://instabox.sh/docs/use-cases/android)，不然同一台会出现两次。
+
 ## 更新说明（发 beta 前必须写）
 
 每个要发 beta 的版本都要有自己的说明文件，放在 `main` 的 `docs/releases/` 下，文件名是三段版本号，不带 `-selftest` / `-beta`：把 `v0.19.521-selftest` 提升为 beta，就写 `docs/releases/v0.19.521.md`。逻辑和测试在 `tool/release_notes.cjs`、`tool/test_release_notes.cjs`。
