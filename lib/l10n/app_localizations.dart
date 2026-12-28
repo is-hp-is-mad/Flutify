@@ -4781,6 +4781,30 @@ abstract class AppLocalizations {
   /// **'需要在系统设置里允许 Flutify 发送通知和实时通知。'**
   String get settingsLiveLyricsBlockedSubtitle;
 
+  /// No description provided for @settingsLockScreenLyricsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁屏歌词'**
+  String get settingsLockScreenLyricsSection;
+
+  /// No description provided for @settingsIslandLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁屏和灵动岛歌词'**
+  String get settingsIslandLyrics;
+
+  /// No description provided for @settingsIslandLyricsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。系统可能不让它在后台更新，那时只显示歌名和进度。'**
+  String get settingsIslandLyricsSubtitle;
+
+  /// No description provided for @settingsIslandLyricsBlockedSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要在系统设置里允许 Flutify 使用实时活动。'**
+  String get settingsIslandLyricsBlockedSubtitle;
+
   /// No description provided for @liveLyricsChannel.
   ///
   /// In zh, this message translates to:

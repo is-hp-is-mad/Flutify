@@ -321,7 +321,8 @@ Future<Widget> initializeFlutifyApp(
   final taskbarLyrics = Platform.isWindows
       ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
       : null;
-  final lyricBridge = Platform.isAndroid && systemControls != null
+  final lyricBridge =
+      (Platform.isAndroid || Platform.isIOS) && systemControls != null
       ? LyricMetadataControls(systemControls, MethodChannelLyricBridge())
       : null;
   final widgetBridge = FlutifyPlatform.isMobile && !FlutifyPlatform.isOhos

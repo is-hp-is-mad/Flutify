@@ -2541,6 +2541,20 @@ class AppLocalizationsZh extends AppLocalizations {
       '需要在系统设置里允许 Flutify 发送通知和实时通知。';
 
   @override
+  String get settingsLockScreenLyricsSection => '锁屏歌词';
+
+  @override
+  String get settingsIslandLyrics => '锁屏和灵动岛歌词';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。系统可能不让它在后台更新，那时只显示歌名和进度。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '需要在系统设置里允许 Flutify 使用实时活动。';
+
+  @override
   String get liveLyricsChannel => '实时歌词';
 
   @override
@@ -5995,6 +6009,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settingsLiveLyricsBlockedSubtitle =>
       '需要在系統設定裡允許 Flutify 傳送通知和即時通知。';
+
+  @override
+  String get settingsLockScreenLyricsSection => '鎖定畫面歌詞';
+
+  @override
+  String get settingsIslandLyrics => '鎖定畫面和動態島歌詞';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '播放時把正在唱的歌詞顯示在鎖定畫面和動態島上，要在 App 開啟時開始播放。系統可能不讓它在背景更新，那時只顯示歌名和進度。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '需要在系統設定裡允許 Flutify 使用即時動態。';
 
   @override
   String get liveLyricsChannel => '即時歌詞';

@@ -81,7 +81,7 @@ struct LockScreenPlayer: View {
   }
 }
 
-private struct Cover: View {
+struct Cover: View {
   let image: CGImage?
   let size: CGFloat
 

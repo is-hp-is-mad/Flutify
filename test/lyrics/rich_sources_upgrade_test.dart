@@ -1458,6 +1458,10 @@ class _FakeCarInner implements SystemMediaControls {
 
 class _FakeCarBridge implements LyricBridgePlatform {
   @override
+  bool hasBluetooth = true;
+  @override
+  bool keepsLiveLyrics = false;
+  @override
   Future<LiveLyricsStatus> liveLyricsStatus() async =>
       LiveLyricsStatus.unsupported;
   @override

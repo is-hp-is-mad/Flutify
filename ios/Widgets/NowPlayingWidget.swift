@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct FlutifyWidgets: WidgetBundle {
-  var body: some Widget { NowPlayingWidget() }
+  var body: some Widget {
+    NowPlayingWidget()
+    LyricsActivityWidget()
+  }
 }
 
 struct NowPlayingWidget: Widget {

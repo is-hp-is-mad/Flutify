@@ -46,6 +46,11 @@
 			</dict>
 		</dict>
 	</dict>
+	<!-- Live lyrics (LiveLyrics.swift) -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

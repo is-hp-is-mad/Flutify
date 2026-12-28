@@ -78,7 +78,7 @@ enum SettingsCategory {
         if (TaskbarLyricsSection.available(context))
           l10n.settingsTaskbarLyricsSection,
         if (ExternalLyricsSection.available(context))
-          l10n.settingsExternalLyricsSection,
+          ExternalLyricsSection.title(context),
       ],
       appearance => [
         l10n.settingsAppearanceSection,

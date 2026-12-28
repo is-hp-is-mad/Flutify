@@ -47,6 +47,10 @@ class _NoControls implements SystemMediaControls {
 }
 
 class _Bridge implements LyricBridgePlatform {
+  @override
+  bool hasBluetooth = true;
+  @override
+  bool keepsLiveLyrics = false;
   LiveLyricsStatus live = LiveLyricsStatus.blocked;
   int asked = 0;
 

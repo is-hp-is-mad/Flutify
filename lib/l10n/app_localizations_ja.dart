@@ -2580,6 +2580,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'システム設定で Flutify の通知とライブ通知を許可してください。';
 
   @override
+  String get settingsLockScreenLyricsSection => 'ロック画面の歌詞';
+
+  @override
+  String get settingsIslandLyrics => 'ロック画面とダイナミックアイランドの歌詞';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '歌っている歌詞をロック画面とダイナミックアイランドに表示します。App を開いた状態で再生を始めてください。バックグラウンドでの更新が iOS に拒否された場合は、曲名と再生位置だけを表示します。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '「設定」で Flutify のライブアクティビティを許可してください。';
+
+  @override
   String get liveLyricsChannel => 'ライブ歌詞';
 
   @override

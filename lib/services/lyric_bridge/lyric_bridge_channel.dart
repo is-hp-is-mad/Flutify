@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 
@@ -39,14 +40,15 @@ class BluetoothAudioDevice {
   int get hashCode => Object.hash(address, name, isCar);
 }
 
-/// What the live lyrics notification shows (Android 16+).
+/// What live lyrics show: a live notification on Android 16+, a Live Activity
+/// (lock screen, Dynamic Island) on iOS 17+.
 class LiveLyrics {
   final String trackId;
 
-  /// "Title - artist".
-  final String song;
+  final String title;
+  final String artist;
 
-  /// The current line; the song again while nothing is sung.
+  /// The current line; empty while nothing is sung.
   final String line;
   final String translation;
 
@@ -57,27 +59,50 @@ class LiveLyrics {
   /// so that it doesn't stay behind when the app is killed.
   final Duration timeout;
 
+  final bool playing;
+  final Duration position;
+  final Duration duration;
+
+  /// When [position] was true.
+  final DateTime at;
+
   const LiveLyrics({
     required this.trackId,
-    required this.song,
-    required this.line,
+    required this.title,
+    required this.artist,
+    this.line = '',
     this.translation = '',
     this.chip = '',
     required this.timeout,
+    this.playing = true,
+    required this.position,
+    required this.duration,
+    required this.at,
   });
 
-  bool sameText(LiveLyrics? other) =>
+  /// "Title - artist".
+  String get song => artist.isEmpty ? title : '$title - $artist';
+
+  /// Nothing to redraw: same words, and the song wasn't moved to another
+  /// position.
+  bool looksLike(LiveLyrics? other) =>
       other != null &&
       other.trackId == trackId &&
-      other.song == song &&
+      other.title == title &&
+      other.artist == artist &&
       other.line == line &&
       other.translation == translation &&
-      other.chip == chip;
+      other.chip == chip &&
+      other.playing == playing &&
+      other.duration == duration &&
+      _start.difference(other._start).inMilliseconds.abs() < 1500;
+
+  DateTime get _start => at.subtract(position);
 }
 
 /// Whether this phone can show live lyrics.
 enum LiveLyricsStatus {
-  /// Below Android 16.
+  /// Below Android 16 or iOS 17.
   unsupported,
 
   /// Notifications are off, or live notifications are, in system settings.
@@ -86,12 +111,19 @@ enum LiveLyricsStatus {
 }
 
 /// Native capabilities for showing lyrics outside the app (Android, see
-/// `LyricBridgePlugin.kt`). Tests can swap in a fake.
+/// `LyricBridgePlugin.kt`; iOS only has live lyrics, see `LiveLyrics.swift`). Tests can swap in a fake.
 abstract class LyricBridgePlatform {
   Future<bool> isFlyme();
 
   /// Writes / clears (null) the Flyme status bar lyrics.
   Future<void> setTicker(String? text);
+
+  /// Whether lyrics can go to Bluetooth devices.
+  bool get hasBluetooth;
+
+  /// iOS can't start live lyrics in the background, so they stay while paused
+  /// and for songs without lyrics.
+  bool get keepsLiveLyrics;
 
   Future<LiveLyricsStatus> liveLyricsStatus();
 
@@ -116,8 +148,18 @@ class MethodChannelLyricBridge implements LyricBridgePlatform {
   static const _events = EventChannel('flutify/bluetooth_audio');
 
   @override
+  final bool hasBluetooth;
+
+  @override
+  final bool keepsLiveLyrics;
+
+  MethodChannelLyricBridge()
+    : hasBluetooth = Platform.isAndroid,
+      keepsLiveLyrics = Platform.isIOS;
+
+  @override
   Future<bool> isFlyme() async =>
-      await _methods.invokeMethod<bool>('isFlyme') ?? false;
+      hasBluetooth && (await _methods.invokeMethod<bool>('isFlyme') ?? false);
 
   @override
   Future<void> setTicker(String? text) =>
@@ -147,10 +189,16 @@ class MethodChannelLyricBridge implements LyricBridgePlatform {
             'channelName': channelName,
             'trackId': lyrics.trackId,
             'song': lyrics.song,
-            'line': lyrics.line,
+            'title': lyrics.title,
+            'artist': lyrics.artist,
+            'line': lyrics.line.isEmpty ? lyrics.title : lyrics.line,
+            'lyric': lyrics.line,
             'translation': lyrics.translation,
             'chip': lyrics.chip,
             'timeoutMs': lyrics.timeout.inMilliseconds,
+            'playing': lyrics.playing,
+            'positionMs': lyrics.position.inMilliseconds,
+            'durationMs': lyrics.duration.inMilliseconds,
           },
   );
 

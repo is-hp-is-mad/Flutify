@@ -66,6 +66,10 @@ class _FakeMediaInner implements SystemMediaControls {
 
 class _FakeLyricBridge implements LyricBridgePlatform {
   @override
+  bool hasBluetooth = true;
+  @override
+  bool keepsLiveLyrics = false;
+  @override
   Future<LiveLyricsStatus> liveLyricsStatus() async =>
       LiveLyricsStatus.unsupported;
   @override

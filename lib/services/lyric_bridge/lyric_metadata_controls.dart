@@ -20,8 +20,9 @@ import 'lyric_chunks.dart';
 ///   show line by line on screen.
 /// - **Flyme status bar lyrics**: on Meizu Flyme, writes the current lyric
 ///   line into the playback notification's ticker.
-/// - **Live lyrics** (Android 16+): a live notification of its own, with the
-///   piece being sung in the status bar chip.
+/// - **Live lyrics**: a live notification with the piece being sung in the
+///   status bar chip (Android 16+), or a Live Activity on the lock screen and in
+///   the Dynamic Island (iOS 17+).
 ///
 /// Wraps the real system media controls (audio_service): tracks / playback
 /// state are forwarded as usual, and the track info is only rewritten before
@@ -34,10 +35,14 @@ class LyricMetadataControls implements SystemMediaControls {
 
   LyricMetadataControls(this._inner, this._platform, {DateTime Function()? now})
     : _now = now ?? DateTime.now {
-    _deviceSub = _platform.devices.listen(_onDevices, onError: (Object _) {});
+    if (hasBluetooth) {
+      _deviceSub = _platform.devices.listen(_onDevices, onError: (Object _) {});
+    }
     unawaited(_detectFlyme());
     unawaited(recheckLiveLyrics());
   }
+
+  bool get hasBluetooth => _platform.hasBluetooth;
 
   /// Fetches lyrics (wired to SpotifyProvider by the UI layer).
   Future<SpotifyLyrics> Function(LyricsQuery query)? lyricsLoader;
@@ -424,8 +429,8 @@ class LyricMetadataControls implements SystemMediaControls {
   }
 
   /// Live lyrics stay up for the whole song and over to the next one, so the
-  /// chip doesn't come and go; a pause or a song without synced lyrics removes
-  /// them.
+  /// chip doesn't come and go. A pause or a song without synced lyrics removes
+  /// them, except where [LyricBridgePlatform.keepsLiveLyrics] says otherwise.
   Future<void> _pushLive(
     MediaTrackInfo? track,
     LyricLine? line, {
@@ -433,26 +438,30 @@ class LyricMetadataControls implements SystemMediaControls {
   }) async {
     final lines = _lines;
     LiveLyrics? next;
-    final has = lines != null || (_loading && _sentLive != null);
-    if (_liveActive && playing && track != null && has) {
-      final posMs = _position.inMilliseconds;
-      final song = track.artist.isEmpty
-          ? track.title
-          : '${track.title} - ${track.artist}';
+    final keep = _platform.keepsLiveLyrics;
+    final has = keep || lines != null || (_loading && _sentLive != null);
+    if (_liveActive && (playing || keep) && track != null && has) {
+      final position = _position;
+      final posMs = position.inMilliseconds;
       final nextMs = _nextChangeMs(lines ?? const [], posMs);
       final left = nextMs ?? track.duration.inMilliseconds;
       next = LiveLyrics(
         trackId: track.id,
-        song: song,
-        line: line?.words.trim() ?? track.title,
+        title: track.title,
+        artist: track.artist,
+        line: line?.words.trim() ?? '',
         translation: line?.translation.trim() ?? '',
         chip: line == null
             ? ''
             : _chunks.where((c) => c.startMs <= posMs).lastOrNull?.text ?? '',
         timeout: Duration(milliseconds: (left - posMs).clamp(0, 600000) + 5000),
+        playing: playing,
+        position: position,
+        duration: track.duration,
+        at: _now(),
       );
     }
-    if (next == null ? _sentLive == null : next.sameText(_sentLive)) return;
+    if (next == null ? _sentLive == null : next.looksLike(_sentLive)) return;
     _sentLive = next;
     await _safeLive(next);
   }

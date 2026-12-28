@@ -25,6 +25,10 @@ class _Inner implements SystemMediaControls {
 }
 
 class _Bridge implements LyricBridgePlatform {
+  @override
+  bool hasBluetooth = true;
+  @override
+  bool keepsLiveLyrics = false;
   _Bridge({this.flyme = false});
 
   final bool flyme;
@@ -253,7 +257,8 @@ void main() {
       await controls().setTrack(_track);
       await controls().setPlayback(_playing(Duration.zero));
       await pumpEventQueue();
-      expect(bridge.lives.last!.line, _track.title);
+      expect(bridge.lives.last!.title, _track.title);
+      expect(bridge.lives.last!.line, isEmpty);
       expect(bridge.lives.last!.chip, isEmpty);
 
       await controls().setPlayback(_playing(const Duration(seconds: 6)));
@@ -293,6 +298,35 @@ void main() {
       expect(bridge.lives.last, isNull);
     });
 
+    test('iOS keeps it while paused and for songs without lyrics', () async {
+      await setUpControls(live: LiveLyricsStatus.ready);
+      bridge.keepsLiveLyrics = true;
+      configure(mode: BluetoothLyricsMode.off, live: true);
+      await controls().setTrack(_track);
+      await controls().setPlayback(_playing(const Duration(seconds: 2)));
+      await pumpEventQueue();
+      expect(bridge.lives.last!.playing, isTrue);
+      expect(bridge.lives.last!.position, const Duration(seconds: 2));
+
+      await controls().setPlayback(paused);
+      await pumpEventQueue();
+      expect(bridge.lives.last!.playing, isFalse);
+
+      // Moved by hand within the same line: the bar has to follow
+      await controls().setPlayback(_playing(const Duration(seconds: 4)));
+      await pumpEventQueue();
+      expect(bridge.lives.last!.position, const Duration(seconds: 4));
+
+      controls().lyricsLoader = (_) async => const SpotifyLyrics(lines: []);
+      await controls().setTrack(_track);
+      await pumpEventQueue();
+      expect(bridge.lives.last!.line, isEmpty);
+
+      await controls().setTrack(null);
+      await pumpEventQueue();
+      expect(bridge.lives.last, isNull);
+    });
+
     test('next song without synced lyrics removes it', () async {
       await setUpControls(live: LiveLyricsStatus.ready);
       configure(mode: BluetoothLyricsMode.off, live: true);
@@ -313,7 +347,7 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      expect(bridge.lives.last!.line, 'Next', reason: '等歌词时先显示歌名');
+      expect(bridge.lives.last!.title, 'Next', reason: '等歌词时先显示歌名');
       lyrics.complete(const SpotifyLyrics(lines: []));
       await pumpEventQueue();
       expect(bridge.lives.last, isNull);

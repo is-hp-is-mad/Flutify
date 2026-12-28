@@ -14,6 +14,7 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 | Android | 实时歌词通知：正在唱的歌词显示在状态栏和锁屏 | Android 16，并在系统里允许实时通知 | 设置 → 播放 → 车机与状态栏歌词，默认关 |
 | iOS | 长按图标的菜单：继续播放、搜索、已点赞的歌曲、最近播放 | iOS 15 | 设置 → 启动与快捷键 → 系统集成，默认开 |
 | iOS | 快捷指令和 Siri：继续播放、播放或暂停、上一首、下一首、打开已点赞的歌曲、搜索 | iOS 16 | 在「快捷指令」App 里关闭 |
+| iOS | 锁屏和灵动岛歌词：正在唱的歌词、歌名和进度（实时活动） | iOS 17，灵动岛要机型支持 | 设置 → 播放 → 锁屏歌词，默认关 |
 | iOS | 主屏幕和锁屏小组件：正在播放的歌曲和播放控制 | iOS 17 | 添加了才有，移除就是关闭 |
 
 最近播放只记当前帐号的歌单、专辑和艺人，退出登录或关掉开关时会清空。
@@ -25,9 +26,9 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 - **Linux**：`lib/services/media_controls/mpris_media_controls.dart`，纯 Dart 实现，总线名 `org.mpris.MediaPlayer2.flutify`。`playerctl -l` 能列出 `flutify` 就说明已经接上。
 - **Android 实时歌词**：系统不接受媒体样式的通知作为实时通知，所以会比播放通知多出一条。状态栏里放不下整行，会按词切成小段，唱到哪段显示哪段。把通知划掉后，到下一首才会再出现。
 - **Android 返回手势**：`lib/theme/back_gesture_transitions.dart`。被播放页盖住的页面和其他标签页不响应手势。
+- **iOS 锁屏和灵动岛歌词**：`ios/Runner/LiveLyrics.swift`。实时活动只能在 App 打开时开始，所以同一个会一直用下去，换歌和暂停都不结束。正在后台放音频的 App 更新实时活动时，系统可能会拒绝，而且不告诉 App（有开发者在真机日志里见过 `Process is only playing background media so is forbidden to update activity`，[论坛记录](https://developer.apple.com/forums/thread/748569)）；改用推送更新需要自己的服务器和付费开发者帐户。所以每句歌词都带过期时间，过期后只显示歌名和进度条，进度条由系统自己走。系统自带的播放控制不受影响，照常出现在灵动岛和锁屏上。
 - **iOS 小组件**：暂停、上一首和下一首在后台完成；继续播放要先打开 App，系统不允许它自己在后台开始放歌。歌曲信息靠 App Group 传给小组件，签名工具没有保留 App Group 时，小组件只有按钮，不显示歌曲。安装时的选择见 [iOS 说明](IOS.md)。
 
 ## 没有做的
 
-- **iOS 灵动岛和锁屏上的自制实时活动**：正在后台放音频的 App 更新实时活动时，系统会拒绝（系统日志是 `Process is only playing background media so is forbidden to update activity`），改用推送更新需要自己的服务器和付费开发者帐户。播放时系统自带的播放控制仍会出现在灵动岛和锁屏上。
 - **CarPlay**：需要 Apple 单独批准的权限，自己签名的安装包拿不到。

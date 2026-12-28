@@ -2708,6 +2708,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow notifications and live notifications for Flutify in system settings.';
 
   @override
+  String get settingsLockScreenLyricsSection => 'Lock Screen lyrics';
+
+  @override
+  String get settingsIslandLyrics => 'Lock Screen and Dynamic Island lyrics';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      'Shows the line being sung on the Lock Screen and in the Dynamic Island. Start playing with the app open. iOS may refuse updates in the background; then only the song and progress are shown.';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      'Allow Live Activities for Flutify in Settings.';
+
+  @override
   String get liveLyricsChannel => 'Live lyrics';
 
   @override

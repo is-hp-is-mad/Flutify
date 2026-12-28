@@ -21,8 +21,9 @@ class PlatformFeatures {
   /// Android 14+: the page below shows while the back gesture is held.
   final bool backPreview;
 
-  /// Android 16+: lyrics in a live notification and its status bar chip. Off
-  /// by default because it adds a second notification next to the player.
+  /// Android 16+: lyrics in a live notification and its status bar chip. iOS
+  /// 17+: on the lock screen and in the Dynamic Island. Off by default because
+  /// it comes on top of the system's own player.
   final bool liveLyrics;
 
   const PlatformFeatures({

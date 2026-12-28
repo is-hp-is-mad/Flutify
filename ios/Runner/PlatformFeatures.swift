@@ -56,6 +56,8 @@ final class PlatformFeatures {
         result(nil)
       }
 
+    LiveLyricsChannel.register(messenger: messenger)
+
     if #available(iOS 16.0, *) {
       IntentCommands.run = { [weak self] name, opensApp in
         self?.run(name, opensApp: opensApp)
