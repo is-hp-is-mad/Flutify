@@ -460,7 +460,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = (await StorageService.init()).preferences;
     final appearance = AppearanceProvider(prefs);
-    addTearDown(appearance.dispose);
     appearance.update(immersive);
 
     Future<AppLocalizations> settings() async {
@@ -498,5 +497,7 @@ void main() {
     l10n = await settings();
     expect(find.text(l10n.settingsImmersiveGlassNote), findsOneWidget);
     expect(find.byType(SettingsSliderTile), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox.shrink());
+    appearance.dispose();
   });
 }
