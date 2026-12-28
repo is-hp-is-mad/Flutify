@@ -7,72 +7,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-desktop-features-3
+  group: zz-desktop-features-4
   cancel-in-progress: true
 jobs:
-  win:
-    runs-on: windows-latest
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.0'
-          channel: stable
-          cache: true
-      - uses: Swatinem/rust-cache@v2
-        with:
-          prefix-key: windows-x64-rust
-          workspaces: |
-            rust/flutify_core -> build/windows/x64/plugins/rust_lib_flutify/cargokit_build
-      - run: flutter pub get
-      - run: flutter build windows --release
-      - uses: ilammy/msvc-dev-cmd@v1
-      - name: Test program
-        shell: cmd
-        run: |
-          set W=windows\flutter\ephemeral\cpp_client_wrapper
-          cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /Iwindows\runner /I%W%\include /Iwindows\flutter\ephemeral tool\zz\jump_list_test.cpp windows\runner\jump_list.cpp windows\runner\utils.cpp %W%\core_implementations.cc %W%\standard_codec.cc /Fe:jl.exe /link ole32.lib shell32.lib propsys.lib shlwapi.lib uuid.lib windows\flutter\ephemeral\flutter_windows.dll.lib
-          copy windows\flutter\ephemeral\flutter_windows.dll .
-      - name: Try it
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          Add-Type @'
-          using System; using System.Runtime.InteropServices;
-          public static class K { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
-            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
-            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); }
-          '@
-          function Shot($n) { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\$n.png") }
-          $dir="$env:APPDATA\Microsoft\Windows\Recent\CustomDestinations"
-          ./jl.exe; "exit $LASTEXITCODE"
-          $app = Start-Process build/windows/x64/runner/Release/Flutify.exe -PassThru
-          Start-Sleep 15
-          Get-ChildItem $dir | Format-Table Name,Length,LastWriteTime | Out-String
-          $all = (Get-ChildItem $dir -File | ForEach-Object { [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($_.FullName)) + [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($_.FullName), 1, (Get-Item $_.FullName).Length-1 - ((Get-Item $_.FullName).Length-1)%2) }) -join ''
-          foreach ($t in 'flutify:toggle','flutify:next','flutify:previous') { "$t in list: $($all.Contains($t))" }
-          $h = (Get-Process -Id $app.Id).MainWindowHandle
-          [K]::ShowWindow($h, 6) | Out-Null; Start-Sleep 1
-          $sw=[Diagnostics.Stopwatch]::StartNew()
-          $p = Start-Process build/windows/x64/runner/Release/Flutify.exe -ArgumentList 'flutify:next' -PassThru -Wait
-          "command: exit $($p.ExitCode) after $($sw.ElapsedMilliseconds) ms, window still minimized: $([K]::IsIconic($h))"
-          $p = Start-Process build/windows/x64/runner/Release/Flutify.exe -ArgumentList 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy' -PassThru -Wait
-          "link: exit $($p.ExitCode), window still minimized: $([K]::IsIconic($h))"
-          foreach ($k in 0x5B,0x12,0x34) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
-          foreach ($k in 0x34,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
-          Start-Sleep 3; Shot 'own'
-          ./jl.exe; "exit $LASTEXITCODE"
-          foreach ($k in 0x5B,0x12,0x31) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
-          foreach ($k in 0x31,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
-          Start-Sleep 3; Shot 'jumplist1'
-          foreach ($k in 0x5B,0x12,0x34) { [K]::keybd_event($k,0,0,[UIntPtr]::Zero) }
-          foreach ($k in 0x34,0x12,0x5B) { [K]::keybd_event($k,0,2,[UIntPtr]::Zero) }
-          Start-Sleep 3; Shot 'jumplist2'
-          ./jl.exe delete; "exit $LASTEXITCODE"
-          "running: $(-not $app.HasExited)"; Stop-Process -Id $app.Id
-          foreach ($n in 'own','jumplist2') { "IMG $n.png " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.png")) }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -100,21 +37,32 @@ jobs:
           sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$root/android/build.gradle"
           bash tool/create_self_test_android_key.sh
       - run: flutter build apk --release --target-platform android-x64 --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
-      - name: Emulators
+      - uses: actions/upload-artifact@v4
+        with: {name: zz-apk, path: build/app/outputs/flutter-apk/app-release.apk, retention-days: 1}
+  emu:
+    needs: android
+    strategy:
+      fail-fast: false
+      matrix: {v: [36, 34]}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: zz-apk}
+      - name: Emulator
+        env: {v: '${{ matrix.v }}'}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME"
           pip install -q pillow
-          for v in 36 34; do
-            img="system-images;android-$v;google_apis;x86_64"
-            yes | sdkmanager "$img" emulator platform-tools > /dev/null
-            echo no | avdmanager create avd -n t$v -k "$img" -d pixel_6 --force
-            emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > emu$v.log 2>&1 &
-            timeout 240 adb wait-for-device || { tail -20 emu$v.log; continue; }
-            timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-            sleep 20
-            echo "== API $v"
-            timeout 600 python3 tool/zz/android_try.py build/app/outputs/flutter-apk/app-release.apk 2>&1 | sed "s/^IMG /IMG a$v-/" || true
-            adb emu kill; sleep 8
-          done
+          img="system-images;android-$v;google_apis;x86_64"
+          (yes || true) | sdkmanager "$img" emulator platform-tools > /dev/null 2>&1
+          echo no | avdmanager create avd -n t$v -k "$img" -d pixel_6 --force; avdmanager list avd
+          emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > emu$v.log 2>&1 &
+          timeout 240 adb wait-for-device || { tail -20 emu$v.log; exit 1; }
+          timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 20
+          timeout 900 python3 -u tool/zz/android_try.py app-release.apk 2>&1 | sed "s/^IMG /IMG a$v-/"
