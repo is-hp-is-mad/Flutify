@@ -36,6 +36,14 @@ jobs:
           export PATH=/fake:/opt/flutter/bin:$PATH GIT_LFS_SKIP_SMUDGE=1
           git config --global --add safe.directory '*'
           time git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git /opt/flutter
+          S=/sdk/default/openharmony; mkdir -p $S/toolchains/lib $S/native/llvm/bin
+          echo '{"data": {"apiVersion": "26"}}' > /sdk/default/sdk-pkg.json
+          touch $S/toolchains/lib/OpenHarmony.p12 $S/toolchains/lib/SgnedReleaseProfileTemplate.p7b
+          printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case $1 in -inFile) i=$2;; -outFile) o=$2;; esac; shift; done; cp "$i" "$o"\n' > $S/toolchains/lib/binary-sign-tool
+          printf '#!/bin/sh\necho Ver: 3.2.0f\n' > $S/toolchains/hdc
+          printf '#!/bin/sh\nexec strip "$@"\n' > $S/native/llvm/bin/llvm-strip
+          chmod +x $S/toolchains/hdc $S/toolchains/lib/binary-sign-tool $S/native/llvm/bin/llvm-strip
+          export DEVECO_SDK_HOME=/sdk HOS_SDK_HOME=/sdk
           mkdir -p /opt/flutter/bin/cache/artifacts/engine; time flutter --version
           cat > /tmp/hello.dart <<'D'
           void main() => print('jit ok');
@@ -47,7 +55,7 @@ jobs:
           git status --short; git diff ohos/build-profile.json5
           flutter doctor -v
           mkdir -p /tmp/asm
-          time flutter assemble -v --output=/tmp/asm -dTargetPlatform=ohos-arm64 -dBuildMode=release -dTargetFile=lib/main.dart -dTreeShakeIcons=false ohos_aot_bundle_release_ohos-arm64 2>&1 | tail -80
+          time flutter assemble -v --output=/tmp/asm -dTargetPlatform=ohos-arm64 -dBuildMode=release -dTargetFile=lib/main.dart -dTreeShakeIcons=false ohos_aot_bundle_release_ohos-arm64 2>&1 | tail -60
           find /tmp/asm | head -40
           node tool/ohos_prepare.cjs --undo; git status --short
           IN
