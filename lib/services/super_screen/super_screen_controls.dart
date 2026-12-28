@@ -10,6 +10,7 @@ import '../../models/shortcut_settings.dart';
 import '../../models/super_screen_settings.dart';
 import '../lyrics/lyrics_language.dart';
 import '../media_controls/system_media_controls.dart';
+import '../network/http2_client.dart';
 import 'super_screen_channel.dart';
 import 'super_screen_state.dart';
 
@@ -40,7 +41,7 @@ class SuperScreenControls extends ChangeNotifier
     ],
     bool? separate,
     DateTime Function()? now,
-  }) : _http = client ?? http.Client(),
+  }) : _http = client ?? appHttpClient(),
        state = state ?? SuperScreenState(),
        separate = separate ?? _onComputer,
        _now = now ?? DateTime.now {

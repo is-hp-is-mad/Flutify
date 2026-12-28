@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/constants/app_info.dart';
 import '../../models/update_release.dart';
+import '../network/http2_client.dart';
 import '../storage/update_state_store.dart';
 import 'update_downloader.dart';
 import 'update_installer.dart';
@@ -58,7 +59,7 @@ class UpdateService extends ChangeNotifier {
     http.Client? client,
     UpdateDownloader Function()? downloaderFactory,
     this.currentTag = AppInfo.releaseTag,
-  }) : client = client ?? http.Client(),
+  }) : client = client ?? appHttpClient(),
        downloaderFactory = downloaderFactory ?? UpdateDownloader.new,
        mode = UpdateMode.values.firstWhere(
          (m) => m.name == storage.updateMode,

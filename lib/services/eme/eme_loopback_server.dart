@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -346,6 +347,16 @@ class EmeLoopbackServer {
       return;
     }
 
+    if (dl != null &&
+        !dl.done &&
+        dl.expectedTotal > 0 &&
+        endExclusive != null &&
+        !_iosPlayback &&
+        !_fairPlayMode()) {
+      await _serveWhileDownloading(request, file, dl, start, endExclusive);
+      return;
+    }
+
     if (dl != null && !dl.done) {
       final need =
           endExclusive ?? (dl.expectedTotal > 0 ? dl.expectedTotal : start + 1);
@@ -404,6 +415,63 @@ class EmeLoopbackServer {
     await file.openRead(offset + start, offset + end).pipe(response);
     if (_iosPlayback && (offset == 0 || request.uri.path.endsWith('/1.m4s'))) {
       debugPrint('[ios-hls] served status=${response.statusCode} bytes=$len');
+    }
+  }
+
+  /// Passes a range on while it is still being downloaded, so the player gets
+  /// the first samples as early as they exist, and is never left without an
+  /// answer until its own timeout.
+  Future<void> _serveWhileDownloading(
+    HttpRequest request,
+    File file,
+    StreamingDownload dl,
+    int start,
+    int endExclusive,
+  ) async {
+    final response = request.response;
+    final total = dl.expectedTotal;
+    final end = endExclusive.clamp(0, total);
+    if (start >= end) {
+      response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+      await response.close();
+      return;
+    }
+    try {
+      // A download that failed already still gets a proper status
+      await dl.waitFor(start + 1);
+    } catch (_) {
+      response.statusCode = HttpStatus.serviceUnavailable;
+      await response.close();
+      return;
+    }
+    response.statusCode = HttpStatus.partialContent;
+    response.contentLength = end - start;
+    response.headers.set(
+      HttpHeaders.contentRangeHeader,
+      'bytes $start-${end - 1}/$total',
+    );
+    if (request.method == 'HEAD') {
+      await response.close();
+      return;
+    }
+    var at = start;
+    try {
+      while (at < end) {
+        await dl.waitFor(at + 1);
+        final upTo = math.min(end, dl.available);
+        if (upTo <= at) throw StateError('下载提前结束');
+        await response.addStream(file.openRead(at, upTo));
+        await response.flush();
+        at = upTo;
+      }
+      await response.close();
+    } catch (_) {
+      // Too late for a status. Closing short of the announced length ends the
+      // connection, so the player sees a broken answer and asks again instead
+      // of waiting for the rest.
+      try {
+        await response.close();
+      } catch (_) {}
     }
   }
 

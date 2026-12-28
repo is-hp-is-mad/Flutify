@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:http/http.dart' as http;
 
 import '../../models/proxy_mode.dart';
 import '../../models/spotify_gateway.dart';
 import '../auth/auth_constants.dart';
 import 'gateway_http_client.dart';
+import 'http2_client.dart';
 import 'proxy_endpoint.dart';
 import 'proxy_tunnel.dart';
 import 'system_proxy.dart';
@@ -221,33 +223,41 @@ class NetworkProxy {
   }
 
   Future<String> _readCountry() async {
-    // Bypass the Spotify gateway while honoring the selected forward proxy.
-    final client = HttpClient()
-      ..findProxy = findProxy
-      ..userAgent = SpotifyAuthConstants.webUserAgent;
-    client.connectionTimeout = const Duration(seconds: 8);
+    // The trace host is not one the Spotify gateway serves, so this goes
+    // around the gateway while honoring the selected forward proxy.
+    final client = appHttpClient(freshConnection: true);
     try {
       return await (() async {
-        final request = await client.getUrl(
-          Uri.parse('https://cloudflare.com/cdn-cgi/trace'),
+        final trace = await _readTrace(
+          client,
+          'https://cloudflare.com/cdn-cgi/trace',
         );
-        request.followRedirects = false;
-        final response = await request.close();
-        if (response.statusCode != HttpStatus.ok) {
-          throw const HttpException('Country lookup failed');
-        }
-        final bytes = <int>[];
-        await for (final chunk in response) {
-          bytes.addAll(chunk);
-          if (bytes.length > 16384) {
-            throw const FormatException('Trace too large');
-          }
-        }
-        return countryFromTrace(utf8.decode(bytes));
+        if (trace == null) throw const HttpException('Country lookup failed');
+        return countryFromTrace(trace);
       })().timeout(const Duration(seconds: 8));
     } finally {
-      client.close(force: true);
+      client.close();
     }
+  }
+
+  /// The text of a Cloudflare trace page; null when it doesn't answer 200.
+  static Future<String?> _readTrace(http.Client client, String url) async {
+    final request = http.Request('GET', Uri.parse(url))
+      ..followRedirects = false
+      ..headers['User-Agent'] = SpotifyAuthConstants.webUserAgent;
+    final response = await client.send(request);
+    if (response.statusCode != HttpStatus.ok) {
+      await response.stream.listen(null).cancel();
+      return null;
+    }
+    final bytes = <int>[];
+    await for (final chunk in response.stream) {
+      bytes.addAll(chunk);
+      if (bytes.length > 16384) {
+        throw const FormatException('Trace too large');
+      }
+    }
+    return utf8.decode(bytes);
   }
 
   /// Re-reads the system proxy (concurrent calls are merged into one).
@@ -264,11 +274,7 @@ class NetworkProxy {
   /// caching, so it reflects the new egress right after a proxy toggle).
   Future<String?> probeCurrentCountry() async {
     if (_mode == ProxyMode.system) await refreshSystem();
-    final client = HttpClient()
-      ..findProxy = findProxy
-      ..userAgent = SpotifyAuthConstants.webUserAgent
-      ..idleTimeout = Duration.zero
-      ..connectionTimeout = const Duration(seconds: 3);
+    final client = appHttpClient(freshConnection: true);
     const urls = [
       'https://www.cloudflare.com/cdn-cgi/trace',
       'https://cloudflare.com/cdn-cgi/trace',
@@ -277,30 +283,21 @@ class NetworkProxy {
     try {
       for (final url in urls) {
         try {
-          final req = await client
-              .getUrl(Uri.parse(url))
-              .timeout(const Duration(seconds: 3));
-          req.followRedirects = false;
-          final res = await req.close().timeout(const Duration(seconds: 3));
-          if (res.statusCode == HttpStatus.ok) {
-            final bytes = <int>[];
-            await for (final chunk in res) {
-              bytes.addAll(chunk);
-              if (bytes.length > 4096) break;
-            }
-            final body = utf8.decode(bytes);
-            final match = RegExp(
-              r'^loc=([A-Za-z]{2})\s*$',
-              multiLine: true,
-            ).firstMatch(body);
-            final code = match?.group(1)?.toUpperCase();
-            if (code != null && code != 'XX') return code;
-          }
+          final trace = await _readTrace(
+            client,
+            url,
+          ).timeout(const Duration(seconds: 3));
+          final match = RegExp(
+            r'^loc=([A-Za-z]{2})\s*$',
+            multiLine: true,
+          ).firstMatch(trace ?? '');
+          final code = match?.group(1)?.toUpperCase();
+          if (code != null && code != 'XX') return code;
         } catch (_) {}
       }
       return null;
     } finally {
-      client.close(force: true);
+      client.close();
     }
   }
 

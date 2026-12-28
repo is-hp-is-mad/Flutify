@@ -8,6 +8,7 @@ import '../../models/lyrics_query.dart';
 import '../../models/watch_feed.dart';
 import '../lyrics/lyrics_language.dart';
 import '../media_controls/system_media_controls.dart';
+import '../network/http2_client.dart';
 import 'taskbar_lyrics_channel.dart';
 
 /// Taskbar lyrics: attached to MediaControlsSync as yet another "system media
@@ -115,7 +116,7 @@ class TaskbarLyricsControls implements SystemMediaControls {
       Duration(seconds: 30),
       Duration(seconds: 90),
     ],
-  }) : _http = client ?? http.Client() {
+  }) : _http = client ?? appHttpClient() {
     _platformEvents = _platform.events.listen(_onPlatformEvent);
   }
 

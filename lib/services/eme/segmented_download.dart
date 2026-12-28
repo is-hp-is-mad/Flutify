@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../../core/rust_core.dart';
 import '../../src/rust/api/network.dart' as rust_net;
 import '../../src/rust/api/protocol.dart' as rust;
+import '../network/http2_client.dart';
 import '../network/rust_route.dart';
 
 /// Multi-connection segmented download: splits the file into [segmentBytes]
@@ -130,6 +131,7 @@ class SegmentedDownload {
       switch (e.kind) {
         case 0: // Metadata
           _total = e.total;
+          Http2Client.logProtocol(Uri.parse(route.urls.first).host, e.message);
         case 2: // Contiguous available bytes
           wrote = true;
           _total = e.total;

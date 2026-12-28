@@ -13,6 +13,8 @@ import '../cache/cache_location.dart';
 import '../eme/fairplay.dart';
 import '../eme/segmented_download.dart';
 import '../eme/streaming_download.dart';
+import '../network/http2_client.dart';
+import '../playback/playback_start_trace.dart';
 import 'audio_cache_store.dart';
 import 'http_range_audio.dart';
 import 'storage_resolver.dart';
@@ -42,7 +44,8 @@ class _StreamingDownloadHandle {
 /// The only track audio source in production.
 /// Output (encrypted m4a + manifest) is cached in [cacheDirectory]/eme_audio
 /// and reused per file_id.
-class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
+class EmeTrackAudioSource
+    implements TrackAudioSource, WarmableAudioSource, AudioCacheStore {
   final Future<String> Function() accessToken;
   final Duration? setupTimeout;
   final Future<String> Function()? clientToken;
@@ -63,11 +66,12 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   int _prefetchGeneration = 0;
 
   bool isCacheFileInUse(String path) {
-    final audio = path.endsWith('.done')
-        ? path.substring(0, path.length - 5)
-        : path.endsWith('.part')
-        ? path.substring(0, path.length - 5)
-        : path;
+    var audio = path;
+    for (final suffix in const ['.done', '.part', _manifestSuffix]) {
+      if (path.endsWith(suffix)) {
+        audio = path.substring(0, path.length - suffix.length);
+      }
+    }
     final current = playingPath?.call();
     _recentPaths.removeWhere((_, until) => until.isBefore(DateTime.now()));
     return (current != null && p.equals(audio, current)) ||
@@ -108,9 +112,12 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     this.webSessionReady,
     http.Client? client,
   }) : _cacheLock = cacheLock ?? CacheLock(),
-       _client = client ?? http.Client();
+       _client = client ?? appHttpClient();
 
   Future<Map<String, String>> _headers() async {
+    // Either may need a round trip when it has expired: renew them together
+    final client = clientToken?.call();
+    client?.ignore();
     final token = await accessToken();
     final h = <String, String>{
       'Authorization': 'Bearer $token',
@@ -119,7 +126,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
       'User-Agent': SpotifyClientProfile.web.userAgent,
       ...SpotifyClientProfile.web.headers,
     };
-    if (clientToken != null) h['client-token'] = await clientToken!();
+    if (client != null) h['client-token'] = await client;
     return h;
   }
 
@@ -128,6 +135,93 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
 
   File _cacheFile(String fileIdHex) =>
       File('${_dir.path}${Platform.pathSeparator}$fileIdHex.m4a');
+
+  /// The HLS manifest is kept beside the audio it describes: it holds the
+  /// same content for as long as the file does, and fetching it again would
+  /// be the slowest step of playing a cached song.
+  static const String _manifestSuffix = '.m3u8';
+
+  static File _manifestFile(File audio) =>
+      File('${audio.path}$_manifestSuffix');
+
+  static Future<String?> _cachedManifest(File audio) async {
+    final file = _manifestFile(audio);
+    try {
+      if (!file.existsSync()) return null;
+      final text = await file.readAsString();
+      return text.startsWith('#EXTM3U') ? text : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _storeManifest(File audio, String text) async {
+    if (!text.startsWith('#EXTM3U')) return;
+    try {
+      await audio.parent.create(recursive: true);
+      // Renamed into place, so a half-written file is never read
+      final part = File('${audio.path}$_manifestSuffix.part');
+      await part.writeAsString(text);
+      await part.rename(_manifestFile(audio).path);
+    } catch (_) {
+      // Only costs one more request next time
+    }
+  }
+
+  /// What Spotify answered for recently played tracks. Used only when the
+  /// whole song is already cached; the license still decides whether it may
+  /// be played.
+  final Map<String, ({TrackPlaybackMedia media, DateTime at, DateTime? used})>
+  _knownMedia = {};
+  static const Duration _knownMediaLifetime = Duration(hours: 1);
+  static const int _maxKnownMedia = 200;
+
+  /// Opened again this soon after a reuse: most likely a retry, which should
+  /// get a new answer.
+  static const Duration _knownMediaRetry = Duration(seconds: 20);
+
+  TrackPlaybackMedia? _reuseMedia(String trackId) {
+    final known = _knownMedia[trackId];
+    if (known == null) return null;
+    final now = DateTime.now();
+    final used = known.used;
+    if (now.difference(known.at) > _knownMediaLifetime ||
+        (used != null && now.difference(used) < _knownMediaRetry)) {
+      _knownMedia.remove(trackId);
+      return null;
+    }
+    final file = _select(known.media);
+    if (file == null || !_isComplete(_cacheFile(file.fileIdHex))) return null;
+    _knownMedia[trackId] = (media: known.media, at: known.at, used: now);
+    return known.media;
+  }
+
+  void _rememberMedia(String trackId, TrackPlaybackMedia media) {
+    _knownMedia.remove(trackId);
+    _knownMedia[trackId] = (media: media, at: DateTime.now(), used: null);
+    if (_knownMedia.length > _maxKnownMedia) {
+      _knownMedia.remove(_knownMedia.keys.first);
+    }
+  }
+
+  static PlaybackFile? _select(TrackPlaybackMedia media) =>
+      useFairPlay ? media.selectCbcsForFairPlay() : media.selectForFree();
+
+  static bool _isComplete(File audio) =>
+      audio.existsSync() &&
+      File('${audio.path}.done').existsSync() &&
+      audio.lengthSync() > 0;
+
+  @override
+  void warmUp(String trackIdOrUri) {
+    if (_disposed ||
+        trackIdOrUri.contains(':episode:') ||
+        trackIdOrUri.contains('/episode/')) {
+      return;
+    }
+    // The real open joins this one (see [_inFlight])
+    open(trackIdOrUri).ignore();
+  }
 
   @override
   Future<LoadedAudio> open(
@@ -238,21 +332,28 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     required bool episode,
     required bool streaming,
   }) async {
-    debugPrint('[eme-src] 开始加载 ${id.toBase62()}');
+    final trackId = id.toBase62();
+    debugPrint('[eme-src] 开始加载 $trackId');
     // 1) track-playback for the MP4 file list
     progress?.call(0.05);
     final TrackPlaybackMedia media;
     try {
-      media = await _setup(
-        () => fetchTrackPlaybackMedia(
-          'spotify:${episode ? 'episode' : 'track'}:${id.toBase62()}',
-          headers: _headers,
-          client: _client,
-        ),
-      );
+      final known = episode ? null : _reuseMedia(trackId);
+      media =
+          known ??
+          await _setup(
+            () => fetchTrackPlaybackMedia(
+              'spotify:${episode ? 'episode' : 'track'}:$trackId',
+              headers: _headers,
+              client: _client,
+            ),
+          );
+      if (!episode && known == null) _rememberMedia(trackId, media);
       debugPrint(
-        '[eme-src] track-playback OK，MP4 文件 ${media.mp4Files.length} 个',
+        '[eme-src] track-playback ${known == null ? 'OK' : '沿用'}，'
+        'MP4 文件 ${media.mp4Files.length} 个',
       );
+      PlaybackStartTrace.mark(trackId, '曲目信息');
     } catch (e) {
       debugPrint('[eme-src] track-playback 失败: $e');
       throw TrackPlaybackException(
@@ -324,9 +425,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         '此播客需要先完成 Web 登录',
       );
     }
-    final file = useFairPlay
-        ? media.selectCbcsForFairPlay()
-        : media.selectForFree();
+    final file = _select(media);
     if (file == null) {
       throw TrackPlaybackException(
         TrackPlaybackFailure.unavailable,
@@ -345,8 +444,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     var handedOff = false;
     try {
       final doneMarker = File('${dest.path}.done');
-      final complete =
-          dest.existsSync() && doneMarker.existsSync() && dest.lengthSync() > 0;
+      final complete = _isComplete(dest);
       final cdnUrls = complete
           ? null
           : _setup(
@@ -360,14 +458,21 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           ?.ignore(); // Unawaited if the manifest fails; avoid unhandled error
       final String m3u8;
       try {
-        m3u8 = await _setup(
-          () => fetchHlsManifest(
-            file.fileIdHex,
-            headers: _headers,
-            client: _client,
-          ),
+        final cached = await _cachedManifest(dest);
+        m3u8 =
+            cached ??
+            await _setup(
+              () => fetchHlsManifest(
+                file.fileIdHex,
+                headers: _headers,
+                client: _client,
+              ),
+            );
+        if (cached == null) unawaited(_storeManifest(dest, m3u8));
+        debugPrint(
+          '[eme-src] HLS 清单 ${cached == null ? 'OK' : '沿用'}（${m3u8.length} 字符）',
         );
-        debugPrint('[eme-src] HLS 清单 OK（${m3u8.length} 字符）');
+        PlaybackStartTrace.mark(trackId, '播放清单');
       } catch (e) {
         debugPrint('[eme-src] HLS 清单失败: $e');
         throw TrackPlaybackException(
@@ -389,6 +494,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         downloadComplete = dl.done;
         await dl.readyForPlayback; // Wait until enough bytes to start playback
         debugPrint('[eme-src] init 段就绪，流式起播（后台继续下载）');
+        PlaybackStartTrace.mark(trackId, '首段音频');
       } else {
         debugPrint('[eme-src] 缓存命中 ${dest.path}');
         // The modified time records the last play rather than the first
@@ -398,9 +504,11 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
         try {
           await dest.setLastModified(now);
         } catch (_) {}
-        try {
-          await doneMarker.setLastModified(now);
-        } catch (_) {}
+        for (final file in [doneMarker, _manifestFile(dest)]) {
+          try {
+            await file.setLastModified(now);
+          } catch (_) {}
+        }
       }
       progress?.call(1.0);
 
@@ -466,12 +574,12 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           headers: {'User-Agent': SpotifyClientProfile.web.userAgent},
           // Smaller first segment: starting playback only needs the init
           // segment + first media segment
-          segmentBytes: _kMinBytesToPlay,
+          segmentBytes: _kFirstBytes,
           connections: 2,
           onContiguous: (got, total) {
             registration.expectedTotal = total;
             registration.report(got);
-            if (!handle._ready.isCompleted && got >= _kMinBytesToPlay) {
+            if (!handle._ready.isCompleted && got >= _bytesToStart) {
               handle._ready.complete();
             }
             if (total > 0) progress?.call(0.25 + 0.75 * got / total);
@@ -508,10 +616,17 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     return handle;
   }
 
-  /// Minimum bytes needed to start playback (1338B init segment + first media
-  /// segment). HLS.js fetches segments in BYTERANGE order, and this is enough
-  /// for it to read the init segment and start decrypting the first segment.
-  static const int _kMinBytesToPlay = 256 * 1024;
+  /// The init segment (1338 B) and the first media segment (about 160 KB).
+  static const int _kFirstBytes = 256 * 1024;
+
+  /// Bytes to wait for before the song is handed to the player.
+  ///
+  /// The Widevine players set themselves up while the first segment is still
+  /// coming in: the local server passes it on as it arrives (see
+  /// EmeLoopbackServer), so the init segment is enough proof that the
+  /// download works. WebKit's native HLS (FairPlay) is only ever given
+  /// complete segments, so there they have to be complete.
+  static int get _bytesToStart => useFairPlay ? _kFirstBytes : 2 * 1024;
 
   static Uint8List _hexToBytes(String hex) {
     final out = Uint8List(hex.length ~/ 2);

@@ -34,6 +34,7 @@ import 'library/library_source.dart';
 import 'library/session_library_source.dart';
 import 'library/web_api_library_source.dart';
 import 'lyrics_service.dart';
+import 'network/http2_client.dart';
 import 'pathfinder/desktop_data_source.dart';
 import 'pathfinder/pathfinder_client.dart';
 import 'podcast/podcast_service.dart';
@@ -192,7 +193,7 @@ class SpotifyApiService {
   ]) : _watchFeedDecoder = watchFeedDecoder,
        _hasCustomClient = client != null,
        _client = CatalogDiagnostics(
-         SessionHttpClient(_storage, client ?? http.Client()),
+         SessionHttpClient(_storage, client ?? appHttpClient()),
        );
 
   /// Check the actual request headers on an uncached, read-only playlist

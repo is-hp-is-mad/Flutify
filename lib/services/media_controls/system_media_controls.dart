@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart'
+    show BaseCacheManager;
 
 import '../../core/platform/flutify_platform.dart';
 import 'audio_service_media_controls.dart';
@@ -87,6 +89,7 @@ abstract class SystemMediaControls {
   static Future<SystemMediaControls?> create({
     ArtworkFileResolver? artworkFile,
     NowPlayingSink? iosNowPlaying,
+    BaseCacheManager? artworkCache,
   }) async {
     if (kIsWeb) return null;
     try {
@@ -97,6 +100,7 @@ abstract class SystemMediaControls {
         return await AudioServiceMediaControls.init(
           artworkFile: artworkFile,
           nowPlaying: Platform.isIOS ? iosNowPlaying : null,
+          artworkCache: artworkCache,
         );
       }
     } catch (e) {

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../models/playlist.dart';
 import '../auth/auth_constants.dart';
+import '../network/http2_client.dart';
 
 /// Finds out whether a playlist can be read by someone who isn't signed in.
 ///
@@ -20,7 +21,7 @@ class PublicPlaylistChecker {
   /// [client] is only for tests. It must never be a client that adds the
   /// signed-in account's credentials.
   PublicPlaylistChecker({http.Client? client})
-    : _client = client ?? http.Client();
+    : _client = client ?? appHttpClient();
 
   final http.Client _client;
 
