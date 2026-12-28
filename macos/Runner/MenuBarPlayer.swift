@@ -138,7 +138,8 @@ struct MenuBarPlayerView: View {
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        iconButton("macwindow", size: 13, label: labels.open, action: openWindow)
+        iconButton(
+          "macwindow", size: 13, alignment: .trailing, label: labels.open, action: openWindow)
       }
       if model.hasTrack {
         progress
@@ -219,13 +220,14 @@ struct MenuBarPlayerView: View {
   }
 
   private func iconButton(
-    _ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void
+    _ symbol: String, size: CGFloat, alignment: Alignment = .center, label: String,
+    action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: size))
         // Play and pause differ in width; a fixed box keeps the row still
-        .frame(width: 28, height: 28)
+        .frame(width: 28, height: 28, alignment: alignment)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
