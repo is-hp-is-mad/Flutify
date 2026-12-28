@@ -16,7 +16,7 @@ def shot(name, crop=None, w=540):
 def find(text):
     s('uiautomator dump /sdcard/w.xml')
     x = s('cat /sdcard/w.xml')
-    m = re.search(r'(?:text|content-desc)="[^"]*' + text + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+    m = re.search(r'(?:text|content-desc)="[^"]*' + text + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if not m: print('not found:', text, len(x)); return None
     a, b, c, d = map(int, m.groups()); return (a+c)//2, (b+d)//2
 def tap(text):
@@ -43,9 +43,17 @@ time.sleep(25)
 shot('01-start')
 if len(sys.argv) > 2:
     w, h = map(int, re.findall(r'(\d+)x(\d+)', s('wm size'))[-1]); home()
-    s('input swipe %d %d %d %d 200' % (w//2, h*8//10, w//2, h*2//10)); time.sleep(2)
-    p = find('Flutify'); s(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot('30-shortcuts', w=1080)
-    s('cmd uimode night yes'); time.sleep(3); s(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1200'); time.sleep(1.5); shot('31-shortcuts-dark', w=1080)
+    time.sleep(8)
+    for name in ('30-shortcuts', '31-shortcuts-dark'):
+        for _ in range(3):
+            home(); time.sleep(4)
+            s('input swipe %d %d %d %d 200' % (w//2, h*8//10, w//2, h*2//10)); time.sleep(5)
+            p = find('Flutify"')
+            if p: break
+        print(name, p)
+        if p: s(f'input swipe {p[0]} {p[1]} {p[0]} {p[1]} 1500'); time.sleep(2)
+        shot(name, w=1080)
+        s('cmd uimode night yes'); time.sleep(4)
     sys.exit()
 link('spotify:playlist:37i9dQZF1DXcBWIGoYBM5M'); time.sleep(5)
 shot('02-playlist')
