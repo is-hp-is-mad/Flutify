@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with: {ref: claude/ohos-flutter-350-x9bsyz}
       - run: |
           mkdir -p /tmp/libs && cd /tmp
           base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
@@ -43,6 +44,9 @@ jobs:
           printf '#!/bin/sh\necho Ver: 3.2.0f\n' > $S/toolchains/hdc
           printf '#!/bin/sh\nexec strip "$@"\n' > $S/native/llvm/bin/llvm-strip
           chmod +x $S/toolchains/hdc $S/toolchains/lib/binary-sign-tool $S/native/llvm/bin/llvm-strip
+          mkdir -p /etc/security/certificates /etc/ssl/certs /system/etc/security/certificates
+          for c in /etc/ssl/certs/cacert.pem /etc/ssl/cert.pem /system/etc/security/cacert.pem /etc/security/certificates/cacert.pem; do [ -e $c ] || cp /etc/ssl/certs/ca-certificates.crt $c; done
+          export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
           export DEVECO_SDK_HOME=/sdk HOS_SDK_HOME=/sdk
           mkdir -p /opt/flutter/bin/cache/artifacts/engine; time flutter --version
           cat > /tmp/hello.dart <<'D'
@@ -55,7 +59,7 @@ jobs:
           git status --short; git diff ohos/build-profile.json5
           flutter doctor -v
           mkdir -p /tmp/asm
-          time flutter assemble -v --output=/tmp/asm -dTargetPlatform=ohos-arm64 -dBuildMode=release -dTargetFile=lib/main.dart -dTreeShakeIcons=false ohos_aot_bundle_release_ohos-arm64 2>&1 | tail -60
+          time flutter assemble -v --output=/tmp/asm -dTargetPlatform=ohos-arm64 -dBuildMode=release -dTargetFile=lib/main.dart -dTreeShakeIcons=false ohos_aot_release_ohos-arm64 2>&1 | tail -60
           find /tmp/asm | head -40
           node tool/ohos_prepare.cjs --undo; git status --short
           IN
