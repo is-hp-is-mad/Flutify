@@ -11,24 +11,24 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     env:
       INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
       BOX: ${{ vars.INSTABOX_ANDROID_BOX || 'flutify-e2e-android' }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - run: npm install -g instabox && instabox --version
-      - name: outside facts
+      - run: npm install -g instabox && instabox resume "$BOX"
+      - name: units
         run: |
-          set +e
-          instabox templates --all > t.json 2>/dev/null; head -c 300 t.json; echo
-          jq -c '.. | objects | select((.id? // .name? // "")|tostring|test("android"))|{id,version,latest,creatable,createdAt}' t.json 2>/dev/null | tail -12
-          instabox metrics "$BOX" --since 23h --json > m.json; head -c 900 m.json; echo
-          instabox logs "$BOX" --tail 60 | cut -c1-200 | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[mail]/g'
-      - run: instabox resume "$BOX"
-      - name: inside facts
-        run: instabox exec "$BOX" --timeout 170 --stdin -- bash -s < tool/zz_box_probe.sh
+          instabox exec "$BOX" --timeout 60 -- 'systemctl cat instabox-android-adb; cat $(systemctl cat instabox-android-adb | grep -oE "/usr/local/[^ ]+" | sort -u); cat /usr/local/lib/instabox/android/identity; sudo -n journalctl -u instabox-android-adb --no-pager -n 25 -o short-iso | cut -c1-200; ps -eo etimes,args | grep -iE "scrcpy|adb" | cut -c1-160'
+      - name: as is
+        run: instabox exec "$BOX" --timeout 420 --stdin -- 'cat > /tmp/w.py; python3 /tmp/w.py 5 2 330 as-is' < tool/zz_walk.py
+      - name: restart through the service
+        run: |
+          instabox exec "$BOX" --timeout 300 -- 'time sudo -n systemctl restart instabox-android; for i in $(seq 1 120); do [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 1; done; echo booted after $i; sleep 10; adb devices -l; systemctl is-active instabox-android'
+          instabox exec "$BOX" --timeout 420 --stdin -- 'cat > /tmp/w.py; python3 /tmp/w.py 6 1 330 service-restart' < tool/zz_walk.py
+
       - name: pause again
         if: always()
         run: instabox suspend "$BOX" --no-wait || true
