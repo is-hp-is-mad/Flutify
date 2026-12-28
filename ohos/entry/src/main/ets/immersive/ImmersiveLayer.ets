@@ -1,4 +1,4 @@
-import { SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
+import { FrameCallback, SymbolGlyphModifier, uiMaterial } from '@kit.ArkUI';
 import { ImmersiveMenuItem, ImmersiveModel } from './ImmersiveModel';
 
 /**
@@ -46,7 +46,7 @@ export function showImmersiveConfirm(context: UIContext, options: ConfirmOptions
       { value: options.cancel, action: () => answer(false) },
       {
         value: options.confirm,
-        role: options.destructive ? ButtonRole.ERROR : ButtonRole.NORMAL,
+        fontColor: options.destructive ? $r('sys.color.warning') : undefined,
         action: () => answer(true)
       }
     ],
@@ -202,15 +202,16 @@ struct ImmersiveMenu {
   @Builder
   menu() {
     Menu() {
-      ForEach(this.model.menuItems, (item: ImmersiveMenuItem) => {
-        if (item.label.length === 0) {
-          Divider()
-        } else {
-          MenuItem({ builder: () => this.row(item) })
-            .enabled(item.enabled && !item.heading)
-            .onClick(() => this.model.finishMenu(item.id))
+      // The system draws a divider between two groups.
+      ForEach(this.model.menuGroups, (group: ImmersiveMenuItem[]) => {
+        MenuItemGroup() {
+          ForEach(group, (item: ImmersiveMenuItem) => {
+            MenuItem({ builder: () => this.row(item) })
+              .enabled(item.enabled && !item.heading)
+              .onClick(() => this.model.finishMenu(item.id))
+          }, (item: ImmersiveMenuItem) => `${item.id}-${item.label}`)
         }
-      }, (item: ImmersiveMenuItem, index: number) => `${index}-${item.id}-${item.label}`)
+      }, (group: ImmersiveMenuItem[], index: number) => `${index}-${group.length}-${group[0].label}`)
     }
     .width(256)
   }
@@ -222,7 +223,7 @@ struct ImmersiveMenu {
       .height(this.model.menuHeight)
       .position({ x: this.model.menuX, y: this.model.menuY })
       .hitTestBehavior(HitTestMode.None)
-      .bindMenu(this.model.menuShown, () => this.menu(), {
+      .bindMenu(this.model.menuShown, this.menu(), {
         systemMaterial: this.material,
         onDisappear: () => this.model.finishMenu(-1)
       })

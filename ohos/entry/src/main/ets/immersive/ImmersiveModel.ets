@@ -42,7 +42,8 @@ export class ImmersiveModel {
   @Trace foreground: string = '#FF000000';
 
   @Trace menuShown: boolean = false;
-  @Trace menuItems: ImmersiveMenuItem[] = [];
+  /** The lines between two dividers form a group. */
+  @Trace menuGroups: ImmersiveMenuItem[][] = [];
   @Trace menuX: number = 0;
   @Trace menuY: number = 0;
   @Trace menuWidth: number = 1;
@@ -56,7 +57,20 @@ export class ImmersiveModel {
 
   openMenu(items: ImmersiveMenuItem[], anchor: AnchorRect, done: (id: number) => void): void {
     this.finishMenu(-1);
-    this.menuItems = items;
+    const groups: ImmersiveMenuItem[][] = [];
+    let group: ImmersiveMenuItem[] = [];
+    for (const item of items) {
+      if (item.label.length > 0) {
+        group.push(item);
+      } else if (group.length > 0) {
+        groups.push(group);
+        group = [];
+      }
+    }
+    if (group.length > 0) {
+      groups.push(group);
+    }
+    this.menuGroups = groups;
     this.menuX = anchor.x;
     this.menuY = anchor.y;
     this.menuWidth = Math.max(1, anchor.width);

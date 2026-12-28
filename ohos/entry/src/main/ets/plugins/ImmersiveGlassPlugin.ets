@@ -108,7 +108,7 @@ export class ImmersiveGlassPlugin implements MethodCallHandler {
       case 'colorMode':
         // The material and the system menus follow the app's color mode, so
         // the theme chosen in Flutify has to reach the system.
-        this.setColorMode(call.arguments as string);
+        this.setColorMode(call.args as string);
         result.success(null);
         break;
       case 'showMenu':
