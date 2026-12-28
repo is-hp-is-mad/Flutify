@@ -117,19 +117,21 @@ jobs:
       - name: Build the Rust core
         run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
 
-      # After packaging, `flutter build hap` exits with an error because the
-      # project has no signing configuration. A missing or incomplete HAP is
-      # what counts as a failure here.
       - name: Build the HAP
         run: |
-          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || true
+          flutter build hap --release --no-codesign --target-platform ohos-arm64 -v > build.log 2>&1 || echo "::warning::exit $?"
+          sed -i 's/\x1b\[[0-9;]*m//g' build.log
+          echo "== API level notes"; grep -hiE 'supported since SDK|compatibleSdk|minAPIVersion|compatible SDK|API version' build.log | sort | uniq -c | sort -rn | cut -c1-400 | head -120
+          echo "== File of each"; grep -iE -A3 'supported since SDK' build.log | grep -oE 'File: [^ ]+' | sort | uniq -c | cut -c1-300 | head -60
           hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
           if [ -z "$hap" ]; then
-            sed -i 's/\x1b\[[0-9;]*m//g' build.log
             grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
             tail -40 build.log | cut -c1-500
             exit 1
           fi
+          tail -15 build.log | cut -c1-300
           ls -l "$hap"
           unzip -l "$hap" > contents.txt
+          unzip -p "$hap" module.json | head -c 900; echo
           for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
+          for d in $(find ~/.pub-cache/git ohos -path '*/ohos/build-profile.json5' -not -path '*/example/*'); do echo "$d $(grep -oE '"(compatible|compile)SdkVersion": *[^,]*' $d | tr '\n' ' ')"; done
