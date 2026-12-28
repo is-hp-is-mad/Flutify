@@ -1,0 +1,33 @@
+# TEMPORARY: gives the offline self-test app the Android system features, with live lyrics on.
+import re
+p='lib/bootstrap/app_bootstrap.dart'
+s=open(p,newline='').read().replace('\r\n','\n')
+i=s.index('  return FlutifyApp(\n    mediaControls: superScreen == null')
+s=s[:i]+'''  Future<String> art(String url) async {
+    final file = File('${Directory.systemTemp.path}/art_${url.hashCode.abs()}.png');
+    if (!file.existsSync()) {
+      final r = await (await HttpClient().getUrl(Uri.parse(url))).close();
+      await r.pipe(file.openWrite());
+    }
+    return file.path;
+  }
+  final zzSystem = Platform.isAndroid
+      ? await SystemMediaControls.create(artworkFile: art)
+      : null;
+  final zzBridge = zzSystem == null
+      ? null
+      : LyricMetadataControls(zzSystem, MethodChannelLyricBridge());
+'''+s[i:]
+s=s.replace('''    mediaControls: superScreen == null
+        ? null
+        : MultiMediaControls([superScreen]),
+''','''    mediaControls: superScreen == null ? zzBridge : MultiMediaControls([superScreen]),
+    lyricBridge: zzBridge,
+    widgetBridge: Platform.isAndroid ? WidgetBridge(artworkFile: art) : null,
+    platformFeatures: PlatformFeatureServices.forPlatform(store: mock.storageService.preferences, artworkFile: art),
+''',1)
+open(p,'w').write(s)
+p='lib/models/platform_features.dart'
+s=open(p,newline='').read()
+s=s.replace('this.liveLyrics = false','this.liveLyrics = true')
+open(p,'w',newline='').write(s)
