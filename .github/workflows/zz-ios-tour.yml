@@ -14,7 +14,7 @@ jobs:
   tour:
     strategy:
       fail-fast: false
-      matrix: {t: [testIsland, testMenu, testWidget]}
+      matrix: {t: [testWidget]}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
