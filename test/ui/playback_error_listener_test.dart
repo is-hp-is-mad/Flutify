@@ -3,6 +3,7 @@ import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track_playback_exception.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/services/audio/audio_engine.dart';
 import 'package:flutify_app/services/auth/login_region_check.dart';
 import 'package:flutify_app/services/playback/playback_region_gate.dart';
 import 'package:flutify_app/services/storage_service.dart';
@@ -75,6 +76,17 @@ void main() {
     );
     return host;
   }
+
+  testWidgets('本机播放页失败保留重试按钮，不提示检查网络', (tester) async {
+    code = 'JP';
+    loader.failures[track.id] = const LocalPlaylistException('native-hls 4');
+    await pumpApp(tester);
+    await playback.playTrack(track, contextQueue: [track], context: ctx);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('暂时无法播放'), findsOneWidget);
+    expect(find.textContaining('检查网络'), findsNothing);
+    expect(find.text('重试'), findsOneWidget);
+  });
 
   Future<void> pushFullPlayer(BuildContext host, WidgetTester tester) async {
     unawaited(

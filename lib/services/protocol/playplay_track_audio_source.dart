@@ -54,6 +54,7 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   final PlayPlayDesktopAuthService desktopAuth;
   final EmeTrackAudioSource fallback;
   final bool Function()? useDesktopApi;
+  final bool streamFallback;
   final http.Client _client;
   final String cacheDirectory;
   final String Function()? cacheDirectoryProvider;
@@ -68,6 +69,7 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     required this.fallback,
     required this.cacheDirectory,
     this.useDesktopApi,
+    this.streamFallback = false,
     this.cacheDirectoryProvider,
     CacheLock? cacheLock,
     http.Client? client,
@@ -148,7 +150,12 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   Future<LoadedAudio> open(
     String trackIdOrUri, {
     void Function(double progress)? progress,
-  }) => load(trackIdOrUri, progress: progress);
+  }) {
+    if (streamFallback && !(useDesktopApi?.call() ?? false)) {
+      return fallback.open(trackIdOrUri, progress: progress);
+    }
+    return load(trackIdOrUri, progress: progress);
+  }
 
   @override
   Future<LoadedAudio> load(
@@ -190,6 +197,9 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
 
   @override
   Future<void> prefetch(String trackIdOrUri) async {
+    if (streamFallback && !(useDesktopApi?.call() ?? false)) {
+      return fallback.prefetch(trackIdOrUri);
+    }
     try {
       await load(trackIdOrUri);
     } catch (_) {}

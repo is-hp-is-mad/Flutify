@@ -44,6 +44,7 @@ class _StreamingDownloadHandle {
 /// and reused per file_id.
 class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   final Future<String> Function() accessToken;
+  final Duration? setupTimeout;
   final Future<String> Function()? clientToken;
   final String _cacheDirectory;
   final String Function()? cacheDirectoryProvider;
@@ -99,6 +100,7 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   EmeTrackAudioSource({
     required this.accessToken,
     this.clientToken,
+    this.setupTimeout,
     required this._cacheDirectory,
     this.cacheDirectoryProvider,
     this.playingPath,
@@ -206,6 +208,30 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     });
   }
 
+  // Only short, read-only setup operations have a deadline. A late response
+  // cannot start a download or replace the source selected by a newer play.
+  Future<T> _setup<T>(Future<T> Function() request) async {
+    final limit = setupTimeout;
+    if (limit == null) return request();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await request().timeout(limit);
+      } catch (e) {
+        if (e is! TimeoutException &&
+            !(e is http.ClientException &&
+                e.message.toLowerCase().contains('timeout error'))) {
+          rethrow;
+        }
+        if (attempt > 0) {
+          // The provider has a longer retry budget for connection loss.
+          // Do not multiply these two timeouts by that budget.
+          throw StateError('播放信息请求连续两次超时');
+        }
+        debugPrint('[eme-src] 播放信息请求超时，重试一次');
+      }
+    }
+  }
+
   Future<LoadedAudio> _load(
     SpotifyId id,
     void Function(double progress)? progress, {
@@ -217,10 +243,12 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     progress?.call(0.05);
     final TrackPlaybackMedia media;
     try {
-      media = await fetchTrackPlaybackMedia(
-        'spotify:${episode ? 'episode' : 'track'}:${id.toBase62()}',
-        headers: _headers,
-        client: _client,
+      media = await _setup(
+        () => fetchTrackPlaybackMedia(
+          'spotify:${episode ? 'episode' : 'track'}:${id.toBase62()}',
+          headers: _headers,
+          client: _client,
+        ),
       );
       debugPrint(
         '[eme-src] track-playback OK，MP4 文件 ${media.mp4Files.length} 个',
@@ -321,19 +349,23 @@ class EmeTrackAudioSource implements TrackAudioSource, AudioCacheStore {
           dest.existsSync() && doneMarker.existsSync() && dest.lengthSync() > 0;
       final cdnUrls = complete
           ? null
-          : resolveAudioStorage(
-              fileIdHex: file.fileIdHex,
-              headers: _headers,
-              client: _client,
+          : _setup(
+              () => resolveAudioStorage(
+                fileIdHex: file.fileIdHex,
+                headers: _headers,
+                client: _client,
+              ),
             ).then((r) => r.cdnUrls);
       cdnUrls
           ?.ignore(); // Unawaited if the manifest fails; avoid unhandled error
       final String m3u8;
       try {
-        m3u8 = await fetchHlsManifest(
-          file.fileIdHex,
-          headers: _headers,
-          client: _client,
+        m3u8 = await _setup(
+          () => fetchHlsManifest(
+            file.fileIdHex,
+            headers: _headers,
+            client: _client,
+          ),
         );
         debugPrint('[eme-src] HLS 清单 OK（${m3u8.length} 字符）');
       } catch (e) {

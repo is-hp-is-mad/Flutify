@@ -20,11 +20,19 @@ class RecordingPlayer extends EmePlayer {
     bool autoplay = true,
     Duration? initialPosition,
   }) async {
+    lastError = null;
     events.add('play');
+    if (failOnPlay) throw StateError('Failed to start');
     lastAutoplay = autoplay;
     lastPosition = initialPosition;
   }
 
+  void failStartup() {
+    lastError = const LocalPlaylistException('native-hls 4:unsupported');
+    handleJsEvent(['{"type":"error","msg":"native-hls 4:unsupported"}']);
+  }
+
+  bool failOnPlay = false;
   bool? lastAutoplay;
   Duration? lastPosition;
   Completer<void>? resumeDone;
@@ -78,6 +86,65 @@ void main() {
       },
     );
   }
+
+  test('local startup gets one retry with the latest play intent', () async {
+    final player = RecordingPlayer();
+    final engine = EmeAudioEngine(
+      player: player,
+      licensePoster: (bytes) async => bytes,
+      certFetcher: () async => Uint8List(0),
+    );
+    addTearDown(engine.dispose);
+    final errors = <EmePlaybackException>[];
+    engine.emeErrors.listen(errors.add);
+    await engine.playEme(content);
+    await engine.pause();
+    player.failStartup();
+    player.failStartup();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.events.where((e) => e == 'play'), hasLength(2));
+    expect(player.lastAutoplay, isFalse);
+    expect(errors, isEmpty);
+    player.failStartup();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.events.where((e) => e == 'play'), hasLength(2));
+    expect(errors.single, isA<LocalPlaylistException>());
+  });
+
+  test('stop cancels a pending local startup retry', () async {
+    final player = RecordingPlayer();
+    final engine = EmeAudioEngine(
+      player: player,
+      licensePoster: (bytes) async => bytes,
+      certFetcher: () async => Uint8List(0),
+    );
+    addTearDown(engine.dispose);
+    await engine.playEme(content);
+    player.failStartup();
+    await engine.stop();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.events.where((e) => e == 'play'), hasLength(1));
+    expect(engine.hasSource, isFalse);
+  });
+
+  test('a failed local rebuild does not block the next track', () async {
+    final player = RecordingPlayer();
+    final engine = EmeAudioEngine(
+      player: player,
+      licensePoster: (bytes) async => bytes,
+      certFetcher: () async => Uint8List(0),
+    );
+    addTearDown(engine.dispose);
+    await engine.playEme(content);
+    final error = engine.emeErrors.first;
+    player.failOnPlay = true;
+    player.failStartup();
+    expect(await error, isA<LocalPlaylistException>());
+    expect(engine.hasSource, isFalse);
+    player.failOnPlay = false;
+    await engine.playEme(content);
+    expect(engine.hasSource, isTrue);
+  });
 
   test('paused handoff forwards its position without autoplay', () async {
     final player = RecordingPlayer();

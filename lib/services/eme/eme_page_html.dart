@@ -13,6 +13,10 @@ const iosPlayback = document.documentElement.hasAttribute('data-ios');
 let hls = null, audio = null, telemetryTimer = null;
 // Keep the WebKit media session in sync with the native Now Playing card.
 if (iosPlayback) {
+  // The WebKit player has its own audio session in addition to the host's.
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch (_) {}
   let revision = -1;
   window.flutifyNowPlaying = (info) => {
     if (info.revision <= revision) return;
@@ -79,12 +83,17 @@ const acceptIntent = (gen, revision, playing) => {
   intentGen = gen; intentRevision = revision; playRequested = playing;
   return true;
 };
+const trackListeners = [];
+const clearTrackListeners = () => {
+  for (const remove of trackListeners.splice(0)) remove();
+};
 const playIfRequested = (el, gen) => {
   if (audio !== el || gen !== intentGen || !playRequested) return;
   // Our iOS WKWebView permits audio from the app's own play controls.
   // Start in the intended audio mode instead of waiting to unmute a hidden element.
   el.muted = !iosPlayback;
   el.play().then(() => {
+    if (audio === el && gen !== curGen) return;
     if (audio === el && gen === intentGen && playRequested) el.muted = false;
     else el.pause();
   }).catch((e) => {
@@ -112,6 +121,53 @@ let stallListener = null;
 
 const send = (type, data) => {
   try { window.flutter_inappwebview.callHandler('emeEvent', JSON.stringify({type, ...(data||{})})); } catch (e) {}
+};
+
+// WebKit can create its remote command listener after the page loads and
+// replace it on a track change. Register against the playing element.
+const iosActions = ['previoustrack', 'nexttrack', 'play', 'pause', 'seekto'];
+const updateIosControls = (el, gen) => {
+  if (!iosPlayback || !navigator.mediaSession) return;
+  if (el && (el !== audio || gen !== curGen || gen !== intentGen)) return;
+  const session = navigator.mediaSession;
+  const bind = (name, handler) => {
+    try { session.setActionHandler(name, handler); return true; }
+    catch (_) { return false; }
+  };
+  try { session.playbackState = el ? (el.paused ? 'paused' : 'playing') : 'none'; } catch (_) {}
+  let tracks = 0;
+  for (const action of iosActions) {
+    const bound = bind(action, el ? (details) => {
+      if (audio !== el || gen !== curGen || gen !== intentGen) return;
+      const event = {action, gen};
+      if (action === 'seekto') event.seconds = details.seekTime;
+      send('mediaControl', event);
+    } : null);
+    if (bound && action.endsWith('track')) tracks++;
+  }
+  bind('seekbackward', null);
+  bind('seekforward', null);
+  if (el && tracks !== 2) send('log', {msg: '[ios-controls] track actions=' + tracks});
+};
+window.flutifyRefreshMediaControls = (gen) => {
+  if (audio && audio.readyState >= 1) updateIosControls(audio, gen);
+};
+const watchIosControls = (el, gen, listen) => {
+  let pending = false;
+  listen('playing', () => {
+    updateIosControls(el, gen);
+    pending = true;
+  });
+  // The first progress event also covers a listener attached asynchronously.
+  listen('timeupdate', () => {
+    if (!pending || el.paused || el.currentTime <= 0) return;
+    pending = false;
+    updateIosControls(el, gen);
+  });
+  listen('pause', () => {
+    pending = false;
+    if (!el.ended) updateIosControls(el, gen);
+  });
 };
 
 // ---- EME 原生 API 时间戳 hook（非侵入 monkey-patch：只记录，不改时序、不吞错、返回原 Promise） ----
@@ -178,8 +234,9 @@ try {
 // 暂停、播完、出错时停表，再次 playing 时重开。
 // 注意不能用 WebAudio（createMediaElementSource）接管元素输出来测电平：受 EME 保护的
 // 媒体经 WebAudio 一律输出静音，明文 lead-in（约前 10s）有声、进入加密段即无声。
-const watchStall = (el, gsend) => {
+const watchStall = (el, gsend, listen = el.addEventListener.bind(el)) => {
   let timer = null, lastT = -1, stalledTicks = 0;
+  let retriedStart = false;
   const stop = () => {
     if (!timer) return;
     clearInterval(timer);
@@ -198,6 +255,23 @@ const watchStall = (el, gsend) => {
       if (!stuck) { stalledTicks = 0; return; }
       if (iosPlayback && playRequested) {
         stalledTicks++;
+        // A background handoff may report playing with the whole song
+        // buffered while its clock is still at zero. Restart only the
+        // element, once, and leave the already loaded source intact.
+        if (!retriedStart && stalledTicks >= 2 && t < 0.05 &&
+            el.readyState >= 3 && !el.seeking && curGen === intentGen) {
+          retriedStart = true;
+          gsend('log', {msg: '[ios-hls] 起播停在零秒，恢复当前音频'});
+          // Allow WebKit to finish the pause before requesting playback
+          // again. A newer pause, track change or stop wins.
+          const gen = curGen, revision = intentRevision;
+          el.pause();
+          setTimeout(() => {
+            if (audio === el && gen === curGen && revision === intentRevision &&
+                el.paused && playRequested && !el.ended) playIfRequested(el, gen);
+          }, 450);
+          return;
+        }
         if (stalledTicks === 4 && el.readyState >= 1 && !el.seeking) {
           // Re-select the current position once, without replacing the session.
           try { el.currentTime = t; } catch (_) {}
@@ -218,11 +292,11 @@ const watchStall = (el, gsend) => {
   };
   if (iosPlayback) {
     // load() fires emptied before the first play, so restart on play/waiting.
-    el.addEventListener('play', start);
-    el.addEventListener('waiting', start);
+    listen('play', start);
+    listen('waiting', start);
   }
-  el.addEventListener('playing', start);
-  ['pause', 'ended', 'error', 'emptied'].forEach((n) => el.addEventListener(n, stop));
+  listen('playing', start);
+  ['pause', 'ended', 'error', 'emptied'].forEach((n) => listen(n, stop));
   start();
 };
 
@@ -441,23 +515,35 @@ window.emePlayNativeFps = (gen, fileIdHex, autoplay = true, revision = 0, positi
     if (typeof WebKitMediaKeys === 'undefined') return 'ERR:NOFPS:本机 WebView 无旧版 EME（WebKitMediaKeys）';
     if (!WebKitMediaKeys.isTypeSupported('com.apple.fps.1_0', 'audio/mp4')) return 'ERR:NOFPS:本机 WebView 不支持 com.apple.fps.1_0';
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
-    if (audio) { try { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); } catch (e) {} audio = null; }
+    // Keep the current iOS media element attached across a track switch.
+    // Replace its listeners with the source, so old handlers never re-fire.
+    clearTrackListeners();
+    if (audio && !iosPlayback) {
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); } catch (_) {}
+      audio = null;
+    }
     if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
-    audio = document.createElement('audio');
+    if (!audio) {
+      audio = document.createElement('audio');
+      document.body.appendChild(audio);
+    }
     audio.volume = pageVolume;
     applySink(audio);
-    document.body.appendChild(audio);
     const el = audio;
-    el.addEventListener('loadedmetadata', () => { if (position > 0) el.currentTime = position; }, {once: true});
-    el.addEventListener('timeupdate', () => gsend('position', {position: el.currentTime, duration: el.duration}));
-    el.addEventListener('playing', () => gsend('playing', {}));
-    el.addEventListener('waiting', () => gsend('buffering', {}));
-    el.addEventListener('ended', () => gsend('ended', {}));
-    el.addEventListener('error', () => gsend('error', {msg: 'native-hls ' + (el.error ? (el.error.code + ':' + el.error.message) : 'unknown')}));
+    const listen = (name, fn, options) => {
+      el.addEventListener(name, fn, options);
+      if (iosPlayback) trackListeners.push(() => el.removeEventListener(name, fn));
+    };
+    listen('loadedmetadata', () => { if (position > 0) el.currentTime = position; }, {once: true});
+    listen('timeupdate', () => gsend('position', {position: el.currentTime, duration: el.duration}));
+    listen('playing', () => gsend('playing', {}));
+    listen('waiting', () => gsend('buffering', {}));
+    listen('ended', () => gsend('ended', {}));
+    listen('error', () => gsend('error', {msg: 'native-hls ' + (el.error ? (el.error.code + ':' + el.error.message) : 'unknown')}));
     ['play','pause','waiting','stalled','canplay','canplaythrough','playing','loadedmetadata','durationchange']
-      .forEach((n) => el.addEventListener(n, () => gsend('log',
+      .forEach((n) => listen(n, () => gsend('log',
         {msg: 'audio 事件 ' + n + ' t=' + (el.currentTime || 0).toFixed(2) + ' readyState=' + el.readyState})));
-    watchStall(el, gsend);
+    watchStall(el, gsend, listen);
 
     // needkey 的 initData 是 UTF-16LE 的 skd:// URI；content ID = 剥掉 scheme 的裸 file_id。
     // createSession 的 initData 按 Apple 示例拼：initData | len(u32le) | contentId(UTF-16LE) | len(u32le) | cert
@@ -477,7 +563,7 @@ window.emePlayNativeFps = (gen, fileIdHex, autoplay = true, revision = 0, positi
     };
     let certBytes = null;
     const sessions = {};
-    el.addEventListener('webkitneedkey', async (ev) => {
+    listen('webkitneedkey', async (ev) => {
       try {
         const initData = new Uint8Array(ev.initData);
         // initData 的编码随 WebKit 版本而异（UTF-16 URI / 其他封装），只做诊断打印；
@@ -517,6 +603,13 @@ window.emePlayNativeFps = (gen, fileIdHex, autoplay = true, revision = 0, positi
       } catch (err) { gsend('error', {msg: 'needkey 处理异常: ' + err}); }
     });
     if (iosPlayback) {
+      watchIosControls(el, myGen, listen);
+      let clockStarted = false;
+      listen('timeupdate', () => {
+        if (clockStarted || el.paused || el.seeking || el.currentTime < 0.1) return;
+        clockStarted = true;
+        gsend('log', {msg: '[ios-hls] 进度已推进 gen=' + myGen});
+      });
       el.title = document.title;
       el.preload = 'auto';
       el.setAttribute('playsinline', '');
@@ -577,6 +670,8 @@ window.emeResume = (gen = curGen, revision = intentRevision + 1) => {
 };
 window.emeStop = (gen, revision) => {
   if (!acceptIntent(gen, revision, false)) return;
+  if (iosPlayback) updateIosControls(null, gen);
+  clearTrackListeners();
   if (hls) { hls.destroy(); hls = null; }
   if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.remove(); audio = null; }
   if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }

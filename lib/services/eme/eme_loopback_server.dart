@@ -40,6 +40,14 @@ class EmeLoopbackServer {
 
   final bool _iosPlayback;
   IosHlsPlaylist? _playlist;
+  int? _requestedGeneration;
+
+  bool failedBeforePlaylist(String message) =>
+      _iosPlayback &&
+      _requestedGeneration != _playGen() &&
+      (message.startsWith('native-hls 4:') ||
+          (message.startsWith('audio.play()') &&
+              message.contains('NotSupportedError')));
   bool _useLocalhost = Platform.isIOS;
   ({String path, File file})? _artwork;
 
@@ -124,13 +132,18 @@ class EmeLoopbackServer {
     final port = this.port;
     if (port == null || await responds()) return;
     final playlist = _playlist;
+    final requestedGeneration = _requestedGeneration;
     await close();
     await (_starting = _start(port));
-    if (this.port == port) _playlist = playlist;
+    if (this.port == port) {
+      _playlist = playlist;
+      _requestedGeneration = requestedGeneration;
+    }
   }
 
   Future<void> close() async {
     _starting = null;
+    _requestedGeneration = null;
     _playlist = null;
     final s = _server;
     _server = null;
@@ -194,6 +207,7 @@ class EmeLoopbackServer {
               HttpHeaders.cacheControlHeader,
               'no-store',
             );
+            _requestedGeneration = gen;
             _playlist = IosHlsPlaylist.fromLocal(text, origin, gen);
             debugPrint('[ios-hls] fragments=${_playlist?.slices.length ?? 0}');
           }

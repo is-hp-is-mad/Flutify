@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:provider/provider.dart';
 
 import '../models/app_preferences.dart';
@@ -198,6 +200,9 @@ class FlutifyApp extends StatelessWidget {
                 playback,
                 controls,
                 widget: widgetBridge,
+                webMediaEvents: Platform.isIOS
+                    ? emePlayer.mediaControlEvents
+                    : null,
               );
             }
             return playback;
@@ -248,6 +253,11 @@ class FlutifyApp extends StatelessWidget {
         ChangeNotifierProvider(create: _createAuthState),
       ],
       child: PlaybackSessionKeeper(
+        onInactive: Platform.isIOS
+            ? () => mediaSync?.refreshLocalControls(
+                emePlayer.refreshIosMediaControls,
+              )
+            : null,
         child: AutomaticGatewayBinding(
           regionGate: playbackRegionGate,
           child: DynamicAccentSync(
@@ -290,11 +300,17 @@ class FlutifyApp extends StatelessWidget {
     return auth;
   }
 
+  static void _iosTransition(bool active) {
+    const channel = MethodChannel('com.flutify/playback_transition');
+    channel.invokeMethod<void>('setActive', active).ignore();
+  }
+
   PlaybackProvider _createPlayback(BuildContext ctx) {
     final playback = PlaybackProvider(
       audioEngine,
       storageService.playback,
       audioLoader: trackAudioLoader,
+      onTransition: Platform.isIOS ? _iosTransition : null,
       sessionStore: playbackSessionStore,
       regionGate: playbackRegionGate,
       defaultRepeatMode: AppPreferences.decode(
