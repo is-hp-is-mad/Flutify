@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../core/platform/flutify_platform.dart';
+
 /// Corner style: affects every rounded corner on cards, covers, panels,
 /// buttons, etc.
 enum CornerStyle {
@@ -31,11 +33,18 @@ enum GlassMaterial {
   hyper,
 
   /// UIKit Liquid Glass on iOS 26+, system material on older iOS.
-  native;
+  native,
 
-  static List<GlassMaterial> get available =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-      ? values
+  /// HarmonyOS's own bottom bar, menus, dialogs and toasts with its immersive
+  /// light material (`沉浸光感`); everything else looks like [liquid], and so
+  /// does everything on a system without the material (see
+  /// [FlutifyPlatform.supportsImmersiveGlass]).
+  immersive;
+
+  static List<GlassMaterial> get available => FlutifyPlatform.isOhos
+      ? const [liquid, hyper, immersive]
+      : FlutifyPlatform.isIOS
+      ? const [liquid, hyper, native]
       : const [liquid, hyper];
 }
 

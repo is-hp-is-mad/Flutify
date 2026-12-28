@@ -6,7 +6,6 @@ import '../../../../l10n/l10n.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/app_button.dart';
-import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/user_avatar.dart';
 import '../../auth/login_screen.dart';
@@ -89,32 +88,14 @@ class _SignedIn extends StatelessWidget {
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showAppDialog<bool>(
-      context: context,
-      builder: (ctx) => FlutifyDialog(
-        title: l10n.accountSignOutTitle,
-        content: Material(
-          type: MaterialType.transparency,
-          child: Text(l10n.accountSignOutMessage),
-        ),
-        actions: [
-          AppButton.text(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.commonCancel),
-          ),
-          AppButton.text(
-            onPressed: () => Navigator.pop(ctx, true),
-            decoration: M3EButtonDecoration(
-              foregroundColor: WidgetStatePropertyAll(
-                Theme.of(ctx).colorScheme.error,
-              ),
-            ),
-            child: Text(l10n.accountSignOutConfirm),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.accountSignOutTitle,
+      message: l10n.accountSignOutMessage,
+      confirmLabel: l10n.accountSignOutConfirm,
+      destructive: true,
     );
-    if (confirmed == true) await auth.signOut();
+    if (confirmed) await auth.signOut();
   }
 
   @override

@@ -35,6 +35,11 @@ class FlutifyPlatform {
   static bool get isIOS =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+  /// Whether this HarmonyOS device has the system's immersive light material
+  /// (HarmonyOS 7.0 / API 26 and a device that supports it). Set once at
+  /// startup by `ImmersiveGlass.initialize`.
+  static bool supportsImmersiveGlass = false;
+
   /// Apple sign-in views use WebKit's own browser identity and page APIs.
   static bool get usesWKWebView =>
       !kIsWeb && !isOhos && (Platform.isIOS || Platform.isMacOS);

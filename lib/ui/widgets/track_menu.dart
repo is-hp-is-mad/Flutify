@@ -17,6 +17,7 @@ import 'create_playlist_dialog.dart';
 import 'keyboard_shortcuts.dart';
 import 'menu/apple_more_menu_route.dart';
 import 'menu/desktop_menu.dart';
+import 'menu/menu_line.dart';
 import 'menu/mobile_menu.dart';
 import 'share/share_sheet.dart';
 import 'sleep_timer/sleep_timer_menu.dart';
@@ -585,23 +586,29 @@ class TrackMenu {
           PopupMenuItem<int>(
             value: i,
             height: 44,
-            child: Row(
-              children: [
-                CoverImage(
-                  url: track.artists[i].avatarUrl,
-                  size: 28,
-                  circular: true,
-                  placeholderIcon: Icons.person_rounded,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    track.artists[i].name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            child: MenuLineView(
+              line: MenuLine(
+                icon: Icons.person_outline_rounded,
+                label: track.artists[i].name,
+              ),
+              builder: (_) => Row(
+                children: [
+                  CoverImage(
+                    url: track.artists[i].avatarUrl,
+                    size: 28,
+                    circular: true,
+                    placeholderIcon: Icons.person_rounded,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      track.artists[i].name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],

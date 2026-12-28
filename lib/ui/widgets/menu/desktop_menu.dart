@@ -6,6 +6,8 @@ import '../liquid_artwork_background.dart';
 import '../liquid_glass.dart';
 import 'apple_more_menu_route.dart';
 import 'hyper_menu_route.dart';
+import 'immersive_menu.dart';
+import 'menu_line.dart';
 
 /// The immersive player and its submenus share one glass surface.
 class GlassMenuScope extends InheritedTheme {
@@ -63,15 +65,36 @@ class DesktopMenu {
     List<PopupMenuEntry<T>> items, {
     double? hyperWidth,
   }) {
+    if (ImmersiveMenu.canShow(context, items)) {
+      return ImmersiveMenu.show(
+        context,
+        _anchorRect(context, _overlayBox(context), position),
+        items,
+        otherwise: () => context.mounted
+            ? _show(context, position, items, hyperWidth: hyperWidth)
+            : Future.value(),
+      );
+    }
+    return _show(context, position, items, hyperWidth: hyperWidth);
+  }
+
+  static RenderBox _overlayBox(BuildContext context) =>
+      Navigator.of(
+            context,
+            rootNavigator: true,
+          ).overlay!.context.findRenderObject()!
+          as RenderBox;
+
+  static Future<T?> _show<T>(
+    BuildContext context,
+    Offset position,
+    List<PopupMenuEntry<T>> items, {
+    double? hyperWidth,
+  }) {
     // The menu lives in the root Navigator's Overlay, so global coordinates
     // must be converted to its local ones (in a narrow desktop window it sits
     // below the title bar and does not start at the window origin).
-    final overlay =
-        Navigator.of(
-              context,
-              rootNavigator: true,
-            ).overlay!.context.findRenderObject()!
-            as RenderBox;
+    final overlay = _overlayBox(context);
     final local = overlay.globalToLocal(position);
     final colorScheme = Theme.of(context).colorScheme;
     final hyper = context.tokens.hyperMaterial;
@@ -199,7 +222,13 @@ class DesktopMenu {
       value: value,
       height: 40,
       enabled: enabled,
-      child: Builder(
+      child: MenuLineView(
+        line: MenuLine(
+          icon: icon,
+          label: label,
+          iconColor: iconColor,
+          submenu: submenu,
+        ),
         builder: (context) {
           final muted = Theme.of(context).colorScheme.onSurfaceVariant;
           return Row(
@@ -245,7 +274,8 @@ class DesktopMenu {
     return PopupMenuItem<T>(
       value: value,
       height: 40,
-      child: Builder(
+      child: MenuLineView(
+        line: MenuLine(label: label, checked: checked),
         builder: (context) {
           if (context.tokens.hyperMaterial) {
             return Semantics(
@@ -292,7 +322,8 @@ class DesktopMenu {
     return PopupMenuItem<T>(
       enabled: false,
       height: 32,
-      child: Builder(
+      child: MenuLineView(
+        line: MenuLine(label: label, heading: true),
         builder: (context) => Text(
           label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -382,8 +413,9 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
 }
 
 /// A menu button with the same parameters as [PopupMenuButton]: when the
-/// material is soft glass or iOS native glass, it opens the matching menu at
-/// the button ([DesktopMenu.show]); otherwise it uses [PopupMenuButton] as is.
+/// material is soft glass, iOS native glass or HarmonyOS immersive light, it
+/// opens the matching menu at the button ([DesktopMenu.show]); otherwise it uses
+/// [PopupMenuButton] as is.
 class FlutifyPopupMenuButton<T> extends StatelessWidget {
   const FlutifyPopupMenuButton({
     super.key,
@@ -432,7 +464,10 @@ class FlutifyPopupMenuButton<T> extends StatelessWidget {
         ),
       );
     }
-    if (!context.tokens.hyperMaterial && !context.tokens.useNativeGlass) {
+    final tokens = context.tokens;
+    if (!tokens.hyperMaterial &&
+        !tokens.useNativeGlass &&
+        !tokens.useImmersiveGlass) {
       return PopupMenuButton<T>(
         itemBuilder: itemBuilder,
         onSelected: onSelected,

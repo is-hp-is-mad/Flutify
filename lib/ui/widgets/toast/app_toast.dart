@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../../services/immersive/immersive_glass.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../hyper_surface.dart';
 import '../native_glass.dart';
@@ -114,6 +117,61 @@ class AppToast {
     final actionBelow =
         hasAction && actionPlacement == ToastActionPlacement.bottomEnd;
     messenger.hideCurrentSnackBar();
+    if (messenger.context.tokens.useImmersiveGlass && !hasAction) {
+      unawaited(
+        _native(messenger, message, duration ?? AppToast.duration).then((
+          shown,
+        ) {
+          if (shown || !messenger.mounted) return;
+          _snackBar(messenger, message, icon, tone, duration, maxLines);
+        }),
+      );
+      return null;
+    }
+    return _snackBar(
+      messenger,
+      message,
+      icon,
+      tone,
+      duration,
+      maxLines,
+      actionLabel: hasAction ? actionLabel : null,
+      onAction: hasAction ? onAction : null,
+      actionBelow: actionBelow,
+    );
+  }
+
+  /// HarmonyOS's own toast. It has no button, so toasts with an action stay
+  /// Flutter's.
+  static Future<bool> _native(
+    ScaffoldMessengerState messenger,
+    String message,
+    Duration duration,
+  ) {
+    final media = MediaQuery.of(messenger.context);
+    return ImmersiveGlass.instance.toast(
+      message,
+      duration: duration,
+      bottom: media.viewInsets.bottom > 0
+          ? media.viewInsets.bottom + 24
+          // Clear of the bottom bar and the mini player above it.
+          : media.padding.bottom +
+                (ImmersiveGlass.instance.barShown.value ? 160 : 40),
+    );
+  }
+
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _snackBar(
+    ScaffoldMessengerState messenger,
+    String message,
+    IconData? icon,
+    ToastTone tone,
+    Duration? duration,
+    int? maxLines, {
+    String? actionLabel,
+    VoidCallback? onAction,
+    bool actionBelow = false,
+  }) {
+    final hasAction = actionLabel != null && onAction != null;
     if (_glass(messenger.context)) {
       return messenger.showSnackBar(
         SnackBar(
@@ -123,7 +181,7 @@ class AppToast {
             tone: tone,
             // Soft glass keeps to two lines.
             maxLines: messenger.context.tokens.useNativeGlass ? maxLines : null,
-            actionLabel: hasAction ? actionLabel : null,
+            actionLabel: actionLabel,
             onAction: hasAction
                 ? () {
                     messenger.hideCurrentSnackBar();
@@ -163,10 +221,10 @@ class AppToast {
     );
   }
 
-  /// One-line toast: soft glass goes through [show]; MD3E keeps the original
-  /// plain-text SnackBar with its style unchanged.
+  /// One-line toast: the glass materials go through [show]; MD3E keeps the
+  /// original plain-text SnackBar with its style unchanged.
   static void plain(BuildContext context, String message) {
-    if (_glass(context)) {
+    if (_glass(context) || context.tokens.useImmersiveGlass) {
       show(context, message);
     } else {
       ScaffoldMessenger.of(
