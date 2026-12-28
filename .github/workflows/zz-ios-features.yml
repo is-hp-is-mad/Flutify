@@ -1,0 +1,66 @@
+# TEMPORARY, removed before merging: builds the iOS app with its widgets and tries it in the simulator.
+name: zz-ios-features
+on:
+  push:
+    branches: ['claude/platform-features-473v5j']
+    paths: ['tool/zz/go-ios']
+permissions:
+  contents: read
+concurrency:
+  group: zz-ios-features
+  cancel-in-progress: true
+jobs:
+  views:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out
+          swiftc -target arm64-apple-macos14.0 ios/Shared/*.swift ios/Widgets/NowPlayingView.swift tool/zz/ios_widgets.swift -o "$RUNNER_TEMP/w"
+          "$RUNNER_TEMP/w"
+          for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+          key: ios-pods-${{ hashFiles('ios/Podfile.lock') }}
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --build-name=0.19.999 --build-number=999 --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
+      - run: |
+          app=build/ios/iphoneos/Runner.app
+          find "$app/Frameworks" -maxdepth 1 -name '*.framework' -exec codesign --force --sign - {} +
+          for bundle in "$app/PlugIns/FlutifyWidgets.appex" "$app"; do codesign --force --sign - --entitlements ios/Shared/AppGroup.entitlements "$bundle"; done
+          codesign --verify --deep --strict -v "$app"; codesign -d --entitlements - "$app"
+          ls "$app" "$app/Metadata.appintents" "$app/PlugIns/FlutifyWidgets.appex"; du -sh "$app/PlugIns"
+          mkdir -p ipa/Payload && ditto "$app" ipa/Payload/Runner.app && (cd ipa && zip -qry ../t.ipa Payload)
+          python3 tool/verify_ios_ipa.py t.ipa v0.19.999-selftest 999
+      - run: |
+          git checkout -- . ; python3 tool/zz/patch_mock.py ios
+          flutter build ios --simulator --debug --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
+      - name: Tour
+        run: |
+          brew install -q xcodegen
+          dev=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          rt=sorted((k for k in d if 'iOS-26' in k and d[k]), key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')])[-1]
+          c=[x for x in d[rt] if x['name'].startswith('iPhone 17')] or [x for x in d[rt] if 'iPhone' in x['name']]
+          print(c[0]['udid'])")
+          xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
+          xcrun simctl install booted build/ios/iphonesimulator/Runner.app
+          mkdir -p /tmp/tour; cd tool/zz/uitest; xcodegen -q
+          xcodebuild test -project zz.xcodeproj -scheme Tour -destination "id=$dev" 2>&1 | grep -E "ZZ|error|failed|passed" | head -60 || true
+          g=$(xcrun simctl get_app_container booted com.flutify.music.flutifyApp groups); echo "$g"; echo "$g" | awk '{print $2}' | while read d; do ls -l "$d"; cat "$d/widget-state.json"; done
+      - if: always()
+        run: |
+          mkdir -p small; for f in /tmp/tour/*.png; do sips -s format jpeg -s formatOptions 70 -Z 900 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done
+          for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done

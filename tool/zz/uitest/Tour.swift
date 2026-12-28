@@ -1,0 +1,48 @@
+// TEMPORARY: uses the icon menu, the widget and the Shortcuts app in the simulator.
+import XCTest
+final class Tour: XCTestCase {
+  let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  let app = XCUIApplication(bundleIdentifier: "com.flutify.music.flutifyApp")
+  func shot(_ n: String) {
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/tour/\(n).png"))
+  }
+  func home() { XCUIDevice.shared.press(.home); sleep(2) }
+  func test() {
+    continueAfterFailure = true
+    app.launch(); sleep(25); shot("01-app")
+    home(); home()
+    let icon = board.icons["Flutify"].firstMatch
+    if !icon.waitForExistence(timeout: 3) { board.swipeLeft(); sleep(1) }
+    shot("02-home")
+    guard icon.exists else { print("ZZ no icon"); return }
+    icon.press(forDuration: 1.3); sleep(1); shot("03-icon-menu")
+    print("ZZ menu", board.buttons.allElementsBoundByIndex.map(\.label).suffix(12))
+    for name in ["搜索", "Search"] where board.buttons[name].exists { board.buttons[name].tap(); break }
+    sleep(4); shot("04-search")
+    // widget
+    home()
+    board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 1.8); sleep(1); shot("05-edit")
+    let edit = board.buttons["Edit"].firstMatch
+    if edit.waitForExistence(timeout: 3) { edit.tap(); sleep(1) }
+    let add = board.buttons["Add Widget"].firstMatch
+    if add.waitForExistence(timeout: 3) { add.tap(); sleep(3) }
+    shot("06-gallery")
+    let search = board.searchFields.firstMatch
+    if search.waitForExistence(timeout: 5) { search.tap(); search.typeText("Flutify"); sleep(3) }
+    shot("07-gallery-search")
+    let row = board.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS 'Flutify'")).firstMatch
+    let any = row.exists ? row : board.descendants(matching: .any).matching(NSPredicate(format: "label == 'Flutify' AND NOT identifier CONTAINS 'Flutify'")).firstMatch
+    if any.exists { any.tap(); sleep(3) }
+    shot("08-widget-sizes")
+    let addButton = board.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
+    if addButton.exists { addButton.tap(); sleep(3) }
+    home(); sleep(2); shot("09-widget-home")
+    print("ZZ widget buttons", board.buttons.allElementsBoundByIndex.map(\.label).suffix(20))
+    for name in ["Pause", "暂停", "Play", "播放"] where board.buttons[name].exists {
+      print("ZZ tap", name); board.buttons[name].tap(); sleep(5); shot("10-after-\(name)"); break
+    }
+    home(); sleep(2); shot("11-widget-again")
+    let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+    shortcuts.launch(); sleep(6); shot("12-shortcuts")
+  }
+}

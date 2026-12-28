@@ -3,6 +3,7 @@ name: zz-desktop-features
 on:
   push:
     branches: ['claude/platform-features-473v5j']
+    paths: ['tool/zz/go-desktop']
 permissions:
   contents: read
 concurrency:

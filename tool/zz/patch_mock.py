@@ -31,3 +31,12 @@ p='lib/models/platform_features.dart'
 s=open(p,newline='').read()
 s=s.replace('this.liveLyrics = false','this.liveLyrics = true')
 open(p,'w',newline='').write(s)
+
+# iOS gets no launch arguments: always the offline app there
+import sys
+if 'ios' in sys.argv:
+    p='lib/bootstrap/app_bootstrap.dart'
+    s=open(p).read()
+    s=s.replace('  if (launchArgs.mockMode) {','  if (true) {',1).replace("widgetBridge: Platform.isAndroid ?","widgetBridge: true ?")
+    s=s.replace("final zzSystem = Platform.isAndroid","final zzSystem = !Platform.isLinux")
+    open(p,'w').write(s)
