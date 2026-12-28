@@ -59,6 +59,6 @@ struct NowPlayingProvider: TimelineProvider {
   private func entry(_ snapshot: WidgetSnapshot, at date: Date) -> NowPlayingEntry {
     NowPlayingEntry(
       date: date, snapshot: snapshot.shown(at: date),
-      cover: snapshot.hasTrack ? WidgetStore.coverFile.flatMap(NowPlayingEntry.picture) : nil)
+      cover: snapshot.hasTrack ? WidgetStore.coverFile.flatMap { NowPlayingEntry.picture($0) } : nil)
   }
 }
