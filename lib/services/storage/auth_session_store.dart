@@ -24,6 +24,7 @@ class AuthSessionStore {
   static const String _keyWebAccessToken = 'sp_web_access_token';
   static const String _keyWebAccessTokenExpiry = 'sp_web_access_token_expiry';
 
+  static const String _keyDesktopOAuthOwner = 'sp_desktop_oauth_owner';
   static const String _keyPlayPlayRefreshToken = 'sp_playplay_refresh_token';
   static const String _keyPlayPlayDpopPem = 'sp_playplay_dpop_pem';
   static const String _keyPlayPlayAccessToken = 'sp_playplay_access_token';
@@ -250,6 +251,7 @@ class AuthSessionStore {
   String get webAccessToken => _prefs.getString(_keyWebAccessToken) ?? '';
   int get webAccessTokenExpiry => _prefs.getInt(_keyWebAccessTokenExpiry) ?? 0;
 
+  String get desktopOAuthOwner => _prefs.getString(_keyDesktopOAuthOwner) ?? '';
   String get playPlayRefreshToken =>
       _prefs.getString(_keyPlayPlayRefreshToken) ?? '';
   String get playPlayDpopPem => _prefs.getString(_keyPlayPlayDpopPem) ?? '';
@@ -262,12 +264,14 @@ class AuthSessionStore {
       _prefs.getInt(_keyPlayPlayClientTokenExpiry) ?? 0;
 
   Future<bool> setPlayPlayCredentials({
+    String owner = '',
     required String refreshToken,
     required String dpopPem,
     required String accessToken,
     required int accessExpiryMs,
   }) async {
     final results = await Future.wait([
+      _prefs.setString(_keyDesktopOAuthOwner, owner),
       _prefs.setString(_keyPlayPlayRefreshToken, refreshToken),
       _prefs.setString(_keyPlayPlayDpopPem, dpopPem),
       _prefs.setString(_keyPlayPlayAccessToken, accessToken),
@@ -331,6 +335,7 @@ class AuthSessionStore {
         _keySpDc,
         _keyWebAccessToken,
         _keyWebAccessTokenExpiry,
+        _keyDesktopOAuthOwner,
         _keyPlayPlayRefreshToken,
         _keyPlayPlayDpopPem,
         _keyPlayPlayAccessToken,

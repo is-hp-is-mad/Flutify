@@ -12,7 +12,7 @@ import 'library_source.dart';
 /// The check happens on each call, so nothing needs rebuilding after logging
 /// in / out or switching login methods.
 class SessionLibrarySource implements LibrarySource {
-  final LibrarySource desktop;
+  final LibrarySource Function() desktop;
   final LibrarySource web;
   final bool Function() _useDesktop;
 
@@ -22,7 +22,7 @@ class SessionLibrarySource implements LibrarySource {
     required this._useDesktop,
   });
 
-  LibrarySource get _current => _useDesktop() ? desktop : web;
+  LibrarySource get _current => _useDesktop() ? desktop() : web;
 
   @override
   bool get isSignedIn => _current.isSignedIn;

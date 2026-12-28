@@ -34,7 +34,9 @@ class LyricsService {
   final http.Client _client;
   final Future<Map<String, String>> Function() _headers;
 
-  LyricsService(this._client, {required this._headers});
+  final bool Function()? useRustSession;
+
+  LyricsService(this._client, {required this._headers, this.useRustSession});
 
   /// Fetches lyrics for [trackId] (base62).
   ///
@@ -45,7 +47,7 @@ class LyricsService {
   Future<SpotifyLyrics> fetch(String trackId) async {
     if (trackId.isEmpty) return const SpotifyLyrics(lines: []);
 
-    if (RustCore.ready) {
+    if (RustCore.ready && (useRustSession?.call() ?? true)) {
       final proxy = await RustBackendBridge.proxyForUrl(
         '${SpotifyEndpoints.defaultSpClientBase}/color-lyrics/v2/track/$trackId',
       );

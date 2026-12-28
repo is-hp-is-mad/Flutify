@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+import 'package:flutify_app/models/playlist.dart';
+import 'package:flutify_app/models/track.dart';
+import 'package:flutify_app/services/auth/client_profile.dart';
+import 'package:flutify_app/services/auth/playplay_desktop_auth_service.dart';
+import 'package:flutify_app/services/auth/spotify_auth_service.dart';
+import 'package:flutify_app/services/spotify_api_service.dart';
+import 'package:flutify_app/services/storage/auth_session_store.dart';
+import 'package:flutify_app/services/storage/key_value_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  const track = SpotifyTrack(id: 't', name: 'Track');
+  const playlist = SpotifyPlaylist(id: 'abcdefghijklmnopqrstuv', name: 'List');
+  late AuthSessionStore storage;
+  late bool enabled;
+  late List<http.Request> requests;
+  late SpotifyApiService api;
+
+  setUp(() async {
+    final expiry = DateTime.now()
+        .add(const Duration(hours: 1))
+        .millisecondsSinceEpoch;
+    storage = AuthSessionStore(MemoryKeyValueStore());
+    await storage.markDesktopSession();
+    await storage.setSpDc('session');
+    await storage.setUsername('me');
+    await storage.setAccessToken('web');
+    await storage.setClientToken('web-client');
+    await storage.setAccessTokenExpiry(expiry);
+    await storage.setPlayPlayCredentials(
+      owner: 'me',
+      refreshToken: 'refresh',
+      dpopPem: 'key',
+      accessToken: 'desktop',
+      accessExpiryMs: expiry,
+    );
+    await storage.setPlayPlayClientToken('desktop-client', expiry);
+    enabled = false;
+    requests = [];
+    final client = MockClient((r) async {
+      requests.add(r);
+      if (r.url.path.endsWith('/rootlist')) {
+        final first = r.url.queryParameters['from'] == '0';
+        return http.Response(
+          jsonEncode({
+            'length': 3,
+            'contents': {
+              'items': [
+                if (first) {'uri': 'spotify:start-group:folder'},
+                {'uri': 'spotify:playlist:${first ? 'a' : 'b'}'},
+              ],
+              'metaItems': [
+                if (first) {},
+                {
+                  'attributes': {'name': 'List', 'picture': 'YQ=='},
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      }
+      if (r.url.path.endsWith('/changes')) return http.Response('{}', 200);
+      if (r.url.path.endsWith('/playlist')) {
+        return http.Response(
+          '{"uri":"spotify:playlist:abcdefghijklmnopqrstuv"}',
+          200,
+        );
+      }
+      if (r.method == 'GET') {
+        return http.Response(
+          '{"attributes":{"name":"List"},"length":0,"contents":{"items":[]}}',
+          200,
+        );
+      }
+      final body = jsonDecode(r.body) as Map;
+      if (body['operationName'] == 'editablePlaylists') {
+        final offset = body['variables']['offset'];
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'me': {
+                'editablePlaylists': {
+                  'totalCount': 2,
+                  'items': [
+                    {
+                      'item': {
+                        '__typename': 'PlaylistResponseWrapper',
+                        'data': {
+                          'uri': 'spotify:playlist:p$offset',
+                          'name': 'List',
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{"data":{}}', 200);
+    });
+    api = SpotifyApiService(storage, client)
+      ..attachAuth(SpotifyAuthService(storage, client))
+      ..attachDesktopAuth(
+        PlayPlayDesktopAuthService(
+          storage,
+          isEnabled: () => enabled,
+          client: client,
+        ),
+      );
+  });
+
+  void checkHeaders(SpotifyClientProfile profile) {
+    expect(requests, isNotEmpty);
+    for (final r in requests) {
+      expect(r.headers['authorization'], 'Bearer ${profile.name}');
+      expect(r.headers['client-token'], '${profile.name}-client');
+      expect(r.headers['user-agent'], profile.userAgent);
+      for (final entry in profile.headers.entries) {
+        expect(r.headers[entry.key], entry.value);
+      }
+      if (profile == SpotifyClientProfile.desktop) {
+        expect(r.headers.containsKey('origin'), isFalse);
+        expect(r.headers.containsKey('referer'), isFalse);
+      }
+    }
+    requests.clear();
+  }
+
+  test('同一个 LibraryProvider 数据源在开关切换和换号后按当前会话发请求', () async {
+    final library = api.library;
+    await library.addTrackToPlaylist('spotify:playlist:p', track);
+    checkHeaders(SpotifyClientProfile.web);
+    enabled = true;
+    await api.getPlaylist(playlist.id);
+    await api.watchPlaylist(playlist.id).toList();
+    await library.addTrackToPlaylist('spotify:playlist:p', track);
+    await library.setPlaylistSaved(playlist, true);
+    await library.createPlaylist('List', [track]);
+    final changes = requests.where((r) => r.url.path.endsWith('/changes'));
+    expect(changes, hasLength(2));
+    for (final request in changes) {
+      expect(
+        jsonDecode(request.body)['deltas'][0]['info']['source']['client'],
+        'CLIENT',
+      );
+    }
+    checkHeaders(SpotifyClientProfile.desktop);
+    enabled = false;
+    await library.setPlaylistSaved(playlist, false);
+    expect(requests.single.body, contains('WEBPLAYER'));
+    checkHeaders(SpotifyClientProfile.web);
+    enabled = true;
+    await storage.setUsername('other');
+    await library.addTrackToPlaylist('spotify:playlist:p', track);
+    checkHeaders(SpotifyClientProfile.web);
+  });
+
+  test('歌单翻页按原始条目偏移，短页仍继续获取可编辑歌单', () async {
+    enabled = true;
+    final saved = await api.library.fetchPlaylists();
+    expect(saved.map((e) => e.id), ['a', 'b']);
+    expect(requests.map((r) => r.url.queryParameters['from']), ['0', '2']);
+    checkHeaders(SpotifyClientProfile.desktop);
+    final editable = await api.library.fetchEditablePlaylists(track);
+    expect(editable.map((e) => e.uri), [
+      'spotify:playlist:p0',
+      'spotify:playlist:p1',
+    ]);
+    checkHeaders(SpotifyClientProfile.desktop);
+  });
+}

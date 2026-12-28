@@ -6,11 +6,10 @@ import 'proto_codec.dart';
 /// The token, client-token and request headers must all belong to the same
 /// client, otherwise internal APIs reject the request.
 /// - [web]: the web player (open.spotify.com), the identity that owns the
-///   signed-in state (tokens minted from sp_dc); all API requests use it.
-/// - [desktop]: the Windows desktop client, now only used for the AP (access
-///   point) protocol handshake.
+///   signed-in state (tokens minted from sp_dc).
+/// - [desktop]: the optional Desktop OAuth session and AP handshake.
 enum SpotifyClientProfile {
-  /// Windows desktop client (AP protocol handshake).
+  /// Windows desktop client.
   desktop,
 
   /// Web player: the identity that owns tokens minted by the Web sign-in.

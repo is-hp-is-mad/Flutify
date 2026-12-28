@@ -46,11 +46,13 @@ class CanvasMedia {
 class CanvasService {
   final http.Client client;
   final PathfinderClient pathfinder;
+  final bool Function()? useRustSession;
   final Map<String, ({DateTime until, CanvasMedia? media})> _cache = {};
   final Map<String, Future<CanvasMedia?>> _pending = {};
   CanvasService(
     this.client, {
     required Future<Map<String, String>> Function() headers,
+    this.useRustSession,
   }) : pathfinder = PathfinderClient(client, headers: headers);
 
   Future<CanvasMedia?> get(String uri) async {
@@ -62,7 +64,7 @@ class CanvasService {
     return _pending.putIfAbsent(uri, () async {
       CanvasMedia? media;
       try {
-        if (RustCore.ready) {
+        if (RustCore.ready && (useRustSession?.call() ?? true)) {
           final proxy = await RustBackendBridge.proxyForUrl(
             'https://api-partner.spotify.com/pathfinder/v2/query',
           );

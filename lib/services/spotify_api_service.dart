@@ -22,6 +22,9 @@ import '../models/track.dart';
 import '../models/track_credits.dart';
 import '../models/user_profile.dart';
 import 'apple_music/apple_music_artist_service.dart';
+import 'auth/catalog_diagnostics.dart';
+import 'auth/client_profile.dart';
+import 'auth/playplay_desktop_auth_service.dart';
 import 'auth/session_http_client.dart';
 import 'auth/spotify_auth_service.dart';
 import 'canvas/canvas_service.dart';
@@ -80,8 +83,13 @@ class SpotifyDataException implements Exception {
 ///   blocked.
 class SpotifyApiService {
   final AuthSessionStore _storage;
-  final http.Client _client;
-  late final CanvasService canvas = CanvasService(_client, headers: _headers);
+  final CatalogDiagnostics _client;
+  CatalogDiagnostics get diagnostics => _client;
+  late final CanvasService canvas = CanvasService(
+    _client,
+    headers: _headers,
+    useRustSession: () => !_useDesktopOAuth,
+  );
 
   /// Apple Music artist header images / motion video (public catalog API,
   /// unrelated to the Spotify account).
@@ -95,7 +103,8 @@ class SpotifyApiService {
   /// new" on the search page plus the feed itself.
   late final WatchFeedService watchFeed = WatchFeedService(
     _client,
-    headers: _headers,
+    // The feed has its own Android/Web identity.
+    headers: _webHeaders,
     useRustBackend: !_hasCustomClient,
     decoder: _watchFeedDecoder ?? const RustWatchFeedDecoder(),
   );
@@ -106,15 +115,33 @@ class SpotifyApiService {
   SpotifyAuthService? _auth;
   final bool _hasCustomClient;
 
-  late final DesktopDataSource _desktop = DesktopDataSource(
+  PlayPlayDesktopAuthService? _desktopAuth;
+  bool get _useDesktopOAuth => _useDesktop && _desktopAuth?.useForApi == true;
+
+  // The Rust session always renews Web credentials. Keep its caches and
+  // requests separate from the explicitly authenticated Desktop requests.
+  DesktopDataSource get _desktop =>
+      _useDesktopOAuth ? _oauthCatalog : _webCatalog;
+
+  late final DesktopDataSource _oauthCatalog = DesktopDataSource(
     _client,
-    headers: _headers,
+    headers: _desktopHeaders,
+    language: () => AppLocale.spotifyLanguage,
+  );
+
+  late final DesktopDataSource _webCatalog = DesktopDataSource(
+    _client,
+    headers: _webHeaders,
     language: () => AppLocale.spotifyLanguage,
     useRustBackend: !_hasCustomClient,
   );
 
   /// Lyrics service (color-lyrics).
-  late final LyricsService lyrics = LyricsService(_client, headers: _headers);
+  late final LyricsService lyrics = LyricsService(
+    _client,
+    headers: _headers,
+    useRustSession: () => !_useDesktopOAuth,
+  );
 
   /// Podcast show page data (server-rendered state of open.spotify.com; no
   /// auth, no rate limit).
@@ -132,21 +159,25 @@ class SpotifyApiService {
     deviceId: () => _storage.deviceId,
   );
 
-  /// Library data source: desktop sessions use internal APIs, others use the
-  /// Web API; used by LibraryProvider.
+  LibrarySource _libraryFor(DesktopDataSource data, {required bool oauth}) =>
+      DesktopLibrarySource(
+        client: _client,
+        headers: oauth ? _desktopHeaders : _webHeaders,
+        data: data,
+        username: () => _storage.username,
+        signedIn: () => isConfigured,
+        useRustBackend: !oauth && !_hasCustomClient,
+      );
+
+  late final _oauthLibrary = _libraryFor(_oauthCatalog, oauth: true);
+  late final _webLibrary = _libraryFor(_webCatalog, oauth: false);
+
   late final LibrarySource library = SessionLibrarySource(
     useDesktop: () => _useDesktop,
-    desktop: DesktopLibrarySource(
-      client: _client,
-      headers: _headers,
-      data: _desktop,
-      username: () => _storage.username,
-      signedIn: () => isConfigured,
-      useRustBackend: !_hasCustomClient,
-    ),
+    desktop: () => _useDesktopOAuth ? _oauthLibrary : _webLibrary,
     web: WebApiLibrarySource(
       client: _client,
-      headers: _headers,
+      headers: _webHeaders,
       baseUrl: () => _baseUrl,
       username: () => _storage.username,
       signedIn: () => isConfigured,
@@ -161,11 +192,35 @@ class SpotifyApiService {
     WatchFeedDecoder? watchFeedDecoder,
   ]) : _watchFeedDecoder = watchFeedDecoder,
        _hasCustomClient = client != null,
-       _client = SessionHttpClient(_storage, client ?? http.Client());
+       _client = CatalogDiagnostics(
+         SessionHttpClient(_storage, client ?? http.Client()),
+       );
+
+  /// Check the actual request headers on an uncached, read-only playlist
+  /// request. Only an explicit tap in the diagnostics panel triggers this.
+  Future<void> checkPlaylistAccess() async {
+    final epoch = _storage.sessionEpoch;
+    final user = _storage.username;
+    if (!_useDesktop || user.isEmpty) throw SpotifyDataException.notSignedIn;
+    final headers = await _headers();
+    _storage.checkSession(epoch);
+    if (_storage.username != user) throw SpotifyDataException.notSignedIn;
+    final url = Uri.parse(
+      '${SpotifyEndpoints.defaultSpClientBase}/playlist/v2/user/'
+      '${Uri.encodeComponent(user)}/rootlist?from=0&length=1',
+    );
+    await _client
+        .get(url, headers: headers)
+        .timeout(const Duration(seconds: 20));
+  }
 
   void attachAuth(SpotifyAuthService auth) {
     _auth = auth;
     RustBackendBridge.syncSession(_storage);
+  }
+
+  void attachDesktopAuth(PlayPlayDesktopAuthService auth) {
+    _desktopAuth = auth;
   }
 
   /// Whether the desktop internal APIs are in use.
@@ -176,10 +231,35 @@ class SpotifyApiService {
   /// sessions.
   bool get supportsConnect => _useDesktop;
 
+  Future<Map<String, String>> _headers() =>
+      _useDesktopOAuth ? _desktopHeaders() : _webHeaders();
+
+  Future<Map<String, String>> _desktopHeaders() async {
+    final epoch = _storage.sessionEpoch;
+    final auth = _desktopAuth!;
+    if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
+    final (access, client) = await (
+      auth.ensureDesktopAccessToken(),
+      auth.ensureDesktopClientToken(),
+    ).wait;
+    _storage.checkSession(epoch);
+    if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
+    const profile = SpotifyClientProfile.desktop;
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Accept-Language': AppLocale.spotifyLanguage,
+      'Authorization': 'Bearer $access',
+      'client-token': client,
+      'user-agent': profile.userAgent,
+      ...profile.headers,
+    };
+  }
+
   /// Request headers: when signed in, first makes sure access_token hasn't
   /// expired; if renewal fails, the old value is kept and the API's 401 shows
   /// it.
-  Future<Map<String, String>> _headers() async {
+  Future<Map<String, String>> _webHeaders() async {
     final auth = _auth;
     if (auth != null && auth.isLoggedIn) {
       try {
@@ -214,7 +294,7 @@ class SpotifyApiService {
     try {
       res = await _client.get(
         Uri.parse('$_baseUrl$path'),
-        headers: await _headers(),
+        headers: await _webHeaders(),
       );
     } catch (e) {
       throw SpotifyDataException('网络请求失败，请检查网络：$e');

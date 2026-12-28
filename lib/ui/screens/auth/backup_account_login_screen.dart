@@ -153,9 +153,9 @@ class _BackupAccountLoginScreenState extends State<BackupAccountLoginScreen> {
   bool _done = false;
   int _openSpotifyTicks = 0;
   final IosAccountLinks? _iosLinks = Platform.isIOS ? IosAccountLinks() : null;
-  late String _webViewUserAgent = _iosLinks == null
-      ? SpotifyAuthConstants.webUserAgent
-      : '';
+  late String _webViewUserAgent = FlutifyPlatform.usesWKWebView
+      ? ''
+      : SpotifyAuthConstants.webUserAgent;
 
   @override
   void initState() {

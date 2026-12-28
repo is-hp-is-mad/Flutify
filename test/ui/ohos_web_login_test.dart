@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutify_app/core/platform/flutify_platform.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/services/auth/login_region_check.dart';
@@ -141,6 +143,40 @@ void main() {
       ),
     );
   }
+
+  testWidgets('macOS 登录沿用 WebKit 默认 UA，保留原生请求并提供密码设置入口', (tester) async {
+    FlutifyPlatform.debugIsOhosOverride = false;
+    await pumpApp(
+      tester,
+      WebLoginScreen(regionProbe: () async => const LoginRegion('US')),
+    );
+    await _settle(tester);
+
+    final view = tester.widget<InAppWebView>(find.byType(InAppWebView));
+    final params = view.platform.params;
+    expect(params.initialSettings!.userAgent, isEmpty);
+    expect(params.initialUserScripts, isEmpty);
+    expect(params.onConsoleMessage, isNull);
+    expect(params.initialUrlRequest!.url!.host, 'accounts.spotify.com');
+    expect(find.text('去设置密码'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !Platform.isMacOS);
+
+  testWidgets('macOS 备份帐号登录也沿用 WebKit 默认 UA', (tester) async {
+    FlutifyPlatform.debugIsOhosOverride = false;
+    await pumpApp(
+      tester,
+      BackupAccountLoginScreen(
+        regionProbe: () async => const LoginRegion('US'),
+      ),
+    );
+    await _settle(tester);
+
+    final view = tester.widget<InAppWebView>(find.byType(InAppWebView));
+    expect(view.platform.params.initialSettings!.userAgent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await _settle(tester);
+  }, skip: !Platform.isMacOS);
 
   testWidgets('鸿蒙登录打开应用内网页，不再直接要求手填 sp_dc', (tester) async {
     await pumpApp(

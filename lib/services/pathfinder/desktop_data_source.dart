@@ -902,8 +902,7 @@ class DesktopDataSource {
         }
         offset += items.length;
         final total = page is Map ? page['totalCount'] : null;
-        if (items.length < _editablePageSize ||
-            (total is int && offset >= total)) {
+        if (total is int ? offset >= total : items.length < _editablePageSize) {
           break;
         }
       }

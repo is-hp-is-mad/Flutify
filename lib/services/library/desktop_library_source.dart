@@ -11,6 +11,7 @@ import '../../models/editable_playlist.dart';
 import '../../models/playlist.dart';
 import '../../models/track.dart';
 import '../../src/rust/api/backend.dart' as rust;
+import '../auth/auth_constants.dart';
 import '../pathfinder/desktop_data_source.dart';
 import '../rust_backend_bridge.dart';
 import 'collection_codec.dart';
@@ -154,32 +155,15 @@ class DesktopLibrarySource implements LibrarySource {
     return artists.whereType<SpotifyArtist>().toList();
   }
 
-  @override
-  Future<List<SpotifyPlaylist>> fetchPlaylists() async {
-    if (!_hasUsername) return const [];
-    final user = _username();
-    List<SpotifyPlaylist>? playlists;
-    if (useRustBackend && RustCore.ready) {
-      final url =
-          '$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist'
-          '?decorate=revision,attributes,length,owner&from=0&length=$playlistLimit';
-      final proxy = await RustBackendBridge.proxyForUrl(url);
-      if (proxy != null) {
-        final dtos = await rust.rustFetchRootlist(
-          spclientBase: _spclient,
-          username: Uri.encodeComponent(user),
-          proxy: proxy,
-        );
-        playlists = [
-          for (final d in dtos) RustBackendBridge.playlistSummaryFromDto(d),
-        ];
-      }
-    }
-    if (playlists == null) {
+  Future<List<SpotifyPlaylist>> _rootlistPages(String user) async {
+    final playlists = <SpotifyPlaylist>[];
+    var offset = 0;
+    int? total;
+    for (var page = 0; page < _maxPages; page++) {
       final res = await _client.get(
         Uri.parse(
           '$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist'
-          '?decorate=revision,attributes,length,owner&from=0&length=$playlistLimit',
+          '?decorate=revision,attributes,length,owner&from=$offset&length=$playlistLimit',
         ),
         headers: await _headers(),
       );
@@ -202,8 +186,42 @@ class DesktopLibrarySource implements LibrarySource {
           '$e',
         );
       }
-      playlists = RootlistParser.parse(json);
+      playlists.addAll(RootlistParser.parse(json));
+      // Offsets count raw items, including folder markers, not just playlists.
+      final contents = json['contents'];
+      final items = contents is Map ? contents['items'] : null;
+      if (items is! List || items.isEmpty) break;
+      offset += items.length;
+      total ??= int.tryParse('${json['length']}');
+      if (total != null ? offset >= total : contents['truncated'] != true) {
+        break;
+      }
     }
+    return playlists;
+  }
+
+  @override
+  Future<List<SpotifyPlaylist>> fetchPlaylists() async {
+    if (!_hasUsername) return const [];
+    final user = _username();
+    List<SpotifyPlaylist>? playlists;
+    if (useRustBackend && RustCore.ready) {
+      final url =
+          '$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist'
+          '?decorate=revision,attributes,length,owner&from=0&length=$playlistLimit';
+      final proxy = await RustBackendBridge.proxyForUrl(url);
+      if (proxy != null) {
+        final dtos = await rust.rustFetchRootlist(
+          spclientBase: _spclient,
+          username: Uri.encodeComponent(user),
+          proxy: proxy,
+        );
+        playlists = [
+          for (final d in dtos) RustBackendBridge.playlistSummaryFromDto(d),
+        ];
+      }
+    }
+    playlists ??= await _rootlistPages(user);
 
     // Entries from the rootlist without metadata (empty name) get a summary
     // lookup; those still without a cover (self-made playlists with no cover
@@ -503,10 +521,6 @@ class DesktopLibrarySource implements LibrarySource {
     return uri;
   }
 
-  static const Map<String, Object> _changeInfo = {
-    'source': {'client': 'WEBPLAYER'},
-  };
-
   /// A rootlist entry. The web app's ListChanges serialization drops empty
   /// arrays, false and empty bytes, so the only attribute sent is timestamp
   /// (formatAttributes / availableSignals don't appear when empty).
@@ -541,12 +555,15 @@ class DesktopLibrarySource implements LibrarySource {
     LibraryWriteStep? step,
     Map<String, Object> op,
   ) async {
+    final headers = await _headers();
+    final desktop =
+        headers['app-platform'] == SpotifyAuthConstants.desktopPlatform;
     final res = await _client.post(
       Uri.parse(
         '$_spclient/playlist/v2/user/${Uri.encodeComponent(_username())}/rootlist/changes',
       ),
       headers: {
-        ...await _headers(),
+        ...headers,
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
@@ -554,7 +571,9 @@ class DesktopLibrarySource implements LibrarySource {
         'deltas': [
           {
             'ops': [op],
-            'info': _changeInfo,
+            'info': {
+              'source': {'client': desktop ? 'CLIENT' : 'WEBPLAYER'},
+            },
           },
         ],
       }),
