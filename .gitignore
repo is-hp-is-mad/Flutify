@@ -83,6 +83,6 @@ tool/**/*.exp
 docs/RISK_REVIEW.md
 docs/WIDEVINE.md
 
-# HarmonyOS dependencies, written by tool/ohos_prepare.dart
+# HarmonyOS dependencies, written by tool/ohos_prepare.cjs
 /pubspec_overrides.yaml
 /ohos/.adapted_packages/
