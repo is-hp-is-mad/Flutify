@@ -17,6 +17,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/flutify_progress.dart';
 import '../../widgets/hyper_surface.dart';
+import '../../widgets/native_glass.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/track_tile.dart';
 import 'widgets/artist_catalog_widgets.dart';
@@ -234,6 +235,18 @@ class _ArtistCatalogScreenState extends State<ArtistCatalogScreen> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => Navigator.of(context).maybePop(),
                       child: const HyperCircleIcon.back(),
+                    ),
+                  )
+                : context.tokens.useNativeGlass
+                ? Center(
+                    child: NativeGlassButton(
+                      key: const Key('artist-catalog-back'),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 20,
+                      ),
+                      tooltip: l10n.shellBack,
+                      onPressed: () => Navigator.of(context).maybePop(),
                     ),
                   )
                 : Padding(

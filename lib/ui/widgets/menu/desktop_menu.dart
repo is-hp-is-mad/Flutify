@@ -75,7 +75,7 @@ class DesktopMenu {
     final local = overlay.globalToLocal(position);
     final colorScheme = Theme.of(context).colorScheme;
     final hyper = context.tokens.hyperMaterial;
-    final glass = GlassMenuScope.of(context);
+    final glass = GlassMenuScope.of(context) || context.tokens.useNativeGlass;
     if (hyper) {
       // HyperOS 4 popup menu: miuix ArcAnimation (see HyperMenuRoute)
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -335,6 +335,13 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
       ),
     );
     final theme = Theme.of(context);
+    final native = context.tokens.useNativeGlass;
+    // Outside the player, native glass menus follow the app theme. No tint on
+    // any of them: a fill over Liquid Glass hides it.
+    if (native &&
+        (!GlassMenuScope.of(context) || MenuFollowsThemeScope.of(context))) {
+      return LiquidGlass(borderRadius: BorderRadius.circular(20), child: items);
+    }
     // Theme-following menus (player screen ⋯) use light glass in light mode,
     // with the same base color as the morphing menu (AppleMoreMenu)
     if (MenuFollowsThemeScope.of(context) &&
@@ -363,19 +370,20 @@ class _GlassMenuEntryState<T> extends State<_GlassMenuEntry<T>> {
       ),
       child: LiquidGlass(
         borderRadius: BorderRadius.circular(20),
-        child: ColoredBox(
-          color: Colors.black.withValues(alpha: 0.30),
-          child: items,
-        ),
+        child: native
+            ? items
+            : ColoredBox(
+                color: Colors.black.withValues(alpha: 0.30),
+                child: items,
+              ),
       ),
     );
   }
 }
 
 /// A menu button with the same parameters as [PopupMenuButton]: when the
-/// material is soft glass, it opens a HyperOS 4 menu at the button
-/// ([DesktopMenu.show] → HyperMenuRoute); otherwise it uses
-/// [PopupMenuButton] as is.
+/// material is soft glass or iOS native glass, it opens the matching menu at
+/// the button ([DesktopMenu.show]); otherwise it uses [PopupMenuButton] as is.
 class FlutifyPopupMenuButton<T> extends StatelessWidget {
   const FlutifyPopupMenuButton({
     super.key,
@@ -424,7 +432,7 @@ class FlutifyPopupMenuButton<T> extends StatelessWidget {
         ),
       );
     }
-    if (!context.tokens.hyperMaterial) {
+    if (!context.tokens.hyperMaterial && !context.tokens.useNativeGlass) {
       return PopupMenuButton<T>(
         itemBuilder: itemBuilder,
         onSelected: onSelected,

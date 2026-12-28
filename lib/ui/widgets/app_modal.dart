@@ -4,12 +4,14 @@ import 'package:hyper_glass/hyper_ui.dart' show Decelerate, hyperSpring;
 
 import '../../theme/flutify_tokens.dart';
 import 'hyper_surface.dart';
+import 'native_glass.dart';
 
 /// App-wide entry point for dialogs and bottom sheets.
 ///
 /// With the MD3E material it behaves exactly like Flutter's [showDialog] /
 /// [showModalBottomSheet]; with soft glass it switches to HyperOS's barrier,
-/// animations and color-blended blur surfaces. Callers don't need to branch.
+/// animations and color-blended blur surfaces. With iOS native glass only the
+/// surface changes. Callers don't need to branch.
 Color _hyperBarrier(BuildContext context) => Colors.black.withValues(
   alpha: Theme.of(context).brightness == Brightness.dark ? 0.45 : 0.3,
 );
@@ -100,7 +102,8 @@ Future<T?> showAppBottomSheet<T>({
   bool? showDragHandle,
   Color? backgroundColor,
 }) {
-  if (!context.tokens.hyperMaterial || backgroundColor != null) {
+  final native = context.tokens.useNativeGlass;
+  if (!(context.tokens.hyperMaterial || native) || backgroundColor != null) {
     return showModalBottomSheet<T>(
       context: context,
       builder: builder,
@@ -123,9 +126,10 @@ Future<T?> showAppBottomSheet<T>({
     showDragHandle: false, // drawn in the surface, or it floats in midair
     backgroundColor: Colors.transparent,
     elevation: 0,
-    barrierColor: _hyperBarrier(context),
-    builder: (sheetContext) =>
-        _HyperSheetSurface(handle: handle, child: builder(sheetContext)),
+    barrierColor: native ? null : _hyperBarrier(context),
+    builder: (sheetContext) => native
+        ? _NativeSheetSurface(handle: handle, child: builder(sheetContext))
+        : _HyperSheetSurface(handle: handle, child: builder(sheetContext)),
   );
 }
 
@@ -144,35 +148,67 @@ class _HyperSheetSurface extends StatelessWidget {
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(context.tokens.corner(32)),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: !handle
-            ? child
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 10),
-                  Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withAlpha(100),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Flexible(child: child),
-                ],
-              ),
-      ),
+      child: _SheetContent(handle: handle, child: child),
     );
   }
 }
 
+/// Bottom sheet on iOS native glass: like the system's partial-height sheets
+/// on iOS 26, it floats off the screen edges with every corner rounded.
+class _NativeSheetSurface extends StatelessWidget {
+  final bool handle;
+  final Widget child;
+
+  const _NativeSheetSurface({required this.handle, required this.child});
+
+  static const double _inset = 8;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(_inset),
+    child: NativeGlass(
+      borderRadius: BorderRadius.circular(context.tokens.corner(34)),
+      child: _SheetContent(handle: handle, child: child),
+    ),
+  );
+}
+
+/// The drag handle (when wanted) and the sheet's own content.
+class _SheetContent extends StatelessWidget {
+  final bool handle;
+  final Widget child;
+
+  const _SheetContent({required this.handle, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: !handle
+        ? child
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant.withAlpha(100),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Flexible(child: child),
+            ],
+          ),
+  );
+}
+
 /// A [Dialog] with its own content that doesn't go through [FlutifyDialog]:
-/// with soft glass its background becomes the dialog's color-blended blur.
+/// with soft glass its background becomes the dialog's color-blended blur, and
+/// with native glass a piece of Liquid Glass.
 class AppDialog extends StatelessWidget {
   final BorderRadius borderRadius;
   final Widget child;
@@ -192,14 +228,19 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hyper = context.tokens.hyperMaterial;
+    final native = context.tokens.useNativeGlass;
+    final clear = hyper || native;
     return Dialog(
       alignment: alignment,
       insetPadding: insetPadding,
-      backgroundColor: hyper ? Colors.transparent : backgroundColor,
-      elevation: hyper ? 0 : null,
+      backgroundColor: clear ? Colors.transparent : backgroundColor,
+      elevation: clear ? 0 : null,
       shape: RoundedRectangleBorder(borderRadius: borderRadius),
-      clipBehavior: Clip.antiAlias,
-      child: !hyper
+      // UIKit rounds the glass itself, and a clip would cut off its shadow.
+      clipBehavior: native ? Clip.none : Clip.antiAlias,
+      child: native
+          ? NativeGlass(borderRadius: borderRadius, child: child)
+          : !hyper
           ? child
           : HyperBlendSurface(
               material: HyperBlendSurface.dialog(context),

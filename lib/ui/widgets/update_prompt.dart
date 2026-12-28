@@ -213,7 +213,7 @@ class _UpdatePromptBindingState extends State<UpdatePromptBinding>
       }
       final l = context.l10n;
       final ready = service.status == UpdateStatus.ready;
-      if (context.tokens.hyperMaterial) {
+      if (context.tokens.hyperMaterial || context.tokens.useNativeGlass) {
         AppToast.show(
           context,
           '${ready ? l.updatesReady : l.updatesAvailable} ${service.release!.tag}',

@@ -3,6 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../theme/flutify_tokens.dart';
 import '../hyper_surface.dart';
+import '../native_glass.dart';
 
 /// The tone of a toast: sets the expressive shape and accent color of the
 /// icon container on the left.
@@ -113,13 +114,15 @@ class AppToast {
     final actionBelow =
         hasAction && actionPlacement == ToastActionPlacement.bottomEnd;
     messenger.hideCurrentSnackBar();
-    if (messenger.context.tokens.hyperMaterial) {
+    if (_glass(messenger.context)) {
       return messenger.showSnackBar(
         SnackBar(
-          content: _HyperToast(
+          content: _GlassToast(
             message: message,
             icon: icon ?? _defaultIcon(tone),
             tone: tone,
+            // Soft glass keeps to two lines.
+            maxLines: messenger.context.tokens.useNativeGlass ? maxLines : null,
             actionLabel: hasAction ? actionLabel : null,
             onAction: hasAction
                 ? () {
@@ -163,7 +166,7 @@ class AppToast {
   /// One-line toast: soft glass goes through [show]; MD3E keeps the original
   /// plain-text SnackBar with its style unchanged.
   static void plain(BuildContext context, String message) {
-    if (context.tokens.hyperMaterial) {
+    if (_glass(context)) {
       show(context, message);
     } else {
       ScaffoldMessenger.of(
@@ -171,6 +174,10 @@ class AppToast {
       ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
+
+  /// Soft glass and iOS native glass share one layout, see [_GlassToast].
+  static bool _glass(BuildContext context) =>
+      context.tokens.hyperMaterial || context.tokens.useNativeGlass;
 
   static IconData _defaultIcon(ToastTone tone) => switch (tone) {
     ToastTone.info => Icons.info_rounded,
@@ -180,19 +187,22 @@ class AppToast {
   };
 }
 
-/// Soft-glass toast: a capsule with the floating-control material, text in
-/// the surface color (no longer inverse), and the button inside the capsule.
-class _HyperToast extends StatelessWidget {
+/// Glass toast: a capsule with the floating-control material (soft glass, or
+/// Liquid Glass with the native material), text in the surface color (no
+/// longer inverse), and the button inside the capsule.
+class _GlassToast extends StatelessWidget {
   final String message;
   final IconData icon;
   final ToastTone tone;
+  final int? maxLines;
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  const _HyperToast({
+  const _GlassToast({
     required this.message,
     required this.icon,
     required this.tone,
+    this.maxLines,
     this.actionLabel,
     this.onAction,
   });
@@ -201,34 +211,41 @@ class _HyperToast extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final accent = tone == ToastTone.error ? scheme.error : scheme.primary;
+    final content = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: maxLines ?? 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(width: 8),
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    );
+    if (context.tokens.useNativeGlass) {
+      return NativeGlass(
+        borderRadius: context.tokens.radius(28),
+        child: content,
+      );
+    }
     return HyperBlendSurface(
       material: HyperBlendSurface.bar(context),
       borderRadius: context.tokens.radius(28),
       bloom: HyperBlendSurface.barBloom(context),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            if (actionLabel != null) ...[
-              const SizedBox(width: 8),
-              TextButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
-      ),
+      child: content,
     );
   }
 }

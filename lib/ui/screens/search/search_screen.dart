@@ -25,6 +25,7 @@ import '../../widgets/cover_image.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/filter_pill.dart';
 import '../../widgets/flutify_progress.dart';
+import '../../widgets/native_glass.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/track_tile.dart';
 import '../detail/widgets/collection_widgets.dart';
@@ -157,6 +158,13 @@ class _SearchScreenState extends State<SearchScreen> {
     _commit();
   }
 
+  /// iOS native glass: the search field is one piece of glass, like the
+  /// system's.
+  Widget _glassField(BuildContext context, Widget field) =>
+      context.tokens.useNativeGlass
+      ? NativeGlass(borderRadius: context.tokens.pill, child: field)
+      : field;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -190,25 +198,33 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    TextField(
-                      controller: _searchController,
-                      focusNode: _focusNode,
-                      textInputAction: TextInputAction.search,
-                      onChanged: (val) {
-                        context.read<SpotifyProvider>().performSearch(val);
-                        setState(() {});
-                      },
-                      onSubmitted: (_) => _submitSearch(),
-                      decoration: InputDecoration(
-                        hintText: l10n.searchHint,
-                        prefixIcon: const Icon(Icons.search_rounded, size: 24),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.close_rounded),
-                                tooltip: l10n.commonClear,
-                                onPressed: () => _setQuery(''),
-                              )
-                            : null,
+                    _glassField(
+                      context,
+                      TextField(
+                        controller: _searchController,
+                        focusNode: _focusNode,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (val) {
+                          context.read<SpotifyProvider>().performSearch(val);
+                          setState(() {});
+                        },
+                        onSubmitted: (_) => _submitSearch(),
+                        decoration: InputDecoration(
+                          hintText: l10n.searchHint,
+                          // The glass below is the fill.
+                          filled: !context.tokens.useNativeGlass,
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 24,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded),
+                                  tooltip: l10n.commonClear,
+                                  onPressed: () => _setQuery(''),
+                                )
+                              : null,
+                        ),
                       ),
                     ),
                   ],

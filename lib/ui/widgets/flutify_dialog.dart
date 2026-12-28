@@ -5,6 +5,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../theme/flutify_tokens.dart';
 import 'app_button.dart';
 import 'hyper_surface.dart';
+import 'native_glass.dart';
 
 /// An MD3E dialog to put inside `showDialog`.
 ///
@@ -75,6 +76,7 @@ class FlutifyDialog extends StatelessWidget {
 
   Widget _buildDialog(BuildContext context) {
     final hyper = context.tokens.hyperMaterial;
+    final native = context.tokens.useNativeGlass;
     final isPortrait = MediaQuery.sizeOf(context).width < 600;
 
     // Only in portrait with the soft glass theme: fully match Xiaomi HyperOS's
@@ -169,7 +171,7 @@ class FlutifyDialog extends StatelessWidget {
         minWidth: dialogTheme.minWidth,
         maxWidth: dialogTheme.maxWidth,
       ),
-      decoration: hyper
+      decoration: hyper || native
           ? null
           : BoxDecoration(
               color: dialogTheme.containerColor(scheme),
@@ -261,6 +263,12 @@ class FlutifyDialog extends StatelessWidget {
         ],
       ),
     );
+    if (native) {
+      return NativeGlass(
+        borderRadius: BorderRadius.circular(context.tokens.corner(32)),
+        child: dialog,
+      );
+    }
     if (!hyper) return dialog;
     return HyperBlendSurface(
       material: HyperBlendSurface.dialog(context),

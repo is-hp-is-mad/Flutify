@@ -5,6 +5,7 @@ import '../../../theme/flutify_tokens.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/filter_pill.dart';
 import '../../widgets/hyper_surface.dart';
+import '../../widgets/native_glass.dart';
 import 'settings_category.dart';
 import 'widgets/account_card.dart';
 import 'widgets/settings_section.dart';
@@ -176,7 +177,7 @@ class _MobileSettingsState extends State<_MobileSettings> {
                 floating: _floating,
                 onPressed: () => Navigator.maybePop(context),
               )
-            : null,
+            : nativeGlassBackButton(context),
       ),
       body: SafeArea(
         top: false,
