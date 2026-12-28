@@ -40,22 +40,15 @@ def evidence():
     for l in a(f"dumpsys SurfaceFlinger --latency \"$(dumpsys SurfaceFlinger --list | grep -i flutify | grep -i -E \"SurfaceView|BLAST\" | head -1)\"").splitlines()[-3:]: say("lat", l)
     say("layers", a("dumpsys SurfaceFlinger --list | grep -i -E \"flutify|toast|dialog\"").replace("\n", " | ")[:600])
     say("gfx", a(f"dumpsys gfxinfo {PKG} | grep -E \"Total frames|Janky frames:|Pipeline|Number Missed\"").replace("\n", " | "))
-    bt = a(f"su 0 debuggerd -b {pid}", 60); cur = None; keep = {}
+    bt = a(f"su 0 debuggerd -b {pid}", 60); cur = None; keep = {}; k = 0
     for l in bt.splitlines():
         m = re.match(r'"(.+?)" sysTid=(\d+)', l)
-        if m: cur = m[1]; keep[cur] = []; continue
+        if m: k += 1; cur = f"{m[1]} {m[2]}"; keep[cur] = []; continue
         if cur and l.strip().startswith("#") and len(keep[cur]) < 14: keep[cur].append(re.sub(r"\(BuildId.*", "", l.strip())[:150])
     say("threads", len(keep), sorted(keep)[:80])
     for n, fr in keep.items():
-        if re.search(r"raster|\.ui|\.io|platform|flutify_app|Vulkan|vk|Fence|Binder:.*_1$|hwuiTask|Surface|RenderThread|flutify", n): say("T", n); [say("   ", f) for f in fr]
-    sf = a("su 0 debuggerd -b $(pidof surfaceflinger)", 60); cur = None; n = 0
-    for l in sf.splitlines():
-        m = re.match(r'"(.+?)" sysTid', l)
-        if m: cur = m[1]; n = 0; 
-        if cur and re.search(r"surfaceflinger|RenderEngine|composer|TimerDispatch|^app|^sf", cur):
-            if m: say("SF", cur)
-            elif l.strip().startswith("#") and n < 9: n += 1; say("   ", re.sub(r"\(BuildId.*", "", l.strip())[:140])
-    for l in a("logcat -d -v time -t 1200 | grep -v -i -E \"strictmode|bluetooth|bt_|chatty\" | grep -i -E \"flutter|impeller|vulkan|angle|gralloc|surface|buffer|fence|anr|watchdog|lowmem|not responding|input|accessib|semantic|died|killing|swift\" | tail -70", 30).splitlines(): say("log", red(l)[:230])
+        if n.split()[0] and (re.match(r"1\.(raster|ui|io)", n) or "flutify" in n or n.startswith("music") or n.endswith(" " + str(pid)) or "Iplr" in n) and not any("sw::Chan" in f or "marl" in f for f in fr[:6]): say("T", n); [say("   ", f) for f in fr]
+    for l in a("logcat -d -v time -t 1200 | grep -v -i -E \"strictmode|bluetooth|bt_|chatty\" | grep -i -E \"flutter|impeller|vulkan|angle|gralloc|surface|buffer|fence|anr|watchdog|lowmem|not responding|died|killing|swift\" | grep -v -E \"nativeloader|Startup|ImeTracker|InputManager\" | tail -30", 30).splitlines(): say("log", red(l)[:230])
     say("---- END")
 nev = 0
 def frozen(why):
@@ -80,14 +73,26 @@ def walk(tag):
         time.sleep(2)
     say(f"  home: pic {shot()} labels {len(L)}/{n} dump {m} {'ok' if p else 'NO SETTINGS ' + str([l[0][:12] for l in L[:6]])}")
     if not p: frozen("home"); return False
-    ok, L = step("settings", p, ["应用信息", "App info"])
+    ok, L = step("settings", p, ["播放与歌词", "Playback"])
     if not ok: frozen("settings"); return False
-    ok, L = step("app info", find(L, ["应用信息", "App info"]), ["检查更新", "Check for updates", "查看更新", "View update", "正在检查更新"])
+    for i in range(4):
+        q = find(L, ["应用信息", "App info"])
+        if q and q[1] < 1230: break
+        old = shot(); a("input swipe 290 1000 290 300 300"); time.sleep(1.5); s = shot(); L, n, m = dump()
+        say(f"  scroll {i}: pic {old}->{s} labels {len(L)}/{n} {[l[0][:5] for l in L[-3:]]}")
+        if s == old or not L: time.sleep(3); s = shot(); L, n, m = dump(); say(f"  scroll {i} again: {s} {len(L)}/{n}")
+        if not L or s == old and not find(L, ["应用信息"]): frozen("scroll"); return False
+    if not q: q = find(L, ["应用信息", "App info"])
+    if not q: say("  no app info row"); return False
+    ok, L = step("app info", q, ["检查更新", "Check for updates", "查看更新", "View update", "正在检查更新"])
     if not ok: frozen("app info"); return False
     a("input keyevent KEYCODE_BACK"); time.sleep(2); L, n, m = dump()
     ok = find(L, ["播放与歌词"]) is not None; say(f"  back: labels {len(L)}/{n} {'ok' if ok else 'BAD'}")
     if not ok: frozen("back"); return False
     return True
+run("docker exec instabox-android rm -f /dev/qemu_pipe")
+if sys.argv[5] == "gles": run("docker exec instabox-android touch /dev/qemu_pipe")
+say("marker", run("docker exec instabox-android ls -laZ /dev/qemu_pipe"))
 N = int(sys.argv[1]); good = 0; end = T0 + int(sys.argv[3])
 done = 0
 for k in range(N):
