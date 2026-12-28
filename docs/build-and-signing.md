@@ -7,6 +7,7 @@ InstaBox 云手机出问题时先看这几条，逻辑都在 `tool/instabox_andr
 - 云手机多次暂停再恢复后，几个 CPU 的时间可能对不上，时钟会往回跳。表现是画面随机停住、安卓系统自己重启、adb 离线，重启安卓没有用。脚本每次恢复后先查时钟，倒走就用 [`instabox restart`](https://instabox.sh/docs/machines/lifecycle) 整机重启，磁盘、Flutify 和它的数据都保留。日志里搜 `Clock of` 能看到结果。
 - 安卓是系统服务 `instabox-android`，要重启就用 `sudo systemctl restart instabox-android`，不要 `docker restart`，否则 systemd 会当成崩溃再拉起一次。
 - `adb devices` 已经列出 `emulator-5554` 时[不要再 `adb connect`](https://instabox.sh/docs/use-cases/android)，不然同一台会出现两次。
+- GitHub 到 InstaBox 的连接偶尔会断，传安装包时最常见。脚本对可以重复的命令限时，断开或一直不返回就重试，日志里会有 `trying again` 警告。
 
 ## 更新说明（发 beta 前必须写）
 
