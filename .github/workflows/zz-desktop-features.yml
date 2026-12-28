@@ -43,7 +43,7 @@ jobs:
     needs: android
     strategy:
       fail-fast: false
-      matrix: {v: [36, 34]}
+      matrix: {v: ['36', '36.1']}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -59,8 +59,10 @@ jobs:
           export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME"
           pip install -q pillow
           img="system-images;android-$v;google_apis;x86_64"
+          sdkmanager --list 2>/dev/null | grep "system-images;android-3[67].*x86_64" | cut -c1-90 || true
+          [ "$v" = 36.1 ] && img="system-images;android-36.1;google_apis_playstore;x86_64"
           (yes || true) | sdkmanager "$img" emulator platform-tools > /dev/null 2>&1
-          echo no | avdmanager create avd -n t$v -k "$img" -d pixel_6 --force; avdmanager list avd
+          echo no | avdmanager create avd -n "t$v" -k "$img" -d pixel_6 --force; avdmanager list avd
           emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > emu$v.log 2>&1 &
           timeout 240 adb wait-for-device || { tail -20 emu$v.log; exit 1; }
           timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'

@@ -68,7 +68,9 @@ class PlaybackTileService : TileService() {
 
     private fun show(state: WidgetState) {
         val tile = qsTile ?: return
-        tile.state = if (state.hasTrack && state.showsPause) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        // The stored state outlives the process: nothing plays without the engine
+        val playing = state.hasTrack && state.showsPause && engineRunning()
+        tile.state = if (playing) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         val artist = state.artist.ifEmpty { getString(R.string.app_name) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.label = if (state.hasTrack) state.title else getString(R.string.app_name)
