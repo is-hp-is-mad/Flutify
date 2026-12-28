@@ -19,17 +19,14 @@ jobs:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: npm install -g instabox && instabox resume "$BOX"
-      - run: instabox exec "$BOX" --timeout 60 --stdin -- 'python3 -' < tool/zz_clock.py
-      - name: cold restart of the machine
-        run: |
-          instabox exec "$BOX" --timeout 60 -- 'sudo -n systemctl stop instabox-android; sync'
-          time instabox restart "$BOX" --timeout 120s
-          instabox exec "$BOX" --timeout 170 -- 'for i in $(seq 1 150); do [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 1; done; echo booted after $i; sleep 12'
-          instabox exec "$BOX" --timeout 60 --stdin -- 'python3 -' < tool/zz_clock.py
-      - name: pause and resume
-        run: |
-          instabox suspend "$BOX"; sleep 20; instabox resume "$BOX"
-          instabox exec "$BOX" --timeout 60 --stdin -- 'python3 -' < tool/zz_clock.py
+      - run: |
+          instabox exec "$BOX" --timeout 60 --stdin -- 'python3 -' < tool/zz_clock.py | grep -E 'uptime|MONOTONIC:|android|version'
+          instabox exec "$BOX" --timeout 60 -- 'for i in $(seq 1 60); do [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 1; done; adb devices'
+      - name: vulkan
+        run: instabox exec "$BOX" --timeout 300 --stdin --stream -- "cat > /tmp/w.py; python3 /tmp/w.py 6 1 200 good-clock-vulkan vulkan" < tool/zz_walk.py
+      - name: gles
+        run: instabox exec "$BOX" --timeout 300 --stdin --stream -- "cat > /tmp/w.py; python3 /tmp/w.py 6 0 200 good-clock-gles gles" < tool/zz_walk.py
+      - run: instabox exec "$BOX" --timeout 60 --stdin -- 'docker exec instabox-android rm -f /dev/qemu_pipe; python3 -' < tool/zz_clock.py | grep -E 'uptime|MONOTONIC:|android|version'
 
       - name: pause again
         if: always()
