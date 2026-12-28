@@ -10,6 +10,9 @@ import '../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../services/auth/web_token_service.dart';
 import '../../../services/eme/chrome/linux_chrome.dart';
 import '../../../services/eme/eme_player.dart';
+import '../../shell/desktop/desktop_window.dart';
+import '../../shell/desktop/window_frame.dart';
+import '../../shell/shell_breakpoints.dart';
 import '../../widgets/toast/app_toast.dart';
 
 /// Reuse the Web login cookie store without running the Web sign-in flow
@@ -117,13 +120,37 @@ class _DesktopOAuthScreenState extends State<DesktopOAuthScreen> {
     super.dispose();
   }
 
+  PreferredSizeWidget _appBar(BuildContext context) {
+    const title = Text('Spotify Desktop');
+    // Narrow windows already have a separate title strip in WindowFrame.
+    if (!DesktopWindow.macNativeWindow ||
+        !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
+      return AppBar(title: title);
+    }
+
+    return AppBar(
+      toolbarHeight: WindowFrame.captionHeightMac,
+      automaticallyImplyLeading: false,
+      centerTitle: true,
+      titleSpacing: DesktopWindow.macTrafficLightsInset,
+      titleTextStyle: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      title: const IgnorePointer(child: title),
+      flexibleSpace: const WindowDragArea(child: SizedBox.expand()),
+      actions: const [
+        Padding(padding: EdgeInsets.only(right: 8), child: CloseButton()),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PopScope<bool>(
     onPopInvokedWithResult: (didPop, _) {
       if (didPop) _close();
     },
     child: Scaffold(
-      appBar: AppBar(title: const Text('Spotify Desktop')),
+      appBar: _appBar(context),
       body: _url == null
           ? const Center(child: CircularProgressIndicator())
           : InAppWebView(
