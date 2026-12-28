@@ -24,6 +24,7 @@ import '../../services/deep_link/spotify_link_handler.dart';
 import '../../services/display/ohos_display_service.dart';
 import '../../services/storage/preferences_store.dart';
 import '../../theme/artist_artwork_scheme.dart';
+import '../../theme/back_gesture_transitions.dart';
 import '../navigation/app_routes.dart';
 import '../navigation/content_history.dart';
 import '../navigation/tab_navigator.dart';
@@ -126,6 +127,7 @@ class _MainShellState extends State<MainShell> {
     AppRoutes.contentNavigator = _contentNavigator;
     AppRoutes.navigateBack = _navigateBack;
     AppRoutes.navigateForward = _navigateForward;
+    BackGesturePreview.nestedNavigatorAccepts = _acceptsBackGesture;
     // The macOS menu bar lives at the app root (see MacMenuBar); only the
     // actions that depend on the main UI are registered here
     _menuActions = MacMenuActions(
@@ -186,6 +188,11 @@ class _MainShellState extends State<MainShell> {
   bool get _canNavigateContent =>
       mounted && ModalRoute.of(context)?.isCurrent == true;
 
+  /// The back gesture belongs to the current tab, and only while nothing
+  /// (the player, settings, a dialog) covers it.
+  bool _acceptsBackGesture(NavigatorState navigator) =>
+      _canNavigateContent && navigator == _contentNavigator();
+
   void _navigateBack() {
     if (!_canNavigateContent) return;
     _histories[_currentIndex].back();
@@ -230,6 +237,9 @@ class _MainShellState extends State<MainShell> {
     }
     if (AppRoutes.navigateForward == _navigateForward) {
       AppRoutes.navigateForward = null;
+    }
+    if (BackGesturePreview.nestedNavigatorAccepts == _acceptsBackGesture) {
+      BackGesturePreview.nestedNavigatorAccepts = null;
     }
     if (identical(MacMenuBar.actions.value, _menuActions)) {
       MacMenuBar.actions.value = null;

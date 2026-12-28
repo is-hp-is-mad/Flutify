@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
 import '../models/appearance.dart';
+import 'back_gesture_transitions.dart';
 import 'flutify_tokens.dart';
 import 'hyper_back_chevron.dart';
 import 'md3e_colors.dart';
@@ -162,7 +164,10 @@ class MD3ETheme {
           ? t.pageTransitionsTheme
           : const PageTransitionsTheme(
               builders: {
-                TargetPlatform.android: _HyperPageTransitions(),
+                TargetPlatform.android: BackGestureTransitionsBuilder(
+                  idle: _HyperPageTransitions(),
+                  style: BackGestureStyle.slide,
+                ),
                 TargetPlatform.iOS: _HyperPageTransitions(),
                 TargetPlatform.windows: _HyperPageTransitions(),
                 TargetPlatform.macOS: _HyperPageTransitions(),
@@ -279,7 +284,18 @@ class MD3ETheme {
                 TargetPlatform.linux: _NoTransitionsBuilder(),
               },
             )
-          : null,
+          : const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: BackGestureTransitionsBuilder(
+                  idle: FadeForwardsPageTransitionsBuilder(),
+                  style: BackGestureStyle.card,
+                ),
+                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+                TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+              },
+            ),
 
       // App Bar Theme
       appBarTheme: AppBarTheme(
