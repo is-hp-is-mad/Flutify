@@ -472,6 +472,12 @@ jobs:
           swiftc macos/Runner/TrafficLightAligner.swift tool/test_macos_titlebar.swift -o "$RUNNER_TEMP/titlebar-test"
           "$RUNNER_TEMP/titlebar-test"
 
+      - name: Check the Dock menu and the menu bar player
+        if: needs.prepare.outputs.run_tests == 'true'
+        run: |
+          swiftc -parse-as-library macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/menu-bar-player-test"
+          "$RUNNER_TEMP/menu-bar-player-test" "$RUNNER_TEMP"
+
       - run: flutter build macos --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
       # macOS test package: not Developer ID signed or notarized by Apple

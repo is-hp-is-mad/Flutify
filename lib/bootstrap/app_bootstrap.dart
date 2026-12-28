@@ -56,6 +56,7 @@ import '../services/network/http2_client.dart';
 import '../services/network/network_proxy.dart';
 import '../services/network/system_proxy_channel.dart';
 import '../services/network/windows_trust_store.dart';
+import '../services/platform_features/platform_feature_services.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/eme_track_audio_source.dart';
@@ -332,10 +333,21 @@ Future<Widget> initializeFlutifyApp(
   final superScreen = Platform.isIOS
       ? null
       : SuperScreenControls(MethodChannelSuperScreen());
-  final baseControls = lyricBridge ?? systemControls;
-  final mediaControls = superScreen == null
-      ? baseControls
-      : MultiMediaControls([?baseControls, ?taskbarLyrics, superScreen]);
+  final platformFeatures = PlatformFeatureServices.forPlatform(
+    store: storageService.preferences,
+    artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path,
+  );
+  final allControls = [
+    ?lyricBridge ?? systemControls,
+    ?taskbarLyrics,
+    ?superScreen,
+    ...platformFeatures.mediaControls,
+  ];
+  final mediaControls = switch (allControls) {
+    [] => null,
+    [final only] => only,
+    _ => MultiMediaControls(allControls),
+  };
 
   final amllLyrics = AmllTtmlLyricsSource(
     http.Client(),
@@ -471,6 +483,7 @@ Future<Widget> initializeFlutifyApp(
     superScreen: superScreen,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
+    platformFeatures: platformFeatures,
     playbackRegionGate: playbackRegionGate,
     showOnboarding: true,
     updateService: UpdateService(

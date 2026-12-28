@@ -53,6 +53,10 @@ END
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
+IDI_JUMP_PLAY_PAUSE     ICON                    "resources\\jump_play_pause.ico"
+IDI_JUMP_NEXT           ICON                    "resources\\jump_next.ico"
+IDI_JUMP_PREVIOUS       ICON                    "resources\\jump_previous.ico"
+IDI_JUMP_MUSIC          ICON                    "resources\\jump_music.ico"
 
 // Shell relaunch/display-name resource used by the unpackaged media identity.
 STRINGTABLE

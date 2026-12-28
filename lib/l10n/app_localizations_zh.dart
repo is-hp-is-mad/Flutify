@@ -1718,6 +1718,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCloseToTraySubtitle => '关闭窗口后继续在系统托盘运行，音乐不中断。';
 
   @override
+  String get settingsPlatformSection => '系统集成';
+
+  @override
+  String get settingsMediaControls => '系统媒体控制';
+
+  @override
+  String get settingsMediaControlsSubtitle => '在桌面的媒体卡片上显示歌曲，也能用键盘媒体键和耳机按键控制。';
+
+  @override
+  String get settingsJumpList => '任务栏右键菜单';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      '右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。';
+
+  @override
+  String get settingsDockMenu => '程序坞菜单';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      '右键程序坞里的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。';
+
+  @override
+  String get settingsMenuBarPlayer => '菜单栏播放器';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle => '在屏幕顶部的菜单栏放一个图标，点开可以看封面、进度和控制播放。';
+
+  @override
+  String get menuBarPlayerIdle => '还没有播放歌曲';
+
+  @override
+  String get iconMenuRecent => '最近播放';
+
+  @override
+  String get mediaPlay => '播放';
+
+  @override
+  String get mediaPause => '暂停';
+
+  @override
   String get trayShow => '显示 Flutify';
 
   @override
@@ -5072,6 +5113,47 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsCloseToTraySubtitle => '關閉視窗後繼續在系統匣執行，音樂不中斷。';
+
+  @override
+  String get settingsPlatformSection => '系統整合';
+
+  @override
+  String get settingsMediaControls => '系統媒體控制';
+
+  @override
+  String get settingsMediaControlsSubtitle => '在桌面的媒體卡片上顯示歌曲，也能用鍵盤媒體鍵和耳機按鍵控制。';
+
+  @override
+  String get settingsJumpList => '工作列右鍵選單';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      '在工作列的 Flutify 圖示上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。';
+
+  @override
+  String get settingsDockMenu => 'Dock 選單';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      '在 Dock 的 Flutify 圖像上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。';
+
+  @override
+  String get settingsMenuBarPlayer => '選單列播放器';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle => '在螢幕頂端的選單列放一個圖像，點開可以看封面、進度和控制播放。';
+
+  @override
+  String get menuBarPlayerIdle => '還沒有播放歌曲';
+
+  @override
+  String get iconMenuRecent => '最近播放';
+
+  @override
+  String get mediaPlay => '播放';
+
+  @override
+  String get mediaPause => '暫停';
 
   @override
   String get trayShow => '顯示 Flutify';

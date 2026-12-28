@@ -1729,6 +1729,49 @@ class AppLocalizationsJa extends AppLocalizations {
       'ウィンドウを閉じてもシステムトレイで動作を続け、音楽は止まりません。';
 
   @override
+  String get settingsPlatformSection => 'システム連携';
+
+  @override
+  String get settingsMediaControls => 'システムのメディア操作';
+
+  @override
+  String get settingsMediaControlsSubtitle =>
+      'デスクトップのメディアカードに曲を表示し、キーボードのメディアキーやヘッドセットのボタンで操作できます。';
+
+  @override
+  String get settingsJumpList => 'タスクバーの右クリックメニュー';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      'タスクバーの Flutify アイコンを右クリックすると、再生を操作したり、最近再生したプレイリスト・アルバム・アーティストを開いたりできます。';
+
+  @override
+  String get settingsDockMenu => 'Dock メニュー';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      'Dock の Flutify アイコンを右クリックすると、再生を操作したり、最近再生したプレイリスト・アルバム・アーティストを開いたりできます。';
+
+  @override
+  String get settingsMenuBarPlayer => 'メニューバープレーヤー';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle =>
+      '画面上部のメニューバーにアイコンを置き、クリックするとカバーと再生位置の表示や操作ができます。';
+
+  @override
+  String get menuBarPlayerIdle => '再生中の曲はありません';
+
+  @override
+  String get iconMenuRecent => '最近再生した項目';
+
+  @override
+  String get mediaPlay => '再生';
+
+  @override
+  String get mediaPause => '一時停止';
+
+  @override
   String get trayShow => 'Flutify を表示';
 
   @override

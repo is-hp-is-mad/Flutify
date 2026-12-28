@@ -3239,6 +3239,84 @@ abstract class AppLocalizations {
   /// **'关闭窗口后继续在系统托盘运行，音乐不中断。'**
   String get settingsCloseToTraySubtitle;
 
+  /// No description provided for @settingsPlatformSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统集成'**
+  String get settingsPlatformSection;
+
+  /// No description provided for @settingsMediaControls.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统媒体控制'**
+  String get settingsMediaControls;
+
+  /// No description provided for @settingsMediaControlsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'在桌面的媒体卡片上显示歌曲，也能用键盘媒体键和耳机按键控制。'**
+  String get settingsMediaControlsSubtitle;
+
+  /// No description provided for @settingsJumpList.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务栏右键菜单'**
+  String get settingsJumpList;
+
+  /// No description provided for @settingsJumpListSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。'**
+  String get settingsJumpListSubtitle;
+
+  /// No description provided for @settingsDockMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'程序坞菜单'**
+  String get settingsDockMenu;
+
+  /// No description provided for @settingsDockMenuSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'右键程序坞里的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。'**
+  String get settingsDockMenuSubtitle;
+
+  /// No description provided for @settingsMenuBarPlayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'菜单栏播放器'**
+  String get settingsMenuBarPlayer;
+
+  /// No description provided for @settingsMenuBarPlayerSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'在屏幕顶部的菜单栏放一个图标，点开可以看封面、进度和控制播放。'**
+  String get settingsMenuBarPlayerSubtitle;
+
+  /// No description provided for @menuBarPlayerIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有播放歌曲'**
+  String get menuBarPlayerIdle;
+
+  /// No description provided for @iconMenuRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近播放'**
+  String get iconMenuRecent;
+
+  /// No description provided for @mediaPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get mediaPlay;
+
+  /// No description provided for @mediaPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get mediaPause;
+
   /// No description provided for @trayShow.
   ///
   /// In zh, this message translates to:

@@ -1813,6 +1813,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep running in the system tray after closing the window, without stopping the music.';
 
   @override
+  String get settingsPlatformSection => 'System integration';
+
+  @override
+  String get settingsMediaControls => 'System media controls';
+
+  @override
+  String get settingsMediaControlsSubtitle =>
+      'Shows the song on your desktop\'s media card and responds to keyboard media keys and headset buttons.';
+
+  @override
+  String get settingsJumpList => 'Taskbar right-click menu';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      'Right-click the Flutify icon on the taskbar to control playback or open recently played playlists, albums and artists.';
+
+  @override
+  String get settingsDockMenu => 'Dock menu';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      'Right-click the Flutify icon in the Dock to control playback or open recently played playlists, albums and artists.';
+
+  @override
+  String get settingsMenuBarPlayer => 'Menu bar player';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle =>
+      'Adds an icon to the menu bar. Click it to see the cover and progress and to control playback.';
+
+  @override
+  String get menuBarPlayerIdle => 'Nothing is playing';
+
+  @override
+  String get iconMenuRecent => 'Recently played';
+
+  @override
+  String get mediaPlay => 'Play';
+
+  @override
+  String get mediaPause => 'Pause';
+
+  @override
   String get trayShow => 'Show Flutify';
 
   @override

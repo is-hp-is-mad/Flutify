@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/platform/flutify_platform.dart';
 import '../../l10n/l10n.dart';
 import '../../models/album.dart';
+import '../../models/app_command.dart';
 import '../../models/app_preferences.dart';
 import '../../models/artist.dart';
 import '../../models/playback_context.dart';
@@ -160,7 +161,22 @@ class _MainShellState extends State<MainShell> {
       _navigatorKeys[_currentIndex].currentState;
 
   void _onExternalLink(String link) {
-    if (mounted) unawaited(_tryOpenSpotifyLink(link));
+    if (!mounted) return;
+    final command = AppCommand.parse(link);
+    if (command == null) {
+      unawaited(_tryOpenSpotifyLink(link));
+      return;
+    }
+    // Chosen in the app icon's menu: same routing as the keyboard shortcuts,
+    // so it also controls another device that is playing
+    switch (command) {
+      case AppCommand.toggle:
+        PlaybackShortcuts.togglePlayPause(context);
+      case AppCommand.next:
+        PlaybackShortcuts.actions(context).next();
+      case AppCommand.previous:
+        PlaybackShortcuts.actions(context).previous();
+    }
   }
 
   // Root mouse listeners and native menus are not protected by modal routes'

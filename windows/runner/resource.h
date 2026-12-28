@@ -3,6 +3,11 @@
 // Used by Runner.rc
 //
 #define IDI_APP_ICON                    101
+// Entries of the taskbar jump list (tool/brand/jump_list_icons.py)
+#define IDI_JUMP_PLAY_PAUSE             201
+#define IDI_JUMP_NEXT                   202
+#define IDI_JUMP_PREVIOUS               203
+#define IDI_JUMP_MUSIC                  204
 
 // Next default values for new objects
 //

@@ -22,8 +22,12 @@
 ///   WM_COPYDATA, its window is activated, and this process exits.
 namespace protocol_handler {
 
-/// The `spotify:` / `open.spotify.com` link on the command line (empty if
-/// none).
+/// Whether [link] is a playback command from the taskbar jump list
+/// (`flutify:toggle` and the like) rather than something to open.
+bool IsPlaybackCommand(const std::string& link);
+
+/// The `spotify:` / `open.spotify.com` link or playback command on the command
+/// line (empty if none).
 std::string FindLinkArgument(const std::vector<std::string>& args);
 
 /// An instance is already running: forward [link] (may be empty, just

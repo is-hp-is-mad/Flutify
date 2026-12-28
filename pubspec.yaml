@@ -80,6 +80,8 @@ dependencies:
   # Looks up system key codes before registering global hotkeys (transitive dependency of hotkey_manager, used directly here)
   uni_platform: ^0.1.3
   tray_manager: ^0.5.3
+  # Linux system media controls (MPRIS); already an indirect dependency of connectivity_plus
+  dbus: ^0.8.0
 
 
 dependency_overrides:
