@@ -49,7 +49,7 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 | **3.44.9+ohos-1.0.0**（Dart 3.12） | [CPF-Flutter](https://gitcode.com/CPF-Flutter/flutter_flutter) | HarmonyOS 5.0.5（API 17） | 在 Windows / macOS / Linux 上编译，想兼容更旧的手机和平板 |
 | **3.50.0+ohos-1.4.3**（Dart 3.14） | [oh-flutter](https://atomgit.com/oh-flutter/flutter_flutter)，社区团队维护的另一个分支 | HarmonyOS 6.1.1（API 24） | **直接在鸿蒙电脑上编译**，见[第 6 节](#6-只用一台鸿蒙电脑完成编译签名和安装)；其他系统也能用 |
 
-最低系统取自各版本引擎包（`flutter.har`）里写的 `minAPIVersion`。3.41 和更早的鸿蒙版用不了，本项目要求 Dart 3.12 及以上。
+最低系统取自各版本引擎包（`flutter.har`）里写的 `minAPIVersion`，各插件没有自己的下限。所以**在鸿蒙电脑上编译出来的包，装不到 HarmonyOS 6.1.1 以下的设备上**，要兼容更旧的设备就换一台电脑用 3.44.9 编译。3.41 和更早的鸿蒙版用不了，本项目要求 Dart 3.12 及以上。
 
 ### 1. 环境准备（Windows / macOS / Linux）
 1. 安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 26.0.0 或更新版本，自带 HarmonyOS SDK（编译要求 API 26）、`ohpm`、`hvigorw` 和 Node.js，把后三个加进 `PATH`。
@@ -152,6 +152,8 @@ export GIT_LFS_SKIP_SMUDGE=1
 ```bash
 cd ~
 git clone --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git
+# 新下载的 1.4.3 缺这个文件夹时，第一次运行会报 .ohos-host-artifacts.failed 并退出
+mkdir -p flutter_flutter/bin/cache/artifacts/engine
 flutter doctor -v                 # 第 1 步
 git clone https://github.com/is-hp-is-mad/flutify.git && cd flutify
 ./tool/build_rust_ohos.sh         # 第 2 步
@@ -167,4 +169,6 @@ flutter run --release -d ohos-local   # 第 4 步
 | 3. 切换插件 | 最后一行写着 `Flutter 3.50.0…, HarmonyOS 6.1.1(24) and later` | 版本不是 3.50：`PATH` 里排在前面的是别的 Flutter。插件仓库下载中断：重跑 `flutter pub get` |
 | 4. 打包、签名、安装 | 第一次会打开浏览器登录华为帐号（要实名），随后自动装好并启动 | 签名失败：把包名和报错记下来，或用 DevEco Studio 打开 `ohos/` 签名。安装时报 `Unauthorized`：在弹窗里点允许，再运行 `hdc kill -r` 后重试 |
 
-只要安装包、不要启动的话，第 4 步换成 `flutter build hap --release`，产物是 `build/ohos/hap/entry-default-signed.hap`。
+装好后窗口全黑的话，把 `ohos/entry/src/main/resources/base/profile/buildinfo.json5` 里 `enable_impeller` 的值改成 `"false"`，再执行一次第 4 步，会换用另一套画面渲染方式。
+
+只要安装包、不要启动的话，第 4 步换成 `flutter build hap --release`，产物是 `build/ohos/hap/entry-default-signed.hap`。自动签名会把签名配置写进 `ohos/build-profile.json5`，这个文件被 git 跟踪，提交代码时别带上它。

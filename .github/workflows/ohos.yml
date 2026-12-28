@@ -8,9 +8,6 @@ on:
   pull_request:
     paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
   workflow_dispatch:
-  push:
-    branches: [claude/ohos-flutter-350-x9bsyz]
-    paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
 
 permissions:
   contents: read
@@ -35,6 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Both versions docs/HARMONYOS.md offers: 3.50 also runs on a HarmonyOS
+        # PC, 3.44 makes packages for older systems.
         include:
           - flutter: 3.50.0+ohos-1.4.3
             repo: https://atomgit.com/oh-flutter/flutter_flutter.git
@@ -105,7 +104,6 @@ jobs:
         run: |
           sed -i -E "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"[0-9.]+\(([0-9]+)\)\"/\1/" ohos/build-profile.json5
           sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
-          cat ohos/build-profile.json5
 
       - run: flutter pub get
 
@@ -120,19 +118,14 @@ jobs:
 
       - name: Build the HAP
         run: |
-          flutter build hap --release --no-codesign --target-platform ohos-arm64 -v > build.log 2>&1 || echo "::warning::exit $?"
-          sed -i 's/\x1b\[[0-9;]*m//g' build.log
-          echo "== API level notes"; grep -hiE 'supported since SDK|compatibleSdk|minAPIVersion|compatible SDK|API version' build.log | sort | uniq -c | sort -rn | cut -c1-400 | head -120
-          echo "== File of each"; grep -iE -A3 'supported since SDK' build.log | grep -oE 'File: [^ ]+' | sort | uniq -c | cut -c1-300 | head -60
-          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
-          if [ -z "$hap" ]; then
+          if ! flutter build hap --release --no-codesign --target-platform ohos-arm64 -v > build.log 2>&1; then
+            sed -i 's/\x1b\[[0-9;]*m//g' build.log
             grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
             tail -40 build.log | cut -c1-500
             exit 1
           fi
-          tail -15 build.log | cut -c1-300
+          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
           ls -l "$hap"
+          unzip -p "$hap" module.json | grep -oE '"(min|target)APIVersion":[0-9]+'
           unzip -l "$hap" > contents.txt
-          unzip -p "$hap" module.json | head -c 900; echo
           for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
-          for d in $(find ~/.pub-cache/git ohos -path '*/ohos/build-profile.json5' -not -path '*/example/*'); do echo "$d $(grep -oE '"(compatible|compile)SdkVersion": *[^,]*' $d | tr '\n' ' ')"; done
