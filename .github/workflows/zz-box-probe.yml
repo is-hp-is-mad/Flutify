@@ -11,7 +11,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 35
     env:
       INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
       BOX: ${{ vars.INSTABOX_ANDROID_BOX || 'flutify-e2e-android' }}
@@ -19,12 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: npm install -g instabox && instabox resume "$BOX"
-      - name: recover
-        run: |
-          instabox history "$BOX" --json > h.json || instabox history "$BOX" > h.json
-          jq -r '[.. | objects | select(has("command") and has("startedAt"))] | .[0:14][] | [.id,.startedAt,.endedAt,.status,(.exitCode|tostring),(.stdoutBytes|tostring),.command[0:70]] | @tsv' h.json
-          for i in $(jq -r '[.. | objects | select(has("command") and has("startedAt") and (.command|test("w.py")))] | .[0:8][].id' h.json); do echo "=== $i"; instabox output "$BOX" $i | grep -vE 'log|     #' | cut -c1-230; done
-      - run: instabox exec "$BOX" --timeout 60 -- 'uptime; ps -eo etimes,args | grep -E "w.py|uiautomator" | head; adb devices; adb shell pm get-app-links com.flutify.music.flutify_app | head -8; command -v apksigner java keytool; ls -la /dev/shm | head -3; docker exec instabox-android ls -la /dev/qemu_pipe'
+      - run: instabox exec "$BOX" --timeout 170 --stdin --stream -- bash -s < tool/zz_diag.sh
 
       - name: pause again
         if: always()
