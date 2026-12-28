@@ -43,7 +43,7 @@ jobs:
     needs: android
     strategy:
       fail-fast: false
-      matrix: {v: ['36', '36.1']}
+      matrix: {v: ['36.1', '37.2']}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,7 +60,6 @@ jobs:
           pip install -q pillow
           img="system-images;android-$v;google_apis;x86_64"
           sdkmanager --list 2>/dev/null | grep "system-images;android-3[67].*x86_64" | cut -c1-90 || true
-          [ "$v" = 36.1 ] && img="system-images;android-36.1;google_apis_playstore;x86_64"
           (yes || true) | sdkmanager "$img" emulator platform-tools > /dev/null 2>&1
           echo no | avdmanager create avd -n "t$v" -k "$img" -d pixel_6 --force; avdmanager list avd
           emulator -avd t$v -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 -cores 4 > emu$v.log 2>&1 &

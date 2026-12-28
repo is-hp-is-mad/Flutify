@@ -43,15 +43,16 @@ struct MediumPlayer: View {
       VStack(alignment: .leading, spacing: 0) {
         TrackText(snapshot: entry.snapshot)
         Spacer(minLength: 8)
+        // Next and previous need a player that is alive
         HStack(spacing: 0) {
           SkipButton(intent: PreviousTrackIntent(), symbol: "backward.fill", label: "Previous Track")
+            .disabled(!entry.snapshot.playing)
           Spacer(minLength: 0)
           PlayButton(playing: entry.snapshot.playing, size: 44)
           Spacer(minLength: 0)
           SkipButton(intent: NextTrackIntent(), symbol: "forward.fill", label: "Next Track")
+            .disabled(!entry.snapshot.playing)
         }
-        // Next and previous need a player that is alive
-        .environment(\.isEnabled, entry.snapshot.playing)
       }
       .frame(height: 112)
       .frame(maxWidth: .infinity, alignment: .leading)

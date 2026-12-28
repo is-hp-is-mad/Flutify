@@ -38,8 +38,16 @@ object LiveLyricsNotification {
 
     private val supported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
+    /**
+     * The first Android 16 has the API but not the feature: it doesn't know
+     * the permission, so it is never granted there.
+     */
+    private fun hasFeature(context: Context) = supported &&
+        context.checkSelfPermission("android.permission.POST_PROMOTED_NOTIFICATIONS") ==
+        PackageManager.PERMISSION_GRANTED
+
     fun status(context: Context): String = when {
-        !supported -> "unsupported"
+        !hasFeature(context) -> "unsupported"
         allowed(context) -> "ready"
         else -> "blocked"
     }
