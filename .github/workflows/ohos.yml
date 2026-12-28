@@ -90,13 +90,6 @@ jobs:
           { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk
             echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
 
-      # The project targets HarmonyOS. OpenHarmony writes the versions
-      # differently and calls phones "default".
-      - name: Switch the project to the OpenHarmony SDK
-        run: |
-          sed -i "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"5.0.5(17)\"/17/" ohos/build-profile.json5
-          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
-
       # Several of the plugin repositories are large and slow to clone
       - uses: actions/cache/restore@v4
         id: pub
@@ -104,7 +97,15 @@ jobs:
           path: ~/.pub-cache
           key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
 
-      - run: dart tool/ohos_prepare.dart
+      - run: node tool/ohos_prepare.cjs
+
+      # The project targets HarmonyOS. OpenHarmony writes the versions
+      # differently, "5.0.5(17)" is just 17, and calls phones "default".
+      - name: Switch the project to the OpenHarmony SDK
+        run: |
+          sed -i -E "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"[0-9.]+\(([0-9]+)\)\"/\1/" ohos/build-profile.json5
+          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
+          cat ohos/build-profile.json5
 
       - run: flutter pub get
 

@@ -1,0 +1,39 @@
+# Temporary, removed before merge: runs the HarmonyOS PC host tools of the 3.50
+# Flutter in a musl arm64 container, the closest public stand-in for the PC.
+name: zz-ohos-host
+on:
+  push:
+    branches: [claude/ohos-flutter-350-x9bsyz]
+    paths: ['tool/ohos_prepare.cjs', '.github/workflows/zz-ohos-host.yml', 'ohos/pubspec_overrides.yaml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/in.sh <<'IN'
+          set -x
+          apk add -q bash curl git unzip zip nodejs coreutils findutils grep gawk util-linux-misc openjdk17-jre-headless
+          mkdir -p /fake; printf '#!/bin/sh\n[ "$1" = "-s" ] && { echo HarmonyOS; exit; }\nexec /bin/uname "$@"\n' > /fake/uname; chmod +x /fake/uname
+          export PATH=/fake:/opt/flutter/bin:$PATH GIT_LFS_SKIP_SMUDGE=1
+          git config --global --add safe.directory '*'
+          time git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git /opt/flutter
+          time flutter --version
+          cat > /tmp/hello.dart <<'D'
+          void main() => print('jit ok');
+          D
+          dart /tmp/hello.dart; dart run /tmp/hello.dart
+          cd /src
+          time node tool/ohos_prepare.cjs
+          time flutter pub get
+          git status --short; git diff ohos/build-profile.json5
+          flutter doctor -v
+          mkdir -p /tmp/asm
+          time flutter assemble -v --output=/tmp/asm -dTargetPlatform=ohos-arm64 -dBuildMode=release -dTargetFile=lib/main.dart -dTreeShakeIcons=false ohos_aot_bundle_release_ohos-arm64 2>&1 | tail -80
+          find /tmp/asm | head -40
+          node tool/ohos_prepare.cjs --undo; git status --short
+          IN
+          docker run --rm -v "$PWD:/src" -v /tmp/in.sh:/in.sh alpine:3.22 sh /in.sh 2>&1 | cut -c1-600
