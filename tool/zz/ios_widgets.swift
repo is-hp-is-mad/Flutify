@@ -4,6 +4,7 @@ import SwiftUI
 import WidgetKit
 @main struct Main {
   @MainActor static func main() {
+    _ = NSApplication.shared
     let s = 170.0
     let ctx = CGContext(data: nil, width: 300, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.setFillColor(CGColor(red: 0.8, green: 0.35, blue: 0.3, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
@@ -22,8 +23,15 @@ import WidgetKit
           }
         }
       }.padding(16).background(Color.gray).environment(\.colorScheme, scheme)
-      let r = ImageRenderer(content: view); r.scale = 2
-      let rep = NSBitmapImageRep(cgImage: r.cgImage!)
+      let host = NSHostingView(rootView: view)
+      host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+      host.frame = CGRect(origin: .zero, size: host.fittingSize)
+      let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      window.contentView = host
+      RunLoop.main.run(until: Date().addingTimeInterval(1))
+      let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width) * 2, pixelsHigh: Int(host.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+      rep.size = host.bounds.size
+      host.cacheDisplay(in: host.bounds, to: rep)
       try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "out/widgets-\(scheme == .dark ? "dark" : "light").png"))
     }
   }

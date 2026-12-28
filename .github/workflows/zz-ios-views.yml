@@ -23,17 +23,3 @@ jobs:
           swiftc -target $(uname -m)-apple-macos14.0 ios/Shared/*.swift ios/Widgets/NowPlayingView.swift tool/zz/ios_widgets.swift -o "$RUNNER_TEMP/w"
           "$RUNNER_TEMP/w"
           for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
-  mac:
-    runs-on: macos-15-intel
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -n "$x" ] && sudo xcode-select -s "$x"
-          xcodebuild -version; uname -m
-      - run: |
-          mkdir out
-          swiftc -parse-as-library -target "$(uname -m)-apple-macos12.0" macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/t"
-          "$RUNNER_TEMP/t" out
-      - if: always()
-        run: for f in out/*.png; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
