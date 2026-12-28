@@ -191,6 +191,8 @@ print(f"clock_backwards={back} worst_us={worst // 1000}")
 
 # `instabox exec --timeout` refuses more than this, see Runner.exec_box.
 BOX_EXEC_MAX_TIMEOUT = 600
+E2E_LAUNCH_TIMEOUT = 240
+E2E_WAIT_SECONDS = 420
 
 
 def adb_budget_sh(seconds: int, *, allow_container_restart: bool = False) -> str:
@@ -1434,9 +1436,10 @@ def run_mock_e2e_and_collect(
 ) -> None:
     """Launch Flutify in `--mock --self-test-e2e=auto` and pull screenshots & metrics."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    # Healing only happens before the app is launched and must leave the 300s E2E wait plus the pull:
-    # the container is never restarted here, and healing stops ~360s before the exec timeout.
-    run_cmd = ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 380) + f"""
+    # Healing only happens before the app is launched, and Android is never restarted here.
+    # Launching, waiting and collecting are separate commands: a single silent one that lasts minutes is lost
+    # whole when the connection drops, a short one is repeated (see INSTABOX_REPEATABLE).
+    launch_cmd = ADB_HEAL_SH + adb_budget_sh(E2E_LAUNCH_TIMEOUT - 20) + f"""
 set -euo pipefail
 adb_heal
 for attempt in 1 2 3 4 5; do
@@ -1465,18 +1468,23 @@ for attempt in 1 2 3 4 5; do
   adb_heal || true
   sleep 3
 done
-for i in $(seq 1 150); do
-  if timeout 20 adb shell "test -f {DEVICE_E2E_DIR}/DONE" 2>/dev/null; then
-    echo "Android E2E completed after $((i * 2))s"
-    break
-  fi
-  sleep 2
-done
-adb shell "test -f {DEVICE_E2E_DIR}/DONE"
-rm -rf {shlex.quote(BOX_OUT_DIR)}
-adb pull {shlex.quote(DEVICE_E2E_DIR)} {shlex.quote(BOX_OUT_DIR)}
 """
-    runner.exec_box(box_name, run_cmd, check=True, timeout=BOX_EXEC_MAX_TIMEOUT)
+    runner.exec_box(box_name, launch_cmd, check=True, timeout=E2E_LAUNCH_TIMEOUT)
+
+    started = time.monotonic()
+    done_cmd = f"timeout 20 adb shell 'test -f {DEVICE_E2E_DIR}/DONE && echo e2e-done' 2>/dev/null || true"
+    while "e2e-done" not in (runner.exec_box(box_name, done_cmd, check=False, timeout=30).stdout or ""):
+        if time.monotonic() - started > E2E_WAIT_SECONDS:
+            raise RuntimeError(f"Android E2E did not finish within {E2E_WAIT_SECONDS} s")
+        time.sleep(3)
+    print(f"[e2e] Android E2E completed after {time.monotonic() - started:.0f} s")
+    runner.exec_box(
+        box_name,
+        f"rm -rf {shlex.quote(BOX_OUT_DIR)} && "
+        f"adb pull {shlex.quote(DEVICE_E2E_DIR)} {shlex.quote(BOX_OUT_DIR)}",
+        check=True,
+        timeout=120,
+    )
 
     # Preserve any upgrade_result.json created before E2E run.
     upgrade_receipt = out_dir / "upgrade_result.json"

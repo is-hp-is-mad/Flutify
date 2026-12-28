@@ -488,16 +488,21 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
     def test_run_mock_e2e_waits_for_activity_service_and_retries_am_start(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp) / "out"
+            polls = iter(["", "", "e2e-done\n"])
 
             def handle(cmd):
                 if cmd[:2] == ["instabox", "pull"]:
                     (out_dir / "metrics.json").write_text("{}", encoding="utf-8")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
+                done = next(polls) if "e2e-done" in cmd[-1] else ""
+                return subprocess.CompletedProcess(cmd, 0, done, "")
 
             runner = FakeRunner(handle)
-            ib.run_mock_e2e_and_collect(runner, "my-android", out_dir)
+            with mock.patch.object(ib.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+                ib.run_mock_e2e_and_collect(runner, "my-android", out_dir)
             exec_calls = [c for c in runner.calls if c[:2] == ["instabox", "exec"]]
-            self.assertEqual(len(exec_calls), 1)
+            # Launch, one short command per look at the result, then collect
+            self.assertEqual(len(exec_calls), 5)
+            self.assertIn("adb pull", exec_calls[-1][-1])
             script = exec_calls[0][-1]
             self.assertIn("service check activity", script)
             self.assertIn("Retrying am start", script)
@@ -505,10 +510,9 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             # wait-for-device, which never returns while offline
             self.assertIn("adb_heal || true", script)
             self.assertNotIn("wait-for-device", script)
-            # Don't restart the container once tests are running; self-healing leaves
-            # enough time for the later E2E waits
+            # Never restart Android from this step
             self.assertIn("ADB_HEAL_CONTAINER_RESTART=0", script)
-            self.assertIn(f"+ {ib.BOX_EXEC_MAX_TIMEOUT - 380} ))", script)
+            self.assertIn(f"+ {ib.E2E_LAUNCH_TIMEOUT - 20} ))", script)
 
 
 if __name__ == "__main__":
