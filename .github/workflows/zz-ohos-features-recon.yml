@@ -1,0 +1,57 @@
+# TEMPORARY: prints the public OpenHarmony SDK declarations. Removed before the PR.
+name: zz-ohos-features-recon
+on:
+  push:
+    branches: ['claude/ohos-exclusive-features-n36ad4']
+    paths: ['.github/workflows/zz-ohos-features-recon.yml']
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: sdk
+        run: |
+          mkdir -p ~/o/s && cd ~/o
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          curl -fsSL -o a $base.aa; curl -fsSL -o b $base.ab
+          cat a b | tar xz --wildcards '*linux*ets*'
+          find . -name '*ets*.zip' -exec unzip -q {} -d s \;
+          find s -maxdepth 3 | head -40
+      - name: awareness
+        run: |
+          cd ~/o/s; for f in $(find . -name '*multimodalAwareness*'); do echo "=== $f"; cat "$f"; done
+      - name: kits
+        run: cd ~/o/s; ls ets/kits | tr '\n' ' '
+      - name: avsession
+        run: cd ~/o/s; f=$(find . -name '@ohos.multimedia.avsession.d.ts'); grep -n -i 'desktoplyric' $f; grep -n -i -B25 'desktoplyric' $f | cut -d- -f2- | head -700
+      - name: avmetadata
+        run: cd ~/o/s; f=$(find . -name '@ohos.multimedia.avsession.d.ts'); sed -n '/interface AVMetadata {/,/^  }/p' $f; sed -n '/interface AVPlaybackState {/,/^  }/p' $f
+      - name: continue
+        run: |
+          cd ~/o/s; f=$(find . -name '@ohos.app.ability.UIAbility.d.ts'); grep -n -B40 'onContinue(' $f
+          f=$(find . -name '@ohos.app.ability.AbilityConstant.d.ts'); sed -n '/enum OnContinueResult/,/^    }/p;/enum LaunchReason/,/^    }/p;/enum ContinueState/,/^    }/p' $f
+          grep -n -A3 -B12 'CONTINUE' $(find . -name '@ohos.app.ability.wantConstant.d.ts')
+          grep -rn -B22 'setMissionContinueState' $(find . -name 'UIAbilityContext.d.ts') | cut -d- -f2-
+      - name: new public modules
+        run: |
+          cd ~/o/s; python3 - <<'PY'
+          import glob,re,os
+          for f in sorted(glob.glob('ets/api/**/*.d.*ts',recursive=True)+glob.glob('ets/*/api/**/*.d.*ts',recursive=True)):
+              t=open(f,errors='replace').read()
+              out=[]
+              for m in re.finditer(r'/\*\*(.*?)\*/\s*\n?\s*([^\n]+)',t,re.S):
+                  d,l=m.groups()
+                  s=re.findall(r'@since\s+([\d.]+)',d)
+                  if not s or '@systemapi' in d or '@deprecated' in d: continue
+                  if int(s[0].split('.')[0])>=20: out.append(s[0]+' '+l.strip()[:110])
+              if out and re.search(r'media|audio|vibrat|sensor|form|window|display|PiP|Awareness|ability|share|motion|statusBar|light',f,re.I):
+                  print('##',os.path.basename(f)); [print('  ',o) for o in out[:45]]
+          PY
+      - name: embedding
+        run: |
+          cd ~/o; GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 --filter=blob:none --sparse -b 3.44.9+ohos-1.0.0 https://gitcode.com/CPF-Flutter/flutter_flutter.git fl || true
+          cd fl; git ls-tree -r --name-only HEAD | grep -E 'FlutterAbility.ets|FlutterAbilityAndEntryDelegate|PlatformPlugin.ets|haptic' | head
+          for f in $(git ls-tree -r --name-only HEAD | grep -E 'ohos/FlutterAbility.ets$'); do echo "=== $f"; git show "HEAD:$f"; done
+          for f in $(git ls-tree -r --name-only HEAD | grep -E 'PlatformPlugin.ets$' | head -1); do echo "=== $f"; git show "HEAD:$f" | grep -n -i -A8 'vibrat'; done
