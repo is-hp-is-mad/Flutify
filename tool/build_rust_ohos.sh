@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Cross-compiles rust/flutify_core for HarmonyOS / OpenHarmony (OHOS) and
-# copies librust_lib_flutify.so into ohos/entry/libs/<abi>/.
+# Compiles rust/flutify_core for HarmonyOS / OpenHarmony (OHOS) and copies
+# librust_lib_flutify.so into ohos/entry/libs/<abi>/. Runs on Linux, macOS and
+# on a HarmonyOS PC itself.
 #
-# Required environment variable:
-#   OHOS_NDK_HOME  Path to the HarmonyOS / OpenHarmony native NDK directory
-#                  (e.g. $DEVECO_SDK_HOME/default/openharmony/native).
+# Environment variable:
+#   OHOS_NDK_HOME  Path to the HarmonyOS / OpenHarmony native NDK directory.
+#                  Optional when DEVECO_SDK_HOME is set, and on a HarmonyOS PC
+#                  with Harmonybrew's ohos-sdk or the system's command line tools.
 #
 # Usage:
 #   ./tool/build_rust_ohos.sh [arm64-v8a|x86_64|all] [--debug]
@@ -25,9 +27,45 @@ if [[ "${2:-}" == "--debug" || "$ABI" == "--debug" ]]; then
   fi
 fi
 
-if [[ -z "${OHOS_NDK_HOME:-}" ]]; then
-  echo "Error: OHOS_NDK_HOME is not set." >&2
+HOST_IS_HARMONYOS=false
+[[ "$(uname -s)" == "HarmonyOS" ]] && HOST_IS_HARMONYOS=true
+
+# Prints the first NDK found in the usual places.
+find_ndk() {
+  local candidates=()
+  if $HOST_IS_HARMONYOS && command -v brew >/dev/null; then
+    # First, because the system only runs signed programs and this linker signs
+    # what it produces, including the build scripts cargo runs on the way.
+    candidates+=("$(brew --prefix 2>/dev/null)/opt/ohos-sdk/native")
+  fi
+  if [[ -n "${DEVECO_SDK_HOME:-}" ]]; then
+    candidates+=("$DEVECO_SDK_HOME/default/openharmony/native")
+  fi
+  if $HOST_IS_HARMONYOS; then
+    candidates+=(/data/service/hnp/hmos-clt.org/hmos-clt_*/sdk/default/openharmony/native)
+  fi
+  local dir
+  for dir in ${candidates[@]+"${candidates[@]}"}; do
+    if [[ -d "$dir/llvm/bin" && -d "$dir/sysroot" ]]; then
+      echo "$dir"
+      return
+    fi
+  done
+}
+
+OHOS_NDK_HOME="${OHOS_NDK_HOME:-$(find_ndk)}"
+if [[ -z "$OHOS_NDK_HOME" ]]; then
+  echo "Error: no HarmonyOS NDK found, set OHOS_NDK_HOME." >&2
   echo "Example: export OHOS_NDK_HOME=/path/to/openharmony/native" >&2
+  exit 1
+fi
+if ! command -v cargo >/dev/null; then
+  echo "Error: cargo is not in PATH." >&2
+  if $HOST_IS_HARMONYOS; then
+    echo "Install Rust with Harmonybrew: brew install rust ohos-sdk" >&2
+  else
+    echo "Install Rust from https://rustup.rs" >&2
+  fi
   exit 1
 fi
 
@@ -71,7 +109,10 @@ EOF
   chmod +x "$linker_wrapper"
 
   echo "Building rust_lib_flutify for $rust_triple ($PROFILE)..."
-  rustup target add "$rust_triple" >/dev/null 2>&1 || true
+  # A HarmonyOS PC has no rustup: its Rust comes with the arm64 target only.
+  if command -v rustup >/dev/null; then
+    rustup target add "$rust_triple" >/dev/null 2>&1 || true
+  fi
 
   (
     cd "$CRATE_DIR"

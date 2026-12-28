@@ -17,7 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
   OHOS_SDK_VERSION: '7.0'
   OHOS_SDK_API: 26.0.0
   HVIGOR_VERSION: 6.26.22
@@ -27,9 +26,19 @@ env:
 
 jobs:
   hap:
-    name: Unsigned HAP
+    name: Unsigned HAP (${{ matrix.flutter }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both versions docs/HARMONYOS.md offers: 3.50 also runs on a HarmonyOS
+        # PC, 3.44 makes packages for older systems.
+        include:
+          - flutter: 3.50.0+ohos-1.4.3
+            repo: https://atomgit.com/oh-flutter/flutter_flutter.git
+          - flutter: 3.44.9+ohos-1.0.0
+            repo: https://gitcode.com/CPF-Flutter/flutter_flutter.git
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +53,7 @@ jobs:
       - name: Install Flutter and the OpenHarmony SDK
         run: |
           mkdir -p ~/ohos/sdk/$OHOS_SDK_API && cd ~/ohos
-          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter
+          git clone -q --depth 1 -b "${{ matrix.flutter }}" "${{ matrix.repo }}" flutter
           base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
           curl -fsSL -o sdk.aa $base.aa
           curl -fsSL -o sdk.ab $base.ab
@@ -80,13 +89,6 @@ jobs:
           { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk
             echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
 
-      # The project targets HarmonyOS. OpenHarmony writes the versions
-      # differently and calls phones "default".
-      - name: Switch the project to the OpenHarmony SDK
-        run: |
-          sed -i "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"5.0.5(17)\"/17/" ohos/build-profile.json5
-          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
-
       # Several of the plugin repositories are large and slow to clone
       - uses: actions/cache/restore@v4
         id: pub
@@ -94,7 +96,14 @@ jobs:
           path: ~/.pub-cache
           key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
 
-      - run: dart tool/ohos_prepare.dart
+      - run: node tool/ohos_prepare.cjs
+
+      # The project targets HarmonyOS. OpenHarmony writes the versions
+      # differently, "5.0.5(17)" is just 17, and calls phones "default".
+      - name: Switch the project to the OpenHarmony SDK
+        run: |
+          sed -i -E "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"[0-9.]+\(([0-9]+)\)\"/\1/" ohos/build-profile.json5
+          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
 
       - run: flutter pub get
 
@@ -107,19 +116,16 @@ jobs:
       - name: Build the Rust core
         run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
 
-      # After packaging, `flutter build hap` exits with an error because the
-      # project has no signing configuration. A missing or incomplete HAP is
-      # what counts as a failure here.
       - name: Build the HAP
         run: |
-          flutter build hap --release --target-platform ohos-arm64 -v > build.log 2>&1 || true
-          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
-          if [ -z "$hap" ]; then
+          if ! flutter build hap --release --no-codesign --target-platform ohos-arm64 -v > build.log 2>&1; then
             sed -i 's/\x1b\[[0-9;]*m//g' build.log
             grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
             tail -40 build.log | cut -c1-500
             exit 1
           fi
+          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
           ls -l "$hap"
+          unzip -p "$hap" module.json | grep -oE '"(min|target)APIVersion":[0-9]+'
           unzip -l "$hap" > contents.txt
           for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
