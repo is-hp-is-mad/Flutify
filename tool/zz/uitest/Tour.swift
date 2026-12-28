@@ -7,9 +7,9 @@ final class Tour: XCTestCase {
     try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/tour/\(n).png"))
   }
   func home() { XCUIDevice.shared.press(.home); sleep(2) }
-  func test() {
-    continueAfterFailure = true
-    app.launch(); sleep(25); shot("01-app")
+  func start() { continueAfterFailure = true; app.launch(); sleep(35); shot("01-app") }
+  func testIsland() {
+    start()
     app.open(URL(string: "spotify:track:4cOdK2wGLETKBW3PvgPWqT")!); sleep(8); shot("01b-playing")
     home(); home()
     for i in 0..<4 { sleep(2); shot("01c-island\(i)") }
@@ -17,6 +17,9 @@ final class Tour: XCTestCase {
     island.press(forDuration: 1.2); sleep(1); shot("01d-island-open"); home()
     // Lock screen, as shown when pulled down
     board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))); sleep(2); shot("01e-lock"); home()
+  }
+  func testMenu() {
+    start(); home(); home()
     let icon = board.icons["Flutify"].firstMatch
     if !icon.waitForExistence(timeout: 3) { board.swipeLeft(); sleep(1) }
     shot("02-home")
@@ -25,8 +28,12 @@ final class Tour: XCTestCase {
     print("ZZ menu", board.buttons.allElementsBoundByIndex.map(\.label).suffix(12))
     for name in ["搜索", "Search"] where board.buttons[name].exists { board.buttons[name].tap(); break }
     sleep(4); shot("04-search")
-    // widget
-    home()
+    let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+    shortcuts.launch(); sleep(6); shot("12-shortcuts")
+  }
+  func testWidget() {
+    start(); app.open(URL(string: "spotify:track:4cOdK2wGLETKBW3PvgPWqT")!); sleep(8)
+    home(); home()
     board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 1.8); sleep(1); shot("05-edit")
     let edit = board.buttons["Edit"].firstMatch
     if edit.waitForExistence(timeout: 3) { edit.tap(); sleep(1) }
@@ -48,7 +55,5 @@ final class Tour: XCTestCase {
       print("ZZ tap", name); board.buttons[name].tap(); sleep(5); shot("10-after-\(name)"); break
     }
     home(); sleep(2); shot("11-widget-again")
-    let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-    shortcuts.launch(); sleep(6); shot("12-shortcuts")
   }
 }
