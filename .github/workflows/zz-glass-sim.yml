@@ -4,6 +4,7 @@ name: zz-glass-sim
 on:
   push:
     branches: ['claude/native-glass-themes-ru5165']
+    paths: ['lib/zz_glass_tour.dart']
 permissions:
   contents: read
 concurrency:
