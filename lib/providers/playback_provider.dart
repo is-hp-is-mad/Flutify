@@ -2199,14 +2199,19 @@ class PlaybackProvider extends ChangeNotifier
   void _restoreSession() {
     final session = sessionStore?.read();
     if (session == null) return;
+    // A default repeat mode set in settings wins; otherwise keep the last
+    // session's.
+    _applySession(session, repeatMode: _defaultRepeatMode);
+  }
+
+  /// Puts [session] in place, paused. Nothing may be loaded or playing.
+  void _applySession(PlaybackSession session, {SpotifyRepeatMode? repeatMode}) {
     _currentTrack = session.current;
     _duration = Duration(milliseconds: session.current.durationMs);
     _context = session.context;
     _playingFromQueue = session.currentFromQueue;
     _shuffle = session.shuffle;
-    // A default repeat mode set in settings wins; otherwise keep the last
-    // session's.
-    _repeatMode = _defaultRepeatMode ?? session.repeatMode;
+    _repeatMode = repeatMode ?? session.repeatMode;
     // The saved list is in playback order, so natural order after restoring
     // is the original order.
     _contextTracks = List.of(session.tracks);
@@ -2222,6 +2227,24 @@ class PlaybackProvider extends ChangeNotifier
     positionNotifier.value = position;
     _savedPosition = position;
     _resumeAt = position > Duration.zero ? position : null;
+  }
+
+  /// What another device needs to go on from here; null when there is no
+  /// current track.
+  PlaybackSession? get sessionSnapshot => _snapshot();
+
+  /// Goes on with a session from another device instead of the current one.
+  Future<void> adoptSession(
+    PlaybackSession session, {
+    required bool play,
+  }) async {
+    await discardSession();
+    // The user may have picked something else in the meantime.
+    if (_disposed || _currentTrack != null) return;
+    _applySession(session);
+    notifyListeners();
+    await flushSession();
+    if (play && _currentTrack?.id == session.current.id) await resume();
   }
 
   /// Current state -> session snapshot; null when there is no current track.

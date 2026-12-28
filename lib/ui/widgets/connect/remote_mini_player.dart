@@ -191,90 +191,83 @@ class _RemoteMiniRow extends StatelessWidget {
       onSurface: onSurface,
     );
 
-    return Padding(
-      padding: MiniPlayerStyle.rowPadding(context),
-      child: Row(
-        children: [
-          if (showArtwork)
-            PlayerArtworkHero(
+    return MiniPlayerRowLayout(
+      artwork: showArtwork
+          ? PlayerArtworkHero(
               imageUrl: imageUrl,
               child: CoverImage(url: imageUrl, size: artwork, circular: true),
             )
-          else
-            SizedBox(width: artwork, height: artwork),
-          const SizedBox(width: 12),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: Column(
-                key: ValueKey(trackKey),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  MarqueeText(
-                    key: PlayerExpansionSource.titleKey(context, trackKey),
-                    text: title,
-                    edgeFadeInset: 4,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: foreground,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(
-                        device == null
-                            ? Icons.devices_rounded
-                            : connectDeviceIcon(device.type),
-                        size: 13,
-                        color: tokens.accent,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          context.l10n.connectPlayingOn(device?.name ?? ''),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: tokens.accent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // When the Android floating bar collapses, give its width to the
-          // track title.
-          MiniPlayerFoldAway(
-            fold: MiniPlayerDock.maybeOf(context),
-            collapse: true,
-            child: IconButton(
-              tooltip: context.l10n.deviceConnectTitle,
-              icon: Icon(Icons.devices_rounded, color: tokens.accent, size: 20),
-              onPressed: () => DevicePickerSheet.show(context),
-            ),
-          ),
-          SizedBox.square(
-            dimension: 40,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              tooltip: context.l10n.shortcutPlayPause,
-              icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                size: 26,
+          : SizedBox(width: artwork, height: artwork),
+      text: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Column(
+          key: ValueKey(trackKey),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MarqueeText(
+              key: PlayerExpansionSource.titleKey(context, trackKey),
+              text: title,
+              edgeFadeInset: 4,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
                 color: foreground,
               ),
-              onPressed: () =>
-                  ConnectActions.run(context, connect.togglePlayPause),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Icon(
+                  device == null
+                      ? Icons.devices_rounded
+                      : connectDeviceIcon(device.type),
+                  size: 13,
+                  color: tokens.accent,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    context.l10n.connectPlayingOn(device?.name ?? ''),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tokens.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+      actions: [
+        // When the Android floating bar collapses, give its width to the
+        // track title.
+        MiniPlayerFoldAway(
+          fold: MiniPlayerDock.maybeOf(context),
+          collapse: true,
+          child: IconButton(
+            tooltip: context.l10n.deviceConnectTitle,
+            icon: Icon(Icons.devices_rounded, color: tokens.accent, size: 20),
+            onPressed: () => DevicePickerSheet.show(context),
+          ),
+        ),
+        SizedBox.square(
+          dimension: 40,
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            tooltip: context.l10n.shortcutPlayPause,
+            icon: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 26,
+              color: foreground,
+            ),
+            onPressed: () =>
+                ConnectActions.run(context, connect.togglePlayPause),
+          ),
+        ),
+      ],
     );
   }
 }
