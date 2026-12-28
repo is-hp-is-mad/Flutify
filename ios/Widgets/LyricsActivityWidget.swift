@@ -11,16 +11,17 @@ struct LyricsActivityWidget: Widget {
       let lyrics = LyricsText(state: context.state, stale: context.isStale)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Cover(image: LyricsLockScreen.cover, size: 44).padding(.leading, 4)
+          // Clear of the round corner, and level with the text below the camera
+          ActivityCover(size: 44).padding(.leading, 10).padding(.top, 16)
         }
         DynamicIslandExpandedRegion(.center) {
           lyrics.frame(maxWidth: .infinity, alignment: .leading)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          TrackBar(state: context.state).padding(.horizontal, 4).padding(.top, 6)
+          TrackBar(state: context.state).padding(.horizontal, 10).padding(.top, 6)
         }
       } compactLeading: {
-        Cover(image: LyricsLockScreen.cover, size: 22)
+        ActivityCover(size: 22)
       } compactTrailing: {
         // The island grows with its text and would cover the clock
         Text(verbatim: context.isStale ? "" : context.state.chip)
@@ -34,16 +35,23 @@ struct LyricsActivityWidget: Widget {
   }
 }
 
+private struct ActivityCover: View {
+  let size: CGFloat
+
+  var body: some View {
+    Cover(
+      image: WidgetStore.coverFile.flatMap { NowPlayingEntry.picture($0, size: size) }, size: size)
+  }
+}
+
 struct LyricsLockScreen: View {
   let state: LyricsActivityAttributes.ContentState
   let stale: Bool
 
-  static var cover: CGImage? { WidgetStore.coverFile.flatMap(NowPlayingEntry.picture) }
-
   var body: some View {
     VStack(spacing: 12) {
       HStack(spacing: 12) {
-        Cover(image: Self.cover, size: 44)
+        ActivityCover(size: 44)
         LyricsText(state: state, stale: stale)
           .frame(maxWidth: .infinity, alignment: .leading)
       }

@@ -29,10 +29,17 @@ jobs:
           dev=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
-          rt=sorted((k for k in d if 'iOS-18' in k and d[k]), key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')])[-1]
-          c=[x for x in d[rt] if x['name'].startswith('iPhone 16 Pro')] or [x for x in d[rt] if 'iPhone' in x['name']]
+          rt=sorted((k for k in d if 'iOS-26' in k and d[k]), key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')])[-1]
+          c=[x for x in d[rt] if x['name'].startswith('iPhone 17')] or [x for x in d[rt] if 'iPhone' in x['name']]
           print(c[0]['udid'])")
           xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
+          # Only the widgets changed since that build: put the new ones in
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path); x=build/ios/iphonesimulator/Runner.app/PlugIns/FlutifyWidgets.appex
+          ls -la $x
+          swiftc -parse-as-library -swift-version 5 -O -sdk "$sdk" -target x86_64-apple-ios17.0-simulator -application-extension -module-name FlutifyWidgets \
+            ios/Shared/*.swift ios/Widgets/*.swift -Xlinker -e -Xlinker _NSExtensionMain -o /tmp/FlutifyWidgets
+          codesign -d --entitlements :- $x > /tmp/ent.plist || true; cat /tmp/ent.plist
+          rm -f $x/*.dylib; cp /tmp/FlutifyWidgets $x/FlutifyWidgets; codesign -f -s - --entitlements ios/Shared/AppGroup.entitlements $x; codesign -f -s - --entitlements ios/Shared/AppGroup.entitlements build/ios/iphonesimulator/Runner.app
           xcrun simctl install booted build/ios/iphonesimulator/Runner.app
           mkdir -p /tmp/tour; brew install -q cliclick
           swiftc tool/zz/click/ocr.swift -o /tmp/ocr

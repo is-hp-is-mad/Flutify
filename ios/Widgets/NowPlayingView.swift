@@ -10,9 +10,17 @@ struct NowPlayingEntry: TimelineEntry {
 
   static let empty = NowPlayingEntry(date: Date(), snapshot: WidgetSnapshot(), cover: nil)
 
-  static func picture(_ url: URL) -> CGImage? {
+  /// Read at the size it is shown in: the system leaves out a Live Activity view
+  /// whose picture is larger than the view.
+  static func picture(_ url: URL, size: CGFloat = 112) -> CGImage? {
     CGImageSourceCreateWithURL(url as CFURL, nil).flatMap {
-      CGImageSourceCreateImageAtIndex($0, 0, nil)
+      CGImageSourceCreateThumbnailAtIndex(
+        $0, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: size * 3,
+        ] as CFDictionary)
     }
   }
 }

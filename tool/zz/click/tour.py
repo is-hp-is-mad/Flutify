@@ -43,7 +43,8 @@ def icon():
     if not any('Flutify' in x[2] for x in w):
         p, q = at(.8, .5), at(.1, .5); run('cliclick', 'dd:' + p, 'dm:' + q, 'du:' + q); time.sleep(3)
 if which == 'island':
-    play(); home(); [shot(f'island{i}') for i in range(3)]
+    play(); home()
+    for i in range(5): shot(f'island{i}'); time.sleep(5)
     hold(.5, .035, 1200); shot('island-open'); home()
     lock(); shot('locked'); lock(); time.sleep(2); shot('lock-screen'); time.sleep(6); shot('lock-screen2')
     tap_text('lock-allow', '允许', 'Allow')
