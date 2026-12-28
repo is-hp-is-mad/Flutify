@@ -38,6 +38,23 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 - **超级歌词单独显示到其他屏幕**：能列出外屏和外接屏，但每块屏需要一个独立的 Flutter 引擎窗口，还没做。
 - **`audio_service` / `window_manager` / `hotkey_manager` / `tray_manager` / `file_selector`**：在鸿蒙端均不调用；系统媒体控制由原生 `OhosMediaControlsPlugin.ets`（AVSession）接管。
 
+## 沉浸光感主题
+
+「设置 → 外观 → 材质」里的「鸿蒙沉浸光感」只在鸿蒙上出现，默认不开。选中后，下面这些由系统自己的 ArkUI 组件绘制，带系统的沉浸光感材质（`uiMaterial.ImmersiveMaterial`）：
+
+- 底部导航栏（`Tabs` 的悬浮样式，叠在 Flutter 页面上，位置和大小与原来的胶囊相同）
+- 歌曲、排序、睡眠定时等菜单和设置里的下拉菜单
+- 只有「取消 / 确定」的确认弹窗
+- 不带按钮的提示
+
+系统只给这几类组件上材质，普通容器设置了也不生效，所以迷你播放器、带输入框或列表的弹窗、底部面板、带按钮的提示和页面本身仍由 Flutter 绘制，外观与 MD3E 相同。
+
+材质需要 HarmonyOS 7.0（API 26），并且设备支持。启动时检查一次（`ImmersiveGlassPlugin.ets`），版本不够、设备不支持或开启省电模式时，整个应用自动使用 MD3E 外观，设置里会写明原因。API 26 的代码单独放在 `ImmersiveLayer.ets`，只在检查通过后动态加载，不影响在更早的系统上运行。
+
+弹窗、菜单、播放页或键盘出现时，系统底栏会让开，由 Flutter 画的同款底栏顶上；系统确认底栏已经显示后，Flutter 才藏起自己的，不会出现没有底栏的情况。
+
+还没有在真机上看过：材质是否会透出下面 Flutter 画的内容、系统底栏与菜单的实际观感都未验证。
+
 ## 构建步骤
 
 ### 0. 选一个鸿蒙版 Flutter

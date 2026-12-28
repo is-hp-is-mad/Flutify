@@ -57,9 +57,25 @@ class _LanguageSectionState extends State<LanguageSection> {
   /// closing has to be left to the menu items and [MenuAnchor]'s own `onClose`.
   /// `_open` must also be set immediately when opening, not in a callback, or
   /// the arrow icon flips one frame late.
-  void _toggleMenu(MenuController controller) {
+  void _toggleMenu(
+    MenuController controller,
+    String Function(AppLanguage) label,
+  ) {
     if (controller.isOpen) {
       controller.close();
+      return;
+    }
+    if (context.tokens.useImmersiveGlass) {
+      openSettingsMenu<AppLanguage>(
+        _focusNode.context ?? context,
+        controller,
+        options: [
+          for (final value in AppLanguage.values)
+            SettingsMenuOption(value: value, label: label(value)),
+        ],
+        selected: context.read<PreferencesProvider>().prefs.language,
+        onSelected: (value) => _change(context, value),
+      );
       return;
     }
     _open = true;
@@ -140,7 +156,7 @@ class _LanguageSectionState extends State<LanguageSection> {
                     child: FilledButton(
                       key: const ValueKey('interface-language'),
                       focusNode: _focusNode,
-                      onPressed: () => _toggleMenu(controller),
+                      onPressed: () => _toggleMenu(controller, label),
                       style:
                           FilledButton.styleFrom(
                             backgroundColor: colors.surfaceContainerHighest,

@@ -3,8 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/preferences_provider.dart';
-import '../../../widgets/app_button.dart';
-import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import 'settings_section.dart';
 
@@ -18,28 +16,14 @@ class LyricsKeepAwakeTile extends StatelessWidget {
     final preferences = context.read<PreferencesProvider>();
     if (value) {
       final l10n = context.l10n;
-      final confirmed = await showAppDialog<bool>(
-        context: context,
-        builder: (dialogContext) => FlutifyDialog(
-          title: l10n.settingsLyricsKeepAwakeWarningTitle,
-          icon: const Icon(Icons.warning_amber_rounded),
-          content: Material(
-            type: MaterialType.transparency,
-            child: Text(l10n.settingsLyricsKeepAwakeWarningMessage),
-          ),
-          actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(l10n.commonCancel),
-            ),
-            AppButton.filled(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(l10n.settingsLyricsKeepAwakeEnable),
-            ),
-          ],
-        ),
+      final confirmed = await showConfirmDialog(
+        context,
+        title: l10n.settingsLyricsKeepAwakeWarningTitle,
+        message: l10n.settingsLyricsKeepAwakeWarningMessage,
+        confirmLabel: l10n.settingsLyricsKeepAwakeEnable,
+        icon: const Icon(Icons.warning_amber_rounded),
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
     preferences.update(preferences.prefs.copyWith(lyricsKeepScreenOn: value));
   }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/menu/desktop_menu.dart';
+import '../../../widgets/menu/immersive_menu.dart';
+import '../../../widgets/menu/menu_line.dart';
 import '../../../widgets/native_glass.dart';
 
 /// An option of [SettingsMenuField].
@@ -170,8 +172,15 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
             key: widget.buttonKey,
             focusNode: _focusNode,
             onPressed: enabled
-                ? () =>
-                      controller.isOpen ? controller.close() : controller.open()
+                ? () => controller.isOpen
+                      ? controller.close()
+                      : openSettingsMenu<T>(
+                          _focusNode.context ?? context,
+                          controller,
+                          options: widget.options,
+                          selected: widget.value,
+                          onSelected: widget.onChanged!,
+                        )
                 : null,
             style:
                 FilledButton.styleFrom(
@@ -209,6 +218,45 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
       ),
     );
   }
+}
+
+/// Opens the dropdown of a settings field from its button ([field]): the
+/// system's own menu with HarmonyOS immersive light, otherwise [controller]'s.
+Future<void> openSettingsMenu<T>(
+  BuildContext field,
+  MenuController controller, {
+  required List<SettingsMenuOption<T>> options,
+  required T selected,
+  required ValueChanged<T> onSelected,
+}) async {
+  final box = field.findRenderObject();
+  if (!field.tokens.useImmersiveGlass || box is! RenderBox || !box.hasSize) {
+    controller.open();
+    return;
+  }
+  final picked = await ImmersiveMenu.show<T>(
+    field,
+    box.localToGlobal(Offset.zero) & box.size,
+    [
+      for (final option in options)
+        PopupMenuItem<T>(
+          value: option.value,
+          child: MenuLineView(
+            line: MenuLine(
+              icon: option.icon,
+              label: option.label,
+              checked: option.value == selected,
+            ),
+            builder: (_) => Text(option.label),
+          ),
+        ),
+    ],
+    otherwise: () async {
+      if (field.mounted) controller.open();
+      return null;
+    },
+  );
+  if (picked != null && field.mounted) onSelected(picked);
 }
 
 /// The dropdown of a settings field, exactly as wide as the field. With iOS

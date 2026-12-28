@@ -23,6 +23,7 @@ class GlassMaterialTile extends StatelessWidget {
       GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
       GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
       GlassMaterial.native => l10n.settingsGlassMaterialNative,
+      GlassMaterial.immersive => l10n.settingsGlassMaterialImmersive,
     };
     void select(GlassMaterial value) {
       final provider = context.read<AppearanceProvider>();
@@ -31,8 +32,8 @@ class GlassMaterialTile extends StatelessWidget {
 
     return SettingsTile(
       title: l10n.settingsGlassMaterial,
-      // Allow room for the three localized labels even on small iPhones.
-      below: choices.contains(GlassMaterial.native)
+      // Allow room for the three localized labels even on small phones.
+      below: choices.length > 2
           ? SettingsMenuField<GlassMaterial>(
               semanticLabel: l10n.settingsGlassMaterial,
               value: material,
