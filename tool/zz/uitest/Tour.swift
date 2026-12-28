@@ -10,7 +10,13 @@ final class Tour: XCTestCase {
   func test() {
     continueAfterFailure = true
     app.launch(); sleep(25); shot("01-app")
+    app.open(URL(string: "spotify:track:4cOdK2wGLETKBW3PvgPWqT")!); sleep(8); shot("01b-playing")
     home(); home()
+    for i in 0..<4 { sleep(2); shot("01c-island\(i)") }
+    let island = board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03))
+    island.press(forDuration: 1.2); sleep(1); shot("01d-island-open"); home()
+    // Lock screen, as shown when pulled down
+    board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.0)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))); sleep(2); shot("01e-lock"); home()
     let icon = board.icons["Flutify"].firstMatch
     if !icon.waitForExistence(timeout: 3) { board.swipeLeft(); sleep(1) }
     shot("02-home")

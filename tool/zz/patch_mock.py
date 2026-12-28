@@ -40,3 +40,5 @@ if 'ios' in sys.argv:
     s=s.replace('  if (launchArgs.mockMode) {','  if (true) {',1).replace("widgetBridge: Platform.isAndroid ?","widgetBridge: true ?")
     s=s.replace("final zzSystem = Platform.isAndroid","final zzSystem = !Platform.isLinux")
     open(p,'w').write(s)
+    p='ios/Runner/PlatformFeatures.swift'
+    s=open(p).read(); s=s.replace(', url.scheme == "flutify"',''); open(p,'w').write(s)

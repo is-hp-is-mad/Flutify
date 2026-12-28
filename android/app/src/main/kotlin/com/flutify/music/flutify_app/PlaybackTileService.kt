@@ -76,9 +76,6 @@ class PlaybackTileService : TileService() {
         } else {
             tile.label = if (state.hasTrack) "${state.title} - $artist" else getString(R.string.app_name)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            tile.stateDescription = getString(R.string.widget_cd_play_pause)
-        }
         tile.updateTile()
     }
 
