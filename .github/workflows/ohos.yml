@@ -8,6 +8,8 @@ on:
   pull_request:
     paths: ['ohos/**', 'tool/*ohos*', '.github/workflows/ohos.yml']
   workflow_dispatch:
+  push:
+    branches: [claude/ohos-flutter-350-x9bsyz]
 
 permissions:
   contents: read
@@ -17,7 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_OHOS_TAG: 3.44.9+ohos-1.0.0
   OHOS_SDK_VERSION: '7.0'
   OHOS_SDK_API: 26.0.0
   HVIGOR_VERSION: 6.26.22
@@ -27,9 +28,17 @@ env:
 
 jobs:
   hap:
-    name: Unsigned HAP
+    name: Unsigned HAP (${{ matrix.flutter }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flutter: 3.50.0+ohos-1.4.3
+            repo: https://atomgit.com/oh-flutter/flutter_flutter.git
+          - flutter: 3.44.9+ohos-1.0.0
+            repo: https://gitcode.com/CPF-Flutter/flutter_flutter.git
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +53,7 @@ jobs:
       - name: Install Flutter and the OpenHarmony SDK
         run: |
           mkdir -p ~/ohos/sdk/$OHOS_SDK_API && cd ~/ohos
-          git clone -q --depth 1 -b "$FLUTTER_OHOS_TAG" https://gitcode.com/CPF-Flutter/flutter_flutter.git flutter
+          git clone -q --depth 1 -b "${{ matrix.flutter }}" "${{ matrix.repo }}" flutter
           base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
           curl -fsSL -o sdk.aa $base.aa
           curl -fsSL -o sdk.ab $base.ab
