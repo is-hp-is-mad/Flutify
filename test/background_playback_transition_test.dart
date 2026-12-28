@@ -153,15 +153,18 @@ void main() {
   late MediaControlsSync sync;
   late StreamSubscription<service.PlaybackState> subscription;
   late List<service.PlaybackState> states;
+  final transitions = <bool>[];
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     audio = _PreparingAudio();
     source = _DelayedSource();
+    transitions.clear();
     playback = PlaybackProvider(
       audio,
       (await StorageService.init()).playback,
       audioLoader: source,
+      onTransition: transitions.add,
     );
     handler = FlutifyAudioHandler();
     sync = MediaControlsSync(
@@ -200,6 +203,38 @@ void main() {
     expect(handler.playbackState.value.playing, isTrue);
     states.clear();
   }
+
+  test('system next keeps transition active until the clock moves', () async {
+    await start();
+    expect(transitions, [true]);
+    audio.positionController.add(const Duration(seconds: 3));
+    await _drainEvents();
+    expect(transitions, [true, false]);
+
+    final gate = source.delayNext(SampleCatalog.track2.id);
+    await handler.skipToNext();
+    await gate.entered.future.timeout(const Duration(seconds: 2));
+    expect(transitions.last, isTrue);
+    audio.positionController.add(const Duration(seconds: 4));
+    await _drainEvents();
+    expect(transitions.last, isTrue);
+
+    gate.release();
+    await _drainEvents();
+    audio.positionController.add(Duration.zero);
+    await _drainEvents();
+    expect(transitions, [true, false, true]);
+    audio.positionController.add(const Duration(milliseconds: 250));
+    await _drainEvents();
+    expect(transitions, [true, false, true, false]);
+  });
+
+  test('pausing during startup releases the background task', () async {
+    await start();
+    await playback.pause();
+    await _drainEvents();
+    expect(transitions, [true, false]);
+  });
 
   void expectContinuous(List<service.PlaybackState> transition) {
     expect(handler.playbackState.value.playing, isTrue);

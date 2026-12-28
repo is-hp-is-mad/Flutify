@@ -53,6 +53,8 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
 
   final List<StreamSubscription<dynamic>> _subs = [];
   Future<void> _loading = Future.value();
+  Future<void> Function()? _retryLocal;
+  Duration? _startPosition;
 
   // ---- state ----
   final _positionController = StreamController<Duration>.broadcast();
@@ -76,6 +78,7 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
     if (s == EmePlayerState.playing && !_wantsPlay) return;
     switch (s) {
       case EmePlayerState.playing:
+        _retryLocal = null;
         _playing = true;
         _processing = ProcessingState.ready;
       case EmePlayerState.buffering:
@@ -97,6 +100,20 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
         if (err == null) {
           debugPrint('[eme] 忽略上一首残留 error 状态（lastError 已随换歌清空）');
           return;
+        }
+        // A failed play() promise and a native HLS error can report the
+        // same failure. Consume the one retry before queuing the rebuild.
+        if (err is LocalPlaylistException) {
+          if (!_hasSource) return;
+          final retry = _retryLocal;
+          if (retry != null) {
+            _retryLocal = null;
+            _hasSource = false;
+            _processing = ProcessingState.buffering;
+            _loading = _loading.then((_) => retry());
+            _emit();
+            return;
+          }
         }
         _playing = false;
         _processing = ProcessingState.idle;
@@ -142,6 +159,8 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
     bool autoplay = true,
   }) {
     final generation = ++_loadGeneration;
+    _retryLocal = null;
+    _startPosition = initialPosition;
     _intentRevision++;
     _wantsPlay = autoplay;
     _hasSource = false;
@@ -176,18 +195,40 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
       if (fairPlay) {
         debugPrint('[eme] WKWebView：启用 FairPlay 全曲播放链路（com.apple.fps）');
       }
-      await _player.play(
-        m4a: File(content.m4aPath),
-        m3u8: content.m3u8,
-        licensePoster: _licensePoster,
-        certFetcher: _certFetcher,
-        fairPlay: fairPlay,
-        fairPlayFileId: content.fileIdHex,
-        autoplay: _wantsPlay,
-        initialPosition: initialPosition,
-      );
-      if (!current()) return;
-      _hasSource = true;
+      Future<void> startSource() async {
+        if (!current()) return;
+        await _player.play(
+          m4a: File(content.m4aPath),
+          m3u8: content.m3u8,
+          licensePoster: _licensePoster,
+          certFetcher: _certFetcher,
+          fairPlay: fairPlay,
+          fairPlayFileId: content.fileIdHex,
+          autoplay: _wantsPlay,
+          initialPosition: _startPosition,
+        );
+        if (!current()) return;
+        _hasSource = true;
+        // An error can arrive before the JS call returns.
+        if (_player.lastError is LocalPlaylistException) {
+          _onState(EmePlayerState.error);
+        }
+      }
+
+      _retryLocal = () async {
+        try {
+          await startSource();
+        } catch (error) {
+          if (!current()) return;
+          _playing = false;
+          _processing = ProcessingState.idle;
+          _errorController.add(
+            LocalPlaylistException('本机播放页恢复失败', cause: error),
+          );
+          _emit();
+        }
+      };
+      await startSource();
     });
     _loading = loading.catchError((Object _) {});
     return loading;
@@ -230,7 +271,10 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) {
+    _startPosition = position;
+    return _player.seek(position);
+  }
 
   @override
   Future<void> syncPosition() => _player.syncPosition();
@@ -244,6 +288,7 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
   @override
   Future<void> stop() async {
     _loadGeneration++;
+    _retryLocal = null;
     final revision = ++_intentRevision;
     _wantsPlay = false;
     await _player.stop();

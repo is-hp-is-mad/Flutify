@@ -66,6 +66,11 @@ class EmePlaybackException implements Exception {
   String toString() => message;
 }
 
+/// The native player failed before reading the local playlist.
+class LocalPlaylistException extends EmePlaybackException {
+  const LocalPlaylistException(super.message, {super.cause});
+}
+
 /// The playback engine actually producing sound (shown in the UI; decides
 /// whether the local output device can be switched).
 enum PlaybackEngineKind {

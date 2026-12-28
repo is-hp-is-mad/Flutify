@@ -90,6 +90,32 @@ void main() {
     expect(await get('/eme'), (HttpStatus.ok, '<html>ready</html>'));
   });
 
+  test('same-port revival preserves the current playlist request', () async {
+    const error = 'native-hls 4:unsupported';
+    await get('/audio.m3u8?gen=7');
+    await server.listener!.close(force: true);
+    await server.revive();
+    expect(server.failedBeforePlaylist(error), isFalse);
+    generation++;
+    expect(server.failedBeforePlaylist(error), isTrue);
+  });
+
+  test('only failures before the current playlist trigger a restart', () async {
+    const error = 'native-hls 4:unsupported';
+    expect(server.failedBeforePlaylist('network'), isFalse);
+    expect(server.failedBeforePlaylist(error), isTrue);
+    await get('/audio.m3u8?gen=7');
+    expect(server.failedBeforePlaylist(error), isFalse);
+    generation++;
+    await get('/audio.m3u8?gen=7');
+    expect(server.failedBeforePlaylist(error), isTrue);
+    const rejected = 'audio.play() 失败: NotSupportedError';
+    expect(server.failedBeforePlaylist(rejected), isTrue);
+    await server.rebind();
+    await get('/audio.m3u8?gen=8');
+    expect(server.failedBeforePlaylist(rejected), isFalse);
+  });
+
   test('closing clears the completed startup future', () async {
     await server.close();
     expect(server.port, isNull);

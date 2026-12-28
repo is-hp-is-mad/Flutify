@@ -383,6 +383,7 @@ Future<Widget> initializeFlutifyApp(
   );
 
   final emeTrackSource = EmeTrackAudioSource(
+    setupTimeout: Platform.isIOS ? const Duration(seconds: 7) : null,
     client: SessionHttpClient(storageService.auth, http.Client()),
     cacheDirectory: supportDir.path,
     cacheDirectoryProvider: () =>
@@ -416,6 +417,7 @@ Future<Widget> initializeFlutifyApp(
   final trackAudioSource = PlayPlayTrackAudioSource(
     desktopAuth: playPlayDesktopAuth,
     fallback: emeTrackSource,
+    streamFallback: Platform.isIOS,
     cacheDirectory: supportDir.path,
     useDesktopApi: desktopApiEnabled,
     cacheDirectoryProvider: () =>
