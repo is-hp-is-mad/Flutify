@@ -3411,4 +3411,47 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get superScreenDisplaysDesktop =>
       '歌詞はオンにした画面だけに表示され、今の画面はそのまま使えます。次回もその画面で開きます。閉じるには、その画面で Esc、右クリック、長押しのいずれか、またはこちらのテレビのボタンを使います。オフにすると、この画面の全画面表示に戻ります。';
+
+  @override
+  String get settingsOhosSection => 'HarmonyOS 限定';
+
+  @override
+  String get settingsOhosFooter => 'このデバイスで使える機能だけを表示しています。';
+
+  @override
+  String get ohosHoldingHand => '持ち手に合わせる';
+
+  @override
+  String get ohosHoldingHandSubtitle => '左手で持つと、再生ボタンが左側に移動します';
+
+  @override
+  String get ohosDesktopLyrics => 'システムのフローティング歌詞';
+
+  @override
+  String get ohosDesktopLyricsSubtitle =>
+      'ほかのアプリの上に歌詞を表示します。閉じたあとは、このスイッチを入れ直すと再び表示されます';
+
+  @override
+  String get ohosControlCenterLyrics => '再生コントロールの歌詞';
+
+  @override
+  String get ohosControlCenterLyricsSubtitle => 'システムの再生コントロールに歌詞を表示します';
+
+  @override
+  String get ohosStandLyrics => '立てかけると歌詞を表示';
+
+  @override
+  String get ohosStandLyricsSubtitle => '再生中にスマートフォンを立てかけるとスーパー歌詞が開き、手に取ると閉じます';
+
+  @override
+  String get ohosContinuation => '別のデバイスで続きを聴く';
+
+  @override
+  String get ohosContinuationSubtitle =>
+      '同じ HUAWEI ID のタブレット、パソコン、スマートフォンで、続きから再生します';
+
+  @override
+  String ohosContinued(String track) {
+    return '「$track」の続きを再生';
+  }
 }

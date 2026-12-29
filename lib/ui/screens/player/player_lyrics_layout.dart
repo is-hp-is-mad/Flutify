@@ -60,6 +60,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
     this.queueProgress = 0,
     this.controlsOnLeft = false,
     this.expand = 0,
+    this.toolbarLeft = 0,
   });
 
   /// In landscape, puts the control card on the left and the lyrics / artwork /
@@ -70,6 +71,10 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
   /// the top of the card). Only takes effect in landscape with
   /// [controlsOnLeft].
   final double expand;
+
+  /// 0–1: moves the buttons above the card from its right end to its left end.
+  /// No effect in landscape.
+  final double toolbarLeft;
 
   final double progress;
   final double chrome;
@@ -307,7 +312,11 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       Offset(
         mirrored
             ? cardLeft + cardWidth - toolbar.width
-            : width - margin - toolbar.width - (toolbarInHeader ? 56 : 0),
+            : lerpDouble(
+                width - margin - toolbar.width - (toolbarInHeader ? 56 : 0),
+                margin,
+                landscape ? 0 : toolbarLeft,
+              )!,
         toolbarY,
       ),
     );
@@ -360,6 +369,7 @@ class PlayerLyricsLayout extends MultiChildLayoutDelegate {
       queueProgress != oldDelegate.queueProgress ||
       controlsOnLeft != oldDelegate.controlsOnLeft ||
       expand != oldDelegate.expand ||
+      toolbarLeft != oldDelegate.toolbarLeft ||
       controlsHeightReduction != oldDelegate.controlsHeightReduction ||
       footerHeightReduction != oldDelegate.footerHeightReduction ||
       geometry != oldDelegate.geometry;

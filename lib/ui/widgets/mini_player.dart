@@ -256,12 +256,9 @@ class _MiniPlayerRow extends StatelessWidget {
           onSurface: onSurface,
         );
 
-        return Padding(
-          padding: MiniPlayerStyle.rowPadding(context),
-          child: Row(
-            children: [
-              if (showArtwork)
-                PlayerArtworkHero(
+        return MiniPlayerRowLayout(
+          artwork: showArtwork
+              ? PlayerArtworkHero(
                   imageUrl: track.coverUrl,
                   child: CoverImage(
                     url: track.coverUrl,
@@ -269,88 +266,78 @@ class _MiniPlayerRow extends StatelessWidget {
                     circular: true,
                   ),
                 )
-              else
-                SizedBox(width: artwork, height: artwork),
-              const SizedBox(width: 12),
-
-              // Track title / artist (or the current Connect device)
-              // The capsule height is fixed, and two lines of text would
-              // overflow it when the system font is enlarged; cap the text
-              // scale at 1.15x here
-              Expanded(
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.15,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: Column(
-                      key: ValueKey(track.id),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MarqueeText(
-                          key: PlayerExpansionSource.titleKey(
-                            context,
-                            track.id,
-                          ),
-                          text: track.name,
-                          edgeFadeInset: 4,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: foreground,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          track.artistNames,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: secondary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+              : SizedBox(width: artwork, height: artwork),
+          // Track title / artist (or the current Connect device)
+          // The capsule height is fixed, and two lines of text would
+          // overflow it when the system font is enlarged; cap the text
+          // scale at 1.15x here
+          text: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Column(
+                key: ValueKey(track.id),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  MarqueeText(
+                    key: PlayerExpansionSource.titleKey(context, track.id),
+                    text: track.name,
+                    edgeFadeInset: 4,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
                     ),
                   ),
-                ),
-              ),
-
-              if (showDevice)
-                MiniPlayerFoldAway(
-                  fold: dock,
-                  collapse: true,
-                  child: IconButton(
-                    tooltip:
-                        activeDeviceName ?? context.l10n.deviceConnectTitle,
-                    icon: Icon(
-                      Icons.devices_rounded,
-                      color: activeDeviceName != null
-                          ? colorScheme.primary
-                          : secondary,
-                      size: 20,
+                  const SizedBox(height: 2),
+                  Text(
+                    track.artistNames,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: secondary,
                     ),
-                    onPressed: () => DevicePickerSheet.show(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-
-              if (showLike)
-                MiniPlayerFoldAway(
-                  fold: dock,
-                  collapse: true,
-                  child: LikeButton(
-                    track: track,
-                    size: 22,
-                    inactiveColor: secondary,
-                  ),
-                ),
-
-              PlayPauseButton(
-                size: 40,
-                iconSize: 26,
-                background: Colors.transparent,
-                foreground: foreground,
+                ],
               ),
-            ],
+            ),
           ),
+          actions: [
+            if (showDevice)
+              MiniPlayerFoldAway(
+                fold: dock,
+                collapse: true,
+                child: IconButton(
+                  tooltip: activeDeviceName ?? context.l10n.deviceConnectTitle,
+                  icon: Icon(
+                    Icons.devices_rounded,
+                    color: activeDeviceName != null
+                        ? colorScheme.primary
+                        : secondary,
+                    size: 20,
+                  ),
+                  onPressed: () => DevicePickerSheet.show(context),
+                ),
+              ),
+
+            if (showLike)
+              MiniPlayerFoldAway(
+                fold: dock,
+                collapse: true,
+                child: LikeButton(
+                  track: track,
+                  size: 22,
+                  inactiveColor: secondary,
+                ),
+              ),
+
+            PlayPauseButton(
+              size: 40,
+              iconSize: 26,
+              background: Colors.transparent,
+              foreground: foreground,
+            ),
+          ],
         );
       },
     );

@@ -72,10 +72,12 @@ class SuperScreenPage extends StatefulWidget {
   /// Opens the super screen, or closes it when it is on other displays only;
   /// does nothing where it is not available or while it is already open.
   /// [fromFullScreen]: the page that opens this one had the window in full
-  /// screen itself and leaves it to this page to end that.
+  /// screen itself and leaves it to this page to end that. [guide]: explain
+  /// the gestures first, unless the user turned that off.
   static Future<void> open(
     BuildContext context, {
     bool fromFullScreen = false,
+    bool guide = true,
   }) async {
     if (_open || !available(context)) return;
     if (closeElsewhere(context)) {
@@ -88,7 +90,7 @@ class SuperScreenPage extends StatefulWidget {
       final navigator = Navigator.of(context, rootNavigator: true);
       final fadeIn = context.motion(const Duration(milliseconds: 320));
       final fadeOut = context.motion(const Duration(milliseconds: 220));
-      if (!await SuperScreenGuide.confirm(navigator.context)) {
+      if (guide && !await SuperScreenGuide.confirm(navigator.context)) {
         if (fromFullScreen) _leaveFullScreen();
         return;
       }
