@@ -192,6 +192,8 @@ void TaskbarLyrics::OnMethodCall(const flutter::MethodCall<EncodableValue>& call
         style.opacity = style.opacity < 15 ? 15 : (style.opacity > 100 ? 100 : style.opacity);
         style.font_scale = static_cast<int>(GetInt(*args, "fontScale", 100));
         style.font_scale = style.font_scale < 80 ? 80 : (style.font_scale > 130 ? 130 : style.font_scale);
+        const auto offset = static_cast<int>(GetInt(*args, "offset", 0));
+        style.offset = offset < -100 ? -100 : (offset > 100 ? 100 : offset);
         const auto density = static_cast<int>(GetInt(*args, "particleDensity", 0));
         style.particle_density = density < 0 ? 0 : (density > 100 ? 100 : density);
         style.particle_kind = ParseParticleKind(GetText(*args, "particleKind"));

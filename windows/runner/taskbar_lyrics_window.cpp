@@ -366,6 +366,7 @@ void TaskbarLyricsWindow::SyncState() {
     }
     if (shared_->style_version != style_version_) {
       style_version_ = shared_->style_version;
+      if (shared_->style.offset != style_.offset) last_housekeep_ = 0;  // move it now, not in a second
       style_ = shared_->style;
       labels_ = shared_->labels;
       frame_signature_.clear();
@@ -574,6 +575,9 @@ void TaskbarLyricsWindow::Reflow(bool force) {
   // Hide when there isn't enough room, so text and hover controls don't crowd
   // onto system buttons.
   if (width < static_cast<int>(140 * scale_)) width = 0;
+  // The user's own correction, kept inside the taskbar: where the buttons can't
+  // be measured, the place found above may cover some of them.
+  x = (std::max)(0, (std::min)(x + tray_width * style_.offset / 100, tray_width - width));
 
   const int tolerance = static_cast<int>(4 * scale_);
   if (force || (width == 0) != (width_ == 0) || std::abs(x - x_) > tolerance || std::abs(width - width_) > tolerance || height != height_ ||

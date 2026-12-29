@@ -22,6 +22,9 @@ class TaskbarLyricsStyle {
   /// Font size percentage (100 = default).
   final int fontScale;
 
+  /// Moved this far along the taskbar (percent of its width, negative = left).
+  final int offset;
+
   /// Particles where a line is being sung, on top of the word sweep.
   final LyricsParticles particles;
   final String openLabel;
@@ -35,6 +38,7 @@ class TaskbarLyricsStyle {
     this.accentOnLight = 0xFF1DB954,
     this.opacity = 100,
     this.fontScale = 100,
+    this.offset = 0,
     this.particles = LyricsParticles.off,
     this.openLabel = '',
     this.refetchLabel = '',
@@ -48,6 +52,7 @@ class TaskbarLyricsStyle {
     'accentOnLight': accentOnLight,
     'opacity': opacity,
     'fontScale': fontScale,
+    'offset': offset,
     'particleDensity': particles.density,
     'particleKind': particles.kind.name,
     'labels': {
@@ -66,6 +71,7 @@ class TaskbarLyricsStyle {
       other.accentOnLight == accentOnLight &&
       other.opacity == opacity &&
       other.fontScale == fontScale &&
+      other.offset == offset &&
       other.particles == particles &&
       other.openLabel == openLabel &&
       other.refetchLabel == refetchLabel &&
@@ -79,6 +85,7 @@ class TaskbarLyricsStyle {
     accentOnLight,
     opacity,
     fontScale,
+    offset,
     particles,
     openLabel,
     refetchLabel,

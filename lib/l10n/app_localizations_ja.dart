@@ -1352,6 +1352,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTaskbarLyricsFontSize => '文字サイズ';
 
   @override
+  String get settingsTaskbarLyricsOffset => '左右の位置';
+
+  @override
+  String get settingsTaskbarLyricsOffsetSubtitle => '歌詞がアイコンに重なるときは、左右にずらせます';
+
+  @override
   String get settingsHomeWidgetsSection => 'ホーム画面ウィジェット';
 
   @override

@@ -216,6 +216,13 @@ void main() {
     );
   });
 
+  test('左右位置随样式一起发给原生端', () {
+    const moved = TaskbarLyricsStyle(offset: -20);
+    expect(moved, isNot(const TaskbarLyricsStyle()));
+    expect(moved.toMap(), containsPair('offset', -20));
+    expect(const TaskbarLyricsStyle().toMap(), containsPair('offset', 0));
+  });
+
   test('原生事件：按键转成媒体事件，菜单走回调 / 重新获取', () async {
     var opened = 0, disabled = 0;
     controls.onOpen = () => opened++;

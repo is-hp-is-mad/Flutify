@@ -118,6 +118,7 @@ class _TaskbarLyricsBindingState extends State<TaskbarLyricsBinding> {
         accentOnLight: onLight,
         opacity: prefs.taskbarLyricsOpacity,
         fontScale: prefs.taskbarLyricsFontScale,
+        offset: prefs.taskbarLyricsOffset,
         particles: context.reduceMotion || context.tokens.powerSaving
             ? LyricsParticles.off
             : prefs.taskbarLyricsParticles,

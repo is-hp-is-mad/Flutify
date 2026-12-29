@@ -55,6 +55,7 @@ struct Style {
   uint32_t accent_on_dark = 0xFF1ED760;
   uint32_t accent_on_light = 0xFF1DB954;
   int font_scale = 100;  // lyrics font size percentage (80 ~ 130)
+  int offset = 0;  // moved along the taskbar, percent of its width (-100 = left ~ 100 = right)
   int opacity = 100;  // overall text opacity (15 ~ 100)
   // Particles where a line is being sung: how dense (0 = none, up to 100)
   int particle_density = 0;

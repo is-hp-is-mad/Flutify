@@ -2561,6 +2561,18 @@ abstract class AppLocalizations {
   /// **'字号'**
   String get settingsTaskbarLyricsFontSize;
 
+  /// No description provided for @settingsTaskbarLyricsOffset.
+  ///
+  /// In zh, this message translates to:
+  /// **'左右位置'**
+  String get settingsTaskbarLyricsOffset;
+
+  /// 任务栏歌词左右位置的说明（仅 Windows）
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词压住图标时，可以往左右挪开'**
+  String get settingsTaskbarLyricsOffsetSubtitle;
+
   /// No description provided for @settingsHomeWidgetsSection.
   ///
   /// In zh, this message translates to:
