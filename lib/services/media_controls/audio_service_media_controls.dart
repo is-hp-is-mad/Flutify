@@ -37,23 +37,26 @@ class AudioServiceMediaControls implements SystemMediaControls {
     this._nowPlaying,
   ]);
 
+  @visibleForTesting
+  static const AudioServiceConfig config = AudioServiceConfig(
+    androidNotificationChannelId: 'com.flutify.music.playback',
+    androidNotificationChannelName: '播放',
+    androidNotificationIcon: 'drawable/ic_stat_music',
+    // Allow swiping the notification away and leaving the foreground
+    // service while paused.
+    androidNotificationOngoing: false,
+    androidStopForegroundOnPause: true,
+    artDownscaleWidth: 512,
+    artDownscaleHeight: 512,
+  );
+
   static Future<AudioServiceMediaControls> init({
     ArtworkFileResolver? artworkFile,
     NowPlayingSink? nowPlaying,
   }) async {
     final handler = await AudioService.init(
       builder: FlutifyAudioHandler.new,
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.flutify.music.playback',
-        androidNotificationChannelName: '播放',
-        androidNotificationIcon: 'drawable/ic_stat_music',
-        // Allow swiping the notification away and leaving the foreground
-        // service while paused
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
-        artDownscaleWidth: 512,
-        artDownscaleHeight: 512,
-      ),
+      config: config,
     );
     return AudioServiceMediaControls._(handler, artworkFile, nowPlaying);
   }
@@ -71,7 +74,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
       _nowPlaying?.call(null, null);
       _handler.mediaItem.add(null);
       _handler.playbackState.add(
-        PlaybackState(processingState: AudioProcessingState.idle),
+        PlaybackState(processingState: AudioProcessingState.idle, speed: 0.0),
       );
       return;
     }
@@ -83,10 +86,11 @@ class AudioServiceMediaControls implements SystemMediaControls {
       mirror(track, null);
       if (track.artUrl.isEmpty) return;
     }
+    final stopCount = _handler._stopCount;
     final path = _artworkFile == null
         ? null
         : await _resolveArtPath(track.artUrl);
-    if (seq != _trackSeq) return;
+    if (seq != _trackSeq || stopCount != _handler._stopCount) return;
     final artUri = path == null ? _remoteArtUri(track.artUrl) : Uri.file(path);
     _handler.mediaItem.add(_mediaItem(track, artUri));
     if (path != null) mirror?.call(track, path);
@@ -163,6 +167,7 @@ class AudioServiceMediaControls implements SystemMediaControls {
 class FlutifyAudioHandler extends BaseAudioHandler with SeekHandler {
   final StreamController<MediaControlEvent> events =
       StreamController.broadcast();
+  int _stopCount = 0;
 
   void _button(MediaButton b) => events.add(MediaButtonEvent(b));
 
@@ -173,7 +178,25 @@ class FlutifyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> pause() async => _button(MediaButton.pause);
 
   @override
-  Future<void> stop() async => _button(MediaButton.stop);
+  Future<void> stop() async {
+    ++_stopCount;
+    _button(MediaButton.stop);
+    mediaItem.add(null);
+    playbackState.add(
+      PlaybackState(processingState: AudioProcessingState.idle, speed: 0.0),
+    );
+    await super.stop();
+  }
+
+  @override
+  Future<void> onNotificationDeleted() => stop();
+
+  @override
+  Future<void> onTaskRemoved() async {
+    if (!playbackState.value.playing) {
+      await stop();
+    }
+  }
 
   @override
   Future<void> skipToNext() async => _button(MediaButton.next);

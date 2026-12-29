@@ -89,6 +89,10 @@ class MediaControlsSync {
   DateTime _lastPlaybackAt = DateTime.now();
   // Diff key for the widget's up-next list (source name + track id)
   String? _widgetQueueKey;
+  // Set after a system stop / notification dismissal until playback becomes
+  // active again, so incidental provider updates do not repost the cleared
+  // notification or media session.
+  bool _sessionStopped = false;
 
   MediaControlsSync(
     this.playback,
@@ -127,6 +131,24 @@ class MediaControlsSync {
     final key = track == null
         ? null
         : '${remote ? 'remote' : 'local'}:${track.id}';
+    if (track == null) {
+      final wasStopped = _sessionStopped;
+      _sessionStopped = false;
+      if (_trackKey != null || _lastTrack != null || wasStopped) {
+        _trackKey = null;
+        _lastTrack = null;
+        _lastPlayback = null;
+        unawaited(controls.setTrack(null));
+        unawaited(_pushWidgetTrack(null));
+      }
+      return;
+    }
+    _pushWidgetQueue();
+    final next = _playbackInfo();
+    if (_sessionStopped) {
+      if (!next.playing) return;
+      _sessionStopped = false;
+    }
     if (key != _trackKey || !_sameTrack(track, _lastTrack)) {
       _trackKey = key;
       _lastTrack = track;
@@ -134,9 +156,6 @@ class MediaControlsSync {
       unawaited(_pushWidgetTrack(track));
       _lastPlayback = null;
     }
-    if (track == null) return;
-    _pushWidgetQueue();
-    final next = _playbackInfo();
     final last = _lastPlayback;
     if (last == null ||
         last.playing != next.playing ||
@@ -278,12 +297,16 @@ class MediaControlsSync {
 
   void _onEvent(MediaControlEvent event) {
     if (_watchFeedHandler?.call(event) ?? false) return;
-    if (_override?.handle(event) ?? false) return;
+    if (event is! MediaButtonEvent || event.button != MediaButton.stop) {
+      if (_override?.handle(event) ?? false) return;
+    }
     switch (event) {
       case MediaButtonEvent(button: MediaButton.play):
         if (!playback.isPlaybackActive) unawaited(playback.togglePlayPause());
-      case MediaButtonEvent(button: MediaButton.pause || MediaButton.stop):
+      case MediaButtonEvent(button: MediaButton.pause):
         unawaited(playback.pause());
+      case MediaButtonEvent(button: MediaButton.stop):
+        _handleStop(event);
       case MediaButtonEvent(button: MediaButton.toggle):
         unawaited(playback.togglePlayPause());
       case MediaButtonEvent(button: MediaButton.next):
@@ -293,6 +316,33 @@ class MediaControlsSync {
       case MediaSeekEvent(:final position):
         unawaited(playback.seekTo(position));
     }
+  }
+
+  void _handleStop(MediaControlEvent event) {
+    final wasPlaying = _lastPlayback?.playing ?? false;
+    final track = _lastTrack;
+    final last = _lastPlayback;
+    _sessionStopped = true;
+    _trackKey = null;
+    _lastTrack = null;
+    _lastPlayback = null;
+    unawaited(controls.setTrack(null));
+    if (wasPlaying && track != null && track.id.isNotEmpty && last != null) {
+      unawaited(
+        widget?.update(
+          track,
+          MediaPlaybackInfo(
+            playing: false,
+            buffering: false,
+            position: last.position,
+            canNext: last.canNext,
+            canPrevious: last.canPrevious,
+          ),
+        ),
+      );
+    }
+    if (_override?.handle(event) ?? false) return;
+    unawaited(playback.stop());
   }
 
   void dispose() {
