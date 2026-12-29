@@ -1504,5 +1504,18 @@
   "superScreenNewDisplayNever": "Don't ask again",
   "superScreenAskNewDisplay": "Ask when a display is connected",
   "superScreenAskNewDisplaySubtitle": "Offers to start super lyrics on that display",
-  "superScreenDisplaysDesktop": "The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again."
+  "superScreenDisplaysDesktop": "The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again.",
+  "settingsOhosSection": "HarmonyOS only",
+  "settingsOhosFooter": "Only what this device supports is listed.",
+  "ohosHoldingHand": "Follow the holding hand",
+  "ohosHoldingHandSubtitle": "Playback buttons move to the left when the phone is in your left hand",
+  "ohosDesktopLyrics": "System floating lyrics",
+  "ohosDesktopLyricsSubtitle": "Lyrics float above other apps. If you close them, turn this off and on again to bring them back",
+  "ohosControlCenterLyrics": "Lyrics in the playback controls",
+  "ohosControlCenterLyricsSubtitle": "Show lyrics in the system playback controls",
+  "ohosStandLyrics": "Lyrics when stood up",
+  "ohosStandLyricsSubtitle": "Stand the phone up while music plays to open super lyrics; pick it up to close them",
+  "ohosContinuation": "Continue on another device",
+  "ohosContinuationSubtitle": "Pick up from the same position on a tablet, computer or phone with the same Huawei account",
+  "ohosContinued": "Continuing “{track}”"
 }

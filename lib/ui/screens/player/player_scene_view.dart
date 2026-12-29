@@ -7,6 +7,7 @@ import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../theme/flutify_tokens.dart';
+import '../../shell/ohos/hand_reach.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/lyrics_keep_awake.dart';
 import '../../widgets/menu/desktop_menu.dart';
@@ -269,12 +270,14 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
             onPressed: () => SuperScreenPage.open(context),
           )
         : null;
+    // Translation stays at the card's edge on the left as well
+    final translationFirst = desktop || HandReach.leftOf(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!desktop) ?superLyrics,
+        if (!translationFirst) ?superLyrics,
         const LyricsTranslationButton.player(),
-        if (desktop) ?superLyrics,
+        if (translationFirst) ?superLyrics,
         // The desktop dialog also offers an entry to immersive full-screen
         // lyrics.
         if (widget.immersiveEntry && wide)
@@ -519,8 +522,10 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
               // The scene aligns this box with the card; nudge it by the touch
               // ring so the *visible* chip edge lines up instead.
               : Transform.translate(
-                  offset: const Offset(
-                    LyricsTranslationButton.playerTapInset,
+                  offset: Offset(
+                    HandReach.leftOf(context)
+                        ? -LyricsTranslationButton.playerTapInset
+                        : LyricsTranslationButton.playerTapInset,
                     LyricsTranslationButton.playerTapInset,
                   ),
                   child: _lyricsActions(context),

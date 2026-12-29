@@ -7,6 +7,7 @@ import 'package:hyper_glass/hyper_glass.dart';
 
 import '../../../services/screen_reader/screen_reader.dart';
 import '../../../theme/flutify_tokens.dart';
+import '../../shell/ohos/hand_reach.dart';
 import '../../widgets/freeze_when_covered.dart';
 import '../../widgets/hyper_surface.dart';
 import '../../widgets/liquid_glass.dart';
@@ -139,6 +140,11 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   final GlobalKey _miniKey = GlobalKey();
   late final AnimationController _expand;
 
+  /// 1 while the phone is in the left hand: the buttons above the card slide
+  /// to its left end.
+  late final AnimationController _reach;
+  bool? _reachLeft;
+
   /// Android control card: cross-fade between the full soft glass surface (1)
   /// and the flat, unblurred material (0), see [_androidCard].
   late final AnimationController _cardGlass;
@@ -158,6 +164,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     super.initState();
     _motion = PlayerLyricsController(vsync: this);
     _expand = AnimationController(vsync: this);
+    _reach = AnimationController(vsync: this);
     _expand.addListener(_publishExpand);
     _lastTransition = _motion.transition.value;
     _cardGlass = AnimationController(
@@ -186,6 +193,27 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
       duration: context.motion(PlayerLyricsMotion.foldDuration),
       curve: PlayerLyricsMotion.foldCurve,
     );
+  }
+
+  void _followHand(bool left) {
+    final first = _reachLeft == null;
+    if (_reachLeft == left) return;
+    _reachLeft = left;
+    final target = left ? 1.0 : 0.0;
+    if (first) {
+      _reach.value = target;
+      return;
+    }
+    // Called while building
+    final duration = context.motion(const Duration(milliseconds: 260));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reach.animateTo(
+        target,
+        duration: duration,
+        curve: Curves.easeInOutCubic,
+      );
+    });
   }
 
   void _externalActivity() => _motion.activity();
@@ -328,6 +356,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     widget.activity?.removeListener(_externalActivity);
     _motion.removeListener(_reportChrome);
     _expand.dispose();
+    _reach.dispose();
     _motion.transition.removeListener(_syncCardGlass);
     _cardGlass.dispose();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_releasePointer);
@@ -441,14 +470,16 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
   );
 
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<PlayerSceneActivityNotification>(
-        onNotification: (_) {
-          _motion.activity();
-          return true;
-        },
-        child: _scene(context),
-      );
+  Widget build(BuildContext context) {
+    _followHand(HandReach.leftOf(context));
+    return NotificationListener<PlayerSceneActivityNotification>(
+      onNotification: (_) {
+        _motion.activity();
+        return true;
+      },
+      child: _scene(context),
+    );
+  }
 
   Widget _scene(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
@@ -460,7 +491,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
     child: MouseRegion(
       onHover: _hover,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_motion, _expand, _cardGlass]),
+        animation: Listenable.merge([_motion, _expand, _cardGlass, _reach]),
         builder: (context, _) {
           final progress = _motion.transition.value;
           final lyricsProgress = _motion.lyricsProgress;
@@ -534,6 +565,7 @@ class _AndroidPlayerSceneState extends State<AndroidPlayerScene>
                             queueProgress: queueProgress,
                             controlsOnLeft: widget.controlsOnLeft,
                             expand: _expand.value * _motion.chrome.value,
+                            toolbarLeft: _reach.value,
                             controlsHeightReduction:
                                 widget.controlsHeightReduction,
                             footerHeightReduction: widget.footerHeightReduction,

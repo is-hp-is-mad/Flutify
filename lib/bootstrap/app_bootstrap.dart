@@ -55,6 +55,8 @@ import '../services/network/http2_client.dart';
 import '../services/network/network_proxy.dart';
 import '../services/network/system_proxy_channel.dart';
 import '../services/network/windows_trust_store.dart';
+import '../services/ohos/ohos_features.dart';
+import '../services/ohos/ohos_features_channel.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/eme_track_audio_source.dart';
@@ -332,10 +334,18 @@ Future<Widget> initializeFlutifyApp(
   final superScreen = Platform.isIOS
       ? null
       : SuperScreenControls(MethodChannelSuperScreen());
+  final ohosFeatures = FlutifyPlatform.isOhos
+      ? OhosFeatures(MethodChannelOhosFeatures())
+      : null;
   final baseControls = lyricBridge ?? systemControls;
   final mediaControls = superScreen == null
       ? baseControls
-      : MultiMediaControls([?baseControls, ?taskbarLyrics, superScreen]);
+      : MultiMediaControls([
+          ?baseControls,
+          ?taskbarLyrics,
+          ?ohosFeatures,
+          superScreen,
+        ]);
 
   final amllLyrics = AmllTtmlLyricsSource(
     appHttpClient(),
@@ -469,6 +479,7 @@ Future<Widget> initializeFlutifyApp(
     smartLyricsCache: smartLyricsCache,
     taskbarLyrics: taskbarLyrics,
     superScreen: superScreen,
+    ohosFeatures: ohosFeatures,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
     playbackRegionGate: playbackRegionGate,

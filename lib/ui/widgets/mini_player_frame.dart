@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/flutify_tokens.dart';
 import '../screens/player/player_expansion.dart';
+import '../shell/ohos/hand_reach.dart';
 import 'hyper_surface.dart';
 import 'native_glass.dart';
 
@@ -143,6 +144,58 @@ class MiniPlayerDock extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MiniPlayerDock oldWidget) => fold != oldWidget.fold;
+}
+
+/// The row inside the capsule: what plays, then the buttons.
+///
+/// For the left hand the buttons come first, with play still at the edge and
+/// cover and title in the same order as before (see [HandReach]).
+class MiniPlayerRowLayout extends StatelessWidget {
+  final Widget artwork;
+
+  /// Title and second line; takes the space left over.
+  final Widget text;
+
+  /// From the text to the edge.
+  final List<Widget> actions;
+
+  const MiniPlayerRowLayout({
+    super.key,
+    required this.artwork,
+    required this.text,
+    required this.actions,
+  });
+
+  /// Keeps text clear of the capsule's round end.
+  static const double _textInset = 16;
+
+  @override
+  Widget build(BuildContext context) => HandSwap(
+    left: HandReach.leftOf(context),
+    builder: (context, left) {
+      final padding = MiniPlayerStyle.rowPadding(context);
+      // Keys carry the state (title scrolling, cover flight) across the swap
+      final info = [
+        KeyedSubtree(key: const ValueKey('mini-artwork'), child: artwork),
+        const SizedBox(key: ValueKey('mini-gap'), width: 12),
+        Expanded(key: const ValueKey('mini-text'), child: text),
+      ];
+      final buttons = [
+        for (final (i, action) in actions.indexed)
+          KeyedSubtree(key: ValueKey(('mini-action', i)), child: action),
+      ];
+      return Padding(
+        padding: left
+            ? padding.copyWith(left: padding.right, right: _textInset)
+            : padding,
+        child: Row(
+          children: left
+              ? [...buttons.reversed, const SizedBox(width: 6), ...info]
+              : [...info, ...buttons],
+        ),
+      );
+    },
+  );
 }
 
 /// Parts that fade out first as the player sinks (heart, progress line).

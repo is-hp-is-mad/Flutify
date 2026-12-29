@@ -1,6 +1,7 @@
 import { common, wantAgent } from '@kit.AbilityKit';
 import { avSession } from '@kit.AVSessionKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import {
   BinaryMessenger,
   MethodCall,
@@ -22,6 +23,15 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
   private session: avSession.AVSession | null = null;
   private pendingSession: Promise<avSession.AVSession> | null = null;
   private bgTaskRunning = false;
+
+  // Last state given to the system, for `positionMs` and for sending the
+  // track again when its lyrics arrive.
+  private metadata: avSession.AVMetadata | null = null;
+  private playback: avSession.AVPlaybackState | null = null;
+  private lyricsTrackId = '';
+  private lyrics = '';
+  private desktopLyricsWanted = false;
+  private desktopLyricsShown = false;
 
   register(messenger: BinaryMessenger, context: common.UIAbilityContext): void {
     this.context = context;
@@ -99,6 +109,8 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
 
   private async handleSetTrack(args: Map<string, Object> | null): Promise<void> {
     if (args === null || args === undefined) {
+      this.metadata = null;
+      this.playback = null;
       await this.stopBackgroundTask();
       // Hidden, not destroyed: see `register` for why the slot is kept.
       if (this.session !== null) {
@@ -124,8 +136,78 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
       album: album,
       mediaImage: artUrl,
       duration: durationMs,
+      lyric: id === this.lyricsTrackId ? this.lyrics : '',
     };
+    this.metadata = metadata;
     await session.setAVMetadata(metadata);
+    if (this.desktopLyricsWanted && !this.desktopLyricsShown) {
+      await this.showDesktopLyrics(session);
+    }
+  }
+
+  /** LRC text for the track [id], '' for none. */
+  async setLyrics(id: string, lrc: string): Promise<void> {
+    this.lyricsTrackId = id;
+    this.lyrics = lrc;
+    const metadata = this.metadata;
+    if (this.session === null || metadata === null || metadata.assetId !== id) {
+      return;
+    }
+    metadata.lyric = lrc;
+    await this.session.setAVMetadata(metadata);
+  }
+
+  /**
+   * The system's floating lyrics. The user can close the window, so it is
+   * shown once each time the switch goes on or the app starts, not again with
+   * every track.
+   */
+  async setDesktopLyrics(enabled: boolean): Promise<void> {
+    if (deviceInfo.sdkApiVersion < 23) {
+      return;
+    }
+    this.desktopLyricsWanted = enabled;
+    const session = await this.createSession();
+    if (session === null) {
+      return;
+    }
+    if (enabled) {
+      await this.showDesktopLyrics(session);
+    } else {
+      this.desktopLyricsShown = false;
+      await session.setDesktopLyricVisible(false);
+      await session.enableDesktopLyric(false);
+    }
+  }
+
+  /** Without a track the system may refuse; the next track tries again. */
+  private async showDesktopLyrics(session: avSession.AVSession): Promise<void> {
+    if (this.metadata === null) {
+      return;
+    }
+    try {
+      await session.enableDesktopLyric(true);
+      await session.setDesktopLyricVisible(true);
+      this.desktopLyricsShown = true;
+    } catch {
+      this.desktopLyricsShown = false;
+    }
+  }
+
+  isPlaying(): boolean {
+    return this.playback?.state === avSession.PlaybackState.PLAYBACK_STATE_PLAY ||
+      this.playback?.state === avSession.PlaybackState.PLAYBACK_STATE_BUFFERING;
+  }
+
+  /** Position now, extrapolated like the system does. */
+  positionMs(): number {
+    const position = this.playback?.position;
+    if (position === undefined) {
+      return 0;
+    }
+    const elapsed = this.playback?.state === avSession.PlaybackState.PLAYBACK_STATE_PLAY
+      ? Math.max(0, Date.now() - position.updateTime) : 0;
+    return Math.round(position.elapsedTime + elapsed);
   }
 
   private async handleSetPlayback(args: Map<string, Object> | null): Promise<void> {
@@ -155,6 +237,7 @@ export class OhosMediaControlsPlugin implements MethodCallHandler {
         updateTime: Date.now(),
       },
     };
+    this.playback = playbackState;
     await session.setAVPlaybackState(playbackState);
 
     if (playing) {
