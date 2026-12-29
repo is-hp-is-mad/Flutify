@@ -5,6 +5,7 @@ import { AppRestartPlugin } from '../plugins/AppRestartPlugin';
 import { AudioOutputPlugin } from '../plugins/AudioOutputPlugin';
 import { DeviceInfoPlugin } from '../plugins/DeviceInfoPlugin';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
+import { ImmersiveGlassPlugin } from '../plugins/ImmersiveGlassPlugin';
 import { MotionVideoPlugin } from '../plugins/MotionVideoPlugin';
 import { OhosDisplayPlugin } from '../plugins/OhosDisplayPlugin';
 import { OhosFeaturesPlugin } from '../plugins/OhosFeaturesPlugin';
@@ -34,6 +35,7 @@ export default class EntryAbility extends FlutterAbility {
   private readonly appRestartPlugin = new AppRestartPlugin();
   private readonly audioOutputPlugin = new AudioOutputPlugin();
   private readonly superScreenPlugin = new SuperScreenPlugin();
+  private readonly immersiveGlassPlugin = new ImmersiveGlassPlugin();
   private readonly featuresPlugin = new OhosFeaturesPlugin(this.mediaControlsPlugin);
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -99,6 +101,7 @@ export default class EntryAbility extends FlutterAbility {
     this.appRestartPlugin.register(messenger, this.context);
     this.audioOutputPlugin.register(messenger, this.context);
     this.superScreenPlugin.register(messenger);
+    this.immersiveGlassPlugin.register(messenger, this.context);
     this.featuresPlugin.register(messenger, this.context);
   }
 
@@ -107,6 +110,7 @@ export default class EntryAbility extends FlutterAbility {
     this.displayPlugin.dispose();
     this.screenReaderPlugin.dispose();
     this.superScreenPlugin.dispose();
+    this.immersiveGlassPlugin.dispose();
     this.featuresPlugin.dispose();
     super.onDestroy();
   }

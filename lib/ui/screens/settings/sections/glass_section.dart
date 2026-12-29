@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/appearance.dart';
 import '../../../../providers/appearance_provider.dart';
@@ -10,7 +11,8 @@ import '../widgets/hyper_glass_preview.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Preview the selected material. Only MD3E exposes manual blur and tint.
+/// Preview the selected material. MD3E, and what HarmonyOS immersive light
+/// leaves to it, exposes manual blur and tint.
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
 
@@ -66,6 +68,20 @@ class _GlassSectionState extends State<GlassSection> {
             padding: const EdgeInsets.all(12),
             child: GlassPreview(blur: _blurDraft, opacity: _opacityDraft),
           ),
+          // What stays Flutter's in this theme looks like MD3E, so its sliders
+          // stay as well.
+          if (settings.glassMaterial == GlassMaterial.immersive)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Text(
+                FlutifyPlatform.supportsImmersiveGlass
+                    ? l10n.settingsImmersiveGlassNote
+                    : l10n.settingsImmersiveGlassUnsupported,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           SettingsSliderTile(
             title: l10n.settingsGlassBlur,
             labelOf: _percent,

@@ -2,9 +2,68 @@ import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../l10n/l10n.dart';
+import '../../services/immersive/immersive_glass.dart';
 import '../../theme/flutify_tokens.dart';
 import 'app_button.dart';
+import 'app_modal.dart';
 import 'hyper_surface.dart';
+import 'native_glass.dart';
+
+/// Asks a yes-or-no question. With HarmonyOS immersive light the system's own
+/// dialog asks it, otherwise a [FlutifyDialog].
+///
+/// Resolves to true only when [confirmLabel] is chosen.
+Future<bool> showConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  Widget? icon,
+  bool destructive = false,
+}) async {
+  final cancelLabel = context.l10n.commonCancel;
+  if (context.tokens.useImmersiveGlass) {
+    final answer = await ImmersiveGlass.instance.confirm(
+      title: title,
+      message: message,
+      cancel: cancelLabel,
+      confirm: confirmLabel,
+      destructive: destructive,
+    );
+    if (answer != null || !context.mounted) return answer ?? false;
+  }
+  final confirmed = await showAppDialog<bool>(
+    context: context,
+    builder: (dialogContext) => FlutifyDialog(
+      icon: icon,
+      title: title,
+      content: Material(type: MaterialType.transparency, child: Text(message)),
+      actions: [
+        AppButton.text(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(cancelLabel),
+        ),
+        if (destructive)
+          AppButton.text(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            decoration: M3EButtonDecoration(
+              foregroundColor: WidgetStatePropertyAll(
+                Theme.of(dialogContext).colorScheme.error,
+              ),
+            ),
+            child: Text(confirmLabel),
+          )
+        else
+          AppButton.filled(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
 
 /// An MD3E dialog to put inside `showDialog`.
 ///
@@ -75,6 +134,7 @@ class FlutifyDialog extends StatelessWidget {
 
   Widget _buildDialog(BuildContext context) {
     final hyper = context.tokens.hyperMaterial;
+    final native = context.tokens.useNativeGlass;
     final isPortrait = MediaQuery.sizeOf(context).width < 600;
 
     // Only in portrait with the soft glass theme: fully match Xiaomi HyperOS's
@@ -169,7 +229,7 @@ class FlutifyDialog extends StatelessWidget {
         minWidth: dialogTheme.minWidth,
         maxWidth: dialogTheme.maxWidth,
       ),
-      decoration: hyper
+      decoration: hyper || native
           ? null
           : BoxDecoration(
               color: dialogTheme.containerColor(scheme),
@@ -261,6 +321,12 @@ class FlutifyDialog extends StatelessWidget {
         ],
       ),
     );
+    if (native) {
+      return NativeGlass(
+        borderRadius: BorderRadius.circular(context.tokens.corner(32)),
+        child: dialog,
+      );
+    }
     if (!hyper) return dialog;
     return HyperBlendSurface(
       material: HyperBlendSurface.dialog(context),

@@ -1043,6 +1043,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Uses Liquid Glass on iOS 26 or later and system blur on earlier versions. Power saving mode turns off native glass.';
 
   @override
+  String get settingsGlassMaterialImmersive => 'HarmonyOS immersive light';
+
+  @override
+  String get settingsImmersiveGlassNote =>
+      'The bottom bar, menus, confirmation dialogs and toasts are drawn by HarmonyOS with its immersive light material. The rest of the app looks like MD3E. Power saving mode turns it off.';
+
+  @override
+  String get settingsImmersiveGlassUnsupported =>
+      'This device does not have the immersive light material (it needs HarmonyOS 7.0 or later), so the MD3E look is used.';
+
+  @override
   String get settingsGlassMaterialHyper => 'Soft-light glass (Beta)';
 
   @override

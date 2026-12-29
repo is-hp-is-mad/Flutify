@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
+import '../core/platform/flutify_platform.dart';
 import '../models/appearance.dart';
 import 'accent_colors.dart';
 import 'md3e_shapes.dart';
@@ -55,7 +56,12 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
   final bool hyperMaterial;
   final bool nativeMaterial;
 
+  /// The material is set to HarmonyOS's immersive light and this device has
+  /// it. Without it the app looks like MD3E.
+  final bool immersiveMaterial;
+
   bool get useNativeGlass => nativeMaterial && !powerSaving;
+  bool get useImmersiveGlass => immersiveMaterial && !powerSaving;
   bool get translucentBar => hyperMaterial || useNativeGlass;
 
   const FlutifyTokens({
@@ -69,6 +75,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     this.powerSaving = false,
     this.hyperMaterial = false,
     this.nativeMaterial = false,
+    this.immersiveMaterial = false,
   });
 
   /// Built from the appearance settings and the accent color this theme
@@ -87,6 +94,9 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       nativeMaterial:
           s.glassMaterial == GlassMaterial.native &&
           GlassMaterial.available.contains(GlassMaterial.native),
+      immersiveMaterial:
+          s.glassMaterial == GlassMaterial.immersive &&
+          FlutifyPlatform.supportsImmersiveGlass,
     );
   }
 
@@ -130,6 +140,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
     bool? powerSaving,
     bool? hyperMaterial,
     bool? nativeMaterial,
+    bool? immersiveMaterial,
   }) {
     return FlutifyTokens(
       accent: accent ?? this.accent,
@@ -142,6 +153,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       powerSaving: powerSaving ?? this.powerSaving,
       hyperMaterial: hyperMaterial ?? this.hyperMaterial,
       nativeMaterial: nativeMaterial ?? this.nativeMaterial,
+      immersiveMaterial: immersiveMaterial ?? this.immersiveMaterial,
     );
   }
 
@@ -159,6 +171,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       powerSaving: t < 0.5 ? powerSaving : other.powerSaving,
       hyperMaterial: t < 0.5 ? hyperMaterial : other.hyperMaterial,
       nativeMaterial: t < 0.5 ? nativeMaterial : other.nativeMaterial,
+      immersiveMaterial: t < 0.5 ? immersiveMaterial : other.immersiveMaterial,
     );
   }
 }

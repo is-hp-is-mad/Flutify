@@ -8,12 +8,14 @@ import 'package:provider/provider.dart';
 
 import '../core/debug_toggles.dart';
 import '../core/perf_flags.dart';
+import '../core/platform/flutify_platform.dart';
 import '../core/render/frame_rate_binding.dart';
 import '../l10n/app_locale.dart';
 import '../models/app_preferences.dart';
 import '../models/appearance.dart';
 import '../providers/appearance_provider.dart';
 import '../providers/preferences_provider.dart';
+import '../services/immersive/immersive_glass.dart';
 import '../services/rust_backend_bridge.dart';
 import '../theme/app_text_scaler.dart';
 import '../theme/m3e_theme_bridge.dart';
@@ -85,12 +87,25 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
     }
   }
 
+  /// HarmonyOS draws its own components in the system's color mode, so the
+  /// brightness chosen in Flutify has to reach the system. Any other material
+  /// leaves the system alone.
+  static void _syncImmersiveColorMode(AppearanceSettings settings) {
+    if (!FlutifyPlatform.supportsImmersiveGlass) return;
+    ImmersiveGlass.instance.setColorMode(
+      settings.glassMaterial == GlassMaterial.immersive && !settings.powerSaving
+          ? settings.themeMode.name
+          : ThemeMode.system.name,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appearance = context.watch<AppearanceProvider>();
     final settings = appearance.settings;
     FrameRateBinding.maybeInstance?.frameRateLimit = settings.frameRateLimit;
     if (settings.glassMaterial == GlassMaterial.hyper) warmUpHyperGlass();
+    _syncImmersiveColorMode(settings);
     final language = context.select<PreferencesProvider, AppLanguage>(
       (p) => p.prefs.language,
     );

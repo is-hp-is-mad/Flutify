@@ -38,6 +38,7 @@ import '../services/eme/license_client.dart';
 import '../services/eme/native_drm_audio_engine.dart';
 import '../services/eme/native_drm_player.dart';
 import '../services/eme/unsupported_drm_audio_engine.dart';
+import '../services/immersive/immersive_glass.dart';
 import '../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../services/lyric_bridge/lyric_metadata_controls.dart';
 import '../services/lyrics/amll_ttml_source.dart';
@@ -90,6 +91,7 @@ Future<Widget> _initializeMockApp(
   reportStage('Preparing mock self-test environment');
   await RustCore.initialize();
   await SystemUiSetup.instance.apply();
+  await ImmersiveGlass.instance.initialize();
 
   reportStage('Initializing mock data and local cover server');
   final mock = await MockBootstrap.create();
@@ -195,6 +197,7 @@ Future<Widget> initializeFlutifyApp(
   // move on after a timeout and apply them again once the UI is up; see
   // SystemUiSetup.
   await SystemUiSetup.instance.apply();
+  await ImmersiveGlass.instance.initialize();
 
   reportStage('Loading settings');
   final storageService = await StorageService.init();

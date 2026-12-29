@@ -11,6 +11,7 @@ import '../../widgets/hyper_surface.dart';
 import '../../widgets/mini_player.dart';
 import '../desktop/desktop_window.dart';
 import 'android_floating_bar.dart';
+import 'immersive_bar_host.dart';
 import 'ios_glass_navigation.dart';
 
 /// Mobile bottom area: a floating capsule mini player + a floating pill-shaped
@@ -168,57 +169,65 @@ class _GlassNavigationPill extends StatelessWidget {
       ],
     );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, bottomSafe + 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(isDark ? 70 : 30),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          // Narrow-window desktop mode is hit by the same full-screen switch
-          // crash, so pause the blur during the transition (same as
-          // LiquidGlass).
-          child: ValueListenableBuilder<bool>(
-            valueListenable: DesktopWindow.fullscreenTransition,
-            builder: (context, transitioning, _) {
-              final fill = DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colorScheme.surface.withAlpha(alpha),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withAlpha(110),
-                    width: 0.5,
-                  ),
-                ),
-                // The safe area is already left outside the pill, so
-                // NavigationBar shouldn't pad its bottom again internally.
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: nav,
-                ),
-              );
-              // Battery saver behaves like LiquidGlass: no copying or blurring
-              // of what's underneath. The bottom bar sits over every page's
-              // scrolling content, and with blur on, every scroll frame has to
-              // sample and blur once, a constant cost on Android.
-              if (transitioning || tokens.powerSaving) return fill;
-              return BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                child: fill,
-              );
-            },
+    final pill = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(isDark ? 70 : 30),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        // Narrow-window desktop mode is hit by the same full-screen switch
+        // crash, so pause the blur during the transition (same as
+        // LiquidGlass).
+        child: ValueListenableBuilder<bool>(
+          valueListenable: DesktopWindow.fullscreenTransition,
+          builder: (context, transitioning, _) {
+            final fill = DecoratedBox(
+              decoration: BoxDecoration(
+                color: colorScheme.surface.withAlpha(alpha),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withAlpha(110),
+                  width: 0.5,
+                ),
+              ),
+              // The safe area is already left outside the pill, so
+              // NavigationBar shouldn't pad its bottom again internally.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: nav,
+              ),
+            );
+            // Battery saver behaves like LiquidGlass: no copying or blurring
+            // of what's underneath. The bottom bar sits over every page's
+            // scrolling content, and with blur on, every scroll frame has to
+            // sample and blur once, a constant cost on Android.
+            if (transitioning || tokens.powerSaving) return fill;
+            return BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: fill,
+            );
+          },
         ),
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottomSafe + 12),
+      child: tokens.useImmersiveGlass
+          ? ImmersiveBarHost(
+              index: selectedIndex,
+              labels: [l10n.navHome, l10n.navSearch, l10n.navLibrary],
+              onSelected: onSelected,
+              child: pill,
+            )
+          : pill,
     );
   }
 }
