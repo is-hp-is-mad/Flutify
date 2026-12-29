@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Pressable;
 
+import 'menu_line.dart';
+
 /// Entries for the mobile soft-glass popup menu (still opened via
 /// [DesktopMenu.show] → HyperMenuRoute), laid out like the iOS long-press
 /// menu: a top row of quick actions with the icon above the label, then
@@ -96,7 +98,18 @@ class MobileMenu {
       value: value,
       height: rowHeight,
       padding: const EdgeInsets.symmetric(horizontal: _hPad),
-      child: Builder(builder: buildRow),
+      child: MenuLineView(
+        line: MenuLine(
+          icon: icon,
+          label: label,
+          subtitle: subtitle,
+          iconColor: iconColor,
+          submenu: submenu,
+          destructive: destructive,
+          checked: selected,
+        ),
+        builder: buildRow,
+      ),
     );
   }
 

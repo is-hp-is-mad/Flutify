@@ -7,6 +7,7 @@ import '../../l10n/app_locale.dart';
 import '../../models/podcast.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../auth/auth_constants.dart';
+import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 
 /// Podcast show data source: parses the server-rendered state of
@@ -139,7 +140,7 @@ class PodcastService {
   /// Fetches the page HTML with Dart HTTP (parsing is left to Rust).
   Future<String> _fetchHtml(String url) async {
     final http.Response res;
-    final c = _client ?? http.Client();
+    final c = _client ?? appHttpClient();
     try {
       res = await c.get(
         Uri.parse(url),

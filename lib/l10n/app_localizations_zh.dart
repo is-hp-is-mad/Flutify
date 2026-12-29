@@ -1003,6 +1003,17 @@ class AppLocalizationsZh extends AppLocalizations {
       'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。';
 
   @override
+  String get settingsGlassMaterialImmersive => '鸿蒙沉浸光感';
+
+  @override
+  String get settingsImmersiveGlassNote =>
+      '底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面与 MD3E 相同。省电模式下关闭。';
+
+  @override
+  String get settingsImmersiveGlassUnsupported =>
+      '当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），已自动使用 MD3E 外观。';
+
+  @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';
 
   @override
@@ -3472,6 +3483,47 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get superScreenDisplaysDesktop =>
       '歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。';
+
+  @override
+  String get settingsOhosSection => '鸿蒙独占';
+
+  @override
+  String get settingsOhosFooter => '只显示这台设备支持的功能。';
+
+  @override
+  String get ohosHoldingHand => '智感握姿';
+
+  @override
+  String get ohosHoldingHandSubtitle => '左手拿手机时，播放按钮移到左边';
+
+  @override
+  String get ohosDesktopLyrics => '系统桌面歌词';
+
+  @override
+  String get ohosDesktopLyricsSubtitle => '歌词悬浮在其他应用上面。关掉悬浮窗后，重新打开这个开关就会再出现';
+
+  @override
+  String get ohosControlCenterLyrics => '播控中心歌词';
+
+  @override
+  String get ohosControlCenterLyricsSubtitle => '在系统的播控中心里看歌词';
+
+  @override
+  String get ohosStandLyrics => '立起来看歌词';
+
+  @override
+  String get ohosStandLyricsSubtitle => '播放时把手机立在桌上，自动打开超级歌词，拿起来就关闭';
+
+  @override
+  String get ohosContinuation => '换设备接着听';
+
+  @override
+  String get ohosContinuationSubtitle => '在同一华为帐号的平板、电脑或手机上，从当前位置接着放';
+
+  @override
+  String ohosContinued(String track) {
+    return '接着播放「$track」';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4471,6 +4523,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settingsNativeGlassNote =>
       'iOS 26 及以上使用系統液態玻璃，舊版本使用系統毛玻璃效果。省電模式下會停用原生玻璃。';
+
+  @override
+  String get settingsGlassMaterialImmersive => '鴻蒙沉浸光感';
+
+  @override
+  String get settingsImmersiveGlassNote =>
+      '底欄、選單、確認對話框和提示由鴻蒙系統繪製，帶有沉浸光感材質，其餘介面與 MD3E 相同。省電模式下會停用。';
+
+  @override
+  String get settingsImmersiveGlassUnsupported =>
+      '目前的系統或裝置沒有沉浸光感材質（需要 HarmonyOS 7.0 及以上），已自動使用 MD3E 外觀。';
 
   @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';
@@ -6944,4 +7007,45 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get superScreenDisplaysDesktop =>
       '歌詞只在開啟的螢幕上顯示，現在這塊螢幕照常使用，下次也直接在那邊開啟。退出時在那邊按 Esc、按一下右鍵或長按，或在這邊再點一次電視圖示。關掉開關就改回在這裡全螢幕。';
+
+  @override
+  String get settingsOhosSection => '鴻蒙獨佔';
+
+  @override
+  String get settingsOhosFooter => '只顯示這台裝置支援的功能。';
+
+  @override
+  String get ohosHoldingHand => '智感握姿';
+
+  @override
+  String get ohosHoldingHandSubtitle => '左手拿手機時，播放按鈕移到左邊';
+
+  @override
+  String get ohosDesktopLyrics => '系統桌面歌詞';
+
+  @override
+  String get ohosDesktopLyricsSubtitle => '歌詞懸浮在其他應用程式上面。關掉懸浮視窗後，重新打開這個開關就會再出現';
+
+  @override
+  String get ohosControlCenterLyrics => '播控中心歌詞';
+
+  @override
+  String get ohosControlCenterLyricsSubtitle => '在系統的播控中心裡看歌詞';
+
+  @override
+  String get ohosStandLyrics => '立起來看歌詞';
+
+  @override
+  String get ohosStandLyricsSubtitle => '播放時把手機立在桌上，自動開啟超級歌詞，拿起來就關閉';
+
+  @override
+  String get ohosContinuation => '換裝置接著聽';
+
+  @override
+  String get ohosContinuationSubtitle => '在同一華為帳戶的平板、電腦或手機上，從目前位置接著放';
+
+  @override
+  String ohosContinued(String track) {
+    return '接著播放「$track」';
+  }
 }

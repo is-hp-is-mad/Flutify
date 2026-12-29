@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/menu/desktop_menu.dart';
+import '../../../widgets/menu/immersive_menu.dart';
+import '../../../widgets/menu/menu_line.dart';
+import '../../../widgets/native_glass.dart';
 
 /// An option of [SettingsMenuField].
 @immutable
@@ -134,6 +137,23 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
       );
     }
 
+    final native = context.tokens.useNativeGlass;
+    final items = [
+      for (final option in widget.options)
+        MenuItemButton(
+          onPressed: enabled ? () => widget.onChanged!(option.value) : null,
+          leadingIcon: option.icon == null ? null : Icon(option.icon),
+          trailingIcon: option.value == widget.value
+              ? const Icon(Icons.check_rounded)
+              : const SizedBox(width: 24),
+          style: settingsMenuItemStyle(
+            context,
+            selected: option.value == widget.value,
+          ),
+          child: Text(option.label),
+        ),
+    ];
+
     return LayoutBuilder(
       builder: (context, constraints) => MenuAnchor(
         childFocusNode: _focusNode,
@@ -141,40 +161,10 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
         alignmentOffset: const Offset(0, 4),
         onOpen: () => setState(() => _open = true),
         onClose: () => setState(() => _open = false),
-        style: MenuStyle(
-          minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-          maximumSize: WidgetStatePropertyAll(
-            Size(constraints.maxWidth, double.infinity),
-          ),
-          backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: radius),
-          ),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-        ),
-        menuChildren: [
-          for (final option in widget.options)
-            MenuItemButton(
-              onPressed: enabled ? () => widget.onChanged!(option.value) : null,
-              leadingIcon: option.icon == null ? null : Icon(option.icon),
-              trailingIcon: option.value == widget.value
-                  ? const Icon(Icons.check_rounded)
-                  : const SizedBox(width: 24),
-              style: MenuItemButton.styleFrom(
-                minimumSize: const Size(0, 48),
-                backgroundColor: option.value == widget.value
-                    ? colors.secondaryContainer
-                    : null,
-                foregroundColor: option.value == widget.value
-                    ? colors.onSecondaryContainer
-                    : colors.onSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: context.tokens.radius(12),
-                ),
-              ),
-              child: Text(option.label),
-            ),
-        ],
+        style: settingsMenuStyle(context, constraints.maxWidth),
+        menuChildren: native
+            ? [NativeGlassMenuPanel(borderRadius: radius, children: items)]
+            : items,
         builder: (context, controller, child) => Semantics(
           label: widget.semanticLabel,
           expanded: _open,
@@ -182,8 +172,15 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
             key: widget.buttonKey,
             focusNode: _focusNode,
             onPressed: enabled
-                ? () =>
-                      controller.isOpen ? controller.close() : controller.open()
+                ? () => controller.isOpen
+                      ? controller.close()
+                      : openSettingsMenu<T>(
+                          _focusNode.context ?? context,
+                          controller,
+                          options: widget.options,
+                          selected: widget.value,
+                          onSelected: widget.onChanged!,
+                        )
                 : null,
             style:
                 FilledButton.styleFrom(
@@ -221,6 +218,83 @@ class _SettingsMenuFieldState<T> extends State<SettingsMenuField<T>> {
       ),
     );
   }
+}
+
+/// Opens the dropdown of a settings field from its button ([field]): the
+/// system's own menu with HarmonyOS immersive light, otherwise [controller]'s.
+Future<void> openSettingsMenu<T>(
+  BuildContext field,
+  MenuController controller, {
+  required List<SettingsMenuOption<T>> options,
+  required T selected,
+  required ValueChanged<T> onSelected,
+}) async {
+  final box = field.findRenderObject();
+  if (!field.tokens.useImmersiveGlass || box is! RenderBox || !box.hasSize) {
+    controller.open();
+    return;
+  }
+  final picked = await ImmersiveMenu.show<T>(
+    field,
+    box.localToGlobal(Offset.zero) & box.size,
+    [
+      for (final option in options)
+        PopupMenuItem<T>(
+          value: option.value,
+          child: MenuLineView(
+            line: MenuLine(
+              icon: option.icon,
+              label: option.label,
+              checked: option.value == selected,
+            ),
+            builder: (_) => Text(option.label),
+          ),
+        ),
+    ],
+    otherwise: () async {
+      if (field.mounted) controller.open();
+      return null;
+    },
+  );
+  if (picked != null && field.mounted) onSelected(picked);
+}
+
+/// The dropdown of a settings field, exactly as wide as the field. With iOS
+/// native glass it draws nothing: the items sit on a [NativeGlassMenuPanel].
+MenuStyle settingsMenuStyle(BuildContext context, double width) {
+  final radius = context.tokens.radius(16);
+  if (context.tokens.useNativeGlass) return nativeGlassMenuStyle(radius, width);
+  return MenuStyle(
+    minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+    maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+    backgroundColor: WidgetStatePropertyAll(
+      Theme.of(context).colorScheme.surfaceContainer,
+    ),
+    shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: radius)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+  );
+}
+
+/// An option in that dropdown. On native glass the selected one gets a
+/// translucent fill, so the glass stays visible through it.
+ButtonStyle settingsMenuItemStyle(
+  BuildContext context, {
+  required bool selected,
+}) {
+  final colors = Theme.of(context).colorScheme;
+  final native = context.tokens.useNativeGlass;
+  return MenuItemButton.styleFrom(
+    minimumSize: const Size(0, 48),
+    backgroundColor: !selected
+        ? null
+        : native
+        ? colors.onSurface.withValues(alpha: 0.10)
+        : colors.secondaryContainer,
+    foregroundColor: selected && !native
+        ? colors.onSecondaryContainer
+        : colors.onSurface,
+    shape: RoundedRectangleBorder(borderRadius: context.tokens.radius(12)),
+  );
 }
 
 /// Soft glass: lets a settings row wire "tap the whole row" to the

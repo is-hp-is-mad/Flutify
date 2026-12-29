@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../network/http2_client.dart';
 import '../playplay/playplay_native_ffi.dart';
 import '../storage/auth_session_store.dart';
 import 'account_profile_service.dart';
@@ -67,7 +68,7 @@ class PlayPlayDesktopAuthService {
     @visibleForTesting
     String Function(String, String, String, {String? nonce})? sign,
     @visibleForTesting File? Function()? localDbrtsFile,
-  }) : _client = client ?? http.Client(),
+  }) : _client = client ?? appHttpClient(),
        _generateKey = generateKey ?? PlayPlayNativeFfi.generateEs256Pem,
        _sign = sign ?? PlayPlayNativeFfi.makeDpopJwt,
        _localDbrtsFile = localDbrtsFile ?? _defaultDbrtsFile;

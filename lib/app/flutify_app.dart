@@ -34,6 +34,7 @@ import '../services/media_controls/connect_media_source.dart';
 import '../services/media_controls/media_controls_sync.dart';
 import '../services/media_controls/system_media_controls.dart';
 import '../services/network/network_proxy.dart';
+import '../services/ohos/ohos_features.dart';
 import '../services/platform_features/platform_feature_services.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
@@ -129,6 +130,10 @@ class FlutifyApp extends StatelessWidget {
   /// [mediaControls]; passed here so the UI can bind and open it.
   final SuperScreenControls? superScreen;
 
+  /// Features only HarmonyOS has. Already part of [mediaControls]; passed
+  /// here so the UI can bind them. Null on other platforms.
+  final OhosFeatures? ohosFeatures;
+
   /// Android home-screen widget bridge. Pushes playback state to the native
   /// Glance widget from the same diffing point as the media controls. Null on
   /// other platforms.
@@ -178,6 +183,7 @@ class FlutifyApp extends StatelessWidget {
     this.taskbarLyrics,
     this.lyricBridge,
     this.superScreen,
+    this.ohosFeatures,
     this.widgetBridge,
     this.platformFeatures,
     this.playbackRegionGate,
@@ -246,6 +252,7 @@ class FlutifyApp extends StatelessWidget {
         Provider<PlayPlayDesktopAuthService?>.value(value: playPlayDesktopAuth),
         Provider<LyricMetadataControls?>.value(value: lyricBridge),
         ListenableProvider<SuperScreenControls?>.value(value: superScreen),
+        ListenableProvider<OhosFeatures?>.value(value: ohosFeatures),
         Provider<WidgetBridge?>.value(value: widgetBridge),
         Provider<PlatformFeatureServices?>.value(value: platformFeatures),
         Provider<AudioCacheStore?>.value(

@@ -316,7 +316,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final material in GlassMaterial.values) {
+  for (final material in const [
+    GlassMaterial.liquid,
+    GlassMaterial.hyper,
+    GlassMaterial.native,
+  ]) {
     shellTest('iOS $material 上滑页面收起，轻点左钮或回到顶部展开', (tester) async {
       await pumpShell(tester, platform: TargetPlatform.iOS, material: material);
       final open = rectOf(tester, 'floating-bar-player');

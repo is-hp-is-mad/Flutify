@@ -10,6 +10,7 @@ import '../../../models/track.dart';
 import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../theme/flutify_tokens.dart';
+import '../../shell/ohos/hand_reach.dart';
 import '../../widgets/artist_links.dart';
 import '../../widgets/connect/remote_progress.dart';
 import '../../widgets/connect/remote_transport_controls.dart';
@@ -490,93 +491,101 @@ class PlayerSceneBottomBar extends StatelessWidget {
       );
     }
 
-    final bar = Padding(
-      padding: EdgeInsets.lerp(
-        const EdgeInsets.fromLTRB(20, 4, 12, 8),
-        const EdgeInsets.symmetric(horizontal: 8),
-        lyricsProgress ?? 0,
-      )!,
-      child: Row(
-        children: [
-          Expanded(
-            // Only the icon/label is a device action. The remaining footer
-            // space belongs to the scene's card-reveal gesture.
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              // The device entry is a small capsule button with smaller text so
-              // it fits in a narrow card
-              child: InkWell(
-                borderRadius: context.tokens.pill,
-                mouseCursor: SystemMouseCursors.click,
-                onTap: devicesOpen == null
-                    ? () => DevicePickerSheet.show(context)
-                    : () {
-                        context.read<ConnectProvider?>()?.refresh();
-                        devicesOpen!.value = !devicesOpen!.value;
-                      },
-                child: ConstrainedBox(
-                  // The tap target stays 48 high; visually it is just a small
-                  // capsule
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
+    // For the left hand the row is mirrored: the view buttons come to the
+    // thumb and the device goes to the far side
+    Widget row(bool left) {
+      final device = Expanded(
+        // Only the icon/label is a device action. The remaining footer
+        // space belongs to the scene's card-reveal gesture.
+        child: Align(
+          alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+          // The device entry is a small capsule button with smaller text so
+          // it fits in a narrow card
+          child: InkWell(
+            borderRadius: context.tokens.pill,
+            mouseCursor: SystemMouseCursors.click,
+            onTap: devicesOpen == null
+                ? () => DevicePickerSheet.show(context)
+                : () {
+                    context.read<ConnectProvider?>()?.refresh();
+                    devicesOpen!.value = !devicesOpen!.value;
+                  },
+            child: ConstrainedBox(
+              // The tap target stays 48 high; visually it is just a small
+              // capsule
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: context.tokens.pill,
                   ),
-                  child: Center(
-                    widthFactor: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius: context.tokens.pill,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6.0,
-                          horizontal: 10.0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6.0,
+                      horizontal: 10.0,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.devices_rounded,
+                          size: 14,
+                          color: deviceColor,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.devices_rounded,
-                              size: 14,
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            deviceName ?? context.l10n.playerThisDevice,
+                            style: TextStyle(
                               color: deviceColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 10,
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                deviceName ?? context.l10n.playerThisDevice,
-                                style: TextStyle(
-                                  color: deviceColor,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 10,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          ?translation,
-          ?pin,
-          toggle(
-            PlayerView.lyrics,
-            Icons.lyrics_outlined,
-            context.l10n.lyricsTitle,
-          ),
-          toggle(
-            PlayerView.queue,
-            Icons.queue_music_rounded,
-            context.l10n.queueTitle,
-          ),
-        ],
-      ),
+        ),
+      );
+      final children = [
+        device,
+        ?translation,
+        ?pin,
+        toggle(
+          PlayerView.lyrics,
+          Icons.lyrics_outlined,
+          context.l10n.lyricsTitle,
+        ),
+        toggle(
+          PlayerView.queue,
+          Icons.queue_music_rounded,
+          context.l10n.queueTitle,
+        ),
+      ];
+      return Padding(
+        padding: EdgeInsets.lerp(
+          left
+              ? const EdgeInsets.fromLTRB(12, 4, 20, 8)
+              : const EdgeInsets.fromLTRB(20, 4, 12, 8),
+          const EdgeInsets.symmetric(horizontal: 8),
+          lyricsProgress ?? 0,
+        )!,
+        child: Row(children: left ? children.reversed.toList() : children),
+      );
+    }
+
+    final bar = HandSwap(
+      left: HandReach.leftOf(context),
+      builder: (context, left) => row(left),
     );
     final open = devicesOpen;
     if (open == null) return bar;

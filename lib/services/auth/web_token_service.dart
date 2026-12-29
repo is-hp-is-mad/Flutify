@@ -48,8 +48,8 @@ class WebTokenService {
     this._storage, [
     http.Client? client,
     SessionTokenSource? tokens,
-  ]) : _client = SessionHttpClient(_storage, client ?? http.Client()),
-       _loginClient = Http2Client(client ?? http.Client()),
+  ]) : _client = SessionHttpClient(_storage, client ?? appHttpClient()),
+       _loginClient = client == null ? appHttpClient() : Http2Client(client),
        // Consistent with other services: when a custom http.Client is
        // injected (tests), Rust is not used.
        _tokens =
@@ -167,7 +167,7 @@ class WebTokenService {
         // HTTP client.
       }
     }
-    final httpClient = client ?? http.Client();
+    final httpClient = client ?? appHttpClient();
     try {
       final (:uri, :offsetMs) = await _tokenUri(httpClient, userAgent: ua);
       final res = await httpClient

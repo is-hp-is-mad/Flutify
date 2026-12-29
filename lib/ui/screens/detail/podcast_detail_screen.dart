@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -371,10 +372,10 @@ class _Cover extends StatelessWidget {
             if (episode.coverUrl.isNotEmpty)
               // Podcast covers are often ~3000px originals; decode the 56px
               // thumbnail at display size so each does not take tens of MB
-              Image.network(
-                episode.coverUrl,
+              CachedNetworkImage(
+                imageUrl: episode.coverUrl,
                 fit: BoxFit.cover,
-                cacheWidth:
+                memCacheWidth:
                     (56 * MediaQuery.devicePixelRatioOf(context) * 1.5 / 64)
                         .ceil() *
                     64,

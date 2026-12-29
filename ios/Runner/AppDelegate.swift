@@ -68,8 +68,11 @@ import UIKit
     if let registrar = registry.registrar(forPlugin: "MotionVideoPlugin") {
       motionVideo = MotionVideoChannel(registrar: registrar)
     }
-    registry.registrar(forPlugin: "FlutifyNativeGlass")?.register(
-      NativeGlassFactory(), withId: "com.flutify/native_glass"
-    )
+    if let registrar = registry.registrar(forPlugin: "FlutifyNativeGlass") {
+      registrar.register(
+        NativeGlassFactory(messenger: registrar.messenger()),
+        withId: "com.flutify/native_glass"
+      )
+    }
   }
 }

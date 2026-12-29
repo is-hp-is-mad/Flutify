@@ -27,6 +27,23 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 | 外接显示器与折叠副屏枚举（超级歌词） | ⚠️ 部分支持 | `SuperScreenPlugin.ets` 支持主屏、折叠外屏（`rear: true`）与外接屏枚举及折叠/热插拔通知；独立副屏镜像引擎待接入 |
 | 非加密音频播放（本地 / 播客 / 试听） | ✅ 支持 | `RoutedAudioEngine` → `just_audio`（需使用鸿蒙适配版插件） |
 | **Desktop API (PlayPlay v5) 原生加密曲目解密播放** | ✅ 支持（可选开关） | 纯 Rust `playplay_core` 静态编入 `librust_lib_flutify.so`，在「设置 → 播放」中勾选封号风险确认后开启，绕过 Widevine 直接解密 Ogg 原生播放；默认仍为 WebView (EME) 模式（鸿蒙端 EME 由 `UnsupportedDrmAudioEngine` 兜底提示） |
+| 鸿蒙独占功能：智感握姿、系统桌面歌词、播控中心歌词、立起来看歌词、换设备接着听 | ✅ 已接入，未在真机上试过 | `OhosFeaturesPlugin.ets` + `lib/services/ohos/`，各自的开关和系统版本见下节 |
+
+## 鸿蒙独占功能
+
+开关都在「设置 → 播放与歌词 → 鸿蒙独占」。每项功能在启动时检查这台设备有没有对应的接口，没有就不启用，也不显示开关，所以不会抬高最低系统。
+
+| 功能 | 默认 | 最低系统 | 接口 | 说明 |
+|---|---|---|---|---|
+| 智感握姿 | 开 | API 20 | `motion.on('holdingHandChanged')` | 左手拿手机时，迷你播放条的按钮、播放页底部一行和歌词卡片上方的按钮移到左边；右手或双手时是平常的布局，放下手机保持上一次的位置。只在竖屏手机宽度下生效，设备没有握持检测时接口返回 801，按不支持处理 |
+| 系统桌面歌词 | 关 | API 23 | `avSession.enableDesktopLyric` | 系统的悬浮歌词窗，不需要悬浮窗权限 |
+| 播控中心歌词 | 开 | API 17 | `AVMetadata.lyric` | 把当前歌曲的歌词以 LRC 交给播控中心 |
+| 立起来看歌词 | 关 | API 18 | `deviceStatus.on('steadyStandingDetect')` | 播放时把手机立在桌上打开超级歌词，拿起来关闭；只关闭由它打开的那一次 |
+| 换设备接着听 | 开 | API 17 | `UIAbility.onContinue` | 应用接续：同一华为帐号的另一台设备从当前队列和位置接着放。带过去的只有歌曲信息和播放位置，不含登录凭据，另一台设备要自己登录过 |
+
+- 新增权限只有 `ohos.permission.DETECT_GESTURE`（智感握姿），属于系统自动授予的普通权限，不弹窗。
+- 没有接入的：闪控球（`ohos.permission.USE_FLOAT_BALL`）和悬浮窗要向华为申请受限权限；实况窗要向华为申请开通；碰一碰、隔空传送分享的 Share Kit 不在公开的 OpenHarmony SDK 里，CI 编译不了。
+- 这些功能只经过编译和界面测试，没有在鸿蒙真机上运行过。
 
 ## 不支持鸿蒙的组件与自动降级说明
 
@@ -37,6 +54,23 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 - **`AppleMusicBackground`（原生流体背景纹理）**：鸿蒙端通过 `supportsNativeAppleMusicBackground` 自动降级为调色板背景，不触发缺失通道报错。
 - **超级歌词单独显示到其他屏幕**：能列出外屏和外接屏，但每块屏需要一个独立的 Flutter 引擎窗口，还没做。
 - **`audio_service` / `window_manager` / `hotkey_manager` / `tray_manager` / `file_selector`**：在鸿蒙端均不调用；系统媒体控制由原生 `OhosMediaControlsPlugin.ets`（AVSession）接管。
+
+## 沉浸光感主题
+
+「设置 → 外观 → 材质」里的「鸿蒙沉浸光感」只在鸿蒙上出现，默认不开。选中后，下面这些由系统自己的 ArkUI 组件绘制，带系统的沉浸光感材质（`uiMaterial.ImmersiveMaterial`）：
+
+- 底部导航栏（`Tabs` 的悬浮样式，叠在 Flutter 页面上，位置和大小与原来的胶囊相同）
+- 歌曲、排序、睡眠定时等菜单和设置里的下拉菜单
+- 只有「取消 / 确定」的确认弹窗
+- 不带按钮的提示
+
+系统只给这几类组件上材质，普通容器设置了也不生效，所以迷你播放器、带输入框或列表的弹窗、底部面板、带按钮的提示和页面本身仍由 Flutter 绘制，外观与 MD3E 相同。
+
+材质需要 HarmonyOS 7.0（API 26），并且设备支持。启动时检查一次（`ImmersiveGlassPlugin.ets`），版本不够、设备不支持或开启省电模式时，整个应用自动使用 MD3E 外观，设置里会写明原因。API 26 的代码单独放在 `ImmersiveLayer.ets`，只在检查通过后动态加载，不影响在更早的系统上运行。
+
+弹窗、菜单、播放页或键盘出现时，系统底栏会让开，由 Flutter 画的同款底栏顶上；系统确认底栏已经显示后，Flutter 才藏起自己的，不会出现没有底栏的情况。
+
+还没有在真机上看过：材质是否会透出下面 Flutter 画的内容、系统底栏与菜单的实际观感都未验证。
 
 ## 构建步骤
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../theme/flutify_tokens.dart';
 import '../../../theme/md3e_shapes.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_modal.dart';
@@ -30,7 +31,10 @@ class QueueSheet extends StatelessWidget {
     // The background must be a Material rather than a colored DecoratedBox,
     // otherwise ListTile ripples are hidden
     return Material(
-      color: colorScheme.surfaceContainerHigh,
+      // On native glass the sheet itself is the background.
+      color: context.tokens.useNativeGlass
+          ? Colors.transparent
+          : colorScheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(borderRadius: MD3EShapes.topSheet),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(

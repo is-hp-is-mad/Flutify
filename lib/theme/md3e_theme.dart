@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
+import '../core/platform/flutify_platform.dart';
 import '../models/appearance.dart';
 import 'back_gesture_transitions.dart';
 import 'flutify_tokens.dart';
@@ -30,8 +31,8 @@ class MD3ETheme {
 
   /// Recently used themes; dragging a slider in Settings generates them
   /// continuously, so the count is capped to avoid unbounded growth.
-  static final Map<(Brightness, AppearanceSettings, Color), ThemeData> _cache =
-      {};
+  static final Map<(Brightness, AppearanceSettings, Color, bool), ThemeData>
+  _cache = {};
 
   /// Builds a theme from the appearance settings. [accent] is the accent
   /// color actually used (the cover color with dynamic color, otherwise the
@@ -41,7 +42,12 @@ class MD3ETheme {
     AppearanceSettings settings,
     Color accent,
   ) {
-    final key = (brightness, settings, accent);
+    final key = (
+      brightness,
+      settings,
+      accent,
+      FlutifyPlatform.supportsImmersiveGlass,
+    );
     final hit = _cache[key];
     if (hit != null) return hit;
     if (_cache.length > 24) _cache.remove(_cache.keys.first);

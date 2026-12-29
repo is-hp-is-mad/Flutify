@@ -144,6 +144,7 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         with (
             mock.patch.object(ib, "open_update_section", side_effect=error) as walk,
             mock.patch.object(ib, "restart_android") as restart,
+            mock.patch.object(ib, "clock_runs_backwards", return_value=False),
             contextlib.redirect_stdout(io.StringIO()) as out,
             self.assertRaisesRegex(RuntimeError, str(error)),
         ):
@@ -250,6 +251,48 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("[REDACTED_EMAIL]", msg)
         self.assertIn("ibk_[REDACTED]", msg)
 
+    def _run_with_fake_cli(self, script, cmd, **kwargs):
+        """`Runner.run` against a fake `instabox` that counts its calls; returns the result, count and output."""
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / "calls"
+            cli = Path(tmp) / "instabox"
+            cli.write_text(f'#!/bin/sh\necho x >> {calls}\nn=$(wc -l < {calls})\n{script}\n')
+            cli.chmod(0o755)
+            env = {"PATH": f"{tmp}:/usr/bin:/bin"}
+            with (
+                mock.patch.dict(ib.os.environ, env),
+                mock.patch.object(ib.time, "sleep"),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                try:
+                    result = ib.Runner().run(["instabox", *cmd], **kwargs)
+                except Exception as exc:  # noqa: BLE001 - the test looks at what was raised
+                    result = exc
+            return result, len(calls.read_text().splitlines()), out.getvalue()
+
+    def test_runner_repeats_a_command_whose_connection_was_lost(self) -> None:
+        reset = "echo 'instabox: push a.apk: read tcp 10.1.0.66:1->35.0.0.1:443: read: connection reset by peer' >&2; exit 1"
+        result, calls, out = self._run_with_fake_cli(f"[ $n -ge 3 ] || {{ {reset}; }}; echo done", ["cp", "a", "b"])
+        self.assertEqual((result.stdout, calls, out.count("::warning::")), ("done\n", 3, 2))
+
+        result, calls, _ = self._run_with_fake_cli(reset, ["pull", "box", "a"])
+        self.assertIsInstance(result, RuntimeError)
+        self.assertEqual(calls, 3)
+
+        # A command that failed on the box is not a lost connection, and a box is never created twice
+        result, calls, _ = self._run_with_fake_cli("echo 'connection reset by peer' >&2; exit 1", ["exec", "box"], check=False)
+        self.assertEqual((result.returncode, calls), (1, 1))
+        self.assertEqual(self._run_with_fake_cli(reset, ["create", "box"])[1], 1)
+
+    def test_runner_repeats_a_command_that_never_returned(self) -> None:
+        result, calls, out = self._run_with_fake_cli("[ $n -ge 2 ] || sleep 30; echo done", ["pull", "box", "a"], timeout=1)
+        self.assertEqual((result.stdout, calls), ("done\n", 2))
+        self.assertIn("did not return within 1 s", out)
+        with mock.patch.object(ib, "INSTABOX_REPEAT_MAX_TIMEOUT", 0):
+            result, calls, _ = self._run_with_fake_cli("sleep 30", ["exec", "box"], timeout=1)
+        self.assertIsInstance(result, subprocess.TimeoutExpired)
+        self.assertEqual(calls, 1)
+
     def test_ensure_box_ready_boot_script_avoids_duplicate_adb_connection(self) -> None:
         def handle(cmd):
             if cmd[:2] == ["instabox", "ls"]:
@@ -270,15 +313,16 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
         self.assertIn("adb_heal", boot_cmd)
         self.assertNotIn("wait-for-device", boot_cmd)
         # Restarting only the host adb cannot rescue a hung adbd: the last two rounds
-        # restart adbd inside the box, and failing that restart the emulator container
-        # and wait for boot
+        # restart adbd inside the box, and failing that restart Android through its
+        # systemd service (never its container behind systemd's back) and wait for boot
         self.assertIn("setprop ctl.restart adbd", boot_cmd)
-        self.assertIn("docker restart instabox-android", boot_cmd)
+        self.assertIn("systemctl restart instabox-android", boot_cmd)
+        self.assertNotIn("docker restart", boot_cmd)
         self.assertIn('adb_kick_device "$attempt"', boot_cmd)
 
     def test_adb_heal_escalates_to_adbd_and_container_restart(self) -> None:
         # Run the real adb_heal with fake adb / docker: the device stays offline until
-        # the container restarts
+        # Android restarts
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -299,9 +343,14 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             (bin_dir / "docker").write_text(
                 "#!/bin/sh\n"
                 f'echo "docker $*" >> {log}\n'
-                f'if [ "$1" = restart ]; then touch {state}; fi\n'
                 'case "$*" in *getprop*) echo 1 ;; esac\n'
             )
+            (bin_dir / "sudo").write_text(
+                "#!/bin/sh\n"
+                f'echo "$*" >> {log}\n'
+                f'case "$*" in *"systemctl restart instabox-android"*) touch {state} ;; esac\n'
+            )
+            (bin_dir / "systemctl").write_text("#!/bin/sh\necho inactive\nexit 3\n")
             (bin_dir / "sleep").write_text("#!/bin/sh\nexit 0\n")
             for f in bin_dir.iterdir():
                 f.chmod(0o755)
@@ -313,29 +362,60 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
                     env=env, capture_output=True, text=True, timeout=60,
                 )
 
-            # A running step does not restart the container: only restart adbd, and fail if
+            # A running step does not restart Android: only restart adbd, and fail if
             # that does not help
             proc = heal(ib.adb_budget_sh(600))
             self.assertEqual(proc.returncode, 1, proc.stderr)
             calls = log.read_text()
             self.assertIn("setprop ctl.restart adbd", calls)
-            self.assertNotIn("docker restart", calls)
+            self.assertNotIn("systemctl restart", calls)
+            # The phone is listed, so a second entry for it is never added
+            self.assertNotIn("adb connect", calls)
             log.unlink()
 
-            # Not enough time left for a boot: don't restart the container either
+            # Not enough time left for a boot: don't restart Android either
             proc = heal(ib.adb_budget_sh(200, allow_container_restart=True))
             self.assertEqual(proc.returncode, 1, proc.stderr)
-            self.assertNotIn("docker restart", log.read_text())
+            self.assertNotIn("systemctl restart", log.read_text())
             self.assertIn("not enough time left", proc.stderr)
             log.unlink()
 
-            # Boot / install steps with enough time: restart adbd first, then the container
+            # Boot / install steps with enough time: restart adbd first, then Android
             proc = heal(ib.adb_budget_sh(600, allow_container_restart=True))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             calls = log.read_text()
             self.assertIn("setprop ctl.restart adbd", calls)
-            self.assertIn("docker restart instabox-android", calls)
-            self.assertLess(calls.index("setprop ctl.restart adbd"), calls.index("docker restart instabox-android"))
+            self.assertIn("systemctl restart instabox-android", calls)
+            self.assertLess(calls.index("setprop ctl.restart adbd"), calls.index("systemctl restart instabox-android"))
+
+    def test_ensure_box_ready_power_cycles_a_box_whose_clock_runs_backwards(self) -> None:
+        def prepare(*clocks):
+            readings = iter(clocks)
+
+            def handle(cmd):
+                out = ""
+                if cmd[:2] == ["instabox", "ls"]:
+                    out = '[{"name": "my-android"}]'
+                elif "monotonic_ns" in cmd[-1]:
+                    out = f"clock_backwards={next(readings)} worst_us=25373\n"
+                return subprocess.CompletedProcess(cmd, 0, out, "")
+
+            runner = FakeRunner(handle)
+            with contextlib.redirect_stdout(io.StringIO()):
+                ib.ensure_box_ready(runner, "my-android")
+            return [c for c in runner.calls if c[:2] == ["instabox", "restart"]], runner.calls
+
+        self.assertEqual(prepare(0)[0], [])
+        restarts, calls = prepare(9999, 0)
+        self.assertEqual(restarts, [["instabox", "restart", "my-android", "--timeout", "120s"]])
+        # Android stops and the disks are flushed before the power goes
+        self.assertIn("systemctl stop instabox-android; sync", calls[calls.index(restarts[0]) - 1][-1])
+        with self.assertRaisesRegex(RuntimeError, "still runs backwards"):
+            prepare(9999, 9999)
+
+    def test_clock_check_reports_a_steady_clock(self) -> None:
+        proc = subprocess.run([sys.executable, "-c", ib.CLOCK_CHECK_PY], capture_output=True, text=True, timeout=60)
+        self.assertRegex(proc.stdout, r"^clock_backwards=\d+ worst_us=\d+$", proc.stderr)
 
     def test_adb_heal_gives_up_at_the_step_deadline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -408,16 +488,21 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
     def test_run_mock_e2e_waits_for_activity_service_and_retries_am_start(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp) / "out"
+            polls = iter(["", "", "e2e-done\n"])
 
             def handle(cmd):
                 if cmd[:2] == ["instabox", "pull"]:
                     (out_dir / "metrics.json").write_text("{}", encoding="utf-8")
-                return subprocess.CompletedProcess(cmd, 0, "", "")
+                done = next(polls) if "e2e-done" in cmd[-1] else ""
+                return subprocess.CompletedProcess(cmd, 0, done, "")
 
             runner = FakeRunner(handle)
-            ib.run_mock_e2e_and_collect(runner, "my-android", out_dir)
+            with mock.patch.object(ib.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+                ib.run_mock_e2e_and_collect(runner, "my-android", out_dir)
             exec_calls = [c for c in runner.calls if c[:2] == ["instabox", "exec"]]
-            self.assertEqual(len(exec_calls), 1)
+            # Launch, one short command per look at the result, then collect
+            self.assertEqual(len(exec_calls), 5)
+            self.assertIn("adb pull", exec_calls[-1][-1])
             script = exec_calls[0][-1]
             self.assertIn("service check activity", script)
             self.assertIn("Retrying am start", script)
@@ -425,10 +510,9 @@ class InstaBoxAndroidE2ETest(unittest.TestCase):
             # wait-for-device, which never returns while offline
             self.assertIn("adb_heal || true", script)
             self.assertNotIn("wait-for-device", script)
-            # Don't restart the container once tests are running; self-healing leaves
-            # enough time for the later E2E waits
+            # Never restart Android from this step
             self.assertIn("ADB_HEAL_CONTAINER_RESTART=0", script)
-            self.assertIn(f"+ {ib.BOX_EXEC_MAX_TIMEOUT - 380} ))", script)
+            self.assertIn(f"+ {ib.E2E_LAUNCH_TIMEOUT - 20} ))", script)
 
 
 if __name__ == "__main__":

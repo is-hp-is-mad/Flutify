@@ -14,6 +14,7 @@ import 'sections/language_section.dart';
 import 'sections/lyrics_section.dart';
 import 'sections/motion_section.dart';
 import 'sections/network_section.dart';
+import 'sections/ohos_section.dart';
 import 'sections/platform_features_section.dart';
 import 'sections/playback_section.dart';
 import 'sections/privacy_section.dart';
@@ -79,6 +80,7 @@ enum SettingsCategory {
           l10n.settingsTaskbarLyricsSection,
         if (ExternalLyricsSection.available(context))
           ExternalLyricsSection.title(context),
+        if (OhosSection.available(context)) l10n.settingsOhosSection,
       ],
       appearance => [
         l10n.settingsAppearanceSection,
@@ -119,6 +121,7 @@ enum SettingsCategory {
       SuperScreenSection(),
       TaskbarLyricsSection(),
       ExternalLyricsSection(),
+      OhosSection(),
     ],
     appearance => const [
       AppearanceSection(),

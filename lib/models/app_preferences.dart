@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'lyrics_particles.dart';
 import 'lyrics_source.dart';
+import 'ohos_feature_settings.dart';
 import 'platform_features.dart';
 import 'playback_state.dart' show SpotifyRepeatMode;
 import 'proxy_mode.dart';
@@ -15,6 +16,7 @@ import 'super_screen_settings.dart';
 /// in `proxy_mode.dart`).
 export 'lyrics_particles.dart';
 export 'lyrics_source.dart';
+export 'ohos_feature_settings.dart';
 export 'platform_features.dart';
 
 /// UI language: follow system / always Chinese / always English.
@@ -264,6 +266,9 @@ class AppPreferences {
   /// What Flutify adds to the system outside its window.
   final PlatformFeatures platformFeatures;
 
+  /// Features only HarmonyOS has.
+  final OhosFeatureSettings ohosFeatures;
+
   /// Playback engine mode: false (default) uses WebView / Widevine EME;
   /// true enables the native Rust Desktop API (PlayPlay v5 + AES-128-CTR)
   /// playback path after explicit ban-risk confirmation in Settings.
@@ -328,6 +333,7 @@ class AppPreferences {
     this.closeToTray = false,
     this.superScreen = SuperScreenSettings.defaults,
     this.platformFeatures = PlatformFeatures.defaults,
+    this.ohosFeatures = OhosFeatureSettings.defaults,
     this.useDesktopPlayPlayApi = false,
   });
 
@@ -409,6 +415,7 @@ class AppPreferences {
     bool? closeToTray,
     SuperScreenSettings? superScreen,
     PlatformFeatures? platformFeatures,
+    OhosFeatureSettings? ohosFeatures,
     bool? useDesktopPlayPlayApi,
   }) {
     return AppPreferences(
@@ -500,6 +507,7 @@ class AppPreferences {
       closeToTray: closeToTray ?? this.closeToTray,
       superScreen: superScreen ?? this.superScreen,
       platformFeatures: platformFeatures ?? this.platformFeatures,
+      ohosFeatures: ohosFeatures ?? this.ohosFeatures,
       useDesktopPlayPlayApi:
           useDesktopPlayPlayApi ?? this.useDesktopPlayPlayApi,
     );
@@ -565,6 +573,7 @@ class AppPreferences {
     'closeToTray': closeToTray,
     'superScreen': superScreen.toJson(),
     'platformFeatures': platformFeatures.toJson(),
+    'ohosFeatures': ohosFeatures.toJson(),
     'useDesktopPlayPlayApi': useDesktopPlayPlayApi,
   };
 
@@ -772,6 +781,7 @@ class AppPreferences {
       closeToTray: flag(json['closeToTray'], d.closeToTray),
       superScreen: SuperScreenSettings.fromJson(json['superScreen']),
       platformFeatures: PlatformFeatures.fromJson(json['platformFeatures']),
+      ohosFeatures: OhosFeatureSettings.fromJson(json['ohosFeatures']),
       useDesktopPlayPlayApi: flag(
         json['useDesktopPlayPlayApi'],
         d.useDesktopPlayPlayApi,
@@ -864,6 +874,7 @@ class AppPreferences {
       other.closeToTray == closeToTray &&
       other.superScreen == superScreen &&
       other.platformFeatures == platformFeatures &&
+      other.ohosFeatures == ohosFeatures &&
       other.useDesktopPlayPlayApi == useDesktopPlayPlayApi;
 
   @override
@@ -928,6 +939,7 @@ class AppPreferences {
     closeToTray,
     superScreen,
     platformFeatures,
+    ohosFeatures,
     useDesktopPlayPlayApi,
   ]);
 }

@@ -12,10 +12,14 @@
 //! (HTTPS inspection proxies on corporate networks still work).
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use futures_util::future::{select, Either};
+use futures_util::FutureExt;
 use tokio::runtime::Runtime;
+use tokio::sync::Notify;
 
 pub struct HttpHeader {
     pub name: String,
@@ -50,6 +54,19 @@ pub fn runtime() -> &'static Runtime {
     })
 }
 
+/// Cached clients: proxy address + whether every request opens a new
+/// connection.
+type ClientCache = Mutex<HashMap<(String, bool), reqwest::Client>>;
+
+fn clients() -> &'static ClientCache {
+    static CLIENTS: OnceLock<ClientCache> = OnceLock::new();
+    CLIENTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// How long an unused connection stays open. Longer than a song, so picking
+/// the next one doesn't pay for DNS + TCP + TLS again.
+const POOL_IDLE: Duration = Duration::from_secs(240);
+
 /// reqwest clients cached by proxy address (one connection pool per proxy;
 /// with HTTP/2, one connection per host).
 /// An empty [proxy] means direct; otherwise it is `http://[user:pass@]host:port`
@@ -57,18 +74,33 @@ pub fn runtime() -> &'static Runtime {
 /// settings). An invalid proxy address returns an error (starting with
 /// `connect:`, so the caller can fall back to Dart).
 pub fn client_for(proxy: &str) -> Result<reqwest::Client, String> {
-    static CLIENTS: OnceLock<Mutex<HashMap<String, reqwest::Client>>> = OnceLock::new();
-    let clients = CLIENTS.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(client) = clients.lock().unwrap().get(proxy) {
+    cached_client(proxy, false)
+}
+
+/// [fresh]: never reuses a connection, for checks that must see the current
+/// network exit rather than the one an open connection was made through.
+fn cached_client(proxy: &str, fresh: bool) -> Result<reqwest::Client, String> {
+    let key = (proxy.to_string(), fresh);
+    if let Some(client) = clients().lock().unwrap().get(&key) {
         return Ok(client.clone());
     }
     let mut builder = reqwest::Client::builder()
         .user_agent(crate::spotify_session::web_user_agent())
         .connect_timeout(Duration::from_secs(15))
-        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_idle_timeout(POOL_IDLE)
+        // One HTTP/2 connection carries every request to a host, so a dead
+        // one (Wi-Fi to mobile data, a NAT that forgot it) would hold all of
+        // them until their timeouts. A request that hears nothing for a while
+        // pings the server, and the connection is dropped if no answer comes.
+        // Idle connections send nothing.
+        .http2_keep_alive_interval(Duration::from_secs(8))
+        .http2_keep_alive_timeout(Duration::from_secs(5))
         // Same as dart:io: do not follow redirects automatically; leave them
         // to the caller
         .redirect(reqwest::redirect::Policy::none());
+    if fresh {
+        builder = builder.pool_max_idle_per_host(0);
+    }
     builder = if proxy.is_empty() {
         // Direct: do not read proxies from environment variables (Dart decides
         // the route)
@@ -77,8 +109,16 @@ pub fn client_for(proxy: &str) -> Result<reqwest::Client, String> {
         builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("connect:bad proxy: {e}"))?)
     };
     let client = builder.build().map_err(|e| format!("connect:{e}"))?;
-    clients.lock().unwrap().insert(proxy.to_string(), client.clone());
+    clients().lock().unwrap().insert(key, client.clone());
     Ok(client)
+}
+
+/// Forgets every pooled connection: the next request to each host connects
+/// again. Called when the network changed or the app was suspended, where the
+/// old connections are dead without anyone having said so. Requests in
+/// progress keep their connection.
+pub fn reset_connections() {
+    clients().lock().unwrap().clear();
 }
 
 /// Error of [send_request]: keeps the reqwest error (callers may need to tell
@@ -233,20 +273,22 @@ fn classify(error: &reqwest::Error) -> String {
     }
 }
 
-async fn execute(
-    proxy: String,
-    method: String,
-    url: String,
-    headers: Vec<HttpHeader>,
-    body: Vec<u8>,
-    timeout_ms: u64,
-) -> HttpResult {
-    let method = reqwest::Method::from_bytes(method.as_bytes())
+/// One request as handed over by Dart.
+pub struct HttpRequest {
+    pub proxy: String,
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<HttpHeader>,
+    pub body: Vec<u8>,
+    /// See [cached_client].
+    pub fresh: bool,
+}
+
+fn build(request: HttpRequest) -> Result<reqwest::RequestBuilder, String> {
+    let method = reqwest::Method::from_bytes(request.method.as_bytes())
         .map_err(|e| format!("connect:bad method: {e}"))?;
-    let mut request = client_for(&proxy)?
-        .request(method, &url)
-        .timeout(Duration::from_millis(timeout_ms.max(1)));
-    for header in headers {
+    let mut builder = cached_client(&request.proxy, request.fresh)?.request(method, &request.url);
+    for header in request.headers {
         // HTTP/2 forbids connection-level headers; host is expressed by
         // :authority
         let lower = header.name.to_ascii_lowercase();
@@ -256,15 +298,16 @@ async fn execute(
         ) {
             continue;
         }
-        request = request.header(header.name, header.value);
+        builder = builder.header(header.name, header.value);
     }
-    if !body.is_empty() {
-        request = request.body(body);
+    if !request.body.is_empty() {
+        builder = builder.body(request.body);
     }
-    let response = request.send().await.map_err(|e| classify(&e))?;
-    let status = response.status().as_u16();
-    let version = format!("{:?}", response.version());
-    let headers = response
+    Ok(builder)
+}
+
+fn headers_of(response: &reqwest::Response) -> Vec<HttpHeader> {
+    response
         .headers()
         .iter()
         .filter_map(|(name, value)| {
@@ -273,7 +316,18 @@ async fn execute(
                 value: value.to_str().ok()?.to_string(),
             })
         })
-        .collect();
+        .collect()
+}
+
+async fn execute(request: HttpRequest, timeout_ms: u64) -> HttpResult {
+    let response = build(request)?
+        .timeout(Duration::from_millis(timeout_ms.max(1)))
+        .send()
+        .await
+        .map_err(|e| classify(&e))?;
+    let status = response.status().as_u16();
+    let version = format!("{:?}", response.version());
+    let headers = headers_of(&response);
     let body = response
         .bytes()
         .await
@@ -298,10 +352,149 @@ pub async fn send(
     body: Vec<u8>,
     timeout_ms: u64,
 ) -> HttpResult {
+    let request = HttpRequest { proxy, method, url, headers, body, fresh: false };
     runtime()
-        .spawn(execute(proxy, method, url, headers, body, timeout_ms))
+        .spawn(execute(request, timeout_ms))
         .await
         .map_err(|e| format!("request:task failed: {e}"))?
+}
+
+// ---------------------------------------------------------------------------
+// Responses read piece by piece
+// ---------------------------------------------------------------------------
+
+/// A response whose body is still on the way: read it with [read_body], and
+/// give it up early with [close_body].
+pub struct OpenResponse {
+    pub id: i64,
+    pub status: u16,
+    pub headers: Vec<HttpHeader>,
+    pub version: String,
+}
+
+struct OpenBody {
+    /// None once the end was reached.
+    response: tokio::sync::Mutex<Option<reqwest::Response>>,
+    closed: Notify,
+    started: AtomicBool,
+}
+
+fn bodies() -> &'static Mutex<HashMap<i64, Arc<OpenBody>>> {
+    static BODIES: OnceLock<Mutex<HashMap<i64, Arc<OpenBody>>>> = OnceLock::new();
+    BODIES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+static NEXT_ID: AtomicI64 = AtomicI64::new(1);
+
+/// A body nobody started reading is dropped after this long. It would hold a
+/// share of the connection's flow control window for good, for example when
+/// the caller's own timeout passed just before the headers arrived.
+const UNREAD_BODY_LIFETIME: Duration = Duration::from_secs(60);
+
+/// At most this much is handed over in one [read_body].
+const MAX_READ: usize = 256 * 1024;
+
+/// Sends a request and returns once the response headers are here
+/// ([timeout_ms] covers only that part). The caller pulls the body, so a slow
+/// reader slows the server down instead of filling the memory.
+pub async fn open(request: HttpRequest, timeout_ms: u64) -> Result<OpenResponse, String> {
+    runtime()
+        .spawn(async move {
+            let limit = Duration::from_millis(timeout_ms.max(1));
+            let response = tokio::time::timeout(limit, build(request)?.send())
+                .await
+                .map_err(|_| "timeout:no response headers".to_string())?
+                .map_err(|e| classify(&e))?;
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+            let opened = OpenResponse {
+                id,
+                status: response.status().as_u16(),
+                headers: headers_of(&response),
+                version: format!("{:?}", response.version()),
+            };
+            let body = Arc::new(OpenBody {
+                response: tokio::sync::Mutex::new(Some(response)),
+                closed: Notify::new(),
+                started: AtomicBool::new(false),
+            });
+            let unread = Arc::downgrade(&body);
+            bodies().lock().unwrap().insert(id, body);
+            tokio::spawn(async move {
+                tokio::time::sleep(UNREAD_BODY_LIFETIME).await;
+                if unread.upgrade().is_some_and(|b| !b.started.load(Ordering::SeqCst)) {
+                    close_body(id);
+                }
+            });
+            Ok(opened)
+        })
+        .await
+        .map_err(|e| format!("request:task failed: {e}"))?
+}
+
+/// The next piece of a body; None at the end. Waits at most [timeout_ms] for
+/// the server to send something. After an error or the end the body is gone.
+pub async fn read_body(id: i64, timeout_ms: u64) -> Result<Option<Vec<u8>>, String> {
+    let Some(body) = bodies().lock().unwrap().get(&id).cloned() else {
+        return Err("request:response closed".into());
+    };
+    body.started.store(true, Ordering::SeqCst);
+    let result = runtime()
+        .spawn(async move {
+            let next = Box::pin(next_piece(&body, timeout_ms));
+            let closed = Box::pin(body.closed.notified());
+            match select(next, closed).await {
+                Either::Left((piece, _)) => piece,
+                Either::Right(_) => Err("request:response closed".into()),
+            }
+        })
+        .await
+        .map_err(|e| format!("request:task failed: {e}"))
+        .and_then(|piece| piece);
+    if !matches!(result, Ok(Some(_))) {
+        bodies().lock().unwrap().remove(&id);
+    }
+    result
+}
+
+async fn next_piece(body: &OpenBody, timeout_ms: u64) -> Result<Option<Vec<u8>>, String> {
+    let mut slot = body.response.lock().await;
+    let Some(response) = slot.as_mut() else {
+        return Ok(None);
+    };
+    let limit = Duration::from_millis(timeout_ms.max(1));
+    let first = tokio::time::timeout(limit, response.chunk())
+        .await
+        .map_err(|_| "timeout:no data".to_string())?
+        .map_err(|e| format!("request:{e}"))?;
+    let Some(first) = first else {
+        *slot = None;
+        return Ok(None);
+    };
+    let mut out = first.to_vec();
+    // HTTP/2 frames are 16 KB: hand over what has already arrived in one go
+    let mut ended = false;
+    while out.len() < MAX_READ {
+        match response.chunk().now_or_never() {
+            Some(Ok(Some(more))) => out.extend_from_slice(&more),
+            Some(Ok(None)) => {
+                ended = true;
+                break;
+            }
+            Some(Err(e)) => return Err(format!("request:{e}")),
+            None => break,
+        }
+    }
+    if ended {
+        *slot = None;
+    }
+    Ok(Some(out))
+}
+
+/// Gives up a body before its end (does nothing when it already ended).
+pub fn close_body(id: i64) {
+    if let Some(body) = bodies().lock().unwrap().remove(&id) {
+        body.closed.notify_one();
+    }
 }
 
 #[cfg(test)]
@@ -331,6 +524,129 @@ mod tests {
     fn invalid_method_is_rejected_before_sending() {
         let result = block(send(String::new(), "BAD METHOD".into(), "https://example.com/".into(), vec![], vec![], 3000));
         assert!(result.err().unwrap().starts_with("connect:"));
+    }
+
+    fn request(url: &str, fresh: bool) -> HttpRequest {
+        HttpRequest {
+            proxy: String::new(),
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            body: vec![],
+            fresh,
+        }
+    }
+
+    /// Answers every connection with [head] and then [pieces], one per
+    /// [pause]; counts the connections.
+    fn serve(head: String, pieces: Vec<Vec<u8>>, pause: Duration) -> (String, Arc<AtomicI64>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let connections = Arc::new(AtomicI64::new(0));
+        let count = connections.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                count.fetch_add(1, Ordering::SeqCst);
+                let (head, pieces) = (head.clone(), pieces.clone());
+                std::thread::spawn(move || {
+                    let mut buffer = [0u8; 4096];
+                    while stream.read(&mut buffer).is_ok_and(|n| n > 0) {
+                        if stream.write_all(head.as_bytes()).is_err() {
+                            return;
+                        }
+                        for piece in &pieces {
+                            std::thread::sleep(pause);
+                            if stream.write_all(piece).is_err() {
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        (url, connections)
+    }
+
+    #[test]
+    fn body_is_read_piece_by_piece_until_the_end() {
+        let pieces = vec![vec![1u8; 1000], vec![2u8; 1000], vec![3u8; 1000]];
+        let (url, _) = serve(
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: 3000\r\nX-Test: yes\r\n\r\n".into(),
+            pieces.clone(),
+            Duration::from_millis(30),
+        );
+        block(async {
+            let opened = open(request(&url, false), 3000).await.unwrap();
+            assert_eq!((opened.status, opened.version.as_str()), (206, "HTTP/1.1"));
+            assert!(opened.headers.iter().any(|h| h.name == "x-test" && h.value == "yes"));
+            let mut reads = 0;
+            let mut all = Vec::new();
+            while let Some(piece) = read_body(opened.id, 3000).await.unwrap() {
+                reads += 1;
+                all.extend(piece);
+            }
+            assert_eq!(all, pieces.concat());
+            assert!(reads >= 2, "the first piece must not wait for the last");
+            // The body is gone after its end
+            assert!(read_body(opened.id, 100).await.is_err());
+        });
+    }
+
+    #[test]
+    fn closing_a_body_ends_a_waiting_read() {
+        let (url, _) = serve(
+            "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n".into(),
+            vec![],
+            Duration::ZERO,
+        );
+        block(async {
+            let opened = open(request(&url, false), 3000).await.unwrap();
+            let id = opened.id;
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(100));
+                close_body(id);
+            });
+            let error = read_body(id, 10_000).await.unwrap_err();
+            assert!(error.starts_with("request:"), "{error}");
+        });
+    }
+
+    #[test]
+    fn a_silent_server_times_out() {
+        let (url, _) = serve(
+            "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n".into(),
+            vec![],
+            Duration::ZERO,
+        );
+        block(async {
+            let opened = open(request(&url, false), 3000).await.unwrap();
+            let error = read_body(opened.id, 100).await.unwrap_err();
+            assert!(error.starts_with("timeout:"), "{error}");
+        });
+    }
+
+    #[test]
+    fn fresh_requests_never_reuse_a_connection() {
+        let (url, connections) = serve(
+            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".into(),
+            vec![],
+            Duration::ZERO,
+        );
+        block(async {
+            for fresh in [false, true] {
+                let before = connections.load(Ordering::SeqCst);
+                for _ in 0..3 {
+                    let opened = open(request(&url, fresh), 3000).await.unwrap();
+                    while read_body(opened.id, 3000).await.unwrap().is_some() {}
+                    // The connection returns to the pool in the background
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                let used = connections.load(Ordering::SeqCst) - before;
+                assert_eq!(used, if fresh { 3 } else { 1 });
+            }
+        });
     }
 
     /// Real network: checks that HTTP/2 can be negotiated with Spotify.

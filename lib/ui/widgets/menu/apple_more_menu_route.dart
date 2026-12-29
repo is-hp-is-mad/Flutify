@@ -14,6 +14,7 @@ import '../../../theme/flutify_tokens.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../freeze_when_covered.dart';
 import '../native_glass.dart';
+import 'immersive_menu.dart';
 
 /// The "⋯" more menu: an Apple Music context-menu-style morph of "source button
 /// → glass blob → menu" (analysis and rationale in
@@ -83,7 +84,7 @@ class AppleMoreMenu {
         height: 40,
       );
     }
-    return navigator.push(
+    Future<T?> morph() => navigator.push(
       AppleMoreMenuRoute<T>(
         anchor: anchor,
         items: items,
@@ -99,6 +100,19 @@ class AppleMoreMenu {
         ),
       ),
     );
+    if (ImmersiveMenu.canShow(context, items) &&
+        submenus.values.every(
+          (submenu) => ImmersiveMenu.canShow(context, submenu.items()),
+        )) {
+      return ImmersiveMenu.show(
+        context,
+        anchor,
+        items,
+        submenus: submenus,
+        otherwise: () => context.mounted ? morph() : Future.value(),
+      );
+    }
+    return morph();
   }
 }
 

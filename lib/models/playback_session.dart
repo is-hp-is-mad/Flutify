@@ -54,6 +54,42 @@ class PlaybackSession {
     this.repeatMode = SpotifyRepeatMode.off,
   });
 
+  PlaybackSession copyWith({
+    List<SpotifyTrack>? tracks,
+    int? index,
+    List<SpotifyTrack>? userQueue,
+    Duration? position,
+  }) => PlaybackSession(
+    tracks: tracks ?? this.tracks,
+    index: index ?? this.index,
+    current: current,
+    userQueue: userQueue ?? this.userQueue,
+    context: context,
+    currentFromQueue: currentFromQueue,
+    position: position ?? this.position,
+    shuffle: shuffle,
+    repeatMode: repeatMode,
+  );
+
+  /// The same session with fewer tracks: at most [before] and [after] around
+  /// the current one, and [queued] from the user's queue.
+  PlaybackSession trimmed({
+    required int before,
+    required int after,
+    required int queued,
+  }) {
+    if (tracks.isEmpty) {
+      return copyWith(userQueue: userQueue.take(queued).toList());
+    }
+    final from = (index - before).clamp(0, index);
+    final to = (index + 1 + after).clamp(index + 1, tracks.length);
+    return copyWith(
+      tracks: tracks.sublist(from, to),
+      index: index - from,
+      userQueue: userQueue.take(queued).toList(),
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'v': 1,
     'tracks': [for (final t in tracks) t.toJson()],

@@ -1907,6 +1907,24 @@ abstract class AppLocalizations {
   /// **'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。'**
   String get settingsNativeGlassNote;
 
+  /// No description provided for @settingsGlassMaterialImmersive.
+  ///
+  /// In zh, this message translates to:
+  /// **'鸿蒙沉浸光感'**
+  String get settingsGlassMaterialImmersive;
+
+  /// No description provided for @settingsImmersiveGlassNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面与 MD3E 相同。省电模式下关闭。'**
+  String get settingsImmersiveGlassNote;
+
+  /// No description provided for @settingsImmersiveGlassUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），已自动使用 MD3E 外观。'**
+  String get settingsImmersiveGlassUnsupported;
+
   /// No description provided for @settingsGlassMaterialHyper.
   ///
   /// In zh, this message translates to:
@@ -6388,6 +6406,84 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'歌词只在打开的屏幕上显示，现在这块屏幕照常用，下次也直接在那边打开。退出时在那边按 Esc、单击右键或长按，或在这边再点一次电视图标。关掉开关就改回在这里全屏。'**
   String get superScreenDisplaysDesktop;
+
+  /// 鸿蒙独占功能的设置分组名
+  ///
+  /// In zh, this message translates to:
+  /// **'鸿蒙独占'**
+  String get settingsOhosSection;
+
+  /// 鸿蒙独占功能分组下的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'只显示这台设备支持的功能。'**
+  String get settingsOhosFooter;
+
+  /// 鸿蒙：按握手机的手摆放按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'智感握姿'**
+  String get ohosHoldingHand;
+
+  /// 鸿蒙：按握手机的手摆放按钮
+  ///
+  /// In zh, this message translates to:
+  /// **'左手拿手机时，播放按钮移到左边'**
+  String get ohosHoldingHandSubtitle;
+
+  /// 鸿蒙：系统自带的悬浮歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'系统桌面歌词'**
+  String get ohosDesktopLyrics;
+
+  /// 鸿蒙：系统自带的悬浮歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词悬浮在其他应用上面。关掉悬浮窗后，重新打开这个开关就会再出现'**
+  String get ohosDesktopLyricsSubtitle;
+
+  /// 鸿蒙：系统播控中心里的歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'播控中心歌词'**
+  String get ohosControlCenterLyrics;
+
+  /// 鸿蒙：系统播控中心里的歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'在系统的播控中心里看歌词'**
+  String get ohosControlCenterLyricsSubtitle;
+
+  /// 鸿蒙：手机立在桌上时打开超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'立起来看歌词'**
+  String get ohosStandLyrics;
+
+  /// 鸿蒙：手机立在桌上时打开超级歌词
+  ///
+  /// In zh, this message translates to:
+  /// **'播放时把手机立在桌上，自动打开超级歌词，拿起来就关闭'**
+  String get ohosStandLyricsSubtitle;
+
+  /// 鸿蒙：应用接续
+  ///
+  /// In zh, this message translates to:
+  /// **'换设备接着听'**
+  String get ohosContinuation;
+
+  /// 鸿蒙：应用接续
+  ///
+  /// In zh, this message translates to:
+  /// **'在同一华为帐号的平板、电脑或手机上，从当前位置接着放'**
+  String get ohosContinuationSubtitle;
+
+  /// 鸿蒙：从另一台设备接过来的歌
+  ///
+  /// In zh, this message translates to:
+  /// **'接着播放「{track}」'**
+  String ohosContinued(String track);
 }
 
 class _AppLocalizationsDelegate

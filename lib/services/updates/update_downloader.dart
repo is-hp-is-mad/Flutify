@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/file_digest.dart';
+import '../network/http2_client.dart';
 
 class UpdateCancelled implements Exception {}
 
@@ -24,7 +25,7 @@ class UpdateDownloader {
     http.Client Function()? clientFactory,
     this.parallelism = 4,
     this.rangeThreshold = 1024 * 1024,
-  }) : clientFactory = clientFactory ?? http.Client.new;
+  }) : clientFactory = clientFactory ?? appHttpClient;
 
   void cancel() {
     _cancelled = true;
