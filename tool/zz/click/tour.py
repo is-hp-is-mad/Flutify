@@ -62,17 +62,11 @@ if which == 'menu':
     time.sleep(5); shot('search')
     sim('launch', dev, 'com.apple.shortcuts'); time.sleep(15); tap_text('shortcuts', 'Continue', '继续'); time.sleep(4); tap_text('shortcuts2', 'Flutify'); time.sleep(4); shot('shortcuts3')
 if which == 'widget':
-    play(); home()
-    for _ in range(3):
-        hold(.5, .66); tap(.18, .038)  # Edit shows for a short time only
-        if tap_text('edit-menu', 'Add Widget'): break
-    time.sleep(6)
-    w = shot('gallery')
-    if tap_text('gallery', 'Search Widgets'):
-        run('cliclick', 't:Flutify'); time.sleep(4)
-    tap_text('found', 'Flutify', last=True); time.sleep(4); tap_text('sizes', 'Add Widget'); time.sleep(3)
-    home(); shot('on-home'); time.sleep(5); w = shot('on-home2')
-    # The play button is at the top right of the small widget, above its name
-    m = sorted((float(x[1]), float(x[0])) for x in w if x[2].strip() == 'Flutify')
-    print('ZZ names', m)
-    if m: tap(m[0][1] + .135, m[0][0] - .165); time.sleep(6); shot('after-pause')
+    # The icon's menu offers the widget sizes: turn the icon into the small one
+    play(); icon(); w = shot('icon'); m = [x for x in w if 'Flutify' in x[2]]
+    x, y = float(m[0][0]), float(m[0][1]) - .045
+    hold(x, y); shot('sizes'); tap(.323, .336); time.sleep(8); home() ; time.sleep(4); w = shot('small')
+    t = [k for k in w if '晴天' in k[2]]
+    print('ZZ title', t)
+    if t:
+        tap(float(t[0][0]) + .23, float(t[0][1]) - .115); time.sleep(8); shot('after-pause')
