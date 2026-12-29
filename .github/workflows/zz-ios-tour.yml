@@ -8,13 +8,13 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: zz-ios-tour-4
+  group: zz-ios-tour-5
   cancel-in-progress: true
 jobs:
   tour:
     strategy:
       fail-fast: false
-      matrix: {t: [island, widget]}
+      matrix: {t: [menu, widget]}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -42,7 +42,7 @@ jobs:
           rm -f $x/*.dylib; cp /tmp/FlutifyWidgets $x/FlutifyWidgets; codesign -f -s - --entitlements ios/Shared/AppGroup.entitlements $x; codesign -f -s - --entitlements ios/Shared/AppGroup.entitlements build/ios/iphonesimulator/Runner.app
           xcrun simctl install booted build/ios/iphonesimulator/Runner.app
           mkdir -p /tmp/tour; brew install -q cliclick
-          swiftc tool/zz/click/ocr.swift -o /tmp/ocr
+          swiftc tool/zz/click/ocr.swift -o /tmp/ocr; swiftc tool/zz/click/hold.swift -o /tmp/hold
           defaults write com.apple.iphonesimulator ShowChrome -bool false
           open -a Simulator --args -CurrentDeviceUDID "$dev"; sleep 20
           perl -e 'alarm 780; exec @ARGV' python3 -u tool/zz/click/tour.py ${{ matrix.t }} "$dev" /tmp/ocr || true

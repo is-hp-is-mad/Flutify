@@ -21,7 +21,9 @@ def win():
     return x, y + bar, w, h - bar
 def at(fx, fy): x, y, w, h = win(); return f'{int(x + fx*w)},{int(y + fy*h)}'
 def tap(fx, fy): run('cliclick', 'c:' + at(fx, fy)); time.sleep(2)
-def hold(fx, fy, ms=1500): p = at(fx, fy); run('cliclick', 'm:' + p, 'dd:' + p, f'w:{ms}', 'du:' + p); time.sleep(2)
+def hold(fx, fy, ms=3500):
+    osa('tell application "Simulator" to activate'); p = at(fx, fy).split(',')
+    run('/tmp/hold', p[0], p[1], str(ms/1000)); time.sleep(3)
 def key(k, mods): osa(f'tell application "Simulator" to activate'); osa(f'tell application "System Events" to keystroke "{k}" using {{{mods}}}'); time.sleep(4)
 def home(): key('h', 'command down, shift down')
 def lock(): key('l', 'command down')
@@ -47,7 +49,7 @@ def icon():
 if which == 'island':
     play(); home()
     for i in range(5): shot(f'island{i}'); time.sleep(5)
-    hold(.5, .035, 1200); shot('island-open'); home()
+    hold(.5, .035); shot('island-open'); home()
     lock(); shot('locked'); lock(); time.sleep(2); shot('lock-screen'); time.sleep(6); shot('lock-screen2')
     tap_text('lock-allow', '允许', 'Allow')
     shot('lock-screen3')
@@ -58,16 +60,18 @@ if which == 'menu':
         pass
     if not tap_text('icon-menu', '搜索', 'Search'):
         w = shot('again'); m = [x for x in w if 'Flutify' in x[2]]
-        if m: hold(float(m[0][0]), float(m[0][1]) - .045, 1500); tap_text('icon-menu2', '搜索', 'Search')
+        if m: hold(float(m[0][0]), float(m[0][1]) - .045); tap_text('icon-menu2', '搜索', 'Search')
     time.sleep(5); shot('search')
     sim('launch', dev, 'com.apple.shortcuts'); time.sleep(15); tap_text('shortcuts', 'Continue', '继续'); time.sleep(4); tap_text('shortcuts2', 'Flutify'); time.sleep(4); shot('shortcuts3')
 if which == 'widget':
-    play(); home(); hold(.5, .66, 1800); shot('jiggle')
+    play(); home(); hold(.5, .66); shot('jiggle')
     tap_text('edit', 'Edit', '编辑'); tap_text('edit-menu', 'Add Widget', '添加小组件'); time.sleep(5)
     w = shot('gallery')
     if tap_text('gallery', 'Search Widgets', '搜索小组件'):
         run('cliclick', 't:Flutify'); time.sleep(4)
     tap_text('found', 'Flutify', last=True); time.sleep(4); tap_text('sizes', 'Add Widget', '添加小组件'); time.sleep(3)
     home(); shot('on-home'); time.sleep(5); w = shot('on-home2')
-    # The play button is at the top right of the small widget
-    tap(.41, .13); time.sleep(6); shot('after-pause')
+    # The play button is at the top right of the small widget, above its name
+    m = sorted((float(x[1]), float(x[0])) for x in w if x[2].strip() == 'Flutify')
+    print('ZZ names', m)
+    if m: tap(m[0][1] + .135, m[0][0] - .165); time.sleep(6); shot('after-pause')
