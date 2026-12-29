@@ -56,20 +56,21 @@ if which == 'island':
     print(sim('spawn', dev, 'log', 'show', '--last', '5m', '--style', 'compact', '--predicate', 'process == "liveactivitiesd"')[-6000:])
 if which == 'menu':
     icon()
-    if tap_text('icon', 'Flutify', press=True):
-        pass
-    if not tap_text('icon-menu', '搜索', 'Search'):
-        w = shot('again'); m = [x for x in w if 'Flutify' in x[2]]
-        if m: hold(float(m[0][0]), float(m[0][1]) - .045); tap_text('icon-menu2', '搜索', 'Search')
+    w = shot('icon'); m = [x for x in w if 'Flutify' in x[2]]
+    if m: hold(float(m[0][0]), float(m[0][1]) - .045)
+    tap_text('icon-menu', '搜索')
     time.sleep(5); shot('search')
     sim('launch', dev, 'com.apple.shortcuts'); time.sleep(15); tap_text('shortcuts', 'Continue', '继续'); time.sleep(4); tap_text('shortcuts2', 'Flutify'); time.sleep(4); shot('shortcuts3')
 if which == 'widget':
-    play(); home(); hold(.5, .66); shot('jiggle')
-    tap_text('edit', 'Edit', '编辑'); tap_text('edit-menu', 'Add Widget', '添加小组件'); time.sleep(5)
+    play(); home()
+    for _ in range(3):
+        hold(.5, .66); tap(.18, .038)  # Edit shows for a short time only
+        if tap_text('edit-menu', 'Add Widget'): break
+    time.sleep(6)
     w = shot('gallery')
-    if tap_text('gallery', 'Search Widgets', '搜索小组件'):
+    if tap_text('gallery', 'Search Widgets'):
         run('cliclick', 't:Flutify'); time.sleep(4)
-    tap_text('found', 'Flutify', last=True); time.sleep(4); tap_text('sizes', 'Add Widget', '添加小组件'); time.sleep(3)
+    tap_text('found', 'Flutify', last=True); time.sleep(4); tap_text('sizes', 'Add Widget'); time.sleep(3)
     home(); shot('on-home'); time.sleep(5); w = shot('on-home2')
     # The play button is at the top right of the small widget, above its name
     m = sorted((float(x[1]), float(x[0])) for x in w if x[2].strip() == 'Flutify')

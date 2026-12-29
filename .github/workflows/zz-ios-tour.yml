@@ -8,7 +8,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: zz-ios-tour-5
+  group: zz-ios-tour-6
   cancel-in-progress: true
 jobs:
   tour:
