@@ -770,6 +770,32 @@ class PlaybackProvider extends ChangeNotifier
     await pausing;
   }
 
+  /// Stops playback and releases the active audio source while keeping the
+  /// current track, queue and saved position so playback can resume later.
+  @override
+  Future<void> stop() async {
+    _transition(false);
+    ++_playIntent;
+    ++_loadGeneration;
+    _cancelRetry();
+    _clearPendingPick();
+    _loadSeenInBackground = false;
+    _clearRetryOnResume();
+    _isStartingPlayback = false;
+    _isLoadingTrack = false;
+    if (_isPlaying) _scheduleSave();
+    _isPlaying = false;
+    _isBuffering = false;
+    _loadedTrackId = null;
+    _resumeAt = position > Duration.zero ? position : null;
+    _releaseCurrentAudio();
+    _syncPositionWatchdog();
+    // Dispatch before notifying: a listener may issue a newer play command.
+    final stopping = Future<void>.sync(_audio.stop);
+    notifyListeners();
+    await stopping;
+  }
+
   bool isCurrent(String trackId) => _currentTrack?.id == trackId;
 
   /// Whether the given context is currently playing (for the play/pause

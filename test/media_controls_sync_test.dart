@@ -43,10 +43,12 @@ class _FakeControls implements SystemMediaControls {
 /// the keys it receives.
 class _FakeOverride extends ChangeNotifier implements MediaSourceOverride {
   bool _active = false;
+  bool _playing = true;
   final List<MediaControlEvent> handled = [];
 
-  void set({required bool active}) {
+  void set({required bool active, bool? playing}) {
     _active = active;
+    if (playing != null) _playing = playing;
     notifyListeners();
   }
 
@@ -70,8 +72,8 @@ class _FakeOverride extends ChangeNotifier implements MediaSourceOverride {
   );
 
   @override
-  MediaPlaybackInfo get playbackInfo => const MediaPlaybackInfo(
-    playing: true,
+  MediaPlaybackInfo get playbackInfo => MediaPlaybackInfo(
+    playing: _playing,
     buffering: false,
     position: Duration.zero,
     canNext: true,
@@ -339,5 +341,59 @@ void main() {
     controls.controller.add(const MediaButtonEvent(MediaButton.next));
     await Future<void>.delayed(Duration.zero);
     expect(playback.currentTrack?.id, b.id);
+  });
+
+  test('stop clears local media session until playback resumes', () async {
+    await playback.playTrack(a, contextQueue: [a, b]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+
+    controls.controller.add(const MediaButtonEvent(MediaButton.stop));
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isFalse);
+    expect(audio.stopCount, 1);
+    expect(controls.tracks.last, isNull);
+
+    final trackCount = controls.tracks.length;
+    final playbackCount = controls.playbacks.length;
+    audio.stateController.add(PlayerState(false, ProcessingState.idle));
+    audio.durationController.add(const Duration(minutes: 4));
+    await Future<void>.delayed(Duration.zero);
+    expect(controls.tracks.length, trackCount);
+    expect(controls.playbacks.length, playbackCount);
+
+    controls.controller.add(const MediaButtonEvent(MediaButton.play));
+    await Future<void>.delayed(Duration.zero);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    expect(audio.isPlaying, isTrue);
+    expect(controls.tracks.last?.id, a.id);
+    expect(controls.playbacks.last.playing, isTrue);
+  });
+
+  test('stop dismisses paused Connect session until remote plays', () async {
+    await playback.playTrack(a, contextQueue: [a, b]);
+    final remote = _FakeOverride()..set(active: true, playing: false);
+    addTearDown(remote.dispose);
+    sync.override = remote;
+    expect(controls.tracks.last?.id, 'r1');
+    expect(controls.playbacks.last.playing, isFalse);
+
+    controls.controller.add(const MediaButtonEvent(MediaButton.stop));
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      (remote.handled.single as MediaButtonEvent).button,
+      MediaButton.stop,
+    );
+    expect(audio.stopCount, 0);
+    expect(controls.tracks.last, isNull);
+
+    final trackCount = controls.tracks.length;
+    final playbackCount = controls.playbacks.length;
+    remote.set(active: true, playing: false);
+    expect(controls.tracks.length, trackCount);
+    expect(controls.playbacks.length, playbackCount);
+
+    remote.set(active: true, playing: true);
+    expect(controls.tracks.last?.id, 'r1');
+    expect(controls.playbacks.last.playing, isTrue);
   });
 }
