@@ -1,0 +1,14 @@
+"Resume" = "继续播放";
+"Opens Flutify and continues playing." = "打开 Flutify 并继续播放。";
+"Play or Pause" = "播放或暂停";
+"Pauses or continues while Flutify is running." = "Flutify 正在运行时暂停或继续。";
+"Next Track" = "下一首";
+"Skips to the next track while Flutify is running." = "Flutify 正在运行时切到下一首。";
+"Previous Track" = "上一首";
+"Goes back a track while Flutify is running." = "Flutify 正在运行时回到上一首。";
+"Now Playing" = "正在播放";
+"The current track, with playback controls." = "当前歌曲和播放控制。";
+"Not playing" = "未在播放";
+"Tap to open Flutify" = "点一下打开 Flutify";
+"Pause" = "暂停";
+"Play" = "播放";

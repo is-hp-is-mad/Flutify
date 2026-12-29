@@ -1,0 +1,7 @@
+"Play ${applicationName}" = "${applicationName}を再生";
+"Resume ${applicationName}" = "${applicationName}の再生を再開";
+"Pause ${applicationName}" = "${applicationName}を一時停止";
+"Next track in ${applicationName}" = "${applicationName}で次の曲";
+"Previous track in ${applicationName}" = "${applicationName}で前の曲";
+"Open liked songs in ${applicationName}" = "${applicationName}でお気に入りの曲を開く";
+"Search in ${applicationName}" = "${applicationName}で検索";

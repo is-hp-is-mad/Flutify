@@ -15,6 +15,9 @@ def macho(cpu=0x0100000C, platform=2):
     return struct.pack('<8I', 0xFEEDFACF, cpu, 0, 6, 1, len(command), 0, 0) + command
 
 
+GROUP = b'<key>com.apple.security.application-groups</key>'
+
+
 def fat(*slices):
     """A universal binary from (cpu, code) pairs."""
     offset = 8 + 20 * len(slices)
@@ -26,7 +29,7 @@ def fat(*slices):
 
 
 class IosPackageTest(unittest.TestCase):
-    def package(self, info=(), files=(), binary=None):
+    def package(self, info=(), files=(), binary=None, widgets=()):
         plist = {
             'CFBundleExecutable': 'Runner',
             'CFBundleIdentifier': 'com.flutify.music.flutifyApp',
@@ -37,7 +40,15 @@ class IosPackageTest(unittest.TestCase):
             **dict(info),
         }
         app = 'Payload/Runner.app/'
-        entries = {f'{app}Info.plist': plistlib.dumps(plist), f'{app}Runner': binary or macho()}
+        widgets = {**plist, 'CFBundleExecutable': 'FlutifyWidgets', 'MinimumOSVersion': '17.0',
+                   'CFBundleIdentifier': 'com.flutify.music.flutifyApp.Widgets', **dict(widgets)}
+        entries = {
+            f'{app}Info.plist': plistlib.dumps(plist),
+            f'{app}Runner': (binary or macho()) + GROUP,
+            f'{app}Metadata.appintents/version.json': b'{}',
+            f'{app}PlugIns/FlutifyWidgets.appex/Info.plist': plistlib.dumps(widgets),
+            f'{app}PlugIns/FlutifyWidgets.appex/FlutifyWidgets': macho() + GROUP,
+        }
         for name in ('App', 'Flutter', 'rust_lib_flutify'):
             entries[f'{app}Frameworks/{name}.framework/{name}'] = macho()
         entries.update(dict(files))
@@ -77,6 +88,18 @@ class IosPackageTest(unittest.TestCase):
                       {f'{app}embedded.mobileprovision': b'x'}, {'Runner.app/Info.plist': b'x'}):
             with self.subTest(files=files), self.assertRaises(ValueError):
                 verify(self.package(files=files), TAG, '540')
+
+    def test_widgets_must_match_the_app(self):
+        for widgets in ({'CFBundleIdentifier': 'com.flutify.music.widgets'}, {'CFBundleVersion': '1'},
+                        {'MinimumOSVersion': '15.0'}):
+            with self.subTest(widgets=widgets), self.assertRaises(ValueError):
+                verify(self.package(widgets=widgets), TAG, '540')
+        app = 'Payload/Runner.app/'
+        for name, data in ((f'{app}PlugIns/FlutifyWidgets.appex/Info.plist', None),
+                           (f'{app}PlugIns/FlutifyWidgets.appex/FlutifyWidgets', macho()),
+                           (f'{app}Runner', macho()), (f'{app}Metadata.appintents/version.json', None)):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verify(self.package(files={name: data}), TAG, '540')
 
     def test_bundle_version_is_numeric(self):
         self.assertEqual(bundle_version('v0.19.540-beta'), '0.19.540')

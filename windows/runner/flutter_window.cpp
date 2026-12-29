@@ -36,6 +36,7 @@ bool FlutterWindow::OnCreate() {
   system_proxy_ = CreateSystemProxyChannel(messenger);
   media_controls_ = std::make_unique<MediaControls>(GetHandle(), messenger);
   snap_layout_ = std::make_unique<SnapLayout>(GetHandle(), flutter_controller_->view()->GetNativeWindow(), messenger);
+  jump_list_ = jump_list::CreateChannel(messenger);
   taskbar_lyrics_ = std::make_unique<TaskbarLyrics>(GetHandle(), messenger);
   motion_video_ = std::make_unique<MotionVideoPlugin>(
       flutter_controller_->engine()->GetRegistrarForPlugin("MotionVideoPlugin"),
@@ -64,6 +65,7 @@ void FlutterWindow::OnDestroy() {
   motion_video_ = nullptr;
   audio_rhythm_ = nullptr;
   taskbar_lyrics_ = nullptr;
+  jump_list_ = nullptr;
   protocol_ = nullptr;
   trust_store_ = nullptr;
   system_proxy_ = nullptr;
@@ -97,7 +99,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // A link forwarded from a second instance (may be empty: the program was just
   // opened again)
   if (auto link = protocol_handler::ReadForwardedLink(message, lparam)) {
-    protocol_handler::ActivateWindow(hwnd);
+    // Play / pause and the like from the jump list leave the window where it is
+    if (!protocol_handler::IsPlaybackCommand(*link)) {
+      protocol_handler::ActivateWindow(hwnd);
+    }
     if (protocol_) protocol_->DeliverLink(*link);
     return TRUE;
   }

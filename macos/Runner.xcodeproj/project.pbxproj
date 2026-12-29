@@ -30,6 +30,10 @@
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
+		AE168C32D850E848FC33980D /* NowPlayingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E21793BA4455E538AB65CAF /* NowPlayingModel.swift */; };
+		D2A68C589E611CD56A5847AA /* DockMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D05BC3EE2A5EFD1B3051084 /* DockMenu.swift */; };
+		A5631E8ABC30EA5B8DB6DA68 /* MenuBarPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2F44A87F17F19F929AA25D /* MenuBarPlayer.swift */; };
+		2B8AC73F5B002FE69EC47822 /* PlatformFeatureChannels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BDBB30CF4CBB6A36BC7BDB /* PlatformFeatureChannels.swift */; };
 		CF4EFD63673F4FFF9021C3F1 /* MediaControlsChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4308C1FB4F84147B502C3BA /* MediaControlsChannel.swift */; };
 		4AA464B1593BAA2E7B6239B5 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C3702CEF428D89483408184D /* Pods_Runner.framework */; };
 		5B57ACF9F5BCF72706522659 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5739143DB98BCFAB7AEABB5 /* Pods_RunnerTests.framework */; };
@@ -76,6 +80,10 @@
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A29B584EDF6C4FE48062E31D /* SystemProxyChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemProxyChannel.swift; sourceTree = "<group>"; };
 		7D42F0B816CE4A3FB5E90D13 /* SuperScreenChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperScreenChannel.swift; sourceTree = "<group>"; };
+		8E21793BA4455E538AB65CAF /* NowPlayingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingModel.swift; sourceTree = "<group>"; };
+		2D05BC3EE2A5EFD1B3051084 /* DockMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockMenu.swift; sourceTree = "<group>"; };
+		DC2F44A87F17F19F929AA25D /* MenuBarPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPlayer.swift; sourceTree = "<group>"; };
+		C0BDBB30CF4CBB6A36BC7BDB /* PlatformFeatureChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformFeatureChannels.swift; sourceTree = "<group>"; };
 		C4308C1FB4F84147B502C3BA /* MediaControlsChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaControlsChannel.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -192,6 +200,10 @@
 				A01700000000000000000002 /* TrafficLightAligner.swift */,
 				A29B584EDF6C4FE48062E31D /* SystemProxyChannel.swift */,
 				7D42F0B816CE4A3FB5E90D13 /* SuperScreenChannel.swift */,
+				8E21793BA4455E538AB65CAF /* NowPlayingModel.swift */,
+				2D05BC3EE2A5EFD1B3051084 /* DockMenu.swift */,
+				DC2F44A87F17F19F929AA25D /* MenuBarPlayer.swift */,
+				C0BDBB30CF4CBB6A36BC7BDB /* PlatformFeatureChannels.swift */,
 				C4308C1FB4F84147B502C3BA /* MediaControlsChannel.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -465,6 +477,10 @@
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				224B58EFAD0140078A5595D6 /* SystemProxyChannel.swift in Sources */,
 				5C1E7A90B2D34F6E9A0711C2 /* SuperScreenChannel.swift in Sources */,
+				AE168C32D850E848FC33980D /* NowPlayingModel.swift in Sources */,
+				D2A68C589E611CD56A5847AA /* DockMenu.swift in Sources */,
+				A5631E8ABC30EA5B8DB6DA68 /* MenuBarPlayer.swift in Sources */,
+				2B8AC73F5B002FE69EC47822 /* PlatformFeatureChannels.swift in Sources */,
 				CF4EFD63673F4FFF9021C3F1 /* MediaControlsChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

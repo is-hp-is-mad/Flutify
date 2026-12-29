@@ -40,6 +40,9 @@ final class MediaControlsChannel: NSObject {
     let handler = MediaControlsChannel(channel: channel)
     handler.installRemoteCommands()
     channel.setMethodCallHandler(handler.handle)
+    let model = NowPlayingModel.shared
+    model.onButton = { [weak channel] in channel?.invokeMethod("button", arguments: $0) }
+    model.onSeek = { [weak channel] in channel?.invokeMethod("seek", arguments: Int($0 * 1000)) }
     shared = handler
   }
 
@@ -76,6 +79,7 @@ final class MediaControlsChannel: NSObject {
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
       MPNowPlayingInfoCenter.default().playbackState = .stopped
       setCommandsEnabled(false)
+      NowPlayingModel.shared.setTrack(title: "", artist: "", duration: 0)
       return
     }
     title = args["title"] as? String ?? ""
@@ -94,6 +98,8 @@ final class MediaControlsChannel: NSObject {
       loadedArtworkUrl = artUrl
     }
     setCommandsEnabled(true)
+    NowPlayingModel.shared.setTrack(
+      title: title, artist: artist, duration: Double(durationMs) / 1000)
     updateNowPlayingInfo()
     loadArtwork()
   }
@@ -117,6 +123,11 @@ final class MediaControlsChannel: NSObject {
     let commandCenter = MPRemoteCommandCenter.shared()
     commandCenter.nextTrackCommand.isEnabled = args?["canNext"] as? Bool ?? true
     commandCenter.previousTrackCommand.isEnabled = args?["canPrevious"] as? Bool ?? true
+
+    NowPlayingModel.shared.setPlayback(
+      playing: playing, buffering: buffering, position: Double(positionMs) / 1000,
+      canNext: commandCenter.nextTrackCommand.isEnabled,
+      canPrevious: commandCenter.previousTrackCommand.isEnabled)
 
     let center = MPNowPlayingInfoCenter.default()
     center.playbackState = buffering ? .interrupted : (playing ? .playing : .paused)
@@ -143,6 +154,7 @@ final class MediaControlsChannel: NSObject {
       info[MPMediaItemPropertyArtwork] = artwork
     }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    NowPlayingModel.shared.setArtwork(NowPlayingArtworkStore.image(for: loadedArtworkUrl))
   }
 
   // MARK: - Artwork

@@ -1729,6 +1729,89 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCloseToTraySubtitle => '关闭窗口后继续在系统托盘运行，音乐不中断。';
 
   @override
+  String get settingsPlatformSection => '系统集成';
+
+  @override
+  String get settingsMediaControls => '系统媒体控制';
+
+  @override
+  String get settingsMediaControlsSubtitle => '在桌面的媒体卡片上显示歌曲，也能用键盘媒体键和耳机按键控制。';
+
+  @override
+  String get settingsJumpList => '任务栏右键菜单';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      '右键任务栏上的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。';
+
+  @override
+  String get settingsIconShortcuts => '长按图标的快捷方式';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      '长按桌面上的 Flutify 图标，可以继续播放、搜索，或打开已点赞的歌曲和最近播放的内容。';
+
+  @override
+  String get settingsAppleWidgets => '小组件和快捷指令';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      '长按主屏幕空白处可以添加 Flutify 小组件（iOS 17 起）。播放、暂停和切歌在「快捷指令」App 里（iOS 16 起），也可以对 Siri 说。';
+
+  @override
+  String get settingsQuickTile => '快捷设置磁贴';
+
+  @override
+  String get settingsQuickTileSubtitle => '下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。';
+
+  @override
+  String get settingsQuickTileManual =>
+      '下拉通知栏能看到正在播放的歌曲，点一下就播放或暂停。在快捷设置的编辑页里把 Flutify 拖进去就能用。';
+
+  @override
+  String get settingsQuickTileAdd => '添加';
+
+  @override
+  String get settingsQuickTilePresent => '快捷设置里已经有 Flutify 了';
+
+  @override
+  String get settingsQuickTileFailed => '系统没有添加，请在快捷设置的编辑页里手动添加';
+
+  @override
+  String get settingsBackPreview => '返回手势预览';
+
+  @override
+  String get settingsBackPreviewSubtitle => '从屏幕边缘滑动时先露出上一页，松手才返回，滑回去就取消。';
+
+  @override
+  String get shortcutResume => '继续播放';
+
+  @override
+  String get settingsDockMenu => '程序坞菜单';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      '右键程序坞里的 Flutify 图标，可以控制播放，或打开最近播放的歌单、专辑和艺人。';
+
+  @override
+  String get settingsMenuBarPlayer => '菜单栏播放器';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle => '在屏幕顶部的菜单栏放一个图标，点开可以看封面、进度和控制播放。';
+
+  @override
+  String get menuBarPlayerIdle => '还没有播放歌曲';
+
+  @override
+  String get iconMenuRecent => '最近播放';
+
+  @override
+  String get mediaPlay => '播放';
+
+  @override
+  String get mediaPause => '暂停';
+
+  @override
   String get trayShow => '显示 Flutify';
 
   @override
@@ -2454,6 +2537,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsFlymeLyricsSubtitle => '播放时在魅族 Flyme 的状态栏显示当前歌词行';
+
+  @override
+  String get settingsLiveLyrics => '实时歌词通知';
+
+  @override
+  String get settingsLiveLyricsSubtitle => '播放时把正在唱的歌词显示在状态栏和锁屏上，会多出一条通知。';
+
+  @override
+  String get settingsLiveLyricsBlocked => '系统还没有允许';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      '需要在系统设置里允许 Flutify 发送通知和实时通知。';
+
+  @override
+  String get settingsLockScreenLyricsSection => '锁屏歌词';
+
+  @override
+  String get settingsIslandLyrics => '锁屏和灵动岛歌词';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '播放时把正在唱的歌词显示在锁屏和灵动岛上，要在 App 打开时开始播放。系统可能不让它在后台更新，那时只显示歌名和进度。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '需要在系统设置里允许 Flutify 使用实时活动。';
+
+  @override
+  String get liveLyricsChannel => '实时歌词';
 
   @override
   String get audioOutputTitle => '本机音频设备';
@@ -5137,6 +5250,89 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsCloseToTraySubtitle => '關閉視窗後繼續在系統匣執行，音樂不中斷。';
 
   @override
+  String get settingsPlatformSection => '系統整合';
+
+  @override
+  String get settingsMediaControls => '系統媒體控制';
+
+  @override
+  String get settingsMediaControlsSubtitle => '在桌面的媒體卡片上顯示歌曲，也能用鍵盤媒體鍵和耳機按鍵控制。';
+
+  @override
+  String get settingsJumpList => '工作列右鍵選單';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      '在工作列的 Flutify 圖示上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。';
+
+  @override
+  String get settingsIconShortcuts => '長按圖示的捷徑';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      '長按主畫面上的 Flutify 圖示，可以繼續播放、搜尋，或開啟已按讚的歌曲和最近播放的內容。';
+
+  @override
+  String get settingsAppleWidgets => '小工具和捷徑';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      '長按主畫面空白處可以加入 Flutify 小工具（iOS 17 起）。播放、暫停和切歌在「捷徑」App 裡（iOS 16 起），也可以對 Siri 說。';
+
+  @override
+  String get settingsQuickTile => '快速設定方塊';
+
+  @override
+  String get settingsQuickTileSubtitle => '下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。';
+
+  @override
+  String get settingsQuickTileManual =>
+      '下拉通知欄能看到正在播放的歌曲，點一下就播放或暫停。在快速設定的編輯頁把 Flutify 拖進去就能用。';
+
+  @override
+  String get settingsQuickTileAdd => '新增';
+
+  @override
+  String get settingsQuickTilePresent => '快速設定裡已經有 Flutify 了';
+
+  @override
+  String get settingsQuickTileFailed => '系統沒有新增，請在快速設定的編輯頁手動新增';
+
+  @override
+  String get settingsBackPreview => '返回手勢預覽';
+
+  @override
+  String get settingsBackPreviewSubtitle => '從螢幕邊緣滑動時先露出上一頁，放開才返回，滑回去就取消。';
+
+  @override
+  String get shortcutResume => '繼續播放';
+
+  @override
+  String get settingsDockMenu => 'Dock 選單';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      '在 Dock 的 Flutify 圖像上按右鍵，可以控制播放，或開啟最近播放的播放清單、專輯和藝人。';
+
+  @override
+  String get settingsMenuBarPlayer => '選單列播放器';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle => '在螢幕頂端的選單列放一個圖像，點開可以看封面、進度和控制播放。';
+
+  @override
+  String get menuBarPlayerIdle => '還沒有播放歌曲';
+
+  @override
+  String get iconMenuRecent => '最近播放';
+
+  @override
+  String get mediaPlay => '播放';
+
+  @override
+  String get mediaPause => '暫停';
+
+  @override
   String get trayShow => '顯示 Flutify';
 
   @override
@@ -5863,6 +6059,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsFlymeLyricsSubtitle => '播放時在魅族 Flyme 的狀態列顯示目前歌詞行';
+
+  @override
+  String get settingsLiveLyrics => '即時歌詞通知';
+
+  @override
+  String get settingsLiveLyricsSubtitle => '播放時把正在唱的歌詞顯示在狀態列和鎖定畫面上，會多出一則通知。';
+
+  @override
+  String get settingsLiveLyricsBlocked => '系統還沒有允許';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      '需要在系統設定裡允許 Flutify 傳送通知和即時通知。';
+
+  @override
+  String get settingsLockScreenLyricsSection => '鎖定畫面歌詞';
+
+  @override
+  String get settingsIslandLyrics => '鎖定畫面和動態島歌詞';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '播放時把正在唱的歌詞顯示在鎖定畫面和動態島上，要在 App 開啟時開始播放。系統可能不讓它在背景更新，那時只顯示歌名和進度。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '需要在系統設定裡允許 Flutify 使用即時動態。';
+
+  @override
+  String get liveLyricsChannel => '即時歌詞';
 
   @override
   String get audioOutputTitle => '本機音訊裝置';

@@ -58,6 +58,7 @@ import '../services/network/system_proxy_channel.dart';
 import '../services/network/windows_trust_store.dart';
 import '../services/ohos/ohos_features.dart';
 import '../services/ohos/ohos_features_channel.dart';
+import '../services/platform_features/platform_feature_services.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/eme_track_audio_source.dart';
@@ -325,11 +326,13 @@ Future<Widget> initializeFlutifyApp(
   final taskbarLyrics = Platform.isWindows
       ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
       : null;
-  final lyricBridge = Platform.isAndroid && systemControls != null
+  final lyricBridge =
+      (Platform.isAndroid || Platform.isIOS) && systemControls != null
       ? LyricMetadataControls(systemControls, MethodChannelLyricBridge())
       : null;
-  final widgetBridge = Platform.isAndroid
+  final widgetBridge = FlutifyPlatform.isMobile && !FlutifyPlatform.isOhos
       ? WidgetBridge(
+          canPin: Platform.isAndroid,
           artworkFile: (url) async =>
               (await artworkCache.getSingleFile(url)).path,
         )
@@ -340,15 +343,22 @@ Future<Widget> initializeFlutifyApp(
   final ohosFeatures = FlutifyPlatform.isOhos
       ? OhosFeatures(MethodChannelOhosFeatures())
       : null;
-  final baseControls = lyricBridge ?? systemControls;
-  final mediaControls = superScreen == null
-      ? baseControls
-      : MultiMediaControls([
-          ?baseControls,
-          ?taskbarLyrics,
-          ?ohosFeatures,
-          superScreen,
-        ]);
+  final platformFeatures = PlatformFeatureServices.forPlatform(
+    store: storageService.preferences,
+    artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path,
+  );
+  final allControls = [
+    ?lyricBridge ?? systemControls,
+    ?taskbarLyrics,
+    ?ohosFeatures,
+    ?superScreen,
+    ...platformFeatures.mediaControls,
+  ];
+  final mediaControls = switch (allControls) {
+    [] => null,
+    [final only] => only,
+    _ => MultiMediaControls(allControls),
+  };
 
   final amllLyrics = AmllTtmlLyricsSource(
     appHttpClient(),
@@ -485,6 +495,7 @@ Future<Widget> initializeFlutifyApp(
     ohosFeatures: ohosFeatures,
     lyricBridge: lyricBridge,
     widgetBridge: widgetBridge,
+    platformFeatures: platformFeatures,
     playbackRegionGate: playbackRegionGate,
     showOnboarding: true,
     updateService: UpdateService(

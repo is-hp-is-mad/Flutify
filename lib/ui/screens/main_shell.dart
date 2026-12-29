@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/platform/flutify_platform.dart';
 import '../../l10n/l10n.dart';
 import '../../models/album.dart';
+import '../../models/app_command.dart';
 import '../../models/app_preferences.dart';
 import '../../models/artist.dart';
 import '../../models/playback_context.dart';
@@ -16,6 +17,7 @@ import '../../models/share_target.dart';
 import '../../models/shortcut_settings.dart';
 import '../../models/track.dart';
 import '../../providers/appearance_provider.dart';
+import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
@@ -23,6 +25,7 @@ import '../../services/deep_link/spotify_link_handler.dart';
 import '../../services/display/ohos_display_service.dart';
 import '../../services/storage/preferences_store.dart';
 import '../../theme/artist_artwork_scheme.dart';
+import '../../theme/back_gesture_transitions.dart';
 import '../navigation/app_routes.dart';
 import '../navigation/content_history.dart';
 import '../navigation/tab_navigator.dart';
@@ -125,6 +128,7 @@ class _MainShellState extends State<MainShell> {
     AppRoutes.contentNavigator = _contentNavigator;
     AppRoutes.navigateBack = _navigateBack;
     AppRoutes.navigateForward = _navigateForward;
+    BackGesturePreview.nestedNavigatorAccepts = _acceptsBackGesture;
     // The macOS menu bar lives at the app root (see MacMenuBar); only the
     // actions that depend on the main UI are registered here
     _menuActions = MacMenuActions(
@@ -160,7 +164,34 @@ class _MainShellState extends State<MainShell> {
       _navigatorKeys[_currentIndex].currentState;
 
   void _onExternalLink(String link) {
-    if (mounted) unawaited(_tryOpenSpotifyLink(link));
+    if (!mounted) return;
+    final command = AppCommand.parse(link);
+    if (command == null) {
+      unawaited(_tryOpenSpotifyLink(link));
+      return;
+    }
+    // Chosen in the app icon's menu: same routing as the keyboard shortcuts,
+    // so it also controls another device that is playing
+    switch (command) {
+      case AppCommand.toggle:
+        PlaybackShortcuts.togglePlayPause(context);
+      case AppCommand.next:
+        PlaybackShortcuts.actions(context).next();
+      case AppCommand.previous:
+        PlaybackShortcuts.actions(context).previous();
+      case AppCommand.resume:
+        PlaybackShortcuts.resume(context);
+      case AppCommand.search:
+        // Back from the player, settings or a dialog
+        Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+        if (_currentIndex != _search) _setIndex(_search);
+        _histories[_search].popToRoot();
+      case AppCommand.likedSongs:
+        AppRoutes.openPlaylist(
+          context,
+          context.read<LibraryProvider>().likedSongsPlaylist,
+        );
+    }
   }
 
   // Root mouse listeners and native menus are not protected by modal routes'
@@ -169,6 +200,11 @@ class _MainShellState extends State<MainShell> {
   // keep the content history underneath.
   bool get _canNavigateContent =>
       mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  /// The back gesture belongs to the current tab, and only while nothing
+  /// (the player, settings, a dialog) covers it.
+  bool _acceptsBackGesture(NavigatorState navigator) =>
+      _canNavigateContent && navigator == _contentNavigator();
 
   void _navigateBack() {
     if (!_canNavigateContent) return;
@@ -214,6 +250,9 @@ class _MainShellState extends State<MainShell> {
     }
     if (AppRoutes.navigateForward == _navigateForward) {
       AppRoutes.navigateForward = null;
+    }
+    if (BackGesturePreview.nestedNavigatorAccepts == _acceptsBackGesture) {
+      BackGesturePreview.nestedNavigatorAccepts = null;
     }
     if (identical(MacMenuBar.actions.value, _menuActions)) {
       MacMenuBar.actions.value = null;

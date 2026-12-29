@@ -25,6 +25,7 @@ Xcode 27 的 `lipo` 一次只接受一个 `-verify_arch` 参数，Flutter 3.44.0
 
 - **窗口与菜单**：使用 macOS 原生红绿灯按钮，保留顶部拖动区与安全间距；支持菜单栏、编辑菜单、Command 快捷键和原生视图响应链。
 - **系统媒体控制**：通过 `flutify/media_controls` 连接 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter`，同步歌曲、封面、进度、暂停和跳转命令。
+- **程序坞菜单和菜单栏播放器**：见 [系统集成](SYSTEM_FEATURES.md)。
 - **系统代理**：`flutify/system_proxy` 使用 CFNetwork 读取系统代理配置，Dart 端负责 HTTP / HTTPS 选路、例外列表和环境变量回退。PAC / SOCKS 不作为本次支持范围。
 - **手动代理认证**：HTTP / HTTPS / AP CONNECT 支持 Basic 凭据；密码存储与偏好 JSON 分离，不进入诊断摘要，代理认证头不转发给目标服务器。
 - **播放链路**：macOS 选择 CBCS 音频，通过 WebKit 原生 HLS 与 FairPlay 处理许可证；其他平台保留原有播放引擎。许可证仍由服务端决定是否授权。

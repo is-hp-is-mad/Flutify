@@ -1,0 +1,10 @@
+"Resume" = "再生を再開";
+"Opens Flutify and continues playing." = "Flutify を開いて再生を再開します。";
+"Play or Pause" = "再生または一時停止";
+"Pauses or continues while Flutify is running." = "Flutify の実行中に一時停止または再開します。";
+"Next Track" = "次の曲";
+"Skips to the next track while Flutify is running." = "Flutify の実行中に次の曲へ進みます。";
+"Previous Track" = "前の曲";
+"Goes back a track while Flutify is running." = "Flutify の実行中に前の曲へ戻ります。";
+"Open Liked Songs" = "お気に入りの曲を開く";
+"Search in Flutify" = "Flutify で検索";

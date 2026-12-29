@@ -28,6 +28,7 @@ class MainFlutterWindow: NSWindow {
     MouseNavigationChannel.register(messenger: messenger)
     SuperScreenChannel.register(messenger: messenger, mainWindow: self)
     SpotifyLinks.shared.attach(messenger: messenger)
+    PlatformFeatureChannels.register(messenger: messenger, mainWindow: self)
 
     // Vertically center the traffic lights on the custom top bar (56 tall),
     // and realign after window resize / leaving full screen

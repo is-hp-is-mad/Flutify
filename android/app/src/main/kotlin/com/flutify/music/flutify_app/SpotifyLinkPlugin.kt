@@ -5,8 +5,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * `spotify:` / `open.spotify.com` links opened from the system (same channel
- * name as on Windows, `flutify/protocol`).
+ * `spotify:` / `open.spotify.com` links opened from the system, and the
+ * `flutify:` commands of the app shortcuts and the quick settings tile (same
+ * channel name as on Windows, `flutify/protocol`).
  *
  * - `initialLink`: the link in the launch Intent; once Dart has fetched it,
  *   Dart counts as ready;
@@ -55,7 +56,7 @@ object SpotifyLinkPlugin {
         if (intent == null || intent.action != Intent.ACTION_VIEW) return
         // Reopening from recents carries the original Intent: not a new tap
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        val link = intent.dataString?.takeIf { isSpotifyLink(it) } ?: return
+        val link = intent.dataString?.takeIf { isLink(it) } ?: return
         activity.intent = Intent(intent).apply { data = null }
         deliver(link)
     }
@@ -69,7 +70,7 @@ object SpotifyLinkPlugin {
         target.invokeMethod("openLink", link)
     }
 
-    private fun isSpotifyLink(link: String): Boolean =
-        link.startsWith("spotify:", ignoreCase = true) ||
+    private fun isLink(link: String): Boolean =
+        link.startsWith("flutify:") || link.startsWith("spotify:", ignoreCase = true) ||
             Regex("^https?://(open|play)\\.spotify\\.com/", RegexOption.IGNORE_CASE).containsMatchIn(link)
 }

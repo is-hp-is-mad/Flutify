@@ -193,9 +193,13 @@ BOOL CALLBACK FindMainWindow(HWND hwnd, LPARAM lparam) {
 
 }  // namespace
 
+bool IsPlaybackCommand(const std::string& link) {
+  return link.rfind("flutify:", 0) == 0;
+}
+
 std::string FindLinkArgument(const std::vector<std::string>& args) {
   for (const auto& arg : args) {
-    if (arg.rfind("spotify:", 0) == 0 ||
+    if (arg.rfind("spotify:", 0) == 0 || IsPlaybackCommand(arg) ||
         arg.find("open.spotify.com/") != std::string::npos) {
       return arg;
     }

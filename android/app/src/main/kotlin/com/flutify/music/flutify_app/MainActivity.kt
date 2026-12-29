@@ -103,6 +103,8 @@ class MainActivity : AudioServiceActivity() {
         AppRestartPlugin.register(flutterEngine, this)
         // spotify: / open.spotify.com links opened from the system
         SpotifyLinkPlugin.register(flutterEngine, this)
+        // Quick settings tile and app icon shortcuts
+        AndroidFeaturesPlugin.register(flutterEngine, this)
         // Home-screen widgets: Dart playback state -> WidgetStateStore ->
         // refresh Now Playing
         WidgetBridgePlugin.register(flutterEngine, applicationContext)

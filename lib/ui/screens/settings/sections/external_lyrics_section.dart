@@ -13,7 +13,8 @@ import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 
 /// Car and status bar lyrics (Android): Bluetooth lyrics (the car head unit
-/// shows the current lyric line) and Flyme status bar lyrics.
+/// shows the current lyric line), Flyme status bar lyrics and live lyrics
+/// (Android 16, iOS 17).
 ///
 /// The whole group is hidden without [LyricMetadataControls] (non-Android,
 /// tests).
@@ -21,6 +22,12 @@ class ExternalLyricsSection extends StatefulWidget {
   const ExternalLyricsSection({super.key});
 
   static bool available(BuildContext context) => _controlsOf(context) != null;
+
+  /// Name of the group: iOS has nothing for cars here.
+  static String title(BuildContext context) =>
+      _controlsOf(context)?.hasBluetooth ?? true
+      ? context.l10n.settingsExternalLyricsSection
+      : context.l10n.settingsLockScreenLyricsSection;
 
   static LyricMetadataControls? _controlsOf(BuildContext context) {
     try {
@@ -64,6 +71,8 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
   Future<void> _recheck() async {
     final controls = _controls;
     if (controls == null) return;
+    unawaited(controls.recheckLiveLyrics());
+    if (!controls.hasBluetooth) return;
     final granted = await controls.hasBluetoothPermission();
     if (!mounted) return;
     setState(() => _permission = granted);
@@ -84,32 +93,33 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
 
     final enabled = prefs.bluetoothLyrics != BluetoothLyricsMode.off;
     return SettingsSection(
-      title: l10n.settingsExternalLyricsSection,
+      title: ExternalLyricsSection.title(context),
       children: [
-        SettingsTile(
-          title: l10n.settingsBluetoothLyrics,
-          subtitle: l10n.settingsBluetoothLyricsSubtitle,
-          below: SettingsMenuField<BluetoothLyricsMode>(
-            semanticLabel: l10n.settingsBluetoothLyrics,
-            icon: Icons.bluetooth_audio_rounded,
-            value: prefs.bluetoothLyrics,
-            options: [
-              SettingsMenuOption(
-                value: BluetoothLyricsMode.off,
-                label: l10n.bluetoothLyricsOff,
-              ),
-              SettingsMenuOption(
-                value: BluetoothLyricsMode.car,
-                label: l10n.bluetoothLyricsCar,
-              ),
-              SettingsMenuOption(
-                value: BluetoothLyricsMode.all,
-                label: l10n.bluetoothLyricsAll,
-              ),
-            ],
-            onChanged: (v) => update((p) => p.copyWith(bluetoothLyrics: v)),
+        if (controls.hasBluetooth)
+          SettingsTile(
+            title: l10n.settingsBluetoothLyrics,
+            subtitle: l10n.settingsBluetoothLyricsSubtitle,
+            below: SettingsMenuField<BluetoothLyricsMode>(
+              semanticLabel: l10n.settingsBluetoothLyrics,
+              icon: Icons.bluetooth_audio_rounded,
+              value: prefs.bluetoothLyrics,
+              options: [
+                SettingsMenuOption(
+                  value: BluetoothLyricsMode.off,
+                  label: l10n.bluetoothLyricsOff,
+                ),
+                SettingsMenuOption(
+                  value: BluetoothLyricsMode.car,
+                  label: l10n.bluetoothLyricsCar,
+                ),
+                SettingsMenuOption(
+                  value: BluetoothLyricsMode.all,
+                  label: l10n.bluetoothLyricsAll,
+                ),
+              ],
+              onChanged: (v) => update((p) => p.copyWith(bluetoothLyrics: v)),
+            ),
           ),
-        ),
         if (enabled) ...[
           SettingsSwitchTile(
             title: l10n.settingsBluetoothLyricsTranslation,
@@ -155,6 +165,49 @@ class _ExternalLyricsSectionState extends State<ExternalLyricsSection>
                 )
               : const SizedBox.shrink(),
         ),
+        ValueListenableBuilder(
+          valueListenable: controls.liveLyrics,
+          builder: (context, status, _) =>
+              status == LiveLyricsStatus.unsupported
+              ? const SizedBox.shrink()
+              : SettingsSwitchTile(
+                  title: controls.hasBluetooth
+                      ? l10n.settingsLiveLyrics
+                      : l10n.settingsIslandLyrics,
+                  subtitle: controls.hasBluetooth
+                      ? l10n.settingsLiveLyricsSubtitle
+                      : l10n.settingsIslandLyricsSubtitle,
+                  value: prefs.platformFeatures.liveLyrics,
+                  onChanged: (v) {
+                    update(
+                      (p) => p.copyWith(
+                        platformFeatures: p.platformFeatures.copyWith(
+                          liveLyrics: v,
+                        ),
+                      ),
+                    );
+                    if (v && status == LiveLyricsStatus.blocked) {
+                      unawaited(controls.allowLiveLyrics());
+                    }
+                  },
+                ),
+        ),
+        if (prefs.platformFeatures.liveLyrics)
+          ValueListenableBuilder(
+            valueListenable: controls.liveLyrics,
+            builder: (context, status, _) => status == LiveLyricsStatus.blocked
+                ? SettingsTile(
+                    title: l10n.settingsLiveLyricsBlocked,
+                    subtitle: controls.hasBluetooth
+                        ? l10n.settingsLiveLyricsBlockedSubtitle
+                        : l10n.settingsIslandLyricsBlockedSubtitle,
+                    trailing: AppButton.text(
+                      onPressed: () => unawaited(controls.allowLiveLyrics()),
+                      child: Text(l10n.settingsBluetoothPermissionGrant),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
       ],
     );
   }

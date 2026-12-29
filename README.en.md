@@ -37,7 +37,7 @@ An unofficial cross-platform Spotify client built with **Flutter + Rust (`flutif
 
 ### 🎨 Appearance, interaction and network
 - **Materials and themes**: choose between two materials, MD3E (Material 3 Expressive) and soft-light glass (Hyper Glass), with dark, light and pure black backgrounds. The accent colour can follow the album artwork automatically
-- **Responsive layout and shortcuts**: a three-column desktop layout that switches to the mobile layout with a floating bottom bar when the window gets narrow. Supports system media controls (SMTC / MPRIS / MediaSession / lock screen), in-app shortcuts and custom global shortcuts
+- **Responsive layout and shortcuts**: a three-column desktop layout that switches to the mobile layout with a floating bottom bar when the window gets narrow. Supports system media controls (SMTC / MPRIS / MediaSession / lock screen), in-app shortcuts and custom global shortcuts. App icon menus, widgets, quick settings and more per system: see [System integration](docs/SYSTEM_FEATURES.md) (Chinese)
 - **Network routing and cache management**: supports the system proxy or a manual HTTP proxy, Rust HTTP/2 connection pools isolated by task, and an optional `FlutifyPS` HTTPS reverse proxy (the "Spotify gateway") that can switch automatically based on the country/region of your network exit. On desktop, the audio, artwork and lyrics caches can each be moved to their own folder and are cleaned up automatically when they reach the limit
 - **In-app updates**: check for and install updates from the `self-test` / `beta` / `release` channels
 

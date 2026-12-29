@@ -62,6 +62,9 @@ import UIKit
         result(nil)
       }
     }
+    if let registrar = registry.registrar(forPlugin: "FlutifyPlatformFeatures") {
+      PlatformFeatures.shared.register(messenger: registrar.messenger())
+    }
     if let registrar = registry.registrar(forPlugin: "MotionVideoPlugin") {
       motionVideo = MotionVideoChannel(registrar: registrar)
     }
