@@ -184,8 +184,9 @@ class FlutifyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
-    ++_stopCount;
     _button(MediaButton.stop);
+    if (!SystemMediaControls.stopEndsSession) return;
+    ++_stopCount;
     mediaItem.add(null);
     playbackState.add(
       PlaybackState(processingState: AudioProcessingState.idle, speed: 0.0),

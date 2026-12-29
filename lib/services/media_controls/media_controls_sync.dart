@@ -296,17 +296,20 @@ class MediaControlsSync {
       );
 
   void _onEvent(MediaControlEvent event) {
+    final endsSession =
+        event is MediaButtonEvent &&
+        event.button == MediaButton.stop &&
+        SystemMediaControls.stopEndsSession;
+    if (endsSession) _endSession();
     if (_watchFeedHandler?.call(event) ?? false) return;
-    if (event is! MediaButtonEvent || event.button != MediaButton.stop) {
-      if (_override?.handle(event) ?? false) return;
-    }
+    if (_override?.handle(event) ?? false) return;
     switch (event) {
       case MediaButtonEvent(button: MediaButton.play):
         if (!playback.isPlaybackActive) unawaited(playback.togglePlayPause());
-      case MediaButtonEvent(button: MediaButton.pause):
+      case MediaButtonEvent(button: MediaButton.stop) when endsSession:
+        unawaited(playback.stop());
+      case MediaButtonEvent(button: MediaButton.pause || MediaButton.stop):
         unawaited(playback.pause());
-      case MediaButtonEvent(button: MediaButton.stop):
-        _handleStop(event);
       case MediaButtonEvent(button: MediaButton.toggle):
         unawaited(playback.togglePlayPause());
       case MediaButtonEvent(button: MediaButton.next):
@@ -318,7 +321,9 @@ class MediaControlsSync {
     }
   }
 
-  void _handleStop(MediaControlEvent event) {
+  /// Clears the system card and keeps it cleared until something plays again
+  /// (see [SystemMediaControls.stopEndsSession]).
+  void _endSession() {
     final wasPlaying = _lastPlayback?.playing ?? false;
     final track = _lastTrack;
     final last = _lastPlayback;
@@ -341,8 +346,6 @@ class MediaControlsSync {
         ),
       );
     }
-    if (_override?.handle(event) ?? false) return;
-    unawaited(playback.stop());
   }
 
   void dispose() {

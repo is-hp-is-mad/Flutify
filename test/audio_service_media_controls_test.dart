@@ -8,6 +8,7 @@ import 'package:flutify_app/services/media_controls/audio_service_media_controls
 import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -408,5 +409,19 @@ void main() {
       handler.playbackState.value.processingState,
       service.AudioProcessingState.ready,
     );
+  });
+
+  test('stop on iOS only pauses and keeps the lock screen card', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const a = SampleCatalog.track1;
+    await playback.playTrack(a, contextQueue: [a]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+
+    await handler.stop();
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isFalse);
+    expect(audio.stopCount, 0);
+    expect(handler.mediaItem.value?.id, a.id);
   });
 }

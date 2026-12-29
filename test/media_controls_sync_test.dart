@@ -396,4 +396,40 @@ void main() {
     expect(controls.tracks.last?.id, 'r1');
     expect(controls.playbacks.last.playing, isTrue);
   });
+
+  test('the stop key on desktop only pauses, so play still works', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await playback.playTrack(a, contextQueue: [a, b]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+
+    controls.controller.add(const MediaButtonEvent(MediaButton.stop));
+    await Future<void>.delayed(Duration.zero);
+    audio.stateController.add(PlayerState(false, ProcessingState.ready));
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isFalse);
+    expect(audio.stopCount, 0);
+    expect(controls.tracks.last?.id, a.id, reason: 'the card stays');
+    expect(controls.playbacks.last.playing, isFalse);
+  });
+
+  test(
+    'stop ends the session even while the watch feed has the keys',
+    () async {
+      await playback.playTrack(a, contextQueue: [a, b]);
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      final owner = Object();
+      MediaControlsSync.setWatchFeedHandler(owner, (_) => true);
+      addTearDown(() => MediaControlsSync.setWatchFeedHandler(owner, null));
+
+      controls.controller.add(const MediaButtonEvent(MediaButton.stop));
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.stopCount, 0, reason: 'the feed answered the key');
+      expect(controls.tracks.last, isNull);
+
+      MediaControlsSync.setWatchFeedHandler(owner, null);
+      await playback.playTrack(b, contextQueue: [a, b]);
+      expect(controls.tracks.last?.id, b.id);
+    },
+  );
 }
