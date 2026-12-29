@@ -15,6 +15,7 @@ import '../auth/client_profile.dart';
 import '../auth/web_token_service.dart';
 import '../library/collection_codec.dart';
 import '../library/rootlist_parser.dart';
+import '../network/http2_client.dart';
 import '../pathfinder/pathfinder_client.dart';
 import '../pathfinder/pathfinder_operations.dart';
 import '../pathfinder/pathfinder_parsers.dart';
@@ -45,7 +46,7 @@ class SpDcBackupFetcher {
     this._baseUrl = SpotifyEndpoints.defaultWebApiBase,
     this._apiService,
     bool? useRustBackend,
-  }) : _client = client ?? http.Client(),
+  }) : _client = client ?? appHttpClient(),
        _useRustBackend = useRustBackend ?? client == null;
 
   static const String _missingIdMessage = '无法读取备份账号的唯一识别符，请确认已在 WebView 中完成登录';

@@ -7,6 +7,7 @@ import 'package:file/local.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path/path.dart' as p;
 
+import '../network/http2_client.dart';
 import 'cache_location.dart';
 
 /// Keeps library downloads and metadata writes outside directory maintenance.
@@ -35,6 +36,9 @@ class ArtworkCache implements BaseCacheManager {
   }
 
   final CacheLocation location;
+
+  /// Outlives the manager, which is reopened after maintenance.
+  final FileService _downloads = HttpFileService(httpClient: appHttpClient());
   Future<void> _barrier = Future.value();
   final Set<Future<void>> _active = {};
   Timer? _trimTimer;
@@ -55,6 +59,7 @@ class ArtworkCache implements BaseCacheManager {
         fileSystem: _ArtworkFileSystem(directory),
         repo: _ArtworkRepository(io.File(p.join(directory, 'index.json'))),
         maxNrOfCacheObjects: 500,
+        fileService: _downloads,
       ),
     );
   }

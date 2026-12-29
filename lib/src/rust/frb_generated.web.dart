@@ -141,6 +141,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HttpHeaderEntry dco_decode_http_header_entry(dynamic raw);
 
   @protected
+  HttpOpenedResponse dco_decode_http_opened_response(dynamic raw);
+
+  @protected
   HttpResponseData dco_decode_http_response_data(dynamic raw);
 
   @protected
@@ -696,6 +699,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HttpHeaderEntry sse_decode_http_header_entry(SseDeserializer deserializer);
+
+  @protected
+  HttpOpenedResponse sse_decode_http_opened_response(
+    SseDeserializer deserializer,
+  );
 
   @protected
   HttpResponseData sse_decode_http_response_data(SseDeserializer deserializer);
@@ -1414,6 +1422,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_http_header_entry(
     HttpHeaderEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_http_opened_response(
+    HttpOpenedResponse self,
     SseSerializer serializer,
   );
 

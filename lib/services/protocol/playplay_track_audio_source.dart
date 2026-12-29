@@ -10,6 +10,7 @@ import '../../core/utils/spotify_id.dart';
 import '../../models/audio_playback_info.dart';
 import '../auth/playplay_desktop_auth_service.dart';
 import '../cache/cache_location.dart';
+import '../network/http2_client.dart';
 import '../playplay/playplay_native_ffi.dart';
 import 'audio_cache_store.dart';
 import 'eme_track_audio_source.dart';
@@ -29,7 +30,8 @@ import 'track_metadata.dart';
 ///
 /// Automatically falls back to [fallback] ([EmeTrackAudioSource]) for podcasts
 /// or if Desktop PlayPlay credentials are not yet authorized.
-class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
+class PlayPlayTrackAudioSource
+    implements TrackAudioSource, WarmableAudioSource, AudioCacheStore {
   static const String _spclientHost = 'https://spclient.wg.spotify.com';
   static const int _spotifyOggHeaderSize = 0xA7;
   static final Uint8List _playPlayToken = Uint8List.fromList([
@@ -54,7 +56,6 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
   final PlayPlayDesktopAuthService desktopAuth;
   final EmeTrackAudioSource fallback;
   final bool Function()? useDesktopApi;
-  final bool streamFallback;
   final http.Client _client;
   final String cacheDirectory;
   final String Function()? cacheDirectoryProvider;
@@ -69,12 +70,11 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     required this.fallback,
     required this.cacheDirectory,
     this.useDesktopApi,
-    this.streamFallback = false,
     this.cacheDirectoryProvider,
     CacheLock? cacheLock,
     http.Client? client,
   }) : _cacheLock = cacheLock ?? CacheLock(),
-       _client = client ?? http.Client();
+       _client = client ?? appHttpClient();
 
   String get _rootDir => cacheDirectoryProvider?.call() ?? cacheDirectory;
   Directory get _dir =>
@@ -146,63 +146,75 @@ class PlayPlayTrackAudioSource implements TrackAudioSource, AudioCacheStore {
     }
   }
 
+  /// Returns as soon as the audio can start. [fallback] keeps downloading
+  /// behind it: waiting for the whole song there is what [load] is for.
   @override
   Future<LoadedAudio> open(
     String trackIdOrUri, {
     void Function(double progress)? progress,
-  }) {
-    if (streamFallback && !(useDesktopApi?.call() ?? false)) {
-      return fallback.open(trackIdOrUri, progress: progress);
-    }
-    return load(trackIdOrUri, progress: progress);
-  }
+  }) => _route(
+    trackIdOrUri,
+    () => fallback.open(trackIdOrUri, progress: progress),
+    progress,
+  );
 
   @override
   Future<LoadedAudio> load(
     String trackIdOrUri, {
     void Function(double progress)? progress,
-  }) async {
-    final desktopApiEnabled = useDesktopApi?.call() ?? false;
-    if (!desktopApiEnabled) {
-      return fallback.load(trackIdOrUri, progress: progress);
-    }
+  }) => _route(
+    trackIdOrUri,
+    () => fallback.load(trackIdOrUri, progress: progress),
+    progress,
+  );
+
+  Future<LoadedAudio> _route(
+    String trackIdOrUri,
+    Future<LoadedAudio> Function() viaFallback,
+    void Function(double progress)? progress,
+  ) async {
+    if (!_desktopApiEnabled || kIsWeb) return viaFallback();
     final isEpisode =
         trackIdOrUri.startsWith('spotify:episode:') ||
         trackIdOrUri.contains('/episode/');
-    if (isEpisode || kIsWeb) {
-      return fallback.load(trackIdOrUri, progress: progress);
-    }
-    if (!desktopAuth.hasDesktopCredentials) {
-      final imported = await desktopAuth.tryImportLocalDbrts();
-      if (!imported) {
-        return fallback.load(trackIdOrUri, progress: progress);
-      }
+    if (isEpisode) return viaFallback();
+    if (!desktopAuth.hasDesktopCredentials &&
+        !await desktopAuth.tryImportLocalDbrts()) {
+      return viaFallback();
     }
 
-    final id = SpotifyId.fromUri(trackIdOrUri);
-    final trackId = id.toBase62();
-    return _inFlight.putIfAbsent(trackId, () async {
-      try {
-        return await _loadPlayPlayTrack(trackId, progress);
-      } catch (e) {
-        debugPrint(
-          '[playplay-src] PlayPlay v5 failed for $trackId ($e), falling back to EME',
-        );
-        return await fallback.load(trackIdOrUri, progress: progress);
-      } finally {
-        unawaited(_inFlight.remove(trackId));
-      }
-    });
+    final trackId = SpotifyId.fromUri(trackIdOrUri).toBase62();
+    try {
+      return await _inFlight.putIfAbsent(trackId, () async {
+        try {
+          return await _loadPlayPlayTrack(trackId, progress);
+        } finally {
+          unawaited(_inFlight.remove(trackId));
+        }
+      });
+    } catch (e) {
+      debugPrint(
+        '[playplay-src] PlayPlay v5 failed for $trackId ($e), falling back to EME',
+      );
+      return viaFallback();
+    }
   }
 
+  bool get _desktopApiEnabled => useDesktopApi?.call() ?? false;
+
+  /// [fallback] keeps a prefetched song ready to be opened without asking
+  /// Spotify again, which a plain [load] would not.
   @override
   Future<void> prefetch(String trackIdOrUri) async {
-    if (streamFallback && !(useDesktopApi?.call() ?? false)) {
-      return fallback.prefetch(trackIdOrUri);
-    }
+    if (!_desktopApiEnabled) return fallback.prefetch(trackIdOrUri);
     try {
       await load(trackIdOrUri);
     } catch (_) {}
+  }
+
+  @override
+  void warmUp(String trackIdOrUri) {
+    if (!_desktopApiEnabled) fallback.warmUp(trackIdOrUri);
   }
 
   Future<LoadedAudio> _loadPlayPlayTrack(

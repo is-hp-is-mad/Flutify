@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../auth/auth_constants.dart';
+import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 import 'fairplay.dart';
 
@@ -80,7 +81,7 @@ class WidevineLicenseClient {
     this.maxThrottleFailover = 2,
     this.certCacheTtl = const Duration(hours: 6),
   }) : _customClient = client != null,
-       _client = client ?? http.Client();
+       _client = client ?? appHttpClient();
 
   /// Web Player access_token (the identity credential for real Widevine keys,
   /// minted from sp_dc + TOTP).

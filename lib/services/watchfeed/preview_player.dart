@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
 import '../../models/watch_feed.dart';
+import '../downloading_audio_source.dart';
+import '../network/http2_client.dart';
+import '../protocol/http_range_audio.dart';
 
 /// Preview player for the discovery feed: independent of the main player
 /// (does not enter the queue or write play history), plays the roughly
@@ -29,6 +33,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
   }
 
   final AudioPlayer _player;
+  final http.Client _client = appHttpClient();
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   /// Playback position of the current clip (high frequency, notified
@@ -94,7 +99,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _loading = true;
     notifyListeners();
     try {
-      await _player.setUrl(audio.url);
+      await _load(audio.url, generation);
       if (_disposed || generation != _generation) return;
       await _player.setLoopMode(audio.shouldLoop ? LoopMode.one : LoopMode.off);
       if (_disposed || generation != _generation) return;
@@ -110,6 +115,22 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Reads the clip through the app's own client: the players' network stacks
+  /// (ExoPlayer on Android, libmpv on desktop) only speak HTTP/1.1.
+  Future<void> _load(String url, int generation) async {
+    final HttpRangeAudio clip;
+    try {
+      clip = await HttpRangeAudio.open(_client, url);
+    } catch (e) {
+      debugPrint('[watch-feed] 试听改由播放器直接读取：$e');
+      if (_disposed || generation != _generation) return;
+      await _player.setUrl(url);
+      return;
+    }
+    if (_disposed || generation != _generation) return;
+    await _player.setAudioSource(DownloadingAudioSource(clip));
   }
 
   /// 5-second linear fade-in (official 5000ms).

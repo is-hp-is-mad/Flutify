@@ -27,6 +27,7 @@ import 'screens/main_shell.dart';
 import 'screens/onboarding/onboarding_prompt.dart';
 import 'shell/desktop/mac_menu_bar.dart';
 import 'shell/desktop/window_frame.dart';
+import 'shell/ohos/ohos_features_binding.dart';
 import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
@@ -174,9 +175,11 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
       home: UpdatePromptBinding(
         child: PlaylistSyncPromptBinding(
           child: SuperScreenDisplayPrompt(
-            child: widget.showOnboarding
-                ? const OnboardingPromptBinding(child: MainShell())
-                : const MainShell(),
+            child: OhosFeaturesBinding(
+              child: widget.showOnboarding
+                  ? const OnboardingPromptBinding(child: MainShell())
+                  : const MainShell(),
+            ),
           ),
         ),
       ),

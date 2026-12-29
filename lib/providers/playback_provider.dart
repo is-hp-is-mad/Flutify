@@ -18,6 +18,7 @@ import '../services/network/network_failure.dart';
 import '../services/playback/playback_port.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback/playback_retry_controller.dart';
+import '../services/playback/playback_start_trace.dart';
 import '../services/playback/playback_volume_controller.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/track_audio_loader.dart';
@@ -243,6 +244,13 @@ class PlaybackProvider extends ChangeNotifier
       startUri: start?.uri,
     );
     _markPendingPick();
+    if (start != null && start.isPlayable && start.id.isNotEmpty) {
+      PlaybackStartTrace.begin(start.id);
+      // The server will push back exactly this track: load it meanwhile
+      if (audioLoader case final WarmableAudioSource source) {
+        source.warmUp(start.id);
+      }
+    }
     return ticket;
   }
 
@@ -800,6 +808,8 @@ class PlaybackProvider extends ChangeNotifier
       _lastPositionEventAt = DateTime.now();
       if (pos > Duration.zero && _loadedTrackId == _currentTrack?.id) {
         _transition(false);
+        final id = _loadedTrackId;
+        if (id != null) PlaybackStartTrace.end(id, '进度开始走');
       }
       _applyPosition(pos);
     });
@@ -1136,6 +1146,7 @@ class PlaybackProvider extends ChangeNotifier
     loadProgressNotifier.value = 0;
     _setLoading(true);
     if (generation != _loadGeneration) return;
+    PlaybackStartTrace.begin(track.id);
     _transition(true);
     // Stop the previous track while the new one loads, to avoid "picked a
     // new song but the old one keeps playing".
@@ -1160,6 +1171,7 @@ class PlaybackProvider extends ChangeNotifier
     if (regionGate != null) {
       final blocked = await _blockOnRegion(track, generation: generation);
       if (blocked || generation != _loadGeneration) return;
+      PlaybackStartTrace.mark(track.id, '出口检测');
     }
     while (generation == _loadGeneration) {
       // A source that was opened but not yet handed to the player: release it
@@ -1229,6 +1241,7 @@ class PlaybackProvider extends ChangeNotifier
           await _audio.seek(startPosition!);
           if (generation != _loadGeneration) return;
         }
+        PlaybackStartTrace.mark(track.id, '播放器装载');
         _loadedTrackId = track.id;
         _lastPositionEventAt = DateTime.now();
         _audioPlaybackInfo = audio.playbackInfo;
@@ -1634,7 +1647,7 @@ class PlaybackProvider extends ChangeNotifier
   Future<void> _recheckActivePlaybackRegion(SpotifyTrack track) async {
     final gate = regionGate;
     if (gate == null || _disposed) return;
-    final block = await gate.ensureAllowed();
+    final block = await gate.recheck();
     if (block == null || _disposed) return;
     if (_currentTrack?.id == track.id) {
       final savedPos = position;
@@ -2199,14 +2212,19 @@ class PlaybackProvider extends ChangeNotifier
   void _restoreSession() {
     final session = sessionStore?.read();
     if (session == null) return;
+    // A default repeat mode set in settings wins; otherwise keep the last
+    // session's.
+    _applySession(session, repeatMode: _defaultRepeatMode);
+  }
+
+  /// Puts [session] in place, paused. Nothing may be loaded or playing.
+  void _applySession(PlaybackSession session, {SpotifyRepeatMode? repeatMode}) {
     _currentTrack = session.current;
     _duration = Duration(milliseconds: session.current.durationMs);
     _context = session.context;
     _playingFromQueue = session.currentFromQueue;
     _shuffle = session.shuffle;
-    // A default repeat mode set in settings wins; otherwise keep the last
-    // session's.
-    _repeatMode = _defaultRepeatMode ?? session.repeatMode;
+    _repeatMode = repeatMode ?? session.repeatMode;
     // The saved list is in playback order, so natural order after restoring
     // is the original order.
     _contextTracks = List.of(session.tracks);
@@ -2222,6 +2240,24 @@ class PlaybackProvider extends ChangeNotifier
     positionNotifier.value = position;
     _savedPosition = position;
     _resumeAt = position > Duration.zero ? position : null;
+  }
+
+  /// What another device needs to go on from here; null when there is no
+  /// current track.
+  PlaybackSession? get sessionSnapshot => _snapshot();
+
+  /// Goes on with a session from another device instead of the current one.
+  Future<void> adoptSession(
+    PlaybackSession session, {
+    required bool play,
+  }) async {
+    await discardSession();
+    // The user may have picked something else in the meantime.
+    if (_disposed || _currentTrack != null) return;
+    _applySession(session);
+    notifyListeners();
+    await flushSession();
+    if (play && _currentTrack?.id == session.current.id) await resume();
   }
 
   /// Current state -> session snapshot; null when there is no current track.

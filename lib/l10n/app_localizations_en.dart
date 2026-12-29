@@ -3605,4 +3605,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get superScreenDisplaysDesktop =>
       'The lyrics show only on the displays that are on, now and the next time, and this one stays free for other work. Leave with Esc, a right click or a long press there, or with the TV button here. Turn the switch off to use this display again.';
+
+  @override
+  String get settingsOhosSection => 'HarmonyOS only';
+
+  @override
+  String get settingsOhosFooter => 'Only what this device supports is listed.';
+
+  @override
+  String get ohosHoldingHand => 'Follow the holding hand';
+
+  @override
+  String get ohosHoldingHandSubtitle =>
+      'Playback buttons move to the left when the phone is in your left hand';
+
+  @override
+  String get ohosDesktopLyrics => 'System floating lyrics';
+
+  @override
+  String get ohosDesktopLyricsSubtitle =>
+      'Lyrics float above other apps. If you close them, turn this off and on again to bring them back';
+
+  @override
+  String get ohosControlCenterLyrics => 'Lyrics in the playback controls';
+
+  @override
+  String get ohosControlCenterLyricsSubtitle =>
+      'Show lyrics in the system playback controls';
+
+  @override
+  String get ohosStandLyrics => 'Lyrics when stood up';
+
+  @override
+  String get ohosStandLyricsSubtitle =>
+      'Stand the phone up while music plays to open super lyrics; pick it up to close them';
+
+  @override
+  String get ohosContinuation => 'Continue on another device';
+
+  @override
+  String get ohosContinuationSubtitle =>
+      'Pick up from the same position on a tablet, computer or phone with the same Huawei account';
+
+  @override
+  String ohosContinued(String track) {
+    return 'Continuing “$track”';
+  }
 }

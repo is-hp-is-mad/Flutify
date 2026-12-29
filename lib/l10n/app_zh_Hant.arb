@@ -1791,5 +1791,18 @@
   "superScreenNewDisplayNever": "以後不再詢問",
   "superScreenAskNewDisplay": "接上新螢幕時詢問",
   "superScreenAskNewDisplaySubtitle": "詢問要不要在那塊螢幕上啟動超級歌詞",
-  "superScreenDisplaysDesktop": "歌詞只在開啟的螢幕上顯示，現在這塊螢幕照常使用，下次也直接在那邊開啟。退出時在那邊按 Esc、按一下右鍵或長按，或在這邊再點一次電視圖示。關掉開關就改回在這裡全螢幕。"
+  "superScreenDisplaysDesktop": "歌詞只在開啟的螢幕上顯示，現在這塊螢幕照常使用，下次也直接在那邊開啟。退出時在那邊按 Esc、按一下右鍵或長按，或在這邊再點一次電視圖示。關掉開關就改回在這裡全螢幕。",
+  "settingsOhosSection": "鴻蒙獨佔",
+  "settingsOhosFooter": "只顯示這台裝置支援的功能。",
+  "ohosHoldingHand": "智感握姿",
+  "ohosHoldingHandSubtitle": "左手拿手機時，播放按鈕移到左邊",
+  "ohosDesktopLyrics": "系統桌面歌詞",
+  "ohosDesktopLyricsSubtitle": "歌詞懸浮在其他應用程式上面。關掉懸浮視窗後，重新打開這個開關就會再出現",
+  "ohosControlCenterLyrics": "播控中心歌詞",
+  "ohosControlCenterLyricsSubtitle": "在系統的播控中心裡看歌詞",
+  "ohosStandLyrics": "立起來看歌詞",
+  "ohosStandLyricsSubtitle": "播放時把手機立在桌上，自動開啟超級歌詞，拿起來就關閉",
+  "ohosContinuation": "換裝置接著聽",
+  "ohosContinuationSubtitle": "在同一華為帳戶的平板、電腦或手機上，從目前位置接著放",
+  "ohosContinued": "接著播放「{track}」"
 }

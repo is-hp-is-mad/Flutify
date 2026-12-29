@@ -21,7 +21,8 @@ use futures_util::StreamExt;
 
 use crate::http_client;
 
-/// Download event. `kind`: 0 = metadata (status / total), 1 = data chunk
+/// Download event. `kind`: 0 = metadata (status / total, and the negotiated
+/// protocol such as `HTTP/2.0` in message), 1 = data chunk
 /// (data), 2 = progress (bytes / total), 3 = done (total), 4 = failed
 /// (message; starting with `connect:` means not a single byte was received
 /// yet).
@@ -252,11 +253,13 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
         .await
         .map_err(|e| error_text(&e))?;
     let status = first.status().as_u16();
+    let version = format!("{:?}", first.version());
     if status == 200 {
         // No Range support: the whole file is written in order from this one
         // response
         let total = first.content_length().unwrap_or(0);
         *shared.segments.lock().unwrap() = Segments { got: vec![0], len: vec![u64::MAX], total };
+        (shared.emit)(DownloadEvent { kind: EVENT_META, status, total, message: version, ..Default::default() });
         shared.consume(first, 0).await?;
         let written = shared.segments.lock().unwrap().got[0];
         (shared.emit)(DownloadEvent { kind: EVENT_DONE, total: written, ..Default::default() });
@@ -282,7 +285,7 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
             .collect(),
         total,
     };
-    (shared.emit)(DownloadEvent { kind: EVENT_META, status, total, ..Default::default() });
+    (shared.emit)(DownloadEvent { kind: EVENT_META, status, total, message: version, ..Default::default() });
 
     let next = Arc::new(Mutex::new(1usize));
     let mut tasks = Vec::new();
