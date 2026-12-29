@@ -88,7 +88,8 @@ void main() {
     () async {
       final oldest = await seed('old.m4a', 8, 2);
       final recent = await seed('recent.m4a', 4, 1);
-      source.maxCacheBytes = 13;
+      // recent + the new song, its .done marker and its manifest
+      source.maxCacheBytes = 4 + 8 + 1 + '#EXTM3U'.length;
       await source.trimCache();
       expect(await oldest.exists(), true);
       await source.load(id).timeout(const Duration(seconds: 5));

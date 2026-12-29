@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
+import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 
 /// A file_id is a hex string (whole bytes).
@@ -131,7 +132,7 @@ Future<TrackPlaybackMedia> fetchTrackPlaybackMedia(
       } catch (_) {}
     }
   }
-  final c = client ?? http.Client();
+  final c = client ?? appHttpClient();
   try {
     final id = trackIdOrUri.split(':').last.split('?').first.split('/').last;
     final isEpisode =
@@ -229,7 +230,7 @@ Future<String> fetchHlsManifest(
       } catch (_) {}
     }
   }
-  final c = client ?? http.Client();
+  final c = client ?? appHttpClient();
   try {
     final url = Uri.parse(
       'https://spclient.wg.spotify.com/sneaktables/v2/hls/1/$fileIdHex/audio.m3u8',

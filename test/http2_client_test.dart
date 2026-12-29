@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutify_app/models/proxy_mode.dart';
@@ -12,8 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Direct Spotify API requests go through Rust HTTP/2; gateway / proxy /
-/// non-API hosts go through Dart; connection failures fall back safely.
+/// HTTPS requests go through Rust HTTP/2 whatever the host and the route;
+/// plain HTTP goes through Dart; connection failures fall back safely.
 void main() {
   late NetworkProxy proxy;
   late List<String> viaDart;
@@ -81,22 +83,23 @@ void main() {
     expect(response.headers['set-cookie'], 'a=1,b=2');
   });
 
-  test('接入点主机（xxx-spclient）也走 Rust；登录、CDN、第三方走 Dart', () async {
+  test('登录、CDN、封面和第三方的 HTTPS 请求也走 Rust；明文 HTTP 走 Dart', () async {
     final c = client();
-    await c.get(Uri.parse('https://gae2-spclient.spotify.com/x'));
-    await c.get(Uri.parse('https://accounts.spotify.com/api/token'));
-    await c.get(Uri.parse('https://open.spotify.com/get_access_token'));
-    await c.get(Uri.parse('https://audio-fa.scdn.co/audio/abc'));
-    await c.get(Uri.parse('https://lrclib.net/api/get'));
-    await c.get(Uri.parse('http://spclient.wg.spotify.com/plain'));
-    expect(viaRust, ['GET gae2-spclient.spotify.com ']);
-    expect(viaDart.map((e) => e.split(' ')[1]), [
+    const hosts = [
+      'gae2-spclient.spotify.com',
       'accounts.spotify.com',
       'open.spotify.com',
       'audio-fa.scdn.co',
+      'i.scdn.co',
       'lrclib.net',
-      'spclient.wg.spotify.com',
-    ]);
+      'github.com',
+    ];
+    for (final host in hosts) {
+      await c.get(Uri.parse('https://$host/x'));
+    }
+    await c.get(Uri.parse('http://127.0.0.1:8080/plain'));
+    expect(viaRust, [for (final host in hosts) 'GET $host ']);
+    expect(viaDart, ['GET 127.0.0.1 ']);
   });
 
   test('开了手动代理：仍走 Rust，带上代理地址（含百分号编码的用户名密码）', () async {
@@ -160,8 +163,9 @@ void main() {
     late List<String> urls;
     late List<Map<String, String>> sentHeaders;
 
-    Http2Client gatewayClient({int status = 200}) => client(
+    Http2Client gatewayClient({bool redirectOnce = false}) => client(
       rustSend: (p, method, url, headers, body) async {
+        final status = redirectOnce && urls.isEmpty ? 302 : 200;
         urls.add(url);
         proxies.add(p);
         sentHeaders.add({for (final h in headers) h.name: h.value});
@@ -215,13 +219,16 @@ void main() {
       expect(proxies, ['http://127.0.0.1:7890']);
     });
 
-    test('重定向交回 Dart（相对原地址解析并重新经网关，凭据不跟到别处）', () async {
+    test('重定向相对原地址解析，重新经网关发出', () async {
       final r = await gatewayClient(
-        status: 302,
+        redirectOnce: true,
       ).get(Uri.parse('https://spclient.wg.spotify.com/x'));
-      expect(urls, hasLength(1));
-      expect(viaDart, ['GET spclient.wg.spotify.com ']);
-      expect(r.body, 'dart');
+      expect(urls, [
+        'https://gateway.example/prefix/spclient.wg.spotify.com/x',
+        'https://gateway.example/prefix/spclient.wg.spotify.com/y',
+      ]);
+      expect(viaDart, isEmpty);
+      expect(r.body, 'rust');
     });
   });
 
@@ -256,17 +263,120 @@ void main() {
     expect(viaDart, isEmpty);
   });
 
-  test('3xx 且调用方要求跟随重定向：交给 Dart 照原样处理', () async {
-    final c = client(
-      rustSend: (_, _, _, _, _) async => rust.HttpResponseData(
-        status: 302,
-        headers: const [rust.HttpHeaderEntry(name: 'location', value: '/y')],
-        body: Uint8List(0),
-        version: 'HTTP/2.0',
-      ),
+  test('断网时两边都连不上：不算 Rust 的问题，恢复后仍走 HTTP/2', () async {
+    var offline = true;
+    var attempts = 0;
+    final c = Http2Client(
+      MockClient((_) async => throw const SocketException('offline')),
+      proxy: proxy,
+      enabledOverride: true,
+      sendOverride: (_, _, _, _, _) async {
+        attempts++;
+        if (offline) throw 'connect:network unreachable';
+        return rust.HttpResponseData(
+          status: 200,
+          headers: const [],
+          body: Uint8List(0),
+          version: 'HTTP/2.0',
+        );
+      },
     );
-    final r = await c.get(Uri.parse('https://api.spotify.com/v1/x'));
-    expect(r.body, 'dart');
+    final url = Uri.parse('https://spclient.wg.spotify.com/x');
+    for (var i = 0; i < Http2Client.maxConnectFailures + 1; i++) {
+      await expectLater(c.get(url), throwsA(isA<SocketException>()));
+    }
+    offline = false;
+    expect((await c.get(url)).statusCode, 200);
+    expect(attempts, Http2Client.maxConnectFailures + 2);
+  });
+
+  group('重定向', () {
+    late List<({String method, String url, Map<String, String> headers})> sent;
+
+    Http2Client redirecting(String location, {int status = 302}) {
+      sent = [];
+      return client(
+        rustSend: (_, method, url, headers, _) async {
+          sent.add((
+            method: method,
+            url: url,
+            headers: {for (final h in headers) h.name: h.value},
+          ));
+          final first = sent.length == 1;
+          return rust.HttpResponseData(
+            status: first ? status : 200,
+            headers: [
+              if (first)
+                rust.HttpHeaderEntry(name: 'location', value: location),
+            ],
+            body: Uint8List(0),
+            version: 'HTTP/2.0',
+          );
+        },
+      );
+    }
+
+    final url = Uri.parse('https://github.com/a/file');
+    const headers = {'Authorization': 'Bearer t', 'Accept': 'x/y'};
+
+    test('照样跟随，仍走 HTTP/2；换了主机就不带凭据', () async {
+      final r = await redirecting(
+        'https://files.example/b?sig=1',
+      ).get(url, headers: headers);
+      expect(r.statusCode, 200);
+      expect(sent.last.url, 'https://files.example/b?sig=1');
+      expect(sent.last.headers, {'Accept': 'x/y'});
+      expect(viaDart, isEmpty);
+
+      await redirecting('/b').get(url, headers: headers);
+      expect(sent.last.url, 'https://github.com/b');
+      expect(sent.last.headers, headers);
+    });
+
+    test('POST 只跟 303，改用 GET；其余原样交回', () async {
+      await redirecting('/b', status: 303).post(url, body: 'x');
+      expect(sent.last.method, 'GET');
+      final r = await redirecting('/b').post(url, body: 'x');
+      expect(r.statusCode, 302);
+      expect(sent, hasLength(1));
+    });
+
+    test('不跟到明文 HTTP；调用方不要跟随时原样交回', () async {
+      await expectLater(
+        redirecting('http://files.example/b').get(url),
+        throwsA(isA<http.ClientException>()),
+      );
+      final request = http.Request('GET', url)..followRedirects = false;
+      final r = await redirecting('/b').send(request);
+      expect(r.statusCode, 302);
+      expect(r.isRedirect, isTrue);
+    });
+  });
+
+  test('中止请求和关闭客户端都会结束等待', () async {
+    Http2Client stuck() => client(
+      rustSend: (_, _, _, _, _) => Completer<rust.HttpResponseData>().future,
+    );
+    final url = Uri.parse('https://lrclib.net/x');
+    final abort = Completer<void>();
+    final aborted = stuck().send(
+      http.AbortableRequest('GET', url, abortTrigger: abort.future),
+    );
+    final expectation = expectLater(
+      aborted,
+      throwsA(isA<http.RequestAbortedException>()),
+    );
+    abort.complete();
+    await expectation;
+
+    final c = stuck();
+    final closed = expectLater(
+      c.get(url),
+      throwsA(isA<http.ClientException>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+    c.close();
+    await closed;
   });
 
   test('未加载 Rust 核心（单元测试 / 加载失败）：全部原样交给 Dart', () async {

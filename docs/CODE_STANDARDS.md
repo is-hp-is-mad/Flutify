@@ -28,6 +28,9 @@
   写成普通函数或小类，`FlutifyApp` 只负责按顺序调用。不要把接线逻辑塞回 Provider 或界面。
 * 界面层不知道自测的存在。自测需要挂到界面上的能力通过 `lib/ui/app_automation.dart` 的
   `AppAutomation` 接口注入，`E2ERunner` 实现它。
+* 联网请求一律从 `appHttpClient()`（`lib/services/network/http2_client.dart`）发出，它优先协商 HTTP/2，
+  服务器或代理不支持时退回 HTTP/1.1。不要直接用 `http.Client()`、`HttpClient()`、`Image.network` 或让
+  播放器自己去读网址，这些只会说 HTTP/1.1。`test/architecture/http_client_test.dart` 会检查，例外也登记在那里。
 * 需要跨层共用的工具，先想清楚它属于哪一层：和界面语言有关的放 `l10n`，和主题有关的放 `theme`，
   完全通用的才放 `core`。
 * 新增顶层目录时，先在 `layering_test.dart` 的 `allowedImports` 里登记它的位置。

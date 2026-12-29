@@ -18,6 +18,7 @@ import '../media_controls/system_media_controls.dart'
         MediaControlEvent,
         MediaSeekEvent,
         MediaTrackInfo;
+import '../network/http2_client.dart';
 import 'chrome/linux_chrome.dart';
 import 'eme_loopback_server.dart';
 import 'eme_page_html.dart';
@@ -301,7 +302,7 @@ class EmePlayer {
   /// network (silent retries, never returning), so the native player's
   /// provision requests go to the local loopback instead and are sent out
   /// from here under the app's proxy policy.
-  final http.Client _httpClient = http.Client();
+  final http.Client _httpClient = appHttpClient();
 
   String get _origin => _loopback.origin;
 

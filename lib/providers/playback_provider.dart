@@ -18,6 +18,7 @@ import '../services/network/network_failure.dart';
 import '../services/playback/playback_port.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback/playback_retry_controller.dart';
+import '../services/playback/playback_start_trace.dart';
 import '../services/playback/playback_volume_controller.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/track_audio_loader.dart';
@@ -243,6 +244,13 @@ class PlaybackProvider extends ChangeNotifier
       startUri: start?.uri,
     );
     _markPendingPick();
+    if (start != null && start.isPlayable && start.id.isNotEmpty) {
+      PlaybackStartTrace.begin(start.id);
+      // The server will push back exactly this track: load it meanwhile
+      if (audioLoader case final WarmableAudioSource source) {
+        source.warmUp(start.id);
+      }
+    }
     return ticket;
   }
 
@@ -800,6 +808,8 @@ class PlaybackProvider extends ChangeNotifier
       _lastPositionEventAt = DateTime.now();
       if (pos > Duration.zero && _loadedTrackId == _currentTrack?.id) {
         _transition(false);
+        final id = _loadedTrackId;
+        if (id != null) PlaybackStartTrace.end(id, '进度开始走');
       }
       _applyPosition(pos);
     });
@@ -1136,6 +1146,7 @@ class PlaybackProvider extends ChangeNotifier
     loadProgressNotifier.value = 0;
     _setLoading(true);
     if (generation != _loadGeneration) return;
+    PlaybackStartTrace.begin(track.id);
     _transition(true);
     // Stop the previous track while the new one loads, to avoid "picked a
     // new song but the old one keeps playing".
@@ -1160,6 +1171,7 @@ class PlaybackProvider extends ChangeNotifier
     if (regionGate != null) {
       final blocked = await _blockOnRegion(track, generation: generation);
       if (blocked || generation != _loadGeneration) return;
+      PlaybackStartTrace.mark(track.id, '出口检测');
     }
     while (generation == _loadGeneration) {
       // A source that was opened but not yet handed to the player: release it
@@ -1229,6 +1241,7 @@ class PlaybackProvider extends ChangeNotifier
           await _audio.seek(startPosition!);
           if (generation != _loadGeneration) return;
         }
+        PlaybackStartTrace.mark(track.id, '播放器装载');
         _loadedTrackId = track.id;
         _lastPositionEventAt = DateTime.now();
         _audioPlaybackInfo = audio.playbackInfo;
@@ -1634,7 +1647,7 @@ class PlaybackProvider extends ChangeNotifier
   Future<void> _recheckActivePlaybackRegion(SpotifyTrack track) async {
     final gate = regionGate;
     if (gate == null || _disposed) return;
-    final block = await gate.ensureAllowed();
+    final block = await gate.recheck();
     if (block == null || _disposed) return;
     if (_currentTrack?.id == track.id) {
       final savedPos = position;

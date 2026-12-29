@@ -21,6 +21,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,14 @@ UI_DUMP_DEVICE_PATH = "/data/local/tmp/flutify_ui.xml"
 # Restarting the host adb server cannot help when adbd inside the emulator itself is stuck: both entries
 # then stay `offline` however often the server restarts (v0.18.289-selftest failed this way twice).
 # So the later attempts escalate on the box side: attempt 3 restarts adbd inside the Android container,
-# attempt 4 restarts the container and waits for Android to boot again before reconnecting.
+# attempt 4 restarts Android and waits for it to boot again before reconnecting.
+#
+# Android runs as the systemd service `instabox-android` (https://instabox.sh/docs/use-cases/android). Restarting
+# its container behind systemd's back (`docker restart`) counts as a crash of the service: systemd restarts it once
+# more, and `instabox-android-adb.service`, which connects adb after each start, then runs against this script.
+# So Android is only restarted through the service, and `android_wait_ready` waits for both.
+#
+# The same page says not to `adb connect` while `emulator-5554` is listed: the phone would show up twice.
 #
 # Every wait is bounded by the step's own deadline: a script sets `ADB_DEADLINE` (epoch seconds, see
 # `adb_budget_sh`) so healing gives up with a clear message before `instabox exec --timeout` kills the
@@ -84,6 +92,26 @@ adb_drop_duplicate() {
 adb_boot_completed() {
   [ "$(timeout 20 docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]
 }
+android_wait_ready() { # seconds
+  ready_end=$(( $(date +%s) + $1 ))
+  while [ "$(date +%s)" -lt "$ready_end" ]; do
+    if adb_boot_completed; then
+      case "$(systemctl is-active instabox-android-adb 2>/dev/null || true)" in
+        activating) ;;
+        *) return 0 ;;
+      esac
+    fi
+    sleep 2
+  done
+  adb_boot_completed
+}
+# Restarts Android through its service; $1 bounds the wait for the boot, in seconds.
+android_restart() {
+  # systemd refuses more than 5 starts in 5 minutes, reset-failed clears that count
+  timeout 20 sudo -n systemctl reset-failed instabox-android >/dev/null 2>&1 || true
+  timeout 120 sudo -n systemctl restart instabox-android >&2 || return 1
+  android_wait_ready "$1"
+}
 adb_kick_device() {
   case "$1" in
     3)
@@ -94,21 +122,15 @@ adb_kick_device() {
       ;;
     4)
       if [ "$ADB_HEAL_CONTAINER_RESTART" != 1 ]; then
-        echo "[adb] not restarting the Android container in this step" >&2
+        echo "[adb] not restarting Android in this step" >&2
         return 0
       fi
       if [ "$(adb_time_left)" -lt 300 ]; then
-        echo "[adb] not enough time left in this step to restart the Android container" >&2
+        echo "[adb] not enough time left in this step to restart Android" >&2
         return 0
       fi
-      echo "[adb] restarting the Android container and waiting for boot" >&2
-      timeout 120 docker restart instabox-android >/dev/null 2>&1 || true
-      for i in $(seq 1 90); do
-        adb_boot_completed && break
-        [ "$(adb_time_left)" -gt 60 ] || break
-        sleep 2
-      done
-      adb_boot_completed || echo "[adb] Android did not finish booting after container restart" >&2
+      echo "[adb] restarting Android and waiting for boot" >&2
+      android_restart 180 || echo "[adb] Android did not finish booting after the restart" >&2
       ;;
   esac
 }
@@ -130,7 +152,7 @@ adb_heal() {
       adb_entries | grep -qE '^emulator-[0-9]+[[:space:]]+device$' && break
       sleep 2
     done
-    if ! adb_entries | grep -qE '[[:space:]]device$'; then
+    if [ -z "$(adb_entries)" ]; then
       timeout 20 adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
     fi
     for i in $(seq 1 15); do
@@ -146,8 +168,31 @@ adb_heal() {
 }
 """
 
+# Reads the clock on one CPU after another and prints how often and how far it ran backwards.
+#
+# A box that was paused and resumed can come back with CPUs whose clocks disagree: measured on `my-android`,
+# a quarter of the reads went back, by up to 25 ms. Android schedules every frame by that clock, so its picture
+# stops at random, its watchdog restarts the system and adb drops. Restarting Android does not help, it runs on
+# the same clock. Power-cycling the box does (`instabox restart`, https://instabox.sh/docs/machines/lifecycle):
+# the root disk and /data stay, so do the installed app and its data.
+CLOCK_CHECK_PY = """
+import os, time
+cpus = sorted(os.sched_getaffinity(0))
+last = back = worst = 0
+for i in range(40000):
+    os.sched_setaffinity(0, {cpus[i % len(cpus)]})
+    now = time.monotonic_ns()
+    if now < last:
+        back += 1
+        worst = max(worst, last - now)
+    last = now
+print(f"clock_backwards={back} worst_us={worst // 1000}")
+"""
+
 # `instabox exec --timeout` refuses more than this, see Runner.exec_box.
 BOX_EXEC_MAX_TIMEOUT = 600
+E2E_LAUNCH_TIMEOUT = 240
+E2E_WAIT_SECONDS = 420
 
 
 def adb_budget_sh(seconds: int, *, allow_container_restart: bool = False) -> str:
@@ -236,8 +281,36 @@ def redact_sensitive(text: str) -> str:
     return out
 
 
+# The connection between a GitHub runner and the InstaBox API drops now and then: in one check 2 of 6 copies of a
+# 72 MB APK ended in "connection reset by peer", others never returned. The CLI neither retries nor times out by
+# itself, so commands that are safe to repeat are repeated here. The box stops a command whose client is gone.
+INSTABOX_REPEATABLE = ("exec", "pull", "cp", "ls")
+INSTABOX_TRIES = 3
+# Repeating a longer step after a hang would not fit into the CI job.
+INSTABOX_REPEAT_MAX_TIMEOUT = 240
+_CONNECTION_LOST_RE = re.compile(
+    r"^instabox: .*(?:connection reset by peer|connection refused|broken pipe|i/o timeout|"
+    r"TLS handshake timeout|unexpected EOF|: EOF)",
+    re.MULTILINE,
+)
+
+
 class Runner:
     """Thin command execution abstraction to enable deterministic unit tests."""
+
+    @staticmethod
+    def _execute(cmd: list[str], timeout: int, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        # The CLI may start helper processes: on a timeout the whole group goes, so that no copy goes on
+        # writing next to the one that replaces it.
+        with subprocess.Popen(
+            cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, start_new_session=True
+        ) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                raise
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
 
     def run(
         self,
@@ -247,16 +320,22 @@ class Runner:
         timeout: int = 120,
         env: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        merged_env = os.environ.copy()
-        if env:
-            merged_env.update(env)
-        proc = subprocess.run(
-            cmd,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            env=merged_env,
-        )
+        merged_env = {**os.environ, **(env or {})}
+        tries = INSTABOX_TRIES if cmd[0] == "instabox" and cmd[1] in INSTABOX_REPEATABLE else 1
+        for attempt in range(1, tries + 1):
+            try:
+                proc = self._execute(cmd, timeout, merged_env)
+            except subprocess.TimeoutExpired:
+                if attempt == tries or timeout > INSTABOX_REPEAT_MAX_TIMEOUT:
+                    raise
+                lost = f"did not return within {timeout} s"
+            else:
+                match = _CONNECTION_LOST_RE.search(proc.stderr or "") if proc.returncode != 0 else None
+                if match is None or attempt == tries:
+                    break
+                lost = "lost its connection"
+            print(f"::warning::[instabox] '{cmd[1]}' {lost}, trying again ({attempt}/{tries - 1})")
+            time.sleep(3 * attempt)
         if check and proc.returncode != 0:
             raise RuntimeError(
                 redact_sensitive(
@@ -334,8 +413,21 @@ def box_exists_in_listing(raw_output: str, box_name: str) -> bool:
     return False
 
 
+def clock_runs_backwards(runner: Runner, box_name: str) -> bool:
+    """Whether the CPUs of the box disagree about the time, see `CLOCK_CHECK_PY`."""
+    res = runner.exec_box(box_name, f"python3 -c {shlex.quote(CLOCK_CHECK_PY)}", check=False, timeout=60)
+    match = re.search(r"clock_backwards=(\d+) worst_us=(\d+)", res.stdout or "")
+    if match is None:
+        print(f"::warning::[instabox] Could not check the clock of '{box_name}'")
+        return False
+    print(f"[instabox] Clock of '{box_name}': {match[1]} of 40000 reads ran backwards, by up to {match[2]} us")
+    return int(match[1]) > 0
+
+
 def ensure_box_ready(runner: Runner, box_name: str) -> str:
     """Create persistent Android box if missing, else resume/start it and wait for Android boot.
+
+    A box whose clock runs backwards is power-cycled first, which keeps its disks.
 
     Returns `'created'` or `'reused'`.
     """
@@ -362,16 +454,18 @@ def ensure_box_ready(runner: Runner, box_name: str) -> str:
             runner.run(["instabox", "start", box_name], check=False, timeout=180)
         # Confirm exec works (idle-paused boxes also auto-wake on exec).
         runner.exec_box(box_name, "true", check=True, timeout=120)
+        if clock_runs_backwards(runner, box_name):
+            print(f"::warning::[instabox] Power-cycling '{box_name}': its clock runs backwards")
+            # Android first and then sync: a machine that does not power off in time is killed
+            runner.exec_box(box_name, "sudo -n systemctl stop instabox-android; sync", check=False, timeout=90)
+            # What counts is the clock afterwards, not whether the answer of this command came through
+            runner.run(["instabox", "restart", box_name, "--timeout", "120s"], check=False, timeout=300)
+            if clock_runs_backwards(runner, box_name):
+                raise RuntimeError(f"The clock of '{box_name}' still runs backwards after a power cycle")
 
     boot_cmd = """
-set -euo pipefail
-for i in $(seq 1 90); do
-  if [ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]; then
-    break
-  fi
-  sleep 2
-done
-[ "$(docker exec instabox-android getprop sys.boot_completed 2>/dev/null || true)" = "1" ]
+set -eu
+android_wait_ready 180
 adb_heal
 adb devices
 """
@@ -386,20 +480,14 @@ adb devices
 
 
 def restart_android(runner: Runner, box_name: str) -> None:
-    """Restart the Android container of the box and wait until it is booted and reachable again.
+    """Restart Android on the box through its service and wait until it is booted and reachable again.
 
-    Installed apps and their data stay. The box is suspended between runs, and after many resumes its
-    Android gets unstable: the picture stops, system services hang or crash.
+    Installed apps and their data stay.
     """
     print(f"[instabox] Restarting Android on '{box_name}'...")
     restart_cmd = """
 set -eu
-timeout 120 docker restart instabox-android >/dev/null
-for i in $(seq 1 90); do
-  adb_boot_completed && break
-  sleep 2
-done
-adb_boot_completed || { echo "Android did not finish booting after the restart" >&2; exit 1; }
+android_restart 240 || { echo "Android did not finish booting after the restart" >&2; exit 1; }
 adb_heal
 # boot_completed comes a little before the launcher and package services settle
 sleep 10
@@ -1077,6 +1165,7 @@ def drive_settings_upgrade(
             stalls.append(str(exc))
             # A warning on the run, so a stall is never hidden by the retry that follows it.
             print(f"::warning::[upgrade] Settings stalled ({len(stalls)}/{SETTINGS_WALK_ATTEMPTS}): {exc}")
+            clock_runs_backwards(runner, box_name)
             if len(stalls) >= SETTINGS_WALK_ATTEMPTS:
                 raise RuntimeError(
                     f"Settings still stalled after {len(stalls)} tries with Android restarts between them: {exc}"
@@ -1347,9 +1436,10 @@ def run_mock_e2e_and_collect(
 ) -> None:
     """Launch Flutify in `--mock --self-test-e2e=auto` and pull screenshots & metrics."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    # Healing only happens before the app is launched and must leave the 300s E2E wait plus the pull:
-    # the container is never restarted here, and healing stops ~360s before the exec timeout.
-    run_cmd = ADB_HEAL_SH + adb_budget_sh(BOX_EXEC_MAX_TIMEOUT - 380) + f"""
+    # Healing only happens before the app is launched, and Android is never restarted here.
+    # Launching, waiting and collecting are separate commands: a single silent one that lasts minutes is lost
+    # whole when the connection drops, a short one is repeated (see INSTABOX_REPEATABLE).
+    launch_cmd = ADB_HEAL_SH + adb_budget_sh(E2E_LAUNCH_TIMEOUT - 20) + f"""
 set -euo pipefail
 adb_heal
 for attempt in 1 2 3 4 5; do
@@ -1378,18 +1468,23 @@ for attempt in 1 2 3 4 5; do
   adb_heal || true
   sleep 3
 done
-for i in $(seq 1 150); do
-  if timeout 20 adb shell "test -f {DEVICE_E2E_DIR}/DONE" 2>/dev/null; then
-    echo "Android E2E completed after $((i * 2))s"
-    break
-  fi
-  sleep 2
-done
-adb shell "test -f {DEVICE_E2E_DIR}/DONE"
-rm -rf {shlex.quote(BOX_OUT_DIR)}
-adb pull {shlex.quote(DEVICE_E2E_DIR)} {shlex.quote(BOX_OUT_DIR)}
 """
-    runner.exec_box(box_name, run_cmd, check=True, timeout=BOX_EXEC_MAX_TIMEOUT)
+    runner.exec_box(box_name, launch_cmd, check=True, timeout=E2E_LAUNCH_TIMEOUT)
+
+    started = time.monotonic()
+    done_cmd = f"timeout 20 adb shell 'test -f {DEVICE_E2E_DIR}/DONE && echo e2e-done' 2>/dev/null || true"
+    while "e2e-done" not in (runner.exec_box(box_name, done_cmd, check=False, timeout=30).stdout or ""):
+        if time.monotonic() - started > E2E_WAIT_SECONDS:
+            raise RuntimeError(f"Android E2E did not finish within {E2E_WAIT_SECONDS} s")
+        time.sleep(3)
+    print(f"[e2e] Android E2E completed after {time.monotonic() - started:.0f} s")
+    runner.exec_box(
+        box_name,
+        f"rm -rf {shlex.quote(BOX_OUT_DIR)} && "
+        f"adb pull {shlex.quote(DEVICE_E2E_DIR)} {shlex.quote(BOX_OUT_DIR)}",
+        check=True,
+        timeout=120,
+    )
 
     # Preserve any upgrade_result.json created before E2E run.
     upgrade_receipt = out_dir / "upgrade_result.json"
@@ -1433,8 +1528,7 @@ def run_android_e2e(
 ) -> None:
     """Full orchestrated lifecycle for reused InstaBox Android E2E + Settings upgrade."""
     runner = runner or Runner()
-    if ensure_box_ready(runner, box_name) == "reused":
-        restart_android(runner, box_name)
+    ensure_box_ready(runner, box_name)
     out_dir.mkdir(parents=True, exist_ok=True)
     receipt_path = out_dir / "upgrade_result.json"
 

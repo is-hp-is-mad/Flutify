@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -254,7 +253,7 @@ Future<Widget> initializeFlutifyApp(
     await emePlayer.init();
   }
   final licenseClient = WidevineLicenseClient(
-    client: SessionHttpClient(storageService.auth, http.Client()),
+    client: SessionHttpClient(storageService.auth, appHttpClient()),
     webToken: webTokenService.ensureWebAccessToken,
     clientToken: authService.ensureClientToken,
   );
@@ -318,6 +317,7 @@ Future<Widget> initializeFlutifyApp(
   final systemControls = await SystemMediaControls.create(
     iosNowPlaying: emePlayer.updateNowPlaying,
     artworkFile: (url) async => (await artworkCache.getSingleFile(url)).path,
+    artworkCache: artworkCache,
   );
   final taskbarLyrics = Platform.isWindows
       ? TaskbarLyricsControls(MethodChannelTaskbarLyrics())
@@ -348,7 +348,7 @@ Future<Widget> initializeFlutifyApp(
         ]);
 
   final amllLyrics = AmllTtmlLyricsSource(
-    http.Client(),
+    appHttpClient(),
     useRustBackend: true,
     cache: LyricsDiskCache(
       audioCacheLocation.lyricsDirectory,
@@ -357,7 +357,7 @@ Future<Widget> initializeFlutifyApp(
     ),
   );
   final lyricsFallback = LrclibLyricsSource(
-    LrclibClient(http.Client(), useRustBackend: true),
+    LrclibClient(appHttpClient(), useRustBackend: true),
     cache: LyricsDiskCache(
       audioCacheLocation.lyricsDirectory,
       directoryProvider: () => audioCacheLocation.lyricsDirectory,
@@ -365,7 +365,7 @@ Future<Widget> initializeFlutifyApp(
     ),
   );
   final qqLyricsTranslation = QqTranslationSource(
-    QqMusicClient(http.Client(), useRustBackend: true),
+    QqMusicClient(appHttpClient(), useRustBackend: true),
     cache: LyricsDiskCache(
       audioCacheLocation.lyricsDirectory,
       directoryProvider: () => audioCacheLocation.lyricsDirectory,
@@ -373,7 +373,7 @@ Future<Widget> initializeFlutifyApp(
     ),
   );
   final lyricsTranslation = NeteaseTranslationSource(
-    NeteaseClient(http.Client(), useRustBackend: true),
+    NeteaseClient(appHttpClient(), useRustBackend: true),
     cache: LyricsDiskCache(
       audioCacheLocation.lyricsDirectory,
       directoryProvider: () => audioCacheLocation.lyricsDirectory,
@@ -394,7 +394,7 @@ Future<Widget> initializeFlutifyApp(
 
   final emeTrackSource = EmeTrackAudioSource(
     setupTimeout: Platform.isIOS ? const Duration(seconds: 7) : null,
-    client: SessionHttpClient(storageService.auth, http.Client()),
+    client: SessionHttpClient(storageService.auth, appHttpClient()),
     cacheDirectory: supportDir.path,
     cacheDirectoryProvider: () =>
         audioCacheLocation.rootFor(CacheCategory.audio),
@@ -418,7 +418,7 @@ Future<Widget> initializeFlutifyApp(
     storageService.auth,
     isEnabled: desktopApiEnabled,
     // A Desktop OAuth 401 must never invalidate a valid Web session.
-    client: Http2Client(http.Client()),
+    client: appHttpClient(),
   );
   spotifyApiService.attachDesktopAuth(playPlayDesktopAuth);
   // Does nothing unless the user has turned on Desktop API playback
@@ -427,13 +427,12 @@ Future<Widget> initializeFlutifyApp(
   final trackAudioSource = PlayPlayTrackAudioSource(
     desktopAuth: playPlayDesktopAuth,
     fallback: emeTrackSource,
-    streamFallback: Platform.isIOS,
     cacheDirectory: supportDir.path,
     useDesktopApi: desktopApiEnabled,
     cacheDirectoryProvider: () =>
         audioCacheLocation.rootFor(CacheCategory.audio),
     cacheLock: audioCacheLocation.lock,
-    client: SessionHttpClient(storageService.auth, http.Client()),
+    client: SessionHttpClient(storageService.auth, appHttpClient()),
   );
 
   audioCacheLocation.audioInUse = trackAudioSource.isCacheFileInUse;
@@ -458,6 +457,7 @@ Future<Widget> initializeFlutifyApp(
     skipThisRun: () => LoginRegionCheck.skippedThisRun,
   );
   EmePlayer.environmentReady = playbackRegionGate.attachEnvironment;
+  unawaited(playbackRegionGate.warmUp());
 
   return FlutifyApp(
     storageService: storageService,
