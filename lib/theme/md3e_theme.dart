@@ -290,6 +290,9 @@ class MD3ETheme {
                 TargetPlatform.linux: _NoTransitionsBuilder(),
               },
             )
+          : FlutifyPlatform.isOhos
+          // Its Flutter has a transition of its own
+          ? null
           : const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: BackGestureTransitionsBuilder(
