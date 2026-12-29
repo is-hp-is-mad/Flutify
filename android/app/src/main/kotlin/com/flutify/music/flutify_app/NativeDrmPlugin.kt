@@ -258,7 +258,10 @@ class NativeDrmPlugin(
         private fun post(url: String, body: ByteArray): ByteArray {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
-                readTimeout = 15000
+                // The proxy holds a rate-limited license request for up to
+                // 15 s before sending it: giving up earlier would only ask
+                // again while the first request is still on its way
+                readTimeout = 40000
                 requestMethod = "POST"
                 doOutput = true
                 setRequestProperty("Content-Type", "application/octet-stream")

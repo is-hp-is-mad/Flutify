@@ -491,6 +491,7 @@ class EmeLoopbackServer {
       return;
     }
     try {
+      if (gen != _playGen()) throw const LicenseNotWantedException();
       final resp = await poster(body);
       debugPrint('[eme] license 中转：请求 ${body.length}B → 响应 ${resp.length}B');
       request.response.headers.contentType = ContentType(

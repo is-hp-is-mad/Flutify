@@ -37,6 +37,14 @@ class LicenseHttpException extends StateError {
       '${isCertificate ? 'certificate' : 'license'}_http_$statusCode';
 }
 
+/// The license request was not sent: its track is no longer the current one.
+class LicenseNotWantedException implements Exception {
+  const LicenseNotWantedException();
+
+  @override
+  String toString() => '已换歌，不再请求 license';
+}
+
 /// license / application-certificate proxy client (CDM request body →
 /// Spotify).
 ///
@@ -155,7 +163,13 @@ class WidevineLicenseClient {
   bool get isThrottled =>
       _throttledUntil != null && DateTime.now().isBefore(_throttledUntil!);
 
-  void _enterThrottle(LicenseHttpException e) {
+  /// Starts a cooldown, or a longer one when the last one did not help.
+  ///
+  /// [before] is the cooldown in effect when the refused request was sent. If
+  /// another request started a new one meanwhile, this refusal belongs to the
+  /// same rate limit and doesn't make it longer.
+  void _enterThrottle(LicenseHttpException e, DateTime? before) {
+    if (_throttledUntil != before && isThrottled) return;
     final backoff = throttleBackoff * (1 << _throttleLevel.clamp(0, 4));
     var wait = e.retryAfter ?? backoff;
     if (wait > const Duration(seconds: 60)) wait = const Duration(seconds: 60);
@@ -210,9 +224,18 @@ class WidevineLicenseClient {
   /// rate-limited too, a cooldown starts (see [throttleBackoff]): no requests
   /// are sent during it; if it's short enough, the request is held until it
   /// ends and tried once more.
-  Future<Uint8List> postLicense(Uint8List request) async {
+  ///
+  /// [isWanted] is asked before each send. Skipping through tracks during a
+  /// cooldown leaves one held request per track, and sending all of them the
+  /// moment it ends would bring the rate limit straight back.
+  Future<Uint8List> postLicense(
+    Uint8List request, {
+    bool Function()? isWanted,
+  }) async {
     for (var attempt = 0; ; attempt++) {
       await _awaitThrottle();
+      if (!(isWanted?.call() ?? true)) throw const LicenseNotWantedException();
+      final before = _throttledUntil;
       try {
         final body = await _postLicenseOnce(
           request,
@@ -228,7 +251,7 @@ class WidevineLicenseClient {
           _cachedCert = null;
           rethrow;
         }
-        _enterThrottle(e);
+        _enterThrottle(e, before);
         final remaining = _throttledUntil!.difference(DateTime.now());
         if (attempt > 0 || remaining > maxThrottleHold) rethrow;
       }
