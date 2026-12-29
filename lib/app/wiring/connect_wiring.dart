@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../../core/utils/local_device_name.dart';
 import '../../models/playback_context.dart';
@@ -18,6 +17,7 @@ import '../../services/connect/connect_service.dart';
 import '../../services/connect/receiver/connect_receiver.dart';
 import '../../services/connect/receiver/playback_receiver_host.dart';
 import '../../services/connect/receiver/receiver_queue_sync.dart';
+import '../../services/network/http2_client.dart';
 import '../../services/spotify_api_service.dart';
 import '../../services/storage/auth_session_store.dart';
 import '../../ui/shell/desktop/desktop_window.dart';
@@ -151,7 +151,7 @@ PlaybackReceiverHost? startConnectReceiver({
   final receiver = ConnectReceiver(
     host: host,
     deviceName: nameOf,
-    client: SessionHttpClient(sessionStore, http.Client()),
+    client: SessionHttpClient(sessionStore, appHttpClient()),
     webToken: tokens.ensureWebAccessToken,
     deviceId: deviceId,
   );

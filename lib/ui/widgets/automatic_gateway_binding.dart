@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/network/http2_client.dart';
 import '../../services/network/network_proxy.dart';
 import '../../services/playback/playback_region_gate.dart';
 
@@ -33,6 +34,21 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
   Timer? _proxyWatcher;
   StreamSubscription<List<ConnectivityResult>>? _network;
   String? _lastProxyKey;
+  DateTime _lastTick = DateTime.now();
+
+  /// A gap this long between two ticks of [_proxyWatcher] means the app was
+  /// suspended (Android freezer, computer asleep).
+  static const Duration _suspendedAfter = Duration(seconds: 30);
+
+  /// Connections do not survive a suspension, but nothing says so: a request
+  /// sent on one would wait until it times out. Wall-clock time is what
+  /// counts, since timers stand still meanwhile.
+  void _noteAwake() {
+    final now = DateTime.now();
+    final gap = now.difference(_lastTick);
+    _lastTick = now;
+    if (gap > _suspendedAfter) Http2Client.resetConnections();
+  }
 
   @override
   void initState() {
@@ -51,6 +67,7 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
     _proxyWatcher = Timer.periodic(const Duration(milliseconds: 2500), (
       _,
     ) async {
+      _noteAwake();
       final proxy = _proxy;
       if (proxy == null) return;
       await proxy.refreshSystem();
@@ -69,6 +86,8 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
     // rethrows outside the stream's onError callback into PlatformDispatcher.
     runZonedGuarded(() {
       _network = Connectivity().onConnectivityChanged.listen((_) {
+        // Connections made through the previous network are dead
+        Http2Client.resetConnections();
         _debounce?.cancel();
         _debounce = Timer(const Duration(seconds: 1), () {
           unawaited(_proxy?.refreshGatewayCountry(networkChanged: true));
@@ -86,7 +105,9 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state != AppLifecycleState.resumed) return;
+    _noteAwake();
+    _refresh();
   }
 
   @override

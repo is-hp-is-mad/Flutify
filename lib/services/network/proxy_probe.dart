@@ -1,5 +1,7 @@
 import 'package:http/http.dart' as http;
 
+import 'http2_client.dart';
+
 /// Settings "Test connection": requests the Spotify access point list once
 /// under the current proxy policy and returns the elapsed time.
 ///
@@ -16,7 +18,7 @@ class ProxyProbe {
     http.Client? client,
     Duration timeout = const Duration(seconds: 8),
   }) async {
-    final c = client ?? http.Client();
+    final c = client ?? appHttpClient();
     final watch = Stopwatch()..start();
     try {
       final response = await c.get(target).timeout(timeout);

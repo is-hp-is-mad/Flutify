@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/spotify_endpoints.dart';
+import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 import '../storage/auth_session_store.dart';
 import 'account_profile_service.dart';
@@ -89,7 +90,7 @@ class SpotifyAuthService {
   ]) {
     final http.Client effectiveClient = SessionHttpClient(
       storage,
-      client ?? http.Client(),
+      client ?? appHttpClient(),
     );
     return SpotifyAuthService._(
       storage,

@@ -87,3 +87,11 @@ abstract class TrackAudioSource {
   /// Prefetches (fails silently without affecting current playback).
   Future<void> prefetch(String trackIdOrUri);
 }
+
+/// A [TrackAudioSource] that can start on a track before it is opened.
+abstract interface class WarmableAudioSource {
+  /// The track was picked and will be opened once the Connect server has
+  /// answered: start what [TrackAudioSource.open] does now, so it joins in.
+  /// Never requests a license; failures are left for the real open.
+  void warmUp(String trackIdOrUri);
+}

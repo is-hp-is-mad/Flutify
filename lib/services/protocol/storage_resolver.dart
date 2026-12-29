@@ -6,6 +6,7 @@ import '../../core/constants/spotify_endpoints.dart';
 import '../../core/rust_core.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../auth/proto_codec.dart';
+import '../network/http2_client.dart';
 import '../rust_backend_bridge.dart';
 
 /// `storage-resolve` response
@@ -70,7 +71,7 @@ Future<StorageResolveResult> resolveAudioStorage({
       );
     }
   }
-  final c = client ?? http.Client();
+  final c = client ?? appHttpClient();
   try {
     final paths = [
       '/storage-resolve/files/audio/interactive/$fileIdHex',

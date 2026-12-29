@@ -7,15 +7,17 @@ import '../frb_generated.dart';
 import 'backend.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// 用备份账号会话拉取快照。错误：`backup:missing credentials`、`backup:token:…`（令牌换取失败）、
-/// `backup:no_user_id`（读不到唯一识别符）。
+/// Fetches a snapshot with the backup account's session. Errors:
+/// `backup:missing credentials`, `backup:token:…` (token exchange failed),
+/// `backup:no_user_id` (unique identifier unreadable).
 Future<RustBackupSnapshotDto> rustBackupFetchSnapshot({
   required RustBackupFetchRequest request,
 }) => RustLib.instance.api.crateApiBackupRustBackupFetchSnapshot(
   request: request,
 );
 
-/// 拉取请求：备份账号的会话凭据、已知资料与接口参数。
+/// Fetch request: the backup account's session credentials, known profile
+/// and API parameters.
 class RustBackupFetchRequest {
   final String spDc;
   final String accessToken;
@@ -30,7 +32,9 @@ class RustBackupFetchRequest {
   final String decorateHash;
   final String libraryTracksHash;
 
-  /// 主会话（本机登录账号）可用时，用它补全曲目详情、在备份账号读不到时拉取歌单。
+  /// When the main session (the account signed in on this device) is
+  /// available, use it to fill in track details and to fetch playlists the
+  /// backup account cannot read.
   final bool useMainSession;
   final String proxy;
 

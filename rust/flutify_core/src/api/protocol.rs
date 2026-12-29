@@ -137,3 +137,71 @@ pub async fn http_send(
         version: response.version,
     })
 }
+
+/// A response whose headers are here while the body is still on the way; read
+/// it with [http_read] and give it up with [http_close].
+pub struct HttpOpenedResponse {
+    pub id: i64,
+    pub status: u16,
+    pub headers: Vec<HttpHeaderEntry>,
+    /// The protocol actually negotiated (`HTTP/2.0` / `HTTP/1.1`).
+    pub version: String,
+}
+
+/// Like [http_send], but returns as soon as the response headers arrive
+/// ([timeout_ms] covers only that part). [fresh_connection] never reuses an
+/// open connection, for checks of the current network exit.
+pub async fn http_open(
+    proxy: String,
+    method: String,
+    url: String,
+    headers: Vec<HttpHeaderEntry>,
+    body: Vec<u8>,
+    timeout_ms: u64,
+    fresh_connection: bool,
+) -> Result<HttpOpenedResponse, String> {
+    let opened = http_client::open(
+        http_client::HttpRequest {
+            proxy,
+            method,
+            url,
+            headers: headers
+                .into_iter()
+                .map(|h| http_client::HttpHeader { name: h.name, value: h.value })
+                .collect(),
+            body,
+            fresh: fresh_connection,
+        },
+        timeout_ms,
+    )
+    .await?;
+    Ok(HttpOpenedResponse {
+        id: opened.id,
+        status: opened.status,
+        headers: opened
+            .headers
+            .into_iter()
+            .map(|h| HttpHeaderEntry { name: h.name, value: h.value })
+            .collect(),
+        version: opened.version,
+    })
+}
+
+/// The next piece of a response opened with [http_open]; null at the end.
+/// Waits at most [timeout_ms] for the server to send something.
+pub async fn http_read(id: i64, timeout_ms: u64) -> Result<Option<Vec<u8>>, String> {
+    http_client::read_body(id, timeout_ms).await
+}
+
+/// Gives up a response opened with [http_open] before its end.
+#[flutter_rust_bridge::frb(sync)]
+pub fn http_close(id: i64) {
+    http_client::close_body(id);
+}
+
+/// Forgets every pooled connection (the network changed, or the app was
+/// suspended); requests in progress are not interrupted.
+#[flutter_rust_bridge::frb(sync)]
+pub fn http_reset_connections() {
+    http_client::reset_connections();
+}

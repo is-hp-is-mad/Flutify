@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../auth/login_region_check.dart';
+import '../network/network_proxy.dart';
 
 /// Network egress region gate before playback / loading.
 ///
@@ -21,14 +22,17 @@ class PlaybackRegionGate {
     bool Function()? enabled,
     bool Function()? recheckOnNetworkChange,
     bool Function()? skipThisRun,
+    Future<String?> Function()? quickProbe,
     this._environment,
-  }) : _enabled = enabled ?? (() => true),
+  }) : _quickProbe = quickProbe ?? NetworkProxy.instance.probeCurrentCountry,
+       _enabled = enabled ?? (() => true),
        _recheckOnNetworkChange = recheckOnNetworkChange ?? (() => true),
        _skipThisRun = skipThisRun ?? (() => LoginRegionCheck.skippedThisRun);
 
   /// Without an injected probe, reads the Cloudflare trace in a headless
   /// WebView using [_environment].
   final LoginRegionProbe? _probe;
+  final Future<String?> Function() _quickProbe;
   final bool Function() _enabled;
   final bool Function() _recheckOnNetworkChange;
   final bool Function() _skipThisRun;
@@ -40,13 +44,20 @@ class PlaybackRegionGate {
   /// Whether a playing player has attached a network change listener.
   bool get hasActivePlaybackListener => onNetworkChanged != null;
 
-  /// Rechecks the egress live during playback: drops the verdict and notifies
-  /// the player to re-verify immediately, interrupting at once if the egress
-  /// switches back to mainland China mid-playback.
+  /// The verdict may be outdated: nothing said that the network changed, but
+  /// the last live check is over.
+  bool _stale = false;
+
+  /// Rechecks the egress live during playback: tells the player to verify it
+  /// now ([recheck]), interrupting at once if the egress switches back to
+  /// mainland China mid-playback.
+  ///
+  /// Called every few seconds, so the last verdict stays: a song that starts
+  /// in between must not wait for another check, and the live check right
+  /// after it still catches a change.
   void recheckLive() {
     if (!_enabled() || _skipThisRun() || !_recheckOnNetworkChange()) return;
-    _known = null;
-    _inFlight = null;
+    _stale = true;
     onNetworkChanged?.call();
   }
 
@@ -97,16 +108,50 @@ class PlaybackRegionGate {
   Future<PlaybackRegionBlock?> ensureAllowed() async {
     if (!_enabled() || _skipThisRun()) return null;
     final known = _known;
-    if (known != null) {
-      return known.isMainlandChina ? PlaybackRegionBlock(known.code) : null;
+    // An outdated verdict still lets playback start, but never blocks it: the
+    // user may have fixed the network since
+    if (known != null && !(_stale && known.isMainlandChina)) {
+      return _blockFor(known);
     }
+    return recheck();
+  }
+
+  /// Checks now, whatever the last verdict was; checks at the same time share
+  /// one result.
+  Future<PlaybackRegionBlock?> recheck() async {
+    if (!_enabled() || _skipThisRun()) return null;
     final probe =
         _probe ?? (() => LoginRegionCheck.detect(environment: _environment));
-    final result = await (_inFlight ??= probe().whenComplete(() {
-      _inFlight = null;
-    }));
-    _known = result;
-    return result.isMainlandChina ? PlaybackRegionBlock(result.code) : null;
+    final pending = _inFlight ??= probe();
+    try {
+      final result = await pending;
+      // A check from before a network change says nothing about the new one
+      if (identical(pending, _inFlight)) {
+        _known = result;
+        _stale = false;
+      }
+      return _blockFor(result);
+    } finally {
+      if (identical(pending, _inFlight)) _inFlight = null;
+    }
+  }
+
+  static PlaybackRegionBlock? _blockFor(LoginRegion region) =>
+      region.isMainlandChina ? PlaybackRegionBlock(region.code) : null;
+
+  /// Gets the verdict before the first song needs it, so that one doesn't wait
+  /// for the check. Only the quick request; opening a WebView for it is left
+  /// to a real start.
+  Future<void> warmUp() async {
+    if (_known != null || !_enabled() || _skipThisRun()) return;
+    final pending = _inFlight;
+    if (pending != null) return;
+    try {
+      final code = await _quickProbe();
+      if (code != null) _known ??= LoginRegion(code);
+    } catch (_) {
+      // The first start checks for itself
+    }
   }
 }
 

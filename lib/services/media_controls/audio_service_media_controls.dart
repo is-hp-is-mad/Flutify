@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart' hide MediaButton;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart'
+    show BaseCacheManager;
 
 import 'system_media_controls.dart';
 
@@ -40,9 +42,12 @@ class AudioServiceMediaControls implements SystemMediaControls {
   static Future<AudioServiceMediaControls> init({
     ArtworkFileResolver? artworkFile,
     NowPlayingSink? nowPlaying,
+    BaseCacheManager? artworkCache,
   }) async {
     final handler = await AudioService.init(
       builder: FlutifyAudioHandler.new,
+      // Loads the covers [artworkFile] could not provide in time
+      cacheManager: artworkCache,
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.flutify.music.playback',
         androidNotificationChannelName: '播放',
