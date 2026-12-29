@@ -154,7 +154,7 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
 * **Win11 分屏布局**（`snap_layout_bridge.dart` + `windows/runner/snap_layout.cpp`）：自绘最大化按钮把自己的位置报给原生层，
   原生在该区域对 `WM_NCHITTEST` 返回 `HTMAXBUTTON`，鼠标悬停时弹出系统分屏布局；悬停 / 按下 / 点击由原生转回 Dart。
 * **系统媒体控制**（`services/media_controls/`）：Windows 为自写 C++/WinRT SMTC（`windows/runner/media_controls.cpp`）——
-  任务栏 / 锁屏 / 音量浮层媒体卡片、键盘媒体键、拖动进度；Android / iOS 用 audio_service（通知栏、锁屏、耳机线控）。
+  任务栏 / 锁屏 / 音量浮层媒体卡片、键盘媒体键、拖动进度；Android / iOS 用 audio_service（通知栏、锁屏、耳机线控），Linux 用 D-Bus 的 MPRIS。
   runner 编译带 `/utf-8`，避免中文注释在 GBK 代码页下报 C4819。
 * **≥ 800px 桌面三栏**（`ui/shell/desktop/`）：顶栏与标题栏合一（高 56，空白处拖动 / 双击最大化，右侧为窗口按钮留位）+ 后退前进、主页、居中搜索、头像（统一 40px 高）；
   macOS 原生交通灯由 `TrafficLightAligner.swift` 与 40px 控件中线对齐，同时扩展标题栏容器以保留完整点击区域；窗口缩放 / 退出全屏后在 AppKit 布局完成后重新对齐，全屏期间保留系统布局，宽窄布局切换不跳动。原生点击与缩放回归由 `tool/test_macos_titlebar.swift` 在 macOS CI 验证；
@@ -263,10 +263,11 @@ d:/Flutify/app/
 │   │   ├── protocol/                     # 完整曲目播放链路（track-playback、storage-resolve、EME 音源、TrackAudioSource）
 │   │   │   └── progressive_download.dart # 边下边播：Rust 下载解密推送明文到内存缓冲区，按区间读取
 │   │   ├── network/                      # 网络代理：系统代理读取、全局选路（HttpOverrides）、CONNECT 隧道、测试连接
-│   │   ├── media_controls/               # 系统媒体控制：Windows SMTC（原生通道）/ audio_service（Android、iOS）+ 播放状态同步
+│   │   ├── media_controls/               # 系统媒体控制：Windows SMTC（原生通道）/ audio_service（Android、iOS）/ MPRIS（Linux）+ 播放状态同步
 │   │   │                                 #   multi_media_controls.dart：多个控制端合一（SMTC + 任务栏歌词）
 │   │   ├── lyrics/                       # LRCLIB 歌词补全：LRC 解析、文种识别、简繁对照、翻译版过滤、选词、磁盘缓存、合并器
 │   │   ├── super_screen/                 # 超级歌词：显示状态、消息、其他屏幕的原生通道（flutify/super_screen）
+│   │   ├── platform_features/            # 图标菜单、菜单栏播放器、安卓磁贴等系统集成，见 docs/SYSTEM_FEATURES.md
 │   │   ├── taskbar_lyrics/               # 任务栏歌词：原生通道（flutify/taskbar_lyrics）与作为媒体控制端的推送逻辑
 │   │   ├── downloading_audio_source.dart # 把下载中的音频接到 just_audio（StreamAudioSource）
 │   │   ├── playback_session_store.dart   # 上次播放会话（曲目 / 队列 / 进度）的文件存储
@@ -384,7 +385,7 @@ flutter build linux --release
 tool/package_linux_deb.sh --label v0.13        # 产出 dist/Flutify-<label>-linux-x64.deb
 ```
 Linux 没有内嵌 WebView：账号登录走系统浏览器 OAuth，全曲播放用一个后台运行的系统 Chrome/Chromium（含 Widevine）通过 CDP 完成，
-一次性「Web 登录」抓取 sp_dc。Canvas 视频封面、分享嵌入、系统媒体控制不可用。细节与已知问题见 [LINUX.md](LINUX.md)。
+一次性「Web 登录」抓取 sp_dc。Canvas 视频封面、分享嵌入不可用。细节与已知问题见 [LINUX.md](LINUX.md)。
 
 ### 2. 运行 Android 端
 ```powershell

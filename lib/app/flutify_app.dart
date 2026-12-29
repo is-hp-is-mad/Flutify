@@ -35,6 +35,7 @@ import '../services/media_controls/media_controls_sync.dart';
 import '../services/media_controls/system_media_controls.dart';
 import '../services/network/network_proxy.dart';
 import '../services/ohos/ohos_features.dart';
+import '../services/platform_features/platform_feature_services.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/audio_cache_store.dart';
@@ -138,6 +139,10 @@ class FlutifyApp extends StatelessWidget {
   /// other platforms.
   final WidgetBridge? widgetBridge;
 
+  /// What the platform offers outside the window (icon menu, menu bar player,
+  /// Linux media controls). Null in tests and self-test mode.
+  final PlatformFeatureServices? platformFeatures;
+
   /// Gate that checks the network exit region before playback starts. When
   /// null, no region check happens.
   final PlaybackRegionGate? playbackRegionGate;
@@ -180,6 +185,7 @@ class FlutifyApp extends StatelessWidget {
     this.superScreen,
     this.ohosFeatures,
     this.widgetBridge,
+    this.platformFeatures,
     this.playbackRegionGate,
     this.updateService,
     this.audioOutputBackend,
@@ -248,6 +254,7 @@ class FlutifyApp extends StatelessWidget {
         ListenableProvider<SuperScreenControls?>.value(value: superScreen),
         ListenableProvider<OhosFeatures?>.value(value: ohosFeatures),
         Provider<WidgetBridge?>.value(value: widgetBridge),
+        Provider<PlatformFeatureServices?>.value(value: platformFeatures),
         Provider<AudioCacheStore?>.value(
           value: trackAudioLoader is AudioCacheStore
               ? trackAudioLoader as AudioCacheStore

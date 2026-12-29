@@ -1,4 +1,4 @@
-"""Verify the unsigned iOS package: archive layout, identity, version, minimum system and arm64 binaries."""
+"""Verify the iOS package without a signing identity: layout, identity, version, minimum system, widgets and arm64 code."""
 import argparse
 from pathlib import Path
 import plistlib
@@ -9,6 +9,10 @@ import zipfile
 BUNDLE_ID = 'com.flutify.music.flutifyApp'
 MINIMUM_OS = '15.0'
 APP = 'Payload/Runner.app/'
+WIDGETS = f'{APP}PlugIns/FlutifyWidgets.appex/'
+WIDGETS_MINIMUM_OS = '17.0'
+# Signing tools take the App Group from the ad-hoc signature
+APP_GROUP_KEY = b'<key>com.apple.security.application-groups</key>'
 CPU_ARM64 = 0x0100000C
 MACHO_64 = 0xFEEDFACF
 FAT = 0xCAFEBABE
@@ -59,6 +63,8 @@ def check_binary(name, data):
 def verify(path, tag, build_number):
     with zipfile.ZipFile(path) as ipa:
         names = ipa.namelist()
+        if f'{WIDGETS}Info.plist' not in names:
+            raise ValueError('the widget extension is missing')
         outside = [name for name in names if name != 'Payload/' and not name.startswith(APP)]
         if outside:
             raise ValueError(f'unexpected entries outside the app: {outside[:5]}')
@@ -81,10 +87,21 @@ def verify(path, tag, build_number):
         for required in ('App', 'Flutter', 'rust_lib_flutify'):
             if f'{APP}Frameworks/{required}.framework/{required}' not in frameworks:
                 raise ValueError(f'{required}.framework is missing')
-        binaries = [APP + info['CFBundleExecutable'], *frameworks]
+        widgets = plistlib.loads(ipa.read(f'{WIDGETS}Info.plist'))
+        for key, value in {**expected, 'CFBundleIdentifier': f'{BUNDLE_ID}.Widgets',
+                           'MinimumOSVersion': WIDGETS_MINIMUM_OS}.items():
+            if widgets.get(key) != value:
+                raise ValueError(f'widgets {key}: expected {value}, got {widgets.get(key)}')
+        if not any(name.startswith(f'{APP}Metadata.appintents/') for name in names):
+            raise ValueError('the actions for Shortcuts are missing')
+        signed = [APP + info['CFBundleExecutable'], WIDGETS + widgets['CFBundleExecutable']]
+        for name in signed:
+            if APP_GROUP_KEY not in ipa.read(name):
+                raise ValueError(f'{name.removeprefix(APP)}: no App Group entitlement')
+        binaries = [*signed, *frameworks]
         for name in binaries:
             check_binary(name.removeprefix(APP), ipa.read(name))
-    print(f'Verified {Path(path).name}: {expected}, {len(binaries)} arm64 binaries, unsigned.')
+    print(f'Verified {Path(path).name}: {expected}, {len(binaries)} arm64 binaries, no signing identity.')
 
 
 if __name__ == '__main__':

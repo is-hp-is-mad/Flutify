@@ -1,0 +1,7 @@
+"Play ${applicationName}" = "播放${applicationName}";
+"Resume ${applicationName}" = "继续播放${applicationName}";
+"Pause ${applicationName}" = "暂停${applicationName}";
+"Next track in ${applicationName}" = "用${applicationName}播放下一首";
+"Previous track in ${applicationName}" = "用${applicationName}播放上一首";
+"Open liked songs in ${applicationName}" = "打开${applicationName}里点赞的歌曲";
+"Search in ${applicationName}" = "在${applicationName}里搜索";

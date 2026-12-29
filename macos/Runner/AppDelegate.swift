@@ -51,6 +51,10 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
+  override func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    DockMenu.shared.build()
+  }
+
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }

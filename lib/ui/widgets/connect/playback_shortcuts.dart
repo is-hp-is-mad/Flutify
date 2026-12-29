@@ -63,6 +63,14 @@ class PlaybackShortcuts {
     }
   }
 
+  /// Continues playback where it is paused; does nothing while it is playing.
+  static void resume(BuildContext context) {
+    final playing = ConnectActions.isRemoteNow(context)
+        ? context.read<ConnectProvider>().player.isAudible
+        : context.read<PlaybackProvider>().isPlaybackActive;
+    if (!playing) togglePlayPause(context);
+  }
+
   /// All playback actions (the keyboard mapping in [bindings] and the macOS
   /// menu bar share the same callbacks).
   static PlaybackShortcutActions actions(BuildContext context) {

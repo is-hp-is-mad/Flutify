@@ -13,6 +13,7 @@ import '../../../providers/appearance_provider.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../services/storage/preferences_store.dart';
+import '../../../theme/back_gesture_transitions.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../../theme/md3e_theme.dart';
 import '../../../theme/system_bars.dart';
@@ -590,6 +591,34 @@ class _PlayerPageRoute extends PageRouteBuilder<void> {
     }
   }
 
+  /// How far a held back gesture pulls the player down: enough to see where it
+  /// goes, while most of it stays readable.
+  static const double _backPull = 0.2;
+
+  /// Android's back gesture starts: from here the player follows it like a
+  /// drag. False while it is already on its way out.
+  bool backGestureStart() {
+    if (reduceMotion || _dismissing || !isCurrent) return false;
+    dragStart();
+    return _dragging;
+  }
+
+  void backGestureUpdate(double progress) {
+    final c = controller;
+    if (_dragging && c != null) c.value = 1 - _backPull * progress;
+  }
+
+  void backGestureEnd({required bool close}) {
+    final c = controller;
+    if (!_dragging || c == null) return;
+    _dragging = false;
+    if (close) {
+      _dismiss(0);
+    } else {
+      c.animateWith(PlayerExpansionMotion.simulation(from: c.value, to: 1));
+    }
+  }
+
   @override
   void dispose() {
     animation?.removeListener(_syncPresentation);
@@ -735,21 +764,59 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
 /// [_FullPlayerSheetState] would rebuild the whole player scene (including
 /// the full lyrics) along with it; here [child] is the same instance, so
 /// only this level rebuilds.
-class _DeferPop extends StatelessWidget {
+class _DeferPop extends StatefulWidget {
   const _DeferPop({required this.child});
 
   final Widget child;
 
   @override
+  State<_DeferPop> createState() => _DeferPopState();
+}
+
+class _DeferPopState extends State<_DeferPop> with WidgetsBindingObserver {
+  _PlayerPageRoute? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Android's back gesture: the player already follows the finger before it is
+  // decided whether it closes
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) =>
+      BackGesturePreview.enabled &&
+      !backEvent.isButtonEvent &&
+      (_route?.backGestureStart() ?? false);
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) =>
+      _route?.backGestureUpdate(backEvent.progress);
+
+  @override
+  void handleCommitBackGesture() => _route?.backGestureEnd(close: true);
+
+  @override
+  void handleCancelBackGesture() => _route?.backGestureEnd(close: false);
+
+  @override
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
-    if (route != null && route is! _PlayerPageRoute) return child;
+    _route = route is _PlayerPageRoute ? route : null;
+    if (route != null && route is! _PlayerPageRoute) return widget.child;
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && route is _PlayerPageRoute) route.dismiss();
       },
-      child: child,
+      child: widget.child,
     );
   }
 }

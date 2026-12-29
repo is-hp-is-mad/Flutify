@@ -15,6 +15,7 @@ import 'sections/lyrics_section.dart';
 import 'sections/motion_section.dart';
 import 'sections/network_section.dart';
 import 'sections/ohos_section.dart';
+import 'sections/platform_features_section.dart';
 import 'sections/playback_section.dart';
 import 'sections/privacy_section.dart';
 import 'sections/region_check_section.dart';
@@ -78,7 +79,7 @@ enum SettingsCategory {
         if (TaskbarLyricsSection.available(context))
           l10n.settingsTaskbarLyricsSection,
         if (ExternalLyricsSection.available(context))
-          l10n.settingsExternalLyricsSection,
+          ExternalLyricsSection.title(context),
         if (OhosSection.available(context)) l10n.settingsOhosSection,
       ],
       appearance => [
@@ -99,6 +100,8 @@ enum SettingsCategory {
       ],
       startup => [
         l10n.settingsStartPage,
+        if (PlatformFeaturesSection.available(context))
+          l10n.settingsPlatformSection,
         if (ShortcutsSection.available(context)) l10n.settingsShortcuts,
         l10n.settingsOnboarding,
       ],
@@ -131,7 +134,11 @@ enum SettingsCategory {
     ],
     network => const [NetworkSection(), RegionCheckSection()],
     storage => const [StorageSection(), BackupSection(), PrivacySection()],
-    startup => const [StartupSection(), ShortcutsSection()],
+    startup => const [
+      StartupSection(),
+      PlatformFeaturesSection(),
+      ShortcutsSection(),
+    ],
     about => const [UpdateSection(), AboutSection()],
   };
 }

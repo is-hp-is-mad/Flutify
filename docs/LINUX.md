@@ -103,7 +103,8 @@ tool/package_linux_tarball.sh --label v0.14-beta   # -> dist/Flutify-v0.14-beta-
 | Lyrics, Spotify Connect, caching, proxies | ✅ |
 | Canvas video artwork | ⚠️ falls back to the static cover |
 | Share embed preview | ⚠️ unavailable (iframe code still copyable) |
-| System media controls / taskbar lyrics | ⚠️ not implemented on Linux |
+| System media controls (MPRIS: desktop media card, media keys, headset buttons) | ✅ works, can be turned off in Settings |
+| Taskbar lyrics | ⚠️ not implemented on Linux |
 | In-app auto-update | ⚠️ open the Releases page |
 
 ### How full-track playback works
@@ -141,5 +142,6 @@ on many networks and is no longer used.
   session; `media_kit` plays through the default sink.
 - **Window has no decorations** — expected; Flutify draws its own title bar.
   If the window manager ignores it, use `Alt`-drag to move the window.
-- **Tray/media keys do nothing** — system media controls are not implemented on
-  Linux yet.
+- **Media keys do nothing** — check that `playerctl -l` lists `flutify`. If it
+  doesn't, there is no session D-Bus, or the switch in Settings → 启动与快捷键 is
+  off. If it does, the desktop sends the keys to another player.

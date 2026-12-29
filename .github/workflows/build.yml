@@ -472,6 +472,12 @@ jobs:
           swiftc macos/Runner/TrafficLightAligner.swift tool/test_macos_titlebar.swift -o "$RUNNER_TEMP/titlebar-test"
           "$RUNNER_TEMP/titlebar-test"
 
+      - name: Check the Dock menu and the menu bar player
+        if: needs.prepare.outputs.run_tests == 'true'
+        run: |
+          swiftc -parse-as-library macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/menu-bar-player-test"
+          "$RUNNER_TEMP/menu-bar-player-test" "$RUNNER_TEMP"
+
       - run: flutter build macos --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
       # macOS test package: not Developer ID signed or notarized by Apple
@@ -554,6 +560,18 @@ jobs:
         run: |
           IOS_BUILD_NAME=$(python3 -c 'import sys; sys.path.insert(0, "tool"); from verify_ios_ipa import bundle_version; print(bundle_version(sys.argv[1]))' "$RELEASE_TAG")
           flutter build ios --release --no-codesign --build-name="$IOS_BUILD_NAME" --build-number="$GITHUB_RUN_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
+
+      # No signing identity: installers replace this signature. It only carries
+      # the App Group of the app and its widgets, which they can read nowhere
+      # else.
+      - name: Record the App Group
+        if: env.BUILD_IPA == 'true'
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          find "$app/Frameworks" -maxdepth 1 -name '*.framework' -exec codesign --force --sign - {} +
+          for bundle in "$app/PlugIns/FlutifyWidgets.appex" "$app"; do
+            codesign --force --sign - --entitlements ios/Shared/AppGroup.entitlements "$bundle"
+          done
 
       - name: Package and verify the unsigned .ipa
         if: env.BUILD_IPA == 'true'

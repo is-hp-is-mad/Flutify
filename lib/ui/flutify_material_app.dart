@@ -31,6 +31,7 @@ import 'shell/ohos/ohos_features_binding.dart';
 import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
+import 'widgets/platform_features_binding.dart';
 import 'widgets/playlist_sync_prompt.dart';
 import 'widgets/super_screen/super_screen_display_prompt.dart';
 import 'widgets/super_screen_binding.dart';
@@ -157,9 +158,11 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                         child: TaskbarLyricsBinding(
                           child: LyricBridgeBinding(
                             child: SuperScreenBinding(
-                              child:
-                                  widget.automation?.wrapContent(content) ??
-                                  content,
+                              child: PlatformFeaturesBinding(
+                                child:
+                                    widget.automation?.wrapContent(content) ??
+                                    content,
+                              ),
                             ),
                           ),
                         ),

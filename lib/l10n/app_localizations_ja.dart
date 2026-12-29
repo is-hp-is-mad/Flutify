@@ -1746,6 +1746,93 @@ class AppLocalizationsJa extends AppLocalizations {
       'ウィンドウを閉じてもシステムトレイで動作を続け、音楽は止まりません。';
 
   @override
+  String get settingsPlatformSection => 'システム連携';
+
+  @override
+  String get settingsMediaControls => 'システムのメディア操作';
+
+  @override
+  String get settingsMediaControlsSubtitle =>
+      'デスクトップのメディアカードに曲を表示し、キーボードのメディアキーやヘッドセットのボタンで操作できます。';
+
+  @override
+  String get settingsJumpList => 'タスクバーの右クリックメニュー';
+
+  @override
+  String get settingsJumpListSubtitle =>
+      'タスクバーの Flutify アイコンを右クリックすると、再生を操作したり、最近再生したプレイリスト・アルバム・アーティストを開いたりできます。';
+
+  @override
+  String get settingsIconShortcuts => 'アイコン長押しのショートカット';
+
+  @override
+  String get settingsIconShortcutsSubtitle =>
+      'ホーム画面の Flutify アイコンを長押しすると、再生の再開、検索、お気に入りの曲や最近再生した項目を開くことができます。';
+
+  @override
+  String get settingsAppleWidgets => 'ウィジェットとショートカット';
+
+  @override
+  String get settingsAppleWidgetsSubtitle =>
+      'ホーム画面の何もない場所を長押しすると Flutify のウィジェットを追加できます（iOS 17 以降）。再生・一時停止・曲送りは「ショートカット」App にあり（iOS 16 以降）、Siri でも使えます。';
+
+  @override
+  String get settingsQuickTile => 'クイック設定タイル';
+
+  @override
+  String get settingsQuickTileSubtitle =>
+      '通知シェードを下ろすと再生中の曲が表示され、タップで再生・一時停止できます。';
+
+  @override
+  String get settingsQuickTileManual =>
+      '通知シェードで再生中の曲を確認し、タップで再生・一時停止できます。クイック設定の編集画面で Flutify を追加すると使えます。';
+
+  @override
+  String get settingsQuickTileAdd => '追加';
+
+  @override
+  String get settingsQuickTilePresent => 'Flutify はすでにクイック設定にあります';
+
+  @override
+  String get settingsQuickTileFailed => '追加できませんでした。クイック設定の編集画面で追加してください';
+
+  @override
+  String get settingsBackPreview => '戻るジェスチャーのプレビュー';
+
+  @override
+  String get settingsBackPreviewSubtitle =>
+      '画面端からスワイプすると前のページが先に見えます。指を離すと戻り、スワイプし直すとキャンセルします。';
+
+  @override
+  String get shortcutResume => '再生を再開';
+
+  @override
+  String get settingsDockMenu => 'Dock メニュー';
+
+  @override
+  String get settingsDockMenuSubtitle =>
+      'Dock の Flutify アイコンを右クリックすると、再生を操作したり、最近再生したプレイリスト・アルバム・アーティストを開いたりできます。';
+
+  @override
+  String get settingsMenuBarPlayer => 'メニューバープレーヤー';
+
+  @override
+  String get settingsMenuBarPlayerSubtitle =>
+      '画面上部のメニューバーにアイコンを置き、クリックするとカバーと再生位置の表示や操作ができます。';
+
+  @override
+  String get menuBarPlayerIdle => '再生中の曲はありません';
+
+  @override
+  String get iconMenuRecent => '最近再生した項目';
+
+  @override
+  String get mediaPlay => '再生';
+
+  @override
+  String get mediaPause => '一時停止';
+
+  @override
   String get trayShow => 'Flutify を表示';
 
   @override
@@ -2494,6 +2581,37 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settingsFlymeLyricsSubtitle =>
       '再生中、Meizu Flyme のステータスバーに現在の歌詞行を表示します';
+
+  @override
+  String get settingsLiveLyrics => 'ライブ歌詞通知';
+
+  @override
+  String get settingsLiveLyricsSubtitle =>
+      '再生中、歌っている歌詞をステータスバーとロック画面に表示します。通知が 1 件増えます。';
+
+  @override
+  String get settingsLiveLyricsBlocked => 'まだ許可されていません';
+
+  @override
+  String get settingsLiveLyricsBlockedSubtitle =>
+      'システム設定で Flutify の通知とライブ通知を許可してください。';
+
+  @override
+  String get settingsLockScreenLyricsSection => 'ロック画面の歌詞';
+
+  @override
+  String get settingsIslandLyrics => 'ロック画面とダイナミックアイランドの歌詞';
+
+  @override
+  String get settingsIslandLyricsSubtitle =>
+      '歌っている歌詞をロック画面とダイナミックアイランドに表示します。App を開いた状態で再生を始めてください。バックグラウンドでの更新が iOS に拒否された場合は、曲名と再生位置だけを表示します。';
+
+  @override
+  String get settingsIslandLyricsBlockedSubtitle =>
+      '「設定」で Flutify のライブアクティビティを許可してください。';
+
+  @override
+  String get liveLyricsChannel => 'ライブ歌詞';
 
   @override
   String get audioOutputTitle => 'このデバイスの音声出力';

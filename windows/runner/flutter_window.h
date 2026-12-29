@@ -8,6 +8,7 @@
 #include <string>
 
 #include "audio_rhythm.h"
+#include "jump_list.h"
 #include "media_controls.h"
 #include "motion_video_plugin.h"
 #include "protocol_handler.h"
@@ -48,6 +49,9 @@ class FlutterWindow : public Win32Window {
 
   // Windows 11 snap layouts: hit testing for the custom-drawn maximize button.
   std::unique_ptr<SnapLayout> snap_layout_;
+
+  // Menu of the taskbar icon.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> jump_list_;
 
   // Taskbar lyrics (a lyrics window embedded in the Windows taskbar).
   std::unique_ptr<TaskbarLyrics> taskbar_lyrics_;

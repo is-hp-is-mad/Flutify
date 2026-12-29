@@ -13,6 +13,7 @@ class PreferencesStore {
   static const String _keyPreferences = 'app_prefs';
   static const String _keyLastTab = 'ui_last_tab';
   static const String _keyWindowBounds = 'ui_window_bounds';
+  static const String _keyIconMenuRecents = 'icon_menu_recents';
 
   final KeyValueStore _prefs;
 
@@ -62,4 +63,11 @@ class PreferencesStore {
   String get windowBoundsJson => _prefs.getString(_keyWindowBounds) ?? '';
   Future<bool> setWindowBoundsJson(String value) =>
       _prefs.setString(_keyWindowBounds, value);
+
+  /// Recently played sources in the app icon's menu, with the account they
+  /// belong to (see IconMenu).
+  String get iconMenuRecentsJson => _prefs.getString(_keyIconMenuRecents) ?? '';
+  Future<bool> setIconMenuRecentsJson(String value) => value.isEmpty
+      ? _prefs.remove(_keyIconMenuRecents)
+      : _prefs.setString(_keyIconMenuRecents, value);
 }

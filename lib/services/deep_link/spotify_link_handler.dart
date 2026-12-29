@@ -15,6 +15,8 @@ import '../../core/platform/flutify_platform.dart';
 /// - Android: SpotifyLinkPlugin.kt (intent-filter + singleTask onNewIntent);
 /// - macOS: Info.plist CFBundleURLTypes + AppDelegate's kAEGetURL (the system
 ///   itself is single-instance);
+/// - iOS: PlatformFeatures.swift (only what is chosen on the app icon's menu,
+///   widgets and Shortcuts; `spotify:` stays with the Spotify app);
 /// - Linux: x-scheme-handler/spotify in the .desktop file + open forwarding
 ///   from the single-instance GApplication.
 /// A link in the launch arguments is fetched once via `initialLink`; links
@@ -29,6 +31,7 @@ class SpotifyLinkHandler {
       (Platform.isWindows ||
           Platform.isAndroid ||
           Platform.isMacOS ||
+          Platform.isIOS ||
           Platform.isLinux ||
           FlutifyPlatform.isOhos);
 
