@@ -91,27 +91,13 @@ class _StorageSectionState extends State<StorageSection> {
 
   Future<void> _clearAll(CacheLocation location) async {
     final l10n = context.l10n;
-    final confirmed = await showAppDialog<bool>(
-      context: context,
-      builder: (dialogContext) => FlutifyDialog(
-        title: l10n.settingsClearAllCache,
-        content: Material(
-          type: MaterialType.transparency,
-          child: Text(l10n.settingsClearAllCacheHelp),
-        ),
-        actions: [
-          AppButton.text(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.commonCancel),
-          ),
-          AppButton.filled(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.commonClear),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.settingsClearAllCache,
+      message: l10n.settingsClearAllCacheHelp,
+      confirmLabel: l10n.commonClear,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final spotify = context.read<SpotifyProvider>();
     final eme = context.read<EmePlayer>();
     setState(() => _clearing = true);
@@ -186,27 +172,13 @@ class _StorageSectionState extends State<StorageSection> {
 
   Future<void> _confirmClear() async {
     final l10n = context.l10n;
-    final confirmed = await showAppDialog<bool>(
-      context: context,
-      builder: (dialogContext) => FlutifyDialog(
-        title: l10n.settingsClearAudioCacheTitle,
-        content: Material(
-          type: MaterialType.transparency,
-          child: Text(l10n.settingsClearAudioCacheMessage),
-        ),
-        actions: [
-          AppButton.text(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.commonCancel),
-          ),
-          AppButton.filled(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.commonClear),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.settingsClearAudioCacheTitle,
+      message: l10n.settingsClearAudioCacheMessage,
+      confirmLabel: l10n.commonClear,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => _clearing = true);
     try {
       final location = context.read<CacheLocation?>();

@@ -11,6 +11,7 @@ import '../../shell/shell_breakpoints.dart';
 import '../../widgets/content_bottom_spacer.dart';
 import '../../widgets/expressive_card.dart';
 import '../../widgets/hyper_surface.dart';
+import '../../widgets/native_glass.dart';
 import 'widgets/home_item_card.dart';
 
 /// "Show all" for a home section: shows all of the section's items in a
@@ -71,6 +72,8 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            leadingWidth: nativeGlassLeadingWidth(context),
+            leading: nativeGlassBackButton(context),
             backgroundColor: context.tokens.hyperMaterial
                 ? Colors.transparent
                 : null,

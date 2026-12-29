@@ -7,7 +7,6 @@ import '../../../../l10n/l10n.dart';
 import '../../../../models/update_release.dart';
 import '../../../../services/updates/update_service.dart';
 import '../../../widgets/app_button.dart';
-import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../../../widgets/update_prompt.dart';
@@ -27,31 +26,17 @@ class UpdateSection extends StatelessWidget {
     if (channel == service.channel) return;
     if (channel == UpdateChannel.selfTest) {
       final l = context.l10n;
-      final confirmed = await showAppDialog<bool>(
-        context: context,
-        builder: (dialogContext) => FlutifyDialog(
-          icon: Icon(
-            Icons.warning_amber_rounded,
-            color: Theme.of(dialogContext).colorScheme.error,
-          ),
-          title: l.updatesSelfTestWarningTitle,
-          content: Material(
-            type: MaterialType.transparency,
-            child: Text(l.updatesSelfTestWarning),
-          ),
-          actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(l.commonCancel),
-            ),
-            AppButton.filled(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(l.updatesSelfTestConfirm),
-            ),
-          ],
+      final confirmed = await showConfirmDialog(
+        context,
+        title: l.updatesSelfTestWarningTitle,
+        message: l.updatesSelfTestWarning,
+        confirmLabel: l.updatesSelfTestConfirm,
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(context).colorScheme.error,
         ),
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
     await service.setChannel(channel);
   }
