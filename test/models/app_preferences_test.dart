@@ -45,6 +45,7 @@ void main() {
       taskbarLyricsColor: TaskbarLyricsColor.custom,
       taskbarLyricsCustomColor: 0xFF336699,
       taskbarLyricsOpacity: 60,
+      taskbarLyricsOffset: -12,
       librarySort: LibrarySort.alphabetical,
       playlistTrackSorts: {'p1': 'title', 'p2': 'addedAt:desc'},
     );
@@ -57,9 +58,11 @@ void main() {
     final prefs = AppPreferences.fromJson({
       'taskbarLyricsColor': 'rainbow',
       'taskbarLyricsOpacity': 3,
+      'taskbarLyricsOffset': 999,
     });
     expect(prefs.taskbarLyricsColor, TaskbarLyricsColor.auto);
     expect(prefs.taskbarLyricsOpacity, AppPreferences.minTaskbarLyricsOpacity);
+    expect(prefs.taskbarLyricsOffset, AppPreferences.maxTaskbarLyricsOffset);
   });
 
   test(

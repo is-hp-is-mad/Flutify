@@ -232,6 +232,11 @@ class AppPreferences {
   /// still shrinks or wraps it automatically.
   final int taskbarLyricsFontScale;
 
+  /// How far the taskbar lyrics are moved from the place found for them:
+  /// percent of the taskbar width, negative to the left. That place is a guess
+  /// on a taskbar whose icons can't be measured (StartAllBack and the like).
+  final int taskbarLyricsOffset;
+
   /// Particles in the taskbar lyrics; off by default, the text there is small.
   final LyricsParticles taskbarLyricsParticles;
 
@@ -323,6 +328,7 @@ class AppPreferences {
     this.taskbarLyricsCustomColor = defaultTaskbarLyricsCustomColor,
     this.taskbarLyricsOpacity = 100,
     this.taskbarLyricsFontScale = 100,
+    this.taskbarLyricsOffset = 0,
     this.taskbarLyricsParticles = LyricsParticles.off,
     this.bluetoothLyrics = BluetoothLyricsMode.off,
     this.bluetoothLyricsTranslation = false,
@@ -348,6 +354,7 @@ class AppPreferences {
   static const int defaultTaskbarLyricsCustomColor = 0xFF1ED760;
   static const int minTaskbarLyricsFontScale = 80;
   static const int maxTaskbarLyricsFontScale = 130;
+  static const int maxTaskbarLyricsOffset = 100;
   static const int minBackupIntervalMinutes = 20;
   static const int maxBackupIntervalMinutes = 1440;
   static const int defaultBackupIntervalMinutes = 60;
@@ -405,6 +412,7 @@ class AppPreferences {
     int? taskbarLyricsCustomColor,
     int? taskbarLyricsOpacity,
     int? taskbarLyricsFontScale,
+    int? taskbarLyricsOffset,
     LyricsParticles? taskbarLyricsParticles,
     BluetoothLyricsMode? bluetoothLyrics,
     bool? bluetoothLyricsTranslation,
@@ -494,6 +502,7 @@ class AppPreferences {
       taskbarLyricsOpacity: taskbarLyricsOpacity ?? this.taskbarLyricsOpacity,
       taskbarLyricsFontScale:
           taskbarLyricsFontScale ?? this.taskbarLyricsFontScale,
+      taskbarLyricsOffset: taskbarLyricsOffset ?? this.taskbarLyricsOffset,
       taskbarLyricsParticles:
           taskbarLyricsParticles ?? this.taskbarLyricsParticles,
       bluetoothLyrics: bluetoothLyrics ?? this.bluetoothLyrics,
@@ -563,6 +572,7 @@ class AppPreferences {
     'taskbarLyricsCustomColor': taskbarLyricsCustomColor,
     'taskbarLyricsOpacity': taskbarLyricsOpacity,
     'taskbarLyricsFontScale': taskbarLyricsFontScale,
+    'taskbarLyricsOffset': taskbarLyricsOffset,
     'taskbarLyricsParticles': taskbarLyricsParticles.toJson(),
     'bluetoothLyrics': bluetoothLyrics.name,
     'bluetoothLyricsTranslation': bluetoothLyricsTranslation,
@@ -590,6 +600,7 @@ class AppPreferences {
     final customColor = json['taskbarLyricsCustomColor'];
     final opacity = json['taskbarLyricsOpacity'];
     final fontScale = json['taskbarLyricsFontScale'];
+    final offset = json['taskbarLyricsOffset'];
     final backupInterval = json['backupIntervalMinutes'];
     final lyricsCacheTtl = json['lyricsCacheTtlDays'];
     final trackSorts = json['playlistTrackSorts'];
@@ -750,6 +761,9 @@ class AppPreferences {
               maxTaskbarLyricsFontScale,
             )
           : d.taskbarLyricsFontScale,
+      taskbarLyricsOffset: offset is int
+          ? offset.clamp(-maxTaskbarLyricsOffset, maxTaskbarLyricsOffset)
+          : d.taskbarLyricsOffset,
       taskbarLyricsParticles: json['taskbarLyricsParticles'] == null
           ? d.taskbarLyricsParticles
           : LyricsParticles.fromJson(json['taskbarLyricsParticles']),
@@ -864,6 +878,7 @@ class AppPreferences {
       other.taskbarLyricsCustomColor == taskbarLyricsCustomColor &&
       other.taskbarLyricsOpacity == taskbarLyricsOpacity &&
       other.taskbarLyricsFontScale == taskbarLyricsFontScale &&
+      other.taskbarLyricsOffset == taskbarLyricsOffset &&
       other.taskbarLyricsParticles == taskbarLyricsParticles &&
       other.bluetoothLyrics == bluetoothLyrics &&
       other.bluetoothLyricsTranslation == bluetoothLyricsTranslation &&
@@ -929,6 +944,7 @@ class AppPreferences {
     taskbarLyricsCustomColor,
     taskbarLyricsOpacity,
     taskbarLyricsFontScale,
+    taskbarLyricsOffset,
     taskbarLyricsParticles,
     bluetoothLyrics,
     bluetoothLyricsTranslation,

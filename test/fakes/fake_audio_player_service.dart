@@ -22,6 +22,8 @@ class FakeAudioPlayerService implements AudioPlayerService {
   /// Start position for each source load (null means from the beginning).
   final List<Duration?> initialPositions = [];
   double lastVolume = 1.0;
+  int pauseCount = 0;
+  int stopCount = 0;
   bool _playing = false;
   bool _hasSource = false;
 
@@ -83,13 +85,20 @@ class FakeAudioPlayerService implements AudioPlayerService {
   @override
   Future<void> play() async => _playing = true;
   @override
-  Future<void> pause() async => _playing = false;
+  Future<void> pause() async {
+    ++pauseCount;
+    _playing = false;
+  }
+
   @override
   Future<void> seek(Duration position) async => seeks.add(position);
   @override
   Future<void> setVolume(double volume) async => lastVolume = volume;
   @override
-  Future<void> stop() async => _playing = false;
+  Future<void> stop() async {
+    ++stopCount;
+    _playing = false;
+  }
 
   @override
   void dispose() {

@@ -30,6 +30,7 @@ abstract interface class LocalPlaybackMediaPort implements Listenable {
   Future<bool> playUpcoming(int index, String trackId);
   Future<void> togglePlayPause();
   Future<void> pause();
+  Future<void> stop();
   Future<void> nextTrack();
   Future<void> previousTrack();
   Future<void> seekTo(Duration position);

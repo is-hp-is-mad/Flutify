@@ -8,6 +8,7 @@ import 'package:flutify_app/services/media_controls/audio_service_media_controls
 import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
 import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -249,5 +250,178 @@ void main() {
     await pending;
     expect(updates, ['t1', null]);
     expect(handler.mediaItem.value, isNull);
+  });
+
+  test('Android notification config allows swipe dismissal when paused', () {
+    expect(
+      AudioServiceMediaControls.config.androidNotificationOngoing,
+      isFalse,
+    );
+    expect(
+      AudioServiceMediaControls.config.androidStopForegroundOnPause,
+      isTrue,
+    );
+  });
+
+  test('stop is separate from pause and clears media item to idle', () async {
+    const a = SampleCatalog.track1;
+    const b = SampleCatalog.track2;
+    await playback.playTrack(a, contextQueue: [a, b]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    audio.positionController.add(const Duration(seconds: 25));
+
+    await handler.pause();
+    await Future<void>.delayed(Duration.zero);
+    audio.stateController.add(PlayerState(false, ProcessingState.ready));
+    expect(audio.pauseCount, greaterThanOrEqualTo(1));
+    expect(audio.stopCount, 0);
+    expect(handler.mediaItem.value?.id, a.id);
+    expect(
+      handler.playbackState.value.processingState,
+      service.AudioProcessingState.ready,
+    );
+
+    await handler.play();
+    await Future<void>.delayed(Duration.zero);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+    expect(audio.isPlaying, isTrue);
+
+    await handler.stop();
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isFalse);
+    expect(audio.stopCount, 1);
+    expect(handler.mediaItem.value, isNull);
+    expect(
+      handler.playbackState.value.processingState,
+      service.AudioProcessingState.idle,
+    );
+    expect(handler.playbackState.value.playing, isFalse);
+    expect(handler.playbackState.value.controls, isEmpty);
+    expect(handler.playbackState.value.speed, 0);
+  });
+
+  test(
+    'swiping away a paused notification stops playback and stays dismissed',
+    () async {
+      const a = SampleCatalog.track1;
+      const b = SampleCatalog.track2;
+      await playback.playTrack(a, contextQueue: [a, b]);
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      audio.positionController.add(const Duration(seconds: 18));
+
+      await handler.pause();
+      await Future<void>.delayed(Duration.zero);
+      audio.stateController.add(PlayerState(false, ProcessingState.ready));
+      expect(handler.playbackState.value.playing, isFalse);
+
+      await handler.onNotificationDeleted();
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.isPlaying, isFalse);
+      expect(audio.stopCount, 1);
+      expect(handler.mediaItem.value, isNull);
+      expect(
+        handler.playbackState.value.processingState,
+        service.AudioProcessingState.idle,
+      );
+      expect(handler.playbackState.value.playing, isFalse);
+
+      // Subsequent non-playing updates must not resurrect the notification.
+      audio.stateController.add(PlayerState(false, ProcessingState.idle));
+      audio.durationController.add(const Duration(minutes: 4));
+      audio.positionController.add(Duration.zero);
+      await playback.toggleShuffle();
+      await Future<void>.delayed(Duration.zero);
+      expect(handler.mediaItem.value, isNull);
+      expect(
+        handler.playbackState.value.processingState,
+        service.AudioProcessingState.idle,
+      );
+      expect(playback.position, const Duration(seconds: 18));
+
+      // Resuming via headset click reloads playback and restores the session.
+      await handler.click();
+      await Future<void>.delayed(Duration.zero);
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      expect(audio.isPlaying, isTrue);
+      expect(audio.initialPositions.last, const Duration(seconds: 18));
+      expect(handler.mediaItem.value?.id, a.id);
+      expect(handler.playbackState.value.playing, isTrue);
+      expect(
+        handler.playbackState.value.processingState,
+        service.AudioProcessingState.ready,
+      );
+    },
+  );
+
+  test('stop cancels in-flight artwork resolution', () async {
+    final cover = Completer<String?>();
+    final controls = AudioServiceMediaControls.withHandler(
+      handler,
+      (_) => cover.future,
+    );
+    final pending = controls.setTrack(info(artUrl: 'https://example.test/1'));
+    await handler.stop();
+    cover.complete('/tmp/late.jpg');
+    await pending;
+    expect(handler.mediaItem.value, isNull);
+    expect(
+      handler.playbackState.value.processingState,
+      service.AudioProcessingState.idle,
+    );
+    controls.dispose();
+  });
+
+  test(
+    'removing task while paused stops playback and closes session',
+    () async {
+      const a = SampleCatalog.track1;
+      await playback.playTrack(a, contextQueue: [a]);
+      audio.stateController.add(PlayerState(true, ProcessingState.ready));
+      await handler.pause();
+      await Future<void>.delayed(Duration.zero);
+      audio.stateController.add(PlayerState(false, ProcessingState.ready));
+
+      await handler.onTaskRemoved();
+      await Future<void>.delayed(Duration.zero);
+      expect(audio.isPlaying, isFalse);
+      expect(audio.stopCount, 1);
+      expect(handler.mediaItem.value, isNull);
+      expect(
+        handler.playbackState.value.processingState,
+        service.AudioProcessingState.idle,
+      );
+      expect(handler.playbackState.value.playing, isFalse);
+    },
+  );
+
+  test('removing task while playing preserves background playback', () async {
+    const a = SampleCatalog.track1;
+    await playback.playTrack(a, contextQueue: [a]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+
+    await handler.onTaskRemoved();
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isTrue);
+    expect(audio.stopCount, 0);
+    expect(handler.mediaItem.value?.id, a.id);
+    expect(handler.playbackState.value.playing, isTrue);
+    expect(
+      handler.playbackState.value.processingState,
+      service.AudioProcessingState.ready,
+    );
+  });
+
+  test('stop on iOS only pauses and keeps the lock screen card', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const a = SampleCatalog.track1;
+    await playback.playTrack(a, contextQueue: [a]);
+    audio.stateController.add(PlayerState(true, ProcessingState.ready));
+
+    await handler.stop();
+    await Future<void>.delayed(Duration.zero);
+    expect(audio.isPlaying, isFalse);
+    expect(audio.stopCount, 0);
+    expect(handler.mediaItem.value?.id, a.id);
   });
 }

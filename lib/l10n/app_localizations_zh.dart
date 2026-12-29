@@ -1363,6 +1363,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTaskbarLyricsFontSize => '字号';
 
   @override
+  String get settingsTaskbarLyricsOffset => '左右位置';
+
+  @override
+  String get settingsTaskbarLyricsOffsetSubtitle => '歌词压住图标时，可以往左右挪开';
+
+  @override
   String get settingsHomeWidgetsSection => '桌面小组件';
 
   @override
@@ -4883,6 +4889,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsTaskbarLyricsFontSize => '字號';
+
+  @override
+  String get settingsTaskbarLyricsOffset => '左右位置';
+
+  @override
+  String get settingsTaskbarLyricsOffsetSubtitle => '歌詞壓住圖示時，可以往左右移開';
 
   @override
   String get settingsHomeWidgetsSection => '桌面小工具';

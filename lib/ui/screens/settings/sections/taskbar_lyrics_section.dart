@@ -17,7 +17,7 @@ import '../widgets/settings_slider_tile.dart';
 import '../widgets/taskbar_lyrics_preview.dart';
 
 /// Taskbar lyrics (Windows): switch, text color (auto / white / black /
-/// accent / custom), opacity, with a live preview at the top.
+/// accent / custom), opacity, size, position, with a live preview at the top.
 ///
 /// The whole group is hidden without taskbar lyrics support (non-Windows,
 /// tests).
@@ -141,6 +141,17 @@ class TaskbarLyricsSection extends StatelessWidget {
             labelOf: (v) => '${v.round()}%',
             onChanged: (v) =>
                 update((p) => p.copyWith(taskbarLyricsFontScale: v.round())),
+          ),
+          SettingsSliderTile(
+            title: l10n.settingsTaskbarLyricsOffset,
+            subtitle: l10n.settingsTaskbarLyricsOffsetSubtitle,
+            value: prefs.taskbarLyricsOffset.toDouble(),
+            min: -AppPreferences.maxTaskbarLyricsOffset.toDouble(),
+            max: AppPreferences.maxTaskbarLyricsOffset.toDouble(),
+            divisions: 2 * AppPreferences.maxTaskbarLyricsOffset,
+            labelOf: (v) => '${v > 0 ? '+' : ''}${v.round()}%',
+            onChanged: (v) =>
+                update((p) => p.copyWith(taskbarLyricsOffset: v.round())),
           ),
           if (prefs.richLyricsEnabled && prefs.lyricsKaraoke)
             LyricsParticlesTile(

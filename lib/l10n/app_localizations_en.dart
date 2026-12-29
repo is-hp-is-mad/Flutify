@@ -1425,6 +1425,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTaskbarLyricsFontSize => 'Font size';
 
   @override
+  String get settingsTaskbarLyricsOffset => 'Horizontal position';
+
+  @override
+  String get settingsTaskbarLyricsOffsetSubtitle =>
+      'Slide the lyrics left or right if they cover your icons';
+
+  @override
   String get settingsHomeWidgetsSection => 'Home screen widgets';
 
   @override

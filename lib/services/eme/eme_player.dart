@@ -256,8 +256,7 @@ class EmePlayer {
   bool _wantsPlay = false;
   bool _disposed = false;
 
-  /// The current playback generation (for tests).
-  @visibleForTesting
+  /// The current playback generation.
   int get playGeneration => _playGen;
 
   /// Starts a new playback generation: increments it and clears the previous

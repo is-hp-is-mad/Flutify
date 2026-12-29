@@ -261,6 +261,15 @@ Future<Widget> initializeFlutifyApp(
     webToken: webTokenService.ensureWebAccessToken,
     clientToken: authService.ensureClientToken,
   );
+  // Skipped tracks must not use up license requests (Spotify limits them)
+  Future<Uint8List> postLicense(Uint8List request) {
+    final generation = emePlayer.playGeneration;
+    return licenseClient.postLicense(
+      request,
+      isWanted: () => emePlayer.playGeneration == generation,
+    );
+  }
+
   final AudioEngine drmEngine;
   if (FlutifyPlatform.isOhos) {
     // HarmonyOS DRM audio decryption is intentionally omitted; local/non-DRM
@@ -270,14 +279,14 @@ Future<Widget> initializeFlutifyApp(
     drmEngine = NativeDrmAudioEngine(
       server: emePlayer,
       player: NativeDrmPlayer(),
-      licensePoster: licenseClient.postLicense,
+      licensePoster: postLicense,
       certFetcher: licenseClient.fetchCert,
     );
   } else {
     await EmePlayer.ensureEnvironment();
     final webEngine = EmeAudioEngine(
       player: emePlayer,
-      licensePoster: licenseClient.postLicense,
+      licensePoster: postLicense,
       certFetcher: licenseClient.fetchCert,
       initialize: () async {
         EmePlayer.hlsJsSource = await rootBundle.loadString(

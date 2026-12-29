@@ -84,6 +84,15 @@ abstract class SystemMediaControls {
 
   void dispose();
 
+  /// Whether the system's "stop" ends the media session: Android sends it when
+  /// the notification is swiped away, so the card has to stay gone until
+  /// something plays again. Elsewhere it is a media key or a card button, and
+  /// the card has to stay, or the next press of "play" would reach nobody.
+  static bool get stopEndsSession =>
+      !kIsWeb &&
+      !FlutifyPlatform.isOhos &&
+      defaultTargetPlatform == TargetPlatform.android;
+
   /// Creates the controls for the current platform; returns null on
   /// unsupported platforms (Linux / Web).
   static Future<SystemMediaControls?> create({

@@ -73,6 +73,48 @@ void main() {
     expect(calls, hasLength(1), reason: '冷却期内的第二次调用不发请求');
   });
 
+  test('冷却期间连着换歌：只有当前这首会在冷却结束后发请求', () async {
+    final calls = <DateTime>[];
+    final c = client([429, 200], calls);
+    var current = 1;
+    Future<Uint8List> request(int track) =>
+        c.postLicense(Uint8List(1), isWanted: () => current == track);
+
+    final skipped = [request(1)];
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(c.isThrottled, isTrue);
+    for (current = 2; current < 5; current++) {
+      skipped.add(request(current));
+    }
+    final last = request(current);
+    await Future.wait([
+      for (final r in skipped)
+        expectLater(r, throwsA(isA<LicenseNotWantedException>())),
+    ]);
+    expect(await last, [1, 2, 3]);
+    expect(calls, hasLength(2), reason: '第一次被限流，之后只剩当前这首');
+  });
+
+  test('同时发出的几个请求都被限流：只算一次，冷却不会叠加变长', () async {
+    final calls = <DateTime>[];
+    final c = client(
+      [429, 429, 429, 200],
+      calls,
+      backoff: const Duration(milliseconds: 300),
+      hold: Duration.zero,
+    );
+    await Future.wait([
+      for (var i = 0; i < 3; i++)
+        expectLater(
+          c.postLicense(Uint8List(1)),
+          throwsA(isA<LicenseHttpException>()),
+        ),
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(c.isThrottled, isFalse, reason: '叠加的话要等 1.2 秒');
+    expect(await c.postLicense(Uint8List(1)), [1, 2, 3]);
+  });
+
   test('非 429 的错误照常抛出、不进入冷却', () async {
     final calls = <DateTime>[];
     final c = client([403], calls);
