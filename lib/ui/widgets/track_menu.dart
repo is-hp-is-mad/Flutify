@@ -24,6 +24,7 @@ import 'sleep_timer/sleep_timer_menu.dart';
 import 'toast/app_toast.dart';
 import 'track_actions/song_radio.dart';
 import 'track_actions/track_credits_view.dart';
+import 'track_actions/track_download_dialog.dart';
 import 'track_options_sheet.dart';
 
 /// Track actions (shared by menu items and hover hotkeys).
@@ -39,6 +40,7 @@ enum TrackAction {
   album(SingleActivator(LogicalKeyboardKey.keyA), 'A'),
   radio(SingleActivator(LogicalKeyboardKey.keyR), 'R'),
   credits(null, null),
+  download(null, null),
   share(SingleActivator(LogicalKeyboardKey.keyS), 'S');
 
   /// Hotkey while hovering a track row; null for none.
@@ -120,6 +122,7 @@ class TrackMenu {
           track.album!.id.isNotEmpty &&
           !TrackMenuScope.hidesNavigation(context),
     TrackAction.share => ShareTarget.track(track).isShareable,
+    TrackAction.download => TrackDownloadDialog.isAvailable(context, track),
     TrackAction.sleepTimer => context.read<SleepTimerProvider?>() != null,
     _ => true,
   };
@@ -189,6 +192,14 @@ class TrackMenu {
       if (has(TrackAction.album))
         item(TrackAction.album, Icons.album_outlined, l10n.trackGoToAlbum),
       item(TrackAction.credits, Icons.groups_outlined, l10n.trackViewCredits),
+      if (has(TrackAction.download))
+        item(
+          TrackAction.download,
+          Icons.download_rounded,
+          Localizations.localeOf(context).languageCode == 'zh'
+              ? '下载歌曲和歌词'
+              : 'Download song & lyrics',
+        ),
       if (has(TrackAction.share)) ...[
         DesktopMenu.divider,
         item(TrackAction.share, Icons.ios_share_rounded, l10n.commonShare),
@@ -352,6 +363,14 @@ class TrackMenu {
         Icons.info_outline_rounded,
         l10n.trackViewCredits,
       ),
+      if (has(TrackAction.download))
+        MobileMenu.item(
+          TrackAction.download,
+          Icons.download_rounded,
+          Localizations.localeOf(context).languageCode == 'zh'
+              ? '下载歌曲和歌词'
+              : 'Download song & lyrics',
+        ),
       if (onConnect != null) ...[
         MobileMenu.divider,
         MobileMenu.item<Object>(
@@ -457,6 +476,14 @@ class TrackMenu {
           Icons.info_outline_rounded,
           l10n.trackViewCredits,
         ),
+        if (has(TrackAction.download))
+          MobileMenu.item(
+            TrackAction.download,
+            Icons.download_rounded,
+            Localizations.localeOf(context).languageCode == 'zh'
+                ? '下载歌曲和歌词'
+                : 'Download song & lyrics',
+          ),
         if (onConnect != null) ...[
           MobileMenu.divider,
           MobileMenu.item<Object>(
@@ -562,6 +589,8 @@ class TrackMenu {
         await SongRadio.open(context, track);
       case TrackAction.credits:
         await TrackCreditsView.show(context, track);
+      case TrackAction.download:
+        await TrackDownloadDialog.show(context, track);
       case TrackAction.share:
         await ShareSheet.show(context, ShareTarget.track(track));
     }

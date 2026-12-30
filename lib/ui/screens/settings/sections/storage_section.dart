@@ -124,6 +124,15 @@ class _StorageSectionState extends State<StorageSection> {
       } catch (_) {
         result.failed++;
       }
+      if (_store != null) {
+        try {
+          // Also clear PlayPlay audio cache and debug `.ogg` exports (which
+          // may live outside the standard CacheLocation directory on Android).
+          result.bytes += await _store!.clear();
+        } catch (_) {
+          result.failed++;
+        }
+      }
       if (mounted) {
         AppToast.show(
           context,
@@ -185,7 +194,11 @@ class _StorageSectionState extends State<StorageSection> {
       final result = location == null
           ? null
           : await location.clearCategory(CacheCategory.audio);
-      final freed = result?.bytes ?? await _store!.clear();
+      var freed = result?.bytes ?? 0;
+      if (_store != null) {
+        // Also clear any remaining PlayPlay audio cache and debug `.ogg` files.
+        freed += await _store!.clear();
+      }
       if (!mounted) return;
       AppToast.show(
         context,

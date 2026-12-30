@@ -73,6 +73,10 @@ class ShortcutsDialog extends StatefulWidget {
         TrackAction.album => l10n.trackGoToAlbum,
         TrackAction.radio => l10n.trackGoToRadio,
         TrackAction.credits => l10n.trackViewCredits,
+        TrackAction.download =>
+          l10n.localeName.startsWith('zh')
+              ? '下载歌曲和歌词'
+              : 'Download song & lyrics',
         TrackAction.share => l10n.commonShare,
       };
 

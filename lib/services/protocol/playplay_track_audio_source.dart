@@ -112,6 +112,12 @@ class PlayPlayTrackAudioSource
         if (e is File) total += await e.length();
       }
     }
+    final debugDir = _debugOggDir;
+    if (debugDir.existsSync() && !p.equals(debugDir.path, _dir.path)) {
+      await for (final e in debugDir.list(followLinks: false)) {
+        if (e is File) total += await e.length();
+      }
+    }
     return total;
   }
 
@@ -121,6 +127,18 @@ class PlayPlayTrackAudioSource
     if (_dir.existsSync()) {
       await for (final e in _dir.list(followLinks: false)) {
         if (e is File && !_loadingPaths.contains(e.path)) {
+          try {
+            final len = await e.length();
+            await e.delete();
+            freed += len;
+          } catch (_) {}
+        }
+      }
+    }
+    final debugDir = _debugOggDir;
+    if (debugDir.existsSync() && !p.equals(debugDir.path, _dir.path)) {
+      await for (final e in debugDir.list(followLinks: false)) {
+        if (e is File) {
           try {
             final len = await e.length();
             await e.delete();
@@ -222,6 +240,42 @@ class PlayPlayTrackAudioSource
   }
 
   bool get _desktopApiEnabled => useDesktopApi?.call() ?? false;
+
+  /// Whether Desktop API (PlayPlay) playback and direct Ogg downloads are
+  /// currently enabled.
+  bool get isDesktopApiEnabled => _desktopApiEnabled;
+
+  /// Downloads and decrypts the full `.ogg` file for [trackIdOrUri] using
+  /// Spotify Desktop API (PlayPlay v5 + pure-Rust AES-128-CTR).
+  ///
+  /// Throws [StateError] if Desktop API playback is disabled or if the item
+  /// is not a music track.
+  Future<File> downloadTrackOgg(
+    String trackIdOrUri, {
+    void Function(double progress)? onProgress,
+  }) async {
+    if (kIsWeb || !_desktopApiEnabled) {
+      throw StateError('Desktop API playback is required to download tracks');
+    }
+    if (trackIdOrUri.contains(':episode:') ||
+        trackIdOrUri.contains('/episode/')) {
+      throw StateError('Episodes are not supported for Ogg download');
+    }
+    final trackId = SpotifyId.fromUri(trackIdOrUri).toBase62();
+    final loaded = await _loadPlayPlayTrack(
+      trackId,
+      onProgress,
+      streaming: false,
+    );
+    if (loaded.stream != null) {
+      await loaded.stream!.done;
+    }
+    final file = loaded.file;
+    if (!file.existsSync()) {
+      throw StateError('Decrypted Ogg file was not produced for $trackId');
+    }
+    return file;
+  }
 
   /// [fallback] keeps a prefetched song ready to be opened without asking
   /// Spotify again, which a plain [load] would not.

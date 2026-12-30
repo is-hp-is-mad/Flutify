@@ -18,6 +18,7 @@ import 'sleep_timer/sleep_timer_menu.dart';
 import 'toast/app_toast.dart';
 import 'track_actions/song_radio.dart';
 import 'track_actions/track_credits_view.dart';
+import 'track_actions/track_download_dialog.dart';
 import 'track_menu.dart';
 
 /// Track "more" action sheet (Spotify long-press / ⋮ menu).
@@ -153,6 +154,21 @@ class TrackOptionsSheet extends StatelessWidget {
                 }
               },
             ),
+            if (TrackDownloadDialog.isAvailable(hostContext, track))
+              ListTile(
+                leading: const Icon(Icons.download_rounded),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'zh'
+                      ? '下载歌曲和歌词'
+                      : 'Download song & lyrics',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (hostContext.mounted) {
+                    TrackDownloadDialog.show(hostContext, track);
+                  }
+                },
+              ),
             if (_share.isShareable)
               ListTile(
                 leading: const Icon(Icons.ios_share_rounded),
