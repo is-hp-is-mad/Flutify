@@ -2606,7 +2606,7 @@ abstract class AppLocalizations {
   /// 任务栏歌词左右位置的说明（仅 Windows）
   ///
   /// In zh, this message translates to:
-  /// **'歌词压住图标时，可以往左右挪开'**
+  /// **'往左右挪。歌词会自动避开图标，地方不够时收窄，再不够就缩成小图标'**
   String get settingsTaskbarLyricsOffsetSubtitle;
 
   /// No description provided for @settingsHomeWidgetsSection.

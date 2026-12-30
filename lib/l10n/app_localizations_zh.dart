@@ -1379,7 +1379,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTaskbarLyricsOffset => '左右位置';
 
   @override
-  String get settingsTaskbarLyricsOffsetSubtitle => '歌词压住图标时，可以往左右挪开';
+  String get settingsTaskbarLyricsOffsetSubtitle =>
+      '往左右挪。歌词会自动避开图标，地方不够时收窄，再不够就缩成小图标';
 
   @override
   String get settingsHomeWidgetsSection => '桌面小组件';
@@ -4920,7 +4921,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsTaskbarLyricsOffset => '左右位置';
 
   @override
-  String get settingsTaskbarLyricsOffsetSubtitle => '歌詞壓住圖示時，可以往左右移開';
+  String get settingsTaskbarLyricsOffsetSubtitle =>
+      '往左右移動。歌詞會自動避開圖示，空間不足時變窄，再不足就縮成小圖示';
 
   @override
   String get settingsHomeWidgetsSection => '桌面小工具';

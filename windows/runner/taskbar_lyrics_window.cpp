@@ -23,6 +23,9 @@ constexpr UINT kWakeMessage = WM_APP + 1;
 constexpr ULONGLONG kAnimMs = 300;
 constexpr int64_t kLeadMs = 300;
 
+// How long the first measurement of the taskbar buttons may take.
+constexpr ULONGLONG kMeasureMs = 3000;
+
 // Word-by-word sweep: repaint interval while a word is being sung; if the next
 // word starts within this time we switch to this frame rate early too, so its
 // start doesn't light up a beat late;
@@ -441,6 +444,7 @@ bool TaskbarLyricsWindow::EnsureEmbedded() {
   if (lyric_ && IsWindow(lyric_) && GetParent(lyric_) == tray) return true;
   if (lyric_ && IsWindow(lyric_)) DestroyWindow(lyric_);
   tray_ = tray;
+  tray_since_ = GetTickCount64();
   Reflow(true);
   lyric_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, kLyricClass, L"Flutify Lyrics",
                            WS_CHILD | WS_CLIPSIBLINGS, x_, y_, width_, height_, tray, nullptr,
@@ -516,6 +520,10 @@ void TaskbarLyricsWindow::Reflow(bool force) {
   // default "centered", and following it computes a width of 0, so lyrics never
   // show (issue #57).
   const bool xaml = IsXamlTaskbar();
+  const int min_width = static_cast<int>(140 * scale_);
+  const int default_width = static_cast<int>(200 * scale_);
+  // A classic taskbar with no app button may just be one that can't be read
+  const bool buttons_known = measured && (xaml || bounds.app_buttons > 0);
   int x, width;
   if (xaml && IconsCentered()) {
     // Win11 centered icons: place on the left, from the right edge of the weather
@@ -535,6 +543,8 @@ void TaskbarLyricsWindow::Reflow(bool force) {
     }
     x = MeasureWidgetRight(tray, rebar_left);
     width = (std::max)(0, right - x);
+    // Too little room there: let the placement below look for more elsewhere
+    if (measured && width < min_width) width = default_width;
   } else {
     // Left-aligned icons: use the gap between the actual buttons and the system
     // tray, centered within it.
@@ -560,27 +570,50 @@ void TaskbarLyricsWindow::Reflow(bool force) {
       // small and would cover app buttons.
       left = right;
     }
-    if (xaml || measured) {
-      width = (std::max)(static_cast<int>(200 * scale_), tray_width / 3);
+    if (xaml || buttons_known) {
+      width = (std::max)(default_width, tray_width / 3);
       width = (std::min)(width, (std::max)(right - left, 0));
       x = left + (right - left - width) / 2;
+      if (measured && width < min_width) {
+        width = default_width;
+        x = right - width;
+      }
     } else {
-      // The classic taskbar can't measure where the app buttons are: place next to
-      // the system tray, a bit narrower, to avoid covering buttons where possible.
-      width = (std::max)(static_cast<int>(200 * scale_), tray_width / 4);
+      // The app buttons can't be seen: place next to the system tray, a bit
+      // narrower, to avoid covering buttons where possible.
+      width = (std::max)(default_width, tray_width / 4);
       width = (std::min)(width, (std::max)(right - left, 0));
       x = right - width;
     }
   }
-  // Hide when there isn't enough room, so text and hover controls don't crowd
-  // onto system buttons.
-  if (width < static_cast<int>(140 * scale_)) width = 0;
-  // The user's own correction, kept inside the taskbar: where the buttons can't
-  // be measured, the place found above may cover some of them.
-  x = (std::max)(0, (std::min)(x + tray_width * style_.offset / 100, tray_width - width));
+  // The user's own correction
+  x += tray_width * style_.offset / 100;
+  bool compact = false;
+  if (measured) {
+    // Off every button, wherever the lyrics were wanted (issue #57)
+    taskbar_lyrics::PlacementLimits limits;
+    limits.taskbar_width = tray_width;
+    limits.gap = gap;
+    limits.min_width = min_width;
+    limits.icon_width = height;
+    limits.icon_gap = static_cast<int>(4 * scale_);
+    const auto place = taskbar_lyrics::PlaceOnTaskbar({x, x + width}, bounds.occupied, limits);
+    x = place.x;
+    width = place.width;
+    compact = place.compact;
+  } else {
+    // Hide when there isn't enough room, so text and hover controls don't crowd
+    // onto system buttons. On a classic taskbar, also until the buttons had
+    // time to be measured.
+    if (width < min_width || (!xaml && GetTickCount64() - tray_since_ < kMeasureMs)) width = 0;
+    x = (std::max)(0, (std::min)(x, tray_width - width));
+  }
+  const bool shape_changed = compact != compact_;
+  compact_ = compact;
+  NoteLayout(bounds, measured, width);
 
   const int tolerance = static_cast<int>(4 * scale_);
-  if (force || (width == 0) != (width_ == 0) || std::abs(x - x_) > tolerance || std::abs(width - width_) > tolerance || height != height_ ||
+  if (force || shape_changed || (width == 0) != (width_ == 0) || std::abs(x - x_) > tolerance || std::abs(width - width_) > tolerance || height != height_ ||
       y != y_) {
     x_ = x;
     y_ = y;
@@ -589,6 +622,26 @@ void TaskbarLyricsWindow::Reflow(bool force) {
     frame_signature_.clear();
     if (lyric_ && !force) SetWindowPos(lyric_, HWND_TOP, x_, y_, width_, height_, SWP_NOACTIVATE);
   }
+}
+
+// Tells the app's log how the lyrics were placed, whenever the kind of placement
+// changes: what a taskbar changed by another program looks like can't be told
+// from a screenshot.
+void TaskbarLyricsWindow::NoteLayout(const TaskbarWidgetLocator::Bounds& bounds, bool measured, int width) {
+  std::wstring note = !measured ? L"unmeasured" : bounds.classic ? L"classic" : L"win11";
+  if (measured && bounds.app_buttons == 0) note += L", no app buttons found";
+  note += width == 0 ? L", hidden" : compact_ ? L", icon" : L", lyrics";
+  if (note == layout_note_) return;
+  layout_note_ = note;
+  if (measured) {
+    note += L" (buttons " + std::to_wstring(bounds.app_buttons) + L" to " + std::to_wstring(bounds.icons_right) +
+            L", tray " + std::to_wstring(bounds.tray_left) + L", taskbar " + std::to_wstring(bounds.width) + L")";
+  }
+  {
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    shared_->layout_note = note;
+  }
+  Post(Event::kLayout);
 }
 
 int TaskbarLyricsWindow::MeasureWidgetRight(const RECT& tray, int rebar_left) {
@@ -684,7 +737,11 @@ void TaskbarLyricsWindow::UpdateHover() {
   RECT wr;
   if (!GetCursorPos(&pt) || !GetWindowRect(lyric_, &wr)) return;
   const int m = hover_ ? static_cast<int>(6 * scale_) : 0;
-  const bool inside = pt.x >= wr.left - m && pt.x < wr.right + m && pt.y >= wr.top - m && pt.y < wr.bottom + m;
+  // Short lyrics leave most of the window empty. Counting that too made the
+  // controls pop up next to them, for example where they had been before they
+  // were moved (issue #57).
+  const LONG right = (std::min)(wr.right, wr.left + content_width_);
+  const bool inside = pt.x >= wr.left - m && pt.x < right + m && pt.y >= wr.top - m && pt.y < wr.bottom + m;
   Button button = Button::kNone;
   if (inside && control_active_) {
     const POINT local{pt.x - wr.left, pt.y - wr.top};
@@ -708,7 +765,8 @@ void TaskbarLyricsWindow::UpdateHover() {
 void TaskbarLyricsWindow::Render() {
   const int w = width_, h = height_;
   if (w <= 0 || h <= 0) return;
-  const bool control = hover_ || lines_.empty();
+  // The icon has no room for the buttons; clicking it opens the app
+  const bool control = !compact_ && (hover_ || lines_.empty());
   karaoke_running_ = false;
   if (control != control_active_) {
     control_active_ = control;
@@ -728,7 +786,10 @@ void TaskbarLyricsWindow::Render() {
   std::vector<taskbar_lyrics::Word> words_in_turn;
   std::optional<ParticlePace> pace;
   std::wstring signature;
-  if (control) {
+  if (compact_) {
+    display_index_ = -2;
+    signature = L"I|" + std::wstring(art_ ? L"1" : L"0") + L"|" + (hover_ ? L"1" : L"0") + L"|" + style_sig;
+  } else if (control) {
     signature = L"C|" + title_ + L"|" + artist_ + L"|" + (playing_ ? L"1" : L"0") + L"|" +
                 (mute_button_ ? L"M" : L"P") + (muted_ ? L"1" : L"0") + L"|" + (art_ ? L"1" : L"0") +
                 L"|" + std::to_wstring(static_cast<int>(hovered_button_)) + L"|" + style_sig;
@@ -838,21 +899,35 @@ void TaskbarLyricsWindow::Render() {
   if (!EnsureSurface(w, h)) return;
   Gdiplus::Bitmap bitmap(w, h, w * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(surface_bits_));
   Gdiplus::Graphics g(&bitmap);
-  // Alpha is at least 1: a layered window hit-tests per pixel, so fully
-  // transparent areas receive no mouse input
-  g.Clear(Gdiplus::Color(1, 0, 0, 0));
+  g.Clear(Gdiplus::Color(0, 0, 0, 0));
   g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAlias);
   g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
   g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
   const TaskbarLyricsPainter::Canvas canvas{&g, w, h, scale_, color, style_.opacity,
                                                 style_.font_scale / 100.0};
-  if (control) {
+  int end = w;
+  if (compact_) {
+    painter_->PaintIcon(canvas, art_.get(), hover_);
+  } else if (control) {
     layout_ = painter_->PaintControl(canvas, title_.empty() ? L"Flutify" : title_, artist_, art_.get(), playing_,
                                      hovered_button_, mute_button_, muted_);
+    end = layout_.next.X + layout_.next.Width + static_cast<int>(8 * scale_);
   } else {
-    painter_->PaintLyrics(canvas, previous, current, next, current_trans, eased, karaoke);
+    end = (std::max)(static_cast<int>(60 * scale_),
+                     painter_->PaintLyrics(canvas, previous, current, next, current_trans, eased, karaoke));
   }
+  content_width_ = (std::min)(end, w);
+  // A layered window hit-tests per pixel: alpha 1 behind the content takes the
+  // mouse between the letters too, and the empty rest lets it through to the
+  // taskbar
   g.Flush(Gdiplus::FlushIntentionSync);
+  auto* pixels = static_cast<uint32_t*>(surface_bits_);
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < content_width_; x++) {
+      uint32_t& pixel = pixels[static_cast<size_t>(y) * w + x];
+      if ((pixel >> 24) == 0) pixel = 0x01000000;
+    }
+  }
   Push();
 }
 

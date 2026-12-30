@@ -1442,7 +1442,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTaskbarLyricsOffsetSubtitle =>
-      'Slide the lyrics left or right if they cover your icons';
+      'Move the lyrics left or right. They keep off the icons, get narrower when space is short, and then shrink to a small icon';
 
   @override
   String get settingsHomeWidgetsSection => 'Home screen widgets';

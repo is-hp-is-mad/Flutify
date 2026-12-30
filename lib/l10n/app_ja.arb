@@ -410,7 +410,7 @@
   "settingsTaskbarLyricsOpacity": "不透明度",
   "settingsTaskbarLyricsFontSize": "文字サイズ",
   "settingsTaskbarLyricsOffset": "左右の位置",
-  "settingsTaskbarLyricsOffsetSubtitle": "歌詞がアイコンに重なるときは、左右にずらせます",
+  "settingsTaskbarLyricsOffsetSubtitle": "歌詞を左右に動かします。アイコンを自動でよけ、場所が足りないと幅が狭くなり、さらに足りないと小さなアイコンになります",
   "settingsHomeWidgetsSection": "ホーム画面ウィジェット",
   "settingsHomeWidgetsSubtitle": "HyperOS ではウィジェット一覧の最下部「Android ウィジェット」に Flutify があります。ここで「追加」をタップして直接配置することもでき、長押しでサイズを変更できます",
   "homeWidgetNowPlaying": "再生中バー",

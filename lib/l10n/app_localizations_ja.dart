@@ -1379,7 +1379,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTaskbarLyricsOffset => '左右の位置';
 
   @override
-  String get settingsTaskbarLyricsOffsetSubtitle => '歌詞がアイコンに重なるときは、左右にずらせます';
+  String get settingsTaskbarLyricsOffsetSubtitle =>
+      '歌詞を左右に動かします。アイコンを自動でよけ、場所が足りないと幅が狭くなり、さらに足りないと小さなアイコンになります';
 
   @override
   String get settingsHomeWidgetsSection => 'ホーム画面ウィジェット';

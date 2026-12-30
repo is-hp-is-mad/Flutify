@@ -477,7 +477,7 @@
   "settingsTaskbarLyricsOpacity": "Opacity",
   "settingsTaskbarLyricsFontSize": "Font size",
   "settingsTaskbarLyricsOffset": "Horizontal position",
-  "settingsTaskbarLyricsOffsetSubtitle": "Slide the lyrics left or right if they cover your icons",
+  "settingsTaskbarLyricsOffsetSubtitle": "Move the lyrics left or right. They keep off the icons, get narrower when space is short, and then shrink to a small icon",
   "settingsHomeWidgetsSection": "Home screen widgets",
   "settingsHomeWidgetsSubtitle": "On HyperOS, find Flutify under Android widgets at the bottom of the widget list, or tap Add here to place one directly. Long-press to resize",
   "homeWidgetNowPlaying": "Now Playing bar",

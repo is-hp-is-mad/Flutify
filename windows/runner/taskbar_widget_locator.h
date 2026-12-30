@@ -6,6 +6,9 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
+#include <vector>
+
+#include "taskbar_lyrics_placement.h"
 
 // Reads the taskbar's actual button bounds on a background MTA thread, so
 // cross-process UIA never blocks painting.
@@ -13,6 +16,9 @@
 // find the empty area.
 // Takes a new snapshot once per second with one cached request, so it
 // re-measures after apps open / close; it doesn't depend on localized names.
+// The classic taskbar (Win10, or brought back on Win11 by StartAllBack /
+// ExplorerPatcher) names nothing the way the new one does: there every button
+// counts, plus the windows other programs put into the taskbar.
 class TaskbarWidgetLocator {
  public:
   // Unavailable (UIA failed / not measured yet)
@@ -39,6 +45,11 @@ class TaskbarWidgetLocator {
     int icons_left = kUnknown;
     int icons_right = kUnknown;
     int tray_left = kUnknown;
+    bool classic = false;
+    // App buttons found (0 can also mean that this taskbar can't be read)
+    int app_buttons = 0;
+    // Everything the lyrics must not cover
+    std::vector<taskbar_lyrics::Span> occupied;
   };
   Bounds bounds() const;
 

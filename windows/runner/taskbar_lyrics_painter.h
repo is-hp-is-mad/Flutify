@@ -15,7 +15,7 @@
 
 // GDI+ drawing for taskbar lyrics (used only on the taskbar window thread).
 //
-// Two views:
+// Three views:
 // - Lyrics: a three-line "film strip" (previous / current / next line) that
 //   scrolls up as a whole on a line change; the current line is large and
 //   bright, the next line small and dim;
@@ -35,7 +35,8 @@
 //   optionally particles gather in the strokes where the line is being sung
 //   and are gone where the text behind the sweep is fully lit;
 // - Control bar: cover + title / artist + previous / play-pause / next (when
-//   there are no synced lyrics or the mouse hovers).
+//   there are no synced lyrics or the mouse hovers);
+// - Icon: only the cover, when the app buttons leave no room for more.
 // Fonts prefer the app's bundled MiSans; text MiSans lacks, such as Korean /
 // Thai, uses a system font.
 class TaskbarLyricsPainter {
@@ -95,15 +96,22 @@ class TaskbarLyricsPainter {
   // already eased.
   // [karaoke]: word-by-word sweep progress for the current line (with empty
   // words it behaves exactly like line-synced lyrics).
-  void PaintLyrics(const Canvas& canvas, const std::wstring& previous, const std::wstring& current,
-                   const std::wstring& next, const std::wstring& current_translation, float progress,
-                   const Karaoke& karaoke);
+  // Returns where the text ends (client coordinates): lyrics start at the left,
+  // so the rest of the window is empty.
+  int PaintLyrics(const Canvas& canvas, const std::wstring& previous, const std::wstring& current,
+                  const std::wstring& next, const std::wstring& current_translation, float progress,
+                  const Karaoke& karaoke);
 
   ControlLayout PaintControl(const Canvas& canvas, const std::wstring& title, const std::wstring& artist,
                              Gdiplus::Bitmap* art, bool playing, Button hovered, bool mute_button = false,
                              bool muted = false);
 
+  // Only a small icon, for a taskbar without room for more: the cover, or a note
+  // when there is none.
+  void PaintIcon(const Canvas& canvas, Gdiplus::Bitmap* art, bool hovered);
+
  private:
+  void DrawCover(const Canvas& canvas, Gdiplus::Bitmap* art, int left, int top, int size);
   // Cache eviction happens only at the paint entry point (while no Font* is
   // held); FontFor itself never evicts
   void TrimCaches();
