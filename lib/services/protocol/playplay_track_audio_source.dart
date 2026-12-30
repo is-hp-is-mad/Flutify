@@ -280,12 +280,17 @@ class PlayPlayTrackAudioSource
     progress?.call(0.15);
 
     final targetFile = _cacheFile(fileIdHex);
-    if (targetFile.existsSync() && targetFile.lengthSync() > 1024) {
+    if (_isValidCachedOgg(targetFile)) {
       if (debugSaveOgg?.call() == true) {
         unawaited(_exportDebugOggFromFile(trackId, fileIdHex, targetFile));
       }
       progress?.call(1.0);
       return _buildLoadedAudio(trackId, fileIdHex, targetFile);
+    } else if (targetFile.existsSync()) {
+      // Remove any previously corrupted cache file (e.g. missing OggS magic).
+      try {
+        await targetFile.delete();
+      } catch (_) {}
     }
 
     // 2. Parallel fast-start:
@@ -404,11 +409,15 @@ class PlayPlayTrackAudioSource
     var nextEncOffset = 0;
 
     if (headEncrypted != null && headEncrypted.length > _spotifyOggHeaderSize) {
-      final decHead = await PlayPlayNativeFfi.decryptRange(
-        audioKey,
-        0,
-        headEncrypted,
-      );
+      // Spotify's unauthenticated headfile CDN (`heads-fa-tls13.spotifycdn.com`)
+      // serves plaintext Ogg (0xA7 Spotify header + plaintext Vorbis pages).
+      // Only decrypt if the head bytes are not already plaintext OggS.
+      final bool alreadyPlain =
+          _hasOggMagicAt(headEncrypted, 0) ||
+          _hasOggMagicAt(headEncrypted, _spotifyOggHeaderSize);
+      final decHead = alreadyPlain
+          ? headEncrypted
+          : await PlayPlayNativeFfi.decryptRange(audioKey, 0, headEncrypted);
       final stripped = _stripSpotifyHeader(decHead);
       headerStrip = decHead.length - stripped.length;
       initialPlain = stripped;
@@ -483,12 +492,31 @@ class PlayPlayTrackAudioSource
     );
   }
 
+  static bool _hasOggMagicAt(Uint8List bytes, int offset) =>
+      bytes.length >= offset + 4 &&
+      bytes[offset] == 0x4F &&
+      bytes[offset + 1] == 0x67 &&
+      bytes[offset + 2] == 0x67 &&
+      bytes[offset + 3] == 0x53;
+
+  static bool _isValidCachedOgg(File file) {
+    if (!file.existsSync()) return false;
+    try {
+      if (file.lengthSync() <= 1024) return false;
+      final raf = file.openSync();
+      try {
+        final header = raf.readSync(4);
+        return _hasOggMagicAt(header, 0);
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Uint8List _stripSpotifyHeader(Uint8List dec) =>
-      (dec.length > _spotifyOggHeaderSize &&
-          dec[_spotifyOggHeaderSize] == 0x4F &&
-          dec[_spotifyOggHeaderSize + 1] == 0x67 &&
-          dec[_spotifyOggHeaderSize + 2] == 0x67 &&
-          dec[_spotifyOggHeaderSize + 3] == 0x53)
+      _hasOggMagicAt(dec, _spotifyOggHeaderSize)
       ? Uint8List.sublistView(dec, _spotifyOggHeaderSize)
       : dec;
 
@@ -567,7 +595,7 @@ class PlayPlayTrackAudioSource
     return LoadedAudio(
       playbackInfo: const AudioPlaybackInfo(
         bitrate: 160000,
-        format: AudioFileFormat.oggVorbis160,
+        format: 'OGG_VORBIS_160',
       ),
       file: file,
       source: TrackAudioFile(
