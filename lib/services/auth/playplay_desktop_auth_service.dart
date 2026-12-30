@@ -57,6 +57,7 @@ class PlayPlayDesktopAuthService {
   final String Function(String, String, String, {String? nonce}) _sign;
   DesktopOAuthCallback? _callback;
   int? _pendingEpoch;
+  String? _lastDpopNonce;
   Future<String>? _accessInFlight;
   Future<String>? _clientTokenInFlight;
 
@@ -200,27 +201,22 @@ class PlayPlayDesktopAuthService {
     required void Function() checkActive,
   }) async {
     const tokenUrl = 'https://accounts.spotify.com/api/token';
-    String? nonce;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    String? nonce = _lastDpopNonce;
+    for (var attempt = 0; attempt < 3; attempt++) {
       checkActive();
       final dpop = _sign(dpopPem, 'POST', tokenUrl, nonce: nonce);
-      final resp = await _client
-          .post(
-            Uri.parse(tokenUrl),
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'DPoP': dpop,
-              'User-Agent': desktopUserAgent,
-            },
-            body: {
-              'grant_type': 'authorization_code',
-              'code': code,
-              'redirect_uri': redirectUri,
-              'client_id': desktopClientId,
-              'code_verifier': codeVerifier,
-            },
-          )
-          .timeout(const Duration(seconds: 20));
+      final resp = await _postTokenWithRetry(
+        tokenUrl,
+        dpop: dpop,
+        body: {
+          'grant_type': 'authorization_code',
+          'code': code,
+          'redirect_uri': redirectUri,
+          'client_id': desktopClientId,
+          'code_verifier': codeVerifier,
+        },
+      );
+      _rememberNonce(resp.headers);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final access = data['access_token'] as String? ?? '';
@@ -244,9 +240,8 @@ class PlayPlayDesktopAuthService {
         if (!saved) throw StateError('Could not save Desktop grant');
         return;
       }
-      final nextNonce =
-          resp.headers['dpop-nonce'] ?? resp.headers['DPoP-Nonce'];
-      if (nextNonce != null && nextNonce.isNotEmpty && attempt == 0) {
+      final nextNonce = _extractNonce(resp.headers);
+      if (nextNonce != null && nextNonce != nonce && attempt < 2) {
         nonce = nextNonce;
         continue;
       }
@@ -321,12 +316,24 @@ class PlayPlayDesktopAuthService {
     _storage.checkSession(epoch);
     if (epoch == _pendingEpoch) return;
     _pendingEpoch = epoch;
+    _lastDpopNonce = null;
     _accessInFlight = null;
     _clientTokenInFlight = null;
   }
 
+  /// Wait for any in-flight refresh to persist before the window closes.
+  /// Spotify rotates refresh tokens on refresh; killing the process mid-flight
+  /// would leave the revoked token on disk and break the next launch.
+  Future<void> settle() async {
+    final inFlight = _accessInFlight;
+    if (inFlight == null) return;
+    try {
+      await inFlight;
+    } catch (_) {}
+  }
+
   /// Returns a valid Desktop DPoP-refreshed Bearer Access Token.
-  Future<String> ensureDesktopAccessToken() async {
+  Future<String> ensureDesktopAccessToken({bool forceRefresh = false}) async {
     _checkPendingSession();
     if (!hasDesktopCredentials) {
       await tryImportLocalDbrts();
@@ -334,7 +341,8 @@ class PlayPlayDesktopAuthService {
     if (!hasDesktopCredentials) {
       throw StateError('Desktop PlayPlay credentials not available');
     }
-    if (_storage.playPlayAccessToken.isNotEmpty &&
+    if (!forceRefresh &&
+        _storage.playPlayAccessToken.isNotEmpty &&
         _isFresh(_storage.playPlayAccessExpiry)) {
       return _storage.playPlayAccessToken;
     }
@@ -346,34 +354,81 @@ class PlayPlayDesktopAuthService {
     return _accessInFlight = pending;
   }
 
+  static String? _extractNonce(Map<String, String> headers) {
+    final v = headers['dpop-nonce'] ?? headers['DPoP-Nonce'];
+    return (v != null && v.isNotEmpty) ? v : null;
+  }
+
+  void _rememberNonce(Map<String, String> headers) {
+    final next = _extractNonce(headers);
+    if (next != null) _lastDpopNonce = next;
+  }
+
+  Future<http.Response> _postTokenWithRetry(
+    String tokenUrl, {
+    required String dpop,
+    required Map<String, String> body,
+  }) async {
+    Object? lastError;
+    for (var retry = 0; retry < 2; retry++) {
+      try {
+        final resp = await _client
+            .post(
+              Uri.parse(tokenUrl),
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'DPoP': dpop,
+                'User-Agent': desktopUserAgent,
+              },
+              body: body,
+            )
+            .timeout(const Duration(seconds: 20));
+        if (resp.statusCode >= 500 && retry == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        return resp;
+      } on SocketException catch (e) {
+        lastError = e;
+      } on TimeoutException catch (e) {
+        lastError = e;
+      } on http.ClientException catch (e) {
+        lastError = e;
+      }
+      if (retry == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+    }
+    throw lastError!;
+  }
+
   Future<String> _refreshDesktopAccessToken() async {
     const tokenUrl = 'https://accounts.spotify.com/api/token';
     final epoch = _storage.sessionEpoch;
     final pem = _storage.playPlayDpopPem;
     final refreshToken = _storage.playPlayRefreshToken;
-    String? nonce;
+    String? nonce = _lastDpopNonce;
 
-    for (var attempt = 0; attempt < 2; attempt++) {
+    for (var attempt = 0; attempt < 3; attempt++) {
       final dpop = _sign(pem, 'POST', tokenUrl, nonce: nonce);
-      final resp = await _client
-          .post(
-            Uri.parse(tokenUrl),
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'DPoP': dpop,
-              'User-Agent': desktopUserAgent,
-            },
-            body: {
-              'grant_type': 'refresh_token',
-              'refresh_token': refreshToken,
-              'client_id': desktopClientId,
-            },
-          )
-          .timeout(const Duration(seconds: 20));
+      final resp = await _postTokenWithRetry(
+        tokenUrl,
+        dpop: dpop,
+        body: {
+          'grant_type': 'refresh_token',
+          'refresh_token': refreshToken,
+          'client_id': desktopClientId,
+        },
+      );
+      _rememberNonce(resp.headers);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final access = data['access_token'] as String? ?? '';
-        final newRefresh = (data['refresh_token'] as String?) ?? refreshToken;
+        final returnedRefresh = data['refresh_token'] as String?;
+        final newRefresh =
+            (returnedRefresh != null && returnedRefresh.isNotEmpty)
+            ? returnedRefresh
+            : refreshToken;
         final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
         final expiryMs =
             DateTime.now().millisecondsSinceEpoch + expiresIn * 1000;
@@ -390,9 +445,8 @@ class PlayPlayDesktopAuthService {
         );
         return access;
       }
-      final nextNonce =
-          resp.headers['dpop-nonce'] ?? resp.headers['DPoP-Nonce'];
-      if (nextNonce != null && nextNonce.isNotEmpty && attempt == 0) {
+      final nextNonce = _extractNonce(resp.headers);
+      if (nextNonce != null && nextNonce != nonce && attempt < 2) {
         nonce = nextNonce;
         continue;
       }
@@ -400,7 +454,12 @@ class PlayPlayDesktopAuthService {
       // enable. Do not sign out Web or retry a possibly non-idempotent write.
       if (resp.statusCode == 400 || resp.statusCode == 401) {
         _storage.checkSession(epoch);
-        final error = jsonDecode(resp.body);
+        Object? error;
+        try {
+          error = jsonDecode(resp.body);
+        } catch (_) {
+          error = null;
+        }
         if (error is Map &&
             error['error'] == 'invalid_grant' &&
             refreshToken == _storage.playPlayRefreshToken) {
@@ -432,8 +491,18 @@ class PlayPlayDesktopAuthService {
     return _clientTokenInFlight = pending;
   }
 
+  Future<String> _stableDeviceId() async {
+    var id = _storage.deviceId;
+    if (id.isEmpty) {
+      id = SpotifyAuthConstants.generateDeviceId();
+      await _storage.setDeviceId(id);
+    }
+    return id;
+  }
+
   Future<String> _fetchDesktopClientToken() async {
     final epoch = _storage.sessionEpoch;
+    final deviceId = await _stableDeviceId();
     final winData = _concat([
       _pbVarint(1, 10),
       _pbVarint(3, 22631),
@@ -441,7 +510,7 @@ class PlayPlayDesktopAuthService {
     ]);
     final sdkData = _concat([
       _pbBytes(1, _pbBytes(4, winData)),
-      _pbBytes(2, utf8.encode(_randomBase64Url(16))),
+      _pbBytes(2, utf8.encode(deviceId)),
     ]);
     final clientData = _concat([
       _pbBytes(1, utf8.encode(SpotifyAuthConstants.desktopVersion)),

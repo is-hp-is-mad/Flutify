@@ -1,6 +1,7 @@
 use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+use p256::elliptic_curve::rand_core::{OsRng, RngCore};
 use p256::pkcs8::DecodePrivateKey;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -57,7 +58,9 @@ pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Re
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    let jti = format!("{now:x}{:x}", now.wrapping_mul(6364136223846793005));
+    let mut jti_bytes = [0u8; 16];
+    OsRng.fill_bytes(&mut jti_bytes);
+    let jti = hex::encode(jti_bytes);
     let mut pay = serde_json::json!({
         "htm": htm,
         "htu": htu,

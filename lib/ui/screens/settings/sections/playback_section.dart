@@ -37,6 +37,9 @@ class PlaybackSection extends StatelessWidget {
     final useDesktopPlayPlayApi = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.useDesktopPlayPlayApi,
     );
+    final debugSaveDesktopOgg = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.debugSaveDesktopOgg,
+    );
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final (
       autoplay,
@@ -90,6 +93,19 @@ class PlaybackSection extends StatelessWidget {
           },
         ),
         DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
+        if (useDesktopPlayPlayApi)
+          SettingsSwitchTile(
+            title: isZh
+                ? '调试保存 Desktop API 音频 (.ogg)'
+                : 'Debug: save Desktop API audio (.ogg)',
+            subtitle: isZh
+                ? '播放时将解密后的 Ogg 音频额外保存到调试目录（Android: Download/Flutify/debug_ogg，桌面端: 缓存目录/debug_ogg）供排查问题。'
+                : 'Saves decrypted Desktop API Ogg audio to a debug folder (Android: Download/Flutify/debug_ogg, desktop: <cache>/debug_ogg) for troubleshooting.',
+            value: debugSaveDesktopOgg,
+            onChanged: (v) => preferences.update(
+              preferences.prefs.copyWith(debugSaveDesktopOgg: v),
+            ),
+          ),
         SettingsSwitchTile(
           title: l10n.settingsCanvas,
           subtitle: l10n.settingsCanvasSubtitle,

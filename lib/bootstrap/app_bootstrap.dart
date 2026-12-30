@@ -32,6 +32,7 @@ import '../services/backup/playlist_backup_service.dart';
 import '../services/cache/artwork_cache.dart';
 import '../services/cache/cache_directory_access.dart';
 import '../services/cache/cache_location.dart';
+import '../services/diagnostics/android_log_storage.dart';
 import '../services/eme/eme_audio_engine.dart';
 import '../services/eme/eme_player.dart';
 import '../services/eme/license_client.dart';
@@ -178,6 +179,7 @@ Future<Widget> initializeFlutifyApp(
     return _initializeMockApp(reportStage, launchArgs);
   }
   reportStage('Preparing runtime');
+  unawaited(AndroidLogStorage.refreshAndApply());
   await _timedStep('TLS root certificates', WindowsTrustStore.initialize);
 
   // just_audio has no Windows / Linux implementation of its own, so the
@@ -436,11 +438,21 @@ Future<Widget> initializeFlutifyApp(
     storageService.preferences.preferencesJson,
   ).useDesktopPlayPlayApi;
 
+  bool debugSaveDesktopOgg() => AppPreferences.decode(
+    storageService.preferences.preferencesJson,
+  ).debugSaveDesktopOgg;
+
   final playPlayDesktopAuth = PlayPlayDesktopAuthService(
     storageService.auth,
     isEnabled: desktopApiEnabled,
     // A Desktop OAuth 401 must never invalidate a valid Web session.
     client: appHttpClient(),
+  );
+  // Wait for any in-flight Desktop refresh token rotation to finish writing
+  // before the window exits (prevents invalid_grant on next launch).
+  DesktopWindow.addBeforeCloseHook(
+    playPlayDesktopAuth.settle,
+    timeout: const Duration(seconds: 3),
   );
   spotifyApiService.attachDesktopAuth(playPlayDesktopAuth);
   // Does nothing unless the user has turned on Desktop API playback
@@ -451,10 +463,16 @@ Future<Widget> initializeFlutifyApp(
     fallback: emeTrackSource,
     cacheDirectory: supportDir.path,
     useDesktopApi: desktopApiEnabled,
+    debugSaveOgg: debugSaveDesktopOgg,
+    debugOggDirectoryProvider: () => AndroidLogStorage.resolveDebugOggDirectory(
+      audioCacheLocation.rootFor(CacheCategory.audio),
+    ),
     cacheDirectoryProvider: () =>
         audioCacheLocation.rootFor(CacheCategory.audio),
     cacheLock: audioCacheLocation.lock,
-    client: SessionHttpClient(storageService.auth, appHttpClient()),
+    // Use appHttpClient directly so a Desktop token 401 never invalidates the
+    // Web session; PlayPlayTrackAudioSource handles Desktop 401 retry itself.
+    client: appHttpClient(),
   );
 
   audioCacheLocation.audioInUse = trackAudioSource.isCacheFileInUse;
