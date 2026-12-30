@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const workflow = readFileSync(join(__dirname, '../.github/workflows/build.yml'), 'utf8');
+const workflow = readFileSync(join(__dirname, '../.github/workflows/build.yml'), 'utf8').replace(/\r\n/g, '\n');
 
 function job(name) {
   const start = workflow.indexOf(`\n  ${name}:`);

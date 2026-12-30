@@ -628,9 +628,11 @@ jobs:
     if: needs.prepare.outputs.build == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         shard: [1, 2]
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         if: needs.prepare.outputs.run_tests == 'true'
