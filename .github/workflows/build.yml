@@ -107,6 +107,32 @@ jobs:
           SOURCE_TAG: ${{ steps.config.outputs.source }}
         run: node tool/release_notes.cjs check
 
+  rust-core:
+    name: Rust core test & clippy
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/flutify_core
+      - name: Test playplay_core
+        working-directory: rust/playplay_core
+        run: cargo test --no-default-features
+      - name: Test and clippy flutify_core
+        working-directory: rust/flutify_core
+        run: |
+          cargo test --locked
+          cargo clippy --all-targets -- -D warnings
+
   android:
     name: Android APK
     needs: prepare
