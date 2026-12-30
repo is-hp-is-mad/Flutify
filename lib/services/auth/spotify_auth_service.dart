@@ -25,8 +25,8 @@ import 'web_token_service.dart';
 /// holds the grant; tokens, headers and profile requests then all use the
 /// desktop identity ([AuthSessionStore.isDesktopSession]).
 ///
-/// **Web sign-in** ([completeWebSignIn]): the user signs in to open.spotify.com in an in-app WebView (system Chrome
-/// on Linux) to obtain the Web session credential `sp_dc`, which is then used
+/// **Web sign-in** ([completeWebSignIn]): the user signs in to
+/// open.spotify.com in an in-app WebView (system Chrome on Linux) to obtain the Web session credential `sp_dc`, which is then used
 /// with `sp_dc + TOTP` to mint an access_token; on expiry the same `sp_dc`
 /// mints a new one. The app never touches the password. The client-token is
 /// requested as the web player. Token renewal goes to the Rust session core

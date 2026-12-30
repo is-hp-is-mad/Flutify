@@ -78,11 +78,10 @@ class DesktopSessionService implements DeviceAuthorizer {
     @visibleForTesting String Function()? generateKey,
     @visibleForTesting
     String Function(String, String, String, {String? nonce})? sign,
-    @visibleForTesting Duration? pollInterval,
+    @visibleForTesting this._pollInterval,
   }) : _client = client ?? appHttpClient(),
        _generateKey = generateKey ?? PlayPlayNativeFfi.generateEs256Pem,
-       _sign = sign ?? PlayPlayNativeFfi.makeDpopJwt,
-       _pollInterval = pollInterval;
+       _sign = sign ?? PlayPlayNativeFfi.makeDpopJwt;
 
   bool get signingIn => _callback != null;
 
