@@ -70,6 +70,9 @@ class DesktopSessionService implements DeviceAuthorizer {
   final Duration? _pollInterval;
 
   DesktopOAuthCallback? _callback;
+
+  /// Completes once a cancelled attempt has let go of the loopback port.
+  Future<void> _released = Future.value();
   String? _nonce;
 
   DesktopSessionService(
@@ -93,8 +96,10 @@ class DesktopSessionService implements DeviceAuthorizer {
   }
 
   void cancelSignIn() {
-    _callback?.cancel();
+    final callback = _callback;
+    if (callback == null) return;
     _callback = null;
+    _released = callback.close();
   }
 
   // ---------------------------------------------------------------------------
@@ -108,6 +113,7 @@ class DesktopSessionService implements DeviceAuthorizer {
     Duration timeout = const Duration(minutes: 10),
   }) async {
     cancelSignIn();
+    await _released;
     await _storage.prepareForLogin();
     final epoch = _storage.sessionEpoch;
     final callback = _callback = DesktopOAuthCallback(_random(18));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutify_app/services/auth/client_profile.dart';
@@ -133,6 +134,15 @@ void main() {
       );
       expect(await result, isFalse);
       expect(storage.isLoggedIn, isFalse);
+    });
+
+    test('等着的时候重新打开登录页，新的一次照常完成', () async {
+      final opened = Completer<void>();
+      final first = desktop.signInWithBrowser((_) async => opened.complete());
+      await opened.future;
+      expect(await signInWithBrowser(), isTrue);
+      expect(await first, isFalse);
+      expect(storage.isDesktopSession, isTrue);
     });
 
     test('服务端要 nonce 时带上再试一次', () async {
