@@ -1235,6 +1235,24 @@ abstract class AppLocalizations {
   /// **'Spotify 暂时限流，「{track}」没能播放，请过几分钟再试'**
   String playbackErrorThrottled(String track);
 
+  /// No description provided for @playbackErrorLicenseRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'Spotify 拒绝了「{track}」的播放许可，换网络或重新登录后再试'**
+  String playbackErrorLicenseRefused(String track);
+
+  /// No description provided for @playbackErrorWebViewOutdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌曲放不出来，很可能是 WebView2 太旧（{version}）。更新后重启 Flutify 再试'**
+  String playbackErrorWebViewOutdated(String version);
+
+  /// No description provided for @playbackErrorWebViewUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新 WebView2'**
+  String get playbackErrorWebViewUpdate;
+
   /// No description provided for @playbackErrorRegionBlocked.
   ///
   /// In zh, this message translates to:

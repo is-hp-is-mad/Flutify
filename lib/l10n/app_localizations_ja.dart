@@ -630,6 +630,19 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String playbackErrorLicenseRefused(String track) {
+    return 'Spotify が「$track」の再生を許可しませんでした。別のネットワークを使うか、ログインし直してください';
+  }
+
+  @override
+  String playbackErrorWebViewOutdated(String version) {
+    return 'WebView2 が古い（$version）ため、曲を再生できない可能性があります。更新してから Flutify を再起動してください';
+  }
+
+  @override
+  String get playbackErrorWebViewUpdate => 'WebView2 を更新';
+
+  @override
   String get playbackErrorRegionBlocked =>
       'ネットワークの出口が中国本土のため、Spotify を再生できません。海外ノードに切り替えて再試行してください';
 

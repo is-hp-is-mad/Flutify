@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/playback_retry.dart';
@@ -10,6 +11,7 @@ import '../../providers/playback_provider.dart';
 import '../../services/audio/audio_engine.dart';
 import '../../services/auth/login_region_check.dart';
 import '../../services/eme/fairplay.dart';
+import '../../services/eme/webview_runtime.dart';
 import '../../services/network/network_failure.dart';
 import '../navigation/app_routes.dart';
 import '../screens/auth/login_screen.dart';
@@ -112,6 +114,8 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     final l10n = context.l10n;
     final track = error.track.name;
     final playback = context.read<PlaybackProvider>();
+    final refusal = _licenseRefusal(error);
+    final outdatedWebView = refusal?.outdatedWebView;
 
     final (
       String message,
@@ -187,6 +191,22 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
         l10n.commonRetry,
         playback.togglePlayPause,
       ),
+      // Spotify refuses every license because the WebView2 that decrypts the
+      // songs is far out of date: only updating it helps
+      TrackPlaybackFailure.network when outdatedWebView != null => (
+        l10n.playbackErrorWebViewOutdated(outdatedWebView),
+        Icons.system_update_alt_rounded,
+        ToastTone.error,
+        l10n.playbackErrorWebViewUpdate,
+        () => unawaited(_openWebViewDownload()),
+      ),
+      TrackPlaybackFailure.network when refusal != null => (
+        l10n.playbackErrorLicenseRefused(track),
+        Icons.shield_outlined,
+        ToastTone.error,
+        l10n.commonRetry,
+        playback.togglePlayPause,
+      ),
       TrackPlaybackFailure.network
           when error.exception.cause is LocalPlaylistException =>
         (
@@ -212,6 +232,8 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     final regionBlocked = error.kind == TrackPlaybackFailure.regionBlocked;
     if (regionBlocked) _exitPlayerOverlays();
 
+    final longText = regionBlocked || outdatedWebView != null;
+
     // When several tracks are skipped in a row, AppToast keeps only the
     // latest one instead of queueing a flood
     AppToast.show(
@@ -221,10 +243,10 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
       tone: tone,
       actionLabel: actionLabel,
       onAction: onAction,
-      // The region-block text and buttons are long: put the buttons below the
-      // text on the right, let the text fill the row, and allow more lines
-      maxLines: regionBlocked ? 3 : null,
-      actionPlacement: regionBlocked
+      // These texts and buttons are long: put the buttons below the text on
+      // the right, let the text fill the row, and allow more lines
+      maxLines: longText ? 3 : null,
+      actionPlacement: longText
           ? ToastActionPlacement.bottomEnd
           : ToastActionPlacement.end,
     );
@@ -248,6 +270,30 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
   bool _isDrmMissing(PlaybackError error) {
     final cause = error.exception.cause;
     return cause is EmePlaybackException && cause.isWidevineMissing;
+  }
+
+  /// The engine error when Spotify refused the DRM license (HTTP 403).
+  EmePlaybackException? _licenseRefusal(PlaybackError error) {
+    final cause = error.exception.cause;
+    return cause is EmePlaybackException && cause.licenseRefused ? cause : null;
+  }
+
+  Future<void> _openWebViewDownload() async {
+    try {
+      final opened = await launchUrl(
+        WebViewRuntime.downloadPage,
+        mode: LaunchMode.externalApplication,
+      );
+      if (opened) return;
+    } catch (_) {
+      // The system may have no browser available.
+    }
+    if (!mounted) return;
+    AppToast.show(
+      context,
+      context.l10n.webLoginBrowserFailed,
+      tone: ToastTone.error,
+    );
   }
 
   /// Whether this failure is Spotify rate-limiting DRM license requests.

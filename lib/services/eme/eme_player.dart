@@ -24,6 +24,7 @@ import 'eme_loopback_server.dart';
 import 'eme_page_html.dart';
 import 'fairplay.dart';
 import 'license_client.dart';
+import 'webview_runtime.dart';
 
 export 'eme_page_html.dart';
 
@@ -63,10 +64,18 @@ class EmePlayer {
     fairPlayMode: () => _fairPlayMode,
     onRelayError: (name, error, webSignInSuggested) {
       final throttled = error is LicenseHttpException && error.isThrottled;
+      final refused = error is LicenseHttpException && error.isRefused;
+      final outdated =
+          refused && WebViewRuntime.isOutdated(webViewVersion, DateTime.now());
+      if (outdated && lastError == null) {
+        debugPrint('[eme] WebView2 $webViewVersion 太旧，可能是许可被拒的原因');
+      }
       lastError ??= EmePlaybackException(
         '$name 中转失败：$error',
         webSignInSuggested: webSignInSuggested,
         licenseThrottled: throttled,
+        licenseRefused: refused,
+        outdatedWebView: outdated ? webViewVersion : null,
         cause: error,
       );
       if (throttled) _noteThrottled();
@@ -386,12 +395,26 @@ class EmePlayer {
         );
         cachedEnvironment = env;
         environmentReady?.call(env);
+        unawaited(_readWebViewVersion());
         return env;
       } catch (e) {
         debugPrint('[eme] 自定义 WebView 环境创建失败，用默认环境: $e');
         return null;
       }
     }();
+  }
+
+  /// The installed WebView2 version (Windows only); null until it is read.
+  @visibleForTesting
+  static String? webViewVersion;
+
+  static Future<void> _readWebViewVersion() async {
+    try {
+      webViewVersion = await WebViewEnvironment.getAvailableVersion();
+      debugPrint('[eme] WebView2 $webViewVersion');
+    } catch (e) {
+      debugPrint('[eme] 读取 WebView2 版本失败: $e');
+    }
   }
 
   /// Prepares the local HTTP server ahead of playback when needed.

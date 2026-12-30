@@ -399,6 +399,23 @@
       }
     }
   },
+  "playbackErrorLicenseRefused": "Spotify 拒绝了「{track}」的播放许可，换网络或重新登录后再试",
+  "@playbackErrorLicenseRefused": {
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackErrorWebViewOutdated": "歌曲放不出来，很可能是 WebView2 太旧（{version}）。更新后重启 Flutify 再试",
+  "@playbackErrorWebViewOutdated": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackErrorWebViewUpdate": "更新 WebView2",
   "playbackErrorRegionBlocked": "当前网络出口在中国大陆，Spotify 无法播放。请切换节点后重试",
   "regionCheckSectionTitle": "网络地区检测",
   "regionCheckSectionSubtitle": "登录与播放前先确认网络出口，检测到中国大陆就停下列表",

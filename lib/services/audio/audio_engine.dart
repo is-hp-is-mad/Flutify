@@ -51,6 +51,14 @@ class EmePlaybackException implements Exception {
   /// wrong with the track or the connection; trying again later works.
   final bool licenseThrottled;
 
+  /// Spotify refused the DRM license request (HTTP 403). The connection is
+  /// fine, so checking the network would not help.
+  final bool licenseRefused;
+
+  /// The installed WebView2 version when the license was refused and that
+  /// version is old enough to be the likely reason; null otherwise.
+  final String? outdatedWebView;
+
   /// The original error, for log troubleshooting only.
   final Object? cause;
 
@@ -59,6 +67,8 @@ class EmePlaybackException implements Exception {
     this.isWidevineMissing = false,
     this.webSignInSuggested = false,
     this.licenseThrottled = false,
+    this.licenseRefused = false,
+    this.outdatedWebView,
     this.cause,
   });
 

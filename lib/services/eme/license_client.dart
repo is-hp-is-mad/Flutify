@@ -33,6 +33,10 @@ class LicenseHttpException extends StateError {
   /// Spotify rate limiting (too many requests).
   bool get isThrottled => statusCode == 429;
 
+  /// Spotify answered but would not hand out a license. The status alone
+  /// doesn't say why: it may be the account, the network exit or the CDM.
+  bool get isRefused => !isCertificate && statusCode == 403;
+
   String get code =>
       '${isCertificate ? 'certificate' : 'license'}_http_$statusCode';
 }

@@ -88,6 +88,35 @@ void main() {
     expect(find.text('重试'), findsOneWidget);
   });
 
+  testWidgets('许可被拒且 WebView2 太旧：说明原因并给更新入口', (tester) async {
+    code = 'JP';
+    loader.failures[track.id] = const EmePlaybackException(
+      'license HTTP 403',
+      licenseRefused: true,
+      outdatedWebView: '122.0.2365.59',
+    );
+    await pumpApp(tester);
+    await playback.playTrack(track, contextQueue: [track], context: ctx);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WebView2 太旧（122.0.2365.59）'), findsOneWidget);
+    expect(find.text('更新 WebView2'), findsOneWidget);
+    expect(find.textContaining('检查网络'), findsNothing);
+  });
+
+  testWidgets('许可被拒、WebView2 不旧：说 Spotify 拒绝，可以重试', (tester) async {
+    code = 'JP';
+    loader.failures[track.id] = const EmePlaybackException(
+      'license HTTP 403',
+      licenseRefused: true,
+    );
+    await pumpApp(tester);
+    await playback.playTrack(track, contextQueue: [track], context: ctx);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Spotify 拒绝了'), findsOneWidget);
+    expect(find.textContaining('WebView2'), findsNothing);
+    expect(find.text('重试'), findsOneWidget);
+  });
+
   Future<void> pushFullPlayer(BuildContext host, WidgetTester tester) async {
     unawaited(
       Navigator.of(host).push(
