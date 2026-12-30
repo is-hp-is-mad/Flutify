@@ -1,8 +1,10 @@
 use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+use p256::elliptic_curve::rand_core::{OsRng, RngCore};
 use p256::pkcs8::DecodePrivateKey;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::{PlayPlayError, Result, SPOTIFY_AUDIO_IV, SPOTIFY_CLIENT_ID};
@@ -15,10 +17,18 @@ pub fn decrypt_aes128_ctr_range(audio_key: &[u8; 16], file_offset: u64, encrypte
         return Vec::new();
     }
     let mut out = encrypted.to_vec();
+    decrypt_aes128_ctr_in_place(audio_key, file_offset, &mut out);
+    out
+}
+
+/// Zero-copy in-place AES-128-CTR decryption at an arbitrary byte offset.
+pub fn decrypt_aes128_ctr_in_place(audio_key: &[u8; 16], file_offset: u64, buf: &mut [u8]) {
+    if buf.is_empty() {
+        return;
+    }
     let mut cipher = Aes128Ctr::new(audio_key.into(), (&SPOTIFY_AUDIO_IV).into());
     cipher.seek(file_offset);
-    cipher.apply_keystream(&mut out);
-    out
+    cipher.apply_keystream(buf);
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -57,7 +67,9 @@ pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Re
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    let jti = format!("{now:x}{:x}", now.wrapping_mul(6364136223846793005));
+    let mut jti_bytes = [0u8; 16];
+    OsRng.fill_bytes(&mut jti_bytes);
+    let jti = hex::encode(jti_bytes);
     let mut pay = serde_json::json!({
         "htm": htm,
         "htu": htu,
@@ -75,4 +87,19 @@ pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Re
     let sig: Signature = signing_key.sign(signing_input.as_bytes());
     let sig_b64 = URL_SAFE_NO_PAD.encode(sig.to_bytes());
     Ok(format!("{signing_input}.{sig_b64}"))
+}
+
+/// Generates a cryptographically random PKCE pair (`code_verifier`,
+/// `code_challenge` via SHA-256 S256) serialized as JSON.
+pub fn generate_pkce_json() -> String {
+    let mut verifier_bytes = [0u8; 48];
+    OsRng.fill_bytes(&mut verifier_bytes);
+    let verifier = URL_SAFE_NO_PAD.encode(verifier_bytes);
+    let digest = Sha256::digest(verifier.as_bytes());
+    let challenge = URL_SAFE_NO_PAD.encode(digest);
+    serde_json::json!({
+        "verifier": verifier,
+        "challenge": challenge,
+    })
+    .to_string()
 }

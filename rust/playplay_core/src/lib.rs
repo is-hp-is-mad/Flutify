@@ -1,7 +1,12 @@
 pub mod crypto;
 pub mod ffi;
 pub mod lifted;
+pub mod logger;
+pub mod lyrics_fmt;
+pub mod palette;
 pub mod proto;
+pub mod qr;
+pub mod rhythm;
 
 #[cfg(feature = "http-client")]
 pub mod client;

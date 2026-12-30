@@ -14,6 +14,7 @@ import '../network/http2_client.dart';
 import '../playplay/playplay_native_ffi.dart';
 import 'audio_cache_store.dart';
 import 'eme_track_audio_source.dart';
+import 'playplay_progressive_audio.dart';
 import 'track_audio_loader.dart';
 import 'track_metadata.dart';
 
@@ -33,6 +34,10 @@ import 'track_metadata.dart';
 class PlayPlayTrackAudioSource
     implements TrackAudioSource, WarmableAudioSource, AudioCacheStore {
   static const String _spclientHost = 'https://spclient.wg.spotify.com';
+  static const List<String> _headFileHosts = [
+    'https://heads-fa-tls13.spotifycdn.com/head/',
+    'https://heads-fa.spotify.com/head/',
+  ];
   static const int _spotifyOggHeaderSize = 0xA7;
   static final Uint8List _playPlayToken = Uint8List.fromList([
     0x02,
@@ -56,6 +61,8 @@ class PlayPlayTrackAudioSource
   final PlayPlayDesktopAuthService desktopAuth;
   final EmeTrackAudioSource fallback;
   final bool Function()? useDesktopApi;
+  final bool Function()? debugSaveOgg;
+  final Directory Function()? debugOggDirectoryProvider;
   final http.Client _client;
   final String cacheDirectory;
   final String Function()? cacheDirectoryProvider;
@@ -70,6 +77,8 @@ class PlayPlayTrackAudioSource
     required this.fallback,
     required this.cacheDirectory,
     this.useDesktopApi,
+    this.debugSaveOgg,
+    this.debugOggDirectoryProvider,
     this.cacheDirectoryProvider,
     CacheLock? cacheLock,
     http.Client? client,
@@ -146,8 +155,9 @@ class PlayPlayTrackAudioSource
     }
   }
 
-  /// Returns as soon as the audio can start. [fallback] keeps downloading
-  /// behind it: waiting for the whole song there is what [load] is for.
+  /// Returns as soon as the audio can start. On cache miss, PlayPlay fetches
+  /// the unauthenticated Spotify headfile in parallel with key extraction and
+  /// streams the decrypted tail while playing.
   @override
   Future<LoadedAudio> open(
     String trackIdOrUri, {
@@ -156,6 +166,7 @@ class PlayPlayTrackAudioSource
     trackIdOrUri,
     () => fallback.open(trackIdOrUri, progress: progress),
     progress,
+    streaming: true,
   );
 
   @override
@@ -166,13 +177,15 @@ class PlayPlayTrackAudioSource
     trackIdOrUri,
     () => fallback.load(trackIdOrUri, progress: progress),
     progress,
+    streaming: false,
   );
 
   Future<LoadedAudio> _route(
     String trackIdOrUri,
     Future<LoadedAudio> Function() viaFallback,
-    void Function(double progress)? progress,
-  ) async {
+    void Function(double progress)? progress, {
+    required bool streaming,
+  }) async {
     if (!_desktopApiEnabled || kIsWeb) return viaFallback();
     final isEpisode =
         trackIdOrUri.startsWith('spotify:episode:') ||
@@ -185,13 +198,21 @@ class PlayPlayTrackAudioSource
 
     final trackId = SpotifyId.fromUri(trackIdOrUri).toBase62();
     try {
-      return await _inFlight.putIfAbsent(trackId, () async {
+      final loaded = await _inFlight.putIfAbsent(trackId, () async {
         try {
-          return await _loadPlayPlayTrack(trackId, progress);
+          return await _loadPlayPlayTrack(
+            trackId,
+            progress,
+            streaming: streaming,
+          );
         } finally {
           unawaited(_inFlight.remove(trackId));
         }
       });
+      if (!streaming && loaded.stream != null) {
+        await loaded.stream!.done;
+      }
+      return loaded;
     } catch (e) {
       debugPrint(
         '[playplay-src] PlayPlay v5 failed for $trackId ($e), falling back to EME',
@@ -214,47 +235,106 @@ class PlayPlayTrackAudioSource
 
   @override
   void warmUp(String trackIdOrUri) {
-    if (!_desktopApiEnabled) fallback.warmUp(trackIdOrUri);
+    if (!_desktopApiEnabled) {
+      fallback.warmUp(trackIdOrUri);
+      return;
+    }
+    if (kIsWeb ||
+        trackIdOrUri.contains(':episode:') ||
+        trackIdOrUri.contains('/episode/')) {
+      return;
+    }
+    unawaited(open(trackIdOrUri).catchError((Object _) => _unusedWarmup()));
   }
+
+  static LoadedAudio _unusedWarmup() => throw StateError('warmup ignored');
 
   Future<LoadedAudio> _loadPlayPlayTrack(
     String trackId,
-    void Function(double progress)? progress,
-  ) async {
+    void Function(double progress)? progress, {
+    required bool streaming,
+  }) async {
     progress?.call(0.05);
-    final accessToken = await desktopAuth.ensureDesktopAccessToken();
+    var accessToken = await desktopAuth.ensureDesktopAccessToken();
     final clientToken = await desktopAuth.ensureDesktopClientToken();
 
-    // 1. Resolve Ogg Vorbis 20B file_id via extended-metadata
-    final fileIdHex = await _resolveOggFileId(
-      trackId,
-      accessToken: accessToken,
-      clientToken: clientToken,
-    );
+    // 1. Resolve Ogg Vorbis 20B file_id via extended-metadata (1-time 401
+    // force-refresh retry without touching the Web session).
+    String fileIdHex;
+    try {
+      fileIdHex = await _resolveOggFileId(
+        trackId,
+        accessToken: accessToken,
+        clientToken: clientToken,
+      );
+    } on _DesktopAuthUnauthorized {
+      accessToken = await desktopAuth.ensureDesktopAccessToken(
+        forceRefresh: true,
+      );
+      fileIdHex = await _resolveOggFileId(
+        trackId,
+        accessToken: accessToken,
+        clientToken: clientToken,
+      );
+    }
     progress?.call(0.15);
 
     final targetFile = _cacheFile(fileIdHex);
-    if (targetFile.existsSync() && targetFile.lengthSync() > 1024) {
+    if (_isValidCachedOgg(targetFile)) {
+      if (debugSaveOgg?.call() == true) {
+        unawaited(_exportDebugOggFromFile(trackId, fileIdHex, targetFile));
+      }
       progress?.call(1.0);
       return _buildLoadedAudio(trackId, fileIdHex, targetFile);
+    } else if (targetFile.existsSync()) {
+      // Remove any previously corrupted cache file (e.g. missing OggS magic).
+      try {
+        await targetFile.delete();
+      } catch (_) {}
     }
 
-    // 2. PlayPlay v5 key exchange -> 16B obfuscated_key -> 16B plaintext AES-128 K0
-    final obfKey = await _exchangePlayPlayKey(
+    // 2. Parallel fast-start:
+    //    (a) PlayPlay v5 key exchange + pure-Rust key extraction
+    //    (b) Unauthenticated headfile fetch (heads-fa-tls13.spotifycdn.com)
+    //    (c) storage-resolve/v2 CDN URL
+    final keyFuture = _exchangePlayPlayKey(
+      fileIdHex,
+      accessToken: accessToken,
+      clientToken: clientToken,
+    ).then(PlayPlayNativeFfi.extractAudioKey);
+    final headFuture = streaming
+        ? _fetchHeadFileUnauthenticated(fileIdHex)
+        : Future<Uint8List?>.value(null);
+    final cdnUrlFuture = _resolveCdnUrl(
       fileIdHex,
       accessToken: accessToken,
       clientToken: clientToken,
     );
-    progress?.call(0.25);
-    final audioKey = await PlayPlayNativeFfi.extractAudioKey(obfKey);
+
+    final results = await Future.wait<Object?>([
+      keyFuture,
+      headFuture,
+      cdnUrlFuture,
+    ]);
+    final audioKey = results[0]! as Uint8List;
+    final headEncrypted = results[1] as Uint8List?;
+    final cdnUrl = results[2]! as String;
     progress?.call(0.35);
 
-    // 3. Resolve CDN URL & download encrypted Ogg
-    final cdnUrl = await _resolveCdnUrl(
-      fileIdHex,
-      accessToken: accessToken,
-      clientToken: clientToken,
-    );
+    if (streaming) {
+      final streamed = await _openProgressiveStream(
+        trackId: trackId,
+        fileIdHex: fileIdHex,
+        targetFile: targetFile,
+        audioKey: audioKey,
+        headEncrypted: headEncrypted,
+        cdnUrl: cdnUrl,
+        progress: progress,
+      );
+      if (streamed != null) return streamed;
+    }
+
+    // Full download path (used by [load] or if CDN omitted Content-Length).
     final resp = await _client.get(
       Uri.parse(cdnUrl),
       headers: {'User-Agent': PlayPlayDesktopAuthService.desktopUserAgent},
@@ -267,21 +347,226 @@ class PlayPlayTrackAudioSource
     }
     progress?.call(0.85);
 
-    // 4. Pure-Rust hardware AES-128-CTR decrypt (~4 ms) + strip 0xA7 Spotify Ogg header
     final dec = await PlayPlayNativeFfi.decryptRange(
       audioKey,
       0,
       resp.bodyBytes,
     );
-    final oggBytes =
-        (dec.length > _spotifyOggHeaderSize &&
-            dec[_spotifyOggHeaderSize] == 0x4F &&
-            dec[_spotifyOggHeaderSize + 1] == 0x67 &&
-            dec[_spotifyOggHeaderSize + 2] == 0x67 &&
-            dec[_spotifyOggHeaderSize + 3] == 0x53)
-        ? Uint8List.sublistView(dec, _spotifyOggHeaderSize)
-        : dec;
+    final oggBytes = _stripSpotifyHeader(dec);
+    await _persistOgg(targetFile, oggBytes);
+    if (debugSaveOgg?.call() == true) {
+      unawaited(_exportDebugOggBytes(trackId, fileIdHex, oggBytes));
+    }
 
+    progress?.call(1.0);
+    unawaited(trimCache());
+    debugPrint(
+      '[playplay-src] Ready $trackId -> ${p.basename(targetFile.path)} (${oggBytes.length} bytes)',
+    );
+    return _buildLoadedAudio(trackId, fileIdHex, targetFile);
+  }
+
+  /// Fetches the unauthenticated Spotify headfile (~128 KB leading encrypted
+  /// Ogg) so playback can start immediately without waiting for the full song.
+  /// Returns null on 404 or network error so playback falls back seamlessly to
+  /// streaming from the CDN URL at offset 0.
+  Future<Uint8List?> _fetchHeadFileUnauthenticated(String fileIdHex) async {
+    for (final host in _headFileHosts) {
+      try {
+        final resp = await _client
+            .get(
+              Uri.parse('$host$fileIdHex'),
+              headers: {
+                'User-Agent': PlayPlayDesktopAuthService.desktopUserAgent,
+              },
+            )
+            .timeout(const Duration(seconds: 4));
+        if (resp.statusCode == 200 &&
+            resp.bodyBytes.length > _spotifyOggHeaderSize + 64) {
+          debugPrint(
+            '[playplay-src] Headfile hit ($host): ${resp.bodyBytes.length} bytes',
+          );
+          return resp.bodyBytes;
+        }
+      } catch (_) {
+        // Try next headfile host or fall back to CDN stream from byte 0.
+      }
+    }
+    return null;
+  }
+
+  Future<LoadedAudio?> _openProgressiveStream({
+    required String trackId,
+    required String fileIdHex,
+    required File targetFile,
+    required Uint8List audioKey,
+    required Uint8List? headEncrypted,
+    required String cdnUrl,
+    void Function(double progress)? progress,
+  }) async {
+    Uint8List initialPlain = Uint8List(0);
+    var headerStrip = 0;
+    var nextEncOffset = 0;
+
+    if (headEncrypted != null && headEncrypted.length > _spotifyOggHeaderSize) {
+      // Spotify's unauthenticated headfile CDN (`heads-fa-tls13.spotifycdn.com`)
+      // serves plaintext Ogg (0xA7 Spotify header + plaintext Vorbis pages).
+      // Only decrypt if the head bytes are not already plaintext OggS.
+      final bool alreadyPlain =
+          _hasOggMagicAt(headEncrypted, 0) ||
+          _hasOggMagicAt(headEncrypted, _spotifyOggHeaderSize);
+      final decHead = alreadyPlain
+          ? headEncrypted
+          : await PlayPlayNativeFfi.decryptRange(audioKey, 0, headEncrypted);
+      final stripped = _stripSpotifyHeader(decHead);
+      headerStrip = decHead.length - stripped.length;
+      initialPlain = stripped;
+      nextEncOffset = headEncrypted.length;
+    }
+
+    final req = http.Request('GET', Uri.parse(cdnUrl))
+      ..headers['User-Agent'] = PlayPlayDesktopAuthService.desktopUserAgent;
+    if (nextEncOffset > 0) {
+      req.headers['Range'] = 'bytes=$nextEncOffset-';
+    }
+    final tailResp = await _client
+        .send(req)
+        .timeout(const Duration(seconds: 15));
+    if (tailResp.statusCode != 200 && tailResp.statusCode != 206) {
+      await tailResp.stream.listen(null).cancel();
+      throw TrackPlaybackException(
+        TrackPlaybackFailure.network,
+        'CDN 下载失败: HTTP ${tailResp.statusCode}',
+      );
+    }
+
+    int? totalEncrypted;
+    if (tailResp.statusCode == 206) {
+      final range = tailResp.headers['content-range'];
+      final totalStr = range?.split('/').last;
+      totalEncrypted = int.tryParse(totalStr ?? '');
+    } else {
+      totalEncrypted = tailResp.contentLength;
+      if (nextEncOffset > 0) {
+        // CDN ignored Range and is sending from offset 0.
+        nextEncOffset = 0;
+      }
+    }
+    if (totalEncrypted == null || totalEncrypted <= _spotifyOggHeaderSize) {
+      await tailResp.stream.listen(null).cancel();
+      return null;
+    }
+    // Without a headfile, assume the standard 0xA7 Spotify Ogg header strip.
+    if (initialPlain.isEmpty) {
+      headerStrip = _spotifyOggHeaderSize;
+    }
+
+    final progressive = PlayPlayProgressiveAudio.start(
+      client: _client,
+      audioKey: audioKey,
+      totalEncryptedLength: totalEncrypted,
+      headerStrip: headerStrip,
+      initialPlaintext: initialPlain,
+      nextEncryptedOffset: nextEncOffset,
+      cdnUrl: cdnUrl,
+      openTailResponse: tailResp,
+      onProgress: progress,
+      onComplete: (fullOgg) async {
+        await _persistOgg(targetFile, fullOgg);
+        if (debugSaveOgg?.call() == true) {
+          await _exportDebugOggBytes(trackId, fileIdHex, fullOgg);
+        }
+        unawaited(trimCache());
+      },
+    );
+
+    debugPrint(
+      '[playplay-src] Fast-start $trackId (head=${initialPlain.length}B, total=${progressive.length}B)',
+    );
+    return _buildLoadedAudio(
+      trackId,
+      fileIdHex,
+      targetFile,
+      stream: progressive,
+      onRelease: progressive.cancel,
+    );
+  }
+
+  static bool _hasOggMagicAt(Uint8List bytes, int offset) =>
+      bytes.length >= offset + 4 &&
+      bytes[offset] == 0x4F &&
+      bytes[offset + 1] == 0x67 &&
+      bytes[offset + 2] == 0x67 &&
+      bytes[offset + 3] == 0x53;
+
+  static bool _isValidCachedOgg(File file) {
+    if (!file.existsSync()) return false;
+    try {
+      if (file.lengthSync() <= 1024) return false;
+      final raf = file.openSync();
+      try {
+        final header = raf.readSync(4);
+        return _hasOggMagicAt(header, 0);
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Uint8List _stripSpotifyHeader(Uint8List dec) =>
+      _hasOggMagicAt(dec, _spotifyOggHeaderSize)
+      ? Uint8List.sublistView(dec, _spotifyOggHeaderSize)
+      : dec;
+
+  Directory get _debugOggDir =>
+      debugOggDirectoryProvider?.call() ??
+      Directory('$_rootDir${Platform.pathSeparator}debug_ogg');
+
+  Future<void> _exportDebugOggBytes(
+    String trackId,
+    String fileIdHex,
+    Uint8List oggBytes,
+  ) async {
+    try {
+      final dir = _debugOggDir;
+      await dir.create(recursive: true);
+      final out = File(
+        '${dir.path}${Platform.pathSeparator}${trackId}_$fileIdHex.ogg',
+      );
+      final tmp = File('${out.path}.part');
+      await tmp.writeAsBytes(oggBytes, flush: true);
+      if (out.existsSync()) await out.delete();
+      await tmp.rename(out.path);
+      debugPrint(
+        '[playplay-src] Debug OGG saved -> ${out.path} (${oggBytes.length} bytes)',
+      );
+    } catch (e) {
+      debugPrint('[playplay-src] Debug OGG save skipped: $e');
+    }
+  }
+
+  Future<void> _exportDebugOggFromFile(
+    String trackId,
+    String fileIdHex,
+    File source,
+  ) async {
+    try {
+      final dir = _debugOggDir;
+      await dir.create(recursive: true);
+      final out = File(
+        '${dir.path}${Platform.pathSeparator}${trackId}_$fileIdHex.ogg',
+      );
+      if (out.existsSync() && out.lengthSync() == source.lengthSync()) return;
+      await source.copy(out.path);
+      debugPrint('[playplay-src] Debug OGG copied -> ${out.path}');
+    } catch (e) {
+      debugPrint('[playplay-src] Debug OGG copy skipped: $e');
+    }
+  }
+
+  Future<void> _persistOgg(File targetFile, Uint8List oggBytes) async {
     _loadingPaths.add(targetFile.path);
     try {
       await _cacheLock.run(() async {
@@ -294,16 +579,15 @@ class PlayPlayTrackAudioSource
     } finally {
       _loadingPaths.remove(targetFile.path);
     }
-
-    progress?.call(1.0);
-    unawaited(trimCache());
-    debugPrint(
-      '[playplay-src] Ready $trackId -> ${p.basename(targetFile.path)} (${oggBytes.length} bytes)',
-    );
-    return _buildLoadedAudio(trackId, fileIdHex, targetFile);
   }
 
-  LoadedAudio _buildLoadedAudio(String trackId, String fileIdHex, File file) {
+  LoadedAudio _buildLoadedAudio(
+    String trackId,
+    String fileIdHex,
+    File file, {
+    PlayPlayProgressiveAudio? stream,
+    void Function()? onRelease,
+  }) {
     final fileIdBytes = Uint8List.fromList([
       for (var i = 0; i < fileIdHex.length; i += 2)
         int.parse(fileIdHex.substring(i, i + 2), radix: 16),
@@ -311,7 +595,7 @@ class PlayPlayTrackAudioSource
     return LoadedAudio(
       playbackInfo: const AudioPlaybackInfo(
         bitrate: 160000,
-        format: AudioFileFormat.oggVorbis160,
+        format: 'OGG_VORBIS_160',
       ),
       file: file,
       source: TrackAudioFile(
@@ -320,7 +604,9 @@ class PlayPlayTrackAudioSource
       ),
       durationMs: null,
       trackId: trackId,
+      stream: stream,
       emeContent: null,
+      onRelease: onRelease,
     );
   }
 
@@ -329,13 +615,16 @@ class PlayPlayTrackAudioSource
     required String accessToken,
     required String clientToken,
   }) async {
-    final uri = utf8.encode('spotify:track:$trackId');
-    final ent = _concat([
-      _pbBytes(1, uri),
-      _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
-      _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
-    ]);
-    final body = _pbBytes(2, ent);
+    final body =
+        PlayPlayNativeFfi.tryBuildExtendedMetadataReq(trackId) ??
+        _pbBytes(
+          2,
+          _concat([
+            _pbBytes(1, utf8.encode('spotify:track:$trackId')),
+            _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
+            _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
+          ]),
+        );
     final resp = await _client.post(
       Uri.parse('$_spclientHost/extended-metadata/v0/extended-metadata'),
       headers: {
@@ -347,9 +636,14 @@ class PlayPlayTrackAudioSource
       },
       body: body,
     );
+    if (resp.statusCode == 401) {
+      throw const _DesktopAuthUnauthorized();
+    }
     if (resp.statusCode != 200) {
       throw StateError('extended-metadata HTTP ${resp.statusCode}');
     }
+    final rustFid = PlayPlayNativeFfi.tryParseOggFileId(resp.bodyBytes);
+    if (rustFid != null && rustFid.length == 40) return rustFid;
     final files = <int, String>{};
     void scan(Uint8List buf, int depth) {
       if (depth > 6) return;
@@ -391,14 +685,15 @@ class PlayPlayTrackAudioSource
     required String accessToken,
     required String clientToken,
   }) async {
-    final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final reqPb = _concat([
-      _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
-      _pbBytes(2, _playPlayToken),
-      _pbVarint(4, 1), // INTERACTIVE
-      _pbVarint(5, 1), // AUDIO_TRACK
-      _pbVarint(6, ts),
-    ]);
+    final reqPb =
+        PlayPlayNativeFfi.tryBuildKeyReq() ??
+        _concat([
+          _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
+          _pbBytes(2, _playPlayToken),
+          _pbVarint(4, 1), // INTERACTIVE
+          _pbVarint(5, 1), // AUDIO_TRACK
+          _pbVarint(6, DateTime.now().millisecondsSinceEpoch ~/ 1000),
+        ]);
     final resp = await _client.post(
       Uri.parse('$_spclientHost/playplay/v1/key/$fileIdHex'),
       headers: {
@@ -413,6 +708,8 @@ class PlayPlayTrackAudioSource
     if (resp.statusCode != 200) {
       throw StateError('PlayPlay HTTP ${resp.statusCode}');
     }
+    final rustKey = PlayPlayNativeFfi.tryParseKeyResp(resp.bodyBytes);
+    if (rustKey != null && rustKey.length == 16) return rustKey;
     for (final (fn, wt, _, bytesVal) in _parseFields(resp.bodyBytes)) {
       if (fn == 1 && wt == 2 && bytesVal != null && bytesVal.length == 16) {
         return bytesVal;
@@ -527,4 +824,8 @@ class PlayPlayTrackAudioSource
     }
     return out;
   }
+}
+
+class _DesktopAuthUnauthorized implements Exception {
+  const _DesktopAuthUnauthorized();
 }

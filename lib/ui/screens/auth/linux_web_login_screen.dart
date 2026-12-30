@@ -190,6 +190,33 @@ class _LinuxWebLoginScreenState extends State<LinuxWebLoginScreen> {
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
+                      const SizedBox(height: 12),
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          Localizations.localeOf(context).languageCode == 'zh'
+                              ? '提示：Linux 支持 Chrome / Chromium 与本机 Firefox。如使用 Firefox，请先在 Firefox 设置（常规 → 数字版权管理 DRM）中勾选并安装「播放受 DRM 控制的内容」，否则可能无法播放加密音频。'
+                              : 'Tip: Linux supports Chrome / Chromium and native Firefox. If using Firefox, make sure "Play DRM-controlled content" is checked in Firefox Settings (General → Digital Rights Management) so Widevine is installed, otherwise encrypted audio may fail to play.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ),
                     ] else ...[
                       Icon(
                         Icons.error_outline_rounded,

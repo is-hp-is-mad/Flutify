@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/painting.dart';
 
 import '../../services/audio/audio_rhythm.dart';
+import '../../services/playplay/playplay_native_ffi.dart';
 
 /// Colors and strength of the lights that beats switch on in the lyrics
 /// background ([RhythmLook.lights]), taken from the cover.
@@ -28,6 +29,15 @@ class RhythmPalette {
 
   /// Reads a decoded cover (raw RGBA, as [ui.Image.toByteData] returns it).
   factory RhythmPalette.fromRgba(ByteData data) {
+    final native = PlayPlayNativeFfi.tryExtractRhythmPalette(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    if (native != null && native.argb.length == RhythmFollower.lightCount) {
+      return RhythmPalette(
+        colors: [for (final c in native.argb) Color(c)],
+        strength: native.strength,
+      );
+    }
     final weight = Float64List(_hues);
     final sums = Float64List(_hues * 3);
     var luma = 0.0;

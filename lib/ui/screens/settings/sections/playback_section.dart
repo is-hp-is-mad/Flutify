@@ -9,6 +9,7 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../auth/desktop_oauth_screen.dart';
+import '../../auth/desktop_qr_login_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -36,6 +37,9 @@ class PlaybackSection extends StatelessWidget {
     );
     final useDesktopPlayPlayApi = context.select<PreferencesProvider, bool>(
       (p) => p.prefs.useDesktopPlayPlayApi,
+    );
+    final debugSaveDesktopOgg = context.select<PreferencesProvider, bool>(
+      (p) => p.prefs.debugSaveDesktopOgg,
     );
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final (
@@ -90,6 +94,32 @@ class PlaybackSection extends StatelessWidget {
           },
         ),
         DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
+        if (useDesktopPlayPlayApi)
+          SettingsTile(
+            title: isZh ? 'Spotify Desktop 扫码授权' : 'Spotify Desktop QR sign-in',
+            subtitle: isZh
+                ? '使用手机 Spotify 扫描二维码或输入配对码快速完成 Desktop API 授权'
+                : 'Scan a QR code with Spotify on your phone to authorize Desktop API',
+            trailing: Icon(
+              Icons.qr_code_2_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+            onTap: () => DesktopQrLoginScreen.open(context),
+          ),
+        if (useDesktopPlayPlayApi)
+          SettingsSwitchTile(
+            title: isZh
+                ? '调试保存 Desktop API 音频 (.ogg)'
+                : 'Debug: save Desktop API audio (.ogg)',
+            subtitle: isZh
+                ? '播放时将解密后的 Ogg 音频额外保存到调试目录（Android: Download/Flutify/debug_ogg，桌面端: 缓存目录/debug_ogg）供排查问题。'
+                : 'Saves decrypted Desktop API Ogg audio to a debug folder (Android: Download/Flutify/debug_ogg, desktop: <cache>/debug_ogg) for troubleshooting.',
+            value: debugSaveDesktopOgg,
+            onChanged: (v) => preferences.update(
+              preferences.prefs.copyWith(debugSaveDesktopOgg: v),
+            ),
+          ),
         SettingsSwitchTile(
           title: l10n.settingsCanvas,
           subtitle: l10n.settingsCanvasSubtitle,

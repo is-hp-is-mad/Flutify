@@ -398,7 +398,7 @@ void main() {
     await pumpApp(tester, size: const Size(1440, 2400));
     await openSettings(tester, SettingsCategory.about);
 
-    expect(find.text(AppInfo.displayVersion), findsOneWidget);
+    expect(find.text(AppInfo.releaseTag), findsOneWidget);
     await tapText(tester, '启动与快捷键');
     await tapText(tester, '键盘快捷键');
     expect(find.byType(ShortcutsDialog), findsOneWidget);

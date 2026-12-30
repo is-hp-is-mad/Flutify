@@ -279,6 +279,10 @@ class AppPreferences {
   /// playback path after explicit ban-risk confirmation in Settings.
   final bool useDesktopPlayPlayApi;
 
+  /// Debug option: export decrypted Desktop API `.ogg` audio files to a
+  /// user-accessible debug folder for inspection.
+  final bool debugSaveDesktopOgg;
+
   const AppPreferences({
     this.language = AppLanguage.zh,
     this.lyricsScale = 1.0,
@@ -341,6 +345,7 @@ class AppPreferences {
     this.platformFeatures = PlatformFeatures.defaults,
     this.ohosFeatures = OhosFeatureSettings.defaults,
     this.useDesktopPlayPlayApi = false,
+    this.debugSaveDesktopOgg = false,
   });
 
   static const AppPreferences defaults = AppPreferences();
@@ -425,6 +430,7 @@ class AppPreferences {
     PlatformFeatures? platformFeatures,
     OhosFeatureSettings? ohosFeatures,
     bool? useDesktopPlayPlayApi,
+    bool? debugSaveDesktopOgg,
   }) {
     return AppPreferences(
       language: language ?? this.language,
@@ -519,6 +525,7 @@ class AppPreferences {
       ohosFeatures: ohosFeatures ?? this.ohosFeatures,
       useDesktopPlayPlayApi:
           useDesktopPlayPlayApi ?? this.useDesktopPlayPlayApi,
+      debugSaveDesktopOgg: debugSaveDesktopOgg ?? this.debugSaveDesktopOgg,
     );
   }
 
@@ -585,6 +592,7 @@ class AppPreferences {
     'platformFeatures': platformFeatures.toJson(),
     'ohosFeatures': ohosFeatures.toJson(),
     'useDesktopPlayPlayApi': useDesktopPlayPlayApi,
+    'debugSaveDesktopOgg': debugSaveDesktopOgg,
   };
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
@@ -800,6 +808,10 @@ class AppPreferences {
         json['useDesktopPlayPlayApi'],
         d.useDesktopPlayPlayApi,
       ),
+      debugSaveDesktopOgg: flag(
+        json['debugSaveDesktopOgg'],
+        d.debugSaveDesktopOgg,
+      ),
     );
   }
 
@@ -890,7 +902,8 @@ class AppPreferences {
       other.superScreen == superScreen &&
       other.platformFeatures == platformFeatures &&
       other.ohosFeatures == ohosFeatures &&
-      other.useDesktopPlayPlayApi == useDesktopPlayPlayApi;
+      other.useDesktopPlayPlayApi == useDesktopPlayPlayApi &&
+      other.debugSaveDesktopOgg == debugSaveDesktopOgg;
 
   @override
   int get hashCode => Object.hashAll([
@@ -957,5 +970,6 @@ class AppPreferences {
     platformFeatures,
     ohosFeatures,
     useDesktopPlayPlayApi,
+    debugSaveDesktopOgg,
   ]);
 }

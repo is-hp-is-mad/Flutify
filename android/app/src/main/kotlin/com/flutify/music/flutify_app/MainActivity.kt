@@ -111,6 +111,8 @@ class MainActivity : AudioServiceActivity() {
         // Animated video in the artist page header: ExoPlayer draws into a
         // Flutter texture
         MotionVideoPlugin.register(flutterEngine, this)
+        // User-accessible log and debug audio directory (Download/Flutify/logs)
+        LogStoragePlugin.register(flutterEngine, this)
         if (!flutterEngine.plugins.has(AppleMusicBackgroundPlugin::class.java)) {
             flutterEngine.plugins.add(AppleMusicBackgroundPlugin())
         }

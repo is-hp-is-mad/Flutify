@@ -1,11 +1,115 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:ffi' as ffi;
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_color_utilities/quantize/quantizer_celebi.dart';
 import 'package:material_color_utilities/score/score.dart';
+
+typedef _ArtistColorNative =
+    ffi.Int32 Function(
+      ffi.Pointer<ffi.Uint8>,
+      ffi.IntPtr,
+      ffi.Uint32,
+      ffi.Uint32,
+      ffi.Pointer<ffi.Uint32>,
+    );
+typedef _ArtistColorDart =
+    int Function(
+      ffi.Pointer<ffi.Uint8>,
+      int,
+      int,
+      int,
+      ffi.Pointer<ffi.Uint32>,
+    );
+
+class _RustArtistPalette {
+  static ffi.DynamicLibrary? _lib;
+  static bool _failed = false;
+
+  static ffi.DynamicLibrary? _open() {
+    if (kIsWeb || _failed) return null;
+    if (_lib != null) return _lib;
+    try {
+      if (Platform.isIOS) {
+        _lib = ffi.DynamicLibrary.process();
+        return _lib;
+      }
+      const stem = 'rust_lib_flutify';
+      final candidates = <String>[
+        if (Platform.isWindows) ...[
+          '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}$stem.dll',
+          '$stem.dll',
+        ] else if (Platform.isMacOS) ...[
+          'rust_builder.framework/rust_builder',
+          '$stem.framework/$stem',
+          'lib$stem.dylib',
+        ] else
+          'lib$stem.so',
+      ];
+      for (final p in candidates) {
+        try {
+          _lib = ffi.DynamicLibrary.open(p);
+          return _lib;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    _failed = true;
+    return null;
+  }
+
+  static ffi.Pointer<ffi.Uint8> _malloc(int n) {
+    final crt = Platform.isWindows
+        ? ffi.DynamicLibrary.open('ucrtbase.dll')
+        : ffi.DynamicLibrary.process();
+    return crt.lookupFunction<
+      ffi.Pointer<ffi.Uint8> Function(ffi.IntPtr),
+      ffi.Pointer<ffi.Uint8> Function(int)
+    >('malloc')(n > 0 ? n : 1);
+  }
+
+  static void _free(ffi.Pointer<ffi.Uint8> p) {
+    if (p == ffi.nullptr) return;
+    final crt = Platform.isWindows
+        ? ffi.DynamicLibrary.open('ucrtbase.dll')
+        : ffi.DynamicLibrary.process();
+    crt.lookupFunction<
+      ffi.Void Function(ffi.Pointer<ffi.Uint8>),
+      void Function(ffi.Pointer<ffi.Uint8>)
+    >('free')(p);
+  }
+
+  /// Returns `(-1)` when native FFI is unavailable, `0` when image has no
+  /// opaque pixels, or the extracted ARGB color (`> 0`).
+  static int tryExtract(Uint8List rgba, int width, int height) {
+    final lib = _open();
+    if (lib == null) return -1;
+    try {
+      final fn = lib.lookupFunction<_ArtistColorNative, _ArtistColorDart>(
+        'flutify_artist_photo_color',
+      );
+      final inPtr = rgba.isEmpty ? ffi.nullptr : _malloc(rgba.length);
+      if (inPtr != ffi.nullptr) {
+        inPtr.asTypedList(rgba.length).setAll(0, rgba);
+      }
+      final outPtr = _malloc(4).cast<ffi.Uint32>();
+      try {
+        final rc = fn(inPtr, rgba.length, width, height, outPtr);
+        if (rc == 0) return outPtr.value;
+        if (rc == 1) return 0;
+        return -1;
+      } finally {
+        if (inPtr != ffi.nullptr) _free(inPtr);
+        _free(outPtr.cast<ffi.Uint8>());
+      }
+    } catch (_) {
+      return -1;
+    }
+  }
+}
 
 /// Extracts mood colors from album covers (the dynamic background of
 /// Spotify's full-screen player / mini player).
@@ -248,6 +352,9 @@ class ArtworkPalette {
       data.offsetInBytes,
       data.lengthInBytes,
     );
+    final nativeArgb = _RustArtistPalette.tryExtract(pixels, width, height);
+    if (nativeArgb > 0) return Color(nativeArgb);
+    if (nativeArgb == 0) return null;
     final totalPixels = pixels.length ~/ 4;
     if (totalPixels == 0) return null;
     final effectiveWidth = width > 0 ? width : 112;
