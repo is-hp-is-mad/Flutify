@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../playplay/playplay_native_ffi.dart';
 import 'audio_rhythm.dart';
 
 /// Beat grid and loudness curve of one track, from Spotify's audio analysis
@@ -127,9 +128,50 @@ class TrackRhythm {
   }
 
   /// Parses raw response bytes (for `compute`).
+  /// Uses the pure-Rust serde parser when available to skip unused JSON fields
+  /// (`pitches`, `timbre`, `tatums`, `sections`) with zero Dart GC churn.
   static TrackRhythm? parseBytes(Uint8List bytes) {
+    final nativeBin = PlayPlayNativeFfi.tryParseTrackRhythmBinary(bytes);
+    if (nativeBin != null) {
+      if (nativeBin.isEmpty) return null;
+      final decoded = _decodeNativeBinary(nativeBin);
+      if (decoded != null) return decoded;
+    }
     final json = jsonDecode(utf8.decode(bytes));
     return json is Map<String, dynamic> ? parse(json) : null;
+  }
+
+  static TrackRhythm? _decodeNativeBinary(Uint8List bin) {
+    if (bin.lengthInBytes < 8) return null;
+    final view = ByteData.sublistView(bin);
+    final beatCount = view.getUint32(0, Endian.little);
+    final segCount = view.getUint32(4, Endian.little);
+    final expected = 8 + beatCount * 12 + segCount * 12;
+    if (bin.lengthInBytes != expected) return null;
+
+    var off = 8;
+    final beatTimes = Float64List(beatCount);
+    for (var i = 0; i < beatCount; i++, off += 8) {
+      beatTimes[i] = view.getFloat64(off, Endian.little);
+    }
+    final beatStrengths = Float32List(beatCount);
+    for (var i = 0; i < beatCount; i++, off += 4) {
+      beatStrengths[i] = view.getFloat32(off, Endian.little);
+    }
+    final segmentTimes = Float64List(segCount);
+    for (var i = 0; i < segCount; i++, off += 8) {
+      segmentTimes[i] = view.getFloat64(off, Endian.little);
+    }
+    final segmentEnergies = Float32List(segCount);
+    for (var i = 0; i < segCount; i++, off += 4) {
+      segmentEnergies[i] = view.getFloat32(off, Endian.little);
+    }
+    return TrackRhythm(
+      beatTimes: beatTimes,
+      beatStrengths: beatStrengths,
+      segmentTimes: segmentTimes,
+      segmentEnergies: segmentEnergies,
+    );
   }
 
   /// Index of the last entry of [times] at or before [t], or -1.

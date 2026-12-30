@@ -647,4 +647,43 @@ class PlayPlayNativeFfi {
       return null;
     }
   }
+
+  /// Pure-Rust Spotify Audio Analysis JSON parser for `TrackRhythm`.
+  /// Returns the compact little-endian binary payload (empty `Uint8List` when
+  /// the analysis has no beats), or `null` if native FFI is unavailable.
+  static Uint8List? tryParseTrackRhythmBinary(Uint8List jsonBytes) {
+    if (kIsWeb || jsonBytes.isEmpty) return null;
+    try {
+      final lib = _openLib();
+      final fn = lib.lookupFunction<_BytesInOutNative, _BytesInOutDart>(
+        'flutify_parse_track_rhythm',
+      );
+      final inPtr = _allocBytes(jsonBytes);
+      var cap = 131072;
+      try {
+        for (var attempt = 0; attempt < 3; attempt++) {
+          final outPtr = _calloc(cap);
+          try {
+            final n = fn(inPtr, jsonBytes.length, outPtr, cap);
+            if (n == 0) return Uint8List(0);
+            if (n > 0) {
+              return Uint8List.fromList(outPtr.asTypedList(n));
+            }
+            if (n == -4 && attempt < 2) {
+              cap *= 4;
+              continue;
+            }
+            return null;
+          } finally {
+            _free(outPtr);
+          }
+        }
+        return null;
+      } finally {
+        _free(inPtr);
+      }
+    } catch (_) {
+      return null;
+    }
+  }
 }

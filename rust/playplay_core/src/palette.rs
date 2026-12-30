@@ -200,6 +200,121 @@ pub fn extract_rhythm_palette(rgba: &[u8]) -> PaletteResult {
     }
 }
 
+/// Extracts the dominant background color of an artist header photo using
+/// 4-bit RGB buckets (4096 fixed slots, zero HashMap overhead) weighted toward
+/// the bottom and side edges. Matches `ArtworkPalette.artistPhotoColor`.
+pub fn extract_artist_photo_color(rgba: &[u8], width: u32, height: u32) -> Option<u32> {
+    let total_pixels = rgba.len() / 4;
+    if total_pixels == 0 {
+        return None;
+    }
+    let eff_w = if width > 0 { width as usize } else { 112 };
+    let eff_h = if height > 0 {
+        height as usize
+    } else {
+        total_pixels.div_ceil(eff_w).clamp(1, 4096)
+    };
+
+    const BUCKETS: usize = 4096;
+    let mut weights = vec![0.0f64; BUCKETS];
+    let mut sum_r = vec![0.0f64; BUCKETS];
+    let mut sum_g = vec![0.0f64; BUCKETS];
+    let mut sum_b = vec![0.0f64; BUCKETS];
+    let mut any = false;
+
+    for p in 0..total_pixels {
+        let i = p * 4;
+        if rgba[i + 3] < 128 {
+            continue;
+        }
+        any = true;
+        let x = p % eff_w;
+        let y = p / eff_w;
+        let nx = x as f64 / eff_w as f64;
+        let ny = y as f64 / eff_h as f64;
+        let mut w = 1.0f64;
+        if ny >= 0.65 {
+            w += 1.8;
+        }
+        if nx <= 0.18 || nx >= 0.82 || ny <= 0.12 {
+            w += 0.9;
+        }
+        let r = rgba[i] as usize;
+        let g = rgba[i + 1] as usize;
+        let b = rgba[i + 2] as usize;
+        let key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        weights[key] += w;
+        sum_r[key] += (r as f64) * w;
+        sum_g[key] += (g as f64) * w;
+        sum_b[key] += (b as f64) * w;
+    }
+
+    if !any {
+        return None;
+    }
+
+    let mut best_key = 0usize;
+    let mut best_score = -1.0f64;
+    for key in 0..BUCKETS {
+        let w = weights[key];
+        if w <= 0.0 {
+            continue;
+        }
+        let r = sum_r[key] / w;
+        let g = sum_g[key] / w;
+        let b = sum_b[key] / w;
+        let max_ch = r.max(g.max(b));
+        let min_ch = r.min(g.min(b));
+        let chroma_boost = 1.0 + ((max_ch - min_ch) / 255.0) * 0.55;
+        let score = w * chroma_boost;
+        if score > best_score {
+            best_score = score;
+            best_key = key;
+        }
+    }
+
+    let br = ((best_key >> 8) & 15) as isize;
+    let bg = ((best_key >> 4) & 15) as isize;
+    let bb = (best_key & 15) as isize;
+    let mut acc_w = 0.0f64;
+    let mut acc_r = 0.0f64;
+    let mut acc_g = 0.0f64;
+    let mut acc_b = 0.0f64;
+
+    let r_lo = (br - 2).max(0);
+    let r_hi = (br + 2).min(15);
+    for kr in r_lo..=r_hi {
+        let dr = (kr - br).abs();
+        let rem_g = 2 - dr;
+        let g_lo = (bg - rem_g).max(0);
+        let g_hi = (bg + rem_g).min(15);
+        for kg in g_lo..=g_hi {
+            let dg = (kg - bg).abs();
+            let rem_b = rem_g - dg;
+            let b_lo = (bb - rem_b).max(0);
+            let b_hi = (bb + rem_b).min(15);
+            for kb in b_lo..=b_hi {
+                let key = ((kr as usize) << 8) | ((kg as usize) << 4) | (kb as usize);
+                let w = weights[key];
+                if w > 0.0 {
+                    acc_w += w;
+                    acc_r += sum_r[key];
+                    acc_g += sum_g[key];
+                    acc_b += sum_b[key];
+                }
+            }
+        }
+    }
+
+    if acc_w <= 0.0 {
+        return None;
+    }
+    let ri = (acc_r / acc_w).round().clamp(0.0, 255.0) as u32;
+    let gi = (acc_g / acc_w).round().clamp(0.0, 255.0) as u32;
+    let bi = (acc_b / acc_w).round().clamp(0.0, 255.0) as u32;
+    Some(0xFF00_0000 | (ri << 16) | (gi << 8) | bi)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +336,22 @@ mod tests {
         assert_eq!(res.strength, 0.65);
         assert_ne!(res.argb[0], res.argb[1]);
         assert_ne!(res.argb[1], res.argb[2]);
+    }
+
+    #[test]
+    fn artist_photo_color_picks_edge_background() {
+        let mut rgba = vec![0u8; 10 * 10 * 4];
+        for y in 0..10 {
+            for x in 0..10 {
+                let idx = (y * 10 + x) * 4;
+                if y >= 6 {
+                    rgba[idx..idx + 4].copy_from_slice(&[30, 80, 140, 255]);
+                } else {
+                    rgba[idx..idx + 4].copy_from_slice(&[200, 200, 200, 255]);
+                }
+            }
+        }
+        let argb = extract_artist_photo_color(&rgba, 10, 10).unwrap();
+        assert_eq!(argb, 0xFF1E508C);
     }
 }

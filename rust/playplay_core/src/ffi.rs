@@ -20,6 +20,7 @@ use crate::lyrics_fmt;
 use crate::palette;
 use crate::proto;
 use crate::qr;
+use crate::rhythm;
 use crate::{PLAYPLAY_TOKEN, PLAYPLAY_VERSION};
 
 unsafe fn write_bytes_out(src: &[u8], out_buf: *mut u8, out_cap: usize, nul: bool) -> i32 {
@@ -416,4 +417,52 @@ pub unsafe extern "C" fn playplay_generate_pkce_json(
 ) -> i32 {
     let json = generate_pkce_json();
     write_bytes_out(json.as_bytes(), out_buf, out_cap, true)
+}
+
+/// C-ABI: Extracts the dominant background ARGB color of an artist photo.
+/// Returns `0` on hit (writing `*out_argb`), `1` if empty/transparent, `< 0` on error.
+#[no_mangle]
+pub unsafe extern "C" fn flutify_artist_photo_color(
+    rgba_buf: *const u8,
+    rgba_len: usize,
+    width: u32,
+    height: u32,
+    out_argb: *mut u32,
+) -> i32 {
+    if out_argb.is_null() || (rgba_len > 0 && rgba_buf.is_null()) {
+        return -1;
+    }
+    let rgba = if rgba_len == 0 {
+        &[]
+    } else {
+        slice::from_raw_parts(rgba_buf, rgba_len)
+    };
+    match palette::extract_artist_photo_color(rgba, width, height) {
+        Some(argb) => {
+            *out_argb = argb;
+            0
+        }
+        None => 1,
+    }
+}
+
+/// C-ABI: Parses Spotify Audio Analysis JSON into compact little-endian binary
+/// arrays for `TrackRhythm`. Returns written byte count (>0), `0` if no beats,
+/// `-4` if `out_cap` is too small, or other negative error code.
+#[no_mangle]
+pub unsafe extern "C" fn flutify_parse_track_rhythm(
+    json_buf: *const u8,
+    json_len: usize,
+    out_buf: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if json_buf.is_null() || json_len == 0 {
+        return -1;
+    }
+    let raw = slice::from_raw_parts(json_buf, json_len);
+    match rhythm::parse_track_rhythm_binary(raw) {
+        Ok(Some(bin)) => write_bytes_out(&bin, out_buf, out_cap, false),
+        Ok(None) => 0,
+        Err(_) => -3,
+    }
 }

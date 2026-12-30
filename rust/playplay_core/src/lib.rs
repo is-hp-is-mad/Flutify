@@ -6,6 +6,7 @@ pub mod lyrics_fmt;
 pub mod palette;
 pub mod proto;
 pub mod qr;
+pub mod rhythm;
 
 #[cfg(feature = "http-client")]
 pub mod client;
