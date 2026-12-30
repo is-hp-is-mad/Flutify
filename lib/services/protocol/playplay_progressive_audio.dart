@@ -172,11 +172,17 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
             final slice = skip == 0
                 ? chunk
                 : Uint8List.sublistView(chunk, skip);
-            final plain = await PlayPlayNativeFfi.decryptRange(
-              audioKey,
-              effectiveEncOffset,
-              slice,
-            );
+            final plain = slice.length <= 256 * 1024
+                ? PlayPlayNativeFfi.decryptRangeSync(
+                    audioKey,
+                    effectiveEncOffset,
+                    slice,
+                  )
+                : await PlayPlayNativeFfi.decryptRange(
+                    audioKey,
+                    effectiveEncOffset,
+                    slice,
+                  );
             if (_cancelled) break;
             final writable = math.min(plain.length, length - _available);
             if (writable > 0) {

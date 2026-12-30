@@ -197,3 +197,77 @@ pub fn extract_ogg_file_id_from_metadata(meta_pb: &[u8]) -> Result<String> {
     }
     Err(PlayPlayError::Protocol("No OGG Vorbis AudioFile found in extended-metadata".into()))
 }
+
+/// Extracts the first CDN URL from a `storage-resolve/v2` protobuf payload.
+pub fn parse_storage_resolve_url(pb: &[u8]) -> Result<String> {
+    for (fn_num, val) in parse_fields(pb)? {
+        if fn_num == 2 {
+            if let PbVal::Bytes(b) = val {
+                if let Ok(url) = std::str::from_utf8(b) {
+                    if url.starts_with("http") {
+                        return Ok(url.to_string());
+                    }
+                }
+            }
+        }
+    }
+    Err(PlayPlayError::Protocol("storage-resolve returned no CDN URL".into()))
+}
+
+/// Parses Spotify Desktop's `dbrts` (DpopBoundRefreshTokenStorage) protobuf
+/// into `(refresh_token, dpop_private_key_pem)`.
+pub fn parse_dbrts(raw: &[u8]) -> Result<(String, String)> {
+    let top = parse_fields(raw)?;
+    let item_bytes = top
+        .into_iter()
+        .find_map(|(fn_num, v)| match (fn_num, v) {
+            (1, PbVal::Bytes(b)) => Some(b),
+            _ => None,
+        })
+        .ok_or_else(|| PlayPlayError::Protocol("dbrts missing item".into()))?;
+    let item = parse_fields(item_bytes)?;
+    let mut rt_bytes: Option<&[u8]> = None;
+    let mut dpop_bytes: Option<&[u8]> = None;
+    for (fn_num, v) in item {
+        match (fn_num, v) {
+            (1, PbVal::Bytes(b)) => rt_bytes = Some(b),
+            (2, PbVal::Bytes(b)) => dpop_bytes = Some(b),
+            _ => {}
+        }
+    }
+    let rt_raw = rt_bytes
+        .and_then(|b| parse_fields(b).ok())
+        .and_then(|fs| {
+            fs.into_iter().find_map(|(n, v)| match (n, v) {
+                (1, PbVal::Bytes(s)) => Some(s),
+                _ => None,
+            })
+        })
+        .ok_or_else(|| PlayPlayError::Protocol("dbrts missing refresh token".into()))?;
+    let dpop_inner = dpop_bytes
+        .and_then(|b| parse_fields(b).ok())
+        .and_then(|fs| {
+            fs.into_iter().find_map(|(n, v)| match (n, v) {
+                (1, PbVal::Bytes(s)) => Some(s),
+                _ => None,
+            })
+        })
+        .and_then(|b| parse_fields(b).ok())
+        .and_then(|fs| {
+            fs.into_iter().find_map(|(n, v)| match (n, v) {
+                (1, PbVal::Bytes(s)) => Some(s),
+                _ => None,
+            })
+        })
+        .ok_or_else(|| PlayPlayError::Protocol("dbrts missing DPoP key".into()))?;
+    let refresh = std::str::from_utf8(rt_raw)
+        .map_err(|e| PlayPlayError::Protocol(format!("invalid refresh utf8: {e}")))?
+        .to_string();
+    let pem = std::str::from_utf8(dpop_inner)
+        .map_err(|e| PlayPlayError::Protocol(format!("invalid pem utf8: {e}")))?
+        .to_string();
+    if refresh.is_empty() || !pem.contains("PRIVATE KEY") {
+        return Err(PlayPlayError::Protocol("dbrts incomplete credentials".into()));
+    }
+    Ok((refresh, pem))
+}

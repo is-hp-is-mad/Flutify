@@ -16,6 +16,7 @@ import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/toast/app_toast.dart';
+import 'desktop_qr_login_screen.dart';
 
 /// Reuse the Web login cookie store without running the Web sign-in flow
 /// again. A consent prompt, if any, stays visible and interactive.
@@ -155,12 +156,26 @@ class _DesktopOAuthScreenState extends State<DesktopOAuthScreen> {
     super.dispose();
   }
 
+  Future<void> _openQrAuth() async {
+    if (_closed) return;
+    _close();
+    final ok = await DesktopQrLoginScreen.open(context);
+    if (!mounted) return;
+    Navigator.of(context).pop(ok);
+  }
+
   PreferredSizeWidget _appBar(BuildContext context) {
     const title = Text('Spotify Desktop');
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final qrAction = IconButton(
+      tooltip: isZh ? '扫码授权' : 'QR Code',
+      icon: const Icon(Icons.qr_code_2_rounded),
+      onPressed: _openQrAuth,
+    );
     // Narrow windows already have a separate title strip in WindowFrame.
     if (!DesktopWindow.macNativeWindow ||
         !ShellBreakpoints.isDesktop(MediaQuery.sizeOf(context).width)) {
-      return AppBar(title: title);
+      return AppBar(title: title, actions: [qrAction]);
     }
 
     return AppBar(
@@ -173,8 +188,9 @@ class _DesktopOAuthScreenState extends State<DesktopOAuthScreen> {
       ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       title: const IgnorePointer(child: title),
       flexibleSpace: const WindowDragArea(child: SizedBox.expand()),
-      actions: const [
-        Padding(padding: EdgeInsets.only(right: 8), child: CloseButton()),
+      actions: [
+        qrAction,
+        const Padding(padding: EdgeInsets.only(right: 8), child: CloseButton()),
       ],
     );
   }

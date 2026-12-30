@@ -9,6 +9,7 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
 import '../../../widgets/flutify_dialog.dart';
 import '../../auth/desktop_oauth_screen.dart';
+import '../../auth/desktop_qr_login_screen.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
@@ -93,6 +94,19 @@ class PlaybackSection extends StatelessWidget {
           },
         ),
         DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
+        if (useDesktopPlayPlayApi)
+          SettingsTile(
+            title: isZh ? 'Spotify Desktop 扫码授权' : 'Spotify Desktop QR sign-in',
+            subtitle: isZh
+                ? '使用手机 Spotify 扫描二维码或输入配对码快速完成 Desktop API 授权'
+                : 'Scan a QR code with Spotify on your phone to authorize Desktop API',
+            trailing: Icon(
+              Icons.qr_code_2_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              size: 20,
+            ),
+            onTap: () => DesktopQrLoginScreen.open(context),
+          ),
         if (useDesktopPlayPlayApi)
           SettingsSwitchTile(
             title: isZh

@@ -615,13 +615,16 @@ class PlayPlayTrackAudioSource
     required String accessToken,
     required String clientToken,
   }) async {
-    final uri = utf8.encode('spotify:track:$trackId');
-    final ent = _concat([
-      _pbBytes(1, uri),
-      _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
-      _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
-    ]);
-    final body = _pbBytes(2, ent);
+    final body =
+        PlayPlayNativeFfi.tryBuildExtendedMetadataReq(trackId) ??
+        _pbBytes(
+          2,
+          _concat([
+            _pbBytes(1, utf8.encode('spotify:track:$trackId')),
+            _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
+            _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
+          ]),
+        );
     final resp = await _client.post(
       Uri.parse('$_spclientHost/extended-metadata/v0/extended-metadata'),
       headers: {
@@ -639,6 +642,8 @@ class PlayPlayTrackAudioSource
     if (resp.statusCode != 200) {
       throw StateError('extended-metadata HTTP ${resp.statusCode}');
     }
+    final rustFid = PlayPlayNativeFfi.tryParseOggFileId(resp.bodyBytes);
+    if (rustFid != null && rustFid.length == 40) return rustFid;
     final files = <int, String>{};
     void scan(Uint8List buf, int depth) {
       if (depth > 6) return;
@@ -680,14 +685,15 @@ class PlayPlayTrackAudioSource
     required String accessToken,
     required String clientToken,
   }) async {
-    final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final reqPb = _concat([
-      _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
-      _pbBytes(2, _playPlayToken),
-      _pbVarint(4, 1), // INTERACTIVE
-      _pbVarint(5, 1), // AUDIO_TRACK
-      _pbVarint(6, ts),
-    ]);
+    final reqPb =
+        PlayPlayNativeFfi.tryBuildKeyReq() ??
+        _concat([
+          _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
+          _pbBytes(2, _playPlayToken),
+          _pbVarint(4, 1), // INTERACTIVE
+          _pbVarint(5, 1), // AUDIO_TRACK
+          _pbVarint(6, DateTime.now().millisecondsSinceEpoch ~/ 1000),
+        ]);
     final resp = await _client.post(
       Uri.parse('$_spclientHost/playplay/v1/key/$fileIdHex'),
       headers: {
@@ -702,6 +708,8 @@ class PlayPlayTrackAudioSource
     if (resp.statusCode != 200) {
       throw StateError('PlayPlay HTTP ${resp.statusCode}');
     }
+    final rustKey = PlayPlayNativeFfi.tryParseKeyResp(resp.bodyBytes);
+    if (rustKey != null && rustKey.length == 16) return rustKey;
     for (final (fn, wt, _, bytesVal) in _parseFields(resp.bodyBytes)) {
       if (fn == 1 && wt == 2 && bytesVal != null && bytesVal.length == 16) {
         return bytesVal;

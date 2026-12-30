@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -9,6 +10,7 @@ import '../../models/lyrics.dart';
 import '../../models/lyrics_query.dart';
 import '../../models/lyrics_source.dart';
 import '../diagnostics/android_log_storage.dart';
+import '../playplay/playplay_native_ffi.dart';
 
 /// Export format for downloaded lyrics files.
 enum LyricsExportFormat {
@@ -65,7 +67,8 @@ class LyricsExporter {
   }
 
   /// Serializes [lyrics] into `.lrc` (standard or enhanced word-synced) or
-  /// plain `.txt`.
+  /// plain `.txt`. Uses pure-Rust `flutify_format_lyrics_json` at runtime,
+  /// falling back to Dart only when the native library is unavailable (tests).
   static String format(
     SpotifyLyrics lyrics, {
     required LyricsQuery query,
@@ -74,6 +77,15 @@ class LyricsExporter {
     bool includePronunciation = false,
     String? sourceLabel,
   }) {
+    final rustOut = _tryFormatViaRust(
+      lyrics,
+      query: query,
+      format: format,
+      includeTranslation: includeTranslation,
+      includePronunciation: includePronunciation,
+      sourceLabel: sourceLabel,
+    );
+    if (rustOut != null) return rustOut;
     final buf = StringBuffer();
     final isTxt = format == LyricsExportFormat.txt || !lyrics.isSynced;
 
@@ -130,6 +142,45 @@ class LyricsExporter {
     }
 
     return buf.toString().trimRight();
+  }
+
+  static String? _tryFormatViaRust(
+    SpotifyLyrics lyrics, {
+    required LyricsQuery query,
+    required LyricsExportFormat format,
+    required bool includeTranslation,
+    required bool includePronunciation,
+    String? sourceLabel,
+  }) {
+    if (FlutifyPlatform.isTest) return null;
+    final payload = jsonEncode({
+      'title': query.title,
+      'artist': query.artist,
+      'album': query.album,
+      'source_label': sourceLabel ?? '',
+      'format': format.name,
+      'is_synced': lyrics.isSynced,
+      'include_translation': includeTranslation,
+      'include_pronunciation': includePronunciation,
+      'lines': [
+        for (final line in lyrics.lines)
+          {
+            'start_ms': line.startTimeMs,
+            'words': line.words,
+            'translation': line.translation,
+            'pronunciation': line.pronunciation,
+            'word_timings': [
+              for (final w in line.wordTimings)
+                {
+                  'start_ms': w.startTimeMs,
+                  'text': w.text,
+                  'is_whitespace': w.isWhitespace,
+                },
+            ],
+          },
+      ],
+    });
+    return PlayPlayNativeFfi.tryFormatLyricsJson(payload);
   }
 
   /// Saves formatted lyrics [content] to disk.

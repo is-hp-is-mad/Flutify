@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
+import '../platform/flutify_platform.dart';
 
 /// Diagnostic log categories written alongside the combined `flutify.log`.
 enum LogCategory {
@@ -41,7 +45,10 @@ void installFileLog({Directory? directory}) {
   if (directory != null) {
     _logDirectory = directory;
   }
-  _openAllSinks(rotate: true);
+  _rustLogActive = _RustFileLog.init(_logDirectory.path);
+  if (!_rustLogActive) {
+    _openAllSinks(rotate: true);
+  }
 
   if (!_debugPrintHooked) {
     _debugPrintHooked = true;
@@ -67,6 +74,7 @@ void installFileLog({Directory? directory}) {
 }
 
 Directory _logDirectory = Directory.systemTemp;
+bool _rustLogActive = false;
 final Map<LogCategory, IOSink> _sinks = {};
 final Map<LogCategory, int> _writtenBytes = {};
 final Set<LogCategory> _failedCategories = {};
@@ -83,6 +91,14 @@ Directory get logDirectory => _logDirectory;
 /// any bytes already logged during early startup so nothing is lost.
 Future<bool> setLogDirectory(Directory nextDir) async {
   if (nextDir.path == _logDirectory.path) return true;
+  if (_rustLogActive) {
+    final ok = _RustFileLog.setDir(nextDir.path);
+    if (ok) {
+      _logDirectory = nextDir;
+      return true;
+    }
+    return false;
+  }
   try {
     await nextDir.create(recursive: true);
     // Verify writability before closing current sinks.
@@ -255,6 +271,10 @@ void _writeToCategory(LogCategory cat, String line) {
 }
 
 void _appendLogLine(String level, String message) {
+  if (_rustLogActive) {
+    _RustFileLog.write(level, message);
+    return;
+  }
   final now = DateTime.now().toIso8601String();
   final line = '$now [$level] $message\n';
   _writeToCategory(LogCategory.all, line);
@@ -311,7 +331,11 @@ Future<String> readLogTail({
   LogCategory category = LogCategory.all,
 }) async {
   try {
-    await _sinks[category]?.flush();
+    if (_rustLogActive) {
+      _RustFileLog.flush();
+    } else {
+      await _sinks[category]?.flush();
+    }
     final text = await logFileFor(category).readAsString();
     return text.length <= maxChars
         ? text
@@ -328,7 +352,11 @@ Future<String> readCategoryLog(
   bool includePrevious = true,
 }) async {
   try {
-    await _sinks[category]?.flush();
+    if (_rustLogActive) {
+      _RustFileLog.flush();
+    } else {
+      await _sinks[category]?.flush();
+    }
   } catch (_) {}
   final buffer = StringBuffer();
   final prevFile = previousLogFileFor(category);
@@ -365,3 +393,139 @@ Future<String> readCategoryLog(
 /// previous run plus the current run's log), for exporting to a file.
 Future<String> readFullLog({bool includePrevious = true}) =>
     readCategoryLog(LogCategory.all, includePrevious: includePrevious);
+
+typedef _LogStrNative = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>);
+typedef _LogStrDart = int Function(ffi.Pointer<ffi.Uint8>);
+typedef _LogWriteNative =
+    ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>);
+typedef _LogWriteDart =
+    void Function(ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Uint8>);
+typedef _LogFlushNative = ffi.Void Function();
+typedef _LogFlushDart = void Function();
+
+/// Thin C-ABI bridge to `rust_lib_flutify`'s buffered categorized logger.
+class _RustFileLog {
+  static ffi.DynamicLibrary? _lib;
+  static bool _triedOpen = false;
+  static _LogStrDart? _initFn;
+  static _LogStrDart? _setDirFn;
+  static _LogWriteDart? _writeFn;
+  static _LogFlushDart? _flushFn;
+
+  static bool _ensureLoaded() {
+    if (_triedOpen) return _lib != null;
+    _triedOpen = true;
+    if (kIsWeb || FlutifyPlatform.isTest) return false;
+    try {
+      ffi.DynamicLibrary? lib;
+      if (Platform.isIOS) {
+        lib = ffi.DynamicLibrary.process();
+      } else if (Platform.isWindows) {
+        final exeDir = File(Platform.resolvedExecutable).parent.path;
+        for (final path in [
+          '$exeDir${Platform.pathSeparator}rust_lib_flutify.dll',
+          'rust_lib_flutify.dll',
+        ]) {
+          try {
+            lib = ffi.DynamicLibrary.open(path);
+            break;
+          } catch (_) {}
+        }
+      } else if (Platform.isMacOS) {
+        for (final path in [
+          'rust_builder.framework/rust_builder',
+          'librust_lib_flutify.dylib',
+        ]) {
+          try {
+            lib = ffi.DynamicLibrary.open(path);
+            break;
+          } catch (_) {}
+        }
+      } else {
+        lib = ffi.DynamicLibrary.open('librust_lib_flutify.so');
+      }
+      if (lib == null) return false;
+      _initFn = lib.lookupFunction<_LogStrNative, _LogStrDart>(
+        'flutify_log_init',
+      );
+      _setDirFn = lib.lookupFunction<_LogStrNative, _LogStrDart>(
+        'flutify_log_set_dir',
+      );
+      _writeFn = lib.lookupFunction<_LogWriteNative, _LogWriteDart>(
+        'flutify_log_write',
+      );
+      _flushFn = lib.lookupFunction<_LogFlushNative, _LogFlushDart>(
+        'flutify_log_flush',
+      );
+      _lib = lib;
+      return true;
+    } catch (_) {
+      _lib = null;
+      return false;
+    }
+  }
+
+  static ffi.Pointer<ffi.Uint8> _allocCString(String s) {
+    final encoded = utf8.encode(s);
+    final crt = Platform.isWindows
+        ? ffi.DynamicLibrary.open('ucrtbase.dll')
+        : ffi.DynamicLibrary.process();
+    final mallocFn = crt
+        .lookupFunction<
+          ffi.Pointer<ffi.Uint8> Function(ffi.IntPtr),
+          ffi.Pointer<ffi.Uint8> Function(int)
+        >('malloc');
+    final ptr = mallocFn(encoded.length + 1);
+    final view = ptr.asTypedList(encoded.length + 1);
+    view.setAll(0, encoded);
+    view[encoded.length] = 0;
+    return ptr;
+  }
+
+  static void _free(ffi.Pointer<ffi.Uint8> ptr) {
+    if (ptr == ffi.nullptr) return;
+    final crt = Platform.isWindows
+        ? ffi.DynamicLibrary.open('ucrtbase.dll')
+        : ffi.DynamicLibrary.process();
+    final freeFn = crt
+        .lookupFunction<
+          ffi.Void Function(ffi.Pointer<ffi.Uint8>),
+          void Function(ffi.Pointer<ffi.Uint8>)
+        >('free');
+    freeFn(ptr);
+  }
+
+  static bool init(String dir) {
+    if (!_ensureLoaded()) return false;
+    final ptr = _allocCString(dir);
+    try {
+      return _initFn!(ptr) == 0;
+    } finally {
+      _free(ptr);
+    }
+  }
+
+  static bool setDir(String dir) {
+    if (!_ensureLoaded()) return false;
+    final ptr = _allocCString(dir);
+    try {
+      return _setDirFn!(ptr) == 0;
+    } finally {
+      _free(ptr);
+    }
+  }
+
+  static void write(String level, String message) {
+    if (_writeFn == null) return;
+    final lPtr = _allocCString(level);
+    final mPtr = _allocCString(message);
+    try {
+      _writeFn!(lPtr, mPtr);
+    } finally {
+      _free(lPtr);
+      _free(mPtr);
+    }
+  }
+
+  static void flush() => _flushFn?.call();
+}

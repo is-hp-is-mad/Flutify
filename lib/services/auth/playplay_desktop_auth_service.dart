@@ -15,6 +15,28 @@ import 'auth_constants.dart';
 import 'client_profile.dart';
 import 'desktop_oauth_callback.dart';
 
+/// Active RFC 8628 Device Authorization session returned by
+/// `POST https://accounts.spotify.com/oauth2/device/authorize`.
+class DeviceAuthorizationSession {
+  final String deviceCode;
+  final String userCode;
+  final String verificationUri;
+  final String verificationUriComplete;
+  final DateTime expiresAt;
+  final int intervalSeconds;
+
+  const DeviceAuthorizationSession({
+    required this.deviceCode,
+    required this.userCode,
+    required this.verificationUri,
+    required this.verificationUriComplete,
+    required this.expiresAt,
+    required this.intervalSeconds,
+  });
+
+  bool get isExpired => DateTime.now().isAfter(expiresAt);
+}
+
 /// Optional Desktop OAuth. Its access and client tokens are independent of
 /// the Web session. Only a grant verified against the current Web account
 /// may be used for catalog and library requests.
@@ -135,10 +157,13 @@ class PlayPlayDesktopAuthService {
     try {
       await callback.listen();
       checkActive();
-      final codeVerifier = _randomBase64Url(48);
-      final codeChallenge = base64UrlEncode(
-        sha256.convert(utf8.encode(codeVerifier)).bytes,
-      ).replaceAll('=', '');
+      final pkce = PlayPlayNativeFfi.tryGeneratePkce();
+      final codeVerifier = pkce?.verifier ?? _randomBase64Url(48);
+      final codeChallenge =
+          pkce?.challenge ??
+          base64UrlEncode(
+            sha256.convert(utf8.encode(codeVerifier)).bytes,
+          ).replaceAll('=', '');
       final redirectUri = DesktopOAuthCallback.redirect.toString();
       final authUri = Uri.https('accounts.spotify.com', '/authorize', {
         'client_id': desktopClientId,
@@ -169,6 +194,162 @@ class PlayPlayDesktopAuthService {
       if (identical(callback, _callback)) _callback = null;
       await callback.close();
     }
+  }
+
+  /// Starts Spotify Desktop QR code / Device Authorization flow
+  /// (`POST https://accounts.spotify.com/oauth2/device/authorize`).
+  Future<DeviceAuthorizationSession> startDeviceAuthorization() async {
+    final resp = await _client
+        .post(
+          Uri.parse('https://accounts.spotify.com/oauth2/device/authorize'),
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'User-Agent': desktopUserAgent,
+          },
+          body: {'client_id': desktopClientId, 'scope': _scopes.join(' ')},
+        )
+        .timeout(const Duration(seconds: 20));
+    if (resp.statusCode != 200) {
+      throw StateError(
+        'Desktop device authorization failed HTTP ${resp.statusCode}',
+      );
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final deviceCode = data['device_code'] as String? ?? '';
+    final userCode = data['user_code'] as String? ?? '';
+    final uri =
+        data['verification_uri'] as String? ?? 'https://spotify.com/pair';
+    final uriComplete =
+        data['verification_uri_complete'] as String? ?? '$uri?code=$userCode';
+    final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 1800;
+    final interval = (data['interval'] as num?)?.toInt() ?? 5;
+    if (deviceCode.isEmpty || userCode.isEmpty) {
+      throw StateError('Device authorization response missing code');
+    }
+    return DeviceAuthorizationSession(
+      deviceCode: deviceCode,
+      userCode: userCode,
+      verificationUri: uri,
+      verificationUriComplete: uriComplete,
+      expiresAt: DateTime.now().add(Duration(seconds: expiresIn)),
+      intervalSeconds: interval.clamp(2, 30),
+    );
+  }
+
+  /// Polls `POST https://accounts.spotify.com/api/token` for [session] until
+  /// the user approves on their phone, cancels, or the code expires.
+  Future<bool> pollDeviceAuthorization(
+    DeviceAuthorizationSession session, {
+    required bool Function() isCancelled,
+  }) async {
+    const tokenUrl = 'https://accounts.spotify.com/api/token';
+    final epoch = _storage.sessionEpoch;
+    final dpopPem = _generateKey();
+    var interval = session.intervalSeconds;
+    String? nonce = _lastDpopNonce;
+
+    while (!isCancelled() && !session.isExpired) {
+      await Future<void>.delayed(Duration(seconds: interval));
+      if (isCancelled() || session.isExpired) return false;
+      _storage.checkSession(epoch);
+
+      http.Response? resp;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        final dpop = _sign(dpopPem, 'POST', tokenUrl, nonce: nonce);
+        resp = await _postTokenWithRetry(
+          tokenUrl,
+          dpop: dpop,
+          body: {
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+            'device_code': session.deviceCode,
+            'client_id': desktopClientId,
+          },
+        );
+        _rememberNonce(resp.headers);
+        final nextNonce = _extractNonce(resp.headers);
+        if (resp.statusCode != 200 &&
+            nextNonce != null &&
+            nextNonce != nonce &&
+            attempt < 2) {
+          nonce = nextNonce;
+          continue;
+        }
+        break;
+      }
+      if (resp == null) continue;
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final access = data['access_token'] as String? ?? '';
+        final refresh = data['refresh_token'] as String? ?? '';
+        final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
+        if (access.isEmpty || refresh.isEmpty) {
+          throw StateError('Device token response missing access/refresh');
+        }
+        final expiryMs =
+            DateTime.now().millisecondsSinceEpoch + expiresIn * 1000;
+        _storage.checkSession(epoch);
+        final String owner;
+        if (_storage.spDc.isNotEmpty) {
+          owner = await _verifyOwner(access);
+        } else {
+          final profiles = AccountProfileService(_client);
+          const desktop = SpotifyClientProfile.desktop;
+          final profile =
+              await profiles
+                  .fetchProfileAttributes(
+                    accessToken: access,
+                    clientToken: await ensureDesktopClientToken(),
+                    profile: desktop,
+                  )
+                  .timeout(const Duration(seconds: 15)) ??
+              await profiles
+                  .fetchMe(access, profile: desktop)
+                  .timeout(const Duration(seconds: 15));
+          owner = profile?.id ?? '';
+          if (owner.isNotEmpty) {
+            await _storage.setUsername(owner);
+            if (profile != null && profile.displayName.isNotEmpty) {
+              await _storage.setDisplayName(profile.displayName);
+            }
+            if (profile != null && profile.avatarUrl.isNotEmpty) {
+              await _storage.setAvatarUrl(profile.avatarUrl);
+            }
+          }
+          await _storage.markDesktopSession();
+        }
+        _storage.checkSession(epoch);
+        final saved = await _storage.setPlayPlayCredentials(
+          owner: owner,
+          refreshToken: refresh,
+          dpopPem: dpopPem,
+          accessToken: access,
+          accessExpiryMs: expiryMs,
+        );
+        if (!saved) throw StateError('Could not save Desktop QR grant');
+        return true;
+      }
+
+      String errCode = '';
+      try {
+        final decoded = jsonDecode(resp.body);
+        if (decoded is Map) errCode = decoded['error']?.toString() ?? '';
+      } catch (_) {}
+
+      if (errCode == 'authorization_pending') {
+        continue;
+      }
+      if (errCode == 'slow_down') {
+        interval = (interval + 5).clamp(5, 30);
+        continue;
+      }
+      if (errCode == 'expired_token' || errCode == 'access_denied') {
+        return false;
+      }
+      throw StateError(
+        'Device authorization poll failed HTTP ${resp.statusCode} ($errCode)',
+      );
+    }
+    return false;
   }
 
   Future<String> _verifyOwner(String access) async {
@@ -264,17 +445,25 @@ class PlayPlayDesktopAuthService {
       final raw = await f.readAsBytes();
       _storage.checkSession(epoch);
       if (!isEnabled() || _storage.spDc.isNotEmpty) return false;
-      final top = _pbFields(raw);
-      final itemBytes = top.firstWhere((e) => e.$1 == 1).$2;
-      final item = _pbFields(itemBytes);
-      final rtMsg = _pbFields(item.firstWhere((e) => e.$1 == 1).$2);
-      final dpopMsg = _pbFields(item.firstWhere((e) => e.$1 == 2).$2);
-      final refreshToken = utf8.decode(rtMsg.firstWhere((e) => e.$1 == 1).$2);
-      final pem = utf8.decode(
-        _pbFields(
-          dpopMsg.firstWhere((e) => e.$1 == 1).$2,
-        ).firstWhere((e) => e.$1 == 1).$2,
-      );
+      final rustParsed = PlayPlayNativeFfi.tryParseDbrts(raw);
+      final String refreshToken;
+      final String pem;
+      if (rustParsed != null) {
+        refreshToken = rustParsed.refreshToken;
+        pem = rustParsed.dpopPem;
+      } else {
+        final top = _pbFields(raw);
+        final itemBytes = top.firstWhere((e) => e.$1 == 1).$2;
+        final item = _pbFields(itemBytes);
+        final rtMsg = _pbFields(item.firstWhere((e) => e.$1 == 1).$2);
+        final dpopMsg = _pbFields(item.firstWhere((e) => e.$1 == 2).$2);
+        refreshToken = utf8.decode(rtMsg.firstWhere((e) => e.$1 == 1).$2);
+        pem = utf8.decode(
+          _pbFields(
+            dpopMsg.firstWhere((e) => e.$1 == 1).$2,
+          ).firstWhere((e) => e.$1 == 1).$2,
+        );
+      }
       if (refreshToken.isNotEmpty && pem.contains('PRIVATE KEY')) {
         await _storage.setPlayPlayCredentials(
           refreshToken: refreshToken,
@@ -503,21 +692,39 @@ class PlayPlayDesktopAuthService {
   Future<String> _fetchDesktopClientToken() async {
     final epoch = _storage.sessionEpoch;
     final deviceId = await _stableDeviceId();
-    final winData = _concat([
-      _pbVarint(1, 10),
-      _pbVarint(3, 22631),
-      _pbVarint(5, 9),
-    ]);
-    final sdkData = _concat([
-      _pbBytes(1, _pbBytes(4, winData)),
-      _pbBytes(2, utf8.encode(deviceId)),
-    ]);
-    final clientData = _concat([
-      _pbBytes(1, utf8.encode(SpotifyAuthConstants.desktopVersion)),
-      _pbBytes(2, utf8.encode(desktopClientId)),
-      _pbBytes(3, sdkData),
-    ]);
-    final pbReq = _concat([_pbVarint(1, 1), _pbBytes(2, clientData)]);
+    final pbReq =
+        PlayPlayNativeFfi.tryBuildClientTokenReq(
+          SpotifyAuthConstants.desktopVersion,
+          desktopClientId,
+          deviceId,
+        ) ??
+        _concat([
+          _pbVarint(1, 1),
+          _pbBytes(
+            2,
+            _concat([
+              _pbBytes(1, utf8.encode(SpotifyAuthConstants.desktopVersion)),
+              _pbBytes(2, utf8.encode(desktopClientId)),
+              _pbBytes(
+                3,
+                _concat([
+                  _pbBytes(
+                    1,
+                    _pbBytes(
+                      4,
+                      _concat([
+                        _pbVarint(1, 10),
+                        _pbVarint(3, 22631),
+                        _pbVarint(5, 9),
+                      ]),
+                    ),
+                  ),
+                  _pbBytes(2, utf8.encode(deviceId)),
+                ]),
+              ),
+            ]),
+          ),
+        ]);
 
     final resp = await _client
         .post(
