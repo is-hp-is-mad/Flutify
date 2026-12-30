@@ -79,6 +79,7 @@ class DealerClient {
   final Duration maxBackoff;
 
   final _messages = StreamController<DealerMessage>.broadcast();
+  final _requests = StreamController<DealerRequest>.broadcast();
   final _connectionIds = StreamController<String>.broadcast();
   final _statusChanges = StreamController<DealerStatus>.broadcast();
 
@@ -114,6 +115,10 @@ class DealerClient {
 
   /// All pushes except the connection handshake message (broadcast).
   Stream<DealerMessage> get messages => _messages.stream;
+
+  /// Commands that wait for an answer (broadcast). Only devices that
+  /// registered as controllable players get any.
+  Stream<DealerRequest> get requests => _requests.stream;
 
   /// Emits the new connection id after every successful (re)connect.
   Stream<String> get connectionIds => _connectionIds.stream;
@@ -169,6 +174,7 @@ class DealerClient {
   Future<void> dispose() async {
     await close();
     await _messages.close();
+    await _requests.close();
     await _connectionIds.close();
     await _statusChanges.close();
   }
@@ -296,6 +302,23 @@ class DealerClient {
         } else {
           _messages.add(message);
         }
+      case 'request' when _requests.hasListener:
+        final key = json['key'];
+        final request = DealerRequest.fromJson(json, (success) {
+          if (s.lost) return;
+          try {
+            s.channel.send(
+              jsonEncode({
+                'type': 'reply',
+                'key': key,
+                'payload': {'success': success},
+              }),
+            );
+          } catch (_) {
+            _onLost(s);
+          }
+        });
+        if (request != null) _requests.add(request);
     }
   }
 

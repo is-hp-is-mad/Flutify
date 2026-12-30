@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../models/playback_retry.dart';
 import '../../models/track_playback_exception.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../services/audio/audio_engine.dart';
 import '../../services/auth/login_region_check.dart';
@@ -16,6 +17,7 @@ import '../../services/network/network_failure.dart';
 import '../navigation/app_routes.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/web_login_screen.dart';
+import 'flutify_dialog.dart';
 import 'toast/app_toast.dart';
 
 /// Subscribes to [PlaybackProvider.playbackErrors] and shows an [AppToast]
@@ -105,6 +107,18 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     await playback.togglePlayPause();
   }
 
+  /// Leaves the Desktop session for the sign-in page, once the user agrees.
+  Future<void> _switchToWebLogin() async {
+    final l10n = context.l10n;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.webLoginAction,
+      message: l10n.loginSwitchToWebMessage,
+      confirmLabel: l10n.accountSignOutConfirm,
+    );
+    if (confirmed && mounted) await LoginScreen.signInAgain(context);
+  }
+
   void _show(PlaybackError error) {
     if (!mounted) return;
     // The player is still backing off and retrying this track (the
@@ -140,6 +154,17 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
         l10n.shellSignIn,
         () => LoginScreen.open(context),
       ),
+      // A Desktop session has no Web session on purpose: say what it can't do
+      // and offer to change the way to sign in
+      TrackPlaybackFailure.webSignInRequired
+          when context.read<AuthProvider>().isDesktopSession =>
+        (
+          l10n.playbackErrorDesktopSession,
+          Icons.lock_rounded,
+          ToastTone.info,
+          l10n.webLoginAction,
+          () => unawaited(_switchToWebLogin()),
+        ),
       // Missing sp_dc (web sign-in state): guide the user through web sign-in,
       // after which playback can be retried
       TrackPlaybackFailure.webSignInRequired => (

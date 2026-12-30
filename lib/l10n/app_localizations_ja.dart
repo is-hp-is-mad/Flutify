@@ -2207,15 +2207,61 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loginPasswordPrivate => 'Flutify はパスワードにアクセスしません';
 
   @override
-  String get loginOfficialPage => 'Spotify の公式ページでログインします';
-
-  @override
-  String get loginRemoteDevices => 'ログイン後は他の Spotify デバイスを操作できます';
-
-  @override
   String loginSignedInAs(String name) {
     return '$name としてログインしました';
   }
+
+  @override
+  String get loginChooseSubtitle => 'ログイン方法を 1 つ選んでください。\n変更するときはログアウトして選び直せます';
+
+  @override
+  String get loginWebTitle => 'Web API';
+
+  @override
+  String get loginWebDescription =>
+      'Spotify の Web 版にログインします。このデバイスで曲全体を再生できます。';
+
+  @override
+  String get loginDesktopTitle => 'Desktop API';
+
+  @override
+  String get loginDesktopDescription =>
+      'Web 版へのログインは不要です。マイライブラリ、プレイリスト、再生キューが使え、他のデバイスも操作できます。暗号化された曲はこのデバイスで再生できません。';
+
+  @override
+  String get loginDesktopBrowser => 'ブラウザ';
+
+  @override
+  String get loginDesktopQr => 'QR コード';
+
+  @override
+  String get loginDesktopWaitingTitle => 'ブラウザでログインを完了してください';
+
+  @override
+  String get loginDesktopWaitingMessage => 'ログインが終わると、自動的に続行します。';
+
+  @override
+  String get loginDesktopOpenAgain => 'ブラウザをもう一度開く';
+
+  @override
+  String get loginDesktopNotFinished => 'ログインが完了しませんでした。もう一度お試しください';
+
+  @override
+  String get accountModeWeb => 'Web API でログイン中';
+
+  @override
+  String get accountModeDesktop => 'Desktop API でログイン中';
+
+  @override
+  String get playbackErrorDesktopSession =>
+      'Desktop API のログインでは、暗号化された曲をこのデバイスで再生できません。Web ログインなら再生できます';
+
+  @override
+  String get loginSwitchToWebMessage =>
+      'Web ログインに切り替えるには、先に Desktop API からログアウトします。';
+
+  @override
+  String get nextStageNotice => 'Flutify はまもなく次の段階へ進みます。お楽しみに……';
 
   @override
   String get loginPlaybackReady => 'フル再生の準備ができました';

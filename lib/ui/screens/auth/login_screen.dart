@@ -6,16 +6,20 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 
 import '../../../providers/auth_provider.dart';
+import '../../../services/auth/desktop_session_service.dart';
 import '../../../services/auth/web_token_service.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../../widgets/ambient_glow.dart';
 import '../../widgets/toast/app_toast.dart';
+import 'desktop_login_screen.dart';
+import 'desktop_qr_login_screen.dart';
 import 'web_login_screen.dart';
 import 'widgets/login_intro_view.dart';
 
-/// Spotify account sign-in page (the only way: sign in in the browser).
+/// Spotify account sign-in page: the user picks the Web API or the Desktop API
+/// (see [LoginIntroView]).
 ///
 /// The shell only handles switching between the "intro" and "waiting for
 /// browser authorization" states (fade in + slight rise + scale), back button
@@ -70,28 +74,38 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  /// Whether the unified sign-in page (WebView) is open: when sign-in
+  /// Whether a page of either sign-in is open on top of this one: when sign-in
   /// finishes there, AuthProvider becomes signed in first, and popping the
   /// root navigator right then would close the sign-in page on top instead
   /// of this page; wrap up after it returns.
-  bool _webLoginOpen = false;
+  bool _signInOpen = false;
 
-  /// Primary button: opens the web sign-in page (system Chrome on Linux, see
+  /// Opens the web sign-in page (system Chrome on Linux, see
   /// [WebLoginScreen.open]).
-  Future<void> _signIn() async {
-    if (_webLoginOpen) return;
-    _webLoginOpen = true;
-    await WebLoginScreen.open(context);
-    _webLoginOpen = false;
+  Future<void> _signInWeb() => _run(() => WebLoginScreen.open(context));
+
+  Future<void> _signInDesktop(Future<bool> Function() open) => _run(() async {
+    if (await open()) await _auth.completeDesktopSignIn();
+  });
+
+  Future<void> _run(Future<void> Function() signIn) async {
+    if (_signInOpen) return;
+    _signInOpen = true;
+    try {
+      await signIn();
+    } finally {
+      _signInOpen = false;
+    }
     _onAuthChanged();
   }
 
   /// After a successful sign-in, closes the page and shows the signed-in
   /// identity on the page below.
-  /// If there is no web sign-in state (sp_dc) yet, guides straight into step
+  /// The Desktop API sign-in ends here: it needs no Web session. Otherwise, if
+  /// there is no web sign-in state (sp_dc) yet, guides straight into step
   /// two: in-app web sign-in to unlock full-track playback.
   void _onAuthChanged() {
-    if (_webLoginOpen || _finished || !_auth.isSignedIn || !mounted) return;
+    if (_signInOpen || _finished || !_auth.isSignedIn || !mounted) return;
     _finished = true;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final name = _auth.displayName;
@@ -111,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // On Linux, LinuxWebLoginScreen grabs sp_dc with the system Chrome
     // (needed for the real Widevine keys).
     final tokens = navigator.context.read<WebTokenService?>();
-    if (tokens != null && !tokens.hasSpDc) {
+    if (tokens != null && !tokens.hasSpDc && !_auth.isDesktopSession) {
       unawaited(
         Future.microtask(() async {
           final result = await navigator.push<WebLoginResult?>(
@@ -139,6 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final desktop = context.read<DesktopSessionService?>();
     final macTitlebar =
         DesktopWindow.enabled &&
         DesktopWindow.macNativeWindow &&
@@ -215,7 +230,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                             child: LoginIntroView(
                               key: const ValueKey('intro'),
-                              onSignIn: _signIn,
+                              onWebSignIn: _signInWeb,
+                              onDesktopBrowser: desktop == null
+                                  ? null
+                                  : () => _signInDesktop(
+                                      () => DesktopLoginScreen.open(context),
+                                    ),
+                              onDesktopQr: desktop == null
+                                  ? null
+                                  : () => _signInDesktop(
+                                      () => DesktopQrLoginScreen.openFor(
+                                        context,
+                                        desktop,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),

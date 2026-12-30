@@ -91,6 +91,9 @@ class EmeTrackAudioSource
   /// step, so it's blocked up front before downloading.
   final bool Function()? webSessionReady;
 
+  /// Headers of the client that owns [accessToken]; null means the web player.
+  final Map<String, String> Function()? clientHeaders;
+
   int _maxCacheBytes = 512 * 1024 * 1024;
 
   /// Loads in progress (merged per track).
@@ -110,6 +113,7 @@ class EmeTrackAudioSource
     this.playingPath,
     CacheLock? cacheLock,
     this.webSessionReady,
+    this.clientHeaders,
     http.Client? client,
   }) : _cacheLock = cacheLock ?? CacheLock(),
        _client = client ?? appHttpClient();
@@ -121,10 +125,13 @@ class EmeTrackAudioSource
     final token = await accessToken();
     final h = <String, String>{
       'Authorization': 'Bearer $token',
-      // Same identity as the login token (web player); track-playback /
-      // sneaktables check that token and client match
-      'User-Agent': SpotifyClientProfile.web.userAgent,
-      ...SpotifyClientProfile.web.headers,
+      // Same identity as the login token; track-playback / sneaktables check
+      // that token and client match
+      ...clientHeaders?.call() ??
+          {
+            'User-Agent': SpotifyClientProfile.web.userAgent,
+            ...SpotifyClientProfile.web.headers,
+          },
     };
     if (client != null) h['client-token'] = await client;
     return h;

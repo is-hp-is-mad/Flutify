@@ -123,7 +123,9 @@ class _SignedIn extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                l10n.accountTitle,
+                auth.isDesktopSession
+                    ? l10n.accountModeDesktop
+                    : l10n.accountModeWeb,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),

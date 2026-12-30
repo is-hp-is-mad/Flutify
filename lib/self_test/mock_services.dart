@@ -26,6 +26,7 @@ import '../models/update_release.dart';
 import '../models/user_profile.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/audio_output_service.dart';
+import '../services/auth/desktop_session_service.dart';
 import '../services/auth/spotify_auth_service.dart';
 import '../services/cache/artwork_cache.dart';
 import '../services/cache/cache_location.dart';
@@ -475,6 +476,15 @@ class MockSpotifyAuthService implements SpotifyAuthService {
 
   @override
   bool get isLoggedIn => _storage.isLoggedIn;
+
+  @override
+  bool get isDesktopSession => _storage.isDesktopSession;
+
+  @override
+  void attachDesktopSession(DesktopSessionService desktop) {}
+
+  @override
+  Future<void> completeDesktopSignIn() async {}
 
   @override
   ValueListenable<int> get sessionInvalidated => _storage.sessionInvalidated;

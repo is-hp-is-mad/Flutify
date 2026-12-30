@@ -8,35 +8,46 @@ import '../../../widgets/app_button.dart';
 import 'auth_error_banner.dart';
 import 'login_hero.dart';
 
-/// Initial state of the sign-in page: hero + title + three reassurance notes
-/// + the primary "Sign in" button.
+/// Initial state of the sign-in page: hero + title + one card per way to sign
+/// in.
 ///
-/// Tapping it opens the in-app unified sign-in page (WebLoginScreen) via
-/// [onSignIn]: the user signs in once on the official sign-in page, and the
-/// full-track playback credential (sp_dc) and desktop authorization are both
-/// completed automatically in the background, without jumping to the system
-/// browser.
+/// - Web API ([onWebSignIn]): the in-app web sign-in page. Songs play on this
+///   device.
+/// - Desktop API ([onDesktopBrowser] / [onDesktopQr]): OAuth in the browser or
+///   a QR code, with no Web sign-in. Songs protected by Widevine can't play on
+///   this device, and the card says so before the user picks it.
+///
+/// The Desktop card is left out when that sign-in is not available.
 class LoginIntroView extends StatelessWidget {
-  final VoidCallback onSignIn;
+  final VoidCallback onWebSignIn;
+  final VoidCallback? onDesktopBrowser;
+  final VoidCallback? onDesktopQr;
 
-  const LoginIntroView({super.key, required this.onSignIn});
+  const LoginIntroView({
+    super.key,
+    required this.onWebSignIn,
+    this.onDesktopBrowser,
+    this.onDesktopQr,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = context.l10n;
     final failure = context.select<AuthProvider, AuthFailure?>(
       (a) => a.failure,
     );
+    final desktop = onDesktopBrowser != null || onDesktopQr != null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: LoginHero()),
-        const SizedBox(height: 36),
+        const Center(child: LoginHero(size: 132)),
+        const SizedBox(height: 24),
         Text(
-          context.l10n.loginTitle,
+          l10n.loginTitle,
           textAlign: TextAlign.center,
           style: theme.textTheme.displaySmall?.copyWith(
             fontWeight: FontWeight.w600,
@@ -44,38 +55,61 @@ class LoginIntroView extends StatelessWidget {
             height: 1.1,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
-          context.l10n.loginSubtitle,
+          desktop ? l10n.loginChooseSubtitle : l10n.loginSubtitle,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge?.copyWith(
             color: colorScheme.onSurfaceVariant,
             height: 1.5,
           ),
         ),
-        const SizedBox(height: 28),
-        const _ReassuranceCard(),
-        const SizedBox(height: 28),
-        SizedBox(
-          height: 60,
-          child: AppButton.icon(
-            size: M3EButtonSize.md,
-            onPressed: onSignIn,
-            icon: const Icon(Icons.login_rounded, size: 22),
-            label: Text(context.l10n.accountSignIn),
-          ),
+        const SizedBox(height: 24),
+        _MethodCard(
+          icon: Icons.language_rounded,
+          title: l10n.loginWebTitle,
+          description: l10n.loginWebDescription,
+          actions: [
+            AppButton.icon(
+              size: M3EButtonSize.md,
+              onPressed: onWebSignIn,
+              icon: const Icon(Icons.login_rounded, size: 20),
+              label: Text(l10n.accountSignIn),
+            ),
+          ],
         ),
+        if (desktop) ...[
+          const SizedBox(height: 14),
+          _MethodCard(
+            icon: Icons.computer_rounded,
+            title: l10n.loginDesktopTitle,
+            description: l10n.loginDesktopDescription,
+            actions: [
+              if (onDesktopBrowser != null)
+                AppButton.outlined(
+                  size: M3EButtonSize.md,
+                  onPressed: onDesktopBrowser,
+                  child: Text(l10n.loginDesktopBrowser),
+                ),
+              if (onDesktopQr != null)
+                AppButton.outlined(
+                  size: M3EButtonSize.md,
+                  onPressed: onDesktopQr,
+                  child: Text(l10n.loginDesktopQr),
+                ),
+            ],
+          ),
+        ],
         AuthErrorBanner(
-          message: failure == null
-              ? null
-              : authFailureText(context.l10n, failure),
+          message: failure == null ? null : authFailureText(l10n, failure),
         ),
         const SizedBox(height: 20),
         Text(
-          context.l10n.loginTermsNotice,
+          '${l10n.loginPasswordPrivate}\n${l10n.loginTermsNotice}',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: colorScheme.onSurfaceVariant.withAlpha(170),
+            height: 1.6,
           ),
         ),
       ],
@@ -83,79 +117,79 @@ class LoginIntroView extends StatelessWidget {
   }
 }
 
-/// The three reassurance notes, in one large-radius light tonal card (MD3E
-/// container hierarchy).
-class _ReassuranceCard extends StatelessWidget {
-  const _ReassuranceCard();
+/// One way to sign in: what it is, what it gives, and its buttons.
+class _MethodCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final List<Widget> actions;
+
+  const _MethodCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.actions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(28),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Point(
-              icon: Icons.verified_user_rounded,
-              text: context.l10n.loginPasswordPrivate,
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            _Point(
-              icon: Icons.account_circle_outlined,
-              text: context.l10n.loginOfficialPage,
+            const SizedBox(height: 12),
+            Text(
+              description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                height: 1.5,
+              ),
             ),
-            _Point(
-              icon: Icons.devices_rounded,
-              text: context.l10n.loginRemoteDevices,
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (final (i, action) in actions.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: action),
+                ],
+              ],
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Point extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _Point({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: colorScheme.onSecondaryContainer,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

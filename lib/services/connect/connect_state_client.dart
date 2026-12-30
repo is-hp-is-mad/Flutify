@@ -54,6 +54,10 @@ class ConnectStateClient {
   final String? Function() _connectionId;
   final RetryAfterCooldown _cooldown;
   final bool useRustBackend;
+
+  /// Whether the Rust session is the one to send with. Asked per request: it
+  /// is a Web session, so Desktop API sessions send from Dart.
+  final bool Function() _useRustSession;
   int _cooldownStatus = 429;
 
   ConnectStateClient({
@@ -63,7 +67,9 @@ class ConnectStateClient {
     required this._connectionId,
     DateTime Function()? now,
     this.useRustBackend = false,
-  }) : _cooldown = RetryAfterCooldown(now: now);
+    bool Function()? useRustSession,
+  }) : _cooldown = RetryAfterCooldown(now: now),
+       _useRustSession = useRustSession ?? (() => true);
 
   /// Registers a hidden observer (receives state only and doesn't show up in
   /// other devices' lists) and returns the full cluster.
@@ -154,7 +160,7 @@ class ConnectStateClient {
   }) async {
     _checkCooldown();
     final connId = connectionId ?? _requireConnectionId();
-    if (useRustBackend && RustCore.ready) {
+    if (useRustBackend && RustCore.ready && _useRustSession()) {
       // The Rust side reports failures as a plain string; callers only
       // handle ConnectException (and fall back to local playback on it).
       try {

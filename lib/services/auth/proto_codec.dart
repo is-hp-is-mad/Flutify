@@ -4,9 +4,9 @@ import 'dart:typed_data';
 /// Minimal Protobuf wire-format encoder/decoder (pure Dart, no protoc / code
 /// generation needed).
 ///
-/// Covers only the types used by the Spotify sign-in/auth path: varint,
-/// length-delimited (string / bytes / nested messages), and int32 / int64 /
-/// enum / bool encoded as varints. proto3 semantics: fields with default
+/// Covers only the types Spotify's sign-in and Connect messages use: varint,
+/// length-delimited (string / bytes / nested messages), int32 / int64 / enum /
+/// bool encoded as varints, and double (writing only). proto3 semantics: fields with default
 /// values are not encoded; a missing field decodes as the default.
 ///
 /// Wire format reference: https://protobuf.dev/programming-guides/encoding/
@@ -14,6 +14,7 @@ import 'dart:typed_data';
 /// Wire type constants
 class _WireType {
   static const int varint = 0;
+  static const int fixed64 = 1;
   static const int lengthDelimited = 2;
 }
 
@@ -78,6 +79,26 @@ class ProtoWriter {
     _tag(field, _WireType.lengthDelimited);
     _varint(value.length);
     _b.add(value);
+  }
+
+  /// double: written only when non-zero.
+  void doubleValue(int field, double value) {
+    if (value == 0) return;
+    _tag(field, _WireType.fixed64);
+    final data = ByteData(8)..setFloat64(0, value, Endian.little);
+    _b.add(data.buffer.asUint8List());
+  }
+
+  /// `map<string, string>`: one key / value message per entry.
+  void stringMap(int field, Map<String, String> values) {
+    for (final MapEntry(:key, :value) in values.entries) {
+      message(
+        field,
+        ProtoWriter()
+          ..string(1, key)
+          ..string(2, value),
+      );
+    }
   }
 
   /// Nested message / repeated element: written even when "empty" (the

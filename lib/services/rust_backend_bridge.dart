@@ -44,6 +44,12 @@ class RustBackendBridge {
   static void syncSession(AuthSessionStore auth, {String? deviceId}) {
     if (!RustCore.ready) return;
     syncLanguage();
+    // The Rust session is a Web session: it mints tokens from sp_dc and sends
+    // web player headers. Desktop sessions send their requests from Dart.
+    if (auth.isDesktopSession) {
+      rust.rustSessionClear();
+      return;
+    }
     rust.rustSessionConfigure(
       config: rust.RustSessionConfig(
         spDc: auth.spDc,

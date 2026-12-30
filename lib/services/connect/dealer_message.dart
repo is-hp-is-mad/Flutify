@@ -81,3 +81,42 @@ class DealerMessage {
     return bytes;
   }
 }
+
+/// A command the dealer sends to a playing device and expects an answer to
+/// (`{"type":"request","message_ident":…,"key":…,"payload":{…}}`).
+class DealerRequest {
+  /// What is asked, e.g. `hm://connect-state/v1/player/command`.
+  final String ident;
+  final Map<String, dynamic> payload;
+  final void Function(bool success) _reply;
+  bool _replied = false;
+
+  DealerRequest(this.ident, this.payload, this._reply);
+
+  /// Answers the request; only the first answer is sent.
+  void reply({required bool success}) {
+    if (_replied) return;
+    _replied = true;
+    _reply(success);
+  }
+
+  /// Returns null when the payload can't be read. It is JSON, usually gzipped
+  /// and base64-encoded in `payload.compressed`.
+  static DealerRequest? fromJson(
+    Map<String, dynamic> json,
+    void Function(bool success) reply,
+  ) {
+    final raw = json['payload'];
+    if (raw is! Map) return null;
+    final compressed = raw['compressed'];
+    final payload = compressed is String
+        ? DealerMessage.decodePayload(compressed)
+        : raw;
+    if (payload is! Map) return null;
+    return DealerRequest(
+      json['message_ident'] as String? ?? '',
+      payload.cast<String, dynamic>(),
+      reply,
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../core/utils/local_device_name.dart';
 import '../../models/playback_context.dart';
 import '../../models/playback_state.dart';
@@ -14,6 +15,9 @@ import '../../services/auth/spotify_auth_service.dart';
 import '../../services/auth/web_token_service.dart';
 import '../../services/connect/connect_play_request.dart';
 import '../../services/connect/connect_service.dart';
+import '../../services/connect/device/connect_state_device.dart';
+import '../../services/connect/device/device_player_state.dart';
+import '../../services/connect/device/playback_device_host.dart';
 import '../../services/connect/receiver/connect_receiver.dart';
 import '../../services/connect/receiver/playback_receiver_host.dart';
 import '../../services/connect/receiver/receiver_queue_sync.dart';
@@ -60,6 +64,9 @@ class ConnectRemotePlay {
       'localPlaying=${playback.isPlaying} '
       'receiverOnline=${connect.receiverOnline}',
     );
+    // A Desktop session keeps the queue on this device and reports it itself
+    // (see [startConnectDevice]): just play
+    if (!remote && auth.isDesktopSession) return false;
     if (!remote && !connect.receiverOnline) {
       debugPrint(
         '[Connect] 本机播放端不在设备列表（${connect.receiverDeviceId}），列表：'
@@ -123,6 +130,78 @@ class ConnectRemotePlay {
   }
 }
 
+/// The name other devices show for this one.
+String _deviceName(PreferencesProvider preferences) {
+  final name = preferences.prefs.connectDeviceName;
+  if (name.isNotEmpty) return name;
+  return cachedLocalDeviceName.isNotEmpty
+      ? cachedLocalDeviceName
+      : ConnectReceiver.defaultDeviceName;
+}
+
+/// Registers this app as a Spotify Connect device in a Desktop session.
+///
+/// Web sessions use [startConnectReceiver] instead: Spotify only takes web
+/// tokens there and only desktop tokens here. Which of the two runs follows
+/// the current sign-in.
+void startConnectDevice({
+  required ConnectProvider connect,
+  required PlaybackProvider playback,
+  required PreferencesProvider preferences,
+  required AuthSessionStore sessionStore,
+  required SpotifyApiService api,
+}) {
+  String nameOf() => _deviceName(preferences);
+  final host = PlaybackDeviceHost(
+    playback,
+    resolveTracks: api.getTracksByUris,
+    username: () => sessionStore.username,
+  );
+  final device = ConnectStateDevice(
+    host: host,
+    describe: () => DeviceDescription(
+      id: sessionStore.deviceId,
+      name: nameOf(),
+      mobile: FlutifyPlatform.isMobile,
+    ),
+    client: SessionHttpClient(sessionStore, appHttpClient()),
+    headers: api.sessionHeaders,
+  );
+  host.device = device;
+
+  var name = nameOf();
+  var wanted = false;
+  Future<void> changing = Future.value();
+  void apply() {
+    final desktop = sessionStore.isDesktopSession;
+    connect.receiverDeviceId = desktop
+        ? sessionStore.deviceId
+        : sessionStore.receiverDeviceId;
+    final want =
+        desktop &&
+        sessionStore.deviceId.isNotEmpty &&
+        preferences.prefs.connectEnabled;
+    final renamed = nameOf() != name;
+    name = nameOf();
+    if (want == wanted && !(want && renamed)) return;
+    wanted = want;
+    // One change at a time, each ending in what is wanted by then
+    changing = changing.then((_) async {
+      if (device.isRunning) await device.stop();
+      if (wanted) unawaited(device.start());
+    });
+  }
+
+  preferences.addListener(apply);
+  connect.onSessionChanged = apply;
+  sessionStore.sessionInvalidated.addListener(apply);
+  apply();
+  DesktopWindow.addBeforeCloseHook(
+    device.stop,
+    timeout: const Duration(seconds: 3),
+  );
+}
+
 /// Registers this app as a Spotify Connect receiver and keeps it in sync with
 /// the local player.
 ///
@@ -140,13 +219,7 @@ PlaybackReceiverHost? startConnectReceiver({
   if (tokens == null) return null;
   final deviceId = sessionStore.receiverDeviceId;
   final host = PlaybackReceiverHost(playback);
-  String nameOf() {
-    final name = preferences.prefs.connectDeviceName;
-    if (name.isNotEmpty) return name;
-    return cachedLocalDeviceName.isNotEmpty
-        ? cachedLocalDeviceName
-        : ConnectReceiver.defaultDeviceName;
-  }
+  String nameOf() => _deviceName(preferences);
 
   final receiver = ConnectReceiver(
     host: host,

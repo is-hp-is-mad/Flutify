@@ -2185,15 +2185,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginPasswordPrivate => 'Flutify 不接触你的密码';
 
   @override
-  String get loginOfficialPage => '使用 Spotify 官方页面完成帐号登录';
-
-  @override
-  String get loginRemoteDevices => '登录后可遥控你的其他 Spotify 设备';
-
-  @override
   String loginSignedInAs(String name) {
     return '已登录为 $name';
   }
+
+  @override
+  String get loginChooseSubtitle => '选一种登录方式就好，\n想换的话，退出登录再选另一种';
+
+  @override
+  String get loginWebTitle => 'Web API';
+
+  @override
+  String get loginWebDescription => '登录 Spotify 网页版。能在这台设备上播放全曲。';
+
+  @override
+  String get loginDesktopTitle => 'Desktop API';
+
+  @override
+  String get loginDesktopDescription =>
+      '不用登录网页版。能用曲库、歌单和播放队列，也能遥控其他设备。这台设备放不了加密的歌曲。';
+
+  @override
+  String get loginDesktopBrowser => '浏览器登录';
+
+  @override
+  String get loginDesktopQr => '扫码登录';
+
+  @override
+  String get loginDesktopWaitingTitle => '在浏览器里完成登录';
+
+  @override
+  String get loginDesktopWaitingMessage => '登录好以后，这里会自动继续。';
+
+  @override
+  String get loginDesktopOpenAgain => '重新打开浏览器';
+
+  @override
+  String get loginDesktopNotFinished => '登录没有完成，可以再试一次';
+
+  @override
+  String get accountModeWeb => 'Web API 登录';
+
+  @override
+  String get accountModeDesktop => 'Desktop API 登录';
+
+  @override
+  String get playbackErrorDesktopSession =>
+      '现在是 Desktop API 登录，这台设备放不了加密的歌曲。换成 Web 登录就能放';
+
+  @override
+  String get loginSwitchToWebMessage => '换成 Web 登录要先退出现在的 Desktop API 登录。';
+
+  @override
+  String get nextStageNotice => 'Flutify 即将进入下一阶段，敬请期待……';
 
   @override
   String get loginPlaybackReady => '全曲播放已就绪';
@@ -5726,15 +5770,59 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loginPasswordPrivate => 'Flutify 不會接觸你的密碼';
 
   @override
-  String get loginOfficialPage => '使用 Spotify 官方頁面完成帳戶登入';
-
-  @override
-  String get loginRemoteDevices => '登入後可遙控你的其他 Spotify 裝置';
-
-  @override
   String loginSignedInAs(String name) {
     return '已登入為 $name';
   }
+
+  @override
+  String get loginChooseSubtitle => '選一種登入方式就好，\n想換的話，登出後再選另一種';
+
+  @override
+  String get loginWebTitle => 'Web API';
+
+  @override
+  String get loginWebDescription => '登入 Spotify 網頁版。能在這台裝置上播放全曲。';
+
+  @override
+  String get loginDesktopTitle => 'Desktop API';
+
+  @override
+  String get loginDesktopDescription =>
+      '不用登入網頁版。能用音樂庫、播放清單和播放佇列，也能遙控其他裝置。這台裝置無法播放加密的歌曲。';
+
+  @override
+  String get loginDesktopBrowser => '瀏覽器登入';
+
+  @override
+  String get loginDesktopQr => '掃碼登入';
+
+  @override
+  String get loginDesktopWaitingTitle => '在瀏覽器中完成登入';
+
+  @override
+  String get loginDesktopWaitingMessage => '登入完成後，這裡會自動繼續。';
+
+  @override
+  String get loginDesktopOpenAgain => '重新開啟瀏覽器';
+
+  @override
+  String get loginDesktopNotFinished => '登入沒有完成，可以再試一次';
+
+  @override
+  String get accountModeWeb => 'Web API 登入';
+
+  @override
+  String get accountModeDesktop => 'Desktop API 登入';
+
+  @override
+  String get playbackErrorDesktopSession =>
+      '目前是 Desktop API 登入，這台裝置無法播放加密的歌曲。改用 Web 登入就能播放';
+
+  @override
+  String get loginSwitchToWebMessage => '改用 Web 登入要先登出目前的 Desktop API 登入。';
+
+  @override
+  String get nextStageNotice => 'Flutify 即將進入下一階段，敬請期待……';
 
   @override
   String get loginPlaybackReady => '全曲播放已就緒';

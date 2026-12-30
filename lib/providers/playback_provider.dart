@@ -60,7 +60,10 @@ typedef RemotePlayHandler =
 /// - [upNext]: the remaining tracks of the current context (playlist, album,
 ///   etc.) (Next from: ...).
 class PlaybackProvider extends ChangeNotifier
-    implements LocalPlaybackMediaPort, ReceiverPlaybackPort {
+    implements
+        LocalPlaybackMediaPort,
+        ReceiverPlaybackPort,
+        DevicePlaybackPort {
   final AudioEngine _audio;
   final void Function(bool)? onTransition;
   bool _transitionActive = false;
@@ -1614,6 +1617,7 @@ class PlaybackProvider extends ChangeNotifier
   /// Plays locally without going through [remotePlay]: used when the Connect
   /// player receives a remote command, so it is not forwarded back to the
   /// remote. Starts at [startAt]; with [paused], stops there after loading.
+  @override
   Future<void> playLocal(
     SpotifyTrack track, {
     List<SpotifyTrack>? contextQueue,
@@ -2452,6 +2456,7 @@ class PlaybackProvider extends ChangeNotifier
     notifyListeners();
   }
 
+  @override
   void addToQueue(SpotifyTrack track) {
     _userQueue.add(QueueEntry(_nextQueueUid++, track));
     _queueChanged();
@@ -2507,6 +2512,7 @@ class PlaybackProvider extends ChangeNotifier
 
   /// Tapping a track in "Next in queue": skips the queued tracks before it
   /// and plays it immediately.
+  @override
   Future<void> playFromUserQueue(int index) async {
     if (index < 0 || index >= _userQueue.length) return;
     _userQueue.removeRange(0, index);
@@ -2514,11 +2520,112 @@ class PlaybackProvider extends ChangeNotifier
   }
 
   /// Tapping a track in "Next from": jumps straight to that position.
+  @override
   Future<void> playFromUpNext(int index) async {
     final pos = _orderPos + 1 + index;
     if (index < 0 || pos >= _order.length) return;
     _orderPos = pos;
     await _startTrack(_contextTracks[_order[_orderPos]]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Queue as reported to and edited by other devices (Desktop session)
+  // ---------------------------------------------------------------------------
+
+  @override
+  QueueWindow queueWindow({required int before, required int after}) {
+    // While a queued track plays, _orderPos still points at the context track
+    // that played before it, which is history by then.
+    final end = min(
+      _playingFromQueue ? _orderPos + 1 : _orderPos,
+      _order.length,
+    );
+    QueueItem item(int index) => (uid: index, track: _contextTracks[index]);
+    final queued = _userQueue.take(after);
+    final upcoming = _order
+        .skip(_orderPos + 1)
+        .take(after - queued.length)
+        .toList();
+    final room = after - queued.length - upcoming.length;
+    return (
+      previous: [
+        for (final i in _order.sublist(max(0, end - before), end)) item(i),
+      ],
+      queued: [for (final e in queued) (uid: e.uid, track: e.track)],
+      upcoming: [for (final i in upcoming) item(i)],
+      nextRound: _repeatMode == SpotifyRepeatMode.context && room > 0
+          ? [for (final i in _prepareNextCycle().take(room)) item(i)]
+          : const [],
+      playingFromQueue: _playingFromQueue,
+      contextIndex: _orderPos < _order.length ? _order[_orderPos] : 0,
+    );
+  }
+
+  @override
+  void editQueue({
+    required List<({int? uid, SpotifyTrack track})> queued,
+    required List<({int? uid, SpotifyTrack track})> upcoming,
+    required int replacedQueued,
+    required int replacedUpcoming,
+  }) {
+    final entries = {for (final e in _userQueue) e.uid: e};
+    _userQueue.replaceRange(0, min(replacedQueued, _userQueue.length), [
+      for (final item in queued)
+        entries[item.uid] ?? QueueEntry(_nextQueueUid++, item.track),
+    ]);
+    final start = min(_orderPos + 1, _order.length);
+    _order.replaceRange(start, min(start + replacedUpcoming, _order.length), [
+      for (final item in upcoming)
+        if (item.uid case final uid?
+            when uid >= 0 && uid < _contextTracks.length)
+          uid
+        else
+          _appendContextTrack(item.track),
+    ]);
+    _queueChanged();
+  }
+
+  int _appendContextTrack(SpotifyTrack track) {
+    _contextTracks.add(track);
+    return _contextTracks.length - 1;
+  }
+
+  @override
+  void fillTrackInfo(Iterable<SpotifyTrack> tracks) {
+    final known = {
+      for (final t in tracks)
+        if (t.uri.isNotEmpty && t.name.isNotEmpty) t.uri: t,
+    };
+    if (known.isEmpty) return;
+    SpotifyTrack? filled(SpotifyTrack t) =>
+        t.name.isEmpty ? known[t.uri] : null;
+    var changed = false;
+    for (var i = 0; i < _contextTracks.length; i++) {
+      if (filled(_contextTracks[i]) case final track?) {
+        _contextTracks[i] = track;
+        changed = true;
+      }
+    }
+    for (var i = 0; i < _userQueue.length; i++) {
+      if (filled(_userQueue[i].track) case final track?) {
+        _userQueue[i] = QueueEntry(_userQueue[i].uid, track);
+        changed = true;
+      }
+    }
+    final current = _currentTrack;
+    if (current != null) {
+      if (filled(current) case final track?) {
+        _currentTrack = track;
+        if (_duration == Duration.zero) {
+          _duration = Duration(milliseconds: track.durationMs);
+        }
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    _scheduleSave();
+    _prefetchNext();
+    notifyListeners();
   }
 
   @override

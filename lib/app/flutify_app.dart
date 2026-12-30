@@ -17,6 +17,7 @@ import '../providers/sleep_timer_provider.dart';
 import '../providers/spotify_provider.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/audio_output_service.dart';
+import '../services/auth/desktop_session_service.dart';
 import '../services/auth/playplay_desktop_auth_service.dart';
 import '../services/auth/spotify_auth_service.dart';
 import '../services/auth/web_token_service.dart';
@@ -80,6 +81,10 @@ class FlutifyApp extends StatelessWidget {
   /// Web token service (mints web access tokens from sp_dc + TOTP). When null,
   /// settings hide the web sign-in entry and no Connect receiver runs.
   final WebTokenService? webTokenService;
+
+  /// Sign-in with the Desktop API alone. When null, the sign-in page only
+  /// offers the Web sign-in.
+  final DesktopSessionService? desktopSession;
 
   /// Optional Desktop OAuth service for the current Web account.
   final PlayPlayDesktopAuthService? playPlayDesktopAuth;
@@ -169,6 +174,7 @@ class FlutifyApp extends StatelessWidget {
     required this.spotifyApiService,
     this.authService,
     this.webTokenService,
+    this.desktopSession,
     this.playPlayDesktopAuth,
     this.trackAudioLoader,
     this.playbackSessionStore,
@@ -249,6 +255,7 @@ class FlutifyApp extends StatelessWidget {
           create: _createAudioOutput,
         ),
         Provider<TaskbarLyricsControls?>.value(value: taskbarLyrics),
+        Provider<DesktopSessionService?>.value(value: desktopSession),
         Provider<PlayPlayDesktopAuthService?>.value(value: playPlayDesktopAuth),
         Provider<LyricMetadataControls?>.value(value: lyricBridge),
         ListenableProvider<SuperScreenControls?>.value(value: superScreen),
@@ -472,6 +479,15 @@ class FlutifyApp extends StatelessWidget {
         auth: auth,
         api: spotifyApiService,
       );
+      if (desktopSession != null) {
+        startConnectDevice(
+          connect: connect,
+          playback: playback,
+          preferences: preferences,
+          sessionStore: storageService.auth,
+          api: spotifyApiService,
+        );
+      }
     } else {
       connect.receiverDeviceId = storageService.auth.receiverDeviceId;
     }
