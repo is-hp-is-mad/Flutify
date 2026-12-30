@@ -116,7 +116,12 @@ class SpotifyApiService {
   final bool _hasCustomClient;
 
   PlayPlayDesktopAuthService? _desktopAuth;
-  bool get _useDesktopOAuth => _useDesktop && _desktopAuth?.useForApi == true;
+
+  /// Whether requests go out as the desktop client: always in a Desktop
+  /// session, and in a Web session once the optional Desktop grant is in use.
+  bool get _useDesktopOAuth =>
+      _useDesktop &&
+      (_storage.isDesktopSession || _desktopAuth?.useForApi == true);
 
   // The Rust session always renews Web credentials. Keep its caches and
   // requests separate from the explicitly authenticated Desktop requests.
@@ -157,6 +162,7 @@ class SpotifyApiService {
     client: _client,
     headers: _headers,
     deviceId: () => _storage.deviceId,
+    useRustSession: () => !_storage.isDesktopSession,
   );
 
   LibrarySource _libraryFor(DesktopDataSource data, {required bool oauth}) =>
@@ -234,16 +240,31 @@ class SpotifyApiService {
   Future<Map<String, String>> _headers() =>
       _useDesktopOAuth ? _desktopHeaders() : _webHeaders();
 
+  /// Headers of the current session, for services that talk to Spotify
+  /// directly.
+  Future<Map<String, String>> sessionHeaders() => _headers();
+
   Future<Map<String, String>> _desktopHeaders() async {
     final epoch = _storage.sessionEpoch;
-    final auth = _desktopAuth!;
-    if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
-    final (access, client) = await (
-      auth.ensureDesktopAccessToken(),
-      auth.ensureDesktopClientToken(),
-    ).wait;
-    _storage.checkSession(epoch);
-    if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
+    final String access;
+    final String client;
+    if (_storage.isDesktopSession) {
+      final auth = _auth!;
+      (access, client) = await (
+        auth.ensureAccessToken(),
+        auth.ensureClientToken(),
+      ).wait;
+      _storage.checkSession(epoch);
+    } else {
+      final auth = _desktopAuth!;
+      if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
+      (access, client) = await (
+        auth.ensureDesktopAccessToken(),
+        auth.ensureDesktopClientToken(),
+      ).wait;
+      _storage.checkSession(epoch);
+      if (!auth.useForApi) throw SpotifyDataException.notSignedIn;
+    }
     const profile = SpotifyClientProfile.desktop;
     return {
       'Content-Type': 'application/json',

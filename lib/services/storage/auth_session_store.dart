@@ -33,6 +33,15 @@ class AuthSessionStore {
   static const String _keyPlayPlayClientTokenExpiry =
       'sp_playplay_client_token_expiry';
 
+  // The Desktop API sign-in. Separate from the `sp_playplay_*` keys on
+  // purpose: signing in this way neither turns on nor supplies credentials to
+  // the optional Desktop API playback setting.
+  static const String _keySessionMode = 'sp_session_mode';
+  static const String _desktopApiMode = 'desktop_api';
+  static const String _keyDesktopSessionRefreshToken =
+      'sp_desktop_session_refresh_token';
+  static const String _keyDesktopSessionDpopPem = 'sp_desktop_session_dpop_pem';
+
   static const String _keyAuthMethod = 'sp_auth_method';
   static const String _desktopSession = 'desktop';
   static const List<String> _legacyKeys = [
@@ -115,7 +124,8 @@ class AuthSessionStore {
   }
 
   /// Marks the access tokens of session [epoch] as expired, so the next
-  /// request mints new ones; the sign-in itself (sp_dc) is kept.
+  /// request mints new ones; the sign-in itself (sp_dc, or the Desktop
+  /// session's refresh token) is kept.
   Future<void> expireAccessTokens(int epoch) async {
     if (epoch != _sessionEpoch) return;
     await writeSession(epoch, [
@@ -302,6 +312,42 @@ class AuthSessionStore {
     await _prefs.remove(_keyWebAccessTokenExpiry);
   }
 
+  String get desktopSessionRefreshToken =>
+      _prefs.getString(_keyDesktopSessionRefreshToken) ?? '';
+  Future<bool> setDesktopSessionRefreshToken(String value) =>
+      _prefs.setString(_keyDesktopSessionRefreshToken, value);
+
+  String get desktopSessionDpopPem =>
+      _prefs.getString(_keyDesktopSessionDpopPem) ?? '';
+
+  /// Signed in through the Desktop API only (browser OAuth or QR code), with
+  /// no Web session. [accessToken] and [clientToken] then belong to the
+  /// desktop client.
+  ///
+  /// Sessions from before the two sign-ins were split have no stored mode and
+  /// stay Web sessions. A Web session (`sp_dc`) always wins.
+  bool get isDesktopSession =>
+      _prefs.getString(_keySessionMode) == _desktopApiMode &&
+      spDc.isEmpty &&
+      desktopSessionRefreshToken.isNotEmpty &&
+      desktopSessionDpopPem.isNotEmpty;
+
+  /// The writes that turn session [sessionEpoch] into a Desktop API session,
+  /// for [writeSession].
+  List<Future<bool> Function()> desktopSessionWrites({
+    required String refreshToken,
+    required String dpopPem,
+    required String accessToken,
+    required int accessExpiryMs,
+  }) => [
+    markDesktopSession,
+    () => _prefs.setString(_keySessionMode, _desktopApiMode),
+    () => setDesktopSessionRefreshToken(refreshToken),
+    () => _prefs.setString(_keyDesktopSessionDpopPem, dpopPem),
+    () => setAccessToken(accessToken),
+    () => setAccessTokenExpiry(accessExpiryMs),
+  ];
+
   String get displayName => _prefs.getString(_keyDisplayName) ?? '';
   Future<bool> setDisplayName(String value) =>
       _prefs.setString(_keyDisplayName, value);
@@ -315,12 +361,15 @@ class AuthSessionStore {
 
   bool get isLoggedIn =>
       _prefs.getString(_keyAuthMethod) == _desktopSession &&
-      (refreshToken.isNotEmpty || spDc.isNotEmpty);
+      (refreshToken.isNotEmpty || spDc.isNotEmpty || isDesktopSession);
 
   Future<void> clearLogin() async {
     final results = await Future.wait(
       [
         _keyAuthMethod,
+        _keySessionMode,
+        _keyDesktopSessionRefreshToken,
+        _keyDesktopSessionDpopPem,
         _keyDisplayName,
         _keyAvatarUrl,
         _keyEmail,

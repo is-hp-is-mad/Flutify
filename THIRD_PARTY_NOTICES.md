@@ -40,11 +40,13 @@ Flutify 不打包、不修改该浏览器，其许可证归 Google / 各发行�
 | 项目 | 用在哪里 | 许可证 |
 |---|---|---|
 | [hyperos-neon-pick-tuner](https://github.com/AndreySkyFoxSidorov/hyperos-neon-pick-tuner) | 超级歌词显示到小米手机背屏：`android/app/src/main/kotlin/com/flutify/music/flutify_app/superscreen/` 下的 `RearDisplays.kt`、`RearScreenActivity.kt`，以及 `SuperScreenPlugin.kt` 里保持背屏显示的部分 | MIT |
+| [librespot](https://github.com/librespot-org/librespot) | Desktop API 登录下的 Connect 播放设备：`lib/services/connect/device/`。只参照其中的 connect-state、播放队列和 dealer 指令部分，用 Dart 重写；没有使用音频密钥和解密部分 | MIT |
 
 ```
 MIT License
 
 Copyright (c) 2026 AndreySkyFoxSidorov
+Copyright (c) 2015 Paul Lietar
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

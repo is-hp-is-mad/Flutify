@@ -4091,23 +4091,107 @@ abstract class AppLocalizations {
   /// **'Flutify 不接触你的密码'**
   String get loginPasswordPrivate;
 
-  /// No description provided for @loginOfficialPage.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用 Spotify 官方页面完成帐号登录'**
-  String get loginOfficialPage;
-
-  /// No description provided for @loginRemoteDevices.
-  ///
-  /// In zh, this message translates to:
-  /// **'登录后可遥控你的其他 Spotify 设备'**
-  String get loginRemoteDevices;
-
   /// No description provided for @loginSignedInAs.
   ///
   /// In zh, this message translates to:
   /// **'已登录为 {name}'**
   String loginSignedInAs(String name);
+
+  /// No description provided for @loginChooseSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选一种登录方式就好，\n想换的话，退出登录再选另一种'**
+  String get loginChooseSubtitle;
+
+  /// No description provided for @loginWebTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Web API'**
+  String get loginWebTitle;
+
+  /// No description provided for @loginWebDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 Spotify 网页版。能在这台设备上播放全曲。'**
+  String get loginWebDescription;
+
+  /// No description provided for @loginDesktopTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API'**
+  String get loginDesktopTitle;
+
+  /// No description provided for @loginDesktopDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'不用登录网页版。能用曲库、歌单和播放队列，也能遥控其他设备。这台设备放不了加密的歌曲。'**
+  String get loginDesktopDescription;
+
+  /// No description provided for @loginDesktopBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览器登录'**
+  String get loginDesktopBrowser;
+
+  /// No description provided for @loginDesktopQr.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码登录'**
+  String get loginDesktopQr;
+
+  /// No description provided for @loginDesktopWaitingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'在浏览器里完成登录'**
+  String get loginDesktopWaitingTitle;
+
+  /// No description provided for @loginDesktopWaitingMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录好以后，这里会自动继续。'**
+  String get loginDesktopWaitingMessage;
+
+  /// No description provided for @loginDesktopOpenAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新打开浏览器'**
+  String get loginDesktopOpenAgain;
+
+  /// No description provided for @loginDesktopNotFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录没有完成，可以再试一次'**
+  String get loginDesktopNotFinished;
+
+  /// No description provided for @accountModeWeb.
+  ///
+  /// In zh, this message translates to:
+  /// **'Web API 登录'**
+  String get accountModeWeb;
+
+  /// No description provided for @accountModeDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API 登录'**
+  String get accountModeDesktop;
+
+  /// No description provided for @playbackErrorDesktopSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在是 Desktop API 登录，这台设备放不了加密的歌曲。换成 Web 登录就能放'**
+  String get playbackErrorDesktopSession;
+
+  /// No description provided for @loginSwitchToWebMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'换成 Web 登录要先退出现在的 Desktop API 登录。'**
+  String get loginSwitchToWebMessage;
+
+  /// No description provided for @nextStageNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'Flutify 即将进入下一阶段，敬请期待……'**
+  String get nextStageNotice;
 
   /// No description provided for @loginPlaybackReady.
   ///

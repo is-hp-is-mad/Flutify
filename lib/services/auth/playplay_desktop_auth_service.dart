@@ -14,33 +14,14 @@ import 'account_profile_service.dart';
 import 'auth_constants.dart';
 import 'client_profile.dart';
 import 'desktop_oauth_callback.dart';
+import 'device_authorizer.dart';
 
-/// Active RFC 8628 Device Authorization session returned by
-/// `POST https://accounts.spotify.com/oauth2/device/authorize`.
-class DeviceAuthorizationSession {
-  final String deviceCode;
-  final String userCode;
-  final String verificationUri;
-  final String verificationUriComplete;
-  final DateTime expiresAt;
-  final int intervalSeconds;
-
-  const DeviceAuthorizationSession({
-    required this.deviceCode,
-    required this.userCode,
-    required this.verificationUri,
-    required this.verificationUriComplete,
-    required this.expiresAt,
-    required this.intervalSeconds,
-  });
-
-  bool get isExpired => DateTime.now().isAfter(expiresAt);
-}
+export 'device_authorizer.dart' show DeviceAuthorizationSession;
 
 /// Optional Desktop OAuth. Its access and client tokens are independent of
 /// the Web session. Only a grant verified against the current Web account
 /// may be used for catalog and library requests.
-class PlayPlayDesktopAuthService {
+class PlayPlayDesktopAuthService implements DeviceAuthorizer {
   static const desktopClientId = SpotifyAuthConstants.desktopClientId;
   static const desktopUserAgent = SpotifyAuthConstants.desktopUserAgent;
   static const _scopes = [
@@ -198,6 +179,7 @@ class PlayPlayDesktopAuthService {
 
   /// Starts Spotify Desktop QR code / Device Authorization flow
   /// (`POST https://accounts.spotify.com/oauth2/device/authorize`).
+  @override
   Future<DeviceAuthorizationSession> startDeviceAuthorization() async {
     final resp = await _client
         .post(
@@ -238,6 +220,7 @@ class PlayPlayDesktopAuthService {
 
   /// Polls `POST https://accounts.spotify.com/api/token` for [session] until
   /// the user approves on their phone, cancels, or the code expires.
+  @override
   Future<bool> pollDeviceAuthorization(
     DeviceAuthorizationSession session, {
     required bool Function() isCancelled,

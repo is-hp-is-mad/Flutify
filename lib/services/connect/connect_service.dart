@@ -85,6 +85,7 @@ class ConnectService {
     required http.Client client,
     required Future<Map<String, String>> Function() headers,
     required this._deviceId,
+    bool Function()? useRustSession,
     DealerConnector? connector,
     Uri? apresolve,
     DealerClient? dealer,
@@ -105,6 +106,7 @@ class ConnectService {
           _dealer.spclientHost ?? DealerClient.defaultSpclientHost,
       connectionId: () => _dealer.connectionId,
       useRustBackend: dealer == null && apresolve == null,
+      useRustSession: useRustSession,
     );
     _subscriptions
       ..add(_dealer.messages.listen(_onDealerMessage))

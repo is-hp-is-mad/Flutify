@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../services/auth/device_authorizer.dart';
 import '../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../services/playplay/playplay_native_ffi.dart';
 import '../../widgets/app_button.dart';
@@ -13,13 +14,21 @@ import '../../widgets/toast/app_toast.dart';
 /// Device Authorization (`accounts.spotify.com/oauth2/device/authorize`) and
 /// pure-Rust QR matrix encoding (`PlayPlayNativeFfi.tryEncodeQr`).
 class DesktopQrLoginScreen extends StatefulWidget {
-  final PlayPlayDesktopAuthService auth;
+  /// Who gets the authorization: the Desktop sign-in, or the optional Desktop
+  /// API playback setting.
+  final DeviceAuthorizer auth;
 
   const DesktopQrLoginScreen({super.key, required this.auth});
 
   static Future<bool> open(BuildContext context) async {
     final auth = context.read<PlayPlayDesktopAuthService?>();
-    if (auth == null) return false;
+    return auth != null && await openFor(context, auth);
+  }
+
+  static Future<bool> openFor(
+    BuildContext context,
+    DeviceAuthorizer auth,
+  ) async {
     final ok = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,

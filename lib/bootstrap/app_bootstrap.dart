@@ -23,6 +23,7 @@ import '../self_test/mock_super_screen_platform.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/audio/routed_audio_engine.dart';
 import '../services/audio_player_service.dart';
+import '../services/auth/desktop_session_service.dart';
 import '../services/auth/login_region_check.dart';
 import '../services/auth/playplay_desktop_auth_service.dart';
 import '../services/auth/session_http_client.dart';
@@ -248,6 +249,8 @@ Future<Widget> initializeFlutifyApp(
   final audioPlayerService = AudioPlayerService();
   final spotifyApiService = SpotifyApiService(storageService.auth);
   final authService = SpotifyAuthService(storageService.auth);
+  final desktopSession = DesktopSessionService(storageService.auth);
+  authService.attachDesktopSession(desktopSession);
 
   // --- EME (Widevine) full-track playback path ---
   final webTokenService = WebTokenService(storageService.auth);
@@ -432,6 +435,7 @@ Future<Widget> initializeFlutifyApp(
       return storageService.auth.accessToken;
     },
     clientToken: () => authService.ensureClientToken(),
+    clientHeaders: () => authService.clientHeaders,
   );
 
   bool desktopApiEnabled() => AppPreferences.decode(
@@ -506,6 +510,7 @@ Future<Widget> initializeFlutifyApp(
     spotifyApiService: spotifyApiService,
     authService: authService,
     webTokenService: webTokenService,
+    desktopSession: desktopSession,
     playPlayDesktopAuth: playPlayDesktopAuth,
     trackAudioLoader: trackAudioSource,
     playbackSessionStore: sessionStore,

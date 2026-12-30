@@ -16,7 +16,7 @@ enum AuthStatus {
   signedIn,
 }
 
-/// Spotify account login state (the only method: web login).
+/// Spotify account login state (Desktop API login or web login).
 ///
 /// The UI only talks to this class: it translates the async results of
 /// [SpotifyAuthService] into renderable state and Chinese error messages.
@@ -100,6 +100,10 @@ class AuthProvider extends ChangeNotifier {
 
   AuthStatus get status => _status;
   bool get isSignedIn => _status == AuthStatus.signedIn;
+
+  /// Logged in with the Desktop API only: no web session, so songs protected
+  /// by Widevine cannot be played on this device.
+  bool get isDesktopSession => isSignedIn && _auth.isDesktopSession;
   bool get isRefreshing => _refreshing;
 
   /// Error message of the most recent operation; cleared when a new
@@ -117,16 +121,23 @@ class AuthProvider extends ChangeNotifier {
   DateTime? get accessTokenExpiry => _auth.accessTokenExpiry;
 
   // ---------------------------------------------------------------------------
-  // Web login
+  // Login
   // ---------------------------------------------------------------------------
 
   /// Completes login with a finished web session (`sp_dc` + the minted
   /// `webAccessToken`).
-  Future<void> completeWebSignIn() async {
+  Future<void> completeWebSignIn() => _completeSignIn(_auth.completeWebSignIn);
+
+  /// Completes a Desktop API login (browser OAuth or QR code) whose grant has
+  /// been saved.
+  Future<void> completeDesktopSignIn() =>
+      _completeSignIn(_auth.completeDesktopSignIn);
+
+  Future<void> _completeSignIn(Future<void> Function() complete) async {
     final revision = ++_revision;
     _failure = null;
     try {
-      await _auth.completeWebSignIn();
+      await complete();
     } catch (e) {
       if (_disposed || revision != _revision) return;
       _failure = describeFailure(e);

@@ -11,17 +11,22 @@ import 'account_profile_service.dart';
 import 'auth_constants.dart';
 import 'client_profile.dart';
 import 'client_token_service.dart';
+import 'desktop_session_service.dart';
 import 'session_expired_exception.dart';
 import 'session_http_client.dart';
 import 'session_token_source.dart';
 import 'web_token_exception.dart';
 import 'web_token_service.dart';
 
-/// Top-level controller for Spotify authentication. There is only one
-/// sign-in path: **Web sign-in**.
+/// Top-level controller for Spotify authentication, for both ways to sign in.
 ///
-/// The user signs in to open.spotify.com in an in-app WebView (system Chrome
-/// on Linux) to obtain the Web session credential `sp_dc`, which is then used
+/// **Desktop API sign-in** ([completeDesktopSignIn]): browser OAuth or a QR
+/// code as the desktop client, with no Web session. [DesktopSessionService]
+/// holds the grant; tokens, headers and profile requests then all use the
+/// desktop identity ([AuthSessionStore.isDesktopSession]).
+///
+/// **Web sign-in** ([completeWebSignIn]): the user signs in to
+/// open.spotify.com in an in-app WebView (system Chrome on Linux) to obtain the Web session credential `sp_dc`, which is then used
 /// with `sp_dc + TOTP` to mint an access_token; on expiry the same `sp_dc`
 /// mints a new one. The app never touches the password. The client-token is
 /// requested as the web player. Token renewal goes to the Rust session core
@@ -37,9 +42,11 @@ class SpotifyAuthService {
   /// treated as expired.
   static const int _refreshMarginMs = 60 * 1000;
 
-  /// Tokens minted by Web sign-in belong to the web player, so the
-  /// client-token and request headers must use the same identity.
-  static const SpotifyClientProfile _profile = SpotifyClientProfile.web;
+  /// The client that owns the current tokens: the client-token and request
+  /// headers must use the same identity.
+  SpotifyClientProfile get _profile => _storage.isDesktopSession
+      ? SpotifyClientProfile.desktop
+      : SpotifyClientProfile.web;
 
   final AuthSessionStore _storage;
   final http.Client _client;
@@ -54,6 +61,9 @@ class SpotifyAuthService {
   /// production no longer connects to the Desktop AP by default).
   final Future<String> Function(String accessToken, String deviceId)?
   _usernameResolver;
+
+  /// Renews Desktop API sessions; attached at startup.
+  DesktopSessionService? _desktop;
 
   /// The renewal request in progress: concurrent calls share the same Future
   /// to avoid hitting the token endpoint repeatedly.
@@ -102,7 +112,14 @@ class SpotifyAuthService {
     );
   }
 
+  void attachDesktopSession(DesktopSessionService desktop) {
+    _desktop = desktop;
+  }
+
   bool get isLoggedIn => _storage.isLoggedIn;
+
+  /// Signed in with the Desktop API only (no Web session).
+  bool get isDesktopSession => _storage.isDesktopSession;
   ValueListenable<int> get sessionInvalidated => _storage.sessionInvalidated;
   String get username => _storage.username;
   String get displayName => _storage.displayName.isNotEmpty
@@ -141,9 +158,8 @@ class SpotifyAuthService {
   // client-token
   // ---------------------------------------------------------------------------
 
-  /// Gets a valid web player client-token; requests a new one when it is
-  /// expired, missing, or belongs to a different identity (a desktop token
-  /// left by an older version).
+  /// Gets a valid client-token for the current identity; requests a new one
+  /// when it is expired, missing, or belongs to a different identity.
   Future<String> ensureClientToken() {
     _storage.checkSession(_storage.sessionEpoch);
     if (_storage.clientToken.isNotEmpty &&
@@ -163,13 +179,15 @@ class SpotifyAuthService {
     final epoch = _storage.sessionEpoch;
     final deviceId = await _deviceId();
     _storage.checkSession(epoch);
-    final SessionToken granted =
-        await _tokens?.refreshClientToken(_storage) ??
-        await _requestClientTokenDart(deviceId);
+    final profile = _profile;
+    final SessionToken granted = profile == SpotifyClientProfile.desktop
+        ? await _desktopService.requestClientToken(deviceId)
+        : await _tokens?.refreshClientToken(_storage) ??
+              await _requestClientTokenDart(deviceId);
     await _storage.writeSession(epoch, [
       () => _storage.setClientToken(granted.token),
       () => _storage.setClientTokenExpiry(granted.expiryMs),
-      () => _storage.setClientTokenProfile(_profile.name),
+      () => _storage.setClientTokenProfile(profile.name),
     ]);
     RustBackendBridge.syncSession(_storage);
     return granted.token;
@@ -230,10 +248,50 @@ class SpotifyAuthService {
   }
 
   // ---------------------------------------------------------------------------
+  // Desktop API sign-in
+  // ---------------------------------------------------------------------------
+
+  DesktopSessionService get _desktopService =>
+      _desktop ?? (throw StateError('Desktop sign-in is not available'));
+
+  /// Finishes a sign-in that [DesktopSessionService] has just saved: fetches
+  /// the client-token and the account profile.
+  Future<void> completeDesktopSignIn() async {
+    final epoch = _storage.sessionEpoch;
+    _storage.checkSession(epoch);
+    if (!_storage.isDesktopSession) {
+      throw StateError('Desktop sign-in was not completed');
+    }
+    sessionExpired.value = false;
+    RustBackendBridge.syncSession(_storage);
+    try {
+      await ensureClientToken();
+    } catch (_) {}
+    _storage.checkSession(epoch);
+    try {
+      await _loadProfile();
+    } catch (_) {}
+    _storage.checkSession(epoch);
+  }
+
+  Future<String> _refreshDesktop() async {
+    final epoch = _storage.sessionEpoch;
+    try {
+      final renewed = await _desktopService.refreshAccessToken();
+      sessionExpired.value = false;
+      return renewed.token;
+    } on SessionExpiredException {
+      if (epoch == _storage.sessionEpoch) sessionExpired.value = true;
+      rethrow;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Token renewal
   // ---------------------------------------------------------------------------
 
-  /// Returns a valid access_token; mints a new one with `sp_dc` when expired.
+  /// Returns a valid access_token; renews it when expired (minted with `sp_dc`
+  /// in a Web session, refreshed in a Desktop session).
   Future<String> ensureAccessToken() {
     _storage.checkSession(_storage.sessionEpoch);
     if (_storage.accessToken.isNotEmpty &&
@@ -270,6 +328,7 @@ class SpotifyAuthService {
   }
 
   Future<String> _refresh() async {
+    if (_storage.isDesktopSession) return _refreshDesktop();
     final epoch = _storage.sessionEpoch;
     // No Web session: desktop authorization sessions from older versions
     // (refresh_token only) are no longer supported; sign in again.
@@ -308,9 +367,11 @@ class SpotifyAuthService {
   Future<void> _loadProfile() async {
     final epoch = _storage.sessionEpoch;
     _storage.checkSession(epoch);
+    final identity = _profile;
     final webProfile = await _profiles.fetchProfileAttributes(
       accessToken: _storage.accessToken,
       clientToken: _storage.clientToken,
+      profile: identity,
     );
     _storage.checkSession(epoch);
     if (webProfile != null) {
@@ -357,9 +418,10 @@ class SpotifyAuthService {
                 username: _storage.username,
                 accessToken: _storage.accessToken,
                 clientToken: _storage.clientToken,
+                profile: identity,
               )
             : null) ??
-        await _profiles.fetchMe(_storage.accessToken);
+        await _profiles.fetchMe(_storage.accessToken, profile: identity);
     _storage.checkSession(epoch);
     if (profile == null) return;
     await _storage.writeSession(epoch, [

@@ -287,9 +287,14 @@ class ConnectProvider extends ChangeNotifier implements RemoteConnectMediaPort {
   /// dragging).
   double get volume => _pendingVolume ?? activeDevice?.volume ?? 1;
 
+  /// Called on every [sessionChanged], so this device's own player can follow
+  /// the sign-in too.
+  VoidCallback? onSessionChanged;
+
   /// Called after the sign-in state changes: desktop sessions connect,
   /// anything else disconnects and clears state.
   Future<void> sessionChanged() async {
+    onSessionChanged?.call();
     final service = _service;
     if (service == null) return;
     // When signed out, name lookups return an empty string right away, so

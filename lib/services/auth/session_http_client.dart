@@ -19,13 +19,26 @@ class SessionHttpClient extends http.BaseClient {
   final AuthSessionStore auth;
   final http.Client _client;
 
+  static const Duration _desktopExpiryGap = Duration(minutes: 5);
+  DateTime? _desktopExpiredAt;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final epoch = auth.sessionEpoch;
     final accountRequest = _isAccountRequest(request);
     final response = await _client.send(request);
     if (response.statusCode == 401 && accountRequest) {
-      if (!_isTokenRequest(request) && _deviceClockIsOff(response)) {
+      if (auth.isDesktopSession) {
+        // Only the refresh token decides whether a Desktop session is over
+        // (see SpotifyAuthService): some endpoints take web tokens only and
+        // must not sign the user out. A burst of 401s mints one new token.
+        final now = DateTime.now();
+        final last = _desktopExpiredAt;
+        if (last == null || now.difference(last) > _desktopExpiryGap) {
+          _desktopExpiredAt = now;
+          await auth.expireAccessTokens(epoch);
+        }
+      } else if (!_isTokenRequest(request) && _deviceClockIsOff(response)) {
         // With the device clock far off, the token was most likely used past
         // its real expiry: mint a new one instead of signing out. A 401 from
         // the token endpoint itself still means the sign-in was revoked.

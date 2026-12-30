@@ -2319,16 +2319,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginPasswordPrivate => 'Flutify does not access your password';
 
   @override
-  String get loginOfficialPage => 'Log in using Spotify’s official page';
-
-  @override
-  String get loginRemoteDevices =>
-      'Control your other Spotify devices after logging in';
-
-  @override
   String loginSignedInAs(String name) {
     return 'Logged in as $name';
   }
+
+  @override
+  String get loginChooseSubtitle =>
+      'Pick one way to log in.\nTo switch, log out and pick the other';
+
+  @override
+  String get loginWebTitle => 'Web API';
+
+  @override
+  String get loginWebDescription =>
+      'Logs in to the Spotify web player. Full tracks play on this device.';
+
+  @override
+  String get loginDesktopTitle => 'Desktop API';
+
+  @override
+  String get loginDesktopDescription =>
+      'No web login needed. Your Library, playlists and queue work, and you can control other devices. Encrypted songs can’t play on this device.';
+
+  @override
+  String get loginDesktopBrowser => 'Browser';
+
+  @override
+  String get loginDesktopQr => 'QR code';
+
+  @override
+  String get loginDesktopWaitingTitle => 'Finish logging in in your browser';
+
+  @override
+  String get loginDesktopWaitingMessage =>
+      'This page continues by itself once you’re done.';
+
+  @override
+  String get loginDesktopOpenAgain => 'Open the browser again';
+
+  @override
+  String get loginDesktopNotFinished =>
+      'Login wasn’t finished. You can try again';
+
+  @override
+  String get accountModeWeb => 'Logged in with the Web API';
+
+  @override
+  String get accountModeDesktop => 'Logged in with the Desktop API';
+
+  @override
+  String get playbackErrorDesktopSession =>
+      'With a Desktop API login, encrypted songs can’t play on this device. A Web login can play them';
+
+  @override
+  String get loginSwitchToWebMessage =>
+      'Switching to a Web login logs you out of the Desktop API first.';
+
+  @override
+  String get nextStageNotice =>
+      'Flutify is about to enter its next stage. Stay tuned…';
 
   @override
   String get loginPlaybackReady => 'Full-track playback is ready';

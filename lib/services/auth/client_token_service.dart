@@ -46,7 +46,25 @@ class ClientTokenService {
     if (res.statusCode != 200) {
       throw StateError('client-token HTTP ${res.statusCode}');
     }
-    final body = jsonDecode(utf8.decode(res.bodyBytes));
+    return GrantedClientToken.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+  }
+}
+
+/// A successfully obtained client-token and its validity period.
+class GrantedClientToken {
+  final String token;
+  final int expiresAfterSeconds;
+  final int refreshAfterSeconds;
+
+  GrantedClientToken({
+    required this.token,
+    required this.expiresAfterSeconds,
+    required this.refreshAfterSeconds,
+  });
+
+  /// Parses a `ClientTokenResponse` in its JSON form; throws [StateError]
+  /// when no token was granted.
+  factory GrantedClientToken.fromJson(Object? body) {
     final granted = body is Map ? body['granted_token'] : null;
     final token = granted is Map ? granted['token'] : null;
     if (token is! String || token.isEmpty) {
@@ -65,19 +83,6 @@ class ClientTokenService {
       refreshAfterSeconds: refreshAfter,
     );
   }
-}
-
-/// A successfully obtained client-token and its validity period.
-class GrantedClientToken {
-  final String token;
-  final int expiresAfterSeconds;
-  final int refreshAfterSeconds;
-
-  GrantedClientToken({
-    required this.token,
-    required this.expiresAfterSeconds,
-    required this.refreshAfterSeconds,
-  });
 
   /// Expiry timestamp (milliseconds).
   int expiryEpochMs(DateTime now) =>
