@@ -137,6 +137,7 @@ jobs:
     name: Android APK
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
       ORG_GRADLE_PROJECT_org.gradle.caching: 'true'
@@ -280,6 +281,7 @@ jobs:
     name: Windows ${{ matrix.arch }}
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
     strategy:
@@ -434,6 +436,7 @@ jobs:
     name: macOS
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
     runs-on: macos-latest
@@ -526,6 +529,7 @@ jobs:
     name: iOS
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
       BUILD_IPA: ${{ needs.prepare.outputs.channel == 'self-test' }}
@@ -632,7 +636,7 @@ jobs:
       matrix:
         shard: [1, 2]
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         if: needs.prepare.outputs.run_tests == 'true'
@@ -657,6 +661,7 @@ jobs:
     name: Linux x64
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
     runs-on: ubuntu-latest
@@ -741,7 +746,21 @@ jobs:
 
   release:
     name: Publish release
-    if: needs.prepare.outputs.publish == 'true'
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.publish == 'true' &&
+      (
+        needs.prepare.outputs.channel == 'self-test' ||
+        (
+          needs.android.result == 'success' &&
+          needs.windows.result == 'success' &&
+          needs.macos.result == 'success' &&
+          needs.ios.result == 'success' &&
+          needs.macos-tests.result == 'success' &&
+          needs.linux.result == 'success'
+        )
+      )
     needs: [prepare, android, windows, macos, ios, macos-tests, linux]
     runs-on: ubuntu-latest
     permissions:
@@ -761,22 +780,37 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Verify all packages and generate checksums
+      - name: Verify packages and generate checksums
+        id: pkg
         env:
           BUILD_LABEL: ${{ needs.prepare.outputs.label }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
+          mkdir -p dist
           cd dist
-          expected=11
           if [ "$CHANNEL" = self-test ]; then
-            test -s "Flutify-${BUILD_LABEL}-ios-unsigned.ipa" || { echo 'Missing package: ios-unsigned.ipa'; exit 1; }
-            expected=12
+            missing=""
+            for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip ios-unsigned.ipa linux-x64.deb linux-x64.tar.gz; do
+              if [ ! -s "Flutify-${BUILD_LABEL}-${suffix}" ]; then
+                echo "::warning::self-test skipping missing/timed-out package: ${suffix}"
+                missing="${missing}${missing:+, }${suffix}"
+              fi
+            done
+            count=$(find . -maxdepth 1 -type f -name 'Flutify-*' | wc -l)
+            if [ "$count" -eq 0 ]; then
+              echo 'No self-test packages were produced; aborting publish.'
+              exit 1
+            fi
+            echo "missing=${missing}" >> "$GITHUB_OUTPUT"
+            sha256sum Flutify-* > SHA256SUMS.txt
+          else
+            expected=11
+            for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip linux-x64.deb linux-x64.tar.gz; do
+              test -s "Flutify-${BUILD_LABEL}-${suffix}" || { echo "Missing package: ${suffix}"; exit 1; }
+            done
+            test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
+            sha256sum Flutify-* > SHA256SUMS.txt
           fi
-          for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip linux-x64.deb linux-x64.tar.gz; do
-            test -s "Flutify-${BUILD_LABEL}-${suffix}" || { echo "Missing package: ${suffix}"; exit 1; }
-          done
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
-          sha256sum Flutify-* > SHA256SUMS.txt
 
       # Written notes are read from the commit the workflow runs on: they may be
       # merged after the promoted commit, which may also predate the script
@@ -796,6 +830,7 @@ jobs:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
           SOURCE_TAG: ${{ needs.prepare.outputs.source }}
           SHA: ${{ needs.prepare.outputs.sha }}
+          MISSING_PACKAGES: ${{ steps.pkg.outputs.missing }}
         run: |
           out="$RUNNER_TEMP/release-notes.md"
           # Beta and stable use the notes written for exactly this version
@@ -804,6 +839,9 @@ jobs:
             exit 0
           fi
           printf '%s\n\n' '> **self-test 自测版**：开发者自测用，未经验证，不得用于实际使用。' > "$out"
+          if [ -n "$MISSING_PACKAGES" ]; then
+            printf '> **部分平台本次构建超时或失败，已跳过发布**：`%s`\n\n' "$MISSING_PACKAGES" >> "$out"
+          fi
           # Important notes shared by all three channels (picked by base
           # version: v0.18.222-selftest -> docs/releases/v0.18-notice.md), put
           # first

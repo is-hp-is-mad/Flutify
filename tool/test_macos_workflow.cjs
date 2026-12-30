@@ -59,14 +59,15 @@ test('Linux tests, builds and packages a .deb and a portable tarball using the v
   assert.match(linux, /name: linux/);
 });
 
-test('release waits for all platforms and includes their packages in checksums', () => {
+test('release waits for all platforms; beta/release require all packages, self-test allows partial publish', () => {
   const release = job('release');
   assert.match(release, /needs: \[prepare, android, windows, macos, ios, macos-tests, linux\]/);
   assert.match(release, /pattern: '\{android,windows-\*,macos,ios,linux\}'/);
   assert.match(release, /merge-multiple: true/);
   assert.match(release, /android-universal\.apk macos\.zip linux-x64\.deb linux-x64\.tar\.gz; do/);
   assert.match(release, /expected=11\n/);
-  assert.match(release, /if \[ "\$CHANNEL" = self-test \]; then\n.*ios-unsigned\.ipa.*\n\s+expected=12\n/);
+  assert.match(release, /if \[ "\$CHANNEL" = self-test \]; then/);
+  assert.match(release, /ios-unsigned\.ipa/);
   assert.match(release, /-eq "\$expected"/);
   assert.match(release, /sha256sum Flutify-\*/);
 });

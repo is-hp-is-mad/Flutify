@@ -35,7 +35,8 @@ test('unified build.yml keeps least-privilege read-only top-level permissions an
   const writeMatches = source.match(/contents: write/g) || [];
   assert.equal(writeMatches.length, 1);
   const release = job('release');
-  assert.match(release, /if: needs\.prepare\.outputs\.publish == 'true'/);
+  assert.match(release, /needs\.prepare\.outputs\.publish == 'true'/);
+  assert.match(release, /needs\.prepare\.outputs\.channel == 'self-test'/);
   assert.match(release, /contents: write/);
   const checkouts = source.match(/uses: actions\/checkout@v4/g) || [];
   assert.ok(checkouts.length > 0);
