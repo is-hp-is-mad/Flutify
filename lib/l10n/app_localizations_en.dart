@@ -656,6 +656,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackErrorLicenseRefused(String track) {
+    return 'Spotify refused to authorize \"$track\". Try another network, or log in again.';
+  }
+
+  @override
+  String playbackErrorWebViewOutdated(String version) {
+    return 'Songs can\'t play, most likely because WebView2 is out of date ($version). Update it, then restart Flutify.';
+  }
+
+  @override
+  String get playbackErrorWebViewUpdate => 'Update WebView2';
+
+  @override
   String get playbackErrorRegionBlocked =>
       'Your network exits in mainland China, where Spotify doesn\'t work. Switch to an overseas node and try again';
 

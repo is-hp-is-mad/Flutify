@@ -639,6 +639,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String playbackErrorLicenseRefused(String track) {
+    return 'Spotify 拒绝了「$track」的播放许可，换网络或重新登录后再试';
+  }
+
+  @override
+  String playbackErrorWebViewOutdated(String version) {
+    return '歌曲放不出来，很可能是 WebView2 太旧（$version）。更新后重启 Flutify 再试';
+  }
+
+  @override
+  String get playbackErrorWebViewUpdate => '更新 WebView2';
+
+  @override
   String get playbackErrorRegionBlocked => '当前网络出口在中国大陆，Spotify 无法播放。请切换节点后重试';
 
   @override
@@ -4165,6 +4178,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String playbackErrorThrottled(String track) {
     return 'Spotify 暫時限流，「$track」沒能播放，請過幾分鐘再試';
   }
+
+  @override
+  String playbackErrorLicenseRefused(String track) {
+    return 'Spotify 拒絕了「$track」的播放授權，請更換網路或重新登入後再試';
+  }
+
+  @override
+  String playbackErrorWebViewOutdated(String version) {
+    return '歌曲無法播放，很可能是 WebView2 太舊（$version）。更新後重新啟動 Flutify 再試';
+  }
+
+  @override
+  String get playbackErrorWebViewUpdate => '更新 WebView2';
 
   @override
   String get playbackErrorRegionBlocked => '目前網路出口位於中國大陸，Spotify 無法播放。請切換節點後重試';

@@ -107,6 +107,27 @@ void main() {
     });
   }
 
+  for (final (version, outdated) in [
+    ('122.0.2365.59', true),
+    ('9999.0.0.0', false),
+    (null, false),
+  ]) {
+    test('许可被拒（403）时标出原因，WebView2 $version 太旧=$outdated', () async {
+      EmePlayer.webViewVersion = version;
+      addTearDown(() => EmePlayer.webViewVersion = null);
+      final p = EmePlayer();
+      addTearDown(p.dispose);
+      final url = await serve(
+        p,
+        license: (_) async =>
+            throw LicenseHttpException(403, isCertificate: false),
+      );
+      expect(await request('POST', url), 500);
+      expect(p.lastError?.licenseRefused, isTrue);
+      expect(p.lastError?.outdatedWebView, outdated ? version : isNull);
+    });
+  }
+
   test('许可证明确返回 401 时仍提示重新登录', () async {
     final p = EmePlayer();
     addTearDown(p.dispose);
