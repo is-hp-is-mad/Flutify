@@ -684,7 +684,7 @@
   "settingsTaskbarLyricsOpacity": "不透明度",
   "settingsTaskbarLyricsFontSize": "字號",
   "settingsTaskbarLyricsOffset": "左右位置",
-  "settingsTaskbarLyricsOffsetSubtitle": "歌詞壓住圖示時，可以往左右移開",
+  "settingsTaskbarLyricsOffsetSubtitle": "往左右移動。歌詞會自動避開圖示，空間不足時變窄，再不足就縮成小圖示",
   "settingsHomeWidgetsSection": "桌面小工具",
   "settingsHomeWidgetsSubtitle": "在澎湃 OS 小工具列表底部的「安卓小工具」分區找到 Flutify，也可點「新增」直接放到桌面，長按可調整大小",
   "homeWidgetNowPlaying": "「現正播放」列",

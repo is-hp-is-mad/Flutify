@@ -98,11 +98,15 @@ struct Shared {
   uint64_t style_version = 0;
   Style style;
   Labels labels;
+
+  // How the lyrics are placed on the taskbar, for the app's log (written by the
+  // window thread)
+  std::wstring layout_note;
 };
 
 // Events (wparam) the window thread posts to the Flutter main window,
 // forwarded to Dart by TaskbarLyrics::HandleMessage.
-enum class Event : WPARAM { kPrevious = 1, kToggle, kNext, kOpen, kRefetch, kDisable };
+enum class Event : WPARAM { kPrevious = 1, kToggle, kNext, kOpen, kRefetch, kDisable, kLayout };
 
 // Private message from the window thread → the Flutter main window (WM_APP
 // range, avoiding media_controls' 0x51 / 0x52).

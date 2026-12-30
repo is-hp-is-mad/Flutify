@@ -21,7 +21,9 @@
 // - Windows 11 with centered taskbar icons: shown on the left, right of the
 //   weather widget and left of the centered icon area;
 // - Windows 10, or Windows 11 with left-aligned icons: shown on the right,
-//   just left of the system tray;
+//   between the last app button and the system tray;
+// - Buttons are never covered: with many windows open the lyrics slide into
+//   free room, get narrower, shrink to a small icon, and hide last;
 // - Taskbar on the left / right of the screen (vertical): the feature is
 //   disabled automatically (window hidden), and restores itself once moved
 //   back to the bottom / top.
@@ -63,6 +65,7 @@ class TaskbarLyricsWindow {
   bool EnsureEmbedded();
   void Housekeep();
   void Reflow(bool force);
+  void NoteLayout(const TaskbarWidgetLocator::Bounds& bounds, bool measured, int width);
   // Taskbar on the left / right edge of the screen (vertical): taskbar lyrics
   // are disabled then.
   bool DetectVerticalTaskbar();
@@ -110,6 +113,12 @@ class TaskbarLyricsWindow {
   // ---- Layout (physical pixels, relative to the taskbar's top-left) ----
   double scale_ = 1.0;
   int x_ = 0, y_ = 0, width_ = 300, height_ = 40;
+  bool compact_ = false;  // only room for a small icon
+  std::wstring layout_note_;
+  ULONGLONG tray_since_ = 0;  // when the lyrics were put on this taskbar
+  // Where the painted content ends; the empty rest of the window belongs to the
+  // taskbar (no hover, no clicks)
+  int content_width_ = 0;
   ULONGLONG last_housekeep_ = 0;
   bool dark_text_ = false;        // automatic colors: dark text on a light taskbar
   bool vertical_taskbar_ = false;  // vertical taskbar: feature disabled (window hidden, re-checked every second)

@@ -252,16 +252,19 @@ bool TaskbarLyricsPainter::WrapNeeded(const Canvas& canvas, const std::wstring& 
   return MeasureWidth(canvas.graphics, current, big) * kMinScale > avail && current.size() > 4;
 }
 
-void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring& previous,
-                                       const std::wstring& current, const std::wstring& next,
-                                       const std::wstring& current_translation, float progress,
-                                       const Karaoke& karaoke) {
+int TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring& previous,
+                                      const std::wstring& current, const std::wstring& next,
+                                      const std::wstring& current_translation, float progress,
+                                      const Karaoke& karaoke) {
   TrimCaches();
   const bool sweep = karaoke.words && !karaoke.words->empty();
   const double big_pt = kBigPt * canvas.scale * canvas.font_scale;
   const double small_pt = kSmallPt * canvas.scale * canvas.font_scale;
   const float pad = static_cast<float>(8 * canvas.scale);
   const float avail = canvas.width - pad * 2;
+  const auto end_of = [&](float text_width) {
+    return static_cast<int>(std::ceil((std::min)(text_width, avail) + pad * 2));
+  };
 
   if (!current_translation.empty()) {
     // Bilingual: original on top (large / bright), translation below (small /
@@ -290,7 +293,8 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
       DrawText(canvas, current, ofont, RectF(pad, 0, avail, top_h), 255);
     }
     DrawText(canvas, current_translation, tfont, RectF(pad, top_h, avail, canvas.height - top_h), 185);
-    return;
+    return end_of((std::max)(MeasureWidth(canvas.graphics, current, ofont),
+                             MeasureWidth(canvas.graphics, current_translation, tfont)));
   }
 
   if (WrapNeeded(canvas, current)) {
@@ -307,16 +311,18 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
       font = FontFor(current, fit, true);
     }
     const float half = canvas.height / 2.0f;
+    const int end = end_of(
+        (std::max)(MeasureWidth(canvas.graphics, a, font), MeasureWidth(canvas.graphics, b, font)));
     if (sweep) {
       DrawKaraoke(canvas,
                   {{a, static_cast<int>(a_offset), font, font, RectF(pad, 0, avail, half), 1.0f},
                    {b, static_cast<int>(b_offset), font, font, RectF(pad, half, avail, canvas.height - half), 1.0f}},
                   karaoke, 255, kUnsungAlpha);
-      return;
+      return end;
     }
     DrawText(canvas, a, font, RectF(pad, 0, avail, half), 255);
     DrawText(canvas, b, font, RectF(pad, half, avail, canvas.height - half), 255);
-    return;
+    return end;
   }
 
   // Shrink the current line to fit where possible, rather than truncating it
@@ -329,6 +335,8 @@ void TaskbarLyricsPainter::PaintLyrics(const Canvas& canvas, const std::wstring&
   DrawFilmLine(canvas, previous, 0 - offset, slot, big_pt, small_pt, 1.0);
   DrawFilmLine(canvas, current, slot - offset, slot, big_pt, small_pt, scale, sweep ? &karaoke : nullptr);
   DrawFilmLine(canvas, next, 2 * slot - offset, slot, big_pt, small_pt, 1.0);
+  const float next_width = next.empty() ? 0 : MeasureWidth(canvas.graphics, next, FontFor(next, small_pt, true));
+  return end_of((std::max)(static_cast<float>(width * scale), next_width));
 }
 
 // Font size and opacity depend on vertical position: higher = current line
@@ -942,6 +950,50 @@ void TaskbarLyricsPainter::DrawSweepText(const Canvas& canvas, const std::wstrin
   canvas.graphics->DrawString(text.c_str(), static_cast<INT>(text.size()), font, rect, text_format_.get(), &brush);
 }
 
+// Cover (rounded corners, follows the overall opacity), or a note without one.
+void TaskbarLyricsPainter::DrawCover(const Canvas& canvas, Gdiplus::Bitmap* art, int left, int top, int size) {
+  const double sc = canvas.scale;
+  Graphics* g = canvas.graphics;
+  GraphicsPath clip;
+  RoundRect(&clip, RectF(static_cast<float>(left), static_cast<float>(top), static_cast<float>(size),
+                         static_cast<float>(size)),
+            static_cast<float>(6 * sc));
+  g->SetClip(&clip);
+  if (art) {
+    Gdiplus::ColorMatrix matrix = {{{1, 0, 0, 0, 0},
+                                    {0, 1, 0, 0, 0},
+                                    {0, 0, 1, 0, 0},
+                                    {0, 0, 0, canvas.opacity / 100.0f, 0},
+                                    {0, 0, 0, 0, 1}}};
+    Gdiplus::ImageAttributes attributes;
+    attributes.SetColorMatrix(&matrix);
+    g->DrawImage(art, Rect(left, top, size, size), 0, 0, static_cast<INT>(art->GetWidth()),
+                 static_cast<INT>(art->GetHeight()), Gdiplus::UnitPixel, &attributes);
+  } else {
+    SolidBrush fill(Color(static_cast<BYTE>(60 * canvas.opacity / 100), canvas.color.GetR(), canvas.color.GetG(),
+                          canvas.color.GetB()));
+    g->FillRectangle(&fill, left, top, size, size);
+    DrawText(canvas, L"\u266A", FontFor(L"\u266A", 12 * sc, true),
+             RectF(left + size * 0.3f, static_cast<float>(top), static_cast<float>(size), static_cast<float>(size)),
+             200);
+  }
+  g->ResetClip();
+}
+
+void TaskbarLyricsPainter::PaintIcon(const Canvas& canvas, Gdiplus::Bitmap* art, bool hovered) {
+  TrimCaches();
+  const int side = (std::min)(canvas.width, canvas.height);
+  if (hovered) {
+    SolidBrush halo(Color(38, canvas.color.GetR(), canvas.color.GetG(), canvas.color.GetB()));
+    GraphicsPath back;
+    RoundRect(&back, RectF(0, 0, static_cast<float>(canvas.width), static_cast<float>(canvas.height)),
+              static_cast<float>(6 * canvas.scale));
+    canvas.graphics->FillPath(&halo, &back);
+  }
+  const int size = side - static_cast<int>(10 * canvas.scale);
+  DrawCover(canvas, art, (canvas.width - size) / 2, (canvas.height - size) / 2, size);
+}
+
 TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Canvas& canvas,
                                                                        const std::wstring& title,
                                                                        const std::wstring& artist,
@@ -969,36 +1021,8 @@ TaskbarLyricsPainter::ControlLayout TaskbarLyricsPainter::PaintControl(const Can
   const int content_max = canvas.width - (pad + art_size + gap) - (gap + buttons_width + pad);
   if (text_width > content_max) text_width = (std::max)(static_cast<int>(40 * sc), content_max);
 
-  // Cover (rounded corners, follows the overall opacity)
   const int ax = pad;
-  const int ay = (h - art_size) / 2;
-  {
-    GraphicsPath clip;
-    RoundRect(&clip, RectF(static_cast<float>(ax), static_cast<float>(ay), static_cast<float>(art_size),
-                           static_cast<float>(art_size)),
-              static_cast<float>(6 * sc));
-    g->SetClip(&clip);
-    if (art) {
-      Gdiplus::ColorMatrix matrix = {{{1, 0, 0, 0, 0},
-                                      {0, 1, 0, 0, 0},
-                                      {0, 0, 1, 0, 0},
-                                      {0, 0, 0, canvas.opacity / 100.0f, 0},
-                                      {0, 0, 0, 0, 1}}};
-      Gdiplus::ImageAttributes attributes;
-      attributes.SetColorMatrix(&matrix);
-      g->DrawImage(art, Rect(ax, ay, art_size, art_size), 0, 0, static_cast<INT>(art->GetWidth()),
-                   static_cast<INT>(art->GetHeight()), Gdiplus::UnitPixel, &attributes);
-    } else {
-      SolidBrush fill(Color(static_cast<BYTE>(60 * canvas.opacity / 100), canvas.color.GetR(), canvas.color.GetG(),
-                            canvas.color.GetB()));
-      g->FillRectangle(&fill, ax, ay, art_size, art_size);
-      DrawText(canvas, L"\u266A", FontFor(L"\u266A", 12 * sc, true),
-               RectF(ax + art_size * 0.3f, static_cast<float>(ay), static_cast<float>(art_size),
-                     static_cast<float>(art_size)),
-               200);
-    }
-    g->ResetClip();
-  }
+  DrawCover(canvas, art, ax, (h - art_size) / 2, art_size);
 
   // Two lines of text: track title (bright) / artist (dim)
   const int tx = ax + art_size + gap;

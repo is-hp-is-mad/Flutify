@@ -128,6 +128,8 @@ const char* EventName(Event event) {
       return "refetch";
     case Event::kDisable:
       return "disable";
+    case Event::kLayout:
+      return nullptr;
   }
   return nullptr;
 }
@@ -258,6 +260,18 @@ void TaskbarLyrics::OnMethodCall(const flutter::MethodCall<EncodableValue>& call
 
 bool TaskbarLyrics::HandleMessage(UINT message, WPARAM wparam, LPARAM) {
   if (message != taskbar_lyrics::kEventMessage) return false;
+  if (static_cast<Event>(wparam) == Event::kLayout) {
+    std::wstring wide;
+    {
+      std::lock_guard<std::mutex> lock(shared_.mutex);
+      wide = shared_.layout_note;
+    }
+    // Plain ASCII, written by NoteLayout
+    std::string note;
+    for (const wchar_t c : wide) note.push_back(static_cast<char>(c));
+    channel_->InvokeMethod("layout", std::make_unique<EncodableValue>(note));
+    return true;
+  }
   if (const char* name = EventName(static_cast<Event>(wparam))) {
     channel_->InvokeMethod("event", std::make_unique<EncodableValue>(std::string(name)));
   }

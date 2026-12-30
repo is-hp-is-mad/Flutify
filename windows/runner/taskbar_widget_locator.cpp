@@ -47,6 +47,64 @@ std::wstring CachedString(IUIAutomationElement* element, PROPERTYID property) {
   return result;
 }
 
+std::wstring ClassOf(HWND window) {
+  wchar_t name[128] = {};
+  GetClassNameW(window, name, 128);
+  return name;
+}
+
+// The new Win11 taskbar is drawn with XAML inside this child window.
+bool IsClassicTaskbar(HWND tray) {
+  return FindWindowExW(tray, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr) == nullptr &&
+         FindWindowExW(tray, nullptr, L"Windows.UI.Input.InputSite.WindowClass", nullptr) == nullptr;
+}
+
+// The app buttons of the classic taskbar are inside this window.
+HWND TaskList(HWND tray) {
+  HWND found = nullptr;
+  EnumChildWindows(
+      tray,
+      [](HWND window, LPARAM param) -> BOOL {
+        if (ClassOf(window) != L"MSTaskListWClass") return TRUE;
+        *reinterpret_cast<HWND*>(param) = window;
+        return FALSE;
+      },
+      reinterpret_cast<LPARAM>(&found));
+  return found;
+}
+
+// Visible windows directly on the classic taskbar: its own (Start, search, the
+// system tray, toolbars) and those of other programs, such as a network speed
+// display. The band with the app buttons is left out, since it spans all the
+// free room.
+void CollectClassicWindows(HWND tray, const RECT& tray_rect, TaskbarWidgetLocator::Bounds* out) {
+  const int width = tray_rect.right - tray_rect.left;
+  auto add_children = [&](HWND parent, bool in_rebar) {
+    for (HWND child = GetWindow(parent, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
+      DWORD process = 0;
+      GetWindowThreadProcessId(child, &process);
+      if (process == GetCurrentProcessId() || !IsWindowVisible(child)) continue;
+      const auto cls = ClassOf(child);
+      if (cls == L"ReBarWindow32" || cls == L"WorkerW" || cls == L"MSTaskSwWClass" || cls == L"MSTaskListWClass") continue;
+      RECT box{};
+      if (!GetWindowRect(child, &box) || box.bottom <= tray_rect.top || box.top >= tray_rect.bottom) continue;
+      const int left = (std::max)(0L, box.left - tray_rect.left);
+      const int right = (std::min)(static_cast<LONG>(width), box.right - tray_rect.left);
+      // A transparent layer over the whole taskbar isn't in the way
+      if (right <= left || (right - left > width / 2 && cls != L"TrayNotifyWnd")) continue;
+      out->occupied.push_back({left, right});
+      if (cls == L"TrayNotifyWnd") {
+        out->tray_left = left;
+      } else if (!in_rebar && (cls == L"Start" || cls == L"TrayDummySearchControl" || cls == L"TrayButton")) {
+        out->icons_left = out->icons_left < 0 ? left : (std::min)(out->icons_left, left);
+        out->icons_right = (std::max)(out->icons_right, right);
+      }
+    }
+  };
+  add_children(tray, false);
+  if (HWND rebar = FindWindowExW(tray, nullptr, L"ReBarWindow32", nullptr)) add_children(rebar, true);
+}
+
 }  // namespace
 
 TaskbarWidgetLocator::~TaskbarWidgetLocator() { Stop(); }
@@ -80,6 +138,8 @@ void TaskbarWidgetLocator::Run() {
         cache->AddProperty(UIA_ClassNamePropertyId);
         cache->AddProperty(UIA_BoundingRectanglePropertyId);
         cache->AddProperty(UIA_IsOffscreenPropertyId);
+        cache->AddProperty(UIA_ControlTypePropertyId);
+        cache->AddProperty(UIA_ProcessIdPropertyId);
         cache->put_AutomationElementMode(AutomationElementMode_None);
       }
     }
@@ -101,6 +161,13 @@ void TaskbarWidgetLocator::Run() {
           next.taskbar = tray_hwnd;
           next.width = tray_rect.right - tray_rect.left;
           next.height = tray_rect.bottom - tray_rect.top;
+          next.classic = IsClassicTaskbar(tray_hwnd);
+          RECT list_rect{};
+          if (next.classic) {
+            CollectClassicWindows(tray_hwnd, tray_rect, &next);
+            HWND list = TaskList(tray_hwnd);
+            if (!list || !GetWindowRect(list, &list_rect)) list_rect = {};
+          }
           int count = 0;
           elements->get_Length(&count);
           for (int i = 0; i < count; ++i) {
@@ -116,18 +183,42 @@ void TaskbarWidgetLocator::Run() {
             const auto cls = CachedString(element.Get(), UIA_ClassNamePropertyId);
             const int left = (std::max)(0L, box.left - tray_rect.left);
             const int right = (std::min)(static_cast<LONG>(next.width), box.right - tray_rect.left);
-            if (id == L"WidgetsButton") {
+            if (next.classic) {
+              // Our own controls and those in the system tray (taken as a
+              // whole) don't count
+              int process = 0;
+              CONTROLTYPEID type = 0;
+              element->get_CachedProcessId(&process);
+              element->get_CachedControlType(&type);
+              if (process == static_cast<int>(GetCurrentProcessId())) continue;
+              if (next.tray_left >= 0 && left >= next.tray_left) continue;
+              if (type != UIA_ButtonControlTypeId && type != UIA_SplitButtonControlTypeId &&
+                  type != UIA_MenuItemControlTypeId && type != UIA_ListItemControlTypeId &&
+                  type != UIA_TabItemControlTypeId) continue;
+              if (right - left > next.width / 2) continue;
+              next.occupied.push_back({left, right});
+              const LONG middle = (box.left + box.right) / 2;
+              if (middle < list_rect.left || middle >= list_rect.right) continue;
+              next.app_buttons++;
+              next.icons_left = next.icons_left < 0 ? left : (std::min)(next.icons_left, left);
+              next.icons_right = (std::max)(next.icons_right, right);
+            } else if (id == L"WidgetsButton") {
               next.widget_left = left;
               next.widget_right = right;
+              next.occupied.push_back({left, right});
             } else if (cls == L"Taskbar.TaskListButtonAutomationPeer" || id.rfind(L"Appid:", 0) == 0 ||
                        id == L"StartButton" || id == L"SearchButton" || id == L"TaskViewButton" ||
                        id == L"CopilotButton" || id == L"ChatButton" || id == L"OverflowButton") {
               next.icons_left = next.icons_left < 0 ? left : (std::min)(next.icons_left, left);
               next.icons_right = (std::max)(next.icons_right, right);
+              next.app_buttons++;
+              next.occupied.push_back({left, right});
             } else if (cls.rfind(L"SystemTray.", 0) == 0) {
               next.tray_left = next.tray_left < 0 ? left : (std::min)(next.tray_left, left);
             }
           }
+          // The system tray reaches to the end of the taskbar
+          if (!next.classic && next.tray_left >= 0) next.occupied.push_back({next.tray_left, next.width});
           if (next.widget_right < 0) {
             if (++null_runs >= 2) next.widget_right = kNone;
           } else {

@@ -139,6 +139,10 @@ class MethodChannelTaskbarLyrics implements TaskbarLyricsPlatform {
 
   MethodChannelTaskbarLyrics() {
     _channel.setMethodCallHandler((call) async {
+      if (call.method == 'layout') {
+        debugPrint('[taskbar-lyrics] ${call.arguments}');
+        return;
+      }
       if (call.method != 'event') return;
       final event = TaskbarLyricsEvent.values
           .where((e) => e.name == call.arguments)
