@@ -76,10 +76,7 @@ class _AboutSectionState extends State<AboutSection>
       children: [
         SettingsTile(
           title: l10n.settingsVersion,
-          trailing: Text(
-            AppInfo.displayVersion,
-            style: TextStyle(color: muted),
-          ),
+          trailing: Text(AppInfo.releaseTag, style: TextStyle(color: muted)),
         ),
         if (isAndroid)
           SettingsTile(
@@ -120,7 +117,7 @@ class _AboutSectionState extends State<AboutSection>
           onTap: () => showLicensePage(
             context: context,
             applicationName: AppInfo.name,
-            applicationVersion: AppInfo.displayVersion,
+            applicationVersion: AppInfo.releaseTag,
           ),
         ),
       ],

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
+import 'linux_firefox.dart';
+
 /// Minimal Chrome DevTools Protocol client (only the `dart:io` WebSocket, no
 /// third-party dependencies).
 ///
@@ -557,8 +559,8 @@ class LinuxChrome {
   }
 }
 
-/// A Chrome instance shared across the process (only one Chrome process is
-/// allowed per `--user-data-dir`).
+/// A managed Linux browser instance shared across the process: supports both
+/// Google Chrome / Chromium (CDP) and native Firefox (WebDriver BiDi).
 ///
 /// Playback and Linux web login share it: after one login the profile
 /// persists, so playback doesn't need to log in again; the same page
@@ -570,10 +572,13 @@ class LinuxChromeManager {
   static final LinuxChromeManager instance = LinuxChromeManager._();
 
   LinuxChrome? _chrome;
+  LinuxFirefox? _firefox;
   ChromePage? _page;
   Future<void>? _starting;
 
-  bool get isRunning => _chrome != null;
+  bool get isRunning => _chrome != null || _firefox != null;
+
+  bool? get _currentHeadless => _chrome?.isHeadless ?? _firefox?.isHeadless;
 
   /// Whether to use windowless headless mode.
   /// Headless by default (no window, audio still goes to the system); always
@@ -593,26 +598,21 @@ class LinuxChromeManager {
   /// Lets the playback side subscribe to page events before navigating, so
   /// events during loading aren't missed.
   Future<ChromePage> open({required bool visible}) async {
-    // Rebuild when the run mode differs (headless ↔ windowed): different
+    // Rebuild when the run mode differs (headless <-> windowed): different
     // modes can't reuse the same process.
-    if (_chrome != null && _chrome!.isHeadless != _desiredHeadless(visible)) {
-      await _chrome!.dispose();
-      _chrome = null;
-      _page = null;
+    if (isRunning && _currentHeadless != _desiredHeadless(visible)) {
+      await dispose();
     }
     // The previous launch only got halfway (process running, page not
     // attached): clean it up first, so a broken state isn't reused or a
     // second process started.
-    if (_chrome != null && _page == null) {
-      await _chrome!.dispose();
-      _chrome = null;
+    if (isRunning && _page == null) {
+      await dispose();
     }
-    if (_chrome != null && _page != null && !await _isAlive(_chrome!)) {
-      await _chrome!.dispose();
-      _chrome = null;
-      _page = null;
+    if (isRunning && _page != null && !await _isAlive()) {
+      await dispose();
     }
-    if (_chrome == null) {
+    if (!isRunning) {
       _starting ??= _launch(visible);
       try {
         await _starting;
@@ -620,8 +620,7 @@ class LinuxChromeManager {
         _starting = null;
       }
     }
-    final chrome = _chrome!;
-    await chrome.setVisible(visible);
+    await setVisible(visible);
     return _page!;
   }
 
@@ -643,23 +642,27 @@ class LinuxChromeManager {
 
   Future<void> setVisible(bool visible) async {
     await _chrome?.setVisible(visible);
+    await _firefox?.setVisible(visible);
   }
 
-  /// Clears all cookies of the shared Chrome (clears sp_dc on logout).
+  /// Clears all cookies of the shared browser (clears sp_dc on logout).
   Future<void> clearBrowserCookies() async {
     final page = _page;
     if (page == null) return;
+    if (page is FirefoxPage) {
+      await page.clearBrowserCookies();
+      return;
+    }
     try {
       await page.cdp.send('Network.clearBrowserCookies');
     } catch (_) {}
   }
 
-  Future<bool> _isAlive(LinuxChrome chrome) async {
+  Future<bool> _isAlive() async {
+    final proc = _chrome?.process ?? _firefox?.process;
+    if (proc == null) return false;
     try {
-      return await chrome.process.exitCode.timeout(
-            Duration.zero,
-            onTimeout: () => -1,
-          ) ==
+      return await proc.exitCode.timeout(Duration.zero, onTimeout: () => -1) ==
           -1;
     } catch (_) {
       return false;
@@ -667,23 +670,80 @@ class LinuxChromeManager {
   }
 
   Future<void> _launch(bool visible) async {
+    final supportPath = (await getApplicationSupportDirectory()).path;
+    final headless = _desiredHeadless(visible);
+    final browserPref = (Platform.environment['FLUTIFY_LINUX_BROWSER'] ?? '')
+        .trim();
+
+    final bool useFirefox;
+    String? explicitExe;
+    if (browserPref.isNotEmpty) {
+      if (browserPref.toLowerCase() == 'firefox') {
+        useFirefox = true;
+      } else if (browserPref.toLowerCase() == 'chrome' ||
+          browserPref.toLowerCase() == 'chromium') {
+        useFirefox = false;
+      } else {
+        explicitExe = browserPref;
+        useFirefox = LinuxFirefox.looksLikeFirefox(browserPref);
+      }
+    } else {
+      final chromeExe = LinuxChrome.findExecutable();
+      if (chromeExe != null) {
+        useFirefox = false;
+        explicitExe = chromeExe;
+      } else {
+        final firefoxExe = LinuxFirefox.findExecutable();
+        if (firefoxExe != null) {
+          useFirefox = true;
+          explicitExe = firefoxExe;
+        } else {
+          throw StateError(
+            'Chrome / Chromium / Firefox not found; install one for Linux WebView login and EME playback',
+          );
+        }
+      }
+    }
+
+    if (useFirefox) {
+      final override = Platform.environment['FLUTIFY_FIREFOX_PROFILE_DIR'];
+      final dir = override != null && override.isNotEmpty
+          ? Directory(override)
+          : Directory('$supportPath/firefox-eme-profile');
+      final firefox = await LinuxFirefox.launch(
+        profileDir: dir,
+        headless: headless,
+        visible: visible,
+        initialUrl: Uri.parse('about:blank'),
+        executable: explicitExe,
+      );
+      _firefox = firefox;
+      try {
+        _page = await firefox.attachPage();
+      } catch (_) {
+        await firefox.dispose();
+        _firefox = null;
+        _page = null;
+        rethrow;
+      }
+      return;
+    }
+
     final override = Platform.environment['FLUTIFY_CHROME_PROFILE_DIR'];
     final dir = override != null && override.isNotEmpty
         ? Directory(override)
-        : Directory(
-            '${(await getApplicationSupportDirectory()).path}/chrome-eme-profile',
-          );
-    final headless = _desiredHeadless(visible);
+        : Directory('$supportPath/chrome-eme-profile');
     final chrome = await LinuxChrome.launch(
       userDataDir: dir,
       headless: headless,
       visible: visible,
       initialUrl: Uri.parse('about:blank'),
+      executable: explicitExe,
     );
     _chrome = chrome;
     try {
       _page = await chrome.attachPage();
-    } catch (e) {
+    } catch (_) {
       await chrome.dispose();
       _chrome = null;
       _page = null;
@@ -693,7 +753,9 @@ class LinuxChromeManager {
 
   Future<void> dispose() async {
     await _chrome?.dispose();
+    await _firefox?.dispose();
     _chrome = null;
+    _firefox = null;
     _page = null;
   }
 }

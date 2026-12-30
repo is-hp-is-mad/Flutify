@@ -21,9 +21,9 @@ Widevine) in the background.
     | Fedora (RPM Fusion) | `mpv-libs` |
     | Arch Linux | `mpv` (provides `libmpv.so=2`) |
 
-- **Google Chrome** (recommended) or another Chromium build that ships the
-  Widevine CDM, for full-track (DRM) playback. Flutify launches it with its own
-  profile; your normal browser profile is untouched.
+- **Google Chrome** (recommended), **Chromium**, or native **Firefox** (115+ / WebDriver BiDi) with Widevine CDM, for full-track (DRM) playback. Flutify launches it with its own profile; your normal browser profile is untouched.
+  - Set `FLUTIFY_LINUX_BROWSER=firefox` (or a full executable path) to prefer Firefox even when Chrome is installed; otherwise Flutify automatically falls back to Firefox if Chrome/Chromium is not found.
+  - **Firefox DRM note**: Make sure **"Play DRM-controlled content"** (`Settings → General → Digital Rights Management (DRM) Content`) is checked in Firefox so the Widevine CDM plugin is downloaded and installed; otherwise DRM-encrypted tracks may fail to play.
 
 ### Widevine-capable browsers
 

@@ -15,6 +15,7 @@ import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/liquid_glass.dart';
 import '../android_player_scene.dart';
 import 'glass_icon_button.dart';
+import 'lyrics_download_dialog.dart';
 
 /// A lyrics surface and its toolbar share one lookup, translation, and
 /// pronunciation visibility state.
@@ -570,6 +571,36 @@ class _LyricsAuxiliaryPopoverState extends State<_LyricsAuxiliaryPopover>
             color: Colors.white70,
           ),
           onTap: () => _openSources(menu),
+        ),
+      if (menu != null)
+        _PopoverToggleRow(
+          key: const ValueKey('lyrics-aux-download-row'),
+          icon: Icons.download_rounded,
+          label: Localizations.localeOf(context).languageCode == 'zh'
+              ? '下载歌词'
+              : 'Download lyrics',
+          checked: false,
+          loading: false,
+          trailing: const Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: Colors.white70,
+          ),
+          onTap: () {
+            widget.onSelect();
+            final navContext = Navigator.of(
+              context,
+              rootNavigator: true,
+            ).context;
+            final initial = _inUse;
+            widget.onDismiss();
+            LyricsDownloadDialog.show(
+              navContext,
+              spotify: menu.spotify,
+              query: menu.query,
+              initialSource: initial,
+            );
+          },
         ),
     ];
     return [
