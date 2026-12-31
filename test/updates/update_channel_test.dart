@@ -138,6 +138,23 @@ void main() {
       expect(updates.status, UpdateStatus.idle);
     });
 
+    test('0.19 的测试版能直接收到 1.0 的测试版，正式版不会', () async {
+      const releases = [
+        'v1.0.640-beta',
+        'v1.0.640-selftest',
+        'v0.19.628-beta',
+        'v0.19.628-selftest',
+        'v0.19.521-beta',
+      ];
+      final beta = service('v0.19.628-beta', releases);
+      await beta.check(manual: true);
+      expect(beta.release?.tag, 'v1.0.640-beta');
+
+      final stable = service('v0.19.628', releases);
+      await stable.check(manual: true);
+      expect(stable.release, isNull);
+    });
+
     test('选过的通道下次启动仍然生效', () async {
       await service('v0.18', tags).setChannel(UpdateChannel.beta);
       expect(service('v0.18', tags).channel, UpdateChannel.beta);
