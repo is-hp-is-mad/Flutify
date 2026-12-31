@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-ios-app
+  group: zz-ios-app-2
   cancel-in-progress: true
 jobs:
   # The whole app, offline: from a tap on the home screen to the next song

@@ -2,10 +2,11 @@
 import XCTest
 final class Tour: XCTestCase {
   let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-  static var n = 0
+  static var n = Int(Date().timeIntervalSince1970) % 100000 * 100
+  override func setUp() { continueAfterFailure = true }
   func shot(_ name: String) {
     Self.n += 1
-    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: String(format: "/tmp/tour/ui%02d-%@.png", Self.n, name)))
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: String(format: "/tmp/tour/ui%08d-%@.png", Self.n, name)))
     print("ZZ shot \(name)")
   }
   let app = XCUIApplication(bundleIdentifier: "com.flutify.music.flutifyApp")
@@ -13,7 +14,7 @@ final class Tour: XCTestCase {
   func testPages() {
     for args in [["playing"], ["white", "en"], ["short", "ja"], ["paused"], ["idle"], ["idle", "dark"]] {
       XCUIDevice.shared.appearance = args.contains("dark") ? .dark : .light
-      app.launchArguments = args; app.launch(); sleep(4); home(); sleep(2)
+      app.launchArguments = args; app.launch(); sleep(4); home(); home()
       for i in 0..<4 { shot("\(args.joined())-p\(i)"); sb.swipeLeft(); sleep(1) }
       home()
     }
@@ -40,7 +41,7 @@ final class Tour: XCTestCase {
     guard let c = cell.first else { return }
     c.tap(); sleep(4)
     for i in 0..<10 { shot("gallery\(i)"); sb.swipeLeft(); sleep(2) }
-    home()
+    home(); home()
   }
   func testTinted() {
     app.launchArguments = ["playing"]; app.launch(); sleep(3)
@@ -66,7 +67,7 @@ final class Tour: XCTestCase {
       app.activate(); sleep(5); shot("app")
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.551)).tap(); sleep(8); shot("app-playing")
     }
-    home(); sleep(3); shot("before"); print("ZZ rows", rows())
+    home(); home(); sleep(2); shot("before"); print("ZZ rows", rows())
     press("2, ", "tap-playing"); print("ZZ rows", rows())
     press("下一首", "next"); print("ZZ rows", rows())
     press("暂停", "pause"); print("ZZ rows", rows())

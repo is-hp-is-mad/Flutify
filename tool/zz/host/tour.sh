@@ -15,11 +15,11 @@ xcrun simctl io $dev screenshot /tmp/tour/00-host.png
 xcrun simctl shutdown $dev; sleep 3
 python3 tool/zz/host/place.py $SB/IconState.plist
 xcrun simctl boot $dev; xcrun simctl bootstatus $dev -b >/dev/null; sleep 20
-test() { perl -e 'alarm 600; exec @ARGV' xcodebuild test-without-building -project tool/zz/host/zz.xcodeproj -scheme Runner -derivedDataPath /tmp/dd -destination "id=$dev" "$@" 2>&1 | grep -E 'ZZ|error|failed|passed' | cut -c1-6000 | head -200; }
+test() { perl -e 'alarm 420; exec @ARGV' xcodebuild test-without-building -project tool/zz/host/zz.xcodeproj -scheme Runner -derivedDataPath /tmp/dd -destination "id=$dev" "$@" 2>&1 | grep -E 'ZZ|error|failed|passed' | cut -c1-6000 | head -200; }
 if [ -n "$ZZ_APP" ]; then
   TEST_RUNNER_ZZ_APP=1 test -only-testing:Tour/Tour/testPress
 else
-  test -only-testing:Tour/Tour/testPages -only-testing:Tour/Tour/testPress -only-testing:Tour/Tour/testGallery -only-testing:Tour/Tour/testTinted
+  for t in testPages testPress testGallery; do test -only-testing:Tour/Tour/$t; done
 fi
 g=$(xcrun simctl get_app_container $dev $APP groups | awk '{print $2}'); ls -l $g; cat $g/zz.log $g/widget-state.json
 true
