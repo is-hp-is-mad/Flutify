@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "card_name_now_playing",
+      "value": "Flutify 再生バー"
+    },
+    {
+      "name": "card_desc_now_playing",
+      "value": "再生中の曲と再生操作を表示する細長いバー"
+    },
+    {
+      "name": "card_name_album_card",
+      "value": "Flutify アルバムカード"
+    },
+    {
+      "name": "card_desc_album_card",
+      "value": "大きなアートワーク。背景はジャケットの色から生成"
+    },
+    {
+      "name": "card_name_cover",
+      "value": "Flutify カバー"
+    },
+    {
+      "name": "card_desc_cover",
+      "value": "ジャケットを全面に表示し、再生ボタン付き"
+    },
+    {
+      "name": "card_name_up_next",
+      "value": "Flutify 次に再生"
+    },
+    {
+      "name": "card_desc_up_next",
+      "value": "再生中の曲とキュー。行をタップするとその曲を再生"
+    },
+    {
+      "name": "card_play_pause",
+      "value": "再生または一時停止"
+    },
+    {
+      "name": "card_previous",
+      "value": "前の曲"
+    },
+    {
+      "name": "card_next",
+      "value": "次の曲"
+    },
+    {
+      "name": "card_open_app",
+      "value": "Flutify を開く"
+    },
+    {
+      "name": "card_empty",
+      "value": "再生していません"
+    },
+    {
+      "name": "card_playing_from",
+      "value": "%s から"
+    },
+    {
+      "name": "card_up_next",
+      "value": "次に再生"
+    },
+    {
+      "name": "card_queue_empty",
+      "value": "キューに曲がありません"
+    }
+  ]
+}

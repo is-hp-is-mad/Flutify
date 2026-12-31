@@ -18,7 +18,8 @@ enum HomeWidgetStyle {
 }
 
 /// Home-screen widget bridge: pushes playback state to the native widgets over a
-/// MethodChannel (Glance on Android, WidgetKit on iOS 17+).
+/// MethodChannel (Glance on Android, WidgetKit on iOS 17+, ArkTS cards on
+/// HarmonyOS).
 ///
 /// The native side stores the state and refreshes the widget. On other
 /// platforms, or when the native plugin is not registered, invokeMethod
@@ -47,6 +48,10 @@ class WidgetBridge {
   /// used to check the queue has not changed); returns whether playback
   /// started.
   Future<bool> Function(int index, String trackId)? onPlayQueueItem;
+
+  /// A playback button of a widget was pressed. HarmonyOS only: on Android
+  /// the buttons are media keys, on iOS they are links.
+  void Function(MediaButton button)? onButton;
 
   /// Whether the app can offer to add a widget itself; on iOS only the person
   /// can, from the home screen.
@@ -95,6 +100,10 @@ class WidgetBridge {
             {'id': t.id, 'title': t.title, 'artist': t.artist},
         ],
       });
+
+  /// Says that the callbacks are set. On HarmonyOS a card can start the app to
+  /// play something, and that press is kept until now.
+  Future<void> ready() => _invoke('ready');
 
   Future<void> clear() {
     ++_generation;
@@ -175,6 +184,13 @@ class WidgetBridge {
   }
 
   Future<Object?> _handleCall(MethodCall call) async {
+    if (call.method == 'button') {
+      final button = MediaButton.values
+          .where((b) => b.name == call.arguments)
+          .firstOrNull;
+      if (button != null) onButton?.call(button);
+      return null;
+    }
     if (call.method != 'playQueueItem') return null;
     final args = call.arguments;
     if (args is! Map) return false;

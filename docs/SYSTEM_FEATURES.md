@@ -17,6 +17,9 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 | iOS | 锁屏和灵动岛歌词：正在唱的歌词、歌名和进度（实时活动） | iOS 17，灵动岛要机型支持 | 设置 → 播放 → 锁屏歌词，默认关 |
 | iOS | 主屏幕和锁屏小组件：正在播放的歌曲和播放控制 | iOS 17 | 添加了才有，移除就是关闭 |
 
+| Android | 桌面小组件：当前播放栏、专辑卡片、方形封面、待播清单 | Android 7.0 | 添加了才有，移除就是关闭；设置 → 桌面小组件 能直接添加 |
+| HarmonyOS | 桌面卡片：和 Android 小组件相同的四种 | HarmonyOS 5.0.5（API 17），从应用内添加要 API 18，长按调整大小要 API 20 | 添加了才有，移除就是关闭；设置 → 桌面卡片 能直接添加 |
+
 最近播放只记当前帐号的歌单、专辑和艺人，退出登录或关掉开关时会清空。
 
 ## 说明
@@ -28,6 +31,8 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 - **Android 返回手势**：`lib/theme/back_gesture_transitions.dart`。被播放页盖住的页面和其他标签页不响应手势。
 - **iOS 锁屏和灵动岛歌词**：`ios/Runner/LiveLyrics.swift`。实时活动只能在 App 打开时开始，所以同一个会一直用下去，换歌和暂停都不结束。正在后台放音频的 App 更新实时活动时，系统可能会拒绝，而且不告诉 App（有开发者在真机日志里见过 `Process is only playing background media so is forbidden to update activity`，[论坛记录](https://developer.apple.com/forums/thread/748569)）；改用推送更新需要自己的服务器和付费开发者帐户。所以每句歌词都带过期时间，过期后只显示歌名和进度条，进度条由系统自己走。系统自带的播放控制不受影响，照常出现在灵动岛和锁屏上。
 - **iOS 小组件**：暂停、上一首和下一首在后台完成；继续播放要先打开 App，系统不允许它自己在后台开始放歌。歌曲信息靠 App Group 传给小组件，签名工具没有保留 App Group 时，小组件只有按钮，不显示歌曲。安装时的选择见 [iOS 说明](IOS.md)。
+
+- **HarmonyOS 桌面卡片**：`ohos/entry/src/main/ets/cards/`，应用这边是 `HomeCardsPlugin.ets`，和 Android 小组件用同一条通道 `flutify/widget_bridge`。四种卡片的内容和操作照 Android 做，尺寸和行为的差别见 [鸿蒙说明](HARMONYOS.md#桌面卡片)。
 
 ## 没有做的
 

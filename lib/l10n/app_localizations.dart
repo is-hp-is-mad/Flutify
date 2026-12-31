@@ -2675,6 +2675,36 @@ abstract class AppLocalizations {
   /// **'添加'**
   String get homeWidgetAdd;
 
+  /// Settings group for the home-screen cards on HarmonyOS
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面卡片'**
+  String get settingsHomeCardsSection;
+
+  /// How to add and resize the cards on HarmonyOS; Add is homeWidgetAdd
+  ///
+  /// In zh, this message translates to:
+  /// **'点「添加」打开系统的卡片页面放到桌面，也可以长按桌面在服务卡片里找到 Flutify。HarmonyOS 6.0 起，长按卡片可调整大小'**
+  String get settingsHomeCardsSubtitle;
+
+  /// Description of the now playing card on HarmonyOS; sizes are rows×columns
+  ///
+  /// In zh, this message translates to:
+  /// **'细长横条，封面与播放 / 下一首；放大后有歌名和上一首；默认 1×2'**
+  String get homeCardNowPlayingDesc;
+
+  /// Description of the album card on HarmonyOS
+  ///
+  /// In zh, this message translates to:
+  /// **'大封面，背景随封面取色；默认 2×4'**
+  String get homeCardAlbumCardDesc;
+
+  /// Description of the up next card on HarmonyOS
+  ///
+  /// In zh, this message translates to:
+  /// **'当前曲目与接下来播放，点一行直接播放；默认 4×4'**
+  String get homeCardUpNextDesc;
+
   /// No description provided for @homeWidgetPinUnsupported.
   ///
   /// In zh, this message translates to:

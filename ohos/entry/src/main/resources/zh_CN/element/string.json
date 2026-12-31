@@ -11,6 +11,74 @@
     {
       "name": "EntryAbility_label",
       "value": "Flutify"
+    },
+    {
+      "name": "CardAbility_desc",
+      "value": "桌面卡片"
+    },
+    {
+      "name": "card_name_now_playing",
+      "value": "Flutify 播放条"
+    },
+    {
+      "name": "card_desc_now_playing",
+      "value": "细长横条，显示当前曲目与播放控制"
+    },
+    {
+      "name": "card_name_album_card",
+      "value": "Flutify 专辑卡片"
+    },
+    {
+      "name": "card_desc_album_card",
+      "value": "大封面，背景随封面取色"
+    },
+    {
+      "name": "card_name_cover",
+      "value": "Flutify 方形封面"
+    },
+    {
+      "name": "card_desc_cover",
+      "value": "封面满幅铺底，带播放键"
+    },
+    {
+      "name": "card_name_up_next",
+      "value": "Flutify 待播清单"
+    },
+    {
+      "name": "card_desc_up_next",
+      "value": "当前曲目与接下来播放，点一行直接播放"
+    },
+    {
+      "name": "card_play_pause",
+      "value": "播放或暂停"
+    },
+    {
+      "name": "card_previous",
+      "value": "上一首"
+    },
+    {
+      "name": "card_next",
+      "value": "下一首"
+    },
+    {
+      "name": "card_open_app",
+      "value": "打开 Flutify"
+    },
+    {
+      "name": "card_empty",
+      "value": "未在播放"
+    },
+    {
+      "name": "card_playing_from",
+      "value": "来自 %s"
+    },
+    {
+      "name": "card_up_next",
+      "value": "接下来播放"
+    },
+    {
+      "name": "card_queue_empty",
+      "value": "队列里没有歌曲"
     }
   ]
 }
