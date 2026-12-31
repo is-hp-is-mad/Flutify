@@ -95,7 +95,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 80
     continue-on-error: true
-    strategy: {fail-fast: false, matrix: {part: [ios]}}
+    strategy: {fail-fast: false, matrix: {part: [mac]}}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -112,3 +112,15 @@ jobs:
       - if: matrix.part == 'ios'
         run: flutter build ios --simulator --debug --dart-define=FLUTIFY_RELEASE_TAG=$TAG
       - run: bash tool/zz/apple.sh ${{ matrix.part }} || true
+  titlebar:
+    needs: pick
+    if: contains(needs.pick.outputs.go, 'go-apple')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    continue-on-error: true
+    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: git fetch -q --depth 1 origin main:refs/remotes/origin/main
+      - run: bash tool/zz/apple.sh titlebar || true

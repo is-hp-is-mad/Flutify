@@ -1,10 +1,11 @@
 # TEMPORARY: the macOS window and the iPhone / iPad simulators.
 set -u; mkdir -p out
-if [ "$1" = mac ]; then
+if [ "$1" = mac ] || [ "$1" = titlebar ]; then
   mkdir -p /tmp/old; git show origin/main:macos/Runner/TrafficLightAligner.swift > /tmp/old/A.swift; git show origin/main:tool/test_macos_titlebar.swift > /tmp/old/T.swift
   swiftc /tmp/old/A.swift /tmp/old/T.swift -o /tmp/titlebar-old; swiftc macos/Runner/TrafficLightAligner.swift tool/test_macos_titlebar.swift -o /tmp/titlebar-new
   for i in 1 2 3; do for v in old new; do echo "--- $v $i"; perl -e 'alarm 60; exec @ARGV' /tmp/titlebar-$v 2>&1 | tail -20; done; done
 fi
+[ "$1" = titlebar ] && exit
 if [ "$1" = mac ]; then
   app=$(ls -d build/macos/Build/Products/Release/*.app | head -1); bin="$app/Contents/MacOS/$(ls "$app/Contents/MacOS" | head -1)"
   for s in 1 1.5 0.75; do
