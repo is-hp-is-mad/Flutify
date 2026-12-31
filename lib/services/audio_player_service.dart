@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:just_audio/just_audio.dart';
 
+import '../core/platform/flutify_platform.dart';
 import '../models/track_playback_exception.dart';
 import 'audio/audio_engine.dart';
 import 'downloading_audio_source.dart';
@@ -13,10 +14,29 @@ import 'protocol/progressive_download.dart';
 /// and methods exposed here, so tests can swap in a fake implementation (the
 /// AudioPlayer instance is not exposed directly).
 class AudioPlayerService implements AudioEngine {
-  final AudioPlayer _player;
+  AudioPlayer _player;
+  final bool _recreateOnSwitch;
+  bool _hasLoadedOnce = false;
+  bool _disposed = false;
+  double _volume = 1.0;
+
+  StreamController<Duration>? _positionCtrl;
+  StreamController<Duration?>? _durationCtrl;
+  StreamController<PlayerState>? _stateCtrl;
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration?>? _durSub;
+  StreamSubscription<PlayerState>? _stateSub;
 
   AudioPlayerService([AudioPlayer? player])
-    : _player = player ?? _createDefaultPlayer();
+    : _recreateOnSwitch = player == null && FlutifyPlatform.isOhos,
+      _player = player ?? _createDefaultPlayer() {
+    if (_recreateOnSwitch) {
+      _positionCtrl = StreamController<Duration>.broadcast();
+      _durationCtrl = StreamController<Duration?>.broadcast();
+      _stateCtrl = StreamController<PlayerState>.broadcast();
+      _attachPlayer(_player);
+    }
+  }
 
   static AudioPlayer _createDefaultPlayer() {
     if (!kIsWeb && Platform.isAndroid) {
@@ -36,12 +56,51 @@ class AudioPlayerService implements AudioEngine {
     return AudioPlayer();
   }
 
+  void _attachPlayer(AudioPlayer player) {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _stateSub?.cancel();
+    _posSub = player.positionStream.listen((d) {
+      if (!_disposed && identical(_player, player)) _positionCtrl?.add(d);
+    });
+    _durSub = player.durationStream.listen((d) {
+      if (!_disposed && identical(_player, player)) _durationCtrl?.add(d);
+    });
+    _stateSub = player.playerStateStream.listen((s) {
+      if (!_disposed && identical(_player, player)) _stateCtrl?.add(s);
+    });
+  }
+
+  /// On HarmonyOS, `fluttertpc_just_audio`'s `AudioPlayer.load()` calls an
+  /// un-awaited `avPlayer.stop()` right before `avPlayer.reset()`, while
+  /// leaving `isPrepared = true`. That races the OHOS AVPlayer state machine
+  /// (throwing 5400102, swallowed when `isPrepared` is true) and skips
+  /// `loadUri()` because `avPlayer.state != 'idle'`, leaving the old track
+  /// playing. Swapping in a fresh `AudioPlayer` per track gives every track a
+  /// clean `idle` AVPlayer instance.
+  Future<void> _swapOhosPlayer() async {
+    final old = _player;
+    unawaited(_posSub?.cancel());
+    unawaited(_durSub?.cancel());
+    unawaited(_stateSub?.cancel());
+    final next = _createDefaultPlayer();
+    _player = next;
+    _attachPlayer(next);
+    unawaited(old.dispose().catchError((Object _) {}));
+    if (_volume != 1.0) {
+      unawaited(next.setVolume(_volume).catchError((Object _) {}));
+    }
+  }
+
   @override
-  Stream<Duration> get positionStream => _player.positionStream;
+  Stream<Duration> get positionStream =>
+      _positionCtrl?.stream ?? _player.positionStream;
   @override
-  Stream<Duration?> get durationStream => _player.durationStream;
+  Stream<Duration?> get durationStream =>
+      _durationCtrl?.stream ?? _player.durationStream;
   @override
-  Stream<PlayerState> get playerStateStream => _player.playerStateStream;
+  Stream<PlayerState> get playerStateStream =>
+      _stateCtrl?.stream ?? _player.playerStateStream;
 
   /// The just_audio path has no EME runtime errors.
   @override
@@ -94,20 +153,27 @@ class AudioPlayerService implements AudioEngine {
     Duration? initialPosition,
     bool autoplay,
   ) async {
+    if (_recreateOnSwitch && _hasLoadedOnce) {
+      await _swapOhosPlayer();
+    }
+    _hasLoadedOnce = true;
+    final target = _player;
     try {
-      await _player.setAudioSource(source, initialPosition: initialPosition);
+      await target.setAudioSource(source, initialPosition: initialPosition);
     } on PlayerInterruptedException {
       return;
     } catch (e) {
+      if (!identical(_player, target)) return;
       throw TrackPlaybackException(
         TrackPlaybackFailure.unavailable,
         '音频文件无法解码，已跳过',
         e,
       );
     }
+    if (!identical(_player, target)) return;
     // just_audio's play() only completes when playback ends / pauses, so it
     // must not be awaited, or it would block later track-switching logic.
-    if (autoplay) unawaited(_player.play().catchError((Object _) {}));
+    if (autoplay) unawaited(target.play().catchError((Object _) {}));
   }
 
   /// EME (DRM tracks) is unavailable on the just_audio engine; the routing
@@ -128,13 +194,23 @@ class AudioPlayerService implements AudioEngine {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
   @override
-  Future<void> setVolume(double volume) =>
-      _player.setVolume(volume.clamp(0.0, 1.0));
+  Future<void> setVolume(double volume) {
+    _volume = volume.clamp(0.0, 1.0);
+    return _player.setVolume(_volume);
+  }
+
   @override
   Future<void> stop() => _player.stop();
 
   @override
   void dispose() {
+    _disposed = true;
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _stateSub?.cancel();
+    _positionCtrl?.close();
+    _durationCtrl?.close();
+    _stateCtrl?.close();
     _player.dispose();
   }
 }
