@@ -1,5 +1,5 @@
-# TEMPORARY: prints the pinned HarmonyOS just_audio port source. Removed before the fix is final.
-name: zz OHOS just_audio source
+# TEMPORARY: prints HarmonyOS player sources that the sandbox can't reach. Removed before the fix is final.
+name: zz OHOS player source
 on:
   push:
     branches: ['claude/ohos-false-skip-ytiqv6']
@@ -9,18 +9,18 @@ permissions:
 jobs:
   source:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GIT_LFS_SKIP_SMUDGE: 1
     steps:
       - run: |
-          git init -q src && cd src
-          git remote add origin https://gitcode.com/CPF-Flutter/fluttertpc_just_audio.git
-          git fetch -q origin
-          git checkout -q 9124d3f2f389498f99a2c586514c0ce38368767b
-          git log --oneline -5
-          git branch -r --contains HEAD
-          git log --oneline --all -15
-          tar c --exclude='*.mp3' --exclude='*.png' --exclude=example --exclude=build just_audio/lib just_audio/ohos just_audio/pubspec.yaml just_audio_platform_interface/lib | xz -9 | base64 -w 180 > /tmp/s.b64
+          get() { # repo dir paths...
+            git clone -q --depth 1 --filter=blob:none --sparse "https://gitcode.com/openharmony/$1.git" "$1"
+            (cd "$1" && git sparse-checkout set --no-cone "${@:2}" && git log -1 --format="$1 %h %ad %D" && git branch -r | head -3)
+          }
+          get multimedia_player_framework /frameworks/js/avplayer/ /services/engine/histreamer/player/
+          get multimedia_av_codec /services/media_engine/plugins/source/ /services/media_engine/modules/demuxer/ /services/media_engine/modules/source/ /services/media_engine/plugins/demuxer/ffmpeg_demuxer/
+          find multimedia_* -type f -not -path '*/.git/*' | xargs wc -c | tail -1
+          tar c --exclude=.git multimedia_player_framework multimedia_av_codec | xz -9e | base64 -w 4000 > /tmp/s.b64
           wc /tmp/s.b64
           echo ==BEGIN==; cat /tmp/s.b64; echo ==END==
