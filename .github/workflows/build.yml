@@ -507,12 +507,14 @@ jobs:
 
       - name: Check native button hit regions and Flutter content access
         if: needs.prepare.outputs.run_tests == 'true'
+        timeout-minutes: 3
         run: |
           swiftc macos/Runner/TrafficLightAligner.swift tool/test_macos_titlebar.swift -o "$RUNNER_TEMP/titlebar-test"
           "$RUNNER_TEMP/titlebar-test"
 
       - name: Check the Dock menu and the menu bar player
         if: needs.prepare.outputs.run_tests == 'true'
+        timeout-minutes: 3
         run: |
           swiftc -parse-as-library macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/menu-bar-player-test"
           "$RUNNER_TEMP/menu-bar-player-test" "$RUNNER_TEMP"

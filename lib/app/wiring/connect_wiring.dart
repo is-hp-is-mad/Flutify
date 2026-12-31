@@ -282,6 +282,10 @@ PlaybackReceiverHost? startConnectReceiver({
   /// Hands the local track over to the receiver, so the Spotify server (and
   /// every other device) sees it as playing here.
   Future<bool> handOver(int positionMs, {bool paused = false}) async {
+    // In a Desktop session [startConnectDevice] reports what plays here, and
+    // [ConnectProvider.playOnReceiver] reaches that device: the song would come
+    // back as a play command, start over and be handed over again, for ever.
+    if (auth.isDesktopSession) return false;
     final current = playback.currentTrack;
     if (current == null || !connect.receiverOnline) return false;
     var context = playback.playbackContext;

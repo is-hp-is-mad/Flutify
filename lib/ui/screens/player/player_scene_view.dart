@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/flutify_platform.dart';
 import '../../../core/utils/frame_stats.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 import '../../../providers/connect_provider.dart';
+import '../../../providers/preferences_provider.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../shell/ohos/hand_reach.dart';
 import '../../widgets/cover_image.dart';
@@ -297,6 +299,9 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
     final track = widget.track;
     final remote = widget.remote;
     final expansion = widget.expansionAnimation;
+    final canvasEnabled = context.select<PreferencesProvider?, bool>(
+      (p) => p?.prefs.canvasEnabled ?? true,
+    );
     return GlassMenuScope(
       child: LyricsTranslationScope(
         child: AndroidPlayerScene(
@@ -423,13 +428,16 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
               builder: (context, expandVal, _) {
                 // Whether it's the big artwork inside the expanded card or the
                 // artwork view after leaving lyrics / queue, the Canvas doesn't
-                // autoplay; instead a play / stop Canvas button that shows only
-                // on mouse hover is provided in the bottom-right corner of the
-                // enlarged artwork
+                // autoplay; instead a play / stop Canvas button is provided in
+                // the bottom-right corner of the enlarged artwork. With a mouse
+                // it shows on hover; phones and tablets have no hover, so
+                // there it is always shown (issue #204)
                 final isEnlarged =
                     (progress == 0 && _view == PlayerView.artwork) ||
                     (widget.controlsOnLeft && expandVal > 0.5);
                 final canvasActive = _canvasPlaying;
+                final showCanvasButton =
+                    FlutifyPlatform.isMobile || _hoveringArtwork;
                 return MouseRegion(
                   onEnter: (_) {
                     if (!_hoveringArtwork) {
@@ -477,17 +485,17 @@ class _PlayerSceneViewState extends State<PlayerSceneView> {
                                     borderRadius: BorderRadius.zero,
                                   ),
                           ),
-                          if (isEnlarged)
+                          if (isEnlarged && canvasEnabled)
                             Positioned(
                               right: 12,
                               bottom: 12,
                               child: AnimatedOpacity(
-                                opacity: _hoveringArtwork ? 1.0 : 0.0,
+                                opacity: showCanvasButton ? 1.0 : 0.0,
                                 duration: context.motion(
                                   const Duration(milliseconds: 180),
                                 ),
                                 child: IgnorePointer(
-                                  ignoring: !_hoveringArtwork,
+                                  ignoring: !showCanvasButton,
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {},

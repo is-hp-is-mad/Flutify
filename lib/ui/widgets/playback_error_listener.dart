@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../l10n/l10n.dart';
 import '../../models/playback_retry.dart';
 import '../../models/track_playback_exception.dart';
@@ -154,16 +155,27 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
         l10n.shellSignIn,
         () => LoginScreen.open(context),
       ),
-      // A Desktop session has no Web session on purpose: say what it can't do
-      // and offer to change the way to sign in
+      // A Desktop session has no Web session on purpose: only suggest
+      // switching to Web login on platforms that actually support embedded
+      // WebView/Widevine/FairPlay DRM (never on HarmonyOS).
       TrackPlaybackFailure.webSignInRequired
-          when context.read<AuthProvider>().isDesktopSession =>
+          when context.read<AuthProvider>().isDesktopSession &&
+              FlutifyPlatform.supportsEmbeddedDrm =>
         (
           l10n.playbackErrorDesktopSession,
           Icons.lock_rounded,
           ToastTone.info,
           l10n.webLoginAction,
           () => unawaited(_switchToWebLogin()),
+        ),
+      TrackPlaybackFailure.webSignInRequired
+          when context.read<AuthProvider>().isDesktopSession =>
+        (
+          l10n.playbackErrorNetwork(track),
+          Icons.wifi_off_rounded,
+          ToastTone.error,
+          l10n.commonRetry,
+          playback.togglePlayPause,
         ),
       // Missing sp_dc (web sign-in state): guide the user through web sign-in,
       // after which playback can be retried
