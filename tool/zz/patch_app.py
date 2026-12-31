@@ -24,3 +24,8 @@ r('''  return FlutifyApp(
     widgetBridge: WidgetBridge(artworkFile: art, canPin: false),
 ''')
 open(p,'w',newline='').write(s)
+# The next start finds the session of this one
+p='lib/self_test/mock_services.dart'
+s=open(p,newline='').read()
+r("Directory.systemTemp.createTemp('flutify_mock_')","Directory('${Directory.systemTemp.path}/flutify_mock').create(recursive: true)")
+open(p,'w',newline='').write(s)

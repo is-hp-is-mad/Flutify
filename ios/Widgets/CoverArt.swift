@@ -18,8 +18,7 @@ struct CoverArt {
         to: CGRect(
           x: (cover.width - side) / 2, y: (cover.height - side) / 2, width: side, height: side)),
       let sample = Self.bitmap(48, drawing: square), let pixels = sample.data,
-      let small = Self.bitmap(12, drawing: square)?.makeImage(),
-      let soft = Self.bitmap(64, drawing: small), let fading = Self.bitmap(side, drawing: square)
+      let soft = Self.bitmap(64, drawing: square), let fading = Self.bitmap(side, drawing: square)
     else { return nil }
     let count = sample.bytesPerRow * sample.height
     let color = CoverColor.main(
@@ -27,6 +26,7 @@ struct CoverArt {
     let main = CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     tint = Color(.sRGB, red: color.red, green: color.green, blue: color.blue)
 
+    Self.blur(soft)
     soft.setFillColor(main.copy(alpha: 0.62)!)
     soft.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
     // A bit darker at the bottom, under the buttons
@@ -70,6 +70,30 @@ struct CoverArt {
       context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
     }
     return context
+  }
+
+  /// Three passes of a box blur, across and down, come close to a smooth blur.
+  private static func blur(_ context: CGContext, radius: Int = 4) {
+    guard let data = context.data else { return }
+    let side = context.width
+    let stride = context.bytesPerRow
+    let pixels = data.bindMemory(to: UInt8.self, capacity: stride * side)
+    var line = [Int](repeating: 0, count: side)
+    func pass(start: Int, step: Int) {
+      for i in 0..<side { line[i] = Int(pixels[start + i * step]) }
+      var sum = 0
+      for i in -radius...radius { sum += line[min(max(i, 0), side - 1)] }
+      for i in 0..<side {
+        pixels[start + i * step] = UInt8(sum / (2 * radius + 1))
+        sum += line[min(i + radius + 1, side - 1)] - line[max(i - radius, 0)]
+      }
+    }
+    for _ in 0..<3 {
+      for channel in 0..<3 {
+        for i in 0..<side { pass(start: i * stride + channel, step: 4) }
+        for i in 0..<side { pass(start: i * 4 + channel, step: stride) }
+      }
+    }
   }
 
   /// Covers the picture with `color`, as strongly as `opacity` says for each
