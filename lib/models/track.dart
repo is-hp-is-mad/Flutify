@@ -13,6 +13,8 @@ class SpotifyTrack {
   final bool explicit;
   final int popularity;
   final bool isPlayable;
+  final int discNumber;
+  final int trackNumber;
 
   /// When the track was added to its list (playlist / Liked Songs); only set
   /// in a list context (the "Date added" column and sorting on playlist
@@ -33,6 +35,8 @@ class SpotifyTrack {
     this.explicit = false,
     this.popularity = 50,
     this.isPlayable = true,
+    this.discNumber = 0,
+    this.trackNumber = 0,
     this.addedAt,
   });
 
@@ -52,6 +56,8 @@ class SpotifyTrack {
     bool? explicit,
     int? popularity,
     bool? isPlayable,
+    int? discNumber,
+    int? trackNumber,
     DateTime? addedAt,
   }) {
     return SpotifyTrack(
@@ -66,6 +72,8 @@ class SpotifyTrack {
       explicit: explicit ?? this.explicit,
       popularity: popularity ?? this.popularity,
       isPlayable: isPlayable ?? this.isPlayable,
+      discNumber: discNumber ?? this.discNumber,
+      trackNumber: trackNumber ?? this.trackNumber,
       addedAt: addedAt ?? this.addedAt,
     );
   }
@@ -96,6 +104,8 @@ class SpotifyTrack {
       explicit: json['explicit'] as bool? ?? false,
       popularity: json['popularity'] as int? ?? 50,
       isPlayable: json['is_playable'] as bool? ?? true,
+      discNumber: json['disc_number'] as int? ?? 0,
+      trackNumber: json['track_number'] as int? ?? 0,
       addedAt: parseAddedAt(json['added_at']),
     );
   }
@@ -112,6 +122,8 @@ class SpotifyTrack {
     'explicit': explicit,
     'popularity': popularity,
     'is_playable': isPlayable,
+    if (discNumber > 0) 'disc_number': discNumber,
+    if (trackNumber > 0) 'track_number': trackNumber,
     if (addedAt != null) 'added_at': addedAt!.toUtc().toIso8601String(),
   };
 }

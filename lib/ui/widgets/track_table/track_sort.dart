@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/pinyin_sort.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
 
@@ -58,22 +59,50 @@ class TrackSort {
     return custom;
   }
 
-  /// How the official client writes this sort (the `sorting.criteria` sent to
-  /// the remote device when picking a track over Connect).
+  /// How the official Spotify Desktop client writes this sort (the
+  /// `context.metadata["sorting.criteria"]` sent over Connect).
   ///
-  /// Only sorts that match the local order exactly are written: by title
-  /// (equal titles keep the original order, which is exactly the official
-  /// `title,original_index`). The official artist / album sorts also break
-  /// ties by album, disc and track number, fields we do not have locally, so
-  /// the orders would differ; for date added and duration we have never
-  /// captured the official form.
-  /// Those all return an empty string, and the remote plays the list in the
-  /// order it was sent.
+  /// Every sort key uses the exact string table from Spotify Desktop, and
+  /// [_compare] applies the matching tie-breakers (`album_title`,
+  /// `album_disc_number`, `album_track_number`, `original_index`).
   String get spotifySortingCriteria => switch (key) {
+    TrackSortKey.custom => '',
     TrackSortKey.title =>
       descending ? 'title DESC,original_index' : 'title,original_index',
-    _ => '',
+    TrackSortKey.duration =>
+      descending ? 'duration DESC,original_index' : 'duration,original_index',
+    TrackSortKey.artist =>
+      descending
+          ? 'artist_name DESC,album_title,album_disc_number,album_track_number,original_index'
+          : 'artist_name,album_title,album_disc_number,album_track_number,original_index',
+    TrackSortKey.album =>
+      descending
+          ? 'album_title DESC,artist_name,album_disc_number,album_track_number,original_index'
+          : 'album_title,artist_name,album_disc_number,album_track_number,original_index',
+    TrackSortKey.addedAt =>
+      descending
+          ? 'added_at DESC,album_title,album_disc_number,album_track_number,original_index'
+          : 'added_at,album_title,album_disc_number,album_track_number,original_index',
   };
+
+  /// Parses an official `context.metadata["sorting.criteria"]` string into a
+  /// [TrackSort], or returns null when empty / unsupported.
+  static TrackSort? fromSpotifyCriteria(String criteria) {
+    final primary = criteria.split(',').first.trim();
+    if (primary.isEmpty) return null;
+    final parts = primary.split(RegExp(r'\s+'));
+    final field = parts.first.toLowerCase();
+    final desc = parts.length > 1 && parts[1].toUpperCase() == 'DESC';
+    return switch (field) {
+      'title' => TrackSort(TrackSortKey.title, descending: desc),
+      'duration' => TrackSort(TrackSortKey.duration, descending: desc),
+      'artist_name' ||
+      'album_artist_name' => TrackSort(TrackSortKey.artist, descending: desc),
+      'album_title' => TrackSort(TrackSortKey.album, descending: desc),
+      'added_at' => TrackSort(TrackSortKey.addedAt, descending: desc),
+      _ => null,
+    };
+  }
 
   /// Tags a context played in this sort: [original] is the list before
   /// sorting (the playlist's own order).
@@ -92,14 +121,21 @@ class TrackSort {
       ? custom
       : this;
 
+  /// Returns the indices of [tracks] in sorted order (stable by original
+  /// index).
+  List<int> sortIndices(List<SpotifyTrack> tracks) {
+    final indices = [for (var i = 0; i < tracks.length; i++) i];
+    if (key == TrackSortKey.custom) return indices;
+    indices.sort((a, b) {
+      final byKey = _compare(tracks[a], tracks[b]);
+      return byKey != 0 ? byKey : a.compareTo(b);
+    });
+    return indices;
+  }
+
   List<SpotifyTrack> apply(List<SpotifyTrack> tracks) {
     if (key == TrackSortKey.custom) return tracks;
-    final indexed = [for (var i = 0; i < tracks.length; i++) (i, tracks[i])];
-    indexed.sort((a, b) {
-      final byKey = _compare(a.$2, b.$2);
-      return byKey != 0 ? byKey : a.$1.compareTo(b.$1);
-    });
-    return [for (final e in indexed) e.$2];
+    return [for (final i in sortIndices(tracks)) tracks[i]];
   }
 
   int _compare(SpotifyTrack a, SpotifyTrack b) {
@@ -110,22 +146,43 @@ class TrackSort {
       case TrackSortKey.title:
         return sign * _text(a.name, b.name);
       case TrackSortKey.artist:
-        return sign * _text(a.artistNames, b.artistNames);
+        final byArtist = sign * _text(a.artistNames, b.artistNames);
+        if (byArtist != 0) return byArtist;
+        return _compareAlbumDiscTrack(a, b);
       case TrackSortKey.album:
-        return sign * _text(a.album?.name ?? '', b.album?.name ?? '');
+        final byAlbum = sign * _text(a.album?.name ?? '', b.album?.name ?? '');
+        if (byAlbum != 0) return byAlbum;
+        final byArtist = _text(a.artistNames, b.artistNames);
+        if (byArtist != 0) return byArtist;
+        return _compareDiscTrack(a, b);
       case TrackSortKey.duration:
         return sign * a.durationMs.compareTo(b.durationMs);
       case TrackSortKey.addedAt:
         final (x, y) = (a.addedAt, b.addedAt);
         if (x == null || y == null) {
-          return (x == null ? 1 : 0) - (y == null ? 1 : 0);
+          final byNull = (x == null ? 1 : 0) - (y == null ? 1 : 0);
+          if (byNull != 0) return byNull;
+        } else {
+          final byAdded = sign * x.compareTo(y);
+          if (byAdded != 0) return byAdded;
         }
-        return sign * x.compareTo(y);
+        return _compareAlbumDiscTrack(a, b);
     }
   }
 
-  static int _text(String a, String b) =>
-      a.toLowerCase().compareTo(b.toLowerCase());
+  static int _compareAlbumDiscTrack(SpotifyTrack a, SpotifyTrack b) {
+    final byAlbum = _text(a.album?.name ?? '', b.album?.name ?? '');
+    if (byAlbum != 0) return byAlbum;
+    return _compareDiscTrack(a, b);
+  }
+
+  static int _compareDiscTrack(SpotifyTrack a, SpotifyTrack b) {
+    final byDisc = a.discNumber.compareTo(b.discNumber);
+    if (byDisc != 0) return byDisc;
+    return a.trackNumber.compareTo(b.trackNumber);
+  }
+
+  static int _text(String a, String b) => compareByPinyin(a, b);
 
   /// Search within the playlist: title / artist / album contains [query]
   /// (ignoring case and surrounding whitespace).

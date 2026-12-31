@@ -13,7 +13,14 @@ class CommandContext {
   final String uri;
   final List<DeviceTrack> tracks;
 
-  const CommandContext({this.uri = '', this.tracks = const []});
+  /// Optional `context.metadata["sorting.criteria"]` from the sending device.
+  final String sortingCriteria;
+
+  const CommandContext({
+    this.uri = '',
+    this.tracks = const [],
+    this.sortingCriteria = '',
+  });
 
   /// "No real context": a list started through the Web API with bare URIs.
   bool get isPlaceholder =>
@@ -22,6 +29,10 @@ class CommandContext {
   static CommandContext fromJson(Object? json) {
     if (json is! Map) return const CommandContext();
     final pages = json['pages'];
+    final metadata = json['metadata'];
+    final criteria = metadata is Map
+        ? metadata['sorting.criteria'] as String? ?? ''
+        : '';
     return CommandContext(
       uri: json['uri'] as String? ?? '',
       tracks: [
@@ -29,6 +40,7 @@ class CommandContext {
           for (final page in pages)
             if (page is Map) ...tracksFromJson(page['tracks']),
       ],
+      sortingCriteria: criteria,
     );
   }
 }
