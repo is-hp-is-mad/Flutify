@@ -16,7 +16,6 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 | iOS | 快捷指令和 Siri：继续播放、播放或暂停、上一首、下一首、打开已点赞的歌曲、搜索 | iOS 16 | 在「快捷指令」App 里关闭 |
 | iOS | 锁屏和灵动岛歌词：正在唱的歌词、歌名和进度（实时活动） | iOS 17，灵动岛要机型支持 | 设置 → 播放 → 锁屏歌词，默认关 |
 | iOS | 主屏幕小组件：正在播放、专辑卡片、方形封面、待播清单；正在播放也能放到锁屏 | iOS 17 | 添加了才有，移除就是关闭 |
-
 | Android | 桌面小组件：当前播放栏、专辑卡片、方形封面、待播清单 | Android 7.0 | 添加了才有，移除就是关闭；设置 → 桌面小组件 能直接添加 |
 | HarmonyOS | 桌面卡片：和 Android 小组件相同的四种 | HarmonyOS 5.0.5（API 17），从应用内添加要 API 18，长按调整大小要 API 20 | 添加了才有，移除就是关闭；设置 → 桌面卡片 能直接添加 |
 
@@ -31,6 +30,7 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 - **Android 返回手势**：`lib/theme/back_gesture_transitions.dart`。被播放页盖住的页面和其他标签页不响应手势。
 - **iOS 锁屏和灵动岛歌词**：`ios/Runner/LiveLyrics.swift`。实时活动只能在 App 打开时开始，所以同一个会一直用下去，换歌和暂停都不结束。正在后台放音频的 App 更新实时活动时，系统可能会拒绝，而且不告诉 App（有开发者在真机日志里见过 `Process is only playing background media so is forbidden to update activity`，[论坛记录](https://developer.apple.com/forums/thread/748569)）；改用推送更新需要自己的服务器和付费开发者帐户。所以每句歌词都带过期时间，过期后只显示歌名和进度条，进度条由系统自己走。系统自带的播放控制不受影响，照常出现在灵动岛和锁屏上。
 - **iOS 小组件**：暂停、上一首和下一首在后台完成；继续播放要先打开 App，系统不允许它自己在后台开始放歌。歌曲信息靠 App Group 传给小组件，签名工具没有保留 App Group 时，小组件只有按钮，不显示歌曲。安装时的选择见 [iOS 说明](IOS.md)。和 Android 的对应关系见 [下面的表](#ios-和-android-小组件的对应)。
+- **HarmonyOS 桌面卡片**：`ohos/entry/src/main/ets/cards/`，应用这边是 `HomeCardsPlugin.ets`，和 Android 小组件用同一条通道 `flutify/widget_bridge`。四种卡片的内容和操作照 Android 做，尺寸和行为的差别见 [鸿蒙说明](HARMONYOS.md#桌面卡片)。
 
 ### iOS 和 Android 小组件的对应
 
@@ -47,8 +47,6 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 - 正在播放时点清单里的歌，直接在后台换过去；暂停时会先打开 App，和播放键一样。队列已经变了，点到的那一行对不上时，什么都不做，Android 会打开 App。
 - 要自己从主屏幕添加，系统不允许 App 代劳，所以 iOS 的设置里没有「桌面小组件」这一组。
 - 主屏幕图标设为单色或透明时，系统会拿掉小组件的背景，这时专辑卡片和待播清单没有取自封面的底色，封面图保持原色。
-
-- **HarmonyOS 桌面卡片**：`ohos/entry/src/main/ets/cards/`，应用这边是 `HomeCardsPlugin.ets`，和 Android 小组件用同一条通道 `flutify/widget_bridge`。四种卡片的内容和操作照 Android 做，尺寸和行为的差别见 [鸿蒙说明](HARMONYOS.md#桌面卡片)。
 
 ## 没有做的
 
