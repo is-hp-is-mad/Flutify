@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../../../core/platform/flutify_platform.dart';
+import '../../../core/render/clip_safe_fill.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../../theme/md3e_shapes.dart';
 import '../../widgets/cover_image.dart';
@@ -770,7 +771,9 @@ class _PlayerExpansionTransitionState extends State<PlayerExpansionTransition> {
             (p / PlayerExpansionMotion.dissolveEnd).clamp(0.0, 1.0),
           )
         : 1.0;
-    Widget color = ColoredBox(color: look?.color ?? const Color(0xFF3A3A42));
+    Widget color = ColoredBox(
+      color: clipSafeFill(look?.color ?? const Color(0xFF3A3A42)),
+    );
     if (translucent) {
       color = Opacity(
         key: const ValueKey('player-expansion-dissolve'),

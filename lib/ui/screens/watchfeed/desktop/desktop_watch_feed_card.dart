@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/render/clip_safe_fill.dart';
 import '../../../../core/utils/artwork_palette.dart';
 import '../../../../models/watch_feed.dart';
 import '../../../../services/watchfeed/preview_player.dart';
@@ -169,7 +170,7 @@ class DesktopWatchFeedCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: canvas
                   ? ColoredBox(
-                      color: dark,
+                      color: clipSafeFill(dark),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [

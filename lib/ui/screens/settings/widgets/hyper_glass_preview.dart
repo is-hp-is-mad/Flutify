@@ -12,6 +12,7 @@ import 'package:hyper_glass/hyper_ui.dart'
         Pressable,
         menuRectFor;
 
+import '../../../../core/render/clip_safe_fill.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../theme/flutify_tokens.dart';
 
@@ -459,7 +460,7 @@ class _BlobPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = base);
+    canvas.drawRect(Offset.zero & size, Paint()..color = clipSafeFill(base));
     final visible = (Offset.zero & size).deflate(inset);
     for (final (i, b) in blobs.indexed) {
       final a = t + b.phase;

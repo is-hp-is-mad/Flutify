@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/render/clip_safe_fill.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
@@ -998,7 +999,7 @@ class _FeedSkeleton extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: ColoredBox(
-          color: const Color(0xFF1A1A1A),
+          color: clipSafeFill(const Color(0xFF1A1A1A)),
           child: SkeletonPulse(
             child: Stack(
               children: [

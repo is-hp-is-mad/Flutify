@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/render/clip_safe_fill.dart';
 import '../../../../core/utils/artwork_palette.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/artist.dart';
@@ -323,15 +324,16 @@ class _FeedVisualLayer extends StatelessWidget {
           ],
         );
       case WatchFeedVisualKind.gradient:
-        final colors = [for (final c in visual.colors) ?_parseColor(c)];
+        final parsed = [for (final c in visual.colors) ?_parseColor(c)];
+        final colors = parsed.length >= 2
+            ? parsed
+            : const [Color(0xFF3A3A3A), Color(0xFF121212)];
         return DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: colors.length >= 2
-                  ? colors
-                  : const [Color(0xFF3A3A3A), Color(0xFF121212)],
+              colors: [for (final c in colors) clipSafeFill(c)],
             ),
           ),
         );
@@ -374,7 +376,7 @@ class _TrackPreviewVisual extends StatelessWidget {
       fallback: const Color(0xFF2A2A2A),
       builder: (context, color) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
-        color: color,
+        color: clipSafeFill(color),
         child: Stack(
           fit: StackFit.expand,
           children: [
