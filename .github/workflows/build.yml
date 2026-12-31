@@ -519,6 +519,13 @@ jobs:
           swiftc -parse-as-library macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/menu-bar-player-test"
           "$RUNNER_TEMP/menu-bar-player-test" "$RUNNER_TEMP"
 
+      - name: Check the state and colors of the iOS widgets
+        if: needs.prepare.outputs.run_tests == 'true'
+        timeout-minutes: 5
+        run: |
+          swiftc -parse-as-library -target "$(uname -m)-apple-macos14.0" ios/Shared/WidgetStore.swift ios/Widgets/CoverArt.swift tool/test_ios_widgets.swift -o "$RUNNER_TEMP/ios-widgets-test"
+          "$RUNNER_TEMP/ios-widgets-test"
+
       - name: Build macOS release
         run: |
           MACOS_BUILD_NAME="$(printf '%s' "$BUILD_LABEL" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')"

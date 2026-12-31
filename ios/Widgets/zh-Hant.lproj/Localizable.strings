@@ -12,3 +12,15 @@
 "Tap to open Flutify" = "點一下開啟 Flutify";
 "Pause" = "暫停";
 "Play" = "播放";
+"Album Card" = "專輯卡片";
+"A big cover, on a background in its colors." = "大封面，背景顏色取自封面。";
+"Cover" = "方形封面";
+"The cover from edge to edge, with a play button." = "封面鋪滿，附播放鍵。";
+"Up Next" = "接下來播放";
+"Up Next List" = "待播清單";
+"The current track and the next ones. Tap one to play it." = "目前歌曲和接下來的歌，點一首就播放。";
+"Nothing queued" = "佇列裡沒有歌曲";
+"From %@" = "來自 %@";
+"Play from Up Next" = "播放佇列中的歌曲";
+"Position" = "位置";
+"Track" = "歌曲";
