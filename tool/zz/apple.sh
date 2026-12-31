@@ -3,7 +3,9 @@ set -u; mkdir -p out
 if [ "$1" = mac ] || [ "$1" = titlebar ]; then
   mkdir -p /tmp/old; git show origin/main:macos/Runner/TrafficLightAligner.swift > /tmp/old/A.swift; git show origin/main:tool/test_macos_titlebar.swift > /tmp/old/T.swift
   swiftc /tmp/old/A.swift /tmp/old/T.swift -o /tmp/titlebar-old; swiftc macos/Runner/TrafficLightAligner.swift tool/test_macos_titlebar.swift -o /tmp/titlebar-new
-  for i in 1 2 3; do for v in old new; do echo "--- $v $i"; perl -e 'alarm 60; exec @ARGV' /tmp/titlebar-$v 2>&1 | tail -20; done; done
+  git show 6f4b13a4:tool/test_macos_titlebar.swift > /tmp/old/N.swift; swiftc macos/Runner/TrafficLightAligner.swift /tmp/old/N.swift -o /tmp/titlebar-mid
+  # Fresh copies start as slowly as the first run of a build
+  for i in 1 2 3 4 5 6; do for v in new old mid; do cp /tmp/titlebar-$v /tmp/t-$v-$i; codesign -f -s - -i t.$v.$i /tmp/t-$v-$i 2>/dev/null; echo "--- $v $i $(date +%T) $(NSUnbufferedIO=YES perl -e 'alarm 25; exec @ARGV' /tmp/t-$v-$i 2>&1 | tail -1)"; done; done
 fi
 [ "$1" = titlebar ] && exit
 if [ "$1" = mac ]; then

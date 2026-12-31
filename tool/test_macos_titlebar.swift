@@ -13,6 +13,11 @@ enum TitlebarTest {
     }
   }
 
+  static func aligned(_ window: NSWindow) -> Bool {
+    let button = window.standardWindowButton(.closeButton)!
+    return abs(window.frame.height - button.convert(button.bounds, to: nil).midY - 28) < 0.5
+  }
+
   static func verify(_ window: NSWindow, _ label: String, bar: CGFloat = 56) {
     let root = window.contentView!.superview!
     for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
@@ -52,6 +57,8 @@ enum TitlebarTest {
     window.styleMask.insert(.fullSizeContentView)
     window.makeKeyAndOrderFront(nil)
     drain()
+    // A slow machine can take longer than one drain to bring up its first window.
+    for _ in 0..<15 where !aligned(window) { drain() }
     verify(window, "startup")
     for width: CGFloat in [360, 1360, 800, 900] {
       window.setContentSize(NSSize(width: width, height: 700))

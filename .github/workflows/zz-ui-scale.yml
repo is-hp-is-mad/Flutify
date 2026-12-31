@@ -114,7 +114,7 @@ jobs:
       - run: bash tool/zz/apple.sh ${{ matrix.part }} || true
   titlebar:
     needs: pick
-    if: contains(needs.pick.outputs.go, 'go-apple')
+    if: contains(needs.pick.outputs.go, 'go-titlebar')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     continue-on-error: true
@@ -122,5 +122,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - run: git fetch -q --depth 1 origin main:refs/remotes/origin/main
+      - run: git fetch -q --depth 1 origin main:refs/remotes/origin/main; git fetch -q --depth 1 origin $(cat tool/zz/go-titlebar)
       - run: bash tool/zz/apple.sh titlebar || true
