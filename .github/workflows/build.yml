@@ -521,6 +521,7 @@ jobs:
 
       - name: Check the state and colors of the iOS widgets
         if: needs.prepare.outputs.run_tests == 'true'
+        timeout-minutes: 5
         run: |
           swiftc -parse-as-library -target "$(uname -m)-apple-macos14.0" ios/Shared/WidgetStore.swift ios/Widgets/CoverArt.swift tool/test_ios_widgets.swift -o "$RUNNER_TEMP/ios-widgets-test"
           "$RUNNER_TEMP/ios-widgets-test"
