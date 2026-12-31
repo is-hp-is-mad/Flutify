@@ -16,6 +16,7 @@ import '../models/appearance.dart';
 import '../providers/appearance_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../services/immersive/immersive_glass.dart';
+import '../services/linux/linux_scale_service.dart';
 import '../services/rust_backend_bridge.dart';
 import '../theme/app_text_scaler.dart';
 import '../theme/m3e_theme_bridge.dart';
@@ -81,6 +82,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
   @override
   void initState() {
     super.initState();
+    LinuxScaleService.ensureInitialized();
     final automation = widget.automation;
     if (automation != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -133,36 +135,69 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
         }
         final media = MediaQuery.of(context);
         final content = WindowFrame(child: HyperGlassWarmup(child: child!));
-        return M3ETheme(
-          data: m3eThemeFrom(Theme.of(context)),
-          child: DebugTogglesBinding(
-            builder: (context, motionOff) {
-              return MediaQuery(
-                data: media.copyWith(
-                  textScaler: AppTextScaler(
-                    media.textScaler,
-                    settings.fontScale,
-                  ),
-                  disableAnimations:
-                      media.disableAnimations ||
-                      settings.reduceMotion ||
-                      motionOff,
-                ),
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: systemBarsStyle(Theme.of(context).brightness),
-                  child: ExcludeSemantics(
-                    excluding: _excludeWindowsSemantics,
-                    child: Listener(
-                      behavior: HitTestBehavior.translucent,
-                      onPointerDown: _onMouseNavigation,
-                      child: MacMenuBar(
-                        child: TaskbarLyricsBinding(
-                          child: LyricBridgeBinding(
-                            child: SuperScreenBinding(
-                              child: PlatformFeaturesBinding(
-                                child:
-                                    widget.automation?.wrapContent(content) ??
-                                    content,
+        return DebugTogglesBinding(
+          builder: (context, motionOff) {
+            return ValueListenableBuilder<double>(
+              valueListenable: LinuxScaleService.scale,
+              builder: (context, linuxScale, _) {
+                final baseTextScaler =
+                    linuxScale > 1.0 &&
+                        (media.textScaler.scale(1.0) - linuxScale).abs() < 0.05
+                    ? TextScaler.noScaling
+                    : media.textScaler;
+                final scaledMedia = linuxScale > 1.0
+                    ? media.copyWith(
+                        size: Size(
+                          media.size.width / linuxScale,
+                          media.size.height / linuxScale,
+                        ),
+                        devicePixelRatio: media.devicePixelRatio * linuxScale,
+                        padding: media.padding / linuxScale,
+                        viewInsets: media.viewInsets / linuxScale,
+                        viewPadding: media.viewPadding / linuxScale,
+                        textScaler: AppTextScaler(
+                          baseTextScaler,
+                          settings.fontScale,
+                        ),
+                        disableAnimations:
+                            media.disableAnimations ||
+                            settings.reduceMotion ||
+                            motionOff,
+                      )
+                    : media.copyWith(
+                        textScaler: AppTextScaler(
+                          media.textScaler,
+                          settings.fontScale,
+                        ),
+                        disableAnimations:
+                            media.disableAnimations ||
+                            settings.reduceMotion ||
+                            motionOff,
+                      );
+
+                final appTree = M3ETheme(
+                  data: m3eThemeFrom(Theme.of(context)),
+                  child: MediaQuery(
+                    data: scaledMedia,
+                    child: AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: systemBarsStyle(Theme.of(context).brightness),
+                      child: ExcludeSemantics(
+                        excluding: _excludeWindowsSemantics,
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: _onMouseNavigation,
+                          child: MacMenuBar(
+                            child: TaskbarLyricsBinding(
+                              child: LyricBridgeBinding(
+                                child: SuperScreenBinding(
+                                  child: PlatformFeaturesBinding(
+                                    child:
+                                        widget.automation?.wrapContent(
+                                          content,
+                                        ) ??
+                                        content,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -170,10 +205,30 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                       ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+
+                if (linuxScale <= 1.0) return appTree;
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final logicalWidth = constraints.maxWidth / linuxScale;
+                    final logicalHeight = constraints.maxHeight / linuxScale;
+                    return OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: logicalWidth,
+                      maxWidth: logicalWidth,
+                      minHeight: logicalHeight,
+                      maxHeight: logicalHeight,
+                      child: Transform.scale(
+                        scale: linuxScale,
+                        alignment: Alignment.topLeft,
+                        child: appTree,
+                      ),
+                    );
+                  },
+                );
+              },
+            );
+          },
         );
       },
       home: UpdatePromptBinding(

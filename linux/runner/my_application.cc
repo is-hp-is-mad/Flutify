@@ -1,5 +1,7 @@
 #include "my_application.h"
 
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <flutter_linux/flutter_linux.h>
@@ -25,11 +27,100 @@ struct _MyApplication {
   // spotify: links (channel flutify/protocol, same Dart logic as the other
   // platforms)
   FlMethodChannel* protocol_channel;
+  // System DPI / fractional scaling bridge (channel flutify/linux_scale)
+  FlMethodChannel* scale_channel;
+  FlView* view;
+  gulong xft_dpi_handler_id;
+  gdouble last_ui_scale;
   gchar* pending_link;
   gboolean dart_ready;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// Computes the extra UI scale factor needed beyond GTK3's integer
+// scale_factor (which Flutter's Linux embedder already maps to
+// devicePixelRatio). On X11 / KDE / XFCE / Cinnamon / Wayland setups that use
+// fractional scaling via Xft.dpi (gtk-xft-dpi) or GDK_DPI_SCALE while keeping
+// GTK's integer scale_factor at 1, this returns e.g. 1.25 / 1.5 / 1.75.
+// When GTK already scales natively (e.g. Wayland 200% with scale_factor=2,
+// dpi=96, or X11 200% with scale_factor=2, dpi=192), this returns 1.0 to avoid
+// double scaling.
+static gdouble compute_linux_ui_scale(FlView* view) {
+  gdouble dpi = -1.0;
+  GtkSettings* settings = gtk_settings_get_default();
+  if (settings != nullptr) {
+    gint xft_dpi = -1;
+    g_object_get(settings, "gtk-xft-dpi", &xft_dpi, nullptr);
+    if (xft_dpi > 0) {
+      dpi = static_cast<gdouble>(xft_dpi) / 1024.0;
+    }
+  }
+  if (dpi <= 0.0) {
+    GdkScreen* screen = gdk_screen_get_default();
+    if (screen != nullptr) {
+      gdouble screen_dpi = gdk_screen_get_resolution(screen);
+      if (screen_dpi > 0.0) dpi = screen_dpi;
+    }
+  }
+  gdouble dpi_scale = (dpi > 0.0) ? (dpi / 96.0) : 1.0;
+
+  gdouble env_dpi_scale = 1.0;
+  const gchar* env_str = g_getenv("GDK_DPI_SCALE");
+  if (env_str != nullptr && *env_str != '\0') {
+    char* end = nullptr;
+    gdouble parsed = g_ascii_strtod(env_str, &end);
+    if (end != env_str && parsed > 0.25 && parsed <= 4.0) {
+      env_dpi_scale = parsed;
+    }
+  }
+
+  gdouble total_scale = dpi_scale * env_dpi_scale;
+  gint gtk_scale =
+      view != nullptr ? gtk_widget_get_scale_factor(GTK_WIDGET(view)) : 1;
+  if (gtk_scale < 1) gtk_scale = 1;
+
+  gdouble ui_scale = (total_scale > static_cast<gdouble>(gtk_scale))
+                         ? (total_scale / static_cast<gdouble>(gtk_scale))
+                         : 1.0;
+  if (ui_scale < 1.02) return 1.0;
+  if (ui_scale > 3.0) return 3.0;
+  // Round to 2 decimal places to avoid floating-point jitter (e.g. 1.2500001).
+  return round(ui_scale * 100.0) / 100.0;
+}
+
+static void notify_scale_changed(MyApplication* self) {
+  if (self->scale_channel == nullptr || self->view == nullptr) return;
+  gdouble next = compute_linux_ui_scale(self->view);
+  if (fabs(next - self->last_ui_scale) < 0.005) return;
+  self->last_ui_scale = next;
+  g_autoptr(FlValue) value = fl_value_new_float(next);
+  fl_method_channel_invoke_method(self->scale_channel, "scaleChanged", value,
+                                  nullptr, nullptr, nullptr);
+}
+
+static void on_xft_dpi_changed(GObject* object, GParamSpec* pspec,
+                               gpointer user_data) {
+  notify_scale_changed(MY_APPLICATION(user_data));
+}
+
+static void on_scale_factor_changed(GObject* object, GParamSpec* pspec,
+                                    gpointer user_data) {
+  notify_scale_changed(MY_APPLICATION(user_data));
+}
+
+static void scale_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                            gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (strcmp(fl_method_call_get_name(call), "getUiScale") == 0) {
+    gdouble scale = compute_linux_ui_scale(self->view);
+    self->last_ui_scale = scale;
+    g_autoptr(FlValue) result = fl_value_new_float(scale);
+    fl_method_call_respond_success(call, result, nullptr);
+    return;
+  }
+  fl_method_call_respond_not_implemented(call, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -121,6 +212,24 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->protocol_channel, protocol_method_cb, self, nullptr);
 
+  self->view = view;
+  g_object_add_weak_pointer(G_OBJECT(view),
+                            reinterpret_cast<gpointer*>(&self->view));
+  self->last_ui_scale = compute_linux_ui_scale(view);
+  self->scale_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "flutify/linux_scale", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->scale_channel, scale_method_cb, self, nullptr);
+  g_signal_connect(view, "notify::scale-factor",
+                   G_CALLBACK(on_scale_factor_changed), self);
+  GtkSettings* gtk_settings = gtk_settings_get_default();
+  if (gtk_settings != nullptr) {
+    self->xft_dpi_handler_id = g_signal_connect(
+        gtk_settings, "notify::gtk-xft-dpi", G_CALLBACK(on_xft_dpi_changed),
+        self);
+  }
+
   super_screen_attach(window, view);
 
   self->window = window;
@@ -207,9 +316,17 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  if (self->xft_dpi_handler_id != 0) {
+    GtkSettings* gtk_settings = gtk_settings_get_default();
+    if (gtk_settings != nullptr) {
+      g_signal_handler_disconnect(gtk_settings, self->xft_dpi_handler_id);
+    }
+    self->xft_dpi_handler_id = 0;
+  }
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_pointer(&self->pending_link, g_free);
   g_clear_object(&self->protocol_channel);
+  g_clear_object(&self->scale_channel);
   // Shuts the engine down.
   g_clear_object(&self->engine);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
