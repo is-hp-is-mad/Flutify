@@ -1,0 +1,41 @@
+# TEMPORARY, removed before finishing: the same package as in build.yml, checked but not published.
+name: zz-ios-ipa
+on:
+  push:
+    branches: ['claude/ios-widgets-parity-vgkmdc']
+    paths: ['tool/zz/go-ipa']
+permissions:
+  contents: read
+concurrency:
+  group: zz-ios-ipa
+  cancel-in-progress: true
+jobs:
+  ipa:
+    strategy:
+      fail-fast: false
+      matrix: {on: [macos-latest, macos-15-intel]}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          case "$(xcodebuild -version | head -1)" in "Xcode 26"*) ;; *) sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)";; esac
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+          key: ios-pods-${{ hashFiles('ios/Podfile.lock') }}
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --build-name=0.19.999 --build-number=1 --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
+      - run: |
+          app=build/ios/iphoneos/Runner.app
+          find "$app/Frameworks" -maxdepth 1 -name '*.framework' -exec codesign --force --sign - {} +
+          for bundle in "$app/PlugIns/FlutifyWidgets.appex" "$app"; do codesign --force --sign - --entitlements ios/Shared/AppGroup.entitlements "$bundle"; done
+          mkdir -p ipa/Payload; ditto $app ipa/Payload/Runner.app; (cd ipa && zip -qry ../t.ipa Payload)
+          python3 tool/verify_ios_ipa.py t.ipa v0.19.999-selftest 1
+          ls -la $app/PlugIns/FlutifyWidgets.appex; python3 -c "
+          import json;d=json.load(open('$app/Metadata.appintents/extract.actionsdata'));print(sorted(d['actions']))"
