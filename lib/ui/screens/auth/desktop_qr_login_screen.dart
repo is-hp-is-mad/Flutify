@@ -22,7 +22,8 @@ class DesktopQrLoginScreen extends StatefulWidget {
 
   static Future<bool> open(BuildContext context) async {
     final auth = context.read<PlayPlayDesktopAuthService?>();
-    return auth != null && await openFor(context, auth);
+    if (auth == null) return false;
+    return auth.trackQrAuthorization(() => openFor(context, auth));
   }
 
   static Future<bool> openFor(
