@@ -69,7 +69,10 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 
 - 卡片在系统的渲染进程里，只能用声明了 `@form` 的组件和属性，也读不到应用的文件，封面靠 `formImages` 传过去（API 19 及以前每张不能超过 2 MB，这里压到 480 像素）。
 - 应用和卡片进程各跑各的，共用 `files/cards` 里的状态文件。卡片进程不能加载音频、后台任务等模块，否则会直接退出，`test/architecture/ohos_arkts_test.dart` 会检查。
+- 模糊背景由应用先做成 64 像素的小图，不在卡片里用 `.blur()`：那样圆角处会透出壁纸的颜色。
 - `CardModel.ets` 不用任何系统接口，规则由 `node --test tool/test_ohos_cards.cjs` 测试。
+
+四种卡片的样子在 OpenHarmony SDK 自带的预览器里看过（各尺寸，有无封面，浅色和深色）。添加、按钮、后台启动和刷新要真机才能验证，还没有试过。
 
 ## 不支持鸿蒙的组件与自动降级说明
 
