@@ -58,7 +58,7 @@ test('reads where a package comes from', () => {
   const { url, ref } = gitDependency(real, 'flutter_inappwebview');
   assert.match(url, /^https:\/\/.*\/flutter_inappwebview\.git$/);
   assert.match(ref, /ohos/);
-  assert.deepEqual(gitDependency(real.replaceAll('\n', '\r\n'), 'flutter_inappwebview'), { url, ref });
+  assert.deepEqual(gitDependency(real.replace(/\r?\n/g, '\r\n'), 'flutter_inappwebview'), { url, ref });
   assert.throws(() => gitDependency(real, 'tray_manager'), /no git url/);
 });
 
