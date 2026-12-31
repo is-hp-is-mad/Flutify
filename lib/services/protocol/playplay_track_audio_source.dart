@@ -262,6 +262,22 @@ class PlayPlayTrackAudioSource
       }
       return loaded;
     } catch (e) {
+      if (_isPrimaryDesktopSession) {
+        debugPrint('[playplay-src] PlayPlay v5 failed for $trackId ($e)');
+        if (e is TrackPlaybackException) rethrow;
+        final msg = e.toString();
+        final unavailable =
+            msg.contains('No Ogg Vorbis file') ||
+            msg.contains('no audio file') ||
+            msg.contains('HTTP 404');
+        throw TrackPlaybackException(
+          unavailable
+              ? TrackPlaybackFailure.unavailable
+              : TrackPlaybackFailure.network,
+          unavailable ? '此曲目暂不可通过 Desktop API 播放' : '播放加载失败，请稍后重试',
+          e,
+        );
+      }
       debugPrint(
         '[playplay-src] PlayPlay v5 failed for $trackId ($e), falling back to EME',
       );
