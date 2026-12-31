@@ -61,7 +61,7 @@ jobs:
         with:
           path: ~/ohos
           key: zz-ohos-sdk-7.0-b
-      - run: cd ~/p/entry/.preview/default/intermediates && find ~/p -name 'pkgContextInfo.json' -not -path '*/node_modules/*' -exec ls -l {} \; && cp $(find ~/p/entry/build -name pkgContextInfo.json | head -1) loader/default/ && cat loader/default/pkgContextInfo.json; tar czf ~/preview.tgz loader_out/default/ets loader/default res/default
+      - run: cd ~/p/entry/.preview/default/intermediates && find ~/p -name 'pkgContextInfo.json' -not -path '*/node_modules/*' -exec ls -l {} \; && cp $(find ~/p/entry/build -name pkgContextInfo.json | head -1) loader/default/ && cat loader/default/pkgContextInfo.json; tar czf ~/preview.tgz loader_out/default/ets loader/default res/default -C / home/runner/p/entry/src/main/resources home/runner/p/AppScope
       - uses: actions/upload-artifact@v4
         with:
           name: preview
@@ -97,7 +97,7 @@ jobs:
           name: preview
       - run: |
           pip install -q websockets
-          mkdir -p b && tar xzf preview.tgz -C b; P=$(cygpath -m $PWD/b); W=$(cygpath -m $PWD); echo '{}' > fp.json
+          mkdir -p b && tar xzf preview.tgz -C b; strings -n 8 b/res/default/resources.index 2>/dev/null | grep -i cover | head -3; for d in /c /d; do cp -r b/home $d/ ; done; P=$(cygpath -m $PWD/b); W=$(cygpath -m $PWD); echo '{}' > fp.json
           # The machine has no OpenGL: software rendering from MSYS2
           /c/msys64/usr/bin/bash -lc 'pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa' | tail -3
           cp /c/msys64/ucrt64/bin/opengl32.dll /c/msys64/ucrt64/bin/libgallium_wgl.dll pv/previewer/common/bin/
