@@ -30,9 +30,10 @@ class UpdateVersion implements Comparable<UpdateVersion> {
   /// the effective version number must be higher; old tags where neither side
   /// has an effective version number keep the original comparison.
   bool isUpgradeFrom(UpdateVersion current) {
-    for (var i = 0; i < 2; i++) {
-      if (numbers[i] < current.numbers[i]) return false;
-    }
+    // Compared as a pair: v1.0 is above v0.19, although 0 < 19
+    final major = numbers[0].compareTo(current.numbers[0]);
+    final base = major != 0 ? major : numbers[1].compareTo(current.numbers[1]);
+    if (base < 0) return false;
     if (build != current.build) return build > current.build;
     return compareTo(current) > 0;
   }
