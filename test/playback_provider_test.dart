@@ -76,6 +76,119 @@ void main() {
     expect(playback.currentTrack?.id, b.id);
   });
 
+  group('reorderContext', () {
+    List<String> next() => [for (final e in playback.upNext) e.track.id];
+
+    test('follows the new order without touching the current song', () async {
+      await playback.playTrack(b, contextQueue: [a, b, c, x], context: ctx);
+      final loads = loader.loaded.length;
+      await playback.reorderContext([
+        x,
+        c,
+        b,
+        a,
+      ], ctx.withReordered(true, sortingCriteria: 'title,original_index'));
+
+      expect(playback.currentTrack?.id, b.id);
+      expect(playback.isPlaybackActive, isTrue);
+      expect(loader.loaded.skip(loads), isNot(contains(b.id)));
+      expect(next(), [a.id]);
+      expect(playback.playbackContext.reordered, isTrue);
+      expect(playback.playbackContext.sortingCriteria, 'title,original_index');
+      await playback.nextTrack();
+      expect(playback.currentTrack?.id, a.id);
+    });
+
+    test('a queued song counts from where the list was left', () async {
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      playback.addToQueue(x);
+      await playback.nextTrack();
+      expect(playback.currentTrack?.id, x.id);
+
+      await playback.reorderContext([c, a, b], ctx.withReordered(true));
+      expect(playback.currentTrack?.id, x.id);
+      expect(next(), [b.id]);
+    });
+
+    test('with shuffle on, the shuffled order stays', () async {
+      playback.setShuffle(true);
+      await playback.playTrack(a, contextQueue: [a, b, c, x], context: ctx);
+      final before = next();
+      await playback.reorderContext([x, c, b, a], ctx.withReordered(true));
+      expect(next(), before);
+
+      // Off again: on from the current song in the new order
+      playback.setShuffle(false);
+      expect(next(), isEmpty);
+      expect(playback.currentTrack?.id, a.id);
+    });
+
+    test('ignores lists that are not playing', () async {
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      const other = PlaybackContext.playlist('O', uri: 'spotify:playlist:o');
+      await playback.reorderContext([c, b, a], other);
+      expect(next(), [b.id, c.id]);
+      // Not in the new list: there is no place to go on from
+      await playback.reorderContext([c, b], ctx);
+      expect(next(), [b.id, c.id]);
+    });
+
+    test('Liked Songs match under the name the server gives them', () async {
+      await playback.playTrack(
+        a,
+        contextQueue: [a, b, c],
+        context: const PlaybackContext.collection(
+          'Liked',
+          uri: 'spotify:user:me:collection',
+        ),
+      );
+      await playback.reorderContext(
+        [a, c, b],
+        const PlaybackContext.collection(
+          'Liked',
+          uri: 'spotify:collection:tracks',
+        ).withReordered(true),
+      );
+      expect(next(), [c.id, b.id]);
+      expect(playback.playbackContext.uri, 'spotify:user:me:collection');
+    });
+
+    test('asks Connect first and keeps the order when it says no', () async {
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      final sent = <List<String>>[];
+      var accept = false;
+      playback.remoteReorder = (context, tracks, current) async {
+        expect(context.reordered, isTrue);
+        expect(current.id, a.id);
+        sent.add([for (final t in tracks) t.id]);
+        return accept;
+      };
+      await playback.reorderContext([a, c, b], ctx.withReordered(true));
+      expect(next(), [b.id, c.id]);
+      expect(playback.playbackContext.reordered, isFalse);
+
+      accept = true;
+      await playback.reorderContext([a, c, b], ctx.withReordered(true));
+      expect(next(), [c.id, b.id]);
+      expect(sent, [
+        [a.id, c.id, b.id],
+        [a.id, c.id, b.id],
+      ]);
+    });
+
+    test('an answer that comes after another pick is dropped', () async {
+      await playback.playTrack(a, contextQueue: [a, b, c], context: ctx);
+      final answer = Completer<bool>();
+      playback.remoteReorder = (_, _, _) => answer.future;
+      final done = playback.reorderContext([c, b, a], ctx.withReordered(true));
+      await playback.playTrack(b, contextQueue: [a, b, c], context: ctx);
+      answer.complete(true);
+      await done;
+      expect(playback.currentTrack?.id, b.id);
+      expect(next(), [c.id]);
+    });
+  });
+
   group('remotePlay hook', () {
     test(
       'late remote failure cannot override a newer local track or pause',

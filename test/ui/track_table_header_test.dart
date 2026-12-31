@@ -1,8 +1,8 @@
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
+import 'package:flutify_app/models/track_sort.dart';
 import 'package:flutify_app/theme/md3e_theme.dart';
 import 'package:flutify_app/ui/screens/detail/widgets/collection_hero.dart';
-import 'package:flutify_app/ui/widgets/track_table/track_sort.dart';
 import 'package:flutify_app/ui/widgets/track_table/track_table_columns.dart';
 import 'package:flutify_app/ui/widgets/track_table/track_table_header.dart';
 import 'package:flutter/material.dart';

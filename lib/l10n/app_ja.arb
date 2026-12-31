@@ -1293,6 +1293,7 @@
       }
     }
   },
+  "webLoginPageBlank": "ログインページが表示されませんでした。再試行するか、右上の「手動ログイン」を使ってください。",
   "webLoginPreparationFailed": "WebView の Cookie を消去できませんでした。もう一度お試しください。",
   "radioFailed": "曲のラジオを開始できませんでした。しばらくしてからもう一度お試しください。",
   "startupFailed": "起動に失敗しました: {stage}",

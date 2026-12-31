@@ -3238,6 +3238,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get webLoginPageBlank =>
+      'The login page didn\'t show up. Try again, or use “Manual login” in the top corner.';
+
+  @override
   String get webLoginPreparationFailed =>
       'Couldn\'t clear WebView cookies. Please try again.';
 

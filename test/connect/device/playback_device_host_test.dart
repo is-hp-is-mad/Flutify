@@ -283,6 +283,26 @@ void main() {
       expect(playback.upNext, isEmpty);
     });
 
+    test('远端只带 sorting.criteria 不带 pages 时按该规则重排歌单', () async {
+      contextJson =
+          '{"uri":"spotify:playlist:sorted","metadata":{"context_description":'
+          '"Sorted"},"pages":[{"tracks":[{"uri":"${_uri('c')}","uid":"1"},'
+          '{"uri":"${_uri('a')}","uid":"2"},{"uri":"${_uri('b')}","uid":"3"}]}]}';
+      host.handle(
+        PlayCommand(
+          context: const CommandContext(
+            uri: 'spotify:playlist:sorted',
+            sortingCriteria: 'title,original_index',
+          ),
+          startUri: _uri('a'),
+          options: const OptionsCommand(shuffle: false),
+        ),
+      );
+      await until(() => playback.isPlaybackActive);
+      expect(playback.currentTrack!.id, 'a');
+      expect(playback.upNext.map((q) => q.track.id), ['b', 'c']);
+    });
+
     test('接着放：位置、队列、插队的歌都带过来', () async {
       host.handle(
         TransferCommand(

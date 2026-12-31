@@ -469,6 +469,7 @@ class FlutifyApp extends StatelessWidget {
       preferences: preferences,
     );
     playback.remotePlay = remotePlay.call;
+    playback.remoteReorder = remotePlay.reorder;
     if (enableConnectReceiver) {
       remotePlay.receiverHost = startConnectReceiver(
         connect: connect,

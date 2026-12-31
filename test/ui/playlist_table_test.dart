@@ -230,6 +230,74 @@ void main() {
     },
   );
 
+  testWidgets('sorting the playlist that is playing reorders what comes next', (
+    tester,
+  ) async {
+    await open(tester, const Size(1600, 900));
+    final playback = tester
+        .element(find.byType(MainShell))
+        .read<PlaybackProvider>();
+    // Paused in this playlist, in its own order (as after a restart)
+    await playback.playLocal(
+      playlist.tracks[1],
+      contextQueue: playlist.tracks,
+      context: PlaybackContext.playlist(
+        playlist.name,
+        uri: playlist.contextUri,
+      ),
+      paused: true,
+    );
+    await settle(tester);
+    List<String> next() => [for (final e in playback.upNext) e.track.name];
+    expect(playback.currentTrack?.name, 'Alpha');
+    expect(next(), ['Bravo']);
+
+    // By title: Alpha, Bravo, Charlie
+    await tester.tap(header(zh.trackColumnTitle));
+    await settle(tester);
+    expect(rows(tester), ['Alpha', 'Bravo', 'Charlie']);
+    expect(playback.currentTrack?.name, 'Alpha');
+    expect(next(), ['Bravo', 'Charlie']);
+    expect(playback.playbackContext.reordered, isTrue);
+
+    // Reversed: Alpha is the last one
+    await tester.tap(header(zh.trackColumnTitle));
+    await settle(tester);
+    expect(rows(tester), ['Charlie', 'Bravo', 'Alpha']);
+    expect(next(), isEmpty);
+
+    // Back to the playlist's own order
+    await tester.tap(header(zh.trackColumnTitle));
+    await settle(tester);
+    expect(next(), ['Bravo']);
+    expect(playback.playbackContext.reordered, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sorting another playlist leaves the queue alone', (
+    tester,
+  ) async {
+    await open(tester, const Size(1600, 900));
+    final playback = tester
+        .element(find.byType(MainShell))
+        .read<PlaybackProvider>();
+    await playback.playLocal(
+      playlist.tracks.first,
+      contextQueue: playlist.tracks,
+      context: const PlaybackContext.playlist(
+        'Other',
+        uri: 'spotify:playlist:other',
+      ),
+      paused: true,
+    );
+    await settle(tester);
+    await tester.tap(header(zh.trackColumnTitle));
+    await settle(tester);
+    expect(rows(tester), ['Alpha', 'Bravo', 'Charlie']);
+    expect([for (final e in playback.upNext) e.track.name], ['Alpha', 'Bravo']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'action row play sends the sorted order with a reordered context',
     (tester) async {

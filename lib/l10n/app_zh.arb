@@ -1747,6 +1747,7 @@
       }
     }
   },
+  "webLoginPageBlank": "登录页没有显示出来。点重试再加载一次，还是不行就用右上角的「手动登录」",
   "webLoginPreparationFailed": "WebView Cookie 清理失败，请重试",
   "radioFailed": "无法开始歌曲电台，请稍后重试",
   "startupFailed": "启动失败：{stage}",

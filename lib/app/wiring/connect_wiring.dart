@@ -128,6 +128,54 @@ class ConnectRemotePlay {
       releaseHandOver?.call();
     }
   }
+
+  /// Installed as [PlaybackProvider.remoteReorder]: while this app plays as a
+  /// Connect receiver, sends the list again in its new order, at the current
+  /// song and position. The server answers with the track already playing, so
+  /// only what comes next changes.
+  Future<bool> reorder(
+    PlaybackContext context,
+    List<SpotifyTrack> tracks,
+    SpotifyTrack current,
+  ) async {
+    final host = receiverHost;
+    // The server does not drive this device: the local list is what counts
+    if (host == null || !host.receiver.isActive) return true;
+    // A shuffled queue does not follow the sort
+    if (playback.shuffle) return false;
+    // Without the sorted list the server opens the playlist itself, which a
+    // song from "Add to queue" may not be in
+    if (!context.reordered &&
+        playback.displayContext.kind == PlaybackContextKind.queue) {
+      return false;
+    }
+    final request = ConnectPlayRequest.from(
+      context: context,
+      tracks: tracks,
+      start: current,
+      username: auth.username,
+    );
+    if (request == null) return false;
+    debugPrint('[Connect] 换了排序，按新顺序重发：context=${request.contextUri}');
+    final repeat = playback.repeatMode;
+    final releaseHandOver = host.holdHandOver();
+    try {
+      await connect.playOnReceiver(
+        request,
+        seekToMs: playback.position.inMilliseconds,
+        paused: !playback.isPlaybackActive,
+        repeatingContext: repeat != SpotifyRepeatMode.off,
+        repeatingTrack: repeat == SpotifyRepeatMode.track,
+        shufflingContext: false,
+      );
+      return true;
+    } on ConnectException catch (e) {
+      debugPrint('[Connect] 换排序没有送到，播放顺序不变：$e');
+      return false;
+    } finally {
+      releaseHandOver();
+    }
+  }
 }
 
 /// The name other devices show for this one.

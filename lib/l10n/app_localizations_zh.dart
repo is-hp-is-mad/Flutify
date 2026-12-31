@@ -3018,6 +3018,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get webLoginPageBlank => '登录页没有显示出来。点重试再加载一次，还是不行就用右上角的「手动登录」';
+
+  @override
   String get webLoginPreparationFailed => 'WebView Cookie 清理失败，请重试';
 
   @override
@@ -6623,6 +6626,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String webLoginTokenPending(String detail) {
     return 'Web token 暫時取得失敗（$detail），稍後會自動重試';
   }
+
+  @override
+  String get webLoginPageBlank => '登入頁沒有顯示出來。點重試再載入一次，還是不行就用右上角的「手動登入」';
 
   @override
   String get webLoginPreparationFailed => 'WebView Cookie 清理失敗，請重試';
