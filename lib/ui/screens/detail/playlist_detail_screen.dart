@@ -670,6 +670,25 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         icon: Icons.cloud_off_rounded,
       );
     }
+    final (queue, ctx) = _sortedQueue(playlist);
+    if (start == null) {
+      await playback.playContext(queue, ctx);
+    } else {
+      // After refreshing, switch to the same track in the new list; if the
+      // new list no longer has it, start from it anyway
+      final fresh = queue.firstWhere(
+        (t) => t.id == start.id,
+        orElse: () => start,
+      );
+      await playback.playTrack(fresh, contextQueue: queue, context: ctx);
+    }
+  }
+
+  /// [playlist]'s tracks in the sort chosen for it, and the context to play
+  /// them with.
+  (List<SpotifyTrack>, PlaybackContext) _sortedQueue(SpotifyPlaylist playlist) {
+    final tracks = playlist.tracks;
+    final isLikedSongs = widget.playlist.id == LibraryProvider.likedSongsId;
     final savedSort = context
         .read<PreferencesProvider?>()
         ?.prefs
@@ -685,28 +704,42 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       radioSeedName: widget.radioSeedName,
       tracks: tracks,
     );
-    final queue = _sortedTracks(tracks, sort);
-    if (start == null) {
-      await playback.playContext(queue, ctx);
-    } else {
-      // After refreshing, switch to the same track in the new list; if the
-      // new list no longer has it, start from it anyway
-      final fresh = queue.firstWhere(
-        (t) => t.id == start.id,
-        orElse: () => start,
-      );
-      await playback.playTrack(fresh, contextQueue: queue, context: ctx);
-    }
+    return (_sortedTracks(tracks, sort), ctx);
   }
 
   void _setSort(TrackSort sort) {
     final prefs = context.read<PreferencesProvider?>();
     if (prefs == null || widget.playlist.id.isEmpty) {
-      return setState(() => _unsavedSort = sort);
+      setState(() => _unsavedSort = sort);
+    } else {
+      prefs.update(
+        prefs.prefs.withPlaylistTrackSort(widget.playlist.id, sort.encode()),
+      );
     }
-    prefs.update(
-      prefs.prefs.withPlaylistTrackSort(widget.playlist.id, sort.encode()),
+    unawaited(_reorderPlayback());
+  }
+
+  /// When this playlist is what is playing, the songs that follow take the
+  /// new sort too. Otherwise the queue would go on in the old order, and the
+  /// play button could not change that: for the current playlist it only
+  /// pauses and resumes.
+  Future<void> _reorderPlayback() async {
+    final playback = context.read<PlaybackProvider>();
+    final library = context.read<LibraryProvider>();
+    final isLikedSongs = widget.playlist.id == LibraryProvider.likedSongsId;
+    bool playing() => playback.isFromContext(
+      isLikedSongs ? LibraryProvider.likedSongsUri : widget.playlist.contextUri,
     );
+    if (!playing()) return;
+    // The list at hand may be incomplete (see _playWhenLoaded)
+    if (_refreshing) await _loadDone;
+    if (isLikedSongs) await library.whenLoaded();
+    if (!mounted || !playing()) return;
+    final playlist =
+        _fetched ?? _snapshotOf(library.findPlaylist(widget.playlist.id));
+    if (playlist.tracks.isEmpty) return;
+    final (queue, ctx) = _sortedQueue(playlist);
+    await playback.reorderContext(queue, ctx);
   }
 
   void _setCompact(bool compact) {

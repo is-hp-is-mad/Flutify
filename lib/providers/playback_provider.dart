@@ -44,6 +44,15 @@ typedef RemotePlayHandler =
       SpotifyTrack? start,
     );
 
+/// A new order for the list that is playing: see
+/// [PlaybackProvider.remoteReorder].
+typedef RemoteReorderHandler =
+    Future<bool> Function(
+      PlaybackContext context,
+      List<SpotifyTrack> tracks,
+      SpotifyTrack current,
+    );
+
 /// Playback state and queue management.
 ///
 /// Performance conventions:
@@ -101,6 +110,12 @@ class PlaybackProvider extends ChangeNotifier
   /// play the whole context from the beginning. When null or returning
   /// false, playback happens locally as usual.
   RemotePlayHandler? remotePlay;
+
+  /// Tells Spotify Connect about a new order of the list playing here (wired
+  /// in FlutifyApp). While this device plays as a Connect receiver the server
+  /// decides what comes next, so changing only the local list would be undone
+  /// by its next push. Returns false when the order has to stay as it is.
+  RemoteReorderHandler? remoteReorder;
 
   /// Source of autoplay tracks (wired to Spotify song radio in main.dart):
   /// returns similar tracks and their context seeded by [seed], or null when
@@ -805,6 +820,19 @@ class PlaybackProvider extends ChangeNotifier
   /// state of the big play button on detail pages).
   bool isPlayingContext(String contextUri) =>
       _isPlaying && contextUri.isNotEmpty && _context.uri == contextUri;
+
+  /// Whether the current track comes from [contextUri], playing or paused.
+  /// The server names Liked Songs after the user, so any collection URI
+  /// stands for the same list. Songs autoplay added after the list ended do
+  /// not count.
+  bool isFromContext(String contextUri) {
+    if (_currentTrack == null || contextUri.isEmpty || _receiverAutoplay) {
+      return false;
+    }
+    if (_context.uri == contextUri) return true;
+    return _context.kind == PlaybackContextKind.collection &&
+        PlaybackContext.kindOfUri(contextUri) == PlaybackContextKind.collection;
+  }
 
   // ---------------------------------------------------------------------------
   // Audio engine listeners
@@ -1970,6 +1998,83 @@ class PlaybackProvider extends ChangeNotifier
       context: context,
       applyDefaultRepeat: false,
     );
+  }
+
+  int _reorderRequest = 0;
+
+  /// The user re-sorted the list that is playing: what comes next follows the
+  /// new order of [tracks] from the current song on (issue #198). The song
+  /// itself keeps playing, and with shuffle on the shuffled order stays.
+  /// Does nothing when [context] is not what is playing.
+  Future<void> reorderContext(
+    List<SpotifyTrack> tracks,
+    PlaybackContext context,
+  ) async {
+    final current = _currentTrack;
+    if (current == null || _order.isEmpty || !isFromContext(context.uri)) {
+      return;
+    }
+    final at = _positionIn(tracks, _contextTracks[_order[_orderPos]]);
+    if (at < 0) return;
+    final request = ++_reorderRequest;
+    final intent = _playIntent;
+    final next = _context.withReordered(
+      context.reordered,
+      sortingCriteria: context.sortingCriteria,
+      originalOrder: context.originalOrder,
+    );
+    final remote = remoteReorder;
+    if (remote != null) {
+      // A song from "Add to queue" is not part of the list: put it in front
+      // of what is left of it
+      final list = _playingFromQueue
+          ? [current, ...tracks.skip(at + 1)]
+          : tracks;
+      if (!await remote(next, list, current)) return;
+    }
+    // Something else was picked or sorted meanwhile
+    if (_disposed || intent != _playIntent || request != _reorderRequest) {
+      return;
+    }
+    if (_shuffle) {
+      _keepOrderIn(tracks);
+    } else {
+      _order = List.generate(tracks.length, (i) => i);
+      _orderPos = at;
+    }
+    _contextTracks = List.of(tracks);
+    _context = next;
+    _queueChanged();
+  }
+
+  /// Where [track] is in [tracks]: the same object first (a song may appear
+  /// several times), then the same song; -1 when it is not there.
+  static int _positionIn(List<SpotifyTrack> tracks, SpotifyTrack track) {
+    final same = tracks.indexWhere((t) => identical(t, track));
+    if (same >= 0) return same;
+    return tracks.indexWhere((t) => _songKey(t) == _songKey(track));
+  }
+
+  static String _songKey(SpotifyTrack track) =>
+      track.id.isNotEmpty ? track.id : track.uri;
+
+  /// Rewrites [_order] for the same songs listed as [tracks], keeping the
+  /// order they play in; songs that are new in [tracks] come last.
+  void _keepOrderIn(List<SpotifyTrack> tracks) {
+    final places = <String, List<int>>{};
+    for (var i = 0; i < tracks.length; i++) {
+      places.putIfAbsent(_songKey(tracks[i]), () => []).add(i);
+    }
+    final order = <int>[];
+    var position = 0;
+    for (var pos = 0; pos < _order.length; pos++) {
+      if (pos == _orderPos) position = order.length;
+      final left = places[_songKey(_contextTracks[_order[pos]])];
+      if (left != null && left.isNotEmpty) order.add(left.removeAt(0));
+    }
+    order.addAll([for (final left in places.values) ...left]..shuffle(_random));
+    _order = order;
+    _orderPos = position;
   }
 
   @override
