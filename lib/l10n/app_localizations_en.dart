@@ -1484,6 +1484,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetAdd => 'Add';
 
   @override
+  String get settingsHomeCardsSection => 'Home screen cards';
+
+  @override
+  String get settingsHomeCardsSubtitle =>
+      'Tap Add to open the system\'s card page and place one, or long-press the home screen and find Flutify under service widgets. From HarmonyOS 6.0 on, long-press a card to resize it';
+
+  @override
+  String get homeCardNowPlayingDesc =>
+      'Slim bar with artwork, play and next; larger sizes add the title and previous; 1×2 by default';
+
+  @override
+  String get homeCardAlbumCardDesc =>
+      'Large artwork with colors picked from the cover; 2×4 by default';
+
+  @override
+  String get homeCardUpNextDesc =>
+      'Current track and the queue; tap a row to play it; 4×4 by default';
+
+  @override
   String get homeWidgetPinUnsupported =>
       'This launcher can\'t add widgets from apps. Long-press the home screen and add it from the widget list';
 

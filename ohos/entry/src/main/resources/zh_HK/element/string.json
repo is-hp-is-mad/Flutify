@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "card_name_now_playing",
+      "value": "Flutify 播放條"
+    },
+    {
+      "name": "card_desc_now_playing",
+      "value": "細長橫條，顯示目前曲目與播放控制"
+    },
+    {
+      "name": "card_name_album_card",
+      "value": "Flutify 專輯卡片"
+    },
+    {
+      "name": "card_desc_album_card",
+      "value": "大封面，背景隨封面取色"
+    },
+    {
+      "name": "card_name_cover",
+      "value": "Flutify 方形封面"
+    },
+    {
+      "name": "card_desc_cover",
+      "value": "封面滿版鋪底，附播放鍵"
+    },
+    {
+      "name": "card_name_up_next",
+      "value": "Flutify 待播清單"
+    },
+    {
+      "name": "card_desc_up_next",
+      "value": "目前曲目與接下來播放，點一列直接播放"
+    },
+    {
+      "name": "card_play_pause",
+      "value": "播放或暫停"
+    },
+    {
+      "name": "card_previous",
+      "value": "上一首"
+    },
+    {
+      "name": "card_next",
+      "value": "下一首"
+    },
+    {
+      "name": "card_open_app",
+      "value": "開啟 Flutify"
+    },
+    {
+      "name": "card_empty",
+      "value": "未在播放"
+    },
+    {
+      "name": "card_playing_from",
+      "value": "來自 %s"
+    },
+    {
+      "name": "card_up_next",
+      "value": "接下來播放"
+    },
+    {
+      "name": "card_queue_empty",
+      "value": "佇列裡沒有歌曲"
+    }
+  ]
+}

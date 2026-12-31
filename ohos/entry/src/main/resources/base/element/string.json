@@ -11,6 +11,74 @@
     {
       "name": "EntryAbility_label",
       "value": "Flutify"
+    },
+    {
+      "name": "CardAbility_desc",
+      "value": "Home screen cards"
+    },
+    {
+      "name": "card_name_now_playing",
+      "value": "Flutify Now Playing"
+    },
+    {
+      "name": "card_desc_now_playing",
+      "value": "Slim bar with the current track and playback controls"
+    },
+    {
+      "name": "card_name_album_card",
+      "value": "Flutify Album card"
+    },
+    {
+      "name": "card_desc_album_card",
+      "value": "Large artwork with colors picked from the cover"
+    },
+    {
+      "name": "card_name_cover",
+      "value": "Flutify Cover"
+    },
+    {
+      "name": "card_desc_cover",
+      "value": "Full-bleed artwork with a play button"
+    },
+    {
+      "name": "card_name_up_next",
+      "value": "Flutify Up next"
+    },
+    {
+      "name": "card_desc_up_next",
+      "value": "Current track and the queue; tap a row to play it"
+    },
+    {
+      "name": "card_play_pause",
+      "value": "Play or pause"
+    },
+    {
+      "name": "card_previous",
+      "value": "Previous track"
+    },
+    {
+      "name": "card_next",
+      "value": "Next track"
+    },
+    {
+      "name": "card_open_app",
+      "value": "Open Flutify"
+    },
+    {
+      "name": "card_empty",
+      "value": "Nothing playing"
+    },
+    {
+      "name": "card_playing_from",
+      "value": "From %s"
+    },
+    {
+      "name": "card_up_next",
+      "value": "Up next"
+    },
+    {
+      "name": "card_queue_empty",
+      "value": "Nothing queued"
     }
   ]
 }

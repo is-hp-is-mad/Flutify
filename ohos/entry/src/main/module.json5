@@ -71,6 +71,21 @@
           }
         ]
       }
+    ],
+    "extensionAbilities": [
+      {
+        "name": "CardAbility",
+        "srcEntry": "./ets/cards/CardAbility.ets",
+        "label": "$string:EntryAbility_label",
+        "description": "$string:CardAbility_desc",
+        "type": "form",
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
+      }
     ]
   }
 }
