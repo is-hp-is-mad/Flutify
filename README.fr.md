@@ -66,7 +66,7 @@ Téléchargez le paquet correspondant à votre plateforme depuis [Releases](http
 | **Windows ARM64** | `*-windows-arm64-setup.exe` ou `*-windows-arm64.zip` | Version ARM64 native, avec installateur ou portable |
 | **Android** | `*-android-arm64-v8a.apk` | Convient à la grande majorité des téléphones. Si vous ne connaissez pas l'architecture, vous pouvez choisir `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Inclut la lecture FairPlay EME. Sans signature Developer ID ni notarisation par Apple, voir les [notes pour macOS](docs/MACOS.md) |
-| **iOS 15+ (versions d'autotest uniquement)** | `*-ios-unsigned.ipa` | Non signé : signez-le avec votre propre compte Apple pour l'installer. Pas encore entièrement vérifié sur un appareil réel, voir les [notes pour iOS](docs/IOS.md) |
+| **iOS 15+** | `*-ios-unsigned.ipa` | Non signé : signez-le avec votre propre compte Apple pour l'installer. Pas encore entièrement vérifié sur un appareil réel, voir les [notes pour iOS](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` ou `*-linux-x64.tar.gz` | Sous Debian/Ubuntu, utilisez le `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). `libmpv` est nécessaire, et la lecture intégrale utilise le Chrome/Chromium du système (avec Widevine), voir les [notes pour Linux](docs/LINUX.md) |
 
 **HarmonyOS (prise en charge en test, API 17+)** : la prise en charge de HarmonyOS est en phase de test et peut ne pas fonctionner. Releases ne propose pas de paquet HarmonyOS ; vous devez le compiler et le signer vous-même avant de l'installer. La marche à suivre figure dans les [notes pour HarmonyOS](docs/HARMONYOS.md).

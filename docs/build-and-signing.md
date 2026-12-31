@@ -85,11 +85,15 @@ Flutter 固定为 3.44.0。官方发布清单没有该版本的整套 Windows AR
 
 ## iOS
 
-`ios` job 只在 `self-test` 通道打包（PR 上也构建，不发布），产出 `Flutify-<label>-ios-unsigned.ipa`。仓库没有 Apple 签名证书，所以这个包没有签名，安装的人要用自己的 Apple 帐户签名，步骤见 [IOS.md](IOS.md)。
+`ios` job 在三个通道都打包（PR 上也构建，不发布），产出 `Flutify-<label>-ios-unsigned.ipa`。仓库没有 Apple 签名证书，所以这个包没有签名，安装的人要用自己的 Apple 帐户签名，步骤见 [IOS.md](IOS.md)。
 
-提升 beta 或正式版时，这个 job 照常成功但跳过所有步骤，发布校验也不要求 `.ipa`：被提升的可能是还没有 iOS 工程的旧提交。以后要让 beta 和正式版也带 `.ipa`，改 job 里的 `BUILD_IPA`、`runs-on` 和 release 里的文件数检查。
+提升的旧提交可能还没有 iOS 工程，`prepare` 会先看那个提交里有没有（输出 `has_ios`）。没有的话，这个 job 照常成功但跳过所有步骤，也不占用 macOS runner，发布校验和更新说明的「安装包」一节都不提 `.ipa`；有的话，beta 和正式版缺了 `.ipa` 就不发布。
 
 `tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明和 arm64 架构。
+
+## HarmonyOS
+
+`ohos` job 在三个通道都打包，产出 `Flutify-<label>-ohos-arm64-unsigned.hap`，规则和 iOS 一样，看的是 `has_ohos`。这个包也没有签名，安装的人要自己签名，说明见 [HARMONYOS.md](HARMONYOS.md)。
 
 ## Linux x64
 

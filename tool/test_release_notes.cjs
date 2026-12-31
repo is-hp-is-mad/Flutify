@@ -98,6 +98,16 @@ test('a stable release without usable notes still goes out, never with another v
   assert.match(run(t, { 'v0.19.521.md': NOTES }, 'release', 'compose').output, /written=true/);
 });
 
+test('iOS and HarmonyOS packages are listed only when they were built', () => {
+  const body = (built) => compose({
+    tag: 'v0.19.521-beta', channel: 'beta', source: 'v0.19.521-selftest', files: { 'v0.19.521.md': NOTES }, tags: TAGS, repo: 'o/r', built,
+  }).body;
+  assert.doesNotMatch(body(undefined), /\.ipa|\.hap/);
+  assert.match(body({ ios: true, ohos: true }), /未签名的 \.ipa.*docs\/IOS\.md；鸿蒙.*未签名的 \.hap.*HARMONYOS\.md。校验和/);
+  assert.match(body({ ios: true, ohos: false }), /docs\/IOS\.md。校验和/);
+  assert.match(body({ ios: false, ohos: true }), /tar\.gz。鸿蒙/);
+});
+
 test('the notice of a version series comes before the notes', () => {
   const files = { 'v0.19.521.md': NOTES, 'v0.19-notice.md': '## 重要\n', 'v0.18-notice.md': '## 旧\n' };
   assert.match(beta(files).body, /提升。\n\n## 重要\n\n## 新功能/);

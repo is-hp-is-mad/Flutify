@@ -28,7 +28,7 @@
 | Windows ARM64 | `*-windows-arm64-setup.exe` یا `*-windows-arm64.zip` | هر دو نسخهٔ نصبی و پرتابل مستقیماً روی ARM64 اجرا می‌شوند. |
 | Android | `*-android-arm64-v8a.apk` یا `*-android-universal.apk` | نسخهٔ arm64-v8a برای بیشتر گوشی‌ها مناسب است. |
 | macOS | `*-macos.zip` | از پخش با FairPlay EME پشتیبانی می‌کند. پیش از اولین اجرا، [راهنمای macOS](docs/MACOS.md) را بخوانید. |
-| iOS 15 و بالاتر (فقط نسخه‌های self-test) | `*-ios-unsigned.ipa` | بدون امضا است و برای نصب باید آن را با حساب Apple خودتان امضا کنید. هنوز روی دستگاه واقعی کامل بررسی نشده است. [راهنمای iOS](docs/IOS.md) را بخوانید. |
+| iOS 15 و بالاتر | `*-ios-unsigned.ipa` | بدون امضا است و برای نصب باید آن را با حساب Apple خودتان امضا کنید. هنوز روی دستگاه واقعی کامل بررسی نشده است. [راهنمای iOS](docs/IOS.md) را بخوانید. |
 | Linux | `*-linux-x64.deb` یا `*-linux-x64.tar.gz` | برای Debian و Ubuntu فایل DEB را بگیرید. جزئیات پیش‌نیازها را در [راهنمای لینوکس](docs/LINUX.md) ببینید. |
 
 **HarmonyOS (پشتیبانی آزمایشی، API 17+):** پشتیبانی از HarmonyOS فعلاً آزمایشی است و ممکن است کار نکند. در Releases فایل نصبی برای HarmonyOS وجود ندارد و باید برنامه را خودتان بسازید و پیش از نصب خودتان امضا کنید. مراحل را در [راهنمای HarmonyOS](docs/HARMONYOS.md) ببینید.

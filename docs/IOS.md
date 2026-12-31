@@ -1,6 +1,6 @@
 # iOS 说明
 
-自测版的 [Releases](https://github.com/is-hp-is-mad/Flutify/releases) 附带 `Flutify-<版本>-ios-unsigned.ipa`，支持 iOS / iPadOS 15 及以上。beta 和正式版目前不带这个文件。
+[Releases](https://github.com/is-hp-is-mad/Flutify/releases) 附带 `Flutify-<版本>-ios-unsigned.ipa`，支持 iOS / iPadOS 15 及以上，自测版、beta 和正式版都有。
 
 > [!IMPORTANT]
 > **这个 `.ipa` 没有签名，iPhone 不会直接安装它。** 要先用自己的 Apple 帐户签名。登录、连续播放、锁屏控制和手势还没有在真机上完整验证过。
@@ -47,6 +47,6 @@ flutter build ios --release --no-codesign
 
 ## CI
 
-`build.yml` 的 `ios` 任务在 PR 和自测版里构建，提升 beta 或正式版时不构建：它们用的是更早的提交，可能还没有 iOS 工程。打包后由 `tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明、小组件扩展和 App Group，以及主程序、扩展和所有框架都是 iOS 真机用的 arm64。小组件的状态和取色由 `tool/test_ios_widgets.swift` 在 `macos` 任务里检查。
+`build.yml` 的 `ios` 任务在 PR 和三个发布通道里都构建；提升 beta 或正式版时，如果用的旧提交还没有 iOS 工程，就跳过。打包后由 `tool/verify_ios_ipa.py` 检查包名、版本号、最低系统、后台播放声明、小组件扩展和 App Group，以及主程序、扩展和所有框架都是 iOS 真机用的 arm64。小组件的状态和取色由 `tool/test_ios_widgets.swift` 在 `macos` 任务里检查。
 
 `CFBundleShortVersionString` 只能是数字，所以 `v0.19.540-selftest` 在系统里显示为 `0.19.540`，构建号是 Build 工作流的运行编号。

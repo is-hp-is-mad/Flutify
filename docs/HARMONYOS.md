@@ -2,7 +2,7 @@
 
 Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。最低系统看用哪个鸿蒙版 Flutter 编译：3.44 是 HarmonyOS 5.0.5（API 17），3.50 是 HarmonyOS 6.1.1（API 24）。
 
-> **目前是测试支持**：`self-test` 通道的 Releases 已提供未签名 `arm64` 安装包（`Flutify-*-ohos-arm64-unsigned.hap`），需自行签名后安装，也可按本文步骤自行构建。
+> **目前是测试支持**：Releases 三个通道都提供未签名 `arm64` 安装包（`Flutify-*-ohos-arm64-unsigned.hap`），需自行签名后安装，也可按本文步骤自行构建。
 > 鸿蒙端 ArkWeb 不支持 Widevine，登录页会自动优先展示 **Desktop API（PlayPlay v5）** 独立登录，可直接播放加密全曲与 Spotify 托管播客。
 
 ## 当前支持范围

@@ -31,12 +31,12 @@ test('macOS builds using the validated build label; its tests run as a parallel 
   assert.match(macos, /name: macos/);
 });
 
-test('iOS packages an unsigned .ipa for self-test builds and never blocks a promoted build', () => {
+test('iOS packages an unsigned .ipa on every channel and never blocks a promoted build without the project', () => {
   const ios = job('ios');
   assert.match(ios, /needs: prepare/);
   // The job itself always runs: a skipped job would skip Publish with it
   assert.match(ios, /\n    if: needs\.prepare\.outputs\.build == 'true'\n/);
-  assert.match(ios, /BUILD_IPA: \$\{\{ needs\.prepare\.outputs\.channel == 'self-test' \}\}/);
+  assert.match(ios, /BUILD_IPA: \$\{\{ needs\.prepare\.outputs\.has_ios == 'true' \}\}/);
   assert.match(ios, /runs-on: .*'macos-latest' \|\| 'ubuntu-latest'/);
   const steps = ios.slice(ios.indexOf('\n    steps:')).split(/\n      - /).slice(1);
   for (const step of steps) {
@@ -59,11 +59,11 @@ test('Linux tests, builds and packages a .deb and a portable tarball using the v
   assert.match(linux, /name: linux/);
 });
 
-test('HarmonyOS packages an unsigned .hap for self-test builds and never blocks a promoted build', () => {
+test('HarmonyOS packages an unsigned .hap on every channel and never blocks a promoted build without the project', () => {
   const ohos = job('ohos');
   assert.match(ohos, /needs: prepare/);
   assert.match(ohos, /\n    if: needs\.prepare\.outputs\.build == 'true'\n/);
-  assert.match(ohos, /BUILD_HAP: \$\{\{ needs\.prepare\.outputs\.channel == 'self-test' \}\}/);
+  assert.match(ohos, /BUILD_HAP: \$\{\{ needs\.prepare\.outputs\.has_ohos == 'true' \}\}/);
   const steps = ohos.slice(ohos.indexOf('\n    steps:')).split(/\n      - /).slice(1);
   for (const step of steps) {
     assert.match(step, /if: env\.BUILD_HAP == 'true'/);
@@ -78,11 +78,12 @@ test('release waits for all platforms; beta/release require all packages, self-t
   assert.match(release, /needs: \[prepare, android, windows, macos, ios, macos-tests, linux, ohos\]/);
   assert.match(release, /pattern: '\{android,windows-\*,macos,ios,linux,ohos\}'/);
   assert.match(release, /merge-multiple: true/);
-  assert.match(release, /android-universal\.apk macos\.zip linux-x64\.deb linux-x64\.tar\.gz; do/);
-  assert.match(release, /expected=11\n/);
+  assert.match(release, /android-universal\.apk macos\.zip linux-x64\.deb linux-x64\.tar\.gz\)\n/);
+  assert.match(release, /if \[ "\$HAS_IOS" = true \]; then packages\+=\(ios-unsigned\.ipa\); fi/);
+  assert.match(release, /if \[ "\$HAS_OHOS" = true \]; then packages\+=\(ohos-arm64-unsigned\.hap\); fi/);
   assert.match(release, /if \[ "\$CHANNEL" = self-test \]; then/);
   assert.match(release, /ios-unsigned\.ipa/);
   assert.match(release, /ohos-arm64-unsigned\.hap/);
-  assert.match(release, /-eq "\$expected"/);
+  assert.match(release, /-eq "\$\{#packages\[@\]\}"/);
   assert.match(release, /sha256sum Flutify-\*/);
 });

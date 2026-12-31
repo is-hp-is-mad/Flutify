@@ -66,9 +66,9 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安裝版或可攜式版本 |
 | **Android** | `*-android-arm64-v8a.apk` | 絕大多數手機選這個版本；不確定架構可選 `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支援；未做 Developer ID 簽署與 Apple 公證，詳見 [macOS 說明](docs/MACOS.md) |
-| **iOS 15+（僅自測版）** | `*-ios-unsigned.ipa` | 未簽署，需用自己的 Apple 帳戶簽署後安裝，尚未在實機上完整驗證，詳見 [iOS 說明](docs/IOS.md) |
+| **iOS 15+** | `*-ios-unsigned.ipa` | 未簽署，需用自己的 Apple 帳戶簽署後安裝，尚未在實機上完整驗證，詳見 [iOS 說明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），遵循系統 DPI 縮放，執行需要 `libmpv`；Web 模式呼叫系統 Chrome / Chromium / Firefox（含 Widevine），也支援直接以 Desktop API 獨立播放，詳見 [Linux 說明](docs/LINUX.md) |
-| **HarmonyOS（測試支援，僅自測版）** | `*-ohos-arm64-unsigned.hap` | API 17+（HarmonyOS 5.0.5+）；未簽署，需自簽後安裝，或依 [HarmonyOS 說明](docs/HARMONYOS.md) 自行建置；推薦登入時直接使用 Desktop API 播放全曲與 Podcast |
+| **HarmonyOS（測試支援）** | `*-ohos-arm64-unsigned.hap` | API 17+（HarmonyOS 5.0.5+）；未簽署，需自簽後安裝，或依 [HarmonyOS 說明](docs/HARMONYOS.md) 自行建置；推薦登入時直接使用 Desktop API 播放全曲與 Podcast |
 
 ### 快速上手
 1. 首次開啟時進入「設定 → 登入」，在彈出的 Spotify 官方登入頁完成登入。
@@ -93,7 +93,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 - **macOS**：未做 Developer ID 簽署與公證，首次開啟需在系統「隱私權與安全性」中允許。
 - **iOS**：安裝包未簽署，iPhone 無法直接安裝；用免費 Apple 帳戶簽署的應用程式 7 天後需要重新簽署，詳見 [iOS 說明](docs/IOS.md)。
 - **Linux**：不內建 WebView，Web 登入模式仰賴本機 Google Chrome / Chromium / Firefox（含 Widevine）及 `libmpv`；也可在登入頁直接使用 Desktop API 獨立登入與播放，無需瀏覽器；詳見 [Linux 說明](docs/LINUX.md)。
-- **HarmonyOS（測試支援）**：`self-test` 通道提供未簽署 `arm64` `.hap`（需自簽安裝）；ArkWeb 不支援 Widevine，登入頁預設優先推薦 **Desktop API（PlayPlay v5）** 獨立登入並播放全曲與 Podcast；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
+- **HarmonyOS（測試支援）**：發布頁提供未簽署 `arm64` `.hap`（需自簽安裝）；ArkWeb 不支援 Widevine，登入頁預設優先推薦 **Desktop API（PlayPlay v5）** 獨立登入並播放全曲與 Podcast；超級歌詞還不能單獨顯示到其他螢幕，詳見 [HarmonyOS 說明](docs/HARMONYOS.md)。
 
 遇到問題歡迎提交 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)。
 
