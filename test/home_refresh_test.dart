@@ -1,11 +1,22 @@
+import 'package:flutify_app/models/category.dart';
 import 'package:flutify_app/models/home_feed.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
+import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes/controlled_home_api.dart';
 import 'fixtures/sample_home.dart';
+
+class _CategoryFailureApi extends ControlledHomeApi {
+  _CategoryFailureApi(super.storage);
+
+  @override
+  Future<List<SpotifyCategory>> getCategories() async =>
+      throw const SpotifyDataException('Bearer DUMMY_CATEGORY_TOKEN', 403);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +33,18 @@ void main() {
   });
   tearDown(() => provider.dispose());
 
+  test('category failure cannot mask a successful empty feed', () async {
+    final storage = await StorageService.init();
+    final extra = _CategoryFailureApi(storage.auth);
+    final subject = SpotifyProvider(extra, storage.library);
+    addTearDown(subject.dispose);
+    await Future<void>.delayed(Duration.zero);
+    extra.requests.single.result.complete(HomeFeed.empty);
+    await Future<void>.delayed(Duration.zero);
+    expect(subject.isLoadingHome, isFalse);
+    expect(subject.homeError, isNull);
+  });
+
   test(
     'refresh keeps facet, coalesces requests and preserves data on failure',
     () async {
@@ -35,10 +58,25 @@ void main() {
       expect(api.userRequests, 1);
       expect(provider.isLoadingFeed, isTrue);
       expect(provider.home, same(SampleHome.feed));
-      api.requests.last.result.completeError(StateError('offline'));
-      await refresh;
+      final logs = <String>[];
+      final origDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+      try {
+        api.requests.last.result.completeError(
+          const SpotifyDataException('Bearer DUMMY_TOKEN sp_dc=secret', 503),
+        );
+        await refresh;
+      } finally {
+        debugPrint = origDebugPrint;
+      }
       expect(provider.home, same(SampleHome.feed));
-      expect(provider.homeError, contains('offline'));
+      expect(provider.homeError?.status, 503);
+      expect(logs.join(), contains('[home] refresh failed'));
+      expect(logs.join(), contains('HTTP 503'));
+      expect(logs.join(), isNot(contains('DUMMY_TOKEN')));
+      expect(logs.join(), isNot(contains('secret')));
       expect(provider.isLoadingFeed, isFalse);
       final retry = provider.refreshHome();
       api.requests.last.result.complete(HomeFeed.empty);

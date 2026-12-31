@@ -15,14 +15,21 @@ class SessionLibrarySource implements LibrarySource {
   final LibrarySource Function() desktop;
   final LibrarySource web;
   final bool Function() _useDesktop;
+  final Future<void> Function() beforeRead;
 
   SessionLibrarySource({
     required this.desktop,
     required this.web,
+    required this.beforeRead,
     required this._useDesktop,
   });
 
   LibrarySource get _current => _useDesktop() ? desktop() : web;
+
+  Future<LibrarySource> _readSource() async {
+    await beforeRead();
+    return _current;
+  }
 
   @override
   bool get isSignedIn => _current.isSignedIn;
@@ -31,16 +38,20 @@ class SessionLibrarySource implements LibrarySource {
   String get accountId => _current.accountId;
 
   @override
-  Future<List<SpotifyTrack>> fetchLikedTracks() => _current.fetchLikedTracks();
+  Future<List<SpotifyTrack>> fetchLikedTracks() async =>
+      (await _readSource()).fetchLikedTracks();
 
   @override
-  Future<List<SpotifyPlaylist>> fetchPlaylists() => _current.fetchPlaylists();
+  Future<List<SpotifyPlaylist>> fetchPlaylists() async =>
+      (await _readSource()).fetchPlaylists();
 
   @override
-  Future<List<SpotifyAlbum>> fetchAlbums() => _current.fetchAlbums();
+  Future<List<SpotifyAlbum>> fetchAlbums() async =>
+      (await _readSource()).fetchAlbums();
 
   @override
-  Future<List<SpotifyArtist>> fetchArtists() => _current.fetchArtists();
+  Future<List<SpotifyArtist>> fetchArtists() async =>
+      (await _readSource()).fetchArtists();
 
   @override
   Future<void> setTrackLiked(SpotifyTrack track, bool liked) =>
@@ -55,8 +66,9 @@ class SessionLibrarySource implements LibrarySource {
       _current.setArtistFollowed(artist, followed);
 
   @override
-  Future<List<EditablePlaylist>> fetchEditablePlaylists(SpotifyTrack track) =>
-      _current.fetchEditablePlaylists(track);
+  Future<List<EditablePlaylist>> fetchEditablePlaylists(
+    SpotifyTrack track,
+  ) async => (await _readSource()).fetchEditablePlaylists(track);
 
   @override
   Future<void> addTrackToPlaylist(String playlistUri, SpotifyTrack track) =>

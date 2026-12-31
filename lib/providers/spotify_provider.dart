@@ -27,6 +27,21 @@ import '../services/storage/library_cache_store.dart';
 
 enum SearchResultType { tracks, artists, playlists }
 
+/// Allow only status and actionable error categories through to the UI.
+/// Server text, headers, query parameters and exception messages stay out.
+typedef HomeFailure = ({int? status, bool updateRequired});
+
+HomeFailure _homeFailure(String source, Object error) {
+  final apiError = error is SpotifyDataException ? error : null;
+  final status = apiError?.statusCode;
+  final update = apiError?.updateRequired ?? false;
+  debugPrint(
+    '[home] $source failed (${error.runtimeType}'
+    '${status == null ? '' : ', HTTP $status'}${update ? ', stale query' : ''})',
+  );
+  return (status: status, updateRequired: update);
+}
+
 /// Remote content: home data, search, lyrics, and Spotify Connect devices.
 class SpotifyProvider extends ChangeNotifier {
   static const Duration _searchDebounce = Duration(milliseconds: 300);
@@ -40,7 +55,7 @@ class SpotifyProvider extends ChangeNotifier {
   List<SpotifyDevice> _devices = [];
   SpotifyDevice? _activeDevice;
   bool _isLoadingHome = false;
-  String? _homeError;
+  HomeFailure? _homeError;
 
   // Home filter chip: switching it only re-requests the home feed and leaves
   // user / categories / devices alone.
@@ -195,10 +210,8 @@ class SpotifyProvider extends ChangeNotifier {
   /// Home content is loading (first load or filter chip switch).
   bool get isLoadingFeed => _isLoadingHome || _isLoadingFeed;
 
-  /// Description of a home data load failure (in Simplified Chinese); null on
-  /// success or when signed out. When signed out the lists are empty and that
-  /// is not an error; the UI should show a sign-in prompt instead of an error.
-  String? get homeError => _homeError;
+  /// Only the recommendation request can set this. An empty feed is valid.
+  HomeFailure? get homeError => _homeError;
 
   String get searchQuery => _searchQuery;
   bool get isSearching => _isSearching;
@@ -221,32 +234,31 @@ class SpotifyProvider extends ChangeNotifier {
   /// Loads home data (user, home sections, categories, devices). Call again
   /// after sign-in / sign-out.
   ///
-  /// The four requests are independent and sent in parallel; a failure only
-  /// affects its own part of the data, and the reason goes into [homeError]
-  /// (the first one wins).
+  /// Secondary failures must not turn a successful empty feed into an error.
   Future<void> loadInitialData() async {
     final initialGeneration = ++_initialGeneration;
     _isLoadingHome = true;
     _homeError = null;
     final feedGeneration = ++_feedGeneration;
     _feedRequest = null;
-    String? error;
+    HomeFailure? error;
     notifyListeners();
 
-    Future<T> guard<T>(Future<T> request, T fallback) async {
+    Future<T> guard<T>(String source, Future<T> request, T fallback) async {
       try {
         return await request;
       } catch (e) {
-        error ??= e is SpotifyDataException ? e.toString() : '加载失败：$e';
+        final failure = _homeFailure(source, e);
+        if (source == 'feed') error = failure;
         return fallback;
       }
     }
 
     final results = await Future.wait<Object>([
-      guard<SpotifyUser>(_api.getCurrentUser(), SpotifyUser.guest),
-      guard<HomeFeed>(_api.getHome(facet: _homeFacet), HomeFeed.empty),
-      guard<List<SpotifyCategory>>(_api.getCategories(), const []),
-      guard<List<SpotifyDevice>>(_api.getDevices(), const []),
+      guard('user', _api.getCurrentUser(), SpotifyUser.guest),
+      guard('feed', _api.getHome(facet: _homeFacet), HomeFeed.empty),
+      guard<List<SpotifyCategory>>('categories', _api.getCategories(), const []),
+      guard<List<SpotifyDevice>>('devices', _api.getDevices(), const []),
     ]);
     if (_disposed || initialGeneration != _initialGeneration) return;
     _user = results[0] as SpotifyUser;
@@ -255,6 +267,7 @@ class SpotifyProvider extends ChangeNotifier {
     if (feedGeneration == _feedGeneration) {
       _home = results[1] as HomeFeed;
       _homeError = error;
+      if (error == null) _logFeedLoaded();
       _isLoadingFeed = false;
     }
     _categories = results[2] as List<SpotifyCategory>;
@@ -299,18 +312,28 @@ class SpotifyProvider extends ChangeNotifier {
 
   Future<void> _fetchHome(String facet, int generation) async {
     HomeFeed? feed;
-    String? error;
+    HomeFailure? error;
     try {
       feed = await _api.getHome(facet: facet);
     } catch (e) {
-      error = e is SpotifyDataException ? e.toString() : '加载失败：$e';
+      error = _homeFailure('refresh', e);
     }
     if (_disposed || generation != _feedGeneration) return;
-    if (feed != null) _home = feed;
+    if (feed != null) {
+      _home = feed;
+      _logFeedLoaded();
+    }
     _homeError = error;
     _feedRequest = null;
     _isLoadingFeed = false;
     notifyListeners();
+  }
+
+  void _logFeedLoaded() {
+    debugPrint(
+      '[home] loaded sections=${_home.sections.length} '
+      'shortcuts=${_home.shortcuts.length}',
+    );
   }
 
   // ---------------------------------------------------------------------------

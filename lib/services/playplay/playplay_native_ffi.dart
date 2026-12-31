@@ -120,6 +120,19 @@ typedef _MakeDpopDart =
       int,
     );
 
+/// Native status is the contract. Diagnostics are never used to decide
+/// whether to discard a grant and are not included in user-facing errors.
+class DpopSigningException implements Exception {
+  const DpopSigningException(this.code, {this.detail});
+
+  final int code;
+  final String? detail;
+  bool get invalidKey => code == -3;
+
+  @override
+  String toString() => 'DPoP signing failed (rc=$code)';
+}
+
 /// Pure-Rust PlayPlay v5 FFI bridge bound directly to `rust_lib_flutify`.
 /// Zero external DLLs, zero Unicorn, zero WebView2/Widevine EME.
 class PlayPlayNativeFfi {
@@ -341,7 +354,9 @@ class PlayPlayNativeFfi {
     final outPtr = _calloc(cap);
     try {
       final n = fn(pemPtr, htmPtr, htuPtr, noncePtr, outPtr, cap);
-      if (n <= 0) throw StateError('playplay_make_dpop_jwt failed (rc=$n)');
+      if (n <= 0) {
+        throw DpopSigningException(n, detail: _lastError(lib));
+      }
       return utf8.decode(outPtr.asTypedList(n));
     } finally {
       _free(pemPtr);
@@ -349,6 +364,25 @@ class PlayPlayNativeFfi {
       _free(htuPtr);
       _free(noncePtr);
       _free(outPtr);
+    }
+  }
+
+  static String? _lastError(ffi.DynamicLibrary lib) {
+    try {
+      final fn = lib.lookupFunction<_GenPemNative, _GenPemDart>(
+        'playplay_last_error',
+      );
+      const cap = 512;
+      final outPtr = _calloc(cap);
+      try {
+        final n = fn(outPtr, cap);
+        if (n <= 0) return null;
+        return utf8.decode(outPtr.asTypedList(n));
+      } finally {
+        _free(outPtr);
+      }
+    } catch (_) {
+      return null;
     }
   }
 

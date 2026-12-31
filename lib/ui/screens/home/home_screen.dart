@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -54,9 +55,44 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Vertical scroll offset of the list: smoothly drives the mobile status
   /// bar takeover
   final ValueNotifier<double> _scrollOffset = ValueNotifier(0);
+  late final AppLifecycleListener _lifecycle;
+  Timer? _resumeRetry;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: _retryAfterResume,
+      onInactive: () => _resumeRetry?.cancel(),
+    );
+  }
+
+  // A locked phone can block the app's DNS even though the network is up.
+  // Give the OS time to restore access, then retry only an empty failed feed.
+  void _retryAfterResume() {
+    _resumeRetry?.cancel();
+    final provider = context.read<SpotifyProvider>();
+    final failure = provider.homeError;
+    if (failure == null || failure.updateRequired || failure.status != null) {
+      return;
+    }
+    _resumeRetry = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted ||
+          !provider.home.isEmpty ||
+          provider.isLoadingFeed ||
+          provider.homeError != failure ||
+          !context.read<SpotifyApiService>().isConfigured ||
+          context.read<AuthProvider>().sessionExpired) {
+        return;
+      }
+      unawaited(provider.refreshHome());
+    });
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _resumeRetry?.cancel();
     _hoverTint.dispose();
     _scrollOffset.dispose();
     super.dispose();
@@ -73,10 +109,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || provider.homeError == null || provider.isLoadingFeed) {
       return;
     }
+    final expired = context.read<AuthProvider>().sessionExpired;
     AppToast.show(
       context,
-      context.l10n.homeRefreshFailed,
+      expired
+          ? context.l10n.authSessionExpiredMessage
+          : provider.homeError!.updateRequired
+          ? context.l10n.homeUpdateRequired
+          : context.l10n.homeRefreshFailed,
       tone: ToastTone.error,
+      actionLabel: expired ? context.l10n.authSignInAgain : null,
+      onAction: expired ? () => LoginScreen.signInAgain(context) : null,
     );
   }
 
@@ -247,7 +290,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ];
     }
     if (home.isEmpty) {
-      final failed = context.read<SpotifyProvider>().homeError != null;
+      final homeError = context.select<SpotifyProvider, HomeFailure?>(
+        (s) => s.homeError,
+      );
+      final failed = homeError != null;
       return [
         SliverToBoxAdapter(
           child: EmptyState(
@@ -255,9 +301,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Icons.wifi_off_rounded
                 : Icons.library_music_outlined,
             title: failed ? l10n.homeLoadFailedTitle : l10n.homeEmptyTitle,
-            message: failed
-                ? l10n.homeLoadFailedMessage
-                : l10n.homeEmptyMessage,
+            message: switch (homeError) {
+              null => l10n.homeEmptyMessage,
+              (updateRequired: true, status: _) => l10n.homeUpdateRequired,
+              (status: final int code, updateRequired: _) =>
+                '${l10n.homeLoadFailedMessage} (HTTP $code)',
+              _ => l10n.homeLoadFailedMessage,
+            },
             actionLabel: l10n.commonRetry,
             onAction: _refresh,
           ),

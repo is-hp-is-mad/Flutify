@@ -626,8 +626,74 @@ abstract class AppLocalizations {
   /// No description provided for @homeLoadFailedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'请检查网络连接后重试。'**
+  /// **'请稍后重试。'**
   String get homeLoadFailedMessage;
+
+  /// 首页推荐查询已失效时的升级提示
+  ///
+  /// In zh, this message translates to:
+  /// **'推荐接口已更新，请更新 Flutify 后重试。'**
+  String get homeUpdateRequired;
+
+  /// 可选 Desktop 授权失效后切换回 Web 会话的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。'**
+  String get desktopGrantFallback;
+
+  /// 附加授权有效，播放使用 Desktop API
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API 已启用'**
+  String get desktopPlaybackActive;
+
+  /// 用户关闭了 Desktop API 播放开关
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API 播放已关闭'**
+  String get desktopPlaybackDisabled;
+
+  /// 未登录且没有可用的播放授权
+  ///
+  /// In zh, this message translates to:
+  /// **'请先登录 Spotify'**
+  String get desktopPlaybackSignedOut;
+
+  /// 已失效的附加授权已清除，仍保留 Web 登录
+  ///
+  /// In zh, this message translates to:
+  /// **'授权已失效，当前使用 Web API'**
+  String get desktopPlaybackFallback;
+
+  /// 已登录 Web，还没有匹配的附加授权
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未授权，当前使用 Web API'**
+  String get desktopPlaybackWeb;
+
+  /// 独立 Desktop 登录不提供可选的播放授权
+  ///
+  /// In zh, this message translates to:
+  /// **'播放尚未授权，请扫码授权'**
+  String get desktopPlaybackNeedsGrant;
+
+  /// 浏览器或扫码授权正在进行
+  ///
+  /// In zh, this message translates to:
+  /// **'正在授权 Desktop API…'**
+  String get desktopPlaybackAuthorizing;
+
+  /// 重新申请已失效的附加授权
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重新授权 Desktop API…'**
+  String get desktopPlaybackReauthorizing;
+
+  /// 使用已保存的授权自动刷新令牌
+  ///
+  /// In zh, this message translates to:
+  /// **'正在刷新 Desktop API 令牌…'**
+  String get desktopPlaybackRefreshing;
 
   /// No description provided for @authSessionExpiredTitle.
   ///
@@ -638,7 +704,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSessionExpiredMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。'**
+  /// **'当前登录已失效，请重新登录 Spotify。'**
   String get authSessionExpiredMessage;
 
   /// No description provided for @authSignInAgain.

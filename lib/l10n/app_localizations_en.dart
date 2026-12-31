@@ -311,14 +311,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeLoadFailedTitle => 'Couldn\'t load recommendations';
 
   @override
-  String get homeLoadFailedMessage => 'Check your connection and try again.';
+  String get homeLoadFailedMessage => 'Please try again later.';
+
+  @override
+  String get homeUpdateRequired =>
+      'Recommendations have changed. Update Flutify and try again.';
+
+  @override
+  String get desktopGrantFallback =>
+      'Desktop authorization expired. Switched to Web API. Authorize again in Playback settings.';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API enabled';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API playback is off';
+
+  @override
+  String get desktopPlaybackSignedOut => 'Log in to Spotify first';
+
+  @override
+  String get desktopPlaybackFallback => 'Authorization expired. Using Web API.';
+
+  @override
+  String get desktopPlaybackWeb => 'Using Web API until Desktop is authorized';
+
+  @override
+  String get desktopPlaybackNeedsGrant =>
+      'Scan the QR code to authorize playback';
+
+  @override
+  String get desktopPlaybackAuthorizing => 'Authorizing Desktop API…';
+
+  @override
+  String get desktopPlaybackReauthorizing => 'Reauthorizing Desktop API…';
+
+  @override
+  String get desktopPlaybackRefreshing => 'Refreshing the Desktop API token…';
 
   @override
   String get authSessionExpiredTitle => 'Your session has expired';
 
   @override
   String get authSessionExpiredMessage =>
-      'Spotify ended this login (for example, you logged out everywhere or changed your password). Please log in again.';
+      'Your session is no longer valid. Log in to Spotify again.';
 
   @override
   String get authSignInAgain => 'Log in again';

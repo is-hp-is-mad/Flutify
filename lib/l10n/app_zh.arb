@@ -210,9 +210,53 @@
   "libraryAdd": "收藏至音乐库",
   "libraryRemove": "从音乐库中删除",
   "homeLoadFailedTitle": "无法加载推荐内容",
-  "homeLoadFailedMessage": "请检查网络连接后重试。",
+  "homeLoadFailedMessage": "请稍后重试。",
+  "homeUpdateRequired": "推荐接口已更新，请更新 Flutify 后重试。",
+  "desktopGrantFallback": "Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。",
+  "@homeUpdateRequired": {
+    "description": "首页推荐查询已失效时的升级提示"
+  },
+  "@desktopGrantFallback": {
+    "description": "可选 Desktop 授权失效后切换回 Web 会话的提示"
+  },
+  "desktopPlaybackActive": "Desktop API 已启用",
+  "@desktopPlaybackActive": {
+    "description": "附加授权有效，播放使用 Desktop API"
+  },
+  "desktopPlaybackDisabled": "Desktop API 播放已关闭",
+  "@desktopPlaybackDisabled": {
+    "description": "用户关闭了 Desktop API 播放开关"
+  },
+  "desktopPlaybackSignedOut": "请先登录 Spotify",
+  "@desktopPlaybackSignedOut": {
+    "description": "未登录且没有可用的播放授权"
+  },
+  "desktopPlaybackFallback": "授权已失效，当前使用 Web API",
+  "@desktopPlaybackFallback": {
+    "description": "已失效的附加授权已清除，仍保留 Web 登录"
+  },
+  "desktopPlaybackWeb": "尚未授权，当前使用 Web API",
+  "@desktopPlaybackWeb": {
+    "description": "已登录 Web，还没有匹配的附加授权"
+  },
+  "desktopPlaybackNeedsGrant": "播放尚未授权，请扫码授权",
+  "@desktopPlaybackNeedsGrant": {
+    "description": "独立 Desktop 登录不提供可选的播放授权"
+  },
+  "desktopPlaybackAuthorizing": "正在授权 Desktop API…",
+  "@desktopPlaybackAuthorizing": {
+    "description": "浏览器或扫码授权正在进行"
+  },
+  "desktopPlaybackReauthorizing": "正在重新授权 Desktop API…",
+  "@desktopPlaybackReauthorizing": {
+    "description": "重新申请已失效的附加授权"
+  },
+  "desktopPlaybackRefreshing": "正在刷新 Desktop API 令牌…",
+  "@desktopPlaybackRefreshing": {
+    "description": "使用已保存的授权自动刷新令牌"
+  },
   "authSessionExpiredTitle": "登录已过期",
-  "authSessionExpiredMessage": "Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。",
+  "authSessionExpiredMessage": "当前登录已失效，请重新登录 Spotify。",
   "authSignInAgain": "重新登录",
   "homeEmptyTitle": "这里暂时没有内容",
   "homeEmptyMessage": "换个筛选标签看看，或稍后再来。",

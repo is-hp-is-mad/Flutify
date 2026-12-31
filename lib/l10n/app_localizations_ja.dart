@@ -296,14 +296,47 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeLoadFailedTitle => 'おすすめを読み込めませんでした';
 
   @override
-  String get homeLoadFailedMessage => '接続を確認して再試行してください。';
+  String get homeLoadFailedMessage => 'しばらくしてからもう一度お試しください。';
+
+  @override
+  String get homeUpdateRequired => 'おすすめの取得方法が変更されました。Flutify を更新してください。';
+
+  @override
+  String get desktopGrantFallback =>
+      'Desktop の認証が無効になったため、Web API に切り替えました。再生設定で再認証できます。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API は有効です';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API での再生はオフです';
+
+  @override
+  String get desktopPlaybackSignedOut => 'Spotify にログインしてください';
+
+  @override
+  String get desktopPlaybackFallback => '認証が無効になったため、Web API を使用中です';
+
+  @override
+  String get desktopPlaybackWeb => 'Desktop の認証が完了するまで Web API を使用します';
+
+  @override
+  String get desktopPlaybackNeedsGrant => 'QR コードをスキャンして再生を許可してください';
+
+  @override
+  String get desktopPlaybackAuthorizing => 'Desktop API を認証中…';
+
+  @override
+  String get desktopPlaybackReauthorizing => 'Desktop API を再認証中…';
+
+  @override
+  String get desktopPlaybackRefreshing => 'Desktop API のトークンを更新中…';
 
   @override
   String get authSessionExpiredTitle => 'ログインの有効期限が切れました';
 
   @override
-  String get authSessionExpiredMessage =>
-      'すべてのデバイスからのログアウトやパスワード変更などにより、Spotify のログインが終了しました。もう一度ログインしてください。';
+  String get authSessionExpiredMessage => 'ログインが無効になりました。Spotify に再ログインしてください。';
 
   @override
   String get authSignInAgain => '再ログイン';

@@ -306,14 +306,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeLoadFailedTitle => '无法加载推荐内容';
 
   @override
-  String get homeLoadFailedMessage => '请检查网络连接后重试。';
+  String get homeLoadFailedMessage => '请稍后重试。';
+
+  @override
+  String get homeUpdateRequired => '推荐接口已更新，请更新 Flutify 后重试。';
+
+  @override
+  String get desktopGrantFallback => 'Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API 已启用';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API 播放已关闭';
+
+  @override
+  String get desktopPlaybackSignedOut => '请先登录 Spotify';
+
+  @override
+  String get desktopPlaybackFallback => '授权已失效，当前使用 Web API';
+
+  @override
+  String get desktopPlaybackWeb => '尚未授权，当前使用 Web API';
+
+  @override
+  String get desktopPlaybackNeedsGrant => '播放尚未授权，请扫码授权';
+
+  @override
+  String get desktopPlaybackAuthorizing => '正在授权 Desktop API…';
+
+  @override
+  String get desktopPlaybackReauthorizing => '正在重新授权 Desktop API…';
+
+  @override
+  String get desktopPlaybackRefreshing => '正在刷新 Desktop API 令牌…';
 
   @override
   String get authSessionExpiredTitle => '登录已过期';
 
   @override
-  String get authSessionExpiredMessage =>
-      'Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。';
+  String get authSessionExpiredMessage => '当前登录已失效，请重新登录 Spotify。';
 
   @override
   String get authSignInAgain => '重新登录';
@@ -3949,14 +3981,46 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get homeLoadFailedTitle => '無法載入推薦內容';
 
   @override
-  String get homeLoadFailedMessage => '請檢查網路連接後重試。';
+  String get homeLoadFailedMessage => '請稍後再試。';
+
+  @override
+  String get homeUpdateRequired => '推薦介面已更新，請更新 Flutify 後再試。';
+
+  @override
+  String get desktopGrantFallback => 'Desktop 授權已失效，已切換至 Web API。可在播放設定中重新授權。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API 已啟用';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API 播放已關閉';
+
+  @override
+  String get desktopPlaybackSignedOut => '請先登入 Spotify';
+
+  @override
+  String get desktopPlaybackFallback => '授權已失效，目前使用 Web API';
+
+  @override
+  String get desktopPlaybackWeb => '尚未授權，目前使用 Web API';
+
+  @override
+  String get desktopPlaybackNeedsGrant => '播放尚未授權，請掃碼授權';
+
+  @override
+  String get desktopPlaybackAuthorizing => '正在授權 Desktop API…';
+
+  @override
+  String get desktopPlaybackReauthorizing => '正在重新授權 Desktop API…';
+
+  @override
+  String get desktopPlaybackRefreshing => '正在重新整理 Desktop API 權杖…';
 
   @override
   String get authSessionExpiredTitle => '登入已過期';
 
   @override
-  String get authSessionExpiredMessage =>
-      'Spotify 已讓這次登入失效（例如在其他地方退出了所有裝置或修改了密碼），請重新登入。';
+  String get authSessionExpiredMessage => '目前的登入已失效，請重新登入 Spotify。';
 
   @override
   String get authSignInAgain => '重新登入';
