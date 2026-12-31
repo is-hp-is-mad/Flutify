@@ -6,9 +6,10 @@ import '../../models/track.dart';
 import '../../providers/download_provider.dart';
 
 class TrackDownloadStatus extends StatelessWidget {
-  const TrackDownloadStatus({super.key, required this.track});
+  const TrackDownloadStatus({super.key, required this.track, this.endGap = 0});
 
   final SpotifyTrack track;
+  final double endGap;
   static const width = 24.0;
 
   @override
@@ -21,7 +22,7 @@ class TrackDownloadStatus extends StatelessWidget {
     final label = value == 1
         ? context.l10n.songDownloaded
         : '${context.l10n.songDownloading} ${(value * 100).round()}%';
-    return Tooltip(
+    final indicator = Tooltip(
       message: label,
       child: SizedBox.square(
         dimension: width,
@@ -52,6 +53,11 @@ class TrackDownloadStatus extends StatelessWidget {
                 ),
         ),
       ),
+    );
+    if (endGap == 0) return indicator;
+    return Padding(
+      padding: EdgeInsets.only(right: endGap),
+      child: indicator,
     );
   }
 }

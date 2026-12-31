@@ -7,6 +7,7 @@ import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
+import 'package:flutify_app/models/track_sort.dart';
 import 'package:flutify_app/providers/auth_provider.dart';
 import 'package:flutify_app/providers/download_provider.dart';
 import 'package:flutify_app/providers/library_provider.dart';
@@ -18,6 +19,8 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/library/downloaded_songs_screen.dart';
 import 'package:flutify_app/ui/screens/library/library_screen.dart';
 import 'package:flutify_app/ui/widgets/track_actions/track_download_dialog.dart';
+import 'package:flutify_app/ui/widgets/track_table/track_table_columns.dart';
+import 'package:flutify_app/ui/widgets/track_table/track_table_header.dart';
 import 'package:flutify_app/ui/widgets/track_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,9 +182,12 @@ void main() {
     },
   );
 
-  Future<void> pump(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize =
-        const Size(390, 824) * tester.view.devicePixelRatio;
+  Future<void> pump(
+    WidgetTester tester,
+    Widget home, {
+    Size size = const Size(390, 824),
+  }) async {
+    tester.view.physicalSize = size * tester.view.devicePixelRatio;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MultiProvider(
@@ -251,6 +257,125 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('已下载'), findsOneWidget);
       expect(downloads.songs.single.path, path('one.ogg'));
+    },
+  );
+
+  testWidgets(
+    'download status sits left of duration without shifting like or duration',
+    (tester) async {
+      const downloadedTrack = SpotifyTrack(
+        id: 'one',
+        name: 'Downloaded Track',
+        durationMs: 276000,
+      );
+      const plainTrack = SpotifyTrack(
+        id: 'two',
+        name: 'Plain Track',
+        durationMs: 282000,
+      );
+      const downloadingTrack = SpotifyTrack(
+        id: 'three',
+        name: 'Downloading Track',
+        durationMs: 286000,
+      );
+      await tester.runAsync(() => save(downloadedTrack));
+      final pending = Completer<File>();
+      final attempt = downloads.download(downloadingTrack, (report) {
+        report(0.4);
+        return pending.future;
+      }, destination: path('three.ogg'));
+      addTearDown(() async {
+        if (!pending.isCompleted) {
+          attempt.ignore();
+          pending.completeError(StateError('cleanup'));
+        }
+      });
+
+      await pump(
+        tester,
+        const Scaffold(
+          body: Column(
+            children: [
+              TrackTile(track: plainTrack),
+              TrackTile(track: downloadedTrack),
+              TrackTile(track: downloadingTrack),
+            ],
+          ),
+        ),
+      );
+
+      final heartPlain = tester.getRect(
+        find.descendant(
+          of: find.widgetWithText(TrackTile, 'Plain Track'),
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+      );
+      final heartDownloaded = tester.getRect(
+        find.descendant(
+          of: find.widgetWithText(TrackTile, 'Downloaded Track'),
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+      );
+      final heartDownloading = tester.getRect(
+        find.descendant(
+          of: find.widgetWithText(TrackTile, 'Downloading Track'),
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+      );
+      expect(heartDownloaded.left, heartPlain.left);
+      expect(heartDownloaded.width, heartPlain.width);
+      expect(heartDownloading.left, heartPlain.left);
+      expect(heartDownloading.width, heartPlain.width);
+
+      final durationPlain = tester.getRect(find.text('4:42'));
+      final durationDownloaded = tester.getRect(find.text('4:36'));
+      final durationDownloading = tester.getRect(find.text('4:46'));
+      expect(durationDownloaded.right, durationPlain.right);
+      expect(durationDownloading.right, durationPlain.right);
+
+      final badge = tester.getRect(find.byIcon(Icons.arrow_downward_rounded));
+      expect(badge.right, lessThan(durationDownloaded.left));
+      // 16dp circle (Icon fills 16x16 box) + 4dp slot padding + 10dp endGap.
+      expect(durationDownloaded.left - badge.right, closeTo(14, 0.5));
+      expect(badge.left, greaterThan(heartDownloaded.right));
+
+      final ring = tester.getRect(find.byType(CircularProgressIndicator));
+      expect(ring.right, lessThan(durationDownloading.left));
+      expect(durationDownloading.left - ring.right, closeTo(14, 0.5));
+      expect(ring.left, greaterThan(heartDownloading.right));
+
+      // Verify desktop header keeps clock aligned with row duration.
+      const columns = TrackTableColumns();
+      await pump(
+        tester,
+        Scaffold(
+          body: Column(
+            children: [
+              TrackTableHeaderContent(
+                columns: columns,
+                sort: TrackSort.custom,
+                onSort: (_) {},
+              ),
+              const TrackTile(track: plainTrack, columns: columns),
+              const TrackTile(track: downloadedTrack, columns: columns),
+            ],
+          ),
+        ),
+        size: const Size(1000, 800),
+      );
+      final clockRect = tester.getRect(find.byIcon(Icons.schedule_rounded));
+      expect(
+        tester.getRect(find.text('4:42')).right,
+        closeTo(clockRect.right, 0.1),
+      );
+      expect(
+        tester.getRect(find.text('4:36')).right,
+        closeTo(clockRect.right, 0.1),
+      );
+      // Verify pending download tearDown finishes cleanly inside the test.
+      final failure = expectLater(attempt, throwsStateError);
+      pending.completeError(StateError('done'));
+      await failure;
     },
   );
 

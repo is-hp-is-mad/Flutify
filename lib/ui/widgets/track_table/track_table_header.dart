@@ -91,6 +91,7 @@ class TrackTableHeaderContent extends StatelessWidget {
                 child: cell(TrackSortKey.addedAt, l10n.trackColumnAddedAt),
               ),
             const SizedBox(width: TrackTableColumns.actionWidth),
+            const SizedBox(width: TrackDownloadStatus.width),
             SizedBox(
               width: TrackTableColumns.durationWidth,
               child: Tooltip(
@@ -104,7 +105,6 @@ class TrackTableHeaderContent extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: TrackDownloadStatus.width),
             const SizedBox(width: TrackTableColumns.actionWidth),
           ],
         ),
