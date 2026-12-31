@@ -10,6 +10,7 @@ import '../core/debug_toggles.dart';
 import '../core/perf_flags.dart';
 import '../core/platform/flutify_platform.dart';
 import '../core/render/frame_rate_binding.dart';
+import '../core/render/ui_scale.dart';
 import '../l10n/app_locale.dart';
 import '../models/app_preferences.dart';
 import '../models/appearance.dart';
@@ -79,16 +80,46 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
   /// animation and resume live painting as soon as it ends.
   final _navigatorObservers = [FreezeWhenCovered.createObserver()];
 
+  late final AppearanceProvider _appearance;
+
   @override
   void initState() {
     super.initState();
+    _appearance = context.read<AppearanceProvider>()..addListener(_syncUiScale);
+    LinuxScaleService.scale.addListener(_onSystemScale);
     LinuxScaleService.ensureInitialized();
+    UiScale.system = LinuxScaleService.scale.value;
+    _syncUiScale();
     final automation = widget.automation;
     if (automation != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => automation.onAppStarted(),
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _appearance.removeListener(_syncUiScale);
+    LinuxScaleService.scale.removeListener(_onSystemScale);
+    super.dispose();
+  }
+
+  void _syncUiScale() => UiScale.preference = _appearance.settings.uiScale;
+
+  void _onSystemScale() {
+    UiScale.system = LinuxScaleService.scale.value;
+    // The text size below depends on it as well
+    setState(() {});
+  }
+
+  /// The system's text size. Linux desktops report their fractional scaling as
+  /// a text size too: [UiScale] already covers it, so it isn't applied twice.
+  static TextScaler _systemTextScaler(TextScaler scaler) {
+    final linux = LinuxScaleService.scale.value;
+    return linux > 1.0 && (scaler.scale(1.0) - linux).abs() < 0.05
+        ? TextScaler.noScaling
+        : scaler;
   }
 
   /// HarmonyOS draws its own components in the system's color mode, so the
@@ -131,70 +162,39 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
         if (AppLocale.resolved(Localizations.localeOf(context))) {
           RustBackendBridge.syncLanguage();
         }
-        final media = MediaQuery.of(context);
         final content = WindowFrame(child: HyperGlassWarmup(child: child!));
-        return DebugTogglesBinding(
-          builder: (context, motionOff) {
-            return ValueListenableBuilder<double>(
-              valueListenable: LinuxScaleService.scale,
-              builder: (context, linuxScale, _) {
-                final baseTextScaler =
-                    linuxScale > 1.0 &&
-                        (media.textScaler.scale(1.0) - linuxScale).abs() < 0.05
-                    ? TextScaler.noScaling
-                    : media.textScaler;
-                final scaledMedia = linuxScale > 1.0
-                    ? media.copyWith(
-                        size: Size(
-                          media.size.width / linuxScale,
-                          media.size.height / linuxScale,
-                        ),
-                        devicePixelRatio: media.devicePixelRatio * linuxScale,
-                        padding: media.padding / linuxScale,
-                        viewInsets: media.viewInsets / linuxScale,
-                        viewPadding: media.viewPadding / linuxScale,
-                        textScaler: AppTextScaler(
-                          baseTextScaler,
-                          settings.fontScale,
-                        ),
-                        disableAnimations:
-                            media.disableAnimations ||
-                            settings.reduceMotion ||
-                            motionOff,
-                      )
-                    : media.copyWith(
-                        textScaler: AppTextScaler(
-                          media.textScaler,
-                          settings.fontScale,
-                        ),
-                        disableAnimations:
-                            media.disableAnimations ||
-                            settings.reduceMotion ||
-                            motionOff,
-                      );
-
-                final appTree = M3ETheme(
-                  data: m3eThemeFrom(Theme.of(context)),
-                  child: MediaQuery(
-                    data: scaledMedia,
-                    child: AnnotatedRegion<SystemUiOverlayStyle>(
-                      value: systemBarsStyle(Theme.of(context).brightness),
-                      child: ExcludeSemantics(
-                        excluding: _excludeWindowsSemantics,
-                        child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: _onMouseNavigation,
-                          child: MacMenuBar(
-                            child: TaskbarLyricsBinding(
-                              child: LyricBridgeBinding(
-                                child: SuperScreenBinding(
-                                  child: PlatformFeaturesBinding(
-                                    child:
-                                        widget.automation?.wrapContent(
-                                          content,
-                                        ) ??
-                                        content,
-                                  ),
+        return M3ETheme(
+          data: m3eThemeFrom(Theme.of(context)),
+          child: UiScaleMedia(
+            child: DebugTogglesBinding(
+              builder: (context, motionOff) {
+                final media = MediaQuery.of(context);
+                return MediaQuery(
+                  data: media.copyWith(
+                    textScaler: AppTextScaler(
+                      _systemTextScaler(media.textScaler),
+                      settings.fontScale,
+                    ),
+                    disableAnimations:
+                        media.disableAnimations ||
+                        settings.reduceMotion ||
+                        motionOff,
+                  ),
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: systemBarsStyle(Theme.of(context).brightness),
+                    child: ExcludeSemantics(
+                      excluding: _excludeWindowsSemantics,
+                      child: Listener(
+                        behavior: HitTestBehavior.translucent,
+                        onPointerDown: _onMouseNavigation,
+                        child: MacMenuBar(
+                          child: TaskbarLyricsBinding(
+                            child: LyricBridgeBinding(
+                              child: SuperScreenBinding(
+                                child: PlatformFeaturesBinding(
+                                  child:
+                                      widget.automation?.wrapContent(content) ??
+                                      content,
                                 ),
                               ),
                             ),
@@ -204,29 +204,9 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
                     ),
                   ),
                 );
-
-                if (linuxScale <= 1.0) return appTree;
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final logicalWidth = constraints.maxWidth / linuxScale;
-                    final logicalHeight = constraints.maxHeight / linuxScale;
-                    return OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minWidth: logicalWidth,
-                      maxWidth: logicalWidth,
-                      minHeight: logicalHeight,
-                      maxHeight: logicalHeight,
-                      child: Transform.scale(
-                        scale: linuxScale,
-                        alignment: Alignment.topLeft,
-                        child: appTree,
-                      ),
-                    );
-                  },
-                );
               },
-            );
-          },
+            ),
+          ),
         );
       },
       home: UpdatePromptBinding(

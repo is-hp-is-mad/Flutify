@@ -1044,6 +1044,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTextShapeSection => '文字与形状';
 
   @override
+  String get settingsUiScale => '界面大小';
+
+  @override
+  String get settingsUiScaleAuto => '自动调整界面大小';
+
+  @override
+  String get settingsUiScaleAutoSubtitle => '按屏幕大小和系统缩放来定，拖动上面的滑块会改成手动';
+
+  @override
   String get settingsFontScale => '字号';
 
   @override
@@ -4652,6 +4661,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsTextShapeSection => '文字與形狀';
+
+  @override
+  String get settingsUiScale => '介面大小';
+
+  @override
+  String get settingsUiScaleAuto => '自動調整介面大小';
+
+  @override
+  String get settingsUiScaleAutoSubtitle => '依螢幕大小和系統縮放決定，拖曳上方的滑桿會改為手動';
 
   @override
   String get settingsFontScale => '字號';

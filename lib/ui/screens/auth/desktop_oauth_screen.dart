@@ -182,7 +182,7 @@ class _DesktopOAuthScreenState extends State<DesktopOAuthScreen> {
       toolbarHeight: WindowFrame.captionHeightMac,
       automaticallyImplyLeading: false,
       centerTitle: true,
-      titleSpacing: DesktopWindow.macTrafficLightsInset,
+      titleSpacing: DesktopWindow.macTrafficLightsInsetOf(context),
       titleTextStyle: Theme.of(
         context,
       ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),

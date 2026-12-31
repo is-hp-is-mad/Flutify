@@ -75,7 +75,9 @@ class DesktopTopBar extends StatelessWidget {
               // The native macOS traffic lights float at the top left; leave
               // room for them.
               SizedBox(
-                width: macButtons ? DesktopWindow.macTrafficLightsInset : 16,
+                width: macButtons
+                    ? DesktopWindow.macTrafficLightsInsetOf(context)
+                    : 16,
               ),
               ListenableBuilder(
                 listenable: history,

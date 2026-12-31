@@ -13,12 +13,12 @@ enum TitlebarTest {
     }
   }
 
-  static func verify(_ window: NSWindow, _ label: String) {
+  static func verify(_ window: NSWindow, _ label: String, bar: CGFloat = 56) {
     let root = window.contentView!.superview!
     for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
       let button = window.standardWindowButton(kind)!
       let rect = button.convert(button.bounds, to: nil)
-      precondition(abs(window.frame.height - rect.midY - 28) < 0.5, "\(label): vertical alignment")
+      precondition(abs(window.frame.height - rect.midY - bar / 2) < 0.5, "\(label): vertical alignment")
       for fraction: CGFloat in [0.2, 0.5, 0.8] {
         let point = NSPoint(x: rect.midX, y: rect.minY + rect.height * fraction)
         let hit = root.hitTest(root.convert(point, from: nil))
@@ -26,10 +26,13 @@ enum TitlebarTest {
                      "\(label): button \(kind) misses at \(point), hit=\(String(describing: hit))")
       }
     }
-    let point = NSPoint(x: 250, y: window.frame.height - 28)
-    let hit = root.hitTest(root.convert(point, from: nil))
-    precondition(hit === window.contentView || hit?.isDescendant(of: window.contentView!) == true,
-                 "\(label): enlarged titlebar intercepts Flutter controls")
+    // In the middle of the bar, and right below it
+    for y in [bar / 2, bar + 4] {
+      let point = NSPoint(x: 250, y: window.frame.height - y)
+      let hit = root.hitTest(root.convert(point, from: nil))
+      precondition(hit === window.contentView || hit?.isDescendant(of: window.contentView!) == true,
+                   "\(label): enlarged titlebar intercepts Flutter controls")
+    }
     print("PASS: \(label)")
   }
 
@@ -60,6 +63,15 @@ enum TitlebarTest {
       NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
       drain()
       verify(window, "realignment")
+    }
+    // The interface size in the settings makes the bar taller and lower.
+    for bar: CGFloat in [84, 140, 39.2, 56] {
+      aligner.setBarHeight(bar)
+      drain()
+      verify(window, "bar \(bar)", bar: bar)
+      window.setContentSize(NSSize(width: 1000 + bar, height: 700))
+      drain()
+      verify(window, "bar \(bar), resized", bar: bar)
     }
     window.collectionBehavior.insert(.fullScreenPrimary)
     window.toggleFullScreen(nil)

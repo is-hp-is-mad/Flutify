@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/flutify_platform.dart';
+import '../../../core/render/ui_scale.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/auth/auth_constants.dart';
@@ -713,7 +714,9 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     final showOverlay = !_regionBlocked && stage == WebLoginStage.preparing;
 
     final media = MediaQuery.of(context);
-    final macInset = DesktopWindow.macNativeWindow ? 28.0 : 0.0;
+    final macInset = DesktopWindow.macNativeWindow
+        ? UiScale.fromWindow(28)
+        : 0.0;
     final captionInset = WindowFrame.floatingButtonsWidthOf(context);
     final scaffold = Scaffold(
       appBar: AppBar(

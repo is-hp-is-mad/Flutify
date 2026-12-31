@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/platform/flutify_platform.dart';
+import '../core/render/ui_scale.dart';
 
 /// Corner style: affects every rounded corner on cards, covers, panels,
 /// buttons, etc.
@@ -86,6 +87,10 @@ class AppearanceSettings {
   /// Font scale (multiplied with the system font scale).
   final double fontScale;
 
+  /// Size of the whole interface, 1 = as the system has it. [UiScale.auto]
+  /// (0) follows the display.
+  final double uiScale;
+
   final CornerStyle cornerStyle;
 
   /// Reduce motion: turns off the flowing background and decorative
@@ -124,6 +129,7 @@ class AppearanceSettings {
     this.glassOpacity = 0.3,
     this.pureBlack = false,
     this.fontScale = 1.0,
+    this.uiScale = UiScale.auto,
     this.cornerStyle = CornerStyle.standard,
     this.reduceMotion = false,
     this.collapseMiniPlayer = true,
@@ -143,6 +149,7 @@ class AppearanceSettings {
     double? glassOpacity,
     bool? pureBlack,
     double? fontScale,
+    double? uiScale,
     CornerStyle? cornerStyle,
     bool? reduceMotion,
     bool? collapseMiniPlayer,
@@ -159,6 +166,7 @@ class AppearanceSettings {
       glassOpacity: glassOpacity ?? this.glassOpacity,
       pureBlack: pureBlack ?? this.pureBlack,
       fontScale: fontScale ?? this.fontScale,
+      uiScale: uiScale ?? this.uiScale,
       cornerStyle: cornerStyle ?? this.cornerStyle,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       collapseMiniPlayer: collapseMiniPlayer ?? this.collapseMiniPlayer,
@@ -177,6 +185,7 @@ class AppearanceSettings {
     'glassOpacity': glassOpacity,
     'pureBlack': pureBlack,
     'fontScale': fontScale,
+    'uiScale': uiScale,
     'cornerStyle': cornerStyle.name,
     'reduceMotion': reduceMotion,
     'collapseMiniPlayer': collapseMiniPlayer,
@@ -216,6 +225,10 @@ class AppearanceSettings {
               maxFontScale,
             )
           : d.fontScale,
+      // 0 = automatic; otherwise clamp into the valid range
+      uiScale: json['uiScale'] is num && json['uiScale'] != UiScale.auto
+          ? (json['uiScale'] as num).toDouble().clamp(UiScale.min, UiScale.max)
+          : d.uiScale,
       cornerStyle: pick(CornerStyle.values, json['cornerStyle'], d.cornerStyle),
       reduceMotion: json['reduceMotion'] is bool
           ? json['reduceMotion'] as bool
@@ -251,6 +264,7 @@ class AppearanceSettings {
       other.glassOpacity == glassOpacity &&
       other.pureBlack == pureBlack &&
       other.fontScale == fontScale &&
+      other.uiScale == uiScale &&
       other.cornerStyle == cornerStyle &&
       other.reduceMotion == reduceMotion &&
       other.collapseMiniPlayer == collapseMiniPlayer &&
@@ -268,6 +282,7 @@ class AppearanceSettings {
     glassOpacity,
     pureBlack,
     fontScale,
+    uiScale,
     cornerStyle,
     reduceMotion,
     collapseMiniPlayer,

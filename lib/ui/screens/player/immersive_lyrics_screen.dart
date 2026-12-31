@@ -125,10 +125,9 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
   /// the window (slightly below the traffic lights, not flush with the top).
   static const double _macBarTop = 8;
 
-  /// macOS, filling only the window: distance from the capsule's left end to
-  /// the window's left edge (leaves some breathing room from the traffic
-  /// lights).
-  static const double _macBarLeft = DesktopWindow.macTrafficLightsInset + 8;
+  /// macOS, filling only the window: breathing room between the traffic lights
+  /// and the capsule's left end.
+  static const double _macBarGap = 8;
 
   /// The scene's controls have gone idle and collapsed: the top-left capsule
   /// and the cursor hide along with them. Timing is left entirely to the scene
@@ -427,7 +426,12 @@ class _ImmersiveLyricsScreenState extends State<ImmersiveLyricsScreen> {
                             ),
                           Positioned(
                             top: barTop + safe.top,
-                            left: macWindow ? _macBarLeft : 18 + safe.left,
+                            left: macWindow
+                                ? DesktopWindow.macTrafficLightsInsetOf(
+                                        context,
+                                      ) +
+                                      _macBarGap
+                                : 18 + safe.left,
                             child: idleFade(
                               MouseRegion(
                                 // The capsule is painted above the scene, which

@@ -1,3 +1,4 @@
+import 'package:flutify_app/core/render/ui_scale.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
 import 'package:flutify_app/services/storage_service.dart';
@@ -24,6 +25,7 @@ void main() {
         accent: AccentPreset.violet.color,
         cornerStyle: CornerStyle.rounded,
         fontScale: 1.15,
+        uiScale: 1.6,
       ),
     );
     provider.dispose(); // dispose flushes debounced changes to disk immediately
@@ -33,6 +35,17 @@ void main() {
     expect(restored.accent, AccentPreset.violet.color);
     expect(restored.cornerStyle, CornerStyle.rounded);
     expect(restored.fontScale, 1.15);
+    expect(restored.uiScale, 1.6);
+  });
+
+  test('interface size: automatic unless chosen, and within its range', () {
+    AppearanceSettings read(Object? value) =>
+        AppearanceSettings.fromJson({'uiScale': value});
+    expect(AppearanceSettings.fromJson(const {}).uiScale, UiScale.auto);
+    expect(read('big').uiScale, UiScale.auto);
+    expect(read(0).uiScale, UiScale.auto);
+    expect(read(0.1).uiScale, UiScale.min);
+    expect(read(9).uiScale, UiScale.max);
   });
 
   test(

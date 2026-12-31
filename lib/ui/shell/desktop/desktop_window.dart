@@ -3,11 +3,14 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../../core/render/ui_scale.dart';
 import '../../../models/app_preferences.dart';
 import '../../../services/storage/preferences_store.dart';
 import 'window_bounds_memory.dart';
+import 'window_frame.dart';
 
 /// Desktop window chrome: hides the system title bar and lets the top bar draw
 /// its own (drag area + minimize / maximize / close). macOS keeps the native
@@ -49,6 +52,25 @@ class DesktopWindow {
   /// it. Covers the traffic lights' ~20pt left margin plus the three buttons
   /// and their spacing (see TrafficLightAligner).
   static const double macTrafficLightsInset = 96;
+
+  /// [macTrafficLightsInset] in the app's layout: the system draws them at the
+  /// same size whatever [UiScale] is.
+  static double macTrafficLightsInsetOf(BuildContext context) {
+    // Changes together with the scale
+    MediaQuery.devicePixelRatioOf(context);
+    return UiScale.fromWindow(macTrafficLightsInset);
+  }
+
+  /// Keeps the traffic lights on the center line of the custom top bar, which
+  /// gets taller and lower with [UiScale].
+  static void _alignTrafficLights() {
+    const MethodChannel('flutify/window')
+        .invokeMethod<void>(
+          'setTitleBarHeight',
+          UiScale.toWindow(WindowFrame.captionHeightMac),
+        )
+        .catchError((Object _) {});
+  }
 
   /// Minimum window size: can shrink to phone width; below
   /// `ShellBreakpoints.desktop` it switches to the mobile layout, which makes
@@ -141,6 +163,7 @@ class DesktopWindow {
     // the binding, and lives as long as the process.
     if (Platform.isMacOS) {
       AppLifecycleListener(onExitRequested: _onExitRequested);
+      UiScale.factor.addListener(_alignTrafficLights);
     }
     _enabled = true;
   }

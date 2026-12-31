@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../core/render/ui_scale.dart';
 import 'desktop_window.dart';
 
 /// Dart side of Windows 11 snap layouts (the snap picker that pops up when the
@@ -52,8 +53,8 @@ class SnapLayoutBridge {
     });
   }
 
-  /// Updates the maximize button's position (logical pixels, relative to the
-  /// Flutter view); null means the button isn't on screen. Multiple updates
+  /// Updates the maximize button's position (the window's own logical pixels,
+  /// see [UiScale.rectToWindow], relative to the Flutter view); null means the button isn't on screen. Multiple updates
   /// within one frame send only the last one, after the frame.
   static void report(Rect? rect) {
     if (!supported) return;
@@ -106,7 +107,7 @@ class _RenderSnapLayoutAnchor extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     super.paint(context, offset);
     if (!SnapLayoutBridge.supported) return;
-    final rect = localToGlobal(Offset.zero) & size;
+    final rect = UiScale.rectToWindow(localToGlobal(Offset.zero) & size);
     if (rect != _last) {
       _last = rect;
       SnapLayoutBridge.report(rect);
