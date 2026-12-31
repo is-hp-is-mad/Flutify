@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -15,7 +16,7 @@ class _RecordingMessenger implements BinaryMessenger {
   final sent = <(String, ByteData?)>[];
 
   @override
-  Future<ByteData?>? send(String channel, ByteData? message) {
+  Future<ByteData?> send(String channel, ByteData? message) async {
     sent.add((channel, message));
     return null;
   }
@@ -275,15 +276,17 @@ void main() {
       await window(tester, const Size(1600, 1200), 2);
       UiScale.preference = 1.5;
       final transform = Matrix4.translationValues(100, 40, 0);
-      messenger.send(
-        'flutter/textinput',
-        const JSONMethodCodec().encodeMethodCall(
-          MethodCall('TextInput.setEditableSizeAndTransform', {
-            'width': 200.0,
-            'height': 30.0,
-            'transform': transform.storage,
-          }),
-        ),
+      unawaited(
+        messenger.send(
+          'flutter/textinput',
+          const JSONMethodCodec().encodeMethodCall(
+            MethodCall('TextInput.setEditableSizeAndTransform', {
+              'width': 200.0,
+              'height': 30.0,
+              'transform': transform.storage,
+            }),
+          ),
+        )!,
       );
       final sent = lastArguments();
       expect(sent['width'], 200);
@@ -295,13 +298,20 @@ void main() {
         const Offset(165, 90),
       );
 
-      messenger.send(
-        'flutter/platform',
-        const JSONMethodCodec().encodeMethodCall(
-          const MethodCall('ContextMenu.showSystemContextMenu', {
-            'targetRect': {'x': 10.0, 'y': 20.0, 'width': 30.0, 'height': 4.0},
-          }),
-        ),
+      unawaited(
+        messenger.send(
+          'flutter/platform',
+          const JSONMethodCodec().encodeMethodCall(
+            const MethodCall('ContextMenu.showSystemContextMenu', {
+              'targetRect': {
+                'x': 10.0,
+                'y': 20.0,
+                'width': 30.0,
+                'height': 4.0,
+              },
+            }),
+          ),
+        )!,
       );
       expect(lastArguments()['targetRect'], {
         'x': 15,
@@ -315,12 +325,12 @@ void main() {
       await window(tester, const Size(1600, 1200), 2);
       UiScale.preference = 1.5;
       final other = ByteData(3);
-      messenger.send('flutter/mousecursor', other);
+      unawaited(messenger.send('flutter/mousecursor', other)!);
       expect(recorded.sent.last.$2, same(other));
       final show = const JSONMethodCodec().encodeMethodCall(
         const MethodCall('TextInput.show'),
       );
-      messenger.send('flutter/textinput', show);
+      unawaited(messenger.send('flutter/textinput', show)!);
       expect(recorded.sent.last.$2, same(show));
     });
   });

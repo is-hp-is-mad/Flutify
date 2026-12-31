@@ -125,6 +125,9 @@ Flutify 是一个采用 **Google Material 3 Expressive (MD3E)** 设计语言打�
   内容区 < 660px 时分类改排在上方。滑杆拖动时只做局部预览、松手才应用到全局，主题切换不做插值动画（单帧完成）。
   - 主题模式（跟随系统 / 浅色 / 深色）、纯黑背景（OLED）；
   - 强调色：7 个预设 + HSV 自定义（十六进制输入），或「跟随封面取色」——强调色随正在播放的封面变化，并自动保证与背景的对比度（WCAG ≥ 3:1）；
+  - 界面大小（70% – 250%，默认自动）：文字、图标、封面和间距一起缩放，各平台通用，实现在 `lib/core/render/ui_scale.dart`。
+    它在 binding 里改像素密度，不套 Transform，所以菜单、拖动、文字选择的坐标都不用另外换算；只有交给原生代码的位置要过一遍 `UiScale.toWindow` / `rectToWindow`，原生给的长度用 `fromWindow`。
+    自动时跟随系统（Linux 含桌面的分数缩放），安卓和鸿蒙的屏幕短边达到 1200 逻辑像素时放大到短边 900 左右；窗口里至少留 320×400 逻辑像素；
   - 液态玻璃模糊强度 / 不透明度（带实时预览）、字号（85% – 130%）、圆角风格（圆润 / 标准 / 方正）、减弱动效（同时尊重系统设置）。
   - 实现：`AppearanceProvider` 生成主题，主题之外的参数通过 ThemeExtension `FlutifyTokens` 下发（`context.tokens`、`context.motion()`）。
 * **其他设置项**（全部免费账号可用；非外观偏好统一存在 `AppPreferences`，由 `PreferencesProvider` 持久化，播放类偏好由 `PlaybackProvider` 持有）：

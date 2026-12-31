@@ -24,7 +24,7 @@ for f in ('report.json','metrics.json'):
     d=json.load(open(p)); 
     print(n,f,list(d)[:20]); print(json.dumps({k:v for k,v in d.items() if not isinstance(v,list) or len(v)<60},ensure_ascii=False)[:2500]); break
 P
-  grep -iE "overflow|exception|error" log/$1.txt | sort | uniq -c | head -15
+  echo "exit"; tail -c 3000 log/$1.txt; ldd "$bin" | grep "not found"; grep -iE "overflow|exception|error" log/$1.txt | sort | uniq -c | head -15
   sheet log/$1 $1
 }
 tour() { # name size appearance
@@ -44,7 +44,7 @@ tour() { # name size appearance
   xdotool key ctrl+k; sleep 1; xdotool type 'love song'; sleep 2.5; shot $1 search
   xdotool key ctrl+a; sleep 0.5
   xdotool windowsize $win 420 700; sleep 2; shot $1 narrow
-  pkill -f bundle/flutify; sleep 1; pkill openbox; kill $X; sleep 1
+  tail -c 2000 log/$1.txt; pkill -f bundle/flutify; sleep 1; pkill openbox; kill $X; sleep 1
 }
 S='"onboarding":0'
 case "$1" in
