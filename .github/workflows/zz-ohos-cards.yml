@@ -39,8 +39,7 @@ jobs:
       - run: |
           { echo ~/ohos/command-line-tools/ohpm/bin; } >> "$GITHUB_PATH"
           { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk; echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
-          grep -n "locale" -B12 ~/ohos/sdk/26.0.0/ets/api/@ohos.resourceManager.d.ts | grep -i "locale\|zh" | head -30
-          grep -n "getOverride" -A3 ~/ohos/sdk/26.0.0/ets/api/@ohos.resourceManager.d.ts | head -20
+          sed -n 275,290p ~/ohos/sdk/26.0.0/ets/api/@ohos.resourceManager.d.ts; grep -n 'packToFile' -B3 ~/ohos/sdk/26.0.0/ets/api/@ohos.multimedia.image.d.ts | grep 'since\|packToFile'
           pip install pillow -q || sudo apt-get install -y python3-pil
       - name: Make the project
         run: bash .github/zz-cards/make.sh ~/p

@@ -52,7 +52,6 @@ export struct CardBackdrop {
           .blur(40)
           .scale({ x: 1.3, y: 1.3 })
           .opacity(0.4)
-          .draggable(false)
         Column()
           .width('100%')
           .height('100%')
@@ -82,7 +81,6 @@ export struct CoverPlaceholder {
         .width(this.iconSize)
         .height(this.iconSize)
         .fillColor(this.data.base === '' ? $r('app.color.card_subtitle') : WHITE)
-        .draggable(false)
     }
     .width('100%')
     .height('100%')
@@ -104,7 +102,6 @@ export struct CoverThumb {
           .objectFit(ImageFit.Cover)
           .width('100%')
           .height('100%')
-          .draggable(false)
       } else {
         CoverPlaceholder({ data: this.data, iconSize: this.side * 0.42 })
       }
@@ -171,7 +168,6 @@ export struct PlayButton {
         .width(this.side * 0.52)
         .height(this.side * 0.52)
         .fillColor(this.data.base === '' ? $r('app.color.card_on_accent') : this.data.base)
-        .draggable(false)
     }
     .width(this.side)
     .height(this.side)
@@ -205,7 +201,6 @@ export struct SkipButton {
         .width(this.side * (this.filled ? 0.5 : 0.62))
         .height(this.side * (this.filled ? 0.5 : 0.62))
         .fillColor(titleColor(this.data))
-        .draggable(false)
     }
     .width(this.side)
     .height(this.side)

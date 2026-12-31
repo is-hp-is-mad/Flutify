@@ -40,7 +40,6 @@ struct CoverCard {
               .objectFit(ImageFit.Cover)
               .width('100%')
               .height('100%')
-              .draggable(false)
             Column()
               .width('100%')
               .height('100%')

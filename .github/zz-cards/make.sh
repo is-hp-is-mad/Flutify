@@ -35,7 +35,7 @@ for (const f of ['CardParts', ...Object.keys(names).map((n) => 'pages/' + n)]) {
   if (names[n]) imports += `import { ${n} } from '../preview/${n}';\n`;
 }
 const card = (over) => over;
-fs.writeFileSync(p + 'pages/Index.ets', `${imports}import { CardData, emptyCard } from '../cards/CardModel';
+fs.writeFileSync(p + 'pages/Index.ets', `${imports}import { CardData, CardTrack, emptyCard } from '../cards/CardModel';
 function labels(card: CardData): void {
   card.labels = { playPause: '播放或暂停', previous: '上一首', next: '下一首', openApp: '打开', empty: '未在播放', upNext: '接下来播放', queueEmpty: '队列里没有歌曲' };
 }
@@ -44,7 +44,7 @@ function sample(cover: boolean, long: boolean): CardData {
   card.hasTrack = true; card.title = long ? '一首名字特别特别长的歌曲用来看看会不会换行 (Extended Version)' : '夜曲'; card.artist = '周杰伦';
   card.from = '来自 深夜驾驶'; card.showsPause = long;
   if (cover) { card.cover = 'x'; card.base = '#1a2d6b'; card.control = '#3f4f83'; }
-  card.queue = ['七里香', '以父之名', '一路向北', '晴天', '搁浅', '简单爱'].map((t: string) => { return { id: t, title: t, artist: '周杰伦' }; });
+  card.queue = ['七里香', '以父之名', '一路向北', '晴天', '搁浅', '简单爱'].map((t: string): CardTrack => { return { id: t, title: t, artist: '周杰伦' }; });
   return card;
 }
 function none(): CardData { const card = emptyCard(); labels(card); return card; }
