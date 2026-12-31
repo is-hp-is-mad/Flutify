@@ -6,6 +6,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../core/render/clip_safe_fill.dart';
 import '../../services/audio/audio_rhythm.dart';
 import 'rhythm_palette.dart';
 
@@ -284,7 +285,7 @@ class LiquidArtworkPainter extends CustomPainter {
   ) {
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0xFF000000),
+      Paint()..color = clipSafeFill(const Color(0xFF000000)),
     );
     final side = math.max(w, h) * 1.3;
     final paint = Paint()..filterQuality = FilterQuality.low;

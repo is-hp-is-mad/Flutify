@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/render/clip_safe_fill.dart';
 import '../../services/audio/audio_rhythm.dart';
 import '../../services/audio/track_rhythm.dart';
 import 'liquid_artwork_painter.dart';
@@ -489,7 +490,7 @@ class _LiquidArtworkBackgroundState extends State<LiquidArtworkBackground>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ColoredBox(color: widget.fallback),
+          ColoredBox(color: clipSafeFill(widget.fallback)),
           CustomPaint(
             painter: LiquidArtworkPainter(
               phase: _phase,

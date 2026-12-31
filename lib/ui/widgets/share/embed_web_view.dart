@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/flutify_platform.dart';
+import '../../../core/render/clip_safe_fill.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/share_target.dart';
 import '../../../services/auth/auth_constants.dart';
@@ -136,7 +137,9 @@ class _EmbedWebViewState extends State<EmbedWebView> {
         borderRadius: BorderRadius.circular(12),
         child: _failed || _unavailable
             ? ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainer,
+                color: clipSafeFill(
+                  Theme.of(context).colorScheme.surfaceContainer,
+                ),
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(16),

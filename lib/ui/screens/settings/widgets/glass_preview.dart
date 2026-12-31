@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/render/clip_safe_fill.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../theme/flutify_tokens.dart';
 import '../../../widgets/liquid_glass.dart';
@@ -36,7 +37,7 @@ class GlassPreview extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: Color(0xFF14141A)),
+            ColoredBox(color: clipSafeFill(const Color(0xFF14141A))),
             _Blob(
               alignment: const Alignment(-0.85, -0.6),
               size: 120,

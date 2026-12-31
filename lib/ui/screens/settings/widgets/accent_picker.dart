@@ -135,7 +135,7 @@ class _Swatch extends StatelessWidget {
               width: 2,
             ),
           ),
-          child: ClipOval(child: child),
+          child: child,
         ),
       ),
     );
@@ -144,14 +144,19 @@ class _Swatch extends StatelessWidget {
   }
 }
 
+/// Drawn as a circle rather than a square clipped to one: on HarmonyOS an opaque
+/// square inside a round clip erases parts of the ring around it (see
+/// `clipSafeFill`).
 class _Fill extends StatelessWidget {
   final Color color;
 
   const _Fill({required this.color});
 
   @override
-  Widget build(BuildContext context) =>
-      ColoredBox(color: color, child: const SizedBox.expand());
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    child: const SizedBox.expand(),
+  );
 }
 
 /// Rainbow sweep gradient; when the custom color is selected, a small dot of
@@ -165,6 +170,7 @@ class _RainbowFill extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(
+        shape: BoxShape.circle,
         gradient: SweepGradient(
           colors: [
             Color(0xFFFF4D4D),
