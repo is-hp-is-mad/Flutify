@@ -62,6 +62,12 @@ env:
   # for Xcode 27 (flutter/flutter#188625); Windows / Android stay on 3.44.0
   # for now.
   FLUTTER_VERSION_MACOS: '3.44.9'
+  OHOS_FLUTTER_VERSION: '3.50.0+ohos-1.4.3'
+  OHOS_FLUTTER_REPO: 'https://atomgit.com/oh-flutter/flutter_flutter.git'
+  OHOS_SDK_VERSION: '7.0'
+  OHOS_SDK_API: '26.0.0'
+  HVIGOR_VERSION: '6.26.22'
+  OHPM_VERSION: '5.1.0'
 
 jobs:
   prepare:
@@ -761,6 +767,125 @@ jobs:
             dist/*.deb
             dist/*.tar.gz
 
+  ohos:
+    # Self-test builds only (unsigned arm64 HAP, same model as ios-unsigned.ipa):
+    # users sign it with their own HarmonyOS debug certificate/re-sign tool to
+    # sideload on HarmonyOS phones, tablets, or PCs.
+    name: HarmonyOS (HAP)
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    timeout-minutes: 60
+    env:
+      BUILD_LABEL: ${{ needs.prepare.outputs.label }}
+      BUILD_HAP: ${{ needs.prepare.outputs.channel == 'self-test' }}
+      GIT_LFS_SKIP_SMUDGE: '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: env.BUILD_HAP == 'true'
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.BUILD_HAP == 'true'
+        with:
+          targets: aarch64-unknown-linux-ohos
+
+      - uses: Swatinem/rust-cache@v2
+        if: env.BUILD_HAP == 'true'
+        with:
+          prefix-key: ohos-rust
+          workspaces: rust/flutify_core
+
+      - name: Install oh-flutter and OpenHarmony SDK
+        if: env.BUILD_HAP == 'true'
+        run: |
+          mkdir -p ~/ohos/sdk/$OHOS_SDK_API && cd ~/ohos
+          git clone -q --depth 1 -b "$OHOS_FLUTTER_VERSION" "$OHOS_FLUTTER_REPO" flutter
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v$OHOS_SDK_VERSION/ohos-sdk-windows_linux-public.tar.gz
+          curl -fsSL -o sdk.aa $base.aa
+          curl -fsSL -o sdk.ab $base.ab
+          echo "$(curl -fsSL $base.sha256 | cut -d' ' -f1)  -" > sdk.sha256
+          cat sdk.aa sdk.ab | sha256sum -c sdk.sha256
+          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*'
+          find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk/$OHOS_SDK_API \; -delete
+          rm sdk.a?
+          echo "{\"data\": {\"apiVersion\": \"${OHOS_SDK_API%%.*}\"}}" > sdk/$OHOS_SDK_API/sdk-pkg.json
+          for try in 1 2 3 4 5; do
+            flutter/bin/dart --version && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
+
+      - name: Install hvigor and ohpm
+        if: env.BUILD_HAP == 'true'
+        run: |
+          mkdir -p ~/ohos/hvigor ~/ohos/bin && cd ~/ohos/hvigor
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION
+          cd ..
+          page=https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION
+          zip=$(curl -fsSL $page/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2)
+          curl -fsSL -o ohpm.zip "$page/$zip"
+          unzip -q ohpm.zip 'command-line-tools/ohpm/*' && rm ohpm.zip
+          printf '#!/bin/bash\nexec node "%s/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js" "$@"\n' ~/ohos > bin/hvigorw
+          chmod +x bin/hvigorw
+          { echo ~/ohos/bin; echo ~/ohos/command-line-tools/ohpm/bin; echo ~/ohos/flutter/bin; } >> "$GITHUB_PATH"
+          { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk
+            echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v4
+        if: env.BUILD_HAP == 'true'
+        id: pub
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+
+      - name: Prepare HarmonyOS plugins and version metadata
+        if: env.BUILD_HAP == 'true'
+        run: |
+          node tool/ohos_prepare.cjs
+          sed -i -E "s/\"runtimeOS\": \"HarmonyOS\"/\"runtimeOS\": \"OpenHarmony\", \"compileSdkVersion\": \"$OHOS_SDK_API\"/; s/\"[0-9.]+\(([0-9]+)\)\"/\1/" ohos/build-profile.json5
+          sed -i 's/"phone"/"default"/' ohos/entry/src/main/module.json5
+          OHOS_VERSION_NAME="${BUILD_LABEL#v}"
+          sed -i -E "s/\"versionName\": \"[^\"]+\"/\"versionName\": \"${OHOS_VERSION_NAME}\"/; s/\"versionCode\": [0-9]+/\"versionCode\": ${GITHUB_RUN_NUMBER}/" ohos/AppScope/app.json5
+          flutter pub get
+
+      - uses: actions/cache/save@v4
+        if: env.BUILD_HAP == 'true' && steps.pub.outputs.cache-hit != 'true'
+        with:
+          path: ~/.pub-cache
+          key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
+
+      - name: Build Rust core for ohos-arm64
+        if: env.BUILD_HAP == 'true'
+        run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
+
+      - name: Build unsigned HAP
+        if: env.BUILD_HAP == 'true'
+        run: |
+          if ! flutter build hap --release --no-codesign --target-platform ohos-arm64 --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }} -v > build.log 2>&1; then
+            sed -i 's/\x1b\[[0-9;]*m//g' build.log
+            grep -iE -A6 'error|Failed :' build.log | grep -v WARN | cut -c1-500 | head -400
+            tail -40 build.log | cut -c1-500
+            exit 1
+          fi
+          hap=$(find ohos/entry/build -name '*-unsigned.hap' | head -1)
+          test -s "$hap" || { echo "Unsigned HAP not found"; exit 1; }
+          unzip -l "$hap" > contents.txt
+          for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
+          mkdir -p dist
+          cp "$hap" "dist/Flutify-${BUILD_LABEL}-ohos-arm64-unsigned.hap"
+          ls -lh "dist/Flutify-${BUILD_LABEL}-ohos-arm64-unsigned.hap"
+
+      - uses: actions/upload-artifact@v4
+        if: env.BUILD_HAP == 'true'
+        with:
+          name: ohos
+          path: dist/*-ohos-arm64-unsigned.hap
+
   release:
     name: Publish release
     if: >-
@@ -775,10 +900,11 @@ jobs:
           needs.macos.result == 'success' &&
           needs.ios.result == 'success' &&
           needs.macos-tests.result == 'success' &&
-          needs.linux.result == 'success'
+          needs.linux.result == 'success' &&
+          needs.ohos.result == 'success'
         )
       )
-    needs: [prepare, android, windows, macos, ios, macos-tests, linux]
+    needs: [prepare, android, windows, macos, ios, macos-tests, linux, ohos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -793,7 +919,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: '{android,windows-*,macos,ios,linux}'
+          pattern: '{android,windows-*,macos,ios,linux,ohos}'
           path: dist
           merge-multiple: true
 
@@ -807,7 +933,7 @@ jobs:
           cd dist
           if [ "$CHANNEL" = self-test ]; then
             missing=""
-            for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip ios-unsigned.ipa linux-x64.deb linux-x64.tar.gz; do
+            for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip ios-unsigned.ipa linux-x64.deb linux-x64.tar.gz ohos-arm64-unsigned.hap; do
               if [ ! -s "Flutify-${BUILD_LABEL}-${suffix}" ]; then
                 echo "::warning::self-test skipping missing/timed-out package: ${suffix}"
                 missing="${missing}${missing:+, }${suffix}"
