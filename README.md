@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-**Flutter + Rust (`flutify_core`)** 驱动的跨平台 Spotify 第三方客户端 · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
+**Flutter + Rust (`flutify_core`)** 驱动的跨平台 Spotify 第三方客户端 · Windows (x64 / ARM64) · Android · macOS · iOS · Linux · HarmonyOS
 
 [下载安装](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -21,8 +21,8 @@
 ## ✨ 核心功能
 
 ### 🎧 听歌与媒体库
-- **无缝授权与浏览**：应用内 Spotify 官方登录页一次登录即可自动维护会话与令牌，支持主页、探索（WatchFeed）、搜索、歌单、专辑、艺人、播客节目与单集、Canvas 动态封面
-- **全曲播放与边下边播**：支持 Widevine（Windows WebView2 / Android Media3 / Linux Chrome）、FairPlay（macOS / iOS）与协议流式解密，支持按文件响度数据自动音量均衡（ReplayGain）、歌曲间淡入淡出及重启断点续播
+- **双通道登录与浏览**：支持 **Web API（网页登录）** 与 **Desktop API（扫码 / OAuth 独立登录）** 两种登录方式，登录页会自动检测当前平台是否具备 Widevine / WebView 解密能力并优先推荐合适方式；一次登录自动维护会话与令牌，支持主页、探索（WatchFeed）、搜索、歌单、专辑、艺人、播客节目与单集、Canvas 动态封面
+- **全曲播放与边下边播**：支持 Widevine（Windows WebView2 / Android Media3 / Linux Chrome & Firefox）、FairPlay（macOS / iOS）以及 Desktop API（PlayPlay v5 曲目与播客）headfile 秒开与流式解密；支持按文件响度数据自动音量均衡（ReplayGain）、歌曲间淡入淡出及重启断点续播
 - **双层播放队列**：支持「下一首播放（手动队列）」与「来自歌单/专辑（上下文队列）」、随机、列表循环与单曲循环
 - **多账号歌单备份**：支持绑定多个 Spotify 账号独立备份已点赞歌曲与收藏歌单，原子落盘并支持勾选部分条目合并导入当前账号；每次备份会在不登录的情况下检查歌单是否公开并标注，公开的按 ID 导入，非公开的用保存的曲目
 
@@ -67,9 +67,8 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 | **Android** | `*-android-arm64-v8a.apk` | 绝大多数手机选此版本；不确定架构可选 `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支持；未做 Developer ID 签名与 Apple 公证，详见 [macOS 说明](docs/MACOS.md) |
 | **iOS 15+（仅自测版）** | `*-ios-unsigned.ipa` | 未签名，需用自己的 Apple 帐户签名后安装，尚未在真机上完整验证，详见 [iOS 说明](docs/IOS.md) |
-| **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），运行需 `libmpv`，全曲播放调用系统 Chrome/Chromium（含 Widevine），详见 [Linux 说明](docs/LINUX.md) |
-
-**HarmonyOS（测试支持，API 17+）**：鸿蒙目前是测试支持，可能不可用。Releases 不提供鸿蒙安装包，需要自行构建并自行签名后安装，步骤见 [HarmonyOS 说明](docs/HARMONYOS.md)。
+| **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），遵循系统 DPI 缩放，运行需 `libmpv`；Web 模式调用系统 Chrome / Chromium / Firefox（含 Widevine），也支持直接用 Desktop API 独立播放，详见 [Linux 说明](docs/LINUX.md) |
+| **HarmonyOS（测试支持，仅自测版）** | `*-ohos-arm64-unsigned.hap` | API 17+（HarmonyOS 5.0.5+）；未签名，需自签后安装，或按 [HarmonyOS 说明](docs/HARMONYOS.md) 自行构建；推荐登录时直接使用 Desktop API 播放全曲与播客 |
 
 ### 快速上手
 1. 首次打开进入「设置 → 登录」，在弹出的 Spotify 官方登录页完成登录。
@@ -93,8 +92,8 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 
 - **macOS**：未做 Developer ID 签名与公证，首次打开需在系统「隐私与安全性」中放行。
 - **iOS**：安装包未签名，iPhone 不能直接安装；用免费 Apple 帐户签名的应用 7 天后要重新签名，详见 [iOS 说明](docs/IOS.md)。
-- **Linux**：不内置 WebView，全曲播放依赖本机已安装的 Google Chrome / Chromium（含 Widevine）及 `libmpv`，部分桌面系统托盘/任务栏扩展能力受限，详见 [Linux 说明](docs/LINUX.md)。
-- **HarmonyOS（测试支持）**：可能不可用；可以在应用内的 Spotify 网页登录（还没在真机上试过），不行时手动填入 `sp_dc`；默认播放方式放不了加密歌曲，只能播放未加密的音频（如部分播客）；超级歌词还不能单独显示到其他屏幕，详见 [HarmonyOS 说明](docs/HARMONYOS.md)。
+- **Linux**：不内置 WebView，Web 登录模式依赖本机 Google Chrome / Chromium / Firefox（含 Widevine）及 `libmpv`；也可在登录页直接使用 Desktop API 独立登录与播放，无需浏览器；详见 [Linux 说明](docs/LINUX.md)。
+- **HarmonyOS（测试支持）**：`self-test` 通道提供未签名 `arm64` `.hap`（需自签安装）；ArkWeb 不支持 Widevine，登录页默认优先推荐 **Desktop API（PlayPlay v5）** 独立登录并播放全曲与播客；超级歌词还不能单独显示到其他屏幕，详见 [HarmonyOS 说明](docs/HARMONYOS.md)。
 
 遇到问题欢迎提交 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)。
 
