@@ -28,4 +28,4 @@ jobs:
           [ "$MODE" = publish ] || TAG="zz-timing-test-${{ matrix.role }}"
           export TARGET=$(git rev-parse "v0.19.521-beta^{commit}")
           chronyc tracking 2>/dev/null | grep -E 'System time|Leap' || true
-          python3 tool/zz/timed_publish.py "$MODE" "$TAG" "$AT" ${{ matrix.delay }}
+          python3 tool/zz/timed_publish.py "$MODE" "$TAG" "$AT" "$(python3 -c "print(${{ matrix.delay }} + ${EXTRA:-0})")"
