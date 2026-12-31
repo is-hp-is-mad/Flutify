@@ -1,0 +1,8 @@
+# TEMPORARY: lets the CI tour choose the appearance and start arguments.
+p='lib/self_test/mock_services.dart'; s=open(p,encoding='utf-8',newline='').read()
+a="      'sp_auth_method': 'desktop',"
+assert a in s
+s=s.replace(a,a+"\n      'ui_appearance': Platform.environment['ZZ_APPEARANCE'] ?? '',",1); open(p,'w',encoding='utf-8',newline='').write(s)
+p='lib/main.dart'; s=open(p,encoding='utf-8',newline='').read()
+s=s.replace("LaunchArgs.parse(args)","LaunchArgs.parse([...args, ...?Platform.environment['ZZ_ARGS']?.split(' ')])")
+s=s.replace("import 'package:flutter/material.dart';","import 'dart:io';\nimport 'package:flutter/material.dart';",1); open(p,'w',encoding='utf-8',newline='').write(s)
