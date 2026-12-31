@@ -509,6 +509,12 @@ class MockSpotifyAuthService implements SpotifyAuthService {
       DateTime.now().add(const Duration(days: 7));
 
   @override
+  bool get hasFreshAccessToken => true;
+
+  @override
+  Future<void> refreshIfExpiredOnResume() async {}
+
+  @override
   bool get needsProfile => false;
 
   @override

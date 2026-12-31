@@ -138,7 +138,9 @@ class AuthSessionStore {
   /// [epoch] as expired without touching the Web session or refresh grant.
   Future<void> expirePlayPlayAccessToken(int epoch) async {
     if (epoch != _sessionEpoch) return;
-    await writeSession(epoch, [() => _prefs.setInt(_keyPlayPlayAccessExpiry, 0)]);
+    await writeSession(epoch, [
+      () => _prefs.setInt(_keyPlayPlayAccessExpiry, 0),
+    ]);
   }
 
   Future<void> invalidateSession(int epoch) {

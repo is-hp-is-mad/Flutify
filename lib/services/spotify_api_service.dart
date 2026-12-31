@@ -147,9 +147,8 @@ class SpotifyApiService {
   late final LyricsService lyrics = LyricsService(
     _client,
     headers: _headers,
-    onUnauthorized: () => _useDesktopOAuth
-        ? _forceRefreshDesktopAuth()
-        : _forceRefreshWebAuth(),
+    onUnauthorized: () =>
+        _useDesktopOAuth ? _forceRefreshDesktopAuth() : _forceRefreshWebAuth(),
     useRustSession: () => !_useDesktopOAuth,
   );
 

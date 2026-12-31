@@ -136,14 +136,11 @@ pub fn evict_client(proxy: &str) {
 }
 
 /// Whether [error] looks like a dead/stale pooled connection (NAT drop, OS
-/// freezer/Doze, server idle close, HTTP/2 GOAWAY/RST) rather than a timeout
-/// or an application-level rejection.
+/// freezer/Doze, server idle close, HTTP/2 GOAWAY/RST) rather than a timeout,
+/// a fresh TCP connect failure (e.g. unreachable host), or an application error.
 pub fn is_stale_connection_error(error: &reqwest::Error) -> bool {
-    if error.is_timeout() {
+    if error.is_timeout() || error.is_connect() {
         return false;
-    }
-    if error.is_connect() {
-        return true;
     }
     let msg = error.to_string().to_ascii_lowercase();
     [
@@ -382,10 +379,9 @@ async fn send_with_stale_retry(
     {
         Ok(resp) => Ok(resp),
         Err(e) => {
-            let stale = is_stale_connection_error(&e);
-            if !request.fresh && stale {
+            if !request.fresh && is_stale_connection_error(&e) {
                 evict_client(&request.proxy);
-                if e.is_connect() || is_idempotent_method(&request.method) {
+                if is_idempotent_method(&request.method) {
                     return build(request, true)?
                         .timeout(timeout)
                         .send()
