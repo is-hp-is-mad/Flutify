@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/render/clip_safe_fill.dart';
+
 /// Shared image widget for covers / avatars.
 ///
 /// Performance: sets memCacheWidth to the actual display size x device pixel
@@ -56,7 +58,7 @@ class CoverImage extends StatelessWidget {
   Widget _buildImage(BuildContext context, double? logicalWidth) {
     final colorScheme = Theme.of(context).colorScheme;
     final placeholder = ColoredBox(
-      color: colorScheme.surfaceContainerHigh,
+      color: clipSafeFill(colorScheme.surfaceContainerHigh),
       child: Center(
         child: Icon(
           placeholderIcon,
@@ -95,7 +97,7 @@ class CoverImage extends StatelessWidget {
       fadeInDuration: fadeIn,
       fadeOutDuration: Duration.zero,
       placeholder: (_, _) =>
-          ColoredBox(color: colorScheme.surfaceContainerHigh),
+          ColoredBox(color: clipSafeFill(colorScheme.surfaceContainerHigh)),
       errorWidget: (_, _, _) => placeholder,
     );
   }

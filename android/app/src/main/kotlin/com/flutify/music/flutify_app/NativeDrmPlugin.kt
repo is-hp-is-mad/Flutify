@@ -128,6 +128,7 @@ class NativeDrmPlugin(
                     player?.volume = requestedVolume
                     result.success(null)
                 }
+                "isWidevineSupported" -> { result.success(widevineSupported) }
                 "stop" -> { stopPlayback(); result.success(null) }
                 "dispose" -> { release(); result.success(null) }
                 else -> result.notImplemented()

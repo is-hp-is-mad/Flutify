@@ -8,6 +8,7 @@ import 'package:hyper_glass/hyper_ui.dart' show Hy;
 
 import '../../core/debug_toggles.dart';
 import '../../core/perf_flags.dart';
+import '../../core/render/clip_safe_fill.dart';
 import '../../theme/flutify_tokens.dart';
 import '../../theme/hyper_back_chevron.dart';
 import '../shell/desktop/desktop_window.dart';
@@ -158,7 +159,7 @@ class HyperBlendSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final solid = ClipRRect(
       borderRadius: borderRadius,
-      child: ColoredBox(color: material.fallback, child: child),
+      child: ColoredBox(color: clipSafeFill(material.fallback), child: child),
     );
     if (solidOnly(context)) return solid;
     final radius = borderRadius.topLeft.x;

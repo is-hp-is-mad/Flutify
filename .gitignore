@@ -86,3 +86,4 @@ docs/WIDEVINE.md
 # HarmonyOS dependencies, written by tool/ohos_prepare.cjs
 /pubspec_overrides.yaml
 /ohos/.adapted_packages/
+/.ohos_plugins/

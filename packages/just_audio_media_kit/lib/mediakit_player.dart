@@ -128,18 +128,36 @@ class MediaKitPlayer extends AudioPlayerPlatform {
         _dataController.add(PlayerDataMessage(volume: volume / 100.0));
       }),
       _player.stream.completed.listen((completed) {
-        _bufferedPosition = _position = Duration.zero;
-        if (completed &&
-            // is at the end of the [Playlist]
-            _currentIndex == _player.state.playlist.medias.length - 1 &&
-            // is not looping (technically this shouldn't be fired if the player is looping)
-            _player.state.playlistMode == PlaylistMode.none) {
-          _processingState = ProcessingStateMessage.completed;
+        if (completed) {
+          _bufferedPosition = _position = Duration.zero;
+          if (
+              // is at the end of the [Playlist]
+              _currentIndex == _player.state.playlist.medias.length - 1 &&
+                  // is not looping (technically this shouldn't be fired if the player is looping)
+                  _player.state.playlistMode == PlaylistMode.none) {
+            _processingState = ProcessingStateMessage.completed;
+          }
+        } else if (_processingState == ProcessingStateMessage.completed) {
+          // Flutify patch: libmpv reports completed=false when resuming or
+          // seeking after EOF; clear completed so just_audio does not stay
+          // stuck in ProcessingState.completed while audio is playing.
+          _processingState = ProcessingStateMessage.ready;
         }
         _errorCode = null;
         _errorMessage = null;
 
         _updatePlaybackEvent();
+      }),
+      _player.stream.playing.listen((isPlaying) {
+        // Flutify patch: guard against _processingState remaining stuck at
+        // completed while libmpv is actively playing (e.g. repeat-one or
+        // replay after end-of-context on Linux/Windows).
+        if (isPlaying &&
+            _mediaOpened &&
+            _processingState == ProcessingStateMessage.completed) {
+          _processingState = ProcessingStateMessage.ready;
+          _updatePlaybackEvent();
+        }
       }),
       _player.stream.error.listen((error) {
         final errorUri = RegExp(r'Failed to open (.*)\.').firstMatch(error)?[1];
@@ -267,6 +285,10 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   Future<PlayResponse> play(PlayRequest request) async {
     _playing = true;
     if (_mediaOpened) {
+      if (_processingState == ProcessingStateMessage.completed) {
+        _processingState = ProcessingStateMessage.ready;
+        _updatePlaybackEvent();
+      }
       await _player.play();
     }
     return PlayResponse();
@@ -337,6 +359,10 @@ class MediaKitPlayer extends AudioPlayerPlatform {
       }
     } else {
       _position = Duration.zero;
+    }
+
+    if (_processingState == ProcessingStateMessage.completed) {
+      _processingState = ProcessingStateMessage.ready;
     }
 
     // reset position on seek

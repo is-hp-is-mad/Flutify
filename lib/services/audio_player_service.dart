@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:just_audio/just_audio.dart';
 
 import '../core/platform/flutify_platform.dart';
@@ -189,8 +190,32 @@ class AudioPlayerService implements AudioEngine {
 
   @override
   Future<void> play() => _player.play();
+
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    if (_recreateOnSwitch) {
+      // On HarmonyOS, `fluttertpc_just_audio`'s `MediaAvPlayer` leaves
+      // `isPlaying = true` when AVPlayer enters `'completed'`. Calling native
+      // `pause()` in `'completed'` (or `'idle'`) throws `5400102`
+      // (`AVPLAYER_STATE_ERROR`), which `PlaybackProvider._playAudio()` wraps
+      // as a network error during auto-next-track.
+      final state = _player.processingState;
+      if (state == ProcessingState.completed ||
+          state == ProcessingState.idle ||
+          !_player.playing) {
+        return;
+      }
+      try {
+        await _player.pause();
+      } on PlatformException {
+        // Guard against an end-of-track race where native AVPlayer reached
+        // `'completed'` before Dart received the state event.
+      }
+      return;
+    }
+    await _player.pause();
+  }
+
   @override
   Future<void> seek(Duration position) => _player.seek(position);
   @override
@@ -200,7 +225,21 @@ class AudioPlayerService implements AudioEngine {
   }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() async {
+    if (_recreateOnSwitch) {
+      final state = _player.processingState;
+      if (state == ProcessingState.idle || state == ProcessingState.completed) {
+        return;
+      }
+      try {
+        await _player.stop();
+      } on PlatformException {
+        // Same OHOS AVPlayer state-machine race guard as pause().
+      }
+      return;
+    }
+    await _player.stop();
+  }
 
   @override
   void dispose() {

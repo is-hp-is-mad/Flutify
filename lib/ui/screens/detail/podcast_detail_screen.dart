@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/render/clip_safe_fill.dart';
 import '../../../l10n/formatters.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/playback_context.dart';
@@ -382,7 +383,7 @@ class _Cover extends StatelessWidget {
               )
             else
               ColoredBox(
-                color: colorScheme.surfaceContainerHigh,
+                color: clipSafeFill(colorScheme.surfaceContainerHigh),
                 child: Icon(
                   Icons.podcasts_rounded,
                   color: colorScheme.onSurfaceVariant,
