@@ -9,30 +9,24 @@ concurrency:
   group: zz-ohos-cards
   cancel-in-progress: true
 jobs:
-  recon:
+  embedding:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - run: |
-          mkdir -p ~/ohos/sdk && cd ~/ohos
-          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
-          curl -fsSL -o sdk.aa $base.aa; curl -fsSL -o sdk.ab $base.ab
-          cat sdk.aa sdk.ab | tar tz > list.txt; cat list.txt
-          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*'
+          git clone -q --depth 1 --filter=blob:none --sparse -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git flutter
+          cd flutter; git sparse-checkout set engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos
+          cd engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos; ls
+          for f in FlutterAbility.ets FlutterAbilityAndEntryDelegate.ets; do echo "=== $f"; cat $f; done
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          mkdir -p sdk; base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          (curl -fsSL $base.aa; curl -fsSL $base.ab) | tar xz --wildcards '*linux*previewer*' '*linux*toolchains*' '*linux*ets*'
           find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk \; -delete
-          ls sdk; find sdk/previewer -maxdepth 3 | head -60
-          git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git flutter
-      - name: form api
-        run: |
-          cd ~/ohos/sdk/ets
-          find . -name '*form*' | grep -i '\.d\.\(ets\|ts\)$' | head -60
-          strip() { sed '/^ *\/\?\*\( @syscap\| @stagemodelonly\| @atomicservice\| @crossplatform\)/d' "$1"; }
-          for f in @ohos.app.form.formInfo.d.ts @ohos.app.form.formProvider.d.ts @ohos.app.form.formBindingData.d.ts @ohos.app.form.FormExtensionAbility.d.ts @ohos.app.ability.UIAbility.d.ts @ohos.effectKit.d.ts; do echo "=== $f"; strip $(find . -name "$f" | head -1); done
-      - name: schema
-        run: |
-          cd ~/ohos/sdk; find . -iname '*form*.json' | grep -v node_modules | head; find . -iname '*forms*schema*' -exec cat {} \; | head -600
-      - name: component flags
-        run: |
-          cd ~/ohos/sdk/ets; ls build-tools/ets-loader | head -50; ls build-tools/ets-loader/form_components 2>/dev/null
-          cat build-tools/ets-loader/form_config/*.json 2>/dev/null | head -300
-          for n in accessibilityText blur linearGradient onAreaChange onSizeChange clip foregroundEffect; do echo "== $n"; grep -n -B22 "^    $n(" component/common.d.ts | head -80; done
+          cat sdk/toolchains/modulecheck/forms.json
+          echo "=== attrs"; tr -d ' \n' < sdk/ets/build-tools/ets-loader/form_components/common_attrs.json; echo
+          for c in image text stack button; do echo; echo "$c"; tr -d ' \n' < sdk/ets/build-tools/ets-loader/form_components/$c.json; done
+          echo; echo "=== previewer"; cd sdk/previewer/common/bin; chmod +x Previewer; ldd Previewer | grep -i "not found"; LD_LIBRARY_PATH=. ./Previewer -h; LD_LIBRARY_PATH=. ./Previewer -v; ls; ls ..; strings Previewer | grep -i "^-\|glfw\|gui" | head -80
