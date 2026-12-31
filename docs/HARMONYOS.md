@@ -118,6 +118,8 @@ $env:OHOS_NDK_HOME = "C:\path\to\openharmony\native"
 node tool/ohos_prepare.cjs
 ```
 
+网页组件插件 `flutter_inappwebview_ohos` 也会按 `ohos/pubspec_overrides.yaml` 里的版本下载一份到本地再改：ArkWeb 的 `setCustomUserAgent` 只改浏览器标识字符串，不带 Chrome 应有的 Client Hints（`navigator.userAgentData` 和 `sec-ch-ua` 请求头），Spotify 登录页看到两边对不上就不发验证码。脚本把插件里每一处设置浏览器标识的地方换成 `ohos/plugin_patches/flutter_inappwebview_ohos/UserAgentClientHints.ets` 里的 `applyUserAgent`，两样一起设置。这个接口要 HarmonyOS API 24，更早的系统还是只改字符串。插件换版本后设置的处数变了，脚本会报错停下，核对后再改 `tool/ohos_prepare.cjs` 里的 `WEBVIEW_USER_AGENT_CALLS`。
+
 它写出的文件都已被 git 忽略，只有 `ohos/build-profile.json5` 里的最低系统版本会按 Flutter 版本改动。构建其他平台前要换回来：`node tool/ohos_prepare.cjs --undo`，它会删掉这些文件，还原 `pubspec.lock` 和最低系统版本，签名配置不动。3.50 的 `flutter pub get` 还会改 `analysis_options.yaml`，提交代码前用 `git checkout -- analysis_options.yaml` 还原。换了 Flutter 版本后重新跑一次，再执行 `flutter clean`。
 
 ### 4. 构建 HAP 包
