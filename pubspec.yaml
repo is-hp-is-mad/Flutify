@@ -46,6 +46,8 @@ dependencies:
   shared_preferences: ^2.5.5
   intl: ^0.20.2
   just_audio: ^0.10.6
+  # Its method channel is adapted to the HarmonyOS port, see lib/services/audio/ohos_just_audio.dart
+  just_audio_platform_interface: ^4.6.0
   path_provider: ^2.1.6
   file_selector: ^1.1.0
   flutter_rust_bridge: 2.13.0

@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import '../core/platform/flutify_platform.dart';
 import '../models/track_playback_exception.dart';
 import 'audio/audio_engine.dart';
+import 'audio/ohos_just_audio.dart';
 import 'downloading_audio_source.dart';
 import 'protocol/progressive_download.dart';
 
@@ -20,9 +21,6 @@ class AudioPlayerService implements AudioEngine {
   bool _hasLoadedOnce = false;
   bool _disposed = false;
   double _volume = 1.0;
-
-  /// HarmonyOS only: the player whose source is still loading.
-  AudioPlayer? _loading;
 
   StreamController<Duration>? _positionCtrl;
   StreamController<Duration?>? _durationCtrl;
@@ -44,6 +42,7 @@ class AudioPlayerService implements AudioEngine {
   }
 
   static AudioPlayer _createDefaultPlayer() {
+    if (FlutifyPlatform.isOhos) OhosJustAudio.ensureInstalled();
     if (!kIsWeb && Platform.isAndroid) {
       return AudioPlayer(
         audioLoadConfiguration: const AudioLoadConfiguration(
@@ -170,7 +169,6 @@ class AudioPlayerService implements AudioEngine {
     }
     _hasLoadedOnce = true;
     final target = _player;
-    if (_recreateOnSwitch) _loading = target;
     try {
       await target.setAudioSource(source, initialPosition: initialPosition);
     } on PlayerInterruptedException {
@@ -182,13 +180,8 @@ class AudioPlayerService implements AudioEngine {
         '音频文件无法解码，已跳过',
         e,
       );
-    } finally {
-      if (identical(_loading, target)) _loading = null;
     }
     if (!identical(_player, target)) return;
-    if (_recreateOnSwitch && target.volume != _volume) {
-      unawaited(target.setVolume(_volume).catchError((Object _) {}));
-    }
     // just_audio's play() only completes when playback ends / pauses, so it
     // must not be awaited, or it would block later track-switching logic.
     if (autoplay) unawaited(target.play().catchError((Object _) {}));
@@ -234,11 +227,6 @@ class AudioPlayerService implements AudioEngine {
   @override
   Future<void> setVolume(double volume) async {
     _volume = volume.clamp(0.0, 1.0);
-    // AVPlayer answers a volume change before it is prepared with a state
-    // error (5400102), and the port fails the load in progress with it: a
-    // playable song would be reported as broken and skipped. [_setSource]
-    // applies the volume once the source is in place.
-    if (identical(_loading, _player)) return;
     await _player.setVolume(_volume);
   }
 

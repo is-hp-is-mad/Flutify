@@ -6,8 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Plays through a stand-in for the HarmonyOS port of just_audio. Like the real
-/// one it fails a pending load when the volume is set before the player is
-/// prepared, and refuses to pause once the song is over.
+/// one it refuses a volume or speed before the player is prepared, reports that
+/// a moment later and fails the load going on by then. It also refuses to pause
+/// once the song is over.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
@@ -61,11 +62,16 @@ void main() {
             }),
           );
           return pending.future;
-        case 'setVolume':
-          volumes.add((call.arguments as Map)['volume'] as double);
-          final pending = load;
-          if (pending != null && !pending.isCompleted) {
-            pending.completeError(PlatformException(code: '5400102'));
+        case 'setVolume' || 'setSpeed':
+          if (call.method == 'setVolume') {
+            volumes.add((call.arguments as Map)['volume'] as double);
+          }
+          if (state == 0) {
+            Timer(const Duration(milliseconds: 5), () {
+              if (load case final pending? when !pending.isCompleted) {
+                pending.completeError(PlatformException(code: '5400102'));
+              }
+            });
           }
       }
       return Future.value(<Object?, Object?>{});
@@ -94,18 +100,23 @@ void main() {
 
   tearDown(() => FlutifyPlatform.debugIsOhosOverride = null);
 
-  test('changing the volume while a song loads does not fail it', () async {
+  test('the volume does not fail the song that is loading', () async {
     final service = AudioPlayerService();
     addTearDown(service.dispose);
 
+    // Restored at startup, before anything plays
+    await service.setVolume(0.6);
     final playing = service.playFile('/song.ogg', autoplay: false);
     await loading.future;
-    await service.setVolume(0.4);
+    unawaited(service.setVolume(0.4));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(volumes, isEmpty);
     prepared.complete();
     await playing;
     await pumpEventQueue();
 
     expect(volumes.last, 0.4);
+    expect(calls.indexOf('setSpeed'), greaterThan(calls.indexOf('load')));
   });
 
   test('pausing after the end of a song reaches the player', () async {
