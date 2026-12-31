@@ -39,6 +39,9 @@ const WEBVIEW_USER_AGENT_CALLS = 6;
 const root = path.dirname(__dirname);
 const overrides = path.join(root, 'pubspec_overrides.yaml');
 const copies = path.join(root, 'ohos', '.adapted_packages');
+// Not under ohos/ like the other copies: hvigor takes a plugin's module only
+// from a path that starts with "./" or "../", and Flutter leaves out the "./".
+const pluginCopies = path.join(root, '.ohos_plugins');
 const buildProfile = path.join(root, 'ohos', 'build-profile.json5');
 const clientHints = path.join(root, 'ohos', 'plugin_patches', WEBVIEW_PACKAGE, 'UserAgentClientHints.ets');
 
@@ -203,7 +206,7 @@ function patchWebView(plugin, expectedCalls = WEBVIEW_USER_AGENT_CALLS) {
 
 /** Puts a patched copy of the WebView plugin into target. */
 function copyWebView({ url, ref }, target) {
-  const clone = path.join(copies, '.webview_clone');
+  const clone = path.join(path.dirname(target), '.clone');
   run('git', ['-c', 'advice.detachedHead=false', 'clone', '-q', '--depth', '1', '-b', ref, url, clone], {
     // The example videos are in Git LFS and not needed.
     env: { ...process.env, GIT_LFS_SKIP_SMUDGE: '1' },
@@ -215,6 +218,7 @@ function copyWebView({ url, ref }, target) {
 
 function undo() {
   fs.rmSync(copies, { recursive: true, force: true });
+  fs.rmSync(pluginCopies, { recursive: true, force: true });
   fs.rmSync(overrides, { force: true });
   setApiLevel(DEFAULT_API_LEVEL);
   run('git', ['checkout', '--', 'pubspec.lock']);
@@ -225,6 +229,7 @@ function prepare() {
   const version = flutterVersion();
   const apiLevel = apiLevelFor(version);
   fs.rmSync(copies, { recursive: true, force: true });
+  fs.rmSync(pluginCopies, { recursive: true, force: true });
   const lock = fs.readFileSync(path.join(root, 'pubspec.lock'), 'utf8');
   let text = fs.readFileSync(path.join(root, 'ohos', 'pubspec_overrides.yaml'), 'utf8');
   for (const name of ADAPTED_PACKAGES) {
@@ -233,8 +238,8 @@ function prepare() {
     adaptPackage(cachedPackage(`${name}-${packageVersion}`), path.join(copies, name));
     text += `  ${name}:\n    path: ohos/.adapted_packages/${name}\n`;
   }
-  copyWebView(gitDependency(text, 'flutter_inappwebview'), path.join(copies, WEBVIEW_PACKAGE));
-  text += `  ${WEBVIEW_PACKAGE}:\n    path: ohos/.adapted_packages/${WEBVIEW_PACKAGE}\n`;
+  copyWebView(gitDependency(text, 'flutter_inappwebview'), path.join(pluginCopies, WEBVIEW_PACKAGE));
+  text += `  ${WEBVIEW_PACKAGE}:\n    path: .ohos_plugins/${WEBVIEW_PACKAGE}\n`;
   fs.writeFileSync(overrides, text);
   setApiLevel(apiLevel);
   console.log(`Wrote pubspec_overrides.yaml. Flutter ${version}, HarmonyOS ${apiLevel} and later.`);
