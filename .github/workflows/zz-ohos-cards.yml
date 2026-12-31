@@ -61,28 +61,50 @@ jobs:
         with:
           path: ~/ohos
           key: zz-ohos-sdk-7.0-b
-      - name: Previewer
+      - run: cd ~/p/entry/.preview/default/intermediates && tar czf ~/preview.tgz loader_out/default/ets loader/default res/default
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: ~/preview.tgz
+          include-hidden-files: true
+          retention-days: 1
+  windows:
+    needs: cards
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: pv
+        with:
+          path: pv
+          key: zz-ohos-previewer-win-7.0
+      - if: steps.pv.outputs.cache-hit != 'true'
         run: |
-          cd ~/ohos/sdk/26.0.0; for l in ; do echo "$l: $(find . -name "$l*" | head -3 | tr '\n' ' ')"; done
+          mkdir -p pv; base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          (curl -fsSL $base.aa; curl -fsSL $base.ab) | tar xz --wildcards '*windows*previewer*'
+          unzip -q $(find ohos-sdk -name 'previewer*.zip') -d pv
+      - if: steps.pv.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: pv
+          key: zz-ohos-previewer-win-7.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview
+      - run: |
           pip install -q websockets
-          dirs=$(find ~/ohos/sdk/26.0.0 -name '*.so' -printf '%h\n' | sort -u | tr '\n' ':')
-          b=~/ohos/sdk/26.0.0/previewer/common/bin; chmod +x $b/Previewer
-          # The Linux previewer comes without some libraries: stand-ins, the calls are resolved late
-          mkdir -p ~/lib; sudo apt-get install -y -q libbrotli-dev libc-ares-dev zlib1g-dev xvfb > /dev/null
-          echo > ~/e.c; mk() { gcc -shared -fPIC -o ~/lib/$1.so ~/e.c -Wl,--no-as-needed "${@:2}"; }
-          mk libshared_libz -lz; mk libbrotli_shared -lbrotlienc -lbrotlidec; mk libc_ares -lcares
-          find $b -name '*.so' -exec nm -D --undefined-only {} + 2>/dev/null | awk '$1=="U"{print $2}' | grep -oE '^(HITLS|BSL|CRYPT|SAL|PKI|LIST|GENERAL)\w*' | sort -u > ~/u.txt; wc -l ~/u.txt
-          sed 's/.*/void *&(void) { return 0; }/' ~/u.txt > ~/s.c; gcc -w -fno-builtin -shared -fPIC -o ~/lib/libopenhitls_bsl.so ~/s.c
-          for l in crypto pki tls; do mk libopenhitls_$l; done; cp $b/libhilog_linux.so ~/lib/libhilog.so
-          dirs=$HOME/lib:$dirs
-          LD_LIBRARY_PATH=$dirs ldd $b/Previewer | grep "not found" | sort -u
-          P=~/p/entry/.preview/default/intermediates; echo '{}' > ~/fp.json
-          cd $b; i=0
+          mkdir -p b && tar xzf preview.tgz -C b; P=$(cygpath -m $PWD/b); W=$(cygpath -m $PWD); echo '{}' > fp.json
+          ls pv/previewer/common/bin | grep -i "exe\|opengl\|glfw"
+          cd pv/previewer/common/bin; i=0
           for cm in light dark; do
             i=$((i+1)); port=$((40010+i))
-            (LD_LIBRARY_PATH=$dirs timeout 40 xvfb-run -a ./Previewer -refresh region -projectID 1 -j $P/loader_out/default/ets -s zz_$i -cpm false -device phone -shape rect -sd 320 -ljPath $P/loader/default/loader.json -or 2000 3600 -cr 2000 3600 -f ~/fp.json -n entry -av ACE_2_0 -url pages/Index -pages main_pages -arp $P/res/default -pm Stage -l zh_CN -cm $cm -o portrait -lws $port > ~/pv-$cm.log 2>&1; echo "previewer exit $?" >> ~/pv-$cm.log) &
-            python3 $GITHUB_WORKSPACE/.github/zz-cards/shot.py $port ~/shot-$cm.jpg || true
-            tail -30 ~/pv-$cm.log | cut -c1-300
-            [ -f ~/shot-$cm.jpg ] && { echo "IMG $cm"; base64 -w 4000 ~/shot-$cm.jpg; echo "END"; }
+            (timeout 45 ./Previewer.exe -refresh region -projectID 1 -j $P/loader_out/default/ets -s zz_$i -cpm false -device phone -shape rect -sd 320 -ljPath $P/loader/default/loader.json -or 2000 3000 -cr 2000 3000 -f $W/fp.json -n entry -av ACE_2_0 -url pages/Index -pages main_pages -arp $P/res/default -pm Stage -l zh_CN -cm $cm -o portrait -lws $port > $W/pv-$cm.log 2>&1; echo "previewer exit $?" >> $W/pv-$cm.log) &
+            python $W/.github/zz-cards/shot.py $port $W/shot-$cm.jpg || true
+            head -60 $W/pv-$cm.log | cut -c1-300
+            [ -f $W/shot-$cm.jpg ] && { echo "IMG $cm"; base64 -w 4000 $W/shot-$cm.jpg; echo "END"; }
           done
           true
