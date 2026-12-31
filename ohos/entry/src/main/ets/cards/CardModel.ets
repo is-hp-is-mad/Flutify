@@ -169,6 +169,45 @@ export function queueRows(height: number): number {
   return Math.min(QUEUE_MAX_ROWS, Math.max(0, rows));
 }
 
+// --- Blurred background ---
+
+/** Added to a cover's name for its small, blurred copy. */
+export const BLURRED = '-blurred';
+/** The card stretches it, which softens it further. */
+export const BLURRED_PX = 64;
+const BLUR_RADIUS = 4;
+
+/** One direction of a box blur over 4-byte pixels, the edges repeated. */
+function blurLines(from: Uint8Array, to: Uint8Array, lines: number, length: number, line: number, step: number): void {
+  const span = 2 * BLUR_RADIUS + 1;
+  for (let i = 0; i < lines; i++) {
+    for (let channel = 0; channel < 4; channel++) {
+      const start = i * line + channel;
+      const at = (k: number): number => from[start + Math.min(length - 1, Math.max(0, k)) * step];
+      let sum = 0;
+      for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
+        sum += at(k);
+      }
+      for (let k = 0; k < length; k++) {
+        to[start + k * step] = Math.round(sum / span);
+        sum += at(k + BLUR_RADIUS + 1) - at(k - BLUR_RADIUS);
+      }
+    }
+  }
+}
+
+/**
+ * Blurs `pixels` in place. Blurring in the card itself would mix in the
+ * wallpaper at the rounded corners.
+ */
+export function blur(pixels: Uint8Array, width: number, height: number): void {
+  const half = new Uint8Array(pixels.length);
+  for (let pass = 0; pass < 3; pass++) {
+    blurLines(pixels, half, height, width, width * 4, 4);
+    blurLines(half, pixels, width, height, 4, width * 4);
+  }
+}
+
 // --- Colors from the cover ---
 
 export interface Rgb {

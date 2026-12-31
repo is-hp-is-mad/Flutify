@@ -75,6 +75,22 @@ test('the up next list has as many rows as fit', () => {
   assert.equal(model.queueRows(900), 6);
 });
 
+test('the blur spreads evenly and keeps the edges', () => {
+  const model = load();
+  const side = 32;
+  const flat = new Uint8Array(side * side * 4).fill(200);
+  model.blur(flat, side, side);
+  assert.ok(flat.every((value) => value === 200));
+
+  const pixels = new Uint8Array(side * side * 4);
+  const red = (x, y) => pixels[(y * side + x) * 4];
+  for (let y = 10; y < 22; y++) for (let x = 10; x < 22; x++) pixels[(y * side + x) * 4] = 255;
+  model.blur(pixels, side, side);
+  assert.ok(red(16, 16) > red(8, 16) && red(8, 16) > red(1, 16));
+  assert.equal(red(8, 16), red(16, 8));
+  assert.ok(pixels.every((value, i) => i % 4 === 0 || value === 0), 'channels stay apart');
+});
+
 test('hues survive the way through HSL', () => {
   const model = load();
   for (const [red, green, blue] of [[255, 0, 0], [0, 255, 0], [0, 0, 255], [18, 52, 86], [200, 120, 40], [90, 90, 90]]) {

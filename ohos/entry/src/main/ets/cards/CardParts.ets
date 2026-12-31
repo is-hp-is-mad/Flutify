@@ -1,4 +1,4 @@
-import { APP_ABILITY, CARD_METHOD, CardData } from './CardModel';
+import { APP_ABILITY, BLURRED, CARD_METHOD, CardData } from './CardModel';
 
 /**
  * Pieces shared by the card pages. With a cover, all colors come from it
@@ -45,12 +45,11 @@ export struct CardBackdrop {
   build() {
     Stack() {
       if (this.data.cover !== '') {
-        Image('memory://' + this.data.cover)
-          .objectFit(ImageFit.Cover)
+        Image('memory://' + this.data.cover + BLURRED)
+          .objectFit(ImageFit.Fill)
+          .interpolation(ImageInterpolation.High)
           .width('100%')
           .height('100%')
-          .blur(40)
-          .scale({ x: 1.3, y: 1.3 })
           .opacity(0.4)
         Column()
           .width('100%')
@@ -234,7 +233,6 @@ export struct TransportRow {
 @Component
 export struct EmptyCard {
   @Prop data: CardData;
-  @Prop showHint: boolean;
 
   build() {
     Row({ space: 10 }) {
@@ -253,7 +251,7 @@ export struct EmptyCard {
           .fontWeight(FontWeight.Bold)
           .fontColor(titleColor(this.data))
           .maxLines(1)
-        if (this.showHint && this.data.labels.empty !== '') {
+        if (this.data.labels.empty !== '') {
           Text(this.data.labels.empty)
             .fontSize(12)
             .fontColor(subtitleColor(this.data))

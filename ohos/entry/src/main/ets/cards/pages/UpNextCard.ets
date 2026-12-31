@@ -27,7 +27,7 @@ struct UpNextCard {
     Stack() {
       CardBackdrop({ data: this.card })
       if (!this.card.hasTrack) {
-        EmptyCard({ data: this.card, showHint: true })
+        EmptyCard({ data: this.card })
       } else {
         Column() {
           Row() {

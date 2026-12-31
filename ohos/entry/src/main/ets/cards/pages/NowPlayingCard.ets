@@ -29,7 +29,7 @@ struct NowPlayingCard {
     Stack() {
       CardBackdrop({ data: this.card })
       if (!this.card.hasTrack) {
-        EmptyCard({ data: this.card, showHint: true })
+        EmptyCard({ data: this.card })
       } else if (this.cardHeight < 100) {
         Row() {
           CoverThumb({ data: this.card, side: Math.min(40, this.cardHeight - 16), corner: 9 })

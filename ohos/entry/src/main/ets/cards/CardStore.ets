@@ -3,7 +3,7 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { formBindingData, formInfo, formProvider } from '@kit.FormKit';
 import { resourceManager } from '@kit.LocalizationKit';
-import { CardLabels, CardState, emptyState, toCardData } from './CardModel';
+import { BLURRED, CardLabels, CardState, emptyState, toCardData } from './CardModel';
 
 /** First version that can list the cards on the home screen. */
 const API_RUNNING_FORMS = 20;
@@ -158,10 +158,12 @@ export class CardStore {
     const data: Record<string, Object> = { 'card': this.cardData(state) };
     if (withCover && state.cover !== '') {
       try {
-        const file = fileIo.openSync(this.folder + '/' + state.cover, fileIo.OpenMode.READ_ONLY);
-        files.push(file);
         const images: Record<string, number> = {};
-        images[state.cover] = file.fd;
+        for (const name of [state.cover, state.cover + BLURRED]) {
+          const file = fileIo.openSync(this.folder + '/' + name, fileIo.OpenMode.READ_ONLY);
+          files.push(file);
+          images[name] = file.fd;
+        }
         data['formImages'] = images;
       } catch {
         // The card draws its placeholder.

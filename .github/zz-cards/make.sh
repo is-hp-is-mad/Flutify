@@ -27,7 +27,7 @@ let imports = '';
 fs.mkdirSync(p + 'preview');
 for (const f of ['CardParts', ...Object.keys(names).map((n) => 'pages/' + n)]) {
   let s = fs.readFileSync(p + 'cards/' + f + '.ets', 'utf8');
-  s = s.replace(/'memory:\/\/' \+ [\w.]+/g, "$$r('app.media.cover')").replace(/'\.\.\/Card/g, "'./Card")
+  s = s.replace("'memory://' + this.data.cover + BLURRED", "$r('app.media.backdrop')").replace(/'memory:\/\/' \+ [\w.]+/g, "$$r('app.media.cover')").replace(/'\.\.\/Card/g, "'./Card")
     .replace(/'\.\/CardModel'/g, "'../cards/CardModel'")
     .replace("@Entry(storage)\n", '').replace(/const storage.*\n/, '').replace("@LocalStorageProp('card') card", '@Prop card').replace(/^struct/m, 'export struct');
   const n = f.replace('pages/', '');
@@ -76,4 +76,8 @@ px=im.load()
 for y in range(480):
   for x in range(480): px[x,y]=(30+x//4,60+y//6,200-y//4)
 d=ImageDraw.Draw(im); d.ellipse((120,90,360,330),fill=(250,190,60)); d.rectangle((0,380,480,480),fill=(20,20,60))
-im.save('$p/entry/src/main/resources/base/media/cover.png')"
+im.save('$p/entry/src/main/resources/base/media/cover.png')
+from PIL import ImageFilter
+im=im.resize((64,64))
+for _ in range(3): im=im.filter(ImageFilter.BoxBlur(4))
+im.save('$p/entry/src/main/resources/base/media/backdrop.png')"

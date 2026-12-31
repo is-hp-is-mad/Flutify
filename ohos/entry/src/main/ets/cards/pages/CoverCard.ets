@@ -32,7 +32,7 @@ struct CoverCard {
     Stack({ alignContent: Alignment.Bottom }) {
       CardBackdrop({ data: this.card })
       if (!this.card.hasTrack) {
-        EmptyCard({ data: this.card, showHint: this.cardWidth >= 180 })
+        EmptyCard({ data: this.card })
       } else {
         Stack() {
           if (this.card.cover !== '') {
