@@ -40,8 +40,17 @@ if (Test-Path -LiteralPath (Join-Path $source 'native_assets.json')) {
 foreach ($name in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $stage
 }
-$versionLine = Select-String -LiteralPath (Join-Path $repo 'pubspec.yaml') -Pattern '^version:\s*(\d+\.\d+\.\d+)'
-$version = $versionLine.Matches[0].Groups[1].Value
+# Prefer the release label (e.g. v0.19.609-selftest -> 0.19.609-selftest) so
+# the installer and Windows "Installed apps" show the actual release version
+# rather than pubspec.yaml's fallback.
+if ($Label -match '^v(\d+\.\d+\.\d+(?:-[A-Za-z0-9._-]+)?)$') {
+    $version = $Matches[1]
+} elseif ($Label -match '^v(\d+\.\d+)$') {
+    $version = "$($Matches[1]).0"
+} else {
+    $versionLine = Select-String -LiteralPath (Join-Path $repo 'pubspec.yaml') -Pattern '^version:\s*(\d+\.\d+\.\d+)'
+    $version = $versionLine.Matches[0].Groups[1].Value
+}
 & $Compiler "/DAppVersion=$version" "/DAppArch=$Arch" "/DBuildDir=$stage" "/DOutputPath=$dist" "/DArtifactName=$artifact" (Join-Path $repo 'windows\installer\flutify.iss')
 if ($LASTEXITCODE -ne 0) { throw "Installer compiler failed: $LASTEXITCODE" }
 $zip = Join-Path $dist "$artifact.zip"

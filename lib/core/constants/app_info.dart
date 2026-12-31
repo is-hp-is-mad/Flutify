@@ -7,8 +7,8 @@ class AppInfo {
   AppInfo._();
 
   static const String name = 'Flutify';
-  static const String version = '0.0.22';
-  static const int build = 22;
+  static const String version = '0.19.0';
+  static const int build = 190;
   static const String _buildReleaseTag = String.fromEnvironment(
     'FLUTIFY_RELEASE_TAG',
     defaultValue: 'v0.19',

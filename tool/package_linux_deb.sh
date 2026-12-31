@@ -34,7 +34,18 @@ if [[ -z "$label" ]]; then
 fi
 label_safe="$(printf '%s' "$label" | tr -c 'a-zA-Z0-9._-' '-')"
 if [[ -z "$version" ]]; then
-  version="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$repo/pubspec.yaml" | head -1)"
+  # Prefer the release label (e.g. v0.19.609-selftest -> 0.19.609~selftest,
+  # v0.19.609-beta -> 0.19.609~beta, v0.19.609 -> 0.19.609) so dpkg/apt shows
+  # and sorts the real release version instead of pubspec's placeholder.
+  if [[ "$label" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-([A-Za-z0-9.+-]+)$ ]]; then
+    version="${BASH_REMATCH[1]}~${BASH_REMATCH[2]}"
+  elif [[ "$label" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    version="${BASH_REMATCH[1]}"
+  elif [[ "$label" =~ ^v([0-9]+\.[0-9]+)$ ]]; then
+    version="${BASH_REMATCH[1]}.0"
+  else
+    version="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$repo/pubspec.yaml" | head -1)"
+  fi
 fi
 if [[ -z "$version" ]]; then
   echo "could not determine version (pass --version)" >&2

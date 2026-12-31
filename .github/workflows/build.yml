@@ -394,7 +394,11 @@ jobs:
         if: needs.prepare.outputs.run_tests == 'true'
         run: python tool/test_windows_update.py -v
 
-      - run: flutter build windows --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          $buildName = if ($env:BUILD_LABEL -match '^v(\d+\.\d+\.\d+)') { $Matches[1] } elseif ($env:BUILD_LABEL -match '^v(\d+\.\d+)$') { "$($Matches[1]).0" } else { '0.19.0' }
+          flutter build windows --release --build-name="$buildName" --build-number="$env:GITHUB_RUN_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
       - name: Verify native binary architecture
         run: python tool/verify_windows_arch.py build/windows/${{ matrix.arch }}/runner/Release ${{ matrix.arch }}
@@ -507,7 +511,14 @@ jobs:
           swiftc -parse-as-library macos/Runner/NowPlayingModel.swift macos/Runner/DockMenu.swift macos/Runner/MenuBarPlayer.swift tool/test_macos_menu_bar_player.swift -o "$RUNNER_TEMP/menu-bar-player-test"
           "$RUNNER_TEMP/menu-bar-player-test" "$RUNNER_TEMP"
 
-      - run: flutter build macos --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
+      - name: Build macOS release
+        run: |
+          MACOS_BUILD_NAME="$(printf '%s' "$BUILD_LABEL" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')"
+          if [ -z "$MACOS_BUILD_NAME" ]; then
+            MACOS_BUILD_NAME="$(printf '%s' "$BUILD_LABEL" | sed -nE 's/^v([0-9]+\.[0-9]+)$/\1.0/p')"
+          fi
+          MACOS_BUILD_NAME="${MACOS_BUILD_NAME:-0.19.0}"
+          flutter build macos --release --build-name="$MACOS_BUILD_NAME" --build-number="$GITHUB_RUN_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
       # macOS test package: not Developer ID signed or notarized by Apple
       - name: Zip
@@ -729,7 +740,14 @@ jobs:
       - if: needs.prepare.outputs.run_tests == 'true'
         run: flutter test
 
-      - run: flutter build linux --release --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
+      - name: Build Linux release
+        run: |
+          LINUX_BUILD_NAME="$(printf '%s' "$BUILD_LABEL" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')"
+          if [ -z "$LINUX_BUILD_NAME" ]; then
+            LINUX_BUILD_NAME="$(printf '%s' "$BUILD_LABEL" | sed -nE 's/^v([0-9]+\.[0-9]+)$/\1.0/p')"
+          fi
+          LINUX_BUILD_NAME="${LINUX_BUILD_NAME:-0.19.0}"
+          flutter build linux --release --build-name="$LINUX_BUILD_NAME" --build-number="$GITHUB_RUN_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG=${{ needs.prepare.outputs.tag }}
 
       - name: Package .deb and portable tarball
         run: |
