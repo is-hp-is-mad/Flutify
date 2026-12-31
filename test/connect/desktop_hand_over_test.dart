@@ -17,10 +17,29 @@ import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
 import '../fakes/fake_track_audio_source.dart';
+
+/// Reports playing and paused like the real player.
+class _AudiblePlayer extends FakeAudioPlayerService {
+  void _emit(bool playing) =>
+      stateController.add(PlayerState(playing, ProcessingState.ready));
+
+  @override
+  Future<void> play() async {
+    await super.play();
+    _emit(true);
+  }
+
+  @override
+  Future<void> pause() async {
+    await super.pause();
+    _emit(false);
+  }
+}
 
 /// Connect with this device in the account's device list. What is sent to this
 /// device comes back to it as a play command, as the server does.
@@ -75,7 +94,7 @@ void main() {
     storage = await StorageService.init();
     source = FakeTrackAudioSource();
     playback = PlaybackProvider(
-      FakeAudioPlayerService(),
+      _AudiblePlayer(),
       storage.playback,
       audioLoader: source,
     );
