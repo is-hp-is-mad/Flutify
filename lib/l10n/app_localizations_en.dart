@@ -2335,11 +2335,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Logs in to the Spotify web player. Full tracks play on this device.';
 
   @override
+  String get loginWebDescriptionNoDrm =>
+      'Logs in to the Spotify web player. Library and Connect work, but this OS lacks Widevine so web mode cannot play encrypted tracks.';
+
+  @override
   String get loginDesktopTitle => 'Desktop API';
 
   @override
   String get loginDesktopDescription =>
-      'No web login needed. Your Library, playlists and queue work, and you can control other devices. Encrypted songs can’t play on this device.';
+      'No web login needed. Library, playlists, queue, Connect, and native full-track playback via PlayPlay all work on this device.';
 
   @override
   String get loginDesktopBrowser => 'Browser';

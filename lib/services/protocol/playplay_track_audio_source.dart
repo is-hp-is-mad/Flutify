@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../core/utils/spotify_id.dart';
 import '../../models/audio_playback_info.dart';
 import '../auth/playplay_desktop_auth_service.dart';
+import '../auth/spotify_auth_service.dart';
 import '../cache/cache_location.dart';
 import '../network/http2_client.dart';
 import '../playplay/playplay_native_ffi.dart';
@@ -59,6 +60,7 @@ class PlayPlayTrackAudioSource
   ]);
 
   final PlayPlayDesktopAuthService desktopAuth;
+  final SpotifyAuthService? authService;
   final EmeTrackAudioSource fallback;
   final bool Function()? useDesktopApi;
   final bool Function()? debugSaveOgg;
@@ -74,6 +76,7 @@ class PlayPlayTrackAudioSource
 
   PlayPlayTrackAudioSource({
     required this.desktopAuth,
+    this.authService,
     required this.fallback,
     required this.cacheDirectory,
     this.useDesktopApi,
@@ -209,7 +212,8 @@ class PlayPlayTrackAudioSource
         trackIdOrUri.startsWith('spotify:episode:') ||
         trackIdOrUri.contains('/episode/');
     if (isEpisode) return viaFallback();
-    if (!desktopAuth.hasDesktopCredentials &&
+    if (!_isPrimaryDesktopSession &&
+        !desktopAuth.hasDesktopCredentials &&
         !await desktopAuth.tryImportLocalDbrts()) {
       return viaFallback();
     }
@@ -239,7 +243,26 @@ class PlayPlayTrackAudioSource
     }
   }
 
-  bool get _desktopApiEnabled => useDesktopApi?.call() ?? false;
+  bool get _isPrimaryDesktopSession => authService?.isDesktopSession == true;
+
+  bool get _desktopApiEnabled =>
+      _isPrimaryDesktopSession || (useDesktopApi?.call() ?? false);
+
+  Future<String> _ensureAccessToken({bool forceRefresh = false}) {
+    if (_isPrimaryDesktopSession) {
+      return forceRefresh
+          ? authService!.refreshAccessToken()
+          : authService!.ensureAccessToken();
+    }
+    return desktopAuth.ensureDesktopAccessToken(forceRefresh: forceRefresh);
+  }
+
+  Future<String> _ensureClientToken() {
+    if (_isPrimaryDesktopSession) {
+      return authService!.ensureClientToken();
+    }
+    return desktopAuth.ensureDesktopClientToken();
+  }
 
   /// Whether Desktop API (PlayPlay) playback and direct Ogg downloads are
   /// currently enabled.
@@ -309,8 +332,8 @@ class PlayPlayTrackAudioSource
     required bool streaming,
   }) async {
     progress?.call(0.05);
-    var accessToken = await desktopAuth.ensureDesktopAccessToken();
-    final clientToken = await desktopAuth.ensureDesktopClientToken();
+    var accessToken = await _ensureAccessToken();
+    final clientToken = await _ensureClientToken();
 
     // 1. Resolve Ogg Vorbis 20B file_id via extended-metadata (1-time 401
     // force-refresh retry without touching the Web session).
@@ -322,9 +345,7 @@ class PlayPlayTrackAudioSource
         clientToken: clientToken,
       );
     } on _DesktopAuthUnauthorized {
-      accessToken = await desktopAuth.ensureDesktopAccessToken(
-        forceRefresh: true,
-      );
+      accessToken = await _ensureAccessToken(forceRefresh: true);
       fileIdHex = await _resolveOggFileId(
         trackId,
         accessToken: accessToken,
@@ -361,9 +382,7 @@ class PlayPlayTrackAudioSource
           ),
         );
       } on _DesktopAuthUnauthorized {
-        accessToken = await desktopAuth.ensureDesktopAccessToken(
-          forceRefresh: true,
-        );
+        accessToken = await _ensureAccessToken(forceRefresh: true);
         return PlayPlayNativeFfi.extractAudioKey(
           await _exchangePlayPlayKey(
             fileIdHex,
@@ -382,9 +401,7 @@ class PlayPlayTrackAudioSource
           clientToken: clientToken,
         );
       } on _DesktopAuthUnauthorized {
-        accessToken = await desktopAuth.ensureDesktopAccessToken(
-          forceRefresh: true,
-        );
+        accessToken = await _ensureAccessToken(forceRefresh: true);
         return _resolveCdnUrls(
           fileIdHex,
           accessToken: accessToken,

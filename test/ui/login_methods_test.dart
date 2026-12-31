@@ -74,8 +74,8 @@ void main() {
     );
     expect(find.text('Web API'), findsOneWidget);
     expect(find.text('Desktop API'), findsOneWidget);
-    // What the Desktop sign-in can't do is said before it is picked
-    expect(find.textContaining('放不了加密的歌曲'), findsOneWidget);
+    // Desktop sign-in explains that PlayPlay native playback is supported
+    expect(find.textContaining('PlayPlay'), findsOneWidget);
     for (final label in ['登录', '浏览器登录', '扫码登录']) {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));

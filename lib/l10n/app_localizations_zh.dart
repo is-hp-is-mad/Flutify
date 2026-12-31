@@ -2199,11 +2199,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginWebDescription => '登录 Spotify 网页版。能在这台设备上播放全曲。';
 
   @override
+  String get loginWebDescriptionNoDrm =>
+      '登录 Spotify 网页版。可浏览曲库与遥控其他设备；当前系统无 Widevine，无法通过网页模式播放加密歌曲。';
+
+  @override
   String get loginDesktopTitle => 'Desktop API';
 
   @override
   String get loginDesktopDescription =>
-      '不用登录网页版。能用曲库、歌单和播放队列，也能遥控其他设备。这台设备放不了加密的歌曲。';
+      '不用登录网页版。支持曲库、歌单、播放队列、遥控其他设备，并可通过 PlayPlay 在本机直接播放全曲。';
 
   @override
   String get loginDesktopBrowser => '浏览器登录';
@@ -5784,11 +5788,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loginWebDescription => '登入 Spotify 網頁版。能在這台裝置上播放全曲。';
 
   @override
+  String get loginWebDescriptionNoDrm =>
+      '登入 Spotify 網頁版。可瀏覽音樂庫與遙控其他裝置；目前系統無 Widevine，無法透過網頁模式播放加密歌曲。';
+
+  @override
   String get loginDesktopTitle => 'Desktop API';
 
   @override
   String get loginDesktopDescription =>
-      '不用登入網頁版。能用音樂庫、播放清單和播放佇列，也能遙控其他裝置。這台裝置無法播放加密的歌曲。';
+      '不用登入網頁版。支援音樂庫、播放清單、播放佇列、遙控其他裝置，並可透過 PlayPlay 在本機直接播放全曲。';
 
   @override
   String get loginDesktopBrowser => '瀏覽器登入';

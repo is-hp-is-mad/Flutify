@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../widgets/app_button.dart';
@@ -68,7 +69,9 @@ class LoginIntroView extends StatelessWidget {
         _MethodCard(
           icon: Icons.language_rounded,
           title: l10n.loginWebTitle,
-          description: l10n.loginWebDescription,
+          description: FlutifyPlatform.supportsEmbeddedDrm
+              ? l10n.loginWebDescription
+              : l10n.loginWebDescriptionNoDrm,
           actions: [
             AppButton.icon(
               size: M3EButtonSize.md,

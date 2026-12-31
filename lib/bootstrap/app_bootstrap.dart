@@ -464,6 +464,7 @@ Future<Widget> initializeFlutifyApp(
 
   final trackAudioSource = PlayPlayTrackAudioSource(
     desktopAuth: playPlayDesktopAuth,
+    authService: authService,
     fallback: emeTrackSource,
     cacheDirectory: supportDir.path,
     useDesktopApi: desktopApiEnabled,

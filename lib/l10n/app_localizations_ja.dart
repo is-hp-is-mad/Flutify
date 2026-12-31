@@ -2222,11 +2222,15 @@ class AppLocalizationsJa extends AppLocalizations {
       'Spotify の Web 版にログインします。このデバイスで曲全体を再生できます。';
 
   @override
+  String get loginWebDescriptionNoDrm =>
+      'Spotify の Web 版にログインします。ライブラリや他デバイス操作は使えますが、この OS には Widevine がないため Web モードでは暗号化曲を再生できません。';
+
+  @override
   String get loginDesktopTitle => 'Desktop API';
 
   @override
   String get loginDesktopDescription =>
-      'Web 版へのログインは不要です。マイライブラリ、プレイリスト、再生キューが使え、他のデバイスも操作できます。暗号化された曲はこのデバイスで再生できません。';
+      'Web 版へのログインは不要です。マイライブラリ、プレイリスト、再生キュー、他デバイス操作に加え、PlayPlay でこのデバイス上のフル再生にも対応します。';
 
   @override
   String get loginDesktopBrowser => 'ブラウザ';

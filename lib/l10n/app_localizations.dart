@@ -4115,6 +4115,12 @@ abstract class AppLocalizations {
   /// **'登录 Spotify 网页版。能在这台设备上播放全曲。'**
   String get loginWebDescription;
 
+  /// No description provided for @loginWebDescriptionNoDrm.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 Spotify 网页版。可浏览曲库与遥控其他设备；当前系统无 Widevine，无法通过网页模式播放加密歌曲。'**
+  String get loginWebDescriptionNoDrm;
+
   /// No description provided for @loginDesktopTitle.
   ///
   /// In zh, this message translates to:
@@ -4124,7 +4130,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginDesktopDescription.
   ///
   /// In zh, this message translates to:
-  /// **'不用登录网页版。能用曲库、歌单和播放队列，也能遥控其他设备。这台设备放不了加密的歌曲。'**
+  /// **'不用登录网页版。支持曲库、歌单、播放队列、遥控其他设备，并可通过 PlayPlay 在本机直接播放全曲。'**
   String get loginDesktopDescription;
 
   /// No description provided for @loginDesktopBrowser.
