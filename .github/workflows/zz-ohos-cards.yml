@@ -86,7 +86,7 @@ jobs:
         run: |
           mkdir -p pv; base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
           (curl -fsSL $base.aa; curl -fsSL $base.ab) | tar xz --wildcards '*windows*previewer*'
-          unzip -q $(find ohos-sdk -name 'previewer*.zip') -d pv
+          7z x -opv "$(find ohos-sdk -name 'previewer*.zip')" > /dev/null
       - if: steps.pv.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
