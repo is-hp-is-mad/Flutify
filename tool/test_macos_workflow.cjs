@@ -59,15 +59,30 @@ test('Linux tests, builds and packages a .deb and a portable tarball using the v
   assert.match(linux, /name: linux/);
 });
 
+test('HarmonyOS packages an unsigned .hap for self-test builds and never blocks a promoted build', () => {
+  const ohos = job('ohos');
+  assert.match(ohos, /needs: prepare/);
+  assert.match(ohos, /\n    if: needs\.prepare\.outputs\.build == 'true'\n/);
+  assert.match(ohos, /BUILD_HAP: \$\{\{ needs\.prepare\.outputs\.channel == 'self-test' \}\}/);
+  const steps = ohos.slice(ohos.indexOf('\n    steps:')).split(/\n      - /).slice(1);
+  for (const step of steps) {
+    assert.match(step, /if: env\.BUILD_HAP == 'true'/);
+  }
+  assert.match(ohos, /flutter build hap --release --no-codesign/);
+  assert.match(ohos, /Flutify-\$\{BUILD_LABEL\}-ohos-arm64-unsigned\.hap/);
+  assert.match(ohos, /name: ohos\n/);
+});
+
 test('release waits for all platforms; beta/release require all packages, self-test allows partial publish', () => {
   const release = job('release');
-  assert.match(release, /needs: \[prepare, android, windows, macos, ios, macos-tests, linux\]/);
-  assert.match(release, /pattern: '\{android,windows-\*,macos,ios,linux\}'/);
+  assert.match(release, /needs: \[prepare, android, windows, macos, ios, macos-tests, linux, ohos\]/);
+  assert.match(release, /pattern: '\{android,windows-\*,macos,ios,linux,ohos\}'/);
   assert.match(release, /merge-multiple: true/);
   assert.match(release, /android-universal\.apk macos\.zip linux-x64\.deb linux-x64\.tar\.gz; do/);
   assert.match(release, /expected=11\n/);
   assert.match(release, /if \[ "\$CHANNEL" = self-test \]; then/);
   assert.match(release, /ios-unsigned\.ipa/);
+  assert.match(release, /ohos-arm64-unsigned\.hap/);
   assert.match(release, /-eq "\$expected"/);
   assert.match(release, /sha256sum Flutify-\*/);
 });
