@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../models/track_sort.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../screens/detail/widgets/collection_hero.dart';
 import '../hover_builder.dart';
 import '../hyper_surface.dart';
-import 'track_sort.dart';
 import 'track_table_columns.dart';
 
 /// Column header of the desktop track table (a sliver, pinned below the

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/playback_state.dart';
 import '../../../models/track.dart';
-import '../../../ui/widgets/track_table/track_sort.dart';
+import '../../../models/track_sort.dart';
 import '../../playback/playback_port.dart';
 import 'connect_state_device.dart';
 import 'context_resolver.dart';

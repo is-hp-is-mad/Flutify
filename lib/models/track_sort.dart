@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../core/utils/pinyin_sort.dart';
-import '../../../models/playback_context.dart';
-import '../../../models/track.dart';
+import '../core/utils/pinyin_sort.dart';
+import 'playback_context.dart';
+import 'track.dart';
 
 /// Sort field for a track list; [custom] is the playlist's original order.
 enum TrackSortKey { custom, title, artist, album, addedAt, duration }

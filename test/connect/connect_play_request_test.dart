@@ -1,7 +1,7 @@
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
+import 'package:flutify_app/models/track_sort.dart';
 import 'package:flutify_app/services/connect/connect_play_request.dart';
-import 'package:flutify_app/ui/widgets/track_table/track_sort.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SpotifyTrack _t(String id, {String? uri}) =>
