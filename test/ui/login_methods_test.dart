@@ -3,10 +3,8 @@ import 'package:flutify_app/providers/auth_provider.dart';
 import 'package:flutify_app/services/auth/desktop_session_service.dart';
 import 'package:flutify_app/services/storage/auth_session_store.dart';
 import 'package:flutify_app/services/storage/key_value_store.dart';
-import 'package:flutify_app/services/storage/update_state_store.dart';
 import 'package:flutify_app/ui/screens/auth/desktop_login_screen.dart';
 import 'package:flutify_app/ui/screens/auth/widgets/login_intro_view.dart';
-import 'package:flutify_app/ui/widgets/next_stage_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -173,27 +171,5 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(session.signingIn, isFalse);
     });
-  });
-
-  testWidgets('自测版预告只弹一次', (tester) async {
-    final store = UpdateStateStore(MemoryKeyValueStore());
-    Widget app(Key key) => Provider<UpdateStateStore>.value(
-      key: key,
-      value: store,
-      child: _app(
-        const Scaffold(
-          body: NextStageNoticeBinding(enabled: true, child: SizedBox()),
-        ),
-      ),
-    );
-    await tester.pumpWidget(app(const ValueKey(1)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Flutify 即将进入下一阶段，敬请期待……'), findsOneWidget);
-
-    await tester.pumpWidget(app(const ValueKey(2)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Flutify 即将进入下一阶段，敬请期待……'), findsNothing);
   });
 }

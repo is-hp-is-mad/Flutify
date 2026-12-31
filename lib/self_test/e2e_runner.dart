@@ -362,7 +362,7 @@ class E2ERunner implements AppAutomation {
       }
       // Cap the target width at ~1280px to balance quality and encoding
       // speed.
-      final dpr = View.of(ctx).devicePixelRatio;
+      final dpr = MediaQuery.devicePixelRatioOf(ctx);
       final ratio = math.min(
         dpr,
         math.max(0.75, 1280.0 / math.max(1.0, size.width)),

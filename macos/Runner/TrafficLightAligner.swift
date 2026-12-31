@@ -1,12 +1,15 @@
 import Cocoa
 
-/// Keep the native buttons and their hit-test ancestors inside the 56pt Flutter bar.
+/// Keep the native buttons and their hit-test ancestors inside the Flutter bar:
+/// 56pt tall, times the interface size chosen in the app.
 final class TrafficLightAligner {
   private weak var window: NSWindow?
   private var observers: [NSObjectProtocol] = []
   private var pending = false
   private var transitioning = false
-  private static let barHeight: CGFloat = 56
+  private var barHeight: CGFloat = 56
+  /// What the titlebar ancestors were last enlarged to.
+  private var appliedHeight: CGFloat = 0
   private static let leftInset: CGFloat = 21
 
   init(window: NSWindow) {
@@ -44,12 +47,18 @@ final class TrafficLightAligner {
     guard let window = window, !window.styleMask.contains(.fullScreen),
           let screen = NSScreen.main ?? NSScreen.screens.first else { return }
     let frame = window.frame
-    let titlebar = NSRect(x: frame.minX, y: frame.maxY - Self.barHeight,
-                         width: frame.width, height: Self.barHeight)
+    let titlebar = NSRect(x: frame.minX, y: frame.maxY - barHeight,
+                         width: frame.width, height: barHeight)
     guard !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(titlebar) }) else { return }
     let visible = screen.visibleFrame
     window.setFrameOrigin(NSPoint(x: visible.minX + max(0, (visible.width - frame.width) / 2),
                                   y: visible.maxY - frame.height))
+  }
+
+  func setBarHeight(_ height: CGFloat) {
+    guard height.isFinite, height > 0, height != barHeight else { return }
+    barHeight = height
+    schedule()
   }
 
   private func schedule() {
@@ -74,7 +83,8 @@ final class TrafficLightAligner {
 
     // Moving just the buttons below a standard 22/28pt titlebar leaves part of
     // their visible area outside NSView.hitTest. Enlarge every titlebar ancestor,
-    // keeping its top edge fixed, before positioning the buttons.
+    // keeping its top edge fixed, before positioning the buttons. When the bar
+    // gets lower, give back only what was added here.
     var ancestors: [NSView] = []
     var view: NSView? = parent
     while let current = view, current !== frameView {
@@ -85,16 +95,18 @@ final class TrafficLightAligner {
     for ancestor in ancestors.reversed() {
       guard let superview = ancestor.superview else { continue }
       var frame = ancestor.frame
-      if frame.height < Self.barHeight {
-        if !superview.isFlipped { frame.origin.y -= Self.barHeight - frame.height }
-        frame.size.height = Self.barHeight
+      let ours = abs(frame.height - appliedHeight) < 0.5
+      if frame.height < barHeight || (ours && frame.height > barHeight) {
+        if !superview.isFlipped { frame.origin.y -= barHeight - frame.height }
+        frame.size.height = barHeight
         ancestor.frame = frame
       }
     }
+    appliedHeight = barHeight
 
     let closeInWindow = parent.convert(close.frame, to: nil)
     let deltaX = Self.leftInset - closeInWindow.minX
-    let targetY = window.frame.height - Self.barHeight / 2
+    let targetY = window.frame.height - barHeight / 2
     for button in [close, mini, zoom] {
       guard let container = button.superview else { continue }
       let frame = container.convert(button.frame, to: nil)

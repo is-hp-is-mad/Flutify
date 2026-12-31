@@ -258,7 +258,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      macTitlebar ? DesktopWindow.macTrafficLightsInset : 20,
+                      macTitlebar
+                          ? DesktopWindow.macTrafficLightsInsetOf(context)
+                          : 20,
                       8,
                       20,
                       0,

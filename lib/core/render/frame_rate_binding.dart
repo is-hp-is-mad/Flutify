@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// A binding with a window-wide frame rate cap (settings "Frame rate cap").
+import 'ui_scale.dart';
+
+/// The app's binding: a window-wide frame rate cap (settings "Frame rate cap"),
+/// and the interface size through [UiScaleBinding].
 ///
 /// Every repaint ends up asking the engine for a vsync via [scheduleFrame];
 /// this delays the request according to the cap: when less than one interval
@@ -11,7 +15,7 @@ import 'package:flutter/widgets.dart';
 /// interval on average. Animations and scrolling advance by frame timestamps,
 /// so their speed is unchanged and only fewer frames are produced; when the
 /// cap is at or above the display refresh rate it does not intervene at all.
-class FrameRateBinding extends WidgetsFlutterBinding {
+class FrameRateBinding extends WidgetsFlutterBinding with UiScaleBinding {
   static FrameRateBinding ensureInitialized() {
     if (_instance == null) FrameRateBinding();
     return _instance!;
@@ -27,6 +31,10 @@ class FrameRateBinding extends WidgetsFlutterBinding {
     super.initInstances();
     _instance = this;
   }
+
+  @override
+  BinaryMessenger createBinaryMessenger() =>
+      UiScaleMessenger(super.createBinaryMessenger());
 
   final Stopwatch _clock = Stopwatch()..start();
   Duration _lastFrameAt = Duration.zero;

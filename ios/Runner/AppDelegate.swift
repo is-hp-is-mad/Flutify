@@ -43,6 +43,7 @@ import UIKit
     } catch {
       NSLog("[audio] Could not set the playback category (%ld)", (error as NSError).code)
     }
+    PlatformFeatures.shared.takeIntents()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

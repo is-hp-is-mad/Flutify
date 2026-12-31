@@ -11,7 +11,6 @@ import '../../../../core/constants/app_info.dart';
 import '../../../../core/platform/flutify_platform.dart';
 import '../../../../core/utils/file_log.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../../models/update_release.dart';
 import '../../../../services/diagnostics/android_log_storage.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_modal.dart';
@@ -77,7 +76,6 @@ class _AboutSectionState extends State<AboutSection>
       children: [
         SettingsTile(
           title: l10n.settingsVersion,
-          subtitle: UpdateVersion.isSelfTestBuild ? l10n.nextStageNotice : null,
           trailing: Text(AppInfo.releaseTag, style: TextStyle(color: muted)),
         ),
         if (isAndroid)

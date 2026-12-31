@@ -1973,6 +1973,24 @@ abstract class AppLocalizations {
   /// **'文字与形状'**
   String get settingsTextShapeSection;
 
+  /// No description provided for @settingsUiScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面大小'**
+  String get settingsUiScale;
+
+  /// No description provided for @settingsUiScaleAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动调整界面大小'**
+  String get settingsUiScaleAuto;
+
+  /// No description provided for @settingsUiScaleAutoSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按屏幕大小和系统缩放来定，拖动上面的滑块会改成手动'**
+  String get settingsUiScaleAutoSubtitle;
+
   /// No description provided for @settingsFontScale.
   ///
   /// In zh, this message translates to:
@@ -4222,12 +4240,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'换成 Web 登录要先退出现在的 Desktop API 登录。'**
   String get loginSwitchToWebMessage;
-
-  /// No description provided for @nextStageNotice.
-  ///
-  /// In zh, this message translates to:
-  /// **'Flutify 即将进入下一阶段，敬请期待……'**
-  String get nextStageNotice;
 
   /// No description provided for @loginPlaybackReady.
   ///

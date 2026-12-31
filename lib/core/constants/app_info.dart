@@ -7,14 +7,14 @@ class AppInfo {
   AppInfo._();
 
   static const String name = 'Flutify';
-  static const String version = '0.19.0';
-  static const int build = 190;
+  static const String version = '1.0.0';
+  static const int build = 1000;
   static const String _buildReleaseTag = String.fromEnvironment(
     'FLUTIFY_RELEASE_TAG',
-    defaultValue: 'v0.19',
+    defaultValue: 'v1.0',
   );
   static const String releaseTag = _buildReleaseTag == ''
-      ? 'v0.19'
+      ? 'v1.0'
       : _buildReleaseTag;
 
   /// "0.0.18 (18)"

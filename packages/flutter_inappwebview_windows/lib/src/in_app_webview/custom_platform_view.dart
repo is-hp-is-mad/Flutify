@@ -410,22 +410,32 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
                 : const SizedBox()));
   }
 
+  /// Flutify: the density this widget is really drawn with. The app can scale
+  /// its whole interface, which the window's own density knows nothing about.
+  double get _scaleFactor =>
+      widget.scaleFactor ??
+      context
+          .getInheritedWidgetOfExactType<MediaQuery>()
+          ?.data
+          .devicePixelRatio ??
+      window.devicePixelRatio;
+
   void _reportSurfaceSize() async {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null) {
+      final scaleFactor = _scaleFactor;
       await _controller.ready;
-      unawaited(_controller._setSize(
-          box.size, widget.scaleFactor ?? window.devicePixelRatio));
+      unawaited(_controller._setSize(box.size, scaleFactor));
     }
   }
 
   void _reportWidgetPosition() async {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null) {
+      final scaleFactor = _scaleFactor;
       await _controller.ready;
       final position = box.localToGlobal(Offset.zero);
-      unawaited(_controller._setPosition(
-          position, widget.scaleFactor ?? window.devicePixelRatio));
+      unawaited(_controller._setPosition(position, scaleFactor));
     }
   }
 

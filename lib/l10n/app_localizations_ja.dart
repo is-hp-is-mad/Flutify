@@ -1041,6 +1041,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTextShapeSection => '文字と形';
 
   @override
+  String get settingsUiScale => '表示サイズ';
+
+  @override
+  String get settingsUiScaleAuto => '表示サイズを自動で調整';
+
+  @override
+  String get settingsUiScaleAutoSubtitle =>
+      '画面の大きさとシステムの拡大率に合わせます。上のスライダーを動かすと手動になります。';
+
+  @override
   String get settingsFontScale => '文字サイズ';
 
   @override
@@ -2281,9 +2291,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get loginSwitchToWebMessage =>
       'Web ログインに切り替えるには、先に Desktop API からログアウトします。';
-
-  @override
-  String get nextStageNotice => 'Flutify はまもなく次の段階へ進みます。お楽しみに……';
 
   @override
   String get loginPlaybackReady => 'フル再生の準備ができました';

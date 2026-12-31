@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/platform/flutify_platform.dart';
+import '../../core/render/ui_scale.dart';
 
 /// One line of a native menu. A line with an empty [label] is a divider.
 @immutable
@@ -45,8 +46,9 @@ class ImmersiveMenuLine {
   };
 }
 
-/// The bottom bar as the native side needs it; positions in logical pixels
-/// from the top left corner of the window.
+/// The bottom bar for the native side; positions in logical pixels from the top
+/// left corner of the window. The system knows nothing about [UiScale], so
+/// what is sent to it is in the window's own.
 @immutable
 class ImmersiveBarConfig {
   const ImmersiveBarConfig({
@@ -67,10 +69,7 @@ class ImmersiveBarConfig {
       '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
   Map<String, Object> toMap() => {
-    'x': rect.left,
-    'y': rect.top,
-    'width': rect.width,
-    'height': rect.height,
+    ..._place(rect),
     'labels': labels,
     'index': index,
     'accent': _argb(accent),
@@ -85,6 +84,16 @@ class ImmersiveBarConfig {
   int get hashCode => Object.hashAll(_key.values);
 
   Map<String, Object> get _key => {...toMap(), 'labels': labels.join('\n')};
+}
+
+Map<String, Object> _place(Rect rect) {
+  final place = UiScale.rectToWindow(rect);
+  return {
+    'x': place.left,
+    'y': place.top,
+    'width': place.width,
+    'height': place.height,
+  };
 }
 
 /// HarmonyOS's own components with the immersive light material
@@ -168,10 +177,7 @@ class ImmersiveGlass {
   /// could not be shown.
   Future<int?> showMenu(Rect anchor, List<ImmersiveMenuLine> lines) async {
     final id = await _send<int>('showMenu', {
-      'x': anchor.left,
-      'y': anchor.top,
-      'width': anchor.width,
-      'height': anchor.height,
+      ..._place(anchor),
       'items': [for (final line in lines) line.toMap()],
     });
     if (id == null) {
@@ -207,7 +213,7 @@ class ImmersiveGlass {
         'message': message,
         // The system's own limits.
         'duration': duration.inMilliseconds.clamp(1500, 10000),
-        'bottom': bottom,
+        'bottom': UiScale.toWindow(bottom),
       }) ??
       false;
 

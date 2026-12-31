@@ -1044,6 +1044,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTextShapeSection => '文字与形状';
 
   @override
+  String get settingsUiScale => '界面大小';
+
+  @override
+  String get settingsUiScaleAuto => '自动调整界面大小';
+
+  @override
+  String get settingsUiScaleAutoSubtitle => '按屏幕大小和系统缩放来定，拖动上面的滑块会改成手动';
+
+  @override
   String get settingsFontScale => '字号';
 
   @override
@@ -2256,9 +2265,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loginSwitchToWebMessage => '换成 Web 登录要先退出现在的 Desktop API 登录。';
-
-  @override
-  String get nextStageNotice => 'Flutify 即将进入下一阶段，敬请期待……';
 
   @override
   String get loginPlaybackReady => '全曲播放已就绪';
@@ -4654,6 +4660,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsTextShapeSection => '文字與形狀';
 
   @override
+  String get settingsUiScale => '介面大小';
+
+  @override
+  String get settingsUiScaleAuto => '自動調整介面大小';
+
+  @override
+  String get settingsUiScaleAutoSubtitle => '依螢幕大小和系統縮放決定，拖曳上方的滑桿會改為手動';
+
+  @override
   String get settingsFontScale => '字號';
 
   @override
@@ -5865,9 +5880,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get loginSwitchToWebMessage => '改用 Web 登入要先登出目前的 Desktop API 登入。';
-
-  @override
-  String get nextStageNotice => 'Flutify 即將進入下一階段，敬請期待……';
 
   @override
   String get loginPlaybackReady => '全曲播放已就緒';
