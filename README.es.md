@@ -66,7 +66,7 @@ Descarga desde [Releases](https://github.com/is-hp-is-mad/Flutify/releases) el p
 | **Windows ARM64** | `*-windows-arm64-setup.exe` o `*-windows-arm64.zip` | Versión nativa ARM64, con instalador o portátil |
 | **Android** | `*-android-arm64-v8a.apk` | La adecuada para la gran mayoría de los móviles. Si no conoces la arquitectura, puedes elegir `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Incluye reproducción con FairPlay EME. No tiene firma Developer ID ni certificación (notarización) de Apple; consulta las [notas de macOS](docs/MACOS.md) |
-| **iOS 15+ (solo versiones de autoprueba)** | `*-ios-unsigned.ipa` | Sin firmar: hay que firmarlo con tu propia cuenta de Apple para instalarlo. Aún no se ha verificado del todo en un dispositivo real; consulta las [notas de iOS](docs/IOS.md) |
+| **iOS 15+** | `*-ios-unsigned.ipa` | Sin firmar: hay que firmarlo con tu propia cuenta de Apple para instalarlo. Aún no se ha verificado del todo en un dispositivo real; consulta las [notas de iOS](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` o `*-linux-x64.tar.gz` | En Debian/Ubuntu usa el `.deb` (`sudo apt install ./Flutify-*-linux-x64.deb`). Necesita `libmpv`, y la reproducción de canciones completas usa el Chrome/Chromium del sistema (con Widevine); consulta las [notas de Linux](docs/LINUX.md) |
 
 **HarmonyOS (compatibilidad de prueba, API 17+)**: la compatibilidad con HarmonyOS está en fase de prueba y es posible que no funcione. Releases no ofrece ningún paquete para HarmonyOS; tienes que compilarlo y firmarlo tú mismo antes de instalarlo. Los pasos están en las [notas de HarmonyOS](docs/HARMONYOS.md).

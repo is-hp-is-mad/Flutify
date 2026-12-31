@@ -17,7 +17,8 @@
 //
 // Usage: node tool/release_notes.cjs check
 //        node tool/release_notes.cjs compose <output file>
-// with RELEASE_TAG, CHANNEL and SOURCE_TAG in the environment.
+// with RELEASE_TAG, CHANNEL and SOURCE_TAG in the environment, and HAS_IOS /
+// HAS_OHOS set to true when those packages were built.
 const { execFileSync } = require('node:child_process');
 const { appendFileSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -25,8 +26,16 @@ const { parseTag } = require('./release_config.cjs');
 
 const DIR = 'docs/releases';
 const PACKAGES = 'Windows x64 / ARM64 提供安装版和便携版；Android 提供三种 ABI 与通用 APK；macOS 提供未做 Developer ID 签名和 Apple 公证的测试 ZIP；Linux x64 提供实验性 .deb 与发行版中立的 tar.gz。';
+const IOS = 'iOS / iPadOS 15 及以上提供未签名的 .ipa，要用自己的 Apple 帐户签名后才能安装，步骤见 docs/IOS.md；';
+const OHOS = '鸿蒙（HarmonyOS 5.0.5 及以上，arm64）提供未签名的 .hap，要自己签名后才能安装，说明见 docs/HARMONYOS.md。';
 const CHECKSUMS = '校验和见 SHA256SUMS.txt。';
-const AUTOMATIC = `${PACKAGES}全部平台构建及产物校验通过后发布，${CHECKSUMS}\n构建通过不代表所有设备兼容性问题已完成实机验证，已知问题见 README。\n`;
+
+// iOS and HarmonyOS packages are left out when a promoted commit predates them
+function packages({ ios, ohos }) {
+  const mobile = [ios && IOS, ohos && OHOS].filter(Boolean).join('').replace(/；$/, '。');
+  return PACKAGES + mobile;
+}
+const automatic = (built) => `${packages(built)}全部平台构建及产物校验通过后发布，${CHECKSUMS}\n构建通过不代表所有设备兼容性问题已完成实机验证，已知问题见 README。\n`;
 const HOW = '请先把这一版的更新说明写进 main，再新开一次 Build，不要点 Re-run：重跑用的还是旧提交，看不到新文件。';
 
 function version(tag) {
@@ -83,7 +92,7 @@ function previousTag(tag, tags) {
   return older.length ? older[older.length - 1].tag : null;
 }
 
-function compose({ tag, channel, source, files, tags, repo }) {
+function compose({ tag, channel, source, files, tags, repo, built = {} }) {
   const banner = channel === 'beta'
     ? `> **beta 测试版**：由 ${source} 经人工确认后提升。\n\n`
     : `> **正式版**：由 ${source} 提升。\n\n`;
@@ -99,8 +108,8 @@ function compose({ tag, channel, source, files, tags, repo }) {
   // v0.18.222 -> docs/releases/v0.18-notice.md
   const notice = files[`v${parseTag(tag).base}-notice.md`];
   let body = banner + (notice ? `${notice}\n` : '');
-  if (!notes) return { body: body + AUTOMATIC, written: false, problem };
-  body += `${notes}\n\n## 安装包\n\n${PACKAGES}${CHECKSUMS}\n`;
+  if (!notes) return { body: body + automatic(built), written: false, problem };
+  body += `${notes}\n\n## 安装包\n\n${packages(built)}${CHECKSUMS}\n`;
   const previous = previousTag(tag, tags);
   if (previous) body += `\n**Full Changelog**: https://github.com/${repo}/compare/${previous}...${tag}\n`;
   return { body, written: true, problem };
@@ -115,6 +124,7 @@ function readFiles(root) {
 
 function main([command, output], env, root = join(__dirname, '..')) {
   const { RELEASE_TAG: tag, CHANNEL: channel, SOURCE_TAG: source } = env;
+  const built = { ios: env.HAS_IOS === 'true', ohos: env.HAS_OHOS === 'true' };
   const report = (level, message) => {
     console.log(`::${level} title=更新说明::${message.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${message}\n`);
@@ -131,7 +141,7 @@ function main([command, output], env, root = join(__dirname, '..')) {
     try {
       tags = execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n').filter(Boolean);
     } catch { /* no compare link */ }
-    const result = compose({ tag, channel, source, tags, repo: env.GITHUB_REPOSITORY, files: readFiles(root) });
+    const result = compose({ tag, channel, source, tags, repo: env.GITHUB_REPOSITORY, files: readFiles(root), built });
     writeFileSync(output, result.body);
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `written=${result.written}\n`);
     if (result.problem) report('warning', `${result.problem}正式版照常发布，这次用自动生成的说明。`);
@@ -144,7 +154,7 @@ function main([command, output], env, root = join(__dirname, '..')) {
     }
     // Never hold back a stable release because of its notes
     report('warning', `${error.message}正式版照常发布，这次用自动生成的说明。`);
-    if (command === 'compose' && output) writeFileSync(output, `> **正式版**：由 ${source} 提升。\n\n${AUTOMATIC}`);
+    if (command === 'compose' && output) writeFileSync(output, `> **正式版**：由 ${source} 提升。\n\n${automatic(built)}`);
     return 0;
   }
 }

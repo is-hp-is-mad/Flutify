@@ -66,9 +66,9 @@ Download the package for your platform from [Releases](https://github.com/is-hp-
 | **Windows ARM64** | `*-windows-arm64-setup.exe` or `*-windows-arm64.zip` | Native ARM64 installer or portable version |
 | **Android** | `*-android-arm64-v8a.apk` | The right choice for most phones. If you're not sure about your architecture, use `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Includes FairPlay EME playback. Not signed with a Developer ID or notarized by Apple; see the [macOS notes](docs/MACOS.md) |
-| **iOS 15+ (self-test builds only)** | `*-ios-unsigned.ipa` | Unsigned: sign it with your own Apple account to install it. Not fully verified on a real device yet; see the [iOS notes](docs/IOS.md) |
+| **iOS 15+** | `*-ios-unsigned.ipa` | Unsigned: sign it with your own Apple account to install it. Not fully verified on a real device yet; see the [iOS notes](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`), follows system DPI scaling, requires `libmpv`; Web mode uses Chrome / Chromium / Firefox (with Widevine), or sign in directly with Desktop API without a browser. See the [Linux notes](docs/LINUX.md) |
-| **HarmonyOS (test support, self-test only)** | `*-ohos-arm64-unsigned.hap` | API 17+ (HarmonyOS 5.0.5+); unsigned, sign with your own certificate before installing, or build from source per [HarmonyOS notes](docs/HARMONYOS.md). Desktop API is prioritized on login for full-track & podcast playback |
+| **HarmonyOS (test support)** | `*-ohos-arm64-unsigned.hap` | API 17+ (HarmonyOS 5.0.5+); unsigned, sign with your own certificate before installing, or build from source per [HarmonyOS notes](docs/HARMONYOS.md). Desktop API is prioritized on login for full-track & podcast playback |
 
 ### Quick start
 1. When you open the app for the first time, go to "Settings → Log in" and log in on the official Spotify login page that opens.
@@ -93,7 +93,7 @@ For deployment, see the [FlutifyPS deployment and setup guide](https://github.co
 - **macOS**: not signed with a Developer ID or notarized, so you need to allow it in the system's "Privacy & Security" settings the first time you open it.
 - **iOS**: the package is unsigned, so an iPhone will not install it as is. Apps signed with a free Apple account have to be signed again after 7 days; see the [iOS notes](docs/IOS.md).
 - **Linux**: there is no built-in WebView. Web login mode depends on Google Chrome / Chromium / Firefox (with Widevine) and `libmpv`; you can also sign in directly with Desktop API for standalone playback without a browser. See the [Linux notes](docs/LINUX.md).
-- **HarmonyOS (test support)**: `self-test` releases include an unsigned `arm64` `.hap` (self-signing required). ArkWeb does not support Widevine, so the login screen prioritizes **Desktop API (PlayPlay v5)** for full-track and podcast playback; super lyrics cannot yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
+- **HarmonyOS (test support)**: releases include an unsigned `arm64` `.hap` (self-signing required). ArkWeb does not support Widevine, so the login screen prioritizes **Desktop API (PlayPlay v5)** for full-track and podcast playback; super lyrics cannot yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
 
 If you run into a problem, feel free to open an [issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

@@ -66,9 +66,9 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安装版或便携版 |
 | **Android** | `*-android-arm64-v8a.apk` | 绝大多数手机选此版本；不确定架构可选 `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支持；未做 Developer ID 签名与 Apple 公证，详见 [macOS 说明](docs/MACOS.md) |
-| **iOS 15+（仅自测版）** | `*-ios-unsigned.ipa` | 未签名，需用自己的 Apple 帐户签名后安装，尚未在真机上完整验证，详见 [iOS 说明](docs/IOS.md) |
+| **iOS 15+** | `*-ios-unsigned.ipa` | 未签名，需用自己的 Apple 帐户签名后安装，尚未在真机上完整验证，详见 [iOS 说明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），遵循系统 DPI 缩放，运行需 `libmpv`；Web 模式调用系统 Chrome / Chromium / Firefox（含 Widevine），也支持直接用 Desktop API 独立播放，详见 [Linux 说明](docs/LINUX.md) |
-| **HarmonyOS（测试支持，仅自测版）** | `*-ohos-arm64-unsigned.hap` | API 17+（HarmonyOS 5.0.5+）；未签名，需自签后安装，或按 [HarmonyOS 说明](docs/HARMONYOS.md) 自行构建；推荐登录时直接使用 Desktop API 播放全曲与播客 |
+| **HarmonyOS（测试支持）** | `*-ohos-arm64-unsigned.hap` | API 17+（HarmonyOS 5.0.5+）；未签名，需自签后安装，或按 [HarmonyOS 说明](docs/HARMONYOS.md) 自行构建；推荐登录时直接使用 Desktop API 播放全曲与播客 |
 
 ### 快速上手
 1. 首次打开进入「设置 → 登录」，在弹出的 Spotify 官方登录页完成登录。
@@ -93,7 +93,7 @@ Flutify 采用 **Flutter 表现层 + 高内聚领域服务端口 + Rust 核心�
 - **macOS**：未做 Developer ID 签名与公证，首次打开需在系统「隐私与安全性」中放行。
 - **iOS**：安装包未签名，iPhone 不能直接安装；用免费 Apple 帐户签名的应用 7 天后要重新签名，详见 [iOS 说明](docs/IOS.md)。
 - **Linux**：不内置 WebView，Web 登录模式依赖本机 Google Chrome / Chromium / Firefox（含 Widevine）及 `libmpv`；也可在登录页直接使用 Desktop API 独立登录与播放，无需浏览器；详见 [Linux 说明](docs/LINUX.md)。
-- **HarmonyOS（测试支持）**：`self-test` 通道提供未签名 `arm64` `.hap`（需自签安装）；ArkWeb 不支持 Widevine，登录页默认优先推荐 **Desktop API（PlayPlay v5）** 独立登录并播放全曲与播客；超级歌词还不能单独显示到其他屏幕，详见 [HarmonyOS 说明](docs/HARMONYOS.md)。
+- **HarmonyOS（测试支持）**：发布页提供未签名 `arm64` `.hap`（需自签安装）；ArkWeb 不支持 Widevine，登录页默认优先推荐 **Desktop API（PlayPlay v5）** 独立登录并播放全曲与播客；超级歌词还不能单独显示到其他屏幕，详见 [HarmonyOS 说明](docs/HARMONYOS.md)。
 
 遇到问题欢迎提交 [Issue](https://github.com/is-hp-is-mad/Flutify/issues)。
 

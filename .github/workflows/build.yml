@@ -1,5 +1,5 @@
 # Builds and publishes the Android / Windows / macOS / Linux installers, plus an
-# unsigned iOS .ipa on the self-test channel only. Every
+# unsigned iOS .ipa and an unsigned HarmonyOS .hap. Every
 # build is tagged and released; the only difference is the channel:
 # - self-test: pushes to main by people with repo write / admin access publish
 #   automatically, for developer self-testing (prerelease). Builds triggered by
@@ -20,7 +20,8 @@
 #   v0.18.135-selftest / v0.18.135-beta / v0.18.135. See
 #   tool/release_config.cjs for the rules.
 # The macOS package is not Developer ID signed or notarized by Apple. The iOS
-# package is not signed at all: whoever installs it signs it themselves.
+# and HarmonyOS packages are not signed at all: whoever installs them signs them
+# themselves.
 name: Build
 
 on:
@@ -88,6 +89,8 @@ jobs:
       source: ${{ steps.config.outputs.source }}
       prerelease: ${{ steps.config.outputs.prerelease }}
       latest: ${{ steps.config.outputs.latest }}
+      has_ios: ${{ steps.projects.outputs.ios }}
+      has_ohos: ${{ steps.projects.outputs.ohos }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,6 +106,17 @@ jobs:
           CONFIRMED: ${{ inputs.confirmed_tested }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: node tool/release_config.cjs
+      # Beta and stable promote an older commit, which may predate the iOS or
+      # HarmonyOS project: those packages are then left out
+      - name: Look for the iOS and HarmonyOS projects
+        id: projects
+        if: steps.config.outputs.build == 'true'
+        env:
+          SHA: ${{ steps.config.outputs.sha }}
+        run: |
+          has() { for f in "$@"; do git cat-file -e "$SHA:$f" 2>/dev/null || { echo false; return; }; done; echo true; }
+          echo "ios=$(has ios/Widgets ios/Shared/AppGroup.entitlements tool/verify_ios_ipa.py)" >> "$GITHUB_OUTPUT"
+          echo "ohos=$(has ohos/AppScope/app.json5 tool/ohos_prepare.cjs tool/build_rust_ohos.sh)" >> "$GITHUB_OUTPUT"
       # A beta without written notes for exactly this version stops here, before
       # the long build. A stable release only gets a warning.
       - name: Check written release notes
@@ -549,18 +563,17 @@ jobs:
           path: ${{ env.ZIP_NAME }}
 
   ios:
-    # Self-test builds only. Beta and stable promote an older commit, which may
-    # predate the iOS project, so there the job succeeds with every step
-    # skipped (a skipped job would skip Publish with it) and does not take up a
-    # macOS runner.
+    # Without the iOS project (an old promoted commit) the job succeeds with
+    # every step skipped (a skipped job would skip Publish with it) and does not
+    # take up a macOS runner.
     name: iOS
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
     timeout-minutes: 90
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
-      BUILD_IPA: ${{ needs.prepare.outputs.channel == 'self-test' }}
-    runs-on: ${{ needs.prepare.outputs.channel == 'self-test' && 'macos-latest' || 'ubuntu-latest' }}
+      BUILD_IPA: ${{ needs.prepare.outputs.has_ios == 'true' }}
+    runs-on: ${{ needs.prepare.outputs.has_ios == 'true' && 'macos-latest' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         if: env.BUILD_IPA == 'true'
@@ -778,7 +791,8 @@ jobs:
             dist/*.tar.gz
 
   ohos:
-    # Self-test builds only (unsigned arm64 HAP, same model as ios-unsigned.ipa):
+    # Unsigned arm64 HAP, same model as ios-unsigned.ipa, and like there every
+    # step is skipped for a promoted commit without the HarmonyOS project:
     # users sign it with their own HarmonyOS debug certificate/re-sign tool to
     # sideload on HarmonyOS phones, tablets, or PCs.
     name: HarmonyOS (HAP)
@@ -787,7 +801,7 @@ jobs:
     timeout-minutes: 60
     env:
       BUILD_LABEL: ${{ needs.prepare.outputs.label }}
-      BUILD_HAP: ${{ needs.prepare.outputs.channel == 'self-test' }}
+      BUILD_HAP: ${{ needs.prepare.outputs.has_ohos == 'true' }}
       GIT_LFS_SKIP_SMUDGE: '1'
     runs-on: ubuntu-latest
     steps:
@@ -938,6 +952,8 @@ jobs:
         env:
           BUILD_LABEL: ${{ needs.prepare.outputs.label }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
+          HAS_IOS: ${{ needs.prepare.outputs.has_ios }}
+          HAS_OHOS: ${{ needs.prepare.outputs.has_ohos }}
         run: |
           mkdir -p dist
           cd dist
@@ -957,11 +973,13 @@ jobs:
             echo "missing=${missing}" >> "$GITHUB_OUTPUT"
             sha256sum Flutify-* > SHA256SUMS.txt
           else
-            expected=11
-            for suffix in windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip linux-x64.deb linux-x64.tar.gz; do
+            packages=(windows-x64.zip windows-x64-setup.exe windows-arm64.zip windows-arm64-setup.exe android-arm64-v8a.apk android-armeabi-v7a.apk android-x86_64.apk android-universal.apk macos.zip linux-x64.deb linux-x64.tar.gz)
+            if [ "$HAS_IOS" = true ]; then packages+=(ios-unsigned.ipa); fi
+            if [ "$HAS_OHOS" = true ]; then packages+=(ohos-arm64-unsigned.hap); fi
+            for suffix in "${packages[@]}"; do
               test -s "Flutify-${BUILD_LABEL}-${suffix}" || { echo "Missing package: ${suffix}"; exit 1; }
             done
-            test "$(find . -maxdepth 1 -type f | wc -l)" -eq "$expected"
+            test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#packages[@]}"
             sha256sum Flutify-* > SHA256SUMS.txt
           fi
 
@@ -983,6 +1001,8 @@ jobs:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
           SOURCE_TAG: ${{ needs.prepare.outputs.source }}
           SHA: ${{ needs.prepare.outputs.sha }}
+          HAS_IOS: ${{ needs.prepare.outputs.has_ios }}
+          HAS_OHOS: ${{ needs.prepare.outputs.has_ohos }}
           MISSING_PACKAGES: ${{ steps.pkg.outputs.missing }}
         run: |
           out="$RUNNER_TEMP/release-notes.md"
@@ -1022,7 +1042,7 @@ jobs:
               printf '基于提交 `%s`，找不到更早的自测版标签，列出最近 20 个提交：\n\n' "$short"
               git log --no-merges -n 20 --format='- %s（%h）' "$SHA"
             fi
-            printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，iOS 15 及以上未签名 .ipa（要自己签名后才能安装，见 docs/IOS.md），Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
+            printf '\n%s\n' '构建产物：Windows x64 / ARM64 安装版和便携版，Android 三种 ABI 与通用 APK，macOS 未签名测试 ZIP，iOS 15 及以上未签名 .ipa（要自己签名后才能安装，见 docs/IOS.md），鸿蒙 arm64 未签名 .hap（同样要自己签名，见 docs/HARMONYOS.md），Linux x64 .deb 与 tar.gz；校验和见 SHA256SUMS.txt。构建通过不代表已完成实机验证。'
           } >> "$out"
 
       - uses: softprops/action-gh-release@v2
