@@ -67,7 +67,7 @@ void main() {
     expect(fromStart.trackIndex, 1);
   });
 
-  test('按标题排序：带 sorting.criteria，每行的 original_index 是它在歌单原顺序里的位置', () {
+  test('按标题 / 时长排序：带 sorting.criteria，每行的 original_index 是它在歌单原顺序里的位置', () {
     final original = [_t('c'), _t('a'), _t('b')];
     const base = PlaybackContext.playlist('x', uri: 'spotify:playlist:p1');
     for (final (sort, criteria) in [
@@ -75,6 +75,11 @@ void main() {
       (
         const TrackSort(TrackSortKey.title, descending: true),
         'title DESC,original_index',
+      ),
+      (const TrackSort(TrackSortKey.duration), 'duration,original_index'),
+      (
+        const TrackSort(TrackSortKey.duration, descending: true),
+        'duration DESC,original_index',
       ),
     ]) {
       final sorted = sort.apply(original);
@@ -92,14 +97,13 @@ void main() {
     }
   });
 
-  test('按艺人 / 专辑 / 添加日期 / 时长排序：对不上官方写法，不带 criteria，但仍带 original_index', () {
+  test('按艺人 / 专辑 / 添加日期排序：对不上官方写法，不带 criteria，但仍带 original_index', () {
     final original = [_t('c'), _t('a'), _t('b')];
     const base = PlaybackContext.playlist('x', uri: 'spotify:playlist:p1');
     for (final key in [
       TrackSortKey.artist,
       TrackSortKey.album,
       TrackSortKey.addedAt,
-      TrackSortKey.duration,
     ]) {
       final sort = TrackSort(key, descending: true);
       final r = ConnectPlayRequest.from(
