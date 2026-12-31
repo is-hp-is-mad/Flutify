@@ -15,6 +15,6 @@ async def main(port, out):
                     else: print('text', m[:200])
                 if last: open(out, 'wb').write(last); print('saved', len(last))
                 return
-        except OSError: await asyncio.sleep(0.5)
+        except (OSError, websockets.ConnectionClosed) as e: print(repr(e)[:80]); await asyncio.sleep(0.5)
     print('never connected')
 asyncio.run(main(sys.argv[1], sys.argv[2]))

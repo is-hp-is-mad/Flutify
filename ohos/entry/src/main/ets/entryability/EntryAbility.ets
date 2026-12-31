@@ -44,6 +44,11 @@ export default class EntryAbility extends FlutterAbility {
     this.homeCardsPlugin.listen(this.callee, this.context);
     this.spotifyLinkPlugin.consumeWant(want);
     const continued = this.featuresPlugin.consumeWant(want, launchParam);
+    if (launchParam.launchReason === AbilityConstant.LaunchReason.CALL) {
+      // Started by a button on a home screen card, in the background: the
+      // sensors rest until the app is opened.
+      this.featuresPlugin.setForeground(false);
+    }
     super.onCreate(want, launchParam);
     if (continued) {
       // Required before this returns; onWindowStageRestore follows
