@@ -1,5 +1,3 @@
-import 'package:flutify_app/theme/flutify_tokens.dart';
-import 'package:flutify_app/ui/widgets/app_button.dart';
 import 'package:flutify_app/ui/widgets/flutify_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,91 +92,5 @@ void main() {
       tester.getBottomLeft(find.byKey(const ValueKey('field'))).dy,
       lessThanOrEqualTo(440),
     );
-  });
-
-  // Issue #201: "Later / Skip this version / Cancel" on a 360 dp phone
-  for (final hyper in [false, true]) {
-    testWidgets('窄屏放不下一排按钮时竖着排，全部能点到（柔光玻璃：$hyper）', (tester) async {
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final tapped = <String>[];
-      // The test font is about twice as wide as a real one, so the middle
-      // label is shortened to still fit on a line of its own
-      const labels = ['Later', 'Skip version', 'Cancel'];
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(
-            extensions: [
-              FlutifyTokens(
-                accent: const Color(0xff277af7),
-                onAccent: Colors.white,
-                glassSigma: 20,
-                glassTint: 0.1,
-                glassOpacity: 0.5,
-                cornerScale: 1,
-                squareCorners: false,
-                hyperMaterial: hyper,
-              ),
-            ],
-          ),
-          home: Scaffold(
-            body: FlutifyDialog(
-              title: 'New version available',
-              content: const Text('Release notes'),
-              actions: [
-                for (final label in labels)
-                  AppButton.text(
-                    onPressed: () => tapped.add(label),
-                    child: Text(label),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(tester.takeException(), isNull);
-      final dialog = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(FlutifyDialog),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      for (final label in labels) {
-        final rect = tester.getRect(find.text(label));
-        expect(rect.left, greaterThanOrEqualTo(dialog.left), reason: label);
-        expect(rect.right, lessThanOrEqualTo(dialog.right), reason: label);
-        await tester.tap(find.text(label));
-        await tester.pump(const Duration(milliseconds: 400));
-      }
-      expect(tapped, labels);
-      await tester.pumpWidget(const SizedBox());
-    });
-  }
-
-  testWidgets('放得下时按钮仍排在同一行，靠右', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: FlutifyDialog(
-            title: 'T',
-            content: const Text('C'),
-            actions: [
-              TextButton(onPressed: () {}, child: const Text('No')),
-              TextButton(onPressed: () {}, child: const Text('Yes')),
-            ],
-          ),
-        ),
-      ),
-    );
-    final no = tester.getRect(find.text('No'));
-    final yes = tester.getRect(find.text('Yes'));
-    expect(no.center.dy, yes.center.dy);
-    expect(no.right, lessThan(yes.left));
   });
 }

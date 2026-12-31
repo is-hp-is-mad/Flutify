@@ -199,7 +199,7 @@ class FlutifyDialog extends StatelessWidget {
               const SizedBox(height: 20),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                child: _HyperActions(actions, stacked: actions.length > 2),
+                child: _HyperActions(actions),
               ),
             ] else ...[
               const SizedBox(height: 18),
@@ -308,14 +308,14 @@ class FlutifyDialog extends StatelessWidget {
               padding: padding,
               child: hyper
                   ? _HyperActions(actions)
-                  // Buttons that do not fit in one row stack up instead of
-                  // running past the edge (issue #201)
-                  : OverflowBar(
-                      alignment: MainAxisAlignment.end,
-                      spacing: dialogTheme.actionGap,
-                      overflowAlignment: OverflowBarAlignment.end,
-                      overflowSpacing: dialogTheme.actionGap,
-                      children: actions,
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        for (var i = 0; i < actions.length; i++) ...[
+                          if (i > 0) SizedBox(width: dialogTheme.actionGap),
+                          actions[i],
+                        ],
+                      ],
                     ),
             ),
         ],
@@ -340,47 +340,29 @@ class FlutifyDialog extends StatelessWidget {
 class _HyperActions extends StatelessWidget {
   final List<Widget> actions;
 
-  /// One full-width button per line: three buttons side by side on a phone
-  /// leave so little room that their text shrinks until it is unreadable.
-  final bool stacked;
-
-  const _HyperActions(this.actions, {this.stacked = false});
+  const _HyperActions(this.actions);
 
   @override
   Widget build(BuildContext context) {
     final hasFilled = actions.any(
       (a) => a is AppButton && a.style == M3EButtonStyle.filled,
     );
-    final buttons = [
-      for (var i = 0; i < actions.length; i++)
-        switch (actions[i]) {
-          final AppButton a => _HyperAction(
-            primary: hasFilled
-                ? a.style == M3EButtonStyle.filled
-                : actions.length > 1 && i == actions.length - 1,
-            onTap: a.enabled ? a.onPressed : null,
-            child: a.content(),
-          ),
-          final other => Center(child: other),
-        },
-    ];
-    if (stacked) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < buttons.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            buttons[i],
-          ],
-        ],
-      );
-    }
     return Row(
       children: [
-        for (var i = 0; i < buttons.length; i++) ...[
+        for (var i = 0; i < actions.length; i++) ...[
           if (i > 0) const SizedBox(width: 12),
-          Expanded(child: buttons[i]),
+          Expanded(
+            child: switch (actions[i]) {
+              final AppButton a => _HyperAction(
+                primary: hasFilled
+                    ? a.style == M3EButtonStyle.filled
+                    : actions.length > 1 && i == actions.length - 1,
+                onTap: a.enabled ? a.onPressed : null,
+                child: a.content(),
+              ),
+              final other => Center(child: other),
+            },
+          ),
         ],
       ],
     );
