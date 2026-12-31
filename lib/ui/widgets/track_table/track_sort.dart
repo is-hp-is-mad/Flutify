@@ -61,17 +61,18 @@ class TrackSort {
   /// How the official client writes this sort (the `sorting.criteria` sent to
   /// the remote device when picking a track over Connect).
   ///
-  /// Only sorts that match the local order exactly are written: by title
-  /// (equal titles keep the original order, which is exactly the official
-  /// `title,original_index`). The official artist / album sorts also break
-  /// ties by album, disc and track number, fields we do not have locally, so
-  /// the orders would differ; for date added and duration we have never
-  /// captured the official form.
-  /// Those all return an empty string, and the remote plays the list in the
-  /// order it was sent.
+  /// Only sorts that match the local order exactly are written: by title and
+  /// by duration (ties keep the original order, matching the official
+  /// `title,original_index` and `duration,original_index`). The official
+  /// artist / album / added_at sorts also break ties by album, disc and track
+  /// number, fields we do not have locally, so the orders would differ.
+  /// Those return an empty string, and the remote plays the list in the order
+  /// it was sent.
   String get spotifySortingCriteria => switch (key) {
     TrackSortKey.title =>
       descending ? 'title DESC,original_index' : 'title,original_index',
+    TrackSortKey.duration =>
+      descending ? 'duration DESC,original_index' : 'duration,original_index',
     _ => '',
   };
 
