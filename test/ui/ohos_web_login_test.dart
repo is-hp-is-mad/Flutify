@@ -89,15 +89,15 @@ class _FakeController extends PlatformInAppWebViewController {
 
 /// The page that a sign-in screen talks to.
 class _FakePage extends Fake implements InAppWebViewController {
-  _FakePage(this.platform);
+  _FakePage(this.webView);
 
-  final _FakeWebViewPlatform platform;
+  final _FakeWebViewPlatform webView;
 
   @override
   Future<dynamic> evaluateJavascript({
     required String source,
     ContentWorld? contentWorld,
-  }) async => platform.pageShown;
+  }) async => webView.pageShown;
 }
 
 class _FakeWebView extends PlatformInAppWebViewWidget {
