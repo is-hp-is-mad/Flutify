@@ -12,3 +12,15 @@
 "Tap to open Flutify" = "タップして Flutify を開く";
 "Pause" = "一時停止";
 "Play" = "再生";
+"Album Card" = "アルバムカード";
+"A big cover, on a background in its colors." = "大きなジャケットと、その色から作った背景。";
+"Cover" = "カバー";
+"The cover from edge to edge, with a play button." = "ジャケットを全面に表示し、再生ボタン付き。";
+"Up Next" = "次に再生";
+"Up Next List" = "次に再生";
+"The current track and the next ones. Tap one to play it." = "再生中の曲と次の曲。タップするとその曲を再生します。";
+"Nothing queued" = "キューに曲がありません";
+"From %@" = "%@ から";
+"Play from Up Next" = "次に再生の曲を再生";
+"Position" = "位置";
+"Track" = "曲";

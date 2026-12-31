@@ -10,14 +10,33 @@ import WidgetKit
 final class PlatformFeatures {
   static let shared = PlatformFeatures()
 
+  private enum Choice {
+    case link(String)
+    case queueItem(index: Int, id: String)
+  }
+
   private var links: FlutterMethodChannel?
+  private var widgets: FlutterMethodChannel?
   /// Chosen before Dart was ready to take it.
-  private var pending: String?
+  private var pending: Choice?
   private var dartReady = false
 
   private let files = DispatchQueue(label: "com.flutify.widgets", qos: .utility)
   private var coverPath: String?
   private var widgetCounter = 0
+  private lazy var snapshot = WidgetStore.load()
+
+  /// Before the app has a screen: a widget button can start it in the
+  /// background, where there is none.
+  func takeIntents() {
+    guard #available(iOS 16.0, *) else { return }
+    IntentCommands.run = { [weak self] name, opensApp in
+      self?.run(.link("flutify:\(name)"), opensApp: opensApp)
+    }
+    IntentCommands.playQueueItem = { [weak self] index, id, opensApp in
+      self?.run(.queueItem(index: index, id: id), opensApp: opensApp)
+    }
+  }
 
   func register(messenger: FlutterBinaryMessenger) {
     let links = FlutterMethodChannel(name: "flutify/protocol", binaryMessenger: messenger)
@@ -27,8 +46,14 @@ final class PlatformFeatures {
         return
       }
       self.dartReady = true
-      result(self.pending ?? "")
+      let choice = self.pending
       self.pending = nil
+      if case .link(let link) = choice {
+        result(link)
+        return
+      }
+      result("")
+      if let choice { self.open(choice) }
     }
     self.links = links
 
@@ -42,37 +67,42 @@ final class PlatformFeatures {
         result(nil)
       }
 
-    FlutterMethodChannel(name: "flutify/widget_bridge", binaryMessenger: messenger)
-      .setMethodCallHandler { [weak self] call, result in
-        switch call.method {
-        case "update": self?.updateWidgets(call.arguments as? [String: Any] ?? [:])
-        case "clear": self?.updateWidgets([:])
-        // The queue and the app's own language are only used on Android
-        case "queue", "setLocale": break
-        default:
-          result(FlutterMethodNotImplemented)
-          return
-        }
-        result(nil)
+    let widgets = FlutterMethodChannel(name: "flutify/widget_bridge", binaryMessenger: messenger)
+    widgets.setMethodCallHandler { [weak self] call, result in
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "update":
+        self?.updateWidgets(cover: args["coverPath"] as? String) { $0.apply(playback: args) }
+      case "queue": self?.updateWidgets { $0.apply(queue: args) }
+      case "clear": self?.updateWidgets(cover: nil) { $0.clear() }
+      case "setLocale":
+        let language = call.arguments as? String ?? ""
+        self?.updateWidgets { $0.language = language }
+      default:
+        result(FlutterMethodNotImplemented)
+        return
       }
+      result(nil)
+    }
+    self.widgets = widgets
 
     LiveLyricsChannel.register(messenger: messenger)
-
-    if #available(iOS 16.0, *) {
-      IntentCommands.run = { [weak self] name, opensApp in
-        self?.run(name, opensApp: opensApp)
-      }
-    }
   }
 
   // MARK: Links
 
-  func open(_ link: String) {
-    guard dartReady, let links else {
-      pending = link
+  func open(_ link: String) { open(.link(link)) }
+
+  private func open(_ choice: Choice) {
+    guard dartReady else {
+      pending = choice
       return
     }
-    links.invokeMethod("openLink", arguments: link)
+    switch choice {
+    case .link(let link): links?.invokeMethod("openLink", arguments: link)
+    case .queueItem(let index, let id):
+      widgets?.invokeMethod("playQueueItem", arguments: ["index": index, "id": id])
+    }
   }
 
   func open(_ item: UIApplicationShortcutItem) { open(item.type) }
@@ -84,17 +114,14 @@ final class PlatformFeatures {
     open(url.absoluteString)
   }
 
-  private func run(_ name: String, opensApp: Bool) {
+  private func run(_ choice: Choice, opensApp: Bool) {
     if opensApp || dartReady {
-      open("flutify:\(name)")
+      open(choice)
       return
     }
     // Pause or next while nothing runs: doing it later, once the app is
     // opened, would only surprise. The widget still thought it was playing
-    var snapshot = WidgetStore.load()
-    snapshot.playing = false
-    WidgetStore.save(snapshot)
-    WidgetCenter.shared.reloadAllTimelines()
+    updateWidgets { $0.playing = false }
   }
 
   // MARK: App icon
@@ -124,21 +151,20 @@ final class PlatformFeatures {
 
   // MARK: Widgets
 
-  private func updateWidgets(_ args: [String: Any]) {
+  private func updateWidgets(cover path: String?, _ change: (inout WidgetSnapshot) -> Void) {
+    files.async { [self] in saveCover(path) }
+    updateWidgets(change)
+  }
+
+  private func updateWidgets(_ change: (inout WidgetSnapshot) -> Void) {
     guard WidgetStore.folder != nil else { return }
-    var snapshot = WidgetSnapshot()
-    snapshot.title = args["title"] as? String ?? ""
-    snapshot.artist = args["artist"] as? String ?? ""
-    snapshot.playing =
-      args["isPlaying"] as? Bool == true || args["isBuffering"] as? Bool == true
-    snapshot.duration = (args["durationMs"] as? NSNumber)?.doubleValue ?? 0
-    snapshot.duration /= 1000
-    snapshot.updatedAt = Date()
-    let cover = args["coverPath"] as? String
+    let before = snapshot
+    change(&snapshot)
+    let snapshot = snapshot
+    if snapshot == before { return }
     widgetCounter += 1
     let turn = widgetCounter
     files.async { [self] in
-      saveCover(cover)
       WidgetStore.save(snapshot)
       // Several updates come together on a new track: draw only the last
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
@@ -147,12 +173,13 @@ final class PlatformFeatures {
     }
   }
 
-  /// A widget may use little memory, so it gets a small picture.
+  /// A widget may use little memory, so it gets a small picture, but one that
+  /// still fills the large square cover.
   private func saveCover(_ path: String?) {
     guard path != coverPath || path == nil, let file = WidgetStore.coverFile else { return }
     coverPath = path
     guard let path, let image = UIImage(contentsOfFile: path),
-      let small = image.preparingThumbnail(of: fit(image.size, 360)),
+      let small = image.preparingThumbnail(of: fit(image.size, 640)),
       let data = small.jpegData(compressionQuality: 0.85)
     else {
       try? FileManager.default.removeItem(at: file)

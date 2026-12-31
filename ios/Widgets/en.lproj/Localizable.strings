@@ -12,3 +12,15 @@
 "Tap to open Flutify" = "Tap to open Flutify";
 "Pause" = "Pause";
 "Play" = "Play";
+"Album Card" = "Album Card";
+"A big cover, on a background in its colors." = "A big cover, on a background in its colors.";
+"Cover" = "Cover";
+"The cover from edge to edge, with a play button." = "The cover from edge to edge, with a play button.";
+"Up Next" = "Up Next";
+"Up Next List" = "Up Next";
+"The current track and the next ones. Tap one to play it." = "The current track and the next ones. Tap one to play it.";
+"Nothing queued" = "Nothing queued";
+"From %@" = "From %@";
+"Play from Up Next" = "Play from Up Next";
+"Position" = "Position";
+"Track" = "Track";
