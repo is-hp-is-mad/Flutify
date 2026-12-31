@@ -8,25 +8,58 @@ permissions:
 concurrency:
   group: zz-ohos-cards
   cancel-in-progress: true
+env:
+  HVIGOR_VERSION: 6.26.22
+  OHPM_VERSION: 5.1.0
 jobs:
-  embedding:
+  cards:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: sdk
+        with:
+          path: ~/ohos
+          key: zz-ohos-sdk-7.0-b
+      - if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/ohos/sdk/26.0.0 ~/ohos/hvigor ~/ohos/bin; cd ~/ohos
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          (curl -fsSL $base.aa; curl -fsSL $base.ab) | tar xz --wildcards '*linux*'
+          find . -path '*linux*' -name '*.zip' ! -name 'native*' -exec unzip -q {} -d sdk/26.0.0 \;
+          find . -path '*linux*' -name 'native*.zip' -exec unzip -q {} 'native/oh-uni-package.json' -d sdk/26.0.0 \;
+          rm -rf ohos-sdk
+          echo '{"data": {"apiVersion": "26"}}' > sdk/26.0.0/sdk-pkg.json
+          cd hvigor; echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc; npm init -y > /dev/null
+          npm install --no-audit --no-fund @ohos/hvigor@$HVIGOR_VERSION @ohos/hvigor-ohos-plugin@$HVIGOR_VERSION
+          cd ..; page=https://repo.huaweicloud.com/harmonyos/ohpm/$OHPM_VERSION
+          zip=$(curl -fsSL $page/ | grep -o 'href="[^"]*zip"' | head -1 | cut -d'"' -f2)
+          curl -fsSL -o ohpm.zip "$page/$zip"; unzip -q ohpm.zip 'command-line-tools/ohpm/*'; rm ohpm.zip
       - run: |
-          git clone -q --depth 1 --filter=blob:none --sparse -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git flutter
-          cd flutter; git sparse-checkout set engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos
-          cd engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos; ls
-          for f in FlutterAbility.ets FlutterAbilityAndEntryDelegate.ets; do echo "=== $f"; cat $f; done
-  sdk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - run: |
-          mkdir -p sdk; base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
-          (curl -fsSL $base.aa; curl -fsSL $base.ab) | tar xz --wildcards '*linux*previewer*' '*linux*toolchains*' '*linux*ets*'
-          find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk \; -delete
-          cat sdk/toolchains/modulecheck/forms.json
-          echo "=== attrs"; tr -d ' \n' < sdk/ets/build-tools/ets-loader/form_components/common_attrs.json; echo
-          for c in image text stack button; do echo; echo "$c"; tr -d ' \n' < sdk/ets/build-tools/ets-loader/form_components/$c.json; done
-          echo; echo "=== previewer"; cd sdk/previewer/common/bin; chmod +x Previewer; ldd Previewer | grep -i "not found"; LD_LIBRARY_PATH=. ./Previewer -h; LD_LIBRARY_PATH=. ./Previewer -v; ls; ls ..; strings Previewer | grep -i "^-\|glfw\|gui" | head -80
+          { echo ~/ohos/command-line-tools/ohpm/bin; } >> "$GITHUB_PATH"
+          { echo OHOS_SDK_HOME=$HOME/ohos/sdk; echo HOS_SDK_HOME=$HOME/ohos/sdk; echo OHOS_BASE_SDK_HOME=$HOME/ohos/sdk; echo NODE_PATH=$HOME/ohos/hvigor/node_modules; } >> "$GITHUB_ENV"
+          grep -n "locale" -B12 ~/ohos/sdk/26.0.0/ets/api/@ohos.resourceManager.d.ts | grep -i "locale\|zh" | head -30
+          grep -n "getOverride" -A3 ~/ohos/sdk/26.0.0/ets/api/@ohos.resourceManager.d.ts | head -20
+          pip install pillow -q || sudo apt-get install -y python3-pil
+      - name: Make the project
+        run: bash .github/zz-cards/make.sh ~/p
+      - name: Build the cards
+        run: |
+          cd ~/p; hv="node $HOME/ohos/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js"
+          ohpm install --all || true
+          $hv --mode module -p module=entry@default -p product=default assembleHap --no-daemon > b.log 2>&1 || { sed 's/\x1b\[[0-9;]*m//g' b.log | tail -120; exit 1; }
+          sed 's/\x1b\[[0-9;]*m//g' b.log | grep -i -A3 "warn" | head -40
+          unzip -l $(find . -name '*unsigned.hap' | head -1) | tail -40
+      - name: Preview build
+        run: |
+          cd ~/p; hv="node $HOME/ohos/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js"
+          $hv --mode module -p module=entry@default -p product=default -p pageType=page -p compileResInc=true -p previewMode=true -p buildRoot=.preview PreviewBuild --no-daemon > pv.log 2>&1 || true
+          sed 's/\x1b\[[0-9;]*m//g' pv.log | tail -30
+          find entry/.preview -maxdepth 6 | head -60; find entry/.preview -name 'loader*.json' -exec cat {} \; | head -50
+      - name: Previewer
+        run: |
+          cd ~/ohos/sdk/26.0.0; for l in libshared_libz libhilog libopenhitls_bsl libbrotli_shared libc_ares libhilog_linux; do echo "$l: $(find . -name "$l*" | head -3 | tr '\n' ' ')"; done
+          cd previewer/common/bin; ls | head -200 | tr '\n' ' '
+          chmod +x Previewer; dirs=$(find ~/ohos/sdk/26.0.0 -name '*.so' -printf '%h\n' | sort -u | tr '\n' ':')
+          LD_LIBRARY_PATH=$dirs ldd Previewer | grep "not found" | sort -u; LD_LIBRARY_PATH=$dirs ./Previewer -h || true
