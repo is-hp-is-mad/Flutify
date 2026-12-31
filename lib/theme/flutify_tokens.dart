@@ -56,8 +56,9 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
   final bool hyperMaterial;
   final bool nativeMaterial;
 
-  /// The material is set to HarmonyOS's immersive light and this device has
-  /// it. Without it the app looks like MD3E.
+  /// This HarmonyOS device has the system's immersive light: the bottom bar,
+  /// menus, confirm dialogs and toasts are the system's, whatever the material
+  /// of the rest. Always on; there is no setting for it.
   final bool immersiveMaterial;
 
   bool get useNativeGlass => nativeMaterial && !powerSaving;
@@ -94,9 +95,7 @@ class FlutifyTokens extends ThemeExtension<FlutifyTokens> {
       nativeMaterial:
           s.glassMaterial == GlassMaterial.native &&
           GlassMaterial.available.contains(GlassMaterial.native),
-      immersiveMaterial:
-          s.glassMaterial == GlassMaterial.immersive &&
-          FlutifyPlatform.supportsImmersiveGlass,
+      immersiveMaterial: FlutifyPlatform.supportsImmersiveGlass,
     );
   }
 

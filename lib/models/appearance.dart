@@ -32,17 +32,12 @@ enum GlassMaterial {
   hyper,
 
   /// UIKit Liquid Glass on iOS 26+, system material on older iOS.
-  native,
+  native;
 
-  /// HarmonyOS's own bottom bar, menus, dialogs and toasts with its immersive
-  /// light material (`沉浸光感`); everything else looks like [liquid], and so
-  /// does everything on a system without the material (see
-  /// [FlutifyPlatform.supportsImmersiveGlass]).
-  immersive;
-
-  static List<GlassMaterial> get available => FlutifyPlatform.isOhos
-      ? const [liquid, hyper, immersive]
-      : FlutifyPlatform.isIOS
+  // HarmonyOS's immersive light is not a choice: it is on wherever the system
+  // has it (see FlutifyTokens.immersiveMaterial). Settings saved while it was
+  // one (`immersive`) are read as [liquid], which it looked like.
+  static List<GlassMaterial> get available => FlutifyPlatform.isIOS
       ? const [liquid, hyper, native]
       : const [liquid, hyper];
 }

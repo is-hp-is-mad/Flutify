@@ -104,6 +104,16 @@ class _GlassNavigationPill extends StatelessWidget {
     final sigma = tokens.glassSigma * 0.8;
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
+    // HarmonyOS immersive light: the system's bar, exactly over [bar].
+    Widget systemBar(Widget bar) => tokens.useImmersiveGlass
+        ? ImmersiveBarHost(
+            index: selectedIndex,
+            labels: [l10n.navHome, l10n.navSearch, l10n.navLibrary],
+            onSelected: onSelected,
+            child: bar,
+          )
+        : bar;
+
     if (tokens.useNativeGlass) {
       return IosGlassNavigation(index: selectedIndex, onSelected: onSelected);
     }
@@ -114,12 +124,14 @@ class _GlassNavigationPill extends StatelessWidget {
           index: selectedIndex,
           onChanged: onSelected,
           gradientBackground: false,
-          surface: (child) => HyperBlendSurface(
-            material: HyperBlendSurface.bar(context),
-            borderRadius: BorderRadius.circular(32),
-            bloom: HyperBlendSurface.barBloom(context),
-            shadow: true,
-            child: child,
+          surface: (child) => systemBar(
+            HyperBlendSurface(
+              material: HyperBlendSurface.bar(context),
+              borderRadius: BorderRadius.circular(32),
+              bloom: HyperBlendSurface.barBloom(context),
+              shadow: true,
+              child: child,
+            ),
           ),
           items: [
             HyperBottomBarItem(
@@ -220,14 +232,7 @@ class _GlassNavigationPill extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, bottomSafe + 12),
-      child: tokens.useImmersiveGlass
-          ? ImmersiveBarHost(
-              index: selectedIndex,
-              labels: [l10n.navHome, l10n.navSearch, l10n.navLibrary],
-              onSelected: onSelected,
-              child: pill,
-            )
-          : pill,
+      child: systemBar(pill),
     );
   }
 }

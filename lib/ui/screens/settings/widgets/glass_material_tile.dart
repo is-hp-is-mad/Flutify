@@ -23,7 +23,6 @@ class GlassMaterialTile extends StatelessWidget {
       GlassMaterial.liquid => l10n.settingsGlassMaterialLiquid,
       GlassMaterial.hyper => l10n.settingsGlassMaterialHyper,
       GlassMaterial.native => l10n.settingsGlassMaterialNative,
-      GlassMaterial.immersive => l10n.settingsGlassMaterialImmersive,
     };
     void select(GlassMaterial value) {
       final provider = context.read<AppearanceProvider>();
