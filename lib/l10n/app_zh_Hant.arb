@@ -1586,6 +1586,7 @@
       }
     }
   },
+  "webLoginPageBlank": "登入頁沒有顯示出來。點重試再載入一次，還是不行就用右上角的「手動登入」",
   "webLoginPreparationFailed": "WebView Cookie 清理失敗，請重試",
   "radioFailed": "無法開始歌曲電台，請稍後再試",
   "startupFailed": "啟動失敗：{stage}",

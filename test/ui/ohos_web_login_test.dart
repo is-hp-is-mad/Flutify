@@ -26,6 +26,9 @@ class _FakeWebViewPlatform extends InAppWebViewPlatform {
   final Map<String, String> cookies = {};
   bool broken = false;
 
+  /// What the page answers when asked whether it shows anything.
+  Object? pageShown = true;
+
   @override
   PlatformCookieManager createPlatformCookieManager(
     PlatformCookieManagerCreationParams params,
@@ -84,6 +87,19 @@ class _FakeController extends PlatformInAppWebViewController {
   }
 }
 
+/// The page that a sign-in screen talks to.
+class _FakePage extends Fake implements InAppWebViewController {
+  _FakePage(this.platform);
+
+  final _FakeWebViewPlatform platform;
+
+  @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async => platform.pageShown;
+}
+
 class _FakeWebView extends PlatformInAppWebViewWidget {
   _FakeWebView(super.params) : super.implementation();
 
@@ -120,6 +136,7 @@ void main() {
     FlutifyPlatform.debugIsOhosOverride = true;
     platform
       ..broken = false
+      ..pageShown = true
       ..log.clear()
       ..cookies.clear();
     InAppWebViewPlatform.instance = platform;
@@ -202,6 +219,90 @@ void main() {
     expect(settings.supportMultipleWindows, isTrue);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('登录页白屏（#202）', () {
+    final notice = find.textContaining('登录页没有显示出来');
+
+    PlatformInAppWebViewWidgetCreationParams page(WidgetTester tester) =>
+        tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
+
+    Future<InAppWebViewController> openPage(WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        WebLoginScreen(regionProbe: () async => const LoginRegion('US')),
+      );
+      await _settle(tester);
+      final controller = _FakePage(platform);
+      page(tester).onWebViewCreated!(controller);
+      return controller;
+    }
+
+    testWidgets('一直空白就给出提示，重试换一个新网页；有内容后提示消失', (tester) async {
+      platform.pageShown = false;
+      await openPage(tester);
+      final first = tester.widget(find.byType(InAppWebView)).key;
+      expect(notice, findsNothing);
+
+      await tester.pump(const Duration(seconds: 16));
+      await _settle(tester);
+      expect(notice, findsOneWidget);
+      expect(find.text('手动登录'), findsOneWidget);
+
+      await tester.tap(find.text('重试'));
+      await tester.pump();
+      expect(notice, findsNothing);
+      expect(tester.widget(find.byType(InAppWebView)).key, isNot(first));
+
+      // The new page is slow too, then shows up by itself
+      page(tester).onWebViewCreated!(_FakePage(platform));
+      await tester.pump(const Duration(seconds: 16));
+      await _settle(tester);
+      expect(notice, findsOneWidget);
+      platform.pageShown = true;
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      expect(notice, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('主页面加载失败马上提示，子资源失败和重定向取消不提示', (tester) async {
+      final controller = await openPage(tester);
+      void fail({
+        required bool mainFrame,
+        required WebResourceErrorType type,
+      }) => page(tester).onReceivedError!(
+        controller,
+        WebResourceRequest(
+          url: WebUri('https://accounts.spotify.com/login'),
+          isForMainFrame: mainFrame,
+        ),
+        WebResourceError(type: type, description: 'synthetic'),
+      );
+      fail(mainFrame: false, type: WebResourceErrorType.TIMEOUT);
+      fail(mainFrame: true, type: WebResourceErrorType.CANCELLED);
+      await tester.pump();
+      expect(notice, findsNothing);
+
+      fail(mainFrame: true, type: WebResourceErrorType.TIMEOUT);
+      await tester.pump();
+      expect(notice, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('网页进程被系统结束：第一次自动重开，再来一次才提示', (tester) async {
+      final controller = await openPage(tester);
+      final first = tester.widget(find.byType(InAppWebView)).key;
+      page(tester).onWebContentProcessDidTerminate!(controller);
+      await tester.pump();
+      expect(notice, findsNothing);
+      expect(tester.widget(find.byType(InAppWebView)).key, isNot(first));
+
+      page(tester).onWebContentProcessDidTerminate!(controller);
+      await tester.pump();
+      expect(notice, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('鸿蒙网页组件用不了时，登录页还能改成手填', (tester) async {

@@ -5525,6 +5525,12 @@ abstract class AppLocalizations {
   /// **'Web token 暂未取到（{detail}），稍后会自动重试'**
   String webLoginTokenPending(String detail);
 
+  /// No description provided for @webLoginPageBlank.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录页没有显示出来。点重试再加载一次，还是不行就用右上角的「手动登录」'**
+  String get webLoginPageBlank;
+
   /// No description provided for @webLoginPreparationFailed.
   ///
   /// In zh, this message translates to:

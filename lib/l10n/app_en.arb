@@ -1288,6 +1288,7 @@
       }
     }
   },
+  "webLoginPageBlank": "The login page didn't show up. Try again, or use “Manual login” in the top corner.",
   "webLoginPreparationFailed": "Couldn't clear WebView cookies. Please try again.",
   "radioFailed": "Couldn't start the song radio. Try again later.",
   "startupFailed": "Startup failed: {stage}",

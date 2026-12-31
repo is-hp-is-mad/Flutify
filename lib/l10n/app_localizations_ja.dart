@@ -3046,6 +3046,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get webLoginPageBlank =>
+      'ログインページが表示されませんでした。再試行するか、右上の「手動ログイン」を使ってください。';
+
+  @override
   String get webLoginPreparationFailed =>
       'WebView の Cookie を消去できませんでした。もう一度お試しください。';
 
