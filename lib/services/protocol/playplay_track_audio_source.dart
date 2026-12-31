@@ -211,7 +211,6 @@ class PlayPlayTrackAudioSource
     final isEpisode =
         trackIdOrUri.startsWith('spotify:episode:') ||
         trackIdOrUri.contains('/episode/');
-    if (isEpisode) return viaFallback();
     if (!_isPrimaryDesktopSession &&
         !desktopAuth.hasDesktopCredentials &&
         !await desktopAuth.tryImportLocalDbrts()) {
@@ -219,6 +218,33 @@ class PlayPlayTrackAudioSource
     }
 
     final trackId = SpotifyId.fromUri(trackIdOrUri).toBase62();
+    if (isEpisode) {
+      // External RSS episodes stream on-demand via HttpRangeAudio in
+      // [fallback] without buffering a whole hour-long show in memory.
+      // Only fall through to PlayPlay v5 (EPISODE_V4) for Spotify-hosted DRM
+      // episodes that would otherwise require a Web/Widevine session.
+      try {
+        return await viaFallback();
+      } on TrackPlaybackException catch (e) {
+        if (e.kind != TrackPlaybackFailure.webSignInRequired &&
+            e.kind != TrackPlaybackFailure.unavailable) {
+          rethrow;
+        }
+      }
+      return _inFlight.putIfAbsent('episode:$trackId', () async {
+        try {
+          return await _loadPlayPlayTrack(
+            trackId,
+            progress,
+            streaming: streaming,
+            isEpisode: true,
+          );
+        } finally {
+          unawaited(_inFlight.remove('episode:$trackId'));
+        }
+      });
+    }
+
     try {
       final loaded = await _inFlight.putIfAbsent(trackId, () async {
         try {
@@ -330,6 +356,7 @@ class PlayPlayTrackAudioSource
     String trackId,
     void Function(double progress)? progress, {
     required bool streaming,
+    bool isEpisode = false,
   }) async {
     progress?.call(0.05);
     var accessToken = await _ensureAccessToken();
@@ -343,6 +370,7 @@ class PlayPlayTrackAudioSource
         trackId,
         accessToken: accessToken,
         clientToken: clientToken,
+        isEpisode: isEpisode,
       );
     } on _DesktopAuthUnauthorized {
       accessToken = await _ensureAccessToken(forceRefresh: true);
@@ -350,6 +378,7 @@ class PlayPlayTrackAudioSource
         trackId,
         accessToken: accessToken,
         clientToken: clientToken,
+        isEpisode: isEpisode,
       );
     }
     progress?.call(0.15);
@@ -379,6 +408,7 @@ class PlayPlayTrackAudioSource
             fileIdHex,
             accessToken: accessToken,
             clientToken: clientToken,
+            isEpisode: isEpisode,
           ),
         );
       } on _DesktopAuthUnauthorized {
@@ -388,6 +418,7 @@ class PlayPlayTrackAudioSource
             fileIdHex,
             accessToken: accessToken,
             clientToken: clientToken,
+            isEpisode: isEpisode,
           ),
         );
       }
@@ -758,17 +789,26 @@ class PlayPlayTrackAudioSource
     String trackId, {
     required String accessToken,
     required String clientToken,
+    bool isEpisode = false,
   }) async {
-    final body =
-        PlayPlayNativeFfi.tryBuildExtendedMetadataReq(trackId) ??
-        _pbBytes(
-          2,
-          _concat([
-            _pbBytes(1, utf8.encode('spotify:track:$trackId')),
-            _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
-            _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
-          ]),
-        );
+    final body = isEpisode
+        ? _pbBytes(
+            2,
+            _concat([
+              _pbBytes(1, utf8.encode('spotify:episode:$trackId')),
+              _pbBytes(2, _pbVarint(1, 12)), // EPISODE_V4
+              _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
+            ]),
+          )
+        : (PlayPlayNativeFfi.tryBuildExtendedMetadataReq(trackId) ??
+              _pbBytes(
+                2,
+                _concat([
+                  _pbBytes(1, utf8.encode('spotify:track:$trackId')),
+                  _pbBytes(2, _pbVarint(1, 10)), // TRACK_V4
+                  _pbBytes(2, _pbVarint(1, 52)), // AUDIO_FILES
+                ]),
+              ));
     final resp = await _client.post(
       Uri.parse('$_spclientHost/extended-metadata/v0/extended-metadata'),
       headers: {
@@ -828,16 +868,24 @@ class PlayPlayTrackAudioSource
     String fileIdHex, {
     required String accessToken,
     required String clientToken,
+    bool isEpisode = false,
   }) async {
-    final reqPb =
-        PlayPlayNativeFfi.tryBuildKeyReq() ??
-        _concat([
-          _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
-          _pbBytes(2, _playPlayToken),
-          _pbVarint(4, 1), // INTERACTIVE
-          _pbVarint(5, 1), // AUDIO_TRACK
-          _pbVarint(6, DateTime.now().millisecondsSinceEpoch ~/ 1000),
-        ]);
+    final reqPb = isEpisode
+        ? _concat([
+            _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
+            _pbBytes(2, _playPlayToken),
+            _pbVarint(4, 1), // INTERACTIVE
+            _pbVarint(5, 2), // AUDIO_EPISODE
+            _pbVarint(6, DateTime.now().millisecondsSinceEpoch ~/ 1000),
+          ])
+        : (PlayPlayNativeFfi.tryBuildKeyReq() ??
+              _concat([
+                _pbVarint(1, 5), // PLAYPLAY_VERSION = 5
+                _pbBytes(2, _playPlayToken),
+                _pbVarint(4, 1), // INTERACTIVE
+                _pbVarint(5, 1), // AUDIO_TRACK
+                _pbVarint(6, DateTime.now().millisecondsSinceEpoch ~/ 1000),
+              ]));
     final resp = await _client.post(
       Uri.parse('$_spclientHost/playplay/v1/key/$fileIdHex'),
       headers: {
