@@ -774,7 +774,6 @@
   "accountModeDesktop": "Desktop API でログイン中",
   "playbackErrorDesktopSession": "Desktop API のログインでは、暗号化された曲をこのデバイスで再生できません。Web ログインなら再生できます",
   "loginSwitchToWebMessage": "Web ログインに切り替えるには、先に Desktop API からログアウトします。",
-  "nextStageNotice": "Flutify はまもなく次の段階へ進みます。お楽しみに……",
   "loginPlaybackReady": "フル再生の準備ができました",
   "loginBack": "戻る",
   "loginFailed": "ログインに失敗しました",

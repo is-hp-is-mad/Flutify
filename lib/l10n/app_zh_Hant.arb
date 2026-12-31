@@ -1072,7 +1072,6 @@
   "accountModeDesktop": "Desktop API 登入",
   "playbackErrorDesktopSession": "目前是 Desktop API 登入，這台裝置無法播放加密的歌曲。改用 Web 登入就能播放",
   "loginSwitchToWebMessage": "改用 Web 登入要先登出目前的 Desktop API 登入。",
-  "nextStageNotice": "Flutify 即將進入下一階段，敬請期待……",
   "loginPlaybackReady": "全曲播放已就緒",
   "loginBack": "返回",
   "loginFailed": "登入失敗",

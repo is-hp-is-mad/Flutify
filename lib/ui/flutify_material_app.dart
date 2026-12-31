@@ -33,7 +33,6 @@ import 'shell/ohos/ohos_features_binding.dart';
 import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
-import 'widgets/next_stage_notice.dart';
 import 'widgets/platform_features_binding.dart';
 import 'widgets/playlist_sync_prompt.dart';
 import 'widgets/super_screen/super_screen_display_prompt.dart';
@@ -214,9 +213,7 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
           child: SuperScreenDisplayPrompt(
             child: OhosFeaturesBinding(
               child: widget.showOnboarding
-                  ? const NextStageNoticeBinding(
-                      child: OnboardingPromptBinding(child: MainShell()),
-                    )
+                  ? const OnboardingPromptBinding(child: MainShell())
                   : const MainShell(),
             ),
           ),

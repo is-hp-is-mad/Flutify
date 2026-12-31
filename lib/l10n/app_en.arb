@@ -793,7 +793,6 @@
   "accountModeDesktop": "Logged in with the Desktop API",
   "playbackErrorDesktopSession": "With a Desktop API login, encrypted songs can’t play on this device. A Web login can play them",
   "loginSwitchToWebMessage": "Switching to a Web login logs you out of the Desktop API first.",
-  "nextStageNotice": "Flutify is about to enter its next stage. Stay tuned…",
   "loginPlaybackReady": "Full-track playback is ready",
   "loginBack": "Back",
   "loginFailed": "Login failed",

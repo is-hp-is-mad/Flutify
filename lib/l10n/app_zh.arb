@@ -1223,7 +1223,6 @@
   "accountModeDesktop": "Desktop API 登录",
   "playbackErrorDesktopSession": "现在是 Desktop API 登录，这台设备放不了加密的歌曲。换成 Web 登录就能放",
   "loginSwitchToWebMessage": "换成 Web 登录要先退出现在的 Desktop API 登录。",
-  "nextStageNotice": "Flutify 即将进入下一阶段，敬请期待……",
   "loginPlaybackReady": "全曲播放已就绪",
   "loginBack": "返回",
   "loginFailed": "登录失败",

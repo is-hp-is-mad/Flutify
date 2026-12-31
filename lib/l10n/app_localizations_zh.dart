@@ -2267,9 +2267,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginSwitchToWebMessage => '换成 Web 登录要先退出现在的 Desktop API 登录。';
 
   @override
-  String get nextStageNotice => 'Flutify 即将进入下一阶段，敬请期待……';
-
-  @override
   String get loginPlaybackReady => '全曲播放已就绪';
 
   @override
@@ -5883,9 +5880,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get loginSwitchToWebMessage => '改用 Web 登入要先登出目前的 Desktop API 登入。';
-
-  @override
-  String get nextStageNotice => 'Flutify 即將進入下一階段，敬請期待……';
 
   @override
   String get loginPlaybackReady => '全曲播放已就緒';

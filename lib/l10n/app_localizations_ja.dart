@@ -2293,9 +2293,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'Web ログインに切り替えるには、先に Desktop API からログアウトします。';
 
   @override
-  String get nextStageNotice => 'Flutify はまもなく次の段階へ進みます。お楽しみに……';
-
-  @override
   String get loginPlaybackReady => 'フル再生の準備ができました';
 
   @override

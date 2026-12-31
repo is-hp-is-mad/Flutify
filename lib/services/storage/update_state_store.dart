@@ -40,12 +40,6 @@ class UpdateStateStore {
   Future<bool> setPlaylistSyncPromptedVersion(String value) =>
       _prefs.setString('playlist_sync_prompted_version', value);
 
-  /// Whether the "next stage" announcement of the self-test builds was shown.
-  bool get nextStageNoticeShown =>
-      _prefs.getBool('next_stage_notice_shown') ?? false;
-  Future<bool> setNextStageNoticeShown() =>
-      _prefs.setBool('next_stage_notice_shown', true);
-
   Future<void> clearResumeAfterUpdate() async {
     await _prefs.remove('update_resume_at');
     await _prefs.remove('update_resume_from');

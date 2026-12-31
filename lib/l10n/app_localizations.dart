@@ -4241,12 +4241,6 @@ abstract class AppLocalizations {
   /// **'换成 Web 登录要先退出现在的 Desktop API 登录。'**
   String get loginSwitchToWebMessage;
 
-  /// No description provided for @nextStageNotice.
-  ///
-  /// In zh, this message translates to:
-  /// **'Flutify 即将进入下一阶段，敬请期待……'**
-  String get nextStageNotice;
-
   /// No description provided for @loginPlaybackReady.
   ///
   /// In zh, this message translates to:

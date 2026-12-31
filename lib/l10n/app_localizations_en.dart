@@ -2410,10 +2410,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Switching to a Web login logs you out of the Desktop API first.';
 
   @override
-  String get nextStageNotice =>
-      'Flutify is about to enter its next stage. Stay tuned…';
-
-  @override
   String get loginPlaybackReady => 'Full-track playback is ready';
 
   @override
