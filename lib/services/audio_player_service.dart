@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:just_audio/just_audio.dart';
 
@@ -21,12 +21,16 @@ class AudioPlayerService implements AudioEngine {
   bool _disposed = false;
   double _volume = 1.0;
 
+  /// HarmonyOS only: the player whose source is still loading.
+  AudioPlayer? _loading;
+
   StreamController<Duration>? _positionCtrl;
   StreamController<Duration?>? _durationCtrl;
   StreamController<PlayerState>? _stateCtrl;
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration?>? _durSub;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<PlayerException>? _errorSub;
 
   AudioPlayerService([AudioPlayer? player])
     : _recreateOnSwitch = player == null && FlutifyPlatform.isOhos,
@@ -61,6 +65,7 @@ class AudioPlayerService implements AudioEngine {
     _posSub?.cancel();
     _durSub?.cancel();
     _stateSub?.cancel();
+    _errorSub?.cancel();
     _posSub = player.positionStream.listen((d) {
       if (!_disposed && identical(_player, player)) _positionCtrl?.add(d);
     });
@@ -69,6 +74,11 @@ class AudioPlayerService implements AudioEngine {
     });
     _stateSub = player.playerStateStream.listen((s) {
       if (!_disposed && identical(_player, player)) _stateCtrl?.add(s);
+    });
+    // The port only turns these into an idle state, which says nothing about
+    // the reason.
+    _errorSub = player.errorStream.listen((e) {
+      debugPrint('[ohos-audio] 系统播放器报错 code=${e.code} message=${e.message}');
     });
   }
 
@@ -84,6 +94,7 @@ class AudioPlayerService implements AudioEngine {
     unawaited(_posSub?.cancel());
     unawaited(_durSub?.cancel());
     unawaited(_stateSub?.cancel());
+    unawaited(_errorSub?.cancel());
     final next = _createDefaultPlayer();
     _player = next;
     _attachPlayer(next);
@@ -159,6 +170,7 @@ class AudioPlayerService implements AudioEngine {
     }
     _hasLoadedOnce = true;
     final target = _player;
+    if (_recreateOnSwitch) _loading = target;
     try {
       await target.setAudioSource(source, initialPosition: initialPosition);
     } on PlayerInterruptedException {
@@ -170,8 +182,13 @@ class AudioPlayerService implements AudioEngine {
         '音频文件无法解码，已跳过',
         e,
       );
+    } finally {
+      if (identical(_loading, target)) _loading = null;
     }
     if (!identical(_player, target)) return;
+    if (_recreateOnSwitch && target.volume != _volume) {
+      unawaited(target.setVolume(_volume).catchError((Object _) {}));
+    }
     // just_audio's play() only completes when playback ends / pauses, so it
     // must not be awaited, or it would block later track-switching logic.
     if (autoplay) unawaited(target.play().catchError((Object _) {}));
@@ -195,21 +212,17 @@ class AudioPlayerService implements AudioEngine {
   Future<void> pause() async {
     if (_recreateOnSwitch) {
       // On HarmonyOS, `fluttertpc_just_audio`'s `MediaAvPlayer` leaves
-      // `isPlaying = true` when AVPlayer enters `'completed'`. Calling native
-      // `pause()` in `'completed'` (or `'idle'`) throws `5400102`
-      // (`AVPLAYER_STATE_ERROR`), which `PlaybackProvider._playAudio()` wraps
-      // as a network error during auto-next-track.
-      final state = _player.processingState;
-      if (state == ProcessingState.completed ||
-          state == ProcessingState.idle ||
-          !_player.playing) {
-        return;
-      }
+      // `isPlaying = true` when AVPlayer enters `'completed'`, and starts
+      // playing again after the next seek because of it: at the end of a
+      // list, going back to the start would play the last song for ever. So
+      // the port has to hear about this pause. It clears the flag first, and
+      // then AVPlayer refuses with `5400102` (`AVPLAYER_STATE_ERROR`), which
+      // `PlaybackProvider._playAudio()` would wrap as a network error during
+      // auto-next-track.
       try {
         await _player.pause();
       } on PlatformException {
-        // Guard against an end-of-track race where native AVPlayer reached
-        // `'completed'` before Dart received the state event.
+        // Already stopped, which is all that was asked for.
       }
       return;
     }
@@ -219,9 +232,14 @@ class AudioPlayerService implements AudioEngine {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
   @override
-  Future<void> setVolume(double volume) {
+  Future<void> setVolume(double volume) async {
     _volume = volume.clamp(0.0, 1.0);
-    return _player.setVolume(_volume);
+    // AVPlayer answers a volume change before it is prepared with a state
+    // error (5400102), and the port fails the load in progress with it: a
+    // playable song would be reported as broken and skipped. [_setSource]
+    // applies the volume once the source is in place.
+    if (identical(_loading, _player)) return;
+    await _player.setVolume(_volume);
   }
 
   @override
@@ -247,6 +265,7 @@ class AudioPlayerService implements AudioEngine {
     _posSub?.cancel();
     _durSub?.cancel();
     _stateSub?.cancel();
+    _errorSub?.cancel();
     _positionCtrl?.close();
     _durationCtrl?.close();
     _stateCtrl?.close();
