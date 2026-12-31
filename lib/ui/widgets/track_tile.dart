@@ -18,6 +18,7 @@ import 'cover_image.dart';
 import 'hover_builder.dart';
 import 'menu/apple_more_menu_route.dart';
 import 'menu/desktop_menu.dart';
+import 'track_download_status.dart';
 import 'track_hotkeys.dart';
 import 'track_menu.dart';
 import 'track_table/track_table_columns.dart';
@@ -367,6 +368,10 @@ class TrackTile extends StatelessWidget {
                     ),
                   ),
 
+                SizedBox(
+                  width: columns == null ? null : TrackDownloadStatus.width,
+                  child: TrackDownloadStatus(track: track),
+                ),
                 _Reveal(
                   visible: revealed || alwaysShowMore,
                   fixedExtent: true,

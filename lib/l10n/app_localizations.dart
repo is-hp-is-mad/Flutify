@@ -857,6 +857,60 @@ abstract class AppLocalizations {
   /// **'网格视图'**
   String get libraryGridView;
 
+  /// 音乐库下载列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载的歌曲'**
+  String get downloadedSongs;
+
+  /// 本机没有已下载歌曲时的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。'**
+  String get downloadsEmpty;
+
+  /// 搜索下载列表的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索歌曲或艺人'**
+  String get downloadSearch;
+
+  /// 歌曲行的下载进度提示
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中'**
+  String get songDownloading;
+
+  /// 歌曲行的下载完成提示
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载'**
+  String get songDownloaded;
+
+  /// 下载列表顺序保存失败时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存歌曲顺序，请重试。'**
+  String get downloadOrderFailed;
+
+  /// 从设备移除下载的音频
+  ///
+  /// In zh, this message translates to:
+  /// **'移除下载'**
+  String get downloadRemove;
+
+  /// 确认移除下载的音频文件
+  ///
+  /// In zh, this message translates to:
+  /// **'将从设备删除以下音频文件。歌词文件和音乐库收藏会保留。'**
+  String get downloadRemoveMessage;
+
+  /// 移除下载失败时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'无法移除下载，请检查文件是否正在使用。'**
+  String get downloadRemoveFailed;
+
   /// No description provided for @libraryEmptyTitle.
   ///
   /// In zh, this message translates to:
@@ -2384,7 +2438,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsClearAudioCacheMessage.
   ///
   /// In zh, this message translates to:
-  /// **'已下载的歌曲会被删除，再次播放时重新下载。正在播放的歌曲会保留。'**
+  /// **'将清除播放缓存，之后播放时会重新加载。正在播放的歌曲和「已下载的歌曲」中的音频会保留。'**
   String get settingsClearAudioCacheMessage;
 
   /// No description provided for @settingsAudioCacheCleared.

@@ -7,6 +7,7 @@ import '../../../models/album.dart';
 import '../../../models/app_preferences.dart';
 import '../../../models/artist.dart';
 import '../../../models/playlist.dart';
+import '../../../providers/download_provider.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../../theme/flutify_tokens.dart';
@@ -14,6 +15,7 @@ import '../../../theme/md3e_shapes.dart';
 import '../../navigation/app_routes.dart';
 import '../../widgets/cover_image.dart';
 import '../../widgets/create_playlist_dialog.dart';
+import '../../widgets/downloads_cover.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/filter_pill.dart';
 import '../../widgets/menu/desktop_menu.dart';
@@ -94,6 +96,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     List<SpotifyArtist> artists,
     List<SpotifyAlbum> albums,
     int likedCount,
+    int downloadCount,
     LibrarySort sort,
   ) {
     final library = context.read<LibraryProvider>();
@@ -114,6 +117,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
           isLikedSongs: true,
           onTap: () =>
               AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
+        ),
+      );
+      items.add(
+        _LibraryItem(
+          id: DownloadProvider.collectionUri,
+          title: l10n.downloadedSongs,
+          subtitle: l10n.songCount(downloadCount),
+          imageUrl: '',
+          pinned: true,
+          onTap: () => AppRoutes.openDownloads(context),
         ),
       );
       items.addAll(
@@ -198,7 +211,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
           (p) => p?.prefs.librarySort,
         ) ??
         _unsavedSort;
-    final items = _buildItems(playlists, artists, albums, likedCount, sort);
+    final items = _buildItems(
+      playlists,
+      artists,
+      albums,
+      likedCount,
+      context.select<DownloadProvider?, int>((d) => d?.count ?? 0),
+      sort,
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -512,6 +532,9 @@ class _ItemCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (item.id == DownloadProvider.collectionUri) {
+      return DownloadsCover(size: size);
+    }
     if (item.isLikedSongs) {
       return Container(
         width: size,

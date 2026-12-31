@@ -443,6 +443,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryGridView => 'Grid view';
 
   @override
+  String get downloadedSongs => 'Downloaded Songs';
+
+  @override
+  String get downloadsEmpty =>
+      'Choose “Download song & lyrics” from a song’s menu to save its audio here.';
+
+  @override
+  String get downloadSearch => 'Search songs or artists';
+
+  @override
+  String get songDownloading => 'Downloading';
+
+  @override
+  String get songDownloaded => 'Downloaded';
+
+  @override
+  String get downloadOrderFailed =>
+      'Could not save the song order. Please try again.';
+
+  @override
+  String get downloadRemove => 'Remove download';
+
+  @override
+  String get downloadRemoveMessage =>
+      'This audio file will be deleted from your device. Lyrics files and saved library items will be kept.';
+
+  @override
+  String get downloadRemoveFailed =>
+      'Could not remove the download. Check if the file is in use.';
+
+  @override
   String get libraryEmptyTitle => 'Nothing here yet';
 
   @override
@@ -1317,7 +1348,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsClearAudioCacheMessage =>
-      'Downloaded songs will be deleted and downloaded again when you play them. The song that\'s playing is kept.';
+      'Cached audio will be cleared and fetched again on playback. The current song and files in Downloaded Songs will be kept.';
 
   @override
   String settingsAudioCacheCleared(String size) {

@@ -424,6 +424,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get libraryGridView => 'グリッド表示';
 
   @override
+  String get downloadedSongs => 'ダウンロード済みの曲';
+
+  @override
+  String get downloadsEmpty =>
+      '曲のメニューから「Download song & lyrics」を選ぶと、保存した曲がここに表示されます。';
+
+  @override
+  String get downloadSearch => '曲やアーティストを検索';
+
+  @override
+  String get songDownloading => 'ダウンロード中';
+
+  @override
+  String get songDownloaded => 'ダウンロード済み';
+
+  @override
+  String get downloadOrderFailed => '曲順を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get downloadRemove => 'ダウンロードを削除';
+
+  @override
+  String get downloadRemoveMessage =>
+      '次の音声ファイルを端末から削除します。歌詞ファイルとライブラリのお気に入りは残ります。';
+
+  @override
+  String get downloadRemoveFailed => '削除できませんでした。ファイルが使用中か確認してください。';
+
+  @override
   String get libraryEmptyTitle => 'まだコンテンツがありません';
 
   @override
@@ -1262,7 +1291,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsClearAudioCacheMessage =>
-      'ダウンロード済みの曲を削除し、再生時に再ダウンロードします。再生中の曲は保持します。';
+      '再生キャッシュを削除し、次回の再生時に再取得します。再生中の曲と「ダウンロード済みの曲」のファイルは残ります。';
 
   @override
   String settingsAudioCacheCleared(String size) {

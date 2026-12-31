@@ -14,6 +14,7 @@ import '../screens/detail/artist_detail_screen.dart';
 import '../screens/detail/playlist_detail_screen.dart';
 import '../screens/detail/podcast_detail_screen.dart';
 import '../screens/home/home_section_screen.dart';
+import '../screens/library/downloaded_songs_screen.dart';
 import '../screens/search/category_screen.dart';
 import '../screens/watchfeed/desktop/desktop_watch_feed.dart';
 import '../screens/watchfeed/watch_feed_screen.dart';
@@ -43,6 +44,9 @@ class AppRoutes {
   /// the top bar ‹ ›, shortcuts, and mouse side buttons).
   static VoidCallback? navigateBack;
   static VoidCallback? navigateForward;
+
+  static void openDownloads(BuildContext context) =>
+      _push(context, const DownloadedSongsScreen());
 
   /// Playlist page; when [radioSeedName] is non-empty this is a radio
   /// playlist (track radio or artist radio), and playing from it shows
