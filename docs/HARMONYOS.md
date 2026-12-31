@@ -2,8 +2,8 @@
 
 Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。最低系统看用哪个鸿蒙版 Flutter 编译：3.44 是 HarmonyOS 5.0.5（API 17），3.50 是 HarmonyOS 6.1.1（API 24）。
 
-> **目前是测试支持**：可能不可用，没有现成安装包，需要自行构建并自行签名。
-> 下表的「✅ 支持」表示代码已经接好，并在 CI 里用公开的 OpenHarmony SDK 编译通过；**还没有在真机上跑过**，用之前请当作未验证。
+> **目前是测试支持**：`self-test` 通道的 Releases 已提供未签名 `arm64` 安装包（`Flutify-*-ohos-arm64-unsigned.hap`），需自行签名后安装，也可按本文步骤自行构建。
+> 鸿蒙端 ArkWeb 不支持 Widevine，登录页会自动优先展示 **Desktop API（PlayPlay v5）** 独立登录，可直接播放加密全曲与 Spotify 托管播客。
 
 ## 当前支持范围
 
@@ -26,7 +26,7 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 | 折叠屏外屏适配（Pocket / Pura X / Mate X） | ✅ 支持 | `OhosDisplayPlugin.ets`（`foldStatusChange` / `foldDisplayModeChange`）+ `OhosDisplayService` + `OhosCoverScreen` 紧凑外屏播放器（支持一键展开完整界面，展开内屏自动恢复） |
 | 外接显示器与折叠副屏枚举（超级歌词） | ⚠️ 部分支持 | `SuperScreenPlugin.ets` 支持主屏、折叠外屏（`rear: true`）与外接屏枚举及折叠/热插拔通知；独立副屏镜像引擎待接入 |
 | 非加密音频播放（本地 / 播客 / 试听） | ✅ 支持 | `RoutedAudioEngine` → `just_audio`（需使用鸿蒙适配版插件） |
-| **Desktop API (PlayPlay v5) 原生加密曲目解密播放** | ✅ 支持（可选开关） | 纯 Rust `playplay_core` 静态编入 `librust_lib_flutify.so`，在「设置 → 播放」中勾选封号风险确认后开启，绕过 Widevine 直接解密 Ogg 原生播放；默认仍为 WebView (EME) 模式（鸿蒙端 EME 由 `UnsupportedDrmAudioEngine` 兜底提示） |
+| **Desktop API (PlayPlay v5) 独立登录与全曲/播客播放** | ✅ 支持（鸿蒙默认优先推荐） | 纯 Rust `playplay_core` 静态编入 `librust_lib_flutify.so`，登录页因检测到无 Widevine 自动优先展示 Desktop API；支持扫码 / OAuth 独立登录并直接流式解密播放 Ogg 曲目与 `EPISODE_V4` 播客（无需 WebView EME） |
 | 鸿蒙独占功能：智感握姿、系统桌面歌词、播控中心歌词、立起来看歌词、换设备接着听 | ✅ 已接入，未在真机上试过 | `OhosFeaturesPlugin.ets` + `lib/services/ohos/`，各自的开关和系统版本见下节 |
 
 ## 鸿蒙独占功能
