@@ -8,6 +8,7 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "frame_guard.h"
 #include "motion_video_plugin.h"
 #include "super_screen.h"
 
@@ -17,6 +18,10 @@ struct _MyApplication {
   // Main window: activating again (second instance / relaunch) only brings it
   // to the front instead of creating a new window
   GtkWindow* window;
+  // Keeps the engine of the main window until the main loop has ended. The
+  // engine can lose track of one of its timers; when it shut down earlier, that
+  // timer fired on freed memory and closing the window crashed.
+  FlEngine* engine;
   // spotify: links (channel flutify/protocol, same Dart logic as the other
   // platforms)
   FlMethodChannel* protocol_channel;
@@ -81,11 +86,14 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_default_size(window, 1360, 860);
 
+  frame_guard_install();
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  g_set_object(&self->engine, fl_view_get_engine(view));
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
@@ -202,6 +210,8 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_pointer(&self->pending_link, g_free);
   g_clear_object(&self->protocol_channel);
+  // Shuts the engine down.
+  g_clear_object(&self->engine);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
