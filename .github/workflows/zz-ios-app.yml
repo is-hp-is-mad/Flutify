@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-ios-app-3
+  group: zz-ios-app-4
   cancel-in-progress: true
 jobs:
   # The whole app, offline: from a tap on the home screen to the next song
@@ -34,6 +34,9 @@ jobs:
       - run: |
           python3 tool/zz/patch_app.py
           flutter build ios --simulator --debug --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
+      - run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app app.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: zz-sim, path: app.zip, retention-days: 1}
       - name: Build the tests
         run: |
           brew install -q xcodegen; cd tool/zz/host; xcodegen -q

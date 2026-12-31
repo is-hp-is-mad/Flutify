@@ -7,6 +7,8 @@ rt=sorted((k for k in d if 'iOS-26' in k and d[k]), key=lambda k:[int(x) for x i
 c=[x for x in d[rt] if x['name'].startswith('iPhone 17')] or [x for x in d[rt] if 'iPhone' in x['name']]
 print(rt,c[0]['name'],file=sys.stderr); print(c[0]['udid'])")
 APP=com.flutify.music.flutifyApp
+# The tests install the Runner that they were built with
+if [ -n "$ZZ_APP" ]; then rm -rf /tmp/dd/Build/Products/Debug-iphonesimulator/Runner.app; ditto "$ZZ_APP" /tmp/dd/Build/Products/Debug-iphonesimulator/Runner.app; fi
 SB=$HOME/Library/Developer/CoreSimulator/Devices/$dev/data/Library/SpringBoard
 xcrun simctl boot $dev; xcrun simctl bootstatus $dev -b >/dev/null
 xcrun simctl install $dev ${ZZ_APP:-/tmp/dd/Build/Products/Debug-iphonesimulator/Runner.app}
