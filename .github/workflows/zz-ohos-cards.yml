@@ -1,0 +1,38 @@
+# TEMPORARY: removed before this branch is finished.
+name: zz OHOS cards
+on:
+  push:
+    branches: [claude/ohos-home-cards-99zfss]
+permissions:
+  contents: read
+concurrency:
+  group: zz-ohos-cards
+  cancel-in-progress: true
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          mkdir -p ~/ohos/sdk && cd ~/ohos
+          base=https://github.com/openharmony-rs/ohos-sdk/releases/download/v7.0/ohos-sdk-windows_linux-public.tar.gz
+          curl -fsSL -o sdk.aa $base.aa; curl -fsSL -o sdk.ab $base.ab
+          cat sdk.aa sdk.ab | tar tz > list.txt; cat list.txt
+          cat sdk.aa sdk.ab | tar xz --wildcards '*linux*'
+          find . -path '*linux*' -name '*.zip' -exec unzip -q {} -d sdk \; -delete
+          ls sdk; find sdk/previewer -maxdepth 3 | head -60
+          git clone -q --depth 1 -b 3.50.0+ohos-1.4.3 https://atomgit.com/oh-flutter/flutter_flutter.git flutter
+      - name: form api
+        run: |
+          cd ~/ohos/sdk/ets
+          find . -name '*form*' | grep -i '\.d\.\(ets\|ts\)$' | head -60
+          strip() { sed '/^ *\/\?\*\( @syscap\| @stagemodelonly\| @atomicservice\| @crossplatform\)/d' "$1"; }
+          for f in @ohos.app.form.formInfo.d.ts @ohos.app.form.formProvider.d.ts @ohos.app.form.formBindingData.d.ts @ohos.app.form.FormExtensionAbility.d.ts @ohos.app.ability.UIAbility.d.ts @ohos.effectKit.d.ts; do echo "=== $f"; strip $(find . -name "$f" | head -1); done
+      - name: schema
+        run: |
+          cd ~/ohos/sdk; find . -iname '*form*.json' | grep -v node_modules | head; find . -iname '*forms*schema*' -exec cat {} \; | head -600
+      - name: component flags
+        run: |
+          cd ~/ohos/sdk/ets; ls build-tools/ets-loader | head -50; ls build-tools/ets-loader/form_components 2>/dev/null
+          cat build-tools/ets-loader/form_config/*.json 2>/dev/null | head -300
+          for n in accessibilityText blur linearGradient onAreaChange onSizeChange clip foregroundEffect; do echo "== $n"; grep -n -B22 "^    $n(" component/common.d.ts | head -80; done
