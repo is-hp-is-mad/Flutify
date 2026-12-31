@@ -99,9 +99,9 @@ jobs:
           pip install -q websockets
           mkdir -p b && tar xzf preview.tgz -C b; P=$(cygpath -m $PWD/b); W=$(cygpath -m $PWD); echo '{}' > fp.json
           # The machine has no OpenGL: software rendering from MSYS2
-          /c/msys64/usr/bin/bash -lc 'pacman -Sy --noconfirm --needed mingw-w64-x86_64-mesa' | tail -3
-          cp /c/msys64/mingw64/bin/opengl32.dll /c/msys64/mingw64/bin/libgallium_wgl.dll pv/previewer/common/bin/
-          export PATH="$PATH:/c/msys64/mingw64/bin" GALLIUM_DRIVER=llvmpipe
+          /c/msys64/usr/bin/bash -lc 'pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa' | tail -3
+          cp /c/msys64/ucrt64/bin/opengl32.dll /c/msys64/ucrt64/bin/libgallium_wgl.dll pv/previewer/common/bin/
+          export PATH="$PATH:/c/msys64/ucrt64/bin" GALLIUM_DRIVER=llvmpipe
           cd pv/previewer/common/bin; i=0
           for cm in light dark; do
             i=$((i+1)); port=$((40010+i))
