@@ -1973,6 +1973,24 @@ abstract class AppLocalizations {
   /// **'文字与形状'**
   String get settingsTextShapeSection;
 
+  /// No description provided for @settingsUiScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面大小'**
+  String get settingsUiScale;
+
+  /// No description provided for @settingsUiScaleAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动调整界面大小'**
+  String get settingsUiScaleAuto;
+
+  /// No description provided for @settingsUiScaleAutoSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按屏幕大小和系统缩放来定，拖动上面的滑块会改成手动'**
+  String get settingsUiScaleAutoSubtitle;
+
   /// No description provided for @settingsFontScale.
   ///
   /// In zh, this message translates to:

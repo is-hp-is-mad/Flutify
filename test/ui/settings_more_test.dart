@@ -207,19 +207,25 @@ void main() {
       ),
     );
     await openSettings(tester, SettingsCategory.appearance);
-    await tester.scrollUntilVisible(
-      find.byType(LanguageSection),
-      500,
-      scrollable: find
-          .descendant(
-            of: find.byType(SettingsScreen),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await settle(tester);
+    Future<void> showLanguage() async {
+      await tester.scrollUntilVisible(
+        find.byType(LanguageSection),
+        500,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await settle(tester);
+    }
+
+    await showLanguage();
     await selectLanguage(tester, '日本語');
     expect(savedPrefs().language, AppLanguage.ja);
+    // Japanese makes the groups above taller, which moves this one down
+    await showLanguage();
     expect(find.text('アプリの言語'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await selectLanguage(tester, '简体中文');

@@ -1084,6 +1084,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTextShapeSection => 'Text & shape';
 
   @override
+  String get settingsUiScale => 'Interface size';
+
+  @override
+  String get settingsUiScaleAuto => 'Set interface size automatically';
+
+  @override
+  String get settingsUiScaleAutoSubtitle =>
+      "Follows your screen and the system's scaling. Moving the slider above sets it by hand.";
+
+  @override
   String get settingsFontScale => 'Text size';
 
   @override

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/platform/flutify_platform.dart';
+import '../../core/render/ui_scale.dart';
 import '../../l10n/l10n.dart';
 import '../../models/album.dart';
 import '../../models/app_command.dart';
@@ -480,7 +481,7 @@ class _MainShellState extends State<MainShell> {
         builder: (context, _) {
           final size = MediaQuery.sizeOf(context);
           final isOuter = OhosDisplayService.instance.state
-              .isOuterScreenForSize(size);
+              .isOuterScreenForSize(size * UiScale.value);
           if (!isOuter && _ohosCoverExpanded) {
             _ohosCoverExpanded = false;
           }

@@ -179,7 +179,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     alignment: Alignment.centerLeft,
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
-                        macTitlebar ? DesktopWindow.macTrafficLightsInset : 8,
+                        macTitlebar
+                            ? DesktopWindow.macTrafficLightsInsetOf(context)
+                            : 8,
                         8,
                         8,
                         8,

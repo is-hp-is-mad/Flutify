@@ -30,9 +30,20 @@ class MainFlutterWindow: NSWindow {
     SpotifyLinks.shared.attach(messenger: messenger)
     PlatformFeatureChannels.register(messenger: messenger, mainWindow: self)
 
-    // Vertically center the traffic lights on the custom top bar (56 tall),
-    // and realign after window resize / leaving full screen
-    trafficLightAligner = TrafficLightAligner(window: self)
+    // Vertically center the traffic lights on the custom top bar (56 tall
+    // unless the interface size is changed), and realign after window resize /
+    // leaving full screen
+    let aligner = TrafficLightAligner(window: self)
+    trafficLightAligner = aligner
+    FlutterMethodChannel(name: "flutify/window", binaryMessenger: messenger)
+      .setMethodCallHandler { [weak aligner] call, result in
+        guard call.method == "setTitleBarHeight", let height = call.arguments as? Double else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        aligner?.setBarHeight(CGFloat(height))
+        result(nil)
+      }
 
     super.awakeFromNib()
   }

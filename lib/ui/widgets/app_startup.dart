@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/platform/flutify_platform.dart';
+import '../../core/render/ui_scale.dart';
 import '../../core/utils/file_log.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/md3e_theme.dart';
@@ -170,6 +171,7 @@ class _AppStartupState extends State<AppStartup> {
       debugShowCheckedModeBanner: false,
       theme: MD3ETheme.light,
       darkTheme: MD3ETheme.dark,
+      builder: (context, child) => UiScaleMedia(child: child!),
       home: Scaffold(
         body: _reason == null
             ? const SizedBox.expand()
