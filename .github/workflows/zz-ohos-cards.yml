@@ -98,13 +98,16 @@ jobs:
       - run: |
           pip install -q websockets
           mkdir -p b && tar xzf preview.tgz -C b; P=$(cygpath -m $PWD/b); W=$(cygpath -m $PWD); echo '{}' > fp.json
-          ls pv/previewer/common/bin | grep -i "exe\|opengl\|glfw"
+          # The machine has no OpenGL: software rendering from MSYS2
+          /c/msys64/usr/bin/bash -lc 'pacman -Sy --noconfirm --needed mingw-w64-x86_64-mesa' | tail -3
+          cp /c/msys64/mingw64/bin/opengl32.dll /c/msys64/mingw64/bin/libgallium_wgl.dll pv/previewer/common/bin/
+          export PATH="$PATH:/c/msys64/mingw64/bin" GALLIUM_DRIVER=llvmpipe
           cd pv/previewer/common/bin; i=0
           for cm in light dark; do
             i=$((i+1)); port=$((40010+i))
             (timeout 45 ./Previewer.exe -refresh region -projectID 1 -j $P/loader_out/default/ets -s zz_$i -cpm false -device phone -shape rect -sd 320 -ljPath $P/loader/default/loader.json -or 2000 3000 -cr 2000 3000 -f $W/fp.json -n entry -av ACE_2_0 -url pages/Index -pages main_pages -arp $P/res/default -pm Stage -l zh_CN -cm $cm -o portrait -lws $port > $W/pv-$cm.log 2>&1; echo "previewer exit $?" >> $W/pv-$cm.log) &
             sleep 6; python $W/.github/zz-cards/shot.py $port $W/shot-$cm.jpg || true
-            tail -45 $W/pv-$cm.log | cut -c1-300
+            grep -v '^$' $W/pv-$cm.log | tail -30 | cut -c1-300
             [ -f $W/shot-$cm.jpg ] && { echo "IMG $cm"; base64 -w 4000 $W/shot-$cm.jpg; echo "END"; }
           done
           true
