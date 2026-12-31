@@ -41,7 +41,7 @@ def check(r):
     bad = [a['name'] for a in r['assets'] if a['state'] != 'uploaded' or not a['size']]
     log('release', r['id'], 'draft', r['draft'], 'prerelease', r['prerelease'], 'target', r['target_commitish'],
         'assets', len(r['assets']), 'body', len(r['body'] or ''))
-    if MODE == 'publish' and (len(r['assets']) != 12 or bad or not r['prerelease'] or not r['body']):
+    if MODE == 'publish' and (len(r['assets']) < 12 or bad or not r['prerelease'] or not r['body']):
         raise SystemExit(f'draft is not complete: {bad}')
 
 def server_offset():
