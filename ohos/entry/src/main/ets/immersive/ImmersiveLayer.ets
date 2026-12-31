@@ -26,36 +26,54 @@ export interface ConfirmOptions {
   destructive: boolean;
 }
 
+/** How long the system gets to put a dialog on screen, in ms. */
+const DIALOG_TIMEOUT = 1000;
+
+/** [done] gets null when the system did not show the dialog. */
 export function showImmersiveConfirm(context: UIContext, options: ConfirmOptions,
-  done: (confirmed: boolean) => void): void {
+  done: (confirmed: boolean | null) => void): void {
   let answered = false;
-  const answer = (confirmed: boolean): void => {
+  const answer = (confirmed: boolean | null): void => {
     if (!answered) {
       answered = true;
       done(confirmed);
     }
   };
-  context.showAlertDialog({
-    title: options.title,
-    message: options.message,
-    autoCancel: true,
-    cancel: () => answer(false),
-    onWillDisappear: () => answer(false),
-    buttonDirection: DialogButtonDirection.AUTO,
-    buttons: [
-      { value: options.cancel, action: () => answer(false) },
-      {
-        value: options.confirm,
-        fontColor: options.destructive ? $r('sys.color.warning') : undefined,
-        action: () => answer(true)
-      }
-    ],
-    systemMaterial: new uiMaterial.ImmersiveMaterial()
-  });
+  const timer = setTimeout(() => {
+    console.warn('[immersive] the system did not show the dialog');
+    answer(null);
+  }, DIALOG_TIMEOUT);
+  try {
+    context.showAlertDialog({
+      title: options.title,
+      message: options.message,
+      autoCancel: true,
+      cancel: () => answer(false),
+      onWillAppear: () => clearTimeout(timer),
+      onDidAppear: () => clearTimeout(timer),
+      onWillDisappear: () => answer(false),
+      buttonDirection: DialogButtonDirection.AUTO,
+      buttons: [
+        { value: options.cancel, action: () => answer(false) },
+        {
+          value: options.confirm,
+          fontColor: options.destructive ? $r('sys.color.warning') : undefined,
+          action: () => answer(true)
+        }
+      ],
+      systemMaterial: new uiMaterial.ImmersiveMaterial()
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    console.warn('[immersive] dialog failed: ' + JSON.stringify(e));
+    answer(null);
+  }
 }
 
-export function showImmersiveToast(context: UIContext, message: string, duration: number, bottom: number): void {
-  context.getPromptAction().showToast({
+/** Fails when the system could not show the toast. */
+export function showImmersiveToast(context: UIContext, message: string, duration: number,
+  bottom: number): Promise<number> {
+  return context.getPromptAction().openToast({
     message: message,
     duration: duration,
     bottom: bottom,
@@ -75,22 +93,29 @@ struct ImmersiveBar {
     lightEffect: {}
   });
 
-  private symbol(index: number, selected: boolean): SymbolGlyphModifier {
+  private symbol(index: number, selected: boolean): Resource {
     switch (index) {
       case 0:
-        return new SymbolGlyphModifier(selected ? $r('sys.symbol.house_fill') : $r('sys.symbol.house'));
+        return selected ? $r('sys.symbol.house_fill') : $r('sys.symbol.house');
       case 1:
-        return new SymbolGlyphModifier($r('sys.symbol.magnifyingglass'));
+        return $r('sys.symbol.magnifyingglass');
       default:
-        return new SymbolGlyphModifier(selected ?
-          $r('sys.symbol.music_note_list_fill') : $r('sys.symbol.music_note_list'));
+        return selected ? $r('sys.symbol.music_note_list_fill') : $r('sys.symbol.music_note_list');
     }
   }
 
+  // The color goes on the symbol itself: iconStyle only colors SVG images.
+  private icon(index: number, selected: boolean): SymbolGlyphModifier {
+    const icon = new SymbolGlyphModifier(this.symbol(index, selected));
+    icon.fontColor([selected ? this.model.accent : this.model.foreground]);
+    return icon;
+  }
+
   private tabBar(index: number, label: string): BottomTabBarStyle {
-    return BottomTabBarStyle.of({ normal: this.symbol(index, false), selected: this.symbol(index, true) }, label)
-      .iconStyle({ selectedColor: this.model.accent, unselectedColor: this.model.foreground })
-      .labelStyle({ selectedColor: this.model.accent, unselectedColor: this.model.foreground });
+    return BottomTabBarStyle.of({ normal: this.icon(index, false), selected: this.icon(index, true) }, label)
+      .labelStyle({ selectedColor: this.model.accent, unselectedColor: this.model.foreground })
+      // The icon above its label, like the bar this one covers.
+      .layoutMode(LayoutMode.VERTICAL);
   }
 
   build() {
@@ -206,7 +231,9 @@ struct ImmersiveMenu {
       ForEach(this.model.menuGroups, (group: ImmersiveMenuItem[]) => {
         MenuItemGroup() {
           ForEach(group, (item: ImmersiveMenuItem) => {
-            MenuItem({ builder: () => this.row(item) })
+            // Not `{ builder: ... }`: that makes an empty line whose submenu
+            // is the row.
+            MenuItem(this.row(item))
               .enabled(item.enabled && !item.heading)
               .onClick(() => this.model.finishMenu(item.id))
           }, (item: ImmersiveMenuItem) => `${item.id}-${item.label}`)
@@ -225,7 +252,9 @@ struct ImmersiveMenu {
       .hitTestBehavior(HitTestMode.None)
       .bindMenu(this.model.menuShown, this.menu(), {
         systemMaterial: this.material,
-        onDisappear: () => this.model.finishMenu(-1)
+        onWillAppear: () => this.model.menuAppeared(),
+        onAppear: () => this.model.menuAppeared(),
+        onDisappear: () => this.model.menuGone()
       })
   }
 }

@@ -117,7 +117,10 @@ class AndroidFloatingBar extends StatefulWidget {
       }.contains(defaultTargetPlatform);
 
   static bool enabled(BuildContext context) =>
-      platformSupported && context.tokens.hyperMaterial;
+      platformSupported &&
+      context.tokens.hyperMaterial &&
+      // The system's bar can't fold: it covers the plain one.
+      !context.tokens.useImmersiveGlass;
 
   @override
   State<AndroidFloatingBar> createState() => _AndroidFloatingBarState();

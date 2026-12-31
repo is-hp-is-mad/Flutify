@@ -1925,22 +1925,22 @@ abstract class AppLocalizations {
   /// **'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。'**
   String get settingsNativeGlassNote;
 
-  /// No description provided for @settingsGlassMaterialImmersive.
-  ///
-  /// In zh, this message translates to:
-  /// **'鸿蒙沉浸光感'**
-  String get settingsGlassMaterialImmersive;
-
   /// No description provided for @settingsImmersiveGlassNote.
   ///
   /// In zh, this message translates to:
-  /// **'底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面与 MD3E 相同。省电模式下关闭。'**
+  /// **'底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面用上面选的材质。'**
   String get settingsImmersiveGlassNote;
+
+  /// No description provided for @settingsImmersiveGlassPowerSaving.
+  ///
+  /// In zh, this message translates to:
+  /// **'省电模式已开启，沉浸光感暂停，底栏、菜单、确认弹窗和提示也用上面选的材质。'**
+  String get settingsImmersiveGlassPowerSaving;
 
   /// No description provided for @settingsImmersiveGlassUnsupported.
   ///
   /// In zh, this message translates to:
-  /// **'当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），已自动使用 MD3E 外观。'**
+  /// **'当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），底栏、菜单、确认弹窗和提示也用上面选的材质。'**
   String get settingsImmersiveGlassUnsupported;
 
   /// No description provided for @settingsGlassMaterialHyper.

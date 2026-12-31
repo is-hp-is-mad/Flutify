@@ -6,6 +6,7 @@ import '../../../../models/app_preferences.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../providers/spotify_provider.dart';
 import '../../../../theme/flutify_tokens.dart';
+import '../../../widgets/menu/immersive_menu.dart';
 import '../../../widgets/native_glass.dart';
 import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
@@ -65,7 +66,7 @@ class _LanguageSectionState extends State<LanguageSection> {
       controller.close();
       return;
     }
-    if (context.tokens.useImmersiveGlass) {
+    if (ImmersiveMenu.enabled(context)) {
       openSettingsMenu<AppLanguage>(
         _focusNode.context ?? context,
         controller,

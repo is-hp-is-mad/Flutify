@@ -230,7 +230,7 @@ Future<void> openSettingsMenu<T>(
   required ValueChanged<T> onSelected,
 }) async {
   final box = field.findRenderObject();
-  if (!field.tokens.useImmersiveGlass || box is! RenderBox || !box.hasSize) {
+  if (!ImmersiveMenu.enabled(field) || box is! RenderBox || !box.hasSize) {
     controller.open();
     return;
   }
@@ -385,7 +385,12 @@ class _HyperChoiceItem<T> extends PopupMenuItem<T> {
          value: option.value,
          height: _hyperChoiceHeight,
          padding: const EdgeInsets.symmetric(horizontal: _hyperChoicePadding),
-         child: Builder(
+         child: MenuLineView(
+           line: MenuLine(
+             icon: option.icon,
+             label: option.label,
+             checked: selected,
+           ),
            builder: (context) {
              final colors = Theme.of(context).colorScheme;
              final color = selected ? colors.primary : colors.onSurface;

@@ -92,14 +92,12 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
   }
 
   /// HarmonyOS draws its own components in the system's color mode, so the
-  /// brightness chosen in Flutify has to reach the system. Any other material
-  /// leaves the system alone.
+  /// brightness chosen in Flutify has to reach the system. Power saving draws
+  /// none of them and leaves the system alone.
   static void _syncImmersiveColorMode(AppearanceSettings settings) {
     if (!FlutifyPlatform.supportsImmersiveGlass) return;
     ImmersiveGlass.instance.setColorMode(
-      settings.glassMaterial == GlassMaterial.immersive && !settings.powerSaving
-          ? settings.themeMode.name
-          : ThemeMode.system.name,
+      settings.powerSaving ? ThemeMode.system.name : settings.themeMode.name,
     );
   }
 

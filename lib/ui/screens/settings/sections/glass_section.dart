@@ -11,8 +11,8 @@ import '../widgets/hyper_glass_preview.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 
-/// Preview the selected material. MD3E, and what HarmonyOS immersive light
-/// leaves to it, exposes manual blur and tint.
+/// Preview the selected material. MD3E exposes manual blur and tint. HarmonyOS
+/// also says whether its immersive light is on, and why not.
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
 
@@ -38,6 +38,20 @@ class _GlassSectionState extends State<GlassSection> {
       title: l10n.settingsGlassSection,
       children: [
         const GlassMaterialTile(),
+        if (FlutifyPlatform.isOhos)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              !FlutifyPlatform.supportsImmersiveGlass
+                  ? l10n.settingsImmersiveGlassUnsupported
+                  : settings.powerSaving
+                  ? l10n.settingsImmersiveGlassPowerSaving
+                  : l10n.settingsImmersiveGlassNote,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         if (settings.glassMaterial == GlassMaterial.native) ...[
           const Padding(padding: EdgeInsets.all(12), child: GlassPreview()),
           Padding(
@@ -68,20 +82,6 @@ class _GlassSectionState extends State<GlassSection> {
             padding: const EdgeInsets.all(12),
             child: GlassPreview(blur: _blurDraft, opacity: _opacityDraft),
           ),
-          // What stays Flutter's in this theme looks like MD3E, so its sliders
-          // stay as well.
-          if (settings.glassMaterial == GlassMaterial.immersive)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text(
-                FlutifyPlatform.supportsImmersiveGlass
-                    ? l10n.settingsImmersiveGlassNote
-                    : l10n.settingsImmersiveGlassUnsupported,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
           SettingsSliderTile(
             title: l10n.settingsGlassBlur,
             labelOf: _percent,

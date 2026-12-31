@@ -1,16 +1,22 @@
 import 'package:flutify_app/core/platform/flutify_platform.dart';
+import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/l10n.dart';
+import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/appearance.dart';
 import 'package:flutify_app/providers/appearance_provider.dart';
+import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/immersive/immersive_glass.dart';
+import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/theme/flutify_tokens.dart';
 import 'package:flutify_app/theme/md3e_theme.dart';
+import 'package:flutify_app/ui/screens/main_shell.dart';
 import 'package:flutify_app/ui/screens/settings/sections/glass_section.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_menu_field.dart';
 import 'package:flutify_app/ui/screens/settings/widgets/settings_slider_tile.dart';
 import 'package:flutify_app/ui/shell/mobile/immersive_bar_host.dart';
 import 'package:flutify_app/ui/widgets/flutify_dialog.dart';
+import 'package:flutify_app/ui/widgets/hyper_surface.dart';
 import 'package:flutify_app/ui/widgets/menu/apple_more_menu_route.dart';
 import 'package:flutify_app/ui/widgets/menu/desktop_menu.dart';
 import 'package:flutify_app/ui/widgets/menu/mobile_menu.dart';
@@ -21,12 +27,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fakes/fake_audio_player_service.dart';
+import '../fakes/fake_track_audio_source.dart';
+
 /// HarmonyOS immersive light: which of Flutify's surfaces are handed to the
 /// system, and that everything falls back to MD3E where the system can't draw
 /// them. What the system draws is not visible to a Flutter test.
 void main() {
   const channel = MethodChannel('com.flutify/immersive_glass');
-  const immersive = AppearanceSettings(glassMaterial: GlassMaterial.immersive);
+  const md3e = AppearanceSettings();
+  const hyper = AppearanceSettings(glassMaterial: GlassMaterial.hyper);
   final glass = ImmersiveGlass.instance;
 
   final calls = <MethodCall>[];
@@ -66,7 +76,7 @@ void main() {
 
   Future<BuildContext> pump(
     WidgetTester tester, {
-    AppearanceSettings settings = immersive,
+    AppearanceSettings settings = md3e,
     Widget Function(BuildContext context)? body,
   }) async {
     late BuildContext context;
@@ -89,23 +99,19 @@ void main() {
     return context;
   }
 
-  testWidgets('Only HarmonyOS offers it, and other systems drop it', (
+  testWidgets('It is no choice of material, and old picks become MD3E', (
     tester,
   ) async {
-    expect(GlassMaterial.available, isNot(contains(GlassMaterial.immersive)));
-    expect(
-      AppearanceSettings.fromJson(immersive.toJson()).glassMaterial,
-      GlassMaterial.liquid,
-    );
     setSystem(tester);
     expect(GlassMaterial.available, [
       GlassMaterial.liquid,
       GlassMaterial.hyper,
-      GlassMaterial.immersive,
     ]);
+    final saved = {...hyper.toJson(), 'glassMaterial': 'immersive'};
     expect(
-      AppearanceSettings.fromJson(immersive.toJson()).glassMaterial,
-      GlassMaterial.immersive,
+      AppearanceSettings.fromJson(saved),
+      hyper.copyWith(glassMaterial: GlassMaterial.liquid),
+      reason: 'nothing else is lost',
     );
   });
 
@@ -157,12 +163,24 @@ void main() {
   testWidgets('Power saving turns it off', (tester) async {
     setSystem(tester);
     await glass.initialize();
-    final tokens = FlutifyTokens.from(immersive, immersive.accent);
-    expect(tokens.useImmersiveGlass, isTrue);
-    expect(tokens.copyWith(powerSaving: true).useImmersiveGlass, isFalse);
-    expect(tokens.lerp(FlutifyTokens.fallback, 1).useImmersiveGlass, isFalse);
-    expect(tokens.hyperMaterial, isFalse);
-    expect(tokens.useNativeGlass, isFalse);
+    for (final settings in [md3e, hyper]) {
+      final tokens = FlutifyTokens.from(settings, settings.accent);
+      expect(tokens.useImmersiveGlass, isTrue);
+      expect(tokens.hyperMaterial, settings == hyper);
+      expect(tokens.useNativeGlass, isFalse);
+      expect(tokens.copyWith(powerSaving: true).useImmersiveGlass, isFalse);
+    }
+
+    final context = await pump(
+      tester,
+      settings: md3e.copyWith(powerSaving: true),
+    );
+    calls.clear();
+    AppToast.show(context, '已清除');
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    expect(calls, isEmpty);
   });
 
   group('Bottom bar', () {
@@ -343,24 +361,60 @@ void main() {
       await glass.initialize();
       final context = await pump(tester);
 
-      // The call fails.
+      // A line that is not just an icon and text.
+      final picked = DesktopMenu.show(context, const Offset(100, 200), [
+        const PopupMenuItem(value: 'x', child: FlutterLogo()),
+      ]);
+      await tester.pumpAndSettle();
+      expect(sent('showMenu'), isEmpty);
+      await tester.tap(find.byType(FlutterLogo));
+      await tester.pumpAndSettle();
+      expect(await picked, 'x');
+
+      // The system does not get the menu on screen.
       final failed = DesktopMenu.show(context, const Offset(100, 200), items());
       await drawIcons(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('最近'));
       await tester.pumpAndSettle();
       expect(await failed, 'recent');
+      expect(sent('showMenu'), hasLength(1));
 
-      // A line that is not just an icon and text.
-      calls.clear();
-      final picked = DesktopMenu.show(context, const Offset(100, 200), [
-        const PopupMenuItem(value: 'x', child: FlutterLogo()),
-      ]);
+      // From then on Flutter's opens at once.
+      answer = (_) => 1;
+      DesktopMenu.show(context, const Offset(100, 200), items()).ignore();
       await tester.pumpAndSettle();
-      expect(calls, isEmpty);
-      await tester.tap(find.byType(FlutterLogo));
+      expect(find.text('最近'), findsOneWidget);
+      expect(sent('showMenu'), hasLength(1));
+    });
+
+    testWidgets('start again with Flutter\'s when a submenu fails', (
+      tester,
+    ) async {
+      setSystem(tester);
+      await glass.initialize();
+      answer = (_) => sent('showMenu').length == 1 ? 0 : null;
+      final context = await pump(tester);
+      final picked = AppleMoreMenu.show<String>(
+        context,
+        [MobileMenu.item('add', Icons.add_rounded, '加入歌单')],
+        submenus: {
+          'add': AppleSubmenu(
+            title: '加入歌单',
+            items: () => [
+              MobileMenu.item('list', Icons.queue_music_rounded, '我的歌单'),
+            ],
+          ),
+        },
+      );
+      await drawIcons(tester);
       await tester.pumpAndSettle();
-      expect(await picked, 'x');
+      expect(sent('showMenu'), hasLength(2));
+      await tester.tap(find.text('加入歌单'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的歌单'));
+      await tester.pumpAndSettle();
+      expect(await picked, 'list');
     });
 
     testWidgets('serve the dropdowns of the settings', (tester) async {
@@ -417,6 +471,25 @@ void main() {
     expect(dialog['destructive'], isTrue);
   });
 
+  testWidgets('Flutter asks when the system does not show its dialog', (
+    tester,
+  ) async {
+    setSystem(tester);
+    await glass.initialize();
+    final context = await pump(tester);
+    final confirmed = showConfirmDialog(
+      context,
+      title: '退出登录',
+      message: '确定吗',
+      confirmLabel: '退出',
+    );
+    await tester.pumpAndSettle();
+    expect(sent('confirm'), hasLength(1));
+    await tester.tap(find.text('退出'));
+    await tester.pumpAndSettle();
+    expect(await confirmed, isTrue);
+  });
+
   testWidgets('Toasts are the system\'s unless they carry a button', (
     tester,
   ) async {
@@ -443,16 +516,87 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
-  testWidgets('Other materials never talk to the system', (tester) async {
-    setSystem(tester);
-    await glass.initialize();
-    calls.clear();
-    final context = await pump(tester, settings: const AppearanceSettings());
-    AppToast.show(context, '已清除');
-    await tester.pump();
-    expect(find.byType(SnackBar), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 5));
-    expect(calls, isEmpty);
+  group('Soft-light glass', () {
+    testWidgets('hands its bar to the system', (tester) async {
+      setSystem(tester);
+      await glass.initialize();
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      ArtworkPalette.enabled = false;
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      await tester.pumpWidget(
+        FlutifyApp(
+          storageService: storage,
+          audioEngine: FakeAudioPlayerService(),
+          emePlayer: EmePlayer(),
+          spotifyApiService: SpotifyApiService(storage.auth),
+          trackAudioLoader: FakeTrackAudioSource(),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final shell = tester.element(find.byType(MainShell));
+      final appearance = shell.read<AppearanceProvider>();
+      expect(sent('showBar'), isNotEmpty);
+
+      calls.clear();
+      appearance.update(hyper.copyWith(themeMode: ThemeMode.dark));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      final bar = sent('showBar').last;
+      expect(bar['x'], 20);
+      expect(bar['width'], 350);
+      expect(bar['height'], 64);
+      final modes = calls.where((c) => c.method == 'colorMode');
+      expect(modes.single.arguments, 'dark');
+      final surface = tester.getRect(
+        find.descendant(
+          of: find.byType(ImmersiveBarHost),
+          matching: find.byType(HyperBlendSurface),
+        ),
+      );
+      expect(surface.left, bar['x']);
+      expect(surface.top, bar['y']);
+
+      appearance.update(appearance.settings.copyWith(powerSaving: true));
+      await tester.pump(const Duration(seconds: 1));
+      expect(calls.last.method, isNot('showBar'));
+      expect([for (final c in calls) c.method], contains('hideBar'));
+      expect(find.byType(ImmersiveBarHost), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('hands its dropdowns to the system', (tester) async {
+      setSystem(tester);
+      await glass.initialize();
+      answer = (_) => 1;
+      final chosen = <String>[];
+      await pump(
+        tester,
+        settings: hyper,
+        body: (_) => Center(
+          child: SettingsMenuField<String>(
+            buttonKey: const ValueKey('field'),
+            semanticLabel: '材质',
+            value: 'a',
+            options: const [
+              SettingsMenuOption(value: 'a', label: '甲'),
+              SettingsMenuOption(value: 'b', label: '乙'),
+            ],
+            onChanged: chosen.add,
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('field')));
+      await tester.pumpAndSettle();
+      final lines = (sent('showMenu').single['items']! as List)
+          .cast<Map<Object?, Object?>>();
+      expect([for (final l in lines) l['checked']], [true, false]);
+      expect(chosen, ['b']);
+    });
   });
 
   testWidgets('Settings say whether it works on this device', (tester) async {
@@ -460,7 +604,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = (await StorageService.init()).preferences;
     final appearance = AppearanceProvider(prefs);
-    appearance.update(immersive);
 
     Future<AppLocalizations> settings() async {
       late AppLocalizations l10n;
@@ -491,12 +634,17 @@ void main() {
     }
 
     var l10n = await settings();
-    expect(find.text(l10n.settingsGlassMaterialImmersive), findsOneWidget);
     expect(find.text(l10n.settingsImmersiveGlassUnsupported), findsOneWidget);
     await glass.initialize();
     l10n = await settings();
     expect(find.text(l10n.settingsImmersiveGlassNote), findsOneWidget);
     expect(find.byType(SettingsSliderTile), findsNWidgets(2));
+    appearance.update(appearance.settings.copyWith(powerSaving: true));
+    l10n = await settings();
+    expect(find.text(l10n.settingsImmersiveGlassPowerSaving), findsOneWidget);
+    FlutifyPlatform.debugIsOhosOverride = false;
+    l10n = await settings();
+    expect(find.text(l10n.settingsImmersiveGlassPowerSaving), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     appearance.dispose();
   });

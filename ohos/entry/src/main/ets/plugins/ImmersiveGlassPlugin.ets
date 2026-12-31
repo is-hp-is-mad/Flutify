@@ -13,8 +13,8 @@ import { AnchorRect, ImmersiveMenuItem, ImmersiveModel } from '../immersive/Imme
 interface ImmersiveModule {
   immersiveSupported: () => boolean;
   immersiveLayer: WrappedBuilder<[]>;
-  showImmersiveConfirm: (context: UIContext, options: ESObject, done: (confirmed: boolean) => void) => void;
-  showImmersiveToast: (context: UIContext, message: string, duration: number, bottom: number) => void;
+  showImmersiveConfirm: (context: UIContext, options: ESObject, done: (confirmed: boolean | null) => void) => void;
+  showImmersiveToast: (context: UIContext, message: string, duration: number, bottom: number) => Promise<number>;
 }
 
 /**
@@ -125,7 +125,7 @@ export class ImmersiveGlassPlugin implements MethodCallHandler {
           cancel: call.argument('cancel') as string,
           confirm: call.argument('confirm') as string,
           destructive: call.argument('destructive') as boolean
-        } as ESObject, (confirmed: boolean) => result.success(confirmed));
+        } as ESObject, (confirmed: boolean | null) => result.success(confirmed));
         break;
       case 'toast':
         if (page === null) {
@@ -133,8 +133,9 @@ export class ImmersiveGlassPlugin implements MethodCallHandler {
           break;
         }
         module.showImmersiveToast(page, call.argument('message') as string,
-          call.argument('duration') as number, call.argument('bottom') as number);
-        result.success(true);
+          call.argument('duration') as number, call.argument('bottom') as number)
+          .then(() => result.success(true))
+          .catch(() => result.success(false));
         break;
       default:
         result.notImplemented();
@@ -162,7 +163,7 @@ export class ImmersiveGlassPlugin implements MethodCallHandler {
       width: call.argument('width') as number,
       height: call.argument('height') as number
     };
-    ImmersiveModel.instance.openMenu(items, anchor, (id: number) => result.success(id));
+    ImmersiveModel.instance.openMenu(items, anchor, (id: number | null) => result.success(id));
   }
 
   private setColorMode(mode: string): void {

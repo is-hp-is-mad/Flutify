@@ -1016,15 +1016,16 @@ class AppLocalizationsZh extends AppLocalizations {
       'iOS 26 及以上使用系统液态玻璃，旧版本使用系统磨砂效果。省电模式下关闭原生玻璃。';
 
   @override
-  String get settingsGlassMaterialImmersive => '鸿蒙沉浸光感';
+  String get settingsImmersiveGlassNote =>
+      '底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面用上面选的材质。';
 
   @override
-  String get settingsImmersiveGlassNote =>
-      '底栏、菜单、确认弹窗和提示由鸿蒙系统绘制，带沉浸光感材质，其余界面与 MD3E 相同。省电模式下关闭。';
+  String get settingsImmersiveGlassPowerSaving =>
+      '省电模式已开启，沉浸光感暂停，底栏、菜单、确认弹窗和提示也用上面选的材质。';
 
   @override
   String get settingsImmersiveGlassUnsupported =>
-      '当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），已自动使用 MD3E 外观。';
+      '当前系统或设备没有沉浸光感材质（需要 HarmonyOS 7.0 及以上），底栏、菜单、确认弹窗和提示也用上面选的材质。';
 
   @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';
@@ -4606,15 +4607,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'iOS 26 及以上使用系統液態玻璃，舊版本使用系統毛玻璃效果。省電模式下會停用原生玻璃。';
 
   @override
-  String get settingsGlassMaterialImmersive => '鴻蒙沉浸光感';
+  String get settingsImmersiveGlassNote =>
+      '底欄、選單、確認對話框和提示由鴻蒙系統繪製，帶有沉浸光感材質，其餘介面使用上面選的材質。';
 
   @override
-  String get settingsImmersiveGlassNote =>
-      '底欄、選單、確認對話框和提示由鴻蒙系統繪製，帶有沉浸光感材質，其餘介面與 MD3E 相同。省電模式下會停用。';
+  String get settingsImmersiveGlassPowerSaving =>
+      '省電模式已開啟，沉浸光感暫停，底欄、選單、確認對話框和提示也使用上面選的材質。';
 
   @override
   String get settingsImmersiveGlassUnsupported =>
-      '目前的系統或裝置沒有沉浸光感材質（需要 HarmonyOS 7.0 及以上），已自動使用 MD3E 外觀。';
+      '目前的系統或裝置沒有沉浸光感材質（需要 HarmonyOS 7.0 及以上），底欄、選單、確認對話框和提示也使用上面選的材質。';
 
   @override
   String get settingsGlassMaterialHyper => '柔光玻璃（Beta）';

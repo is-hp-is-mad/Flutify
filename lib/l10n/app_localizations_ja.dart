@@ -1013,15 +1013,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'iOS 26以降ではLiquid Glass、それ以前ではシステムのぼかしを使用します。省電力モードでは無効になります。';
 
   @override
-  String get settingsGlassMaterialImmersive => 'HarmonyOSの没入型ライト';
+  String get settingsImmersiveGlassNote =>
+      '下部バー、メニュー、確認ダイアログ、通知はHarmonyOSの没入型ライト素材で表示します。そのほかの画面には上で選んだ素材を使用します。';
 
   @override
-  String get settingsImmersiveGlassNote =>
-      '下部バー、メニュー、確認ダイアログ、通知をHarmonyOSの没入型ライト素材で表示します。そのほかの画面はMD3Eと同じです。省電力モードでは無効になります。';
+  String get settingsImmersiveGlassPowerSaving =>
+      '省電力モードがオンのため、没入型ライトは停止しています。下部バー、メニュー、確認ダイアログ、通知にも上で選んだ素材を使用します。';
 
   @override
   String get settingsImmersiveGlassUnsupported =>
-      'このデバイスには没入型ライト素材がないため（HarmonyOS 7.0以降が必要）、MD3Eの外観で表示しています。';
+      'このデバイスには没入型ライト素材がありません（HarmonyOS 7.0以降が必要）。下部バー、メニュー、確認ダイアログ、通知にも上で選んだ素材を使用します。';
 
   @override
   String get settingsGlassMaterialHyper => 'ソフトライトガラス（Beta）';
