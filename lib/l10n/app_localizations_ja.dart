@@ -1419,6 +1419,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetAdd => '追加';
 
   @override
+  String get settingsHomeCardsSection => 'ホーム画面カード';
+
+  @override
+  String get settingsHomeCardsSubtitle =>
+      '「追加」をタップするとシステムのカード画面が開き、ホーム画面に配置できます。ホーム画面を長押しして、サービスカードから Flutify を探すこともできます。HarmonyOS 6.0 以降では、カードを長押ししてサイズを変更できます';
+
+  @override
+  String get homeCardNowPlayingDesc =>
+      'アートワークと再生 / 次への細長いバー。大きくすると曲名と前へも表示。標準 1×2';
+
+  @override
+  String get homeCardAlbumCardDesc => '大きなアートワーク。背景はジャケットの色から生成。標準 2×4';
+
+  @override
+  String get homeCardUpNextDesc => '再生中の曲と次に再生の一覧。行をタップするとその曲を再生。標準 4×4';
+
+  @override
   String get homeWidgetPinUnsupported =>
       'このランチャーはアプリからのウィジェット追加に対応していません。ホーム画面を長押ししてウィジェット一覧から追加してください';
 
@@ -3044,6 +3061,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String webLoginTokenPending(String detail) {
     return 'Web トークンをまだ取得できません（$detail）。自動で再試行します。';
   }
+
+  @override
+  String get webLoginPageBlank =>
+      'ログインページが表示されませんでした。再試行するか、右上の「手動ログイン」を使ってください。';
 
   @override
   String get webLoginPreparationFailed =>

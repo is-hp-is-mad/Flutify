@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../models/track_sort.dart';
 import '../../shell/shell_breakpoints.dart';
 import '../menu/desktop_menu.dart';
-import 'track_sort.dart';
 
 /// Tools on the right of the playlist page action row (Spotify desktop
 /// style): search within the playlist · the `自定义顺序 ≡` sort / view menu.

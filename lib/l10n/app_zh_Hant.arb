@@ -696,6 +696,11 @@
   "homeWidgetUpNext": "待播清單",
   "homeWidgetUpNextDesc": "目前曲目與接下來播放，點一列直接播放；預設 4×3",
   "homeWidgetAdd": "新增",
+  "settingsHomeCardsSection": "桌面卡片",
+  "settingsHomeCardsSubtitle": "點「新增」開啟系統的卡片頁面放到桌面，也可以長按桌面在服務卡片裡找到 Flutify。HarmonyOS 6.0 起，長按卡片可調整大小",
+  "homeCardNowPlayingDesc": "細長橫條，封面與播放 / 下一首；放大後有歌名和上一首；預設 1×2",
+  "homeCardAlbumCardDesc": "大封面，背景隨封面取色；預設 2×4",
+  "homeCardUpNextDesc": "目前曲目與接下來播放，點一列直接播放；預設 4×4",
   "homeWidgetPinUnsupported": "目前的桌面不支援從應用程式內新增，請長按桌面在小工具列表裡新增",
   "settingsCopyLog": "復制診斷日志",
   "settingsCopyLogSubtitle": "反饋問題時粘貼給開發者；日志只含運行記錄，不含密碼",
@@ -1586,6 +1591,7 @@
       }
     }
   },
+  "webLoginPageBlank": "登入頁沒有顯示出來。點重試再載入一次，還是不行就用右上角的「手動登入」",
   "webLoginPreparationFailed": "WebView Cookie 清理失敗，請重試",
   "radioFailed": "無法開始歌曲電台，請稍後再試",
   "startupFailed": "啟動失敗：{stage}",

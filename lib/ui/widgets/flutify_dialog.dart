@@ -308,14 +308,15 @@ class FlutifyDialog extends StatelessWidget {
               padding: padding,
               child: hyper
                   ? _HyperActions(actions)
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        for (var i = 0; i < actions.length; i++) ...[
-                          if (i > 0) SizedBox(width: dialogTheme.actionGap),
-                          actions[i],
-                        ],
-                      ],
+                  : SizedBox(
+                      width: double.infinity,
+                      child: OverflowBar(
+                        alignment: MainAxisAlignment.end,
+                        spacing: dialogTheme.actionGap,
+                        overflowAlignment: OverflowBarAlignment.end,
+                        overflowSpacing: dialogTheme.actionGap,
+                        children: actions,
+                      ),
                     ),
             ),
         ],
@@ -347,22 +348,33 @@ class _HyperActions extends StatelessWidget {
     final hasFilled = actions.any(
       (a) => a is AppButton && a.style == M3EButtonStyle.filled,
     );
+    Widget buildItem(int i) => switch (actions[i]) {
+      final AppButton a => _HyperAction(
+        primary: hasFilled
+            ? a.style == M3EButtonStyle.filled
+            : actions.length > 1 && i == actions.length - 1,
+        onTap: a.enabled ? a.onPressed : null,
+        child: a.content(),
+      ),
+      final other => Center(child: other),
+    };
+    if (actions.length > 2) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            buildItem(i),
+          ],
+        ],
+      );
+    }
     return Row(
       children: [
         for (var i = 0; i < actions.length; i++) ...[
           if (i > 0) const SizedBox(width: 12),
-          Expanded(
-            child: switch (actions[i]) {
-              final AppButton a => _HyperAction(
-                primary: hasFilled
-                    ? a.style == M3EButtonStyle.filled
-                    : actions.length > 1 && i == actions.length - 1,
-                onTap: a.enabled ? a.onPressed : null,
-                child: a.content(),
-              ),
-              final other => Center(child: other),
-            },
-          ),
+          Expanded(child: buildItem(i)),
         ],
       ],
     );

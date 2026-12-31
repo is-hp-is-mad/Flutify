@@ -784,6 +784,26 @@
   "homeWidgetUpNext": "待播清单",
   "homeWidgetUpNextDesc": "当前曲目与接下来播放，点一行直接播放；默认 4×3",
   "homeWidgetAdd": "添加",
+  "settingsHomeCardsSection": "桌面卡片",
+  "settingsHomeCardsSubtitle": "点「添加」打开系统的卡片页面放到桌面，也可以长按桌面在服务卡片里找到 Flutify。HarmonyOS 6.0 起，长按卡片可调整大小",
+  "homeCardNowPlayingDesc": "细长横条，封面与播放 / 下一首；放大后有歌名和上一首；默认 1×2",
+  "homeCardAlbumCardDesc": "大封面，背景随封面取色；默认 2×4",
+  "homeCardUpNextDesc": "当前曲目与接下来播放，点一行直接播放；默认 4×4",
+  "@settingsHomeCardsSection": {
+    "description": "Settings group for the home-screen cards on HarmonyOS"
+  },
+  "@settingsHomeCardsSubtitle": {
+    "description": "How to add and resize the cards on HarmonyOS; Add is homeWidgetAdd"
+  },
+  "@homeCardNowPlayingDesc": {
+    "description": "Description of the now playing card on HarmonyOS; sizes are rows\u00d7columns"
+  },
+  "@homeCardAlbumCardDesc": {
+    "description": "Description of the album card on HarmonyOS"
+  },
+  "@homeCardUpNextDesc": {
+    "description": "Description of the up next card on HarmonyOS"
+  },
   "homeWidgetPinUnsupported": "当前桌面不支持从应用内添加，请长按桌面在小组件列表里添加",
   "@settingsHomeWidgetsSubtitle": {
     "description": "设置页「桌面小组件」分组说明（仅 Android）：澎湃 OS 里经典小组件藏在列表底部的「安卓小组件」分区，这里提供 App 内直接添加"
@@ -1727,6 +1747,7 @@
       }
     }
   },
+  "webLoginPageBlank": "登录页没有显示出来。点重试再加载一次，还是不行就用右上角的「手动登录」",
   "webLoginPreparationFailed": "WebView Cookie 清理失败，请重试",
   "radioFailed": "无法开始歌曲电台，请稍后重试",
   "startupFailed": "启动失败：{stage}",

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutify_app/core/platform/flutify_platform.dart';
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
@@ -217,6 +218,22 @@ void main() {
       expect(await _nativeCall('playQueueItem', {'index': '1'}), isFalse);
     });
 
+    test('原生按钮（鸿蒙卡片）交给 onButton，认不出的忽略', () async {
+      final bridge = WidgetBridge(artworkFile: (url) async => null);
+      await _nativeCall('button', 'next');
+
+      final pressed = <MediaButton>[];
+      bridge.onButton = pressed.add;
+      for (final name in ['toggle', 'next', 'previous', 'nonsense', 3]) {
+        await _nativeCall('button', name);
+      }
+      expect(pressed, [
+        MediaButton.toggle,
+        MediaButton.next,
+        MediaButton.previous,
+      ]);
+    });
+
     test('requestPin 传款式 id，返回原生结果；原生缺失时为 false', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -310,6 +327,42 @@ void main() {
     Map<dynamic, dynamic> lastUpdate() =>
         calls.lastWhere((call) => call.method == 'update').arguments
             as Map<dynamic, dynamic>;
+
+    test('鸿蒙卡片：回调接好后才说 ready，按钮能控制播放', () async {
+      // Elsewhere nothing waits for it
+      expect(calls.map((c) => c.method), isNot(contains('ready')));
+
+      FlutifyPlatform.debugIsOhosOverride = true;
+      addTearDown(() => FlutifyPlatform.debugIsOhosOverride = null);
+      final bridge = WidgetBridge(artworkFile: (url) async => null);
+      bool? listening;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'ready') {
+              listening =
+                  bridge.onButton != null && bridge.onPlayQueueItem != null;
+            }
+            return null;
+          });
+      final cards = MediaControlsSync(
+        playback,
+        _FakeControls(),
+        widget: bridge,
+      );
+      addTearDown(cards.dispose);
+      await Future<void>.delayed(Duration.zero);
+      expect(listening, isTrue);
+
+      const a = SampleCatalog.track1;
+      const b = SampleCatalog.track2;
+      await playback.playTrack(a, contextQueue: [a, b]);
+      await _nativeCall('button', 'toggle');
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.isPlaybackActive, isFalse);
+      await _nativeCall('button', 'next');
+      await Future<void>.delayed(Duration.zero);
+      expect(playback.currentTrack?.id, b.id);
+    });
 
     test('曲目与播放态变化推给小组件；清空时 clear', () async {
       const a = SampleCatalog.track1;

@@ -5,6 +5,7 @@ import { AppRestartPlugin } from '../plugins/AppRestartPlugin';
 import { AudioOutputPlugin } from '../plugins/AudioOutputPlugin';
 import { DeviceInfoPlugin } from '../plugins/DeviceInfoPlugin';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
+import { HomeCardsPlugin } from '../plugins/HomeCardsPlugin';
 import { ImmersiveGlassPlugin } from '../plugins/ImmersiveGlassPlugin';
 import { MotionVideoPlugin } from '../plugins/MotionVideoPlugin';
 import { OhosDisplayPlugin } from '../plugins/OhosDisplayPlugin';
@@ -21,8 +22,8 @@ import { SystemProxyPlugin } from '../plugins/SystemProxyPlugin';
  *
  * Registers all non-DRM native platform channels (AVSession media controls,
  * screen awake, screen reader, deep links, system proxy, device info, app
- * restart, audio output routing, and external display detection). DRM audio
- * decryption is intentionally omitted on HarmonyOS.
+ * restart, audio output routing, external display detection, and home screen
+ * cards). DRM audio decryption is intentionally omitted on HarmonyOS.
  */
 export default class EntryAbility extends FlutterAbility {
   private readonly mediaControlsPlugin = new OhosMediaControlsPlugin();
@@ -36,11 +37,18 @@ export default class EntryAbility extends FlutterAbility {
   private readonly audioOutputPlugin = new AudioOutputPlugin();
   private readonly superScreenPlugin = new SuperScreenPlugin();
   private readonly immersiveGlassPlugin = new ImmersiveGlassPlugin();
+  private readonly homeCardsPlugin = new HomeCardsPlugin();
   private readonly featuresPlugin = new OhosFeaturesPlugin(this.mediaControlsPlugin);
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.homeCardsPlugin.listen(this.callee, this.context);
     this.spotifyLinkPlugin.consumeWant(want);
     const continued = this.featuresPlugin.consumeWant(want, launchParam);
+    if (launchParam.launchReason === AbilityConstant.LaunchReason.CALL) {
+      // Started by a button on a home screen card, in the background: the
+      // sensors rest until the app is opened.
+      this.featuresPlugin.setForeground(false);
+    }
     super.onCreate(want, launchParam);
     if (continued) {
       // Required before this returns; onWindowStageRestore follows
@@ -103,6 +111,7 @@ export default class EntryAbility extends FlutterAbility {
     this.superScreenPlugin.register(messenger);
     this.immersiveGlassPlugin.register(messenger, this.context);
     this.featuresPlugin.register(messenger, this.context);
+    this.homeCardsPlugin.register(messenger);
   }
 
   onDestroy(): void {
@@ -112,6 +121,7 @@ export default class EntryAbility extends FlutterAbility {
     this.superScreenPlugin.dispose();
     this.immersiveGlassPlugin.dispose();
     this.featuresPlugin.dispose();
+    this.homeCardsPlugin.dispose(this.callee);
     super.onDestroy();
   }
 }

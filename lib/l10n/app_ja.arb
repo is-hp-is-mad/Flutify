@@ -422,6 +422,11 @@
   "homeWidgetUpNext": "次に再生",
   "homeWidgetUpNextDesc": "再生中の曲と次に再生の一覧。行をタップするとその曲を再生。標準 4×3",
   "homeWidgetAdd": "追加",
+  "settingsHomeCardsSection": "ホーム画面カード",
+  "settingsHomeCardsSubtitle": "「追加」をタップするとシステムのカード画面が開き、ホーム画面に配置できます。ホーム画面を長押しして、サービスカードから Flutify を探すこともできます。HarmonyOS 6.0 以降では、カードを長押ししてサイズを変更できます",
+  "homeCardNowPlayingDesc": "アートワークと再生 / 次への細長いバー。大きくすると曲名と前へも表示。標準 1×2",
+  "homeCardAlbumCardDesc": "大きなアートワーク。背景はジャケットの色から生成。標準 2×4",
+  "homeCardUpNextDesc": "再生中の曲と次に再生の一覧。行をタップするとその曲を再生。標準 4×4",
   "homeWidgetPinUnsupported": "このランチャーはアプリからのウィジェット追加に対応していません。ホーム画面を長押ししてウィジェット一覧から追加してください",
   "settingsCopyLog": "診断ログをコピー",
   "settingsCopyLogSubtitle": "問題の報告時に貼り付けてください。実行記録が含まれますが、パスワードは含まれません",
@@ -1288,6 +1293,7 @@
       }
     }
   },
+  "webLoginPageBlank": "ログインページが表示されませんでした。再試行するか、右上の「手動ログイン」を使ってください。",
   "webLoginPreparationFailed": "WebView の Cookie を消去できませんでした。もう一度お試しください。",
   "radioFailed": "曲のラジオを開始できませんでした。しばらくしてからもう一度お試しください。",
   "startupFailed": "起動に失敗しました: {stage}",

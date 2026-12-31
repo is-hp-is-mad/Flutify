@@ -90,7 +90,7 @@ enum SettingsCategory {
         l10n.settingsMotionSection,
         l10n.settingsLanguageSection,
         if (HomeWidgetsSection.available(context))
-          l10n.settingsHomeWidgetsSection,
+          HomeWidgetsSection.title(l10n),
       ],
       network => [l10n.settingsProxy, l10n.regionCheckSectionTitle],
       storage => [

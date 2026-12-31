@@ -489,6 +489,11 @@
   "homeWidgetUpNext": "Up next",
   "homeWidgetUpNextDesc": "Current track and the queue; tap a row to play it; 4×3 by default",
   "homeWidgetAdd": "Add",
+  "settingsHomeCardsSection": "Home screen cards",
+  "settingsHomeCardsSubtitle": "Tap Add to open the system's card page and place one, or long-press the home screen and find Flutify under service widgets. From HarmonyOS 6.0 on, long-press a card to resize it",
+  "homeCardNowPlayingDesc": "Slim bar with artwork, play and next; larger sizes add the title and previous; 1×2 by default",
+  "homeCardAlbumCardDesc": "Large artwork with colors picked from the cover; 2×4 by default",
+  "homeCardUpNextDesc": "Current track and the queue; tap a row to play it; 4×4 by default",
   "homeWidgetPinUnsupported": "This launcher can't add widgets from apps. Long-press the home screen and add it from the widget list",
   "settingsCopyLog": "Copy diagnostic log",
   "settingsCopyLogSubtitle": "Paste it when reporting a problem; contains run records, no passwords",
@@ -1288,6 +1293,7 @@
       }
     }
   },
+  "webLoginPageBlank": "The login page didn't show up. Try again, or use “Manual login” in the top corner.",
   "webLoginPreparationFailed": "Couldn't clear WebView cookies. Please try again.",
   "radioFailed": "Couldn't start the song radio. Try again later.",
   "startupFailed": "Startup failed: {stage}",

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../models/track.dart';
 import '../playback/playback_port.dart';
 import '../widget/widget_bridge.dart';
@@ -101,6 +102,7 @@ class MediaControlsSync {
     Stream<MediaControlEvent>? webMediaEvents,
   }) {
     widget?.onPlayQueueItem = _playQueueItem;
+    widget?.onButton = (button) => _onEvent(MediaButtonEvent(button));
     playback.addListener(_sync);
     playback.positionNotifier.addListener(_onPosition);
     _events = controls.events.listen(_onEvent);
@@ -110,6 +112,7 @@ class MediaControlsSync {
     // PlaybackProvider constructor; still no track means there's no session,
     // so clear the stale track the previous process left in the widget
     if (_trackKey == null) unawaited(widget?.clear());
+    if (FlutifyPlatform.isOhos) unawaited(widget?.ready());
   }
 
   /// Attaches / replaces the alternative source (main.dart attaches Connect at

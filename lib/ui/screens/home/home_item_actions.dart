@@ -5,13 +5,13 @@ import '../../../l10n/l10n.dart';
 import '../../../models/home_feed.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/track.dart';
+import '../../../models/track_sort.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/preferences_provider.dart';
 import '../../../services/spotify_api_service.dart';
 import '../../navigation/app_routes.dart';
 import '../../widgets/toast/app_toast.dart';
-import '../../widgets/track_table/track_sort.dart';
 
 /// Taps and playback for home items (cards / shortcuts / recommendation
 /// feed).

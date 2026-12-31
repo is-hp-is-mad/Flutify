@@ -3,6 +3,30 @@
     {
       "name": "start_window_background",
       "value": "#121212"
+    },
+    {
+      "name": "card_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "card_title",
+      "value": "#E6000000"
+    },
+    {
+      "name": "card_subtitle",
+      "value": "#99000000"
+    },
+    {
+      "name": "card_control",
+      "value": "#0F000000"
+    },
+    {
+      "name": "card_accent",
+      "value": "#1DB954"
+    },
+    {
+      "name": "card_on_accent",
+      "value": "#FFFFFF"
     }
   ]
 }

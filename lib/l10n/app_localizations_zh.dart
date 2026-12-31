@@ -1418,6 +1418,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetAdd => '添加';
 
   @override
+  String get settingsHomeCardsSection => '桌面卡片';
+
+  @override
+  String get settingsHomeCardsSubtitle =>
+      '点「添加」打开系统的卡片页面放到桌面，也可以长按桌面在服务卡片里找到 Flutify。HarmonyOS 6.0 起，长按卡片可调整大小';
+
+  @override
+  String get homeCardNowPlayingDesc => '细长横条，封面与播放 / 下一首；放大后有歌名和上一首；默认 1×2';
+
+  @override
+  String get homeCardAlbumCardDesc => '大封面，背景随封面取色；默认 2×4';
+
+  @override
+  String get homeCardUpNextDesc => '当前曲目与接下来播放，点一行直接播放；默认 4×4';
+
+  @override
   String get homeWidgetPinUnsupported => '当前桌面不支持从应用内添加，请长按桌面在小组件列表里添加';
 
   @override
@@ -3000,6 +3016,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String webLoginTokenPending(String detail) {
     return 'Web token 暂未取到（$detail），稍后会自动重试';
   }
+
+  @override
+  String get webLoginPageBlank => '登录页没有显示出来。点重试再加载一次，还是不行就用右上角的「手动登录」';
 
   @override
   String get webLoginPreparationFailed => 'WebView Cookie 清理失败，请重试';
@@ -5009,6 +5028,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get homeWidgetAdd => '新增';
 
   @override
+  String get settingsHomeCardsSection => '桌面卡片';
+
+  @override
+  String get settingsHomeCardsSubtitle =>
+      '點「新增」開啟系統的卡片頁面放到桌面，也可以長按桌面在服務卡片裡找到 Flutify。HarmonyOS 6.0 起，長按卡片可調整大小';
+
+  @override
+  String get homeCardNowPlayingDesc => '細長橫條，封面與播放 / 下一首；放大後有歌名和上一首；預設 1×2';
+
+  @override
+  String get homeCardAlbumCardDesc => '大封面，背景隨封面取色；預設 2×4';
+
+  @override
+  String get homeCardUpNextDesc => '目前曲目與接下來播放，點一列直接播放；預設 4×4';
+
+  @override
   String get homeWidgetPinUnsupported => '目前的桌面不支援從應用程式內新增，請長按桌面在小工具列表裡新增';
 
   @override
@@ -6591,6 +6626,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String webLoginTokenPending(String detail) {
     return 'Web token 暫時取得失敗（$detail），稍後會自動重試';
   }
+
+  @override
+  String get webLoginPageBlank => '登入頁沒有顯示出來。點重試再載入一次，還是不行就用右上角的「手動登入」';
 
   @override
   String get webLoginPreparationFailed => 'WebView Cookie 清理失敗，請重試';

@@ -1,0 +1,76 @@
+{
+  "forms": [
+    {
+      "name": "nowPlaying",
+      "displayName": "$string:card_name_now_playing",
+      "description": "$string:card_desc_now_playing",
+      "src": "./ets/cards/pages/NowPlayingCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "isDefault": true,
+      "isDynamic": true,
+      "resizable": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "1*2",
+      "supportDimensions": ["1*2", "2*2", "2*4"]
+    },
+    {
+      "name": "albumCard",
+      "displayName": "$string:card_name_album_card",
+      "description": "$string:card_desc_album_card",
+      "src": "./ets/cards/pages/AlbumCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "isDefault": false,
+      "isDynamic": true,
+      "resizable": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*4",
+      "supportDimensions": ["2*2", "2*4", "4*4"]
+    },
+    {
+      "name": "cover",
+      "displayName": "$string:card_name_cover",
+      "description": "$string:card_desc_cover",
+      "src": "./ets/cards/pages/CoverCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "isDefault": false,
+      "isDynamic": true,
+      "resizable": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": ["2*2", "4*4"]
+    },
+    {
+      "name": "upNext",
+      "displayName": "$string:card_name_up_next",
+      "description": "$string:card_desc_up_next",
+      "src": "./ets/cards/pages/UpNextCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "isDefault": false,
+      "isDynamic": true,
+      "resizable": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "4*4",
+      "supportDimensions": ["2*4", "4*4"]
+    }
+  ]
+}

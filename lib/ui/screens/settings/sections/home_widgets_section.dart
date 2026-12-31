@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../services/widget/widget_bridge.dart';
 import '../../../widgets/toast/app_toast.dart';
 import '../widgets/settings_section.dart';
 
-/// Home-screen widgets (Android): lists the 4 widgets; tapping "Add" places one
-/// straight onto the home screen after the launcher's confirmation dialog.
+/// Home-screen widgets (Android) or cards (HarmonyOS): lists the 4 of them;
+/// tapping "Add" places one straight onto the home screen after the launcher's
+/// confirmation dialog, or opens the system's page for that card.
 ///
 /// On HyperOS the classic widgets are hidden in the "Android widgets" section
 /// at the bottom of the widget list and are hard to find, so they can be added
-/// directly here. The whole group is hidden without a widget bridge
-/// (non-Android, tests).
+/// directly here. The whole group is hidden without a widget bridge (other
+/// platforms, tests).
 class HomeWidgetsSection extends StatelessWidget {
   const HomeWidgetsSection({super.key});
 
   static bool available(BuildContext context) =>
       _bridge(context)?.canPin ?? false;
+
+  /// The name of the group: HarmonyOS calls its widgets cards.
+  static String title(AppLocalizations l10n) => FlutifyPlatform.isOhos
+      ? l10n.settingsHomeCardsSection
+      : l10n.settingsHomeWidgetsSection;
 
   static WidgetBridge? _bridge(BuildContext context) {
     try {
@@ -32,6 +39,8 @@ class HomeWidgetsSection extends StatelessWidget {
     final bridge = _bridge(context);
     if (bridge == null) return const SizedBox.shrink();
     final l10n = context.l10n;
+    // Other sizes than on Android, and another way to find them
+    final cards = FlutifyPlatform.isOhos;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     Widget tile(HomeWidgetStyle style, String title, String subtitle) =>
@@ -50,24 +59,26 @@ class HomeWidgetsSection extends StatelessWidget {
         );
 
     return SettingsSection(
-      title: l10n.settingsHomeWidgetsSection,
+      title: title(l10n),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: Text(
-            l10n.settingsHomeWidgetsSubtitle,
+            cards
+                ? l10n.settingsHomeCardsSubtitle
+                : l10n.settingsHomeWidgetsSubtitle,
             style: TextStyle(color: muted, fontSize: 13),
           ),
         ),
         tile(
           HomeWidgetStyle.nowPlaying,
           l10n.homeWidgetNowPlaying,
-          l10n.homeWidgetNowPlayingDesc,
+          cards ? l10n.homeCardNowPlayingDesc : l10n.homeWidgetNowPlayingDesc,
         ),
         tile(
           HomeWidgetStyle.albumCard,
           l10n.homeWidgetAlbumCard,
-          l10n.homeWidgetAlbumCardDesc,
+          cards ? l10n.homeCardAlbumCardDesc : l10n.homeWidgetAlbumCardDesc,
         ),
         tile(
           HomeWidgetStyle.cover,
@@ -77,7 +88,7 @@ class HomeWidgetsSection extends StatelessWidget {
         tile(
           HomeWidgetStyle.upNext,
           l10n.homeWidgetUpNext,
-          l10n.homeWidgetUpNextDesc,
+          cards ? l10n.homeCardUpNextDesc : l10n.homeWidgetUpNextDesc,
         ),
       ],
     );

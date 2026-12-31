@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/playback_state.dart';
 import '../../../models/track.dart';
+import '../../../models/track_sort.dart';
 import '../../playback/playback_port.dart';
 import 'connect_state_device.dart';
 import 'context_resolver.dart';
@@ -347,9 +348,25 @@ class PlaybackDeviceHost implements ConnectDeviceHost {
 
   Future<void> _play(PlayCommand command) async {
     final generation = ++_generation;
-    final context = await _contextOf(command.context, command.startUri);
+    var context = await _contextOf(command.context, command.startUri);
     if (_isStale(generation) || context.tracks.isEmpty) return;
     final shuffle = command.options.shuffle ?? playback.shuffle;
+    Map<String, SpotifyTrack>? preResolved;
+    if (command.context.tracks.isEmpty &&
+        !shuffle &&
+        command.context.sortingCriteria.isNotEmpty) {
+      final sort = TrackSort.fromSpotifyCriteria(
+        command.context.sortingCriteria,
+      );
+      if (sort != null && context.tracks.length <= _maxSortTracks) {
+        final sorted = await _sortResolvedContext(generation, context, sort);
+        if (_isStale(generation)) return;
+        if (sorted != null) {
+          context = sorted.context;
+          preResolved = sorted.known;
+        }
+      }
+    }
     final tracks = context.tracks;
     var index = command.startUid.isEmpty
         ? -1
@@ -375,6 +392,45 @@ class PlaybackDeviceHost implements ConnectDeviceHost {
       options: command.options,
       position: Duration(milliseconds: command.positionMs),
       paused: command.paused,
+      preResolved: preResolved,
+    );
+  }
+
+  static const int _maxSortTracks = 500;
+
+  Future<({ResolvedContext context, Map<String, SpotifyTrack> known})?>
+  _sortResolvedContext(
+    int generation,
+    ResolvedContext context,
+    TrackSort sort,
+  ) async {
+    final uris = [for (final t in context.tracks) t.uri];
+    final known = <String, SpotifyTrack>{};
+    for (var offset = 0; offset < uris.length; offset += _batch) {
+      if (_isStale(generation)) return null;
+      final batch = uris
+          .skip(offset)
+          .take(_batch)
+          .where((u) => !known.containsKey(u))
+          .toList();
+      if (batch.isEmpty) continue;
+      final found = await resolveTracks(batch)
+          .timeout(_firstBatchTimeout, onTimeout: () => const [])
+          .catchError((Object _) => const <SpotifyTrack>[]);
+      for (final t in found) {
+        known[t.uri] = t;
+      }
+    }
+    if (_isStale(generation) || known.isEmpty) return null;
+    final meta = [for (final t in context.tracks) known[t.uri] ?? _stub(t.uri)];
+    final order = sort.sortIndices(meta);
+    return (
+      context: ResolvedContext(
+        uri: context.uri,
+        name: context.name,
+        tracks: [for (final i in order) context.tracks[i]],
+      ),
+      known: known,
     );
   }
 
@@ -468,18 +524,20 @@ class PlaybackDeviceHost implements ConnectDeviceHost {
     required Duration position,
     required bool paused,
     List<DeviceTrack>? queue,
+    Map<String, SpotifyTrack>? preResolved,
   }) async {
     _unknown.clear();
     // Names and covers of what plays now and next, so the player does not
     // start out blank
     final uris = [for (final t in context.tracks) t.uri];
-    final first = {...uris.skip(index).take(_batch)}.toList();
-    final known = await resolveTracks(first)
-        .timeout(_firstBatchTimeout, onTimeout: () => const [])
-        .then(
-          (tracks) => {for (final t in tracks) t.uri: t},
-          onError: (Object _) => <String, SpotifyTrack>{},
-        );
+    final known = preResolved != null
+        ? Map<String, SpotifyTrack>.of(preResolved)
+        : await resolveTracks({...uris.skip(index).take(_batch)}.toList())
+              .timeout(_firstBatchTimeout, onTimeout: () => const [])
+              .then(
+                (tracks) => {for (final t in tracks) t.uri: t},
+                onError: (Object _) => <String, SpotifyTrack>{},
+              );
     if (_isStale(generation)) return;
     // A song may be in the list twice: the player tells the two apart by object
     final tracks = [

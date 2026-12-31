@@ -1,8 +1,14 @@
-# Flutify on Linux (experimental)
+# Flutify on Linux
 
-Linux desktop support is **experimental**. The app builds, runs, signs in and
-plays full tracks by driving a system **Google Chrome / Chromium** (with
-Widevine) in the background.
+Linux desktop support builds, runs, follows GTK system DPI / fractional
+scaling, and supports two playback modes:
+
+- **Web API mode**: drives a system **Google Chrome / Chromium** or **Firefox**
+  (with Widevine CDM) in the background for DRM playback.
+- **Desktop API mode**: standalone QR / OAuth sign-in with native PlayPlay v5
+  streaming decryption via `libmpv` — no browser required. If no
+  Widevine-capable browser is detected, the login screen automatically
+  prioritizes Desktop API.
 
 ## Requirements
 
@@ -96,12 +102,12 @@ tool/package_linux_tarball.sh --label v0.14-beta   # -> dist/Flutify-v0.14-beta-
 
 | Feature | Status |
 |---|---|
-| Window chrome, drag, minimize/maximize/close, F11 fullscreen | ✅ self-drawn title bar |
-| Account sign-in (system browser + loopback OAuth) | ✅ |
-| Full-track playback (Widevine via system Chrome/Chromium) | ✅ needs Chrome + one-time Web sign-in |
+| Window chrome, drag, minimize/maximize/close, F11 fullscreen, system DPI / fractional scaling | ✅ self-drawn title bar + GTK scale bridge |
+| Account sign-in (Web API browser/loopback OAuth & Desktop API QR/OAuth) | ✅ |
+| Full-track playback (Widevine via Chrome/Chromium/Firefox, or standalone Desktop API PlayPlay v5) | ✅ |
 | Browsing, search, library, playlists, settings | ✅ |
-| Lyrics, Spotify Connect, caching, proxies | ✅ |
-| Canvas video artwork | ⚠️ falls back to the static cover |
+| Lyrics, Spotify Connect (controller & receiver), caching, proxies | ✅ |
+| Canvas video artwork | ✅ native `media_kit` texture |
 | Share embed preview | ⚠️ unavailable (iframe code still copyable) |
 | System media controls (MPRIS: desktop media card, media keys, headset buttons) | ✅ works, can be turned off in Settings |
 | Taskbar lyrics | ⚠️ not implemented on Linux |

@@ -175,6 +175,28 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
       ? ''
       : SpotifyAuthConstants.webUserAgent;
 
+  /// How long the sign-in page gets to show something before it counts as
+  /// blank, and how often a blank page is looked at again.
+  static const Duration _blankAfter = Duration(seconds: 15);
+  static const Duration _blankRecheck = Duration(seconds: 5);
+
+  /// Text or a visible element; sign-in pages also carry invisible frames.
+  static const String _hasContentScript =
+      "!!document.body && (document.body.innerText.trim() !== '' || "
+      "Array.from(document.querySelectorAll('input,button,iframe,img,svg'))"
+      '.some(e => { const r = e.getBoundingClientRect(); '
+      'return r.width > 20 && r.height > 20; }))';
+
+  /// The page stayed blank or failed to load: a notice offers to load it
+  /// again. Without it the user only sees white, with no way to tell why or
+  /// to go on (issue #202).
+  bool _pageBlank = false;
+  Timer? _blankTimer;
+
+  /// Counts the WebViews created: a new number replaces the current one.
+  int _webViewCount = 0;
+  bool _recoveredFromCrash = false;
+
   /// Sign-in popups get their own window on Android and HarmonyOS (see
   /// [_openPopup]); other platforms keep their current behavior.
   bool get _popupWindows =>
@@ -250,6 +272,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
     _pollTimer?.cancel();
     _consentTimer?.cancel();
     _regionWatchTimer?.cancel();
+    _blankTimer?.cancel();
     _flow.removeListener(_onFlowChanged);
     _tokens.sessionInvalidated.removeListener(_onSessionInvalidated);
     _tokens.removeCookieCleanupHook(_stopRejectedWebView);
@@ -564,7 +587,83 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
   void _onNav(String? url) {
     if (url == null || _done || _sessionRejected || !_webViewReady) return;
     _currentUrl = url;
+    if (!_pageBlank) _watchPage(_blankAfter);
     if (!FlutifyPlatform.usesWKWebView) _tryAutoApprove();
+  }
+
+  void _watchPage(Duration after) {
+    _blankTimer?.cancel();
+    _blankTimer = Timer(after, () => unawaited(_checkPage()));
+  }
+
+  /// Asks the page whether it shows anything. A page that cannot even run a
+  /// script counts as blank.
+  Future<void> _checkPage() async {
+    final controller = _controller;
+    bool waiting() =>
+        mounted &&
+        !_done &&
+        _webViewReady &&
+        identical(controller, _controller) &&
+        _flow.stage == WebLoginStage.webSignIn;
+    if (controller == null || !waiting()) return;
+    Object? shown;
+    try {
+      shown = await controller
+          .evaluateJavascript(source: _hasContentScript)
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('[WebLogin] 登录页不响应脚本: $e');
+    }
+    if (!waiting()) return;
+    final blank = '$shown' != 'true' && '$shown' != '1';
+    if (blank) _watchPage(_blankRecheck);
+    _setPageBlank(blank, 'script=$shown');
+  }
+
+  void _setPageBlank(bool blank, String reason) {
+    if (!mounted || _done || blank == _pageBlank) return;
+    debugPrint(
+      '[WebLogin] 登录页${blank ? '没有内容' : '显示出来了'}（$reason）：'
+      '${WebViewErrorLogger.sanitizeUrl(_currentUrl)}',
+    );
+    setState(() => _pageBlank = blank);
+  }
+
+  void _onLoadError(WebResourceRequest request, WebResourceError error) {
+    WebViewErrorLogger.logResourceError(
+      scope: 'WebLogin',
+      request: request,
+      error: error,
+    );
+    // Redirects cancel the load before them
+    if (request.isForMainFrame != true ||
+        error.type == WebResourceErrorType.CANCELLED) {
+      return;
+    }
+    _setPageBlank(true, 'error=${error.type}');
+    _watchPage(_blankRecheck);
+  }
+
+  /// WebKit ended the page's process (it does under memory pressure), which
+  /// leaves the view white for good. The first time, just load it again.
+  void _onPageProcessGone() {
+    debugPrint('[WebLogin] WebKit 结束了登录页的进程');
+    if (_recoveredFromCrash) return _setPageBlank(true, 'process gone');
+    _recoveredFromCrash = true;
+    _reloadPage();
+  }
+
+  /// Starts over with a new WebView: the old one may be beyond reloading.
+  void _reloadPage() {
+    if (!mounted || _done) return;
+    _blankTimer?.cancel();
+    setState(() {
+      _pageBlank = false;
+      _controller = null;
+      _currentUrl = null;
+      ++_webViewCount;
+    });
   }
 
   Future<void> _resolveAndroidUserAgent() async {
@@ -667,6 +766,13 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
               text: _issueText(context.l10n, _flow.noticeIssue!),
               icon: Icons.info_outline_rounded,
             ),
+          if (_pageBlank && _webViewReady && stage == WebLoginStage.webSignIn)
+            _NoticeBar(
+              text: context.l10n.webLoginPageBlank,
+              icon: Icons.web_asset_off_rounded,
+              actionLabel: context.l10n.commonRetry,
+              onAction: _reloadPage,
+            ),
           if (stage == WebLoginStage.failed || _preparationError != null)
             _NoticeBar(
               text:
@@ -683,6 +789,7 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
               children: [
                 if (_webViewReady && !_sessionRejected)
                   InAppWebView(
+                    key: ValueKey(_webViewCount),
                     // Reuse EME's custom environment: only one environment
                     // instance is allowed per user data directory; not
                     // passing it makes the plugin create another environment
@@ -716,13 +823,14 @@ class _WebLoginScreenState extends State<WebLoginScreen> {
                     onCreateWindow: _popupWindows
                         ? (_, action) => _openPopup(action)
                         : null,
-                    onWebViewCreated: (controller) => _controller = controller,
+                    onWebViewCreated: (controller) {
+                      _controller = controller;
+                      _watchPage(_blankAfter);
+                    },
                     onReceivedError: (_, request, error) =>
-                        WebViewErrorLogger.logResourceError(
-                          scope: 'WebLogin',
-                          request: request,
-                          error: error,
-                        ),
+                        _onLoadError(request, error),
+                    onWebContentProcessDidTerminate: (_) =>
+                        _onPageProcessGone(),
                     onReceivedHttpError: (_, request, errorResponse) =>
                         WebViewErrorLogger.logHttpError(
                           scope: 'WebLogin',

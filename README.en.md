@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Français](README.fr.md) · [فارسی](README.fa.md)
 
-An unofficial cross-platform Spotify client built with **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · iOS · Linux
+An unofficial cross-platform Spotify client built with **Flutter + Rust (`flutify_core`)** · Windows (x64 / ARM64) · Android · macOS · iOS · Linux · HarmonyOS
 
 [Download](https://github.com/is-hp-is-mad/Flutify/releases)
 
@@ -21,8 +21,8 @@ An unofficial cross-platform Spotify client built with **Flutter + Rust (`flutif
 ## ✨ Features
 
 ### 🎧 Listening and library
-- **Log in once and browse**: log in once on the official Spotify login page inside the app, and Flutify keeps your session and tokens up to date. Browse Home, Discovery (WatchFeed), Search, playlists, albums, artists, podcast shows and episodes, with animated Canvas artwork
-- **Full-track playback while downloading**: supports Widevine (Windows WebView2 / Android Media3 / Linux Chrome), FairPlay (macOS / iOS) and protocol-level streaming decryption, with volume normalization from each file's loudness data (ReplayGain), fades between songs, and resuming where you left off after a restart
+- **Dual sign-in & browsing**: supports both **Web API (in-app web login)** and **Desktop API (QR / OAuth standalone login)**. The login screen automatically probes Widevine / WebView DRM support on the current device and prioritizes the best option. Sign in once and Flutify keeps your session and tokens up to date across Home, Discovery (WatchFeed), Search, playlists, albums, artists, podcast shows and episodes, and animated Canvas artwork
+- **Full-track playback while downloading**: supports Widevine (Windows WebView2 / Android Media3 / Linux Chrome & Firefox), FairPlay (macOS / iOS), and Desktop API (PlayPlay v5 tracks & podcasts) with headfile fast-start and progressive decryption, plus ReplayGain volume normalization, crossfades, and resume after restart
 - **Two-layer queue**: "Next in queue" (songs you add by hand) and "Next from" a playlist or album (the context queue), plus shuffle, repeat list and repeat track
 - **Playlist backup for multiple accounts**: link several Spotify accounts and back up each one's Liked Songs and saved playlists separately. Backups are written to disk atomically, and you can pick individual items to import and merge into the current account. On every backup, each playlist is checked without signing in and marked as public or not: public ones are imported by their ID, the others from the saved tracks
 
@@ -67,9 +67,8 @@ Download the package for your platform from [Releases](https://github.com/is-hp-
 | **Android** | `*-android-arm64-v8a.apk` | The right choice for most phones. If you're not sure about your architecture, use `*-android-universal.apk` |
 | **macOS** | `*-macos.zip` | Includes FairPlay EME playback. Not signed with a Developer ID or notarized by Apple; see the [macOS notes](docs/MACOS.md) |
 | **iOS 15+ (self-test builds only)** | `*-ios-unsigned.ipa` | Unsigned: sign it with your own Apple account to install it. Not fully verified on a real device yet; see the [iOS notes](docs/IOS.md) |
-| **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`). Requires `libmpv`; full-track playback uses the system Chrome/Chromium (with Widevine). See the [Linux notes](docs/LINUX.md) |
-
-**HarmonyOS (test support, API 17+)**: HarmonyOS support is for testing only and may not work. Releases does not offer a HarmonyOS package; you need to build it and sign it yourself before installing. See the [HarmonyOS notes](docs/HARMONYOS.md).
+| **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`), follows system DPI scaling, requires `libmpv`; Web mode uses Chrome / Chromium / Firefox (with Widevine), or sign in directly with Desktop API without a browser. See the [Linux notes](docs/LINUX.md) |
+| **HarmonyOS (test support, self-test only)** | `*-ohos-arm64-unsigned.hap` | API 17+ (HarmonyOS 5.0.5+); unsigned, sign with your own certificate before installing, or build from source per [HarmonyOS notes](docs/HARMONYOS.md). Desktop API is prioritized on login for full-track & podcast playback |
 
 ### Quick start
 1. When you open the app for the first time, go to "Settings → Log in" and log in on the official Spotify login page that opens.
@@ -93,8 +92,8 @@ For deployment, see the [FlutifyPS deployment and setup guide](https://github.co
 
 - **macOS**: not signed with a Developer ID or notarized, so you need to allow it in the system's "Privacy & Security" settings the first time you open it.
 - **iOS**: the package is unsigned, so an iPhone will not install it as is. Apps signed with a free Apple account have to be signed again after 7 days; see the [iOS notes](docs/IOS.md).
-- **Linux**: there is no built-in WebView. Full-track playback depends on Google Chrome / Chromium (with Widevine) and `libmpv` being installed on your machine, and system tray / taskbar extensions are limited on some desktops. See the [Linux notes](docs/LINUX.md).
-- **HarmonyOS (test support)**: it may not work. You can log in on Spotify's web page inside the app (not yet tried on a real device); if that doesn't work, enter `sp_dc` manually. The default playback method can't play encrypted songs, only unencrypted audio (such as some podcasts), and super lyrics can't yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
+- **Linux**: there is no built-in WebView. Web login mode depends on Google Chrome / Chromium / Firefox (with Widevine) and `libmpv`; you can also sign in directly with Desktop API for standalone playback without a browser. See the [Linux notes](docs/LINUX.md).
+- **HarmonyOS (test support)**: `self-test` releases include an unsigned `arm64` `.hap` (self-signing required). ArkWeb does not support Widevine, so the login screen prioritizes **Desktop API (PlayPlay v5)** for full-track and podcast playback; super lyrics cannot yet be shown separately on other displays. See the [HarmonyOS notes](docs/HARMONYOS.md).
 
 If you run into a problem, feel free to open an [issue](https://github.com/is-hp-is-mad/Flutify/issues).
 

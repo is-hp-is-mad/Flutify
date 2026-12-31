@@ -3,7 +3,7 @@ import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/album.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/track.dart';
-import 'package:flutify_app/ui/widgets/track_table/track_sort.dart';
+import 'package:flutify_app/models/track_sort.dart';
 import 'package:flutify_app/ui/widgets/track_table/track_table_columns.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +14,8 @@ SpotifyTrack _t(
   String artist = 'A',
   String album = 'X',
   int ms = 1000,
+  int disc = 0,
+  int trackNum = 0,
   DateTime? added,
 }) => SpotifyTrack(
   id: name,
@@ -21,6 +23,8 @@ SpotifyTrack _t(
   artists: [SpotifyArtist(id: artist, name: artist)],
   album: SpotifyAlbum(id: album, name: album),
   durationMs: ms,
+  discNumber: disc,
+  trackNumber: trackNum,
   addedAt: added,
 );
 
@@ -128,6 +132,57 @@ void main() {
         'Alpha',
       ]); // Album C
       expect(identical(TrackSort.filter(tracks, ' '), tracks), isTrue);
+    });
+
+    test(
+      'artist / album / addedAt break ties by album, disc, track number',
+      () {
+        final sameArtist = [
+          _t('d2t1', artist: 'Jay', album: 'A', disc: 2, trackNum: 1),
+          _t('d1t3', artist: 'Jay', album: 'A', disc: 1, trackNum: 3),
+          _t('d1t1', artist: 'Jay', album: 'A', disc: 1, trackNum: 1),
+          _t('b1', artist: 'Jay', album: 'B', disc: 1, trackNum: 1),
+        ];
+        expect(names(const TrackSort(TrackSortKey.artist).apply(sameArtist)), [
+          'd1t1',
+          'd1t3',
+          'd2t1',
+          'b1',
+        ]);
+        expect(
+          names(
+            const TrackSort(
+              TrackSortKey.artist,
+              descending: true,
+            ).apply(sameArtist),
+          ),
+          ['d1t1', 'd1t3', 'd2t1', 'b1'],
+        );
+      },
+    );
+
+    test('Chinese titles sort by pinyin rather than raw UTF-16 code units', () {
+      final cn = [_t('周杰伦'), _t('啊'), _t('北京')];
+      expect(names(const TrackSort(TrackSortKey.title).apply(cn)), [
+        '啊',
+        '北京',
+        '周杰伦',
+      ]);
+    });
+
+    test('fromSpotifyCriteria round-trips all official criteria strings', () {
+      for (final key in TrackSortKey.values) {
+        if (key == TrackSortKey.custom) continue;
+        for (final descending in const [false, true]) {
+          final sort = TrackSort(key, descending: descending);
+          expect(
+            TrackSort.fromSpotifyCriteria(sort.spotifySortingCriteria),
+            sort,
+          );
+        }
+      }
+      expect(TrackSort.fromSpotifyCriteria(''), isNull);
+      expect(TrackSort.fromSpotifyCriteria('unknown_field'), isNull);
     });
   });
 

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:just_audio/just_audio.dart';
 
+import '../core/platform/flutify_platform.dart';
 import '../models/audio_playback_info.dart';
 import '../models/playback_context.dart';
 import '../models/playback_error.dart';
@@ -15,6 +16,7 @@ import '../models/playback_state.dart';
 import '../models/track.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/network/network_failure.dart';
+import '../services/playback/early_end_guard.dart';
 import '../services/playback/playback_port.dart';
 import '../services/playback/playback_region_gate.dart';
 import '../services/playback/playback_retry_controller.dart';
@@ -42,6 +44,15 @@ typedef RemotePlayHandler =
       PlaybackContext context,
       List<SpotifyTrack> tracks,
       SpotifyTrack? start,
+    );
+
+/// A new order for the list that is playing: see
+/// [PlaybackProvider.remoteReorder].
+typedef RemoteReorderHandler =
+    Future<bool> Function(
+      PlaybackContext context,
+      List<SpotifyTrack> tracks,
+      SpotifyTrack current,
     );
 
 /// Playback state and queue management.
@@ -101,6 +112,12 @@ class PlaybackProvider extends ChangeNotifier
   /// play the whole context from the beginning. When null or returning
   /// false, playback happens locally as usual.
   RemotePlayHandler? remotePlay;
+
+  /// Tells Spotify Connect about a new order of the list playing here (wired
+  /// in FlutifyApp). While this device plays as a Connect receiver the server
+  /// decides what comes next, so changing only the local list would be undone
+  /// by its next push. Returns false when the order has to stay as it is.
+  RemoteReorderHandler? remoteReorder;
 
   /// Source of autoplay tracks (wired to Spotify song radio in main.dart):
   /// returns similar tracks and their context seeded by [seed], or null when
@@ -380,6 +397,13 @@ class PlaybackProvider extends ChangeNotifier
   SpotifyRepeatMode _repeatMode = SpotifyRepeatMode.off;
   late final PlaybackVolumeController _volumeCtrl;
   ProcessingState? _lastProcessingState;
+
+  /// Checks the end of a song on HarmonyOS, whose system player also says
+  /// "completed" when it merely ran out of data. Null elsewhere: the other
+  /// engines are taken at their word.
+  final EarlyEndGuard? _earlyEnd = FlutifyPlatform.isOhos
+      ? EarlyEndGuard()
+      : null;
   AppLifecycleListener? _lifecycle;
   Timer? _positionWatchdog;
   DateTime _lastPositionEventAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -806,6 +830,19 @@ class PlaybackProvider extends ChangeNotifier
   bool isPlayingContext(String contextUri) =>
       _isPlaying && contextUri.isNotEmpty && _context.uri == contextUri;
 
+  /// Whether the current track comes from [contextUri], playing or paused.
+  /// The server names Liked Songs after the user, so any collection URI
+  /// stands for the same list. Songs autoplay added after the list ended do
+  /// not count.
+  bool isFromContext(String contextUri) {
+    if (_currentTrack == null || contextUri.isEmpty || _receiverAutoplay) {
+      return false;
+    }
+    if (_context.uri == contextUri) return true;
+    return _context.kind == PlaybackContextKind.collection &&
+        PlaybackContext.kindOfUri(contextUri) == PlaybackContextKind.collection;
+  }
+
   // ---------------------------------------------------------------------------
   // Audio engine listeners
   // ---------------------------------------------------------------------------
@@ -834,6 +871,12 @@ class PlaybackProvider extends ChangeNotifier
       if (_isLoadingTrack || (_loadedTrackId == null && _resumeAt != null)) {
         return;
       }
+      // AVPlayer jumps to the end of the song when it reports "completed",
+      // however far it really got.
+      if (_earlyEnd != null &&
+          _lastProcessingState == ProcessingState.completed) {
+        return;
+      }
       _lastPositionEventAt = DateTime.now();
       if (pos > Duration.zero && _loadedTrackId == _currentTrack?.id) {
         _transition(false);
@@ -859,15 +902,28 @@ class PlaybackProvider extends ChangeNotifier
       final ended =
           ps == ProcessingState.completed &&
           _lastProcessingState != ProcessingState.completed;
+      // Not idle by our doing: `stop` and a new load clear _loadedTrackId.
+      final dropped =
+          _earlyEnd != null &&
+          ps == ProcessingState.idle &&
+          state.playing &&
+          _lastProcessingState != null &&
+          _lastProcessingState != ProcessingState.idle &&
+          !_isLoadingTrack &&
+          _loadedTrackId != null &&
+          _loadedTrackId == _currentTrack?.id;
       _lastProcessingState = ps;
+      _earlyEnd?.setPlaying(playing && ps != ProcessingState.idle);
+      final endedEarly = dropped || (ended && _endedTooEarly());
 
       // Set continuation intent BEFORE notifying media controls of completion.
       // Loading the next source (and repeat-one's seek) can take arbitrarily long.
       final wasStarting = _isStartingPlayback;
       if (ended) {
         _isStartingPlayback =
-            !_stopAfterCurrent &&
-            (_repeatMode == SpotifyRepeatMode.track || _continuesAfterEnd);
+            endedEarly ||
+            (!_stopAfterCurrent &&
+                (_repeatMode == SpotifyRepeatMode.track || _continuesAfterEnd));
       } else if (playing &&
           _loadedTrackId != null &&
           _loadedTrackId == _currentTrack?.id) {
@@ -889,7 +945,10 @@ class PlaybackProvider extends ChangeNotifier
 
       // Handle only the moment it "enters completed", so duplicate events do
       // not skip several tracks.
-      if (ended && generation == _loadGeneration) {
+      if (generation != _loadGeneration) return;
+      if (endedEarly) {
+        unawaited(_recoverEarlyEnd(dropped ? '停止' : '播完'));
+      } else if (ended) {
         _handleTrackEnded();
       }
     });
@@ -1022,6 +1081,75 @@ class PlaybackProvider extends ChangeNotifier
     }
   }
 
+  bool _endedTooEarly() {
+    final guard = _earlyEnd;
+    final track = _currentTrack;
+    if (guard == null || track == null) return false;
+    // The new song isn't playing yet, so this can't be its end.
+    if (_isLoadingTrack) return true;
+    if (_loadedTrackId != track.id) return false;
+    return guard.endedTooEarly(
+      track.durationMs > 0
+          ? Duration(milliseconds: track.durationMs)
+          : _duration,
+    );
+  }
+
+  /// The player stopped in the middle of a song: picks it up where it was
+  /// instead of moving on or starting over. [event] is what the player
+  /// reported, for the log.
+  Future<void> _recoverEarlyEnd(String event) async {
+    final guard = _earlyEnd;
+    final track = _currentTrack;
+    if (guard == null || track == null) return;
+    if (_isLoadingTrack) {
+      debugPrint('[playback] 装载途中播放器报「$event」，忽略');
+      return;
+    }
+    final furthest = guard.furthest;
+    final next = guard.recover(positionNotifier.value);
+    debugPrint(
+      '[playback] 播放器提前报「$event」：最多放到 ${furthest.inMilliseconds}ms，'
+      '全长 ${track.durationMs}ms，处理=${next.action.name}，'
+      '从 ${next.position.inMilliseconds}ms 继续',
+    );
+    switch (next.action) {
+      case EarlyEndAction.seek:
+        final generation = ++_loadGeneration;
+        positionNotifier.value = next.position;
+        try {
+          await _audio.seek(next.position).timeout(const Duration(seconds: 5));
+          if (generation != _loadGeneration) return;
+          _resumeAudio(track, generation);
+        } on TimeoutException {
+          // A source that is really gone may never answer: try the next step.
+          if (generation != _loadGeneration) return;
+          await _recoverEarlyEnd('定位无响应');
+        } catch (error) {
+          if (generation != _loadGeneration) return;
+          await _handleLoadFailure(track, _asPlaybackFailure(error));
+        }
+      case EarlyEndAction.reload:
+        positionNotifier.value = next.position;
+        _resumeAt = next.position;
+        await _playAudio(track);
+      case EarlyEndAction.giveUp:
+        ++_loadGeneration;
+        _loadedTrackId = null;
+        _resumeAt = next.position;
+        // Loading worked each time and cleared the count of skipped songs, so
+        // put it back: the limits on skipping have to hold here too.
+        _consecutiveSkips = guard.givenUp - 1;
+        await _handleLoadFailure(
+          track,
+          const TrackPlaybackException(
+            TrackPlaybackFailure.unavailable,
+            '播放器反复在中途停下，已跳过',
+          ),
+        );
+    }
+  }
+
   Future<void> _repeatCurrentTrack() async {
     final track = _currentTrack;
     if (track == null) return;
@@ -1106,6 +1234,7 @@ class PlaybackProvider extends ChangeNotifier
     _clearPendingPick();
     _clearRetryOnResume();
     if (!isRetry) _loadSeenInBackground = false;
+    _earlyEnd?.startSong(picked: !isRetry);
     // isRetry is used both for replaying the same track and for auto-skipping
     // to the next one when unplayable: only a replay of the same track (no
     // fromQueue given) keeps the original source; auto-skipping to another
@@ -1272,6 +1401,7 @@ class PlaybackProvider extends ChangeNotifier
         }
         PlaybackStartTrace.mark(track.id, '播放器装载');
         _loadedTrackId = track.id;
+        _earlyEnd?.playFrom(startPosition ?? Duration.zero);
         _lastPositionEventAt = DateTime.now();
         _audioPlaybackInfo = audio.playbackInfo;
         _resumeAudio(track, generation);
@@ -1972,6 +2102,83 @@ class PlaybackProvider extends ChangeNotifier
     );
   }
 
+  int _reorderRequest = 0;
+
+  /// The user re-sorted the list that is playing: what comes next follows the
+  /// new order of [tracks] from the current song on (issue #198). The song
+  /// itself keeps playing, and with shuffle on the shuffled order stays.
+  /// Does nothing when [context] is not what is playing.
+  Future<void> reorderContext(
+    List<SpotifyTrack> tracks,
+    PlaybackContext context,
+  ) async {
+    final current = _currentTrack;
+    if (current == null || _order.isEmpty || !isFromContext(context.uri)) {
+      return;
+    }
+    final at = _positionIn(tracks, _contextTracks[_order[_orderPos]]);
+    if (at < 0) return;
+    final request = ++_reorderRequest;
+    final intent = _playIntent;
+    final next = _context.withReordered(
+      context.reordered,
+      sortingCriteria: context.sortingCriteria,
+      originalOrder: context.originalOrder,
+    );
+    final remote = remoteReorder;
+    if (remote != null) {
+      // A song from "Add to queue" is not part of the list: put it in front
+      // of what is left of it
+      final list = _playingFromQueue
+          ? [current, ...tracks.skip(at + 1)]
+          : tracks;
+      if (!await remote(next, list, current)) return;
+    }
+    // Something else was picked or sorted meanwhile
+    if (_disposed || intent != _playIntent || request != _reorderRequest) {
+      return;
+    }
+    if (_shuffle) {
+      _keepOrderIn(tracks);
+    } else {
+      _order = List.generate(tracks.length, (i) => i);
+      _orderPos = at;
+    }
+    _contextTracks = List.of(tracks);
+    _context = next;
+    _queueChanged();
+  }
+
+  /// Where [track] is in [tracks]: the same object first (a song may appear
+  /// several times), then the same song; -1 when it is not there.
+  static int _positionIn(List<SpotifyTrack> tracks, SpotifyTrack track) {
+    final same = tracks.indexWhere((t) => identical(t, track));
+    if (same >= 0) return same;
+    return tracks.indexWhere((t) => _songKey(t) == _songKey(track));
+  }
+
+  static String _songKey(SpotifyTrack track) =>
+      track.id.isNotEmpty ? track.id : track.uri;
+
+  /// Rewrites [_order] for the same songs listed as [tracks], keeping the
+  /// order they play in; songs that are new in [tracks] come last.
+  void _keepOrderIn(List<SpotifyTrack> tracks) {
+    final places = <String, List<int>>{};
+    for (var i = 0; i < tracks.length; i++) {
+      places.putIfAbsent(_songKey(tracks[i]), () => []).add(i);
+    }
+    final order = <int>[];
+    var position = 0;
+    for (var pos = 0; pos < _order.length; pos++) {
+      if (pos == _orderPos) position = order.length;
+      final left = places[_songKey(_contextTracks[_order[pos]])];
+      if (left != null && left.isNotEmpty) order.add(left.removeAt(0));
+    }
+    order.addAll([for (final left in places.values) ...left]..shuffle(_random));
+    _order = order;
+    _orderPos = position;
+  }
+
   @override
   Future<void> togglePlayPause() async {
     final track = _currentTrack;
@@ -2176,6 +2383,7 @@ class PlaybackProvider extends ChangeNotifier
       _resumeAt = clamped;
       return;
     }
+    _earlyEnd?.userSeek(clamped);
     await _audio.seek(clamped);
   }
 

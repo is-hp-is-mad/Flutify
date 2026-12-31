@@ -1,9 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutify_app/app/wiring/connect_wiring.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
+import 'package:flutify_app/providers/connect_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
+import 'package:flutify_app/providers/preferences_provider.dart';
+import 'package:flutify_app/services/auth/spotify_auth_service.dart';
+import 'package:flutify_app/services/connect/connect_play_request.dart';
+import 'package:flutify_app/services/connect/connect_service.dart';
 import 'package:flutify_app/services/connect/dealer_client.dart';
 import 'package:flutify_app/services/connect/receiver/connect_receiver.dart';
 import 'package:flutify_app/services/connect/receiver/playback_receiver_host.dart';
@@ -43,7 +49,32 @@ Map<String, Object?> machine(List<String> ids) => {
   ],
 };
 
+/// Records what is sent to this device's receiver.
+class _SentConnect extends ConnectProvider {
+  _SentConnect()
+    : super(null, available: () => true, resolveTrack: (_) async => null);
+
+  final List<ConnectPlayRequest> requests = [];
+  final List<({int? seekToMs, bool paused})> positions = [];
+  bool fail = false;
+
+  @override
+  Future<void> playOnReceiver(
+    ConnectPlayRequest request, {
+    int? seekToMs,
+    bool paused = false,
+    bool? repeatingContext,
+    bool? repeatingTrack,
+    bool? shufflingContext,
+  }) async {
+    if (fail) throw const ConnectException(500, 'synthetic failure');
+    requests.add(request);
+    positions.add((seekToMs: seekToMs, paused: paused));
+  }
+}
+
 void main() {
+  late StorageService storage;
   late PlaybackProvider playback;
   late PlaybackReceiverHost host;
   late ConnectReceiver receiver;
@@ -52,9 +83,10 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    storage = await StorageService.init();
     playback = PlaybackProvider(
       FakeAudioPlayerService(),
-      (await StorageService.init()).playback,
+      storage.playback,
       audioLoader: FakeTrackAudioSource(),
     );
     host = PlaybackReceiverHost(
@@ -238,5 +270,84 @@ void main() {
       PlaybackContext.fromUri('spotify:playlist:A', name: 'A'),
     );
     expect(playback.playbackContext.name, 'A');
+  });
+
+  group('sorting the playlist that plays here (issue #198)', () {
+    late _SentConnect connect;
+
+    setUp(() {
+      connect = _SentConnect();
+      addTearDown(connect.dispose);
+      final preferences = PreferencesProvider(storage.preferences);
+      addTearDown(preferences.dispose);
+      final wiring = ConnectRemotePlay(
+        connect: connect,
+        playback: playback,
+        auth: SpotifyAuthService(
+          storage.auth,
+          MockClient((_) async => http.Response('', 404)),
+          (_, _) async => 'me',
+        ),
+        preferences: preferences,
+      )..receiverHost = host;
+      playback.remoteReorder = wiring.reorder;
+    });
+
+    List<String> next() => [for (final e in playback.upNext) e.track.id];
+    PlaybackContext sorted(String name) => PlaybackContext.playlist(
+      name,
+      uri: 'spotify:playlist:$name',
+    ).withReordered(true);
+
+    test('sends the new order, and the server window then agrees', () async {
+      await tap('A', ['a1', 'a2', 'a3', 'a4', 'a5'], 'a2');
+      expect(next(), ['a3', 'a4', 'a5']);
+
+      await playback.reorderContext([
+        for (final id in ['a5', 'a2', 'a4', 'a1', 'a3']) t(id),
+      ], sorted('A'));
+
+      final request = connect.requests.single;
+      expect(request.contextUri, 'spotify:playlist:A');
+      expect(request.trackUri, 'spotify:track:a2');
+      expect(request.trackIndex, 1);
+      expect(request.trackUris, [
+        for (final id in ['a5', 'a2', 'a4', 'a1', 'a3']) 'spotify:track:$id',
+      ]);
+      expect(connect.positions.single.seekToMs, isNotNull);
+      expect(playback.currentTrack?.id, 'a2');
+      expect(next(), ['a4', 'a1', 'a3']);
+
+      // The server answers with the same song and its new neighbours: the
+      // rest of the list stays behind them
+      replace(['a2', 'a4', 'a1']);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(playback.currentTrack?.id, 'a2');
+      expect(next(), ['a4', 'a1', 'a3']);
+    });
+
+    test('keeps the server order when sending fails', () async {
+      await tap('A', ['a1', 'a2', 'a3'], 'a1');
+      connect.fail = true;
+      await playback.reorderContext([
+        for (final id in ['a1', 'a3', 'a2']) t(id),
+      ], sorted('A'));
+      expect(next(), ['a2', 'a3']);
+    });
+
+    test('sends nothing while the server does not drive this device', () async {
+      final list = [
+        for (final id in ['a1', 'a2', 'a3']) t(id),
+      ];
+      await playback.playLocal(
+        list.first,
+        contextQueue: list,
+        context: const PlaybackContext.playlist('A', uri: 'spotify:playlist:A'),
+        paused: true,
+      );
+      await playback.reorderContext([list[0], list[2], list[1]], sorted('A'));
+      expect(connect.requests, isEmpty);
+      expect(next(), ['a3', 'a2']);
+    });
   });
 }

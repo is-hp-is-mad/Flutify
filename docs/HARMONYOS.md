@@ -2,8 +2,8 @@
 
 Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持。最低系统看用哪个鸿蒙版 Flutter 编译：3.44 是 HarmonyOS 5.0.5（API 17），3.50 是 HarmonyOS 6.1.1（API 24）。
 
-> **目前是测试支持**：可能不可用，没有现成安装包，需要自行构建并自行签名。
-> 下表的「✅ 支持」表示代码已经接好，并在 CI 里用公开的 OpenHarmony SDK 编译通过；**还没有在真机上跑过**，用之前请当作未验证。
+> **目前是测试支持**：`self-test` 通道的 Releases 已提供未签名 `arm64` 安装包（`Flutify-*-ohos-arm64-unsigned.hap`），需自行签名后安装，也可按本文步骤自行构建。
+> 鸿蒙端 ArkWeb 不支持 Widevine，登录页会自动优先展示 **Desktop API（PlayPlay v5）** 独立登录，可直接播放加密全曲与 Spotify 托管播客。
 
 ## 当前支持范围
 
@@ -26,7 +26,8 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 | 折叠屏外屏适配（Pocket / Pura X / Mate X） | ✅ 支持 | `OhosDisplayPlugin.ets`（`foldStatusChange` / `foldDisplayModeChange`）+ `OhosDisplayService` + `OhosCoverScreen` 紧凑外屏播放器（支持一键展开完整界面，展开内屏自动恢复） |
 | 外接显示器与折叠副屏枚举（超级歌词） | ⚠️ 部分支持 | `SuperScreenPlugin.ets` 支持主屏、折叠外屏（`rear: true`）与外接屏枚举及折叠/热插拔通知；独立副屏镜像引擎待接入 |
 | 非加密音频播放（本地 / 播客 / 试听） | ✅ 支持 | `RoutedAudioEngine` → `just_audio`（需使用鸿蒙适配版插件） |
-| **Desktop API (PlayPlay v5) 原生加密曲目解密播放** | ✅ 支持（可选开关） | 纯 Rust `playplay_core` 静态编入 `librust_lib_flutify.so`，在「设置 → 播放」中勾选封号风险确认后开启，绕过 Widevine 直接解密 Ogg 原生播放；默认仍为 WebView (EME) 模式（鸿蒙端 EME 由 `UnsupportedDrmAudioEngine` 兜底提示） |
+| **Desktop API (PlayPlay v5) 独立登录与全曲/播客播放** | ✅ 支持（鸿蒙默认优先推荐） | 纯 Rust `playplay_core` 静态编入 `librust_lib_flutify.so`，登录页因检测到无 Widevine 自动优先展示 Desktop API；支持扫码 / OAuth 独立登录并直接流式解密播放 Ogg 曲目与 `EPISODE_V4` 播客（无需 WebView EME） |
+| 桌面卡片：当前播放栏、专辑卡片、方形封面、待播清单 | ✅ 已接入，未在真机上试过 | `HomeCardsPlugin.ets` + `ets/cards/`（ArkTS 动态卡片，`FormExtensionAbility`），见[桌面卡片](#桌面卡片) |
 | 鸿蒙独占功能：智感握姿、系统桌面歌词、播控中心歌词、立起来看歌词、换设备接着听 | ✅ 已接入，未在真机上试过 | `OhosFeaturesPlugin.ets` + `lib/services/ohos/`，各自的开关和系统版本见下节 |
 
 ## 鸿蒙独占功能
@@ -44,6 +45,34 @@ Flutify 已添加 HarmonyOS NEXT / OpenHarmony 工程与原生平台通道支持
 - 新增权限只有 `ohos.permission.DETECT_GESTURE`（智感握姿），属于系统自动授予的普通权限，不弹窗。
 - 没有接入的：闪控球（`ohos.permission.USE_FLOAT_BALL`）和悬浮窗要向华为申请受限权限；实况窗要向华为申请开通；碰一碰、隔空传送分享的 Share Kit 不在公开的 OpenHarmony SDK 里，CI 编译不了。
 - 这些功能只经过编译和界面测试，没有在鸿蒙真机上运行过。
+
+## 桌面卡片
+
+长按桌面，在服务卡片里找到 Flutify；API 18 起也能在「设置 → 桌面卡片」里点「添加」，会打开系统的卡片页面。内容、配色和操作照 Android 小组件做，封面和歌名点一下打开应用。
+
+| 卡片 | 尺寸（行×列，粗体是默认） | 内容 |
+|---|---|---|
+| 当前播放栏 | **1×2**、2×2、2×4 | 封面和播放、下一首；2×2 起有歌名，2×4 有三个按钮 |
+| 专辑卡片 | 2×2、**2×4**、4×4 | 大封面、歌名、来自哪个歌单、三个按钮，背景是模糊的封面 |
+| 方形封面 | **2×2**、4×4 | 封面铺满，下面是歌名和播放键；4×4 有三个按钮 |
+| 待播清单 | 2×4、**4×4** | 当前歌曲和接下来最多 6 首，点一行直接播放 |
+
+和 Android 不一样的地方：
+
+- **尺寸**：系统只有上面这几种，没有 1×4 和 3×4。所以细长的播放栏只有两格宽，放不下歌名和上一首；待播清单默认高一格。
+- **应用没在运行时按按钮**：系统的 `call` 事件会在后台启动 Flutify，等 Dart 就绪后再执行，不会打开界面。例外是卡片还显示「正在播放」时按暂停：应用其实已经被系统关掉，这时只把卡片改成暂停，不会反而放起歌来。
+- **应用被系统关掉后**：没人告诉卡片已经停了，系统每半小时让卡片刷新一次，那时才改成暂停。应用自己正常退出时会马上改。
+- **待播清单点一行没成功**（清单刚变过）：Android 会打开应用，鸿蒙不允许后台的应用自己打开界面，所以什么也不会发生。
+- **没有封面时的颜色**：用固定的浅色或深色，不跟随壁纸取色。
+
+实现上要注意的：
+
+- 卡片在系统的渲染进程里，只能用声明了 `@form` 的组件和属性，也读不到应用的文件，封面靠 `formImages` 传过去（API 19 及以前每张不能超过 2 MB，这里压到 480 像素）。
+- 应用和卡片进程各跑各的，共用 `files/cards` 里的状态文件。卡片进程不能加载音频、后台任务等模块，否则会直接退出，`test/architecture/ohos_arkts_test.dart` 会检查。
+- 模糊背景由应用先做成 64 像素的小图，不在卡片里用 `.blur()`：那样圆角处会透出壁纸的颜色。
+- `CardModel.ets` 不用任何系统接口，规则由 `node --test tool/test_ohos_cards.cjs` 测试。
+
+四种卡片的样子在 OpenHarmony SDK 自带的预览器里看过（各尺寸，有无封面，浅色和深色）。添加、按钮、后台启动和刷新要真机才能验证，还没有试过。
 
 ## 不支持鸿蒙的组件与自动降级说明
 
