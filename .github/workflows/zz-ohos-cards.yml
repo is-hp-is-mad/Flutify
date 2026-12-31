@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: sdk
         with:
           path: ~/ohos
@@ -53,12 +53,28 @@ jobs:
       - name: Preview build
         run: |
           cd ~/p; hv="node $HOME/ohos/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js"
-          $hv --mode module -p module=entry@default -p product=default -p pageType=page -p compileResInc=true -p previewMode=true -p buildRoot=.preview PreviewBuild --no-daemon > pv.log 2>&1 || true
+          timeout 70 $hv --mode module -p module=entry@default -p product=default -p pageType=page -p compileResInc=true -p previewMode=true -p buildRoot=.preview PreviewBuild --no-daemon < /dev/null > pv.log 2>&1 || echo "exit $?"
           sed 's/\x1b\[[0-9;]*m//g' pv.log | tail -30
-          find entry/.preview -maxdepth 6 | head -60; find entry/.preview -name 'loader*.json' -exec cat {} \; | head -50
+          find entry/.preview -maxdepth 7 | head -80; find entry/.preview -name 'loader*.json' -exec cat {} \; | head -50
+      - uses: actions/cache/save@v4
+        if: steps.sdk.outputs.cache-hit != 'true'
+        with:
+          path: ~/ohos
+          key: zz-ohos-sdk-7.0-b
       - name: Previewer
         run: |
           cd ~/ohos/sdk/26.0.0; for l in libshared_libz libhilog libopenhitls_bsl libbrotli_shared libc_ares libhilog_linux; do echo "$l: $(find . -name "$l*" | head -3 | tr '\n' ' ')"; done
-          cd previewer/common/bin; ls | head -200 | tr '\n' ' '
-          chmod +x Previewer; dirs=$(find ~/ohos/sdk/26.0.0 -name '*.so' -printf '%h\n' | sort -u | tr '\n' ':')
-          LD_LIBRARY_PATH=$dirs ldd Previewer | grep "not found" | sort -u; LD_LIBRARY_PATH=$dirs ./Previewer -h || true
+          pip install -q websockets
+          dirs=$(find ~/ohos/sdk/26.0.0 -name '*.so' -printf '%h\n' | sort -u | tr '\n' ':')
+          b=~/ohos/sdk/26.0.0/previewer/common/bin; chmod +x $b/Previewer
+          LD_LIBRARY_PATH=$dirs ldd $b/Previewer | grep "not found" | sort -u
+          P=~/p/entry/.preview/default/intermediates; echo '{}' > ~/fp.json
+          cd $b; i=0
+          for cm in light dark; do
+            i=$((i+1)); port=$((40010+i))
+            (LD_LIBRARY_PATH=$dirs timeout 40 xvfb-run -a ./Previewer -refresh region -projectID 1 -j $P/assets/default/ets -s zz_$i -cpm false -device phone -shape rect -sd 320 -ljPath $P/loader/default/loader.json -or 2000 3600 -cr 2000 3600 -f ~/fp.json -n entry -av ACE_2_0 -url pages/Index -pages main_pages -arp $P/res/default -pm Stage -l zh_CN -cm $cm -o portrait -lws $port > ~/pv-$cm.log 2>&1; echo "previewer exit $?" >> ~/pv-$cm.log) &
+            python3 $GITHUB_WORKSPACE/.github/zz-cards/shot.py $port ~/shot-$cm.jpg || true
+            tail -30 ~/pv-$cm.log | cut -c1-300
+            [ -f ~/shot-$cm.jpg ] && { echo "IMG $cm"; base64 -w 4000 ~/shot-$cm.jpg; echo "END"; }
+          done
+          true

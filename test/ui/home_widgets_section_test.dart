@@ -1,3 +1,4 @@
+import 'package:flutify_app/core/platform/flutify_platform.dart';
 import 'package:flutify_app/l10n/l10n.dart';
 import 'package:flutify_app/services/widget/widget_bridge.dart';
 import 'package:flutify_app/ui/screens/settings/sections/home_widgets_section.dart';
@@ -55,5 +56,19 @@ void main() {
     expect(pins, ['albumCard', 'upNext']);
     expect(find.text('当前桌面不支持从应用内添加，请长按桌面在小组件列表里添加'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('鸿蒙上叫桌面卡片，写鸿蒙的尺寸，不提澎湃 OS', (tester) async {
+    FlutifyPlatform.debugIsOhosOverride = true;
+    addTearDown(() => FlutifyPlatform.debugIsOhosOverride = null);
+    await tester.pumpWidget(app(WidgetBridge(artworkFile: (_) async => null)));
+
+    expect(find.text('桌面卡片'), findsOneWidget);
+    expect(find.text('桌面小组件'), findsNothing);
+    expect(find.textContaining('澎湃'), findsNothing);
+    expect(find.textContaining('4×1'), findsNothing);
+    for (final size in ['1×2', '2×4', '2×2', '4×4']) {
+      expect(find.textContaining('默认 $size'), findsOneWidget);
+    }
   });
 }
