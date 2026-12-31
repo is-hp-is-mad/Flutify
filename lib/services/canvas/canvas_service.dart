@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '../../core/rust_core.dart';
@@ -84,7 +85,9 @@ class CanvasService {
                   );
                 }
               }
-            } catch (_) {}
+            } catch (e) {
+              debugPrint('[Canvas] Rust 取动态封面失败，改用 Dart：$e');
+            }
           }
         }
         if (media == null) {
@@ -119,8 +122,9 @@ class CanvasService {
             }
           }
         }
-      } catch (_) {
+      } catch (e) {
         // Canvas is optional: a failed request must not affect audio playback.
+        debugPrint('[Canvas] 取动态封面失败：$e');
       } finally {
         unawaited(_pending.remove(uri));
       }
