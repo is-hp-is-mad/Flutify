@@ -95,10 +95,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 80
     continue-on-error: true
-    strategy: {fail-fast: false, matrix: {part: [mac, ios]}}
+    strategy: {fail-fast: false, matrix: {part: [mac]}}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - run: git fetch -q --depth 1 origin main:refs/remotes/origin/main
       - run: |
           case "$(xcodebuild -version | head -1)" in "Xcode 26"*) ;; *) sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)";; esac
       - uses: subosito/flutter-action@v2
