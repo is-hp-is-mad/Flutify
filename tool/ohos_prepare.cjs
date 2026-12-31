@@ -151,15 +151,21 @@ function gitDependency(text, name) {
  */
 function routeUserAgent(text, module) {
   let calls = 0;
-  const routed = text.replace(
-    /((?:[\w$]+(?:\(\))?!*\.)+)setCustomUserAgent\(/g,
-    (_, controller) => {
-      calls += 1;
-      return `applyUserAgent(${controller.slice(0, -1)}, `;
-    },
-  );
-  const missed = routed.match(/^.*\b(?:set(?:App)?CustomUserAgent|setUserAgentForHosts)\b.*$/m);
-  if (missed) throw new Error(`User agent set in an unknown way: ${missed[0].trim()}`);
+  const routeLine = (line) => {
+    if (/^\s*(?:\/\/|\/?\*)/.test(line)) return line; // A comment
+    const routed = line.replace(
+      /((?:[\w$]+(?:\(\))?!*\.)+)setCustomUserAgent\(/g,
+      (_, controller) => {
+        calls += 1;
+        return `applyUserAgent(${controller.slice(0, -1)}, `;
+      },
+    );
+    if (/\b(?:set(?:App)?CustomUserAgent|setUserAgentForHosts)\b/.test(routed)) {
+      throw new Error(`User agent set in an unknown way: ${line.trim()}`);
+    }
+    return routed;
+  };
+  const routed = text.split('\n').map(routeLine).join('\n');
   if (calls === 0) return { text, calls };
   const firstImport = routed.search(/^import /m);
   if (firstImport < 0) throw new Error('No import to add applyUserAgent next to');

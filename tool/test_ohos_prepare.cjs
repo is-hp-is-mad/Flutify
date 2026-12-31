@@ -65,6 +65,8 @@ test('reads where a package comes from', () => {
 test('every way the plugin sets a user agent goes through applyUserAgent', () => {
   const source = [
     '// License',
+    ' * ArkWeb: setCustomUserAgent() changes the string only.',
+    '  // this.controller.setCustomUserAgent(a);',
     "import web_webview from '@ohos.web.webview'",
     'this.requireController().setCustomUserAgent(this.customSettings.userAgent);',
     'this.controller.setCustomUserAgent(a + " " + b);',
@@ -74,6 +76,8 @@ test('every way the plugin sets a user agent goes through applyUserAgent', () =>
   assert.deepEqual(routeUserAgent(source, '../Hints'), {
     text: [
       '// License',
+      ' * ArkWeb: setCustomUserAgent() changes the string only.',
+      '  // this.controller.setCustomUserAgent(a);',
       "import { applyUserAgent } from '../Hints';",
       "import web_webview from '@ohos.web.webview'",
       'applyUserAgent(this.requireController(), this.customSettings.userAgent);',
