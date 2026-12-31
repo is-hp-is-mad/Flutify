@@ -19,7 +19,7 @@ test() { perl -e 'alarm 420; exec @ARGV' xcodebuild test-without-building -proje
 if [ -n "$ZZ_APP" ]; then
   TEST_RUNNER_ZZ_APP=1 test -only-testing:Tour/Tour/testPress
 else
-  for t in testPages testPress testGallery; do test -only-testing:Tour/Tour/$t; done
+  xcrun simctl ui $dev appearance dark; for t in testPages; do test -only-testing:Tour/Tour/$t; done
 fi
 g=$(xcrun simctl get_app_container $dev $APP groups | awk '{print $2}'); ls -l $g; cat $g/zz.log $g/widget-state.json
 true

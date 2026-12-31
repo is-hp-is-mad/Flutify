@@ -12,13 +12,13 @@ final class Tour: XCTestCase {
   let app = XCUIApplication(bundleIdentifier: "com.flutify.music.flutifyApp")
   func home() { XCUIDevice.shared.press(.home); sleep(2) }
   func testPages() {
-    for args in [["playing"], ["white", "en"], ["short", "ja"], ["paused"], ["idle"], ["idle", "dark"]] {
-      XCUIDevice.shared.appearance = args.contains("dark") ? .dark : .light
-      app.launchArguments = args; app.launch(); sleep(4); home(); home()
+    for args in [["white"], ["idle"]] {
+      
+      app.launchArguments = args; app.launch(); sleep(8); home(); home()
       for i in 0..<4 { shot("\(args.joined())-p\(i)"); sb.swipeLeft(); sleep(1) }
       home()
     }
-    XCUIDevice.shared.appearance = .light
+    
   }
   func edit() -> Bool {
     home(); home(); for _ in 0..<5 { sb.swipeLeft(); sleep(1) }

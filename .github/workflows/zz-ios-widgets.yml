@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-ios-widgets-3
+  group: zz-ios-widgets-4
   cancel-in-progress: true
 jobs:
   widgets:

@@ -87,6 +87,30 @@ private func testColor() {
   check(CoverColor.main(of: []).hsl.2 <= 0.26, "no pixels")
 }
 
+private func canvas(_ side: Int) -> CGContext {
+  CGContext(
+    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+}
+
+private func plain(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> CGImage {
+  let context = canvas(200)
+  context.setFillColor(CGColor(srgbRed: red, green: green, blue: blue, alpha: 1))
+  context.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+  return context.makeImage()!
+}
+
+/// The color at a point, counted from the top left.
+private func pixel(_ image: CGImage, x: Int, y: Int) -> CoverColor {
+  let context = canvas(image.width)
+  context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+  let i = y * context.bytesPerRow + x * 4
+  return CoverColor(
+    red: Double(bytes[i]) / 255, green: Double(bytes[i + 1]) / 255, blue: Double(bytes[i + 2]) / 255)
+}
+
 private func testCover() {
   guard let cover = CoverArt.sampleCover, let art = CoverArt(cover) else {
     check(false, "no picture")
@@ -94,6 +118,14 @@ private func testCover() {
   }
   check(art.backdrop.width == 64 && art.backdrop.height == 64, "the backdrop is small")
   check(art.faded.width == cover.width, "the cover keeps its size")
+  // White text on the background, also of covers that are light all over
+  for (r, g, b) in [(1.0, 1.0, 1.0), (1.0, 0.95, 0.4), (0.5, 0.9, 0.95), (0.05, 0.05, 0.05)] {
+    let art = CoverArt(plain(r, g, b))!
+    for (name, picture) in [("backdrop", art.backdrop), ("faded", art.faded)] {
+      let color = pixel(picture, x: picture.width / 4, y: picture.height * 3 / 4)
+      check(contrast(color) >= 4.5, "text on the \(name) of \(r),\(g),\(b): \(contrast(color))")
+    }
+  }
   // A wide picture is cut to a square
   let wide = cover.cropping(to: CGRect(x: 0, y: 0, width: 300, height: 100))!
   check(CoverArt(wide).map { $0.faded.width == 100 && $0.faded.height == 100 } ?? false, "square")

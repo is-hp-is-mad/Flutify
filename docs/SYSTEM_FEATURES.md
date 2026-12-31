@@ -38,7 +38,7 @@ Flutify 在自己的窗口之外、用各系统自带的入口提供的功能。
 | 方形封面：封面铺满 | 方形封面 | 小、大 |
 | 待播清单：点一首就播放 | 待播清单 | 中、大 |
 
-代码在 `ios/Widgets/`，四种共用 `ios/Shared/WidgetStore.swift` 里的状态。取色和背景的算法照 Android 的 `WidgetArtwork.kt`，在 `CoverArt.swift`。和 Android 不一样的地方：
+代码在 `ios/Widgets/`，四种共用 `ios/Shared/WidgetStore.swift` 里的状态。取色和背景的算法基本照 Android 的 `WidgetArtwork.kt`，在 `CoverArt.swift`；浅色封面多盖一层主色，白字才看得清。和 Android 不一样的地方：
 
 - iOS 的大小是固定的几种，没有 4×1 的细长条，所以播放条对应最小的 2×2。待播清单显示几行由高度和系统字号决定，中号大约两行，大号最多六行。
 - 正在播放时点清单里的歌，直接在后台换过去；暂停时会先打开 App，和播放键一样。队列已经变了，点到的那一行对不上时，什么都不做，Android 会打开 App。

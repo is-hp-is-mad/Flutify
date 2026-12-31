@@ -51,7 +51,7 @@ struct NowPlayingProvider: TimelineProvider {
   func getSnapshot(in context: Context, completion: @escaping (NowPlayingEntry) -> Void) {
     let snapshot = WidgetStore.load()
     if context.isPreview, colored, !snapshot.hasTrack {
-      completion(.sample)
+      completion(.sample(language: snapshot.language))
     } else {
       completion(entry(snapshot, at: Date(), context))
     }
@@ -90,9 +90,10 @@ struct NowPlayingProvider: TimelineProvider {
 
 extension NowPlayingEntry {
   /// The same tracks as in the previews on Android.
-  static var sample: NowPlayingEntry {
+  static func sample(language: String) -> NowPlayingEntry {
     var snapshot = WidgetSnapshot()
     snapshot.id = "sample"
+    snapshot.language = language
     snapshot.title = "Midnight City"
     snapshot.artist = "M83"
     snapshot.playing = true

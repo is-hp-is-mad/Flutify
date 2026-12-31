@@ -1,7 +1,7 @@
 import CoreGraphics
 import SwiftUI
 
-/// What the colored widgets take from a cover, worked out as on Android
+/// What the colored widgets take from a cover, worked out much as on Android
 /// (`WidgetArtwork.kt`): a dark main color that white text stays readable on,
 /// a soft background, and the cover itself with room for text at the bottom.
 struct CoverArt {
@@ -20,20 +20,23 @@ struct CoverArt {
       let sample = Self.bitmap(48, drawing: square), let pixels = sample.data,
       let soft = Self.bitmap(64, drawing: square), let fading = Self.bitmap(side, drawing: square)
     else { return nil }
-    let count = sample.bytesPerRow * sample.height
-    let color = CoverColor.main(
-      of: Array(UnsafeRawBufferPointer(start: pixels, count: count)))
+    let bytes = Array(
+      UnsafeRawBufferPointer(start: pixels, count: sample.bytesPerRow * sample.height))
+    let color = CoverColor.main(of: bytes)
     let main = CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     tint = Color(.sRGB, red: color.red, green: color.green, blue: color.blue)
 
     Self.blur(soft)
-    soft.setFillColor(main.copy(alpha: 0.62)!)
+    // A light cover needs more of the color for white text to stay readable
+    let light = CGFloat(bytes.reduce(0) { $0 + Int($1) }) / CGFloat(max(bytes.count, 1) * 255)
+    soft.setFillColor(main.copy(alpha: 0.6 + 0.28 * light * light)!)
     soft.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
     // A bit darker at the bottom, under the buttons
     Self.fade(soft, to: main) { $0 * 0.47 }
-    // Clear for the top third, then smoothly down to 92% of the color
+    // Clear for the top third, then smoothly down to the color, which is
+    // nearly full where the text starts
     Self.fade(fading, to: main) {
-      let t = max(0, ($0 - 0.35) / 0.65)
+      let t = min(max(0, ($0 - 0.33) / 0.5), 1)
       return t * t * (3 - 2 * t) * 0.92
     }
     guard let backdrop = soft.makeImage(), let faded = fading.makeImage() else { return nil }
@@ -207,7 +210,9 @@ extension View {
   /// cover, the widget keeps the colors of the system.
   @ViewBuilder func colored(by art: CoverArt?) -> some View {
     if let art {
-      environment(\.colorScheme, .dark).environment(\.coverTint, art.tint)
+      foregroundStyle(.white, .white.opacity(0.77), .white.opacity(0.35))
+        .environment(\.colorScheme, .dark)
+        .environment(\.coverTint, art.tint)
     } else {
       self
     }

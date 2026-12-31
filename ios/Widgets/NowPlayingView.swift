@@ -145,6 +145,7 @@ struct TrackText: View {
           .font(titleFont.weight(.semibold))
         Text("Tap to open Flutify")
           .font(.caption)
+          .minimumScaleFactor(0.8)
           .foregroundStyle(.secondary)
       }
     }
