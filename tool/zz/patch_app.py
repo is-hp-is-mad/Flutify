@@ -1,0 +1,26 @@
+# TEMPORARY: the offline self-test app with the widget bridge, always, as iOS gets no launch arguments.
+p='lib/bootstrap/app_bootstrap.dart'
+s=open(p,newline='').read().replace('\r\n','\n')
+def r(a,b):
+    global s
+    assert a in s,a
+    s=s.replace(a,b,1)
+r('  if (launchArgs.mockMode) {','  if (true) {')
+r('''  return FlutifyApp(
+    mediaControls: superScreen == null
+        ? null
+        : MultiMediaControls([superScreen]),
+''','''  Future<String> art(String url) async {
+    final file = File('${Directory.systemTemp.path}/art_${url.hashCode.abs()}.png');
+    if (!file.existsSync()) {
+      final r = await (await HttpClient().getUrl(Uri.parse(url))).close();
+      await r.pipe(file.openWrite());
+    }
+    return file.path;
+  }
+  final zzSystem = await SystemMediaControls.create(artworkFile: art);
+  return FlutifyApp(
+    mediaControls: zzSystem,
+    widgetBridge: WidgetBridge(artworkFile: art, canPin: false),
+''')
+open(p,'w',newline='').write(s)

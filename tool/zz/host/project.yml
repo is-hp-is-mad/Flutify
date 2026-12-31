@@ -15,13 +15,18 @@ targets:
     platform: iOS
     sources: [../../../ios/Widgets, ../../../ios/Shared]
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.flutify.music.flutifyApp.Widgets, INFOPLIST_FILE: ../../../ios/Widgets/Info.plist, CODE_SIGN_ENTITLEMENTS: ../../../ios/Shared/AppGroup.entitlements, APPLICATION_EXTENSION_API_ONLY: "YES"}}
+  Dummy:
+    type: application
+    platform: iOS
+    sources: [Dummy.swift]
+    info: {path: gen/Dummy.plist, properties: {UILaunchScreen: {}}}
   Tour:
     type: bundle.ui-testing
     platform: iOS
     sources: [Tour.swift]
     info: {path: gen/Tour.plist}
-    dependencies: [{target: Runner}]
+    dependencies: [{target: Dummy}]
 schemes:
   Runner:
-    build: {targets: {Runner: all, Tour: [test]}}
+    build: {targets: {Runner: all, Dummy: all, Tour: [test]}}
     test: {targets: [Tour]}

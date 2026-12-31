@@ -11,11 +11,16 @@ concurrency:
   cancel-in-progress: true
 jobs:
   widgets:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: {on: [macos-latest, macos-15-intel]}
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - run: |
+          case "$(xcodebuild -version | head -1)" in "Xcode 26"*) ;; *) sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)";; esac
       - run: sw_vers; xcodebuild -version; ls /Applications | grep -i xcode; xcrun simctl list runtimes
       - name: Logic
         run: |
@@ -25,11 +30,11 @@ jobs:
         run: |
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
           mkdir /tmp/tc; for f in PlatformFeatures LiveLyrics AppShortcuts; do sed 's/^import Flutter$//' ios/Runner/$f.swift > /tmp/tc/$f.swift; done
-          swiftc -typecheck -swift-version 5 -sdk "$sdk" -target arm64-apple-ios15.0-simulator tool/zz/host/FlutterStub.swift /tmp/tc/*.swift ios/Shared/*.swift
+          swiftc -typecheck -swift-version 5 -sdk "$sdk" -target $(uname -m)-apple-ios15.0-simulator tool/zz/host/FlutterStub.swift /tmp/tc/*.swift ios/Shared/*.swift
       - name: Build the host
         run: |
           brew install -q xcodegen; cd tool/zz/host; xcodegen -q
-          xcodebuild build-for-testing -quiet -project zz.xcodeproj -scheme Runner -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64
+          xcodebuild build-for-testing -quiet -project zz.xcodeproj -scheme Runner -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m)
           find /tmp/dd/Build/Products -maxdepth 3
       - name: Tour
         run: bash tool/zz/host/tour.sh
