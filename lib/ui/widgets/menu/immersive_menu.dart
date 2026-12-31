@@ -52,11 +52,16 @@ abstract final class ImmersiveMenu {
     return lines;
   }
 
-  /// Whether the theme is on and a native menu can say all of [entries].
+  /// Whether menus go to the system at all: the theme is on, and the system
+  /// has not failed to show one.
+  static bool enabled(BuildContext context) =>
+      context.tokens.useImmersiveGlass && ImmersiveGlass.instance.menusWork;
+
+  /// Whether a native menu can say all of [entries].
   static bool canShow<T>(
     BuildContext context,
     List<PopupMenuEntry<T>> entries,
-  ) => context.tokens.useImmersiveGlass && _lines(entries) != null;
+  ) => enabled(context) && _lines(entries) != null;
 
   /// Opens at [anchor] (global). Submenus open in its place, with their title
   /// on top. Returns null when nothing was chosen; when the system can't show
@@ -116,7 +121,8 @@ abstract final class ImmersiveMenu {
       anchor,
       submenu.items(),
       title: submenu.title,
-      otherwise: () async => null,
+      // Nothing is on screen any more: start again with Flutter's menu.
+      otherwise: otherwise,
     );
   }
 }
@@ -129,10 +135,27 @@ abstract final class MenuIconImages {
   /// Three times the 20 dp it is shown at.
   static const double _size = 60;
 
+  /// Empty when the icon can't be drawn: a menu without an icon is better than
+  /// no menu.
   static Future<String> of(IconData icon, Color color) async {
     final key = (icon, color.toARGB32());
     final hit = _cache[key];
     if (hit != null) return hit;
+    try {
+      final image = await _draw(
+        icon,
+        color,
+      ).timeout(const Duration(seconds: 1), onTimeout: () => '');
+      if (image.isEmpty) return '';
+      if (_cache.length > 120) _cache.clear();
+      return _cache[key] = image;
+    } on Object catch (e) {
+      debugPrint('[immersive] 菜单图标没有画出来：$e');
+      return '';
+    }
+  }
+
+  static Future<String> _draw(IconData icon, Color color) async {
     final recorder = ui.PictureRecorder();
     final painter = TextPainter(
       textDirection: TextDirection.ltr,
@@ -160,8 +183,6 @@ abstract final class MenuIconImages {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (bytes == null) return '';
-    if (_cache.length > 120) _cache.clear();
-    return _cache[key] =
-        'data:image/png;base64,${base64Encode(bytes.buffer.asUint8List())}';
+    return 'data:image/png;base64,${base64Encode(bytes.buffer.asUint8List())}';
   }
 }

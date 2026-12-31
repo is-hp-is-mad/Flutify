@@ -230,7 +230,7 @@ Future<void> openSettingsMenu<T>(
   required ValueChanged<T> onSelected,
 }) async {
   final box = field.findRenderObject();
-  if (!field.tokens.useImmersiveGlass || box is! RenderBox || !box.hasSize) {
+  if (!ImmersiveMenu.enabled(field) || box is! RenderBox || !box.hasSize) {
     controller.open();
     return;
   }

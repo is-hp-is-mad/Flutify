@@ -343,24 +343,60 @@ void main() {
       await glass.initialize();
       final context = await pump(tester);
 
-      // The call fails.
+      // A line that is not just an icon and text.
+      final picked = DesktopMenu.show(context, const Offset(100, 200), [
+        const PopupMenuItem(value: 'x', child: FlutterLogo()),
+      ]);
+      await tester.pumpAndSettle();
+      expect(sent('showMenu'), isEmpty);
+      await tester.tap(find.byType(FlutterLogo));
+      await tester.pumpAndSettle();
+      expect(await picked, 'x');
+
+      // The system does not get the menu on screen.
       final failed = DesktopMenu.show(context, const Offset(100, 200), items());
       await drawIcons(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('最近'));
       await tester.pumpAndSettle();
       expect(await failed, 'recent');
+      expect(sent('showMenu'), hasLength(1));
 
-      // A line that is not just an icon and text.
-      calls.clear();
-      final picked = DesktopMenu.show(context, const Offset(100, 200), [
-        const PopupMenuItem(value: 'x', child: FlutterLogo()),
-      ]);
+      // From then on Flutter's opens at once.
+      answer = (_) => 1;
+      DesktopMenu.show(context, const Offset(100, 200), items()).ignore();
       await tester.pumpAndSettle();
-      expect(calls, isEmpty);
-      await tester.tap(find.byType(FlutterLogo));
+      expect(find.text('最近'), findsOneWidget);
+      expect(sent('showMenu'), hasLength(1));
+    });
+
+    testWidgets('start again with Flutter\'s when a submenu fails', (
+      tester,
+    ) async {
+      setSystem(tester);
+      await glass.initialize();
+      answer = (_) => sent('showMenu').length == 1 ? 0 : null;
+      final context = await pump(tester);
+      final picked = AppleMoreMenu.show<String>(
+        context,
+        [MobileMenu.item('add', Icons.add_rounded, '加入歌单')],
+        submenus: {
+          'add': AppleSubmenu(
+            title: '加入歌单',
+            items: () => [
+              MobileMenu.item('list', Icons.queue_music_rounded, '我的歌单'),
+            ],
+          ),
+        },
+      );
+      await drawIcons(tester);
       await tester.pumpAndSettle();
-      expect(await picked, 'x');
+      expect(sent('showMenu'), hasLength(2));
+      await tester.tap(find.text('加入歌单'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的歌单'));
+      await tester.pumpAndSettle();
+      expect(await picked, 'list');
     });
 
     testWidgets('serve the dropdowns of the settings', (tester) async {
@@ -415,6 +451,25 @@ void main() {
     expect(dialog['title'], '退出登录');
     expect(dialog['confirm'], '退出');
     expect(dialog['destructive'], isTrue);
+  });
+
+  testWidgets('Flutter asks when the system does not show its dialog', (
+    tester,
+  ) async {
+    setSystem(tester);
+    await glass.initialize();
+    final context = await pump(tester);
+    final confirmed = showConfirmDialog(
+      context,
+      title: '退出登录',
+      message: '确定吗',
+      confirmLabel: '退出',
+    );
+    await tester.pumpAndSettle();
+    expect(sent('confirm'), hasLength(1));
+    await tester.tap(find.text('退出'));
+    await tester.pumpAndSettle();
+    expect(await confirmed, isTrue);
   });
 
   testWidgets('Toasts are the system\'s unless they carry a button', (

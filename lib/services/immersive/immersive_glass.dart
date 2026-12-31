@@ -159,16 +159,27 @@ class ImmersiveGlass {
     unawaited(_send('colorMode', mode));
   }
 
+  /// False once the system has failed to show a menu. The rest of the session
+  /// then uses Flutter's at once, instead of waiting for the system each time.
+  bool get menusWork => _menusWork;
+  bool _menusWork = true;
+
   /// The id of the chosen line, -1 when the menu was dismissed, null when it
   /// could not be shown.
-  Future<int?> showMenu(Rect anchor, List<ImmersiveMenuLine> lines) =>
-      _send<int>('showMenu', {
-        'x': anchor.left,
-        'y': anchor.top,
-        'width': anchor.width,
-        'height': anchor.height,
-        'items': [for (final line in lines) line.toMap()],
-      });
+  Future<int?> showMenu(Rect anchor, List<ImmersiveMenuLine> lines) async {
+    final id = await _send<int>('showMenu', {
+      'x': anchor.left,
+      'y': anchor.top,
+      'width': anchor.width,
+      'height': anchor.height,
+      'items': [for (final line in lines) line.toMap()],
+    });
+    if (id == null) {
+      debugPrint('[immersive] 系统菜单没有显示，改用 Flutter 的菜单');
+      _menusWork = false;
+    }
+    return id;
+  }
 
   /// Null when the dialog could not be shown.
   Future<bool?> confirm({
@@ -217,6 +228,7 @@ class ImmersiveGlass {
     _colorMode = 'system';
     barShown.value = false;
     onTab = null;
+    _menusWork = true;
     FlutifyPlatform.supportsImmersiveGlass = false;
   }
 }
