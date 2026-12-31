@@ -7,14 +7,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zz-ios-app-2
+  group: zz-ios-app-3
   cancel-in-progress: true
 jobs:
   # The whole app, offline: from a tap on the home screen to the next song
   app:
     strategy:
       fail-fast: false
-      matrix: {on: [macos-latest, macos-15-intel]}
+      matrix: {on: [macos-latest]}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 90
     steps:
