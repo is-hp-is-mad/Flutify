@@ -1,0 +1,46 @@
+# TEMPORARY, removed before finishing: checks the iOS widgets in the simulator.
+name: zz-ios-app
+on:
+  push:
+    branches: ['claude/ios-widgets-parity-vgkmdc']
+    paths: ['tool/zz/go-app']
+permissions:
+  contents: read
+concurrency:
+  group: zz-ios-app
+  cancel-in-progress: true
+jobs:
+  # The whole app, offline: from a tap on the home screen to the next song
+  app:
+    strategy:
+      fail-fast: false
+      matrix: {on: [macos-latest, macos-15-intel]}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          case "$(xcodebuild -version | head -1)" in "Xcode 26"*) ;; *) sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)";; esac
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+          key: ios-pods-${{ hashFiles('ios/Podfile.lock') }}
+      - run: flutter pub get
+      - run: |
+          python3 tool/zz/patch_app.py
+          flutter build ios --simulator --debug --dart-define=FLUTIFY_RELEASE_TAG=v0.19.999-selftest
+      - name: Build the tests
+        run: |
+          brew install -q xcodegen; cd tool/zz/host; xcodegen -q
+          xcodebuild build-for-testing -quiet -project zz.xcodeproj -scheme Runner -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m)
+      - name: Tour
+        run: ZZ_APP=build/ios/iphonesimulator/Runner.app bash tool/zz/host/tour.sh
+      - if: always()
+        run: |
+          mkdir -p small; for f in /tmp/tour/*.png; do sips -s format jpeg -s formatOptions 75 -Z 1100 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done
+          for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
