@@ -69,6 +69,7 @@ class DesktopDataSource {
   DesktopDataSource(
     this._client, {
     required Future<Map<String, String>> Function() headers,
+    Future<void> Function()? onUnauthorized,
     this.language,
     this.retryDelay = const Duration(milliseconds: 600),
     this.useRustBackend = false,
@@ -76,6 +77,7 @@ class DesktopDataSource {
        _pathfinder = PathfinderClient(
          _client,
          headers: headers,
+         onUnauthorized: onUnauthorized,
          useRustBackend: useRustBackend,
        );
 

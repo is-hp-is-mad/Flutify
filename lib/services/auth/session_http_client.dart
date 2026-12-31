@@ -19,14 +19,28 @@ class SessionHttpClient extends http.BaseClient {
   final AuthSessionStore auth;
   final http.Client _client;
 
-  static const Duration _desktopExpiryGap = Duration(minutes: 5);
+  static const Duration _desktopExpiryGap = Duration(seconds: 15);
   DateTime? _desktopExpiredAt;
+  DateTime? _playPlayExpiredAt;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final epoch = auth.sessionEpoch;
     final accountRequest = _isAccountRequest(request);
+    final playPlayRequest = !accountRequest && _isPlayPlayRequest(request);
     final response = await _client.send(request);
+    if (response.statusCode == 401 && playPlayRequest) {
+      // Optional Desktop OAuth grant inside a Web session: never sign out the
+      // Web session, only mark the Desktop access token expired so the next
+      // call forces a DPoP refresh.
+      final now = DateTime.now();
+      final last = _playPlayExpiredAt;
+      if (last == null || now.difference(last) > _desktopExpiryGap) {
+        _playPlayExpiredAt = now;
+        await auth.expirePlayPlayAccessToken(epoch);
+      }
+      return response;
+    }
     if (response.statusCode == 401 && accountRequest) {
       if (auth.isDesktopSession) {
         // Only the refresh token decides whether a Desktop session is over
@@ -93,6 +107,23 @@ class SessionHttpClient extends http.BaseClient {
     return uri.host == 'accounts.spotify.com' &&
         uri.path == '/api/token' &&
         request.method == 'POST';
+  }
+
+  bool _isPlayPlayRequest(http.BaseRequest request) {
+    final token = auth.playPlayAccessToken;
+    if (token.isEmpty) return false;
+    final uri = request.url;
+    if (uri.scheme != 'https' ||
+        !(uri.host == 'spotify.com' || uri.host.endsWith('.spotify.com'))) {
+      return false;
+    }
+    final authorization =
+        request.headers.entries
+            .where((e) => e.key.toLowerCase() == 'authorization')
+            .map((e) => e.value)
+            .firstOrNull ??
+        '';
+    return authorization == 'Bearer $token';
   }
 
   @override

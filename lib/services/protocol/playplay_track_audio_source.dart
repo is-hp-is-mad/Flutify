@@ -350,29 +350,63 @@ class PlayPlayTrackAudioSource
     // 2. Parallel fast-start:
     //    (a) PlayPlay v5 key exchange + pure-Rust key extraction
     //    (b) Unauthenticated headfile fetch (heads-fa-tls13.spotifycdn.com)
-    //    (c) storage-resolve/v2 CDN URL
-    final keyFuture = _exchangePlayPlayKey(
-      fileIdHex,
-      accessToken: accessToken,
-      clientToken: clientToken,
-    ).then(PlayPlayNativeFfi.extractAudioKey);
+    //    (c) storage-resolve/v2 CDN URLs (all mirrors kept for failover)
+    Future<Uint8List> fetchKey() async {
+      try {
+        return PlayPlayNativeFfi.extractAudioKey(
+          await _exchangePlayPlayKey(
+            fileIdHex,
+            accessToken: accessToken,
+            clientToken: clientToken,
+          ),
+        );
+      } on _DesktopAuthUnauthorized {
+        accessToken = await desktopAuth.ensureDesktopAccessToken(
+          forceRefresh: true,
+        );
+        return PlayPlayNativeFfi.extractAudioKey(
+          await _exchangePlayPlayKey(
+            fileIdHex,
+            accessToken: accessToken,
+            clientToken: clientToken,
+          ),
+        );
+      }
+    }
+
+    Future<List<String>> fetchCdnUrls() async {
+      try {
+        return await _resolveCdnUrls(
+          fileIdHex,
+          accessToken: accessToken,
+          clientToken: clientToken,
+        );
+      } on _DesktopAuthUnauthorized {
+        accessToken = await desktopAuth.ensureDesktopAccessToken(
+          forceRefresh: true,
+        );
+        return _resolveCdnUrls(
+          fileIdHex,
+          accessToken: accessToken,
+          clientToken: clientToken,
+        );
+      }
+    }
+
+    final keyFuture = fetchKey();
     final headFuture = streaming
         ? _fetchHeadFileUnauthenticated(fileIdHex)
         : Future<Uint8List?>.value(null);
-    final cdnUrlFuture = _resolveCdnUrl(
-      fileIdHex,
-      accessToken: accessToken,
-      clientToken: clientToken,
-    );
+    final cdnUrlsFuture = fetchCdnUrls();
 
     final results = await Future.wait<Object?>([
       keyFuture,
       headFuture,
-      cdnUrlFuture,
+      cdnUrlsFuture,
     ]);
     final audioKey = results[0]! as Uint8List;
     final headEncrypted = results[1] as Uint8List?;
-    final cdnUrl = results[2]! as String;
+    final cdnUrls = results[2]! as List<String>;
     progress?.call(0.35);
 
     if (streaming) {
@@ -382,21 +416,39 @@ class PlayPlayTrackAudioSource
         targetFile: targetFile,
         audioKey: audioKey,
         headEncrypted: headEncrypted,
-        cdnUrl: cdnUrl,
+        cdnUrls: cdnUrls,
         progress: progress,
       );
       if (streamed != null) return streamed;
     }
 
     // Full download path (used by [load] or if CDN omitted Content-Length).
-    final resp = await _client.get(
-      Uri.parse(cdnUrl),
-      headers: {'User-Agent': PlayPlayDesktopAuthService.desktopUserAgent},
-    );
-    if (resp.statusCode != 200) {
+    http.Response? resp;
+    Object? lastErr;
+    for (final url in cdnUrls) {
+      try {
+        final candidate = await _client.get(
+          Uri.parse(url),
+          headers: {'User-Agent': PlayPlayDesktopAuthService.desktopUserAgent},
+        );
+        if (candidate.statusCode == 200) {
+          resp = candidate;
+          break;
+        }
+        lastErr = TrackPlaybackException(
+          TrackPlaybackFailure.network,
+          'CDN 下载失败: HTTP ${candidate.statusCode}',
+        );
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (resp == null) {
+      if (lastErr is TrackPlaybackException) throw lastErr;
       throw TrackPlaybackException(
         TrackPlaybackFailure.network,
-        'CDN 下载失败: HTTP ${resp.statusCode}',
+        'CDN 下载失败: $lastErr',
+        lastErr,
       );
     }
     progress?.call(0.85);
@@ -455,7 +507,7 @@ class PlayPlayTrackAudioSource
     required File targetFile,
     required Uint8List audioKey,
     required Uint8List? headEncrypted,
-    required String cdnUrl,
+    required List<String> cdnUrls,
     void Function(double progress)? progress,
   }) async {
     Uint8List initialPlain = Uint8List(0);
@@ -478,19 +530,39 @@ class PlayPlayTrackAudioSource
       nextEncOffset = headEncrypted.length;
     }
 
-    final req = http.Request('GET', Uri.parse(cdnUrl))
-      ..headers['User-Agent'] = PlayPlayDesktopAuthService.desktopUserAgent;
-    if (nextEncOffset > 0) {
-      req.headers['Range'] = 'bytes=$nextEncOffset-';
+    http.StreamedResponse? tailResp;
+    var openedUrl = cdnUrls.first;
+    Object? lastOpenErr;
+    for (final candidateUrl in cdnUrls) {
+      try {
+        final req = http.Request('GET', Uri.parse(candidateUrl))
+          ..headers['User-Agent'] = PlayPlayDesktopAuthService.desktopUserAgent;
+        if (nextEncOffset > 0) {
+          req.headers['Range'] = 'bytes=$nextEncOffset-';
+        }
+        final resp = await _client
+            .send(req)
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200 || resp.statusCode == 206) {
+          tailResp = resp;
+          openedUrl = candidateUrl;
+          break;
+        }
+        await resp.stream.listen(null).cancel();
+        lastOpenErr = TrackPlaybackException(
+          TrackPlaybackFailure.network,
+          'CDN 下载失败: HTTP ${resp.statusCode}',
+        );
+      } catch (e) {
+        lastOpenErr = e;
+      }
     }
-    final tailResp = await _client
-        .send(req)
-        .timeout(const Duration(seconds: 15));
-    if (tailResp.statusCode != 200 && tailResp.statusCode != 206) {
-      await tailResp.stream.listen(null).cancel();
+    if (tailResp == null) {
+      if (lastOpenErr is TrackPlaybackException) throw lastOpenErr;
       throw TrackPlaybackException(
         TrackPlaybackFailure.network,
-        'CDN 下载失败: HTTP ${tailResp.statusCode}',
+        'CDN 下载失败: $lastOpenErr',
+        lastOpenErr,
       );
     }
 
@@ -522,7 +594,8 @@ class PlayPlayTrackAudioSource
       headerStrip: headerStrip,
       initialPlaintext: initialPlain,
       nextEncryptedOffset: nextEncOffset,
-      cdnUrl: cdnUrl,
+      cdnUrl: openedUrl,
+      cdnUrls: cdnUrls,
       openTailResponse: tailResp,
       onProgress: progress,
       onComplete: (fullOgg) async {
@@ -759,6 +832,9 @@ class PlayPlayTrackAudioSource
       },
       body: reqPb,
     );
+    if (resp.statusCode == 401) {
+      throw const _DesktopAuthUnauthorized();
+    }
     if (resp.statusCode != 200) {
       throw StateError('PlayPlay HTTP ${resp.statusCode}');
     }
@@ -772,7 +848,7 @@ class PlayPlayTrackAudioSource
     throw StateError('playplay-invalid-key');
   }
 
-  Future<String> _resolveCdnUrl(
+  Future<List<String>> _resolveCdnUrls(
     String fileIdHex, {
     required String accessToken,
     required String clientToken,
@@ -789,15 +865,21 @@ class PlayPlayTrackAudioSource
         'User-Agent': PlayPlayDesktopAuthService.desktopUserAgent,
       },
     );
+    if (resp.statusCode == 401) {
+      throw const _DesktopAuthUnauthorized();
+    }
     if (resp.statusCode != 200) {
       throw StateError('storage-resolve HTTP ${resp.statusCode}');
     }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
-    final urls = data['cdnurl'] as List<dynamic>?;
+    final urls = (data['cdnurl'] as List<dynamic>?)
+        ?.whereType<String>()
+        .where((u) => u.isNotEmpty)
+        .toList();
     if (urls == null || urls.isEmpty) {
       throw StateError('storage-resolve returned no cdnurl');
     }
-    return urls.first as String;
+    return urls;
   }
 
   // Minimal Protobuf helpers

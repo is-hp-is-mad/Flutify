@@ -62,6 +62,7 @@ class DesktopLibrarySource implements LibrarySource {
   DesktopLibrarySource({
     required this._client,
     required this._headers,
+    Future<void> Function()? onUnauthorized,
     required this._data,
     required this._username,
     required this._signedIn,
@@ -70,7 +71,23 @@ class DesktopLibrarySource implements LibrarySource {
     this.artistLimit = 60,
     this.playlistLimit = 300,
     this.useRustBackend = false,
-  });
+  }) : onUnauthorizedCallback = onUnauthorized;
+
+  final Future<void> Function()? onUnauthorizedCallback;
+
+  Future<http.Response> _sendWith401Retry(
+    Future<http.Response> Function() send,
+  ) async {
+    var res = await send();
+    final refresh = onUnauthorizedCallback;
+    if (res.statusCode == 401 && refresh != null) {
+      try {
+        await refresh();
+        res = await send();
+      } catch (_) {}
+    }
+    return res;
+  }
 
   @override
   bool get isSignedIn => _signedIn();
@@ -160,12 +177,14 @@ class DesktopLibrarySource implements LibrarySource {
     var offset = 0;
     int? total;
     for (var page = 0; page < _maxPages; page++) {
-      final res = await _client.get(
-        Uri.parse(
-          '$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist'
-          '?decorate=revision,attributes,length,owner&from=$offset&length=$playlistLimit',
+      final res = await _sendWith401Retry(
+        () async => _client.get(
+          Uri.parse(
+            '$_spclient/playlist/v2/user/${Uri.encodeComponent(user)}/rootlist'
+            '?decorate=revision,attributes,length,owner&from=$offset&length=$playlistLimit',
+          ),
+          headers: await _headers(),
         ),
-        headers: await _headers(),
       );
       if (res.statusCode != 200) {
         throw LibrarySourceException(
@@ -278,18 +297,21 @@ class DesktopLibrarySource implements LibrarySource {
     final all = <CollectionEntry>[];
     var token = '';
     for (var page = 0; page < _maxPages; page++) {
-      final res = await _client.post(
-        Uri.parse('$_spclient/collection/v2/paging'),
-        headers: {
-          ...await _headers(),
-          'Content-Type': CollectionCodec.contentType,
-          'Accept': CollectionCodec.contentType,
-        },
-        body: CollectionCodec.encodePageRequest(
-          username: user,
-          set: set,
-          token: token,
-          limit: _pageSize,
+      final body = CollectionCodec.encodePageRequest(
+        username: user,
+        set: set,
+        token: token,
+        limit: _pageSize,
+      );
+      final res = await _sendWith401Retry(
+        () async => _client.post(
+          Uri.parse('$_spclient/collection/v2/paging'),
+          headers: {
+            ...await _headers(),
+            'Content-Type': CollectionCodec.contentType,
+            'Accept': CollectionCodec.contentType,
+          },
+          body: body,
         ),
       );
       if (res.statusCode != 200) {

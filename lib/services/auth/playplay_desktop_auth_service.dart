@@ -238,10 +238,9 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
 
       http.Response? resp;
       for (var attempt = 0; attempt < 3; attempt++) {
-        final dpop = _sign(dpopPem, 'POST', tokenUrl, nonce: nonce);
         resp = await _postTokenWithRetry(
           tokenUrl,
-          dpop: dpop,
+          signDpop: () => _sign(dpopPem, 'POST', tokenUrl, nonce: nonce),
           body: {
             'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
             'device_code': session.deviceCode,
@@ -368,10 +367,9 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     String? nonce = _lastDpopNonce;
     for (var attempt = 0; attempt < 3; attempt++) {
       checkActive();
-      final dpop = _sign(dpopPem, 'POST', tokenUrl, nonce: nonce);
       final resp = await _postTokenWithRetry(
         tokenUrl,
-        dpop: dpop,
+        signDpop: () => _sign(dpopPem, 'POST', tokenUrl, nonce: nonce),
         body: {
           'grant_type': 'authorization_code',
           'code': code,
@@ -536,27 +534,49 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     if (next != null) _lastDpopNonce = next;
   }
 
+  /// Proactively refreshes expired Desktop OAuth tokens when the app resumes
+  /// from background so the first foreground API call does not race with a
+  /// stale token or cold connection.
+  Future<void> refreshIfExpiredOnResume() async {
+    if (!useForApi) return;
+    final futures = <Future<Object?>>[];
+    if (_storage.playPlayAccessToken.isEmpty ||
+        !_isFresh(_storage.playPlayAccessExpiry)) {
+      futures.add(ensureDesktopAccessToken().catchError((Object _) => ''));
+    }
+    if (_storage.playPlayClientToken.isEmpty ||
+        !_isFresh(_storage.playPlayClientTokenExpiry)) {
+      futures.add(ensureDesktopClientToken().catchError((Object _) => ''));
+    }
+    if (futures.isNotEmpty) await Future.wait(futures);
+  }
+
   Future<http.Response> _postTokenWithRetry(
     String tokenUrl, {
-    required String dpop,
+    required String Function() signDpop,
     required Map<String, String> body,
   }) async {
+    const retryDelays = [
+      Duration(milliseconds: 500),
+      Duration(milliseconds: 1200),
+    ];
     Object? lastError;
-    for (var retry = 0; retry < 2; retry++) {
+    for (var retry = 0; retry <= retryDelays.length; retry++) {
       try {
         final resp = await _client
             .post(
               Uri.parse(tokenUrl),
               headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'DPoP': dpop,
+                'DPoP': signDpop(),
                 'User-Agent': desktopUserAgent,
               },
               body: body,
             )
             .timeout(const Duration(seconds: 20));
-        if (resp.statusCode >= 500 && retry == 0) {
-          await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (resp.statusCode >= 500 && retry < retryDelays.length) {
+          Http2Client.resetConnections();
+          await Future<void>.delayed(retryDelays[retry]);
           continue;
         }
         return resp;
@@ -567,8 +587,9 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
       } on http.ClientException catch (e) {
         lastError = e;
       }
-      if (retry == 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (retry < retryDelays.length) {
+        Http2Client.resetConnections();
+        await Future<void>.delayed(retryDelays[retry]);
       }
     }
     throw lastError!;
@@ -582,10 +603,9 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     String? nonce = _lastDpopNonce;
 
     for (var attempt = 0; attempt < 3; attempt++) {
-      final dpop = _sign(pem, 'POST', tokenUrl, nonce: nonce);
       final resp = await _postTokenWithRetry(
         tokenUrl,
-        dpop: dpop,
+        signDpop: () => _sign(pem, 'POST', tokenUrl, nonce: nonce),
         body: {
           'grant_type': 'refresh_token',
           'refresh_token': refreshToken,
@@ -709,17 +729,40 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
           ),
         ]);
 
-    final resp = await _client
-        .post(
-          Uri.parse('https://clienttoken.spotify.com/v1/clienttoken'),
-          headers: {
-            'Content-Type': 'application/x-protobuf',
-            'Accept': 'application/json',
-            'User-Agent': desktopUserAgent,
-          },
-          body: pbReq,
-        )
-        .timeout(const Duration(seconds: 20));
+    http.Response? resp;
+    Object? lastError;
+    for (var retry = 0; retry < 2; retry++) {
+      try {
+        resp = await _client
+            .post(
+              Uri.parse('https://clienttoken.spotify.com/v1/clienttoken'),
+              headers: {
+                'Content-Type': 'application/x-protobuf',
+                'Accept': 'application/json',
+                'User-Agent': desktopUserAgent,
+              },
+              body: pbReq,
+            )
+            .timeout(const Duration(seconds: 20));
+        if (resp.statusCode >= 500 && retry == 0) {
+          Http2Client.resetConnections();
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
+        break;
+      } on SocketException catch (e) {
+        lastError = e;
+      } on TimeoutException catch (e) {
+        lastError = e;
+      } on http.ClientException catch (e) {
+        lastError = e;
+      }
+      if (retry == 0) {
+        Http2Client.resetConnections();
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    if (resp == null) throw lastError!;
     if (resp.statusCode != 200) {
       throw StateError('Desktop client-token HTTP ${resp.statusCode}');
     }

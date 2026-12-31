@@ -389,25 +389,49 @@ pub async fn mint_web_token(sp_dc: &str, proxy: &str) -> Result<MintedToken, Str
         }
     }
 
-    let res = tokio::time::timeout(
-        Duration::from_secs(10),
-        client
-            .get(TOKEN_ENDPOINT)
-            .query(&[
-                ("reason", "transport"),
-                ("productType", "web-player"),
-                ("totp", totp_now.as_str()),
-                ("totpVer", &TOTP_VERSION.to_string()),
-                ("totpServer", totp_server.as_str()),
-            ])
-            .header("Cookie", format!("sp_dc={sp_dc}"))
-            .header("User-Agent", web_user_agent())
-            .header("Accept", "application/json")
-            .send_routed(),
-    )
-    .await
-    .map_err(|_| "timeout:/api/token timed out".to_string())?
-    .map_err(|e| format!("request:/api/token failed: {e}"))?;
+    let mut last_err = String::new();
+    let mut res_opt = None;
+    for attempt in 0..2 {
+        let client = http_client::client_for(proxy)?;
+        match tokio::time::timeout(
+            Duration::from_secs(10),
+            client
+                .get(TOKEN_ENDPOINT)
+                .query(&[
+                    ("reason", "transport"),
+                    ("productType", "web-player"),
+                    ("totp", totp_now.as_str()),
+                    ("totpVer", &TOTP_VERSION.to_string()),
+                    ("totpServer", totp_server.as_str()),
+                ])
+                .header("Cookie", format!("sp_dc={sp_dc}"))
+                .header("User-Agent", web_user_agent())
+                .header("Accept", "application/json")
+                .send_routed(),
+        )
+        .await
+        {
+            Ok(Ok(r)) => {
+                res_opt = Some(r);
+                break;
+            }
+            Ok(Err(e)) => {
+                last_err = format!("request:/api/token failed: {e}");
+                if attempt == 0 {
+                    http_client::evict_client(proxy);
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                }
+            }
+            Err(_) => {
+                last_err = "timeout:/api/token timed out".to_string();
+                if attempt == 0 {
+                    http_client::evict_client(proxy);
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                }
+            }
+        }
+    }
+    let res = res_opt.ok_or(last_err)?;
 
     let status = res.status().as_u16();
     let body = res
@@ -688,10 +712,36 @@ pub async fn authorized_request(
             req = req.body(bytes.clone());
         }
 
-        let res = tokio::time::timeout(Duration::from_secs(20), req.send_routed())
-            .await
-            .map_err(|_| format!("timeout:{url}"))?
-            .map_err(|e| format!("request:{e}"))?;
+        let send_res = tokio::time::timeout(Duration::from_secs(20), req.send_routed()).await;
+        let res = match send_res {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => {
+                let can_retry = attempt < 2
+                    && (method == reqwest::Method::GET
+                        || method == reqwest::Method::HEAD
+                        || url == PATHFINDER_ENDPOINT);
+                if can_retry {
+                    http_client::evict_client(&proxy);
+                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                    backoff_ms = (backoff_ms * 2).min(2000);
+                    continue;
+                }
+                return Err(format!("request:{e}"));
+            }
+            Err(_) => {
+                let can_retry = attempt < 2
+                    && (method == reqwest::Method::GET
+                        || method == reqwest::Method::HEAD
+                        || url == PATHFINDER_ENDPOINT);
+                if can_retry {
+                    http_client::evict_client(&proxy);
+                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                    backoff_ms = (backoff_ms * 2).min(2000);
+                    continue;
+                }
+                return Err(format!("timeout:{url}"));
+            }
+        };
         let status = res.status().as_u16();
         let retry_after = res
             .headers()

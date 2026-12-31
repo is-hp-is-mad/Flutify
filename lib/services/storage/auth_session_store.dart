@@ -134,6 +134,13 @@ class AuthSessionStore {
     ]);
   }
 
+  /// Marks the optional Desktop OAuth (PlayPlay) access token of session
+  /// [epoch] as expired without touching the Web session or refresh grant.
+  Future<void> expirePlayPlayAccessToken(int epoch) async {
+    if (epoch != _sessionEpoch) return;
+    await writeSession(epoch, [() => _prefs.setInt(_keyPlayPlayAccessExpiry, 0)]);
+  }
+
   Future<void> invalidateSession(int epoch) {
     if (_sessionCleanup != null) return _sessionCleanup!;
     if (epoch != _sessionEpoch) return Future.value();

@@ -63,8 +63,12 @@ fn clients() -> &'static ClientCache {
     CLIENTS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// How long an unused connection stays open. Longer than a song, so picking
-/// the next one doesn't pay for DNS + TCP + TLS again.
+/// How long an unused connection stays open. Mobile carriers / OS Doze drop
+/// idle TCP sockets much sooner than desktop networks, so keep mobile pools
+/// shorter while desktop stays longer than a song.
+#[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos"))]
+const POOL_IDLE: Duration = Duration::from_secs(75);
+#[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
 const POOL_IDLE: Duration = Duration::from_secs(240);
 
 /// reqwest clients cached by proxy address (one connection pool per proxy;
@@ -87,6 +91,7 @@ fn cached_client(proxy: &str, fresh: bool) -> Result<reqwest::Client, String> {
     let mut builder = reqwest::Client::builder()
         .user_agent(crate::spotify_session::web_user_agent())
         .connect_timeout(Duration::from_secs(15))
+        .tcp_keepalive(Duration::from_secs(30))
         .pool_idle_timeout(POOL_IDLE)
         // One HTTP/2 connection carries every request to a host, so a dead
         // one (Wi-Fi to mobile data, a NAT that forgot it) would hold all of
@@ -119,6 +124,42 @@ fn cached_client(proxy: &str, fresh: bool) -> Result<reqwest::Client, String> {
 /// progress keep their connection.
 pub fn reset_connections() {
     clients().lock().unwrap().clear();
+}
+
+/// Evicts the pooled client for a single proxy so the next request opens a
+/// fresh TCP/TLS/HTTP2 connection.
+pub fn evict_client(proxy: &str) {
+    clients()
+        .lock()
+        .unwrap()
+        .remove(&(proxy.to_string(), false));
+}
+
+/// Whether [error] looks like a dead/stale pooled connection (NAT drop, OS
+/// freezer/Doze, server idle close, HTTP/2 GOAWAY/RST) rather than a timeout
+/// or an application-level rejection.
+pub fn is_stale_connection_error(error: &reqwest::Error) -> bool {
+    if error.is_timeout() {
+        return false;
+    }
+    if error.is_connect() {
+        return true;
+    }
+    let msg = error.to_string().to_ascii_lowercase();
+    [
+        "connection closed",
+        "connection reset",
+        "broken pipe",
+        "unexpected eof",
+        "incomplete message",
+        "channel closed",
+        "http2 error",
+        "goaway",
+        "connection aborted",
+        "software caused connection abort",
+    ]
+    .iter()
+    .any(|needle| msg.contains(needle))
 }
 
 /// Error of [send_request]: keeps the reqwest error (callers may need to tell
@@ -173,7 +214,12 @@ pub async fn send_request(builder: reqwest::RequestBuilder) -> Result<reqwest::R
         Some(gateway) if crate::net_config::gateway_supports(request.url()) => {
             send_via_gateway(request, &gateway).await
         }
-        _ => client.execute(request).await.map_err(SendError::Http),
+        _ => client.execute(request).await.map_err(|e| {
+            if is_stale_connection_error(&e) {
+                reset_connections();
+            }
+            SendError::Http(e)
+        }),
     }
 }
 
@@ -284,11 +330,17 @@ pub struct HttpRequest {
     pub fresh: bool,
 }
 
-fn build(request: HttpRequest) -> Result<reqwest::RequestBuilder, String> {
+fn is_idempotent_method(method: &str) -> bool {
+    method.eq_ignore_ascii_case("GET")
+        || method.eq_ignore_ascii_case("HEAD")
+        || method.eq_ignore_ascii_case("OPTIONS")
+}
+
+fn build(request: &HttpRequest, fresh: bool) -> Result<reqwest::RequestBuilder, String> {
     let method = reqwest::Method::from_bytes(request.method.as_bytes())
         .map_err(|e| format!("connect:bad method: {e}"))?;
-    let mut builder = cached_client(&request.proxy, request.fresh)?.request(method, &request.url);
-    for header in request.headers {
+    let mut builder = cached_client(&request.proxy, fresh)?.request(method, &request.url);
+    for header in &request.headers {
         // HTTP/2 forbids connection-level headers; host is expressed by
         // :authority
         let lower = header.name.to_ascii_lowercase();
@@ -298,10 +350,10 @@ fn build(request: HttpRequest) -> Result<reqwest::RequestBuilder, String> {
         ) {
             continue;
         }
-        builder = builder.header(header.name, header.value);
+        builder = builder.header(&header.name, &header.value);
     }
     if !request.body.is_empty() {
-        builder = builder.body(request.body);
+        builder = builder.body(request.body.clone());
     }
     Ok(builder)
 }
@@ -319,19 +371,47 @@ fn headers_of(response: &reqwest::Response) -> Vec<HttpHeader> {
         .collect()
 }
 
-async fn execute(request: HttpRequest, timeout_ms: u64) -> HttpResult {
-    let response = build(request)?
-        .timeout(Duration::from_millis(timeout_ms.max(1)))
+async fn send_with_stale_retry(
+    request: &HttpRequest,
+    timeout: Duration,
+) -> Result<reqwest::Response, String> {
+    match build(request, request.fresh)?
+        .timeout(timeout)
         .send()
         .await
-        .map_err(|e| classify(&e))?;
+    {
+        Ok(resp) => Ok(resp),
+        Err(e) => {
+            let stale = is_stale_connection_error(&e);
+            if !request.fresh && stale {
+                evict_client(&request.proxy);
+                if e.is_connect() || is_idempotent_method(&request.method) {
+                    return build(request, true)?
+                        .timeout(timeout)
+                        .send()
+                        .await
+                        .map_err(|e2| classify(&e2));
+                }
+            }
+            Err(classify(&e))
+        }
+    }
+}
+
+async fn execute(request: HttpRequest, timeout_ms: u64) -> HttpResult {
+    let response = send_with_stale_retry(&request, Duration::from_millis(timeout_ms.max(1))).await?;
     let status = response.status().as_u16();
     let version = format!("{:?}", response.version());
     let headers = headers_of(&response);
     let body = response
         .bytes()
         .await
-        .map_err(|e| format!("request:{e}"))?
+        .map_err(|e| {
+            if is_stale_connection_error(&e) {
+                evict_client(&request.proxy);
+            }
+            format!("request:{e}")
+        })?
         .to_vec();
     Ok(HttpResponse {
         status,
@@ -401,10 +481,9 @@ pub async fn open(request: HttpRequest, timeout_ms: u64) -> Result<OpenResponse,
     runtime()
         .spawn(async move {
             let limit = Duration::from_millis(timeout_ms.max(1));
-            let response = tokio::time::timeout(limit, build(request)?.send())
+            let response = tokio::time::timeout(limit, send_with_stale_retry(&request, limit))
                 .await
-                .map_err(|_| "timeout:no response headers".to_string())?
-                .map_err(|e| classify(&e))?;
+                .map_err(|_| "timeout:no response headers".to_string())??;
             let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
             let opened = OpenResponse {
                 id,

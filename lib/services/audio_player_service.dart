@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:just_audio/just_audio.dart';
 
 import '../models/track_playback_exception.dart';
@@ -13,7 +15,26 @@ import 'protocol/progressive_download.dart';
 class AudioPlayerService implements AudioEngine {
   final AudioPlayer _player;
 
-  AudioPlayerService([AudioPlayer? player]) : _player = player ?? AudioPlayer();
+  AudioPlayerService([AudioPlayer? player])
+    : _player = player ?? _createDefaultPlayer();
+
+  static AudioPlayer _createDefaultPlayer() {
+    if (!kIsWeb && Platform.isAndroid) {
+      return AudioPlayer(
+        audioLoadConfiguration: const AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(seconds: 25),
+            maxBufferDuration: Duration(seconds: 60),
+            bufferForPlaybackDuration: Duration(milliseconds: 500),
+            bufferForPlaybackAfterRebufferDuration: Duration(
+              milliseconds: 1000,
+            ),
+          ),
+        ),
+      );
+    }
+    return AudioPlayer();
+  }
 
   @override
   Stream<Duration> get positionStream => _player.positionStream;

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/playplay_desktop_auth_service.dart';
+import '../network/http2_client.dart';
 import '../playplay/playplay_native_ffi.dart';
 import 'progressive_download.dart';
 
@@ -54,8 +55,9 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
 
   /// Creates a progressive stream backed by [initialPlaintext] (decrypted head
   /// bytes with the Spotify Ogg header already stripped) and immediately starts
-  /// streaming the remaining encrypted tail from [cdnUrl] (or [initialStream]
-  /// if already opened).
+  /// streaming the remaining encrypted tail from [cdnUrl] / [cdnUrls] (or
+  /// [openTailResponse] if already opened), resuming with HTTP Range across
+  /// fallback CDNs if the stream drops or stalls mid-track.
   static PlayPlayProgressiveAudio start({
     required http.Client client,
     required Uint8List audioKey,
@@ -64,10 +66,16 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
     required Uint8List initialPlaintext,
     required int nextEncryptedOffset,
     required String cdnUrl,
+    List<String> cdnUrls = const [],
     http.StreamedResponse? openTailResponse,
     Future<void> Function(Uint8List fullOgg)? onComplete,
     void Function(double progress)? onProgress,
   }) {
+    final urls = <String>[
+      if (cdnUrl.isNotEmpty) cdnUrl,
+      for (final u in cdnUrls)
+        if (u.isNotEmpty && u != cdnUrl) u,
+    ];
     final totalPlain = math.max(0, totalEncryptedLength - headerStrip);
     final audio = PlayPlayProgressiveAudio._(
       length: totalPlain,
@@ -81,7 +89,7 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
           audioKey: audioKey,
           nextEncryptedOffset: nextEncryptedOffset,
           totalEncryptedLength: totalEncryptedLength,
-          cdnUrl: cdnUrl,
+          cdnUrls: urls,
           openTailResponse: openTailResponse,
           onComplete: onComplete,
           onProgress: onProgress,
@@ -115,118 +123,102 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
     _wake();
   }
 
+  static const int _maxResumeAttempts = 6;
+  static const Duration _chunkInactivityTimeout = Duration(seconds: 12);
+
   Future<void> _streamTail({
     required http.Client client,
     required Uint8List audioKey,
     required int nextEncryptedOffset,
     required int totalEncryptedLength,
-    required String cdnUrl,
+    required List<String> cdnUrls,
     http.StreamedResponse? openTailResponse,
     Future<void> Function(Uint8List fullOgg)? onComplete,
     void Function(double progress)? onProgress,
   }) async {
     try {
-      http.StreamedResponse resp;
-      var encOffset = nextEncryptedOffset;
-      if (openTailResponse != null) {
-        resp = openTailResponse;
-      } else {
-        final req = http.Request('GET', Uri.parse(cdnUrl))
-          ..headers['User-Agent'] = PlayPlayDesktopAuthService.desktopUserAgent;
-        if (encOffset > 0) {
-          req.headers['Range'] = 'bytes=$encOffset-';
-        }
-        resp = await client.send(req).timeout(const Duration(seconds: 20));
-        if (resp.statusCode != 200 && resp.statusCode != 206) {
-          await resp.stream.listen(null).cancel();
-          throw StateError('PlayPlay CDN tail HTTP ${resp.statusCode}');
-        }
-        // If the CDN ignored Range and returned 200 from byte 0, skip already
-        // populated head bytes cleanly.
-        if (resp.statusCode == 200 && encOffset > 0) {
-          encOffset = 0;
-        }
-      }
+      var pendingInitial = openTailResponse;
+      var urlIndex = 0;
+      var attempts = 0;
+      Object? lastError;
+      StackTrace? lastStack;
 
-      var streamEncPos = encOffset;
-      final chunkCompleter = Completer<void>();
-      final pending = <Uint8List>[];
-      var processing = false;
-      var streamDone = false;
-
-      Future<void> drain() async {
-        if (processing) return;
-        processing = true;
+      while (_available < length && !_cancelled) {
+        final http.StreamedResponse resp;
+        var encOffset = _available == 0 && pendingInitial != null
+            ? nextEncryptedOffset
+            : (pendingInitial != null
+                  ? nextEncryptedOffset
+                  : headerStrip + _available);
         try {
-          while (pending.isNotEmpty && !_cancelled) {
-            final chunk = pending.removeAt(0);
-            if (chunk.isEmpty) continue;
-            final chunkStart = streamEncPos;
-            streamEncPos += chunk.length;
-
-            final neededEncStart = headerStrip + _available;
-            if (streamEncPos <= neededEncStart) continue;
-
-            final skip = math.max(0, neededEncStart - chunkStart);
-            final effectiveEncOffset = chunkStart + skip;
-            final slice = skip == 0
-                ? chunk
-                : Uint8List.sublistView(chunk, skip);
-            final plain = slice.length <= 256 * 1024
-                ? PlayPlayNativeFfi.decryptRangeSync(
-                    audioKey,
-                    effectiveEncOffset,
-                    slice,
-                  )
-                : await PlayPlayNativeFfi.decryptRange(
-                    audioKey,
-                    effectiveEncOffset,
-                    slice,
-                  );
-            if (_cancelled) break;
-            final writable = math.min(plain.length, length - _available);
-            if (writable > 0) {
-              _buffer.setRange(_available, _available + writable, plain);
-              _available += writable;
-              onProgress?.call(0.35 + 0.65 * progress);
-              _wake();
+          if (pendingInitial != null) {
+            resp = pendingInitial;
+            pendingInitial = null;
+          } else {
+            final url = cdnUrls[urlIndex % cdnUrls.length];
+            final req = http.Request('GET', Uri.parse(url))
+              ..headers['User-Agent'] =
+                  PlayPlayDesktopAuthService.desktopUserAgent;
+            if (encOffset > 0) {
+              req.headers['Range'] = 'bytes=$encOffset-';
+            }
+            resp = await client.send(req).timeout(const Duration(seconds: 15));
+            if (resp.statusCode != 200 && resp.statusCode != 206) {
+              await resp.stream.listen(null).cancel();
+              throw StateError('PlayPlay CDN tail HTTP ${resp.statusCode}');
+            }
+            // If the CDN ignored Range and returned 200 from byte 0, skip
+            // already populated bytes cleanly.
+            if (resp.statusCode == 200 && encOffset > 0) {
+              encOffset = 0;
             }
           }
-          if (streamDone && !chunkCompleter.isCompleted) {
-            chunkCompleter.complete();
-          }
-        } catch (e, st) {
-          if (!chunkCompleter.isCompleted) chunkCompleter.completeError(e, st);
-        } finally {
-          processing = false;
-        }
-      }
 
-      _tailSub = resp.stream.listen(
-        (data) {
+          final availBefore = _available;
+          await _consumeStream(
+            resp: resp,
+            audioKey: audioKey,
+            startEncOffset: encOffset,
+            onProgress: onProgress,
+          );
           if (_cancelled) return;
-          pending.add(data is Uint8List ? data : Uint8List.fromList(data));
-          unawaited(drain());
-        },
-        onError: (Object e, StackTrace st) {
-          if (!chunkCompleter.isCompleted) chunkCompleter.completeError(e, st);
-        },
-        onDone: () {
-          streamDone = true;
-          unawaited(drain());
-        },
-        cancelOnError: true,
-      );
+          if (_available >= length) break;
+          // Stream ended early without an error: if we made forward progress,
+          // keep resuming seamlessly; otherwise count as a failed attempt.
+          if (_available > availBefore) {
+            attempts = 0;
+          } else {
+            attempts++;
+          }
+          lastError = StateError(
+            'PlayPlay CDN stream ended early ($_available / $length bytes)',
+          );
+          lastStack = StackTrace.current;
+        } catch (e, st) {
+          if (_cancelled) return;
+          lastError = e;
+          lastStack = st;
+          attempts++;
+        }
 
-      await chunkCompleter.future;
-      _tailSub = null;
-      if (_cancelled) return;
-
-      if (_available < length) {
-        throw StateError(
-          'PlayPlay CDN stream ended early ($_available / $length bytes)',
+        if (_available >= length || _cancelled) break;
+        if (attempts >= _maxResumeAttempts || cdnUrls.isEmpty) {
+          Error.throwWithStackTrace(lastError, lastStack);
+        }
+        // Reset dead pooled sockets and rotate to the next CDN mirror before
+        // resuming from `headerStrip + _available`, keeping ExoPlayer playing
+        // smoothly from already-decrypted bytes.
+        Http2Client.resetConnections();
+        urlIndex = (urlIndex + 1) % cdnUrls.length;
+        final delayMs = math.min(200 * attempts, 1200);
+        debugPrint(
+          '[playplay-src] Resuming tail at $_available/$length '
+          '(attempt $attempts/$_maxResumeAttempts, cdn #$urlIndex)',
         );
+        await Future<void>.delayed(Duration(milliseconds: delayMs));
       }
+
+      if (_cancelled) return;
       _completed = true;
       onProgress?.call(1.0);
       _wake();
@@ -244,6 +236,93 @@ class PlayPlayProgressiveAudio implements ProgressiveAudio {
       _stackTrace = st;
       _wake();
       if (!_done.isCompleted) _done.completeError(e, st);
+    }
+  }
+
+  Future<void> _consumeStream({
+    required http.StreamedResponse resp,
+    required Uint8List audioKey,
+    required int startEncOffset,
+    void Function(double progress)? onProgress,
+  }) async {
+    var streamEncPos = startEncOffset;
+    final chunkCompleter = Completer<void>();
+    final pending = <Uint8List>[];
+    var processing = false;
+    var streamDone = false;
+
+    Future<void> drain() async {
+      if (processing) return;
+      processing = true;
+      try {
+        while (pending.isNotEmpty && !_cancelled) {
+          final chunk = pending.removeAt(0);
+          if (chunk.isEmpty) continue;
+          final chunkStart = streamEncPos;
+          streamEncPos += chunk.length;
+
+          final neededEncStart = headerStrip + _available;
+          if (streamEncPos <= neededEncStart) continue;
+
+          final skip = math.max(0, neededEncStart - chunkStart);
+          final effectiveEncOffset = chunkStart + skip;
+          final slice = skip == 0 ? chunk : Uint8List.sublistView(chunk, skip);
+          final plain = slice.length <= 256 * 1024
+              ? PlayPlayNativeFfi.decryptRangeSync(
+                  audioKey,
+                  effectiveEncOffset,
+                  slice,
+                )
+              : await PlayPlayNativeFfi.decryptRange(
+                  audioKey,
+                  effectiveEncOffset,
+                  slice,
+                );
+          if (_cancelled) break;
+          final writable = math.min(plain.length, length - _available);
+          if (writable > 0) {
+            _buffer.setRange(_available, _available + writable, plain);
+            _available += writable;
+            onProgress?.call(0.35 + 0.65 * progress);
+            _wake();
+          }
+        }
+        if (streamDone && !chunkCompleter.isCompleted) {
+          chunkCompleter.complete();
+        }
+      } catch (e, st) {
+        if (!chunkCompleter.isCompleted) chunkCompleter.completeError(e, st);
+      } finally {
+        processing = false;
+      }
+    }
+
+    _tailSub = resp.stream
+        .timeout(_chunkInactivityTimeout)
+        .listen(
+          (data) {
+            if (_cancelled) return;
+            pending.add(data is Uint8List ? data : Uint8List.fromList(data));
+            unawaited(drain());
+          },
+          onError: (Object e, StackTrace st) {
+            if (!chunkCompleter.isCompleted) {
+              chunkCompleter.completeError(e, st);
+            }
+          },
+          onDone: () {
+            streamDone = true;
+            unawaited(drain());
+          },
+          cancelOnError: true,
+        );
+
+    try {
+      await chunkCompleter.future;
+    } finally {
+      final sub = _tailSub;
+      _tailSub = null;
+      if (sub != null) unawaited(sub.cancel());
     }
   }
 

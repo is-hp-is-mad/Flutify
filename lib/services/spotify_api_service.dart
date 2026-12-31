@@ -131,12 +131,14 @@ class SpotifyApiService {
   late final DesktopDataSource _oauthCatalog = DesktopDataSource(
     _client,
     headers: _desktopHeaders,
+    onUnauthorized: _forceRefreshDesktopAuth,
     language: () => AppLocale.spotifyLanguage,
   );
 
   late final DesktopDataSource _webCatalog = DesktopDataSource(
     _client,
     headers: _webHeaders,
+    onUnauthorized: _forceRefreshWebAuth,
     language: () => AppLocale.spotifyLanguage,
     useRustBackend: !_hasCustomClient,
   );
@@ -145,6 +147,9 @@ class SpotifyApiService {
   late final LyricsService lyrics = LyricsService(
     _client,
     headers: _headers,
+    onUnauthorized: () => _useDesktopOAuth
+        ? _forceRefreshDesktopAuth()
+        : _forceRefreshWebAuth(),
     useRustSession: () => !_useDesktopOAuth,
   );
 
@@ -169,6 +174,7 @@ class SpotifyApiService {
       DesktopLibrarySource(
         client: _client,
         headers: oauth ? _desktopHeaders : _webHeaders,
+        onUnauthorized: oauth ? _forceRefreshDesktopAuth : _forceRefreshWebAuth,
         data: data,
         username: () => _storage.username,
         signedIn: () => isConfigured,
@@ -277,15 +283,49 @@ class SpotifyApiService {
     };
   }
 
-  /// Request headers: when signed in, first makes sure access_token hasn't
-  /// expired; if renewal fails, the old value is kept and the API's 401 shows
-  /// it.
+  static const Duration _forceRefreshCooldown = Duration(seconds: 15);
+  DateTime? _lastForcedDesktopRefresh;
+  DateTime? _lastForcedWebRefresh;
+
+  Future<void> _forceRefreshDesktopAuth() async {
+    final now = DateTime.now();
+    final last = _lastForcedDesktopRefresh;
+    if (last != null && now.difference(last) < _forceRefreshCooldown) return;
+    _lastForcedDesktopRefresh = now;
+    if (_storage.isDesktopSession) {
+      await _auth?.refreshAccessToken();
+    } else if (_desktopAuth?.useForApi == true) {
+      await _desktopAuth!.ensureDesktopAccessToken(forceRefresh: true);
+    }
+  }
+
+  Future<void> _forceRefreshWebAuth() async {
+    final now = DateTime.now();
+    final last = _lastForcedWebRefresh;
+    if (last != null && now.difference(last) < _forceRefreshCooldown) return;
+    _lastForcedWebRefresh = now;
+    final auth = _auth;
+    if (auth != null && auth.isLoggedIn) {
+      await auth.refreshAccessToken();
+    }
+  }
+
+  /// Request headers: when signed in, ensures access_token is valid before
+  /// sending. If renewal fails while the cached token is already expired,
+  /// propagates the error instead of sending a guaranteed-401 stale token.
   Future<Map<String, String>> _webHeaders() async {
     final auth = _auth;
     if (auth != null && auth.isLoggedIn) {
       try {
         await auth.ensureAccessToken();
-      } catch (_) {}
+      } catch (_) {
+        if (!auth.hasFreshAccessToken) rethrow;
+      }
+      if (_storage.clientToken.isEmpty) {
+        try {
+          await auth.ensureClientToken();
+        } catch (_) {}
+      }
     }
     final token = _storage.accessToken;
     final clientToken = _storage.clientToken;

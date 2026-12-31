@@ -32,11 +32,17 @@ class LyricsException implements Exception {
 /// declare the web player with `app-platform: WebPlayer`.
 class LyricsService {
   final http.Client _client;
-  final Future<Map<String, String>> Function() _headers;
+  final Future<Map<String, String>> Function() headers;
+  final Future<void> Function()? onUnauthorized;
 
   final bool Function()? useRustSession;
 
-  LyricsService(this._client, {required this._headers, this.useRustSession});
+  LyricsService(
+    this._client, {
+    required this.headers,
+    this.onUnauthorized,
+    this.useRustSession,
+  });
 
   /// Fetches lyrics for [trackId] (base62).
   ///
@@ -73,23 +79,35 @@ class LyricsService {
       '{track_id}',
       trackId,
     );
-    final headers = await _headers();
-    final http.Response res;
-    try {
-      res = await _client.get(
+    final uri = Uri.parse(
+      '${SpotifyEndpoints.defaultSpClientBase}$path?format=json&vocalRemoval=false&market=from_token&clientLanguage=all',
+    );
+    Future<http.Response> send() async {
+      final reqHeaders = await headers();
+      return _client.get(
         // The official player's ALL_LANGUAGES mode: fetch the translations the
         // source already has in one request.
-        Uri.parse(
-          '${SpotifyEndpoints.defaultSpClientBase}$path?format=json&vocalRemoval=false&market=from_token&clientLanguage=all',
-        ),
+        uri,
         headers: {
           // Without an official client identity (no app-platform header),
           // declare as the web player
-          if (!headers.containsKey('app-platform')) 'app-platform': 'WebPlayer',
-          ...headers,
+          if (!reqHeaders.containsKey('app-platform'))
+            'app-platform': 'WebPlayer',
+          ...reqHeaders,
           'Accept': 'application/json',
         },
       );
+    }
+
+    http.Response res;
+    try {
+      res = await send();
+      if (res.statusCode == 401 && onUnauthorized != null) {
+        try {
+          await onUnauthorized!();
+          res = await send();
+        } catch (_) {}
+      }
     } catch (e) {
       throw LyricsException('获取歌词失败，请检查网络：$e');
     }

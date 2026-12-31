@@ -20,11 +20,13 @@ class PathfinderClient {
 
   final http.Client _client;
   final Future<Map<String, String>> Function() headers;
+  final Future<void> Function()? onUnauthorized;
   final bool useRustBackend;
 
   PathfinderClient(
     this._client, {
     required this.headers,
+    this.onUnauthorized,
     this.useRustBackend = false,
   });
 
@@ -74,20 +76,28 @@ class PathfinderClient {
         }
       }
     }
-    final res = await _client.post(
+    final body = jsonEncode({
+      'variables': variables,
+      'operationName': op.name,
+      'extensions': {
+        'persistedQuery': {'version': 1, 'sha256Hash': op.sha256Hash},
+      },
+    });
+    Future<http.Response> send() async => _client.post(
       Uri.parse(endpoint),
       headers: {
         ...await headers(),
         'content-type': 'application/json;charset=UTF-8',
       },
-      body: jsonEncode({
-        'variables': variables,
-        'operationName': op.name,
-        'extensions': {
-          'persistedQuery': {'version': 1, 'sha256Hash': op.sha256Hash},
-        },
-      }),
+      body: body,
     );
+    var res = await send();
+    if (res.statusCode == 401 && onUnauthorized != null) {
+      try {
+        await onUnauthorized!();
+        res = await send();
+      } catch (_) {}
+    }
 
     Object? json;
     try {

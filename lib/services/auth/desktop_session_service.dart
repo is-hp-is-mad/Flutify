@@ -278,17 +278,35 @@ class DesktopSessionService implements DeviceAuthorizer {
 
   /// Requests a client-token as the desktop client; the caller stores it.
   Future<SessionToken> requestClientToken(String deviceId) async {
-    final resp = await _client
-        .post(
-          Uri.parse(SpotifyAuthConstants.clientTokenEndpoint),
-          headers: const {
-            'Content-Type': 'application/x-protobuf',
-            'Accept': 'application/json',
-            'User-Agent': SpotifyAuthConstants.desktopUserAgent,
-          },
-          body: clientTokenRequest(deviceId),
-        )
-        .timeout(_requestTimeout);
+    http.Response? resp;
+    Object? lastError;
+    for (var retry = 0; retry < 2; retry++) {
+      try {
+        resp = await _client
+            .post(
+              Uri.parse(SpotifyAuthConstants.clientTokenEndpoint),
+              headers: const {
+                'Content-Type': 'application/x-protobuf',
+                'Accept': 'application/json',
+                'User-Agent': SpotifyAuthConstants.desktopUserAgent,
+              },
+              body: clientTokenRequest(deviceId),
+            )
+            .timeout(_requestTimeout);
+        if (resp.statusCode >= 500 && retry == 0) {
+          Http2Client.resetConnections();
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
+        break;
+      } on Exception catch (e) {
+        if (!_isConnectionError(e) || retry > 0) rethrow;
+        lastError = e;
+        Http2Client.resetConnections();
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    if (resp == null) throw lastError!;
     if (resp.statusCode != 200) {
       throw StateError('client-token HTTP ${resp.statusCode}');
     }
@@ -333,8 +351,12 @@ class DesktopSessionService implements DeviceAuthorizer {
   // ---------------------------------------------------------------------------
 
   /// POSTs to the token endpoint with a DPoP proof, answering a
-  /// `dpop-nonce` challenge and one dropped connection or 5xx.
+  /// `dpop-nonce` challenge and transient dropped connections or 5xx.
   Future<http.Response> _postToken(String pem, Map<String, String> body) async {
+    const retryDelays = [
+      Duration(milliseconds: 500),
+      Duration(milliseconds: 1200),
+    ];
     var challenges = 0;
     var failures = 0;
     while (true) {
@@ -352,8 +374,9 @@ class DesktopSessionService implements DeviceAuthorizer {
             )
             .timeout(_requestTimeout);
       } on Exception catch (e) {
-        if (!_isConnectionError(e) || failures++ > 0) rethrow;
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (!_isConnectionError(e) || failures >= retryDelays.length) rethrow;
+        Http2Client.resetConnections();
+        await Future<void>.delayed(retryDelays[failures++]);
         continue;
       }
       final nonce = resp.headers['dpop-nonce'];
@@ -367,8 +390,9 @@ class DesktopSessionService implements DeviceAuthorizer {
           challenges++ < 2) {
         continue;
       }
-      if (resp.statusCode >= 500 && failures++ == 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (resp.statusCode >= 500 && failures < retryDelays.length) {
+        Http2Client.resetConnections();
+        await Future<void>.delayed(retryDelays[failures++]);
         continue;
       }
       return resp;

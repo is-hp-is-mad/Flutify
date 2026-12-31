@@ -95,6 +95,8 @@ class Http2Client extends http.BaseClient {
       'api.spotify.com',
       'clienttoken.spotify.com',
       'apresolve.spotify.com',
+      'accounts.spotify.com',
+      'open.spotify.com',
     };
     if (exact.contains(host)) return true;
     // Access points handed out by apresolve, e.g. gae2-spclient.spotify.com /

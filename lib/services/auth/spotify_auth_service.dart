@@ -290,6 +290,27 @@ class SpotifyAuthService {
   // Token renewal
   // ---------------------------------------------------------------------------
 
+  /// Whether the stored access_token is non-empty and still inside its fresh
+  /// validity window.
+  bool get hasFreshAccessToken =>
+      _storage.accessToken.isNotEmpty && _isFresh(_storage.accessTokenExpiry);
+
+  /// Proactively refreshes expired access / client tokens when the app returns
+  /// to the foreground after being suspended or backgrounded.
+  Future<void> refreshIfExpiredOnResume() async {
+    if (!isLoggedIn || sessionExpired.value) return;
+    final futures = <Future<Object?>>[];
+    if (!hasFreshAccessToken) {
+      futures.add(ensureAccessToken().catchError((Object _) => ''));
+    }
+    if (_storage.clientToken.isEmpty ||
+        _storage.clientTokenProfile != _profile.name ||
+        !_isFresh(_storage.clientTokenExpiry)) {
+      futures.add(ensureClientToken().catchError((Object _) => ''));
+    }
+    if (futures.isNotEmpty) await Future.wait(futures);
+  }
+
   /// Returns a valid access_token; renews it when expired (minted with `sp_dc`
   /// in a Web session, refreshed in a Desktop session).
   Future<String> ensureAccessToken() {

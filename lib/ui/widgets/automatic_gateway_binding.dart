@@ -4,6 +4,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/auth/playplay_desktop_auth_service.dart';
+import '../../services/auth/spotify_auth_service.dart';
 import '../../services/network/http2_client.dart';
 import '../../services/network/network_proxy.dart';
 import '../../services/playback/playback_region_gate.dart';
@@ -35,19 +37,33 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
   StreamSubscription<List<ConnectivityResult>>? _network;
   String? _lastProxyKey;
   DateTime _lastTick = DateTime.now();
+  bool _wasBackgrounded = false;
 
   /// A gap this long between two ticks of [_proxyWatcher] means the app was
   /// suspended (Android freezer, computer asleep).
-  static const Duration _suspendedAfter = Duration(seconds: 30);
+  static const Duration _suspendedAfter = Duration(seconds: 15);
 
   /// Connections do not survive a suspension, but nothing says so: a request
   /// sent on one would wait until it times out. Wall-clock time is what
   /// counts, since timers stand still meanwhile.
-  void _noteAwake() {
+  void _noteAwake({bool forceReset = false}) {
     final now = DateTime.now();
     final gap = now.difference(_lastTick);
     _lastTick = now;
-    if (gap > _suspendedAfter) Http2Client.resetConnections();
+    if (forceReset || gap > _suspendedAfter) {
+      Http2Client.resetConnections();
+      _refreshExpiredTokens();
+    }
+  }
+
+  void _refreshExpiredTokens() {
+    if (!mounted) return;
+    final auth = context.read<SpotifyAuthService?>();
+    if (auth != null) unawaited(auth.refreshIfExpiredOnResume());
+    final playPlayAuth = context.read<PlayPlayDesktopAuthService?>();
+    if (playPlayAuth != null) {
+      unawaited(playPlayAuth.refreshIfExpiredOnResume());
+    }
   }
 
   @override
@@ -105,8 +121,15 @@ class _AutomaticGatewayBindingState extends State<AutomaticGatewayBinding>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _wasBackgrounded = true;
+      return;
+    }
     if (state != AppLifecycleState.resumed) return;
-    _noteAwake();
+    final resumedFromBackground = _wasBackgrounded;
+    _wasBackgrounded = false;
+    _noteAwake(forceReset: resumedFromBackground);
     _refresh();
   }
 
