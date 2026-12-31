@@ -90,7 +90,7 @@ void main() {
       ], ctx.withReordered(true, sortingCriteria: 'title,original_index'));
 
       expect(playback.currentTrack?.id, b.id);
-      expect(playback.isPlaying, isTrue);
+      expect(playback.isPlaybackActive, isTrue);
       expect(loader.loaded.skip(loads), isNot(contains(b.id)));
       expect(next(), [a.id]);
       expect(playback.playbackContext.reordered, isTrue);
