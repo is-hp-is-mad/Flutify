@@ -212,21 +212,17 @@ class AudioPlayerService implements AudioEngine {
   Future<void> pause() async {
     if (_recreateOnSwitch) {
       // On HarmonyOS, `fluttertpc_just_audio`'s `MediaAvPlayer` leaves
-      // `isPlaying = true` when AVPlayer enters `'completed'`. Calling native
-      // `pause()` in `'completed'` (or `'idle'`) throws `5400102`
-      // (`AVPLAYER_STATE_ERROR`), which `PlaybackProvider._playAudio()` wraps
-      // as a network error during auto-next-track.
-      final state = _player.processingState;
-      if (state == ProcessingState.completed ||
-          state == ProcessingState.idle ||
-          !_player.playing) {
-        return;
-      }
+      // `isPlaying = true` when AVPlayer enters `'completed'`, and starts
+      // playing again after the next seek because of it: at the end of a
+      // list, going back to the start would play the last song for ever. So
+      // the port has to hear about this pause. It clears the flag first, and
+      // then AVPlayer refuses with `5400102` (`AVPLAYER_STATE_ERROR`), which
+      // `PlaybackProvider._playAudio()` would wrap as a network error during
+      // auto-next-track.
       try {
         await _player.pause();
       } on PlatformException {
-        // Guard against an end-of-track race where native AVPlayer reached
-        // `'completed'` before Dart received the state event.
+        // Already stopped, which is all that was asked for.
       }
       return;
     }

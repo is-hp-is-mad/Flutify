@@ -1,0 +1,37 @@
+# TEMPORARY: quick look at the new tests, on the old and the new code. Prints
+# the outcome without failing the run; removed before the fix is final. The
+# real check is ci.yml (task=verify).
+name: zz OHOS early end tests
+on:
+  push:
+    branches: ['claude/ohos-false-skip-ytiqv6']
+    paths: ['.github/workflows/zz-ohos-just-audio-source.yml', 'lib/**', 'test/**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        code: [old, new]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - if: matrix.code == 'old'
+        run: |
+          git fetch -q origin main
+          git checkout origin/main -- lib/providers/playback_provider.dart lib/services/audio_player_service.dart
+          flutter test test/ohos_audio_player_test.dart || echo "OLD CODE: tests fail"
+      - if: matrix.code == 'new'
+        run: |
+          dart format --output=none --set-exit-if-changed lib test || echo "FORMAT needed"
+          flutter analyze lib test || echo "ANALYZE found something"
+          flutter test test/early_end_guard_test.dart test/ohos_early_end_test.dart test/ohos_audio_player_test.dart test/playback_provider_test.dart test/playback_volume_test.dart test/architecture || echo "NEW CODE: tests fail"
