@@ -493,7 +493,10 @@ class PlaybackDeviceHost implements ConnectDeviceHost {
       startAt: position,
       paused: paused,
     );
-    // Only now: switching contexts puts the default repeat mode in place
+    // Only now: switching contexts puts the default repeat mode in place.
+    // Sync _repeatContext with the new context's mode so a subsequent
+    // repeat_track=false cannot resurrect the previous context's flag.
+    _repeatContext = playback.repeatMode == SpotifyRepeatMode.context;
     _applyOptions(
       OptionsCommand(
         repeatContext: options.repeatContext,

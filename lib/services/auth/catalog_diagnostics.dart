@@ -67,6 +67,14 @@ class CatalogDiagnostics extends http.BaseClient {
         headers['client-token'] == client &&
         headers['user-agent'] == profile.userAgent &&
         profile.headers.entries.every((e) => headers[e.key] == e.value);
+    if (auth.isDesktopSession &&
+        matches(
+          SpotifyClientProfile.desktop,
+          auth.accessToken,
+          auth.clientToken,
+        )) {
+      return CatalogIdentity.desktop;
+    }
     if (auth.username.isNotEmpty &&
         auth.desktopOAuthOwner == auth.username &&
         matches(

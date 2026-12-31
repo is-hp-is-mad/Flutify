@@ -96,7 +96,24 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
           );
         }
 
-        final grant = auth.hasWebGrant;
+        final desktopSession = store.isDesktopSession;
+        final grant = desktopSession || auth.hasWebGrant;
+        final accessToken = desktopSession
+            ? store.accessToken
+            : store.playPlayAccessToken;
+        final accessExpiry = desktopSession
+            ? store.accessTokenExpiry
+            : store.playPlayAccessExpiry;
+        final clientToken = desktopSession
+            ? store.clientToken
+            : store.playPlayClientToken;
+        final clientExpiry = desktopSession
+            ? store.clientTokenExpiry
+            : store.playPlayClientTokenExpiry;
+        final canProbe =
+            !_pending &&
+            (desktopSession || auth.hasWebSession) &&
+            store.username.isNotEmpty;
         return ExpansionTile(
           onExpansionChanged: (expanded) {
             if (expanded) setState(() {});
@@ -104,7 +121,9 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
           leading: const Icon(Icons.fact_check_outlined),
           title: Text(zh ? 'Desktop API 诊断' : 'Desktop API diagnostics'),
           subtitle: Text(
-            auth.useForApi
+            desktopSession
+                ? (zh ? 'Desktop · 独立登录' : 'Desktop · Standalone session')
+                : auth.useForApi
                 ? (zh ? 'Desktop · 已核对当前账号' : 'Desktop · Account verified')
                 : (auth.hasWebSession ? 'Web' : (zh ? '未登录' : 'Signed out')),
           ),
@@ -112,30 +131,25 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
           expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             row(
-              zh ? 'Web 登录' : 'Web session',
-              auth.hasWebSession
-                  ? (zh ? '已登录' : 'Signed in')
+              zh ? '登录模式' : 'Session mode',
+              desktopSession
+                  ? (zh ? 'Desktop API（无 Web 会话）' : 'Desktop API (no Web)')
+                  : auth.hasWebSession
+                  ? (zh ? 'Web 登录' : 'Web session')
                   : (zh ? '未登录' : 'Signed out'),
+              highlight: desktopSession,
             ),
-            row(
-              'Desktop OAuth',
-              grant
-                  ? (zh ? '已授权 · 账号一致' : 'Authorized · Account matched')
-                  : (zh ? '未验证' : 'Not verified'),
-              highlight: grant,
-            ),
+            if (!desktopSession)
+              row(
+                'Desktop OAuth',
+                auth.hasWebGrant
+                    ? (zh ? '已授权 · 账号一致' : 'Authorized · Account matched')
+                    : (zh ? '未验证' : 'Not verified'),
+                highlight: auth.hasWebGrant,
+              ),
             if (grant) ...[
-              row(
-                'Access token',
-                expiry(store.playPlayAccessToken, store.playPlayAccessExpiry),
-              ),
-              row(
-                'Client token',
-                expiry(
-                  store.playPlayClientToken,
-                  store.playPlayClientTokenExpiry,
-                ),
-              ),
+              row('Access token', expiry(accessToken, accessExpiry)),
+              row('Client token', expiry(clientToken, clientExpiry)),
             ],
             const Divider(height: 20),
             result(zh ? '最近歌单请求' : 'Last playlist', CatalogRequest.playlist),
@@ -152,10 +166,7 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed:
-                  _pending || !auth.hasWebSession || store.username.isEmpty
-                  ? null
-                  : () => _probe(api),
+              onPressed: canProbe ? () => _probe(api) : null,
               icon: const Icon(Icons.sync_rounded, size: 18),
               label: Text(
                 _pending
