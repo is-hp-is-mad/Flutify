@@ -120,8 +120,11 @@ final class PlatformFeatures {
       return
     }
     // Pause or next while nothing runs: doing it later, once the app is
-    // opened, would only surprise. The widget still thought it was playing
-    updateWidgets { $0.playing = false }
+    // opened, would only surprise. The widget still thought it was playing.
+    // All at once: the system may suspend the app as soon as this returns
+    snapshot.playing = false
+    WidgetStore.save(snapshot)
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   // MARK: App icon
@@ -177,7 +180,7 @@ final class PlatformFeatures {
   /// still fills the large square cover.
   private func saveCover(_ path: String?) {
     guard path != coverPath || path == nil, let file = WidgetStore.coverFile else { return }
-    coverPath = path
+    coverPath = nil
     guard let path, let image = UIImage(contentsOfFile: path),
       let small = image.preparingThumbnail(of: fit(image.size, 640)),
       let data = small.jpegData(compressionQuality: 0.85)
@@ -185,7 +188,8 @@ final class PlatformFeatures {
       try? FileManager.default.removeItem(at: file)
       return
     }
-    try? data.write(to: file, options: .atomic)
+    // Only once it worked: otherwise the next update tries again
+    if (try? data.write(to: file, options: .atomic)) != nil { coverPath = path }
   }
 
   private func fit(_ size: CGSize, _ side: CGFloat) -> CGSize {

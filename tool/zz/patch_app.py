@@ -14,7 +14,9 @@ r('''  return FlutifyApp(
     final file = File('${Directory.systemTemp.path}/art_${url.hashCode.abs()}.png');
     if (!file.existsSync()) {
       final r = await (await HttpClient().getUrl(Uri.parse(url))).close();
-      await r.pipe(file.openWrite());
+      final part = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}');
+      await r.pipe(part.openWrite());
+      await part.rename(file.path);
     }
     return file.path;
   }
