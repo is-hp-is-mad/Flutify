@@ -71,7 +71,9 @@ jobs:
           mkdir -p ~/lib; sudo apt-get install -y -q libbrotli-dev libc-ares-dev zlib1g-dev xvfb > /dev/null
           echo > ~/e.c; mk() { gcc -shared -fPIC -o ~/lib/$1.so ~/e.c -Wl,--no-as-needed "${@:2}"; }
           mk libshared_libz -lz; mk libbrotli_shared -lbrotlienc -lbrotlidec; mk libc_ares -lcares
-          for l in bsl crypto pki tls; do mk libopenhitls_$l; done; cp $b/libhilog_linux.so ~/lib/libhilog.so
+          find $b -name '*.so' -exec nm -D --undefined-only {} + 2>/dev/null | awk '$1=="U"{print $2}' | grep -oE '^(HITLS|BSL|CRYPT|SAL|PKI|LIST|GENERAL)\w*' | sort -u > ~/u.txt; wc -l ~/u.txt
+          sed 's/.*/void *&(void) { return 0; }/' ~/u.txt > ~/s.c; gcc -w -fno-builtin -shared -fPIC -o ~/lib/libopenhitls_bsl.so ~/s.c
+          for l in crypto pki tls; do mk libopenhitls_$l; done; cp $b/libhilog_linux.so ~/lib/libhilog.so
           dirs=$HOME/lib:$dirs
           LD_LIBRARY_PATH=$dirs ldd $b/Previewer | grep "not found" | sort -u
           P=~/p/entry/.preview/default/intermediates; echo '{}' > ~/fp.json
