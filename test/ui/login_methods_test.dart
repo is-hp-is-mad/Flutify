@@ -35,6 +35,7 @@ void main() {
     required VoidCallback onWeb,
     VoidCallback? onBrowser,
     VoidCallback? onQr,
+    bool? preferDesktop,
     Locale locale = const Locale('zh'),
     Size size = const Size(360, 740),
   }) async {
@@ -54,6 +55,7 @@ void main() {
                 onWebSignIn: onWeb,
                 onDesktopBrowser: onBrowser,
                 onDesktopQr: onQr,
+                preferDesktopOverride: preferDesktop,
               ),
             ),
           ),
@@ -81,6 +83,20 @@ void main() {
       await tester.tap(find.text(label));
     }
     expect(taps, ['web', 'browser', 'qr']);
+  });
+
+  testWidgets('无 Widevine / WebView 解密时优先置顶 Desktop API', (tester) async {
+    await pumpIntro(
+      tester,
+      onWeb: () {},
+      onBrowser: () {},
+      onQr: () {},
+      preferDesktop: true,
+    );
+    final desktopY = tester.getTopLeft(find.text('Desktop API')).dy;
+    final webY = tester.getTopLeft(find.text('Web API')).dy;
+    expect(desktopY, lessThan(webY));
+    expect(find.textContaining('无 Widevine'), findsOneWidget);
   });
 
   testWidgets('没有 Desktop 登录服务时只剩 Web', (tester) async {

@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/platform/flutify_platform.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../services/auth/drm_capability_probe.dart';
 import '../../../widgets/app_button.dart';
 import 'auth_error_banner.dart';
 import 'login_hero.dart';
@@ -12,24 +14,52 @@ import 'login_hero.dart';
 /// Initial state of the sign-in page: hero + title + one card per way to sign
 /// in.
 ///
-/// - Web API ([onWebSignIn]): the in-app web sign-in page. Songs play on this
-///   device.
-/// - Desktop API ([onDesktopBrowser] / [onDesktopQr]): OAuth in the browser or
-///   a QR code, with no Web sign-in. Songs protected by Widevine can't play on
-///   this device, and the card says so before the user picks it.
+/// Platforms with working WebView/DRM decryption (macOS, iOS, Windows with
+/// WebView2, Android with Widevine, Linux with Chrome/Firefox) put Web API
+/// first; platforms without it (HarmonyOS, Android devices lacking Widevine,
+/// etc.) put Desktop API first so users immediately see the working playback
+/// option.
 ///
 /// The Desktop card is left out when that sign-in is not available.
-class LoginIntroView extends StatelessWidget {
+class LoginIntroView extends StatefulWidget {
   final VoidCallback onWebSignIn;
   final VoidCallback? onDesktopBrowser;
   final VoidCallback? onDesktopQr;
+
+  /// Optional test override for whether Desktop API is prioritized first.
+  @visibleForTesting
+  final bool? preferDesktopOverride;
 
   const LoginIntroView({
     super.key,
     required this.onWebSignIn,
     this.onDesktopBrowser,
     this.onDesktopQr,
+    this.preferDesktopOverride,
   });
+
+  @override
+  State<LoginIntroView> createState() => _LoginIntroViewState();
+}
+
+class _LoginIntroViewState extends State<LoginIntroView> {
+  late bool _preferDesktop;
+
+  @override
+  void initState() {
+    super.initState();
+    _preferDesktop =
+        widget.preferDesktopOverride ?? DrmCapabilityProbe.initialPreferDesktop;
+    if (widget.preferDesktopOverride == null) {
+      unawaited(
+        DrmCapabilityProbe.preferDesktopLogin().then((prefer) {
+          if (mounted && prefer != _preferDesktop) {
+            setState(() => _preferDesktop = prefer);
+          }
+        }),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +69,66 @@ class LoginIntroView extends StatelessWidget {
     final failure = context.select<AuthProvider, AuthFailure?>(
       (a) => a.failure,
     );
-    final desktop = onDesktopBrowser != null || onDesktopQr != null;
+    final desktop =
+        widget.onDesktopBrowser != null || widget.onDesktopQr != null;
+    final desktopFirst = desktop && _preferDesktop;
+
+    final webCard = _MethodCard(
+      icon: Icons.language_rounded,
+      title: l10n.loginWebTitle,
+      description: _preferDesktop
+          ? l10n.loginWebDescriptionNoDrm
+          : l10n.loginWebDescription,
+      actions: [
+        if (desktopFirst)
+          AppButton.outlined(
+            size: M3EButtonSize.md,
+            onPressed: widget.onWebSignIn,
+            child: Text(l10n.accountSignIn),
+          )
+        else
+          AppButton.icon(
+            size: M3EButtonSize.md,
+            onPressed: widget.onWebSignIn,
+            icon: const Icon(Icons.login_rounded, size: 20),
+            label: Text(l10n.accountSignIn),
+          ),
+      ],
+    );
+
+    final desktopCard = desktop
+        ? _MethodCard(
+            icon: Icons.computer_rounded,
+            title: l10n.loginDesktopTitle,
+            description: l10n.loginDesktopDescription,
+            actions: [
+              if (widget.onDesktopBrowser != null)
+                desktopFirst
+                    ? AppButton.filled(
+                        size: M3EButtonSize.md,
+                        onPressed: widget.onDesktopBrowser,
+                        child: Text(l10n.loginDesktopBrowser),
+                      )
+                    : AppButton.outlined(
+                        size: M3EButtonSize.md,
+                        onPressed: widget.onDesktopBrowser,
+                        child: Text(l10n.loginDesktopBrowser),
+                      ),
+              if (widget.onDesktopQr != null)
+                desktopFirst && widget.onDesktopBrowser == null
+                    ? AppButton.filled(
+                        size: M3EButtonSize.md,
+                        onPressed: widget.onDesktopQr,
+                        child: Text(l10n.loginDesktopQr),
+                      )
+                    : AppButton.outlined(
+                        size: M3EButtonSize.md,
+                        onPressed: widget.onDesktopQr,
+                        child: Text(l10n.loginDesktopQr),
+                      ),
+            ],
+          )
+        : null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -66,42 +155,13 @@ class LoginIntroView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        _MethodCard(
-          icon: Icons.language_rounded,
-          title: l10n.loginWebTitle,
-          description: FlutifyPlatform.supportsEmbeddedDrm
-              ? l10n.loginWebDescription
-              : l10n.loginWebDescriptionNoDrm,
-          actions: [
-            AppButton.icon(
-              size: M3EButtonSize.md,
-              onPressed: onWebSignIn,
-              icon: const Icon(Icons.login_rounded, size: 20),
-              label: Text(l10n.accountSignIn),
-            ),
-          ],
-        ),
-        if (desktop) ...[
+        if (desktopFirst) ...[
+          desktopCard!,
           const SizedBox(height: 14),
-          _MethodCard(
-            icon: Icons.computer_rounded,
-            title: l10n.loginDesktopTitle,
-            description: l10n.loginDesktopDescription,
-            actions: [
-              if (onDesktopBrowser != null)
-                AppButton.outlined(
-                  size: M3EButtonSize.md,
-                  onPressed: onDesktopBrowser,
-                  child: Text(l10n.loginDesktopBrowser),
-                ),
-              if (onDesktopQr != null)
-                AppButton.outlined(
-                  size: M3EButtonSize.md,
-                  onPressed: onDesktopQr,
-                  child: Text(l10n.loginDesktopQr),
-                ),
-            ],
-          ),
+          webCard,
+        ] else ...[
+          webCard,
+          if (desktopCard != null) ...[const SizedBox(height: 14), desktopCard],
         ],
         AuthErrorBanner(
           message: failure == null ? null : authFailureText(l10n, failure),
