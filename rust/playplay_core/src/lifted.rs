@@ -1257,7 +1257,18 @@ pub fn extract_audio_key_cached(obf_key: &[u8; 16]) -> Result<[u8; 16]> {
     if let Some(&k0) = guard.cache.get(obf_key) {
         return Ok(k0);
     }
-    let k0 = guard.vm.extract_audio_key(obf_key)?;
+    if guard.vm.heap_ptr >= HEAP_BASE + (HEAP_SIZE as u64 - 0x40000) {
+        guard.vm = LiftedVm::new()?;
+    }
+    // A run that fails part-way can leave VM TLS/slot state dirty so later keys
+    // fail too; reset to a freshly initialised VM on error.
+    let k0 = match guard.vm.extract_audio_key(obf_key) {
+        Ok(k0) => k0,
+        Err(e) => {
+            guard.vm = LiftedVm::new()?;
+            return Err(e);
+        }
+    };
     if guard.cache.len() < 4096 {
         guard.cache.insert(*obf_key, k0);
     }

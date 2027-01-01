@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
+import '../../core/platform/flutify_platform.dart';
 import '../../models/watch_feed.dart';
+import '../audio/ohos_just_audio.dart';
 import '../downloading_audio_source.dart';
 import '../network/http2_client.dart';
 import '../protocol/http_range_audio.dart';
@@ -21,20 +23,56 @@ import '../protocol/http_range_audio.dart';
 ///   volume, nor vice versa.
 class WatchFeedPreviewPlayer extends ChangeNotifier {
   WatchFeedPreviewPlayer({AudioPlayer? player})
-    : _player = player ?? AudioPlayer() {
+    : _recreateOnSwitch = player == null && FlutifyPlatform.isOhos,
+      _player = player ?? _createDefaultPlayer() {
+    _attachPlayer(_player);
+  }
+
+  static AudioPlayer _createDefaultPlayer() {
+    if (FlutifyPlatform.isOhos) OhosJustAudio.ensureInstalled();
+    return AudioPlayer();
+  }
+
+  AudioPlayer _player;
+  final bool _recreateOnSwitch;
+  bool _hasLoadedOnce = false;
+  final Set<Future<void>> _closing = {};
+  final http.Client _client = appHttpClient();
+  final List<StreamSubscription<Object?>> _subscriptions = [];
+
+  void _attachPlayer(AudioPlayer player) {
+    for (final s in _subscriptions) {
+      unawaited(s.cancel());
+    }
+    _subscriptions.clear();
     _subscriptions.addAll([
-      _player.positionStream.listen((p) => position.value = p),
-      _player.durationStream.listen((d) {
-        _duration = d ?? Duration.zero;
-        notifyListeners();
+      player.positionStream.listen((p) {
+        if (!_disposed && identical(_player, player)) position.value = p;
       }),
-      _player.playingStream.listen((_) => notifyListeners()),
+      player.durationStream.listen((d) {
+        if (!_disposed && identical(_player, player)) {
+          _duration = d ?? Duration.zero;
+          notifyListeners();
+        }
+      }),
+      player.playingStream.listen((_) {
+        if (!_disposed && identical(_player, player)) notifyListeners();
+      }),
     ]);
   }
 
-  final AudioPlayer _player;
-  final http.Client _client = appHttpClient();
-  final List<StreamSubscription<Object?>> _subscriptions = [];
+  /// HarmonyOS `fluttertpc_just_audio` cannot reliably reuse an `AVPlayer`
+  /// across `loadUri()` calls (same race as `AudioPlayerService`): swap in a
+  /// fresh `idle` `AudioPlayer` for every new preview clip.
+  void _swapOhosPlayer() {
+    final old = _player;
+    final next = _createDefaultPlayer();
+    _player = next;
+    _attachPlayer(next);
+    final closing = old.dispose().catchError((Object _) {});
+    _closing.add(closing);
+    unawaited(closing.whenComplete(() => _closing.remove(closing)));
+  }
 
   /// Playback position of the current clip (high frequency, notified
   /// separately).
@@ -94,6 +132,10 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _url = audio.url;
     _fade?.cancel();
     _fadeVolume = audio.fadeIn ? 0 : 1;
+    if (_recreateOnSwitch && _hasLoadedOnce) {
+      _swapOhosPlayer();
+    }
+    _hasLoadedOnce = true;
     await _applyVolume();
     position.value = Duration.zero;
     _loading = true;

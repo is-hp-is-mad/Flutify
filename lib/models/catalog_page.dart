@@ -1,6 +1,7 @@
 import 'album.dart';
 import 'artist.dart';
 import 'playlist.dart';
+import 'podcast.dart';
 import 'track.dart';
 
 /// One server page. Offsets count raw entries, including unavailable entries
@@ -53,11 +54,13 @@ class SearchPage {
   final CatalogPage<SpotifyTrack> tracks;
   final CatalogPage<SpotifyArtist> artists;
   final CatalogPage<SpotifyPlaylist> playlists;
+  final CatalogPage<PodcastShow> podcasts;
 
   const SearchPage({
     this.tracks = const CatalogPage(items: []),
     this.artists = const CatalogPage(items: []),
     this.playlists = const CatalogPage(items: []),
+    this.podcasts = const CatalogPage(items: []),
   });
 }
 

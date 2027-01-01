@@ -31,6 +31,29 @@ class PodcastShow {
   });
 
   String get coverUrl => images.isEmpty ? '' : images.first.url;
+
+  /// Parses a Spotify Web API `/search?type=show` item.
+  factory PodcastShow.fromWebJson(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? '';
+    final uri =
+        json['uri']?.toString() ?? (id.isNotEmpty ? 'spotify:show:$id' : '');
+    final rawImages = json['images'];
+    final images = rawImages is List
+        ? rawImages
+              .whereType<Map<String, dynamic>>()
+              .map(SpotifyImage.fromJson)
+              .where((img) => img.url.isNotEmpty)
+              .toList()
+        : const <SpotifyImage>[];
+    return PodcastShow(
+      id: id,
+      uri: uri,
+      name: json['name']?.toString() ?? '',
+      publisher: json['publisher']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      images: images,
+    );
+  }
 }
 
 /// A podcast episode.

@@ -11,6 +11,7 @@ import '../../../models/artist.dart';
 import '../../../models/category.dart';
 import '../../../models/playback_context.dart';
 import '../../../models/playlist.dart';
+import '../../../models/podcast.dart';
 import '../../../models/share_target.dart';
 import '../../../models/track.dart';
 import '../../../models/watch_feed.dart';
@@ -54,7 +55,7 @@ class _SearchScreenState extends State<SearchScreen> {
       widget.controller ?? TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
-  /// Result filter: 0 all / 1 tracks / 2 artists / 3 playlists.
+  /// Result filter: 0 all / 1 tracks / 2 artists / 3 playlists / 4 podcasts.
   int _searchFilterIndex = 0;
 
   @override
@@ -174,6 +175,7 @@ class _SearchScreenState extends State<SearchScreen> {
       l10n.filterSongs,
       l10n.filterArtists,
       l10n.filterPlaylists,
+      l10n.filterPodcasts,
     ];
     final isQueryEmpty = _searchController.text.trim().isEmpty;
     final isDesktop = MediaQuery.sizeOf(context).width >= 800;
@@ -479,6 +481,7 @@ class _SearchResults extends StatelessWidget {
     final List<SpotifyTrack> tracks = spotify.searchTracks;
     final List<SpotifyArtist> artists = spotify.searchArtists;
     final List<SpotifyPlaylist> playlists = spotify.searchPlaylists;
+    final List<PodcastShow> podcasts = spotify.searchPodcasts;
     final hasSongs =
         tracks.isNotEmpty || spotify.searchHasMore(SearchResultType.tracks);
     final hasArtists =
@@ -486,8 +489,10 @@ class _SearchResults extends StatelessWidget {
     final hasPlaylists =
         playlists.isNotEmpty ||
         spotify.searchHasMore(SearchResultType.playlists);
+    final hasPodcasts =
+        podcasts.isNotEmpty || spotify.searchHasMore(SearchResultType.podcasts);
 
-    if (!hasSongs && !hasArtists && !hasPlaylists) {
+    if (!hasSongs && !hasArtists && !hasPlaylists && !hasPodcasts) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 120),
@@ -503,6 +508,7 @@ class _SearchResults extends StatelessWidget {
     final showSongs = filterIndex == 0 || filterIndex == 1;
     final showArtists = filterIndex == 0 || filterIndex == 2;
     final showPlaylists = filterIndex == 0 || filterIndex == 3;
+    final showPodcasts = filterIndex == 0 || filterIndex == 4;
     final searchContext = PlaybackContext.search(spotify.searchQuery.trim());
 
     // When the current filter tab has no results (but other types do), show a
@@ -510,7 +516,8 @@ class _SearchResults extends StatelessWidget {
     final hasVisible =
         (showSongs && hasSongs) ||
         (showArtists && hasArtists) ||
-        (showPlaylists && hasPlaylists);
+        (showPlaylists && hasPlaylists) ||
+        (showPodcasts && hasPodcasts);
     if (!hasVisible) {
       return Center(
         child: Padding(
@@ -614,6 +621,45 @@ class _SearchResults extends StatelessWidget {
           ),
           const SliverToBoxAdapter(
             child: _SearchPageControl(type: SearchResultType.playlists),
+          ),
+        ],
+        if (showPodcasts && hasPodcasts) ...[
+          SliverToBoxAdapter(child: _ResultHeader(l10n.filterPodcasts)),
+          SliverList.builder(
+            itemCount: podcasts.length,
+            itemBuilder: (context, index) {
+              final podcast = podcasts[index];
+              final subtitle = podcast.publisher.isNotEmpty
+                  ? l10n.subtitleJoin(l10n.typePodcast, podcast.publisher)
+                  : l10n.typePodcast;
+              return ListTile(
+                key: ValueKey('search-podcast-${podcast.id}'),
+                leading: CoverImage(
+                  url: podcast.coverUrl,
+                  size: 48,
+                  borderRadius: BorderRadius.circular(6),
+                  placeholderIcon: Icons.podcasts_rounded,
+                ),
+                title: Text(
+                  podcast.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(subtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  onResultTap();
+                  AppRoutes.openPodcast(
+                    context,
+                    podcast.uri.isNotEmpty ? podcast.uri : podcast.id,
+                    initialTitle: podcast.name,
+                    initialCover: podcast.coverUrl,
+                  );
+                },
+              );
+            },
+          ),
+          const SliverToBoxAdapter(
+            child: _SearchPageControl(type: SearchResultType.podcasts),
           ),
         ],
         const ContentBottomSpacer(),

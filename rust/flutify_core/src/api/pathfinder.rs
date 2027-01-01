@@ -90,6 +90,21 @@ pub struct RustPlaylistCatalogPageDto {
     pub next_offset: Option<i32>,
 }
 
+pub struct RustPodcastSummaryDto {
+    pub id: String,
+    pub uri: String,
+    pub name: String,
+    pub publisher: String,
+    pub images: Vec<RustImageDto>,
+}
+
+pub struct RustPodcastCatalogPageDto {
+    pub items: Vec<RustPodcastSummaryDto>,
+    pub offset: i32,
+    pub total: Option<i32>,
+    pub next_offset: Option<i32>,
+}
+
 pub struct RustAlbumCatalogPageDto {
     pub items: Vec<RustAlbumDto>,
     pub offset: i32,
@@ -101,6 +116,7 @@ pub struct RustSearchPageDto {
     pub tracks: RustTrackCatalogPageDto,
     pub artists: RustArtistCatalogPageDto,
     pub playlists: RustPlaylistCatalogPageDto,
+    pub podcasts: RustPodcastCatalogPageDto,
 }
 
 pub struct RustAlbumQueryDto {
@@ -211,9 +227,22 @@ macro_rules! catalog_page_from {
     };
 }
 
+impl From<spotify_backend::BackendPodcastSummary> for RustPodcastSummaryDto {
+    fn from(v: spotify_backend::BackendPodcastSummary) -> Self {
+        Self {
+            id: v.id,
+            uri: v.uri,
+            name: v.name,
+            publisher: v.publisher,
+            images: v.images.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
 catalog_page_from!(RustTrackCatalogPageDto, spotify_backend::BackendTrack);
 catalog_page_from!(RustArtistCatalogPageDto, spotify_backend::BackendArtist);
 catalog_page_from!(RustPlaylistCatalogPageDto, spotify_backend::BackendPlaylistSummary);
+catalog_page_from!(RustPodcastCatalogPageDto, spotify_backend::BackendPodcastSummary);
 catalog_page_from!(RustAlbumCatalogPageDto, spotify_backend::BackendAlbum);
 
 /// Runs one Pathfinder query in the Rust runtime (with a per-request proxy),
@@ -286,6 +315,7 @@ pub async fn rust_pf_search(
             tracks: page.tracks.into(),
             artists: page.artists.into(),
             playlists: page.playlists.into(),
+            podcasts: page.podcasts.into(),
         })
     })
     .await

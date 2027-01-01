@@ -7,6 +7,7 @@ import '../../models/catalog_page.dart';
 import '../../models/category.dart';
 import '../../models/image.dart';
 import '../../models/playlist.dart';
+import '../../models/podcast.dart';
 import '../../models/track.dart';
 import '../library/playlist_cover.dart';
 
@@ -300,6 +301,30 @@ class PathfinderParsers {
         offset: offset,
         limit: limit,
       ),
+      podcasts: search['podcasts'] == null
+          ? CatalogPage<PodcastShow>(items: const [], offset: offset)
+          : _catalogPage(
+              search['podcasts'],
+              podcast,
+              offset: offset,
+              limit: limit,
+            ),
+    );
+  }
+
+  /// Podcast show wrapper (`PodcastResponseWrapper` -> `Podcast`).
+  static PodcastShow? podcast(Object? item) {
+    final m = unwrapData(item);
+    if (m == null) return null;
+    final uri = m['uri']?.toString() ?? '';
+    if (!uri.startsWith('spotify:show:')) return null;
+    final publisher = _map(m['publisher'])?['name']?.toString() ?? '';
+    return PodcastShow(
+      id: idFromUri(uri),
+      uri: uri,
+      name: m['name']?.toString() ?? '',
+      publisher: publisher,
+      images: images(_map(m['coverArt'])?['sources']),
     );
   }
 

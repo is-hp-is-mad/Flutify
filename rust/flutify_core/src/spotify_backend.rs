@@ -876,6 +876,15 @@ pub struct BackendPlaylistSummary {
 }
 
 #[derive(Debug, Clone)]
+pub struct BackendPodcastSummary {
+    pub id: String,
+    pub uri: String,
+    pub name: String,
+    pub publisher: String,
+    pub images: Vec<BackendImage>,
+}
+
+#[derive(Debug, Clone)]
 pub struct BackendCreditPerson {
     pub name: String,
     pub roles: Vec<String>,
@@ -1352,6 +1361,27 @@ pub fn parse_playlist_summary(val: &Value) -> Option<BackendPlaylistSummary> {
         owner_name,
         images,
         total_tracks: dart_int(m.get("content").and_then(|c| c.get("totalCount"))).unwrap_or(0) as i32,
+    })
+}
+
+/// Podcast show (search results).
+pub fn parse_podcast_summary(val: &Value) -> Option<BackendPodcastSummary> {
+    let m = unwrap_wrapper(val)?;
+    let uri = json_str(m.get("uri"))?;
+    if !uri.starts_with("spotify:show:") {
+        return None;
+    }
+    let publisher = json_map(m.get("publisher"))
+        .and_then(|p| json_str(p.get("name")))
+        .unwrap_or("")
+        .to_string();
+    let images = parse_images(json_map(m.get("coverArt")).and_then(|c| c.get("sources")));
+    Some(BackendPodcastSummary {
+        id: id_from_uri(uri),
+        uri: uri.to_string(),
+        name: json_str(m.get("name")).unwrap_or("").to_string(),
+        publisher,
+        images,
     })
 }
 
@@ -1905,16 +1935,27 @@ pub struct BackendSearchPage {
     pub tracks: BackendCatalogPage<BackendTrack>,
     pub artists: BackendCatalogPage<BackendArtist>,
     pub playlists: BackendCatalogPage<BackendPlaylistSummary>,
+    pub podcasts: BackendCatalogPage<BackendPodcastSummary>,
 }
 
 /// Parses a Pathfinder `searchDesktop` page. A missing collection is a
 /// protocol error, not "empty result / end reached".
 pub fn parse_search_page(data: &Value, offset: i32, limit: i32) -> Result<BackendSearchPage, String> {
     let search = json_map(data.get("searchV2")).ok_or_else(|| "format:Missing search results".to_string())?;
+    let podcasts = match search.get("podcasts") {
+        Some(p) if !p.is_null() => parse_catalog_page(Some(p), offset, limit, parse_podcast_summary)?,
+        _ => BackendCatalogPage {
+            items: Vec::new(),
+            offset,
+            total: None,
+            next_offset: None,
+        },
+    };
     Ok(BackendSearchPage {
         tracks: parse_catalog_page(search.get("tracksV2"), offset, limit, |i| parse_track_item(i, None))?,
         artists: parse_catalog_page(search.get("artists"), offset, limit, parse_artist)?,
         playlists: parse_catalog_page(search.get("playlists"), offset, limit, parse_playlist_summary)?,
+        podcasts,
     })
 }
 
@@ -2709,5 +2750,44 @@ mod tests {
             parse_search_page(&stuck, 3, 20).err().as_deref(),
             Some("format:Catalog page did not advance")
         );
+    }
+
+    #[test]
+    fn search_parses_podcasts_section() {
+        let data = json!({
+            "searchV2": {
+                "tracksV2": { "items": [], "totalCount": 0 },
+                "artists": { "items": [], "totalCount": 0 },
+                "playlists": { "items": [], "totalCount": 0 },
+                "podcasts": {
+                    "totalCount": 25,
+                    "items": [
+                        {
+                            "__typename": "PodcastResponseWrapper",
+                            "data": {
+                                "__typename": "Podcast",
+                                "uri": "spotify:show:4cG7HUwyHBV6R6t3N5p3rF",
+                                "name": "Case 63",
+                                "publisher": { "name": "Spotify Studios" },
+                                "coverArt": {
+                                    "sources": [
+                                        { "url": "https://i.scdn.co/image/case63", "width": 640, "height": 640 }
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        });
+        let page = parse_search_page(&data, 0, 20).unwrap();
+        assert_eq!(page.podcasts.items.len(), 1);
+        assert_eq!(page.podcasts.items[0].id, "4cG7HUwyHBV6R6t3N5p3rF");
+        assert_eq!(page.podcasts.items[0].uri, "spotify:show:4cG7HUwyHBV6R6t3N5p3rF");
+        assert_eq!(page.podcasts.items[0].name, "Case 63");
+        assert_eq!(page.podcasts.items[0].publisher, "Spotify Studios");
+        assert_eq!(page.podcasts.items[0].images[0].url, "https://i.scdn.co/image/case63");
+        assert_eq!(page.podcasts.total, Some(25));
+        assert_eq!(page.podcasts.next_offset, Some(1));
     }
 }

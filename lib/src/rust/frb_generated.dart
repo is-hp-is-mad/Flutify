@@ -4029,6 +4029,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RustPodcastSummaryDto> dco_decode_list_rust_podcast_summary_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_rust_podcast_summary_dto)
+        .toList();
+  }
+
+  @protected
   List<RustProtoAudioFileDto> dco_decode_list_rust_proto_audio_file_dto(
     dynamic raw,
   ) {
@@ -4789,6 +4799,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustPodcastCatalogPageDto dco_decode_rust_podcast_catalog_page_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return RustPodcastCatalogPageDto(
+      items: dco_decode_list_rust_podcast_summary_dto(arr[0]),
+      offset: dco_decode_i_32(arr[1]),
+      total: dco_decode_opt_box_autoadd_i_32(arr[2]),
+      nextOffset: dco_decode_opt_box_autoadd_i_32(arr[3]),
+    );
+  }
+
+  @protected
   RustPodcastEpisodeDto dco_decode_rust_podcast_episode_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -4828,6 +4854,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustPodcastSummaryDto dco_decode_rust_podcast_summary_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return RustPodcastSummaryDto(
+      id: dco_decode_String(arr[0]),
+      uri: dco_decode_String(arr[1]),
+      name: dco_decode_String(arr[2]),
+      publisher: dco_decode_String(arr[3]),
+      images: dco_decode_list_rust_image_dto(arr[4]),
+    );
+  }
+
+  @protected
   RustProtoAudioFileDto dco_decode_rust_proto_audio_file_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -4863,12 +4904,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RustSearchPageDto dco_decode_rust_search_page_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return RustSearchPageDto(
       tracks: dco_decode_rust_track_catalog_page_dto(arr[0]),
       artists: dco_decode_rust_artist_catalog_page_dto(arr[1]),
       playlists: dco_decode_rust_playlist_catalog_page_dto(arr[2]),
+      podcasts: dco_decode_rust_podcast_catalog_page_dto(arr[3]),
     );
   }
 
@@ -5865,6 +5907,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<RustPodcastSummaryDto> sse_decode_list_rust_podcast_summary_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RustPodcastSummaryDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_rust_podcast_summary_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<RustProtoAudioFileDto> sse_decode_list_rust_proto_audio_file_dto(
     SseDeserializer deserializer,
   ) {
@@ -6854,6 +6910,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustPodcastCatalogPageDto sse_decode_rust_podcast_catalog_page_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_items = sse_decode_list_rust_podcast_summary_dto(deserializer);
+    var var_offset = sse_decode_i_32(deserializer);
+    var var_total = sse_decode_opt_box_autoadd_i_32(deserializer);
+    var var_nextOffset = sse_decode_opt_box_autoadd_i_32(deserializer);
+    return RustPodcastCatalogPageDto(
+      items: var_items,
+      offset: var_offset,
+      total: var_total,
+      nextOffset: var_nextOffset,
+    );
+  }
+
+  @protected
   RustPodcastEpisodeDto sse_decode_rust_podcast_episode_dto(
     SseDeserializer deserializer,
   ) {
@@ -6910,6 +6983,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RustPodcastSummaryDto sse_decode_rust_podcast_summary_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_uri = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_publisher = sse_decode_String(deserializer);
+    var var_images = sse_decode_list_rust_image_dto(deserializer);
+    return RustPodcastSummaryDto(
+      id: var_id,
+      uri: var_uri,
+      name: var_name,
+      publisher: var_publisher,
+      images: var_images,
+    );
+  }
+
+  @protected
   RustProtoAudioFileDto sse_decode_rust_proto_audio_file_dto(
     SseDeserializer deserializer,
   ) {
@@ -6954,10 +7046,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_tracks = sse_decode_rust_track_catalog_page_dto(deserializer);
     var var_artists = sse_decode_rust_artist_catalog_page_dto(deserializer);
     var var_playlists = sse_decode_rust_playlist_catalog_page_dto(deserializer);
+    var var_podcasts = sse_decode_rust_podcast_catalog_page_dto(deserializer);
     return RustSearchPageDto(
       tracks: var_tracks,
       artists: var_artists,
       playlists: var_playlists,
+      podcasts: var_podcasts,
     );
   }
 
@@ -8009,6 +8103,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_rust_podcast_summary_dto(
+    List<RustPodcastSummaryDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_rust_podcast_summary_dto(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_rust_proto_audio_file_dto(
     List<RustProtoAudioFileDto> self,
     SseSerializer serializer,
@@ -8809,6 +8915,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_rust_podcast_catalog_page_dto(
+    RustPodcastCatalogPageDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_rust_podcast_summary_dto(self.items, serializer);
+    sse_encode_i_32(self.offset, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.total, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.nextOffset, serializer);
+  }
+
+  @protected
   void sse_encode_rust_podcast_episode_dto(
     RustPodcastEpisodeDto self,
     SseSerializer serializer,
@@ -8841,6 +8959,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.description, serializer);
     sse_encode_list_rust_image_dto(self.images, serializer);
     sse_encode_list_rust_podcast_episode_dto(self.episodes, serializer);
+  }
+
+  @protected
+  void sse_encode_rust_podcast_summary_dto(
+    RustPodcastSummaryDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.uri, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.publisher, serializer);
+    sse_encode_list_rust_image_dto(self.images, serializer);
   }
 
   @protected
@@ -8881,6 +9012,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_rust_track_catalog_page_dto(self.tracks, serializer);
     sse_encode_rust_artist_catalog_page_dto(self.artists, serializer);
     sse_encode_rust_playlist_catalog_page_dto(self.playlists, serializer);
+    sse_encode_rust_podcast_catalog_page_dto(self.podcasts, serializer);
   }
 
   @protected

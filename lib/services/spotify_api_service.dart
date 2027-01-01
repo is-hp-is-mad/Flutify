@@ -990,8 +990,9 @@ class SpotifyApiService {
   }
 
   /// Search one offset for all sections, or one section's own continuation.
-  /// [type] is null/'all', 'tracks', 'artists' or 'playlists'. Each section owns
-  /// its raw next offset so filtered and duplicate items cannot skip results.
+  /// [type] is null/'all', 'tracks', 'artists', 'playlists' or 'podcasts'.
+  /// Each section owns its raw next offset so filtered and duplicate items
+  /// cannot skip results.
   Future<SearchPage> searchPage(
     String query, {
     int offset = 0,
@@ -999,7 +1000,14 @@ class SpotifyApiService {
     String? type,
   }) async {
     _validateCatalogPage(offset, limit);
-    if (!const [null, 'all', 'tracks', 'artists', 'playlists'].contains(type)) {
+    if (!const [
+      null,
+      'all',
+      'tracks',
+      'artists',
+      'playlists',
+      'podcasts',
+    ].contains(type)) {
       throw ArgumentError.value(type, 'type', 'Unsupported search section');
     }
     final clean = query.trim();
@@ -1025,21 +1033,29 @@ class SpotifyApiService {
         'tracks' => 'track',
         'artists' => 'artist',
         'playlists' => 'playlist',
-        _ => 'track,artist,playlist',
+        'podcasts' => 'show',
+        _ => 'track,artist,playlist,show',
       };
       final data = await _getJson(
         '/search?q=${Uri.encodeComponent(clean)}&type=$apiType&offset=$offset&limit=$webLimit',
       );
       final allTypes = type == null || type == 'all';
       if (allTypes &&
-          !const ['tracks', 'artists', 'playlists'].any(data.containsKey)) {
+          !const [
+            'tracks',
+            'artists',
+            'playlists',
+            'shows',
+          ].any(data.containsKey)) {
         throw const FormatException('Missing search results');
       }
       CatalogPage<T> section<T>(
         String key,
-        T Function(Map<String, dynamic>) parse,
-      ) {
-        if ((!allTypes && type != key) ||
+        T Function(Map<String, dynamic>) parse, {
+        String? sectionType,
+      }) {
+        final targetType = sectionType ?? key;
+        if ((!allTypes && type != targetType) ||
             (allTypes && !data.containsKey(key))) {
           return CatalogPage<T>(items: const [], offset: offset);
         }
@@ -1056,6 +1072,11 @@ class SpotifyApiService {
         tracks: section('tracks', SpotifyTrack.fromJson),
         artists: section('artists', SpotifyArtist.fromJson),
         playlists: section('playlists', SpotifyPlaylist.fromJson),
+        podcasts: section(
+          'shows',
+          PodcastShow.fromWebJson,
+          sectionType: 'podcasts',
+        ),
       );
     });
   }

@@ -6,6 +6,7 @@ import '../../models/catalog_page.dart';
 import '../../models/category.dart';
 import '../../models/home_feed.dart';
 import '../../models/playlist.dart';
+import '../../models/podcast.dart';
 import '../../models/track.dart';
 import '../../src/rust/api/pathfinder.dart' as rust;
 import '../rust_backend_bridge.dart';
@@ -122,10 +123,29 @@ abstract final class RustPathfinderDto {
     nextOffset: dto.nextOffset,
   );
 
+  static CatalogPage<PodcastShow> podcastPage(
+    rust.RustPodcastCatalogPageDto dto,
+  ) => CatalogPage(
+    items: List.unmodifiable([
+      for (final p in dto.items)
+        PodcastShow(
+          id: p.id,
+          uri: p.uri,
+          name: p.name,
+          publisher: p.publisher,
+          images: [for (final i in p.images) RustBackendBridge.imageFromDto(i)],
+        ),
+    ]),
+    offset: dto.offset,
+    total: dto.total,
+    nextOffset: dto.nextOffset,
+  );
+
   static SearchPage searchPage(rust.RustSearchPageDto dto) => SearchPage(
     tracks: trackPage(dto.tracks),
     artists: artistPage(dto.artists),
     playlists: playlistPage(dto.playlists),
+    podcasts: podcastPage(dto.podcasts),
   );
 
   /// Album info + first screen of tracks; null when the album is missing (same

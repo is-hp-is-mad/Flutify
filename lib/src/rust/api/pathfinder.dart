@@ -8,7 +8,7 @@ import 'backend.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `query_and_parse`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<RustHomeFeedDto> rustPfHome({
   required String hash,
@@ -482,19 +482,88 @@ class RustPlaylistCatalogPageDto {
           nextOffset == other.nextOffset;
 }
 
+class RustPodcastCatalogPageDto {
+  final List<RustPodcastSummaryDto> items;
+  final int offset;
+  final int? total;
+  final int? nextOffset;
+
+  const RustPodcastCatalogPageDto({
+    required this.items,
+    required this.offset,
+    this.total,
+    this.nextOffset,
+  });
+
+  @override
+  int get hashCode =>
+      items.hashCode ^ offset.hashCode ^ total.hashCode ^ nextOffset.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RustPodcastCatalogPageDto &&
+          runtimeType == other.runtimeType &&
+          items == other.items &&
+          offset == other.offset &&
+          total == other.total &&
+          nextOffset == other.nextOffset;
+}
+
+class RustPodcastSummaryDto {
+  final String id;
+  final String uri;
+  final String name;
+  final String publisher;
+  final List<RustImageDto> images;
+
+  const RustPodcastSummaryDto({
+    required this.id,
+    required this.uri,
+    required this.name,
+    required this.publisher,
+    required this.images,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      uri.hashCode ^
+      name.hashCode ^
+      publisher.hashCode ^
+      images.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RustPodcastSummaryDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          uri == other.uri &&
+          name == other.name &&
+          publisher == other.publisher &&
+          images == other.images;
+}
+
 class RustSearchPageDto {
   final RustTrackCatalogPageDto tracks;
   final RustArtistCatalogPageDto artists;
   final RustPlaylistCatalogPageDto playlists;
+  final RustPodcastCatalogPageDto podcasts;
 
   const RustSearchPageDto({
     required this.tracks,
     required this.artists,
     required this.playlists,
+    required this.podcasts,
   });
 
   @override
-  int get hashCode => tracks.hashCode ^ artists.hashCode ^ playlists.hashCode;
+  int get hashCode =>
+      tracks.hashCode ^
+      artists.hashCode ^
+      playlists.hashCode ^
+      podcasts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -503,7 +572,8 @@ class RustSearchPageDto {
           runtimeType == other.runtimeType &&
           tracks == other.tracks &&
           artists == other.artists &&
-          playlists == other.playlists;
+          playlists == other.playlists &&
+          podcasts == other.podcasts;
 }
 
 class RustTrackCatalogPageDto {

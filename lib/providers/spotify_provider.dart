@@ -13,6 +13,7 @@ import '../models/home_feed.dart';
 import '../models/lyrics.dart';
 import '../models/lyrics_query.dart';
 import '../models/playlist.dart';
+import '../models/podcast.dart';
 import '../models/track.dart';
 import '../models/user_profile.dart';
 import '../models/watch_feed.dart';
@@ -25,7 +26,7 @@ import '../services/lyrics/smart_lyrics_cache.dart';
 import '../services/spotify_api_service.dart';
 import '../services/storage/library_cache_store.dart';
 
-enum SearchResultType { tracks, artists, playlists }
+enum SearchResultType { tracks, artists, playlists, podcasts }
 
 /// Allow only status and actionable error categories through to the UI.
 /// Server text, headers, query parameters and exception messages stay out.
@@ -77,6 +78,7 @@ class SpotifyProvider extends ChangeNotifier {
   List<SpotifyTrack> _searchTracks = [];
   List<SpotifyArtist> _searchArtists = [];
   List<SpotifyPlaylist> _searchPlaylists = [];
+  List<PodcastShow> _searchPodcasts = [];
   List<String> _recentSearches = [];
 
   // Lyrics (cached by track ID: in memory + smart disk persistence, so a
@@ -225,6 +227,7 @@ class SpotifyProvider extends ChangeNotifier {
   List<SpotifyTrack> get searchTracks => _searchTracks;
   List<SpotifyArtist> get searchArtists => _searchArtists;
   List<SpotifyPlaylist> get searchPlaylists => _searchPlaylists;
+  List<PodcastShow> get searchPodcasts => _searchPodcasts;
   List<String> get recentSearches => _recentSearches;
 
   /// Fetches a single track directly by `spotify:track:` URI or share link.
@@ -354,6 +357,7 @@ class SpotifyProvider extends ChangeNotifier {
     _searchTracks = [];
     _searchArtists = [];
     _searchPlaylists = [];
+    _searchPodcasts = [];
     _searchNextOffsets.clear();
     _searchLoadingMore.clear();
     _searchPageErrors.clear();
@@ -457,6 +461,14 @@ class SpotifyProvider extends ChangeNotifier {
         (p) => p.id.isNotEmpty ? p.id : p.uri,
       );
       updateOffset(SearchResultType.playlists, page.playlists.nextOffset);
+    }
+    if (type == null || type == SearchResultType.podcasts) {
+      _searchPodcasts = _mergeSearchResults(
+        _searchPodcasts,
+        page.podcasts.items,
+        (p) => p.id.isNotEmpty ? p.id : p.uri,
+      );
+      updateOffset(SearchResultType.podcasts, page.podcasts.nextOffset);
     }
   }
 

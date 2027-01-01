@@ -234,6 +234,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RustPodcastSummaryDto> dco_decode_list_rust_podcast_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
   List<RustProtoAudioFileDto> dco_decode_list_rust_proto_audio_file_dto(
     dynamic raw,
   );
@@ -459,10 +464,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustPlaylistSummaryDto dco_decode_rust_playlist_summary_dto(dynamic raw);
 
   @protected
+  RustPodcastCatalogPageDto dco_decode_rust_podcast_catalog_page_dto(
+    dynamic raw,
+  );
+
+  @protected
   RustPodcastEpisodeDto dco_decode_rust_podcast_episode_dto(dynamic raw);
 
   @protected
   RustPodcastShowDto dco_decode_rust_podcast_show_dto(dynamic raw);
+
+  @protected
+  RustPodcastSummaryDto dco_decode_rust_podcast_summary_dto(dynamic raw);
 
   @protected
   RustProtoAudioFileDto dco_decode_rust_proto_audio_file_dto(dynamic raw);
@@ -830,6 +843,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RustPodcastSummaryDto> sse_decode_list_rust_podcast_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<RustProtoAudioFileDto> sse_decode_list_rust_proto_audio_file_dto(
     SseDeserializer deserializer,
   );
@@ -1115,12 +1133,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustPodcastCatalogPageDto sse_decode_rust_podcast_catalog_page_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustPodcastEpisodeDto sse_decode_rust_podcast_episode_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   RustPodcastShowDto sse_decode_rust_podcast_show_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustPodcastSummaryDto sse_decode_rust_podcast_summary_dto(
     SseDeserializer deserializer,
   );
 
@@ -1583,6 +1611,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_rust_podcast_summary_dto(
+    List<RustPodcastSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_rust_proto_audio_file_dto(
     List<RustProtoAudioFileDto> self,
     SseSerializer serializer,
@@ -1943,6 +1977,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_rust_podcast_catalog_page_dto(
+    RustPodcastCatalogPageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_rust_podcast_episode_dto(
     RustPodcastEpisodeDto self,
     SseSerializer serializer,
@@ -1951,6 +1991,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rust_podcast_show_dto(
     RustPodcastShowDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_rust_podcast_summary_dto(
+    RustPodcastSummaryDto self,
     SseSerializer serializer,
   );
 
