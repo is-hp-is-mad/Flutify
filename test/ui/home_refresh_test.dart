@@ -2,6 +2,8 @@ import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/home_feed.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
+import 'package:flutify_app/services/pathfinder/pathfinder_client.dart';
+import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/home/home_screen.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +53,82 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('已点赞的歌曲'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets('resume retries an empty failed feed once, preserving success', (
+    tester,
+  ) async {
+    final api = await pumpHome(tester, 390, HomeFeed.empty);
+    await tester.tap(find.byTooltip('刷新首页'));
+    await tester.pump();
+    api.requests.last.result.completeError(StateError('offline'));
+    await tester.pump(const Duration(milliseconds: 100));
+    Future<void> resume() async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await resume();
+    expect(api.requests, hasLength(3));
+    api.requests.last.result.complete(SampleHome.feed);
+    await tester.pump(const Duration(seconds: 1));
+    await resume();
+    expect(api.requests, hasLength(3));
+    expect(find.text('已点赞的歌曲'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets('empty home error state shows a concise error summary', (
+    tester,
+  ) async {
+    ArtworkPalette.enabled = false;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 900);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final api = ControlledHomeApi(storage.auth);
+    await tester.pumpWidget(
+      FlutifyApp(
+        storageService: storage,
+        audioEngine: FakeAudioPlayerService(),
+        emePlayer: EmePlayer(),
+        spotifyApiService: api,
+        trackAudioLoader: FakeTrackAudioSource(),
+      ),
+    );
+    api.requests.single.result.completeError(
+      const SpotifyDataException('Bearer DUMMY_TOKEN sp_dc=secret', 403),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('无法加载推荐内容'), findsOneWidget);
+    expect(find.textContaining('HTTP 403'), findsOneWidget);
+    expect(find.textContaining('DUMMY_TOKEN'), findsNothing);
+    expect(find.textContaining('secret'), findsNothing);
+    await tester.tap(find.byTooltip('刷新首页'));
+    await tester.pump();
+    api.requests.last.result.completeError(
+      SpotifyDataException.fromPathfinder(
+        const PathfinderException('home', 200, 'private', hashStale: true),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('请更新 Flutify'), findsWidgets);
+    expect(find.textContaining('private'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));
   });

@@ -114,8 +114,9 @@ fn cached_client(proxy: &str, fresh: bool) -> Result<reqwest::Client, String> {
         builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("connect:bad proxy: {e}"))?)
     };
     let client = builder.build().map_err(|e| format!("connect:{e}"))?;
-    clients().lock().unwrap().insert(key, client.clone());
-    Ok(client)
+    // Concurrent cold starts may build several clients outside the lock.
+    // Keep the first pool so in-flight requests and later reads share it.
+    Ok(clients().lock().unwrap().entry(key).or_insert(client).clone())
 }
 
 /// Forgets every pooled connection: the next request to each host connects

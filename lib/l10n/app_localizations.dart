@@ -626,8 +626,14 @@ abstract class AppLocalizations {
   /// No description provided for @homeLoadFailedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'请检查网络连接后重试。'**
+  /// **'请稍后重试。'**
   String get homeLoadFailedMessage;
+
+  /// 首页推荐的查询已过期时，提示更新 App
+  ///
+  /// In zh, this message translates to:
+  /// **'推荐接口已更新，请更新 Flutify 后重试。'**
+  String get homeUpdateRequired;
 
   /// No description provided for @authSessionExpiredTitle.
   ///

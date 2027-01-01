@@ -296,7 +296,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeLoadFailedTitle => 'おすすめを読み込めませんでした';
 
   @override
-  String get homeLoadFailedMessage => '接続を確認して再試行してください。';
+  String get homeLoadFailedMessage => 'しばらくしてからもう一度お試しください。';
+
+  @override
+  String get homeUpdateRequired => 'おすすめの取得方法が変更されました。Flutify を更新してください。';
 
   @override
   String get authSessionExpiredTitle => 'ログインの有効期限が切れました';

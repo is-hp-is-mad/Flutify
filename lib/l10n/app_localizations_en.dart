@@ -311,7 +311,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeLoadFailedTitle => 'Couldn\'t load recommendations';
 
   @override
-  String get homeLoadFailedMessage => 'Check your connection and try again.';
+  String get homeLoadFailedMessage => 'Please try again later.';
+
+  @override
+  String get homeUpdateRequired =>
+      'Recommendations have changed. Update Flutify and try again.';
 
   @override
   String get authSessionExpiredTitle => 'Your session has expired';

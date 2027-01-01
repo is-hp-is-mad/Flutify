@@ -49,7 +49,16 @@ class SpotifyDataException implements Exception {
   final String message;
   final int? statusCode;
 
-  const SpotifyDataException(this.message, [this.statusCode]);
+  /// The query was rejected as outdated: only a newer app can load it.
+  final bool updateRequired;
+
+  const SpotifyDataException(this.message, [this.statusCode])
+    : updateRequired = false;
+
+  SpotifyDataException.fromPathfinder(PathfinderException error)
+    : message = error.hashStale ? error.message : '内容加载失败，请稍后重试',
+      statusCode = error.statusCode >= 400 ? error.statusCode : null,
+      updateRequired = error.hashStale;
 
   /// The content wasn't found (built locally, not from a Spotify response);
   /// callers check with `identical`, never by comparing the message.
@@ -381,7 +390,7 @@ class SpotifyApiService {
     } on PathfinderException catch (e) {
       // The stale-hash message is user-facing (it guides them to update the
       // client), so pass it through without the "failed to load" prefix
-      throw SpotifyDataException(e.message);
+      throw SpotifyDataException.fromPathfinder(e);
     } catch (e) {
       throw SpotifyDataException('加载失败：$e');
     }
@@ -617,7 +626,7 @@ class SpotifyApiService {
       } on SpotifyDataException {
         rethrow;
       } on PathfinderException catch (e) {
-        throw SpotifyDataException(e.message);
+        throw SpotifyDataException.fromPathfinder(e);
       } catch (e) {
         throw SpotifyDataException('加载失败：$e');
       }

@@ -306,7 +306,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeLoadFailedTitle => '无法加载推荐内容';
 
   @override
-  String get homeLoadFailedMessage => '请检查网络连接后重试。';
+  String get homeLoadFailedMessage => '请稍后重试。';
+
+  @override
+  String get homeUpdateRequired => '推荐接口已更新，请更新 Flutify 后重试。';
 
   @override
   String get authSessionExpiredTitle => '登录已过期';
@@ -3922,7 +3925,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get homeLoadFailedTitle => '無法載入推薦內容';
 
   @override
-  String get homeLoadFailedMessage => '請檢查網路連接後重試。';
+  String get homeLoadFailedMessage => '請稍後再試。';
+
+  @override
+  String get homeUpdateRequired => '推薦介面已更新，請更新 Flutify 後再試。';
 
   @override
   String get authSessionExpiredTitle => '登入已過期';
