@@ -22,6 +22,15 @@ class AudioPlayerService implements AudioEngine {
   bool _disposed = false;
   double _volume = 1.0;
 
+  /// Counts the songs handed to the player, so that what comes in late for an
+  /// earlier one is told apart (also names them in the log).
+  int _song = 0;
+
+  /// HarmonyOS: how many players have been made, and the old ones that are
+  /// still shutting down.
+  int _playerNumber = 1;
+  final Set<Future<void>> _closing = {};
+
   StreamController<Duration>? _positionCtrl;
   StreamController<Duration?>? _durationCtrl;
   StreamController<PlayerState>? _stateCtrl;
@@ -76,8 +85,12 @@ class AudioPlayerService implements AudioEngine {
     });
     // The port only turns these into an idle state, which says nothing about
     // the reason.
+    final number = _playerNumber;
     _errorSub = player.errorStream.listen((e) {
-      debugPrint('[ohos-audio] 系统播放器报错 code=${e.code} message=${e.message}');
+      debugPrint(
+        '[ohos-audio] 系统播放器报错（播放器 $number，切歌 #$_song）'
+        ' code=${e.code} message=${e.message}',
+      );
     });
   }
 
@@ -88,7 +101,7 @@ class AudioPlayerService implements AudioEngine {
   /// `loadUri()` because `avPlayer.state != 'idle'`, leaving the old track
   /// playing. Swapping in a fresh `AudioPlayer` per track gives every track a
   /// clean `idle` AVPlayer instance.
-  Future<void> _swapOhosPlayer() async {
+  void _swapOhosPlayer() {
     final old = _player;
     unawaited(_posSub?.cancel());
     unawaited(_durSub?.cancel());
@@ -96,8 +109,11 @@ class AudioPlayerService implements AudioEngine {
     unawaited(_errorSub?.cancel());
     final next = _createDefaultPlayer();
     _player = next;
+    _playerNumber++;
     _attachPlayer(next);
-    unawaited(old.dispose().catchError((Object _) {}));
+    final closing = old.dispose().catchError((Object _) {});
+    _closing.add(closing);
+    unawaited(closing.whenComplete(() => _closing.remove(closing)));
     if (_volume != 1.0) {
       unawaited(next.setVolume(_volume).catchError((Object _) {}));
     }
@@ -145,7 +161,7 @@ class AudioPlayerService implements AudioEngine {
     bool autoplay = true,
   }) async {
     if (path.isEmpty) return;
-    await _setSource(AudioSource.file(path), initialPosition, autoplay);
+    await _setSource(() => AudioSource.file(path), initialPosition, autoplay);
   }
 
   /// Streams while downloading: plays a track that is still downloading
@@ -156,35 +172,108 @@ class AudioPlayerService implements AudioEngine {
     Duration? initialPosition,
     bool autoplay = true,
   }) {
-    return _setSource(DownloadingAudioSource(audio), initialPosition, autoplay);
+    return _setSource(
+      () => DownloadingAudioSource(audio),
+      initialPosition,
+      autoplay,
+      stream: audio,
+    );
   }
 
+  /// HarmonyOS: the waits before a song that failed to load is given to
+  /// another new player.
+  static const List<Duration> _ohosRetryDelays = [
+    Duration(milliseconds: 150),
+    Duration(milliseconds: 600),
+  ];
+
+  /// A song that took this long to fail is not tried again.
+  static const Duration _ohosRetryLimit = Duration(seconds: 15);
+
+  /// Loads the source that [source] makes (a new one each time, because
+  /// just_audio ties a source to the player that first loads it).
+  ///
+  /// On HarmonyOS a failed load says little about the song: the system player
+  /// also fails for reasons of its own, and the same song then plays when it is
+  /// picked again. So that is done here, each time with a new player, before
+  /// the song counts as unplayable.
   Future<void> _setSource(
-    AudioSource source,
+    AudioSource Function() source,
     Duration? initialPosition,
-    bool autoplay,
-  ) async {
-    if (_recreateOnSwitch && _hasLoadedOnce) {
-      await _swapOhosPlayer();
-    }
-    _hasLoadedOnce = true;
-    final target = _player;
-    try {
-      await target.setAudioSource(source, initialPosition: initialPosition);
-    } on PlayerInterruptedException {
-      return;
-    } catch (e) {
-      if (!identical(_player, target)) return;
+    bool autoplay, {
+    ProgressiveAudio? stream,
+  }) async {
+    final song = ++_song;
+    final watch = Stopwatch()..start();
+    for (var attempt = 1; ; attempt++) {
+      if (_recreateOnSwitch && _hasLoadedOnce) _swapOhosPlayer();
+      _hasLoadedOnce = true;
+      final target = _player;
+      Object failure;
+      try {
+        await target.setAudioSource(source(), initialPosition: initialPosition);
+        // Another song was picked, or playback was stopped, in the meantime
+        if (song != _song) return;
+        if (attempt > 1) {
+          debugPrint('[ohos-audio] 切歌 #$song 第 $attempt 次装载成功');
+        }
+        // just_audio's play() only completes when playback ends / pauses, so it
+        // must not be awaited, or it would block later track-switching logic.
+        if (autoplay) unawaited(target.play().catchError((Object _) {}));
+        return;
+      } on PlayerInterruptedException catch (e) {
+        if (!_recreateOnSwitch) return;
+        failure = e;
+      } catch (e) {
+        failure = e;
+      }
+      if (song != _song) return;
+      if (_recreateOnSwitch) {
+        debugPrint(
+          '[ohos-audio] 切歌 #$song 第 $attempt 次装载失败（播放器 $_playerNumber，'
+          '${watch.elapsedMilliseconds}ms，'
+          '${stream == null ? '本地文件' : '边下边放，已下 ${(stream.progress * 100).round()}%'}，'
+          '还在关的旧播放器 ${_closing.length} 个）: $failure',
+        );
+        if (attempt <= _ohosRetryDelays.length &&
+            watch.elapsed < _ohosRetryLimit) {
+          await Future.wait(
+            _closing.toList(),
+          ).timeout(const Duration(seconds: 1), onTimeout: () => const []);
+          await Future<void>.delayed(_ohosRetryDelays[attempt - 1]);
+          if (song != _song) return;
+          continue;
+        }
+        if (_isPlayerTrouble(failure, streaming: stream != null)) {
+          throw TrackPlaybackException(
+            TrackPlaybackFailure.network,
+            '播放失败，请稍后重试',
+            failure,
+          );
+        }
+      }
       throw TrackPlaybackException(
         TrackPlaybackFailure.unavailable,
         '音频文件无法解码，已跳过',
-        e,
+        failure,
       );
     }
-    if (!identical(_player, target)) return;
-    // just_audio's play() only completes when playback ends / pauses, so it
-    // must not be awaited, or it would block later track-switching logic.
-    if (autoplay) unawaited(target.play().catchError((Object _) {}));
+  }
+
+  /// HarmonyOS errors about the player or the connection, not about the song:
+  /// skipping to the next song would not help.
+  static bool _isPlayerTrouble(Object failure, {required bool streaming}) {
+    if (failure is PlayerInterruptedException) return true;
+    if (failure is! PlayerException) return false;
+    return switch (failure.code) {
+      // Operation not permitted, timeout, media service died
+      5400102 || 5400104 || 5400105 => true,
+      // Reading failed: the connection, or else a damaged file
+      5400103 => streaming,
+      // Network errors while reading the source
+      >= 5411001 && <= 5411099 => true,
+      _ => false,
+    };
   }
 
   /// EME (DRM tracks) is unavailable on the just_audio engine; the routing
@@ -232,6 +321,8 @@ class AudioPlayerService implements AudioEngine {
 
   @override
   Future<void> stop() async {
+    // Ends a load that is still going on
+    _song++;
     if (_recreateOnSwitch) {
       final state = _player.processingState;
       if (state == ProcessingState.idle || state == ProcessingState.completed) {
@@ -250,6 +341,7 @@ class AudioPlayerService implements AudioEngine {
   @override
   void dispose() {
     _disposed = true;
+    _song++;
     _posSub?.cancel();
     _durSub?.cancel();
     _stateSub?.cancel();
