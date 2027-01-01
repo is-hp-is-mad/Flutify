@@ -25,7 +25,7 @@ interface InstallerLibrary {
 interface Report {
   code: string;
   alias?: string;
-  profileType?: string;
+  keyId?: string;
   validUntil?: number;
 }
 
@@ -124,7 +124,8 @@ export class UpdateInstallerPlugin implements MethodCallHandler {
       case 'pick':
         return await this.pick('');
       case 'store':
-        return await this.storeStaged(call.argument('password') as string, call.argument('keyPassword') as string);
+        return await this.storeStaged(call.argument('password') as string | null,
+          call.argument('keyPassword') as string, call.argument('replaceKey') === true);
       case 'discard':
         this.removeFolder(this.path(STAGING));
         return null;
@@ -340,22 +341,43 @@ export class UpdateInstallerPlugin implements MethodCallHandler {
       return 'needPassword';
     }
     if (report.code === 'ok') {
-      await this.commit(staging, secret);
+      if (await this.isOtherKey(report)) {
+        return 'keyChanged';
+      }
+      await this.commit(staging, secret, report);
     } else {
       this.removeFolder(staging);
     }
     return report.code;
   }
 
-  private async storeStaged(password: string, keyPassword: string): Promise<string> {
+  /**
+   * The system refuses to install over an app signed with another key, and
+   * removing that app would take its data along. So nobody changes the key
+   * without having been told.
+   */
+  private async isOtherKey(report: Report): Promise<boolean> {
+    const known = await this.setting('keyId', '') as string;
+    return known !== '' && known !== report.keyId && this.complete(this.path(STORE));
+  }
+
+  /** Without a password, the one already stored is used. */
+  private async storeStaged(password: string | null, keyPassword: string, replaceKey: boolean): Promise<string> {
     const staging = this.path(STAGING);
     if (!this.complete(staging)) {
       return 'incomplete';
     }
-    const secret: Secret = { password: password, keyPassword: keyPassword };
+    const secret: Secret | null = typeof password === 'string'
+      ? { password: password, keyPassword: keyPassword } : await this.readSecret();
+    if (secret === null) {
+      return 'needPassword';
+    }
     const report = await this.inspect(staging, secret);
     if (report.code === 'ok') {
-      await this.commit(staging, secret);
+      if (!replaceKey && await this.isOtherKey(report)) {
+        return 'keyChanged';
+      }
+      await this.commit(staging, secret, report);
     } else if (report.code !== 'passwordWrong' && report.code !== 'keyPasswordWrong') {
       this.removeFolder(staging);
     }
@@ -363,8 +385,9 @@ export class UpdateInstallerPlugin implements MethodCallHandler {
   }
 
   /** What is stored is only replaced by files that were checked before. */
-  private async commit(staging: string, secret: Secret): Promise<void> {
+  private async commit(staging: string, secret: Secret, report: Report): Promise<void> {
     await this.writeSecret(secret);
+    await this.setSetting('keyId', report.keyId ?? '');
     this.removeFolder(this.path(STORE));
     fileIo.renameSync(staging, this.path(STORE));
     await this.fillFolder();
@@ -375,6 +398,7 @@ export class UpdateInstallerPlugin implements MethodCallHandler {
     this.removeFolder(this.path(STAGING));
     this.removeFolder(this.path(STORE));
     await this.removeSecret();
+    await this.setSetting('keyId', '');
     if (fileIo.accessSync(this.path('update_hdc_key'))) {
       fileIo.unlinkSync(this.path('update_hdc_key'));
     }
@@ -401,7 +425,7 @@ export class UpdateInstallerPlugin implements MethodCallHandler {
       const secret: Secret = { password: meta.password, keyPassword: '' };
       const report = await this.inspect(staging, secret);
       if (COMPLETE_CODES.includes(report.code)) {
-        await this.commit(staging, secret);
+        await this.commit(staging, secret, report);
         this.removeFolder(earlier);
       } else {
         this.removeFolder(staging);

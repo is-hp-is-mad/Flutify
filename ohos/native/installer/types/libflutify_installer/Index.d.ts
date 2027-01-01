@@ -1,7 +1,7 @@
 /** Called with 'trust', 'connected' or 'sent' and, for 'sent', the share 0..1. */
 export type InstallListener = (event: string, value: number) => void;
 
-/** Checks signing files; answers JSON with code, alias, validUntil and more. */
+/** Checks signing files; answers JSON with code, alias, keyId, validUntil and more. */
 export const inspect: (p12: string, cer: string, p7b: string, password: string, keyPassword: string,
   bundleName: string) => Promise<string>;
 

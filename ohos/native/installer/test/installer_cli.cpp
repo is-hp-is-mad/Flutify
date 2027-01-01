@@ -29,10 +29,11 @@ int main(int argc, char **argv) {
     const auto report =
         InspectMaterial({argv[2], argv[3], argv[4]}, argv[5], argv[6], argv[7],
                         argv[8][0] == '0' ? time(nullptr) : atoll(argv[8]));
-    printf("%s\n%s\n%s\n%s\n%lld\n%lld\n%d\n", report.code.c_str(),
+    printf("%s\n%s\n%s\n%s\n%lld\n%lld\n%d\n%s\n", report.code.c_str(),
            report.alias.c_str(), report.bundleName.c_str(),
            report.profileType.c_str(), static_cast<long long>(report.validFrom),
-           static_cast<long long>(report.validUntil), report.deviceCount);
+           static_cast<long long>(report.validUntil), report.deviceCount,
+           report.keyId.c_str());
     return report.code == "ok" ? 0 : 1;
   }
   if (command == "sign" && argc == 10) {

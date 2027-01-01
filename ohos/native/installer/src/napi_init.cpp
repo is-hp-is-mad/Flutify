@@ -154,6 +154,7 @@ napi_value Inspect(napi_env env, napi_callback_info info) {
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "code", report.code.c_str());
     cJSON_AddStringToObject(root, "alias", report.alias.c_str());
+    cJSON_AddStringToObject(root, "keyId", report.keyId.c_str());
     cJSON_AddStringToObject(root, "bundleName", report.bundleName.c_str());
     cJSON_AddStringToObject(root, "profileType", report.profileType.c_str());
     cJSON_AddNumberToObject(root, "validUntil",

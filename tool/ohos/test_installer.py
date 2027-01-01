@@ -68,6 +68,8 @@ class Material:
         key, cert = self.path(name + ".key"), self.path(name + ".pem")
         openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", key)
         request = openssl("req", "-new", "-key", key, "-subj", f"/C=CN/O=Test/CN={name}")
+        with open(self.path(name + ".csr"), "wb") as out:
+            out.write(request)
         extensions = self.path(name + ".ext")
         with open(extensions, "w") as out:
             out.write(f"basicConstraints=critical,CA:{'TRUE' if ca else 'FALSE'}\n")
@@ -145,6 +147,20 @@ class SigningTest(unittest.TestCase):
         self.assertEqual(lines[:4], ["ok", "my_key", BUNDLE, "debug"])
         self.assertAlmostEqual(int(lines[5]), time.time() + 86400 * 10, delta=300)
         self.assertEqual(lines[6], "2")
+
+    def test_a_renewed_certificate_keeps_the_key_id(self):
+        m = self.material
+        before = self.inspect()[7]
+        self.assertEqual(len(before), 64)
+        renewed = m.path("renewed.pem")
+        openssl("x509", "-req", "-days", "60", "-in", m.path("app.csr"), "-CA", m.issuer,
+                "-CAkey", m.path("issuer.key"), "-CAcreateserial", "-out", renewed)
+        self.assertEqual(self.inspect(cer=renewed)[0], "profileMismatch")
+        profile = m.profile("renewed.p7b", certificate="renewed")
+        self.assertEqual(self.inspect(cer=renewed, p7b=profile)[7], before)
+        files = dict(p12=m.store("other.p12", "other"), cer=m.other, p7b=m.profile("other.p7b", certificate="other"))
+        self.assertEqual(self.inspect(**files)[0], "ok")
+        self.assertNotEqual(self.inspect(**files)[7], before)
 
     def test_reads_older_key_stores(self):
         old = self.material.store("old.p12", "app", "-legacy", "-passout", "pass:" + PASSWORD)

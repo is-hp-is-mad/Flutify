@@ -117,6 +117,20 @@ KeySearch FindKey(PKCS12 *store, const std::string &password,
   return result;
 }
 
+std::string KeyId(const X509 *certificate) {
+  unsigned char digest[EVP_MAX_MD_SIZE];
+  unsigned int size = 0;
+  if (X509_pubkey_digest(certificate, EVP_sha256(), digest, &size) != 1)
+    return "";
+  std::string text;
+  for (unsigned int i = 0; i < size; i++) {
+    char byte[3];
+    snprintf(byte, sizeof(byte), "%02x", digest[i]);
+    text += byte;
+  }
+  return text;
+}
+
 bool ReadProfile(const std::string &path, std::string &content) {
   BioPtr file(BIO_new_file(path.c_str(), "rb"));
   if (!file) return false;
@@ -186,6 +200,7 @@ MaterialReport InspectMaterial(const MaterialPaths &paths,
   }
   if (own == nullptr) return fail(locked ? "keyPasswordWrong" : "keyMismatch");
   if (report.alias.empty()) return fail("keyStoreUnreadable");
+  report.keyId = KeyId(own);
 
   std::string content;
   OHOS::SignatureTools::ProfileInfo info;

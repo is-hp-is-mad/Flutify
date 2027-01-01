@@ -21,6 +21,9 @@ struct MaterialReport {
   std::string code = "ok";
   // Name of the key inside the key store that belongs to the certificate.
   std::string alias;
+  // Fingerprint of the key: the system only replaces an installed app with one
+  // signed by the same key.
+  std::string keyId;
   std::string bundleName;
   std::string profileType;  // debug or release
   int64_t validFrom = 0;    // Seconds since 1970, of certificate and profile.

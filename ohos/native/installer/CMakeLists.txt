@@ -41,7 +41,7 @@ target_include_directories(third_party PUBLIC
   ${SOURCES_DIR}/openssl/crypto/pkcs12 ${SOURCES_DIR}/openssl)
 # Some of the signer's files count on headers others bring in.
 target_compile_options(third_party PRIVATE -w -ffunction-sections -fdata-sections
-  "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include vector>")
+  "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdint -include vector>")
 target_link_libraries(third_party PUBLIC ${OPENSSL_BUILD}/libcrypto.a)
 
 add_library(installer STATIC
