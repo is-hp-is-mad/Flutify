@@ -35,6 +35,17 @@ def verify_version_name(metadata, expected):
         raise ValueError(f'versionName mismatch: expected {expected}, got {name[1] if name else None}')
 
 
+def verify_tv_and_lowest_android(metadata, lowest_sdk):
+    """The APK shows on the home screen of TVs and installs from the intended Android version on."""
+    sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'(\d+)'", metadata, re.MULTILINE)
+    if sdk is None or int(sdk[1]) != lowest_sdk:
+        raise ValueError(f'lowest Android API mismatch: expected {lowest_sdk}, got {sdk[1] if sdk else None}')
+    if 'leanback-launchable-activity:' not in metadata:
+        raise ValueError('missing the entry for the home screen of TVs')
+    if re.search(r"uses-feature: name='android\.hardware\.touchscreen'", metadata):
+        raise ValueError('requires a touchscreen, which TVs do not have')
+
+
 def verify(directory, build_number, version_name):
     expected = os.environ['ANDROID_SIGNING_CERT_SHA256'].replace(':', '').lower()
     if not re.fullmatch('[0-9a-f]{64}', expected):
@@ -66,6 +77,8 @@ def verify(directory, build_number, version_name):
             raise ValueError(f'{name}: unexpected versionCode')
         try:
             verify_version_name(metadata, version_name)
+            # Android 6 for the 32-bit package, Android 7 for the others
+            verify_tv_and_lowest_android(metadata, 23 if name == 'app-armeabi-v7a-release.apk' else 24)
         except ValueError as error:
             raise ValueError(f'{name}: {error}') from error
         resources = subprocess.check_output(

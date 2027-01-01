@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/platform/tv_mode.dart';
 import '../../services/storage/key_value_store.dart';
 import 'shell_breakpoints.dart';
 
@@ -63,6 +64,9 @@ class ShellLayoutController extends ChangeNotifier {
   /// Whether the right panel is currently visible (using the open state of the
   /// current form).
   bool get rightPanelVisible => _docked ? _dockedOpen : _overlayOpen;
+
+  /// On a TV, Back closes the floating panel before it leaves the page.
+  bool get backClosesPanel => TvMode.isActive && !_docked && _overlayOpen;
 
   /// Synced from the window width by MainShell during build; doesn't notify
   /// (the subtree rebuilds along with it anyway).

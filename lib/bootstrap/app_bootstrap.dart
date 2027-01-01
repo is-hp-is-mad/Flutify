@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../app/flutify_app.dart';
 import '../core/platform/flutify_platform.dart';
+import '../core/platform/tv_mode.dart';
 import '../core/rust_core.dart';
 import '../core/utils/local_device_name.dart';
 import '../core/utils/system_ui_setup.dart';
@@ -93,6 +94,7 @@ Future<Widget> _initializeMockApp(
 ) async {
   reportStage('Preparing mock self-test environment');
   await RustCore.initialize();
+  await TvMode.initialize();
   await SystemUiSetup.instance.apply();
   await ImmersiveGlass.instance.initialize();
 
@@ -193,6 +195,8 @@ Future<Widget> initializeFlutifyApp(
   // Rust core (pilot: LRC parsing); on failure every call site falls back to
   // the Dart implementation automatically
   await _timedStep('Rust core', RustCore.initialize);
+
+  await TvMode.initialize();
 
   // Transparent system bars with content drawn edge-to-edge; FlutifyApp sets
   // the icon brightness from the current theme.

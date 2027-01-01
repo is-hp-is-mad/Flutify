@@ -4349,6 +4349,114 @@ abstract class AppLocalizations {
   /// **'登录没有完成，可以再试一次'**
   String get loginDesktopNotFinished;
 
+  /// No description provided for @tvLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'用手机登录'**
+  String get tvLoginTitle;
+
+  /// No description provided for @tvLoginDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫一下码，把手机上 Flutify 的登录带到电视上，不用拿遥控器打字。'**
+  String get tvLoginDescription;
+
+  /// No description provided for @tvLoginAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码登录'**
+  String get tvLoginAction;
+
+  /// No description provided for @tvLoginStepScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机和电视连同一个 Wi-Fi，用相机扫这个码'**
+  String get tvLoginStepScan;
+
+  /// No description provided for @tvLoginStepOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'在打开的网页里点“打开 Flutify”'**
+  String get tvLoginStepOpen;
+
+  /// No description provided for @tvLoginStepConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机上的数字和这里一样时，点“登录电视”'**
+  String get tvLoginStepConfirm;
+
+  /// No description provided for @tvLoginNeeds.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机上要装有安卓版 Flutify，并且是用 Web API 登录的。'**
+  String get tvLoginNeeds;
+
+  /// No description provided for @tvLoginNoNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'电视还没有连上家里的网络，连好后再试。'**
+  String get tvLoginNoNetwork;
+
+  /// No description provided for @tvLoginPageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录电视上的 Flutify'**
+  String get tvLoginPageTitle;
+
+  /// No description provided for @tvLoginPageBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'点下面的按钮，用这台手机上的 Flutify 给电视登录。'**
+  String get tvLoginPageBody;
+
+  /// No description provided for @tvLoginPageOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 Flutify'**
+  String get tvLoginPageOpen;
+
+  /// No description provided for @tvLoginPageOtherBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'如果点了没反应，点右上角的菜单，选“在浏览器中打开”。'**
+  String get tvLoginPageOtherBrowser;
+
+  /// No description provided for @tvLoginConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录电视？'**
+  String get tvLoginConfirmTitle;
+
+  /// 手机给电视登录前的确认，code 是电视上也显示的四位数字，address 是电视的局域网地址
+  ///
+  /// In zh, this message translates to:
+  /// **'电视上的数字应该是 {code}。确认后，这台手机的 Spotify 登录会发给电视（{address}），电视就能使用你的帐号。'**
+  String tvLoginConfirmMessage(String code, String address);
+
+  /// No description provided for @tvLoginConfirmAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录电视'**
+  String get tvLoginConfirmAction;
+
+  /// No description provided for @tvLoginSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经发给电视'**
+  String get tvLoginSent;
+
+  /// No description provided for @tvLoginNotSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能连上电视。请确认手机和电视在同一个 Wi-Fi，并且电视上还显示着二维码。'**
+  String get tvLoginNotSent;
+
+  /// No description provided for @tvLoginNeedsWeb.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台手机是用 Desktop API 登录的，不能给电视登录。换成 Web API 登录后再扫一次。'**
+  String get tvLoginNeedsWeb;
+
   /// No description provided for @accountModeWeb.
   ///
   /// In zh, this message translates to:
@@ -6292,6 +6400,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'把手机横过来'**
   String get superScreenRotate;
+
+  /// 超级歌词，电视遥控器
+  ///
+  /// In zh, this message translates to:
+  /// **'连按两下返回键退出'**
+  String get superScreenHelpExitRemote;
+
+  /// 超级歌词，电视遥控器
+  ///
+  /// In zh, this message translates to:
+  /// **'确定键暂停'**
+  String get superScreenHelpPauseRemote;
+
+  /// 超级歌词，电视遥控器
+  ///
+  /// In zh, this message translates to:
+  /// **'左右键切歌'**
+  String get superScreenHelpSkipRemote;
+
+  /// 超级歌词，电视遥控器
+  ///
+  /// In zh, this message translates to:
+  /// **'上下键打开调整'**
+  String get superScreenHelpAdjustRemote;
 
   /// 超级歌词
   ///

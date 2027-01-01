@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/platform/tv_mode.dart';
 import '../../l10n/l10n.dart';
 import '../../models/editable_playlist.dart';
 import '../../models/share_target.dart';
@@ -152,7 +153,7 @@ class TrackMenu {
       iconColor: color,
       // Shortcut hints render per platform (compact ⌥⇧B on macOS,
       // Alt+Shift+B elsewhere)
-      shortcut: action.hint == null
+      shortcut: action.hint == null || TvMode.isActive
           ? null
           : PlatformShortcuts.hintText(action.hint!),
       submenu: sub,

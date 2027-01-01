@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutify_app/core/platform/tv_mode.dart';
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/main.dart';
@@ -239,6 +240,24 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  testWidgets('only a TV offers to sign in with the phone, first', (
+    tester,
+  ) async {
+    await pumpLogin(tester, enabled: false);
+    expect(find.text('用手机登录'), findsNothing);
+    await tester.tap(loginBackButton());
+    await tester.pumpAndSettle();
+
+    TvMode.debugSet(active: true);
+    addTearDown(() => TvMode.debugSet(active: false));
+    await tester.tap(find.text('Open login'));
+    await settle(tester);
+    expect(
+      tester.getTopLeft(find.text('用手机登录')).dy,
+      lessThan(tester.getTopLeft(find.text('Web API')).dy),
+    );
+  });
 
   testWidgets(
     'disabled desktop integration does not add login window gestures',

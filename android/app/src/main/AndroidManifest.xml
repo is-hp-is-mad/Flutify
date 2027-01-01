@@ -1,5 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- These libraries ask for Android 7. The 32-bit package also installs on
+         Android 6 (flutifyMinSdk in build.gradle.kts); nothing they call there
+         is newer than that -->
+    <uses-sdk tools:overrideLibrary="com.ryanheise.audio_session, io.material.plugins.dynamic_color, dev.flutter.packages.file_selector_android, io.flutter.plugins.sharedpreferences, io.flutter.plugins.urllauncher"/>
+    <!-- The same package runs on TVs: no touch screen, used with a remote
+         control -->
+    <uses-feature android:name="android.software.leanback" android:required="false"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <uses-feature android:name="android.hardware.faketouch" android:required="false"/>
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- System media controls (audio_service): foreground service for
@@ -23,6 +33,7 @@
         android:name="${applicationName}"
         android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:enableOnBackInvokedCallback="true">
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -51,6 +62,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+                <!-- The home screen of a TV lists only apps with this one -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
             <!-- Spotify links opened from a browser / other apps (Flutify
                  shows up in the "open with" chooser) -->
@@ -59,6 +72,14 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="spotify"/>
+            </intent-filter>
+            <!-- Sign-in for a TV: the page behind the QR code that Flutify
+                 shows there opens this on the phone -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="flutify-tv"/>
             </intent-filter>
             <!-- open.spotify.com share links: only tracks / albums /
                  playlists / artists; other pages are not intercepted -->

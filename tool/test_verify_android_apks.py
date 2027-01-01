@@ -1,6 +1,7 @@
 import unittest
 
-from verify_android_apks import verify_certificate, verify_version_name, version_name_for_tag
+from verify_android_apks import (verify_certificate, verify_tv_and_lowest_android, verify_version_name,
+                                 version_name_for_tag)
 
 
 class CertificateTest(unittest.TestCase):
@@ -54,6 +55,21 @@ class VersionNameTest(unittest.TestCase):
                 verify_version_name(metadata, expected)
         with self.assertRaises(ValueError):
             verify_version_name("package: name='x' versionCode='1'", '0.19.394-selftest')
+
+
+class TvTest(unittest.TestCase):
+    metadata = ("sdkVersion:'23'\ntargetSdkVersion:'36'\n"
+                "leanback-launchable-activity: name='MainActivity'  label='Flutify' icon='' banner='b.png'\n"
+                "  uses-feature-not-required: name='android.hardware.touchscreen'\n")
+
+    def test_tv_entry_and_lowest_version(self):
+        verify_tv_and_lowest_android(self.metadata, 23)
+        verify_tv_and_lowest_android(self.metadata.replace('sdkVersion:\'23', 'minSdkVersion:\'23', 1), 23)
+        for broken in (self.metadata.replace("'23'", "'24'"),
+                       self.metadata.replace('leanback-', ''),
+                       self.metadata.replace('-not-required', '')):
+            with self.subTest(broken=broken), self.assertRaises(ValueError):
+                verify_tv_and_lowest_android(broken, 23)
 
 
 if __name__ == '__main__':

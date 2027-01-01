@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../tv/tv_markers.dart';
 import '../../widgets/connect/connect_actions.dart';
 import '../../widgets/connect/remote_player_bar.dart';
 import '../../widgets/desktop_player_bar.dart';
@@ -76,14 +79,17 @@ class DesktopShell extends StatelessWidget {
       child: Scaffold(
         backgroundColor: colorScheme.surfaceContainerLowest,
         extendBody: true,
-        bottomNavigationBar: const DesktopPlayerBar(),
+        bottomNavigationBar: const TvChrome(
+          player: true,
+          child: DesktopPlayerBar(),
+        ),
         body: MediaQuery(
           data: media.copyWith(
             padding: media.padding.copyWith(bottom: barReserved),
           ),
           child: Column(
             children: [
-              topBar,
+              TvChrome(child: topBar),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -112,13 +118,16 @@ class DesktopShell extends StatelessWidget {
                             // expanded layout never gets squeezed into an
                             // overflow.
                             child: LayoutBuilder(
-                              builder: (context, box) => LibrarySidebar(
-                                compact:
-                                    compact ||
-                                    box.maxWidth < ShellBreakpoints.sidebarMin,
-                                onToggleCompact: forcedCompact
-                                    ? null
-                                    : layout.toggleSidebar,
+                              builder: (context, box) => TvChrome(
+                                child: LibrarySidebar(
+                                  compact:
+                                      compact ||
+                                      box.maxWidth <
+                                          ShellBreakpoints.sidebarMin,
+                                  onToggleCompact: forcedCompact
+                                      ? null
+                                      : layout.toggleSidebar,
+                                ),
                               ),
                             ),
                           ),
@@ -175,9 +184,21 @@ class DesktopShell extends StatelessWidget {
                                             LogicalKeyboardKey.escape,
                                           ): layout.closeRightPanel,
                                         },
-                                        child: const Focus(
-                                          autofocus: true,
-                                          child: NowPlayingPanel(),
+                                        child: PopScope(
+                                          canPop: !layout.backClosesPanel,
+                                          // Once every other handler of this
+                                          // press has seen the panel open
+                                          onPopInvokedWithResult: (didPop, _) {
+                                            if (didPop) return;
+                                            if (!layout.backClosesPanel) return;
+                                            scheduleMicrotask(
+                                              layout.closeRightPanel,
+                                            );
+                                          },
+                                          child: const Focus(
+                                            autofocus: true,
+                                            child: NowPlayingPanel(),
+                                          ),
                                         ),
                                       ),
                                     ),

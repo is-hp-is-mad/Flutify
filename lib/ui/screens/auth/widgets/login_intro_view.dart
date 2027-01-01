@@ -20,8 +20,10 @@ import 'login_hero.dart';
 /// etc.) put Desktop API first so users immediately see the working playback
 /// option.
 ///
-/// The Desktop card is left out when that sign-in is not available.
+/// The Desktop card is left out when that sign-in is not available. On a TV
+/// the phone comes first ([onPhoneSignIn]): typing with a remote is slow.
 class LoginIntroView extends StatefulWidget {
+  final VoidCallback? onPhoneSignIn;
   final VoidCallback onWebSignIn;
   final VoidCallback? onDesktopBrowser;
   final VoidCallback? onDesktopQr;
@@ -32,6 +34,7 @@ class LoginIntroView extends StatefulWidget {
 
   const LoginIntroView({
     super.key,
+    this.onPhoneSignIn,
     required this.onWebSignIn,
     this.onDesktopBrowser,
     this.onDesktopQr,
@@ -72,6 +75,7 @@ class _LoginIntroViewState extends State<LoginIntroView> {
     final desktop =
         widget.onDesktopBrowser != null || widget.onDesktopQr != null;
     final desktopFirst = desktop && _preferDesktop;
+    final phone = widget.onPhoneSignIn != null;
 
     final webCard = _MethodCard(
       icon: Icons.language_rounded,
@@ -80,7 +84,7 @@ class _LoginIntroViewState extends State<LoginIntroView> {
           ? l10n.loginWebDescriptionNoDrm
           : l10n.loginWebDescription,
       actions: [
-        if (desktopFirst)
+        if (desktopFirst || phone)
           AppButton.outlined(
             size: M3EButtonSize.md,
             onPressed: widget.onWebSignIn,
@@ -155,6 +159,22 @@ class _LoginIntroViewState extends State<LoginIntroView> {
           ),
         ),
         const SizedBox(height: 24),
+        if (phone) ...[
+          _MethodCard(
+            icon: Icons.phone_android_rounded,
+            title: l10n.tvLoginTitle,
+            description: l10n.tvLoginDescription,
+            actions: [
+              AppButton.icon(
+                size: M3EButtonSize.md,
+                onPressed: widget.onPhoneSignIn,
+                icon: const Icon(Icons.qr_code_rounded, size: 20),
+                label: Text(l10n.tvLoginAction),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         if (desktopFirst) ...[
           desktopCard!,
           const SizedBox(height: 14),

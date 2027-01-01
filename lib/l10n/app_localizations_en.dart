@@ -2470,6 +2470,71 @@ class AppLocalizationsEn extends AppLocalizations {
       'Login wasn’t finished. You can try again';
 
   @override
+  String get tvLoginTitle => 'Log in with your phone';
+
+  @override
+  String get tvLoginDescription =>
+      'Scan a code to bring the login from Flutify on your phone to the TV. No typing with the remote.';
+
+  @override
+  String get tvLoginAction => 'Scan a code';
+
+  @override
+  String get tvLoginStepScan =>
+      'Connect the phone to the same Wi-Fi as the TV and scan this code with its camera';
+
+  @override
+  String get tvLoginStepOpen => 'Tap “Open Flutify” on the page that opens';
+
+  @override
+  String get tvLoginStepConfirm =>
+      'When the phone shows the same number as here, tap “Log in the TV”';
+
+  @override
+  String get tvLoginNeeds =>
+      'The phone needs Flutify for Android, logged in with Web API.';
+
+  @override
+  String get tvLoginNoNetwork =>
+      'The TV is not connected to your home network yet. Connect it and try again.';
+
+  @override
+  String get tvLoginPageTitle => 'Log in to Flutify on the TV';
+
+  @override
+  String get tvLoginPageBody =>
+      'Tap the button below to log in the TV with Flutify on this phone.';
+
+  @override
+  String get tvLoginPageOpen => 'Open Flutify';
+
+  @override
+  String get tvLoginPageOtherBrowser =>
+      'If nothing happens, open the menu in the corner and choose to open this page in your browser.';
+
+  @override
+  String get tvLoginConfirmTitle => 'Log in the TV?';
+
+  @override
+  String tvLoginConfirmMessage(String code, String address) {
+    return 'The TV should show $code. This sends the Spotify login of this phone to the TV ($address), which can then use your account.';
+  }
+
+  @override
+  String get tvLoginConfirmAction => 'Log in the TV';
+
+  @override
+  String get tvLoginSent => 'Sent to the TV';
+
+  @override
+  String get tvLoginNotSent =>
+      'Could not reach the TV. Check that the phone and the TV are on the same Wi-Fi and that the TV still shows the QR code.';
+
+  @override
+  String get tvLoginNeedsWeb =>
+      'This phone is logged in with Desktop API, which can’t log in a TV. Switch to Web API and scan again.';
+
+  @override
   String get accountModeWeb => 'Logged in with the Web API';
 
   @override
@@ -3672,6 +3737,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get superScreenRotate => 'Turn your phone sideways';
+
+  @override
+  String get superScreenHelpExitRemote => 'Press back twice to leave';
+
+  @override
+  String get superScreenHelpPauseRemote => 'OK to pause';
+
+  @override
+  String get superScreenHelpSkipRemote => 'Left and right to change tracks';
+
+  @override
+  String get superScreenHelpAdjustRemote => 'Up or down to adjust';
 
   @override
   String get superScreenHelpExit => 'Long-press, or press back twice, to leave';

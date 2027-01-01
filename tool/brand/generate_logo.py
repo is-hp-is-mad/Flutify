@@ -10,13 +10,14 @@ App 内的 `FlutifyMark`（lib/ui/screens/auth/widgets/flutify_mark.dart）按�
   windows/runner/resources/app_icon.ico
   ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png（满幅方形，圆角由系统裁）
   android/app/src/main/res/mipmap-*/ic_launcher.png（旧版启动器）
+  android/app/src/main/res/drawable-*/tv_banner.png（电视桌面横幅）
   android/app/src/main/res/mipmap-*/ic_launcher_foreground.png + mipmap-anydpi-v26/ic_launcher.xml（自适应图标）
 """
 
 import math
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
@@ -235,7 +236,33 @@ def write_rasters():
 ''')
 
 
+def render_tv_banner(width):
+    """The tile on the home screen of an Android TV: 16:9, opaque, with the name."""
+    w, h = width * SS, width * 9 // 16 * SS
+    img = Image.new('RGB', (w, h), (0x12, 0x1A, 0x16))
+    side = round(h * 0.44)
+    font = ImageFont.truetype(
+        os.path.join(ROOT, 'assets', 'fonts', 'MiSans', 'MiSans-Demibold.ttf'), round(h * 0.25))
+    left, top, right, bottom = font.getbbox('Flutify')
+    gap = round(h * 0.1)
+    x = (w - side - gap - (right - left)) // 2
+    logo = render_logo(side // SS).resize((side, side), Image.LANCZOS)
+    img.paste(logo, (x, (h - side) // 2), logo)
+    ImageDraw.Draw(img).text(
+        (x + side + gap - left, (h - bottom - top) // 2), 'Flutify', font=font, fill=(255, 255, 255))
+    return img.resize((width, width * 9 // 16), Image.LANCZOS)
+
+
+def write_tv_banner():
+    res = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')
+    for name, width in {'xhdpi': 320, 'xxxhdpi': 640}.items():
+        folder = os.path.join(res, f'drawable-{name}')
+        os.makedirs(folder, exist_ok=True)
+        render_tv_banner(width).save(os.path.join(folder, 'tv_banner.png'), optimize=True)
+
+
 if __name__ == '__main__':
     write_svgs()
     write_rasters()
+    write_tv_banner()
     print('done')

@@ -65,6 +65,7 @@ Download the package for your platform from [Releases](https://github.com/is-hp-
 | **Windows x64** | `*-windows-x64-setup.exe` or `*-windows-x64.zip` | Installer, or a portable version you just unzip and run. The MSVC runtime is included; playback needs the WebView2 Runtime (included with Windows 11 by default) |
 | **Windows ARM64** | `*-windows-arm64-setup.exe` or `*-windows-arm64.zip` | Native ARM64 installer or portable version |
 | **Android** | `*-android-arm64-v8a.apk` | The right choice for most phones. If you're not sure about your architecture, use `*-android-universal.apk` |
+| **Android TV** | `*-android-armeabi-v7a.apk` | Android 6 or later. Works with the remote control and signs in by scanning a code with your phone. See the [Android TV notes](docs/ANDROID_TV.md) (in Chinese) |
 | **macOS** | `*-macos.zip` | Includes FairPlay EME playback. Not signed with a Developer ID or notarized by Apple; see the [macOS notes](docs/MACOS.md) |
 | **iOS 15+** | `*-ios-unsigned.ipa` | Unsigned: sign it with your own Apple account to install it. Not fully verified on a real device yet; see the [iOS notes](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` or `*-linux-x64.tar.gz` | Use the `.deb` on Debian/Ubuntu (`sudo apt install ./Flutify-*-linux-x64.deb`), follows system DPI scaling, requires `libmpv`; Web mode uses Chrome / Chromium / Firefox (with Widevine), or sign in directly with Desktop API without a browser. See the [Linux notes](docs/LINUX.md) |

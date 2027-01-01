@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/tv_mode.dart';
 import '../../../l10n/l10n.dart';
 
 import '../../../providers/auth_provider.dart';
@@ -11,10 +12,12 @@ import '../../../services/auth/web_token_service.dart';
 import '../../shell/desktop/desktop_window.dart';
 import '../../shell/desktop/window_frame.dart';
 import '../../shell/shell_breakpoints.dart';
+import '../../tv/tv_markers.dart';
 import '../../widgets/ambient_glow.dart';
 import '../../widgets/toast/app_toast.dart';
 import 'desktop_login_screen.dart';
 import 'desktop_qr_login_screen.dart';
+import 'tv_phone_login_screen.dart';
 import 'web_login_screen.dart';
 import 'widgets/login_intro_view.dart';
 
@@ -83,6 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Opens the web sign-in page (system Chrome on Linux, see
   /// [WebLoginScreen.open]).
   Future<void> _signInWeb() => _run(() => WebLoginScreen.open(context));
+
+  Future<void> _signInPhone() => _run(() => TvPhoneLoginScreen.open(context));
 
   Future<void> _signInDesktop(Future<bool> Function() open) => _run(() async {
     if (await open()) await _auth.completeDesktopSignIn();
@@ -186,11 +191,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         8,
                         8,
                       ),
-                      child: MouseRegion(
-                        child: IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          tooltip: context.l10n.commonClose,
-                          onPressed: _back,
+                      child: TvChrome(
+                        child: MouseRegion(
+                          child: IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            tooltip: context.l10n.commonClose,
+                            onPressed: _back,
+                          ),
                         ),
                       ),
                     ),
@@ -232,6 +239,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                             child: LoginIntroView(
                               key: const ValueKey('intro'),
+                              onPhoneSignIn: TvMode.isActive
+                                  ? _signInPhone
+                                  : null,
                               onWebSignIn: _signInWeb,
                               onDesktopBrowser: desktop == null
                                   ? null

@@ -40,8 +40,13 @@ class PlatformUpdateInstaller implements UpdateInstaller {
     }
     if (Platform.isAndroid) {
       final info = await DeviceInfoPlugin().androidInfo;
+      // On Android 6 only the 32-bit APK installs: the engine for 64-bit
+      // needs Android 7
+      final abis = info.version.sdkInt < 24
+          ? const ['armeabi-v7a']
+          : const ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
       final abi = info.supportedAbis.firstWhere(
-        (a) => const ['arm64-v8a', 'armeabi-v7a', 'x86_64'].contains(a),
+        abis.contains,
         orElse: () => 'universal',
       );
       return UpdateTarget(UpdatePlatform.android, abi);

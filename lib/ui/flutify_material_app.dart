@@ -30,6 +30,8 @@ import 'screens/onboarding/onboarding_prompt.dart';
 import 'shell/desktop/mac_menu_bar.dart';
 import 'shell/desktop/window_frame.dart';
 import 'shell/ohos/ohos_features_binding.dart';
+import 'tv/tv_playback.dart';
+import 'tv/tv_remote.dart';
 import 'widgets/freeze_when_covered.dart';
 import 'widgets/hyper_surface.dart';
 import 'widgets/lyric_bridge_binding.dart';
@@ -161,7 +163,10 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
         if (AppLocale.resolved(Localizations.localeOf(context))) {
           RustBackendBridge.syncLanguage();
         }
-        final content = WindowFrame(child: HyperGlassWarmup(child: child!));
+        final content = TvRemote(
+          playback: TvPlayback.new,
+          child: WindowFrame(child: HyperGlassWarmup(child: child!)),
+        );
         return M3ETheme(
           data: m3eThemeFrom(Theme.of(context)),
           child: UiScaleMedia(

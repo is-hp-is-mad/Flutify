@@ -1,3 +1,15 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.FramesComputationMode
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Label
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.SimpleRemapper
 import java.util.Properties
 
 plugins {
@@ -28,6 +40,129 @@ gradle.taskGraph.whenReady {
     }
 }
 
+// Flutter supports Android 7 (API 24) and later. Many TVs and TV boxes still
+// run Android 6, all of them with 32-bit apps, and the 32-bit ARM engine is
+// built for even older systems, so the build of that package alone passes
+// flutifyMinSdk=23. The 64-bit engines really need Android 7: their packages
+// must keep Flutter's own minimum.
+val lowestSdk = providers.gradleProperty("flutifyMinSdk").orNull?.toInt()
+
+/**
+ * Lets Flutter's embedding run on Android 6: the few things it uses that came
+ * with Android 7 go through Android6Compat and the classes beside it.
+ */
+abstract class FlutterForAndroid6 :
+    AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) =
+        classData.className.startsWith("io.flutter.")
+
+    override fun createClassVisitor(
+        classContext: ClassContext,
+        nextClassVisitor: ClassVisitor,
+    ): ClassVisitor {
+        val app = "com/flutify/music/flutify_app"
+        val compat = "$app/Android6Compat"
+        val name = classContext.currentClassData.className
+        val types = when {
+            name.endsWith(".LocalizationPlugin") ->
+                mapOf("android/os/LocaleList" to "$app/LocaleListCompat")
+            ".AccessibilityBridge" in name -> mapOf(
+                "java/util/function/Predicate" to "$app/PredicateCompat",
+            )
+            else -> emptyMap()
+        }
+        val remapped = ClassRemapper(nextClassVisitor, SimpleRemapper(types))
+        // There were no mouse pointers to choose from
+        val needsNewer = name.endsWith(".MouseCursorPlugin\$1")
+        return object : ClassVisitor(Opcodes.ASM9, remapped) {
+            override fun visitMethod(
+                access: Int,
+                name: String?,
+                descriptor: String?,
+                signature: String?,
+                exceptions: Array<out String>?,
+            ): MethodVisitor = object : MethodVisitor(
+                Opcodes.ASM9,
+                super.visitMethod(
+                    access,
+                    name,
+                    descriptor,
+                    signature,
+                    exceptions,
+                ),
+            ) {
+                override fun visitCode() {
+                    super.visitCode()
+                    if (!needsNewer || name != "activateSystemCursor") return
+                    val go = Label()
+                    visitFieldInsn(
+                        Opcodes.GETSTATIC,
+                        "android/os/Build\$VERSION",
+                        "SDK_INT",
+                        "I",
+                    )
+                    visitIntInsn(Opcodes.BIPUSH, 24)
+                    visitJumpInsn(Opcodes.IF_ICMPGE, go)
+                    visitInsn(Opcodes.RETURN)
+                    visitLabel(go)
+                    visitFrame(Opcodes.F_SAME, 0, null, 0, null)
+                }
+
+                override fun visitMethodInsn(
+                    opcode: Int,
+                    owner: String,
+                    name: String,
+                    descriptor: String,
+                    isInterface: Boolean,
+                ) {
+                    if ("$owner.$name" !in newer) {
+                        super.visitMethodInsn(
+                            opcode,
+                            owner,
+                            name,
+                            descriptor,
+                            isInterface,
+                        )
+                        return
+                    }
+                    super.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        compat,
+                        name,
+                        descriptor.replaceFirst("(", "(L$owner;"),
+                        false,
+                    )
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val NODE = "android/view/accessibility/AccessibilityNodeInfo"
+        val newer = setOf(
+            "android/content/res/Configuration.getLocales",
+            "android/content/Context.getDataDir",
+            "$NODE.setImportantForAccessibility",
+            "$NODE.isImportantForAccessibility",
+            "$NODE.setDrawingOrder",
+            "$NODE.getDrawingOrder",
+            "java/util/HashMap.getOrDefault",
+        )
+    }
+}
+
+if (lowestSdk != null && lowestSdk < 24) {
+    androidComponents.onVariants { variant ->
+        variant.instrumentation.transformClassesWith(
+            FlutterForAndroid6::class.java,
+            InstrumentationScope.ALL,
+        ) {}
+        variant.instrumentation.setAsmFramesComputationMode(
+            FramesComputationMode.COPY_FRAMES,
+        )
+    }
+}
+
 android {
     namespace = "com.flutify.music.flutify_app"
     compileSdk = flutter.compileSdkVersion
@@ -47,7 +182,7 @@ android {
         applicationId = "com.flutify.music.flutify_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = lowestSdk ?: flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

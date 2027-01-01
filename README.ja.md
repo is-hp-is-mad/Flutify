@@ -65,6 +65,7 @@ Flutify は **Flutter のプレゼンテーション層 + 凝集度の高いド�
 | **Windows x64** | `*-windows-x64-setup.exe` または `*-windows-x64.zip` | インストール版、または展開するだけで使えるポータブル版。MSVC ランタイムを同梱しています。再生には WebView2 ランタイムが必要です（Windows 11 には標準で入っています） |
 | **Windows ARM64** | `*-windows-arm64-setup.exe` または `*-windows-arm64.zip` | ネイティブ ARM64 のインストール版またはポータブル版 |
 | **Android** | `*-android-arm64-v8a.apk` | ほとんどのスマートフォンはこちら。アーキテクチャがわからない場合は `*-android-universal.apk` を選べます |
+| **Android TV** | `*-android-armeabi-v7a.apk` | Android 6 以降。リモコンで操作でき、スマホでコードを読み取ってログインできます。詳しくは [Android TV の説明](docs/ANDROID_TV.md)（中国語） |
 | **macOS** | `*-macos.zip` | FairPlay EME での再生に対応。Developer ID 署名と Apple の公証は受けていません。詳しくは [macOS の説明](docs/MACOS.md)を参照 |
 | **iOS 15 以降** | `*-ios-unsigned.ipa` | 未署名のため、自分の Apple アカウントで署名してからインストールします。実機での検証はまだ十分ではありません。詳しくは [iOS の説明](docs/IOS.md)を参照 |
 | **Linux** | `*-linux-x64.deb` または `*-linux-x64.tar.gz` | Debian/Ubuntu では `.deb` を使います（`sudo apt install ./Flutify-*-linux-x64.deb`）。実行には `libmpv` が必要で、全曲再生にはシステムの Chrome/Chromium（Widevine を含むもの）を使用します。詳しくは [Linux の説明](docs/LINUX.md)を参照 |

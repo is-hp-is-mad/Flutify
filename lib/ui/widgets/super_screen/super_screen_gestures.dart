@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/platform/tv_mode.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/shortcut_settings.dart';
 import '../../../services/screen_reader/screen_reader.dart';
@@ -37,10 +38,14 @@ class SuperScreenHelp {
     return keys.length == actions.length ? keys.join(' / ') : null;
   }
 
-  static String exit(AppLocalizations l10n) =>
-      _desktop ? l10n.superScreenHelpExitDesktop : l10n.superScreenHelpExit;
+  static String exit(AppLocalizations l10n) => TvMode.isActive
+      ? l10n.superScreenHelpExitRemote
+      : _desktop
+      ? l10n.superScreenHelpExitDesktop
+      : l10n.superScreenHelpExit;
 
   static String pause(AppLocalizations l10n, ShortcutSettings shortcuts) {
+    if (TvMode.isActive) return l10n.superScreenHelpPauseRemote;
     final keys = _desktop ? _keys(shortcuts, [AppShortcut.playPause]) : null;
     return keys == null
         ? l10n.superScreenHelpPause
@@ -48,6 +53,7 @@ class SuperScreenHelp {
   }
 
   static String skip(AppLocalizations l10n, ShortcutSettings shortcuts) {
+    if (TvMode.isActive) return l10n.superScreenHelpSkipRemote;
     final keys = _desktop
         ? _keys(shortcuts, [AppShortcut.previous, AppShortcut.next])
         : null;
@@ -65,6 +71,7 @@ class SuperScreenHelp {
     rear ? l10n.superScreenHelpExitRear : exit(l10n),
     pause(l10n, shortcuts),
     skip(l10n, shortcuts),
+    if (TvMode.isActive) l10n.superScreenHelpAdjustRemote,
   ];
 }
 

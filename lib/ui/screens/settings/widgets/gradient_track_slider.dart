@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../tv/tv_markers.dart';
+
 /// Gradient-track slider (for the color picker): the track itself previews the
 /// colors of the value range, and a white-rimmed round thumb shows the current
 /// color.
@@ -33,48 +35,52 @@ class GradientTrackSlider extends StatelessWidget {
         void update(double dx) =>
             onChanged(((dx - half) / usable).clamp(0.0, 1.0));
 
-        return MouseRegion(
-          // Matches the default clickable cursor of the Material Slider
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => update(d.localPosition.dx),
-            onHorizontalDragStart: (d) => update(d.localPosition.dx),
-            onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
-            child: SizedBox(
-              height: _height,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: colors),
-                        borderRadius: BorderRadius.circular(half),
+        return TvAdjustable(
+          value: value,
+          onChanged: onChanged,
+          child: MouseRegion(
+            // Matches the default clickable cursor of the Material Slider
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => update(d.localPosition.dx),
+              onHorizontalDragStart: (d) => update(d.localPosition.dx),
+              onHorizontalDragUpdate: (d) => update(d.localPosition.dx),
+              child: SizedBox(
+                height: _height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: colors),
+                          borderRadius: BorderRadius.circular(half),
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: value.clamp(0.0, 1.0) * usable,
-                    top: 0,
-                    child: Container(
-                      width: _height,
-                      height: _height,
-                      decoration: BoxDecoration(
-                        color: thumbColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                    Positioned(
+                      left: value.clamp(0.0, 1.0) * usable,
+                      top: 0,
+                      child: Container(
+                        width: _height,
+                        height: _height,
+                        decoration: BoxDecoration(
+                          color: thumbColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

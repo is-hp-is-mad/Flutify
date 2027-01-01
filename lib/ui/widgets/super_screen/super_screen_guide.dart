@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/tv_mode.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/preferences_provider.dart';
 import '../app_button.dart';
@@ -48,7 +49,10 @@ class _SuperScreenGuideState extends State<SuperScreenGuide> {
       (Icons.logout_rounded, SuperScreenHelp.exit(l10n)),
       (Icons.pause_rounded, SuperScreenHelp.pause(l10n, shortcuts)),
       (Icons.swipe_rounded, SuperScreenHelp.skip(l10n, shortcuts)),
-      (Icons.info_outline_rounded, l10n.superScreenHelpAgain),
+      if (TvMode.isActive)
+        (Icons.tune_rounded, l10n.superScreenHelpAdjustRemote)
+      else
+        (Icons.info_outline_rounded, l10n.superScreenHelpAgain),
     ];
     return FlutifyDialog(
       title: l10n.superScreenTitle,

@@ -6,8 +6,9 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * `spotify:` / `open.spotify.com` links opened from the system, and the
- * `flutify:` commands of the app shortcuts and the quick settings tile (same
- * channel name as on Windows, `flutify/protocol`).
+ * `flutify:` commands of the app shortcuts and the quick settings tile, and
+ * the `flutify-tv:` sign-in for a TV (same channel name as on Windows,
+ * `flutify/protocol`).
  *
  * - `initialLink`: the link in the launch Intent; once Dart has fetched it,
  *   Dart counts as ready;
@@ -71,6 +72,7 @@ object SpotifyLinkPlugin {
     }
 
     private fun isLink(link: String): Boolean =
-        link.startsWith("flutify:") || link.startsWith("spotify:", ignoreCase = true) ||
+        link.startsWith("flutify:") || link.startsWith("flutify-tv:") ||
+            link.startsWith("spotify:", ignoreCase = true) ||
             Regex("^https?://(open|play)\\.spotify\\.com/", RegexOption.IGNORE_CASE).containsMatchIn(link)
 }

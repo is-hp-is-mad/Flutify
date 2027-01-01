@@ -26,6 +26,7 @@ import '../../services/auth/playplay_desktop_auth_service.dart';
 import '../../services/deep_link/spotify_link_handler.dart';
 import '../../services/display/ohos_display_service.dart';
 import '../../services/storage/preferences_store.dart';
+import '../../services/tv_sign_in/tv_sign_in_link.dart';
 import '../../theme/artist_artwork_scheme.dart';
 import '../../theme/back_gesture_transitions.dart';
 import '../navigation/app_routes.dart';
@@ -49,6 +50,7 @@ import '../widgets/playback_error_listener.dart';
 import '../widgets/toast/app_toast.dart';
 import '../widgets/track_hotkeys.dart';
 import 'auth/desktop_oauth_screen.dart';
+import 'auth/tv_sign_in_sharing.dart';
 import 'home/home_screen.dart';
 import 'library/library_screen.dart';
 import 'player/immersive_lyrics_screen.dart';
@@ -187,6 +189,10 @@ class _MainShellState extends State<MainShell> {
 
   void _onExternalLink(String link) {
     if (!mounted) return;
+    if (TvSignInLink.parse(link) case final tv?) {
+      unawaited(shareSignInWithTv(context, tv));
+      return;
+    }
     final command = AppCommand.parse(link);
     if (command == null) {
       unawaited(_tryOpenSpotifyLink(link));

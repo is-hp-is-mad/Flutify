@@ -2319,6 +2319,63 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginDesktopNotFinished => '登录没有完成，可以再试一次';
 
   @override
+  String get tvLoginTitle => '用手机登录';
+
+  @override
+  String get tvLoginDescription => '扫一下码，把手机上 Flutify 的登录带到电视上，不用拿遥控器打字。';
+
+  @override
+  String get tvLoginAction => '扫码登录';
+
+  @override
+  String get tvLoginStepScan => '手机和电视连同一个 Wi-Fi，用相机扫这个码';
+
+  @override
+  String get tvLoginStepOpen => '在打开的网页里点“打开 Flutify”';
+
+  @override
+  String get tvLoginStepConfirm => '手机上的数字和这里一样时，点“登录电视”';
+
+  @override
+  String get tvLoginNeeds => '手机上要装有安卓版 Flutify，并且是用 Web API 登录的。';
+
+  @override
+  String get tvLoginNoNetwork => '电视还没有连上家里的网络，连好后再试。';
+
+  @override
+  String get tvLoginPageTitle => '登录电视上的 Flutify';
+
+  @override
+  String get tvLoginPageBody => '点下面的按钮，用这台手机上的 Flutify 给电视登录。';
+
+  @override
+  String get tvLoginPageOpen => '打开 Flutify';
+
+  @override
+  String get tvLoginPageOtherBrowser => '如果点了没反应，点右上角的菜单，选“在浏览器中打开”。';
+
+  @override
+  String get tvLoginConfirmTitle => '登录电视？';
+
+  @override
+  String tvLoginConfirmMessage(String code, String address) {
+    return '电视上的数字应该是 $code。确认后，这台手机的 Spotify 登录会发给电视（$address），电视就能使用你的帐号。';
+  }
+
+  @override
+  String get tvLoginConfirmAction => '登录电视';
+
+  @override
+  String get tvLoginSent => '已经发给电视';
+
+  @override
+  String get tvLoginNotSent => '没能连上电视。请确认手机和电视在同一个 Wi-Fi，并且电视上还显示着二维码。';
+
+  @override
+  String get tvLoginNeedsWeb =>
+      '这台手机是用 Desktop API 登录的，不能给电视登录。换成 Web API 登录后再扫一次。';
+
+  @override
   String get accountModeWeb => 'Web API 登录';
 
   @override
@@ -3424,6 +3481,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get superScreenRotate => '把手机横过来';
+
+  @override
+  String get superScreenHelpExitRemote => '连按两下返回键退出';
+
+  @override
+  String get superScreenHelpPauseRemote => '确定键暂停';
+
+  @override
+  String get superScreenHelpSkipRemote => '左右键切歌';
+
+  @override
+  String get superScreenHelpAdjustRemote => '上下键打开调整';
 
   @override
   String get superScreenHelpExit => '长按，或连按两下返回键退出';
@@ -5999,6 +6068,63 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loginDesktopNotFinished => '登入沒有完成，可以再試一次';
 
   @override
+  String get tvLoginTitle => '用手機登入';
+
+  @override
+  String get tvLoginDescription => '掃一下碼，把手機上 Flutify 的登入帶到電視上，不用拿遙控器打字。';
+
+  @override
+  String get tvLoginAction => '掃碼登入';
+
+  @override
+  String get tvLoginStepScan => '手機和電視連同一個 Wi-Fi，用相機掃這個碼';
+
+  @override
+  String get tvLoginStepOpen => '在開啟的網頁裡點「開啟 Flutify」';
+
+  @override
+  String get tvLoginStepConfirm => '手機上的數字和這裡一樣時，點「登入電視」';
+
+  @override
+  String get tvLoginNeeds => '手機上要裝有 Android 版 Flutify，並且是用 Web API 登入的。';
+
+  @override
+  String get tvLoginNoNetwork => '電視還沒有連上家裡的網路，連好後再試。';
+
+  @override
+  String get tvLoginPageTitle => '登入電視上的 Flutify';
+
+  @override
+  String get tvLoginPageBody => '點下面的按鈕，用這台手機上的 Flutify 為電視登入。';
+
+  @override
+  String get tvLoginPageOpen => '開啟 Flutify';
+
+  @override
+  String get tvLoginPageOtherBrowser => '如果點了沒反應，點右上角的選單，選「在瀏覽器中開啟」。';
+
+  @override
+  String get tvLoginConfirmTitle => '登入電視？';
+
+  @override
+  String tvLoginConfirmMessage(String code, String address) {
+    return '電視上的數字應該是 $code。確認後，這台手機的 Spotify 登入會傳給電視（$address），電視就能使用你的帳戶。';
+  }
+
+  @override
+  String get tvLoginConfirmAction => '登入電視';
+
+  @override
+  String get tvLoginSent => '已經傳給電視';
+
+  @override
+  String get tvLoginNotSent => '沒能連上電視。請確認手機和電視在同一個 Wi-Fi，並且電視上還顯示著 QR 碼。';
+
+  @override
+  String get tvLoginNeedsWeb =>
+      '這台手機是用 Desktop API 登入的，不能為電視登入。換成 Web API 登入後再掃一次。';
+
+  @override
   String get accountModeWeb => 'Web API 登入';
 
   @override
@@ -7106,6 +7232,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get superScreenRotate => '把手機橫過來';
+
+  @override
+  String get superScreenHelpExitRemote => '連按兩下返回鍵退出';
+
+  @override
+  String get superScreenHelpPauseRemote => '確定鍵暫停';
+
+  @override
+  String get superScreenHelpSkipRemote => '左右鍵切歌';
+
+  @override
+  String get superScreenHelpAdjustRemote => '上下鍵打開調整';
 
   @override
   String get superScreenHelpExit => '長按，或連按兩下返回鍵退出';

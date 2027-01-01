@@ -1,15 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../providers/auth_provider.dart';
 import '../../../services/auth/manual_login_input.dart';
-import '../../../services/auth/web_token_exception.dart';
-import '../../../services/auth/web_token_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/flutify_progress.dart';
+import 'sp_dc_sign_in.dart';
 import 'web_login_screen.dart' show WebLoginResult;
 
 /// Manual sign-in: the user pastes the `sp_dc` cookie (and optionally the
@@ -39,7 +36,6 @@ class ManualLoginScreen extends StatefulWidget {
 class _ManualLoginScreenState extends State<ManualLoginScreen> {
   final _spDc = TextEditingController();
   final _userAgent = TextEditingController();
-  late final WebTokenService _tokens = context.read<WebTokenService>();
   bool _busy = false;
   String? _error;
 
@@ -65,32 +61,12 @@ class _ManualLoginScreenState extends State<ManualLoginScreen> {
       setState(() => _error = l10n.manualLoginInvalidUa);
       return;
     }
-    final auth = context.read<AuthProvider?>();
     setState(() {
       _busy = true;
       _error = null;
     });
-    String? error;
-    try {
-      await _tokens.prepareForLogin();
-      await _tokens.setSpDc(spDc);
-      await _tokens
-          .mintForLogin(userAgent: userAgent)
-          .timeout(const Duration(seconds: 30));
-      await auth?.completeWebSignIn();
-    } on WebTokenHttpException catch (e) {
-      error = e.statusCode == 401 || e.statusCode == 403
-          ? l10n.manualLoginRejected
-          : l10n.manualLoginFailed('HTTP ${e.statusCode}');
-    } catch (e) {
-      error = l10n.manualLoginFailed('$e');
-    }
+    final error = await signInWithSpDc(context, spDc, userAgent: userAgent);
     if (error != null) {
-      // Leave no half-finished session behind: the user fixes the value and
-      // tries again.
-      try {
-        await _tokens.clear();
-      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _busy = false;

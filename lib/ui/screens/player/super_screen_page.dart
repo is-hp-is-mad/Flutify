@@ -16,6 +16,7 @@ import '../../../theme/md3e_theme.dart';
 import '../../../theme/system_bars.dart';
 import '../../navigation/app_routes.dart';
 import '../../shell/desktop/desktop_window.dart';
+import '../../tv/tv_markers.dart';
 import '../../widgets/connect/now_playing_source.dart';
 import '../../widgets/connect/playback_shortcuts.dart';
 import '../../widgets/keyboard_shortcuts.dart';
@@ -211,6 +212,21 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
     return true;
   }
 
+  /// With the remote control of a TV, see [SuperScreenHelp].
+  void _onRemote(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        _onCommand(SuperScreenCommand.previous);
+      case LogicalKeyboardKey.arrowRight:
+        _onCommand(SuperScreenCommand.next);
+      case LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowDown:
+        _setPanel(true);
+      default:
+        _onCommand(SuperScreenCommand.toggle);
+    }
+  }
+
   void _onCommand(SuperScreenCommand command) {
     if (command == SuperScreenCommand.exit) {
       _close();
@@ -252,29 +268,32 @@ class _SuperScreenPageState extends State<SuperScreenPage> {
           },
           child: Material(
             color: Colors.black,
-            child: Row(
-              children: [
-                Expanded(
-                  child: SuperScreenGestures(
-                    onCommand: _onCommand,
-                    shortcuts: AppShortcuts.of(context),
-                    onBack: _onBack,
-                    onAdjust: () => _setPanel(!_panelOpen),
-                    onKeepDisplays: elsewhere
-                        ? () => _close(keepDisplays: true)
-                        : null,
-                    child: portraitPhone ? _Upright(child: view) : view,
+            child: TvKeys(
+              onKey: _panelOpen ? null : _onRemote,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SuperScreenGestures(
+                      onCommand: _onCommand,
+                      shortcuts: AppShortcuts.of(context),
+                      onBack: _onBack,
+                      onAdjust: () => _setPanel(!_panelOpen),
+                      onKeepDisplays: elsewhere
+                          ? () => _close(keepDisplays: true)
+                          : null,
+                      child: portraitPhone ? _Upright(child: view) : view,
+                    ),
                   ),
-                ),
-                AnimatedSize(
-                  duration: context.motion(const Duration(milliseconds: 240)),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.centerLeft,
-                  child: _panelOpen
-                      ? _AdjustPanel(onClose: () => _setPanel(false))
-                      : const SizedBox(height: double.infinity),
-                ),
-              ],
+                  AnimatedSize(
+                    duration: context.motion(const Duration(milliseconds: 240)),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: _panelOpen
+                        ? _AdjustPanel(onClose: () => _setPanel(false))
+                        : const SizedBox(height: double.infinity),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

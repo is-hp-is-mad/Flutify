@@ -11,6 +11,7 @@ import '../../core/render/ui_scale.dart';
 import '../../core/utils/file_log.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/md3e_theme.dart';
+import '../tv/tv_remote.dart';
 import 'app_button.dart';
 
 /// Paint a frame before opening plugins or touching persistent storage. During
@@ -171,7 +172,7 @@ class _AppStartupState extends State<AppStartup> {
       debugShowCheckedModeBanner: false,
       theme: MD3ETheme.light,
       darkTheme: MD3ETheme.dark,
-      builder: (context, child) => UiScaleMedia(child: child!),
+      builder: (context, child) => UiScaleMedia(child: TvRemote(child: child!)),
       home: Scaffold(
         body: _reason == null
             ? const SizedBox.expand()

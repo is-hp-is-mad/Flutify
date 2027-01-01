@@ -2,6 +2,8 @@ package com.flutify.music.flutify_app
 
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
+import android.view.View
 import com.flutify.music.flutify_app.superscreen.SuperScreenPlugin
 import com.flutify.music.flutify_app.widget.WidgetBridgePlugin
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -95,6 +97,8 @@ class MainActivity : AudioServiceActivity() {
         ScreenAwakePlugin.register(flutterEngine, this)
         // Screen reader state: the player keeps its controls open for it
         ScreenReaderPlugin.register(flutterEngine, applicationContext)
+        // TVs: remote control instead of a touch screen
+        TvPlugin.register(flutterEngine, this)
         // Super lyrics on external displays and on Xiaomi's rear display
         SuperScreenPlugin.register(flutterEngine, this)
         // "Restart" on the startup failure page: kills the whole process and
@@ -116,6 +120,16 @@ class MainActivity : AudioServiceActivity() {
         if (!flutterEngine.plugins.has(AppleMusicBackgroundPlugin::class.java)) {
             flutterEngine.plugins.add(AppleMusicBackgroundPlugin())
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvPlugin.belongsToFlutter(event)) {
+            val flutter = findViewById<View>(FLUTTER_VIEW_ID)
+            if (flutter != null && !flutter.isFocused) {
+                return flutter.dispatchKeyEvent(event)
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     // singleTask: links opened while already running land here instead of

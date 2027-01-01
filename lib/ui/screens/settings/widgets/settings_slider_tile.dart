@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../theme/flutify_tokens.dart';
+import '../../../tv/tv_markers.dart';
 
 /// Slider row (iOS brightness / font size slider style, with small icons at
 /// both ends).
@@ -407,32 +408,40 @@ class _HyperSeekBar extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final width = box.maxWidth;
-          return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) =>
-                  onChanged(_at(d.localPosition.dx, width)),
-              onHorizontalDragUpdate: (d) =>
-                  onChanged(_at(d.localPosition.dx, width)),
-              onHorizontalDragEnd: (_) => onDragEnd(),
-              onHorizontalDragCancel: onDragEnd,
-              onTapUp: (d) => onChangeEnd(_at(d.localPosition.dx, width)),
-              child: Container(
-                height: 28,
-                alignment: Alignment.centerLeft,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: FractionallySizedBox(
-                  widthFactor: fraction.clamp(0.0, 1.0),
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(14),
+          return TvAdjustable(
+            value: value,
+            min: min,
+            max: max,
+            step: divisions == null ? null : (max - min) / divisions!,
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) =>
+                    onChanged(_at(d.localPosition.dx, width)),
+                onHorizontalDragUpdate: (d) =>
+                    onChanged(_at(d.localPosition.dx, width)),
+                onHorizontalDragEnd: (_) => onDragEnd(),
+                onHorizontalDragCancel: onDragEnd,
+                onTapUp: (d) => onChangeEnd(_at(d.localPosition.dx, width)),
+                child: Container(
+                  height: 28,
+                  alignment: Alignment.centerLeft,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: fraction.clamp(0.0, 1.0),
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
                 ),

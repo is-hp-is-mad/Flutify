@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../platform/flutify_platform.dart';
+import '../platform/tv_mode.dart';
 
-/// Screen orientation policy: phones are locked to portrait; tablets and
+/// Screen orientation policy: phones are locked to portrait; tablets, TVs and
 /// desktop are unrestricted.
 ///
 /// A physical shortest side (logical pixels) < 600 counts as a phone,
@@ -34,6 +35,12 @@ class OrientationPolicy {
   /// SystemUiSetup).
   static Future<bool> apply() async {
     if (!FlutifyPlatform.isMobile) return true;
+    await TvMode.initialize();
+    if (TvMode.isActive) {
+      // A TV is as small as a phone in logical pixels
+      await SystemChrome.setPreferredOrientations(const []);
+      return true;
+    }
     if (_landscape) {
       await SystemChrome.setPreferredOrientations(_landscapeOrientations);
       return true;

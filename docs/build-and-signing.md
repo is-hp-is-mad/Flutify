@@ -69,7 +69,9 @@ f342b46d13f500863b6ed4987ae78e5e57d6f8f53690e6e79fa33f17871f2715
 
 本地 release 构建可以配置环境变量 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；也可以在已被忽略的 `android/key.properties` 中设置 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`。`storeFile` 相对 `android/` 解析，或使用绝对路径；Windows 属性文件中的路径建议使用 `/`。
 
-工作流临时解码密钥，完成后无论成功失败均删除临时文件。每次构建输出通用包及 armeabi-v7a、arm64-v8a、x86_64 三个拆分包。`tool/verify_android_apks.py` 用 `apksigner` 验证全部四个包的签名和固定指纹，用 `aapt` 检查 versionCode 和媒体通知图标资源，并输出 APK SHA-256。
+工作流临时解码密钥，完成后无论成功失败均删除临时文件。每次构建输出通用包及 armeabi-v7a、arm64-v8a、x86_64 三个拆分包。`tool/verify_android_apks.py` 用 `apksigner` 验证全部四个包的签名和固定指纹，用 `aapt` 检查 versionCode、最低安卓版本、电视桌面入口和媒体通知图标资源，并输出 APK SHA-256。
+
+armeabi-v7a 包单独构建，带 `ORG_GRADLE_PROJECT_flutifyMinSdk=23`，最低支持安卓 6；Flutter 的 64 位引擎要安卓 7（API 24），所以 arm64-v8a、x86_64 和通用包仍是安卓 7。
 
 基础 versionCode 为 `(100 + GITHUB_RUN_NUMBER) * 10000 + GITHUB_RUN_ATTEMPT`。Flutter 为三个拆分包分别增加 1000、2000、4000；批次间隔确保下一批通用包的版本号也高于上一批拆分包。同一运行重试增加 attempt；重跑较早运行不会成为较新发布版本的升级包。
 

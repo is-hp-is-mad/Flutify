@@ -2348,6 +2348,66 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loginDesktopNotFinished => 'ログインが完了しませんでした。もう一度お試しください';
 
   @override
+  String get tvLoginTitle => 'スマホでログイン';
+
+  @override
+  String get tvLoginDescription =>
+      'コードを読み取ると、スマホの Flutify のログインをテレビで使えます。リモコンでの文字入力は不要です。';
+
+  @override
+  String get tvLoginAction => 'コードを読み取る';
+
+  @override
+  String get tvLoginStepScan => 'スマホをテレビと同じ Wi-Fi に接続し、カメラでこのコードを読み取ります';
+
+  @override
+  String get tvLoginStepOpen => '開いたページで「Flutify を開く」をタップします';
+
+  @override
+  String get tvLoginStepConfirm => 'スマホの数字がここと同じなら「テレビでログイン」をタップします';
+
+  @override
+  String get tvLoginNeeds =>
+      'スマホに Android 版 Flutify が必要です。Web API でログインしておいてください。';
+
+  @override
+  String get tvLoginNoNetwork => 'テレビが家のネットワークに接続されていません。接続してからもう一度お試しください。';
+
+  @override
+  String get tvLoginPageTitle => 'テレビの Flutify にログイン';
+
+  @override
+  String get tvLoginPageBody => '下のボタンをタップすると、このスマホの Flutify でテレビにログインできます。';
+
+  @override
+  String get tvLoginPageOpen => 'Flutify を開く';
+
+  @override
+  String get tvLoginPageOtherBrowser => '反応がない場合は、メニューからブラウザでこのページを開いてください。';
+
+  @override
+  String get tvLoginConfirmTitle => 'テレビでログインしますか？';
+
+  @override
+  String tvLoginConfirmMessage(String code, String address) {
+    return 'テレビの数字は $code のはずです。このスマホの Spotify ログインをテレビ（$address）に送り、テレビであなたのアカウントを使えるようにします。';
+  }
+
+  @override
+  String get tvLoginConfirmAction => 'テレビでログイン';
+
+  @override
+  String get tvLoginSent => 'テレビに送りました';
+
+  @override
+  String get tvLoginNotSent =>
+      'テレビに接続できませんでした。スマホとテレビが同じ Wi-Fi にあり、テレビに QR コードが表示されているか確認してください。';
+
+  @override
+  String get tvLoginNeedsWeb =>
+      'このスマホは Desktop API でログインしているため、テレビにログインできません。Web API に切り替えてからもう一度読み取ってください。';
+
+  @override
   String get accountModeWeb => 'Web API でログイン中';
 
   @override
@@ -3482,6 +3542,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get superScreenRotate => 'スマートフォンを横向きにしてください';
+
+  @override
+  String get superScreenHelpExitRemote => '戻るを 2 回押すと終了';
+
+  @override
+  String get superScreenHelpPauseRemote => '決定ボタンで一時停止';
+
+  @override
+  String get superScreenHelpSkipRemote => '左右ボタンで曲を変更';
+
+  @override
+  String get superScreenHelpAdjustRemote => '上下ボタンで調整';
 
   @override
   String get superScreenHelpExit => '長押し、または戻るを 2 回押すと終了';

@@ -271,7 +271,10 @@ jobs:
         run: |
           ANDROID_BUILD_NAME=$(python3 -c 'import sys; sys.path.insert(0, "tool"); from verify_android_apks import version_name_for_tag; print(version_name_for_tag(sys.argv[1]))' "$RELEASE_TAG")
           echo "Android versionName=$ANDROID_BUILD_NAME versionCode=$ANDROID_BUILD_NUMBER"
-          flutter build apk --release --split-per-abi --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
+          # Only the 32-bit ARM package can go down to Android 6 (many TVs),
+          # see flutifyMinSdk in android/app/build.gradle.kts
+          ORG_GRADLE_PROJECT_flutifyMinSdk=23 flutter build apk --release --split-per-abi --target-platform android-arm --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
           flutter build apk --release --build-name="$ANDROID_BUILD_NAME" --build-number="$ANDROID_BUILD_NUMBER" --dart-define=FLUTIFY_RELEASE_TAG="$RELEASE_TAG"
 
       - name: Verify APK signatures, version codes, version names, and media icons

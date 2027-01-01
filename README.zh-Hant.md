@@ -65,6 +65,7 @@ Flutify 採用 **Flutter 表現層 + 高內聚領域服務埠 + Rust 核心後�
 | **Windows x64** | `*-windows-x64-setup.exe` 或 `*-windows-x64.zip` | 安裝版或解壓縮即用的可攜式版本；附帶 MSVC 執行階段程式庫，播放需要 WebView2 執行階段（Windows 11 預設內建） |
 | **Windows ARM64** | `*-windows-arm64-setup.exe` 或 `*-windows-arm64.zip` | 原生 ARM64 安裝版或可攜式版本 |
 | **Android** | `*-android-arm64-v8a.apk` | 絕大多數手機選這個版本；不確定架構可選 `*-android-universal.apk` |
+| **Android TV** | `*-android-armeabi-v7a.apk` | Android 6 及以上，支援遙控器操作和用手機掃碼登入，詳見 [Android TV 說明](docs/ANDROID_TV.md) |
 | **macOS** | `*-macos.zip` | 含 FairPlay EME 播放支援；未做 Developer ID 簽署與 Apple 公證，詳見 [macOS 說明](docs/MACOS.md) |
 | **iOS 15+** | `*-ios-unsigned.ipa` | 未簽署，需用自己的 Apple 帳戶簽署後安裝，尚未在實機上完整驗證，詳見 [iOS 說明](docs/IOS.md) |
 | **Linux** | `*-linux-x64.deb` 或 `*-linux-x64.tar.gz` | Debian/Ubuntu 用 `.deb`（`sudo apt install ./Flutify-*-linux-x64.deb`），遵循系統 DPI 縮放，執行需要 `libmpv`；Web 模式呼叫系統 Chrome / Chromium / Firefox（含 Widevine），也支援直接以 Desktop API 獨立播放，詳見 [Linux 說明](docs/LINUX.md) |

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../shell/shell_layout_controller.dart';
 
 /// A separate nested Navigator for each bottom tab.
 ///
@@ -28,7 +31,12 @@ class TabNavigator extends StatelessWidget {
   Widget build(BuildContext context) {
     return NavigatorPopHandler<Object?>(
       enabled: active,
-      onPopWithResult: (_) => navigatorKey.currentState?.maybePop(),
+      onPopWithResult: (_) {
+        // The panel floating over the page goes first
+        final layout = context.read<ShellLayoutController?>();
+        if (layout?.backClosesPanel ?? false) return;
+        navigatorKey.currentState?.maybePop();
+      },
       child: Navigator(
         key: navigatorKey,
         observers: observers,

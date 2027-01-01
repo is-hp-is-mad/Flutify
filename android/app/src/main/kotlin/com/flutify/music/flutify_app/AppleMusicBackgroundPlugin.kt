@@ -28,9 +28,11 @@ class AppleMusicBackgroundPlugin : FlutterPlugin, MethodChannel.MethodCallHandle
     private lateinit var worker: Handler
     private val main = Handler(Looper.getMainLooper())
     private val backgrounds = mutableMapOf<Long, MicroArtwork>()
+    private var attached = false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         this.binding = binding
+        attached = true
         thread = HandlerThread("lyrics-micro-canvas").apply { start() }
         worker = Handler(thread.looper)
         channel = MethodChannel(binding.binaryMessenger, "com.flutify/apple_music_background")
@@ -49,7 +51,7 @@ class AppleMusicBackgroundPlugin : FlutterPlugin, MethodChannel.MethodCallHandle
         val background = backgrounds[id]
         if (call.method == "dispose") {
             backgrounds.remove(id)
-            if (background != null) worker.post { background.close(); main.post { background.entry.release() } }
+            if (background != null) worker.post { background.close(); main.post { release(background) } }
             result.success(null)
             return
         }
@@ -95,13 +97,20 @@ class AppleMusicBackgroundPlugin : FlutterPlugin, MethodChannel.MethodCallHandle
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        attached = false
         channel.setMethodCallHandler(null)
         val remaining = backgrounds.values.toList()
         backgrounds.clear()
         worker.post {
-            remaining.forEach { it.close(); main.post { it.entry.release() } }
+            remaining.forEach { it.close(); main.post { release(it) } }
             thread.quitSafely()
         }
+    }
+
+    /** The engine drops its textures when it goes, and can't be asked to after that. */
+    private fun release(background: MicroArtwork) {
+        if (attached) background.entry.release()
+        else background.entry.surfaceTexture().release()
     }
 }
 

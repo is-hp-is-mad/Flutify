@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/platform/tv_mode.dart';
 import '../../../l10n/l10n.dart';
 import '../../../providers/auth_provider.dart';
 import '../../navigation/content_history.dart';
@@ -319,7 +320,7 @@ class _SearchFieldState extends State<_SearchField> {
                   widget.focusNode.requestFocus();
                 },
               )
-            else if (!focused)
+            else if (!focused && !TvMode.isActive)
               Container(
                 margin: const EdgeInsets.only(right: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
