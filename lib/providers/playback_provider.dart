@@ -16,6 +16,7 @@ import '../models/playback_state.dart';
 import '../models/track.dart';
 import '../services/audio/audio_engine.dart';
 import '../services/network/network_failure.dart';
+import '../services/playback/audio_leases.dart';
 import '../services/playback/early_end_guard.dart';
 import '../services/playback/playback_port.dart';
 import '../services/playback/playback_region_gate.dart';
@@ -188,6 +189,7 @@ class PlaybackProvider extends ChangeNotifier
   /// differs from the current track, pressing play needs to (re)load.
   String? _loadedTrackId;
   LoadedAudio? _currentAudio;
+  final AudioLeases _leases = AudioLeases();
   bool _currentDownloadReady = false;
   bool _prefetching = false;
   String? _prefetchedTrackId;
@@ -1353,13 +1355,17 @@ class PlaybackProvider extends ChangeNotifier
         // Episodes must pass the full URI (the loader uses the mercury episode
         // path for the spotify:episode: prefix); tracks pass the id first
         // (keeps the cache key consistent with past behavior).
-        final audio = await loader.open(
-          track.uri.startsWith('spotify:episode:')
-              ? track.uri
-              : (track.id.isNotEmpty ? track.id : track.uri),
-          progress: (p) {
-            if (generation == _loadGeneration) loadProgressNotifier.value = p;
-          },
+        final key = track.uri.startsWith('spotify:episode:')
+            ? track.uri
+            : (track.id.isNotEmpty ? track.id : track.uri);
+        final audio = await _leases.open(
+          key,
+          () => loader.open(
+            key,
+            progress: (p) {
+              if (generation == _loadGeneration) loadProgressNotifier.value = p;
+            },
+          ),
         );
         opened = audio;
         if (generation != _loadGeneration) return; // Track changed; discard.
@@ -1432,7 +1438,7 @@ class PlaybackProvider extends ChangeNotifier
         return;
       } catch (e) {
         if (generation != _loadGeneration) return;
-        debugPrint('[playback] 加载失败: $e');
+        debugPrint('[playback] 加载失败（${track.id}）: $e');
         final retry = await _waitForRetry(e, generation);
         if (generation != _loadGeneration) return;
         if (retry) {
@@ -1444,7 +1450,7 @@ class PlaybackProvider extends ChangeNotifier
         return;
       } finally {
         if (opened != null && !identical(opened, _currentAudio)) {
-          opened.release();
+          _leases.release(opened);
         }
       }
     }
@@ -1600,7 +1606,7 @@ class PlaybackProvider extends ChangeNotifier
   void _releaseCurrentAudio() {
     final audio = _currentAudio;
     _currentAudio = null;
-    audio?.release();
+    if (audio != null) _leases.release(audio);
   }
 
   void _setLoading(bool value) {
