@@ -1,0 +1,6 @@
+{
+  "name": "libflutify_installer.so",
+  "types": "./Index.d.ts",
+  "version": "1.0.0",
+  "description": "Signs and installs an update on the device"
+}

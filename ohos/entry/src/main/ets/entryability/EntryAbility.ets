@@ -16,6 +16,7 @@ import { ScreenReaderPlugin } from '../plugins/ScreenReaderPlugin';
 import { SpotifyLinkPlugin } from '../plugins/SpotifyLinkPlugin';
 import { SuperScreenPlugin } from '../plugins/SuperScreenPlugin';
 import { SystemProxyPlugin } from '../plugins/SystemProxyPlugin';
+import { UpdateInstallerPlugin } from '../plugins/UpdateInstallerPlugin';
 
 /**
  * Main HarmonyOS entry ability for Flutify.
@@ -38,6 +39,7 @@ export default class EntryAbility extends FlutterAbility {
   private readonly superScreenPlugin = new SuperScreenPlugin();
   private readonly immersiveGlassPlugin = new ImmersiveGlassPlugin();
   private readonly homeCardsPlugin = new HomeCardsPlugin();
+  private readonly updateInstallerPlugin = new UpdateInstallerPlugin();
   private readonly featuresPlugin = new OhosFeaturesPlugin(this.mediaControlsPlugin);
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -112,6 +114,7 @@ export default class EntryAbility extends FlutterAbility {
     this.immersiveGlassPlugin.register(messenger, this.context);
     this.featuresPlugin.register(messenger, this.context);
     this.homeCardsPlugin.register(messenger);
+    this.updateInstallerPlugin.register(messenger, this.context);
   }
 
   onDestroy(): void {
@@ -122,6 +125,7 @@ export default class EntryAbility extends FlutterAbility {
     this.immersiveGlassPlugin.dispose();
     this.featuresPlugin.dispose();
     this.homeCardsPlugin.dispose(this.callee);
+    this.updateInstallerPlugin.dispose();
     super.onDestroy();
   }
 }

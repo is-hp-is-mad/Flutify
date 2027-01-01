@@ -229,6 +229,19 @@ jobs:
           key: ohos-pub-${{ hashFiles('ohos/pubspec_overrides.yaml') }}
       - name: Build the Rust core
         run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
+      - uses: actions/cache@v4
+        id: installer
+        with:
+          path: ohos/entry/libs/arm64-v8a/libflutify_installer.so
+          key: ohos-installer-${{ env.OHOS_SDK_VERSION }}-${{ hashFiles('ohos/native/installer/**', 'tool/ohos/build_installer.sh') }}
+      - name: Build the update installer from OpenHarmony's sources
+        if: steps.installer.outputs.cache-hit != 'true'
+        run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native sh tool/ohos/build_installer.sh
+      - name: Test the update installer
+        if: startsWith(matrix.flutter, '3.50')
+        run: |
+          sh tool/ohos/build_installer.sh host
+          python3 tool/ohos/test_installer.py build/ohos-installer/host/installer/installer_cli "$OHOS_SDK_HOME/$OHOS_SDK_API/toolchains/lib/hap-sign-tool.jar"
       - name: Build the HAP
         run: |
           if ! flutter build hap --release --no-codesign --target-platform ohos-arm64 -v > build.log 2>&1; then
@@ -241,4 +254,5 @@ jobs:
           ls -l "$hap"
           unzip -p "$hap" module.json | grep -oE '"(min|target)APIVersion":[0-9]+'
           unzip -l "$hap" > contents.txt
-          for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
+          for lib in libflutter libapp librust_lib_flutify libflutify_installer; do grep "$lib\.so" contents.txt; done
+          ! grep -iE '\.(p12|pfx|p7b|cer|key)$|hdckey|rawfile/signing' contents.txt

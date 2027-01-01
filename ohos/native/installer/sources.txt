@@ -1,0 +1,8 @@
+# Public OpenHarmony sources the installer library is built from, all at the
+# commits of the OpenHarmony-v6.1-Release tag.
+# name                                repository under https://github.com/openharmony/   commit                                    licence
+hapsigner developtools_hapsigner                05b2c1e0218ce827b93ee467489fb3ec587062ea Apache-2.0
+securec   third_party_bounds_checking_function  61baa7a3eb9347efca58397d1d0504faa96d79f0 MulanPSL-2.0
+cjson     third_party_cJSON                     c811ab7ba9759e5dde32f0562d196de5b0110329 MIT
+openssl   third_party_openssl                   4d15bde52d91e07a3d4318bc6a2f2613788982e8 Apache-2.0
+zlib      third_party_zlib                      0cf77473c9cf86828b6acce605875df81248fba5 Zlib

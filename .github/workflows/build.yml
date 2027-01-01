@@ -887,6 +887,17 @@ jobs:
         if: env.BUILD_HAP == 'true'
         run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native ./tool/build_rust_ohos.sh arm64-v8a
 
+      - uses: actions/cache@v4
+        if: env.BUILD_HAP == 'true' && hashFiles('tool/ohos/build_installer.sh') != ''
+        id: installer
+        with:
+          path: ohos/entry/libs/arm64-v8a/libflutify_installer.so
+          key: ohos-installer-${{ env.OHOS_SDK_VERSION }}-${{ hashFiles('ohos/native/installer/**', 'tool/ohos/build_installer.sh') }}
+
+      - name: Build the update installer from OpenHarmony's sources
+        if: env.BUILD_HAP == 'true' && hashFiles('tool/ohos/build_installer.sh') != '' && steps.installer.outputs.cache-hit != 'true'
+        run: OHOS_NDK_HOME=$OHOS_SDK_HOME/$OHOS_SDK_API/native sh tool/ohos/build_installer.sh
+
       - name: Build unsigned HAP
         if: env.BUILD_HAP == 'true'
         run: |
@@ -900,6 +911,11 @@ jobs:
           test -s "$hap" || { echo "Unsigned HAP not found"; exit 1; }
           unzip -l "$hap" > contents.txt
           for lib in libflutter libapp librust_lib_flutify; do grep "$lib\.so" contents.txt; done
+          if [ -f tool/ohos/build_installer.sh ]; then grep 'libflutify_installer\.so' contents.txt; fi
+          # Everyone can read a published package: no signing files in it.
+          if grep -iE '\.(p12|pfx|p7b|cer|key)$|hdckey|rawfile/signing' contents.txt; then
+            echo "Signing files inside the HAP"; exit 1
+          fi
           mkdir -p dist
           cp "$hap" "dist/Flutify-${BUILD_LABEL}-ohos-arm64-unsigned.hap"
           ls -lh "dist/Flutify-${BUILD_LABEL}-ohos-arm64-unsigned.hap"
