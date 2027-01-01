@@ -110,6 +110,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
   }
 
   bool get hasWebSession => _storage.isLoggedIn && _storage.spDc.isNotEmpty;
+  int get sessionEpoch => _storage.sessionEpoch;
 
   bool get hasWebGrant => hasWebSession && hasDesktopCredentials;
 
@@ -118,8 +119,8 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
 
   final _lostGrant = ValueNotifier<int?>(null);
   ValueListenable<int?> get lostGrant => _lostGrant;
-  bool get fellBackToWeb =>
-      _lostGrant.value == _storage.sessionEpoch && needsAuthorization;
+  // The notification is transient. The account's fallback survives a restart.
+  bool get fellBackToWeb => needsAuthorization && _storage.desktopGrantLost;
 
   final _statusRevision = ValueNotifier<int>(0);
   late final Listenable statusChanges = Listenable.merge([
@@ -715,6 +716,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
       _lastDpopNonce = null;
       final hadWebGrant = hasWebGrant;
       final cleared = _storage.setPlayPlayCredentials(
+        fallbackOwner: hadWebGrant ? owner : null,
         refreshToken: '',
         dpopPem: '',
         accessToken: '',

@@ -7,6 +7,7 @@ import 'package:flutify_app/services/pathfinder/pathfinder_client.dart';
 import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/ui/screens/auth/desktop_oauth_screen.dart';
 import 'package:flutify_app/ui/screens/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,25 +116,36 @@ void main() {
         sign: (_, _, _, {nonce}) => throw const DpopSigningException(-3),
       );
       await desktop.prepareForRead();
-      final api = ControlledHomeApi(store);
-      await tester.pumpWidget(
-        FlutifyApp(
-          storageService: storage,
-          audioEngine: FakeAudioPlayerService(),
-          emePlayer: EmePlayer(),
-          spotifyApiService: api,
-          playPlayDesktopAuth: desktop,
-          trackAudioLoader: FakeTrackAudioSource(),
-        ),
-      );
-      api.requests.single.result.complete(HomeFeed.empty);
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      for (final restart in [false, true]) {
+        final session = restart ? await StorageService.init() : storage;
+        final auth = restart
+            ? PlayPlayDesktopAuthService(session.auth, isEnabled: () => true)
+            : desktop;
+        expect(auth.playbackStatus, DesktopPlaybackStatus.webFallback);
+        final api = ControlledHomeApi(session.auth);
+        await tester.pumpWidget(
+          FlutifyApp(
+            storageService: session,
+            audioEngine: FakeAudioPlayerService(),
+            emePlayer: EmePlayer(),
+            spotifyApiService: api,
+            playPlayDesktopAuth: auth,
+            trackAudioLoader: FakeTrackAudioSource(),
+          ),
+        );
+        api.requests.single.result.complete(HomeFeed.empty);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(
+          find.textContaining('已切换至 Web API'),
+          restart ? findsNothing : findsOneWidget,
+        );
+        expect(find.byType(DesktopOAuthScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 11));
       }
-      expect(find.textContaining('已切换至 Web API'), findsOneWidget);
-      expect(find.byType(HomeScreen), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 11));
     },
   );
 

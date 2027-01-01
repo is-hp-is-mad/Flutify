@@ -268,8 +268,47 @@ void main() {
       await expectLater(auth.ensureDesktopAccessToken(), throwsStateError);
       expect(auth.needsAuthorization, isTrue);
       expect(storage.auth.accessToken, 'web-access');
+      final restored = await StorageService.init();
+      final restarted = PlayPlayDesktopAuthService(
+        restored.auth,
+        isEnabled: () => enabled,
+        client: MockClient((_) async => fail('恢复回退时不应刷新授权')),
+      );
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.webFallback);
+      await restarted.prepareForRead();
+      enabled = false;
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.disabled);
+      enabled = true;
+      expect(restarted.fellBackToWeb, isTrue);
       tokenStatus = 200;
       expect(await auth.authorizeViaWebView(redirect), isTrue);
+      expect(restored.auth.desktopGrantLost, isFalse);
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.active);
+    });
+
+    test('回退仅属于失效账号，注销再登录同一账号也不会复用旧标记', () async {
+      enabled = true;
+      final store = storage.auth;
+      await store.setPlayPlayCredentials(
+        owner: 'web-user',
+        refreshToken: 'expired',
+        dpopPem: 'bad-key',
+        accessToken: '',
+        accessExpiryMs: 0,
+      );
+      signError = const DpopSigningException(-3);
+      await auth.prepareForRead();
+      expect(auth.fellBackToWeb, isTrue);
+      await store.setUsername('second-user');
+      expect(auth.playbackStatus, DesktopPlaybackStatus.webWithoutGrant);
+      await store.invalidateSession(store.sessionEpoch);
+      expect(auth.playbackStatus, DesktopPlaybackStatus.signedOut);
+      await store.markDesktopSession();
+      await store.setUsername('web-user');
+      await store.setSpDc('new-session');
+      expect(auth.playbackStatus, DesktopPlaybackStatus.webWithoutGrant);
+      expect(store.desktopGrantLost, isFalse);
+      expect(sent, isEmpty);
     });
 
     test('DPoP 签名失败（rc=-3）时清除损坏的 Desktop 凭据并保留 Web 登录', () async {

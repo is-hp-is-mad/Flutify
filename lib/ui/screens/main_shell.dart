@@ -152,7 +152,9 @@ class _MainShellState extends State<MainShell> {
       _desktopAuth = context.read<PlayPlayDesktopAuthService?>();
       _desktopAuth?.lostGrant.addListener(_showWebFallback);
       if (_desktopAuth?.fellBackToWeb == true) {
-        _showWebFallback();
+        // A restored fallback is already visible in Settings. Only announce
+        // a grant that expired during this launch.
+        if (_desktopAuth?.lostGrant.value != null) _showWebFallback();
         return;
       }
       // An upgrade can restore a Web login with Desktop enabled but no

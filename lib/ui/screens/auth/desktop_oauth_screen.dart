@@ -26,10 +26,16 @@ class DesktopOAuthScreen extends StatefulWidget {
   final PlayPlayDesktopAuthService auth;
   final WebTokenService tokens;
 
-  static Future<void> authorizeIfNeeded(BuildContext context) async {
+  static Future<void> authorizeIfNeeded(
+    BuildContext context, {
+    bool userInitiated = false,
+  }) async {
     final auth = context.read<PlayPlayDesktopAuthService?>();
     if (auth == null || !auth.needsAuthorization) return;
+    final recovering = auth.fellBackToWeb;
+    if (recovering && !userInitiated) return;
     final tokens = context.read<WebTokenService>();
+    final session = auth.sessionEpoch;
     final preferences = context.read<PreferencesProvider>();
     final ok = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
@@ -38,6 +44,10 @@ class DesktopOAuthScreen extends StatefulWidget {
       ),
     );
     if (ok == true || !context.mounted || !auth.needsAuthorization) return;
+    // Roll back only an incomplete first setup in the same Web session.
+    if (recovering || auth.fellBackToWeb || session != auth.sessionEpoch) {
+      return;
+    }
     preferences.update(
       preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
     );

@@ -93,7 +93,10 @@ class PlaybackSection extends StatelessWidget {
                   preferences.update(
                     preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
                   );
-                  await DesktopOAuthScreen.authorizeIfNeeded(context);
+                  await DesktopOAuthScreen.authorizeIfNeeded(
+                    context,
+                    userInitiated: true,
+                  );
                 }
               },
             ),
