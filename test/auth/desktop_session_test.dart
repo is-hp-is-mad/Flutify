@@ -6,6 +6,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutify_app/services/auth/client_profile.dart';
 import 'package:flutify_app/services/auth/desktop_oauth_callback.dart';
 import 'package:flutify_app/services/auth/desktop_session_service.dart';
+import 'package:flutify_app/services/auth/device_authorizer.dart';
 import 'package:flutify_app/services/auth/session_expired_exception.dart';
 import 'package:flutify_app/services/auth/spotify_auth_service.dart';
 import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
