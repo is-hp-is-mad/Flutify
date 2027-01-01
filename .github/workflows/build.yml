@@ -1047,8 +1047,6 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          # TEMPORARY on this branch: v1.0 is made public by zz-timed-publish
-          draft: true
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ needs.prepare.outputs.sha }}
           name: Flutify ${{ needs.prepare.outputs.tag }}
