@@ -354,6 +354,32 @@ void main() {
       expect(second[0]['heading'], isTrue);
     });
 
+    testWidgets('wait for the items a submenu has to fetch', (tester) async {
+      setSystem(tester);
+      await glass.initialize();
+      answer = (_) => sent('showMenu').length == 1 ? 0 : 2;
+      final context = await pump(tester);
+      var names = <String>[];
+      final picked = AppleMoreMenu.show<String>(
+        context,
+        [MobileMenu.item('add', Icons.add_rounded, '加入歌单')],
+        submenus: {
+          'add': AppleSubmenu(
+            title: '加入歌单',
+            load: () async => names = ['账号歌单'],
+            items: () => [
+              MobileMenu.item('new', Icons.add_rounded, '新建歌单'),
+              for (final name in names)
+                MobileMenu.item(name, Icons.queue_music_rounded, name),
+            ],
+          ),
+        },
+      );
+      await drawIcons(tester);
+      expect(await picked, '账号歌单');
+      expect(sent('showMenu'), hasLength(2));
+    });
+
     testWidgets('stay Flutter\'s when the system can\'t show them', (
       tester,
     ) async {

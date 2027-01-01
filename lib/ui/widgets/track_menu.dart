@@ -407,6 +407,33 @@ class TrackMenu {
     bool has(TrackAction a) => isAvailable(context, track, a);
     final multipleArtists = has(TrackAction.artist) && track.artists.length > 1;
 
+    // Account playlists need a server round trip: only asked for when the
+    // submenu opens, once per menu
+    var account = const <EditablePlaylist>[];
+    Future<void>? accountRead;
+    Future<void> readAccount() async =>
+        account = await library.editablePlaylistsFor(track);
+
+    PopupMenuEntry<Object> playlistItem(
+      Object pick,
+      String name, {
+      required bool contains,
+    }) => hyper
+        // Soft glass: playlists that already contain this track are shown in
+        // blue text, with no check mark
+        ? MobileMenu.item<Object>(
+            pick,
+            Icons.queue_music_rounded,
+            name,
+            selected: contains,
+          )
+        : MobileMenu.item<Object>(
+            pick,
+            contains ? Icons.check_circle_rounded : Icons.queue_music_rounded,
+            name,
+            iconColor: contains ? primary : null,
+          );
+
     final action = await AppleMoreMenu.show<Object>(
       context,
       [
@@ -496,6 +523,7 @@ class TrackMenu {
       submenus: {
         TrackAction.addToPlaylist: AppleSubmenu(
           title: l10n.trackAddToPlaylist,
+          load: () => accountRead ??= readAccount(),
           items: () => [
             MobileMenu.item<Object>(
               createId,
@@ -504,26 +532,18 @@ class TrackMenu {
             ),
             if (library.ownPlaylists.isNotEmpty) MobileMenu.divider,
             for (final playlist in library.ownPlaylists)
-              if (hyper)
-                // Soft glass: playlists that already contain this track are
-                // shown in blue text, with no check mark
-                MobileMenu.item<Object>(
-                  _PlaylistPick(playlist.id),
-                  Icons.queue_music_rounded,
-                  playlist.name,
-                  selected: playlist.tracks.any((t) => t.id == track.id),
-                )
-              else
-                MobileMenu.item<Object>(
-                  _PlaylistPick(playlist.id),
-                  playlist.tracks.any((t) => t.id == track.id)
-                      ? Icons.check_circle_rounded
-                      : Icons.queue_music_rounded,
-                  playlist.name,
-                  iconColor: playlist.tracks.any((t) => t.id == track.id)
-                      ? primary
-                      : null,
-                ),
+              playlistItem(
+                _PlaylistPick(playlist.id),
+                playlist.name,
+                contains: playlist.tracks.any((t) => t.id == track.id),
+              ),
+            if (account.isNotEmpty) MobileMenu.divider,
+            for (final playlist in account)
+              playlistItem(
+                _AccountPlaylistPick(playlist),
+                playlist.name,
+                contains: playlist.containsTrack,
+              ),
           ],
         ),
         if (multipleArtists)
@@ -548,6 +568,8 @@ class TrackMenu {
         AppRoutes.openArtist(context, track.artists[index]);
       case _PlaylistPick(:final id):
         await _addPicked(context, track, id == createId.id ? null : id);
+      case _AccountPlaylistPick(:final playlist):
+        await addToAccountPlaylist(context, library, playlist, track);
       case TrackAction():
         await perform(context, track, action);
     }
@@ -807,6 +829,20 @@ class _PlaylistPick {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+/// The account playlist picked in the morphing menu's second level.
+class _AccountPlaylistPick {
+  const _AccountPlaylistPick(this.playlist);
+
+  final EditablePlaylist playlist;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _AccountPlaylistPick && other.playlist.uri == playlist.uri;
+
+  @override
+  int get hashCode => playlist.uri.hashCode;
 }
 
 /// The artist picked in the morphing menu's second level (for multiple

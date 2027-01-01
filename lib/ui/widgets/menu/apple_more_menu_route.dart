@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
@@ -118,10 +119,15 @@ class AppleMoreMenu {
 
 /// A submenu: a title + lazily built items.
 class AppleSubmenu<T> {
-  const AppleSubmenu({required this.title, required this.items});
+  const AppleSubmenu({required this.title, required this.items, this.load});
 
   final String title;
   final List<PopupMenuEntry<T>> Function() items;
+
+  /// Fetches what [items] can't list yet. Called when the submenu opens: the
+  /// items known by then show at once, with a progress row below them, and
+  /// [items] is asked again once the future completes.
+  final Future<void> Function()? load;
 }
 
 /// Wraps the ⋯ button: hides the button itself while the menu is open (it has
@@ -356,6 +362,9 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   T? _level;
   List<PopupMenuEntry<T>>? _childItems;
 
+  /// The open submenu is still fetching some of its items.
+  bool _childLoading = false;
+
   /// Measured content heights: main menu / submenu.
   double? _mainHeight;
   double? _childHeight;
@@ -389,12 +398,29 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
   }
 
   void _enter(T key) {
+    final submenu = widget.route.submenus[key]!;
     setState(() {
       _level = key;
-      _childItems = widget.route.submenus[key]!.items();
+      _childItems = submenu.items();
+      _childLoading = submenu.load != null;
       _childHeight = null;
     });
     _animateLevel(1);
+    if (submenu.load != null) unawaited(_load(key, submenu));
+  }
+
+  Future<void> _load(T key, AppleSubmenu<T> submenu) async {
+    try {
+      await submenu.load!();
+    } on Object catch (e) {
+      debugPrint('[menu] 子菜单没有加载完：$e');
+    }
+    // Closed or left in the meantime
+    if (!mounted || _level != key || _closingFrom != null) return;
+    setState(() {
+      _childItems = submenu.items();
+      _childLoading = false;
+    });
   }
 
   void _back() => _animateLevel(0).then((_) {
@@ -402,6 +428,7 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
       setState(() {
         _level = null;
         _childItems = null;
+        _childLoading = false;
       });
     }
   });
@@ -509,7 +536,10 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
                   screen,
                   media.padding,
                   _childHeight ??
-                      (_estimate(childItems) + _headerHeight) * _scale,
+                      (_estimate(childItems) +
+                              _headerHeight +
+                              (_childLoading ? 50 : 0)) *
+                          _scale,
                 );
           final menu = child == null ? main : Rect.lerp(main, child, level)!;
           return _frame(context, look, menu, main, child, level);
@@ -814,6 +844,17 @@ class _AppleMoreMenuState<T> extends State<_AppleMoreMenu<T>>
                   const Divider(height: 13, indent: 20, endIndent: 20),
                 ],
                 ...items,
+                if (child && _childLoading)
+                  const SizedBox(
+                    key: ValueKey('apple-more-menu-loading'),
+                    height: 50,
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

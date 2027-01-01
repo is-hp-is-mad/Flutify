@@ -116,6 +116,16 @@ abstract final class ImmersiveMenu {
     final value = lines[id].$2;
     final submenu = submenus[value];
     if (submenu == null || !context.mounted) return value;
+    if (submenu.load case final load?) {
+      // A native menu can't change once it is open, so what is still missing
+      // is waited for, but not for long.
+      try {
+        await load().timeout(const Duration(seconds: 4), onTimeout: () {});
+      } on Object catch (e) {
+        debugPrint('[immersive] 子菜单没有加载完：$e');
+      }
+      if (!context.mounted) return null;
+    }
     return show(
       context,
       anchor,
