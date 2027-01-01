@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/utils/pinyin_sort.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../models/app_preferences.dart';
+import '../../../providers/download_provider.dart';
 import '../../../providers/library_provider.dart';
 import '../../navigation/app_routes.dart';
 
@@ -52,6 +53,7 @@ class LibrarySidebarEntry {
     required LibraryKind? filter,
     required LibrarySort sort,
     required String query,
+    int downloadCount = 0,
   }) {
     final entries = <LibrarySidebarEntry>[];
     final showPlaylists = filter == null || filter == LibraryKind.playlist;
@@ -72,6 +74,18 @@ class LibrarySidebarEntry {
           isLikedSongs: true,
           open: (context) =>
               AppRoutes.openPlaylist(context, library.likedSongsPlaylist),
+        ),
+      );
+      entries.add(
+        LibrarySidebarEntry(
+          id: DownloadProvider.collectionUri,
+          uri: DownloadProvider.collectionUri,
+          kind: LibraryKind.playlist,
+          title: l10n.downloadedSongs,
+          subtitle: l10n.songCount(downloadCount),
+          imageUrl: '',
+          pinned: true,
+          open: AppRoutes.openDownloads,
         ),
       );
       for (final p in library.playlists) {

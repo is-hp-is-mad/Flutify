@@ -302,11 +302,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeUpdateRequired => 'おすすめの取得方法が変更されました。Flutify を更新してください。';
 
   @override
+  String get desktopGrantFallback =>
+      'Desktop の認証が無効になったため、Web API に切り替えました。再生設定で再認証できます。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API は有効です';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API での再生はオフです';
+
+  @override
+  String get desktopPlaybackSignedOut => 'Spotify にログインしてください';
+
+  @override
+  String get desktopPlaybackFallback => '認証が無効になったため、Web API を使用中です';
+
+  @override
+  String get desktopPlaybackWeb => 'Desktop の認証が完了するまで Web API を使用します';
+
+  @override
+  String get desktopPlaybackNeedsGrant => 'QR コードをスキャンして再生を許可してください';
+
+  @override
+  String get desktopPlaybackAuthorizing => 'Desktop API を認証中…';
+
+  @override
+  String get desktopPlaybackReauthorizing => 'Desktop API を再認証中…';
+
+  @override
+  String get desktopPlaybackRefreshing => 'Desktop API のトークンを更新中…';
+
+  @override
   String get authSessionExpiredTitle => 'ログインの有効期限が切れました';
 
   @override
-  String get authSessionExpiredMessage =>
-      'すべてのデバイスからのログアウトやパスワード変更などにより、Spotify のログインが終了しました。もう一度ログインしてください。';
+  String get authSessionExpiredMessage => 'ログインが無効になりました。Spotify に再ログインしてください。';
 
   @override
   String get authSignInAgain => '再ログイン';
@@ -425,6 +455,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get libraryGridView => 'グリッド表示';
+
+  @override
+  String get downloadedSongs => 'ダウンロード済みの曲';
+
+  @override
+  String get downloadsEmpty =>
+      '曲のメニューから「Download song & lyrics」を選ぶと、保存した曲がここに表示されます。';
+
+  @override
+  String get downloadSearch => '曲やアーティストを検索';
+
+  @override
+  String get songDownloading => 'ダウンロード中';
+
+  @override
+  String get songDownloaded => 'ダウンロード済み';
+
+  @override
+  String get downloadOrderFailed => '曲順を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get downloadRemove => 'ダウンロードを削除';
+
+  @override
+  String get downloadRemoveMessage =>
+      '次の音声ファイルを端末から削除します。歌詞ファイルとライブラリのお気に入りは残ります。';
+
+  @override
+  String get downloadRemoveFailed => '削除できませんでした。ファイルが使用中か確認してください。';
 
   @override
   String get libraryEmptyTitle => 'まだコンテンツがありません';
@@ -1265,7 +1324,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsClearAudioCacheMessage =>
-      'ダウンロード済みの曲を削除し、再生時に再ダウンロードします。再生中の曲は保持します。';
+      '再生キャッシュを削除し、次回の再生時に再取得します。再生中の曲と「ダウンロード済みの曲」のファイルは残ります。';
 
   @override
   String settingsAudioCacheCleared(String size) {

@@ -10,6 +10,7 @@ import '../models/playback_context.dart';
 import '../providers/appearance_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/connect_provider.dart';
+import '../providers/download_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/playback_provider.dart';
 import '../providers/preferences_provider.dart';
@@ -208,6 +209,9 @@ class FlutifyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ..._storageProviders(),
+        ChangeNotifierProvider(
+          create: (_) => DownloadProvider(storageService.library)..refresh(),
+        ),
         Provider<SpotifyAuthService>(lazy: false, create: (_) => _createAuth()),
         ChangeNotifierProvider(
           create: (ctx) {
@@ -331,6 +335,7 @@ class FlutifyApp extends StatelessWidget {
       audioEngine,
       storageService.playback,
       audioLoader: trackAudioLoader,
+      downloads: ctx.read<DownloadProvider>(),
       onTransition: Platform.isIOS ? _iosTransition : null,
       sessionStore: playbackSessionStore,
       regionGate: playbackRegionGate,

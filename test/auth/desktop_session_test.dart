@@ -6,6 +6,7 @@ import 'package:flutify_app/services/auth/desktop_oauth_callback.dart';
 import 'package:flutify_app/services/auth/desktop_session_service.dart';
 import 'package:flutify_app/services/auth/session_expired_exception.dart';
 import 'package:flutify_app/services/auth/spotify_auth_service.dart';
+import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage/auth_session_store.dart';
 import 'package:flutify_app/services/storage/key_value_store.dart';
@@ -33,11 +34,13 @@ void main() {
 
   /// Nonce of each DPoP proof, in order.
   late List<String?> nonces;
+  DpopSigningException? signError;
 
   setUp(() {
     storage = AuthSessionStore(MemoryKeyValueStore());
     requests = [];
     nonces = [];
+    signError = null;
     respond = (_) async => _json(_grant(1));
     desktop = DesktopSessionService(
       storage,
@@ -48,6 +51,7 @@ void main() {
       generateKey: () => 'pem',
       sign: (pem, method, url, {nonce}) {
         nonces.add(nonce);
+        if (signError != null) throw signError!;
         return 'proof';
       },
       pollInterval: Duration.zero,
@@ -234,6 +238,28 @@ void main() {
       expect(storage.desktopSessionRefreshToken, 'refresh-2');
       expect(await auth.ensureAccessToken(), 'access-2');
       expect(requests, hasLength(1));
+    });
+
+    test('损坏的本地密钥只尝试一次并要求重新登录，其他签名错误可重试', () async {
+      await storage.setAccessTokenExpiry(0);
+      signError = const DpopSigningException(-4);
+      await expectLater(
+        auth.ensureAccessToken(),
+        throwsA(isA<DpopSigningException>()),
+      );
+      expect(auth.sessionExpired.value, isFalse);
+      nonces.clear();
+      signError = const DpopSigningException(-3);
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+          auth.ensureAccessToken(),
+          throwsA(isA<SessionExpiredException>()),
+        );
+        expect(auth.sessionExpired.value, isTrue);
+      }
+      expect(nonces, hasLength(1));
+      expect(requests, isEmpty);
+      expect(storage.isDesktopSession, isTrue);
     });
 
     test('授权被撤销才算登录过期', () async {

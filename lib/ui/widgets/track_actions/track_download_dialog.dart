@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/platform/flutify_platform.dart';
@@ -13,16 +12,15 @@ import '../../../models/lyrics.dart';
 import '../../../models/lyrics_query.dart';
 import '../../../models/lyrics_source.dart';
 import '../../../models/track.dart';
+import '../../../providers/download_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/spotify_provider.dart';
-import '../../../services/diagnostics/android_log_storage.dart';
 import '../../../services/lyrics/community_lyrics.dart';
 import '../../../services/lyrics/lyrics_exporter.dart';
 import '../../../services/protocol/playplay_track_audio_source.dart';
 import '../app_button.dart';
 import '../app_modal.dart';
 import '../flutify_dialog.dart';
-import '../flutify_progress.dart';
 import '../toast/app_toast.dart';
 
 /// Desktop-API-only dialog for downloading a track's decrypted `.ogg` audio
@@ -42,6 +40,7 @@ class TrackDownloadDialog extends StatefulWidget {
   /// Returns whether Desktop API song download is available in [context].
   static bool isAvailable(BuildContext context, SpotifyTrack track) {
     if (track.id.isEmpty ||
+        track.id.startsWith('local-') ||
         track.uri.contains(':episode:') ||
         track.uri.contains('/episode/')) {
       return false;
@@ -73,8 +72,6 @@ class TrackDownloadDialog extends StatefulWidget {
 }
 
 class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
-  static final RegExp _illegalChars = RegExp(r'[\\/:*?"<>|\r\n\t]+');
-
   late final LyricsQuery _query;
   late final Map<LyricsSource, Future<SourceLyricsLookup>> _probes;
   final Map<LyricsSource, SourceLyricsLookup> _resolved = {};
@@ -86,7 +83,6 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
   bool _includeTranslation = true;
   bool _includePronunciation = false;
   bool _downloading = false;
-  double _progress = 0;
 
   @override
   void initState() {
@@ -152,58 +148,21 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
   SpotifyLyrics? get _selectedLyrics =>
       _selectedSource == null ? null : _resolved[_selectedSource!]?.lyrics;
 
-  String _safeBaseName() {
-    final artist = widget.track.artistNames.trim();
-    final title = widget.track.name.trim();
-    final raw = [
-      if (artist.isNotEmpty) artist,
-      if (title.isNotEmpty) title,
-    ].join(' - ');
-    final safe = (raw.isEmpty ? widget.track.id : raw)
-        .replaceAll(_illegalChars, '_')
-        .trim();
-    return safe.isEmpty ? widget.track.id : safe;
-  }
-
-  Future<Directory> _resolveMobileOutputDir() async {
-    final androidInfo = AndroidLogStorage.cachedInfo;
-    final candidates = <Directory?>[
-      if (Platform.isAndroid &&
-          androidInfo != null &&
-          androidInfo.hasPermission &&
-          androidInfo.publicLogPath.isNotEmpty)
-        Directory(p.join(p.dirname(androidInfo.publicLogPath), 'music')),
-      await getDownloadsDirectory(),
-      if (Platform.isAndroid)
-        await getExternalStorageDirectory().then(
-          (d) => d == null ? null : Directory(p.join(d.path, 'music')),
-        ),
-      await getApplicationDocumentsDirectory().then(
-        (d) => Directory(p.join(d.path, 'music')),
-      ),
-    ];
-    for (final dir in candidates) {
-      if (dir == null) continue;
-      try {
-        await dir.create(recursive: true);
-        return dir;
-      } catch (_) {}
-    }
-    throw const FileSystemException('No writable directory for downloads');
-  }
-
   Future<void> _startDownload(BuildContext context) async {
     if (_downloading) return;
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final wantAudio = _downloadAudio;
+    final downloads = context.read<DownloadProvider>();
+    final track = widget.track;
+    final audioSource = widget.audioSource;
+    final wantAudio = _downloadAudio && downloads.status(track) == null;
     final lyrics = _downloadLyrics ? _selectedLyrics : null;
     final source = _selectedSource;
     final wantLyrics = _downloadLyrics && lyrics != null && source != null;
     if (!wantAudio && !wantLyrics) return;
 
-    final baseName = _safeBaseName();
+    final baseName = DownloadProvider.baseName(track);
     final effectiveFormat =
         lyrics != null &&
             _format == LyricsExportFormat.enhancedLrc &&
@@ -252,57 +211,48 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
       }
     }
 
-    if (!mounted) return;
-    setState(() {
-      _downloading = true;
-      _progress = 0.05;
-    });
-
+    if (!context.mounted || _downloading) return;
+    setState(() => _downloading = true);
+    // Capture all dialog options before closing. Audio progress now belongs
+    // to the library and stays visible when the user navigates away.
+    final content = wantLyrics
+        ? LyricsExporter.format(
+            lyrics,
+            query: _query,
+            format: effectiveFormat,
+            includeTranslation: _includeTranslation,
+            includePronunciation: _includePronunciation,
+            sourceLabel: _sourceName(l10n, source),
+          )
+        : null;
+    Navigator.pop(context);
+    String? savedAudioPath;
     try {
-      String? savedAudioPath;
       String? savedLyricsPath;
-      Directory? mobileDir;
-      if (FlutifyPlatform.isMobile) {
-        mobileDir = await _resolveMobileOutputDir();
-      }
-
       if (wantAudio) {
-        final cachedOgg = await widget.audioSource.downloadTrackOgg(
-          widget.track.id,
-          onProgress: (value) {
-            if (mounted) {
-              setState(() => _progress = value.clamp(0.05, 0.92));
-            }
-          },
+        savedAudioPath = await downloads.download(
+          track,
+          (report) =>
+              audioSource.downloadTrackOgg(track.id, onProgress: report),
+          destination: desktopAudioPath,
         );
-        final targetPath =
-            desktopAudioPath ?? p.join(mobileDir!.path, '$baseName.ogg');
-        final tmp = File('$targetPath.part');
-        await cachedOgg.copy(tmp.path);
-        final out = File(targetPath);
-        if (out.existsSync()) await out.delete();
-        await tmp.rename(out.path);
-        savedAudioPath = out.path;
       }
 
-      if (wantLyrics) {
-        final content = LyricsExporter.format(
-          lyrics,
-          query: _query,
-          format: effectiveFormat,
-          includeTranslation: _includeTranslation,
-          includePronunciation: _includePronunciation,
-          sourceLabel: _sourceName(l10n, source),
-        );
+      if (content != null) {
+        final extension = '.${effectiveFormat.extension}';
         final targetPath =
             desktopLyricsPath ??
-            p.join(mobileDir!.path, '$baseName.${effectiveFormat.extension}');
+            (savedAudioPath != null
+                ? p.setExtension(savedAudioPath, extension)
+                : p.join(
+                    (await DownloadProvider.mobileOutputDirectory()).path,
+                    '$baseName$extension',
+                  ));
         await File(targetPath).writeAsString('$content\n', flush: true);
         savedLyricsPath = targetPath;
       }
 
-      if (!context.mounted) return;
-      Navigator.pop(context);
+      if (messenger?.mounted != true) return;
       final summary = savedAudioPath != null && savedLyricsPath != null
           ? (isZh
                 ? '已下载歌曲与歌词：$savedAudioPath'
@@ -317,10 +267,12 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
       AppToast.showOn(messenger, summary, tone: ToastTone.success);
     } catch (e) {
       debugPrint('[download] Track download failed: $e');
-      if (mounted) setState(() => _downloading = false);
+      if (messenger?.mounted != true) return;
       AppToast.showOn(
         messenger,
-        isZh ? '下载失败：$e' : 'Download failed: $e',
+        savedAudioPath != null
+            ? (isZh ? '歌曲已下载，歌词保存失败：$e' : 'Audio saved, lyrics failed: $e')
+            : (isZh ? '下载失败：$e' : 'Download failed: $e'),
         tone: ToastTone.error,
       );
     }
@@ -340,9 +292,13 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
     final hasPronunciation =
         selectedLyrics?.lines.any((l) => l.pronunciation.trim().isNotEmpty) ??
         false;
+    final status = context.select<DownloadProvider, double?>(
+      (d) => d.status(widget.track),
+    );
     final canStart =
         !_downloading &&
-        (_downloadAudio || (_downloadLyrics && selectedLyrics != null));
+        ((_downloadAudio && status == null) ||
+            (_downloadLyrics && selectedLyrics != null));
 
     return FlutifyDialog(
       icon: const Icon(Icons.download_rounded),
@@ -366,14 +322,18 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
                 ),
                 const SizedBox(height: 8),
                 CheckboxListTile(
-                  value: _downloadAudio,
-                  onChanged: _downloading
+                  value: _downloadAudio && status == null,
+                  onChanged: _downloading || status != null
                       ? null
                       : (v) => setState(() => _downloadAudio = v ?? true),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    isZh
+                    status != null
+                        ? (status == 1
+                              ? l10n.songDownloaded
+                              : l10n.songDownloading)
+                        : isZh
                         ? '下载音频（Desktop API · Ogg Vorbis）'
                         : 'Download audio (Desktop API · Ogg Vorbis)',
                   ),
@@ -482,19 +442,6 @@ class _TrackDownloadDialogState extends State<TrackDownloadDialog> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(isZh ? '包含音译/注音' : 'Include pronunciation'),
                     ),
-                ],
-                if (_downloading) ...[
-                  const SizedBox(height: 12),
-                  FlutifyLinearProgress(value: _progress),
-                  const SizedBox(height: 4),
-                  Text(
-                    isZh
-                        ? '正在通过 Desktop API 获取并解密音频…'
-                        : 'Fetching & decrypting audio via Desktop API…',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
                 ],
               ],
             ),

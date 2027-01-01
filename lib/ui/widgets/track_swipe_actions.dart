@@ -78,27 +78,7 @@ class TrackSwipeGestures extends StatelessWidget {
         ? MD3EColors.spotifyGreenOnLight
         : MD3EColors.spotifyGreen;
 
-    // Spotify style: a solid brand-green circle with a black icon, backed by
-    // a green glow that fades from the edge
-    final leading = playNext
-        ? TrackSwipeAction(
-            icon: Icons.playlist_play_rounded,
-            iconColor: Colors.black,
-            circleColor: MD3EColors.spotifyGreen,
-            backgroundColor: green,
-            semanticLabel: l10n.toastPlayNext,
-            onTriggered: () {
-              context.read<PlaybackProvider>().playNext(track);
-              AppToast.show(
-                context,
-                l10n.toastPlayNext,
-                icon: Icons.playlist_play_rounded,
-                tone: ToastTone.success,
-                duration: const Duration(seconds: 2),
-              );
-            },
-          )
-        : null;
+    final leading = playNext ? TrackSwipeAction.playNext(context, track) : null;
     final trailing =
         trailingOverride ??
         (library
@@ -180,6 +160,29 @@ class TrackSwipeAction {
   final Color? backgroundColor;
   final String semanticLabel;
   final VoidCallback onTriggered;
+
+  factory TrackSwipeAction.playNext(BuildContext context, SpotifyTrack track) {
+    final label = context.l10n.toastPlayNext;
+    return TrackSwipeAction(
+      icon: Icons.playlist_play_rounded,
+      iconColor: Colors.black,
+      circleColor: MD3EColors.spotifyGreen,
+      backgroundColor: Theme.of(context).brightness == Brightness.light
+          ? MD3EColors.spotifyGreenOnLight
+          : MD3EColors.spotifyGreen,
+      semanticLabel: label,
+      onTriggered: () {
+        context.read<PlaybackProvider>().playNext(track);
+        AppToast.show(
+          context,
+          label,
+          icon: Icons.playlist_play_rounded,
+          tone: ToastTone.success,
+          duration: const Duration(seconds: 2),
+        );
+      },
+    );
+  }
 
   const TrackSwipeAction({
     required this.icon,

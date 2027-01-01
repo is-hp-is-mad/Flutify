@@ -14,6 +14,7 @@ import '../widgets/settings_menu_field.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_slider_tile.dart';
 import 'desktop_diagnostics_tile.dart';
+import 'desktop_playback_status_line.dart';
 
 /// Playback: auto-pause after several tracks in a row fail to play (on by
 /// default), smart previous, volume normalization, overall gain, crossfade
@@ -66,32 +67,41 @@ class PlaybackSection extends StatelessWidget {
     return SettingsSection(
       title: l10n.settingsPlaybackSection,
       children: [
-        SettingsSwitchTile(
-          title: isZh
-              ? '使用 Desktop API (PlayPlay v5) 播放'
-              : 'Use Desktop API (PlayPlay v5) playback',
-          subtitle: isZh
-              ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。开启后会沿用当前 Web 登录请求 Desktop 授权，用于曲库和歌单等接口。'
-              : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). Uses your Web session to request Desktop access for the catalog and playlists.',
-          value: useDesktopPlayPlayApi,
-          onChanged: (v) async {
-            if (!v) {
-              preferences.update(
-                preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
-              );
-              return;
-            }
-            final confirmed = await _DesktopApiRiskDialog.show(
-              context,
-              isZh: isZh,
-            );
-            if (confirmed == true && context.mounted) {
-              preferences.update(
-                preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
-              );
-              await DesktopOAuthScreen.authorizeIfNeeded(context);
-            }
-          },
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSwitchTile(
+              title: isZh
+                  ? '使用 Desktop API (PlayPlay v5) 播放'
+                  : 'Use Desktop API (PlayPlay v5) playback',
+              subtitle: isZh
+                  ? '默认使用 WebView (EME) 播放。开启后绕过 WebView2/Widevine，使用本机纯 Rust 解密 Ogg 原生播放（存在封号风险）。开启后会沿用当前 Web 登录请求 Desktop 授权，用于曲库和歌单等接口。'
+                  : 'Defaults to WebView (EME). When enabled, bypasses WebView2/Widevine with native Rust PlayPlay v5 Ogg decryption (account ban risk). Uses your Web session to request Desktop access for the catalog and playlists.',
+              value: useDesktopPlayPlayApi,
+              onChanged: (v) async {
+                if (!v) {
+                  preferences.update(
+                    preferences.prefs.copyWith(useDesktopPlayPlayApi: false),
+                  );
+                  return;
+                }
+                final confirmed = await _DesktopApiRiskDialog.show(
+                  context,
+                  isZh: isZh,
+                );
+                if (confirmed == true && context.mounted) {
+                  preferences.update(
+                    preferences.prefs.copyWith(useDesktopPlayPlayApi: true),
+                  );
+                  await DesktopOAuthScreen.authorizeIfNeeded(
+                    context,
+                    userInitiated: true,
+                  );
+                }
+              },
+            ),
+            DesktopPlaybackStatusLine(key: ValueKey(useDesktopPlayPlayApi)),
+          ],
         ),
         DesktopDiagnosticsTile(key: ValueKey(useDesktopPlayPlayApi)),
         if (useDesktopPlayPlayApi)

@@ -1,10 +1,13 @@
 import 'package:flutify_app/core/utils/artwork_palette.dart';
 import 'package:flutify_app/main.dart';
 import 'package:flutify_app/models/home_feed.dart';
+import 'package:flutify_app/services/auth/playplay_desktop_auth_service.dart';
 import 'package:flutify_app/services/eme/eme_player.dart';
 import 'package:flutify_app/services/pathfinder/pathfinder_client.dart';
+import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
+import 'package:flutify_app/ui/screens/auth/desktop_oauth_screen.dart';
 import 'package:flutify_app/ui/screens/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +93,61 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   });
 
+  testWidgets(
+    'lost grant at startup shows Web fallback without opening OAuth',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      final store = storage.auth;
+      await store.markDesktopSession();
+      await store.setUsername('me');
+      await store.setDisplayName('Test');
+      await store.setSpDc('test-cookie');
+      await store.setPlayPlayCredentials(
+        owner: 'me',
+        refreshToken: 'refresh',
+        dpopPem: 'bad',
+        accessToken: '',
+        accessExpiryMs: 0,
+      );
+      final desktop = PlayPlayDesktopAuthService(
+        store,
+        isEnabled: () => true,
+        sign: (_, _, _, {nonce}) => throw const DpopSigningException(-3),
+      );
+      await desktop.prepareForRead();
+      for (final restart in [false, true]) {
+        final session = restart ? await StorageService.init() : storage;
+        final auth = restart
+            ? PlayPlayDesktopAuthService(session.auth, isEnabled: () => true)
+            : desktop;
+        expect(auth.playbackStatus, DesktopPlaybackStatus.webFallback);
+        final api = ControlledHomeApi(session.auth);
+        await tester.pumpWidget(
+          FlutifyApp(
+            storageService: session,
+            audioEngine: FakeAudioPlayerService(),
+            emePlayer: EmePlayer(),
+            spotifyApiService: api,
+            playPlayDesktopAuth: auth,
+            trackAudioLoader: FakeTrackAudioSource(),
+          ),
+        );
+        api.requests.single.result.complete(HomeFeed.empty);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(
+          find.textContaining('已切换至 Web API'),
+          restart ? findsNothing : findsOneWidget,
+        );
+        expect(find.byType(DesktopOAuthScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 11));
+      }
+    },
+  );
   testWidgets('empty home error state shows a concise error summary', (
     tester,
   ) async {

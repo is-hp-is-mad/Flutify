@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutify_app/services/auth/desktop_oauth_callback.dart';
 import 'package:flutify_app/services/auth/playplay_desktop_auth_service.dart';
+import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -144,6 +145,7 @@ void main() {
     late String desktopUser;
     late Uri page;
     late int tokenStatus;
+    late Object? signError;
 
     setUp(() async {
       await storage.auth.setUsername('web-user');
@@ -153,11 +155,15 @@ void main() {
       sent = [];
       desktopUser = 'web-user';
       tokenStatus = 200;
+      signError = null;
       auth = PlayPlayDesktopAuthService(
         storage.auth,
         isEnabled: () => enabled,
         generateKey: () => 'test-key',
-        sign: (_, _, _, {nonce}) => nonce ?? 'first',
+        sign: (_, _, _, {nonce}) {
+          if (signError != null) throw signError!;
+          return nonce ?? 'first';
+        },
         client: MockClient((r) async {
           sent.add(r);
           if (r.url.path == '/api/token') {
@@ -262,8 +268,94 @@ void main() {
       await expectLater(auth.ensureDesktopAccessToken(), throwsStateError);
       expect(auth.needsAuthorization, isTrue);
       expect(storage.auth.accessToken, 'web-access');
+      final restored = await StorageService.init();
+      final restarted = PlayPlayDesktopAuthService(
+        restored.auth,
+        isEnabled: () => enabled,
+        client: MockClient((_) async => fail('恢复回退时不应刷新授权')),
+      );
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.webFallback);
+      await restarted.prepareForRead();
+      enabled = false;
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.disabled);
+      enabled = true;
+      expect(restarted.fellBackToWeb, isTrue);
       tokenStatus = 200;
       expect(await auth.authorizeViaWebView(redirect), isTrue);
+      expect(restored.auth.desktopGrantLost, isFalse);
+      expect(restarted.playbackStatus, DesktopPlaybackStatus.active);
+    });
+
+    test('回退仅属于失效账号，注销再登录同一账号也不会复用旧标记', () async {
+      enabled = true;
+      final store = storage.auth;
+      await store.setPlayPlayCredentials(
+        owner: 'web-user',
+        refreshToken: 'expired',
+        dpopPem: 'bad-key',
+        accessToken: '',
+        accessExpiryMs: 0,
+      );
+      signError = const DpopSigningException(-3);
+      await auth.prepareForRead();
+      expect(auth.fellBackToWeb, isTrue);
+      await store.setUsername('second-user');
+      expect(auth.playbackStatus, DesktopPlaybackStatus.webWithoutGrant);
+      await store.invalidateSession(store.sessionEpoch);
+      expect(auth.playbackStatus, DesktopPlaybackStatus.signedOut);
+      await store.markDesktopSession();
+      await store.setUsername('web-user');
+      await store.setSpDc('new-session');
+      expect(auth.playbackStatus, DesktopPlaybackStatus.webWithoutGrant);
+      expect(store.desktopGrantLost, isFalse);
+      expect(sent, isEmpty);
+    });
+
+    test('DPoP 签名失败（rc=-3）时清除损坏的 Desktop 凭据并保留 Web 登录', () async {
+      enabled = true;
+      await storage.auth.setPlayPlayCredentials(
+        owner: 'web-user',
+        refreshToken: 'expired',
+        dpopPem: 'corrupt-pem',
+        accessToken: '',
+        accessExpiryMs: 0,
+      );
+      for (final error in [
+        StateError('playplay_make_dpop_jwt failed (rc=-3)'),
+        const DpopSigningException(-4),
+        const DpopSigningException(-5),
+      ]) {
+        signError = error;
+        await expectLater(
+          auth.ensureDesktopAccessToken(),
+          throwsA(same(error)),
+        );
+        expect(storage.auth.playPlayRefreshToken, 'expired');
+        expect(auth.fellBackToWeb, isFalse);
+      }
+      signError = const DpopSigningException(-3);
+      await expectLater(auth.ensureDesktopAccessToken(), throwsStateError);
+      expect(auth.fellBackToWeb, isTrue);
+      expect(auth.playbackStatus, DesktopPlaybackStatus.webFallback);
+      expect(storage.auth.playPlayRefreshToken, isEmpty);
+      expect(storage.auth.playPlayDpopPem, isEmpty);
+      expect(auth.hasDesktopCredentials, isFalse);
+      expect(auth.useForApi, isFalse);
+      expect(auth.needsAuthorization, isTrue);
+      expect(storage.auth.accessToken, 'web-access');
+      expect(storage.auth.spDc, 'web-session');
+      expect(sent, isEmpty);
+
+      signError = null;
+      expect(
+        await auth.authorizeViaWebView((url) async {
+          expect(auth.playbackStatus, DesktopPlaybackStatus.authorizing);
+          await redirect(url);
+        }),
+        isTrue,
+      );
+      expect(auth.fellBackToWeb, isFalse);
+      expect(auth.playbackStatus, DesktopPlaybackStatus.active);
     });
 
     test('账号不符、换令牌失败、关闭开关都不能覆盖 Web 登录', () async {

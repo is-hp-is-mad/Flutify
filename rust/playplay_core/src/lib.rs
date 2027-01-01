@@ -31,6 +31,8 @@ pub enum PlayPlayError {
     Vm(String),
     #[error("crypto error: {0}")]
     Crypto(String),
+    #[error("invalid P-256 PEM: {0}")]
+    InvalidDpopKey(p256::pkcs8::Error),
     #[error("protocol error: {0}")]
     Protocol(String),
     #[cfg(feature = "http-client")]

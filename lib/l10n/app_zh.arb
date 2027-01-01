@@ -212,9 +212,51 @@
   "homeLoadFailedTitle": "无法加载推荐内容",
   "homeLoadFailedMessage": "请稍后重试。",
   "homeUpdateRequired": "推荐接口已更新，请更新 Flutify 后重试。",
-  "@homeUpdateRequired": {"description": "首页推荐的查询已过期时，提示更新 App"},
+  "desktopGrantFallback": "Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。",
+  "@homeUpdateRequired": {
+    "description": "首页推荐查询已失效时的升级提示"
+  },
+  "@desktopGrantFallback": {
+    "description": "可选 Desktop 授权失效后切换回 Web 会话的提示"
+  },
+  "desktopPlaybackActive": "Desktop API 已启用",
+  "@desktopPlaybackActive": {
+    "description": "附加授权有效，播放使用 Desktop API"
+  },
+  "desktopPlaybackDisabled": "Desktop API 播放已关闭",
+  "@desktopPlaybackDisabled": {
+    "description": "用户关闭了 Desktop API 播放开关"
+  },
+  "desktopPlaybackSignedOut": "请先登录 Spotify",
+  "@desktopPlaybackSignedOut": {
+    "description": "未登录且没有可用的播放授权"
+  },
+  "desktopPlaybackFallback": "授权已失效，当前使用 Web API",
+  "@desktopPlaybackFallback": {
+    "description": "已失效的附加授权已清除，仍保留 Web 登录"
+  },
+  "desktopPlaybackWeb": "尚未授权，当前使用 Web API",
+  "@desktopPlaybackWeb": {
+    "description": "已登录 Web，还没有匹配的附加授权"
+  },
+  "desktopPlaybackNeedsGrant": "播放尚未授权，请扫码授权",
+  "@desktopPlaybackNeedsGrant": {
+    "description": "独立 Desktop 登录不提供可选的播放授权"
+  },
+  "desktopPlaybackAuthorizing": "正在授权 Desktop API…",
+  "@desktopPlaybackAuthorizing": {
+    "description": "浏览器或扫码授权正在进行"
+  },
+  "desktopPlaybackReauthorizing": "正在重新授权 Desktop API…",
+  "@desktopPlaybackReauthorizing": {
+    "description": "重新申请已失效的附加授权"
+  },
+  "desktopPlaybackRefreshing": "正在刷新 Desktop API 令牌…",
+  "@desktopPlaybackRefreshing": {
+    "description": "使用已保存的授权自动刷新令牌"
+  },
   "authSessionExpiredTitle": "登录已过期",
-  "authSessionExpiredMessage": "Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。",
+  "authSessionExpiredMessage": "当前登录已失效，请重新登录 Spotify。",
   "authSignInAgain": "重新登录",
   "homeEmptyTitle": "这里暂时没有内容",
   "homeEmptyMessage": "换个筛选标签看看，或稍后再来。",
@@ -281,6 +323,24 @@
   "librarySortAlphabetical": "按字母顺序",
   "libraryListView": "列表视图",
   "libraryGridView": "网格视图",
+  "downloadedSongs": "已下载的歌曲",
+  "@downloadedSongs": {"description": "音乐库下载列表标题"},
+  "downloadsEmpty": "从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。",
+  "@downloadsEmpty": {"description": "本机没有已下载歌曲时的说明"},
+  "downloadSearch": "搜索歌曲或艺人",
+  "@downloadSearch": {"description": "搜索下载列表的提示"},
+  "songDownloading": "下载中",
+  "@songDownloading": {"description": "歌曲行的下载进度提示"},
+  "songDownloaded": "已下载",
+  "@songDownloaded": {"description": "歌曲行的下载完成提示"},
+  "downloadOrderFailed": "无法保存歌曲顺序，请重试。",
+  "@downloadOrderFailed": {"description": "下载列表顺序保存失败时的提示"},
+  "downloadRemove": "移除下载",
+  "@downloadRemove": {"description": "从设备移除下载的音频"},
+  "downloadRemoveMessage": "将从设备删除以下音频文件。歌词文件和音乐库收藏会保留。",
+  "@downloadRemoveMessage": {"description": "确认移除下载的音频文件"},
+  "downloadRemoveFailed": "无法移除下载，请检查文件是否正在使用。",
+  "@downloadRemoveFailed": {"description": "移除下载失败时的提示"},
   "libraryEmptyTitle": "这里还没有内容",
   "libraryEmptyMessage": "收藏的歌单、艺人和专辑会显示在这里。",
   "libraryNewPlaylistName": "我的歌单 #{number}",
@@ -729,7 +789,7 @@
   "settingsAudioCacheLimitSubtitle": "超出后自动删除最久没播放的歌曲",
   "settingsClearAudioCache": "清除音频缓存",
   "settingsClearAudioCacheTitle": "清除音频缓存？",
-  "settingsClearAudioCacheMessage": "已下载的歌曲会被删除，再次播放时重新下载。正在播放的歌曲会保留。",
+  "settingsClearAudioCacheMessage": "将清除播放缓存，之后播放时会重新加载。正在播放的歌曲和「已下载的歌曲」中的音频会保留。",
   "settingsAudioCacheCleared": "已释放 {size}",
   "@settingsAudioCacheCleared": {
     "placeholders": {

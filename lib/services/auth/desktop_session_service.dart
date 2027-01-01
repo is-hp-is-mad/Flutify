@@ -255,11 +255,23 @@ class DesktopSessionService implements DeviceAuthorizer {
     final epoch = _storage.sessionEpoch;
     final pem = _storage.desktopSessionDpopPem;
     final refresh = _storage.desktopSessionRefreshToken;
-    final resp = await _postToken(pem, {
-      'grant_type': 'refresh_token',
-      'refresh_token': refresh,
-      'client_id': _clientId,
-    });
+    final http.Response resp;
+    try {
+      resp = await _postToken(pem, {
+        'grant_type': 'refresh_token',
+        'refresh_token': refresh,
+        'client_id': _clientId,
+      });
+    } on DpopSigningException catch (e) {
+      if (!e.invalidKey) rethrow;
+      _storage.checkSession(epoch);
+      if (pem != _storage.desktopSessionDpopPem ||
+          refresh != _storage.desktopSessionRefreshToken) {
+        rethrow;
+      }
+      _nonce = null;
+      throw const SessionExpiredException();
+    }
     if (resp.statusCode != 200) {
       if (_errorCode(resp) == 'invalid_grant') {
         throw const SessionExpiredException();

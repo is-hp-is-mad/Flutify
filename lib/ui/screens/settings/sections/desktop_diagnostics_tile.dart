@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../../services/auth/catalog_diagnostics.dart';
 import '../../../../services/auth/playplay_desktop_auth_service.dart';
 import '../../../../services/spotify_api_service.dart';
@@ -45,7 +46,7 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
     final colors = theme.colorScheme;
     final trace = api.diagnostics;
     return ListenableBuilder(
-      listenable: Listenable.merge([trace.changes, store.sessionInvalidated]),
+      listenable: Listenable.merge([trace.changes, auth.statusChanges]),
       builder: (context, _) {
         final now = DateTime.now().millisecondsSinceEpoch;
         String expiry(String value, int until) {
@@ -122,7 +123,7 @@ class _DesktopDiagnosticsTileState extends State<DesktopDiagnosticsTile> {
           title: Text(zh ? 'Desktop API 诊断' : 'Desktop API diagnostics'),
           subtitle: Text(
             desktopSession
-                ? (zh ? 'Desktop · 独立登录' : 'Desktop · Standalone session')
+                ? context.l10n.accountModeDesktop
                 : auth.useForApi
                 ? (zh ? 'Desktop · 已核对当前账号' : 'Desktop · Account verified')
                 : (auth.hasWebSession ? 'Web' : (zh ? '未登录' : 'Signed out')),

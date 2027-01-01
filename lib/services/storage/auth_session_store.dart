@@ -25,6 +25,7 @@ class AuthSessionStore {
   static const String _keyWebAccessTokenExpiry = 'sp_web_access_token_expiry';
 
   static const String _keyDesktopOAuthOwner = 'sp_desktop_oauth_owner';
+  static const String _keyDesktopFallbackOwner = 'sp_desktop_fallback_owner';
   static const String _keyPlayPlayRefreshToken = 'sp_playplay_refresh_token';
   static const String _keyPlayPlayDpopPem = 'sp_playplay_dpop_pem';
   static const String _keyPlayPlayAccessToken = 'sp_playplay_access_token';
@@ -271,6 +272,9 @@ class AuthSessionStore {
   int get webAccessTokenExpiry => _prefs.getInt(_keyWebAccessTokenExpiry) ?? 0;
 
   String get desktopOAuthOwner => _prefs.getString(_keyDesktopOAuthOwner) ?? '';
+  bool get desktopGrantLost =>
+      username.isNotEmpty &&
+      _prefs.getString(_keyDesktopFallbackOwner) == username;
   String get playPlayRefreshToken =>
       _prefs.getString(_keyPlayPlayRefreshToken) ?? '';
   String get playPlayDpopPem => _prefs.getString(_keyPlayPlayDpopPem) ?? '';
@@ -284,12 +288,19 @@ class AuthSessionStore {
 
   Future<bool> setPlayPlayCredentials({
     String owner = '',
+    String? fallbackOwner,
     required String refreshToken,
     required String dpopPem,
     required String accessToken,
     required int accessExpiryMs,
   }) async {
     final results = await Future.wait([
+      // Record the account before clearing its invalid credentials. A new
+      // verified grant replaces the marker in the same batch of writes.
+      if (fallbackOwner != null)
+        _prefs.setString(_keyDesktopFallbackOwner, fallbackOwner)
+      else if (_prefs.containsKey(_keyDesktopFallbackOwner))
+        _prefs.remove(_keyDesktopFallbackOwner),
       _prefs.setString(_keyDesktopOAuthOwner, owner),
       _prefs.setString(_keyPlayPlayRefreshToken, refreshToken),
       _prefs.setString(_keyPlayPlayDpopPem, dpopPem),
@@ -316,6 +327,7 @@ class AuthSessionStore {
   }
 
   Future<void> clearWebSession() async {
+    await _prefs.remove(_keyDesktopFallbackOwner);
     await _prefs.remove(_keySpDc);
     await _prefs.remove(_keyWebAccessToken);
     await _prefs.remove(_keyWebAccessTokenExpiry);
@@ -394,6 +406,7 @@ class AuthSessionStore {
         _keyWebAccessToken,
         _keyWebAccessTokenExpiry,
         _keyDesktopOAuthOwner,
+        _keyDesktopFallbackOwner,
         _keyPlayPlayRefreshToken,
         _keyPlayPlayDpopPem,
         _keyPlayPlayAccessToken,

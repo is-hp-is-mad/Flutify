@@ -194,6 +194,7 @@ class SpotifyApiService {
 
   late final LibrarySource library = SessionLibrarySource(
     useDesktop: () => _useDesktop,
+    beforeRead: _prepareRead,
     desktop: () => _useDesktopOAuth ? _oauthLibrary : _webLibrary,
     web: WebApiLibrarySource(
       client: _client,
@@ -251,8 +252,25 @@ class SpotifyApiService {
   /// sessions.
   bool get supportsConnect => _useDesktop;
 
-  Future<Map<String, String>> _headers() =>
-      _useDesktopOAuth ? _desktopHeaders() : _webHeaders();
+  // Choose the identity before looking up a cached page or building a
+  // request. The two catalogs and library implementations stay separate.
+  Future<void> _prepareRead() async {
+    final desktop = _desktopAuth;
+    if (desktop == null || !_useDesktop || _storage.isDesktopSession) return;
+    final epoch = _storage.sessionEpoch;
+    final user = _storage.username;
+    await desktop.prepareForRead();
+    if (desktop.fellBackToWeb) {
+      await _auth!.ensureAccessToken();
+    }
+    _storage.checkSession(epoch);
+    if (user != _storage.username) throw SpotifyDataException.notSignedIn;
+  }
+
+  Future<Map<String, String>> _headers() async {
+    await _prepareRead();
+    return _useDesktopOAuth ? _desktopHeaders() : _webHeaders();
+  }
 
   /// Headers of the current session, for services that talk to Spotify
   /// directly.
@@ -382,6 +400,7 @@ class SpotifyApiService {
   /// an error both become [SpotifyDataException].
   Future<T> _desktopLoad<T>(Future<T?> Function() load) async {
     try {
+      await _prepareRead();
       final value = await load();
       if (value == null) throw SpotifyDataException.notFound;
       return value;
@@ -401,6 +420,7 @@ class SpotifyApiService {
   Future<T> _catalogLoad<T>(Future<T> Function() load) async {
     if (!isConfigured) throw SpotifyDataException.notSignedIn;
     try {
+      await _prepareRead();
       return await load();
     } on SpotifyDataException catch (e) {
       throw SpotifyDataException('内容加载失败，请稍后重试', e.statusCode);
@@ -550,7 +570,7 @@ class SpotifyApiService {
 
   Future<List<SpotifyCategory>> getCategories() async {
     if (!isConfigured) return const [];
-    if (_useDesktop) return _desktopLoad(_desktop.categories);
+    if (_useDesktop) return _desktopLoad(() => _desktop.categories());
 
     final data = await _getJson('${SpotifyEndpoints.categories}?limit=20');
     final items = (data['categories'] as Map<String, dynamic>?)?['items'];
@@ -619,6 +639,7 @@ class SpotifyApiService {
     if (_useDesktop) {
       var emitted = false;
       try {
+        await _prepareRead();
         await for (final snap in _desktop.watchPlaylist(id)) {
           emitted = true;
           yield snap;
@@ -661,6 +682,7 @@ class SpotifyApiService {
   Future<ArtistOverview> getArtistOverview(String id) async {
     if (!_useDesktop) return const ArtistOverview();
     try {
+      await _prepareRead();
       return await _desktop.artistOverview(id);
     } catch (_) {
       return const ArtistOverview();
@@ -674,6 +696,7 @@ class SpotifyApiService {
     if (!isConfigured) return const [];
     try {
       if (_useDesktop) {
+        await _prepareRead();
         return (await _desktop.albumPage(album.id))?.tracks ?? const [];
       }
       final data = await _getJson('/albums/${album.id}/tracks?limit=50');
@@ -717,6 +740,7 @@ class SpotifyApiService {
     if (!isConfigured) return const [];
     try {
       if (_useDesktop) {
+        await _prepareRead();
         return (await _desktop.artistPage(id))?.topTracks ?? const [];
       }
       final data = await _getJson('/artists/$id/top-tracks?market=from_token');
@@ -763,6 +787,7 @@ class SpotifyApiService {
   Future<List<SpotifyTrack>> getTracksByUris(List<String> uris) async {
     if (!isConfigured || !_useDesktop || uris.isEmpty) return const [];
     try {
+      await _prepareRead();
       return await _desktop.tracksByUris(uris);
     } catch (_) {
       return const [];
@@ -812,8 +837,9 @@ class SpotifyApiService {
     final id = parts.last;
     try {
       return switch (kind) {
-        'playlist' when _useDesktop =>
-          (await _desktop.playlistSummary(id))?.name ?? '',
+        'playlist' when _useDesktop => await _desktopLoad(
+          () async => (await _desktop.playlistSummary(id))?.name ?? '',
+        ),
         'playlist' => (await getPlaylist(id)).name,
         'album' => (await getAlbum(id)).name,
         'artist' => (await getArtist(id)).name,

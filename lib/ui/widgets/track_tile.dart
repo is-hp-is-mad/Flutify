@@ -18,6 +18,7 @@ import 'cover_image.dart';
 import 'hover_builder.dart';
 import 'menu/apple_more_menu_route.dart';
 import 'menu/desktop_menu.dart';
+import 'track_download_status.dart';
 import 'track_hotkeys.dart';
 import 'track_menu.dart';
 import 'track_table/track_table_columns.dart';
@@ -352,21 +353,40 @@ class TrackTile extends StatelessWidget {
 
                 if (showDuration)
                   SizedBox(
-                    width: TrackTableColumns.durationWidth,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        Formatters.formatDurationMs(track.durationMs),
-                        textAlign: TextAlign.right,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    width:
+                        TrackTableColumns.durationWidth +
+                        TrackDownloadStatus.width,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        // 4dp internal right padding + 10dp gap = 14dp visual
+                        // spacing, matching the gap between duration and ⋯.
+                        TrackDownloadStatus(track: track, endGap: 10),
+                        Flexible(
+                          child: Text(
+                            Formatters.formatDurationMs(track.durationMs),
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
+                  )
+                else
+                  SizedBox(
+                    width: showLike || columns != null
+                        ? TrackDownloadStatus.width
+                        : null,
+                    child: TrackDownloadStatus(track: track),
                   ),
-
                 _Reveal(
                   visible: revealed || alwaysShowMore,
                   fixedExtent: true,

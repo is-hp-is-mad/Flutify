@@ -629,11 +629,71 @@ abstract class AppLocalizations {
   /// **'请稍后重试。'**
   String get homeLoadFailedMessage;
 
-  /// 首页推荐的查询已过期时，提示更新 App
+  /// 首页推荐查询已失效时的升级提示
   ///
   /// In zh, this message translates to:
   /// **'推荐接口已更新，请更新 Flutify 后重试。'**
   String get homeUpdateRequired;
+
+  /// 可选 Desktop 授权失效后切换回 Web 会话的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。'**
+  String get desktopGrantFallback;
+
+  /// 附加授权有效，播放使用 Desktop API
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API 已启用'**
+  String get desktopPlaybackActive;
+
+  /// 用户关闭了 Desktop API 播放开关
+  ///
+  /// In zh, this message translates to:
+  /// **'Desktop API 播放已关闭'**
+  String get desktopPlaybackDisabled;
+
+  /// 未登录且没有可用的播放授权
+  ///
+  /// In zh, this message translates to:
+  /// **'请先登录 Spotify'**
+  String get desktopPlaybackSignedOut;
+
+  /// 已失效的附加授权已清除，仍保留 Web 登录
+  ///
+  /// In zh, this message translates to:
+  /// **'授权已失效，当前使用 Web API'**
+  String get desktopPlaybackFallback;
+
+  /// 已登录 Web，还没有匹配的附加授权
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未授权，当前使用 Web API'**
+  String get desktopPlaybackWeb;
+
+  /// 独立 Desktop 登录不提供可选的播放授权
+  ///
+  /// In zh, this message translates to:
+  /// **'播放尚未授权，请扫码授权'**
+  String get desktopPlaybackNeedsGrant;
+
+  /// 浏览器或扫码授权正在进行
+  ///
+  /// In zh, this message translates to:
+  /// **'正在授权 Desktop API…'**
+  String get desktopPlaybackAuthorizing;
+
+  /// 重新申请已失效的附加授权
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重新授权 Desktop API…'**
+  String get desktopPlaybackReauthorizing;
+
+  /// 使用已保存的授权自动刷新令牌
+  ///
+  /// In zh, this message translates to:
+  /// **'正在刷新 Desktop API 令牌…'**
+  String get desktopPlaybackRefreshing;
 
   /// No description provided for @authSessionExpiredTitle.
   ///
@@ -644,7 +704,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSessionExpiredMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。'**
+  /// **'当前登录已失效，请重新登录 Spotify。'**
   String get authSessionExpiredMessage;
 
   /// No description provided for @authSignInAgain.
@@ -862,6 +922,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'网格视图'**
   String get libraryGridView;
+
+  /// 音乐库下载列表标题
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载的歌曲'**
+  String get downloadedSongs;
+
+  /// 本机没有已下载歌曲时的说明
+  ///
+  /// In zh, this message translates to:
+  /// **'从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。'**
+  String get downloadsEmpty;
+
+  /// 搜索下载列表的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索歌曲或艺人'**
+  String get downloadSearch;
+
+  /// 歌曲行的下载进度提示
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中'**
+  String get songDownloading;
+
+  /// 歌曲行的下载完成提示
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载'**
+  String get songDownloaded;
+
+  /// 下载列表顺序保存失败时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存歌曲顺序，请重试。'**
+  String get downloadOrderFailed;
+
+  /// 从设备移除下载的音频
+  ///
+  /// In zh, this message translates to:
+  /// **'移除下载'**
+  String get downloadRemove;
+
+  /// 确认移除下载的音频文件
+  ///
+  /// In zh, this message translates to:
+  /// **'将从设备删除以下音频文件。歌词文件和音乐库收藏会保留。'**
+  String get downloadRemoveMessage;
+
+  /// 移除下载失败时的提示
+  ///
+  /// In zh, this message translates to:
+  /// **'无法移除下载，请检查文件是否正在使用。'**
+  String get downloadRemoveFailed;
 
   /// No description provided for @libraryEmptyTitle.
   ///
@@ -2390,7 +2504,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsClearAudioCacheMessage.
   ///
   /// In zh, this message translates to:
-  /// **'已下载的歌曲会被删除，再次播放时重新下载。正在播放的歌曲会保留。'**
+  /// **'将清除播放缓存，之后播放时会重新加载。正在播放的歌曲和「已下载的歌曲」中的音频会保留。'**
   String get settingsClearAudioCacheMessage;
 
   /// No description provided for @settingsAudioCacheCleared.

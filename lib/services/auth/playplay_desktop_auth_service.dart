@@ -18,6 +18,18 @@ import 'device_authorizer.dart';
 
 export 'device_authorizer.dart' show DeviceAuthorizationSession;
 
+/// The optional playback grant is separate from a Desktop-only sign-in.
+enum DesktopPlaybackStatus {
+  disabled,
+  signedOut,
+  active,
+  webFallback,
+  webWithoutGrant,
+  needsPlaybackGrant,
+  authorizing,
+  refreshing,
+}
+
 /// Optional Desktop OAuth. Its access and client tokens are independent of
 /// the Web session. Only a grant verified against the current Web account
 /// may be used for catalog and library requests.
@@ -98,11 +110,84 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
   }
 
   bool get hasWebSession => _storage.isLoggedIn && _storage.spDc.isNotEmpty;
+  int get sessionEpoch => _storage.sessionEpoch;
 
   bool get hasWebGrant => hasWebSession && hasDesktopCredentials;
 
   bool get useForApi => isEnabled() && hasWebGrant;
   bool get needsAuthorization => isEnabled() && hasWebSession && !hasWebGrant;
+
+  final _lostGrant = ValueNotifier<int?>(null);
+  ValueListenable<int?> get lostGrant => _lostGrant;
+  // The notification is transient. The account's fallback survives a restart.
+  bool get fellBackToWeb => needsAuthorization && _storage.desktopGrantLost;
+
+  final _statusRevision = ValueNotifier<int>(0);
+  late final Listenable statusChanges = Listenable.merge([
+    _statusRevision,
+    _lostGrant,
+    _storage.sessionInvalidated,
+  ]);
+  int? _qrEpoch;
+
+  DesktopPlaybackStatus get playbackStatus {
+    if (!isEnabled()) return DesktopPlaybackStatus.disabled;
+    if (_callback != null || _qrEpoch == _storage.sessionEpoch) {
+      return DesktopPlaybackStatus.authorizing;
+    }
+    if (hasDesktopCredentials) {
+      return _pendingEpoch == _storage.sessionEpoch && _accessInFlight != null
+          ? DesktopPlaybackStatus.refreshing
+          : DesktopPlaybackStatus.active;
+    }
+    if (fellBackToWeb) return DesktopPlaybackStatus.webFallback;
+    if (hasWebSession) return DesktopPlaybackStatus.webWithoutGrant;
+    if (_storage.isDesktopSession) {
+      return DesktopPlaybackStatus.needsPlaybackGrant;
+    }
+    return DesktopPlaybackStatus.signedOut;
+  }
+
+  // WebView authorization can start during a route's build. Notify after it.
+  void _statusChanged() => scheduleMicrotask(() => _statusRevision.value++);
+
+  /// Track the whole QR flow, including requesting a code and closing the
+  /// screen while the last poll may still be waiting for a response.
+  Future<bool> trackQrAuthorization(Future<bool> Function() open) async {
+    final epoch = _storage.sessionEpoch;
+    if (_qrEpoch == epoch) return false;
+    _qrEpoch = epoch;
+    _statusChanged();
+    try {
+      return await open();
+    } finally {
+      if (_qrEpoch == epoch) {
+        _qrEpoch = null;
+        _statusChanged();
+      }
+    }
+  }
+
+  /// Resolve an expired optional grant before selecting a read backend.
+  /// Never replay an API request or switch accounts during renewal.
+  Future<void> prepareForRead() async {
+    if (!useForApi ||
+        (_storage.playPlayAccessToken.isNotEmpty &&
+            _isFresh(_storage.playPlayAccessExpiry))) {
+      return;
+    }
+    final epoch = _storage.sessionEpoch;
+    final owner = _storage.username;
+    try {
+      await ensureDesktopAccessToken();
+    } on _GrantInvalidated {
+      if (!fellBackToWeb) rethrow;
+    }
+    _storage.checkSession(epoch);
+    if (!hasWebSession || owner != _storage.username) {
+      throw StateError('Account changed during Desktop renewal');
+    }
+  }
 
   bool handleRedirect(Uri uri) {
     if (!DesktopOAuthCallback.matches(uri)) return false;
@@ -113,6 +198,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
   void cancelAuthorization() {
     _callback?.cancel();
     _callback = null;
+    _statusChanged();
   }
 
   /// Open Spotify's consent page in the existing browser session. The
@@ -127,6 +213,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
 
     final epoch = _storage.sessionEpoch;
     final callback = _callback = DesktopOAuthCallback(_randomBase64Url(18));
+    _statusChanged();
     void checkActive() {
       _storage.checkSession(epoch);
       if (!identical(callback, _callback) || !isEnabled()) {
@@ -172,7 +259,10 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
       return false;
     } finally {
       _storage.sessionInvalidated.removeListener(cancelAuthorization);
-      if (identical(callback, _callback)) _callback = null;
+      if (identical(callback, _callback)) {
+        _callback = null;
+        _statusChanged();
+      }
       await callback.close();
     }
   }
@@ -308,6 +398,8 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
           accessExpiryMs: expiryMs,
         );
         if (!saved) throw StateError('Could not save Desktop QR grant');
+        _lostGrant.value = null;
+        _statusChanged();
         return true;
       }
 
@@ -400,6 +492,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
           accessExpiryMs: expiryMs,
         );
         if (!saved) throw StateError('Could not save Desktop grant');
+        _lostGrant.value = null;
         return;
       }
       final nextNonce = _extractNonce(resp.headers);
@@ -452,6 +545,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
           accessToken: '',
           accessExpiryMs: 0,
         );
+        _statusChanged();
         debugPrint('[playplay-auth] Auto-imported local Spotify Desktop dbrts');
         return true;
       }
@@ -519,8 +613,12 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     if (_accessInFlight != null) return _accessInFlight!;
     late final Future<String> pending;
     pending = _refreshDesktopAccessToken().whenComplete(() {
-      if (identical(_accessInFlight, pending)) _accessInFlight = null;
+      if (identical(_accessInFlight, pending)) {
+        _accessInFlight = null;
+        _statusChanged();
+      }
     });
+    _statusChanged();
     return _accessInFlight = pending;
   }
 
@@ -600,18 +698,59 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     final epoch = _storage.sessionEpoch;
     final pem = _storage.playPlayDpopPem;
     final refreshToken = _storage.playPlayRefreshToken;
+    final owner = _storage.username;
+    final grantOwner = _storage.desktopOAuthOwner;
     String? nonce = _lastDpopNonce;
 
-    for (var attempt = 0; attempt < 3; attempt++) {
-      final resp = await _postTokenWithRetry(
-        tokenUrl,
-        signDpop: () => _sign(pem, 'POST', tokenUrl, nonce: nonce),
-        body: {
-          'grant_type': 'refresh_token',
-          'refresh_token': refreshToken,
-          'client_id': desktopClientId,
-        },
+    bool sameGrant() =>
+        owner == _storage.username &&
+        grantOwner == _storage.desktopOAuthOwner &&
+        pem == _storage.playPlayDpopPem &&
+        refreshToken == _storage.playPlayRefreshToken;
+
+    Future<Never> invalidateGrant() async {
+      _storage.checkSession(epoch);
+      if (!sameGrant()) {
+        throw StateError('Desktop grant was replaced');
+      }
+      _lastDpopNonce = null;
+      final hadWebGrant = hasWebGrant;
+      final cleared = _storage.setPlayPlayCredentials(
+        fallbackOwner: hadWebGrant ? owner : null,
+        refreshToken: '',
+        dpopPem: '',
+        accessToken: '',
+        accessExpiryMs: 0,
       );
+      // The preference cache updates synchronously. Mark the loss before
+      // yielding so startup cannot open a new consent screen mid-refresh.
+      if (hadWebGrant) _lostGrant.value = epoch;
+      final saved = await cleared.catchError((Object _) => false);
+      _storage.checkSession(epoch);
+      if (!saved) {
+        debugPrint('[playplay-auth] Failed to persist Desktop grant removal');
+      } else {
+        debugPrint('[playplay-auth] Removed invalid Desktop grant');
+      }
+      throw _GrantInvalidated();
+    }
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final http.Response resp;
+      try {
+        resp = await _postTokenWithRetry(
+          tokenUrl,
+          signDpop: () => _sign(pem, 'POST', tokenUrl, nonce: nonce),
+          body: {
+            'grant_type': 'refresh_token',
+            'refresh_token': refreshToken,
+            'client_id': desktopClientId,
+          },
+        );
+      } on DpopSigningException catch (e) {
+        if (!e.invalidKey) rethrow;
+        return invalidateGrant();
+      }
       _rememberNonce(resp.headers);
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -625,7 +764,7 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
         final expiryMs =
             DateTime.now().millisecondsSinceEpoch + expiresIn * 1000;
         _storage.checkSession(epoch);
-        if (access.isEmpty || refreshToken != _storage.playPlayRefreshToken) {
+        if (access.isEmpty || !sameGrant()) {
           throw StateError('Invalid or superseded Desktop refresh');
         }
         await _storage.setPlayPlayCredentials(
@@ -652,15 +791,8 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
         } catch (_) {
           error = null;
         }
-        if (error is Map &&
-            error['error'] == 'invalid_grant' &&
-            refreshToken == _storage.playPlayRefreshToken) {
-          await _storage.setPlayPlayCredentials(
-            refreshToken: '',
-            dpopPem: '',
-            accessToken: '',
-            accessExpiryMs: 0,
-          );
+        if (error is Map && error['error'] == 'invalid_grant') {
+          return invalidateGrant();
         }
       }
       throw StateError('Desktop DPoP refresh failed HTTP ${resp.statusCode}');
@@ -854,4 +986,8 @@ class PlayPlayDesktopAuthService implements DeviceAuthorizer {
     }
     return out;
   }
+}
+
+class _GrantInvalidated extends StateError {
+  _GrantInvalidated() : super('Desktop authorization is no longer valid');
 }

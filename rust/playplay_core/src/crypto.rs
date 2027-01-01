@@ -45,8 +45,8 @@ fn default_client_id() -> String {
 
 /// Signs an RFC 9449 DPoP ES256 (P-256) JWT.
 pub fn make_dpop_jwt(pem: &str, htm: &str, htu: &str, nonce: Option<&str>) -> Result<String> {
-    let signing_key = SigningKey::from_pkcs8_pem(pem)
-        .map_err(|e| PlayPlayError::Crypto(format!("invalid P-256 PEM: {e}")))?;
+    let signing_key = SigningKey::from_pkcs8_pem(pem.trim())
+        .map_err(PlayPlayError::InvalidDpopKey)?;
     let verifying_key = signing_key.verifying_key();
     let point = verifying_key.to_encoded_point(false);
     let x = point.x().ok_or_else(|| PlayPlayError::Crypto("missing EC x".into()))?;
@@ -102,4 +102,38 @@ pub fn generate_pkce_json() -> String {
         "challenge": challenge,
     })
     .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use p256::pkcs8::{EncodePrivateKey, LineEnding};
+
+    #[test]
+    fn make_dpop_jwt_trims_pem_and_reports_parse_error_without_secret() {
+        let key = SigningKey::random(&mut OsRng);
+        let pem = key.to_pkcs8_pem(LineEnding::LF).expect("pkcs8 pem");
+        assert!(make_dpop_jwt(&pem, "POST", "https://accounts.spotify.com/api/token", None).is_ok());
+        assert!(make_dpop_jwt(
+            &format!("  {}\n  ", &*pem),
+            "POST",
+            "https://accounts.spotify.com/api/token",
+            None
+        )
+        .is_ok());
+        assert!(make_dpop_jwt(
+            &pem.replace('\n', "\r\n"),
+            "POST",
+            "https://accounts.spotify.com/api/token",
+            None
+        )
+        .is_ok());
+
+        let bad_marker = "TOP_SECRET_MARKER_VALUE";
+        let err = make_dpop_jwt(bad_marker, "POST", "https://accounts.spotify.com/api/token", None)
+            .expect_err("bad pem must fail")
+            .to_string();
+        assert!(err.contains("invalid P-256 PEM"), "unexpected error: {err}");
+        assert!(!err.contains(bad_marker), "error must not echo PEM input");
+    }
 }

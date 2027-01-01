@@ -312,11 +312,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeUpdateRequired => '推荐接口已更新，请更新 Flutify 后重试。';
 
   @override
+  String get desktopGrantFallback => 'Desktop 授权已失效，已切换至 Web API。可在播放设置中重新授权。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API 已启用';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API 播放已关闭';
+
+  @override
+  String get desktopPlaybackSignedOut => '请先登录 Spotify';
+
+  @override
+  String get desktopPlaybackFallback => '授权已失效，当前使用 Web API';
+
+  @override
+  String get desktopPlaybackWeb => '尚未授权，当前使用 Web API';
+
+  @override
+  String get desktopPlaybackNeedsGrant => '播放尚未授权，请扫码授权';
+
+  @override
+  String get desktopPlaybackAuthorizing => '正在授权 Desktop API…';
+
+  @override
+  String get desktopPlaybackReauthorizing => '正在重新授权 Desktop API…';
+
+  @override
+  String get desktopPlaybackRefreshing => '正在刷新 Desktop API 令牌…';
+
+  @override
   String get authSessionExpiredTitle => '登录已过期';
 
   @override
-  String get authSessionExpiredMessage =>
-      'Spotify 已让这次登录失效（例如在其他地方退出了所有设备或修改了密码），请重新登录。';
+  String get authSessionExpiredMessage => '当前登录已失效，请重新登录 Spotify。';
 
   @override
   String get authSignInAgain => '重新登录';
@@ -435,6 +464,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryGridView => '网格视图';
+
+  @override
+  String get downloadedSongs => '已下载的歌曲';
+
+  @override
+  String get downloadsEmpty => '从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。';
+
+  @override
+  String get downloadSearch => '搜索歌曲或艺人';
+
+  @override
+  String get songDownloading => '下载中';
+
+  @override
+  String get songDownloaded => '已下载';
+
+  @override
+  String get downloadOrderFailed => '无法保存歌曲顺序，请重试。';
+
+  @override
+  String get downloadRemove => '移除下载';
+
+  @override
+  String get downloadRemoveMessage => '将从设备删除以下音频文件。歌词文件和音乐库收藏会保留。';
+
+  @override
+  String get downloadRemoveFailed => '无法移除下载，请检查文件是否正在使用。';
 
   @override
   String get libraryEmptyTitle => '这里还没有内容';
@@ -1264,7 +1320,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsClearAudioCacheMessage =>
-      '已下载的歌曲会被删除，再次播放时重新下载。正在播放的歌曲会保留。';
+      '将清除播放缓存，之后播放时会重新加载。正在播放的歌曲和「已下载的歌曲」中的音频会保留。';
 
   @override
   String settingsAudioCacheCleared(String size) {
@@ -3931,11 +3987,40 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get homeUpdateRequired => '推薦介面已更新，請更新 Flutify 後再試。';
 
   @override
+  String get desktopGrantFallback => 'Desktop 授權已失效，已切換至 Web API。可在播放設定中重新授權。';
+
+  @override
+  String get desktopPlaybackActive => 'Desktop API 已啟用';
+
+  @override
+  String get desktopPlaybackDisabled => 'Desktop API 播放已關閉';
+
+  @override
+  String get desktopPlaybackSignedOut => '請先登入 Spotify';
+
+  @override
+  String get desktopPlaybackFallback => '授權已失效，目前使用 Web API';
+
+  @override
+  String get desktopPlaybackWeb => '尚未授權，目前使用 Web API';
+
+  @override
+  String get desktopPlaybackNeedsGrant => '播放尚未授權，請掃碼授權';
+
+  @override
+  String get desktopPlaybackAuthorizing => '正在授權 Desktop API…';
+
+  @override
+  String get desktopPlaybackReauthorizing => '正在重新授權 Desktop API…';
+
+  @override
+  String get desktopPlaybackRefreshing => '正在重新整理 Desktop API 權杖…';
+
+  @override
   String get authSessionExpiredTitle => '登入已過期';
 
   @override
-  String get authSessionExpiredMessage =>
-      'Spotify 已讓這次登入失效（例如在其他地方退出了所有裝置或修改了密碼），請重新登入。';
+  String get authSessionExpiredMessage => '目前的登入已失效，請重新登入 Spotify。';
 
   @override
   String get authSignInAgain => '重新登入';
@@ -4054,6 +4139,33 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get libraryGridView => '網格視圖';
+
+  @override
+  String get downloadedSongs => '已下載的歌曲';
+
+  @override
+  String get downloadsEmpty => '從歌曲的更多選單選擇「下載歌曲和歌詞」，儲存的音訊會顯示在這裡。';
+
+  @override
+  String get downloadSearch => '搜尋歌曲或藝人';
+
+  @override
+  String get songDownloading => '下載中';
+
+  @override
+  String get songDownloaded => '已下載';
+
+  @override
+  String get downloadOrderFailed => '無法儲存歌曲順序，請再試一次。';
+
+  @override
+  String get downloadRemove => '移除下載';
+
+  @override
+  String get downloadRemoveMessage => '將從裝置刪除以下音訊檔案。歌詞檔案和音樂庫收藏會保留。';
+
+  @override
+  String get downloadRemoveFailed => '無法移除下載，請檢查檔案是否正在使用。';
 
   @override
   String get libraryEmptyTitle => '這裡還沒有內容';
@@ -4883,7 +4995,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsClearAudioCacheMessage =>
-      '已下載的歌曲會被刪除，再次播放時重新下載。正在播放的歌曲會保留。';
+      '將清除播放快取，之後播放時會重新載入。正在播放的歌曲和「已下載的歌曲」中的音訊會保留。';
 
   @override
   String settingsAudioCacheCleared(String size) {

@@ -26,6 +26,7 @@ import '../services/playback/playback_volume_controller.dart';
 import '../services/playback_session_store.dart';
 import '../services/protocol/track_audio_loader.dart';
 import '../services/storage/playback_prefs_store.dart';
+import 'download_provider.dart';
 
 export '../models/playback_error.dart';
 
@@ -89,9 +90,15 @@ class PlaybackProvider extends ChangeNotifier
   final PlaybackPrefsStore _storage;
 
   /// Full-track loader for the protocol path (AP key + CDN decryption). When
-  /// null (not wired up) no track can play and a
-  /// [TrackPlaybackFailure.notSignedIn] error is reported.
+  /// null (not wired up) online tracks report a
+  /// [TrackPlaybackFailure.notSignedIn] error.
   final TrackAudioSource? audioLoader;
+  final DownloadProvider? downloads;
+
+  bool get _downloadsContext => _context.uri == DownloadProvider.collectionUri;
+  bool get _playingDownload => _playingFromQueue
+      ? downloads?.contains(_currentTrack?.id ?? '') == true
+      : _downloadsContext;
 
   /// Storage for the last playback session; when null nothing is restored or
   /// saved (the default in tests).
@@ -421,6 +428,7 @@ class PlaybackProvider extends ChangeNotifier
     this._storage, {
     Random? random,
     this.audioLoader,
+    this.downloads,
     this.onTransition,
     this.sessionStore,
     this.regionGate,
@@ -440,6 +448,7 @@ class PlaybackProvider extends ChangeNotifier
     // otherwise there is no current track and the player bar stays hidden
     // until the user plays a song.
     _restoreSession();
+    downloads?.addListener(_syncDownloadedQueue);
   }
 
   // ---------------------------------------------------------------------------
@@ -708,8 +717,9 @@ class PlaybackProvider extends ChangeNotifier
   /// the media controls do not drop to stopped in between.
   bool get _continuesAfterEnd =>
       canSkipNext ||
-      (receiverWindow?.call().length ?? 0) > 1 ||
-      (_autoplay && autoplaySource != null && _currentTrack != null);
+      (!_downloadsContext &&
+          ((receiverWindow?.call().length ?? 0) > 1 ||
+              (_autoplay && autoplaySource != null && _currentTrack != null)));
 
   /// Upcoming tracks in the context (in actual playback order); the uid is
   /// the track's index in the context.
@@ -1328,7 +1338,7 @@ class PlaybackProvider extends ChangeNotifier
         return;
       }
     }
-    if (regionGate != null) {
+    if (!_playingDownload && regionGate != null) {
       final blocked = await _blockOnRegion(track, generation: generation);
       if (blocked || generation != _loadGeneration) return;
       PlaybackStartTrace.mark(track.id, '出口检测');
@@ -1340,13 +1350,14 @@ class PlaybackProvider extends ChangeNotifier
       LoadedAudio? opened;
       try {
         final loader = audioLoader;
-        if (loader == null) {
+        final local = _playingDownload ? downloads : null;
+        if (loader == null && local == null) {
           throw const TrackPlaybackException(
             TrackPlaybackFailure.notSignedIn,
             '请先登录 Spotify 账号再播放',
           );
         }
-        if (!track.isPlayable) {
+        if (local == null && !track.isPlayable) {
           throw const TrackPlaybackException(
             TrackPlaybackFailure.unavailable,
             '这首歌在你所在的地区暂不可播放',
@@ -1358,15 +1369,19 @@ class PlaybackProvider extends ChangeNotifier
         final key = track.uri.startsWith('spotify:episode:')
             ? track.uri
             : (track.id.isNotEmpty ? track.id : track.uri);
-        final audio = await _leases.open(
-          key,
-          () => loader.open(
-            key,
-            progress: (p) {
-              if (generation == _loadGeneration) loadProgressNotifier.value = p;
-            },
-          ),
-        );
+        final audio = local != null
+            ? local.open(track.id)
+            : await _leases.open(
+                key,
+                () => loader!.open(
+                  key,
+                  progress: (p) {
+                    if (generation == _loadGeneration) {
+                      loadProgressNotifier.value = p;
+                    }
+                  },
+                ),
+              );
         opened = audio;
         if (generation != _loadGeneration) return; // Track changed; discard.
         final resumeAt = _resumeAt;
@@ -1659,6 +1674,7 @@ class PlaybackProvider extends ChangeNotifier
   /// Prefetches the next track (user queue first, then context order); only
   /// one background prefetch runs at a time.
   void _prefetchNext() {
+    if (_downloadsContext) return;
     final loader = audioLoader;
     if (loader == null ||
         _currentAudio == null ||
@@ -1673,6 +1689,7 @@ class PlaybackProvider extends ChangeNotifier
     SpotifyTrack? next;
     if (_userQueue.isNotEmpty) {
       next = _userQueue.first.track;
+      if (downloads?.contains(next.id) == true) return;
     } else if (_orderPos + 1 < _order.length) {
       next = _contextTracks[_order[_orderPos + 1]];
     } else if (_repeatMode == SpotifyRepeatMode.context && _order.isNotEmpty) {
@@ -1806,7 +1823,7 @@ class PlaybackProvider extends ChangeNotifier
 
   void _onRegionNetworkChanged() {
     final track = _currentTrack;
-    if (track == null || !isPlaybackActive) return;
+    if (track == null || !isPlaybackActive || _playingDownload) return;
     unawaited(_recheckActivePlaybackRegion(track));
   }
 
@@ -2260,7 +2277,7 @@ class PlaybackProvider extends ChangeNotifier
       return;
     }
 
-    if (_orderPos + 1 >= _order.length) {
+    if (!_downloadsContext && _orderPos + 1 >= _order.length) {
       final window = receiverWindow?.call() ?? const <SpotifyTrack>[];
       if (window.length > 1) {
         debugPrint('[playback] 本机队列到头，按 Connect 状态机补齐 ${window.length - 1} 首');
@@ -2309,6 +2326,7 @@ class PlaybackProvider extends ChangeNotifier
   /// Connect player is online it is sent via the server, so other devices see
   /// it in sync.
   Future<bool> _startAutoplay() async {
+    if (_downloadsContext) return false;
     final source = autoplaySource;
     final seed = _currentTrack;
     if (!_autoplay || source == null || seed == null) return false;
@@ -2662,6 +2680,20 @@ class PlaybackProvider extends ChangeNotifier
   // ---------------------------------------------------------------------------
   // Queue management
   // ---------------------------------------------------------------------------
+  /// Drop removed files from the playback order without interrupting the
+  /// source already playing or changing the order of shuffled songs.
+  void _syncDownloadedQueue() {
+    if (!_downloadsContext || _order.isEmpty) return;
+    final current = _order[_orderPos];
+    final length = _order.length;
+    _order.removeWhere(
+      (i) => i != current && !downloads!.contains(_contextTracks[i].id),
+    );
+    if (_order.length == length) return;
+    _orderPos = _order.indexOf(current);
+    _queueChanged();
+  }
+
   /// Queue changed: notify the UI and save the session.
   void _queueChanged() {
     _nextCycleOrder = null;
@@ -2852,6 +2884,7 @@ class PlaybackProvider extends ChangeNotifier
     _positionWatchdog = null;
     _lifecycle?.dispose();
     _lifecycle = null;
+    downloads?.removeListener(_syncDownloadedQueue);
     if (identical(regionGate?.onNetworkChanged, _onRegionNetworkChanged)) {
       regionGate?.onNetworkChanged = null;
     }

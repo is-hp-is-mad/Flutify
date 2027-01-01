@@ -22,6 +22,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/playback_provider.dart';
 import '../../providers/preferences_provider.dart';
 import '../../providers/spotify_provider.dart';
+import '../../services/auth/playplay_desktop_auth_service.dart';
 import '../../services/deep_link/spotify_link_handler.dart';
 import '../../services/display/ohos_display_service.dart';
 import '../../services/storage/preferences_store.dart';
@@ -148,6 +149,14 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(SpotifyLinkHandler.attach(_onExternalLink));
+      _desktopAuth = context.read<PlayPlayDesktopAuthService?>();
+      _desktopAuth?.lostGrant.addListener(_showWebFallback);
+      if (_desktopAuth?.fellBackToWeb == true) {
+        // A restored fallback is already visible in Settings. Only announce
+        // a grant that expired during this launch.
+        if (_desktopAuth?.lostGrant.value != null) _showWebFallback();
+        return;
+      }
       // An upgrade can restore a Web login with Desktop enabled but no
       // verified grant for this account.
       if (_canNavigateContent) {
@@ -160,6 +169,18 @@ class _MainShellState extends State<MainShell> {
   }
 
   late final MacMenuActions _menuActions;
+  PlayPlayDesktopAuthService? _desktopAuth;
+
+  Future<void> _showWebFallback() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _desktopAuth?.fellBackToWeb != true) return;
+    AppToast.show(
+      context,
+      context.l10n.desktopGrantFallback,
+      tone: ToastTone.warning,
+      maxLines: 3,
+    );
+  }
 
   NavigatorState? _contentNavigator() =>
       _navigatorKeys[_currentIndex].currentState;
@@ -240,6 +261,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _desktopAuth?.lostGrant.removeListener(_showWebFallback);
     SpotifyLinkHandler.detach(_onExternalLink);
     // A new main UI may be built before the old one goes away (e.g. signing
     // in again), so only clear the entries that still belong to this one

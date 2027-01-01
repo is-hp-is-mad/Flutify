@@ -59,7 +59,10 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => DesktopOAuthScreen.authorizeIfNeeded(context),
+                onPressed: () => DesktopOAuthScreen.authorizeIfNeeded(
+                  context,
+                  userInitiated: true,
+                ),
                 child: const Text('Open'),
               ),
             ),
@@ -88,6 +91,50 @@ void main() {
     expect(storage.isLoggedIn, isTrue);
     expect(auth.response.isCompleted, isTrue);
     expect(find.byType(DesktopOAuthScreen), findsNothing);
+  });
+
+  testWidgets('回退后自动授权保持静默，手动重试取消后保留开关和 Web 登录', (tester) async {
+    final (auth, preferences, storage) = await pumpEntry(tester);
+    preferences.update(preferences.prefs.copyWith(useDesktopPlayPlayApi: true));
+    await storage.setUsername('alice');
+    await storage.setPlayPlayCredentials(
+      fallbackOwner: 'alice',
+      refreshToken: '',
+      dpopPem: '',
+      accessToken: '',
+      accessExpiryMs: 0,
+    );
+    final context = tester.element(find.text('Open'));
+    await DesktopOAuthScreen.authorizeIfNeeded(context);
+    await tester.pump();
+    expect(auth.attempts, 0);
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(auth.attempts, 1);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(preferences.prefs.useDesktopPlayPlayApi, isTrue);
+    expect(auth.playbackStatus, DesktopPlaybackStatus.webFallback);
+    expect(storage.spDc, 'web');
+    expect(storage.desktopGrantLost, isTrue);
+  });
+
+  testWidgets('旧授权页关闭时不改变新登录账号的开关', (tester) async {
+    final (auth, preferences, storage) = await pumpEntry(tester);
+    preferences.update(preferences.prefs.copyWith(useDesktopPlayPlayApi: true));
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(auth.attempts, 1);
+    await storage.beginLoginSession();
+    await storage.setUsername('another-account');
+    await storage.setSpDc('new-session');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(preferences.prefs.useDesktopPlayPlayApi, isTrue);
+    expect(auth.playbackStatus, DesktopPlaybackStatus.webWithoutGrant);
+    expect(storage.spDc, 'new-session');
   });
 
   for (final width in [360.0, 800.0, 1280.0]) {

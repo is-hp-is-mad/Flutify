@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../providers/download_provider.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../widgets/cover_image.dart';
+import '../../widgets/downloads_cover.dart';
 import 'library_sidebar_entry.dart';
 
 /// One row in the library sidebar.
@@ -136,6 +138,9 @@ class _EntryCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (entry.uri == DownloadProvider.collectionUri) {
+      return const DownloadsCover(size: size);
+    }
     if (entry.isLikedSongs) {
       return Container(
         width: size,

@@ -5,6 +5,8 @@ import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/services/auth/client_profile.dart';
 import 'package:flutify_app/services/auth/playplay_desktop_auth_service.dart';
 import 'package:flutify_app/services/auth/spotify_auth_service.dart';
+import 'package:flutify_app/services/library/library_source.dart';
+import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage/auth_session_store.dart';
 import 'package:flutify_app/services/storage/key_value_store.dart';
@@ -88,6 +90,20 @@ void main() {
         );
       }
       final body = jsonDecode(r.body) as Map;
+      if (body['operationName'] == 'home') {
+        return http.Response(
+          '{"data":{"home":{"greeting":{"translatedBaseText":"OK"}}}}',
+          200,
+        );
+      }
+      if (body['operationName'] == 'searchDesktop') {
+        return http.Response(
+          '{"data":{"searchV2":{"tracksV2":{"totalCount":0,"items":[]},'
+          '"artists":{"totalCount":0,"items":[]},'
+          '"playlists":{"totalCount":0,"items":[]}}}}',
+          200,
+        );
+      }
       if (body['operationName'] == 'editablePlaylists') {
         final offset = body['variables']['offset'];
         return http.Response(
@@ -143,6 +159,81 @@ void main() {
     }
     requests.clear();
   }
+
+  Future<PlayPlayDesktopAuthService> expireGrant({
+    void Function()? onSign,
+    int code = -3,
+  }) async {
+    enabled = true;
+    await storage.setPlayPlayCredentials(
+      owner: 'me',
+      refreshToken: 'refresh',
+      dpopPem: 'key',
+      accessToken: '',
+      accessExpiryMs: 0,
+    );
+    final auth = PlayPlayDesktopAuthService(
+      storage,
+      isEnabled: () => enabled,
+      client: MockClient((_) async => fail('unexpected token request')),
+      sign: (_, _, _, {nonce}) {
+        onSign?.call();
+        throw DpopSigningException(code);
+      },
+    );
+    api.attachDesktopAuth(auth);
+    return auth;
+  }
+
+  test('首页、搜索、音乐库首次请求就能切回 Web，不重发请求', () async {
+    for (final read in <Future<void> Function()>[
+      () async => expect((await api.getHome()).greeting, 'OK'),
+      () async => expect((await api.searchPage('music')).tracks.items, isEmpty),
+      () async => expect(await api.library.fetchPlaylists(), hasLength(2)),
+    ]) {
+      final auth = await expireGrant();
+      await read();
+      expect(auth.fellBackToWeb, isTrue);
+      expect(
+        requests.map((r) => '${r.url}:${r.body}').toSet(),
+        hasLength(requests.length),
+      );
+      checkHeaders(SpotifyClientProfile.web);
+    }
+  });
+
+  test('并发读取共享失效处理，写入不改用 Web 重放', () async {
+    var signs = 0;
+    await expireGrant(onSign: () => signs++);
+    await Future.wait<Object>([
+      api.getHome(),
+      api.getCategories(),
+      api.sessionHeaders(),
+    ]);
+    expect(signs, 1);
+    expect(requests, hasLength(2));
+    checkHeaders(SpotifyClientProfile.web);
+    await expireGrant();
+    await expectLater(
+      api.library.addTrackToPlaylist('spotify:playlist:p', track),
+      throwsA(isA<LibrarySourceException>()),
+    );
+    expect(requests, isEmpty);
+  });
+
+  test('临时签名故障或者账号已变化时不回退', () async {
+    await expireGrant(code: -5);
+    await expectLater(api.getHome(), throwsA(isA<SpotifyDataException>()));
+    expect(storage.playPlayRefreshToken, 'refresh');
+    await expireGrant(
+      onSign: () {
+        storage.setUsername('other');
+      },
+    );
+    await expectLater(api.getHome(), throwsA(isA<SpotifyDataException>()));
+    expect(storage.playPlayRefreshToken, 'refresh');
+    expect(requests, isEmpty);
+  });
 
   test('同一个 LibraryProvider 数据源在开关切换和换号后按当前会话发请求', () async {
     final library = api.library;

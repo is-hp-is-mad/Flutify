@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/app_preferences.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/download_provider.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../providers/preferences_provider.dart';
@@ -94,6 +95,9 @@ class _LibrarySidebarState extends State<LibrarySidebar> {
     final entries = signedIn
         ? LibrarySidebarEntry.build(
             library: library,
+            downloadCount: context.select<DownloadProvider?, int>(
+              (d) => d?.count ?? 0,
+            ),
             l10n: l10n,
             filter: widget.compact ? null : _filter,
             sort: sort,

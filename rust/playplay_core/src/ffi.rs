@@ -1,6 +1,7 @@
 //! C-ABI export layer for Flutify (Dart FFI), HarmonyOS NEXT, Android, and iOS.
 //! Zero external DLLs, zero Unicorn, 100% pure Rust.
 
+use std::cell::RefCell;
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::path::Path;
@@ -22,6 +23,22 @@ use crate::proto;
 use crate::qr;
 use crate::rhythm;
 use crate::{PLAYPLAY_TOKEN, PLAYPLAY_VERSION};
+
+thread_local! {
+    static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn set_last_error(message: impl Into<String>) {
+    LAST_ERROR.with(|slot| {
+        *slot.borrow_mut() = message.into();
+    });
+}
+
+fn clear_last_error() {
+    LAST_ERROR.with(|slot| {
+        slot.borrow_mut().clear();
+    });
+}
 
 unsafe fn write_bytes_out(src: &[u8], out_buf: *mut u8, out_cap: usize, nul: bool) -> i32 {
     let needed = src.len() + if nul { 1 } else { 0 };
@@ -123,8 +140,27 @@ pub unsafe extern "C" fn playplay_generate_es256_pem(
     write_bytes_out(pem.as_bytes(), out_buf, out_cap, true)
 }
 
+/// C-ABI: Copies the last DPoP signing error for the calling thread (NUL-terminated).
+/// Returns byte count written (0 if no error), or a negative error code.
+#[no_mangle]
+pub unsafe extern "C" fn playplay_last_error(out_buf: *mut u8, out_cap: usize) -> i32 {
+    if out_buf.is_null() {
+        return -1;
+    }
+    LAST_ERROR.with(|slot| {
+        let msg = slot.borrow();
+        if msg.is_empty() {
+            if out_cap > 0 {
+                *out_buf = 0;
+            }
+            return 0;
+        }
+        write_bytes_out(msg.as_bytes(), out_buf, out_cap, true)
+    })
+}
+
 /// C-ABI: Signs an RFC 9449 DPoP ES256 JWT using a P-256 PEM private key (nonce may be NULL).
-/// Returns the number of bytes written (>0), or a negative error code.
+/// Only -3 means a malformed stored key. Other signing failures return -5.
 #[no_mangle]
 pub unsafe extern "C" fn playplay_make_dpop_jwt(
     pem_cstr: *const c_char,
@@ -135,11 +171,21 @@ pub unsafe extern "C" fn playplay_make_dpop_jwt(
     out_cap: usize,
 ) -> i32 {
     if pem_cstr.is_null() || htm_cstr.is_null() || htu_cstr.is_null() || out_buf.is_null() {
+        set_last_error("null pointer argument");
         return -1;
     }
-    let Ok(pem) = CStr::from_ptr(pem_cstr).to_str() else { return -2 };
-    let Ok(htm) = CStr::from_ptr(htm_cstr).to_str() else { return -2 };
-    let Ok(htu) = CStr::from_ptr(htu_cstr).to_str() else { return -2 };
+    let Ok(pem) = CStr::from_ptr(pem_cstr).to_str() else {
+        set_last_error("invalid UTF-8 PEM argument");
+        return -2;
+    };
+    let Ok(htm) = CStr::from_ptr(htm_cstr).to_str() else {
+        set_last_error("invalid UTF-8 htm argument");
+        return -2;
+    };
+    let Ok(htu) = CStr::from_ptr(htu_cstr).to_str() else {
+        set_last_error("invalid UTF-8 htu argument");
+        return -2;
+    };
     let nonce = if nonce_cstr.is_null() {
         None
     } else {
@@ -150,9 +196,23 @@ pub unsafe extern "C" fn playplay_make_dpop_jwt(
     };
     let jwt = match make_dpop_jwt(pem, htm, htu, nonce) {
         Ok(j) => j,
-        Err(_) => return -3,
+        Err(e) => {
+            let msg = e.to_string();
+            logger::write_log("LOG", &format!("[playplay-dpop] {msg}"));
+            set_last_error(msg);
+            return match e {
+                crate::PlayPlayError::InvalidDpopKey(_) => -3,
+                _ => -5,
+            };
+        }
     };
-    write_bytes_out(jwt.as_bytes(), out_buf, out_cap, true)
+    let n = write_bytes_out(jwt.as_bytes(), out_buf, out_cap, true);
+    if n < 0 {
+        set_last_error("DPoP output buffer too small");
+    } else {
+        clear_last_error();
+    }
+    n
 }
 
 /// C-ABI: Encodes an `extended-metadata` protobuf request for `track_id`.
@@ -464,5 +524,66 @@ pub unsafe extern "C" fn flutify_parse_track_rhythm(
         Ok(Some(bin)) => write_bytes_out(&bin, out_buf, out_cap, false),
         Ok(None) => 0,
         Err(_) => -3,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+
+    #[test]
+    fn dpop_ffi_records_and_clears_last_error() {
+        let mut pem_buf = vec![0u8; 1024];
+        let mut jwt_buf = vec![0u8; 2048];
+        let mut err_buf = vec![0u8; 512];
+        let htm = CString::new("POST").unwrap();
+        let htu = CString::new("https://accounts.spotify.com/api/token").unwrap();
+        let secret_marker = "SECRET_PEM_MATERIAL";
+        let bad_pem = CString::new(secret_marker).unwrap();
+
+        unsafe {
+            let rc = playplay_make_dpop_jwt(
+                bad_pem.as_ptr(),
+                htm.as_ptr(),
+                htu.as_ptr(),
+                std::ptr::null(),
+                jwt_buf.as_mut_ptr(),
+                jwt_buf.len(),
+            );
+            assert_eq!(rc, -3);
+            let err_len = playplay_last_error(err_buf.as_mut_ptr(), err_buf.len());
+            assert!(err_len > 0);
+            let err = std::str::from_utf8(&err_buf[..err_len as usize]).unwrap();
+            assert!(err.contains("invalid P-256 PEM"), "unexpected error: {err}");
+            assert!(!err.contains(secret_marker));
+
+            let pem_len = playplay_generate_es256_pem(pem_buf.as_mut_ptr(), pem_buf.len());
+            assert!(pem_len > 0);
+            let pem_str = std::str::from_utf8(&pem_buf[..pem_len as usize]).unwrap();
+            let padded_pem = CString::new(format!("  {pem_str}  ")).unwrap();
+            let short = playplay_make_dpop_jwt(
+                padded_pem.as_ptr(),
+                htm.as_ptr(),
+                htu.as_ptr(),
+                std::ptr::null(),
+                jwt_buf.as_mut_ptr(),
+                1,
+            );
+            assert_eq!(short, -4);
+            let n = playplay_last_error(err_buf.as_mut_ptr(), err_buf.len());
+            assert!(n > 0);
+            assert_eq!(&err_buf[..n as usize], b"DPoP output buffer too small");
+            let jwt_len = playplay_make_dpop_jwt(
+                padded_pem.as_ptr(),
+                htm.as_ptr(),
+                htu.as_ptr(),
+                std::ptr::null(),
+                jwt_buf.as_mut_ptr(),
+                jwt_buf.len(),
+            );
+            assert!(jwt_len > 0, "expected JWT length > 0, got {jwt_len}");
+            assert_eq!(playplay_last_error(err_buf.as_mut_ptr(), err_buf.len()), 0);
+        }
     }
 }
