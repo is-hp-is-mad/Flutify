@@ -82,7 +82,10 @@ class LibrarySidebarEntry {
           uri: DownloadProvider.collectionUri,
           kind: LibraryKind.playlist,
           title: l10n.downloadedSongs,
-          subtitle: l10n.songCount(downloadCount),
+          subtitle: l10n.subtitleJoin(
+            l10n.songCount(downloadCount),
+            l10n.downloadsOnlyShort,
+          ),
           imageUrl: '',
           pinned: true,
           open: AppRoutes.openDownloads,

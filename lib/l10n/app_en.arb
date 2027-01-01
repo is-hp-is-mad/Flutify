@@ -191,6 +191,8 @@
   "libraryGridView": "Grid view",
   "downloadedSongs": "Downloaded Songs",
   "downloadsEmpty": "Choose “Download song & lyrics” from a song’s menu to save its audio here.",
+  "downloadsOnlyNote": "Only songs downloaded in Flutify. Other audio files can't be added or played.",
+  "downloadsOnlyShort": "Flutify downloads only",
   "downloadSearch": "Search songs or artists",
   "songDownloading": "Downloading",
   "songDownloaded": "Downloaded",

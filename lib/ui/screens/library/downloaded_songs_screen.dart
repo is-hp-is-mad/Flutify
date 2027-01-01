@@ -255,6 +255,30 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
       );
     }
 
+    // Always in view, also while searching and when nothing is downloaded
+    Widget note() {
+      final theme = Theme.of(context);
+      final color = theme.colorScheme.onSurfaceVariant;
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, size: 18, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.downloadsOnlyNote,
+                  style: theme.textTheme.bodySmall?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     Widget header() => SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -353,6 +377,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
+                note(),
                 if (songs.isEmpty)
                   SliverToBoxAdapter(
                     child: EmptyState(

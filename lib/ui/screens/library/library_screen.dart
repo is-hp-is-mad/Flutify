@@ -123,7 +123,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
         _LibraryItem(
           id: DownloadProvider.collectionUri,
           title: l10n.downloadedSongs,
-          subtitle: l10n.songCount(downloadCount),
+          subtitle: l10n.subtitleJoin(
+            l10n.songCount(downloadCount),
+            l10n.downloadsOnlyShort,
+          ),
           imageUrl: '',
           pinned: true,
           onTap: () => AppRoutes.openDownloads(context),

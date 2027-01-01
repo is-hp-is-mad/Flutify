@@ -935,6 +935,18 @@ abstract class AppLocalizations {
   /// **'从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。'**
   String get downloadsEmpty;
 
+  /// 下载页顶部的说明：只收 Flutify 下载的歌，不是本地音乐播放器
+  ///
+  /// In zh, this message translates to:
+  /// **'仅限在 Flutify 中下载的歌曲，不能添加或播放其他音频文件。'**
+  String get downloadsOnlyNote;
+
+  /// 音乐库里下载列表的副标题，跟在歌曲数后面
+  ///
+  /// In zh, this message translates to:
+  /// **'仅限 Flutify 下载'**
+  String get downloadsOnlyShort;
+
   /// 搜索下载列表的提示
   ///
   /// In zh, this message translates to:

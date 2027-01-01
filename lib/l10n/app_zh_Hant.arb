@@ -272,6 +272,8 @@
   "libraryGridView": "網格視圖",
   "downloadedSongs": "已下載的歌曲",
   "downloadsEmpty": "從歌曲的更多選單選擇「下載歌曲和歌詞」，儲存的音訊會顯示在這裡。",
+  "downloadsOnlyNote": "僅限在 Flutify 中下載的歌曲，不能加入或播放其他音訊檔案。",
+  "downloadsOnlyShort": "僅限 Flutify 下載",
   "downloadSearch": "搜尋歌曲或藝人",
   "songDownloading": "下載中",
   "songDownloaded": "已下載",

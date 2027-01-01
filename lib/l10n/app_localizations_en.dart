@@ -486,6 +486,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose “Download song & lyrics” from a song’s menu to save its audio here.';
 
   @override
+  String get downloadsOnlyNote =>
+      'Only songs downloaded in Flutify. Other audio files can\'t be added or played.';
+
+  @override
+  String get downloadsOnlyShort => 'Flutify downloads only';
+
+  @override
   String get downloadSearch => 'Search songs or artists';
 
   @override

@@ -472,6 +472,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadsEmpty => '从歌曲的更多菜单选择「下载歌曲和歌词」，保存的音频会显示在这里。';
 
   @override
+  String get downloadsOnlyNote => '仅限在 Flutify 中下载的歌曲，不能添加或播放其他音频文件。';
+
+  @override
+  String get downloadsOnlyShort => '仅限 Flutify 下载';
+
+  @override
   String get downloadSearch => '搜索歌曲或艺人';
 
   @override
@@ -4145,6 +4151,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get downloadsEmpty => '從歌曲的更多選單選擇「下載歌曲和歌詞」，儲存的音訊會顯示在這裡。';
+
+  @override
+  String get downloadsOnlyNote => '僅限在 Flutify 中下載的歌曲，不能加入或播放其他音訊檔案。';
+
+  @override
+  String get downloadsOnlyShort => '僅限 Flutify 下載';
 
   @override
   String get downloadSearch => '搜尋歌曲或藝人';

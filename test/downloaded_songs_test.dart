@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutify_app/l10n/app_locale.dart';
+import 'package:flutify_app/l10n/app_localizations.dart';
+import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/artist.dart';
 import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/models/playback_context.dart';
@@ -206,6 +208,7 @@ void main() {
     WidgetTester tester,
     Widget home, {
     Size size = const Size(390, 824),
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.physicalSize = size * tester.view.devicePixelRatio;
     addTearDown(tester.view.reset);
@@ -222,7 +225,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          locale: const Locale('zh'),
+          locale: locale,
           supportedLocales: AppLocale.supportedLocales,
           localizationsDelegates: AppLocale.delegates,
           home: home,
@@ -478,6 +481,37 @@ void main() {
       expect(restored.songs.single.track.id, 'one');
     },
   );
+
+  testWidgets('says that it only holds songs downloaded in Flutify', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    for (final saved in [false, true]) {
+      if (saved) await tester.runAsync(() => save(song));
+      for (final language in [
+        AppLanguage.zh,
+        AppLanguage.zhHant,
+        AppLanguage.en,
+        AppLanguage.ja,
+      ]) {
+        final locale = AppLocale.localeFor(language)!;
+        final l10n = await AppLocalizations.delegate.load(locale);
+        // The smallest layout that the interface size setting allows
+        await pump(
+          tester,
+          const DownloadedSongsScreen(),
+          size: const Size(320, 400),
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull, reason: '$locale');
+        final note = find.text(l10n.downloadsOnlyNote);
+        expect(note, findsOneWidget);
+        expect(tester.getRect(note).right, lessThanOrEqualTo(320));
+        expect(l10n.downloadsOnlyShort, contains('Flutify'));
+      }
+    }
+  });
 
   testWidgets('swiping left plays the local file next from an online queue', (
     tester,

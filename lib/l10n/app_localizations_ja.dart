@@ -464,6 +464,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '曲のメニューから「Download song & lyrics」を選ぶと、保存した曲がここに表示されます。';
 
   @override
+  String get downloadsOnlyNote =>
+      'Flutify でダウンロードした曲だけが対象です。ほかの音声ファイルは追加も再生もできません。';
+
+  @override
+  String get downloadsOnlyShort => 'Flutify でのダウンロードのみ';
+
+  @override
   String get downloadSearch => '曲やアーティストを検索';
 
   @override

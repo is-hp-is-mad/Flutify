@@ -132,6 +132,8 @@
   "libraryGridView": "グリッド表示",
   "downloadedSongs": "ダウンロード済みの曲",
   "downloadsEmpty": "曲のメニューから「Download song & lyrics」を選ぶと、保存した曲がここに表示されます。",
+  "downloadsOnlyNote": "Flutify でダウンロードした曲だけが対象です。ほかの音声ファイルは追加も再生もできません。",
+  "downloadsOnlyShort": "Flutify でのダウンロードのみ",
   "downloadSearch": "曲やアーティストを検索",
   "songDownloading": "ダウンロード中",
   "songDownloaded": "ダウンロード済み",
