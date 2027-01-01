@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutify_app/services/auth/client_profile.dart';
 import 'package:flutify_app/services/auth/desktop_oauth_callback.dart';
 import 'package:flutify_app/services/auth/desktop_session_service.dart';
@@ -10,6 +12,7 @@ import 'package:flutify_app/services/playplay/playplay_native_ffi.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage/auth_session_store.dart';
 import 'package:flutify_app/services/storage/key_value_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -26,7 +29,36 @@ Map<String, Object> _grant(int n) => {
   'expires_in': 3600,
 };
 
+/// Remembers the order of the writes.
+class _RecordingStore extends MemoryKeyValueStore {
+  final List<String> written = [];
+
+  @override
+  Future<bool> setString(String key, String value) {
+    written.add(key);
+    return super.setString(key, value);
+  }
+}
+
+/// How a call ended, for tests that move the clock themselves.
+class _Outcome {
+  String? token;
+  Object? error;
+
+  _Outcome(Future<String> call) {
+    call.then<void>(
+      (value) {
+        token = value;
+      },
+      onError: (Object e) {
+        error = e;
+      },
+    );
+  }
+}
+
 void main() {
+  late _RecordingStore store;
   late AuthSessionStore storage;
   late List<http.Request> requests;
   late Future<http.Response> Function(http.Request request) respond;
@@ -37,7 +69,8 @@ void main() {
   DpopSigningException? signError;
 
   setUp(() {
-    storage = AuthSessionStore(MemoryKeyValueStore());
+    store = _RecordingStore();
+    storage = AuthSessionStore(store);
     requests = [];
     nonces = [];
     signError = null;
@@ -160,6 +193,16 @@ void main() {
       expect(await signInWithBrowser(), isTrue);
       expect(nonces, [null, 'n1']);
     });
+
+    test('授权码只能用一次：断线后不重发', () async {
+      respond = (_) async => throw http.ClientException('Connection closed');
+      await expectLater(
+        signInWithBrowser(),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(requests, hasLength(1));
+      expect(storage.isLoggedIn, isFalse);
+    });
   });
 
   group('扫码登录', () {
@@ -208,6 +251,34 @@ void main() {
         isFalse,
       );
       expect(storage.isLoggedIn, isFalse);
+    });
+  });
+
+  test('扫码等待时断线或服务出错，接着问', () {
+    fakeAsync((async) {
+      final answers = <http.Response?>[
+        null,
+        _json({'error': 'authorization_pending'}, status: 400),
+        _json({}, status: 502),
+        _json(_grant(1)),
+      ];
+      respond = (_) async =>
+          answers.removeAt(0) ?? (throw http.ClientException('reset'));
+      bool? done;
+      desktop
+          .pollDeviceAuthorization(
+            DeviceAuthorizationSession.fromJson(const {
+              'device_code': 'device',
+              'user_code': 'ABCD',
+              'expires_in': 600,
+            }),
+            isCancelled: () => false,
+          )
+          .then((value) => done = value);
+      async.elapse(const Duration(seconds: 5));
+      expect(done, isTrue);
+      expect(answers, isEmpty);
+      expect(storage.desktopSessionRefreshToken, 'refresh-1');
     });
   });
 
@@ -273,6 +344,184 @@ void main() {
         throwsA(isA<SessionExpiredException>()),
       );
       expect(auth.sessionExpired.value, isTrue);
+    });
+
+    group('换令牌没等到回应', () {
+      late List<String> log;
+      late DebugPrintCallback originalPrint;
+
+      setUp(() async {
+        await storage.setAccessTokenExpiry(0);
+        store.written.clear();
+        log = [];
+        originalPrint = debugPrint;
+        debugPrint = (message, {wrapWidth}) => log.add(message ?? '');
+      });
+
+      tearDown(() {
+        debugPrint = originalPrint;
+        for (final secret in ['refresh-', 'access-', 'proof', 'nonce-']) {
+          expect(log.join('\n'), isNot(contains(secret)));
+        }
+      });
+
+      test('断线后不拿旧的 refresh token 重发，也不算登录过期', () {
+        fakeAsync((async) {
+          respond = (_) async => throw http.ClientException('reset');
+          final first = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(minutes: 5));
+          expect(first.error, isA<http.ClientException>());
+          expect(requests, hasLength(1));
+          expect(auth.sessionExpired.value, isFalse);
+
+          // The grant was replaced in the lost answer: this can't be undone,
+          // but the log tells it from a sign-in revoked by Spotify
+          respond = (_) async => _json({'error': 'invalid_grant'}, status: 400);
+          final second = _Outcome(auth.ensureAccessToken());
+          async.elapse(Duration.zero);
+          expect(second.error, isA<SessionExpiredException>());
+          expect(auth.sessionExpired.value, isTrue);
+          expect(log.last, contains('HTTP 400 invalid_grant'));
+          expect(log.last, contains('有 1 次没等到回应'));
+        });
+      });
+
+      test('回得慢也等：40 秒才到的新令牌照常用', () {
+        fakeAsync((async) {
+          respond = (_) => Future.delayed(
+            const Duration(seconds: 40),
+            () => _json(_grant(2)),
+          );
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(seconds: 41));
+          expect(call.token, 'access-2');
+          expect(requests, hasLength(1));
+          expect(storage.desktopSessionRefreshToken, 'refresh-2');
+        });
+      });
+
+      test('不再等了以后才到的结果也保存，其间不另发一次', () {
+        fakeAsync((async) {
+          respond = (_) => Future.delayed(
+            const Duration(seconds: 60),
+            () => _json(_grant(2)),
+          );
+          final first = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(seconds: 50));
+          expect(first.error, isA<TimeoutException>());
+          expect(auth.sessionExpired.value, isFalse);
+
+          final second = _Outcome(auth.ensureAccessToken());
+          var settled = false;
+          auth.settle().then((_) => settled = true);
+          async.elapse(const Duration(seconds: 5));
+          expect(second.token, isNull);
+          expect(settled, isFalse);
+          async.elapse(const Duration(seconds: 10));
+          expect(second.token, 'access-2');
+          expect(settled, isTrue);
+          expect(requests, hasLength(1));
+          expect(storage.desktopSessionRefreshToken, 'refresh-2');
+        });
+      });
+
+      test('一直没有回应：两分钟后放手，下次可以再试', () {
+        fakeAsync((async) {
+          respond = (_) => Completer<http.Response>().future;
+          _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(seconds: 121));
+          expect(requests, hasLength(1));
+
+          respond = (_) async => _json(_grant(2));
+          final next = _Outcome(auth.ensureAccessToken());
+          async.elapse(Duration.zero);
+          expect(next.token, 'access-2');
+          expect(auth.sessionExpired.value, isFalse);
+        });
+      });
+
+      test('退出后才到的结果不写进新的会话', () {
+        fakeAsync((async) {
+          respond = (_) => Future.delayed(
+            const Duration(seconds: 10),
+            () => _json(_grant(2)),
+          );
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(seconds: 1));
+          storage.invalidateSession(storage.sessionEpoch);
+          async.elapse(const Duration(seconds: 20));
+          expect(call.error, isStateError);
+          expect(storage.desktopSessionRefreshToken, isEmpty);
+          expect(storage.accessToken, isEmpty);
+        });
+      });
+
+      test('没连上或服务暂不可用时没有换过，可以马上再发', () {
+        fakeAsync((async) {
+          respond = (_) async => switch (requests.length) {
+            1 => throw const SocketException('Failed host lookup'),
+            2 => _json({}, status: 503),
+            _ => _json(_grant(2)),
+          };
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(seconds: 2));
+          expect(call.token, 'access-2');
+          expect(requests, hasLength(3));
+        });
+      });
+
+      test('网关出错时不知道换没换，不重发，带了 nonce 也一样', () {
+        fakeAsync((async) {
+          respond = (_) async =>
+              _json({}, status: 502, headers: {'dpop-nonce': 'nonce-1'});
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(const Duration(minutes: 1));
+          expect(call.error, isStateError);
+          expect(requests, hasLength(1));
+          expect(auth.sessionExpired.value, isFalse);
+        });
+      });
+
+      test('要 nonce 的回应照常带上再发一次', () {
+        fakeAsync((async) {
+          nonces.clear();
+          respond = (_) async => requests.length == 1
+              ? _json(
+                  {'error': 'use_dpop_nonce'},
+                  status: 400,
+                  headers: {'dpop-nonce': 'nonce-1'},
+                )
+              : _json(_grant(2));
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(Duration.zero);
+          expect(call.token, 'access-2');
+          expect(nonces, [null, 'nonce-1']);
+        });
+      });
+
+      test('先保存新的 refresh token', () {
+        fakeAsync((async) {
+          respond = (_) async => _json(_grant(2));
+          _Outcome(auth.ensureAccessToken());
+          async.elapse(Duration.zero);
+          expect(store.written, [
+            'sp_desktop_session_refresh_token',
+            'sp_access_token',
+          ]);
+          expect(log.single, contains('换了新的'));
+        });
+      });
+
+      test('真的被撤销时，日志写明没有丢过回应', () {
+        fakeAsync((async) {
+          respond = (_) async => _json({'error': 'invalid_grant'}, status: 400);
+          final call = _Outcome(auth.ensureAccessToken());
+          async.elapse(Duration.zero);
+          expect(call.error, isA<SessionExpiredException>());
+          expect(auth.sessionExpired.value, isTrue);
+          expect(log.single, contains('有 0 次没等到回应'));
+        });
+      });
     });
 
     test('client-token 和请求头都用 Desktop 身份', () async {

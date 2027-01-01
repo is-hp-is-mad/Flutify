@@ -341,11 +341,11 @@ class SpotifyAuthService {
   /// Waits for an in-progress renewal to be persisted (call before closing
   /// the window).
   Future<void> settle() async {
-    final inFlight = _refreshInFlight;
-    if (inFlight == null) return;
     try {
-      await inFlight;
+      await _refreshInFlight;
     } catch (_) {}
+    // May still wait for an answer its callers have given up on
+    await _desktop?.settle();
   }
 
   Future<String> _refresh() async {

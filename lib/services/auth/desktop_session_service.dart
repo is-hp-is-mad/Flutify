@@ -28,13 +28,24 @@ import 'session_token_source.dart';
 ///
 /// The grant is DPoP-bound: refreshing it needs the ES256 key made at sign-in,
 /// and Spotify rotates the refresh token, so every refresh is written back
-/// before its access token is handed out.
+/// before its access token is handed out. An answer that gets lost takes the
+/// sign-in with it, so a renewal is never given up while its answer may still
+/// come, and never sent twice at the same time.
 class DesktopSessionService implements DeviceAuthorizer {
   static const String _tokenUrl = 'https://accounts.spotify.com/api/token';
   static const String _deviceUrl =
       'https://accounts.spotify.com/oauth2/device/authorize';
   static const String _clientId = SpotifyAuthConstants.desktopClientId;
   static const Duration _requestTimeout = Duration(seconds: 20);
+
+  /// Longest wait for the token endpoint. [Http2Client] may spend 15 s on a
+  /// connection that fails and then [Http2Client.timeout] on the answer:
+  /// giving up before it does would throw away a grant on its way here.
+  static const Duration _answerTimeout = Duration(seconds: 45);
+
+  /// How long a renewal may stay open in all. Its callers stop waiting after
+  /// [_answerTimeout]; an answer that comes later is still saved.
+  static const Duration _renewalTimeout = Duration(minutes: 2);
 
   /// Scopes the desktop client asks for.
   static const List<String> scopes = [
@@ -74,6 +85,13 @@ class DesktopSessionService implements DeviceAuthorizer {
   /// Completes once a cancelled attempt has let go of the loopback port.
   Future<void> _released = Future.value();
   String? _nonce;
+
+  /// The renewal under way and the session it belongs to.
+  ({int epoch, Future<SessionToken> result})? _renewal;
+
+  /// Renewals since the last saved grant that were sent and never answered:
+  /// Spotify may have replaced the refresh token in any of them.
+  int _unanswered = 0;
 
   DesktopSessionService(
     this._storage, {
@@ -141,13 +159,14 @@ class DesktopSessionService implements DeviceAuthorizer {
       );
       if (code == null || !identical(callback, _callback)) return false;
       final pem = _generateKey();
-      final resp = await _postToken(pem, {
+      final body = {
         'grant_type': 'authorization_code',
         'code': code,
         'redirect_uri': redirectUri,
         'client_id': _clientId,
         'code_verifier': verifier,
-      });
+      };
+      final resp = await _postToken(pem, body, singleUse: true);
       if (resp.statusCode != 200) {
         throw StateError('Desktop sign-in failed (HTTP ${resp.statusCode})');
       }
@@ -233,6 +252,7 @@ class DesktopSessionService implements DeviceAuthorizer {
     if (grant.refresh.isEmpty) {
       throw StateError('Desktop sign-in returned no refresh token');
     }
+    _unanswered = 0;
     final session = await _storage.beginLoginSession(expectedEpoch: epoch);
     await _storage.writeSession(
       session,
@@ -251,17 +271,55 @@ class DesktopSessionService implements DeviceAuthorizer {
 
   /// Exchanges the stored refresh token for a new access token and saves both.
   /// Throws [SessionExpiredException] once Spotify has revoked the grant.
-  Future<SessionToken> refreshAccessToken() async {
+  ///
+  /// Joins a renewal that is still waiting for its answer: sending the same
+  /// refresh token again could only get it refused.
+  Future<SessionToken> refreshAccessToken() {
     final epoch = _storage.sessionEpoch;
+    var renewal = _renewal;
+    if (renewal == null || renewal.epoch != epoch) {
+      final started = renewal = (epoch: epoch, result: _renew(epoch));
+      _renewal = started;
+      void done() {
+        if (_renewal == started) _renewal = null;
+      }
+
+      started.result.then((_) => done(), onError: (_) => done()).ignore();
+    }
+    return renewal.result.timeout(
+      _answerTimeout,
+      onTimeout: () {
+        debugPrint('$_logTag 刷新令牌还没等到回应，先不等了；晚到的结果照样保存');
+        throw TimeoutException('Desktop token refresh', _answerTimeout);
+      },
+    );
+  }
+
+  /// Waits for a renewal under way to be saved (see
+  /// [SpotifyAuthService.settle]).
+  Future<void> settle() async {
+    try {
+      await _renewal?.result;
+    } catch (_) {}
+  }
+
+  Future<SessionToken> _renew(int epoch) async {
     final pem = _storage.desktopSessionDpopPem;
     final refresh = _storage.desktopSessionRefreshToken;
+    final watch = Stopwatch()..start();
+    final body = {
+      'grant_type': 'refresh_token',
+      'refresh_token': refresh,
+      'client_id': _clientId,
+    };
     final http.Response resp;
     try {
-      resp = await _postToken(pem, {
-        'grant_type': 'refresh_token',
-        'refresh_token': refresh,
-        'client_id': _clientId,
-      });
+      resp = await _postToken(
+        pem,
+        body,
+        singleUse: true,
+        timeout: _renewalTimeout,
+      );
     } on DpopSigningException catch (e) {
       if (!e.invalidKey) rethrow;
       _storage.checkSession(epoch);
@@ -270,21 +328,36 @@ class DesktopSessionService implements DeviceAuthorizer {
         rethrow;
       }
       _nonce = null;
+      debugPrint('$_logTag 本机签名密钥不可用，需要重新登录');
       throw const SessionExpiredException();
+    } on Exception catch (e) {
+      if (_isConnectionError(e) && !_neverSent(e)) _unanswered++;
+      rethrow;
     }
     if (resp.statusCode != 200) {
-      if (_errorCode(resp) == 'invalid_grant') {
-        throw const SessionExpiredException();
-      }
+      final code = _errorCode(resp);
+      debugPrint(
+        '$_logTag 刷新令牌失败：HTTP ${resp.statusCode} ${_loggable(code)}，'
+        '此前有 $_unanswered 次没等到回应',
+      );
+      if (code == 'invalid_grant') throw const SessionExpiredException();
+      // A gateway may answer for a server that did replace the token
+      if (resp.statusCode >= 500 && resp.statusCode != 503) _unanswered++;
       throw StateError('Desktop token refresh HTTP ${resp.statusCode}');
     }
     final grant = _parseGrant(resp);
+    final rotated = grant.refresh.isNotEmpty && grant.refresh != refresh;
     await _storage.writeSession(epoch, [
+      // First: without it the sign-in is lost if the app is killed here
+      if (rotated) () => _storage.setDesktopSessionRefreshToken(grant.refresh),
       () => _storage.setAccessToken(grant.access),
       () => _storage.setAccessTokenExpiry(grant.expiryMs),
-      if (grant.refresh.isNotEmpty && grant.refresh != refresh)
-        () => _storage.setDesktopSessionRefreshToken(grant.refresh),
     ]);
+    _unanswered = 0;
+    debugPrint(
+      '$_logTag 令牌已刷新：${watch.elapsedMilliseconds} ms，'
+      'refresh token ${rotated ? '换了新的' : '没有换'}',
+    );
     return (token: grant.access, expiryMs: grant.expiryMs);
   }
 
@@ -362,9 +435,20 @@ class DesktopSessionService implements DeviceAuthorizer {
   // Transport
   // ---------------------------------------------------------------------------
 
+  static const String _logTag = '[auth-desktop]';
+
   /// POSTs to the token endpoint with a DPoP proof, answering a
-  /// `dpop-nonce` challenge and transient dropped connections or 5xx.
-  Future<http.Response> _postToken(String pem, Map<String, String> body) async {
+  /// `dpop-nonce` challenge and transient failures.
+  ///
+  /// With [singleUse] (a refresh token or an authorization code) the request
+  /// is only sent again when it was certainly not carried out: no connection
+  /// was made, the answer asks for a nonce, or the server is unavailable.
+  Future<http.Response> _postToken(
+    String pem,
+    Map<String, String> body, {
+    bool singleUse = false,
+    Duration timeout = _answerTimeout,
+  }) async {
     const retryDelays = [
       Duration(milliseconds: 500),
       Duration(milliseconds: 1200),
@@ -372,6 +456,8 @@ class DesktopSessionService implements DeviceAuthorizer {
     var challenges = 0;
     var failures = 0;
     while (true) {
+      final proof = _sign(pem, 'POST', _tokenUrl, nonce: _nonce);
+      final watch = Stopwatch()..start();
       final http.Response resp;
       try {
         resp = await _client
@@ -379,15 +465,24 @@ class DesktopSessionService implements DeviceAuthorizer {
               Uri.parse(_tokenUrl),
               headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'DPoP': _sign(pem, 'POST', _tokenUrl, nonce: _nonce),
+                'DPoP': proof,
                 'User-Agent': SpotifyAuthConstants.desktopUserAgent,
               },
               body: body,
             )
-            .timeout(_requestTimeout);
+            .timeout(timeout);
       } on Exception catch (e) {
-        if (!_isConnectionError(e) || failures >= retryDelays.length) rethrow;
-        Http2Client.resetConnections();
+        final connection = _isConnectionError(e);
+        final again =
+            connection &&
+            (!singleUse || _neverSent(e)) &&
+            failures < retryDelays.length;
+        debugPrint(
+          '$_logTag 换令牌失败（${_failureKind(e)}，${watch.elapsedMilliseconds} ms），'
+          '${again ? '稍后再发' : '不再重发'}',
+        );
+        if (connection) Http2Client.resetConnections();
+        if (!again) rethrow;
         await Future<void>.delayed(retryDelays[failures++]);
         continue;
       }
@@ -398,11 +493,16 @@ class DesktopSessionService implements DeviceAuthorizer {
       // Every answer to a poll may carry a new nonce: only retry when the
       // answer itself is not the final word
       if (challenged &&
+          resp.statusCode < 500 &&
           !_pollAnswers.contains(_errorCode(resp)) &&
           challenges++ < 2) {
         continue;
       }
-      if (resp.statusCode >= 500 && failures < retryDelays.length) {
+      final unavailable = singleUse
+          ? resp.statusCode == 503
+          : resp.statusCode >= 500;
+      if (unavailable && failures < retryDelays.length) {
+        debugPrint('$_logTag 换令牌：HTTP ${resp.statusCode}，稍后再发');
         Http2Client.resetConnections();
         await Future<void>.delayed(retryDelays[failures++]);
         continue;
@@ -423,6 +523,30 @@ class DesktopSessionService implements DeviceAuthorizer {
       e is TimeoutException ||
       e is http.ClientException;
 
+  /// Whether [e] means that no connection was made, so nothing was sent.
+  static bool _neverSent(Object e) =>
+      e is SocketException &&
+      const [
+        'Failed host lookup',
+        'Connection failed',
+        'Connection refused',
+      ].any(e.message.startsWith);
+
+  /// What went wrong, without the message: it may hold request details.
+  static String _failureKind(Object e) {
+    if (e is TimeoutException) return 'timeout';
+    if (e is SocketException) return _neverSent(e) ? 'connect' : 'socket';
+    final message = '$e';
+    for (final kind in const ['connect', 'timeout', 'request']) {
+      if (message.contains('$kind:')) return kind;
+    }
+    return '${e.runtimeType}';
+  }
+
+  /// An OAuth error code is a short word; anything else stays out of the log.
+  static String _loggable(String code) =>
+      RegExp(r'^[a-z_]{1,40}$').hasMatch(code) ? code : '(无错误码)';
+
   static String _errorCode(http.Response resp) {
     try {
       final body = jsonDecode(resp.body);
@@ -435,7 +559,13 @@ class DesktopSessionService implements DeviceAuthorizer {
   static ({String access, String refresh, int expiryMs}) _parseGrant(
     http.Response resp,
   ) {
-    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    final Map<String, dynamic> body;
+    try {
+      body = jsonDecode(resp.body) as Map<String, dynamic>;
+    } on FormatException {
+      // Its message quotes the answer, tokens included
+      throw StateError('Desktop token response is not valid JSON');
+    }
     final access = body['access_token'];
     if (access is! String || access.isEmpty) {
       throw StateError('Desktop token response has no access token');
