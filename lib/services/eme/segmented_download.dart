@@ -25,9 +25,11 @@ import '../network/rust_route.dart';
 ///   (HLS fetches segments in order);
 /// - [onContiguous] reports how many bytes from 0 are contiguously on disk,
 ///   with the same meaning as a sequential single-connection download;
-/// - When a segment fails, it's retried on the next CDN address; if it still
-///   fails after [maxAttemptsPerSegment] attempts in total, the whole
-///   download fails.
+/// - A segment that fails continues on the next CDN address from where it
+///   stopped. A connection that drops or goes silent for [stall] is waited
+///   out, for up to [giveUp] without a single byte; after
+///   [maxAttemptsPerSegment] refusals (4xx) in a row the whole download
+///   fails. The song plays from the part on disk meanwhile.
 ///
 /// When not going through a gateway, Rust (flutify_core
 /// `downloads::download_to_file`) does the same download and file writing
@@ -43,6 +45,12 @@ class SegmentedDownload {
   final int connections;
   final int maxAttemptsPerSegment;
 
+  /// Same meaning and values as `Patience` in downloads.rs.
+  final Duration stall;
+  final Duration giveUp;
+  final Duration firstRetryDelay;
+  static const Duration _maxRetryDelay = Duration(seconds: 5);
+
   /// Contiguous available bytes changed (may be called on every chunk
   /// written).
   final void Function(int contiguousBytes, int totalBytes) onContiguous;
@@ -56,6 +64,9 @@ class SegmentedDownload {
     this.segmentBytes = 512 * 1024,
     this.connections = 4,
     this.maxAttemptsPerSegment = 3,
+    this.stall = const Duration(seconds: 10),
+    this.giveUp = const Duration(seconds: 60),
+    this.firstRetryDelay = const Duration(milliseconds: 500),
   }) : assert(urls.isNotEmpty);
 
   late RandomAccessFile _raf;
@@ -153,7 +164,7 @@ class SegmentedDownload {
     await dest.parent.create(recursive: true);
     _raf = await dest.open(mode: FileMode.write);
     try {
-      final first = await _openRange(0, segmentBytes - 1);
+      final first = await _openFirst();
       if (first.statusCode == 200) {
         // No Range support: the whole file is written sequentially from this
         // one response
@@ -183,7 +194,10 @@ class SegmentedDownload {
 
       // The first segment runs alongside the other connections
       await Future.wait([
-        _consume(first, 0).catchError((Object _) => _fetchSegment(0)),
+        _consume(first, 0)
+            .catchError((Object _) {}, test: (e) => e is! FileSystemException)
+            // Returns at once when nothing is missing
+            .then((_) => _fetchSegment(0)),
         for (var c = 0; c < math.max(1, connections - 1); c++) worker(),
       ]);
       await _writeChain;
@@ -194,33 +208,70 @@ class SegmentedDownload {
     }
   }
 
-  /// Fetches segment [i]; on failure resumes from the position already
-  /// received and rotates the CDN.
-  Future<void> _fetchSegment(int i) async {
-    Object? lastError;
-    for (var attempt = 0; attempt < maxAttemptsPerSegment; attempt++) {
-      final start = i * segmentBytes + _segmentGot[i];
-      final end = i * segmentBytes + _segmentLen[i] - 1;
-      if (start > end) return;
-      try {
-        final res = await _openRange(start, end);
-        if (res.statusCode != 206) {
-          await res.stream.drain<void>();
-          throw HttpException('分段请求 HTTP ${res.statusCode}');
-        }
-        await _consume(res, i);
-        if (_segmentGot[i] >= _segmentLen[i]) return;
-        lastError = const HttpException('分段响应提前结束');
-      } catch (e) {
-        lastError = e;
-      }
+  /// A server that stays silent is asked once more on another address; the
+  /// caller has retries of its own for everything else, since nothing plays
+  /// yet.
+  Future<http.StreamedResponse> _openFirst() async {
+    try {
+      return await _openRange(0, segmentBytes - 1);
+    } on TimeoutException {
+      return _openRange(0, segmentBytes - 1);
     }
-    throw lastError ?? StateError('分段 $i 下载失败');
+  }
+
+  /// Fetches segment [i]; on failure resumes from the position already
+  /// received and rotates the CDN. Any progress starts the patience over.
+  Future<void> _fetchSegment(int i) async {
+    var refusals = 0;
+    var delay = firstRetryDelay;
+    final silent = Stopwatch()..start();
+    while (_segmentGot[i] < _segmentLen[i]) {
+      final before = _segmentGot[i];
+      Object error;
+      var refused = false;
+      try {
+        final res = await _openRange(
+          i * segmentBytes + before,
+          i * segmentBytes + _segmentLen[i] - 1,
+        );
+        if (res.statusCode == 206) {
+          await _consume(res, i);
+          error = const HttpException('分段响应提前结束');
+        } else {
+          refused = res.statusCode < 500;
+          error = HttpException('分段请求 HTTP ${res.statusCode}');
+          _discard(res);
+        }
+      } on FileSystemException {
+        // The disk, not the network: waiting doesn't help
+        rethrow;
+      } catch (e) {
+        error = e;
+      }
+      if (_segmentGot[i] > before) {
+        refusals = 0;
+        delay = firstRetryDelay;
+        silent.reset();
+        continue;
+      }
+      if (refused) {
+        if (++refusals >= maxAttemptsPerSegment) throw error;
+        continue;
+      }
+      if (silent.elapsed >= giveUp) throw error;
+      await Future<void>.delayed(delay);
+      delay *= 2;
+      if (delay > _maxRetryDelay) delay = _maxRetryDelay;
+    }
+  }
+
+  static void _discard(http.StreamedResponse res) {
+    res.stream.listen(null, onError: (Object _) {}).cancel().ignore();
   }
 
   /// Writes the response body sequentially at segment [i]'s current position.
   Future<void> _consume(http.StreamedResponse res, int i) async {
-    await for (final chunk in res.stream) {
+    await for (final chunk in res.stream.timeout(stall)) {
       final offset = i * segmentBytes + _segmentGot[i];
       _segmentGot[i] += chunk.length;
       _writeChain = _writeChain.then((_) async {
@@ -248,7 +299,15 @@ class SegmentedDownload {
     final req = http.Request('GET', Uri.parse(url))
       ..headers.addAll(headers)
       ..headers['Range'] = 'bytes=$start-$end';
-    return client.send(req);
+    final response = client.send(req);
+    return response.timeout(
+      stall,
+      onTimeout: () {
+        // Nobody reads the answer if it still comes
+        response.then(_discard).ignore();
+        throw TimeoutException('CDN 没有回应', stall);
+      },
+    );
   }
 
   static int? _totalFromContentRange(String? range) {

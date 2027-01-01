@@ -67,6 +67,7 @@ pub fn audio_download_to_file(
             segment_bytes: segment_bytes.max(1) as u64,
             connections,
             max_attempts_per_segment,
+            patience: Default::default(),
         },
         emit,
     ));

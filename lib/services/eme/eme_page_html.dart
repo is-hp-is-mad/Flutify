@@ -386,8 +386,14 @@ window.emePlayHls = (fairPlay, gen, autoplay = true, revision = 0, position = 0)
         drmSystems: useFairPlay ? fpsDrmSystems : {
           'com.widevine.alpha': widevine,
         },
-        // 宽限：本地服务，无需重试策略
-        fragLoadingMaxRetry: 2,
+        // 分段来自本地服务：断网时它最多挂起 30s 等下载续上再回应，
+        // 首字节超时要比它长，否则网络抖一下 hls.js 就先判超时、把播放停掉
+        fragLoadPolicy: {default: {
+          maxTimeToFirstByteMs: 40000,
+          maxLoadTimeMs: 120000,
+          timeoutRetry: {maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 4000},
+          errorRetry: {maxNumRetry: 2, retryDelayMs: 1000, maxRetryDelayMs: 4000},
+        }},
         manifestLoadingMaxRetry: 2,
         // license 走本地中转：被 Spotify 限流时中转会把请求挂起到冷却结束（最长 15s），
         // 首字节超时要比它长；出错时少量、指数退避重试，避免密集重试让限流越来越久

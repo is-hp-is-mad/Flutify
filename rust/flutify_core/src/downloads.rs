@@ -15,7 +15,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 
@@ -94,7 +94,61 @@ pub struct FileDownloadOptions {
     pub path: String,
     pub segment_bytes: u64,
     pub connections: u32,
+    /// Answers with an error status in a row before giving up.
     pub max_attempts_per_segment: u32,
+    pub patience: Patience,
+}
+
+/// How long a download puts up with a bad connection. The song plays from the
+/// part already on disk meanwhile, so waiting beats failing.
+#[derive(Debug, Clone, Copy)]
+pub struct Patience {
+    /// Nothing heard for this long: the connection is taken for dead and the
+    /// rest is asked for again. HTTP/1.1 through a proxy has no ping, so
+    /// without this a dropped connection held the song until the request's
+    /// own timeout.
+    pub stall: Duration,
+    /// A segment that gets no byte for this long fails the download.
+    pub give_up: Duration,
+    /// Pause before the second try in a row without progress; doubles up to
+    /// [Patience::max_delay].
+    pub first_delay: Duration,
+    pub max_delay: Duration,
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Self {
+            stall: Duration::from_secs(10),
+            give_up: Duration::from_secs(60),
+            first_delay: Duration::from_millis(500),
+            max_delay: Duration::from_secs(5),
+        }
+    }
+}
+
+/// Why one try at a segment ended early.
+enum Failure {
+    /// The connection dropped, stalled or could not be made, or the server
+    /// had a fault of its own (5xx): worth waiting for.
+    Connection(String),
+    /// The server answered and said no.
+    Refused(String),
+    /// Cancelled, or the file can't be written: trying again can't help.
+    Fatal(String),
+}
+
+impl Failure {
+    fn status(status: u16) -> Self {
+        let message = format!("request:分段请求 HTTP {status}");
+        if status >= 500 { Self::Connection(message) } else { Self::Refused(message) }
+    }
+
+    fn into_message(self) -> String {
+        match self {
+            Self::Connection(m) | Self::Refused(m) | Self::Fatal(m) => m,
+        }
+    }
 }
 
 struct Segments {
@@ -160,26 +214,52 @@ impl Shared {
         Ok(())
     }
 
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+
     /// Writes the response body in order at the current position of segment
     /// [index].
-    async fn consume(&self, response: reqwest::Response, index: usize) -> Result<(), String> {
+    async fn consume(&self, response: reqwest::Response, index: usize) -> Result<(), Failure> {
         let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            if self.cancelled.load(Ordering::SeqCst) {
-                return Err("request:下载已取消".into());
+        loop {
+            let next = tokio::time::timeout(self.options.patience.stall, stream.next())
+                .await
+                .map_err(|_| Failure::Connection("request:连接没有数据".into()))?;
+            let Some(chunk) = next else { return Ok(()) };
+            if self.is_cancelled() {
+                return Err(Failure::Fatal("request:下载已取消".into()));
             }
-            let chunk = chunk.map_err(|e| format!("request:{e}"))?;
-            self.write(index, &chunk)?;
+            let chunk = chunk.map_err(|e| Failure::Connection(format!("request:{e}")))?;
+            self.write(index, &chunk).map_err(Failure::Fatal)?;
         }
-        Ok(())
+    }
+
+    /// One try at what is missing of segment [index]. Ok also when the
+    /// response ended early.
+    async fn try_segment(&self, index: usize, start: u64, end: u64) -> Result<(), Failure> {
+        let url = self.next_url();
+        let builder = request(&self.options.proxy, &url, &self.options.headers, Some((start, Some(end))))
+            .map_err(Failure::Fatal)?;
+        let response = tokio::time::timeout(self.options.patience.stall, builder.send())
+            .await
+            .map_err(|_| Failure::Connection("request:连接没有回应".into()))?
+            .map_err(|e| Failure::Connection(error_text(&e)))?;
+        match response.status().as_u16() {
+            206 => self.consume(response, index).await,
+            status => Err(Failure::status(status)),
+        }
     }
 
     /// Fetches segment [index]; on failure resumes from the received position
-    /// and rotates CDNs.
+    /// and rotates CDNs. Any progress starts the patience over.
     async fn fetch_segment(&self, index: usize) -> Result<(), String> {
-        let mut last = String::from("request:分段下载失败");
-        for _ in 0..self.options.max_attempts_per_segment.max(1) {
-            if self.cancelled.load(Ordering::SeqCst) {
+        let patience = self.options.patience;
+        let mut refusals = 0;
+        let mut silent_since = Instant::now();
+        let mut delay = patience.first_delay;
+        loop {
+            if self.is_cancelled() {
                 return Err("request:下载已取消".into());
             }
             let (start, end) = {
@@ -190,29 +270,42 @@ impl Shared {
             if start > end {
                 return Ok(());
             }
-            let url = self.next_url();
-            let builder = match request(&self.options.proxy, &url, &self.options.headers, Some((start, Some(end)))) {
-                Ok(b) => b,
-                Err(e) => return Err(e),
+            let failure = match self.try_segment(index, start, end).await {
+                Ok(()) => Failure::Connection("request:分段响应提前结束".into()),
+                Err(failure) => failure,
             };
-            match builder.send().await {
-                Ok(response) if response.status().as_u16() == 206 => {
-                    match self.consume(response, index).await {
-                        Ok(()) => {
-                            let segments = self.segments.lock().unwrap();
-                            if segments.got[index] >= segments.len[index] {
-                                return Ok(());
-                            }
-                            last = "request:分段响应提前结束".into();
-                        }
-                        Err(e) => last = e,
+            let (got, len) = {
+                let segments = self.segments.lock().unwrap();
+                (segments.got[index], segments.len[index])
+            };
+            if got >= len {
+                return Ok(());
+            }
+            let progressed = index as u64 * self.options.segment_bytes + got > start;
+            if progressed {
+                refusals = 0;
+                silent_since = Instant::now();
+                delay = patience.first_delay;
+            }
+            match failure {
+                Failure::Fatal(message) => return Err(message),
+                Failure::Refused(message) => {
+                    refusals += 1;
+                    if refusals >= self.options.max_attempts_per_segment.max(1) {
+                        return Err(message);
                     }
                 }
-                Ok(response) => last = format!("request:分段请求 HTTP {}", response.status().as_u16()),
-                Err(e) => last = error_text(&e),
+                Failure::Connection(message) => {
+                    if silent_since.elapsed() >= patience.give_up {
+                        return Err(message);
+                    }
+                    if !progressed {
+                        tokio::time::sleep(delay).await;
+                        delay = (delay * 2).min(patience.max_delay);
+                    }
+                }
             }
         }
-        Err(last)
     }
 }
 
@@ -222,6 +315,21 @@ pub async fn download_to_file(options: FileDownloadOptions, emit: Emit) {
     if let Err(message) = run_file(options, emit.clone()).await {
         emit(DownloadEvent { kind: EVENT_ERROR, message, ..Default::default() });
     }
+}
+
+/// The answer to the first request. A server that stays silent is asked once
+/// more on another address; the caller has retries of its own for everything
+/// else, since nothing plays yet.
+async fn first_response(shared: &Shared) -> Result<reqwest::Response, String> {
+    let end = shared.options.segment_bytes - 1;
+    for _ in 0..2 {
+        let url = shared.next_url();
+        let sent = request(&shared.options.proxy, &url, &shared.options.headers, Some((0, Some(end))))?.send();
+        if let Ok(response) = tokio::time::timeout(shared.options.patience.stall, sent).await {
+            return response.map_err(|e| error_text(&e));
+        }
+    }
+    Err("connect:CDN 没有回应".into())
 }
 
 async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String> {
@@ -247,11 +355,7 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
         options: FileDownloadOptions { segment_bytes, ..options },
     });
 
-    let url = shared.next_url();
-    let first = request(&shared.options.proxy, &url, &shared.options.headers, Some((0, Some(segment_bytes - 1))))?
-        .send()
-        .await
-        .map_err(|e| error_text(&e))?;
+    let first = first_response(&shared).await?;
     let status = first.status().as_u16();
     let version = format!("{:?}", first.version());
     if status == 200 {
@@ -260,7 +364,7 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
         let total = first.content_length().unwrap_or(0);
         *shared.segments.lock().unwrap() = Segments { got: vec![0], len: vec![u64::MAX], total };
         (shared.emit)(DownloadEvent { kind: EVENT_META, status, total, message: version, ..Default::default() });
-        shared.consume(first, 0).await?;
+        shared.consume(first, 0).await.map_err(Failure::into_message)?;
         let written = shared.segments.lock().unwrap().got[0];
         (shared.emit)(DownloadEvent { kind: EVENT_DONE, total: written, ..Default::default() });
         return Ok(());
@@ -293,14 +397,11 @@ async fn run_file(options: FileDownloadOptions, emit: Emit) -> Result<(), String
     {
         let shared = shared.clone();
         tasks.push(tokio::spawn(async move {
-            if shared.consume(first, 0).await.is_err() {
-                return shared.fetch_segment(0).await;
+            if let Err(Failure::Fatal(message)) = shared.consume(first, 0).await {
+                return Err(message);
             }
-            let incomplete = {
-                let s = shared.segments.lock().unwrap();
-                s.got[0] < s.len[0]
-            };
-            if incomplete { shared.fetch_segment(0).await } else { Ok(()) }
+            // Returns at once when nothing is missing
+            shared.fetch_segment(0).await
         }));
     }
     for _ in 0..shared.options.connections.saturating_sub(1).max(1) {
@@ -423,6 +524,7 @@ mod tests {
                 segment_bytes: 1024,
                 connections: 3,
                 max_attempts_per_segment: 2,
+                patience: Patience::default(),
             },
             emit,
         ));
@@ -453,11 +555,133 @@ mod tests {
                 segment_bytes: 1024,
                 connections: 3,
                 max_attempts_per_segment: 2,
+                patience: Patience::default(),
             },
             emit,
         ));
         assert_eq!(std::fs::read(&path).unwrap(), data);
         std::fs::remove_file(&path).ok();
         assert_eq!(events.lock().unwrap().last().unwrap().kind, EVENT_DONE);
+    }
+
+    /// What the server of [flaky] does with a request.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Act {
+        /// Sends half of the range, then nothing, without closing.
+        Stall,
+        /// Closes without an answer.
+        Drop,
+        Refuse,
+        Serve,
+    }
+
+    /// Range server whose [act] picks the behaviour from the request number
+    /// (from 0) and the start of the range.
+    fn flaky(body: Vec<u8>, act: impl Fn(usize, usize) -> Act + Send + Sync + 'static) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let act = Arc::new(act);
+        let count = Arc::new(AtomicUsize::new(0));
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let (body, act, count) = (body.clone(), act.clone(), count.clone());
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let text = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+                    let range = text.lines().find_map(|l| l.strip_prefix("range: bytes=")).unwrap().to_string();
+                    let (a, b) = range.trim().split_once('-').unwrap();
+                    let a: usize = a.parse().unwrap();
+                    let b = b.parse::<usize>().unwrap().min(body.len() - 1);
+                    let what = act(count.fetch_add(1, Ordering::SeqCst), a);
+                    if what == Act::Drop {
+                        return;
+                    }
+                    if what == Act::Refuse {
+                        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                        return;
+                    }
+                    let mut r = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {a}-{b}/{}\r\nConnection: close\r\n\r\n",
+                        b - a + 1,
+                        body.len()
+                    )
+                    .into_bytes();
+                    let end = if what == Act::Stall { a + (b - a) / 2 } else { b + 1 };
+                    r.extend_from_slice(&body[a..end]);
+                    let _ = stream.write_all(&r);
+                    if what == Act::Stall {
+                        std::thread::sleep(Duration::from_secs(20));
+                    }
+                });
+            }
+        });
+        format!("http://{addr}/audio")
+    }
+
+    fn download(name: &str, url: String, give_up: Duration) -> (Vec<u8>, DownloadEvent, Duration) {
+        let path = std::env::temp_dir().join(format!("flutify_{name}_{}.bin", std::process::id()));
+        let (emit, events) = collect();
+        let started = Instant::now();
+        block(download_to_file(
+            FileDownloadOptions {
+                proxy: String::new(),
+                urls: vec![url],
+                headers: vec![],
+                path: path.to_string_lossy().into(),
+                segment_bytes: 1024,
+                connections: 2,
+                max_attempts_per_segment: 3,
+                patience: Patience {
+                    stall: Duration::from_millis(500),
+                    give_up,
+                    first_delay: Duration::from_millis(20),
+                    max_delay: Duration::from_millis(50),
+                },
+            },
+            emit,
+        ));
+        let took = started.elapsed();
+        let written = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).ok();
+        let last = events.lock().unwrap().last().unwrap().clone();
+        (written, last, took)
+    }
+
+    #[test]
+    fn a_silent_connection_is_replaced_and_the_rest_resumed() {
+        let data = body(5000);
+        // The first response stalls half way, and so does one later segment
+        let url = flaky(data.clone(), |n, start| if n == 0 || start == 3072 { Act::Stall } else { Act::Serve });
+        let (written, last, took) = download("stall", url, Duration::from_secs(10));
+        assert_eq!(last.kind, EVENT_DONE, "{last:?}");
+        assert_eq!(written, data);
+        assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    #[test]
+    fn a_short_outage_does_not_end_the_download() {
+        let data = body(5000);
+        // Many more failures in a row than max_attempts_per_segment
+        let url = flaky(data.clone(), |n, _| if (1..12).contains(&n) { Act::Drop } else { Act::Serve });
+        let (written, last, _) = download("outage", url, Duration::from_secs(10));
+        assert_eq!(last.kind, EVENT_DONE, "{last:?}");
+        assert_eq!(written, data);
+    }
+
+    #[test]
+    fn a_lasting_outage_and_a_refusal_still_fail() {
+        let url = flaky(body(5000), |n, _| if n == 0 { Act::Serve } else { Act::Drop });
+        let (_, last, took) = download("offline", url, Duration::from_millis(400));
+        assert_eq!(last.kind, EVENT_ERROR);
+        assert!(took >= Duration::from_millis(400), "{took:?}");
+
+        // An answer that says no is not waited out
+        let url = flaky(body(5000), |n, _| if n == 0 { Act::Serve } else { Act::Refuse });
+        let (_, last, took) = download("refused", url, Duration::from_secs(30));
+        assert_eq!(last.kind, EVENT_ERROR);
+        assert!(last.message.contains("403"), "{last:?}");
+        assert!(took < Duration::from_secs(5), "{took:?}");
     }
 }
