@@ -17,6 +17,15 @@ abstract interface class KeyValueStore {
   Future<bool> remove(String key);
 }
 
+extension StoredDouble on SharedPreferences {
+  /// Like [getDouble], for values that may come back as an int: HarmonyOS
+  /// returns a saved 1.0 as 1, and [getDouble] throws on that.
+  double? readDouble(String key) {
+    final value = get(key);
+    return value is num ? value.toDouble() : null;
+  }
+}
+
 /// On-disk key-value implementation backed by [SharedPreferences].
 class SharedPreferencesStore implements KeyValueStore {
   final SharedPreferences _inner;
@@ -43,7 +52,7 @@ class SharedPreferencesStore implements KeyValueStore {
   Future<bool> setInt(String key, int value) => _inner.setInt(key, value);
 
   @override
-  double? getDouble(String key) => _inner.getDouble(key);
+  double? getDouble(String key) => _inner.readDouble(key);
 
   @override
   Future<bool> setDouble(String key, double value) =>

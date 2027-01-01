@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/storage/key_value_store.dart';
 import 'shell_breakpoints.dart';
 
 /// Panel currently shown in the right panel. There are no tabs: each panel is
@@ -73,7 +74,7 @@ class ShellLayoutController extends ChangeNotifier {
 
   Future<void> _restore() async {
     final prefs = _prefs = await SharedPreferences.getInstance();
-    _sidebarWidth = (prefs.getDouble(_keySidebarWidth) ?? _sidebarWidth).clamp(
+    _sidebarWidth = (prefs.readDouble(_keySidebarWidth) ?? _sidebarWidth).clamp(
       ShellBreakpoints.sidebarMin,
       ShellBreakpoints.sidebarMax,
     );
