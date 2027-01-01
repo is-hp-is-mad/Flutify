@@ -41,7 +41,7 @@ class _SharingSource implements TrackAudioSource {
     String trackIdOrUri, {
     void Function(double progress)? progress,
   }) => _inFlight.putIfAbsent(trackIdOrUri, () async {
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await Future<void>.delayed(const Duration(milliseconds: 40));
     unawaited(_inFlight.remove(trackIdOrUri));
     final download = _Download();
     downloads.putIfAbsent(trackIdOrUri, () => []).add(download);
@@ -121,6 +121,19 @@ void main() {
   Future<void> pick(SpotifyTrack track, [PlaybackContext context = one]) =>
       playback.playTrack(track, contextQueue: [a, b, c], context: context);
 
+  /// Picks one after the other, each while the one before is being opened.
+  Future<void> pickAll(
+    List<SpotifyTrack> tracks, [
+    PlaybackContext context = one,
+  ]) async {
+    final picks = <Future<void>>[];
+    for (final track in tracks) {
+      picks.add(pick(track, context));
+      await Future<void>.delayed(const Duration(milliseconds: 4));
+    }
+    await Future.wait(picks);
+  }
+
   void expectPlaying(SpotifyTrack track) {
     expect(errors, isEmpty);
     expect(playback.currentTrack?.id, track.id);
@@ -129,16 +142,13 @@ void main() {
   }
 
   test('a double click plays the song', () async {
-    await Future.wait([pick(a), pick(a)]);
+    await pickAll([a, a]);
 
     expectPlaying(a);
   });
 
   test('going back to a song that is still being opened plays it', () async {
-    final picks = [pick(a), pick(b)];
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    picks.add(pick(a));
-    await Future.wait(picks);
+    await pickAll([a, b, a]);
 
     expectPlaying(a);
     expect(source.downloads[b.id]!.single.cancelled, isTrue);
@@ -146,15 +156,15 @@ void main() {
 
   test('a double click in another playlist plays the song', () async {
     await pick(a);
-    await Future.wait([pick(b, two), pick(b, two), pick(b, two)]);
+    await pickAll([b, b, b], two);
 
     expectPlaying(b);
     expect(source.downloads[a.id]!.single.cancelled, isTrue);
   });
 
   test('moving on still cancels a download nobody uses', () async {
-    await Future.wait([pick(a), pick(a)]);
-    await Future.wait([pick(b), pick(c)]);
+    await pickAll([a, a]);
+    await pickAll([b, c]);
 
     expectPlaying(c);
     expect(source.downloads[a.id]!.single.cancelled, isTrue);

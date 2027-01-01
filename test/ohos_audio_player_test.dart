@@ -180,7 +180,7 @@ void main() {
     final service = AudioPlayerService();
     addTearDown(service.dispose);
     prepared.complete();
-    loadErrors = List.filled(10, '5400106');
+    loadErrors = List.filled(10, '5400106', growable: true);
 
     await expectLater(
       service.playFile('/broken.ogg'),
@@ -198,7 +198,7 @@ void main() {
   test('a player that keeps refusing is not blamed on the song', () async {
     final service = AudioPlayerService();
     addTearDown(service.dispose);
-    loadErrors = List.filled(10, '5400105');
+    loadErrors = List.filled(10, '5400105', growable: true);
 
     await expectLater(
       service.playFile('/song.ogg'),
