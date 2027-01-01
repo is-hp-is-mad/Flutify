@@ -225,9 +225,11 @@ void main() {
     await expireGrant(code: -5);
     await expectLater(api.getHome(), throwsA(isA<SpotifyDataException>()));
     expect(storage.playPlayRefreshToken, 'refresh');
-    await expireGrant(onSign: () {
-      storage.setUsername('other');
-    });
+    await expireGrant(
+      onSign: () {
+        storage.setUsername('other');
+      },
+    );
     await expectLater(api.getHome(), throwsA(isA<SpotifyDataException>()));
     expect(storage.playPlayRefreshToken, 'refresh');
     expect(requests, isEmpty);

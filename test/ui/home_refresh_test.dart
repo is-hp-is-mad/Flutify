@@ -92,49 +92,50 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   });
 
-  testWidgets('lost grant at startup shows Web fallback without opening OAuth', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final storage = await StorageService.init();
-    final store = storage.auth;
-    await store.markDesktopSession();
-    await store.setUsername('me');
-    await store.setDisplayName('Test');
-    await store.setSpDc('test-cookie');
-    await store.setPlayPlayCredentials(
-      owner: 'me',
-      refreshToken: 'refresh',
-      dpopPem: 'bad',
-      accessToken: '',
-      accessExpiryMs: 0,
-    );
-    final desktop = PlayPlayDesktopAuthService(
-      store,
-      isEnabled: () => true,
-      sign: (_, _, _, {nonce}) => throw const DpopSigningException(-3),
-    );
-    await desktop.prepareForRead();
-    final api = ControlledHomeApi(store);
-    await tester.pumpWidget(
-      FlutifyApp(
-        storageService: storage,
-        audioEngine: FakeAudioPlayerService(),
-        emePlayer: EmePlayer(),
-        spotifyApiService: api,
-        playPlayDesktopAuth: desktop,
-        trackAudioLoader: FakeTrackAudioSource(),
-      ),
-    );
-    api.requests.single.result.complete(HomeFeed.empty);
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.textContaining('已切换至 Web API'), findsOneWidget);
-    expect(find.byType(HomeScreen), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 11));
-  });
+  testWidgets(
+    'lost grant at startup shows Web fallback without opening OAuth',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await StorageService.init();
+      final store = storage.auth;
+      await store.markDesktopSession();
+      await store.setUsername('me');
+      await store.setDisplayName('Test');
+      await store.setSpDc('test-cookie');
+      await store.setPlayPlayCredentials(
+        owner: 'me',
+        refreshToken: 'refresh',
+        dpopPem: 'bad',
+        accessToken: '',
+        accessExpiryMs: 0,
+      );
+      final desktop = PlayPlayDesktopAuthService(
+        store,
+        isEnabled: () => true,
+        sign: (_, _, _, {nonce}) => throw const DpopSigningException(-3),
+      );
+      await desktop.prepareForRead();
+      final api = ControlledHomeApi(store);
+      await tester.pumpWidget(
+        FlutifyApp(
+          storageService: storage,
+          audioEngine: FakeAudioPlayerService(),
+          emePlayer: EmePlayer(),
+          spotifyApiService: api,
+          playPlayDesktopAuth: desktop,
+          trackAudioLoader: FakeTrackAudioSource(),
+        ),
+      );
+      api.requests.single.result.complete(HomeFeed.empty);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.textContaining('已切换至 Web API'), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 11));
+    },
+  );
 
   testWidgets('empty home error state shows a concise error summary', (
     tester,

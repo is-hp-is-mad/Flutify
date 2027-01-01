@@ -287,7 +287,10 @@ void main() {
         const DpopSigningException(-5),
       ]) {
         signError = error;
-        await expectLater(auth.ensureDesktopAccessToken(), throwsA(same(error)));
+        await expectLater(
+          auth.ensureDesktopAccessToken(),
+          throwsA(same(error)),
+        );
         expect(storage.auth.playPlayRefreshToken, 'expired');
         expect(auth.fellBackToWeb, isFalse);
       }

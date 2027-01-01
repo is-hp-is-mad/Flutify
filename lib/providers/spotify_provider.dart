@@ -257,7 +257,11 @@ class SpotifyProvider extends ChangeNotifier {
     final results = await Future.wait<Object>([
       guard('user', _api.getCurrentUser(), SpotifyUser.guest),
       guard('feed', _api.getHome(facet: _homeFacet), HomeFeed.empty),
-      guard<List<SpotifyCategory>>('categories', _api.getCategories(), const []),
+      guard<List<SpotifyCategory>>(
+        'categories',
+        _api.getCategories(),
+        const [],
+      ),
       guard<List<SpotifyDevice>>('devices', _api.getDevices(), const []),
     ]);
     if (_disposed || initialGeneration != _initialGeneration) return;
