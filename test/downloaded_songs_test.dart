@@ -6,7 +6,6 @@ import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/l10n/app_localizations.dart';
 import 'package:flutify_app/models/app_preferences.dart';
 import 'package:flutify_app/models/artist.dart';
-import 'package:flutify_app/models/lyrics_source.dart';
 import 'package:flutify_app/models/playback_context.dart';
 import 'package:flutify_app/models/track.dart';
 import 'package:flutify_app/models/track_sort.dart';
