@@ -578,6 +578,19 @@ class SuperScreenControls extends ChangeNotifier
 
   @override
   Future<void> setTrack(MediaTrackInfo? track) async {
+    if (track != null && track.preview) {
+      // A discovery feed clip has no lyrics: the queue's song stays, paused
+      // behind it
+      if (state.playing) {
+        _send(
+          SuperScreenState.playbackMessage(
+            playing: false,
+            positionMs: state.positionMs,
+          ),
+        );
+      }
+      return;
+    }
     final same = track != null && track.id == _track?.id;
     final newArt = same && track.artUrl != _track?.artUrl;
     _track = track;
@@ -611,6 +624,7 @@ class SuperScreenControls extends ChangeNotifier
 
   @override
   Future<void> setPlayback(MediaPlaybackInfo info) async {
+    if (info.muted != null) return;
     _send(
       SuperScreenState.playbackMessage(
         playing: info.playing && !info.buffering,

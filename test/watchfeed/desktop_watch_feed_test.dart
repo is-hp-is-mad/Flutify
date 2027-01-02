@@ -5,6 +5,8 @@ import 'package:flutify_app/l10n/app_locale.dart';
 import 'package:flutify_app/providers/library_provider.dart';
 import 'package:flutify_app/providers/playback_provider.dart';
 import 'package:flutify_app/providers/spotify_provider.dart';
+import 'package:flutify_app/services/media_controls/media_controls_sync.dart';
+import 'package:flutify_app/services/media_controls/system_media_controls.dart';
 import 'package:flutify_app/services/spotify_api_service.dart';
 import 'package:flutify_app/services/storage_service.dart';
 import 'package:flutify_app/ui/screens/detail/album_detail_screen.dart';
@@ -19,6 +21,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes/fake_audio_player_service.dart';
+import '../support/recording_media_controls.dart';
 import 'support/dart_watch_feed_parser.dart';
 import 'watch_feed_fixtures.dart';
 import 'watch_feed_screen_test.dart' show FakePreviewPlayer;
@@ -110,7 +113,14 @@ void main() {
   setUp(() => ArtworkPalette.enabled = false);
   tearDown(() => ArtworkPalette.enabled = true);
 
-  Future<({FakePreviewPlayer player, List<String> requests})> pump(
+  Future<
+    ({
+      FakePreviewPlayer player,
+      List<String> requests,
+      RecordingMediaControls card,
+    })
+  >
+  pump(
     WidgetTester tester, {
     bool mixed = false,
   }) async {
@@ -146,7 +156,10 @@ void main() {
     final playback = PlaybackProvider(audio, storage.playback);
     final library = LibraryProvider(storage.library);
     final player = FakePreviewPlayer();
+    final card = RecordingMediaControls();
+    final sync = MediaControlsSync(playback, card);
     addTearDown(() {
+      sync.dispose();
       playback.dispose();
       library.dispose();
       player.dispose();
@@ -188,7 +201,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await settle(tester);
-    return (player: player, requests: requests);
+    return (player: player, requests: requests, card: card);
   }
 
   testWidgets('三栏：feed 标题、歌名、艺人行、#标签与右侧按钮；播放首条试听', (tester) async {
@@ -290,6 +303,34 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(find.byType(DesktopWatchFeed), findsNothing);
+  });
+
+  testWidgets('系统媒体卡片跟着当前这条，按键翻条目和静音，关闭后交还', (tester) async {
+    final env = await pump(tester);
+    expect(env.card.track?.title, 'Song 1');
+    expect(env.card.track?.artist, 'Discovery · Artist One');
+    expect(env.card.track?.album, 'Album 1');
+    expect(env.card.playback.playing, isTrue);
+
+    env.card.press(MediaButton.next);
+    await settle(tester);
+    expect(find.text('Song 2'), findsOneWidget);
+    expect(env.card.track?.title, 'Song 2');
+
+    env.card.press(MediaButton.pause);
+    expect(env.player.muted, isTrue);
+    expect(env.card.playback.playing, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    expect(env.card.playback.playing, isTrue);
+
+    await tester.tap(find.text('#sad'));
+    await settle(tester);
+    expect(env.card.track?.title, 'Tag Song');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(DesktopWatchFeed), findsNothing);
+    expect(env.card.track, isNull);
   });
 
   testWidgets('点 #标签：本层换成该标签的 feed', (tester) async {

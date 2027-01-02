@@ -34,8 +34,15 @@ abstract interface class MediaSourceOverride {
   bool handle(MediaControlEvent event);
 }
 
+/// The clip playing in the discovery feed (see [WatchFeedMediaSource]).
+abstract interface class WatchFeedSource implements MediaSourceOverride {
+  /// Whether the clip runs, heard or muted.
+  bool get running;
+}
+
 /// Syncs playback state to the system media controls and forwards system
-/// buttons to [PlaybackProvider] (or to [override] while it has taken over).
+/// buttons to [PlaybackProvider] (or to [override] while it has taken over, or
+/// to the discovery feed while its clip is what the user hears).
 ///
 /// Rules:
 /// - Track, play / pause, buffering and whether skipping is allowed are sent
@@ -46,8 +53,8 @@ abstract interface class MediaSourceOverride {
 ///   progress (Windows), it's also sent every [timelineInterval] while playing;
 /// - The system "play / pause" decides whether to toggle based on the current
 ///   state, so repeated presses don't flip the state the wrong way;
-/// - Switching between this device and [override] counts as a track change and
-///   resends the track and state.
+/// - Switching between this device, [override] and the discovery feed counts as
+///   a track change and resends the track and state.
 class MediaControlsSync {
   final LocalPlaybackMediaPort playback;
   final SystemMediaControls controls;
@@ -58,26 +65,24 @@ class MediaControlsSync {
   /// Maximum number of tracks shown in the home-screen widget's "up next" list.
   static const int widgetQueueLength = 6;
 
-  static Object? _watchFeedOwner;
-  static bool Function(MediaControlEvent event)? _watchFeedHandler;
+  static final ValueNotifier<WatchFeedSource?> _openFeed = ValueNotifier(null);
 
-  /// Takes over system media buttons (e.g. Windows SMTC / macOS media keys)
-  /// while the discovery feed is in the foreground. The [owner] token prevents
-  /// an old page's dispose from clearing a newer page's callback.
-  static void setWatchFeedHandler(
-    Object owner,
-    bool Function(MediaControlEvent event)? handler,
-  ) {
-    if (handler == null) {
-      if (identical(_watchFeedOwner, owner)) {
-        _watchFeedOwner = null;
-        _watchFeedHandler = null;
-      }
-      return;
-    }
-    _watchFeedOwner = owner;
-    _watchFeedHandler = handler;
+  /// The discovery feed on screen: its clip gets the system media card and the
+  /// media buttons.
+  static void openWatchFeed(WatchFeedSource source) => _openFeed.value = source;
+
+  /// A page that closes late must not take a newer page's clip away, so only
+  /// the open [source] can be closed.
+  static void closeWatchFeed(WatchFeedSource source) {
+    if (identical(_openFeed.value, source)) _openFeed.value = null;
   }
+
+  WatchFeedSource? _watchFeed;
+
+  /// Something else plays while the feed is silent, for example a song started
+  /// from an album page on top of it. The card stays there, also when that is
+  /// paused, until a clip runs again.
+  bool _feedYielded = false;
 
   MediaSourceOverride? _override;
   StreamSubscription<MediaControlEvent>? _events;
@@ -92,8 +97,13 @@ class MediaControlsSync {
   String? _widgetQueueKey;
   // Set after a system stop / notification dismissal until playback becomes
   // active again, so incidental provider updates do not repost the cleared
-  // notification or media session.
+  // notification or media session. The feed has its own: a clip that plays
+  // brings its own card back, not that of the paused song behind it.
   bool _sessionStopped = false;
+  bool _feedStopped = false;
+
+  // Track key the widget shows; it keeps its track when the card is cleared
+  String? _widgetKey;
 
   MediaControlsSync(
     this.playback,
@@ -107,7 +117,8 @@ class MediaControlsSync {
     playback.positionNotifier.addListener(_onPosition);
     _events = controls.events.listen(_onEvent);
     _webEvents = webMediaEvents?.listen(_onEvent);
-    _sync();
+    _openFeed.addListener(_onWatchFeed);
+    _onWatchFeed();
     // The last session was already restored synchronously in the
     // PlaybackProvider constructor; still no track means there's no session,
     // so clear the stale track the previous process left in the widget
@@ -126,14 +137,43 @@ class MediaControlsSync {
     _sync();
   }
 
+  void _onWatchFeed() {
+    _watchFeed?.changes.removeListener(_sync);
+    _watchFeed?.position.removeListener(_onPosition);
+    final feed = _watchFeed = _openFeed.value;
+    feed?.changes.addListener(_sync);
+    feed?.position.addListener(_onPosition);
+    _sync();
+  }
+
   bool get _remote => _override?.active ?? false;
 
+  /// The feed while the card belongs to it.
+  WatchFeedSource? get _feed {
+    final feed = _watchFeed;
+    return feed != null && feed.active && !_feedYielded ? feed : null;
+  }
+
+  /// Who the card belongs to; null is the queue on this device.
+  MediaSourceOverride? get _source => _feed ?? (_remote ? _override : null);
+
+  void _updateFeedYielded() {
+    final feed = _watchFeed;
+    if (feed == null || !feed.active) {
+      _feedYielded = false;
+    } else if (_infoOf(_remote ? _override : null).playing &&
+        !feed.playbackInfo.playing) {
+      _feedYielded = true;
+    } else if (feed.running) {
+      _feedYielded = false;
+    }
+  }
+
   void _sync() {
-    final remote = _remote;
-    final track = remote ? _override!.track : _localTrack();
-    final key = track == null
-        ? null
-        : '${remote ? 'remote' : 'local'}:${track.id}';
+    _updateFeedYielded();
+    final feed = _feed;
+    final source = _source;
+    final track = source == null ? _localTrack() : source.track;
     if (track == null) {
       final wasStopped = _sessionStopped;
       _sessionStopped = false;
@@ -142,26 +182,48 @@ class MediaControlsSync {
         _lastTrack = null;
         _lastPlayback = null;
         unawaited(controls.setTrack(null));
-        unawaited(_pushWidgetTrack(null));
+        unawaited(_pushWidgetTrack(null, null));
       }
       return;
     }
+    final from = feed != null
+        ? 'feed'
+        : source != null
+        ? 'remote'
+        : 'local';
+    final key = '$from:${track.id}';
     _pushWidgetQueue();
     final next = _playbackInfo();
-    if (_sessionStopped) {
-      if (!next.playing) return;
-      _sessionStopped = false;
+    if (feed != null ? _feedStopped : _sessionStopped) {
+      if (!next.playing) {
+        // The card was cleared while this one had it, and the other one that
+        // showed since then is gone now
+        if (_trackKey != null) {
+          _trackKey = null;
+          _lastTrack = null;
+          _lastPlayback = null;
+          unawaited(controls.setTrack(null));
+        }
+        if (key != _widgetKey) unawaited(_pushWidgetTrack(key, track));
+        return;
+      }
+      if (feed != null) {
+        _feedStopped = false;
+      } else {
+        _sessionStopped = false;
+      }
     }
     if (key != _trackKey || !_sameTrack(track, _lastTrack)) {
       _trackKey = key;
       _lastTrack = track;
       unawaited(controls.setTrack(track));
-      unawaited(_pushWidgetTrack(track));
+      unawaited(_pushWidgetTrack(key, track));
       _lastPlayback = null;
     }
     final last = _lastPlayback;
     if (last == null ||
         last.playing != next.playing ||
+        last.muted != next.muted ||
         last.buffering != next.buffering ||
         last.canNext != next.canNext ||
         last.canPrevious != next.canPrevious) {
@@ -173,7 +235,7 @@ class MediaControlsSync {
   /// changing the queue. Refresh the native controls even if the state
   /// cached by _sync is unchanged. Leave Connect and the watch feed alone.
   void refreshLocalControls(Future<void> Function() refreshPage) {
-    if (_remote || _lastTrack == null || _watchFeedHandler != null) return;
+    if (_source != null || _lastTrack == null) return;
     unawaited(refreshPage());
     _push(_playbackInfo());
   }
@@ -183,10 +245,12 @@ class MediaControlsSync {
     if (last == null || _trackKey == null) return;
     final now = DateTime.now();
     final elapsed = now.difference(_lastPlaybackAt);
-    final expected = last.playing && !last.buffering
+    // A muted clip runs on behind a card that says "paused"
+    final runs = last.playing || (last.muted ?? false);
+    final expected = runs && !last.buffering
         ? last.position + elapsed
         : last.position;
-    final position = _remote ? _override!.position.value : playback.position;
+    final position = _source?.position.value ?? playback.position;
     final jumped = (position - expected).abs() > const Duration(seconds: 2);
     final periodic =
         controls.needsPeriodicTimeline &&
@@ -207,7 +271,8 @@ class MediaControlsSync {
 
   // Sync the home-screen widget when the track changes; clear it when there's
   // no track
-  Future<void> _pushWidgetTrack(MediaTrackInfo? track) {
+  Future<void> _pushWidgetTrack(String? key, MediaTrackInfo? track) {
+    _widgetKey = key;
     final bridge = widget;
     if (bridge == null) return Future.value();
     if (track == null || track.id.isEmpty) {
@@ -261,8 +326,10 @@ class MediaControlsSync {
           a.artUrl == b.artUrl &&
           a.duration == b.duration);
 
-  MediaPlaybackInfo _playbackInfo() {
-    if (_remote) return _override!.playbackInfo;
+  MediaPlaybackInfo _playbackInfo() => _infoOf(_source);
+
+  MediaPlaybackInfo _infoOf(MediaSourceOverride? source) {
+    if (source != null) return source.playbackInfo;
     // Only an error that stops the current track counts. A track that was
     // skipped after failing, or a stream that broke while its buffered part
     // still plays, must not report "not playing": Android would drop the
@@ -304,7 +371,7 @@ class MediaControlsSync {
         event.button == MediaButton.stop &&
         SystemMediaControls.stopEndsSession;
     if (endsSession) _endSession();
-    if (_watchFeedHandler?.call(event) ?? false) return;
+    if (!_feedYielded && (_watchFeed?.handle(event) ?? false)) return;
     if (_override?.handle(event) ?? false) return;
     switch (event) {
       case MediaButtonEvent(button: MediaButton.play):
@@ -330,7 +397,7 @@ class MediaControlsSync {
     final wasPlaying = _lastPlayback?.playing ?? false;
     final track = _lastTrack;
     final last = _lastPlayback;
-    _sessionStopped = true;
+    _sessionStopped = _feedStopped = true;
     _trackKey = null;
     _lastTrack = null;
     _lastPlayback = null;
@@ -355,6 +422,9 @@ class MediaControlsSync {
     if (widget?.onPlayQueueItem == _playQueueItem) {
       widget?.onPlayQueueItem = null;
     }
+    _openFeed.removeListener(_onWatchFeed);
+    _watchFeed?.changes.removeListener(_sync);
+    _watchFeed?.position.removeListener(_onPosition);
     _override?.changes.removeListener(_sync);
     _override?.position.removeListener(_onPosition);
     playback.removeListener(_sync);

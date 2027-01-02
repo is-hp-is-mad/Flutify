@@ -1,0 +1,39 @@
+name: TMP feed media check
+on:
+  push:
+    branches: [claude/watchfeed-system-media-diion9]
+concurrency:
+  group: tmp-feed
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: 3.44.0, channel: stable, cache: true}
+      - run: flutter pub get
+      - name: format
+        run: |
+          dart format lib test | grep -v '0 changed' || true
+          echo "FORMAT-BEGIN"; git diff -- lib test | base64 -w0; echo; echo "FORMAT-END"
+      - name: analyze
+        run: flutter analyze lib test || true
+      - name: targeted
+        run: |
+          flutter test --reporter expanded test/watchfeed test/media_controls_sync_test.dart test/taskbar_lyrics_controls_test.dart test/lyric_bridge_test.dart test/super_screen/super_screen_controls_test.dart test/services/ohos_features_test.dart test/widget_bridge_test.dart test/audio_service_media_controls_test.dart test/platform_features test/architecture > t.log 2>&1 || true
+          grep -vE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?: ' t.log | head -300; tail -3 t.log
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: 3.44.0, channel: stable, cache: true}
+      - run: flutter pub get
+      - run: |
+          flutter test --reporter expanded > t.log 2>&1 || true
+          grep -E '\[E\]' t.log | head -60; tail -3 t.log
