@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/platform/tv_performance.dart';
 
 /// Measures of the TV interface, in logical pixels of a screen 960 wide and
 /// 540 high, which every TV is laid out as (see `UiScale`).
@@ -25,10 +24,6 @@ class TvScreen extends StatefulWidget {
   /// Drawn behind everything, e.g. a color taken from the cover.
   final Color? tint;
 
-  /// [tint] as one even color, see [evenColor]. Otherwise a gradient, where
-  /// the TV keeps up with that.
-  final bool even;
-
   /// See-through pages (menus) keep the page below visible.
   final bool transparent;
 
@@ -40,7 +35,6 @@ class TvScreen extends StatefulWidget {
   const TvScreen({
     super.key,
     this.tint,
-    this.even = false,
     this.transparent = false,
     this.inRows = false,
     required this.child,
@@ -60,7 +54,7 @@ class TvScreen extends StatefulWidget {
       context.findAncestorStateOfType<TvScreenState>()!;
 
   /// What [tint] makes of the background.
-  static Color evenColor(BuildContext context, Color? tint) {
+  static Color background(BuildContext context, Color? tint) {
     final base = Theme.of(context).colorScheme.surface;
     return tint == null
         ? base
@@ -207,7 +201,6 @@ class TvScreenState extends State<TvScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final content = MediaQuery.withClampedTextScaling(
       minScaleFactor: 1,
       maxScaleFactor: 1.1,
@@ -216,29 +209,12 @@ class TvScreenState extends State<TvScreen> {
     if (widget.transparent) {
       return Material(type: MaterialType.transparency, child: content);
     }
-    final base = colors.surface;
-    final even = widget.even || TvPerformance.isLow;
-    final tint = even ? null : widget.tint;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      // A single color is drawn once, a gradient anew in every frame
-      backgroundColor: even ? TvScreen.evenColor(context, widget.tint) : base,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: tint == null
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(tint.withValues(alpha: 0.5), base),
-                    base,
-                  ],
-                  stops: const [0, 0.8],
-                ),
-        ),
-        child: SizedBox.expand(child: content),
-      ),
+      // One color and no gradient: it costs nothing, and software graphics
+      // crashed on a full-screen gradient in a page that fades in
+      backgroundColor: TvScreen.background(context, widget.tint),
+      body: SizedBox.expand(child: content),
     );
   }
 }

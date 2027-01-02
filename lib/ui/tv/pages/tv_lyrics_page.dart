@@ -244,7 +244,6 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
     return LyricsKeepAwake(
       child: TvScreen(
         tint: _tint,
-        even: true,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -324,7 +323,7 @@ class _TvLyricsPageState extends State<TvLyricsPage> {
                 track: track,
                 remote: NowPlayingSource.isRemote(context),
                 extra: _extra,
-                background: TvScreen.evenColor(context, _tint),
+                background: TvScreen.background(context, _tint),
                 onMenu: () => unawaited(_options(track)),
               ),
             ),
