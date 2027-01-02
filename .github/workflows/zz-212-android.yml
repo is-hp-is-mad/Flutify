@@ -1,0 +1,25 @@
+# TEMPORARY, removed before merging.
+name: zz-212-android
+on:
+  push:
+    branches: ['claude/fix-212-ios-lyrics-1eq3ux']
+    paths: ['android/**', '.github/workflows/zz-212-android.yml']
+permissions: {contents: read}
+concurrency: {group: zz-212-android, cancel-in-progress: true}
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17', cache: gradle}
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.0', channel: stable, cache: true}
+      - run: |
+          flutter pub get
+          root=$(grep -o '"rootUri": *"file://[^"]*flutter_inappwebview_android-[^"]*"' .dart_tool/package_config.json | sed -E 's/.*"file:\/\/([^"]*)"/\1/')
+          sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$root/android/build.gradle"
+          flutter build apk --debug --config-only
+          cd android && ./gradlew :app:testDebugUnitTest --tests '*Equalizer*' 2>&1 | tail -60

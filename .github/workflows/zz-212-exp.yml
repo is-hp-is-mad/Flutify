@@ -20,6 +20,15 @@ jobs:
           brew install -q xcodegen; cd tool/zz/exp; xcodegen -q
           xcodebuild build-for-testing -quiet -project zz.xcodeproj -scheme Runner -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m)
       - run: for v in iOS-26 iOS-27 iOS-18 iOS-17; do bash tool/zz/exp/run.sh $v; done
+      - name: EQ in WebKit on a phone
+        run: |
+          (cd tool/zz/eq && python3 -I serve.py) & sleep 2
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path); mkdir -p /tmp/P.app
+          swiftc -parse-as-library -sdk "$sdk" -target $(uname -m)-apple-ios17.0-simulator tool/zz/eq/Web.swift tool/zz/eq/Phone.swift -o /tmp/P.app/P
+          plutil -create xml1 /tmp/P.app/Info.plist; for kv in "CFBundleIdentifier zz.p" "CFBundleExecutable P" "CFBundleName P" "CFBundlePackageType APPL" "CFBundleShortVersionString 1" "CFBundleVersion 1" "MinimumOSVersion 17.0"; do plutil -insert ${kv% *} -string "${kv#* }" /tmp/P.app/Info.plist; done
+          plutil -insert NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' /tmp/P.app/Info.plist; codesign -s - /tmp/P.app
+          d=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $d; xcrun simctl bootstatus $d -b >/dev/null
+          xcrun simctl install $d /tmp/P.app; xcrun simctl launch $d zz.p; sleep 40
       - if: always()
         run: |
           mkdir -p small; for f in /tmp/shots/*.png; do sips -s format jpeg -s formatOptions 70 -Z 1000 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done

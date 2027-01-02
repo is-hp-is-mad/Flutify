@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.ExoMediaDrm
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
@@ -61,6 +62,7 @@ class NativeDrmPlugin(
     private val handler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
     private var requestedVolume = 1f
+    private val equalizer = EqualizerProcessor()
     private var eventSink: EventChannel.EventSink? = null
 
     private val methodChannel = MethodChannel(messenger, METHOD_CHANNEL).also {
@@ -126,6 +128,10 @@ class NativeDrmPlugin(
                     val volume = call.argument<Number>("volume")?.toFloat() ?: 1f
                     requestedVolume = volume.coerceIn(0f, 1f)
                     player?.volume = requestedVolume
+                    result.success(null)
+                }
+                "setEqualizer" -> {
+                    equalizer.set(call.argument<Map<String, Any?>>("curve"))
                     result.success(null)
                 }
                 "isWidevineSupported" -> { result.success(widevineSupported) }
@@ -198,8 +204,14 @@ class NativeDrmPlugin(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
-            ): AudioSink? = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
-                ?.let { RhythmTapAudioSink(it) }
+            ): AudioSink = RhythmTapAudioSink(
+                // As in the base class, with the equalizer added
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf(equalizer))
+                    .build()
+            )
         }
         val p = ExoPlayer.Builder(appContext, renderers)
             .setMediaSourceFactory(

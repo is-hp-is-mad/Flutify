@@ -12,13 +12,12 @@ xcrun simctl install $dev /tmp/dd/Build/Products/Debug-iphonesimulator/Runner.ap
 lock() { perl -e 'alarm 150; exec @ARGV' xcodebuild test-without-building -project tool/zz/exp/zz.xcodeproj -scheme Runner -derivedDataPath /tmp/dd -destination "id=$dev" -only-testing:Tour/Tour/testLock 2>&1 | grep -E 'error|failed|passed' | head -5; }
 shot() { a=$(python3 -c 'import time;print(time.time())'); xcrun simctl io $dev screenshot /tmp/shots/$1-$2.png >/dev/null 2>&1; b=$(python3 -c 'import time;print(time.time())'); echo "ZZ shot $1-$2 $a $b"; }
 lock
-xcrun simctl launch $dev zz.exp.app a 1 >/dev/null; sleep 3; xcrun simctl terminate $dev zz.exp.app
-xcrun simctl launch --stdout=/tmp/h.txt $dev zz.exp.app a 75; sleep 3; cat /tmp/h.txt
+xcrun simctl launch $dev zz.exp.app a 1; sleep 4; xcrun simctl terminate $dev zz.exp.app
+at=$(( $(date +%s) + 60 )); xcrun simctl launch $dev zz.exp.app a $at; sleep 3
 ( xcrun simctl launch $dev com.apple.springboard >/dev/null 2>&1; sleep 2; shot $1 island0 )
 lock; shot $1 lock0
-at=$(grep -o 'at=[0-9.]*' /tmp/h.txt | cut -d= -f2)
 python3 -c "import time;time.sleep(max(0,$at-time.time()-2.5))"
 for i in 01 02 03 04 05 06 07 08 09 10 11 12; do shot $1 sw$i; done; echo "ZZ at $at"
 xcrun simctl launch $dev com.apple.Preferences >/dev/null 2>&1; sleep 3; shot $1 island1
-for k in none clear faint quarter glass; do xcrun simctl launch $dev zz.exp.app $k 5 >/dev/null; sleep 2; lock; shot $1 bg-$k; done
+for k in none clear faint quarter glass; do xcrun simctl launch $dev zz.exp.app $k 1 >/dev/null; sleep 2; lock; shot $1 bg-$k; done
 xcrun simctl shutdown $dev

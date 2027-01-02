@@ -4,6 +4,7 @@ class H(http.server.BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     def log_message(self,*a): pass
     def do_GET(self):
+        if 'result?' in self.path: print('ZZ result',self.headers.get('User-Agent'),__import__('urllib.parse').parse.unquote(self.path),flush=True)
         p=self.path.split('?')[0].lstrip('/')
         if not os.path.isfile(p): self.send_response(404); self.send_header('Content-Length','0'); self.end_headers(); return
         d=open(p,'rb').read(); n=len(d); m=re.match(r'bytes=(\d+)-(\d*)',self.headers.get('Range',''))

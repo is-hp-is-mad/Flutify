@@ -10,5 +10,5 @@ const run = async (src) => {
   const out = []; for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 1000)); out.push(el.currentTime.toFixed(1) + '/' + rms().toFixed(5)); }
   el.pause(); return {src, state: ctx.state, err, out};
 };
-(async () => { try { window.result = [await run('audio.m3u8'), await run('audio.mp4')]; } catch (e) { window.result = String(e); } })();
+(async () => { try { window.result = [await run('audio.m3u8'), await run('audio.mp4')]; } catch (e) { window.result = String(e); } fetch('result?' + encodeURIComponent(JSON.stringify(window.result))); })();
 </script>
