@@ -2543,6 +2543,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Press OK on a source to move it; sources higher up are tried first. Original lyrics and Chinese translations are both looked up across the sources in this order.';
 
   @override
+  String tvUpdateAvailable(String version) {
+    return '$version is available under Settings → App info';
+  }
+
+  @override
   String get tvLowPerformance => 'Low performance mode';
 
   @override

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/platform/flutify_platform.dart';
+import '../../core/platform/tv_mode.dart';
 import '../../l10n/l10n.dart';
 import '../../models/playback_retry.dart';
 import '../../models/track_playback_exception.dart';
@@ -18,6 +19,7 @@ import '../../services/network/network_failure.dart';
 import '../navigation/app_routes.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/web_login_screen.dart';
+import '../tv/tv_menu.dart';
 import 'flutify_dialog.dart';
 import 'toast/app_toast.dart';
 
@@ -86,7 +88,8 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
       context,
       message,
       icon: retry.throttled ? Icons.schedule_rounded : Icons.wifi_off_rounded,
-      actionLabel: l10n.commonCancel,
+      // A remote control has a pause key and can't get to a toast
+      actionLabel: TvMode.isActive ? null : l10n.commonCancel,
       onAction: _playback.pause,
       duration: retry.waiting
           ? retry.delay + const Duration(seconds: 1)
@@ -267,6 +270,10 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
     // in MainShell's Scaffold would be fully hidden by them, so leave those
     // pages first.
     final regionBlocked = error.kind == TrackPlaybackFailure.regionBlocked;
+    if (TvMode.isActive && onAction != null) {
+      unawaited(_showOnTv(message, icon, tone, actionLabel!, onAction));
+      return;
+    }
     if (regionBlocked) _exitPlayerOverlays();
 
     final longText = regionBlocked || outdatedWebView != null;
@@ -287,6 +294,30 @@ class _PlaybackErrorListenerState extends State<PlaybackErrorListener> {
           ? ToastActionPlacement.bottomEnd
           : ToastActionPlacement.end,
     );
+  }
+
+  /// The frame of a TV can't get to a toast. Trying again is what the play
+  /// button does anyway; for anything else there is a panel.
+  Future<void> _showOnTv(
+    String message,
+    IconData icon,
+    ToastTone tone,
+    String actionLabel,
+    VoidCallback onAction,
+  ) async {
+    final l10n = context.l10n;
+    if (actionLabel == l10n.commonRetry) {
+      AppToast.show(context, message, icon: icon, tone: tone, maxLines: 3);
+      return;
+    }
+    final go = await showTvConfirm(
+      context,
+      title: actionLabel,
+      message: message,
+      confirmLabel: actionLabel,
+      cancelLabel: l10n.commonCancel,
+    );
+    if (go && mounted) onAction();
   }
 
   /// Leaves the full-screen playback pages that would cover the bottom toast

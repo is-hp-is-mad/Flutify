@@ -32,8 +32,9 @@ up() { key $(yes 19 | head -n "${1:-1}"); }; down() { key $(yes 20 | head -n "${
 left() { key $(yes 21 | head -n "${1:-1}"); }; right() { key $(yes 22 | head -n "${1:-1}"); }
 ok() { key 23; }; back() { key 4; }
 start() { adb shell am start -W -n $pkg/.MainActivity --es flutify_args "'$*'"; }
-alive() { adb shell pidof $pkg >/dev/null 2>&1 || adb shell ps | grep -q $pkg || { echo "APP NOT RUNNING at $1"; crash; }; }
-crash() { adb logcat -d | grep -vE "D AndroidRuntime|I AndroidRuntime" | grep -E "E AndroidRuntime|FATAL|E/flutter|E flutter|DEBUG  |\[Startup\]" | tail -70; }
+gone() { [ "$(adb get-state 2>/dev/null | tr -d '\r')" = device ] && return; echo "EMULATOR GONE at $1"; pgrep -a qemu | head -3; tail -40 /tmp/emu.log; sudo dmesg | tail -5; exit 0; }
+alive() { gone $1; adb shell pidof $pkg >/dev/null 2>&1 || adb shell ps | grep -q $pkg || { echo "APP NOT RUNNING at $1"; crash; }; }
+crash() { adb logcat -d | grep -E 'Abort message|Fatal signal|F DEBUG.*(signal|#0[0-9]|#1[0-7])' | tail -24; adb logcat -d | grep -vE "D AndroidRuntime|I AndroidRuntime" | grep -E "E AndroidRuntime|FATAL|E/flutter|E flutter|DEBUG  |\[Startup\]" | tail -70; }
 for i in $(seq 30); do adb shell pm path android >/dev/null 2>&1 && break; sleep 3; done; sleep 5
 timeout 300 $ANDROID_HOME/platform-tools/adb install -r -g "$apk" || adb install -r "$apk" || exit 1
 . "$walk"

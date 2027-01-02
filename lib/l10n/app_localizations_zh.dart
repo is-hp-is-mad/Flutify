@@ -2389,6 +2389,11 @@ class AppLocalizationsZh extends AppLocalizations {
       '按确定键调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。';
 
   @override
+  String tvUpdateAvailable(String version) {
+    return '$version 可以更新了，在「设置 → 应用信息」里';
+  }
+
+  @override
   String get tvLowPerformance => '低性能模式';
 
   @override
@@ -6227,6 +6232,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get tvLyricsSourceOrderSubtitle =>
       '按確定鍵調整順序，越靠前越優先。原文與中文譯詞都依此順序在各來源之間查找。';
+
+  @override
+  String tvUpdateAvailable(String version) {
+    return '$version 可以更新了，在「設定 → 應用程式資訊」裡';
+  }
 
   @override
   String get tvLowPerformance => '低效能模式';

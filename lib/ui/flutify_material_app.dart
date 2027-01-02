@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -111,14 +112,29 @@ class _FlutifyMaterialAppState extends State<FlutifyMaterialApp> {
 
   void _syncUiScale() => UiScale.preference = _appearance.settings.uiScale;
 
-  static final Expando<ThemeData> _tvThemes = Expando('tvTheme');
+  Expando<ThemeData> _tvThemes = Expando('tvTheme');
+  Size _tvThemesFor = Size.zero;
 
-  /// On a TV, toasts stay in the middle instead of taking the whole width.
-  static ThemeData _theme(AppearanceProvider appearance, Brightness mode) {
+  /// On a TV, toasts are small and at the top: the buttons of the player are
+  /// at the bottom.
+  ThemeData _theme(AppearanceProvider appearance, Brightness mode) {
     final base = appearance.theme(mode);
     if (!TvMode.isActive) return base;
+    final view = View.of(context);
+    final size = view.physicalSize / view.devicePixelRatio / UiScale.value;
+    if (size != _tvThemesFor) {
+      _tvThemesFor = size;
+      _tvThemes = Expando('tvTheme');
+    }
     return _tvThemes[base] ??= base.copyWith(
-      snackBarTheme: base.snackBarTheme.copyWith(width: 480),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        insetPadding: EdgeInsets.fromLTRB(
+          math.max(0, size.width / 2 - 240),
+          0,
+          math.max(0, size.width / 2 - 240),
+          math.max(0, size.height - 110),
+        ),
+      ),
     );
   }
 

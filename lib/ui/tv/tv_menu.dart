@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/tv_performance.dart';
 import '../widgets/cover_image.dart';
 import 'tv_controls.dart';
 import 'tv_lists.dart';
@@ -119,13 +120,16 @@ Future<T?> showTvPanel<T extends Object>(
   barrierDismissible: true,
   barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   barrierColor: Colors.black54,
-  transitionDuration: const Duration(milliseconds: 160),
+  transitionDuration: TvPerformance.isLow
+      ? Duration.zero
+      : const Duration(milliseconds: 180),
+  // Not faded in as well: that is drawn twice in every frame
   transitionBuilder: (context, animation, _, child) => SlideTransition(
     position: Tween(
-      begin: const Offset(0.12, 0),
+      begin: const Offset(0.44, 0),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-    child: FadeTransition(opacity: animation, child: child),
+    child: child,
   ),
   pageBuilder: (context, _, _) => Align(
     alignment: Alignment.centerRight,

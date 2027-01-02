@@ -2419,6 +2419,11 @@ class AppLocalizationsJa extends AppLocalizations {
       '決定ボタンで順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。';
 
   @override
+  String tvUpdateAvailable(String version) {
+    return '$version に更新できます。「設定 → アプリ情報」から';
+  }
+
+  @override
   String get tvLowPerformance => '低パフォーマンスモード';
 
   @override

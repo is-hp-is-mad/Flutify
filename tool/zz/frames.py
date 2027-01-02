@@ -2,14 +2,16 @@
 turning low performance mode on by itself."""
 p = 'lib/core/platform/tv_performance.dart'
 s = open(p).read()
-s = s.replace('  bool get isWeak =>\n      lowRam ||', "  bool get isWeak =>\n      !zzKeepFull && (lowRam ||").replace(
+s = s.replace('  bool get isWeak =>\n      lowRam ||', "  bool get isWeak =>\n      zzLow || !zzKeepFull && (lowRam ||").replace(
     '(!is64Bit && memoryMb < 2600);', '(!is64Bit && memoryMb < 2600));')
 s = s.replace('if (kDebugMode || isLow) return;', 'if (kDebugMode || isLow || zzKeepFull) return;')
 s += '''
 bool zzKeepFull = false;
+bool zzLow = false;
 final List<int> _b = [], _r = [];
 void zzFrames(List<String> args) {
   zzKeepFull = args.contains('--zz-full');
+  zzLow = args.contains('--zz-low');
   SchedulerBinding.instance.addTimingsCallback((t) {
     for (final f in t) {
       _b.add(f.buildDuration.inMicroseconds);

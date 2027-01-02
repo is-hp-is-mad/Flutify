@@ -815,6 +815,7 @@
   "tvPairStepConfirm": "Spotify にログインし、コードが同じことを確認します",
   "tvPairNote": "スマホに Flutify は不要です。確認するとテレビが自動でログインします。",
   "tvLyricsSourceOrderSubtitle": "決定ボタンで順番を変更します。上にあるほど優先されます。原文も中国語訳詞も、この順に各ソースから検索します。",
+  "tvUpdateAvailable": "{version} に更新できます。「設定 → アプリ情報」から",
   "tvLowPerformance": "低パフォーマンスモード",
   "tvLowPerformanceSubtitle": "アニメーション、動くカバー、単語ごとの歌詞をオフにし、画像を小さくして、リモコン操作への反応を速くします",
   "tvLowPerformanceAutoOn": "自動（オン）",

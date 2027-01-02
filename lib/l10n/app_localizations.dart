@@ -4487,6 +4487,12 @@ abstract class AppLocalizations {
   /// **'按确定键调整顺序，越靠前越优先。原文与中文译词都按此顺序在各来源之间查找。'**
   String get tvLyricsSourceOrderSubtitle;
 
+  /// 电视：有新版本的提示，说明在哪里更新
+  ///
+  /// In zh, this message translates to:
+  /// **'{version} 可以更新了，在「设置 → 应用信息」里'**
+  String tvUpdateAvailable(String version);
+
   /// 电视：代替省电模式的设置
   ///
   /// In zh, this message translates to:
