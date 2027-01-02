@@ -243,7 +243,7 @@ Future<void> main() async {
         final busy = int.parse(q['busy'] ?? '0');
         final p = WatchFeedPreviewPlayer()..setBaseVolume(0.1);
         final took = <String>[];
-        for (var i = 0; i < 15; i++) {
+        for (var i = 0; i < 4; i++) {
           final watch = Stopwatch()..start();
           final load = p.play(item(i % 3 + 1).audio!);
           if (busy > 0) {
