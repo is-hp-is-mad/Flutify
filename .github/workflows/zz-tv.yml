@@ -165,11 +165,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: system-images;android-28;android-tv;x86
-            walk: tool/zz/walkA.sh
+          - image: system-images;android-23;android-tv;x86
+            walk: tool/zz/walkB.sh
           - image: system-images;android-36;android-tv;x86_64
-            walk: tool/zz/walkA.sh
-            device: tv_4k
+            walk: tool/zz/walkB.sh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
