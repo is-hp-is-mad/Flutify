@@ -16,13 +16,17 @@ import 'preview_player.dart';
 /// which item is current ([show]), the rest comes from the clip's player.
 ///
 /// The feed mutes rather than pauses, on screen as well as with media keys, so
-/// "pause" mutes the clip and "play" brings the sound back.
+/// "pause" mutes the clip and "play" brings the sound back. Unless it [pauses].
 class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
-  WatchFeedMediaSource(this._player) {
+  WatchFeedMediaSource(this._player, {this.pauses = false}) {
     _player.addListener(_onPlayer);
   }
 
   final WatchFeedPreviewPlayer _player;
+
+  /// "Pause" pauses the clip. For a TV: a remote control has its own key to
+  /// mute, and its pause key does what OK does on the page.
+  final bool pauses;
 
   WatchFeedItem? _item;
   String _badge = '';
@@ -130,7 +134,7 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
     position: _loaded ? _player.position.value : Duration.zero,
     canNext: _onNext != null,
     canPrevious: _onPrevious != null,
-    muted: _player.muted,
+    muted: pauses ? null : _player.muted,
   );
 
   @override
@@ -143,6 +147,8 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
         _onNext?.call();
       case MediaButtonEvent(button: MediaButton.previous):
         _onPrevious?.call();
+      case MediaButtonEvent(button: MediaButton.toggle) when pauses:
+        unawaited(_player.toggle());
       case MediaButtonEvent(button: MediaButton.toggle)
           when !playbackInfo.playing:
       case MediaButtonEvent(button: MediaButton.play):
@@ -151,7 +157,7 @@ class WatchFeedMediaSource extends ChangeNotifier implements WatchFeedSource {
       case MediaButtonEvent(
         button: MediaButton.toggle || MediaButton.pause || MediaButton.stop,
       ):
-        _player.setMuted(true);
+        pauses ? unawaited(_player.pause()) : _player.setMuted(true);
     }
     return true;
   }

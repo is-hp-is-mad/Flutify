@@ -67,6 +67,9 @@ class MediaControlsSync {
 
   static final ValueNotifier<WatchFeedSource?> _openFeed = ValueNotifier(null);
 
+  /// The discovery feed on screen, for keys the system doesn't send here.
+  static WatchFeedSource? get openFeed => _openFeed.value;
+
   /// The discovery feed on screen: its clip gets the system media card and the
   /// media buttons.
   static void openWatchFeed(WatchFeedSource source) => _openFeed.value = source;

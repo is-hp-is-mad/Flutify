@@ -15,6 +15,7 @@ import '../../../providers/library_provider.dart';
 import '../../../providers/playback_provider.dart';
 import '../../../services/spotify_api_service.dart';
 import '../../../services/watchfeed/preview_player.dart';
+import '../../../services/watchfeed/watch_feed_media_source.dart';
 import '../../../theme/flutify_tokens.dart';
 import '../../navigation/app_routes.dart';
 import '../../screens/watchfeed/desktop/desktop_watch_feed_source.dart';
@@ -27,16 +28,21 @@ import 'tv_player_page.dart';
 
 /// The discovery feed on a TV: one song at a time with its short clip. Up and
 /// down on the picture go to the next one, the buttons beside it act on it.
+/// The playback keys act on the clip, too.
 class TvWatchFeedPage extends StatefulWidget {
   final String feedUri;
   final String title;
   final WatchFeedEntityPage? initialPage;
+
+  /// Clip player (injected in tests).
+  final WatchFeedPreviewPlayer? player;
 
   const TvWatchFeedPage({
     super.key,
     required this.feedUri,
     this.title = '',
     this.initialPage,
+    this.player,
   });
 
   static Future<void> open(
@@ -59,10 +65,15 @@ class TvWatchFeedPage extends StatefulWidget {
 }
 
 class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
-  final WatchFeedPreviewPlayer _player = WatchFeedPreviewPlayer();
+  late final WatchFeedPreviewPlayer _player =
+      widget.player ?? WatchFeedPreviewPlayer();
+  late final WatchFeedMediaSource _media = WatchFeedMediaSource(
+    _player,
+    pauses: true,
+  );
   late final DesktopWatchFeedSource _source = () {
     final api = context.read<SpotifyApiService>();
-    return widget.feedUri.startsWith('spotify:watch-feed:')
+    return widget.feedUri.startsWith('spotify:watch-feed:discovery-feed')
         ? DiscoveryWatchFeedSource(api, widget.feedUri)
         : EntityWatchFeedSource(api, widget.feedUri, widget.initialPage);
   }();
@@ -72,29 +83,89 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
   bool _loading = false;
   bool _failed = false;
 
+  bool _foreground = true;
+
+  /// Another page is on top. Menus don't count, the clip goes on behind them.
+  bool _covered = false;
+
+  /// The clip plays once this page is in sight again.
+  bool _resumes = false;
+
+  PlaybackProvider get _playback => context.read<PlaybackProvider>();
+
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onPause: () => unawaited(_player.pause()),
-    );
-    _player.setBaseVolume(context.read<PlaybackProvider>().volumeGainFactor);
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    _media.open();
+    _player.setBaseVolume(_playback.volumeGainFactor);
     _player.addListener(_onPlayer);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // The clips are heard instead
-      final playback = context.read<PlaybackProvider>();
-      if (playback.isPlaying) unawaited(playback.pause());
+      _pauseSong();
       unawaited(_load());
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Nothing moves under a page that hides everything below it
+    final covered = !TickerMode.valuesOf(context).enabled;
+    if (covered == _covered) return;
+    _covered = covered;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || covered != _covered) return;
+      if (covered) {
+        _media.close();
+        _hide();
+      } else {
+        _media.open();
+        _comeBack();
+      }
     });
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _media.dispose();
     _player.removeListener(_onPlayer);
     _player.dispose();
     super.dispose();
+  }
+
+  void _onLifecycle(AppLifecycleState state) {
+    final foreground =
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    // The system gets the song back first, and the clip once it plays again
+    if (!foreground) {
+      _media.foreground = false;
+      _hide();
+    } else {
+      _comeBack();
+      _media.foreground = true;
+    }
+  }
+
+  void _hide() {
+    _resumes = _resumes || _player.isPlaying || _player.isLoading;
+    unawaited(_player.pause());
+  }
+
+  void _comeBack() {
+    if (!_resumes || _covered || !_foreground) return;
+    _resumes = false;
+    // A song started in the meantime plays on until the next clip
+    if (!_playback.isPlaybackActive) _playClip();
+  }
+
+  /// The clips are heard instead.
+  void _pauseSong() {
+    if (_playback.isPlaybackActive) unawaited(_playback.pause());
   }
 
   void _onPlayer() {
@@ -112,7 +183,7 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
       if (!mounted) return;
       final first = _items.isEmpty;
       setState(() => _items.addAll(items));
-      if (first) _playClip();
+      first ? _playClip() : _syncMedia();
     } catch (e) {
       debugPrint('[watch-feed] 加载失败：$e');
       if (mounted) setState(() => _failed = true);
@@ -122,26 +193,46 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
   }
 
   void _playClip() {
-    if (_items.isEmpty || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    if (_items.isEmpty) return;
+    if (_covered || !_foreground) {
+      _resumes = true;
+      return;
+    }
+    _pauseSong();
     final audio = _items[_index].audio;
-    unawaited(audio == null ? _player.stop() : _player.play(audio));
+    _syncMedia(
+      start: () =>
+          unawaited(audio == null ? _player.stop() : _player.play(audio)),
+    );
   }
 
-  bool _move(AxisDirection direction, {required bool held}) {
-    if (axisDirectionToAxis(direction) != Axis.vertical || held) {
-      return axisDirectionToAxis(direction) == Axis.vertical;
-    }
-    final to = _index + (direction == AxisDirection.down ? 1 : -1);
-    if (to < 0 || to >= _items.length) return true;
+  /// Tells the system media controls which item is current.
+  void _syncMedia({VoidCallback? start}) => _media.show(
+    _items[_index],
+    badge: context.l10n.watchFeedBadge,
+    fallbackTitle: widget.title,
+    onPrevious: _index > 0 ? () => _step(-1) : null,
+    onNext: _index + 1 < _items.length ? () => _step(1) : null,
+    start: start,
+  );
+
+  void _step(int by) {
+    final to = _index + by;
+    if (to < 0 || to >= _items.length) return;
     setState(() => _index = to);
     _playClip();
     if (to >= _items.length - 3) unawaited(_load());
-    return true;
   }
 
-  Future<void> _leaveFor(VoidCallback open) async {
-    await _player.pause();
-    if (mounted) open();
+  void _toggle() {
+    if (!_player.isPlaying) _pauseSong();
+    unawaited(_player.toggle());
+  }
+
+  bool _move(AxisDirection direction, {required bool held}) {
+    if (axisDirectionToAxis(direction) != Axis.vertical) return false;
+    if (!held) _step(direction == AxisDirection.down ? 1 : -1);
+    return true;
   }
 
   @override
@@ -179,7 +270,7 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
             TvZone(
               priority: 10,
               onMove: _move,
-              onOk: () => unawaited(_player.toggle()),
+              onOk: _toggle,
               builder: (context, focused) => AspectRatio(
                 aspectRatio: 9 / 16,
                 child: _picture(context, item, focused),
@@ -318,11 +409,8 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
                 TvButton(
                   icon: Icons.person_rounded,
                   label: creator.name,
-                  onPressed: () => unawaited(
-                    _leaveFor(
-                      () => AppRoutes.openArtist(context, _artist(creator)),
-                    ),
-                  ),
+                  onPressed: () =>
+                      AppRoutes.openArtist(context, _artist(creator)),
                 ),
                 TvButton(
                   icon: following
@@ -339,8 +427,7 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
                 TvButton(
                   icon: Icons.album_rounded,
                   label: l10n.trackGoToAlbum,
-                  onPressed: () =>
-                      unawaited(_leaveFor(() => _openAlbum(album, track!))),
+                  onPressed: () => _openAlbum(album, track!),
                 ),
               // A few of them: there is only so much room
               for (final tag in item.hashtags.take(1))
@@ -348,14 +435,10 @@ class _TvWatchFeedPageState extends State<TvWatchFeedPage> {
                   icon: Icons.tag_rounded,
                   label: tag.title,
                   onPressed: () => unawaited(
-                    _leaveFor(
-                      () => unawaited(
-                        TvWatchFeedPage.open(
-                          context,
-                          tag.navigationUri,
-                          title: tag.title,
-                        ),
-                      ),
+                    TvWatchFeedPage.open(
+                      context,
+                      tag.navigationUri,
+                      title: tag.title,
                     ),
                   ),
                 ),

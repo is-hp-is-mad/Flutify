@@ -3,13 +3,15 @@ import 'package:provider/provider.dart';
 
 import '../../providers/connect_provider.dart';
 import '../../providers/playback_provider.dart';
+import '../../services/media_controls/media_controls_sync.dart';
+import '../../services/media_controls/system_media_controls.dart';
 import '../widgets/connect/connect_actions.dart';
 import '../widgets/connect/playback_shortcuts.dart';
 import 'tv_remote.dart';
 
 /// The playback keys of a remote control do the same as the ones of a
 /// keyboard ([PlaybackShortcuts]): while another device plays, they control
-/// that one.
+/// that one. On the discovery feed they act on its clip, unless a song plays.
 class TvPlayback implements TvPlaybackKeys {
   final BuildContext context;
 
@@ -19,25 +21,53 @@ class TvPlayback implements TvPlaybackKeys {
       ? context.read<ConnectProvider>().player.isAudible
       : context.read<PlaybackProvider>().isPlaybackActive;
 
-  @override
-  void playPause() => PlaybackShortcuts.togglePlayPause(context);
+  WatchFeedSource? get _feed {
+    final feed = MediaControlsSync.openFeed;
+    return feed != null && feed.active && (feed.running || !_playing)
+        ? feed
+        : null;
+  }
+
+  bool _onFeed(MediaButton button) =>
+      _feed?.handle(MediaButtonEvent(button)) ?? false;
 
   @override
-  void play() => PlaybackShortcuts.resume(context);
-
-  @override
-  void pause() {
-    if (_playing) playPause();
+  void playPause() {
+    if (_onFeed(MediaButton.toggle)) return;
+    PlaybackShortcuts.togglePlayPause(context);
   }
 
   @override
-  void next() => PlaybackShortcuts.actions(context).next();
+  void play() {
+    if (_onFeed(MediaButton.play)) return;
+    PlaybackShortcuts.resume(context);
+  }
 
   @override
-  void previous() => PlaybackShortcuts.actions(context).previous();
+  void pause() {
+    if (_onFeed(MediaButton.pause)) return;
+    if (_playing) PlaybackShortcuts.togglePlayPause(context);
+  }
+
+  @override
+  void next() {
+    if (_onFeed(MediaButton.next)) return;
+    PlaybackShortcuts.actions(context).next();
+  }
+
+  @override
+  void previous() {
+    if (_onFeed(MediaButton.previous)) return;
+    PlaybackShortcuts.actions(context).previous();
+  }
 
   @override
   void seekBy(Duration offset) {
+    if (_feed case final feed?) {
+      final to = feed.position.value + offset;
+      feed.handle(MediaSeekEvent(to < Duration.zero ? Duration.zero : to));
+      return;
+    }
     if (ConnectActions.isRemoteNow(context)) {
       final connect = context.read<ConnectProvider>();
       final to = (connect.position.value + offset).inMilliseconds;
