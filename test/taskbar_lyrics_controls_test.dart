@@ -502,55 +502,90 @@ void main() {
     });
   });
 
-  group('发现流试听覆盖', () {
-    test('显示发现流曲目与来源标注，中间按键路由到静音，退出后恢复主播放', () async {
+  group('发现流试听', () {
+    test('显示试听与来源标注、不取歌词，中间是静音键，结束后恢复主播放', () async {
+      const clip = MediaTrackInfo(
+        id: 'watch-feed:1',
+        title: 'Seve',
+        artist: '发现流 · Tez Cadey',
+        album: '',
+        artUrl: 'https://example.invalid/clip.jpg',
+        duration: Duration.zero,
+        preview: true,
+      );
+      MediaPlaybackInfo sound({required bool muted}) => MediaPlaybackInfo(
+        playing: !muted,
+        buffering: false,
+        position: const Duration(seconds: 3),
+        canNext: true,
+        canPrevious: false,
+        muted: muted,
+      );
       await controls.setTrack(track);
       controls.configure(enabled: true, style: style);
       await settle();
       await settle();
       platform.calls.clear();
+      loaded.clear();
 
-      var toggled = 0, nexted = 0, preved = 0;
-      controls.setWatchFeedOverride(
-        title: 'Seve',
-        subtitle: '发现流 · Tez Cadey',
-        artUrl: '',
-        muted: false,
-        onPrevious: () => preved++,
-        onToggleMute: () => toggled++,
-        onNext: () => nexted++,
-      );
+      await controls.setTrack(clip);
+      await controls.setPlayback(sound(muted: false));
       await settle();
-
-      expect(
-        platform.calls,
-        containsAllInOrder([
-          'track:Seve',
-          'lyrics:null',
-          'playback:true:mute=false',
-        ]),
-      );
+      expect(platform.calls, [
+        'track:Seve',
+        'lyrics:null',
+        'art:3',
+        'playback:true:mute=false',
+      ]);
       expect(platform.lastArtist, '发现流 · Tez Cadey');
+      platform.calls.clear();
 
-      final mainEvents = <MediaControlEvent>[];
-      final sub = controls.events.listen(mainEvents.add);
-      platform.controller.add(TaskbarLyricsEvent.toggle);
-      platform.controller.add(TaskbarLyricsEvent.next);
-      platform.controller.add(TaskbarLyricsEvent.previous);
+      // Its length became known, and someone asks for lyrics
+      await controls.setTrack(
+        MediaTrackInfo(
+          id: clip.id,
+          title: clip.title,
+          artist: clip.artist,
+          album: clip.album,
+          artUrl: clip.artUrl,
+          duration: const Duration(seconds: 30),
+          preview: true,
+        ),
+      );
+      platform.controller.add(TaskbarLyricsEvent.refetch);
+      controls
+        ..lyricsSourceReady()
+        ..configure(enabled: true, style: style, bilingual: false)
+        ..configure(enabled: true, style: style);
       await settle();
-      expect(toggled, 1);
-      expect(nexted, 1);
-      expect(preved, 1);
-      expect(mainEvents, isEmpty);
+      expect(platform.calls, isEmpty);
+      expect(loaded, isEmpty);
+      expect(reloaded, isEmpty);
+
+      await controls.setPlayback(sound(muted: true));
+      expect(platform.calls, ['playback:true:mute=true']);
+
+      // Turned off and on again in the middle of a clip
+      controls
+        ..configure(enabled: false, style: style)
+        ..configure(enabled: true, style: style);
+      await settle();
+      await settle();
+      expect(platform.calls.last, 'playback:true:mute=true');
+
+      final events = <MediaControlEvent>[];
+      final sub = controls.events.listen(events.add);
+      platform.controller.add(TaskbarLyricsEvent.toggle);
+      await settle();
+      expect(events, hasLength(1), reason: '和系统媒体卡片走同一条路');
+      await sub.cancel();
 
       platform.calls.clear();
-      controls.clearWatchFeedOverride();
-      await settle();
+      await controls.setTrack(track);
       await settle();
       expect(platform.calls, contains('track:Song'));
       expect(platform.lastArtist, 'Singer');
       expect(platform.lyrics, hasLength(2));
-      await sub.cancel();
     });
   });
 

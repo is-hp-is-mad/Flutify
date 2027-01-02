@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../models/shortcut_settings.dart';
-import '../../../services/media_controls/system_media_controls.dart';
 import '../../widgets/keyboard_shortcuts.dart';
 
 /// Handles playback shortcuts inside the discovery feed (previous / next /
@@ -43,34 +42,4 @@ KeyEventResult handleWatchFeedMediaKey(
     return KeyEventResult.handled;
   }
   return KeyEventResult.ignored;
-}
-
-/// Handles system media control buttons (SMTC / MPRemoteCommandCenter, etc.)
-/// while the discovery feed is active.
-bool handleWatchFeedMediaButton(
-  MediaControlEvent event, {
-  required VoidCallback onPrevious,
-  required VoidCallback onNext,
-  required bool Function() isMuted,
-  required ValueChanged<bool> setMuted,
-}) {
-  if (event is! MediaButtonEvent) return false;
-  switch (event.button) {
-    case MediaButton.next:
-      onNext();
-      return true;
-    case MediaButton.previous:
-      onPrevious();
-      return true;
-    case MediaButton.toggle:
-      setMuted(!isMuted());
-      return true;
-    case MediaButton.pause:
-    case MediaButton.stop:
-      setMuted(true);
-      return true;
-    case MediaButton.play:
-      setMuted(false);
-      return true;
-  }
 }

@@ -13,11 +13,9 @@ import '../../../../models/watch_feed.dart';
 import '../../../../providers/appearance_provider.dart';
 import '../../../../providers/library_provider.dart';
 import '../../../../providers/playback_provider.dart';
-import '../../../../services/media_controls/media_controls_sync.dart';
-import '../../../../services/media_controls/system_media_controls.dart';
 import '../../../../services/spotify_api_service.dart';
-import '../../../../services/taskbar_lyrics/taskbar_lyrics_controls.dart';
 import '../../../../services/watchfeed/preview_player.dart';
+import '../../../../services/watchfeed/watch_feed_media_source.dart';
 import '../../../../theme/md3e_theme.dart';
 import '../../../navigation/app_routes.dart';
 import '../../../widgets/skeleton.dart';
@@ -100,6 +98,7 @@ class DesktopWatchFeed extends StatefulWidget {
 class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
   late final WatchFeedPreviewPlayer _player =
       widget.player ?? WatchFeedPreviewPlayer();
+  late final WatchFeedMediaSource _media = WatchFeedMediaSource(_player);
   late final AppLifecycleListener _lifecycle;
   final FocusNode _focus = FocusNode(debugLabel: 'desktop-watch-feed');
 
@@ -128,16 +127,13 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   Duration? _lastWheel;
   PlaybackProvider? _playback;
-  TaskbarLyricsControls? _taskbarLyrics;
 
   @override
   void initState() {
     super.initState();
     _source = _sourceFor(widget.feedUri, widget.initialPage);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
-    _taskbarLyrics = context.read<TaskbarLyricsControls?>();
-    _player.addListener(_syncTaskbarLyrics);
-    MediaControlsSync.setWatchFeedHandler(this, _onMediaControlEvent);
+    _media.open();
     final playback = context.read<PlaybackProvider?>();
     _playback = playback;
     if (playback != null) {
@@ -151,9 +147,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   @override
   void dispose() {
-    MediaControlsSync.setWatchFeedHandler(this, null);
-    _player.removeListener(_syncTaskbarLyrics);
-    _taskbarLyrics?.clearWatchFeedOverride();
+    _media.dispose();
     _playback?.removeListener(_syncVolume);
     _lifecycle.dispose();
     _focus.dispose();
@@ -191,13 +185,16 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
         state == AppLifecycleState.resumed ||
         state == AppLifecycleState.inactive;
     if (!foreground) {
+      _media.foreground = false;
       _wasPlayingBeforeHide =
           _wasPlayingBeforeHide || _player.isPlaying || _player.isLoading;
       _player.pause();
     } else if (_wasPlayingBeforeHide) {
       _wasPlayingBeforeHide = false;
-      _player.resume();
+      // Main playback may have been started with the media keys in the meantime
+      if (!(_playback?.isPlaybackActive ?? false)) _player.resume();
     }
+    _media.foreground = foreground;
   }
 
   Future<void> _loadMore() async {
@@ -216,6 +213,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
         _loading = false;
       });
       if (first) _playCurrent();
+      _syncMedia();
     } catch (e) {
       debugPrint('[watch-feed] 桌面版加载失败：$e');
       if (!mounted || !identical(source, _source)) return;
@@ -228,26 +226,25 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
 
   void _playCurrent() {
     if (_items.isEmpty) return;
+    // Started again with the media keys while the window was hidden
+    final playback = _playback;
+    if (playback != null && playback.isPlaybackActive) playback.pause();
     final audio = _items[_index].audio;
-    if (audio == null) {
-      _player.stop();
-    } else {
-      _player.play(audio);
-    }
-    _syncTaskbarLyrics();
+    _syncMedia(
+      start: () => audio == null ? _player.stop() : _player.play(audio),
+    );
   }
 
-  void _syncTaskbarLyrics() {
-    final taskbar = _taskbarLyrics;
-    if (taskbar == null || !mounted || _items.isEmpty) return;
-    taskbar.setWatchFeedItem(
+  /// Tells the system media controls which item is current.
+  void _syncMedia({VoidCallback? start}) {
+    if (_items.isEmpty) return;
+    _media.show(
       _items[_index],
       badge: context.l10n.watchFeedBadge,
-      muted: _player.muted,
       fallbackTitle: widget.title,
       onPrevious: _index > 0 ? () => _move(-1) : null,
-      onToggleMute: () => _player.setMuted(!_player.muted),
       onNext: _index + 1 < _items.length ? () => _move(1) : null,
+      start: start,
     );
   }
 
@@ -293,6 +290,7 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
   /// Tapping a #tag: switches to that tag's feed within this layer.
   void _openHashtag(WatchFeedHashtag tag) {
     _player.stop();
+    _media.unlink();
     setState(() {
       _title = tag.title;
       _source = _sourceFor(tag.navigationUri, null);
@@ -310,15 +308,6 @@ class _DesktopWatchFeedState extends State<DesktopWatchFeed> {
     });
     _loadMore();
   }
-
-  bool _onMediaControlEvent(MediaControlEvent event) =>
-      handleWatchFeedMediaButton(
-        event,
-        onPrevious: () => _move(-1),
-        onNext: () => _move(1),
-        isMuted: () => _player.muted,
-        setMuted: _player.setMuted,
-      );
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {

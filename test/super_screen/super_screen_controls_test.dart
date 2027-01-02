@@ -85,6 +85,44 @@ void main() {
     expect(controls.state.lines.single.words, 'hello');
   });
 
+  test('stays with the paused song during a discovery feed clip', () async {
+    create();
+    controls.lyricsLoader = (_) async => synced;
+    await controls.enter();
+    await controls.setTrack(track);
+    await controls.setPlayback(
+      playback(playing: true, position: const Duration(seconds: 70)),
+    );
+    await pumpEventQueue();
+
+    await controls.setTrack(
+      const MediaTrackInfo(
+        id: 'watch-feed:1',
+        title: 'Clip',
+        artist: 'Artist',
+        album: '',
+        artUrl: '',
+        duration: Duration(seconds: 30),
+        preview: true,
+      ),
+    );
+    await controls.setPlayback(
+      const MediaPlaybackInfo(
+        playing: true,
+        buffering: false,
+        position: Duration.zero,
+        canNext: true,
+        canPrevious: true,
+        muted: false,
+      ),
+    );
+    await pumpEventQueue();
+    expect(controls.state.track?.title, 'Song');
+    expect(controls.state.lines, hasLength(1));
+    expect(controls.state.playing, isFalse);
+    expect(controls.state.positionMs, inInclusiveRange(70000, 72000));
+  });
+
   test('lyrics of a track that is over are dropped', () async {
     create();
     final first = Completer<SpotifyLyrics>();

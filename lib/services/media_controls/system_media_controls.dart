@@ -20,6 +20,10 @@ class MediaTrackInfo {
   final String artUrl;
   final Duration duration;
 
+  /// A short clip from the discovery feed instead of a song from the queue.
+  /// Its position says nothing about the song, so it has no lyrics.
+  final bool preview;
+
   const MediaTrackInfo({
     required this.id,
     required this.title,
@@ -27,6 +31,7 @@ class MediaTrackInfo {
     required this.album,
     required this.artUrl,
     required this.duration,
+    this.preview = false,
   });
 }
 
@@ -38,12 +43,18 @@ class MediaPlaybackInfo {
   final bool canNext;
   final bool canPrevious;
 
+  /// Only for a discovery feed clip ([MediaTrackInfo.preview]), otherwise
+  /// null. A muted clip runs on, but counts as not [playing]: nobody hears it,
+  /// and "play" is what brings the sound back.
+  final bool? muted;
+
   const MediaPlaybackInfo({
     required this.playing,
     required this.buffering,
     required this.position,
     required this.canNext,
     required this.canPrevious,
+    this.muted,
   });
 }
 

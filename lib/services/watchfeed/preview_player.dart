@@ -58,6 +58,13 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
       player.playingStream.listen((_) {
         if (!_disposed && identical(_player, player)) notifyListeners();
       }),
+      player.processingStateStream.listen((state) {
+        if (_disposed || !identical(_player, player)) return;
+        final ended = state == ProcessingState.completed && !_loops;
+        if (ended == _ended) return;
+        _ended = ended;
+        notifyListeners();
+      }),
     ]);
   }
 
@@ -110,7 +117,12 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
-  bool get isPlaying => _player.playing;
+  /// The clip doesn't loop and is over (the player still calls that
+  /// "playing").
+  bool _ended = false;
+  bool _loops = true;
+
+  bool get isPlaying => _player.playing && !_ended;
 
   /// Loading a new clip (loading does not count as "paused").
   bool _loading = false;
@@ -130,19 +142,25 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _wantPlaying = true;
     final generation = ++_generation;
     _url = audio.url;
+    _loops = audio.shouldLoop;
+    _ended = false;
+    _duration = Duration.zero;
     _fade?.cancel();
     _fadeVolume = audio.fadeIn ? 0 : 1;
     if (_recreateOnSwitch && _hasLoadedOnce) {
       _swapOhosPlayer();
     }
     _hasLoadedOnce = true;
-    await _applyVolume();
-    position.value = Duration.zero;
+    // Before the first wait: at no point does the new clip look paused
     _loading = true;
+    position.value = Duration.zero;
     notifyListeners();
+    await _applyVolume();
     try {
       await _load(audio.url, generation);
       if (_disposed || generation != _generation) return;
+      // The stream stays silent when this clip is as long as the last one
+      _duration = _player.duration ?? _duration;
       await _player.setLoopMode(audio.shouldLoop ? LoopMode.one : LoopMode.off);
       if (_disposed || generation != _generation) return;
       if (_wantPlaying) unawaited(_player.play());
@@ -206,6 +224,7 @@ class WatchFeedPreviewPlayer extends ChangeNotifier {
     _wantPlaying = true;
     // Still loading: playback starts per _wantPlaying once loading finishes.
     if (_loading) return;
+    if (_ended) await _player.seek(Duration.zero);
     unawaited(_player.play());
   }
 

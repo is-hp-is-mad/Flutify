@@ -88,6 +88,16 @@ class _FakeOverride extends ChangeNotifier implements MediaSourceOverride {
   }
 }
 
+/// The discovery feed with a clip that plays.
+class _FakeFeed extends _FakeOverride implements WatchFeedSource {
+  _FakeFeed() {
+    set(active: true);
+  }
+
+  @override
+  bool get running => playbackInfo.playing;
+}
+
 void main() {
   const a = SampleCatalog.track1;
   const b = SampleCatalog.track2;
@@ -268,14 +278,11 @@ void main() {
     expect(controls.playbacks.length, remoteCount);
     sync.override = null;
     remote.dispose();
-    final owner = Object();
-    MediaControlsSync.setWatchFeedHandler(owner, (_) => true);
-    try {
-      sync.refreshLocalControls(refresh);
-      expect(refreshes, 1);
-    } finally {
-      MediaControlsSync.setWatchFeedHandler(owner, null);
-    }
+    final feed = _FakeFeed();
+    MediaControlsSync.openWatchFeed(feed);
+    addTearDown(() => MediaControlsSync.closeWatchFeed(feed));
+    sync.refreshLocalControls(refresh);
+    expect(refreshes, 1);
   });
 
   test('系统按键转给播放器', () async {
@@ -310,34 +317,22 @@ void main() {
 
   test('发现流激活时接管系统媒体按键，关闭后恢复给播放器', () async {
     await playback.playTrack(a, contextQueue: [a, b]);
-    final owner = Object();
-    final handled = <MediaButton>[];
-    MediaControlsSync.setWatchFeedHandler(owner, (event) {
-      if (event is MediaButtonEvent) {
-        handled.add(event.button);
-        return true;
-      }
-      return false;
-    });
+    final feed = _FakeFeed();
+    MediaControlsSync.openWatchFeed(feed);
 
     controls.controller.add(const MediaButtonEvent(MediaButton.next));
     controls.controller.add(const MediaButtonEvent(MediaButton.toggle));
     await Future<void>.delayed(Duration.zero);
-    expect(handled, [MediaButton.next, MediaButton.toggle]);
+    expect(feed.handled, hasLength(2));
     expect(playback.currentTrack?.id, a.id);
 
-    // Clearing by an owner that is not current has no effect
-    MediaControlsSync.setWatchFeedHandler(Object(), null);
+    // Closing one that is not open has no effect
+    MediaControlsSync.closeWatchFeed(_FakeFeed());
     controls.controller.add(const MediaButtonEvent(MediaButton.previous));
     await Future<void>.delayed(Duration.zero);
-    expect(handled, [
-      MediaButton.next,
-      MediaButton.toggle,
-      MediaButton.previous,
-    ]);
+    expect(feed.handled, hasLength(3));
 
-    // After the same owner clears, the default route is restored
-    MediaControlsSync.setWatchFeedHandler(owner, null);
+    MediaControlsSync.closeWatchFeed(feed);
     controls.controller.add(const MediaButtonEvent(MediaButton.next));
     await Future<void>.delayed(Duration.zero);
     expect(playback.currentTrack?.id, b.id);
@@ -418,16 +413,16 @@ void main() {
     () async {
       await playback.playTrack(a, contextQueue: [a, b]);
       audio.stateController.add(PlayerState(true, ProcessingState.ready));
-      final owner = Object();
-      MediaControlsSync.setWatchFeedHandler(owner, (_) => true);
-      addTearDown(() => MediaControlsSync.setWatchFeedHandler(owner, null));
+      final feed = _FakeFeed();
+      MediaControlsSync.openWatchFeed(feed);
+      addTearDown(() => MediaControlsSync.closeWatchFeed(feed));
 
       controls.controller.add(const MediaButtonEvent(MediaButton.stop));
       await Future<void>.delayed(Duration.zero);
       expect(audio.stopCount, 0, reason: 'the feed answered the key');
       expect(controls.tracks.last, isNull);
 
-      MediaControlsSync.setWatchFeedHandler(owner, null);
+      MediaControlsSync.closeWatchFeed(feed);
       await playback.playTrack(b, contextQueue: [a, b]);
       expect(controls.tracks.last?.id, b.id);
     },
