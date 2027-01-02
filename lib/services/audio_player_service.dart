@@ -283,8 +283,7 @@ class AudioPlayerService implements AudioEngine {
     var retriedAfterReusedFailure = false;
     for (var attempt = 1; ; attempt++) {
       final shouldSwap =
-          _hasLoadedOnce &&
-          (_recreateOnSwitch || (_isAndroid && attempt > 1));
+          _hasLoadedOnce && (_recreateOnSwitch || (_isAndroid && attempt > 1));
       if (shouldSwap) {
         final ok = await _swapPlayer(song: song, awaitClose: _isAndroid);
         if (!ok || _disposed || song != _song) return;
