@@ -44,7 +44,7 @@ jobs:
         with: {prefix-key: linux-rust, save-if: false, workspaces: "rust/flutify_core -> build/linux/x64/release/plugins/rust_lib_flutify/cargokit_build"}
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ninja-build libgtk-3-dev liblzma-dev libblkid-dev xvfb xauth dbus-x11 playerctl pulseaudio pulseaudio-utils libgl1-mesa-dri imagemagick fonts-droid-fallback > /dev/null
+          sudo apt-get install -y -qq --no-install-recommends ninja-build libgtk-3-dev liblzma-dev libblkid-dev xvfb xauth dbus-x11 playerctl pulseaudio pulseaudio-utils libgl1-mesa-dri imagemagick fonts-droid-fallback libmpv2 > /dev/null
       - run: flutter pub get > /dev/null
       - run: flutter build linux --release -t tool/tmp_feed/probe.dart 2>&1 | tail -30
       - run: |
