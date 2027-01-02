@@ -80,7 +80,8 @@ Uint8List normalizeFmp4Tfdt(Uint8List bytes) {
 ///   texture;
 /// - Windows: libmpv decodes into a Flutter PixelBuffer texture;
 /// - Linux: libmpv decodes into a Flutter `FlPixelBufferTexture` texture;
-/// - macOS / iOS: AVPlayer + `AVPlayerItemVideoOutput` hardware-decodes into a
+/// - iOS: AVAssetReader decodes local artwork from the video track alone.
+/// - macOS and iOS streams: AVPlayer + `AVPlayerItemVideoOutput` feeds a
 ///   Flutter `CVPixelBuffer` texture.
 ///
 /// Shows [placeholder] before the first frame, on failure or on timeout; when
