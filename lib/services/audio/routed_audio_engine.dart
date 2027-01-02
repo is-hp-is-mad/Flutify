@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:just_audio/just_audio.dart';
 
+import '../../models/equalizer.dart';
 import '../protocol/progressive_download.dart';
 import 'audio_engine.dart';
+import 'equalizer_engine.dart';
 
 /// Routing audio engine: local files/streams -> just_audio engine; DRM
 /// tracks -> EME engine.
@@ -12,7 +14,8 @@ import 'audio_engine.dart';
 /// produces sound at a time (the other is stopped first when switching
 /// tracks). Position/duration/state streams forward only the active engine's
 /// events, so the engines' events never mix.
-class RoutedAudioEngine implements AudioEngine, PositionSyncable {
+class RoutedAudioEngine
+    implements AudioEngine, PositionSyncable, EqualizerEngine {
   final AudioEngine _local;
   final AudioEngine _eme;
 
@@ -131,6 +134,12 @@ class RoutedAudioEngine implements AudioEngine, PositionSyncable {
     _eme.setVolume(volume);
     return _local.setVolume(volume);
   }
+
+  @override
+  Future<void> setEqualizer(EqualizerCurve? curve) => Future.wait([
+    for (final engine in [_eme, _local])
+      if (engine case final EqualizerEngine e) e.setEqualizer(curve),
+  ]);
 
   @override
   Future<void> stop() => _current.stop();

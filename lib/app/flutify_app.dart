@@ -55,6 +55,7 @@ import '../ui/widgets/automatic_gateway_binding.dart';
 import '../ui/widgets/dynamic_accent_sync.dart';
 import '../ui/widgets/playback_session_keeper.dart';
 import 'wiring/connect_wiring.dart';
+import 'wiring/equalizer_wiring.dart';
 import 'wiring/lyrics_preferences_binding.dart';
 import 'wiring/network_proxy_sync.dart';
 import 'wiring/played_track_recorder.dart';
@@ -374,6 +375,7 @@ class FlutifyApp extends StatelessWidget {
         () => unawaited(bridge.syncLanguage(preferences.prefs.language)),
       );
     }
+    bindEqualizer(preferences: preferences, engine: audioEngine);
     final proxy = networkProxy;
     if (proxy != null) {
       bindNetworkProxyToPreferences(

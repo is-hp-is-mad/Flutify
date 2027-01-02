@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../../../../core/platform/tv_mode.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../models/app_preferences.dart';
-import '../../../../models/platform_features.dart';
 import '../../../../providers/preferences_provider.dart';
 import '../../../../services/lyric_bridge/lyric_bridge_channel.dart';
 import '../../../../services/lyric_bridge/lyric_metadata_controls.dart';

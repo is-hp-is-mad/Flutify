@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../models/equalizer.dart';
 import '../audio/audio_engine.dart';
 import 'eme_player.dart' show EmePlayerState;
 
@@ -88,6 +89,8 @@ class NativeDrmPlayer {
       _safe('seek', {'positionMs': pos.inMilliseconds});
   Future<void> setVolume(double v) =>
       _safe('setVolume', {'volume': v.clamp(0.0, 1.0)});
+  Future<void> setEqualizer(EqualizerCurve? curve) =>
+      _safe('setEqualizer', {'curve': curve?.toJson()});
   Future<void> stop() => _safe('stop');
 
   Future<void> _safe(String method, [Map<String, dynamic>? args]) async {

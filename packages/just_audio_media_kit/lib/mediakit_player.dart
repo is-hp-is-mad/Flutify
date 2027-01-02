@@ -65,6 +65,10 @@ class MediaKitPlayer extends AudioPlayerPlatform {
       setProperty(_player, 'prefetch-playlist', 'yes');
     }
 
+    if (JustAudioMediaKit.audioFilter.isNotEmpty) {
+      unawaited(setAudioFilter(JustAudioMediaKit.audioFilter));
+    }
+
     _streamSubscriptions = [
       _player.stream.duration.listen((duration) {
         if (_currentMedia?.extras?['overrideDuration'] != null) return;
@@ -416,6 +420,10 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   /// Flutify patch: output device of this player (libmpv `audio-device`).
   Future<void> setOutputDevice(AudioDevice device) =>
       _player.setAudioDevice(device);
+
+  /// Flutify patch: see [JustAudioMediaKit.setAudioFilter].
+  Future<void> setAudioFilter(String filter) =>
+      setProperty(_player, 'af', filter);
 
   /// Flutify patch: devices libmpv can output to.
   List<AudioDevice> get outputDevices => _player.state.audioDevices;

@@ -245,6 +245,35 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('设置：iPhone 锁屏歌词卡片能设透明背景、关掉进度条', (tester) async {
+    final context = await pumpApp(tester);
+    bridge
+      ..hasBluetooth = false
+      ..live = LiveLyricsStatus.ready;
+    await context.read<LyricMetadataControls?>()!.recheckLiveLyrics();
+    unawaited(
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(
+            body: SingleChildScrollView(child: ExternalLyricsSection()),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('锁屏卡片透明背景'), findsNothing, reason: '歌词没开时不显示');
+    await tester.tap(find.text('锁屏和灵动岛歌词'));
+    await _settle(tester);
+    await tester.tap(find.text('锁屏卡片透明背景'));
+    await _settle(tester);
+    await tester.tap(find.text('锁屏卡片进度条'));
+    await _settle(tester);
+    final features = context.read<PreferencesProvider>().prefs.platformFeatures;
+    expect(features.liveLyricsTransparent, isTrue);
+    expect(features.liveLyricsProgress, isFalse);
+    await finish(tester);
+  });
+
   testWidgets('设置：旧系统不显示做不到的项目', (tester) async {
     sdk = 30;
     final context = await pumpApp(tester);

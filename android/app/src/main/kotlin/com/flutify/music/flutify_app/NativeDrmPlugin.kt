@@ -63,6 +63,7 @@ class NativeDrmPlugin(
     private var player: ExoPlayer? = null
     private var requestedVolume = 1f
     private val equalizer = EqualizerProcessor()
+    private val sessionEqualizer = SessionEqualizer()
     private var eventSink: EventChannel.EventSink? = null
 
     private val methodChannel = MethodChannel(messenger, METHOD_CHANNEL).also {
@@ -134,9 +135,13 @@ class NativeDrmPlugin(
                     equalizer.set(call.argument<Map<String, Any?>>("curve"))
                     result.success(null)
                 }
+                "setSessionEqualizer" -> {
+                    sessionEqualizer.set(call.argument<Int>("session"), call.argument<Map<String, Any?>>("curve"))
+                    result.success(null)
+                }
                 "isWidevineSupported" -> { result.success(widevineSupported) }
                 "stop" -> { stopPlayback(); result.success(null) }
-                "dispose" -> { release(); result.success(null) }
+                "dispose" -> { release(); sessionEqualizer.set(null, null); result.success(null) }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {

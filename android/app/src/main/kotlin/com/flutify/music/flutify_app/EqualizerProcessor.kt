@@ -17,16 +17,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
 
     /// `EqualizerCurve.toJson()`; null turns it off.
     fun set(curve: Map<String, Any?>?) {
-        shape = curve?.let {
-            fun numbers(key: String) =
-                (it[key] as List<*>).map { n -> (n as Number).toDouble() }.toDoubleArray()
-            EqualizerShape(
-                frequencies = numbers("frequencies"),
-                gains = numbers("gains"),
-                q = (it["q"] as Number).toDouble(),
-                preamp = (it["preamp"] as Number).toDouble(),
-            )
-        }
+        shape = curve?.let(EqualizerShape::of)
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =

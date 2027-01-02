@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../models/equalizer.dart';
 import '../audio/audio_engine.dart';
+import '../audio/equalizer_engine.dart';
 import '../protocol/progressive_download.dart';
 import 'eme_player.dart';
 import 'fairplay.dart';
@@ -16,7 +18,7 @@ import 'fairplay.dart';
 /// PlaybackProvider can call it uniformly. The license proxy (licensePoster /
 /// certFetcher) is injected by the wiring layer (it depends on the Web
 /// token).
-class EmeAudioEngine implements AudioEngine, PositionSyncable {
+class EmeAudioEngine implements AudioEngine, PositionSyncable, EqualizerEngine {
   final EmePlayer _player;
 
   /// License proxy: POSTs the CDM's license request body to Spotify and
@@ -284,6 +286,10 @@ class EmeAudioEngine implements AudioEngine, PositionSyncable {
     _volume = volume.clamp(0.0, 1.0);
     return _player.setVolume(_volume);
   }
+
+  @override
+  Future<void> setEqualizer(EqualizerCurve? curve) =>
+      _player.setEqualizer(curve);
 
   @override
   Future<void> stop() async {

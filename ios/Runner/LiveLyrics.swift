@@ -6,19 +6,32 @@ import UIKit
 /// default).
 ///
 /// A Live Activity may only be started while the app is in front, so one stays
-/// for the whole session instead of one per track. iOS may also refuse updates
-/// from an app that plays audio in the background, without telling the app; each
-/// line therefore expires, and the view then falls back to the song and its bar,
-/// which need no updates.
+/// for the whole session instead of one per track.
+///
+/// iOS limits how often it can be updated, and refuses or delays updates from an
+/// app that plays audio in the background, without telling the app. Updating it
+/// for each line therefore shows lines late. So every update carries as many of
+/// the next lines as fit, and the view moves through them by itself, on time
+/// (`LyricsActivityWidget`). New ones are sent long before those run out; if
+/// none arrive, the song takes their place.
 @available(iOS 17.0, *)
 final class LiveLyrics {
   static let shared = LiveLyrics()
 
   private typealias State = LyricsActivityAttributes.ContentState
 
+  /// A Live Activity takes 4 KB, with some of it for the system.
+  private static let limit = 3600
+
   private var activity: Activity<LyricsActivityAttributes>?
-  private var wanted: ActivityContent<State>?
+  private var song: LyricsSong?
+  private var transparent = false
+  private var progress = true
   private var work: Task<Void, Never>?
+
+  /// The lines that were sent last, as indices into those of the song.
+  private var sent = 0..<0
+  private var refill: Timer?
 
   private init() {
     // Left over from a session that was closed
@@ -28,6 +41,9 @@ final class LiveLyrics {
       forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
     ) { [weak self] _ in self?.becameActive() }
     center.addObserver(
+      forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.leaving() }
+    center.addObserver(
       forName: UIApplication.willTerminateNotification, object: nil, queue: .main
     ) { [weak self] _ in self?.endAll(wait: true) }
   }
@@ -36,24 +52,20 @@ final class LiveLyrics {
 
   func update(_ args: [String: Any]?) {
     guard let args, allowed else {
-      wanted = nil
+      song = nil
+      refill?.invalidate()
       endAll()
       return
     }
-    func text(_ key: String) -> String { args[key] as? String ?? "" }
-    func seconds(_ key: String) -> TimeInterval {
-      ((args[key] as? NSNumber)?.doubleValue ?? 0) / 1000
-    }
-    let playing = args["playing"] as? Bool ?? false
-    let begin = Date().addingTimeInterval(-seconds("positionMs"))
-    let state = State(
-      title: text("title"), artist: text("artist"), line: text("lyric"),
-      translation: text("translation"), chip: text("chip"), playing: playing, startedAt: begin,
-      endsAt: begin.addingTimeInterval(max(1, seconds("durationMs"))))
-    let content = ActivityContent(
-      state: state,
-      staleDate: playing ? Date().addingTimeInterval(seconds("timeoutMs")) : nil)
-    wanted = content
+    song = LyricsSong(args)
+    transparent = args["transparent"] as? Bool ?? false
+    progress = args["progress"] as? Bool ?? true
+    send()
+  }
+
+  private func send() {
+    guard let song else { return }
+    let content = content(of: song)
     if let activity, activity.activityState == .active || activity.activityState == .stale {
       // One after the other, so that an older line never arrives last
       let previous = work
@@ -66,6 +78,45 @@ final class LiveLyrics {
     }
   }
 
+  /// What to show from now on. Also sees to it that the next lines follow.
+  private func content(of song: LyricsSong) -> ActivityContent<State> {
+    let now = Date()
+    var state = State(
+      title: song.title, artist: song.artist, playing: song.playing, startedAt: song.startedAt,
+      endsAt: song.endsAt, lines: [], transparent: transparent, progress: progress)
+    let used = (try? JSONEncoder().encode(state).count) ?? 0
+    let window = song.window(at: now, bytes: Self.limit - used)
+    state.lines = window.lines
+    sent = (song.current(at: now) ?? 0)..<window.next
+
+    refill?.invalidate()
+    refill = nil
+    var stale: Date?
+    if song.playing {
+      func time(_ line: Int) -> Date {
+        line < song.lines.count
+          ? song.startedAt.addingTimeInterval(Double(song.lines[line].at) / 1000) : song.endsAt
+      }
+      stale = max(time(window.next), now).addingTimeInterval(5)
+      if window.next < song.lines.count {
+        // Halfway: late enough to be worth it, early enough to be refused once
+        let wait = time(sent.lowerBound + max(1, sent.count / 2)).timeIntervalSince(now)
+        refill = Timer.scheduledTimer(withTimeInterval: max(1, wait), repeats: false) {
+          [weak self] _ in self?.send()
+        }
+      }
+    }
+    return ActivityContent(state: state, staleDate: stale)
+  }
+
+  /// The last update that is sure to arrive: fill it up.
+  private func leaving() {
+    guard let song, song.playing, sent.upperBound < song.lines.count,
+      let current = song.current(at: Date()), current > sent.lowerBound
+    else { return }
+    send()
+  }
+
   private func start(_ content: ActivityContent<State>) {
     guard content.state.playing, UIApplication.shared.applicationState == .active else { return }
     // Swiped away or over: a new one comes the next time the app is in front
@@ -73,13 +124,13 @@ final class LiveLyrics {
   }
 
   private func becameActive() {
-    guard let wanted else { return }
-    if !wanted.state.playing {
+    guard let song else { return }
+    if !song.playing {
       endAll()
-    } else if activity == nil || activity?.activityState == .dismissed
-      || activity?.activityState == .ended
-    {
-      start(wanted)
+    } else {
+      // Starts a new one if it was swiped away, and catches up with what iOS
+      // refused in the background
+      send()
     }
   }
 

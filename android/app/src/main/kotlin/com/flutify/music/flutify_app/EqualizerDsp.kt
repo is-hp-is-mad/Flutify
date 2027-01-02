@@ -3,6 +3,7 @@ package com.flutify.music.flutify_app
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -13,7 +14,33 @@ class EqualizerShape(
     val gains: DoubleArray,
     val q: Double,
     val preamp: Double,
-)
+) {
+    /// The gain at a frequency between the bands, with the preamp, for
+    /// equalizers that have other bands.
+    fun at(frequency: Double): Double {
+        val next = frequencies.indexOfFirst { it >= frequency }
+        val gain = when (next) {
+            -1 -> gains.last()
+            0 -> gains.first()
+            else -> {
+                val share = ln(frequency / frequencies[next - 1]) / ln(frequencies[next] / frequencies[next - 1])
+                gains[next - 1] + share * (gains[next] - gains[next - 1])
+            }
+        }
+        return gain + preamp
+    }
+
+    companion object {
+        /// `EqualizerCurve.toJson()`.
+        fun of(curve: Map<String, Any?>): EqualizerShape {
+            fun number(value: Any?) = (value as Number).toDouble()
+            fun numbers(key: String) = (curve[key] as List<*>).map(::number).toDoubleArray()
+            return EqualizerShape(
+                numbers("frequencies"), numbers("gains"), number(curve["q"]), number(curve["preamp"]),
+            )
+        }
+    }
+}
 
 /// Peaking filters in a row, on interleaved 16-bit samples (formulas of the
 /// Audio EQ Cookbook, the same as in Web Audio).

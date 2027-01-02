@@ -7,6 +7,7 @@ import 'sections/accent_section.dart';
 import 'sections/appearance_section.dart';
 import 'sections/backup_section.dart';
 import 'sections/connect_section.dart';
+import 'sections/equalizer_section.dart';
 import 'sections/external_lyrics_section.dart';
 import 'sections/gesture_section.dart';
 import 'sections/glass_section.dart';
@@ -74,6 +75,7 @@ enum SettingsCategory {
       account => [l10n.accountTitle, l10n.settingsConnectSection],
       playback => [
         l10n.settingsPlaybackSection,
+        if (EqualizerSection.available) l10n.settingsEqualizer,
         if (GestureSection.available(context)) l10n.settingsGestureSection,
         l10n.settingsLyricsSection,
         if (SuperScreenSection.available(context)) l10n.superScreenTitle,
@@ -117,6 +119,7 @@ enum SettingsCategory {
     account => const [AccountCard(), SizedBox(height: 28), ConnectSection()],
     playback => const [
       PlaybackSection(),
+      EqualizerSection(),
       GestureSection(),
       LyricsSection(),
       SuperScreenSection(),

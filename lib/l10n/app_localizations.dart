@@ -5255,6 +5255,120 @@ abstract class AppLocalizations {
   /// **'车机与状态栏歌词'**
   String get settingsExternalLyricsSection;
 
+  /// No description provided for @settingsEqualizer.
+  ///
+  /// In zh, this message translates to:
+  /// **'均衡器'**
+  String get settingsEqualizer;
+
+  /// No description provided for @settingsEqualizerSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整各频段的音量，只对这台设备播放的声音起作用。'**
+  String get settingsEqualizerSubtitle;
+
+  /// No description provided for @settingsEqualizerPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设'**
+  String get settingsEqualizerPreset;
+
+  /// No description provided for @settingsEqualizerReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部归零'**
+  String get settingsEqualizerReset;
+
+  /// No description provided for @equalizerBand.
+  ///
+  /// In zh, this message translates to:
+  /// **'{frequency} 赫兹'**
+  String equalizerBand(int frequency);
+
+  /// No description provided for @equalizerFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'平直'**
+  String get equalizerFlat;
+
+  /// No description provided for @equalizerBassBoost.
+  ///
+  /// In zh, this message translates to:
+  /// **'低音增强'**
+  String get equalizerBassBoost;
+
+  /// No description provided for @equalizerBassReducer.
+  ///
+  /// In zh, this message translates to:
+  /// **'低音减弱'**
+  String get equalizerBassReducer;
+
+  /// No description provided for @equalizerTrebleBoost.
+  ///
+  /// In zh, this message translates to:
+  /// **'高音增强'**
+  String get equalizerTrebleBoost;
+
+  /// No description provided for @equalizerTrebleReducer.
+  ///
+  /// In zh, this message translates to:
+  /// **'高音减弱'**
+  String get equalizerTrebleReducer;
+
+  /// No description provided for @equalizerVocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'人声'**
+  String get equalizerVocal;
+
+  /// No description provided for @equalizerPop.
+  ///
+  /// In zh, this message translates to:
+  /// **'流行'**
+  String get equalizerPop;
+
+  /// No description provided for @equalizerRock.
+  ///
+  /// In zh, this message translates to:
+  /// **'摇滚'**
+  String get equalizerRock;
+
+  /// No description provided for @equalizerHipHop.
+  ///
+  /// In zh, this message translates to:
+  /// **'嘻哈'**
+  String get equalizerHipHop;
+
+  /// No description provided for @equalizerElectronic.
+  ///
+  /// In zh, this message translates to:
+  /// **'电子'**
+  String get equalizerElectronic;
+
+  /// No description provided for @equalizerJazz.
+  ///
+  /// In zh, this message translates to:
+  /// **'爵士'**
+  String get equalizerJazz;
+
+  /// No description provided for @equalizerClassical.
+  ///
+  /// In zh, this message translates to:
+  /// **'古典'**
+  String get equalizerClassical;
+
+  /// No description provided for @equalizerAcoustic.
+  ///
+  /// In zh, this message translates to:
+  /// **'不插电'**
+  String get equalizerAcoustic;
+
+  /// No description provided for @equalizerCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get equalizerCustom;
+
   /// No description provided for @settingsBluetoothLyrics.
   ///
   /// In zh, this message translates to:

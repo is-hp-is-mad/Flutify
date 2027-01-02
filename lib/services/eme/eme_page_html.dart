@@ -69,7 +69,11 @@ async function applySink(el) {
       send('log', {msg: '枚举输出设备失败: ' + e});
     }
   }
-  try { await el.setSinkId(id); } catch (e) { send('log', {msg: 'setSinkId 失败: ' + e}); }
+  try {
+    await el.setSinkId(id);
+    // Through the equalizer, the sound leaves from there
+    if (eqElement === el && eqContext.setSinkId && eqContext.sinkId !== id) await eqContext.setSinkId(id);
+  } catch (e) { send('log', {msg: 'setSinkId 失败: ' + e}); }
 }
 // 页面级：createMediaKeys 曾挂起则置真，之后所有 hls 实例不再带 serverCertificateUrl
 //（部分 Android WebView 的 EME 带证书请求时 createMediaKeys 永不 settle；不带也能播）
@@ -82,6 +86,66 @@ const acceptIntent = (gen, revision, playing) => {
   if (gen < intentGen || (gen === intentGen && revision < intentRevision)) return false;
   intentGen = gen; intentRevision = revision; playRequested = playing;
   return true;
+};
+// ---- Equalizer ----
+// Chromium lets Web Audio have the sound of Widevine songs (WebKit doesn't for
+// FairPlay). The element plays through the filters only once the equalizer was
+// on for it: with it off, nothing here is in the way.
+let eqCurve = null, eqContext = null, eqFilters = null, eqElement = null, eqSource = null;
+const eqApply = () => {
+  const now = eqContext.currentTime;
+  // A short glide instead of a click
+  const set = (param, value) => param.setTargetAtTime(value, now, 0.03);
+  set(eqFilters.preamp.gain, eqCurve ? Math.pow(10, eqCurve.preamp / 20) : 1);
+  eqFilters.bands.forEach((band, i) => set(band.gain, eqCurve ? eqCurve.gains[i] : 0));
+};
+const eqAttach = (el) => {
+  if (iosPlayback || !el) return;
+  try {
+    if (eqCurve && eqElement !== el) {
+      if (!eqContext) {
+        eqContext = new AudioContext();
+        const preamp = eqContext.createGain();
+        const bands = eqCurve.frequencies.map((frequency) => {
+          const band = eqContext.createBiquadFilter();
+          band.type = 'peaking';
+          band.frequency.value = frequency;
+          band.Q.value = eqCurve.q;
+          return band;
+        });
+        [preamp, ...bands].reduce((from, to) => from.connect(to)).connect(eqContext.destination);
+        eqFilters = {preamp, bands};
+      }
+      if (eqSource) eqSource.disconnect();
+      eqSource = eqContext.createMediaElementSource(el);
+      eqSource.connect(eqFilters.preamp);
+      eqElement = el;
+      // The song waits for the context. Without a song it would keep the sound
+      // device busy, and the computer awake.
+      const follow = () => {
+        if (eqElement !== el) return;
+        if (!el.paused) eqContext.resume();
+        else setTimeout(() => { if (eqElement === el && el.paused) eqContext.suspend(); }, 500);
+      };
+      ['play', 'pause', 'ended', 'emptied'].forEach((n) => el.addEventListener(n, follow));
+      follow();
+      applySink(el);
+      send('log', {msg: '[eq] 均衡器已接上'});
+    } else if (!eqCurve && eqSource && eqElement !== el) {
+      // Turned off since the last song: this one plays without it
+      eqSource.disconnect();
+      eqElement = eqSource = null;
+      eqContext.suspend();
+      return;
+    }
+    if (eqSource) eqApply();
+  } catch (e) {
+    send('log', {msg: '[eq] 均衡器接不上: ' + e});
+  }
+};
+window.emeSetEqualizer = (curve) => {
+  eqCurve = curve;
+  eqAttach(audio);
 };
 const trackListeners = [];
 const clearTrackListeners = () => {
@@ -266,8 +330,9 @@ try {
 // 诊断（FairPlay）：每 2s 看一眼 currentTime 是否推进、缓冲范围、是否被置 mute，
 // 只在「没暂停却不走 / 数据不够」时记日志（正常播放不刷屏，诊断日志尾部不被它挤掉）；
 // 暂停、播完、出错时停表，再次 playing 时重开。
-// 注意不能用 WebAudio（createMediaElementSource）接管元素输出来测电平：受 EME 保护的
+// 注意不能用 WebAudio（createMediaElementSource）接管元素输出来测电平：FairPlay 保护的
 // 媒体经 WebAudio 一律输出静音，明文 lead-in（约前 10s）有声、进入加密段即无声。
+// （Chromium 的 Widevine 没有这个限制，均衡器就是这样接的，见 eqAttach。）
 const watchStall = (el, gsend, listen = el.addEventListener.bind(el)) => {
   let timer = null, lastT = -1, stalledTicks = 0;
   let retriedStart = false;
@@ -383,6 +448,7 @@ window.emePlayHls = (fairPlay, gen, autoplay = true, revision = 0, position = 0)
     audio.volume = pageVolume;
     applySink(audio);
     document.body.appendChild(audio);
+    eqAttach(audio);
     const el = audio;
     el.addEventListener('loadedmetadata', () => { if (position > 0) el.currentTime = position; }, {once: true});
     audio.addEventListener('timeupdate', () => gsend('position', {position: audio.currentTime, duration: audio.duration}));

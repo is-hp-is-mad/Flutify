@@ -2843,6 +2843,66 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsExternalLyricsSection => '車載・ステータスバー歌詞';
 
   @override
+  String get settingsEqualizer => 'イコライザー';
+
+  @override
+  String get settingsEqualizerSubtitle =>
+      '周波数帯ごとの音量を調整します。このデバイスで再生する音だけに効きます。';
+
+  @override
+  String get settingsEqualizerPreset => 'プリセット';
+
+  @override
+  String get settingsEqualizerReset => 'すべて 0 に戻す';
+
+  @override
+  String equalizerBand(int frequency) {
+    return '$frequency ヘルツ';
+  }
+
+  @override
+  String get equalizerFlat => 'フラット';
+
+  @override
+  String get equalizerBassBoost => '低音を強調';
+
+  @override
+  String get equalizerBassReducer => '低音を抑える';
+
+  @override
+  String get equalizerTrebleBoost => '高音を強調';
+
+  @override
+  String get equalizerTrebleReducer => '高音を抑える';
+
+  @override
+  String get equalizerVocal => 'ボーカル';
+
+  @override
+  String get equalizerPop => 'ポップ';
+
+  @override
+  String get equalizerRock => 'ロック';
+
+  @override
+  String get equalizerHipHop => 'ヒップホップ';
+
+  @override
+  String get equalizerElectronic => 'エレクトロニック';
+
+  @override
+  String get equalizerJazz => 'ジャズ';
+
+  @override
+  String get equalizerClassical => 'クラシック';
+
+  @override
+  String get equalizerAcoustic => 'アコースティック';
+
+  @override
+  String get equalizerCustom => 'カスタム';
+
+  @override
   String get settingsBluetoothLyrics => 'Bluetooth 歌詞';
 
   @override

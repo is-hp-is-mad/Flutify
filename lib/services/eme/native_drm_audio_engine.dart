@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../models/equalizer.dart';
 import '../audio/audio_engine.dart';
+import '../audio/equalizer_engine.dart';
 import '../protocol/progressive_download.dart';
 import 'eme_player.dart';
 import 'native_drm_player.dart';
@@ -18,7 +20,7 @@ import 'native_drm_player.dart';
 /// unusable; the native player has no such limit. The interface is identical
 /// to [EmeAudioEngine], and main.dart wires it by platform (Android → this
 /// class, desktop → EmeAudioEngine).
-class NativeDrmAudioEngine implements AudioEngine {
+class NativeDrmAudioEngine implements AudioEngine, EqualizerEngine {
   /// Host for the local loopback HTTP server (playlist / encrypted m4a /
   /// license and certificate proxy); doesn't do WebView playback.
   final EmePlayer _server;
@@ -236,6 +238,10 @@ class NativeDrmAudioEngine implements AudioEngine {
   @override
   Future<void> setVolume(double volume) =>
       _player.setVolume(volume.clamp(0.0, 1.0));
+
+  @override
+  Future<void> setEqualizer(EqualizerCurve? curve) =>
+      _player.setEqualizer(curve);
 
   @override
   Future<void> stop() async {

@@ -32,8 +32,8 @@ class RhythmSample {
 
 /// Desktop source of [RhythmSample]s for the lyrics background (Windows).
 ///
-/// DRM tracks play in WebView2, where protected media routed through WebAudio
-/// comes out silent, so the page can't measure the music. The runner instead
+/// DRM tracks play in WebView2, and routing them through WebAudio just to
+/// measure them would put it in the way of every song. The runner instead
 /// records what Flutify itself plays (process loopback, Windows 10 2004 or
 /// later; windows/runner/audio_rhythm.cpp) and runs the beat analysis there;
 /// this class reads the result about 60 times a second, once for everyone:

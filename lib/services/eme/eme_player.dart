@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/platform/flutify_platform.dart';
 import '../../core/rust_core.dart';
+import '../../models/equalizer.dart';
 import '../../src/rust/api/backend.dart' as rust;
 import '../audio/audio_engine.dart';
 import '../media_controls/system_media_controls.dart'
@@ -710,8 +711,11 @@ class EmePlayer {
           : 'emePlayHls(false, $gen, $options)';
       // Volume first: the new audio element picks up the volume the page
       // remembered, so it doesn't start at the default 100%
-      final v = await _callAsync('emeSetVolume($_volume); return await $fn;')
-          .timeout(
+      final equalizer = _equalizer == null ? '' : '${_equalizerCall()}; ';
+      final v =
+          await _callAsync(
+            'emeSetVolume($_volume); ${equalizer}return await $fn;',
+          ).timeout(
             pageReadyTimeout,
             onTimeout: () {
               _webViewStalled = true;
@@ -887,6 +891,19 @@ class EmePlayer {
     _volume = v.clamp(0.0, 1.0);
     return _js('emeSetVolume($_volume)');
   }
+
+  EqualizerCurve? _equalizer;
+
+  /// Also sent along with every song, because the page may have been rebuilt.
+  Future<void> setEqualizer(EqualizerCurve? curve) async {
+    _equalizer = curve;
+    // Without a page there is nothing to change yet, and waiting for one could
+    // take until the first song
+    if (_controller == null && _chromePage == null) return;
+    await _js(_equalizerCall());
+  }
+
+  String _equalizerCall() => 'emeSetEqualizer(${jsonEncode(_equalizer)})';
 
   /// Name of the local output device (the system's friendly device name,
   /// matching libmpv's device description); empty string = system default.

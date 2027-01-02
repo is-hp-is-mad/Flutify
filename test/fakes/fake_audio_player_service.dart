@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutify_app/models/equalizer.dart';
 import 'package:flutify_app/services/audio/audio_engine.dart';
 import 'package:flutify_app/services/audio_player_service.dart';
 import 'package:flutify_app/services/protocol/progressive_download.dart';
@@ -94,6 +95,12 @@ class FakeAudioPlayerService implements AudioPlayerService {
   Future<void> seek(Duration position) async => seeks.add(position);
   @override
   Future<void> setVolume(double volume) async => lastVolume = volume;
+
+  /// What the equalizer was set to, in order.
+  final List<EqualizerCurve?> equalizers = [];
+  @override
+  Future<void> setEqualizer(EqualizerCurve? curve) async =>
+      equalizers.add(curve);
   @override
   Future<void> stop() async {
     ++stopCount;

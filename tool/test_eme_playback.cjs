@@ -287,3 +287,96 @@ test('other platforms do not watch for the iOS pauses', async () => {
   h.audios.at(-1).pause();
   assert.deepEqual(h.interrupted(), []);
 });
+
+// ---- Equalizer ----
+function withWebAudio(h) {
+  const made = { contexts: [], sources: [] };
+  const param = value => ({ value, setTargetAtTime(v) { this.value = v; } });
+  class Node {
+    outputs = [];
+    connect(to) { this.outputs.push(to); return to; }
+    disconnect() { this.outputs = []; }
+  }
+  h.context.AudioContext = class {
+    currentTime = 0; destination = new Node(); state = 'suspended';
+    constructor() { made.contexts.push(this); }
+    createGain() { return this.preamp = Object.assign(new Node(), { gain: param(1) }); }
+    createBiquadFilter() { return Object.assign(new Node(), { frequency: param(0), Q: param(1), gain: param(0) }); }
+    createMediaElementSource(el) { const s = Object.assign(new Node(), { el }); made.sources.push(s); return s; }
+    resume() { this.state = 'running'; }
+    suspend() { this.state = 'suspended'; }
+  };
+  /** The chain from a source to the speakers. */
+  made.chain = source => { const nodes = []; for (let n = source.outputs[0]; n; n = n.outputs[0]) nodes.push(n); return nodes; };
+  return made;
+}
+const curve = { frequencies: [100, 1000], q: 1.41, gains: [6, -3], preamp: -6 };
+const playHls = async (h, gen) => {
+  assert.equal(await h.context.emePlayHls(false, gen, true, 1, 0), 'ok');
+  h.players.at(-1).emit('manifest');
+  await flush();
+  h.audios.at(-1).emit('play');
+};
+
+test('equalizer: off leaves the song alone', async () => {
+  const h = harness(), made = withWebAudio(h);
+  h.context.emeSetEqualizer(null);
+  await playHls(h, 1);
+  assert.equal(made.contexts.length, 0);
+});
+
+test('equalizer: every song goes through it, and the setting changes at once', async () => {
+  const h = harness(), made = withWebAudio(h);
+  await playHls(h, 1);
+  h.context.emeSetEqualizer(curve);
+  const [context] = made.contexts;
+  const chain = made.chain(made.sources[0]);
+  assert.equal(made.sources[0].el, h.audios[0]);
+  assert.equal(chain.at(-1), context.destination);
+  assert.ok(Math.abs(chain[0].gain.value - 0.501) < 0.001);
+  assert.deepEqual(chain.slice(1, 3).map(n => [n.type, n.frequency.value, n.Q.value, n.gain.value]),
+    [['peaking', 100, 1.41, 6], ['peaking', 1000, 1.41, -3]]);
+  assert.equal(context.state, 'running', 'a playing song must not wait');
+
+  h.context.emeSetEqualizer({ ...curve, gains: [0, 2] });
+  assert.deepEqual(chain.slice(1, 3).map(n => n.gain.value), [0, 2]);
+
+  await playHls(h, 2);
+  assert.equal(made.contexts.length, 1);
+  assert.equal(made.sources[1].el, h.audios[1]);
+  assert.equal(made.sources[0].outputs.length, 0, 'the last song is let go');
+  assert.equal(made.chain(made.sources[1]).at(-1), context.destination);
+});
+
+test('equalizer: a pause lets the sound device go, playing on takes it back', async () => {
+  const h = harness(), made = withWebAudio(h);
+  h.context.emeSetEqualizer(curve);
+  await playHls(h, 1);
+  const [context] = made.contexts;
+  h.context.emePause(1, 2);
+  await h.tick(500);
+  assert.equal(context.state, 'suspended');
+  h.context.emeResume(1, 3);
+  h.audios[0].emit('play');
+  await h.tick(500);
+  assert.equal(context.state, 'running');
+});
+
+test('equalizer: turned off, this song stays flat and the next one plays without it', async () => {
+  const h = harness(), made = withWebAudio(h);
+  h.context.emeSetEqualizer(curve);
+  await playHls(h, 1);
+  h.context.emeSetEqualizer(null);
+  assert.deepEqual(made.chain(made.sources[0]).slice(0, 3).map(n => n.gain.value), [1, 0, 0]);
+  await playHls(h, 2);
+  assert.equal(made.sources.length, 1);
+  assert.equal(made.contexts[0].state, 'suspended');
+});
+
+test('equalizer: a browser without it still plays', async () => {
+  const h = harness();
+  h.context.emeSetEqualizer(curve);
+  await playHls(h, 1);
+  assert.ok(h.sent.some(e => e.type === 'log' && /接不上/.test(e.msg)));
+  assert.equal(h.audios[0].paused, false);
+});

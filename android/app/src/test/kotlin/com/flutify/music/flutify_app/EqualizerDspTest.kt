@@ -91,6 +91,15 @@ class EqualizerDspTest {
     }
 
     @Test
+    fun `between the bands the gain is in between`() {
+        val shape = shape(-3.0, 4 to 6.0)
+        assertEquals(3.0, shape.at(500.0), 1e-9)
+        assertEquals(0.0, shape.at(sqrt(500.0 * 1000.0)), 1e-9)
+        assertEquals(-3.0, shape.at(20.0), 1e-9)
+        assertEquals(-3.0, shape.at(20000.0), 1e-9)
+    }
+
+    @Test
     fun `no bands, no change`() {
         val dsp = EqualizerDsp(44100, 1)
         val input = ShortArray(1000) { (it * 7).toShort() }

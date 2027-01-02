@@ -2793,6 +2793,65 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsExternalLyricsSection => '车机与状态栏歌词';
 
   @override
+  String get settingsEqualizer => '均衡器';
+
+  @override
+  String get settingsEqualizerSubtitle => '调整各频段的音量，只对这台设备播放的声音起作用。';
+
+  @override
+  String get settingsEqualizerPreset => '预设';
+
+  @override
+  String get settingsEqualizerReset => '全部归零';
+
+  @override
+  String equalizerBand(int frequency) {
+    return '$frequency 赫兹';
+  }
+
+  @override
+  String get equalizerFlat => '平直';
+
+  @override
+  String get equalizerBassBoost => '低音增强';
+
+  @override
+  String get equalizerBassReducer => '低音减弱';
+
+  @override
+  String get equalizerTrebleBoost => '高音增强';
+
+  @override
+  String get equalizerTrebleReducer => '高音减弱';
+
+  @override
+  String get equalizerVocal => '人声';
+
+  @override
+  String get equalizerPop => '流行';
+
+  @override
+  String get equalizerRock => '摇滚';
+
+  @override
+  String get equalizerHipHop => '嘻哈';
+
+  @override
+  String get equalizerElectronic => '电子';
+
+  @override
+  String get equalizerJazz => '爵士';
+
+  @override
+  String get equalizerClassical => '古典';
+
+  @override
+  String get equalizerAcoustic => '不插电';
+
+  @override
+  String get equalizerCustom => '自定义';
+
+  @override
   String get settingsBluetoothLyrics => '蓝牙歌词';
 
   @override
@@ -6649,6 +6708,65 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsExternalLyricsSection => '車機與狀態列歌詞';
+
+  @override
+  String get settingsEqualizer => '等化器';
+
+  @override
+  String get settingsEqualizerSubtitle => '調整各頻段的音量，只對這台裝置播放的聲音起作用。';
+
+  @override
+  String get settingsEqualizerPreset => '預設組合';
+
+  @override
+  String get settingsEqualizerReset => '全部歸零';
+
+  @override
+  String equalizerBand(int frequency) {
+    return '$frequency 赫茲';
+  }
+
+  @override
+  String get equalizerFlat => '平坦';
+
+  @override
+  String get equalizerBassBoost => '低音增強';
+
+  @override
+  String get equalizerBassReducer => '低音減弱';
+
+  @override
+  String get equalizerTrebleBoost => '高音增強';
+
+  @override
+  String get equalizerTrebleReducer => '高音減弱';
+
+  @override
+  String get equalizerVocal => '人聲';
+
+  @override
+  String get equalizerPop => '流行';
+
+  @override
+  String get equalizerRock => '搖滾';
+
+  @override
+  String get equalizerHipHop => '嘻哈';
+
+  @override
+  String get equalizerElectronic => '電子';
+
+  @override
+  String get equalizerJazz => '爵士';
+
+  @override
+  String get equalizerClassical => '古典';
+
+  @override
+  String get equalizerAcoustic => '不插電';
+
+  @override
+  String get equalizerCustom => '自訂';
 
   @override
   String get settingsBluetoothLyrics => '藍牙歌詞';

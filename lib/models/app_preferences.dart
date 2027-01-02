@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'equalizer.dart';
 import 'lyrics_particles.dart';
 import 'lyrics_source.dart';
 import 'ohos_feature_settings.dart';
@@ -271,6 +272,9 @@ class AppPreferences {
   /// What Flutify adds to the system outside its window.
   final PlatformFeatures platformFeatures;
 
+  /// Equalizer of this device, where its player can have one.
+  final Equalizer equalizer;
+
   /// Features only HarmonyOS has.
   final OhosFeatureSettings ohosFeatures;
 
@@ -343,6 +347,7 @@ class AppPreferences {
     this.closeToTray = false,
     this.superScreen = SuperScreenSettings.defaults,
     this.platformFeatures = PlatformFeatures.defaults,
+    this.equalizer = Equalizer.defaults,
     this.ohosFeatures = OhosFeatureSettings.defaults,
     this.useDesktopPlayPlayApi = false,
     this.debugSaveDesktopOgg = false,
@@ -428,6 +433,7 @@ class AppPreferences {
     bool? closeToTray,
     SuperScreenSettings? superScreen,
     PlatformFeatures? platformFeatures,
+    Equalizer? equalizer,
     OhosFeatureSettings? ohosFeatures,
     bool? useDesktopPlayPlayApi,
     bool? debugSaveDesktopOgg,
@@ -522,6 +528,7 @@ class AppPreferences {
       closeToTray: closeToTray ?? this.closeToTray,
       superScreen: superScreen ?? this.superScreen,
       platformFeatures: platformFeatures ?? this.platformFeatures,
+      equalizer: equalizer ?? this.equalizer,
       ohosFeatures: ohosFeatures ?? this.ohosFeatures,
       useDesktopPlayPlayApi:
           useDesktopPlayPlayApi ?? this.useDesktopPlayPlayApi,
@@ -590,6 +597,7 @@ class AppPreferences {
     'closeToTray': closeToTray,
     'superScreen': superScreen.toJson(),
     'platformFeatures': platformFeatures.toJson(),
+    'equalizer': equalizer.toJson(),
     'ohosFeatures': ohosFeatures.toJson(),
     'useDesktopPlayPlayApi': useDesktopPlayPlayApi,
     'debugSaveDesktopOgg': debugSaveDesktopOgg,
@@ -803,6 +811,7 @@ class AppPreferences {
       closeToTray: flag(json['closeToTray'], d.closeToTray),
       superScreen: SuperScreenSettings.fromJson(json['superScreen']),
       platformFeatures: PlatformFeatures.fromJson(json['platformFeatures']),
+      equalizer: Equalizer.fromJson(json['equalizer']),
       ohosFeatures: OhosFeatureSettings.fromJson(json['ohosFeatures']),
       useDesktopPlayPlayApi: flag(
         json['useDesktopPlayPlayApi'],
@@ -901,6 +910,7 @@ class AppPreferences {
       other.closeToTray == closeToTray &&
       other.superScreen == superScreen &&
       other.platformFeatures == platformFeatures &&
+      other.equalizer == equalizer &&
       other.ohosFeatures == ohosFeatures &&
       other.useDesktopPlayPlayApi == useDesktopPlayPlayApi &&
       other.debugSaveDesktopOgg == debugSaveDesktopOgg;
@@ -968,6 +978,7 @@ class AppPreferences {
     closeToTray,
     superScreen,
     platformFeatures,
+    equalizer,
     ohosFeatures,
     useDesktopPlayPlayApi,
     debugSaveDesktopOgg,

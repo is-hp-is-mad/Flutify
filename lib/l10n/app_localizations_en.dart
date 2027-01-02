@@ -2983,6 +2983,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsExternalLyricsSection => 'Car & status bar lyrics';
 
   @override
+  String get settingsEqualizer => 'Equalizer';
+
+  @override
+  String get settingsEqualizerSubtitle =>
+      'Adjusts how loud each frequency range is. Only affects what this device plays.';
+
+  @override
+  String get settingsEqualizerPreset => 'Preset';
+
+  @override
+  String get settingsEqualizerReset => 'Reset to zero';
+
+  @override
+  String equalizerBand(int frequency) {
+    return '$frequency hertz';
+  }
+
+  @override
+  String get equalizerFlat => 'Flat';
+
+  @override
+  String get equalizerBassBoost => 'Bass booster';
+
+  @override
+  String get equalizerBassReducer => 'Bass reducer';
+
+  @override
+  String get equalizerTrebleBoost => 'Treble booster';
+
+  @override
+  String get equalizerTrebleReducer => 'Treble reducer';
+
+  @override
+  String get equalizerVocal => 'Vocal';
+
+  @override
+  String get equalizerPop => 'Pop';
+
+  @override
+  String get equalizerRock => 'Rock';
+
+  @override
+  String get equalizerHipHop => 'Hip-hop';
+
+  @override
+  String get equalizerElectronic => 'Electronic';
+
+  @override
+  String get equalizerJazz => 'Jazz';
+
+  @override
+  String get equalizerClassical => 'Classical';
+
+  @override
+  String get equalizerAcoustic => 'Acoustic';
+
+  @override
+  String get equalizerCustom => 'Custom';
+
+  @override
   String get settingsBluetoothLyrics => 'Bluetooth lyrics';
 
   @override

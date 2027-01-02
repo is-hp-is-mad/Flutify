@@ -71,6 +71,18 @@ class JustAudioMediaKit extends JustAudioPlatform {
     );
   }
 
+  static String _audioFilter = '';
+
+  /// Flutify patch: libmpv's `af` of all players, also of those made later;
+  /// empty for none.
+  static Future<void> setAudioFilter(String filter) async {
+    _audioFilter = filter;
+    final players = _instance?._players.values ?? const <MediaKitPlayer>[];
+    await Future.wait(players.map((p) => p.setAudioFilter(filter)));
+  }
+
+  static String get audioFilter => _audioFilter;
+
   /// Output devices reported by libmpv. Uses a live player when one exists,
   /// otherwise a short-lived probe player.
   ///

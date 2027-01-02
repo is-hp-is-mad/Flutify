@@ -6,10 +6,13 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart'
     show MethodChannel, MissingPluginException, PlatformException;
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 
 import '../core/platform/flutify_platform.dart';
+import '../models/equalizer.dart';
 import '../models/track_playback_exception.dart';
 import 'audio/audio_engine.dart';
+import 'audio/equalizer_engine.dart';
 import 'audio/ohos_just_audio.dart';
 import 'downloading_audio_source.dart';
 import 'protocol/progressive_download.dart';
@@ -17,7 +20,7 @@ import 'protocol/progressive_download.dart';
 /// A thin wrapper around just_audio. Upper layers depend only on the streams
 /// and methods exposed here, so tests can swap in a fake implementation (the
 /// AudioPlayer instance is not exposed directly).
-class AudioPlayerService implements AudioEngine {
+class AudioPlayerService implements AudioEngine, EqualizerEngine {
   static const MethodChannel _androidFeaturesChannel = MethodChannel(
     'flutify/android_features',
   );
@@ -140,6 +143,12 @@ class AudioPlayerService implements AudioEngine {
     _stateSub = player.playerStateStream.listen((s) {
       if (!_disposed && identical(_player, player)) _stateCtrl?.add(s);
     });
+    if (_sessionSub != null) {
+      _sessionSub?.cancel();
+      _sessionSub = player.androidAudioSessionIdStream.listen(
+        (_) => unawaited(_equalizeSession()),
+      );
+    }
     final number = _playerNumber;
     final tag = _isOhos ? 'ohos-audio' : 'android-audio';
     _errorSub = player.errorStream.listen((e) {
@@ -414,6 +423,50 @@ class AudioPlayerService implements AudioEngine {
   Future<void> setVolume(double volume) async {
     _volume = volume.clamp(0.0, 1.0);
     await _player.setVolume(_volume);
+  }
+
+  EqualizerCurve? _equalizer;
+  StreamSubscription<int?>? _sessionSub;
+
+  @override
+  Future<void> setEqualizer(EqualizerCurve? curve) async {
+    _equalizer = curve;
+    if (_isAndroid) {
+      // The song's audio session belongs to the system's equalizer then
+      _sessionSub ??= _player.androidAudioSessionIdStream.listen(
+        (_) => unawaited(_equalizeSession()),
+      );
+      await _equalizeSession();
+    } else if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+      await JustAudioMediaKit.setAudioFilter(mpvFilter(curve));
+    }
+  }
+
+  static const MethodChannel _effects = MethodChannel('flutify/native_drm');
+
+  Future<void> _equalizeSession() async {
+    try {
+      await _effects.invokeMethod<void>('setSessionEqualizer', {
+        'session': _player.androidAudioSessionId,
+        'curve': _equalizer?.toJson(),
+      });
+    } catch (e) {
+      debugPrint('[eq] 系统均衡器不可用: $e');
+    }
+  }
+
+  /// [curve] for libmpv's `af` property.
+  @visibleForTesting
+  static String mpvFilter(EqualizerCurve? curve) {
+    if (curve == null) return '';
+    final bands = [
+      for (final (i, gain) in curve.gains.indexed)
+        if (gain != 0)
+          'equalizer=f=${Equalizer.frequencies[i]}:t=q:w=${Equalizer.q}'
+              ':g=${gain.toStringAsFixed(2)}',
+    ];
+    final preamp = 'volume=${curve.preamp.toStringAsFixed(2)}dB';
+    return 'lavfi=[${[preamp, ...bands].join(',')}]';
   }
 
   @override
