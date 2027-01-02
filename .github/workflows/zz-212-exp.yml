@@ -1,0 +1,26 @@
+# TEMPORARY, removed before merging: what a Live Activity can do by itself.
+name: zz-212-exp
+on:
+  push:
+    branches: ['claude/fix-212-ios-lyrics-1eq3ux']
+    paths: ['tool/zz/exp/**', '.github/workflows/zz-212-exp.yml']
+permissions: {contents: read}
+concurrency: {group: zz-212-exp, cancel-in-progress: true}
+jobs:
+  exp:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          case "$(xcodebuild -version | head -1)" in "Xcode 26"*) ;; *) sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)";; esac
+          sw_vers; xcodebuild -version; xcrun simctl list runtimes; ls /Applications | grep -i xcode
+      - run: |
+          brew install -q xcodegen; cd tool/zz/exp; xcodegen -q
+          xcodebuild build-for-testing -quiet -project zz.xcodeproj -scheme Runner -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m)
+      - run: for v in iOS-26 iOS-27 iOS-18 iOS-17; do bash tool/zz/exp/run.sh $v; done
+      - if: always()
+        run: |
+          mkdir -p small; for f in /tmp/shots/*.png; do sips -s format jpeg -s formatOptions 70 -Z 1000 "$f" --out small/$(basename "$f" .png).jpg >/dev/null; done
+          for f in small/*.jpg; do echo "IMG $(basename $f) $(base64 -i $f | tr -d '\n')"; done
