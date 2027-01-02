@@ -537,6 +537,7 @@ class _TvPlaylistPageState extends State<TvPlaylistPage> {
               Formatters.formatLongDuration(l10n, length),
             ),
         ],
+        buttonSet: _selecting,
         buttons: _selecting
             ? _selectionButtons(visible)
             : [

@@ -27,6 +27,10 @@ class TvCollection extends StatefulWidget {
   final List<String> details;
   final List<TvButton> buttons;
 
+  /// Changes when quite different buttons take over: the frame then starts on
+  /// the first one.
+  final Object? buttonSet;
+
   /// The list, or what to show while there is none.
   final int count;
   final double extent;
@@ -63,6 +67,7 @@ class TvCollection extends StatefulWidget {
     required this.title,
     this.details = const [],
     required this.buttons,
+    this.buttonSet,
     this.count = 0,
     this.extent = TvTrackRow.height,
     required this.builder,
@@ -173,7 +178,12 @@ class _TvCollectionState extends State<TvCollection> {
               style: faint,
             ),
         const SizedBox(height: 16),
-        TvButtons(axis: Axis.vertical, priority: 10, buttons: widget.buttons),
+        TvButtons(
+          key: ValueKey(widget.buttonSet),
+          axis: Axis.vertical,
+          priority: 10,
+          buttons: widget.buttons,
+        ),
       ],
     );
   }

@@ -123,7 +123,7 @@ class FlutifyDialog extends StatelessWidget {
         : const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
     // Same as the Material [Dialog]: make room for the soft keyboard so text
     // fields aren't hidden behind it.
-    final dialog = AnimatedPadding(
+    return AnimatedPadding(
       padding: MediaQuery.viewInsetsOf(context) + inset,
       duration: const Duration(milliseconds: 100),
       curve: Curves.decelerate,
@@ -137,17 +137,10 @@ class FlutifyDialog extends StatelessWidget {
           alignment: bottom ? Alignment.bottomCenter : Alignment.center,
           child: Material(
             type: MaterialType.transparency,
-            child: M3EComponentTheme(builder: _buildDialog),
+            child: _TvText(child: M3EComponentTheme(builder: _buildDialog)),
           ),
         ),
       ),
-    );
-    if (!TvMode.isActive) return dialog;
-    // Read from the sofa
-    return MediaQuery.withClampedTextScaling(
-      minScaleFactor: 1.2,
-      maxScaleFactor: 1.35,
-      child: dialog,
     );
   }
 
@@ -355,6 +348,22 @@ class FlutifyDialog extends StatelessWidget {
       child: dialog,
     );
   }
+}
+
+/// Larger text on a TV, which is read from the sofa.
+class _TvText extends StatelessWidget {
+  final Widget child;
+
+  const _TvText({required this.child});
+
+  @override
+  Widget build(BuildContext context) => TvMode.isActive
+      ? MediaQuery.withClampedTextScaling(
+          minScaleFactor: 1.2,
+          maxScaleFactor: 1.35,
+          child: child,
+        )
+      : child;
 }
 
 class _HyperActions extends StatelessWidget {
