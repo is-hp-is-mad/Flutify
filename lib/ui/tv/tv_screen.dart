@@ -412,6 +412,12 @@ class TvZoneState extends State<TvZone> {
     _page._leave(this, direction);
   }
 
+  void _onHeld() {
+    if (!_down || !mounted) return;
+    _cancel();
+    widget.onMenu?.call();
+  }
+
   void _onOkKey(KeyEvent event) {
     switch (event) {
       case KeyDownEvent():
@@ -422,11 +428,10 @@ class TvZoneState extends State<TvZone> {
         }
         _down = true;
         _hold?.cancel();
-        _hold = Timer(holdTime, () {
-          if (!_down || !mounted) return;
-          _cancel();
-          widget.onMenu?.call();
-        });
+        _hold = Timer(holdTime, _onHeld);
+      case KeyRepeatEvent():
+        // The system's own idea of a long press
+        _onHeld();
       case KeyUpEvent():
         // Without a press here first, it belongs to what opened this page
         if (!_down) return;

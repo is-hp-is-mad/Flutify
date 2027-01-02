@@ -127,6 +127,14 @@ void main() {
     expect(log, ['menu 2']);
     await press(tester, LogicalKeyboardKey.contextMenu);
     expect(log, ['menu 2', 'menu 2']);
+
+    log.clear();
+    await tester.sendKeyDownEvent(ok);
+    await tester.sendKeyRepeatEvent(ok);
+    await tester.sendKeyRepeatEvent(ok);
+    await tester.sendKeyUpEvent(ok);
+    await tester.pump();
+    expect(log, ['menu 2']);
     await press(tester, ok);
     expect(log.last, 'row 2');
   });
