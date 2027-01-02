@@ -220,6 +220,8 @@ void main() {
     );
     await app.settle();
     await shot(tester, 'low');
+    await app.back();
+    await shot(tester, 'toast');
     await app.key(right, 2);
     await app.open();
     await shot(tester, 'low-album');
