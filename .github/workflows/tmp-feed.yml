@@ -49,7 +49,7 @@ jobs:
       - run: python3 tool/tmp_feed/mk_trace.py
       - run: flutter build linux --release -t tool/tmp_feed/probe.dart 2>&1 | tail -30
       - run: |
-          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash tool/tmp_feed/linux.sh build/linux/x64/release/bundle/flutify || true
+          timeout 500 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash tool/tmp_feed/linux.sh build/linux/x64/release/bundle/flutify || true
           tail -5 /tmp/app.log
           convert /tmp/linux.png -resize 900x -quality 50 /tmp/s.jpg && echo "IMG linux $(base64 -w0 /tmp/s.jpg)"
   windows:
