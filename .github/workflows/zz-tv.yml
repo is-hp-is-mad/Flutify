@@ -1,0 +1,83 @@
+name: ZZ temporary TV checks
+on:
+  push:
+    branches: [claude/android-tv-erh4cs]
+    paths: ['.github/workflows/zz-tv.yml', 'tool/zz/**', 'android/**', 'lib/**', 'test/**']
+concurrency:
+  group: zz-tv-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    if: contains(github.event.head_commit.message, 'emulator')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17', cache: gradle}
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: 3.44.0, channel: stable, cache: true}
+      - uses: Swatinem/rust-cache@v2
+        with: {prefix-key: android-rust-x86, workspaces: "rust/flutify_core -> build/rust_lib_flutify/build"}
+      - run: flutter pub get
+      - run: |
+          python3 tool/zz/feedmock.py
+          root=$(grep -o '"rootUri": *"file://[^"]*flutter_inappwebview_android-[^"]*"' .dart_tool/package_config.json | sed -E 's/.*"file:\/\/([^"]*)"/\1/')
+          sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$root/android/build.gradle"
+      - name: TV system images
+        run: |
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE "system-images;[^ ]*(tv|android-2[1-4];)[^ ]*" | sort -u
+      - name: Lowest Android version of every plugin
+        run: grep -rnE "minSdk(Version)?[ =]" ~/.pub-cache/hosted/pub.dev/*/android/build.gradle* packages/*/android/build.gradle* rust_builder/android/build.gradle | sed 's/.*pub.dev.//'
+      - name: Debug APK that also runs on 32-bit x86 (most TV emulators)
+        env: {ORG_GRADLE_PROJECT_flutifyMinSdk: '23'}
+        run: |
+          mkdir -p android/app/src/main/jniLibs /tmp/x86
+          unzip -q "$FLUTTER_ROOT/bin/cache/artifacts/engine/android-x86/flutter.jar" 'lib/*' -d /tmp/x86
+          cp -r /tmp/x86/lib/x86 android/app/src/main/jniLibs/
+          printf '\nandroid { defaultConfig { ndk { abiFilters += "x86" } } }\n' >> android/app/build.gradle.kts
+          flutter build apk --debug --target-platform android-x64 --dart-define=FLUTIFY_RELEASE_TAG=v1.0.999-selftest
+          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep '\.so'
+      - name: Calls newer than Android 6
+        run: |
+          bt=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir dex && cd dex && unzip -q ../build/app/outputs/flutter-apk/app-debug.apk 'classes*.dex'
+          for f in *.dex; do $bt/dexdump -d $f; done | python3 ../tool/zz/scan.py $(ls -d $ANDROID_HOME/platforms/android-36*/data/api-versions.xml | head -1) 23 24
+          $bt/aapt dump badging ../build/app/outputs/flutter-apk/app-debug.apk | grep -iE "sdk|feature|launch"
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: build/app/outputs/flutter-apk/app-debug.apk, retention-days: 2}
+  quick:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: 3.44.0, channel: stable, cache: true}
+      - run: flutter pub get
+      - run: flutter analyze --no-pub lib test/ui/tv test/watchfeed || true
+      - run: flutter test --no-pub test/ui/tv test/watchfeed test/media_controls_sync_test.dart
+  tv:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: system-images;android-30;android-tv;x86
+            walk: tool/zz/walkF.sh
+          - image: system-images;android-36;android-tv;x86_64
+            walk: tool/zz/walkF.sh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: apk}
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          bash tool/zz/tv.sh "${{ matrix.image }}" app-debug.apk ${{ matrix.walk }}
+        env: {DEVICE: '${{ matrix.device }}'}
