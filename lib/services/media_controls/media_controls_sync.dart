@@ -253,7 +253,9 @@ class MediaControlsSync {
         ? last.position + elapsed
         : last.position;
     final position = _source?.position.value ?? playback.position;
-    final jumped = (position - expected).abs() > const Duration(seconds: 2);
+    // On a clip of half a minute two seconds off is easy to see
+    final tolerance = Duration(seconds: _feed == null ? 2 : 1);
+    final jumped = (position - expected).abs() > tolerance;
     final periodic =
         controls.needsPeriodicTimeline &&
         last.playing &&

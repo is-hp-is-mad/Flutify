@@ -143,6 +143,13 @@ void main() {
     expect(card.playback.muted, isNull);
   });
 
+  test('进度差一秒多就校正：试听只有半分钟', () {
+    feed.open();
+    showClip(1);
+    player.position.value = const Duration(milliseconds: 1600);
+    expect(card.playback.position, const Duration(milliseconds: 1600));
+  });
+
   test('没有正在播放的歌时，离开后清掉卡片', () {
     feed.open();
     showClip(1);
