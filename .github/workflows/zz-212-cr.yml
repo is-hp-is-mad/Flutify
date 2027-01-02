@@ -1,0 +1,23 @@
+# TEMPORARY, removed before merging: where an equalizer can sit in the browser's own audio path.
+name: zz-212-cr
+on:
+  push:
+    branches: ['claude/fix-212-ios-lyrics-1eq3ux']
+    paths: ['tool/zz/cr/**', '.github/workflows/zz-212-cr.yml']
+permissions: {contents: read}
+concurrency: {group: zz-212-cr, cancel-in-progress: true}
+jobs:
+  chromium:
+    strategy:
+      fail-fast: false
+      matrix: {include: [{on: ubuntu-latest, ch: chrome}, {on: windows-latest, ch: msedge}, {on: windows-latest, ch: chrome}]}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: npm i --no-save --no-package-lock playwright-core@1
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y -q pulseaudio xvfb >/dev/null; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink; xvfb-run -a node tool/zz/cr/run.cjs ${{ matrix.ch }}
+      - if: runner.os == 'Windows'
+        run: node tool/zz/cr/run.cjs ${{ matrix.ch }}

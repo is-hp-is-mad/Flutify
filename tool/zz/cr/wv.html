@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><body><script src="hls.min.js"></script><script>
+// Plays a public Widevine test stream through WebAudio and measures what comes out.
+window.result = null;
+const q = new URLSearchParams(location.search);
+(async () => {
+  const el = document.createElement('audio'); document.body.append(el);
+  const ctx = new AudioContext(); const src = ctx.createMediaElementSource(el);
+  const a = ctx.createAnalyser(), g = ctx.createBiquadFilter(), b = ctx.createAnalyser();
+  g.type = 'highshelf'; g.frequency.value = 10; g.gain.value = -40;
+  src.connect(a); src.connect(g); g.connect(b); a.connect(ctx.destination);
+  const rms = (n) => { const d = new Float32Array(n.fftSize); n.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length); };
+  const log = [];
+  el.addEventListener('encrypted', (e) => log.push('encrypted ' + e.initDataType));
+  const hls = new Hls({emeEnabled: true, drmSystems: {'com.widevine.alpha': {licenseUrl: 'https://cwip-shaka-proxy.appspot.com/no_auth'}}});
+  hls.on(Hls.Events.ERROR, (_, d) => log.push('err ' + d.type + ' ' + d.details + ' ' + d.fatal + ' ' + (d.error || '')));
+  hls.loadSource(q.get('src')); hls.attachMedia(el);
+  await ctx.resume(); el.play().catch((e) => log.push('play ' + e));
+  const out = [];
+  for (let i = 0; i < 25; i++) { await new Promise((r) => setTimeout(r, 1000));
+    out.push([el.currentTime.toFixed(1), rms(a).toFixed(5), rms(b).toFixed(5)].join('/')); }
+  window.result = {state: ctx.state, keys: !!el.mediaKeys, ks: el.mediaKeys && 'set', t: el.currentTime, decoded: el.webkitAudioDecodedByteCount, out, log: log.slice(0, 20)};
+})();
+</script>
